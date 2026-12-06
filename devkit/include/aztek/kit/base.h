@@ -2,10 +2,12 @@
 #ifndef AZTEK_KIT_BASE_H
 #define AZTEK_KIT_BASE_H
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <iosfwd>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 // As the reference's headers do on Linux, where its builds define REQUIRE_IOSTREAM: cout, endl and ios at file scope.
@@ -36,6 +38,8 @@ typedef short short2[2];
 typedef short short3[3];
 typedef std::uintptr_t MUintPtrSz;
 typedef MUintPtrSz MCallbackId;
+typedef std::uint64_t MUint64;
+typedef long long MInt64;
 
 namespace az {
 struct ObjectData;
@@ -60,6 +64,7 @@ enum MStatusCode {
 }
 
 class MString;
+class MColor;
 
 class MStatus {
 public:
@@ -92,7 +97,10 @@ public:
     MS::MStatusCode statusCode() const;
     MString errorString() const;
     void perror(const char* text = 0) const;
+    void pAPIerror(const char* file, int line) const;
     void perror(const MString& text) const;
+    void set(bool status, unsigned char statusCode, unsigned char internalStatusCode);
+    void setSuccess();
     void setErrorString(const MString& text);
 
 private:
@@ -172,6 +180,9 @@ public:
     const char* asUTF8() const;
     const char* asUTF8(int& length) const;
     const wchar_t* asWChar() const;
+    MStatus setUTF8(const char* utf8String);
+    MStatus setWChar(const wchar_t* wcharString);
+    MStatus setWChar(const wchar_t* wcharString, int wcharLength);
     unsigned int length() const;
     unsigned int numChars() const;
     void clear();
@@ -220,6 +231,87 @@ private:
 MString operator+(const char* a, const MString& b);
 std::ostream& operator<<(std::ostream& os, const MString& s);
 
+// Atomic operations on a plain int shared between threads.
+class MAtomic {
+public:
+    static int preIncrement(volatile int* variable);
+    static int postIncrement(volatile int* variable);
+    static int increment(volatile int* variable, int incrementValue);
+    static int preDecrement(volatile int* variable);
+    static int postDecrement(volatile int* variable);
+    static int decrement(volatile int* variable, int decrementValue);
+    static int set(volatile int* variable, int newValue);
+    static int compareAndSwap(volatile int* variable, int compareValue, int swapValue);
+};
+
+// A lightweight spin lock for very short critical sections.
+class MSpinLock {
+public:
+    MSpinLock();
+    ~MSpinLock();
+    void lock();
+    void unlock();
+    bool tryLock();
+
+private:
+    MSpinLock(const MSpinLock&);
+    MSpinLock& operator=(const MSpinLock&);
+    std::atomic_flag flag_ = ATOMIC_FLAG_INIT;
+};
+
+// A mutual-exclusion lock for threads of a plug-in.
+class MMutexLock {
+public:
+    MMutexLock();
+    ~MMutexLock();
+    void lock();
+    void unlock();
+    bool tryLock();
+
+private:
+    MMutexLock(const MMutexLock&);
+    MMutexLock& operator=(const MMutexLock&);
+    std::mutex mutex_;
+};
+
+// Operating-system conveniences: environment variables and directory creation.
+class MCommonSystemUtils {
+public:
+    static MString getEnv(const MString& variable, MStatus* ResultStatus = 0);
+    static MStatus putEnv(const MString& variable, const MString& value);
+    static MStatus makeDirectory(const MString& path);
+    static MStatus getEnv(const MString& variable, MString& result);
+    static const char* className();
+};
+
+// A key into a plug-in's string resource table: the plug-in id, the key and the text shown when no translation exists.
+// Two ids are equal only when all three agree.
+class MStringResourceId {
+public:
+    MStringResourceId();
+    MStringResourceId(const char* pluginId, const char* keyString, const MString& defaultValue);
+    MStringResourceId(const MStringResourceId& other);
+    ~MStringResourceId();
+    MStringResourceId& operator=(const MStringResourceId& other);
+    bool operator==(const MStringResourceId& other) const;
+    bool operator!=(const MStringResourceId& other) const;
+
+private:
+    friend class MStringResource;
+    std::string pluginId_;
+    std::string keyString_;
+    std::string defaultValue_;
+};
+
+// Localizable string values registered by a plug-in and looked up by resource id.
+class MStringResource {
+public:
+    MStringResource();
+    ~MStringResource();
+    static const MString getString(const MStringResourceId& id, MStatus& status);
+    static MStatus registerString(const MStringResourceId& id);
+};
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Arrays: each array class of the reference is a class of its own over one template, so plug-ins may forward-declare them.
 
@@ -254,8 +346,8 @@ public:
         return MS::kSuccess;
     }
     MStatus copy(const ArrayOf& other) { v_ = other.v_; return MS::kSuccess; }
-    void setSizeIncrement(unsigned int) {}
-    unsigned int sizeIncrement() const { return 1; }
+    void setSizeIncrement(unsigned int n) { increment_ = n ? n : 1; }
+    unsigned int sizeIncrement() const { return increment_; }
     T& operator[](unsigned int i) { return v_[i]; }
     const T& operator[](unsigned int i) const { return v_[i]; }
     // STL-style access, as newer API arrays have.
@@ -270,6 +362,7 @@ public:
 
 protected:
     std::vector<T> v_;
+    unsigned int increment_ = 1;
 };
 }
 
@@ -282,11 +375,34 @@ protected:
         Name(const T* src, unsigned int n) : az::ArrayOf<T>(src, n) {}                                                 \
         Name(const Name& o) : az::ArrayOf<T>(o) {}                                                                     \
         Name& operator=(const Name& o) { v_ = o.v_; return *this; }                                                    \
+        typedef typename az::ArrayOf<T>::iterator iterator;                                                            \
+        typedef typename az::ArrayOf<T>::const_iterator const_iterator;                                                \
+        T& operator[](unsigned int i) { return v_[i]; }                                                                \
+        const T& operator[](unsigned int i) const { return v_[i]; }                                                    \
+        MStatus set(const T& x, unsigned int i) { return az::ArrayOf<T>::set(x, i); }                                  \
+        MStatus setLength(unsigned int n) { return az::ArrayOf<T>::setLength(n); }                                     \
+        unsigned int length() const { return az::ArrayOf<T>::length(); }                                               \
+        MStatus remove(unsigned int i) { return az::ArrayOf<T>::remove(i); }                                           \
+        MStatus insert(const T& x, unsigned int i) { return az::ArrayOf<T>::insert(x, i); }                            \
+        MStatus append(const T& x) { return az::ArrayOf<T>::append(x); }                                               \
+        MStatus copy(const Name& other) { v_ = other.v_; return MS::kSuccess; }                                        \
+        MStatus clear() { return az::ArrayOf<T>::clear(); }                                                            \
+        void setSizeIncrement(unsigned int n) { az::ArrayOf<T>::setSizeIncrement(n); }                                 \
+        unsigned int sizeIncrement() const { return az::ArrayOf<T>::sizeIncrement(); }                                 \
+        MStatus get(T* out) const { return az::ArrayOf<T>::get(out); }                                                 \
+        iterator begin() { return v_.begin(); }                                                                        \
+        iterator end() { return v_.end(); }                                                                            \
+        const_iterator begin() const { return v_.begin(); }                                                            \
+        const_iterator end() const { return v_.end(); }                                                                \
+        const_iterator cbegin() const { return v_.cbegin(); }                                                          \
+        const_iterator cend() const { return v_.cend(); }                                                              \
+        static const char* className() { return #Name; }                                                               \
     };
 
 AZ_ARRAY(MIntArray, int)
 AZ_ARRAY(MUintArray, unsigned int)
 AZ_ARRAY(MInt64Array, int64_t)
+AZ_ARRAY(MUint64Array, uint64_t)
 AZ_ARRAY(MDoubleArray, double)
 AZ_ARRAY(MFloatArray, float)
 AZ_ARRAY(MCallbackIdArray, MCallbackId)
@@ -300,6 +416,7 @@ public:
     MStringArray() = default;
     MStringArray(unsigned int n, const MString& init = MString()) : ArrayOf(n, init) {}
     MStringArray(const MString* src, unsigned int n) : ArrayOf(src, n) {}
+    MStringArray(const char* src[], unsigned int n) { for (unsigned int i = 0; i < n; ++i) append(MString(src[i])); }
     MStringArray(const MStringArray& other) : ArrayOf(other) {}
     MStringArray& operator=(const MStringArray& other) { v_ = other.v_; return *this; }
 
@@ -317,6 +434,10 @@ public:
     int indexOf(const MString& element) const;
     void setSizeIncrement(unsigned int increment) { increment_ = increment; }
     unsigned int sizeIncrement() const { return increment_; }
+    Iterator begin() { return v_.begin(); }
+    Iterator end() { return v_.end(); }
+    ConstIterator begin() const { return v_.begin(); }
+    ConstIterator end() const { return v_.end(); }
     ConstIterator cbegin() const { return v_.cbegin(); }
     ConstIterator cend() const { return v_.cend(); }
 
@@ -325,8 +446,155 @@ private:
     unsigned int increment_ = 8;
 };
 
+// A URI in the RFC 3986 sense: scheme, authority (user info, host and port), path, query and fragment. Components are
+// kept as given; asString() joins them back in that order. Query pairs keep their order and repeats, and the default
+// separators are '=' between a key and value and '&' between pairs.
+class MURI {
+public:
+    MURI();
+    MURI(const MString& URI);
+    MURI(const MURI& other);
+    ~MURI();
+    MURI& operator=(const MURI& rhs);
+    MURI& operator=(const MString& URI);
+    bool operator==(const MURI& rhs) const;
+    bool operator!=(const MURI& rhs) const;
+    MStatus copy(const MURI& other);
+    MStatus setURI(const MString& URI);
+    MStatus setScheme(const MString& scheme);
+    MStatus setPath(const MString& path);
+    MStatus setFragment(const MString& fragment);
+    MStatus setFileName(const MString& fileName);
+    MStatus setDirectory(const MString& directory);
+    MStatus setAuthority(const MString& authority);
+    MStatus setUserInfo(const MString& userInfo);
+    MStatus setUserName(const MString& userName);
+    MStatus setPassword(const MString& password);
+    MStatus setHost(const MString& host);
+    MStatus setPort(int port);
+    MStatus addQueryItem(const MString& key, const MString& value);
+    MStatus setQueryDelimiters(char valueDelimiter, char pairDelimiter);
+    MString asString() const;
+    MString getScheme() const;
+    MString getPath() const;
+    MString getFragment() const;
+    MString getFileName(bool includeExtension = true) const;
+    MString getDirectory() const;
+    MString getAuthority() const;
+    MString getUserInfo() const;
+    MString getUserName() const;
+    MString getPassword() const;
+    MString getHost() const;
+    int getPort() const;
+    MStringArray getAllQueryItemKeys() const;
+    MString getQueryItemValue(const MString& key) const;
+    MStringArray getAllQueryItemValues(const MString& key) const;
+    char getQueryValueDelimiter() const;
+    char getQueryPairDelimiter() const;
+    MStatus removeQueryItem(const MString& key);
+    MStatus removeAllQueryItems(const MString& key);
+    bool isEmpty() const;
+    bool isValid() const;
+    MStatus clear();
+    static bool isValidURI(const MString& URI);
+    static const char* className();
+
+private:
+    struct QueryItem {
+        std::string key;
+        std::string value;
+        bool hasValue = false;
+    };
+    void parse(const std::string& uri);
+
+    std::string scheme_;
+    std::string userName_;
+    std::string password_;
+    std::string host_;
+    int port_ = -1;
+    std::string path_;
+    std::vector<QueryItem> query_;
+    std::string fragment_;
+    bool hasAuthority_ = false;
+    bool hasQuery_ = false;
+    bool hasFragment_ = false;
+    bool hasPassword_ = false;
+    bool authorityValid_ = true;
+    char valueDelimiter_ = '=';
+    char pairDelimiter_ = '&';
+};
+
 std::ostream& operator<<(std::ostream& os, const MIntArray& a);
 std::ostream& operator<<(std::ostream& os, const MDoubleArray& a);
+
+class MVector;
+class MVectorArray;
+
+// The value a MEL command returned, kept in the type the command produced.
+class MCommandResult {
+public:
+    enum Type {
+        kInvalid = 0,
+        kInt,
+        kInt64,
+        kIntArray,
+        kInt64Array,
+        kDouble,
+        kDoubleArray,
+        kString,
+        kStringArray,
+        kVector,
+        kVectorArray,
+        kMatrix,
+        kMatrixArray
+    };
+
+    MCommandResult(MStatus* ReturnStatus = 0);
+    virtual ~MCommandResult();
+    Type resultType(MStatus* ReturnStatus = 0) const;
+    MStatus getResult(int& result) const;
+    MStatus getResult(MInt64& result) const;
+    MStatus getResult(MIntArray& result) const;
+    MStatus getResult(MInt64Array& result) const;
+    MStatus getResult(double& result) const;
+    MStatus getResult(MDoubleArray& result) const;
+    MString stringResult(MStatus* ReturnResult = 0) const;
+    MStatus getResult(MString& result) const;
+    MStatus getResult(MStringArray& result) const;
+    MStatus getResult(MVector& result) const;
+    MStatus getResult(MVectorArray& result) const;
+    MStatus getResult(MDoubleArray& result, int& numRows, int& numColumns) const;
+    static const char* className();
+
+    // The kit's own: fills the result the way a command would have.
+    void setResult(int value);
+    void setResult(MInt64 value);
+    void setResult(const MIntArray& value);
+    void setResult(const MInt64Array& value);
+    void setResult(double value);
+    void setResult(const MDoubleArray& value);
+    void setResult(const MString& value);
+    void setResult(const MStringArray& value);
+    void setResult(const MVector& value);
+    void setResult(const MVectorArray& value);
+    void setMatrixResult(const MDoubleArray& value, int numRows, int numColumns);
+
+private:
+    Type type_;
+    int intValue_;
+    MInt64 int64Value_;
+    MIntArray intArray_;
+    MInt64Array int64Array_;
+    double doubleValue_;
+    MDoubleArray doubleArray_;
+    MString stringValue_;
+    MStringArray stringArray_;
+    double vectorValue_[3];
+    std::vector<double> vectorArrayValues_;
+    MDoubleArray matrixValues_;
+    int matrixRows_;
+    int matrixColumns_;
+};
 
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -336,10 +604,12 @@ public:
     MTypeId(unsigned int id);
     MTypeId(unsigned int prefix, unsigned int id);
     MTypeId(const MTypeId& other);
+    ~MTypeId();
     MTypeId& operator=(const MTypeId& other);
     bool operator==(const MTypeId& other) const;
     bool operator!=(const MTypeId& other) const;
     unsigned int id(MStatus* status = 0) const;
+    static const char* className() { return "MTypeId"; }
 
 private:
     unsigned int id_;
@@ -348,6 +618,7 @@ private:
 // Function set and object kinds. A subset, with the reference's numbers (2027).
 class MFn {
 public:
+    MFn();
     enum Type {
         kInvalid = 0,
         kBase = 1,
@@ -362,12 +633,18 @@ public:
         kGeometric = 265,
         kSurface = 293,
         kMesh = 296,
+        kSubdiv = 685,
+        kSubdivData = 812,
         kCurve = 266,
         kNurbsCurve = 267,
         kNurbsSurface = 294,
         kLocator = 281,
         kCamera = 250,
         kLight = 302,
+        kNonAmbientLight = 304,
+        kAreaLight = 305,
+        kNonExtendedLight = 307,
+        kPointLight = 309,
         kLattice = 279,
         kGeometryFilt = 334,
         kWeightGeometryFilt = 346,
@@ -397,6 +674,9 @@ public:
         kSet = 471,
         kShadingEngine = 320,
         kLambert = 371,
+        kReflect = 372,
+        kPhong = 374,
+        kStandardSurface = 377,
         kMultiplyDivide = 448,
         kPolyCreator = 435,
         kPolyPrimitive = 436,
@@ -406,6 +686,7 @@ public:
         kPolyCone = 437,
         kPolyMesh = 440,
         kPolyTorus = 442,
+        kPartition = 456,
         kPluginDependNode = 459,
         kPluginDeformerNode = 616,
         kPluginLocatorNode = 460,
@@ -414,6 +695,8 @@ public:
         kPluginShape = 712,
         kPluginIkSolver = 762,
         kPluginData = 602,
+        kSphereData = 605,
+        kWeightFunctionData = 1148,
         kDisplayLayer = 734,
         kTime = 520,
         kUnknown = 532,
@@ -423,6 +706,7 @@ public:
         kTypedAttribute = 574,
         kEnumAttribute = 572,
         kCompoundAttribute = 575,
+        kLightDataAttribute = 577,
         kMatrixAttribute = 578,
         kMessageAttribute = 580,
         kGenericAttribute = 576,
@@ -437,8 +721,10 @@ public:
         kMatrixData = 589,
         kStringData = 606,
         kGeometryData = 713,
+        kNurbsSurfaceData = 591,
         kNurbsCurveData = 592,
         kDoubleArrayData = 585,
+        kLatticeData = 588,
         kFloatArrayData = 1038,
         kIntArrayData = 586,
         kStringArrayData = 607,
@@ -458,6 +744,8 @@ public:
         kCurveEPComponent = 537,
         kPlugin = 582,
         kWorld = 247,
+        kAssembly = 1082,
+        kToolContext = 1095,
     };
 };
 
@@ -494,9 +782,13 @@ public:
     bool isValid() const;
     bool isAlive() const;
     unsigned int hashCode() const;
+    MObjectHandle& operator=(const MObject& o);
+    MObjectHandle& operator=(const MObjectHandle& o);
     bool operator==(const MObjectHandle& o) const;
     bool operator==(const MObject& o) const;
     bool operator!=(const MObjectHandle& o) const;
+    bool operator!=(const MObject& o) const;
+    static unsigned int objectHashCode(const MObject& o);
 
 private:
     MObject o_;
@@ -507,6 +799,7 @@ private:
 
 class MTime {
 public:
+    typedef int64_t MTick;
     enum Unit {
         kInvalid = 0,
         kHours,
@@ -550,6 +843,13 @@ public:
     MTime operator/(double d) const;
     MTime& operator+=(const MTime& o);
     MTime& operator-=(const MTime& o);
+    MTime& operator*=(double d);
+    MTime& operator/=(double d);
+    MTime& operator++();
+    MTime& operator++(int);
+    MTime& operator--();
+    MTime& operator--(int);
+    static MTick ticksPerSecond();
     bool operator==(const MTime& o) const;
     bool operator!=(const MTime& o) const;
     bool operator<(const MTime& o) const;
@@ -575,8 +875,8 @@ public:
     double value() const;
     MStatus setUnit(Unit u);
     MStatus setValue(double v);
-    double as(Unit u) const;
-    double asUnits(Unit u) const;
+    double as(Unit u, MStatus* ReturnStatus = 0) const;
+    double asUnits(Unit u, MStatus* ReturnStatus = 0) const;
     double asRadians() const;
     double asDegrees() const;
     double asAngMinutes() const;
@@ -584,6 +884,10 @@ public:
     static Unit uiUnit();
     static MStatus setUIUnit(Unit u);
     static Unit internalUnit();
+    static double internalToUI(double internalValue);
+    static double uiToInternal(double uiValue);
+    static MStatus setInternalUnit(Unit internalUnit);
+    static const char* className();
 
 private:
     double radians_;
@@ -617,9 +921,271 @@ private:
     Unit unit_;
 };
 
+// The profiler records named events, counters and categories in this process. There is no sampled profiler in the
+// host, so the times are markers taken from the steady clock and a recording is the kit's own text file. Calls that
+// would sample a running process, such as a per-CPU breakdown, answer with the thread's id and CPU 0.
+class MProfiler {
+public:
+    enum ProfilingColor {
+        kRed = 0,
+        kOrange,
+        kYellow,
+        kGreen,
+        kBlue,
+        kPurple,
+        kCyan,
+        kGrey,
+        kBlack,
+        kWhite,
+        kColorCount
+    };
+
+    static int addCategory(const char* categoryName, const char* categoryInfo);
+    static int addCategory(const char* categoryName);
+    static int registerCategory(const char* categoryName, const char* categoryInfo = 0);
+    static int removeCategory(const char* categoryName);
+    static void getAllCategories(MStringArray& categoryNames, MStringArray& categoryInfo);
+    static void getAllCategories(MStringArray& categoryNames);
+    static int getCategoryIndex(const char* categoryName);
+    static const char* getCategoryName(int categoryId);
+    static const char* getCategoryInfo(int categoryId);
+    static int getCategoryCount();
+    static bool categoryRecording(const char* categoryName);
+    static bool categoryRecording(int categoryId);
+    static void setCategoryRecording(const char* categoryName, bool active);
+    static void setCategoryRecording(int categoryId, bool active);
+
+    static void signalEvent(int categoryId, ProfilingColor colorIndex, const char* eventName, const char* description = 0);
+    static int eventBegin(int categoryId, ProfilingColor colorIndex, const char* eventName, const char* description = 0);
+    static void eventEnd(int eventId);
+    static int begin(int categoryId, ProfilingColor colorIndex, const char* eventName, const char* description = 0);
+    static void end(int eventId);
+    static void beginFrame();
+    static void endFrame();
+
+    static int getEventCount();
+    static MUint64 getEventTime(int eventIndex);
+    static int getEventDuration(int eventIndex);
+    static const char* getEventName(int eventIndex);
+    static const char* getDescription(int eventIndex);
+    static int getEventCategory(int eventIndex);
+    static int getThreadId(int eventIndex);
+    static int getCPUId(int eventIndex);
+    static bool isSignalEvent(int eventIndex);
+    static ProfilingColor getColor(int eventIndex);
+    static int getThreadDuration(int eventIndex);
+
+    static int getSampleCount();
+    static MUint64 getSampleTime(int sampleIndex);
+    static int getSampleDuration(int sampleIndex);
+    static const char* getSampleName(int sampleIndex);
+    static int getSampleCategory(int sampleIndex);
+
+    static int addCounter(const char* counterName, int initialValue = 0);
+    static void setCounter(const char* counterName, int value);
+    static void setCounter(int counterIndex, int value);
+    static int getCounterCount();
+    static const char* getCounterName(int counterIndex);
+    static int getCounterValue(int counterIndex);
+    static int getCounterValue(const char* counterName);
+
+    static int getBufferSize();
+    static MStatus setBufferSize(int sizeInMegabytes);
+    static bool recordingActive();
+    static bool eventDataAvailable();
+    static bool resetRecording();
+    static void setRecordingActive(bool val);
+    static bool saveRecording(const MString& fileName);
+    static bool loadRecording(const MString& fileName);
+    static bool isDataFromFile();
+    static int getNumberOfCPUs();
+    static void enable();
+    static void disable();
+    static bool isEnabled();
+    static void setEnabled(bool val);
+    static const char* className();
+};
+
+// A block of code measured as one profiler event. Building the scope starts the event and destroying it ends the
+// event, so the measurement follows the block even when it leaves through an early return.
+class MProfilingScope {
+public:
+    MProfilingScope(int categoryId, MProfiler::ProfilingColor colorIndex, const char* eventName,
+                    const char* description = 0, const MObject& associatedNode = MObject::kNullObj,
+                    MStatus* ReturnStatus = 0);
+    ~MProfilingScope();
+    static const char* className();
+
+private:
+    MProfilingScope(const MProfilingScope&);
+    MProfilingScope& operator=(const MProfilingScope&);
+    int eventId_;
+};
+
 class MSpace {
 public:
     enum Space { kInvalid = 0, kTransform, kPreTransform, kPostTransform, kWorld, kObject = kPreTransform, kLast };
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Images
+
+// A four-character IFF block tag. The four bytes are held most significant first, so a tag built from a word reads
+// the same as the equivalent integer.
+class MIffTag {
+public:
+    MIffTag();
+    MIffTag(unsigned char a, unsigned char b, unsigned char c, unsigned char d);
+    MIffTag(unsigned int tag);
+    ~MIffTag();
+    bool operator==(const MIffTag& tag) const;
+
+    static const MIffTag kFORM;
+    static const MIffTag kCAT;
+    static const MIffTag kLIST;
+    static const MIffTag kPROP;
+    static const MIffTag kFOR4;
+    static const MIffTag kFOR8;
+    static const MIffTag kCAT4;
+    static const MIffTag kCAT8;
+    static const MIffTag kLIS4;
+    static const MIffTag kLIS8;
+    static const MIffTag kPRO4;
+    static const MIffTag kPRO8;
+
+private:
+    unsigned int value_;
+};
+
+class MImage {
+public:
+    enum MPixelType { kUnknown, kByte, kFloat };
+    enum MImageFilterFormat { kNoFormat, kHeightFieldBumpFormat, kNormalMapBumpFormat, kUnknownFormat };
+
+    static const char* kIffStringDefault;
+    static const char* kIffString;
+    static const char* kJpegString;
+    static const char* kPngString;
+    static const char* kTiffString;
+    static const char* kTgaString;
+    static const char* kBmpString;
+    static const char* kDdsString;
+    static const char* kHdrString;
+    static const char* kNullString;
+
+    MImage();
+    MImage(const MImage& other);
+    MImage& operator=(const MImage& other);
+    ~MImage();
+
+    MStatus create(unsigned int width, unsigned int height, unsigned int channels = 4, MPixelType type = kByte);
+    MStatus readFromFile(MString pathname, MPixelType type = kByte);
+    MStatus readFromTextureNode(const MObject& fileTextureObject, MPixelType type = kByte);
+    MStatus read(const MString& pathname, MPixelType type = kByte);
+    MStatus write(const MString& pathname, const MString& outputFormat = kIffStringDefault) const;
+    MStatus writeToFile(MString pathname, MString outputFormat = kIffStringDefault) const;
+    MStatus writeToFileWithDepth(MString pathname, MString outputFormat = kIffStringDefault, bool writeDepth = false) const;
+
+    bool haveImage() const;
+    bool isRGBA() const;
+    bool isGray() const;
+    bool haveDepth() const;
+    unsigned int width() const;
+    unsigned int height() const;
+    unsigned int channels() const;
+    unsigned int depth() const;
+    MStatus getSize(unsigned int& width, unsigned int& height) const;
+    MPixelType pixelType() const;
+
+    unsigned char* pixels() const;
+    float* floatPixels() const;
+    unsigned char* channel(unsigned int channel) const;
+    float* floatChannel(unsigned int channel) const;
+    unsigned char* pixel(unsigned int x, unsigned int y) const;
+    float* floatPixel(unsigned int x, unsigned int y) const;
+    MStatus getPixel(unsigned int x, unsigned int y, unsigned char rgba[4]) const;
+    MStatus getPixel(unsigned int x, unsigned int y, float rgba[4]) const;
+    MStatus getPixel(unsigned int x, unsigned int y, MColor& color) const;
+    MStatus setPixel(unsigned int x, unsigned int y, const unsigned char rgba[4]);
+    MStatus setPixel(unsigned int x, unsigned int y, const float rgba[4]);
+    MStatus setPixel(unsigned int x, unsigned int y, const MColor& color);
+    void setPixels(unsigned char* pixels, unsigned int width, unsigned int height);
+    void setFloatPixels(float* pixels, unsigned int width, unsigned int height, unsigned int channels = 4);
+
+    MStatus getDepthMapSize(unsigned int& width, unsigned int& height) const;
+    MStatus getDepthMapRange(float& minValue, float& maxValue) const;
+    MStatus setDepthMap(float* depth, unsigned int width, unsigned int height);
+    MStatus setDepthMap(const MFloatArray& depth, unsigned int width, unsigned int height);
+    float* depthMap(MStatus* ReturnStatus = NULL) const;
+    MStatus readDepthMap(MString pathname);
+
+    MStatus resize(int width, int height, bool preserveAspectRatio = true);
+    MStatus filter(MImageFilterFormat sourceFormat, MImageFilterFormat targetFormat, double scale = 1.0, double offset = 0.0);
+    MStatus convertPixelFormat(MPixelType type, double scale = 1.0, double offset = 0.0);
+    MStatus release();
+    void verticalFlip();
+    void setRGBA(bool rgbaFormat);
+
+    static bool filterExists(MImageFilterFormat sourceFormat, MImageFilterFormat targetFormat);
+    static const char* className();
+    static MString formatFromPath(const MString& pathname);
+
+private:
+    void clearPixels();
+    void computeDepthRange();
+    size_t index(unsigned int x, unsigned int y, unsigned int c) const;
+    bool validPixel(unsigned int x, unsigned int y) const;
+
+    unsigned int width_;
+    unsigned int height_;
+    unsigned int channels_;
+    MPixelType type_;
+    bool rgba_;
+    std::vector<unsigned char> bytes_;
+    std::vector<float> floats_;
+    std::vector<float> depth_;
+    unsigned int depthWidth_;
+    unsigned int depthHeight_;
+    float depthMin_;
+    float depthMax_;
+};
+
+// The dimensions, pixel kind and texture kind of an image file, as a reader describes it.
+class MImageFileInfo {
+public:
+    enum MHwTextureType { kHwTextureUnknown, kHwTexture1D, kHwTexture2D, kHwTexture3D, kHwTextureRectangle, kHwTextureCubeMap };
+    enum MImageType { kImageTypeUnknown, kImageTypeColor, kImageTypeNormal, kImageTypeBump };
+
+    MImageFileInfo();
+    void width(unsigned int value);
+    void height(unsigned int value);
+    void channels(unsigned int value);
+    void numberOfImages(unsigned int value);
+    void pixelType(MImage::MPixelType value);
+    void imageType(MImageType value);
+    void hardwareType(MHwTextureType value);
+    void hasAlpha(bool value);
+    void hasMipMaps(bool value);
+    unsigned int width() const;
+    unsigned int height() const;
+    unsigned int channels() const;
+    unsigned int numberOfImages() const;
+    MImage::MPixelType pixelType() const;
+    MImageType imageType() const;
+    MHwTextureType hardwareType() const;
+    bool hasAlpha() const;
+    bool hasMipMaps() const;
+
+private:
+    unsigned int width_;
+    unsigned int height_;
+    unsigned int channels_;
+    unsigned int images_;
+    MImage::MPixelType pixelType_;
+    MImageType imageType_;
+    MHwTextureType hardwareType_;
+    bool alpha_;
+    bool mipMaps_;
 };
 
 #endif

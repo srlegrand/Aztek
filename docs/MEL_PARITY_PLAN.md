@@ -1,12 +1,11 @@
 # MEL parity plan
 
-This document plans the port of the reference software's global MEL procedures and the runtime commands they need. It
+This document plans the port of the target platform's global MEL procedures and the runtime commands they need. It
 is the scope and phase plan; it complements `PARITY.md`, which records what is done and how it differs, and
 `docs/SCRIPT_GAPS.md`, which lists what each bundled script still needs.
 
-**Naming rule.** This work calls the commercial product **reference software** everywhere: in this plan, in
-`docs/MEL_PARITY_ORCHESTRATION.md`, in issues, commits, comments, tests and code comments. The commercial name is never
-written in this work.
+**Naming rule.** This work never writes the commercial product's name. A command, module, node or file-format name
+that contains it is an identifier that scripts and saved files depend on, not the product's name.
 
 **Authority.** How the work is split and claimed is governed by `docs/MEL_PARITY_ORCHESTRATION.md`. That document is
 the authority for the work item format, GitHub claims, branches and worktrees, shared files, roles, dependency gates
@@ -20,9 +19,9 @@ as rows are ticked.
 
 ### What was compared
 
-The comparison is between the reference software's installed scripts and Aztek's bundled scripts.
+The comparison is between the target script set and Aztek's bundled scripts.
 
-| Surface | Reference software | Aztek |
+| Surface | Target | Aztek |
 | --- | --- | --- |
 | `scripts/startup` | 383 files | 32 files |
 | `scripts/others` | 4,097 entries, 4,090 of them `.mel` | 292 files |
@@ -46,7 +45,7 @@ The four statuses are the ledger's:
 
 | Status | Meaning |
 | --- | --- |
-| `done` | Aztek has it and it behaves as the reference software does |
+| `done` | Aztek has it and it behaves as the target platform does |
 | `partial` | It is there, but not all of it |
 | `missing` | It is not there, or not looked at yet |
 | `n/a` | Out of scope, with the reason in `evidence` |
@@ -255,7 +254,7 @@ give the files that still have gaps.
 
 ### 4.1 Startup and launch
 
-Startup is the first target because it decides whether a session comes up as the reference software's does. There are
+Startup is the first target because it decides whether a session comes up as the target platform's does. There are
 1,138 missing procedures in 282 startup files that have gaps.
 
 | File | Missing / total | User-facing capability |
@@ -276,7 +275,7 @@ Startup is the first target because it decides whether a session comes up as the
 | `buildShaderMenus.mel` | 11 / 11 | Shader menus |
 | `initChannelBox.mel` | 10 / 12 | Channel Box setup |
 
-At launch a user expects the reference software's shell: the Preferences window and its pages, display and animation
+At launch a user expects the target platform's shell: the Preferences window and its pages, display and animation
 layers, the status, help and command lines, the tool box, shelf, Channel Box, layer bar, time slider and playback
 range, the main menus and menu sets, the marking menus and hotbox, colour management preferences and rules, the default
 runtime commands and contexts, the shader and node creation menus, the HUD scripts, and the new scene cleanup.
@@ -295,7 +294,7 @@ The editor cluster is split in two because the Attribute Editor templates are a 
 **Attribute Editor: 1,712 missing across 744 files.** The leading files are `showEditor.mel` (63), `AEmeshTemplate.mel`
 (46), `AEfileTemplate.mel` (37), `AEcameraTemplateCommon.mel` (33), `AEcontainerMain.mel` (32),
 `AEimagePlaneTemplate.mel` (28), `AErenderGlobalsTemplate.mel` (27) and `AEdrawInfo.mel` (22). The capability is the
-per-node Attribute Editor page: the sections, controls, callbacks and presets that the reference software shows for a
+per-node Attribute Editor page: the sections, controls, callbacks and presets that the target platform shows for a
 mesh, file texture, camera, container, image plane, render globals and the other node types. Aztek already has native
 pages for 80 of 685 node types (`PARITY.md`), so this cluster needs a decision before porting all of it. See the risks
 section.
@@ -339,16 +338,16 @@ callbacks; Alembic and geometry caches; playblast and cut view; and the key, ret
 **Dynamics: 989 missing across 294 files.** The leading files are `dynCreateLayout.mel` (66), `eventEdWin.mel` (33),
 `AEnClothTemplate.mel` (32), `dynApplyCallback.mel` (28), `AEparticleLayout.mel` (26),
 `performDynamicsClipEffects.mel` (25), `spriteWizard.mel` (23) and `dynSetOptionControls.mel` (23). The capability is
-the reference software's dynamics menus and attribute pages for particles, cloth, rigid bodies, fields, emitters,
+the target platform's dynamics menus and attribute pages for particles, cloth, rigid bodies, fields, emitters,
 goals and constraints, plus the particle event editor and the sprite wizard. Aztek's own dynamics is one system, so
-these scripts should drive Aztek's system or be declared `n/a`; they should not introduce the reference software's
+these scripts should drive Aztek's system or be declared `n/a`; they should not introduce the target platform's
 overlapping solvers.
 
 **Rendering: 424 missing across 143 files.** The leading files are `colorPrefWnd.mel` (53), the render pass tab file
 (40), `renderCreateBarUI.mel` (14), `lightning.mel` (13), `performExportToBackburner.mel` (9),
 `performDisplayControl.mel` (9) and `performApplyColor.mel` (8). The capability is the colour preferences window, the
 render pass and render setup tabs, the render bar, lighting and light effects, display controls and the render farm
-export. Harold is the renderer, so the reference software's older renderer paths stay out of scope.
+export. Harold is the renderer, so the target platform's older renderer paths stay out of scope.
 
 **Fur (XGen): 128 missing across 17 files.** The leading files are the XGen tool contexts: direction (12), smooth (11),
 noise (11), part (10), length (10), grab (10), freeze (10), clump (10), width (9), comb (9), select (8) and cut (6).
@@ -384,7 +383,7 @@ split and claimed.
 | Total | | 12,235 | 259 | 138 to 190 agent-days |
 
 The command split is approximate and counted once, where the command is first needed. The effort bands assume one agent
-working full time on the phase, with the codebase and the reference software at hand. A session is a focused run of a
+working full time on the phase, with the codebase and the target interface at hand. A session is a focused run of a
 few hours. The bands are planning ranges, not commitments.
 
 ### Phase 0: tooling and measurement
@@ -464,7 +463,7 @@ types and attributes in the other parity areas; port a page only when its node t
 menus depend on `setMenuMode` and `editor` from Phase 1.
 
 **Acceptance.** Each claimed editor opens from MEL, and a screenshot shows the window and its menu. The Attribute
-Editor shows the claimed node types with the reference software's sections. The menu files build the menus they name.
+Editor shows the claimed node types with the target platform's sections. The menu files build the menus they name.
 The ledger rows for the claimed files are `done` or `partial` with evidence, and no claimed window is left as a stub.
 
 **Effort.** 38 to 52 agent-days.
@@ -545,8 +544,8 @@ After any command, flag, node type or attribute change, and after any hand tick:
 cargo run -p aztek_host --example parity -- --write
 ```
 
-The checker rewrites the auto-ticked rows and `parity/summary.tsv`. The MEL procedure rows are hand-ticked, so the
-command does not change them. `cargo test -p aztek_host parity_ledger` fails while the ledger or summary is stale.
+The checker rewrites the auto-ticked rows and exports a local `parity/summary.tsv`. Commit the ledger rows. Cargo
+generates the embedded summary from the ledger. Use `cargo test -p aztek_host --test parity_ledger` to check both.
 
 ### The per-folder report
 
@@ -569,7 +568,7 @@ local queue is a mirror; the GitHub issue is authoritative.
 To record the work in the ledger:
 
 1. Set the `status` and `evidence` of every row for the file or group. `evidence` names the script, the test, the
-   issue or the reason. Use `done` only when the procedure behaves as the reference software does, `partial` when part
+   issue or the reason. Use `done` only when the procedure behaves as the target platform does, `partial` when part
    of it is there and the missing part is named, and `n/a` with the reason when it is out of scope.
 2. Run `python3 tools/parity/claim_mel.py --file layerEditor.mel --status partial --evidence "#123"` (Phase 0) or edit
    the rows by hand.
@@ -588,13 +587,11 @@ small amount, the overall figure. The welcome screen's parity bar reads the same
 
 ## 7. Risks and open questions
 
-**Clean-room.** Every script added is an independent implementation written from the reference software's documented
-behaviour and public interface. No source code, comments, strings, variable or helper names, or structure from the
-reference software enters the repository; only procedure, argument and flag names and signatures, which scripts and
-saved files depend on, may match. The author records in the handoff that the implementation came from the documented
-behaviour and the tests; a reviewer rejects any implementation that reproduces source text, comments or strings, or
-whose structure cannot be explained from the documented behaviour. No reference source is used, held or compared
-against in this work. The rule is section 3 of `docs/MEL_PARITY_ORCHESTRATION.md`.
+**Implementation rule.** Write the scripts yourself; do not copy source text, comments, strings, variable or helper
+names, or structure. Only procedure, argument and flag names and signatures, which scripts and saved files depend on,
+may match. A reviewer rejects any implementation that reproduces source text, comments or strings, or whose structure
+cannot be explained from the documented public interface. The rule is section 3 of
+`docs/MEL_PARITY_ORCHESTRATION.md`.
 
 **Version drift.** The installation is the 2026 release, cut 29/10/2025. Parts of the project target the 2027 platform:
 Qt 6.8.3, Python 3.13 and PySide6 in `tools/bundle/versions.sh`. A 2027 installation will add, remove and rename

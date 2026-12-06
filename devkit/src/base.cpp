@@ -2,6 +2,10 @@
 #include "internal.h"
 #include <algorithm>
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -314,14 +318,14 @@ Json command(const char* name, const Json& args, const Json& flags, MStatus* sta
     return answer(host->command(name, a.dump().c_str(), flags.isObject() ? flags.dump().c_str() : "{}"), status);
 }
 
-Json mel(const std::string& src, MStatus* status) {
+Json mel(const std::string& src, MStatus* status, bool undoEnabled) {
     if (!host) { if (status) *status = fail(MStatus::kFailure, "not loaded"); return Json(); }
-    return answer(host->mel(src.c_str()), status);
+    return answer(undoEnabled ? host->mel(src.c_str()) : host->script_without_undo(src.c_str(), 0), status);
 }
 
-Json python(const std::string& src, MStatus* status) {
+Json python(const std::string& src, MStatus* status, bool undoEnabled) {
     if (!host) { if (status) *status = fail(MStatus::kFailure, "not loaded"); return Json(); }
-    return answer(host->python(src.c_str()), status);
+    return answer(undoEnabled ? host->python(src.c_str()) : host->script_without_undo(src.c_str(), 1), status);
 }
 
 void log(const std::string& text, int kind) {
@@ -501,7 +505,8 @@ const char* fnName(MFn::Type t) {
         AZ_FN_NAME(kDagNode) AZ_FN_NAME(kTransform) AZ_FN_NAME(kJoint) AZ_FN_NAME(kIkHandle)
         AZ_FN_NAME(kIkEffector) AZ_FN_NAME(kShape) AZ_FN_NAME(kGeometric) AZ_FN_NAME(kSurface) AZ_FN_NAME(kMesh)
         AZ_FN_NAME(kCurve) AZ_FN_NAME(kNurbsCurve) AZ_FN_NAME(kNurbsSurface) AZ_FN_NAME(kLocator) AZ_FN_NAME(kCamera)
-        AZ_FN_NAME(kLight) AZ_FN_NAME(kLattice) AZ_FN_NAME(kGeometryFilt) AZ_FN_NAME(kWeightGeometryFilt)
+        AZ_FN_NAME(kLight) AZ_FN_NAME(kNonAmbientLight) AZ_FN_NAME(kAreaLight) AZ_FN_NAME(kNonExtendedLight)
+        AZ_FN_NAME(kLattice) AZ_FN_NAME(kGeometryFilt) AZ_FN_NAME(kWeightGeometryFilt)
         AZ_FN_NAME(kSkinClusterFilter) AZ_FN_NAME(kBlendShape) AZ_FN_NAME(kCluster) AZ_FN_NAME(kFFD)
         AZ_FN_NAME(kNonLinear) AZ_FN_NAME(kWire) AZ_FN_NAME(kTweak) AZ_FN_NAME(kPolyTweak) AZ_FN_NAME(kAnimCurve)
         AZ_FN_NAME(kAnimCurveTimeToAngular) AZ_FN_NAME(kAnimCurveTimeToDistance) AZ_FN_NAME(kAnimCurveTimeToTime)
@@ -510,6 +515,7 @@ const char* fnName(MFn::Type t) {
         AZ_FN_NAME(kAnimCurveUnitlessToUnitless) AZ_FN_NAME(kConstraint) AZ_FN_NAME(kAimConstraint)
         AZ_FN_NAME(kOrientConstraint) AZ_FN_NAME(kParentConstraint) AZ_FN_NAME(kPointConstraint)
         AZ_FN_NAME(kScaleConstraint) AZ_FN_NAME(kSet) AZ_FN_NAME(kShadingEngine) AZ_FN_NAME(kLambert)
+        AZ_FN_NAME(kReflect) AZ_FN_NAME(kPhong)
         AZ_FN_NAME(kMultiplyDivide) AZ_FN_NAME(kPolyCreator) AZ_FN_NAME(kPolyPrimitive) AZ_FN_NAME(kPolyCube)
         AZ_FN_NAME(kPolySphere) AZ_FN_NAME(kPolyCylinder) AZ_FN_NAME(kPolyCone) AZ_FN_NAME(kPolyMesh)
         AZ_FN_NAME(kPolyTorus) AZ_FN_NAME(kPluginDependNode) AZ_FN_NAME(kPluginDeformerNode)
@@ -519,7 +525,9 @@ const char* fnName(MFn::Type t) {
         AZ_FN_NAME(kMessageAttribute) AZ_FN_NAME(kGenericAttribute) AZ_FN_NAME(kAttribute3Double)
         AZ_FN_NAME(kAttribute3Float) AZ_FN_NAME(kDoubleLinearAttribute) AZ_FN_NAME(kDoubleAngleAttribute)
         AZ_FN_NAME(kTimeAttribute) AZ_FN_NAME(kData) AZ_FN_NAME(kNumericData) AZ_FN_NAME(kMeshData)
-        AZ_FN_NAME(kMatrixData) AZ_FN_NAME(kStringData) AZ_FN_NAME(kGeometryData) AZ_FN_NAME(kComponent)
+        AZ_FN_NAME(kMatrixData) AZ_FN_NAME(kStringData) AZ_FN_NAME(kGeometryData) AZ_FN_NAME(kNurbsSurfaceData)
+        AZ_FN_NAME(kSubdivData) AZ_FN_NAME(kSphereData) AZ_FN_NAME(kWeightFunctionData)
+        AZ_FN_NAME(kComponent)
         AZ_FN_NAME(kSingleIndexedComponent) AZ_FN_NAME(kDoubleIndexedComponent) AZ_FN_NAME(kMeshComponent)
         AZ_FN_NAME(kMeshVertComponent) AZ_FN_NAME(kMeshEdgeComponent) AZ_FN_NAME(kMeshPolygonComponent)
         AZ_FN_NAME(kMeshMapComponent) AZ_FN_NAME(kMeshVtxFaceComponent) AZ_FN_NAME(kCurveCVComponent)
@@ -577,6 +585,19 @@ MString MStatus::errorString() const {
     return MString(codeText(code_));
 }
 
+void MStatus::pAPIerror(const char* file, int line) const {
+    (void)file;
+    (void)line;
+    perror();
+}
+void MStatus::set(bool status, unsigned char statusCode, unsigned char) {
+    code_ = status ? MS::kSuccess : (MS::MStatusCode)statusCode;
+    text_.reset();
+}
+void MStatus::setSuccess() {
+    code_ = MS::kSuccess;
+    text_.reset();
+}
 void MStatus::setErrorString(const MString& t) { text_ = std::make_shared<std::string>(t.asChar()); }
 
 void MStatus::perror(const char* t) const {
@@ -671,6 +692,20 @@ static std::wstring wide(const std::string& s) {
 }
 
 const wchar_t* MString::asWChar() const { w_ = wide(s_); return w_.c_str(); }
+static std::string narrow(const wchar_t* text) {
+    std::string out;
+    if (!text) return out;
+    for (const wchar_t* p = text; *p; ++p) out.push_back((*p < 128) ? (char)*p : '?');
+    return out;
+}
+MStatus MString::setUTF8(const char* text) { if (!text) return MS::kInvalidParameter; s_ = text; return MS::kSuccess; }
+MStatus MString::setWChar(const wchar_t* text) { if (!text) return MS::kInvalidParameter; s_ = narrow(text); return MS::kSuccess; }
+MStatus MString::setWChar(const wchar_t* text, int length) {
+    if (!text || length < 0) return MS::kInvalidParameter;
+    std::wstring w(text, text + length);
+    s_ = narrow(w.c_str());
+    return MS::kSuccess;
+}
 unsigned int MString::length() const { return (unsigned int)s_.size(); }
 unsigned int MString::numChars() const { return (unsigned int)wide(s_).size(); }
 void MString::clear() { s_.clear(); }
@@ -811,6 +846,75 @@ MStatus MString::format(const MString& fmt, const MString& a1, const MString& a2
 MString operator+(const char* a, const MString& b) { return MString(a) + b; }
 std::ostream& operator<<(std::ostream& os, const MString& s) { return os << s.asChar(); }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// MStringResourceId
+
+MStringResourceId::MStringResourceId() {}
+MStringResourceId::MStringResourceId(const char* pluginId, const char* keyString, const MString& defaultValue)
+    : pluginId_(pluginId ? pluginId : ""), keyString_(keyString ? keyString : ""), defaultValue_(defaultValue.asChar()) {}
+MStringResourceId::MStringResourceId(const MStringResourceId& other)
+    : pluginId_(other.pluginId_), keyString_(other.keyString_), defaultValue_(other.defaultValue_) {}
+MStringResourceId::~MStringResourceId() {}
+MStringResourceId& MStringResourceId::operator=(const MStringResourceId& other) {
+    if (this != &other) {
+        pluginId_ = other.pluginId_;
+        keyString_ = other.keyString_;
+        defaultValue_ = other.defaultValue_;
+    }
+    return *this;
+}
+bool MStringResourceId::operator==(const MStringResourceId& other) const {
+    return pluginId_ == other.pluginId_ && keyString_ == other.keyString_ && defaultValue_ == other.defaultValue_;
+}
+bool MStringResourceId::operator!=(const MStringResourceId& other) const { return !(*this == other); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// MStringResource
+
+namespace {
+
+typedef std::map<std::string, std::string> StringResourceTable;
+
+StringResourceTable& stringResources() {
+    static StringResourceTable table;
+    return table;
+}
+
+std::mutex& stringResourceMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+} // namespace
+
+MStringResource::MStringResource() {}
+MStringResource::~MStringResource() {}
+
+MStatus MStringResource::registerString(const MStringResourceId& id) {
+    const std::string key = id.pluginId_ + '\n' + id.keyString_;
+    std::lock_guard<std::mutex> lock(stringResourceMutex());
+    stringResources()[key] = id.defaultValue_;
+    return MS::kSuccess;
+}
+
+const MString MStringResource::getString(const MStringResourceId& id, MStatus& status) {
+    const std::string key = id.pluginId_ + '\n' + id.keyString_;
+    std::string text;
+    {
+        std::lock_guard<std::mutex> lock(stringResourceMutex());
+        StringResourceTable& table = stringResources();
+        StringResourceTable::const_iterator found = table.find(key);
+        if (found != table.end()) text = found->second;
+    }
+    if (text.empty()) {
+        status = MS::kFailure;
+        status.setErrorString(MString("String resource not found"));
+        return MString();
+    }
+    status = MS::kSuccess;
+    return MString(text.c_str());
+}
+
 MString MStringArray::operator[](unsigned int index) const {
     return index < length() ? v_[index] : MString();
 }
@@ -886,6 +990,7 @@ std::ostream& operator<<(std::ostream& os, const MDoubleArray& a) {
 
 MTypeId::MTypeId() : id_(0) {}
 MTypeId::MTypeId(unsigned int id) : id_(id) {}
+MTypeId::~MTypeId() {}
 MTypeId::MTypeId(unsigned int prefix, unsigned int id) : id_((prefix << 8) | (id & 0xFF)) {}
 MTypeId::MTypeId(const MTypeId& o) : id_(o.id_) {}
 MTypeId& MTypeId::operator=(const MTypeId& o) { id_ = o.id_; return *this; }
@@ -920,8 +1025,13 @@ bool MObject::hasFn(MFn::Type t) const {
     MFn::Type mine = d_->type;
     if (t == mine) return true;
     switch (t) {
-    case MFn::kData: return mine == MFn::kMeshData || mine == MFn::kNumericData || mine == MFn::kMatrixData || mine == MFn::kStringData;
-    case MFn::kGeometryData: return mine == MFn::kMeshData;
+    case MFn::kData:
+        return mine == MFn::kMeshData || mine == MFn::kNumericData || mine == MFn::kMatrixData ||
+               mine == MFn::kStringData || mine == MFn::kNurbsSurfaceData || mine == MFn::kNurbsCurveData ||
+               mine == MFn::kSubdivData || mine == MFn::kSphereData || mine == MFn::kWeightFunctionData;
+    case MFn::kGeometryData:
+        return mine == MFn::kMeshData || mine == MFn::kNurbsSurfaceData || mine == MFn::kNurbsCurveData ||
+               mine == MFn::kSubdivData;
     // The reference's numbers aren't in ranges by kind: each kind is named.
     case MFn::kComponent:
         return mine == MFn::kSingleIndexedComponent || mine == MFn::kDoubleIndexedComponent || mine == MFn::kMeshComponent || mine == MFn::kMeshVertComponent ||
@@ -967,9 +1077,16 @@ unsigned int MObjectHandle::hashCode() const {
     if (n >= 0) return (unsigned int)n;
     return (unsigned int)(std::uintptr_t)o_.azData().get();
 }
+MObjectHandle& MObjectHandle::operator=(const MObject& o) { o_ = o; return *this; }
+MObjectHandle& MObjectHandle::operator=(const MObjectHandle& o) { o_ = o.o_; return *this; }
+unsigned int MObjectHandle::objectHashCode(const MObject& o) {
+    if (o.isNull()) return 0;
+    return (unsigned int)(std::uintptr_t)o.azData().get();
+}
 bool MObjectHandle::operator==(const MObjectHandle& o) const { return o_ == o.o_; }
 bool MObjectHandle::operator==(const MObject& o) const { return o_ == o; }
 bool MObjectHandle::operator!=(const MObjectHandle& o) const { return !(o_ == o.o_); }
+bool MObjectHandle::operator!=(const MObject& o) const { return !(o_ == o); }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Units
@@ -1019,6 +1136,13 @@ MTime MTime::operator*(double d) const { MTime r(*this); r.seconds_ *= d; return
 MTime MTime::operator/(double d) const { MTime r(*this); r.seconds_ /= d; return r; }
 MTime& MTime::operator+=(const MTime& o) { seconds_ += o.seconds_; return *this; }
 MTime& MTime::operator-=(const MTime& o) { seconds_ -= o.seconds_; return *this; }
+MTime& MTime::operator*=(double d) { seconds_ *= d; return *this; }
+MTime& MTime::operator/=(double d) { seconds_ /= d; return *this; }
+MTime& MTime::operator++() { seconds_ += 1.0 / framesPerSecond(unit_); return *this; }
+MTime& MTime::operator++(int) { MTime& result = *this; ++(*this); return result; }
+MTime& MTime::operator--() { seconds_ -= 1.0 / framesPerSecond(unit_); return *this; }
+MTime& MTime::operator--(int) { MTime& result = *this; --(*this); return result; }
+MTime::MTick MTime::ticksPerSecond() { return 141120000; }
 bool MTime::operator==(const MTime& o) const { return std::fabs(seconds_ - o.seconds_) < 1e-9; }
 bool MTime::operator!=(const MTime& o) const { return !(*this == o); }
 bool MTime::operator<(const MTime& o) const { return seconds_ < o.seconds_ && !(*this == o); }
@@ -1045,8 +1169,15 @@ MAngle::Unit MAngle::unit() const { return unit_; }
 double MAngle::value() const { return radians_ / radiansPer(unit_); }
 MStatus MAngle::setUnit(Unit u) { if (u == kInvalid || u >= kLast) return MS::kInvalidParameter; unit_ = u; return MS::kSuccess; }
 MStatus MAngle::setValue(double v) { radians_ = v * radiansPer(unit_); return MS::kSuccess; }
-double MAngle::as(Unit u) const { return radians_ / radiansPer(u); }
-double MAngle::asUnits(Unit u) const { return as(u); }
+double MAngle::as(Unit u, MStatus* ReturnStatus) const {
+    if (u == kInvalid || u >= kLast) {
+        if (ReturnStatus) *ReturnStatus = MS::kInvalidParameter;
+        return 0.0;
+    }
+    if (ReturnStatus) *ReturnStatus = MS::kSuccess;
+    return radians_ / radiansPer(u);
+}
+double MAngle::asUnits(Unit u, MStatus* ReturnStatus) const { return as(u, ReturnStatus); }
 double MAngle::asRadians() const { return radians_; }
 double MAngle::asDegrees() const { return as(kDegrees); }
 double MAngle::asAngMinutes() const { return as(kAngMinutes); }
@@ -1054,6 +1185,10 @@ double MAngle::asAngSeconds() const { return as(kAngSeconds); }
 MAngle::Unit MAngle::uiUnit() { return kDegrees; }
 MStatus MAngle::setUIUnit(Unit u) { return u == kDegrees ? MStatus(MS::kSuccess) : MStatus(MS::kNotImplemented); }
 MAngle::Unit MAngle::internalUnit() { return kRadians; }
+double MAngle::internalToUI(double internalValue) { return internalValue / radiansPer(uiUnit()); }
+double MAngle::uiToInternal(double uiValue) { return uiValue * radiansPer(uiUnit()); }
+MStatus MAngle::setInternalUnit(Unit u) { return u == kRadians ? MStatus(MS::kSuccess) : MStatus(MS::kNotImplemented); }
+const char* MAngle::className() { return "MAngle"; }
 
 static double cmPer(MDistance::Unit u) {
     switch (u) {
@@ -1086,3 +1221,116 @@ double MDistance::asFeet() const { return as(kFeet); }
 MDistance::Unit MDistance::uiUnit() { return kCentimeters; }
 MStatus MDistance::setUIUnit(Unit u) { return u == kCentimeters ? MStatus(MS::kSuccess) : MStatus(MS::kNotImplemented); }
 MDistance::Unit MDistance::internalUnit() { return kCentimeters; }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Atomic integer operations
+
+int MAtomic::preIncrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedIncrement(reinterpret_cast<volatile long*>(variable)));
+#else
+    return __atomic_add_fetch(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::postIncrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), 1));
+#else
+    return __atomic_fetch_add(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::increment(volatile int* variable, int incrementValue) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), incrementValue));
+#else
+    return __atomic_fetch_add(variable, incrementValue, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::preDecrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedDecrement(reinterpret_cast<volatile long*>(variable)));
+#else
+    return __atomic_sub_fetch(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::postDecrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), -1));
+#else
+    return __atomic_fetch_sub(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::decrement(volatile int* variable, int decrementValue) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), -decrementValue));
+#else
+    return __atomic_fetch_sub(variable, decrementValue, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::set(volatile int* variable, int newValue) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchange(reinterpret_cast<volatile long*>(variable), newValue));
+#else
+    return __atomic_exchange_n(variable, newValue, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::compareAndSwap(volatile int* variable, int compareValue, int swapValue) {
+#if defined(_MSC_VER)
+    return _InterlockedCompareExchange(reinterpret_cast<volatile long*>(variable), swapValue, compareValue) ==
+           compareValue;
+#else
+    return __atomic_compare_exchange_n(variable, &compareValue, swapValue, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+#endif
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Spin lock
+
+MSpinLock::MSpinLock() {}
+MSpinLock::~MSpinLock() {}
+void MSpinLock::lock() {
+    while (flag_.test_and_set(std::memory_order_acquire)) {
+    }
+}
+void MSpinLock::unlock() { flag_.clear(std::memory_order_release); }
+bool MSpinLock::tryLock() { return !flag_.test_and_set(std::memory_order_acquire); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Thread locks
+
+MMutexLock::MMutexLock() {}
+MMutexLock::~MMutexLock() {}
+void MMutexLock::lock() { mutex_.lock(); }
+void MMutexLock::unlock() { mutex_.unlock(); }
+bool MMutexLock::tryLock() { return mutex_.try_lock(); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// IFF tags
+
+MIffTag::MIffTag() : value_(0) {}
+MIffTag::MIffTag(unsigned char a, unsigned char b, unsigned char c, unsigned char d)
+    : value_((static_cast<unsigned int>(a) << 24) | (static_cast<unsigned int>(b) << 16) |
+             (static_cast<unsigned int>(c) << 8) | static_cast<unsigned int>(d)) {}
+MIffTag::MIffTag(unsigned int tag) : value_(tag) {}
+MIffTag::~MIffTag() {}
+bool MIffTag::operator==(const MIffTag& tag) const { return value_ == tag.value_; }
+
+const MIffTag MIffTag::kFORM('F', 'O', 'R', 'M');
+const MIffTag MIffTag::kCAT('C', 'A', 'T', ' ');
+const MIffTag MIffTag::kLIST('L', 'I', 'S', 'T');
+const MIffTag MIffTag::kPROP('P', 'R', 'O', 'P');
+const MIffTag MIffTag::kFOR4('F', 'O', 'R', '4');
+const MIffTag MIffTag::kFOR8('F', 'O', 'R', '8');
+const MIffTag MIffTag::kCAT4('C', 'A', 'T', '4');
+const MIffTag MIffTag::kCAT8('C', 'A', 'T', '8');
+const MIffTag MIffTag::kLIS4('L', 'I', 'S', '4');
+const MIffTag MIffTag::kLIS8('L', 'I', 'S', '8');
+const MIffTag MIffTag::kPRO4('P', 'R', 'O', '4');
+const MIffTag MIffTag::kPRO8('P', 'R', 'O', '8');

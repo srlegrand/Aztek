@@ -19,6 +19,10 @@ namespace az {
 extern const AzHost* host;
 extern void* pluginToken;
 
+// The dependency-graph context a thread evaluates in. MDGContextGuard swaps it and puts it back.
+MDGContext currentDGContext();
+void setDGContext(const MDGContext& context);
+
 // ---------------------------------------------------------------------------------------------------------------------
 // JSON
 
@@ -73,8 +77,8 @@ private:
 
 Json query(const char* op, const Json& args, MStatus* status = 0);
 Json command(const char* name, const Json& args, const Json& flags = Json::object(), MStatus* status = 0);
-Json mel(const std::string& src, MStatus* status = 0);
-Json python(const std::string& src, MStatus* status = 0);
+Json mel(const std::string& src, MStatus* status = 0, bool undoEnabled = true);
+Json python(const std::string& src, MStatus* status = 0, bool undoEnabled = true);
 void log(const std::string& text, int kind);
 std::string take(char* s);  // a host string, freed
 MStatus fail(MStatus::MStatusCode code, const std::string& message);
@@ -101,6 +105,7 @@ struct AttrSpec {
     int components = 1;  // 2 or 3 for numeric compounds
     std::vector<double> def = std::vector<double>(1, 0.0);
     std::string defString;
+    void* blind = 0;
     bool readable = true, writable = true, storable = true, keyable = false, hidden = false, array = false;
     bool connectable = true, channelBox = false, color = false, builder = false, cached = true;
     bool point = false;  // made by createPoint: its numbers are named X, Y and Z
@@ -121,6 +126,7 @@ struct ObjectData {
     std::shared_ptr<AttrSpec> attr;
     std::shared_ptr<MeshData> mesh;
     std::shared_ptr<CurveData> curve;
+    std::shared_ptr<MFalloffFunction> falloff;
     std::vector<double> nums;  // numeric and matrix data
     int numericType = 0;
     std::string str;              // string data; a component's node path
@@ -167,12 +173,30 @@ struct MeshData {
     AzMeshArrays arrays;
     std::vector<double> points;  // edited points, written back as a new handle
     bool pointsEdited = false;
+    // A mesh the kit edits itself: points, faces and the derived edges, independent of the host.
+    bool owned = false;
+    std::vector<int64_t> counts, connects;
+    std::vector<int64_t> edges, cornerEdges;
+    std::vector<double> cornerNormals, pointNormals;
+    std::vector<unsigned char> normalLocks;
+    bool hasUVs = false;
+    std::vector<int64_t> cornerMaps;
+    std::vector<double> mapUVs;
+    std::map<std::string, std::vector<int64_t> > uvCornerMaps;
+    std::map<std::string, std::vector<double> > uvValues;
+    std::string currentUVSet;
+    std::vector<unsigned int> pinIds;
+    std::vector<double> pinData;
+    std::map<int, std::vector<std::vector<int64_t> > > holes;
     MeshData();
     ~MeshData();
     void setHandle(AzMesh* h);
     const AzMeshArrays& get();
     void loadPoints();
     AzMesh* commit();  // the handle with the edited points
+    void makeEditable();
+    void rebuildEdges();
+    void refreshArrays();
 };
 
 

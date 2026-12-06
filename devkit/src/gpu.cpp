@@ -2,6 +2,8 @@
 #include "internal.h"
 #include <aztek/kit/gpu.h>
 #include <map>
+#include <cstdarg>
+#include <cstdio>
 
 MEvaluationNode::MEvaluationNode() {}
 MObject MEvaluationNode::dependencyNode(MStatus* st) const {
@@ -13,6 +15,33 @@ bool MEvaluationNode::dirtyPlugExists(const MObject&, MStatus* st) const {
     if (st) *st = MS::kSuccess;
     return true;
 }
+
+MEvaluationNodeIterator::~MEvaluationNodeIterator() {}
+MEvaluationNodeIterator::MEvaluationNodeIterator(const MEvaluationNode& node, MStatus* st) : node_(&node), done_(true) {
+    if (st) *st = MS::kSuccess;
+}
+MEvaluationNodeIterator::MEvaluationNodeIterator(const MEvaluationNodeIterator& it) : node_(it.node_), done_(it.done_) {}
+MEvaluationNodeIterator& MEvaluationNodeIterator::operator=(MEvaluationNodeIterator& it) {
+    node_ = it.node_;
+    done_ = it.done_;
+    return *this;
+}
+MPlug MEvaluationNodeIterator::plug() { return MPlug(); }
+bool MEvaluationNodeIterator::isDone() const { return done_; }
+void MEvaluationNodeIterator::next() { done_ = true; }
+void MEvaluationNodeIterator::reset() { done_ = true; }
+const char* MEvaluationNodeIterator::className() { return "MEvaluationNodeIterator"; }
+
+MGraphNodeIterator::~MGraphNodeIterator() {}
+MGraphNodeIterator::MGraphNodeIterator(const MCustomEvaluatorClusterNode*, MStatus* st) : done_(true) { if (st) *st = MS::kSuccess; }
+MGraphNodeIterator::MGraphNodeIterator(const MTopologyClusterNode*, MStatus* st) : done_(true) { if (st) *st = MS::kSuccess; }
+MGraphNodeIterator::MGraphNodeIterator(const MGraphNodeIterator& it, MStatus* st) : done_(it.done_) { if (st) *st = MS::kSuccess; }
+MGraphNodeIterator& MGraphNodeIterator::operator=(const MGraphNodeIterator& it) { done_ = it.done_; return *this; }
+bool MGraphNodeIterator::isDone(MStatus* st) const { if (st) *st = MS::kSuccess; return done_; }
+MEvaluationNode MGraphNodeIterator::currentEvaluationNode(MStatus* st) const { if (st) *st = done_ ? MS::kFailure : MS::kSuccess; return MEvaluationNode(); }
+void MGraphNodeIterator::next(MStatus* st) const { if (st) *st = MS::kSuccess; }
+void MGraphNodeIterator::reset(MStatus* st) { done_ = true; if (st) *st = MS::kSuccess; }
+const char* MGraphNodeIterator::className() { return "MGraphNodeIterator"; }
 
 MAutoCLMem::MAutoCLMem() : mem_(0) {}
 void MAutoCLMem::attach(cl_mem m) { mem_ = m; }
@@ -30,11 +59,85 @@ cl_kernel MAutoCLKernel::get() const { return kernel_; }
 const cl_kernel* MAutoCLKernel::getReadOnlyRef() const { return &kernel_; }
 
 MAutoCLEvent::MAutoCLEvent() : event_(0) {}
+void MAutoCLEvent::attach(cl_event e) { event_ = e; }
 void MAutoCLEvent::reset() { event_ = 0; }
 bool MAutoCLEvent::isNull() const { return event_ == 0; }
 cl_event MAutoCLEvent::get() const { return event_; }
 const cl_event* MAutoCLEvent::getReadOnlyRef() const { return &event_; }
 cl_event* MAutoCLEvent::getReferenceForAssignment() { return &event_; }
+
+MOpenCLBuffer::MOpenCLBuffer() : context_(0), flags_(0), size_(0) {}
+MOpenCLBuffer::MOpenCLBuffer(cl_context context, cl_mem_flags flags) : context_(context), flags_(flags), size_(0) {}
+MOpenCLBuffer::MOpenCLBuffer(cl_context context, cl_mem_flags flags, size_t size, void* hostPtr, cl_int* err)
+    : context_(context), flags_(flags), size_(0) {
+    if (size == 0) {
+        if (err) *err = CL_SUCCESS;
+        return;
+    }
+    cl_int result = CL_INVALID_VALUE;
+    cl_mem_flags use = flags | (hostPtr ? CL_MEM_COPY_HOST_PTR : 0);
+    cl_mem made = clCreateBuffer(context, use, size, hostPtr, &result);
+    if (err) *err = result;
+    if (result == CL_SUCCESS && made) {
+        mem_.attach(made);
+        size_ = size;
+    }
+}
+MOpenCLBuffer::MOpenCLBuffer(MOpenCLBuffer&& other)
+    : context_(other.context_), flags_(other.flags_), size_(other.size_), mem_(other.mem_), event_(other.event_) {
+    other.context_ = 0;
+    other.flags_ = 0;
+    other.size_ = 0;
+    other.mem_.reset();
+    other.event_.reset();
+}
+MOpenCLBuffer::~MOpenCLBuffer() { reset(); }
+MOpenCLBuffer& MOpenCLBuffer::operator=(MOpenCLBuffer&& other) {
+    if (this != &other) {
+        reset();
+        context_ = other.context_;
+        flags_ = other.flags_;
+        size_ = other.size_;
+        mem_ = other.mem_;
+        event_ = other.event_;
+        other.context_ = 0;
+        other.flags_ = 0;
+        other.size_ = 0;
+        other.mem_.reset();
+        other.event_.reset();
+    }
+    return *this;
+}
+void MOpenCLBuffer::reset() {
+    if (!mem_.isNull()) clReleaseMemObject(mem_.get());
+    mem_.reset();
+    event_.reset();
+    size_ = 0;
+}
+cl_int MOpenCLBuffer::uploadDataToGPU(cl_command_queue queue, cl_bool blocking, size_t offset, size_t size, void* hostPtr,
+                                     cl_uint numEvents, const cl_event* events) {
+    cl_int result = ensureBufferSize(offset + size);
+    if (result != CL_SUCCESS) return result;
+    cl_event event = 0;
+    result = clEnqueueWriteBuffer(queue, mem_.get(), blocking, offset, size, hostPtr, numEvents, events, &event);
+    if (result == CL_SUCCESS) event_.attach(event);
+    return result;
+}
+cl_int MOpenCLBuffer::ensureBufferSize(size_t size) {
+    if (size <= size_) return CL_SUCCESS;
+    if (!context_ || size == 0) return CL_INVALID_VALUE;
+    cl_int result = CL_INVALID_VALUE;
+    cl_mem made = clCreateBuffer(context_, flags_, size, 0, &result);
+    if (result != CL_SUCCESS || !made) return result == CL_SUCCESS ? CL_INVALID_VALUE : result;
+    if (!mem_.isNull()) clReleaseMemObject(mem_.get());
+    mem_.attach(made);
+    size_ = size;
+    return CL_SUCCESS;
+}
+size_t MOpenCLBuffer::bufferSize() const { return size_; }
+MAutoCLMem MOpenCLBuffer::buffer() { return mem_; }
+const MAutoCLMem MOpenCLBuffer::buffer() const { return mem_; }
+MAutoCLEvent MOpenCLBuffer::bufferReadyEvent() { return event_; }
 
 MGPUDeformerBuffer::MGPUDeformerBuffer() {}
 bool MGPUDeformerBuffer::isValid() const { return false; }
@@ -95,3 +198,18 @@ bool MOpenCLInfo::releaseOpenCLKernel(MAutoCLKernel& k) {
 }
 void MOpenCLInfo::checkCLErrorStatus(cl_int) {}
 size_t MOpenCLInfo::openCLMaxWorkGroupSize() { return 0; }
+
+cl_command_queue MOpenCLInfo::createOpenCLCommandQueue() { return 0; }
+void MOpenCLInfo::appendMessage(MStringArray* messages, const char* format, ...) {
+    if (!messages || !format) return;
+    char buffer[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(buffer, sizeof buffer, format, args);
+    va_end(args);
+    messages->append(MString(buffer));
+}
+void MOpenCLInfo::appendMessage(MStringArray* messages, const MStringResourceId*, ...) {
+    if (messages) messages->append(MString());
+}
+bool MOpenCLInfo::supportsDoublePrecision() { return false; }

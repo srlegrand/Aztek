@@ -13,6 +13,23 @@ class MSelectionList;
 class MFnDagNode;
 class MDataHandle;
 class MPxNode;
+class MPxData;
+class MDataBlock;
+class MDGContext;
+
+// Changes the current dependency-graph evaluation context for the lifetime of the guard. Guards nest: each one
+// restores the context that was current when it was built.
+class MDGContextGuard {
+public:
+    MDGContextGuard(const MDGContext& tempContext);
+    ~MDGContextGuard();
+
+private:
+    MDGContextGuard();
+    MDGContextGuard(const MDGContextGuard&);
+    MDGContextGuard& operator=(const MDGContextGuard&);
+    void* saved_;
+};
 
 class MFnBase {
 public:
@@ -24,6 +41,8 @@ public:
     MObject object(MStatus* status = 0) const;
     virtual MStatus setObject(const MObject& o);
     static const char* className() { return "MFnBase"; }
+    static const char* typeString(MFn::Type t);
+    static bool isValid(MFn::Type t);
 
 protected:
     MObject obj_;
@@ -60,7 +79,7 @@ public:
     bool isChannelBox(MStatus* status = 0) const;
     MStatus setChannelBox(bool on);
     bool isLocked(MStatus* status = 0) const;
-    void setLocked(bool on, MStatus* status = 0);
+    MStatus setLocked(bool on);
     bool isConnected(MStatus* status = 0) const;
     bool isSource(MStatus* status = 0) const;
     bool isDestination(MStatus* status = 0) const;
@@ -72,7 +91,7 @@ public:
     MPlug child(const MObject& attr, MStatus* status = 0) const;
     unsigned int numChildren(MStatus* status = 0) const;
     unsigned int numConnectedChildren(MStatus* status = 0) const;
-    void setAttribute(MObject& attribute, MStatus* status = 0);
+    MStatus setAttribute(MObject& attribute);
     MDataHandle asMDataHandle(MStatus* status = 0) const;
     unsigned int numElements(MStatus* status = 0) const;
     unsigned int evaluateNumElements(MStatus* status = 0) const;
@@ -86,6 +105,23 @@ public:
     MPlug sourceWithConversion(MStatus* status = 0) const;
     bool destinations(MPlugArray& out, MStatus* status = 0) const;
     MStatus selectAncestorLogicalIndex(unsigned int index, const MObject& attr = MObject::kNullObj);
+    MStatus getSetAttrCmds(MStringArray& cmds, MValueSelector valueSelector = kAll, bool useLongNames = false);
+    bool isProcedural(MStatus* status = 0) const;
+    MPlug connectionByPhysicalIndex(unsigned int physicalIndex, MStatus* status = 0) const;
+    bool destinationsWithConversions(MPlugArray& destinations, MStatus* status = 0) const;
+    bool isChannelBoxFlagSet(MStatus* status = 0) const;
+    bool isCachingFlagSet(MStatus* status = 0) const;
+    MStatus setCaching(bool caching);
+    bool isFromReferencedFile(MStatus* status = 0) const;
+    bool isIgnoredWhenRendering(MStatus* status = 0) const;
+    bool isDefaultValue(bool forceEval = true, MStatus* status = 0) const;
+    MDataHandle constructHandle(MDataBlock& block) const;
+    void destructHandle(MDataHandle& handle) const;
+    MStatus setMPxData(const MPxData* data);
+    MStatus setMDataHandle(const MDataHandle& handle);
+    MStatus setNumElements(unsigned int count);
+    operator MObject() const { return attribute(); }
+    bool operator!() const { return isNull(); }
 
     bool asBool(MStatus* status = 0) const;
     char asChar(MStatus* status = 0) const;
@@ -233,11 +269,60 @@ private:
     std::vector<MObject> comps_;
 };
 
+// Scene file operations use the host's file commands and registered translators.
+class MFileIO {
+public:
+    enum ReferenceMode { kLoadDefault, kLoadAllReferences, kLoadNoReferences };
+    enum NamespaceMergeMethod {
+        kRemoveNamespaceIfEmpty, kMergeNamespaceWithRootNamespace,
+        kMergeNamespaceWithParentNamespace, kForceDeleteNamespaceContent
+    };
+
+    MFileIO() = default;
+    MFileIO(const MString& fileName);
+    virtual ~MFileIO() = default;
+
+    static MString currentFile();
+    static MStatus setCurrentFile(const MString& fileName);
+    static MString fileType();
+    static MStatus getFileTypes(MStringArray& types);
+    static MStatus newFile(bool force = false);
+    static MStatus open(const MString& fileName, const char* type = nullptr, bool force = false,
+                        ReferenceMode refMode = kLoadDefault, bool ignoreVersion = false);
+    static MStatus save(bool force = false);
+    static MStatus saveAs(const MString& fileName, const char* type = nullptr, bool force = false);
+    static MStatus importFile(const MString& fileName, const char* type = nullptr, bool preserveReferences = false,
+                              const char* nameSpace = nullptr, bool ignoreVersion = false);
+    static MStatus exportSelected(const MString& fileName, const char* type = nullptr, bool preserveReferences = false);
+    static MStatus exportAll(const MString& fileName, const char* type = nullptr, bool preserveReferences = false);
+    static MStatus getReferences(MStringArray& references, bool wantUnresolvedNames = false);
+    static MStatus getReferenceNodes(const MString& fileName, MStringArray& nodes);
+    static MStatus getReferenceNodes(const MString& fileName, MStringArray& nodes, bool dagPath);
+    static MStatus getReferenceNodes(const MString& fileName, MSelectionList& list);
+    static MStatus reference(const MString& fileName, bool deferReference = false, bool lockReference = false,
+                             const MString& nameSpace = "");
+    static MStatus removeReference(const MString& fileName, NamespaceMergeMethod method = kRemoveNamespaceIfEmpty);
+    static bool isReadingFile();
+    static bool isWritingFile();
+    static bool isOpeningFile();
+    static bool isNewingFile();
+    static bool isSavingReference();
+    static bool isImportingFile();
+    static bool isReferencingFile();
+    static bool mustRenameToSave(MStatus* status = nullptr);
+    static MStatus setMustRenameToSave(bool on);
+    static MString getLastTempFile(MStatus* status = nullptr);
+    static bool getErrorStatus(MStatus* status = nullptr);
+    static MStatus resetError();
+    static const char* className() { return "MFileIO"; }
+};
+
 class MGlobal {
 public:
     enum ListAdjustment { kReplaceList, kXORWithList, kAddToList, kRemoveFromList, kAddToHeadOfList };
     enum MMayaState { kBatch, kInteractive, kBaseUIMode, kLibraryApp };
     enum MSelectionMode { kSelectObjectMode, kSelectComponentMode, kSelectRootMode, kSelectLeafMode, kSelectTemplateMode };
+    // MEL and Python commands record undo only when undoEnabled is true and the queue is enabled.
     static MStatus executeCommand(const MString& command, bool displayEnabled = false, bool undoEnabled = false);
     static MStatus executeCommand(const MString& command, int& result, bool displayEnabled = false, bool undoEnabled = false);
     static MStatus executeCommand(const MString& command, double& result, bool displayEnabled = false, bool undoEnabled = false);
@@ -268,6 +353,9 @@ public:
     static MMayaState mayaState(MStatus* status = 0);
     static int apiVersion();
     static MString mayaVersion();
+    static MString getAbsolutePathToResources();
+    static bool isDefaultLanguage();
+    static MString getUILanguage();
     static MString mayaName();
     static MString defaultErrorLogPathName(MStatus* status = 0);
     static bool optionVarIntValue(const MString& name, bool* exists = 0);
@@ -337,6 +425,19 @@ public:
     MObject createNode(const MString& type, const MObject& parent = MObject::kNullObj, MStatus* status = 0);
     MObject createNode(const MTypeId& id, const MObject& parent = MObject::kNullObj, MStatus* status = 0);
     MStatus reparentNode(const MObject& node, const MObject& newParent = MObject::kNullObj);
+    static const char* className() { return "MDagModifier"; }
+};
+
+// A tool context: its short name and its displayed title. The kit keeps the node's stored text as both.
+class MFnToolContext : public MFnBase {
+public:
+    MFnToolContext();
+    MFnToolContext(const MObject& o, MStatus* status = 0);
+    virtual ~MFnToolContext();
+    virtual MFn::Type type() const;
+    MString name(MStatus* status = 0) const;
+    MString title(MStatus* status = 0) const;
+    static const char* className() { return "MFnToolContext"; }
 };
 
 class MFnDependencyNode : public MFnBase {
@@ -383,6 +484,29 @@ protected:
     int64_t azId(MStatus* status) const;
 };
 
+// A partition: a named list of sets that share no members. Render partitions hold only render sets. The kit keeps the
+// membership itself; when the host is there the partition command also sees it.
+class MFnPartition : public MFnDependencyNode {
+public:
+    enum Restriction {
+        kNone,
+        kVerticesOnly,
+        kEdgesOnly,
+        kFacetsOnly,
+        kEditPointsOnly,
+        kRenderableOnly
+    };
+
+    MFnPartition();
+    MFnPartition(const MObject& o, MStatus* status = 0);
+    virtual ~MFnPartition();
+    virtual MFn::Type type() const;
+    MObject create(bool isRenderPartition = false, MStatus* status = 0);
+    bool isRenderPartition(MStatus* status = 0) const;
+    MStatus addMember(const MObject& set);
+    MStatus removeMember(const MObject& set);
+};
+
 class MFnDagNode : public MFnDependencyNode {
 public:
     enum { kNextPos = 0xFFFFFFFF };
@@ -424,6 +548,146 @@ public:
 
 protected:
     MDagPath path_;
+};
+
+class MFnAssembly : public MFnDagNode {
+public:
+    MFnAssembly();
+    MFnAssembly(MObject& object, MStatus* ReturnStatus = 0);
+    MFnAssembly(const MObject& object, MStatus* ReturnStatus = 0);
+    MFnAssembly(const MDagPath& object, MStatus* ret = 0);
+    virtual ~MFnAssembly();
+    virtual MFn::Type type() const;
+    static const char* className() { return "MFnAssembly"; }
+
+    // The kit's way to make an assembly: a transform node that the assembly function set manages.
+    MObject create(const MString& name = MString(), MStatus* status = 0);
+    MObject create(const MString& name, const MObject& parent, MStatus* status = 0);
+
+    MString createRepresentation(const MString& input, const MString& type, MDagModifier* undoRedo = 0, MStatus* status = 0);
+    MString createRepresentation(const MString& input, const MString& type, const MString& representation,
+                                 MDagModifier* undoRedo = 0, MStatus* status = 0);
+    MStatus postLoad();
+    MStatus activate(const MString& representation);
+    MString getActive(MStatus* status = 0) const;
+    MStatus activateNonRecursive(const MString& representation);
+    bool canActivate(MStatus* status = 0) const;
+    bool isActive(const MString& representation, MStatus* status = 0) const;
+    MString getInitialRep(MStatus* status = 0) const;
+    MString getInitialRep(bool& hasInitialRep, MStatus* status = 0) const;
+    MStringArray getRepresentations(MStatus* status = 0) const;
+    MString getRepType(const MString& representation, MStatus* status = 0) const;
+    MString getRepLabel(const MString& representation, MStatus* status = 0) const;
+    MStringArray repTypes(MStatus* status = 0) const;
+    MStatus deleteRepresentation(const MString& representation);
+    MStatus deleteAllRepresentations();
+    MString getRepNamespace(MStatus* status = 0) const;
+    MString setRepName(const MString& representation, const MString& newName, MStatus* status = 0);
+    MStatus setRepLabel(const MString& representation, const MString& label);
+    MStatus importFile(const MString& fileName, const char* type = 0, bool preserveReferences = false,
+                       const char* nameSpace = 0, bool ignoreVersion = false);
+    MString getAbsoluteRepNamespace(MStatus* status = 0) const;
+    bool isTopLevel(MStatus* status = 0) const;
+    bool supportsEdits(MStatus* status = 0) const;
+    bool supportsMemberChanges(MStatus* status = 0) const;
+    bool canRepApplyEdits(const MString& representation, MStatus* status = 0) const;
+    bool handlesAddEdits(MStatus* status = 0) const;
+    MObject getParentAssembly(MStatus* status = 0) const;
+    MObjectArray getSubAssemblies(MStatus* status = 0) const;
+
+    // The issue's convenience spellings: the active representation and the assembly's own node.
+    MString getRepresentation(MStatus* status = 0) const;
+    MStatus setRepresentation(const MString& representation);
+    bool isProxy(MStatus* status = 0) const;
+    MObject getAssembly(MStatus* status = 0) const;
+
+    static MObjectArray getTopLevelAssemblies();
+};
+
+// The common light values: colour, intensity, shadows and the three shading contributions.
+class MFnLight : public MFnDagNode {
+public:
+    MFnLight();
+    MFnLight(const MObject& o, MStatus* status = 0);
+    MFnLight(const MDagPath& path, MStatus* status = 0);
+    virtual ~MFnLight();
+    virtual MFn::Type type() const;
+    MColor color(MStatus* status = 0) const;
+    MStatus setColor(const MColor& col);
+    float intensity(MStatus* status = 0) const;
+    MStatus setIntensity(const float& intensity);
+    bool useRayTraceShadows(MStatus* status = 0) const;
+    MStatus setUseRayTraceShadows(const bool& use);
+    MColor shadowColor(MStatus* status = 0) const;
+    MStatus setShadowColor(const MColor& color);
+    double centerOfIllumination(MStatus* status = 0) const;
+    MStatus setCenterOfIllumination(const double& distance);
+    short numShadowSamples(MStatus* status = 0) const;
+    MStatus setNumShadowSamples(const short& samples);
+    short rayDepthLimit(MStatus* status = 0) const;
+    MStatus setRayDepthLimit(const short& limit);
+    MColor opticalFXvisibility(MStatus* status = 0) const;
+    MStatus setOpticalFXvisibility(const MColor& visibility);
+    MColor lightIntensity(MStatus* status = 0) const;
+    MFloatVector lightDirection(int instance, MSpace::Space space = MSpace::kWorld, MStatus* status = 0) const;
+    MFloatVector lightDirection(MStatus* status = 0) const;
+    bool lightAmbient(MStatus* status = 0) const;
+    bool lightDiffuse(MStatus* status = 0) const;
+    bool lightSpecular(MStatus* status = 0) const;
+    static const char* className() { return "MFnLight"; }
+};
+
+class MFnNonAmbientLight : public MFnLight {
+public:
+    MFnNonAmbientLight();
+    MFnNonAmbientLight(const MObject& o, MStatus* status = 0);
+    MFnNonAmbientLight(const MDagPath& path, MStatus* status = 0);
+    virtual ~MFnNonAmbientLight();
+    virtual MFn::Type type() const;
+    short decayRate(MStatus* status = 0) const;
+    MStatus setDecayRate(const short& rate);
+    static const char* className() { return "MFnNonAmbientLight"; }
+};
+
+class MFnNonExtendedLight : public MFnNonAmbientLight {
+public:
+    MFnNonExtendedLight();
+    MFnNonExtendedLight(const MObject& o, MStatus* status = 0);
+    MFnNonExtendedLight(const MDagPath& path, MStatus* status = 0);
+    virtual ~MFnNonExtendedLight();
+    virtual MFn::Type type() const;
+    float shadowRadius(MStatus* status = 0) const;
+    MStatus setShadowRadius(const float& radius);
+    bool castSoftShadows(MStatus* status = 0) const;
+    MStatus setCastSoftShadows(const bool& cast);
+    bool useDepthMapShadows(MStatus* status = 0) const;
+    MStatus setUseDepthMapShadows(const bool& use);
+    short depthMapFilterSize(MStatus* status = 0) const;
+    MStatus setDepthMapFilterSize(const short& size);
+    short depthMapResolution(MStatus* status = 0) const;
+    MStatus setDepthMapResolution(const short& resolution);
+    float depthMapBias(MStatus* status = 0) const;
+    MStatus setDepthMapBias(const float& bias);
+    bool useDepthMapAutoFocus(MStatus* status = 0) const;
+    MStatus setUseDepthMapAutoFocus(const bool& use);
+    float depthMapWidthFocus(MStatus* status = 0) const;
+    MStatus setDepthMapWidthFocus(const float& width);
+    float depthMapFocus(MStatus* status = 0) const;
+    MStatus setDepthMapFocus(const float& focus);
+    static const char* className() { return "MFnNonExtendedLight"; }
+};
+
+class MFnPointLight : public MFnNonExtendedLight {
+public:
+    MFnPointLight();
+    MFnPointLight(const MObject& o, MStatus* status = 0);
+    MFnPointLight(const MDagPath& path, MStatus* status = 0);
+    virtual ~MFnPointLight();
+    virtual MFn::Type type() const;
+    MObject create(bool UIvisible = true, MStatus* status = 0);
+    MObject create(const MObject& parent, bool UIvisible = true, bool wantTransform = false, MStatus* status = 0);
+    MObject create(const MObject& parent, bool UIvisible = true, MStatus* status = 0);
+    static const char* className() { return "MFnPointLight"; }
 };
 
 class MFnTransform : public MFnDagNode {

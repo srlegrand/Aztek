@@ -456,12 +456,70 @@ Json watchOf(const char* kind, int64_t msg = -1, int64_t node = -1) {
 int64_t nodeArg(const MObject& o) { return nodeOf(o); }
 int64_t pathArg(const MDagPath& p) { return p.azNode() > 0 ? p.azNode() : -1; }
 
+// A callback whose message the host does not send yet: the id is ours, so the plug-in can still remove it.
+MCallbackId local(void* fn, MStatus* status) {
+    if (!fn) {
+        if (status) *status = MS::kInvalidParameter;
+        return 0;
+    }
+    if (status) *status = MS::kSuccess;
+    return MMessage::azNewId();
+}
+
+// User event callbacks are the kit's: kept here so posting can call them and removal can forget them.
+struct UserCallback {
+    MMessage::MBasicFunction fn;
+    void* client;
+};
+std::mutex userLock;
+std::map<std::string, std::map<MCallbackId, UserCallback> >& userEvents() {
+    static std::map<std::string, std::map<MCallbackId, UserCallback> > events;
+    return events;
+}
+bool forgetUserCallback(MCallbackId id) {
+    std::lock_guard<std::mutex> g(userLock);
+    bool found = false;
+    for (std::map<std::string, std::map<MCallbackId, UserCallback> >::iterator e = userEvents().begin(); e != userEvents().end(); ++e)
+        if (e->second.erase(id)) found = true;
+    return found;
+}
+
 }  // namespace
 
 static std::atomic<long long> nextOwnId(1LL << 40);
 MCallbackId MMessage::azNewId() { return (MCallbackId)nextOwnId++; }
 
+MCallbackId MLockMessage::setNodeLockQueryCallback(MObject&, MLockEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+MCallbackId MLockMessage::setNodeLockDAGQueryCallback(MDagPath&, MLockDagEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+MCallbackId MLockMessage::setPlugLockQueryCallback(MPlug&, MLockPlugEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+MCallbackId MLockMessage::setPlugLockQueryCallback(MObject&, MLockPlugEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+const char* MLockMessage::className() { return "MLockMessage"; }
+MCallbackId MObjectSetMessage::addSetMembersModifiedCallback(MObject&, MMessage::MNodeFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+const char* MObjectSetMessage::className() { return "MObjectSetMessage"; }
+
+MCallbackId MPaintMessage::addVertexColorCallback(MPathObjectPlugColorsFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+const char* MPaintMessage::className() { return "MPaintMessage"; }
+
 MStatus MMessage::removeCallback(MCallbackId id) {
+    if (forgetUserCallback(id)) return MS::kSuccess;
     Reg* r = 0;
     {
         std::lock_guard<std::mutex> g(regLock);
@@ -662,4 +720,197 @@ void MEventMessage::getEventNames(MStringArray& names) {
     flags.set("listEvents", Json(true));
     Json r = command("scriptJob", Json::array(), flags);
     for (const Json& v : r.items()) names.append(MString(v.str().c_str()));
+}
+
+// MUserEventMessage
+
+MStatus MUserEventMessage::registerUserEvent(const MString& event) {
+    if (event.length() == 0) return MS::kInvalidParameter;
+    std::lock_guard<std::mutex> g(userLock);
+    if (userEvents().count(event.asChar())) return MS::kFailure;
+    userEvents()[event.asChar()];
+    return MS::kSuccess;
+}
+bool MUserEventMessage::isUserEvent(const MString& event) {
+    std::lock_guard<std::mutex> g(userLock);
+    return userEvents().count(event.asChar()) != 0;
+}
+MStatus MUserEventMessage::deregisterUserEvent(const MString& event) {
+    std::lock_guard<std::mutex> g(userLock);
+    return userEvents().erase(event.asChar()) ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MCallbackId MUserEventMessage::addUserEventCallback(const MString& event, MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    if (!func || event.length() == 0) {
+        if (status) *status = MS::kInvalidParameter;
+        return 0;
+    }
+    std::lock_guard<std::mutex> g(userLock);
+    std::map<std::string, std::map<MCallbackId, UserCallback> >::iterator it = userEvents().find(event.asChar());
+    if (it == userEvents().end()) {
+        if (status) *status = MS::kInvalidParameter;
+        return 0;
+    }
+    MCallbackId id = MMessage::azNewId();
+    UserCallback callback = { func, clientData };
+    it->second[id] = callback;
+    if (status) *status = MS::kSuccess;
+    return id;
+}
+MStatus MUserEventMessage::postUserEvent(const MString& event, void* clientData) {
+    std::vector<UserCallback> callbacks;
+    {
+        std::lock_guard<std::mutex> g(userLock);
+        std::map<std::string, std::map<MCallbackId, UserCallback> >::iterator it = userEvents().find(event.asChar());
+        if (it == userEvents().end()) return MS::kFailure;
+        for (std::map<MCallbackId, UserCallback>::const_iterator c = it->second.begin(); c != it->second.end(); ++c)
+            callbacks.push_back(c->second);
+    }
+    for (size_t i = 0; i < callbacks.size(); ++i) callbacks[i].fn(clientData ? clientData : callbacks[i].client);
+    return MS::kSuccess;
+}
+
+// MCameraSetMessage
+
+MCallbackId MCameraSetMessage::addCameraLayerCallback(MMessage::MCameraLayerFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCameraSetMessage::addCameraChangedCallback(MMessage::MCameraLayerCameraFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MCameraMessage
+
+MCallbackId MCameraMessage::addBeginManipulationCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCameraMessage::addEndManipulationCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MContainerMessage
+
+MCallbackId MContainerMessage::addPublishAttrCallback(MMessage::MNodeStringBoolFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MContainerMessage::addBoundAttrCallback(MMessage::MNodeStringBoolFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MConditionMessage
+
+MCallbackId MConditionMessage::addConditionCallback(const MString&, MMessage::MStateFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+MStatus MConditionMessage::getConditionNames(MStringArray& names) {
+    if (!host) return MS::kSuccess;
+    Json flags = Json::object();
+    flags.set("listConditions", Json(true));
+    MStatus status;
+    Json r = command("scriptJob", Json::array(), flags, &status);
+    if (!status) return status;
+    for (const Json& v : r.items()) names.append(MString(v.str().c_str()));
+    return MS::kSuccess;
+}
+
+bool MConditionMessage::getConditionState(const MString& name, MStatus* status) {
+    if (!host) {
+        if (status) *status = MS::kSuccess;
+        return false;
+    }
+    Json args = Json::array();
+    args.push(name);
+    MStatus st;
+    Json r = command("isTrue", args, Json::object(), &st);
+    if (status) *status = st;
+    return st && r.truth();
+}
+
+// MModelMessage
+
+MCallbackId MModelMessage::addCallback(Message, MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addBeforeDuplicateCallback(MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addPostDuplicateNodeListCallback(MMessage::MBasicListOfPairsFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addAfterDuplicateCallback(MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addNodeAddedToModelCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addNodeRemovedFromModelCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MPolyMessage
+
+MCallbackId MPolyMessage::addPolyComponentIdChangedCallback(MObject&, bool[], unsigned int, MMessage::MComponentFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MPolyMessage::addPolyTopologyChangedCallback(MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MPolyMessage::addUVSetChangedCallback(MObject&, MPolyMessage::MNodeStringTypeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MPolyMessage::addColorSetChangedCallback(MObject&, MPolyMessage::MNodeStringTypeColorSetFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+unsigned int MPolyMessage::deletedId() { return 0xffffffffu; }
+
+// MTimerMessage
+
+namespace {
+MTimerMessage::sleepCallbackPtr sleepFn = 0;
+}
+
+MCallbackId MTimerMessage::addTimerCallback(float, MMessage::MElapsedTimeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MStatus MTimerMessage::setSleepCallback(sleepCallbackPtr sleepFunc) {
+    sleepFn = sleepFunc;
+    return MS::kSuccess;
+}
+MTimerMessage::sleepCallbackPtr MTimerMessage::sleepCallback() { return sleepFn; }
+
+// MCommandMessage
+
+MCallbackId MCommandMessage::addCommandCallback(MMessage::MStringFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCommandMessage::addCommandOutputCallback(MMessageFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCommandMessage::addCommandOutputFilterCallback(MMessageFilterFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCommandMessage::addProcCallback(MMessage::MStringIntBoolIntFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
 }

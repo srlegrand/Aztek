@@ -33,6 +33,8 @@ MStatus MThreadPool::executeAndJoin(MThreadRootTask* root) {
 MStatus MThreadPool::executeAndRelease(MThreadRootTask* root) { return executeAndJoin(root); }
 int MThreadUtils::getNumThreads() { return 1; }
 void MThreadUtils::setNumThreads(int) {}
+void MThreadUtils::syncNumOpenMPThreads() {}
+int MThreadUtils::getCacheLineSize() { return 64; }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Components
@@ -61,6 +63,10 @@ MStatus MFnComponent::setComplete(bool on) {
     obj_.azData()->complete = on;
     return MS::kSuccess;
 }
+bool MFnComponent::hasWeights() const { return false; }
+MWeight MFnComponent::weight(int, MStatus* st) const { if (st) *st = MS::kSuccess; return MWeight(); }
+MStatus MFnComponent::setWeight(int, const MWeight&) { return MS::kSuccess; }
+MStatus MFnComponent::setWeights(const MWeight&) { return MS::kSuccess; }
 bool MFnComponent::isEqual(const MObject& other, MStatus* st) const {
     if (st) *st = MS::kSuccess;
     const std::shared_ptr<ObjectData>& a = obj_.azData();
@@ -71,6 +77,22 @@ bool MFnComponent::isEqual(const MObject& other, MStatus* st) const {
 }
 
 MFnSingleIndexedComponent::MFnSingleIndexedComponent() {}
+MFnSingleIndexedComponent::MFnSingleIndexedComponent(MObject& o, MStatus* st) : MFnSingleIndexedComponent(static_cast<const MObject&>(o), st) {}
+MFnSingleIndexedComponent::~MFnSingleIndexedComponent() {}
+int MFnSingleIndexedComponent::elementMax(MStatus* st) const {
+    int complete = 0;
+    if (getCompleteData(complete) == MS::kSuccess && complete > 0) {
+        if (st) *st = MS::kSuccess;
+        return complete;
+    }
+    MIntArray elements;
+    getElements(elements);
+    int maximum = 0;
+    for (unsigned int i = 0; i < elements.length(); ++i)
+        if (elements[i] + 1 > maximum) maximum = elements[i] + 1;
+    if (st) *st = MS::kSuccess;
+    return maximum;
+}
 MFnSingleIndexedComponent::MFnSingleIndexedComponent(const MObject& o, MStatus* st) {
     obj_ = o;
     if (st) *st = o.azData() ? MS::kSuccess : MS::kInvalidParameter;
@@ -465,6 +487,123 @@ bool MItMeshVertex::onBoundary(MStatus* st) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Dependency graph
+
+MIteratorType::MIteratorType(MStatus* st) : filterType_(MFn::kInvalid), useFilterList_(false), objType_(kMObject) {
+    if (st) *st = MS::kSuccess;
+}
+MIteratorType::MIteratorType(const MIteratorType& other, MStatus* st)
+    : filterType_(other.filterType_), filterList_(other.filterList_), useFilterList_(other.useFilterList_), objType_(other.objType_) {
+    if (st) *st = MS::kSuccess;
+}
+MIteratorType::~MIteratorType() {}
+void MIteratorType::setFilterType(MFn::Type type, MStatus* st) {
+    filterType_ = type;
+    useFilterList_ = false;
+    if (st) *st = MS::kSuccess;
+}
+void MIteratorType::setFilterList(MIntArray& listOfFilters, MStatus* st) {
+    filterList_ = listOfFilters;
+    useFilterList_ = true;
+    if (st) *st = MS::kSuccess;
+}
+void MIteratorType::setObjectType(objFilterType type, MStatus* st) {
+    if (type != kMObject && type != kMDagPathObject && type != kMPlugObject) {
+        if (st) *st = MS::kInvalidParameter;
+        return;
+    }
+    objType_ = type;
+    if (st) *st = MS::kSuccess;
+}
+MFn::Type MIteratorType::getFilterType(MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return filterType_;
+}
+MStatus MIteratorType::getFilterList(MIntArray& listOfFilters) {
+    listOfFilters = filterList_;
+    return MS::kSuccess;
+}
+MIteratorType::objFilterType MIteratorType::getObjectType(MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return objType_;
+}
+bool MIteratorType::filterListEnabled() { return useFilterList_; }
+
+MItDependencyNodes::MItDependencyNodes(MFn::Type filter, MStatus* st) : at_(0), filter_(filter), useFilterList_(false) {
+    MStatus status = reset(filter);
+    if (st) *st = status;
+}
+MItDependencyNodes::MItDependencyNodes(MIteratorType& info, MStatus* st) : at_(0), filter_(MFn::kInvalid), useFilterList_(false) {
+    MStatus status = reset(info);
+    if (st) *st = status;
+}
+MItDependencyNodes::~MItDependencyNodes() {}
+MStatus MItDependencyNodes::reset(MFn::Type filter) {
+    nodes_.clear();
+    at_ = 0;
+    filter_ = filter;
+    useFilterList_ = false;
+    if (!host) return MS::kSuccess;
+    Json all = query("node.all", Json::object());
+    for (size_t i = 0; i < all.size(); ++i) {
+        int64_t id = all[i].integer();
+        if (id < 0) continue;
+        if (filter != MFn::kInvalid && !nodeHasFn(id, filter)) continue;
+        nodes_.push_back(id);
+    }
+    return MS::kSuccess;
+}
+MStatus MItDependencyNodes::reset(MIteratorType& info) {
+    nodes_.clear();
+    at_ = 0;
+    filter_ = info.getFilterType();
+    useFilterList_ = info.filterListEnabled();
+    filterList_.clear();
+    if (useFilterList_) info.getFilterList(filterList_);
+    if (!host) return MS::kSuccess;
+    Json all = query("node.all", Json::object());
+    for (size_t i = 0; i < all.size(); ++i) {
+        int64_t id = all[i].integer();
+        if (id < 0) continue;
+        if (useFilterList_) {
+            bool match = false;
+            for (unsigned int f = 0; f < filterList_.length() && !match; ++f)
+                match = nodeHasFn(id, (MFn::Type)filterList_[f]);
+            if (!match) continue;
+        } else if (filter_ != MFn::kInvalid && !nodeHasFn(id, filter_)) {
+            continue;
+        }
+        nodes_.push_back(id);
+    }
+    return MS::kSuccess;
+}
+MObject MItDependencyNodes::thisNode(MStatus* st) const {
+    if (at_ >= nodes_.size()) {
+        if (st) *st = MS::kFailure;
+        return MObject();
+    }
+    if (st) *st = MS::kSuccess;
+    return nodeObject(nodes_[at_]);
+}
+MStatus MItDependencyNodes::next() {
+    if (at_ < nodes_.size()) ++at_;
+    return MS::kSuccess;
+}
+bool MItDependencyNodes::isDone(MStatus* st) const {
+    if (st) *st = MS::kSuccess;
+    return at_ >= nodes_.size();
+}
+MObject MItDependencyNodes::item(MStatus* st) const { return thisNode(st); }
+const char* MItDependencyNodes::className() { return "MItDependencyNodes"; }
+bool MItDependencyNodes::objectHasFnOnFilterOrList(const MObject& object) {
+    int64_t id = nodeOf(object);
+    if (id < 0) return false;
+    if (useFilterList_) {
+        for (unsigned int i = 0; i < filterList_.length(); ++i)
+            if (nodeHasFn(id, (MFn::Type)filterList_[i])) return true;
+        return false;
+    }
+    return filter_ == MFn::kInvalid || nodeHasFn(id, filter_);
+}
 
 MItDependencyGraph::MItDependencyGraph(MObject& root, MFn::Type filter, Direction dir, Traversal trav, Level, MStatus* st)
     : root_(nodeOf(root)), filter_(filter), direction_(dir), traversal_(trav), at_(0) {

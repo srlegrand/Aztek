@@ -7,6 +7,9 @@
 #include "plugin.h"
 #include <clew/clew_cl.h>
 
+class MCustomEvaluatorClusterNode;
+class MTopologyClusterNode;
+
 class MEvaluationNode {
 public:
     MEvaluationNode();
@@ -14,7 +17,86 @@ public:
     bool dirtyPlugExists(const MObject& attribute, MStatus* status = 0) const;
 };
 
+// Walks the dirty plugs of an evaluation node. The kit's evaluation node holds no dirty plug list, so the traversal is
+// empty; the iterator still copies, resets and reports itself done as the reference does.
+class MEvaluationNodeIterator {
+public:
+    ~MEvaluationNodeIterator();
+    MEvaluationNodeIterator(const MEvaluationNode& node, MStatus* status = 0);
+    MEvaluationNodeIterator(const MEvaluationNodeIterator& it);
+    MEvaluationNodeIterator& operator=(MEvaluationNodeIterator& it);
+    MPlug plug();
+    bool isDone() const;
+    void next();
+    void reset();
+    static const char* className();
+
+private:
+    const MEvaluationNode* node_;
+    bool done_;
+};
+
+// Walks the evaluation nodes of an evaluator or topology cluster. The kit's clusters hold no graph node list, so the
+// traversal is empty and reports itself done.
+class MGraphNodeIterator {
+public:
+    ~MGraphNodeIterator();
+    MGraphNodeIterator(const MCustomEvaluatorClusterNode* cluster, MStatus* status);
+    MGraphNodeIterator(const MTopologyClusterNode* topoCluster, MStatus* status);
+    MGraphNodeIterator(const MGraphNodeIterator& iterator, MStatus* status = 0);
+    MGraphNodeIterator& operator=(const MGraphNodeIterator& it);
+    bool isDone(MStatus* status = 0) const;
+    MEvaluationNode currentEvaluationNode(MStatus* status = 0) const;
+    void next(MStatus* status = 0) const;
+    void reset(MStatus* status = 0);
+    static const char* className();
+
+private:
+    bool done_;
+};
+
 // Holds an OpenCL object; Aztek never makes one, so these are always empty.
+// The live graph the evaluation manager walks. Aztek evaluates through the DG, so a graph here is a lightweight
+// container for its context, root and mode flags rather than a stored dependency graph.
+class MEvaluationGraph {
+public:
+    virtual ~MEvaluationGraph();
+
+    MDGContext context(MStatus* ReturnStatus) const;
+    bool partialEvaluation() const;
+    MEvaluationNode rootNode() const;
+    bool manipulationActive() const;
+    static MEvaluationGraph ownerGraph(const MEvaluationNode& evalNode);
+    static MEvaluationGraph contextGraph(const MDGContext& context);
+    static const char* className();
+
+    // The kit's own: makes a graph for the queries above.
+    MEvaluationGraph();
+    void setContext(const MDGContext& context);
+    void setPartialEvaluation(bool partial);
+    void setRootNode(const MEvaluationNode& node);
+    void setManipulationActive(bool active);
+
+private:
+    MDGContext context_;
+    bool partial_;
+    MEvaluationNode root_;
+    bool manipulationActive_;
+};
+
+// The evaluation manager's process-wide state. Aztek evaluates through the DG, so the manager is never active.
+class MEvaluationManager {
+public:
+    static bool graphConstructionActive();
+    static bool evaluationManagerActive(const MDGContext& context);
+    static bool evaluationInExecution(const MDGContext& context);
+    static const char* className();
+
+private:
+    MEvaluationManager();
+    ~MEvaluationManager();
+};
+
 class MAutoCLMem {
 public:
     MAutoCLMem();
@@ -45,6 +127,7 @@ private:
 class MAutoCLEvent {
 public:
     MAutoCLEvent();
+    void attach(cl_event e);
     void reset();
     bool isNull() const;
     cl_event get() const;
@@ -53,6 +136,33 @@ public:
 
 private:
     cl_event event_;
+};
+
+// A GPU buffer with the size the data last needed. Aztek has no OpenCL device, so the calls report that no buffer
+// could be made; the object still moves, resets and answers its empty state.
+class MOpenCLBuffer {
+public:
+    MOpenCLBuffer(cl_context gpuContext, cl_mem_flags flags);
+    MOpenCLBuffer(cl_context gpuContext, cl_mem_flags flags, size_t size, void* host_ptr, cl_int* err);
+    MOpenCLBuffer();
+    MOpenCLBuffer(MOpenCLBuffer&& other);
+    ~MOpenCLBuffer();
+    MOpenCLBuffer& operator=(MOpenCLBuffer&& other);
+    void reset();
+    cl_int uploadDataToGPU(cl_command_queue gpuQueue, cl_bool blocking_write, size_t offset, size_t size, void* host_ptr,
+                           cl_uint numEvents, const cl_event* events);
+    cl_int ensureBufferSize(size_t size);
+    size_t bufferSize() const;
+    MAutoCLMem buffer();
+    const MAutoCLMem buffer() const;
+    MAutoCLEvent bufferReadyEvent();
+
+private:
+    cl_context context_;
+    cl_mem_flags flags_;
+    size_t size_;
+    MAutoCLMem mem_;
+    MAutoCLEvent event_;
 };
 
 class MGPUDeformerBuffer {
@@ -121,4 +231,8 @@ public:
     static bool releaseOpenCLKernel(MAutoCLKernel& kernel);
     static void checkCLErrorStatus(cl_int err);
     static size_t openCLMaxWorkGroupSize();
+    static cl_command_queue createOpenCLCommandQueue();
+    static void appendMessage(MStringArray* messages, const char* format, ...);
+    static void appendMessage(MStringArray* messages, const MStringResourceId* formatResourceId, ...);
+    static bool supportsDoublePrecision();
 };

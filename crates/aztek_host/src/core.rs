@@ -117,6 +117,7 @@ impl Core {
         crate::sys_info::register(&mut c.s);
         crate::sys_small::register(&mut c.s);
         crate::ui_small::register(&mut c.s);
+        crate::color_prefs::register(&mut c.s);
         crate::attr_patterns::register(&mut c.s);
         crate::dyn_small::register(&mut c.s);
         crate::shade_compare::register(&mut c.s);
@@ -375,6 +376,9 @@ impl Core {
 
     /// What the user did in a script window; see `scriptui::shell_event`.
     pub fn ui_event(&mut self, ev: &Value) {
+        if crate::tree_view::ui_event(self, ev) {
+            return;
+        }
         let due = crate::scriptui::shell_event(ev);
         crate::attr_ui::shell_changed(self, ev);
         crate::more_controls::shell_changed(self, ev);
@@ -504,6 +508,25 @@ impl Core {
                 Err(msg)
             }
         }
+    }
+
+    /// Replay every HIK drag sample against the same pre-drag pose. Its alignment and its edit undo together.
+    pub(crate) fn rig_drag(&mut self, cmd: &str, call: Value, preview: bool) -> Result<Value, String> {
+        let before = self.s.graph.undo_stack().newest_id();
+        self.s.graph.open_chunk("Manipulate Control Rig");
+        let result = (|| {
+            aztek_scene::hik_rig::sync_selection(&mut self.s).map_err(|e| e.to_string())?;
+            let value = if preview { self.exec_silent(cmd, call)? } else { self.exec(cmd, call)? };
+            aztek_scene::hik_rig::sync_selection(&mut self.s).map_err(|e| e.to_string())?;
+            Ok(value)
+        })();
+        self.s.graph.close_chunk();
+        let after = self.s.graph.undo_stack().newest_id();
+        if after != before {
+            if result.is_err() { self.s.undo(); }
+            else if preview { self.preview.push(after); }
+        }
+        result
     }
 
     /// Undoes the last silent command, if it recorded anything and nothing came after it: a drag's preview step.

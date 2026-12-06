@@ -8,6 +8,7 @@ using namespace az;
 // ---------------------------------------------------------------------------------------------------------------------
 // MFnBase
 
+MFn::MFn() {}
 MFnBase::MFnBase() {}
 MFnBase::~MFnBase() {}
 MFn::Type MFnBase::type() const { return MFn::kBase; }
@@ -17,6 +18,24 @@ MObject MFnBase::object(MStatus* st) const {
     if (st) *st = obj_.isNull() ? MStatus(MS::kFailure) : MStatus(MS::kSuccess);
     return obj_;
 }
+const char* MFnBase::typeString(MFn::Type t) {
+    switch (t) {
+    case MFn::kInvalid: return "invalid";
+    case MFn::kBase: return "base";
+    case MFn::kNamedObject: return "namedObject";
+    case MFn::kDependencyNode: return "dependencyNode";
+    case MFn::kDagNode: return "dagNode";
+    case MFn::kTransform: return "transform";
+    case MFn::kJoint: return "joint";
+    case MFn::kMesh: return "mesh";
+    case MFn::kNurbsCurve: return "nurbsCurve";
+    case MFn::kNurbsSurface: return "nurbsSurface";
+    case MFn::kShape: return "shape";
+    case MFn::kPlugin: return "plugin";
+    default: return "unknown";
+    }
+}
+bool MFnBase::isValid(MFn::Type t) { return t != MFn::kInvalid; }
 MStatus MFnBase::setObject(const MObject& o) {
     obj_ = o;
     return MS::kSuccess;
@@ -104,6 +123,13 @@ MStatus MFnNumericData::setData3Double(double a, double b, double c) { return se
 MStatus MFnNumericData::setData4Double(double a, double b, double c, double d) { return setData(a, b, c, d); }
 
 MFnMatrixData::MFnMatrixData() {}
+MFnMatrixData::~MFnMatrixData() {}
+MObject MFnMatrixData::create(const MTransformationMatrix& m, MStatus* st) {
+    MObject object = create(m.asMatrix(), st);
+    if (ObjectData* d = obj_.azData().get()) d->numericType = 1;
+    return object;
+}
+MStatus MFnMatrixData::set(const MTransformationMatrix& m) { return set(m.asMatrix()); }
 MFnMatrixData::MFnMatrixData(const MObject& o, MStatus* st) {
     obj_ = o;
     if (st) *st = dataOf(o, MFn::kMatrixData) ? MStatus(MS::kSuccess) : MStatus(MS::kInvalidParameter);
@@ -131,7 +157,7 @@ MStatus MFnMatrixData::set(const MMatrix& m) {
     for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) d->nums[r * 4 + c] = m[r][c];
     return MS::kSuccess;
 }
-bool MFnMatrixData::isTransformation(MStatus* st) const { if (st) *st = MS::kSuccess; return false; }
+bool MFnMatrixData::isTransformation(MStatus* st) const { ObjectData* d = dataOf(obj_, MFn::kMatrixData); if (st) *st = d ? MStatus(MS::kSuccess) : MStatus(MS::kInvalidParameter); return d && d->numericType != 0; }
 MTransformationMatrix MFnMatrixData::transformation(MStatus* st) const { return MTransformationMatrix(matrix(st)); }
 
 MFnStringData::MFnStringData() {}
@@ -170,6 +196,18 @@ MStatus MFnStringData::set(const MString& s) {
     MFn::Type Fn::type() const { return Kind; }
 
 AZ_ARRAY_DATA_COMMON(MFnDoubleArrayData, MFn::kDoubleArrayData)
+MFnDoubleArrayData::~MFnDoubleArrayData() {}
+MStatus MFnDoubleArrayData::set(double element, unsigned int index) {
+    ObjectData* d = dataOf(obj_, MFn::kDoubleArrayData);
+    if (!d || index >= d->nums.size()) return MS::kFailure;
+    d->nums[index] = element;
+    return MS::kSuccess;
+}
+double& MFnDoubleArrayData::operator[](unsigned int index) {
+    ObjectData* d = dataOf(obj_, MFn::kDoubleArrayData);
+    proxy_ = (d && index < d->nums.size()) ? d->nums[index] : 0.0;
+    return proxy_;
+}
 MObject MFnDoubleArrayData::create(const MDoubleArray& v, MStatus* st) {
     obj_ = newData(MFn::kDoubleArrayData);
     set(v);
@@ -264,6 +302,11 @@ int MFnIntArrayData::operator[](unsigned int i) const {
     ObjectData* d = dataOf(obj_, MFn::kIntArrayData);
     return d && i < d->nums.size() ? (int)d->nums[i] : 0;
 }
+int& MFnIntArrayData::operator[](unsigned int i) {
+    azValue_ = (*static_cast<const MFnIntArrayData*>(this))[i];
+    return azValue_;
+}
+const char* MFnIntArrayData::className() { return "MFnIntArrayData"; }
 MStatus MFnIntArrayData::set(const MIntArray& v) {
     ObjectData* d = dataOf(obj_, MFn::kIntArrayData);
     if (!d) return MS::kInvalidParameter;
@@ -305,6 +348,22 @@ MStatus MFnStringArrayData::set(const MStringArray& v) {
     for (unsigned int i = 0; i < v.length(); ++i) d->strs.push_back(v[i].asChar());
     return MS::kSuccess;
 }
+MStatus MFnStringArrayData::set(const MString& element, unsigned int index) {
+    ObjectData* d = dataOf(obj_, MFn::kStringArrayData);
+    if (!d || index >= d->strs.size()) return MS::kInvalidParameter;
+    d->strs[index] = element.asChar();
+    return MS::kSuccess;
+}
+MString& MFnStringArrayData::operator[](unsigned int index) {
+    ObjectData* d = dataOf(obj_, MFn::kStringArrayData);
+    azCache_ = (d && index < d->strs.size()) ? MString(d->strs[index]) : MString();
+    return azCache_;
+}
+const MString& MFnStringArrayData::operator[](unsigned int index) const {
+    ObjectData* d = dataOf(obj_, MFn::kStringArrayData);
+    azCache_ = (d && index < d->strs.size()) ? MString(d->strs[index]) : MString();
+    return azCache_;
+}
 MStatus MFnStringArrayData::copyTo(MStringArray& out) const {
     ObjectData* d = dataOf(obj_, MFn::kStringArrayData);
     out.clear();
@@ -344,6 +403,28 @@ MStatus MFnPointArrayData::set(const MPointArray& v) {
     }
     return MS::kSuccess;
 }
+MFnPointArrayData::~MFnPointArrayData() {}
+MStatus MFnPointArrayData::set(MPoint& element, unsigned int index) {
+    ObjectData* d = dataOf(obj_, MFn::kPointArrayData);
+    if (!d || index * 4 + 3 >= d->nums.size()) return MS::kInvalidParameter;
+    d->nums[index * 4] = element.x;
+    d->nums[index * 4 + 1] = element.y;
+    d->nums[index * 4 + 2] = element.z;
+    d->nums[index * 4 + 3] = element.w;
+    return MS::kSuccess;
+}
+MPoint& MFnPointArrayData::operator[](unsigned int index) {
+    static thread_local MPoint value;
+    ObjectData* d = dataOf(obj_, MFn::kPointArrayData);
+    if (d && index * 4 + 3 < d->nums.size())
+        value = MPoint(d->nums[index * 4], d->nums[index * 4 + 1], d->nums[index * 4 + 2], d->nums[index * 4 + 3]);
+    else
+        value = MPoint();
+    return value;
+}
+const MPoint& MFnPointArrayData::operator[](unsigned int index) const {
+    return const_cast<MFnPointArrayData*>(this)->operator[](index);
+}
 MStatus MFnPointArrayData::copyTo(MPointArray& out) const {
     ObjectData* d = dataOf(obj_, MFn::kPointArrayData);
     out.clear();
@@ -353,6 +434,24 @@ MStatus MFnPointArrayData::copyTo(MPointArray& out) const {
 }
 
 AZ_ARRAY_DATA_COMMON(MFnVectorArrayData, MFn::kVectorArrayData)
+MFnVectorArrayData::~MFnVectorArrayData() {}
+MStatus MFnVectorArrayData::set(const MVector& element, unsigned int index) {
+    ObjectData* d = dataOf(obj_, MFn::kVectorArrayData);
+    if (!d || index * 3 + 2 >= d->nums.size()) return MS::kFailure;
+    d->nums[index * 3] = element.x;
+    d->nums[index * 3 + 1] = element.y;
+    d->nums[index * 3 + 2] = element.z;
+    return MS::kSuccess;
+}
+const MVector& MFnVectorArrayData::operator[](unsigned int index) const {
+    ObjectData* d = dataOf(obj_, MFn::kVectorArrayData);
+    proxy_ = (d && index * 3 + 2 < d->nums.size())
+        ? MVector(d->nums[index * 3], d->nums[index * 3 + 1], d->nums[index * 3 + 2]) : MVector();
+    return proxy_;
+}
+MVector& MFnVectorArrayData::operator[](unsigned int index) {
+    return const_cast<MVector&>(static_cast<const MFnVectorArrayData&>(*this)[index]);
+}
 MObject MFnVectorArrayData::create(const MVectorArray& v, MStatus* st) {
     obj_ = newData(MFn::kVectorArrayData);
     set(v);
@@ -390,6 +489,18 @@ MStatus MFnVectorArrayData::copyTo(MVectorArray& out) const {
     return MS::kSuccess;
 }
 
+MFnData::MFnData() {}
+MFnData::MFnData(MObject& object, MStatus* status) : MFnBase() {
+    obj_ = object;
+    if (status) *status = object.isNull() ? MS::kInvalidParameter : MS::kSuccess;
+}
+MFnData::MFnData(const MObject& object, MStatus* status) : MFnBase() {
+    obj_ = object;
+    if (status) *status = object.isNull() ? MS::kInvalidParameter : MS::kSuccess;
+}
+MFnData::~MFnData() {}
+MFn::Type MFnData::type() const { return MFn::kData; }
+
 MFnGeometryData::MFnGeometryData() {}
 MFnGeometryData::MFnGeometryData(const MObject& o, MStatus* st) {
     obj_ = o;
@@ -408,6 +519,75 @@ MObject MFnMeshData::create(MStatus* st) {
     if (st) *st = MS::kSuccess;
     return obj_;
 }
+
+MFnLatticeData::MFnLatticeData() {}
+MFnLatticeData::MFnLatticeData(const MObject& o, MStatus* st) {
+    obj_ = o;
+    if (st) *st = o.hasFn(MFn::kLatticeData) ? MStatus(MS::kSuccess) : MStatus(MS::kInvalidParameter);
+}
+MFnLatticeData::~MFnLatticeData() {}
+MFn::Type MFnLatticeData::type() const { return MFn::kLatticeData; }
+MObject MFnLatticeData::create(MStatus* st) {
+    obj_ = newData(MFn::kLatticeData);
+    if (st) *st = MS::kSuccess;
+    return obj_;
+}
+MObject MFnLatticeData::lattice(MStatus* st) {
+    if (st) *st = obj_.isNull() ? MStatus(MS::kInvalidParameter) : MStatus(MS::kFailure);
+    return MObject();
+}
+
+MAttributePattern::MAttributePattern() {}
+MAttributePattern::MAttributePattern(const MString& name, const MString& expression) : name_(name), expression_(expression) {}
+MAttributePattern::MAttributePattern(const MAttributePattern& other) : name_(other.name_), expression_(other.expression_) {}
+MAttributePattern::~MAttributePattern() {}
+MAttributePattern& MAttributePattern::operator=(const MAttributePattern& other) {
+    name_ = other.name_;
+    expression_ = other.expression_;
+    return *this;
+}
+MString MAttributePattern::name() const { return name_; }
+MString MAttributePattern::expression() const { return expression_; }
+const char* MAttributePattern::className() { return "MAttributePattern"; }
+
+MAttributePatternArray::MAttributePatternArray() : increment_(8) {}
+MAttributePatternArray::MAttributePatternArray(const MAttributePatternArray& other) : values_(other.values_), increment_(other.increment_) {}
+MAttributePatternArray::MAttributePatternArray(unsigned int size, const MAttributePattern& initial) : values_(size, initial), increment_(8) {}
+MAttributePatternArray::~MAttributePatternArray() {}
+const MAttributePattern& MAttributePatternArray::operator[](unsigned int index) const { return values_[index]; }
+MAttributePattern& MAttributePatternArray::operator[](unsigned int index) { return values_[index]; }
+MAttributePatternArray& MAttributePatternArray::operator=(const MAttributePatternArray& rhs) {
+    values_ = rhs.values_;
+    increment_ = rhs.increment_;
+    return *this;
+}
+MStatus MAttributePatternArray::set(const MAttributePattern& element, unsigned int index) {
+    if (index >= values_.size()) return MS::kFailure;
+    values_[index] = element;
+    return MS::kSuccess;
+}
+MStatus MAttributePatternArray::setLength(unsigned int length) { values_.resize(length); return MS::kSuccess; }
+unsigned int MAttributePatternArray::length() const { return (unsigned int)values_.size(); }
+MStatus MAttributePatternArray::remove(unsigned int index) {
+    if (index >= values_.size()) return MS::kFailure;
+    values_.erase(values_.begin() + index);
+    return MS::kSuccess;
+}
+MStatus MAttributePatternArray::insert(const MAttributePattern& element, unsigned int index) {
+    if (index > values_.size()) return MS::kFailure;
+    values_.insert(values_.begin() + index, element);
+    return MS::kSuccess;
+}
+MStatus MAttributePatternArray::append(const MAttributePattern& element) { values_.push_back(element); return MS::kSuccess; }
+MStatus MAttributePatternArray::copy(const MAttributePatternArray& source) { values_ = source.values_; return MS::kSuccess; }
+MStatus MAttributePatternArray::clear() { values_.clear(); return MS::kSuccess; }
+void MAttributePatternArray::setSizeIncrement(unsigned int increment) { increment_ = increment; }
+unsigned int MAttributePatternArray::sizeIncrement() const { return increment_; }
+const char* MAttributePatternArray::className() { return "MAttributePatternArray"; }
+
+MPxAttributePatternFactory::MPxAttributePatternFactory() {}
+MPxAttributePatternFactory::~MPxAttributePatternFactory() {}
+const char* MPxAttributePatternFactory::className() { return "MPxAttributePatternFactory"; }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Attributes
@@ -840,6 +1020,23 @@ MStatus MFnCompoundAttribute::removeChild(const MObject& child) {
     return MS::kFailure;
 }
 unsigned int MFnCompoundAttribute::numChildren(MStatus* st) const { AttrSpec* s = azSpec(st); return s ? (unsigned int)s->children.size() : 0; }
+MStatus MFnCompoundAttribute::getAddAttrCmds(MStringArray& cmds, bool useLongNames) const {
+    AttrSpec* s = azSpec();
+    if (!s) return MS::kInvalidParameter;
+    const MString name = useLongNames ? MString(s->name.c_str()) : MString(s->shortName.c_str());
+    MString command("addAttr -longName \""); command += name; command += "\"";
+    if (!useLongNames && !s->shortName.empty()) { command += " -shortName \""; command += s->shortName.c_str(); command += "\""; }
+    command += " -compound true";
+    cmds.append(command);
+    for (size_t i = 0; i < s->children.size(); ++i) {
+        const AttrSpec* c = s->children[i].get();
+        MString child("addAttr -longName \""); child += (useLongNames ? c->name.c_str() : c->shortName.c_str()); child += "\"";
+        child += " -parent \""; child += name; child += "\"";
+        cmds.append(child);
+    }
+    return MS::kSuccess;
+}
+
 MObject MFnCompoundAttribute::child(unsigned int i, MStatus* st) const {
     AttrSpec* s = azSpec(st);
     if (!s || i >= s->children.size()) {
@@ -847,6 +1044,78 @@ MObject MFnCompoundAttribute::child(unsigned int i, MStatus* st) const {
         return MObject();
     }
     return attrObject(s->children[i]);
+}
+
+// Light data
+
+MFnLightDataAttribute::MFnLightDataAttribute() {}
+MFnLightDataAttribute::MFnLightDataAttribute(const MObject& o, MStatus* st) : MFnAttribute(o, st) {}
+MFnLightDataAttribute::~MFnLightDataAttribute() {}
+MFn::Type MFnLightDataAttribute::type() const { return MFn::kLightDataAttribute; }
+MObject MFnLightDataAttribute::create(const MString& ln, const MString& sn, const MObject& direction, const MObject& intensity,
+                                     const MObject& ambient, const MObject& diffuse, const MObject& specular, const MObject& shadowFraction,
+                                     const MObject& preShadowIntensity, const MObject& blindData, MStatus* st) {
+    azNew(MFn::kLightDataAttribute, ln, sn, "lightData", st);
+    AttrSpec* s = azSpec();
+    if (!s) return obj_;
+    s->def.assign(12, 0.0);
+    const MObject* children[] = { &direction, &intensity, &ambient, &diffuse, &specular, &shadowFraction, &preShadowIntensity, &blindData };
+    for (size_t i = 0; i < sizeof(children) / sizeof(children[0]); ++i) {
+        if (children[i]->isNull()) continue;
+        const std::shared_ptr<ObjectData>& d = children[i]->azData();
+        if (!d || !d->attr) continue;
+        d->attr->parent = s;
+        s->children.push_back(d->attr);
+    }
+    return obj_;
+}
+MStatus MFnLightDataAttribute::getDefault(float& dx, float& dy, float& dz, float& ir, float& ig, float& ib, bool& ambient,
+                                          bool& diffuse, bool& specular, float& shadowFraction, float& preShadowIntensity,
+                                          void*& blindData) {
+    AttrSpec* s = azSpec();
+    if (!s || s->def.size() < 12) return MS::kInvalidParameter;
+    dx = (float)s->def[0];
+    dy = (float)s->def[1];
+    dz = (float)s->def[2];
+    ir = (float)s->def[3];
+    ig = (float)s->def[4];
+    ib = (float)s->def[5];
+    ambient = s->def[6] != 0.0;
+    diffuse = s->def[7] != 0.0;
+    specular = s->def[8] != 0.0;
+    shadowFraction = (float)s->def[9];
+    preShadowIntensity = (float)s->def[10];
+    blindData = s->blind;
+    return MS::kSuccess;
+}
+MStatus MFnLightDataAttribute::setDefault(float dx, float dy, float dz, float ir, float ig, float ib, bool ambient,
+                                          bool diffuse, bool specular, float shadowFraction, float preShadowIntensity,
+                                          void* blindData) {
+    AttrSpec* s = azSpec();
+    if (!s) return MS::kInvalidParameter;
+    s->def.assign(12, 0.0);
+    s->def[0] = dx;
+    s->def[1] = dy;
+    s->def[2] = dz;
+    s->def[3] = ir;
+    s->def[4] = ig;
+    s->def[5] = ib;
+    s->def[6] = ambient ? 1.0 : 0.0;
+    s->def[7] = diffuse ? 1.0 : 0.0;
+    s->def[8] = specular ? 1.0 : 0.0;
+    s->def[9] = shadowFraction;
+    s->def[10] = preShadowIntensity;
+    s->def[11] = 0.0;
+    s->blind = blindData;
+    return MS::kSuccess;
+}
+MObject MFnLightDataAttribute::child(unsigned int index, MStatus* st) {
+    AttrSpec* s = azSpec(st);
+    if (!s || index >= s->children.size()) {
+        if (st) *st = MS::kInvalidParameter;
+        return MObject();
+    }
+    return attrObject(s->children[index]);
 }
 
 // Matrix, message, generic
@@ -868,6 +1137,18 @@ MStatus MFnMatrixAttribute::setDefault(const MMatrix& m) {
     return MS::kSuccess;
 }
 MStatus MFnMatrixAttribute::setDefault(const MFloatMatrix& m) { return setDefault(MMatrix(m)); }
+MStatus MFnMatrixAttribute::getDefault(MMatrix& m) {
+    AttrSpec* s = azSpec();
+    if (!s) return MS::kInvalidParameter;
+    if (s->def.size() < 16) { m.setToIdentity(); return MS::kSuccess; }
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) m[r][c] = s->def[r * 4 + c];
+    return MS::kSuccess;
+}
+MStatus MFnMatrixAttribute::getDefault(MFloatMatrix& m) {
+    MMatrix d; MStatus st = getDefault(d);
+    m = MFloatMatrix(d);
+    return st;
+}
 
 MFnMessageAttribute::MFnMessageAttribute() {}
 MFnMessageAttribute::MFnMessageAttribute(const MObject& o, MStatus* st) : MFnAttribute(o, st) {}

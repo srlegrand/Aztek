@@ -75,6 +75,8 @@ public:
     MFloatVector(const MPoint& p);
     float operator[](unsigned int i) const { return i == 0 ? x : i == 1 ? y : z; }
     float& operator[](unsigned int i) { return i == 0 ? x : i == 1 ? y : z; }
+    float operator()(unsigned int i) const { return (*this)[i]; }
+    float& operator()(unsigned int i) { return (*this)[i]; }
     MFloatVector operator+(const MFloatVector& o) const { return MFloatVector(x + o.x, y + o.y, z + o.z); }
     MFloatVector operator-(const MFloatVector& o) const { return MFloatVector(x - o.x, y - o.y, z - o.z); }
     MFloatVector operator-() const { return MFloatVector(-x, -y, -z); }
@@ -85,7 +87,18 @@ public:
     MFloatVector operator*(const MFloatMatrix& m) const;
     MFloatVector& operator+=(const MFloatVector& o) { x += o.x; y += o.y; z += o.z; return *this; }
     MFloatVector& operator-=(const MFloatVector& o) { x -= o.x; y -= o.y; z -= o.z; return *this; }
+    MFloatVector operator*(int s) const { return *this * (float)s; }
+    MFloatVector operator*(short s) const { return *this * (float)s; }
+    MFloatVector operator*(unsigned int s) const { return *this * (float)s; }
+    MFloatVector operator*(unsigned short s) const { return *this * (float)s; }
+    MFloatVector operator*(double s) const { return *this * (float)s; }
+    MFloatVector& operator*=(int s) { return *this *= (float)s; }
+    MFloatVector& operator*=(short s) { return *this *= (float)s; }
+    MFloatVector& operator*=(unsigned int s) { return *this *= (float)s; }
+    MFloatVector& operator*=(unsigned short s) { return *this *= (float)s; }
+    MFloatVector& operator*=(double s) { return *this *= (float)s; }
     MFloatVector& operator*=(float s) { x *= s; y *= s; z *= s; return *this; }
+    MFloatVector& operator*=(const MFloatMatrix& m) { *this = *this * m; return *this; }
     MFloatVector& operator/=(float s) { x /= s; y /= s; z /= s; return *this; }
     bool operator==(const MFloatVector& o) const { return x == o.x && y == o.y && z == o.z; }
     bool operator!=(const MFloatVector& o) const { return !(*this == o); }
@@ -94,6 +107,9 @@ public:
     MFloatVector normal() const;
     MStatus normalize();
     bool isEquivalent(const MFloatVector& o, float tol = 1e-5f) const;
+    float angle(const MFloatVector& other) const;
+    bool isParallel(const MFloatVector& other, float tolerance = 1e-5f) const;
+    MFloatVector transformAsNormal(const MFloatMatrix& matrix) const;
     float x, y, z;
 };
 MFloatVector operator*(int s, const MFloatVector& v);
@@ -115,7 +131,6 @@ public:
     MPoint(const MFloatVector& v) : x(v.x), y(v.y), z(v.z), w(1) {}
     double operator[](unsigned int i) const { return i == 0 ? x : i == 1 ? y : i == 2 ? z : w; }
     double& operator[](unsigned int i) { return i == 0 ? x : i == 1 ? y : i == 2 ? z : w; }
-    double operator()(unsigned int i) const { return (*this)[i]; }
     MVector operator-(const MPoint& o) const { return MVector(x - o.x, y - o.y, z - o.z); }
     MPoint operator+(const MVector& v) const { return MPoint(x + v.x, y + v.y, z + v.z, w); }
     MPoint operator-(const MVector& v) const { return MPoint(x - v.x, y - v.y, z - v.z, w); }
@@ -174,6 +189,12 @@ public:
     MColor operator+(const MColor& o) const { return MColor(r + o.r, g + o.g, b + o.b, a + o.a); }
     MColor operator-(const MColor& o) const { return MColor(r - o.r, g - o.g, b - o.b, a - o.a); }
     MColor operator*(const MColor& o) const { return MColor(r * o.r, g * o.g, b * o.b, a * o.a); }
+    float operator()(unsigned int i) const { return (*this)[i]; }
+    float& operator()(unsigned int i) { return (*this)[i]; }
+    MColor& operator*=(float s) { r *= s; g *= s; b *= s; a *= s; return *this; }
+    MColor& operator*=(const MColor& o) { r *= o.r; g *= o.g; b *= o.b; a *= o.a; return *this; }
+    MColor& operator/=(float s) { r /= s; g /= s; b /= s; a /= s; return *this; }
+    MColor& operator+=(const MColor& o) { r += o.r; g += o.g; b += o.b; a += o.a; return *this; }
     MColor operator*(float s) const { return MColor(r * s, g * s, b * s, a * s); }
     MColor operator/(float s) const { return MColor(r / s, g / s, b / s, a / s); }
     bool operator==(const MColor& o) const { return r == o.r && g == o.g && b == o.b && a == o.a; }
@@ -303,6 +324,10 @@ public:
     MQuaternion& setToYAxis(double a);
     MQuaternion& setToZAxis(double a);
     bool isEquivalent(const MQuaternion& o, double tol = 1e-10) const;
+    MStatus get(double dest[4]) const;
+    MQuaternion& negateIt();
+    MQuaternion& scaleIt(double scale);
+    operator MMatrix() const;
     MQuaternion& operator=(const MMatrix& m);
     MQuaternion& operator=(const MEulerRotation& e);
     double x, y, z, w;
@@ -365,7 +390,10 @@ private:
 class MBoundingBox {
 public:
     MBoundingBox();
+    MBoundingBox(const MBoundingBox& other);
     MBoundingBox(const MPoint& a, const MPoint& b);
+    ~MBoundingBox();
+    MBoundingBox& operator=(const MBoundingBox& other);
     void clear();
     void transformUsing(const MMatrix& m);
     void expand(const MPoint& p);
@@ -387,8 +415,117 @@ private:
 AZ_ARRAY(MPointArray, MPoint)
 AZ_ARRAY(MFloatPointArray, MFloatPoint)
 AZ_ARRAY(MVectorArray, MVector)
-AZ_ARRAY(MFloatVectorArray, MFloatVector)
-AZ_ARRAY(MColorArray, MColor)
-AZ_ARRAY(MMatrixArray, MMatrix)
+class MFloatVectorArray : public az::ArrayOf<MFloatVector> {
+public:
+    typedef az::ArrayOf<MFloatVector>::iterator Iterator;
+    typedef az::ArrayOf<MFloatVector>::const_iterator ConstIterator;
+    MFloatVectorArray() {}
+    MFloatVectorArray(const MFloatVectorArray& other) : az::ArrayOf<MFloatVector>(other) {}
+    MFloatVectorArray(const MFloatVector vectors[], unsigned int count) : az::ArrayOf<MFloatVector>(vectors, count) {}
+    MFloatVectorArray(const double vectors[][3], unsigned int count) { for (unsigned int i = 0; i < count; ++i) append(MFloatVector((float)vectors[i][0], (float)vectors[i][1], (float)vectors[i][2])); }
+    MFloatVectorArray(const float vectors[][3], unsigned int count) { for (unsigned int i = 0; i < count; ++i) append(MFloatVector(vectors[i])); }
+    MFloatVectorArray(unsigned int initialSize, const MFloatVector& initialValue = MFloatVector())
+        : az::ArrayOf<MFloatVector>(initialSize, initialValue) {}
+    const MFloatVector& operator[](unsigned int index) const { return v_[index]; }
+    MFloatVector& operator[](unsigned int index) { return v_[index]; }
+    MFloatVectorArray& operator=(const MFloatVectorArray& other) { v_ = other.v_; return *this; }
+    MStatus set(const MFloatVector& element, unsigned int index) { return az::ArrayOf<MFloatVector>::set(element, index); }
+    MStatus set(double element[3], unsigned int index) { return set(MFloatVector((float)element[0], (float)element[1], (float)element[2]), index); }
+    MStatus set(float element[3], unsigned int index) { return set(MFloatVector(element), index); }
+    MStatus setLength(unsigned int n) { return az::ArrayOf<MFloatVector>::setLength(n); }
+    unsigned int length() const { return az::ArrayOf<MFloatVector>::length(); }
+    MStatus remove(unsigned int index) { return az::ArrayOf<MFloatVector>::remove(index); }
+    MStatus insert(const MFloatVector& element, unsigned int index) { return az::ArrayOf<MFloatVector>::insert(element, index); }
+    MStatus append(const MFloatVector& element) { return az::ArrayOf<MFloatVector>::append(element); }
+    MStatus copy(const MFloatVectorArray& source) { v_ = source.v_; return MS::kSuccess; }
+    MStatus clear() { return az::ArrayOf<MFloatVector>::clear(); }
+    MStatus get(double out[][3]) const { for (unsigned int i = 0; i < length(); ++i) { out[i][0] = v_[i].x; out[i][1] = v_[i].y; out[i][2] = v_[i].z; } return MS::kSuccess; }
+    MStatus get(float out[][3]) const { for (unsigned int i = 0; i < length(); ++i) { out[i][0] = v_[i].x; out[i][1] = v_[i].y; out[i][2] = v_[i].z; } return MS::kSuccess; }
+    void setSizeIncrement(unsigned int n) { az::ArrayOf<MFloatVector>::setSizeIncrement(n); }
+    unsigned int sizeIncrement() const { return az::ArrayOf<MFloatVector>::sizeIncrement(); }
+    Iterator begin() { return v_.begin(); }
+    Iterator end() { return v_.end(); }
+    ConstIterator begin() const { return v_.begin(); }
+    ConstIterator end() const { return v_.end(); }
+    ConstIterator cbegin() const { return v_.cbegin(); }
+    ConstIterator cend() const { return v_.cend(); }
+    static const char* className() { return "MFloatVectorArray"; }
+};
+
+class MColorArray : public az::ArrayOf<MColor> {
+public:
+    typedef MColor Elem;
+    typedef iterator Iterator;
+    typedef const_iterator ConstIterator;
+    MColorArray() {}
+    MColorArray(const MColorArray& other) : az::ArrayOf<MColor>(other) {}
+    MColorArray(const MColor src[], unsigned int count) : az::ArrayOf<MColor>(src, count) {}
+    MColorArray(const float src[][4], unsigned int count);
+    MColorArray(const double src[][4], unsigned int count);
+    MColorArray(unsigned int initialSize, const MColor& initialValue = MColor()) : az::ArrayOf<MColor>(initialSize, initialValue) {}
+    ~MColorArray() {}
+    MColorArray& operator=(const MColorArray& other) { v_ = other.v_; return *this; }
+    const MColor& operator[](unsigned int index) const { return v_[index]; }
+    MColor& operator[](unsigned int index) { return v_[index]; }
+    MStatus set(const MColor& element, unsigned int index);
+    MStatus set(unsigned int index, float r, float g, float b, float a = 1);
+    MStatus set(float val[4], unsigned int index);
+    MStatus set(float elements[][4], unsigned int size);
+    MStatus set(double elements[][4], unsigned int size);
+    MStatus setLength(unsigned int length) { v_.resize(length); return MS::kSuccess; }
+    unsigned int length() const { return (unsigned int)v_.size(); }
+    MStatus remove(unsigned int index);
+    MStatus insert(const MColor& element, unsigned int index);
+    MStatus append(const MColor& element) { v_.push_back(element); return MS::kSuccess; }
+    MStatus append(float r, float g, float b, float a = 1) { return append(MColor(r, g, b, a)); }
+    MStatus copy(const MColorArray& source) { v_ = source.v_; return MS::kSuccess; }
+    MStatus clear() { v_.clear(); return MS::kSuccess; }
+    MStatus get(float dest[][4]) const;
+    void setSizeIncrement(unsigned int increment) { increment_ = increment; }
+    unsigned int sizeIncrement() const { return increment_; }
+    Iterator begin() { return v_.begin(); }
+    Iterator end() { return v_.end(); }
+    ConstIterator begin() const { return v_.begin(); }
+    ConstIterator end() const { return v_.end(); }
+    ConstIterator cbegin() const { return v_.cbegin(); }
+    ConstIterator cend() const { return v_.cend(); }
+    static const char* className() { return "MColorArray"; }
+
+private:
+    unsigned int increment_ = 8;
+};
+class MMatrixArray : public az::ArrayOf<MMatrix> {
+public:
+    typedef MMatrix Elem;
+    typedef iterator Iterator;
+    typedef const_iterator ConstIterator;
+    MMatrixArray() {}
+    MMatrixArray(const MMatrixArray& other) : az::ArrayOf<MMatrix>(other) {}
+    MMatrixArray(unsigned int initialSize) : az::ArrayOf<MMatrix>(initialSize, MMatrix()) {}
+    ~MMatrixArray() {}
+    MMatrixArray& operator=(const MMatrixArray& other) { v_ = other.v_; return *this; }
+    const MMatrix& operator[](unsigned int index) const { return v_[index]; }
+    MMatrix& operator[](unsigned int index) { return v_[index]; }
+    MStatus set(const MMatrix& element, unsigned int index) { if (index >= v_.size()) return MS::kFailure; v_[index] = element; return MS::kSuccess; }
+    MStatus setLength(unsigned int length) { v_.resize(length); return MS::kSuccess; }
+    unsigned int length() const { return (unsigned int)v_.size(); }
+    MStatus remove(unsigned int index) { if (index >= v_.size()) return MS::kFailure; v_.erase(v_.begin() + index); return MS::kSuccess; }
+    MStatus insert(const MMatrix& element, unsigned int index) { if (index > v_.size()) return MS::kFailure; v_.insert(v_.begin() + index, element); return MS::kSuccess; }
+    MStatus append(const MMatrix& element) { v_.push_back(element); return MS::kSuccess; }
+    MStatus copy(const MMatrixArray& source) { v_ = source.v_; return MS::kSuccess; }
+    MStatus clear() { v_.clear(); return MS::kSuccess; }
+    void setSizeIncrement(unsigned int increment) { increment_ = increment; }
+    unsigned int sizeIncrement() const { return increment_; }
+    Iterator begin() { return v_.begin(); }
+    Iterator end() { return v_.end(); }
+    ConstIterator begin() const { return v_.begin(); }
+    ConstIterator end() const { return v_.end(); }
+    ConstIterator cbegin() const { return v_.cbegin(); }
+    ConstIterator cend() const { return v_.cend(); }
+    static const char* className() { return "MMatrixArray"; }
+
+private:
+    unsigned int increment_ = 8;
+};
 
 #endif

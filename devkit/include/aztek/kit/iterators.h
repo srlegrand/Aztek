@@ -18,6 +18,21 @@ public:
 
 typedef void (*MThreadCallbackFunc)(void* data, MThreadRootTask* root);
 typedef void (*MThreadLinearRegionFunc)(void* data);
+typedef void (*MThreadAsyncCallbackFunc)(void* data);
+
+// Asynchronous thread tasks. They run on the calling thread, in order, as the thread pool does.
+class MThreadAsync {
+public:
+    static MStatus init();
+    static MStatus createTask(MThreadFunc func, void* data, MThreadAsyncCallbackFunc afunc, MThreadRootTask* root);
+    static void release();
+    static const char* className();
+
+private:
+    MThreadAsync();
+    MThreadAsync(const MThreadAsync&);
+    ~MThreadAsync();
+};
 
 class MThreadPool {
 public:
@@ -34,10 +49,29 @@ class MThreadUtils {
 public:
     static int getNumThreads();
     static void setNumThreads(int n);
+    static void syncNumOpenMPThreads();
+    static int getCacheLineSize();
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Components
+
+class MWeight {
+public:
+    MWeight() : influence_(0.0f), seam_(0.0f) {}
+    MWeight(const MWeight& src) = default;
+    ~MWeight() {}
+    MWeight& operator=(const MWeight& other) = default;
+    float influence() const { return influence_; }
+    float seam() const { return seam_; }
+    void setInfluence(float influence) { influence_ = influence; }
+    void setSeam(float seam) { seam_ = seam; }
+    static const char* className() { return "MWeight"; }
+
+private:
+    float influence_;
+    float seam_;
+};
 
 class MFnComponent : public MFnBase {
 public:
@@ -50,16 +84,25 @@ public:
     bool isComplete(MStatus* status = 0) const;
     MStatus setComplete(bool complete);
     bool isEqual(const MObject& other, MStatus* status = 0) const;
+    bool hasWeights() const;
+    MWeight weight(int index, MStatus* status = 0) const;
+    MStatus setWeight(int index, const MWeight& weight);
+    MStatus setWeights(const MWeight& weight);
+    static const char* className() { return "MFnComponent"; }
 };
 
 class MFnSingleIndexedComponent : public MFnComponent {
 public:
     MFnSingleIndexedComponent();
+    MFnSingleIndexedComponent(MObject& o, MStatus* status = 0);
     MFnSingleIndexedComponent(const MObject& o, MStatus* status = 0);
+    virtual ~MFnSingleIndexedComponent();
     virtual MFn::Type type() const;
+    static const char* className() { return "MFnSingleIndexedComponent"; }
     MObject create(MFn::Type compType, MStatus* status = 0);
     MStatus addElement(int element);
     MStatus addElements(MIntArray& elements);
+    int elementMax(MStatus* status = 0) const;
     int element(int index, MStatus* status = 0) const;
     MStatus getElements(MIntArray& out) const;
     MStatus setCompleteData(int numElements);
@@ -292,6 +335,52 @@ private:
     std::deque<std::pair<int64_t, unsigned int> > queue_;
     int64_t current_;
     unsigned int depth_;
+};
+
+// The filter choices an iterator may be given: one function-set type, or a list of them, and what its root is.
+class MIteratorType {
+public:
+    enum objFilterType { kMObject, kMDagPathObject, kMPlugObject };
+
+    MIteratorType(MStatus* status = 0);
+    MIteratorType(const MIteratorType& other, MStatus* status = 0);
+    ~MIteratorType();
+    void setFilterType(MFn::Type type, MStatus* status = 0);
+    void setFilterList(MIntArray& listOfFilters, MStatus* status = 0);
+    void setObjectType(objFilterType objType, MStatus* status = 0);
+    MFn::Type getFilterType(MStatus* status = 0);
+    MStatus getFilterList(MIntArray& listOfFilters);
+    MIteratorType::objFilterType getObjectType(MStatus* status = 0);
+    bool filterListEnabled();
+
+private:
+    MFn::Type filterType_;
+    MIntArray filterList_;
+    bool useFilterList_;
+    objFilterType objType_;
+};
+
+// Every dependency node, in the host's order, optionally filtered by one type or a list of types.
+class MItDependencyNodes {
+public:
+    MItDependencyNodes(MFn::Type filter = MFn::kInvalid, MStatus* status = 0);
+    MItDependencyNodes(MIteratorType& infoObject, MStatus* status = 0);
+    virtual ~MItDependencyNodes();
+    MStatus reset(MFn::Type filter = MFn::kInvalid);
+    MStatus reset(MIteratorType& infoObject);
+    MObject thisNode(MStatus* status = 0) const;
+    MStatus next();
+    bool isDone(MStatus* status = 0) const;
+    MObject item(MStatus* status = 0) const;
+    static const char* className();
+
+private:
+    bool objectHasFnOnFilterOrList(const MObject& object);
+    std::vector<int64_t> nodes_;
+    size_t at_;
+    MFn::Type filter_;
+    MIntArray filterList_;
+    bool useFilterList_;
 };
 
 class MItDependencyGraph {

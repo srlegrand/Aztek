@@ -3,6 +3,7 @@
 #define AZTEK_KIT_PLUGIN_H
 
 #include "scene.h"
+#include "external_content.h"
 #include <iosfwd>
 
 namespace az {
@@ -12,8 +13,12 @@ struct CommandClass;
 }
 
 class MDataBlock;
+class MArrayDataHandle;
 class MPxData;
 class MItGeometry;
+class MPxCacheConfigRuleFilter;
+
+typedef MPxCacheConfigRuleFilter* (*MCreateCacheConfigRuleFilterFunction)(const MString& param);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Data
@@ -46,8 +51,14 @@ public:
         kNObject,
         kNId,
         kAny,
+        kFalloffFunction,
         kLast
     };
+    MFnData();
+    MFnData(MObject& object, MStatus* ReturnStatus = 0);
+    MFnData(const MObject& object, MStatus* ReturnStatus = 0);
+    virtual ~MFnData();
+    virtual MFn::Type type() const;
     static const char* className() { return "MFnData"; }
 };
 
@@ -122,13 +133,17 @@ class MFnMatrixData : public MFnData {
 public:
     MFnMatrixData();
     MFnMatrixData(const MObject& o, MStatus* status = 0);
+    virtual ~MFnMatrixData();
     virtual MFn::Type type() const;
     MObject create(const MMatrix& m, MStatus* status = 0);
+    MObject create(const MTransformationMatrix& m, MStatus* status = 0);
     MObject create(MStatus* status = 0);
     const MMatrix& matrix(MStatus* status = 0) const;
     MStatus set(const MMatrix& m);
+    MStatus set(const MTransformationMatrix& m);
     bool isTransformation(MStatus* status = 0) const;
     MTransformationMatrix transformation(MStatus* status = 0) const;
+    static const char* className() { return "MFnMatrixData"; }
 
 private:
     mutable MMatrix cache_;
@@ -150,14 +165,21 @@ class MFnDoubleArrayData : public MFnData {
 public:
     MFnDoubleArrayData();
     MFnDoubleArrayData(const MObject& o, MStatus* status = 0);
+    virtual ~MFnDoubleArrayData();
     virtual MFn::Type type() const;
     MObject create(const MDoubleArray& values, MStatus* status = 0);
     MObject create(MStatus* status = 0);
     MDoubleArray array(MStatus* status = 0);
     unsigned int length(MStatus* status = 0) const;
     double operator[](unsigned int i) const;
+    double& operator[](unsigned int i);
+    MStatus set(double element, unsigned int index);
     MStatus set(const MDoubleArray& values);
     MStatus copyTo(MDoubleArray& out) const;
+    static const char* className() { return "MFnDoubleArrayData"; }
+
+private:
+    mutable double proxy_;
 };
 
 class MFnFloatArrayData : public MFnData {
@@ -183,8 +205,13 @@ public:
     MIntArray array(MStatus* status = 0);
     unsigned int length(MStatus* status = 0) const;
     int operator[](unsigned int i) const;
+    int& operator[](unsigned int i);
     MStatus set(const MIntArray& values);
     MStatus copyTo(MIntArray& out) const;
+    static const char* className();
+
+private:
+    int azValue_ = 0;
 };
 
 class MFnStringArrayData : public MFnData {
@@ -197,33 +224,51 @@ public:
     MStringArray array(MStatus* status = 0);
     unsigned int length(MStatus* status = 0) const;
     MStatus set(const MStringArray& values);
+    MStatus set(const MString& element, unsigned int index);
     MStatus copyTo(MStringArray& out) const;
+    MString& operator[](unsigned int index);
+    const MString& operator[](unsigned int index) const;
+private:
+    mutable MString azCache_;
 };
 
 class MFnPointArrayData : public MFnData {
 public:
     MFnPointArrayData();
     MFnPointArrayData(const MObject& o, MStatus* status = 0);
+    virtual ~MFnPointArrayData();
     virtual MFn::Type type() const;
     MObject create(const MPointArray& values, MStatus* status = 0);
     MObject create(MStatus* status = 0);
     MPointArray array(MStatus* status = 0);
     unsigned int length(MStatus* status = 0) const;
     MStatus set(const MPointArray& values);
+    MStatus set(MPoint& element, unsigned int index);
     MStatus copyTo(MPointArray& out) const;
+    MPoint& operator[](unsigned int index);
+    const MPoint& operator[](unsigned int index) const;
+    static const char* className() { return "MFnPointArrayData"; }
 };
 
 class MFnVectorArrayData : public MFnData {
 public:
     MFnVectorArrayData();
     MFnVectorArrayData(const MObject& o, MStatus* status = 0);
+    virtual ~MFnVectorArrayData();
     virtual MFn::Type type() const;
+    MStatus set(const MVector& element, unsigned int index);
+    const MVector& operator[](unsigned int index) const;
+    MVector& operator[](unsigned int index);
+    static const char* className() { return "MFnVectorArrayData"; }
     MObject create(const MVectorArray& values, MStatus* status = 0);
     MObject create(MStatus* status = 0);
     MVectorArray array(MStatus* status = 0);
     unsigned int length(MStatus* status = 0) const;
     MStatus set(const MVectorArray& values);
     MStatus copyTo(MVectorArray& out) const;
+
+private:
+    mutable MVector proxy_;
 };
 
 class MFnGeometryData : public MFnData {
@@ -241,6 +286,18 @@ public:
     MFnMeshData(const MObject& o, MStatus* status = 0);
     virtual MFn::Type type() const;
     MObject create(MStatus* status = 0);
+};
+
+class MFnLatticeData : public MFnGeometryData {
+public:
+    MFnLatticeData();
+    MFnLatticeData(const MObject& o, MStatus* status = 0);
+    virtual ~MFnLatticeData();
+    virtual MFn::Type type() const;
+    MObject create(MStatus* status = 0);
+    // The lattice geometry a data object holds. The kit's data object holds none, so this reports that.
+    MObject lattice(MStatus* status = 0);
+    static const char* className() { return "MFnLatticeData"; }
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -414,6 +471,27 @@ public:
     MStatus removeChild(const MObject& child);
     unsigned int numChildren(MStatus* status = 0) const;
     MObject child(unsigned int i, MStatus* status = 0) const;
+    MStatus getAddAttrCmds(MStringArray& cmds, bool useLongNames = false) const;
+};
+
+// A compound attribute describing one light source: direction, intensity, the three contributions, shadow values and
+// blind data. The kit keeps its default values and children with the attribute.
+class MFnLightDataAttribute : public MFnAttribute {
+public:
+    MFnLightDataAttribute();
+    MFnLightDataAttribute(const MObject& o, MStatus* status = 0);
+    virtual ~MFnLightDataAttribute();
+    virtual MFn::Type type() const;
+    MObject create(const MString& fullName, const MString& briefName, const MObject& direction, const MObject& intensity,
+                   const MObject& ambient, const MObject& diffuse, const MObject& specular, const MObject& shadowFraciton,
+                   const MObject& preShadowIntensity, const MObject& blindData, MStatus* status = 0);
+    MStatus getDefault(float& defDirectionX, float& defDirectionY, float& defDirectionZ, float& defIntensityR,
+                       float& defIntensityG, float& defIntensityB, bool& defAmbient, bool& defDiffuse, bool& defSpecular,
+                       float& defShadowFraction, float& defPreShadowIntensity, void*& defBlindData);
+    MStatus setDefault(float defDirectionX, float defDirectionY, float defDirectionZ, float defIntensityR,
+                       float defIntensityG, float defIntensityB, bool defAmbient, bool defDiffuse, bool defSpecular,
+                       float defShadowFraction, float defPreShadowIntensity, void* defBlindData);
+    MObject child(unsigned int index, MStatus* returnStatus = 0);
 };
 
 class MFnMatrixAttribute : public MFnAttribute {
@@ -425,6 +503,8 @@ public:
     MObject create(const MString& longName, const MString& shortName, Type t = kDouble, MStatus* status = 0);
     MStatus setDefault(const MMatrix& m);
     MStatus setDefault(const MFloatMatrix& m);
+    MStatus getDefault(MMatrix& m);
+    MStatus getDefault(MFloatMatrix& m);
 };
 
 class MFnMessageAttribute : public MFnAttribute {
@@ -481,6 +561,19 @@ public:
     MArgList& addArg(const MAngle& v);
     MArgList& addArg(const MDistance& v);
     MArgList& addArg(const MTime& v);
+    MStatus get(unsigned int index, bool& ret) const;
+    MStatus get(unsigned int index, int& ret) const;
+    MStatus get(unsigned int index, double& ret) const;
+    MStatus get(unsigned int index, MString& ret) const;
+    MStatus get(unsigned int index, MDistance& ret) const;
+    MStatus get(unsigned int index, MAngle& ret) const;
+    MStatus get(unsigned int index, MTime& ret) const;
+    MStatus get(unsigned int& index, MVector& ret, unsigned int numElements = 3) const;
+    MStatus get(unsigned int& index, MPoint& ret, unsigned int numElements = 3) const;
+    MStatus get(unsigned int& index, MMatrix& ret) const;
+    MStatus get(unsigned int& index, MIntArray& ret) const;
+    MStatus get(unsigned int& index, MDoubleArray& ret) const;
+    MStatus get(unsigned int& index, MStringArray& ret) const;
     static const unsigned int kInvalidArgIndex;
 
     // The kit's own: each item as text, and whether it was a number.
@@ -520,6 +613,7 @@ public:
     void enableEdit(bool on = true);
     bool canQuery() const;
     bool canEdit() const;
+    static const char* className() { return "MSyntax"; }
 
     // The kit's own.
     struct Flag {
@@ -613,6 +707,7 @@ public:
     MStatus getFlagArgument(const char* flag, unsigned int i, MSelectionList& v) const;
     MStatus getCommandArgument(unsigned int i, MSelectionList& v) const;
     MStatus getObjects(MSelectionList& out) const;
+    static const char* className() { return "MArgDatabase"; }
 };
 
 class MPxCommand {
@@ -655,6 +750,13 @@ public:
     static int currentIntResult(MStatus* status = 0);
     static double currentDoubleResult(MStatus* status = 0);
     static MString currentStringResult(MStatus* status = 0);
+    MStatus setUndoable(bool state);
+    static MStatus getCurrentResult(int& val);
+    static MStatus getCurrentResult(double& val);
+    static MStatus getCurrentResult(MString& val);
+    static MStatus getCurrentResult(MIntArray& val);
+    static MStatus getCurrentResult(MDoubleArray& val);
+    static MStatus getCurrentResult(MStringArray& val);
 
     // The kit's own.
     MSyntax azSyntax_;
@@ -668,10 +770,14 @@ class MDGContext {
 public:
     MDGContext();
     MDGContext(const MTime& t);
+    MDGContext& operator=(const MDGContext& other);
     bool isNormal(MStatus* status = 0) const;
     bool isCurrent(MStatus* status = 0) const;
     MStatus getTime(MTime& t) const;
     MTime getTime(MStatus* status = 0) const;
+    static const MDGContext current();
+    const MDGContext makeCurrent(MStatus* status = 0) const;
+    static const char* className();
     static MDGContext fsNormal;
 
 private:
@@ -803,6 +909,8 @@ public:
     MArrayDataBuilder& operator=(const MArrayDataBuilder& other);
     MDataHandle addElement(unsigned int index, MStatus* status = 0);
     MDataHandle addLast(MStatus* status = 0);
+    MArrayDataHandle addLastArray(MStatus* status = 0);
+    MArrayDataHandle addElementArray(unsigned int index, MStatus* status = 0);
     MStatus removeElement(unsigned int index);
     unsigned int elementCount(MStatus* status = 0) const;
     MStatus growArray(unsigned int amount);
@@ -833,7 +941,9 @@ public:
     MStatus setClean();
     MStatus setAllClean();
     MArrayDataBuilder builder(MStatus* status = 0);
+    MStatus set(MArrayDataBuilder& builder);
     MStatus set(const MArrayDataBuilder& builder);
+    static const char* className();
 
     // The kit's own.
     MArrayDataHandle();
@@ -846,6 +956,8 @@ public:
 
 class MDataBlock {
 public:
+    MDataBlock(const MDataBlock& other) : b_(other.b_) {}
+    virtual ~MDataBlock() {}
     MDataHandle inputValue(const MPlug& plug, MStatus* status = 0);
     MDataHandle inputValue(const MObject& attr, MStatus* status = 0);
     MDataHandle outputValue(const MPlug& plug, MStatus* status = 0);
@@ -856,9 +968,11 @@ public:
     MArrayDataHandle outputArrayValue(const MObject& attr, MStatus* status = 0);
     MStatus setClean(const MPlug& plug);
     MStatus setClean(const MObject& attr);
-    bool isClean(const MPlug& plug, MStatus* status = 0);
+    bool isClean(const MPlug& plug);
     bool isClean(const MObject& attr, MStatus* status = 0);
     MDGContext context(MStatus* status = 0);
+    MStatus setContext(const MDGContext& ctx);
+    static const char* className() { return "MDataBlock"; }
 
     // The kit's own: made only by the kit for a compute.
     explicit MDataBlock(az::BlockImpl* b) : b_(b) {}
@@ -870,6 +984,49 @@ private:
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Nodes
+
+// One attribute pattern: a named pattern expression. The kit keeps its name and text.
+class MAttributePattern {
+public:
+    MAttributePattern();
+    MAttributePattern(const MString& name, const MString& expression);
+    MAttributePattern(const MAttributePattern& other);
+    ~MAttributePattern();
+    MAttributePattern& operator=(const MAttributePattern& other);
+    MString name() const;
+    MString expression() const;
+    static const char* className();
+
+private:
+    MString name_;
+    MString expression_;
+};
+
+class MAttributePatternArray {
+public:
+    MAttributePatternArray();
+    MAttributePatternArray(const MAttributePatternArray& other);
+    MAttributePatternArray(unsigned int initializeSize, const MAttributePattern& initialValue);
+    ~MAttributePatternArray();
+    const MAttributePattern& operator[](unsigned int index) const;
+    MAttributePattern& operator[](unsigned int index);
+    MAttributePatternArray& operator=(const MAttributePatternArray& rhs);
+    MStatus set(const MAttributePattern& element, unsigned int index);
+    MStatus setLength(unsigned int length);
+    unsigned int length() const;
+    MStatus remove(unsigned int index);
+    MStatus insert(const MAttributePattern& element, unsigned int index);
+    MStatus append(const MAttributePattern& element);
+    MStatus copy(const MAttributePatternArray& source);
+    MStatus clear();
+    void setSizeIncrement(unsigned int newIncrement);
+    unsigned int sizeIncrement() const;
+    static const char* className();
+
+private:
+    std::vector<MAttributePattern> values_;
+    unsigned int increment_;
+};
 
 class MPxNode {
 public:
@@ -914,14 +1071,14 @@ public:
     virtual MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc);
     virtual MStatus connectionBroken(const MPlug& plug, const MPlug& other, bool asSrc);
     virtual Type type() const;
-    MObject thisMObject() const;
-    MString name(MStatus* status = 0) const;
-    MTypeId typeId() const;
-    MString typeName() const;
-    MStatus setExistWithoutInConnections(bool on);
-    bool existWithoutInConnections(MStatus* status = 0) const;
-    MStatus setExistWithoutOutConnections(bool on);
-    bool existWithoutOutConnections(MStatus* status = 0) const;
+    virtual MObject thisMObject() const;
+    virtual MString name() const;
+    virtual MTypeId typeId() const;
+    virtual MString typeName() const;
+    virtual MStatus setExistWithoutInConnections(bool on);
+    virtual bool existWithoutInConnections(MStatus* status = 0) const;
+    virtual MStatus setExistWithoutOutConnections(bool on);
+    virtual bool existWithoutOutConnections(MStatus* status = 0) const;
     static MStatus addAttribute(const MObject& attr);
     static MStatus attributeAffects(const MObject& whenChanges, const MObject& isAffected);
     static MStatus inheritAttributesFrom(const MString& parentClassName);
