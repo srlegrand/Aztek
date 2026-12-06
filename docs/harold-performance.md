@@ -368,17 +368,26 @@ touches. Priorities are for reaching 2×; P0 is required.
   hashes unchanged, or any FMA-contraction difference reviewed and documented as a sub-1e-6 relative change.
 - **Risk:** binary size, portability, and floating-point differences. Low priority until H-1–H-3 land.
 
-### H-7 — Make the benchmark a gate (P0, infrastructure)
+### H-7 — Make the benchmark reproducible (P0, local; no GitHub Actions change)
 
-- **Where:** new `crates/aztek_render/examples/harold_bench.rs` (already in this branch); add a small script and CI job.
+- **Where:** new `crates/aztek_render/examples/harold_bench.rs` (already in this branch); add a local script and a
+  checked-in baseline.
 - **Problem:** there was no performance harness; changes are judged by eye. The current numbers are also from a loaded
   host.
-- **Change:** a `tools/harold_bench.sh` that builds, runs the harness on an idle runner, writes the table to a JSON,
-  and compares against a checked-in baseline: fail if any scene's CPU regresses by more than 3%, or a hash changes
-  without an explicit allowance. Add 2–3 exported `examples/rendering/*.ma` scenes (via `haroldExportHss`) so the
-  gate covers real scene translation too, and a 1920×1080 run for production size.
-- **Acceptance:** runs unattended in CI; reports per-scene CPU and wall; the five synthetic scenes plus the exported
-  examples are covered; a deliberately slower change fails the job.
+- **Change:** a `tools/harold_bench.sh` that builds and runs the harness, writes the table to JSON, and compares it
+  with a checked-in baseline: report per-scene CPU deltas and fail the script on a regression over the issue's
+  threshold or an unexpected hash change. Add a `--baseline`/`--compare` mode to the harness (or a small `jq`
+  comparison in the script). Add 2–3 exported `examples/rendering/*.ma` scenes (via `haroldExportHss`) so the run covers
+  real scene translation too, and a 1920×1080 case for production size. Every issue's acceptance uses this script on an
+  idle machine.
+- **Explicitly not in scope:** no new GitHub Actions workflow and no change to the Build matrix. The shared runners
+  cannot give stable timings, and the packaging CI is already large; a perf gate belongs on a dedicated machine, run by
+  hand or, separately, through an optional `workflow_dispatch`-only job that is never triggered by push or pull request.
+- **CI side effect to note:** Cargo builds examples during `cargo test --workspace`, so this example adds one debug
+  example compile to the existing test job (verified: it lands in `target/debug/examples`). If zero CI delta is
+  required, put the example behind an empty `required-features` entry so the default test build skips it.
+- **Acceptance:** the script reproduces the §2.1 table on an idle machine; a deliberately slower change fails the
+  local comparison; the existing Build workflow is untouched.
 
 ### H-8 — Progressive/IPR overhead (P3)
 
@@ -526,7 +535,9 @@ and §2.5.
 
 ## Appendix C — Next steps after this document
 
-1. Create the issues from §4, in the order H-7 (gate), H-1, H-2, H-3, then H-4/H-5/H-8/H-9.
-2. Re-run §2.1 and the gates on an idle machine and check the numbers into the branch as the baseline JSON.
+1. Create the issues from §4, in the order H-7 (local harness and comparison script), H-1, H-2, H-3, then
+   H-4/H-5/H-8/H-9. No GitHub Actions change is part of H-7.
+2. Re-run §2.1 and the acceptance runs on an idle machine and check the numbers into the branch as the baseline
+   JSON.
 3. Export 2–3 `examples/rendering` scenes with `haroldExportHss` and add them to the harness, so the gate includes
    real scene translation and production-like geometry.
