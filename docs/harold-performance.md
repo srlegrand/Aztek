@@ -274,6 +274,22 @@ of what is left) and BSDF evaluation (about a third of the rest)**, with per-sam
 Each item below has: what is wrong, the evidence, the change, the expected gain, how it is validated, and the code it
 touches. Priorities are for reaching 2×; P0 is required.
 
+The work is tracked in the repository issues:
+
+| Plan item | Issue |
+| --- | --- |
+| Tracking | [#1229](https://github.com/srlegrand/Aztek/issues/1229) |
+| H-1 Sobol table | [#1230](https://github.com/srlegrand/Aztek/issues/1230) |
+| H-2 4-wide BVH + SIMD leaves | [#1231](https://github.com/srlegrand/Aztek/issues/1231) |
+| H-3 material/BSDF precompute | [#1232](https://github.com/srlegrand/Aztek/issues/1232) |
+| H-4 resolve once | [#1233](https://github.com/srlegrand/Aztek/issues/1233) |
+| H-5 tile accumulation | [#1234](https://github.com/srlegrand/Aztek/issues/1234) |
+| H-6 release profile | [#1235](https://github.com/srlegrand/Aztek/issues/1235) |
+| H-7 local benchmark and baseline | [#1236](https://github.com/srlegrand/Aztek/issues/1236) |
+| H-8 progressive/IPR | [#1237](https://github.com/srlegrand/Aztek/issues/1237) |
+| H-9 small fixes | [#1238](https://github.com/srlegrand/Aztek/issues/1238) |
+| H-10 packet fallback | [#1239](https://github.com/srlegrand/Aztek/issues/1239) |
+
 ### H-1 — Sobol index without the bit loop (P0, proven)
 
 - **Where:** `crates/aztek_render/src/math.rs:209` (`sobol1`), used by `Sampler::next_2d` (`math.rs:253`).
@@ -536,7 +552,7 @@ and §2.5.
 ## Appendix C — Next steps after this document
 
 1. Create the issues from §4, in the order H-7 (local harness and comparison script), H-1, H-2, H-3, then
-   H-4/H-5/H-8/H-9. No GitHub Actions change is part of H-7.
+   H-4/H-5/H-8/H-9. No GitHub Actions change is part of H-7. Done: #1229-#1239.
 2. Re-run §2.1 and the acceptance runs on an idle machine and check the numbers into the branch as the baseline
    JSON.
 3. Export 2–3 `examples/rendering` scenes with `haroldExportHss` and add them to the harness, so the gate includes
