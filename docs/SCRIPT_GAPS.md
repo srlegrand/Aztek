@@ -663,6 +663,8 @@ the script uses it.
 - OpenMaya 1.0 MArgParser: `getFlagArgument` and `getCommandArgument` return the argument text as it arrived; pass an `MScriptUtil` pointer to receive a number, since the host does not choose one of the typed overloads on its own.
 - OpenMaya 1.0 MArrayDataHandle: nested array elements are not stored as a separate layer, so `inputArrayValue` and `outputArrayValue` return an empty handle for ordinary elements, and an array added with `addElementArray`/`addLastArray` keeps no inner values.
 
+- hikInputSourceUtils: hikSetLiveCharacterInput: the host has no HIKCharacterStateClient node type, so the live state is kept in the option variable hikInputLive_<character> and the last solver keeps driving the joints; hikGetInputType still answers the live code.
+- hikInputSourceUtils: hikSetInactiveStanceInput: hikEnableCharacter takes only on or off, so the inactive stance enables the character with the stance held instead of using a separate inactive state.
 
 
 - namespaceEditor: setRelativeNamespaceFromUI, buildNamespaceEditorOptionsMenu: the namespace command accepts -relativeNames but the host keeps no relative-names preference and answers false; the menu item is built and the call is made, and the item reads back unchecked
@@ -693,8 +695,13 @@ the script uses it.
 - AEdynParticleInstancerNew: AEdynParticleInstancerNew/AEdynParticleInstancerReplace/AEinstancerNodeChanged/AEchangeInstancerOptionMenus: needs particleInstancer -q -name and -q per attribute (the instancer list and choices are kept in optionVars AEdynInstancerNodes_ and AEdynInstancer_)
 - AEdynParticleInstancerNew: AEcreateInstancerMenuItem/AEeditInstancerMenuItem/AEparticleAttrChanged: needs particleInstancer -edit per attribute (the choice is stored; nothing is written to an instancer)
 - AEdynParticleInstancerNew: AEcreateInstancerOptionMenus/AEeditInstancerOptionMenus: needs listParticleAttrs (the usual vector and double particle attribute names are offered instead)
+ HEAD
 - hikRigDisplayUtils: (file): needs the rig style files (RigFkStyle*.txt and RigIkStyle*.txt); the looks use built-in style, radius, offset and colour values instead
 - hikRigDisplayUtils: hikSetRigFkLookAndFeel/hikSetRigIkLookAndFeel: needs the FK joints to be hikFKJoint nodes with look, radius, scaleOffset, translateOffset and rotateOffset (the channels are added to whatever control the rig holds)
 - hikRigDisplayUtils: hikIsRigFKVisible/hikShowHideRigFkNodes: needs hikGetSkNode to accept a control set (the rig's FK controls are read with hikGetRigFKNodes)
 - hikRigDisplayUtils: hikShowHideSkOrRigOnSourceInput: needs hikGetInputType and the enabled state (the input type is kept in hikInputType_<character> and decides on its own)
 - hikRigDisplayUtils: hikIsRigAuxiliaryNodesVisible/hikShowHideRigAuxiliaryNodes: needs the control set's effector slots to list every set (hikGetIkNodesFromControlRig lists them)
+- AEVROverrideFlags: AEVROverrideFlags: needs the vector renderer's attribute customisations (the page adds the attributes and lays out the controls, but editorTemplate records no custom interface here)
+- AEVROverrideFlags: VRFillObjectUIChanged: needs defaultRenderGlobals.ren and a vectorRenderGlobals image format (without a vector renderer the fill is left as set)
+- AEVROverrideFlags: VREnableUI/VREnableEdgeStyleOps: needs editorTemplate dimming on a live Attribute Editor (the dim state is recorded when a template is present; the edge-weight menu and slider take the enable state directly)
+- AEVROverrideFlags: VRCreateEdgeWeightControl/VRSetEdgeWeight: needs a floatSliderGrp with min, max, value, step and change command (the host's slider keeps its label; the weight is kept in optionVar VREdgeWeight and applied to the shape) origin/main
