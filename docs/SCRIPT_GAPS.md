@@ -693,3 +693,8 @@ the script uses it.
 - AEdynParticleInstancerNew: AEdynParticleInstancerNew/AEdynParticleInstancerReplace/AEinstancerNodeChanged/AEchangeInstancerOptionMenus: needs particleInstancer -q -name and -q per attribute (the instancer list and choices are kept in optionVars AEdynInstancerNodes_ and AEdynInstancer_)
 - AEdynParticleInstancerNew: AEcreateInstancerMenuItem/AEeditInstancerMenuItem/AEparticleAttrChanged: needs particleInstancer -edit per attribute (the choice is stored; nothing is written to an instancer)
 - AEdynParticleInstancerNew: AEcreateInstancerOptionMenus/AEeditInstancerOptionMenus: needs listParticleAttrs (the usual vector and double particle attribute names are offered instead)
+- hikRigDisplayUtils: (file): needs the rig style files (RigFkStyle*.txt and RigIkStyle*.txt); the looks use built-in style, radius, offset and colour values instead
+- hikRigDisplayUtils: hikSetRigFkLookAndFeel/hikSetRigIkLookAndFeel: needs the FK joints to be hikFKJoint nodes with look, radius, scaleOffset, translateOffset and rotateOffset (the channels are added to whatever control the rig holds)
+- hikRigDisplayUtils: hikIsRigFKVisible/hikShowHideRigFkNodes: needs hikGetSkNode to accept a control set (the rig's FK controls are read with hikGetRigFKNodes)
+- hikRigDisplayUtils: hikShowHideSkOrRigOnSourceInput: needs hikGetInputType and the enabled state (the input type is kept in hikInputType_<character> and decides on its own)
+- hikRigDisplayUtils: hikIsRigAuxiliaryNodesVisible/hikShowHideRigAuxiliaryNodes: needs the control set's effector slots to list every set (hikGetIkNodesFromControlRig lists them)
