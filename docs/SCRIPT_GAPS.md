@@ -662,6 +662,17 @@ the script uses it.
 
 - OpenMaya 1.0 MArgParser: `getFlagArgument` and `getCommandArgument` return the argument text as it arrived; pass an `MScriptUtil` pointer to receive a number, since the host does not choose one of the typed overloads on its own.
 - OpenMaya 1.0 MArrayDataHandle: nested array elements are not stored as a separate layer, so `inputArrayValue` and `outputArrayValue` return an empty handle for ordinary elements, and an array added with `addElementArray`/`addLastArray` keeps no inner values.
+
+
+
+- namespaceEditor: setRelativeNamespaceFromUI, buildNamespaceEditorOptionsMenu: the namespace command accepts -relativeNames but the host keeps no relative-names preference and answers false; the menu item is built and the call is made, and the item reads back unchecked
+- namespaceEditor: (file): the editor window is the native Namespace Editor; the tree selection, rename, refresh and button callbacks work with scripted namespace trees
+
+- OpenMaya.MFileObject: kDirMap, kReferenceMappings, kRelative and kBaseName resolution: the host keeps no dirmap or reference-mapping table, so a non-kNone resolve method accepts only a file found at the expanded or workspace-expanded path
+- componentEditorWindow: buildComponentEditorControls/buildComponentEditorTab/setTabOpType/componentEditorRemember/componentEditorRemoveTab/componentEditorSceneCB: needs componentEditor -q -operationLabels, -operationCount and -newTab/removeTab (the host control answers no labels, so the seven default tabs and the custom tab order are kept in option variables CEdefaultOperationLabels and CEcustomTabOrder)
+- componentEditorWindow: compEdPrecisionPrompt: needs precisionPrompt (without it the precision is left as set and a warning says where to change it)
+- componentEditorWindow: compEdMenuCmd/OptionMenuSelectionChangeCB/ceSyncWindowToOptionVars: needs componentEditor -normalizeWeights and the per-editor option queries (the mode is kept in optionVar CEAutoNormalization and the menu state in the CE* option variables)
+
 - hikRigCreationUtils: (file): needs the state nodes' generated channels (GX, ReachT, ReachR, Pivot) and control links (rigAlignOut, alternateGX, useAlternateGX); the writers connect what the host has and keep the rest in option variables
 - hikRigCreationUtils: hikDoCreateControlRig: uses the host's control-rig builder; hikPostCharacterisationStep and hikSetRigInput are absent, so the scale and rig input are recorded in option variables
 - hikRigCreationUtils: hikAddFkToControlRig/hikAddIkToControlRig: needs GetHIKNodeName/GetHIKEffectorName for every slot (known slots are read with listAttr and the effector ID is stored)
@@ -676,3 +687,9 @@ the script uses it.
 - menuEditorWnd: createMenuEditorCellMenu: needs findPanelPopupParent for a menu shown from a hotkey (the saved menu opens from the focused panel when there is one)
 - menuEditorWnd: markingMenuEditorApplySettings: needs buildHotboxMenus and hotBox -updateMenus (the mapping option variables are written, but the Hotbox is not rebuilt)
 - menuEditorWnd: menuEditorWnd: needs the Hotkey Editor's warning dialogs after a save or rename (the save is silent)
+- OpenMaya.MFnAttribute: internal/setInternal and isProxyAttribute/setProxyAttribute: an ordinary node attribute has no internal-set or proxy flag in the host, so the values are kept with the attribute description; extension attributes keep their own switches in the host
+- OpenMaya.MFnAttribute: getCategories/addToCategory/removeFromCategory: categories changed after the attribute is on a node are kept with the attribute description, not written back to the node's attribute definition
+
+- AEdynParticleInstancerNew: AEdynParticleInstancerNew/AEdynParticleInstancerReplace/AEinstancerNodeChanged/AEchangeInstancerOptionMenus: needs particleInstancer -q -name and -q per attribute (the instancer list and choices are kept in optionVars AEdynInstancerNodes_ and AEdynInstancer_)
+- AEdynParticleInstancerNew: AEcreateInstancerMenuItem/AEeditInstancerMenuItem/AEparticleAttrChanged: needs particleInstancer -edit per attribute (the choice is stored; nothing is written to an instancer)
+- AEdynParticleInstancerNew: AEcreateInstancerOptionMenus/AEeditInstancerOptionMenus: needs listParticleAttrs (the usual vector and double particle attribute names are offered instead)

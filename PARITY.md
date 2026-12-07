@@ -6701,6 +6701,26 @@ scenes: the same picture but for line edges.
   `crates/aztek_host/tests/procs_create_atom_template.rs` and the batch script
   `crates/aztek_host/tests/batch/create_atom_template.mel`. Unchecked against the reference.
 
+- 07/12/2026: componentEditorWindow (17 procedures): the Component Editor window and its callbacks. It builds the form,
+  tab strip, options and layout menus, value slider and range fields, auto-normalization choice and Load/Close buttons,
+  remembers and removes custom layouts as sets with their tab name and base tab, restores them when a scene opens,
+  reports the skin clusters' normalization mode, forces a reload, and follows the shared options in option variables.
+  The host's Component Editor control answers no operation labels and has no precision prompt, so the seven default tabs
+  and custom tab order come from option variables, precision stays as set, and the remaining limitations are in
+  docs/SCRIPT_GAPS.md. The window is the host's own Component Editor when it is present, and the scripted form
+  otherwise. Tests are `crates/aztek_host/tests/procs_component_editor_window.rs` and the batch script
+  `crates/aztek_host/tests/batch/component_editor_window.mel`. Unchecked against the reference.
+
+- 07/12/2026: AEdynParticleInstancerNew (16 procedures): the particle instancer Attribute Editor page. It builds the
+  General, Rotation and Cycle groups of attribute menus, lists the instancers the particle knows, maps the menu labels
+  and command values both ways, reports each menu's command flag, stores a changed choice, and follows the selected
+  instancer's cycle to enable the object-index or cycle-start and age menus. The host has no particle instancer node or
+  command and no particle attribute lister, so an instancer list and changed choices are kept in option variables and
+  the menus offer the usual particle attributes; the limitations are in docs/SCRIPT_GAPS.md. The particle instancer
+  command is out of scope under the unified dynamics. Tests are
+  `crates/aztek_host/tests/procs_ae_dyn_particle_instancer_new.rs` and the batch script
+  `crates/aztek_host/tests/batch/ae_dyn_particle_instancer_new.mel`. Unchecked against the reference.
+
 ## Evaluation Manager HUD
 
 07/12/2026. The evaluation shelf callbacks set evaluation mode, evaluator and manipulation settings. The HUD toggles save visibility preferences and update existing script-created blocks. Aztek does not create the reference's evaluation or cache HUD blocks at startup. The deformer evaluator uses Aztek's existing evaluation path.
@@ -6748,6 +6768,12 @@ bins live in an option variable and a script global, so the UI works without the
 a string here; the limitations are in `docs/SCRIPT_GAPS.md`. Tests are
 `crates/aztek_host/tests/procs_hyper_shade_bins_ui.rs` and the batch script
 `crates/aztek_host/tests/batch/hyper_shade_bins_ui.mel`.
+
+
+
+## Namespace Editor callbacks
+
+07/12/2026. The scripted Namespace Editor keeps its tree selection, makes a selected namespace current, restores the stored selection after a refresh, renames through the tree helper, and enables its buttons from the selection. The Options menu carries the relative-names item and the Help menu its entry. The editor window remains Aztek's native one; the relative-names preference is answered by the namespace command. Tests are `crates/aztek_host/tests/procs_namespace_editor.rs` and the batch script `crates/aztek_host/tests/batch/namespace_editor.mel`.
 
 ## Humanoid IK rig creation
 
