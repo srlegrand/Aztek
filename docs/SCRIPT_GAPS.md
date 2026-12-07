@@ -646,3 +646,7 @@ the script uses it.
 - hyperShadeBinsUI: hyperShadeUpdateBinsUISceneOpenCallback: needs an open Hypershade panel layout (it does nothing without one; hyperShadePanelName and hyperShadeBinUIForm are used when present)
 - hyperShadeBinsUI: hyperShadeBinSelect: needs modifier keys from a real event (getModifiers answers 0 without one)
 - hyperShadeBinsUI: hyperShadeRenameCallback: needs labelEditingCallback to fire from the button (it is called directly where the host has no inline rename)
+
+- OpenMaya 1.0 MFnTransform: limit values and rest positions are kept per node and read back through `isLimited`, `limitValue` and `restPosition`; an enabled limit does not clamp later transform edits, and a rest position is restored from its matrix.
+
+- OpenMaya 1.0 MArrayDataHandle: nested array elements are not stored as a separate layer, so `inputArrayValue` and `outputArrayValue` return an empty handle for ordinary elements, and an array added with `addElementArray`/`addLastArray` keeps no inner values.
