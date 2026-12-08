@@ -33,6 +33,10 @@ def _to1(x):
 _PLAIN = {int, float, bool, str, type(None)}
 
 
+def _fail(message="(kInvalidParameter): Object is incompatible with this method"):
+    raise RuntimeError(message)
+
+
 def _wrapped(f):
     def call(*a, **k):
         r = f(*a, **k)
@@ -316,6 +320,382 @@ class MTesselationParams:
     @staticmethod
     def className():
         return "MTesselationParams"
+
+
+class MAttributeIndex:
+    """An attribute's index: one value, or the lower and upper ends of a range."""
+
+    kInteger = 0
+    kFloat = 1
+
+    def __init__(self, value=None):
+        self._type = MAttributeIndex.kInteger
+        self._value = None
+        self._lower = None
+        self._upper = None
+        if isinstance(value, MAttributeIndex):
+            self.assign(value)
+        elif isinstance(value, bool):
+            self.setValue(int(value))
+        elif isinstance(value, int):
+            self.setValue(value)
+        elif isinstance(value, float):
+            self.setValue(value)
+
+    def assign(self, other):
+        self._type = other._type
+        self._value = other._value
+        self._lower = other._lower
+        self._upper = other._upper
+        return None
+
+    def type(self):
+        return self._type
+
+    def hasRange(self):
+        return self._lower is not None or self._upper is not None
+
+    def hasValidRange(self):
+        if self._lower is None or self._upper is None:
+            return True
+        return self._lower <= self._upper
+
+    def hasLowerBound(self):
+        return self._lower is not None
+
+    def hasUpperBound(self):
+        return self._upper is not None
+
+    def isBounded(self):
+        return self._value is not None or (self._lower is not None and self._upper is not None)
+
+    def _typed(self, out, value):
+        kind = float if isinstance(value, float) or self._type == MAttributeIndex.kFloat else int
+        cast = getattr(out, "cast", None)
+        if cast is not None:
+            if kind is float and cast is not float:
+                _om2._fail(status="kFailure", message="The index is a float and the pointer is not")
+            if kind is int and cast is not int:
+                _om2._fail(status="kFailure", message="The index is an integer and the pointer is not")
+        _put(out, kind(value))
+
+    def _read(self, out, value, what):
+        if value is None:
+            _om2._fail(status="kFailure", message="The index has no %s" % (what,))
+        self._typed(out, value)
+
+    def getLower(self, out):
+        self._read(out, self._lower, "lower bound")
+        return None
+
+    def getUpper(self, out):
+        self._read(out, self._upper, "upper bound")
+        return None
+
+    def getValue(self, out):
+        self._read(out, self._value, "value")
+        return None
+
+    def setType(self, kind):
+        self._type = int(kind)
+        self._value = None
+        self._lower = None
+        self._upper = None
+        return None
+
+    def setValue(self, value):
+        self._type = MAttributeIndex.kFloat if isinstance(value, float) else MAttributeIndex.kInteger
+        self._value = float(value) if self._type == MAttributeIndex.kFloat else int(value)
+        self._lower = None
+        self._upper = None
+        return None
+
+    def setLower(self, value):
+        self._type = MAttributeIndex.kFloat if isinstance(value, float) else MAttributeIndex.kInteger
+        self._value = None
+        self._lower = float(value) if self._type == MAttributeIndex.kFloat else int(value)
+        return None
+
+    def setUpper(self, value):
+        self._type = MAttributeIndex.kFloat if isinstance(value, float) else MAttributeIndex.kInteger
+        self._value = None
+        self._upper = float(value) if self._type == MAttributeIndex.kFloat else int(value)
+        return None
+
+    @staticmethod
+    def className():
+        return "MAttributeIndex"
+
+
+class MAttributeSpec:
+    """A named attribute and its per-dimension indices."""
+
+    def __init__(self, name=""):
+        self._name = ""
+        self._dimensions = []
+        if isinstance(name, MAttributeSpec):
+            self.assign(name)
+        elif isinstance(name, str):
+            self._name = name
+
+    def assign(self, other):
+        self._name = other._name
+        self._dimensions = [MAttributeIndex(i) for i in other._dimensions]
+        return None
+
+    def name(self):
+        return self._name
+
+    def setName(self, name):
+        self._name = str(name)
+        return None
+
+    def dimensions(self):
+        return len(self._dimensions)
+
+    def setDimensions(self, count):
+        n = int(count)
+        now = len(self._dimensions)
+        if n < now:
+            del self._dimensions[n:]
+        else:
+            self._dimensions.extend(MAttributeIndex() for _ in range(n - now))
+        return None
+
+    def __getitem__(self, index):
+        i = int(index)
+        return self._dimensions[i] if 0 <= i < len(self._dimensions) else MAttributeIndex()
+
+    def __eq__(self, other):
+        if not isinstance(other, MAttributeSpec):
+            return NotImplemented
+        return self._name == other._name and len(self._dimensions) == len(other._dimensions)
+
+    def __ne__(self, other):
+        r = self.__eq__(other)
+        return r if r is NotImplemented else not r
+
+    __hash__ = None
+
+    @staticmethod
+    def className():
+        return "MAttributeSpec"
+
+
+class MAttributeSpecArray(list):
+    """An array of attribute specs: the reference's order for insert is (element, index)."""
+
+    def __init__(self, *args):
+        list.__init__(self)
+        self._increment = 8
+        if not args:
+            return
+        if len(args) == 2 and isinstance(args[0], int):
+            list.extend(self, [MAttributeSpec(args[1]) for _ in range(args[0])])
+        elif isinstance(args[0], MAttributeSpecArray):
+            list.extend(self, [MAttributeSpec(x) for x in args[0]])
+        else:
+            list.extend(self, [self._spec(x) for x in args[0]])
+
+    @staticmethod
+    def _spec(value):
+        if not isinstance(value, MAttributeSpec):
+            raise TypeError("MAttributeSpecArray holds MAttributeSpec values")
+        return value
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            out = MAttributeSpecArray()
+            list.extend(out, list.__getitem__(self, index))
+            return out
+        return list.__getitem__(self, index)
+
+    def __setitem__(self, index, value):
+        if isinstance(index, slice):
+            list.__setitem__(self, index, [self._spec(x) for x in value])
+        else:
+            list.__setitem__(self, index, self._spec(value))
+
+    def length(self):
+        return len(self)
+
+    def assign(self, other):
+        self[:] = [MAttributeSpec(x) for x in other]
+        return self
+
+    def set(self, element, index):
+        list.__setitem__(self, int(index), self._spec(element))
+        return None
+
+    def setLength(self, length):
+        n = int(length)
+        now = len(self)
+        if n < now:
+            del self[n:]
+        else:
+            list.extend(self, [MAttributeSpec() for _ in range(n - now)])
+        return None
+
+    def remove(self, index):
+        del self[int(index)]
+        return None
+
+    def insert(self, element, index):
+        list.insert(self, int(index), self._spec(element))
+        return None
+
+    def append(self, element):
+        list.append(self, self._spec(element))
+        return None
+
+    def copy(self, source):
+        self[:] = [MAttributeSpec(x) for x in source]
+        return None
+
+    def clear(self):
+        list.clear(self)
+        return None
+
+    def sizeIncrement(self):
+        return self._increment
+
+    def setSizeIncrement(self, value):
+        self._increment = int(value)
+        return None
+
+    def begin(self):
+        return _om2._PositionIterator(self, 0)
+
+    def cbegin(self):
+        return self.begin()
+
+    def end(self):
+        return _om2._PositionIterator(self, len(self))
+
+    def cend(self):
+        return self.end()
+
+    @staticmethod
+    def className():
+        return "MAttributeSpecArray"
+
+def _put_time(dst, value):
+    """Fills an MTime given as an out argument."""
+    if isinstance(dst, _om2.MTime):
+        dst.value = float(value)
+    elif isinstance(dst, list):
+        dst[:] = [float(value)]
+    elif dst is not None:
+        _put(dst, float(value))
+
+
+class MCacheFormatDescription:
+    """What a geometry cache holds: its file layout, its timing and one entry per channel."""
+
+    kNoFile = 0
+    kOneFile = 1
+    kOneFilePerFrame = 2
+
+    kUnknownData = 0
+    kDouble = 1
+    kDoubleArray = 2
+    kDoubleVectorArray = 3
+    kInt32Array = 4
+    kFloatArray = 5
+    kFloatVectorArray = 6
+
+    kRegular = 0
+    kIrregular = 1
+
+    def __init__(self):
+        self._distribution = MCacheFormatDescription.kNoFile
+        self._time_per_frame = MTime(1.0)
+        self._info = []
+        self._channels = []
+
+    def setDistribution(self, distribution):
+        self._distribution = int(distribution)
+        return None
+
+    def setTimePerFrame(self, time):
+        self._time_per_frame = MTime(time)
+        return None
+
+    def addDescriptionInfo(self, info):
+        self._info.append(str(info))
+        return None
+
+    def addChannel(self, name, interpretation, data_type, sampling_type, sampling_rate, start, end, status=None):
+        self._channels.append(
+            {
+                "name": str(name),
+                "interpretation": str(interpretation),
+                "data": int(data_type),
+                "sampling": int(sampling_type),
+                "rate": MTime(sampling_rate),
+                "start": MTime(start),
+                "end": MTime(end),
+            }
+        )
+        _put(status, 0)
+        return len(self._channels) - 1
+
+    def getDistribution(self):
+        return self._distribution
+
+    def getTimePerFrame(self):
+        return MTime(self._time_per_frame)
+
+    def getStartAndEndTimes(self, start, end):
+        if not self._channels:
+            _put_time(start, 0.0)
+            _put_time(end, 0.0)
+            return None
+        first = min(ch["start"].value for ch in self._channels)
+        last = max(ch["end"].value for ch in self._channels)
+        _put_time(start, first)
+        _put_time(end, last)
+        return None
+
+    def getDescriptionInfo(self, info=None):
+        if info is None:
+            return MStringArray(self._info)
+        info[:] = list(self._info)
+        return None
+
+    def getNumChannels(self):
+        return len(self._channels)
+
+    def _channel(self, index):
+        i = int(index)
+        if not 0 <= i < len(self._channels):
+            _om2._fail(status="kFailure", message="There is no channel at that index")
+        return self._channels[i]
+
+    def getChannelName(self, index):
+        return MString(self._channel(index)["name"])
+
+    def getChannelInterpretation(self, index):
+        return MString(self._channel(index)["interpretation"])
+
+    def getChannelDataType(self, index):
+        return self._channel(index)["data"]
+
+    def getChannelSamplingType(self, index):
+        return self._channel(index)["sampling"]
+
+    def getChannelSamplingRate(self, index):
+        return MTime(self._channel(index)["rate"])
+
+    def getChannelStartTime(self, index):
+        return MTime(self._channel(index)["start"])
+
+    def getChannelEndTime(self, index):
+        return MTime(self._channel(index)["end"])
+
+    @staticmethod
+    def className():
+        return "MCacheFormatDescription"
 
 
 class MString(str):
@@ -780,6 +1160,19 @@ def _array_body():
 
 
 MIntArray = _v1(_om2.MIntArray, _array_body())
+
+
+def _i64_set_length(self, length):
+    _om2.MInt64Array.setLength(self, length)
+    return None
+
+
+def _i64_copy(self, source):
+    _om2.MInt64Array.copy(self, source)
+    return None
+
+
+MInt64Array = _v1(_om2.MInt64Array, dict(_array_body(), setLength=_i64_set_length, copy=_i64_copy))
 MFloatArray = _v1(_om2.MFloatArray, _array_body())
 MDoubleArray = _v1(_om2.MDoubleArray, _array_body())
 
@@ -997,6 +1390,33 @@ def _dp_get_path(self, path=None):
     _copy(path, self)
 
 
+def _dp_paths_below(self, out=None):
+    got = _om2.MDagPath.getAllPathsBelow(self)
+    if out is None:
+        return _to1(got)
+    _arr_fill(out, [_to1(x) for x in got])
+    return None
+
+
+def _dp_is_templated(self, status=None):
+    _put(status, 0)
+    return _om2.MDagPath.isTemplated(self)
+
+
+def _dp_path_count(self, status=None):
+    _put(status, 0)
+    return _om2.MDagPath.pathCount(self)
+
+
+def _dp_match_transform(source, target, relative, out, *args, **kwargs):
+    flags = [kwargs.get("preserveOffsetParentMatrix", True), kwargs.get("preservePivot", True), kwargs.get("preservePivotOffset", False)]
+    if len(args) >= 3:
+        flags = list(args[:3])
+    result = _om2.MDagPath.matchTransform(source, target, relative, *flags)
+    _copy(out, result)
+    return None
+
+
 MDagPath = _v1(
     _om2.MDagPath,
     {
@@ -1004,10 +1424,15 @@ MDagPath = _v1(
         "getAllPathsTo": staticmethod(_dp_get_all_paths_to),
         "numberOfShapesDirectlyBelow": _dp_shapes_below,
         "getPath": _dp_get_path,
+        "getAllPathsBelow": _dp_paths_below,
+        "isTemplated": _dp_is_templated,
+        "pathCount": _dp_path_count,
+        "matchTransform": staticmethod(_dp_match_transform),
     },
 )
 MDagPathArray = _v1(_om2.MDagPathArray, dict(_array_body(), _item=staticmethod(lambda x: MDagPath(x)), _blank=staticmethod(MDagPath)))
 MObjectArray = _v1(_om2.MObjectArray, dict(_array_body(), _item=staticmethod(lambda x: MObject(x)), _blank=staticmethod(MObject)))
+MTrimBoundaryArray = _v1(_om2.MTrimBoundaryArray)
 
 
 def _plug_connected_to(self, *args):
@@ -1435,6 +1860,8 @@ MFnDagNode = _v1(
 
 MFnLambertShader = _v1(_om2.MFnLambertShader)
 MFnSpotLight = _v1(_om2.MFnSpotLight)
+MFnVolumeLight = _v1(_om2.MFnVolumeLight)
+MFnLayeredShader = _v1(_om2.MFnLayeredShader)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Subdivision surfaces
@@ -2855,6 +3282,176 @@ MMeshIsectAccelParams = _v1(_om2.MMeshIsectAccelParams)
 MMeshSmoothOptions = _v1(_om2.MMeshSmoothOptions)
 
 
+def _curve_shape_object(name):
+    path = _om2.MSelectionList().add(str(name)).getDagPath(0)
+    if path.hasFn(_om2.MFn.kTransform):
+        path.extendToShape()
+    return path.node()
+
+
+def _curve_samples(self, count=256, space=MSpace.kObject):
+    lo, hi = _om2.MFnNurbsCurve.knotDomain.fget(self)
+    step = (hi - lo) / count if count else 0.0
+    pts = []
+    for i in range(count + 1):
+        pts.append(_om2.MFnNurbsCurve.getPointAtParam(self, lo + step * i, space))
+    return pts
+
+
+def _curve_plane_normal(points):
+    n = MVector(0.0, 0.0, 0.0)
+    for i, p in enumerate(points):
+        q = points[(i + 1) % len(points)]
+        n = n + MVector(p.y * q.z - p.z * q.y, p.z * q.x - p.x * q.z, p.x * q.y - p.y * q.x)
+    return n
+
+
+def _c_area(self, tolerance=1e-3, status=None):
+    pts = _curve_samples(self)
+    _put(status, 0)
+    return _curve_plane_normal(pts).length() * 0.5
+
+
+def _c_copy(self, source, parent=None, status=None):
+    src = _om2.MFnNurbsCurve(source)
+    made = _om2.MFnNurbsCurve.create(self, src.cvPositions(), src.knots(), src.degree, src.form, False, False, parent)
+    _put(status, 0)
+    return _to1(made)
+
+
+def _c_create_with_edit_points(self, points, degree, form, is2D=False, rational=False, uniform=False, parent=None, status=None):
+    pts = [[p.x, p.y, p.z] for p in points]
+    periodic = int(form) == 3
+    name = _om2._cmds.curve(ep=pts, d=int(degree), per=periodic)
+    name = name[0] if isinstance(name, list) else name
+    if parent is not None and not parent.isNull() and parent._kind == "node":
+        _om2._cmds.parent(_om2._api("node.info", id=_om2._node_id_named(name))["path"], _om2._api("node.info", id=parent._id)["path"])
+    node = _curve_shape_object(name)
+    self._obj = node
+    _put(status, 0)
+    return _to1(node)
+
+
+def _c_cv(self, index, status=None):
+    _om2._fail(status="kNotImplemented", message="The host has no object that stands for a single CV")
+    _put(status, 6)
+    return MObject()
+
+
+def _c_cvs(self, start, end, status=None):
+    _om2._fail(status="kNotImplemented", message="The host has no object that stands for a CV range")
+    _put(status, 6)
+    return MObject()
+
+
+def _c_distance(self, point, space=MSpace.kObject, status=None):
+    p, _ = _om2.MFnNurbsCurve.closestPoint(self, point, False, 1e-6, space)
+    _put(status, 0)
+    return p.distanceTo(MPoint(point))
+
+
+def _c_derivatives(self, param, pos, d_u, space=MSpace.kObject, d_uu=None):
+    h = 1e-4
+    lo, hi = _om2.MFnNurbsCurve.knotDomain.fget(self)
+    a = max(lo, float(param) - h)
+    b = min(hi, float(param) + h)
+    step = b - a
+    if step <= 0.0:
+        step = h
+    p0 = _om2.MFnNurbsCurve.getPointAtParam(self, a, space)
+    p1 = _om2.MFnNurbsCurve.getPointAtParam(self, (a + b) * 0.5, space)
+    p2 = _om2.MFnNurbsCurve.getPointAtParam(self, b, space)
+    _copy(pos, p1)
+    _copy(d_u, MVector((p2 - p0) / step))
+    if d_uu is not None:
+        _copy(d_uu, MVector((p2 - p1 * 2.0 + p0) / (step * step * 0.25)))
+    return None
+
+
+def _c_has_history(self, status=None):
+    _put(status, 0)
+    try:
+        history = _om2._cmds.listHistory(_om2.MFnDependencyNode.name(self)) or []
+    except Exception:
+        return False
+    own = _om2.MFnDependencyNode.name(self)
+    for name in history:
+        if name != own and not str(name).startswith(own):
+            return True
+    return False
+
+
+def _c_is_planar(self, plane_normal=None, status=None):
+    pts = _curve_samples(self)
+    n = _curve_plane_normal(pts)
+    length = n.length()
+    if length <= 1e-12:
+        if plane_normal is not None:
+            _copy(plane_normal, MVector(0.0, 0.0, 0.0))
+        _put(status, 0)
+        return True
+    unit = n / length
+    if plane_normal is not None:
+        _copy(plane_normal, unit)
+    p0 = pts[0]
+    flat = all(abs(MVector(q.x - p0.x, q.y - p0.y, q.z - p0.z) * unit) <= 1e-3 for q in pts)
+    _put(status, 0)
+    return flat
+
+
+def _c_normal(self, param, space=MSpace.kObject, status=None):
+    h = 1e-4
+    lo, hi = _om2.MFnNurbsCurve.knotDomain.fget(self)
+    a = max(lo, float(param) - h)
+    b = min(hi, float(param) + h)
+    step = b - a
+    if step <= 0.0:
+        _put(status, 1)
+        return MVector(0.0, 0.0, 0.0)
+    p0 = _om2.MFnNurbsCurve.getPointAtParam(self, a, space)
+    p1 = _om2.MFnNurbsCurve.getPointAtParam(self, (a + b) * 0.5, space)
+    p2 = _om2.MFnNurbsCurve.getPointAtParam(self, b, space)
+    second = MVector((p2 - p1 * 2.0 + p0) / (step * step * 0.25))
+    _put(status, 0)
+    if second.length() <= 1e-12:
+        return MVector(0.0, 0.0, 0.0)
+    return second.normal()
+
+
+def _c_rebuild(self, spans, degree=3, keepRange=1, endKnots=0, keepEndPoints=True, keepTangents=True, keepControlPoints=False, tolerance=0.01, status=None):
+    res = _om2._cmds.rebuildCurve(
+        _om2.MFnDependencyNode.name(self), ch=False, spans=int(spans), degree=int(degree), keepRange=int(keepRange),
+        endKnots=int(endKnots), keepEndPoints=bool(keepEndPoints), keepTangents=bool(keepTangents),
+        keepControlPoints=bool(keepControlPoints), tolerance=float(tolerance), rebuildType=0,
+    )
+    name = res[0] if isinstance(res, list) else res
+    _put(status, 0)
+    return _to1(_curve_shape_object(name))
+
+
+def _c_reverse(self, constructionHistory=False, status=None):
+    _om2._cmds.reverseCurve(_om2.MFnDependencyNode.name(self), ch=bool(constructionHistory))
+    _put(status, 0)
+    return None
+
+
+def _c_make_multiple_end_knots(self, status=None):
+    degree = _om2.MFnNurbsCurve.degree.fget(self)
+    _om2._cmds.rebuildCurve(
+        _om2.MFnDependencyNode.name(self), ch=False, spans=0, degree=int(degree), keepRange=1, endKnots=1,
+        keepEndPoints=True, keepTangents=True, rebuildType=3,
+    )
+    _put(status, 0)
+    return None
+
+
+def _c_no_knot_edit(self, *args, **kwargs):
+    status = kwargs.get("status")
+    _om2._fail(status="kNotImplemented", message="The host cannot rewrite a curve's knot vector in place")
+    _put(status, 6)
+    return None
+
+
 def _c_get_cvs(self, arr=None, space=MSpace.kObject):
     if isinstance(arr, int) and not isinstance(arr, bool):
         arr, space = None, arr
@@ -2909,8 +3506,24 @@ MFnNurbsCurve = _v1(
         "getParamAtPoint": _c_param_at_point,
         "closestPoint": _c_closest_point,
         "getKnots": _c_knots,
-        "getKnotDomain": lambda self, a, b: (lambda d: (_put(a, d[0]), _put(b, d[1])))(_om2.MFnNurbsCurve.knotDomain(self)),
+        "getKnotDomain": lambda self, a, b: (lambda d: (_put(a, d[0]), _put(b, d[1])))(_om2.MFnNurbsCurve.knotDomain.fget(self)),
         "setObject": _status_of(_om2.MFnNurbsCurve.setObject),
+        "area": _c_area,
+        "copy": _c_copy,
+        "createWithEditPoints": _c_create_with_edit_points,
+        "cv": _c_cv,
+        "cvs": _c_cvs,
+        "distanceToPoint": _c_distance,
+        "getDerivativesAtParm": _c_derivatives,
+        "hasHistoryOnCreate": _c_has_history,
+        "isPlanar": _c_is_planar,
+        "makeMultipleEndKnots": _c_make_multiple_end_knots,
+        "normal": _c_normal,
+        "rebuild": _c_rebuild,
+        "removeKnot": _c_no_knot_edit,
+        "reverse": _c_reverse,
+        "setKnot": _c_no_knot_edit,
+        "setKnots": _c_no_knot_edit,
     },
 )
 
@@ -2951,7 +3564,87 @@ def _dic_element(self, i, a=None, b=None):
 MFnSingleIndexedComponent = _v1(_om2.MFnSingleIndexedComponent, {"getElements": _sic_elements})
 MFnDoubleIndexedComponent = _v1(_om2.MFnDoubleIndexedComponent, {"getElements": _dic_elements, "getElement": _dic_element})
 MFnAttribute = _v1(_om2.MFnAttribute)
-MFnNumericAttribute = _v1(_om2.MFnNumericAttribute)
+def _na_child(self, index, ret=None):
+    spec = _om2.MFnNumericAttribute._spec(self)
+    kids = spec.get("children") or []
+    i = int(index)
+    if i < 0 or i >= len(kids):
+        _fail(message="No numeric child at index %d" % i)
+    child = dict(kids[i]) if isinstance(kids[i], dict) else {"name": str(kids[i]), "short": "", "type": "float"}
+    o = MObject()
+    o._kind, o._fn, o._attr = "attr", MFn.kNumericAttribute, child
+    return o
+
+
+def _na_create_addr(self, longName, shortName, defaultValue=None, ret=None):
+    o = MObject()
+    o._kind = "attr"
+    o._fn = MFn.kNumericAttribute
+    o._attr = {
+        "name": str(longName), "short": str(shortName), "type": "double", "default": 0.0,
+        "numeric": _om2.MFnNumericData.kAddr,
+    }
+    self._obj = o
+    return MObject(o)
+
+
+def _na_unit_type(self, ret=None):
+    spec = _om2.MFnNumericAttribute._spec(self)
+    if "numeric" in spec:
+        return spec["numeric"]
+    t = spec.get("type")
+    if t == "vec3":
+        return _om2.MFnNumericData.k3Float
+    if t == "bool":
+        return _om2.MFnNumericData.kBoolean
+    if t == "int":
+        return _om2.MFnNumericData.kLong
+    return _om2.MFnNumericData.kDouble
+
+
+def _na_default(self, *ptrs):
+    spec = _om2.MFnNumericAttribute._spec(self)
+    d = spec.get("default", 0)
+    vals = list(d) if isinstance(d, (list, tuple)) else [d]
+    for i, p in enumerate(ptrs):
+        _put(p, vals[i] if i < len(vals) else 0)
+    return MStatus(MStatus.kSuccess)
+
+
+def _na_get_soft(self, key, ptr):
+    _put(ptr, float(_om2.MFnNumericAttribute._spec(self).get(key, 0.0)))
+    return MStatus(MStatus.kSuccess)
+
+
+def _na_create(self, longName, shortName, *args):
+    if args and isinstance(args[0], MObject):
+        kids = []
+        for child in args:
+            if child is None or child.isNull():
+                continue
+            kids.append(dict(child._attr) if isinstance(child._attr, dict) else {"name": str(child._attr), "short": "", "type": "float"})
+        o = MObject()
+        o._kind, o._fn = "attr", MFn.kCompoundAttribute
+        o._attr = {"name": str(longName), "short": str(shortName), "type": "compound", "default": None, "children": kids}
+        self._obj = o
+        return MObject(o)
+    return _to1(_om2.MFnNumericAttribute.create(self, longName, shortName, *args))
+
+
+MFnNumericAttribute = _v1(
+    _om2.MFnNumericAttribute,
+    {
+        "create": _na_create,
+        "createAddr": _na_create_addr,
+        "child": _na_child,
+        "unitType": _na_unit_type,
+        "getDefault": _na_default,
+        "getSoftMin": lambda self, ptr, ret=None: _na_get_soft(self, "softMin", ptr),
+        "getSoftMax": lambda self, ptr, ret=None: _na_get_soft(self, "softMax", ptr),
+        "hasSoftMin": lambda self, ret=None: "softMin" in _om2.MFnNumericAttribute._spec(self),
+        "hasSoftMax": lambda self, ret=None: "softMax" in _om2.MFnNumericAttribute._spec(self),
+    },
+)
 MFnUnitAttribute = _v1(_om2.MFnUnitAttribute)
 MFnTypedAttribute = _v1(_om2.MFnTypedAttribute)
 MFnEnumAttribute = _v1(_om2.MFnEnumAttribute)
@@ -2962,18 +3655,197 @@ MFnGenericAttribute = _v1(_om2.MFnGenericAttribute)
 MFnData = _v1(_om2.MFnData)
 
 
-def _nd_get_data(self, *ptrs):
+def _nd_values(self):
     got = _om2.MFnNumericData.getData(self)
+    return list(got) if isinstance(got, (list, tuple)) else [got]
+
+
+def _nd_get_data(self, *ptrs):
+    got = _nd_values(self)
     if not ptrs:
         return got
-    vals = got if isinstance(got, (list, tuple)) else [got]
-    for p, v in zip(ptrs, vals):
+    for p, v in zip(ptrs, got):
         _put(p, v)
 
 
-MFnNumericData = _v1(_om2.MFnNumericData, {"getData": _nd_get_data})
+def _nd_create(self, dataType, ret=None):
+    made = _om2.MFnNumericData.create(self, int(dataType))
+    made._comp = int(dataType)
+    self._obj = made
+    return _to1(made)
+
+
+def _nd_numeric_type(self, ret=None):
+    kind = self._obj._comp
+    if kind is not None:
+        return int(kind)
+    vals = _nd_values(self)
+    first = vals[0] if vals else 0.0
+    if isinstance(first, bool):
+        return _om2.MFnNumericData.kBoolean
+    if isinstance(first, int):
+        return {1: _om2.MFnNumericData.kLong, 2: _om2.MFnNumericData.k2Long, 3: _om2.MFnNumericData.k3Long}.get(len(vals), _om2.MFnNumericData.kLong)
+    return {1: _om2.MFnNumericData.kDouble, 2: _om2.MFnNumericData.k2Double, 3: _om2.MFnNumericData.k3Double, 4: _om2.MFnNumericData.k4Double}.get(len(vals), _om2.MFnNumericData.kDouble)
+
+
+def _nd_getn(self, want, ptrs):
+    vals = _nd_values(self)
+    for i, p in enumerate(ptrs):
+        _put(p, vals[i] if i < len(vals) else 0)
+    return MStatus(MStatus.kSuccess)
+
+
+def _nd_setn(self, values):
+    self._obj._data = list(values)
+    return MStatus(MStatus.kSuccess)
+
+
+def _nd_get2(self, a, b, ret=None): return _nd_getn(self, 2, (a, b))
+def _nd_get3(self, a, b, c): return _nd_getn(self, 3, (a, b, c))
+def _nd_get4(self, a, b, c, d): return _nd_getn(self, 4, (a, b, c, d))
+def _nd_set2i(self, a, b, ret=None): return _nd_setn(self, (int(a), int(b)))
+def _nd_set3i(self, a, b, c, ret=None): return _nd_setn(self, (int(a), int(b), int(c)))
+def _nd_set2f(self, a, b, ret=None): return _nd_setn(self, (float(a), float(b)))
+def _nd_set3f(self, a, b, c, ret=None): return _nd_setn(self, (float(a), float(b), float(c)))
+def _nd_set4(self, a, b, c, d, ret=None): return _nd_setn(self, (float(a), float(b), float(c), float(d)))
+
+
+MFnNumericData = _v1(
+    _om2.MFnNumericData,
+    {
+        "getData": _nd_get_data,
+        "create": _nd_create,
+        "numericType": _nd_numeric_type,
+        "getData2Short": _nd_get2,
+        "getData2Int": _nd_get2,
+        "getData2Float": _nd_get2,
+        "getData2Double": _nd_get2,
+        "getData3Short": _nd_get3,
+        "getData3Int": _nd_get3,
+        "getData3Float": _nd_get3,
+        "getData3Double": _nd_get3,
+        "getData4Double": _nd_get4,
+        "setData2Short": _nd_set2i,
+        "setData2Int": _nd_set2i,
+        "setData2Float": _nd_set2f,
+        "setData2Double": _nd_set2f,
+        "setData3Short": _nd_set3i,
+        "setData3Int": _nd_set3i,
+        "setData3Float": _nd_set3f,
+        "setData3Double": _nd_set3f,
+        "setData4Double": _nd_set4,
+    },
+)
 MFnMatrixData = _v1(_om2.MFnMatrixData)
 MFnStringData = _v1(_om2.MFnStringData)
+
+
+class MFnArrayAttrsData(MFnData):
+    """The named vector, double, int and string arrays of a dynamics array-attrs value."""
+
+    kVectorArray = 1
+    kDoubleArray = 2
+    kIntArray = 3
+    kStringArray = 4
+
+    def __init__(self, obj=None, ret=None):
+        self._obj = MObject()
+        self._path = None
+        if obj is not None:
+            self.setObject(obj)
+
+    @staticmethod
+    def className():
+        return "MFnArrayAttrsData"
+
+    def setObject(self, obj):
+        if isinstance(obj, MDagPath):
+            obj = obj.node()
+        if not isinstance(obj, MObject):
+            _fail()
+        self._check(obj)
+        self._obj = MObject(obj)
+        return self
+
+    def object(self):
+        return MObject(self._obj)
+
+    def type(self):
+        return getattr(MFn, "kDynArrayAttrsData", MFn.kBase)
+
+    def create(self, ret=None):
+        o = MObject()
+        o._kind, o._fn, o._data = "data", MFn.kDynArrayAttrsData, {}
+        self._obj = o
+        return MObject(o)
+
+    def _check(self, obj):
+        if obj._kind != "data" or obj._fn != MFn.kDynArrayAttrsData:
+            _fail()
+
+    def _items(self):
+        return self._obj._data
+
+    def clear(self):
+        self._items().clear()
+        return MStatus(MStatus.kSuccess)
+
+    def count(self):
+        return len(self._items())
+
+    def list(self, ret=None):
+        out = MStringArray()
+        for name in sorted(self._items()):
+            out.append(name)
+        return out
+
+    def checkArrayExist(self, attrName, arrayType=None, ret=None):
+        arr = self._items().get(str(attrName))
+        if arr is None:
+            return False
+        kind = {
+            MVectorArray: MFnArrayAttrsData.kVectorArray,
+            MDoubleArray: MFnArrayAttrsData.kDoubleArray,
+            MIntArray: MFnArrayAttrsData.kIntArray,
+            MStringArray: MFnArrayAttrsData.kStringArray,
+        }.get(type(arr), 0)
+        for base, value in ((_om2.MVectorArray, 1), (_om2.MDoubleArray, 2), (_om2.MIntArray, 3), (_om2.MStringArray, 4)):
+            if isinstance(arr, base):
+                kind = value
+        if isinstance(arrayType, _Ptr):
+            _put(arrayType, kind)
+        return True
+
+    def _array(self, attrName, cls):
+        items = self._items()
+        name = str(attrName)
+        if name not in items or not isinstance(items[name], cls):
+            items[name] = cls()
+        return items[name]
+
+    def vectorArray(self, attrName, ret=None):
+        return self._array(attrName, MVectorArray)
+
+    def doubleArray(self, attrName, ret=None):
+        return self._array(attrName, MDoubleArray)
+
+    def intArray(self, attrName, ret=None):
+        return self._array(attrName, MIntArray)
+
+    def stringArray(self, attrName, ret=None):
+        return self._array(attrName, MStringArray)
+
+    def getVectorData(self, attrName, ret=None):
+        return self.vectorArray(attrName)
+
+    def getDoubleData(self, attrName, ret=None):
+        return self.doubleArray(attrName)
+
+    def getIntData(self, attrName, ret=None):
+        return self.intArray(attrName)
+
+    def getStringData(self, attrName, ret=None):
+        return self.stringArray(attrName)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Iterators
@@ -3172,6 +4044,86 @@ def _ip_connected_to_vertex(self, index):
     return index in _om2.MItMeshPolygon.connectedVertices(self)
 
 
+def _ip_color(self, *args):
+    if args and isinstance(args[0], _om2.MColor):
+        _copy(args[0], _om2.MItMeshPolygon.getColor(self, *args[1:]))
+        return None
+    return _to1(_om2.MItMeshPolygon.getColor(self, *args))
+
+
+def _ip_colors(self, colors=None, colorSetName=None):
+    if isinstance(colors, str) and colorSetName is None:
+        colors, colorSetName = None, colors
+    return _out(colors, _om2.MItMeshPolygon.getColors(self, colorSetName))
+
+
+def _ip_num_colors(self, ptr=None, colorSetName=None):
+    if isinstance(ptr, str) and colorSetName is None:
+        ptr, colorSetName = None, ptr
+    n = _om2.MItMeshPolygon.numColors(self, colorSetName)
+    if ptr is None:
+        return n
+    _put(ptr, n)
+
+
+def _ip_color_index(self, vertexIndex, ptr=None, colorSetName=None):
+    n = _om2.MItMeshPolygon.getColorIndex(self, vertexIndex, colorSetName)
+    if ptr is None:
+        return n
+    _put(ptr, n)
+
+
+def _ip_color_indices(self, colors=None, colorSetName=None):
+    if isinstance(colors, str) and colorSetName is None:
+        colors, colorSetName = None, colors
+    return _out(colors, _om2.MItMeshPolygon.getColorIndices(self, colorSetName))
+
+
+def _ip_uv_set_names(self, names=None):
+    return _out(names, _om2.MItMeshPolygon.getUVSetNames(self))
+
+
+def _ip_uv_area(self, ptr=None, uvSet=None):
+    if isinstance(ptr, str) and uvSet is None:
+        ptr, uvSet = None, ptr
+    a = _om2.MItMeshPolygon.getUVArea(self, uvSet)
+    if ptr is None:
+        return a
+    _put(ptr, a)
+
+
+def _ip_uv_at_point(self, point, *args):
+    if args and isinstance(args[0], _Ptr):
+        space = _space_of(*args[1:])
+        uv_set = next((a for a in args[1:] if isinstance(a, str)), None)
+        u, v = _om2.MItMeshPolygon.getUVAtPoint(self, point, space, uv_set)
+        _put(args[0], u, v)
+        return None
+    return _to1(_om2.MItMeshPolygon.getUVAtPoint(self, point, *args))
+
+
+def _ip_point_at_uv(self, point, *args):
+    if args and isinstance(args[0], _Ptr):
+        rest = args[1:]
+        space = _space_of(*rest)
+        uv_set = next((a for a in rest if isinstance(a, str)), None)
+        tolerance = next((a for a in rest if isinstance(a, float)), 0.0)
+        _copy(point, _om2.MItMeshPolygon.getPointAtUV(self, args[0], space, uv_set, tolerance))
+        return None
+    return _to1(_om2.MItMeshPolygon.getPointAtUV(self, *args))
+
+
+def _ip_axis_at_uv(self, normal, u_tangent, v_tangent, uv, *args):
+    space = _space_of(*args)
+    uv_set = next((a for a in args if isinstance(a, str)), None)
+    tolerance = next((a for a in args if isinstance(a, float)), 0.0)
+    n, u, v = _om2.MItMeshPolygon.getAxisAtUV(self, uv, space, uv_set, tolerance)
+    _copy(normal, n)
+    _copy(u_tangent, u)
+    _copy(v_tangent, v)
+    return None
+
+
 MItMeshPolygon = _v1(
     _om2.MItMeshPolygon,
     {
@@ -3196,6 +4148,16 @@ MItMeshPolygon = _v1(
         "isConnectedToEdge": _ip_connected_to_edge,
         "isConnectedToFace": _ip_connected_to_face,
         "isConnectedToVertex": _ip_connected_to_vertex,
+        "getColor": _ip_color,
+        "getColors": _ip_colors,
+        "numColors": _ip_num_colors,
+        "getColorIndex": _ip_color_index,
+        "getColorIndices": _ip_color_indices,
+        "getUVSetNames": _ip_uv_set_names,
+        "getUVArea": _ip_uv_area,
+        "getUVAtPoint": _ip_uv_at_point,
+        "getPointAtUV": _ip_point_at_uv,
+        "getAxisAtUV": _ip_axis_at_uv,
     },
 )
 
@@ -3479,6 +4441,382 @@ def _ns_derivatives_at_parm(self, u_param, v_param, pos, d_u, d_v, space=MSpace.
                 _copy(dst, src)
 
 
+# --- The rest of the surface's documented calls ----------------------------------------------------------------
+
+
+_ns_uv_sets = {}
+
+
+def _ns_status(status):
+    if status is not None:
+        _put(status, 0)
+
+
+def _ns_node_name(value):
+    if isinstance(value, _om2.MDagPath):
+        return value.fullPathName()
+    if isinstance(value, _om2.MObject):
+        info = _om2._api("node.info", id=value._id)
+        if info:
+            return info["path"]
+    return str(value)
+
+
+def _ns_component(fn, comp):
+    """A component object, as the surface's cv(), cvsInU() and cvsInV() hand back."""
+    obj = _om2.MObject()
+    obj._kind = "comp"
+    obj._fn = fn
+    obj._comp = comp
+    return MObject(obj)
+
+
+def _ns_uv_data(self):
+    key = self._id()
+    d = _ns_uv_sets.get(key)
+    if d is None:
+        d = _ns_uv_sets[key] = {"uv": [], "assigned": []}
+    return d
+
+
+def _ns_patch_count(self):
+    d = self._d()
+    return d["spansU"] * d["spansV"]
+
+
+def _ns_patch_size(self):
+    d = self._d()
+    return d["spansU"], d["spansV"]
+
+
+def _ns_uniform(knots, degree):
+    if len(knots) <= 2 * (degree + 1):
+        return True
+    inner = knots[degree + 1:len(knots) - degree - 1]
+    if len(inner) < 2:
+        return True
+    steps = [b - a for a, b in zip(inner, inner[1:])]
+    return all(abs(s - steps[0]) <= 1e-9 for s in steps)
+
+
+def _ns_bezier(knots, degree, count):
+    if count != degree + 1 or len(knots) < 2 * (degree + 1):
+        return False
+    return abs(knots[0] - knots[degree]) <= 1e-9 and abs(knots[-1] - knots[-degree - 1]) <= 1e-9
+
+
+def _ns_positive_spans(knots):
+    return sum(1 for a, b in zip(knots, knots[1:]) if b - a > 1e-12)
+
+
+def _ns_is_knot(knots, param):
+    return any(abs(k - param) <= 1e-9 for k in knots)
+
+
+def _ns_get_knots(self, which, array, status=None):
+    _ns_status(status)
+    _arr_fill(array, self._d()[which])
+    return None
+
+
+def _ns_get_uvs(self, u_array, v_array, status=None):
+    _ns_status(status)
+    uv = _ns_uv_data(self)["uv"]
+    _arr_fill(u_array, [p[0] for p in uv])
+    _arr_fill(v_array, [p[1] for p in uv])
+    return None
+
+
+def _ns_set_uvs(self, u_array, v_array):
+    us, vs = list(u_array), list(v_array)
+    if len(us) != len(vs):
+        _om2._fail(status="kInvalidParameter", message="The U and V arrays differ in length")
+    _ns_uv_data(self)["uv"] = [(float(u), float(v)) for u, v in zip(us, vs)]
+    return None
+
+
+def _ns_num_uvs(self, status=None):
+    _ns_status(status)
+    return len(_ns_uv_data(self)["uv"])
+
+
+def _ns_set_uv(self, uv_id, u, v):
+    uv = _ns_uv_data(self)["uv"]
+    if uv_id < 0:
+        _om2._fail(status="kInvalidParameter", message="The UV index is out of range")
+    while len(uv) <= uv_id:
+        uv.append((0.0, 0.0))
+    uv[uv_id] = (float(u), float(v))
+    return None
+
+
+def _ns_get_uv(self, uv_id, u_out, v_out, status=None):
+    _ns_status(status)
+    uv = _ns_uv_data(self)["uv"]
+    if not 0 <= uv_id < len(uv):
+        _om2._fail(status="kInvalidParameter", message="The UV index is out of range")
+    _put(u_out, uv[uv_id][0])
+    _put(v_out, uv[uv_id][1])
+    return None
+
+
+def _ns_clear_uvs(self):
+    d = _ns_uv_data(self)
+    d["uv"] = []
+    d["assigned"] = []
+    return None
+
+
+def _ns_assign_uv(self, patch_id, corner, uv_id):
+    if not (0 <= patch_id < _ns_patch_count(self) and 0 <= corner < 4):
+        _om2._fail(status="kInvalidParameter", message="The patch or corner index is out of range")
+    d = _ns_uv_data(self)
+    while len(d["assigned"]) <= patch_id * 4 + corner:
+        d["assigned"].append(0)
+    d["assigned"][patch_id * 4 + corner] = int(uv_id)
+    return None
+
+
+def _ns_assign_uvs(self, counts, ids):
+    per = [int(x) for x in counts]
+    flat = [int(x) for x in ids]
+    if sum(per) > len(flat):
+        _om2._fail(status="kInvalidParameter", message="The UV id array is shorter than the counts")
+    d = _ns_uv_data(self)
+    d["assigned"] = flat[:sum(per)]
+    return None
+
+
+def _ns_get_assigned_uvs(self, counts, ids, status=None):
+    _ns_status(status)
+    n = _ns_patch_count(self)
+    d = _ns_uv_data(self)
+    assigned = list(d["assigned"])
+    if not assigned:
+        assigned = list(range(n * 4))
+    _arr_fill(counts, [4] * n)
+    _arr_fill(ids, assigned[:n * 4])
+    return None
+
+
+def _ns_patch_uv_ids(self, patch_id):
+    d = _ns_uv_data(self)
+    if not 0 <= patch_id < _ns_patch_count(self):
+        _om2._fail(status="kInvalidParameter", message="The patch index is out of range")
+    ids = d["assigned"][patch_id * 4:patch_id * 4 + 4] if d["assigned"] else []
+    if len(ids) < 4:
+        ids = list(range(patch_id * 4, patch_id * 4 + 4))
+    return ids
+
+
+def _ns_get_patch_uv(self, patch_id, corner, u_out, v_out, status=None):
+    _ns_status(status)
+    if not 0 <= corner < 4:
+        _om2._fail(status="kInvalidParameter", message="The corner index is out of range")
+    uv = _ns_uv_data(self)["uv"]
+    uv_id = _ns_patch_uv_ids(self, patch_id)[corner]
+    if not 0 <= uv_id < len(uv):
+        _om2._fail(status="kFailure", message="The patch has no UV values")
+    _put(u_out, uv[uv_id][0])
+    _put(v_out, uv[uv_id][1])
+    return None
+
+
+def _ns_get_patch_uvid(self, patch_id, corner, out, status=None):
+    _ns_status(status)
+    if not 0 <= corner < 4:
+        _om2._fail(status="kInvalidParameter", message="The corner index is out of range")
+    _put(out, _ns_patch_uv_ids(self, patch_id)[corner])
+    return None
+
+
+def _ns_get_patch_uvs(self, patch_id, u_array, v_array, status=None):
+    _ns_status(status)
+    uv = _ns_uv_data(self)["uv"]
+    ids = _ns_patch_uv_ids(self, patch_id)
+    if any(i >= len(uv) for i in ids):
+        _om2._fail(status="kFailure", message="The patch has no UV values")
+    _arr_fill(u_array, [uv[i][0] for i in ids])
+    _arr_fill(v_array, [uv[i][1] for i in ids])
+    return None
+
+
+def _ns_surface_copy(self, source, parent_or_owner=None, status=None):
+    _ns_status(status)
+    name = _ns_node_name(source)
+    made = _om2._cmds.duplicate(name)
+    if not made:
+        _om2._fail(status="kFailure", message="The surface could not be copied")
+    target = made[0]
+    if parent_or_owner is not None and not getattr(parent_or_owner, "isNull", lambda: True)():
+        _om2._cmds.parent(target, _ns_node_name(parent_or_owner))
+    copied = _om2._node_id_named(target)
+    self.setObject(_om2._node_object(_om2._shape_below(copied, "nurbsSurface")))
+    return self.object()
+
+
+def _ns_surface_data_object(self):
+    return self.object()
+
+
+def _ns_surface_cv(self, index_u, index_v, status=None):
+    _ns_status(status)
+    d = self._d()
+    if not (0 <= index_u < d["numU"] and 0 <= index_v < d["numV"]):
+        _om2._fail(status="kInvalidParameter", message="The CV index is out of range")
+    return _ns_component(_om2.MFn.kSurfaceCVComponent, {"u": int(index_u), "v": int(index_v), "cv": True})
+
+
+def _ns_surface_cvs_in_u(self, start, end, row, status=None):
+    _ns_status(status)
+    d = self._d()
+    if not (0 <= start <= end < d["numU"] and 0 <= row < d["numV"]):
+        _om2._fail(status="kInvalidParameter", message="The CV range is out of range")
+    return _ns_component(_om2.MFn.kSurfaceCVComponent, {"u0": int(start), "u1": int(end), "v": int(row), "row": "v"})
+
+
+def _ns_surface_cvs_in_v(self, start, end, row, status=None):
+    _ns_status(status)
+    d = self._d()
+    if not (0 <= start <= end < d["numV"] and 0 <= row < d["numU"]):
+        _om2._fail(status="kInvalidParameter", message="The CV range is out of range")
+    return _ns_component(_om2.MFn.kSurfaceCVComponent, {"v0": int(start), "v1": int(end), "u": int(row), "row": "u"})
+
+
+def _ns_surface_edge(self, region, boundary, edge, param_edge=False, status=None):
+    _ns_status(status)
+    return MObjectArray()
+
+
+def _ns_surface_tangents(self, u_param, v_param, u_out, v_out, space=MSpace.kObject, status=None):
+    _ns_status(status)
+    du, dv = _om2.MFnNurbsSurface.tangents(self, u_param, v_param, space)
+    _copy(u_out, du)
+    _copy(v_out, dv)
+    return None
+
+
+def _ns_surface_knot_domain(self, start_u, end_u, start_v, end_v, status=None):
+    _ns_status(status)
+    d = self._d()["domain"]
+    _put(start_u, d[0])
+    _put(end_u, d[1])
+    _put(start_v, d[2])
+    _put(end_v, d[3])
+    return None
+
+
+def _ns_surface_set_cvs(self, array, space=MSpace.kObject):
+    _om2._fail(status="kNotImplemented", message="Changing a surface's CVs is not in Aztek yet")
+
+
+def _ns_surface_set_cv(self, index_u, index_v, pnt, space=MSpace.kObject):
+    _om2._fail(status="kNotImplemented", message="Changing a surface's CVs is not in Aztek yet")
+
+
+def _ns_surface_set_knots(self, array, start, end):
+    _om2._fail(status="kNotImplemented", message="Changing a surface's knots is not in Aztek yet")
+
+
+def _ns_surface_set_knot(self, index, param):
+    _om2._fail(status="kNotImplemented", message="Changing a surface's knots is not in Aztek yet")
+
+
+def _ns_surface_remove_knot(self, param, remove_all=False):
+    _om2._fail(status="kNotImplemented", message="Removing a surface's knots is not in Aztek yet")
+
+
+def _ns_surface_trim_with_boundaries(self, boundaries, flip_normal=False, e_tol=1e-3, pe_tol=1e-5, create_new_region=False):
+    _om2._fail(status="kNotImplemented", message="Trimming a surface from boundary objects is not in Aztek yet")
+
+
+def _ns_surface_trim(self, locator_u, locator_v, construction_history=False):
+    _om2._fail(status="kNotImplemented", message="Trimming a surface from locator points is not in Aztek yet")
+
+
+def _ns_surface_trim_boundaries(self, result, region, param_edge=True, status=None):
+    _ns_status(status)
+    _arr_fill(result, [])
+    return None
+
+
+def _ns_surface_intersect(self, ray_start, along, u_out, v_out, data_out, tolerance=1e-3, space=MSpace.kObject,
+                          calculate_distance=False, distance=None, calculate_exact_hit=False, was_exact_hit=None,
+                          status=None):
+    """The host has no ray-surface solver, so there is no hit to report and every out value is left at zero."""
+    _ns_status(status)
+    if isinstance(u_out, list):
+        _arr_fill(u_out, [])
+        _arr_fill(v_out, [])
+        _arr_fill(data_out, [])
+        if calculate_distance and isinstance(distance, list):
+            _arr_fill(distance, [])
+    else:
+        _put(u_out, 0.0)
+        _put(v_out, 0.0)
+        _copy(data_out, MPoint())
+        if calculate_distance and distance is not None:
+            _put(distance, 0.0)
+    if calculate_exact_hit and was_exact_hit is not None:
+        _put(was_exact_hit, 0)
+    return False
+
+
+def _ns_surface_tesselate(self, parms=None, parent_or_owner=None, status=None):
+    _ns_status(status)
+    made = _om2._cmds.nurbsToPoly(self._nm())
+    if not made:
+        _om2._fail(status="kFailure", message="The surface could not be tessellated")
+    if parent_or_owner is not None and not getattr(parent_or_owner, "isNull", lambda: True)():
+        _om2._cmds.parent(made[0], _ns_node_name(parent_or_owner))
+    shapes = _om2._cmds.listRelatives(made[0], shapes=True) or []
+    target = shapes[0] if shapes else made[-1]
+    return _om2._node_object(_om2._shape_below(_om2._node_id_named(target), "mesh"))
+
+
+def _ns_surface_project_curve(self, curve, direction=None, construction_history=False):
+    name = _ns_node_name(curve)
+    kw = {"ch": bool(construction_history)}
+    if direction is None:
+        kw["un"] = True
+    else:
+        kw["d"] = (direction.x, direction.y, direction.z)
+    _om2._cmds.projectCurve(name, self._nm(), **kw)
+    return None
+
+
+def _ns_surface_connected_shaders(self, instance_number, shaders=None, indices=None, status=None):
+    _ns_status(status)
+    found = _om2._cmds.listConnections(self._nm(), type="shadingEngine") or []
+    objs = MObjectArray([_om2._node_object(_om2._node_id_named(s)) for s in dict.fromkeys(found)])
+    idx = MIntArray([0] * len(objs))
+    if shaders is None:
+        return (objs, idx)
+    _arr_fill(shaders, objs)
+    if indices is not None:
+        _arr_fill(indices, idx)
+    return None
+
+
+def _ns_surface_history(self, status=None):
+    _ns_status(status)
+    return bool(_om2._cmds.listHistory(self._nm()))
+
+
+def _ns_surface_uv_ids(self, status=None):
+    _ns_status(status)
+    return len(_ns_uv_data(self)["uv"])
+
+
+def _ns_surface_uv_region(self, u, v, status=None):
+    _ns_status(status)
+    return False
+
+
+def _ns_surface_update(self):
+    return None
+
+
 MFnNurbsSurface = _v1(
     _om2.MFnNurbsSurface,
     {
@@ -3487,6 +4825,60 @@ MFnNurbsSurface = _v1(
         "getCVs": _ns_get_cvs,
         "getCV": _ns_get_cv,
         "getDerivativesAtParm": _ns_derivatives_at_parm,
+        "copy": _ns_surface_copy,
+        "getDataObject": _ns_surface_data_object,
+        "cv": _ns_surface_cv,
+        "cvsInU": _ns_surface_cvs_in_u,
+        "cvsInV": _ns_surface_cvs_in_v,
+        "edge": _ns_surface_edge,
+        "getTangents": _ns_surface_tangents,
+        "getKnotDomain": _ns_surface_knot_domain,
+        "getKnotsInU": lambda self, array, status=None: _ns_get_knots(self, "knotsU", array, status),
+        "getKnotsInV": lambda self, array, status=None: _ns_get_knots(self, "knotsV", array, status),
+        "setCVs": _ns_surface_set_cvs,
+        "setCV": _ns_surface_set_cv,
+        "setKnotsInU": lambda self, array, start, end: _ns_surface_set_knots(self, array, start, end),
+        "setKnotsInV": lambda self, array, start, end: _ns_surface_set_knots(self, array, start, end),
+        "setKnotInU": _ns_surface_set_knot,
+        "setKnotInV": _ns_surface_set_knot,
+        "removeKnotInU": _ns_surface_remove_knot,
+        "removeKnotInV": _ns_surface_remove_knot,
+        "removeOneKnotInU": lambda self, param: _ns_surface_remove_knot(self, param, False),
+        "removeOneKnotInV": lambda self, param: _ns_surface_remove_knot(self, param, False),
+        "trimWithBoundaries": _ns_surface_trim_with_boundaries,
+        "trim": _ns_surface_trim,
+        "getTrimBoundaries": _ns_surface_trim_boundaries,
+        "intersect": _ns_surface_intersect,
+        "tesselate": _ns_surface_tesselate,
+        "projectCurve": _ns_surface_project_curve,
+        "getConnectedShaders": _ns_surface_connected_shaders,
+        "hasHistoryOnCreate": _ns_surface_history,
+        "numUVs": _ns_surface_uv_ids,
+        "isPointInTrimmedRegion": _ns_surface_uv_region,
+        "updateSurface": _ns_surface_update,
+        "setUVs": _ns_set_uvs,
+        "getUVs": _ns_get_uvs,
+        "setUV": _ns_set_uv,
+        "getUV": _ns_get_uv,
+        "clearUVs": _ns_clear_uvs,
+        "assignUV": _ns_assign_uv,
+        "assignUVs": _ns_assign_uvs,
+        "getAssignedUVs": _ns_get_assigned_uvs,
+        "getPatchUV": _ns_get_patch_uv,
+        "getPatchUVid": _ns_get_patch_uvid,
+        "getPatchUVs": _ns_get_patch_uvs,
+        "isBezier": lambda self, status=None: (_ns_status(status), _ns_bezier(self._d()["knotsU"], self._d()["degreeU"], self._d()["numU"]) and _ns_bezier(self._d()["knotsV"], self._d()["degreeV"], self._d()["numV"]))[1],
+        "isUniform": lambda self, status=None: (_ns_status(status), _ns_uniform(self._d()["knotsU"], self._d()["degreeU"]) and _ns_uniform(self._d()["knotsV"], self._d()["degreeV"]))[1],
+        "isKnotU": lambda self, param, status=None: (_ns_status(status), _ns_is_knot(self._d()["knotsU"], param))[1],
+        "isKnotV": lambda self, param, status=None: (_ns_status(status), _ns_is_knot(self._d()["knotsV"], param))[1],
+        "numNonZeroSpansInU": lambda self, status=None: (_ns_status(status), _ns_positive_spans(self._d()["knotsU"]))[1],
+        "numNonZeroSpansInV": lambda self, status=None: (_ns_status(status), _ns_positive_spans(self._d()["knotsV"]))[1],
+        "isFoldedOnBispan": lambda self: False,
+        "numRegions": lambda self, status=None: (_ns_status(status), 1 if self._d()["trimmed"] or self._d()["numU"] else 0)[1],
+        "isFlipNorm": lambda self, region, status=None: (_ns_status(status), False)[1],
+        "numBoundaries": lambda self, region, status=None: (_ns_status(status), 0)[1],
+        "boundaryType": lambda self, region, boundary, status=None: (_ns_status(status), self.kInvalidBoundary)[1],
+        "numEdges": lambda self, region, boundary, status=None: (_ns_status(status), 0)[1],
     },
 )
 
@@ -3536,6 +4928,285 @@ def _ramp_entries(self, indices=None, positions=None, values=None, interps=None)
 
 
 MRampAttribute = _v1(_om2.MRampAttribute, {"getValueAtPosition": _ramp_value, "getColorAtPosition": _ramp_color, "getEntries": _ramp_entries})
+
+
+# A curve attribute's entries live with the attribute on its node: one position and value per index.
+_CURVE_ATTRS = {}
+
+
+def _curve_attr_object(long_name, short_name):
+    o = MObject()
+    o._kind = "attr"
+    o._fn = MFn.kAttribute
+    o._attr = {"name": long_name, "short": short_name, "type": "double", "default": 0.0}
+    return o
+
+
+class MCurveAttribute:
+    """A value curve stored on a node attribute: indexed positions with values, read and edited one entry at a time."""
+
+    def __init__(self, a=None, b=None, ret=None):
+        self._key = None
+        self._attr = None
+        if isinstance(a, MCurveAttribute):
+            self._key, self._attr = a._key, a._attr
+        elif isinstance(a, _om2.MPlug):
+            name = a.name()
+            node, _, leaf = name.partition(".")
+            self._key = (node, leaf)
+            self._attr = _curve_attr_object(leaf, leaf)
+        elif isinstance(a, MObject) and b is not None:
+            node = _subd_path(a._id).fullPathName() if a._kind == "node" else str(a._attr)
+            leaf = b._attr["name"] if getattr(b, "_attr", None) and isinstance(b._attr, dict) else str(b)
+            self._key = (node, leaf)
+            self._attr = _curve_attr_object(leaf, leaf)
+        elif isinstance(a, MObject) and a._kind == "attr":
+            self._attr = a
+        elif isinstance(a, str):
+            node, _, leaf = a.partition(".")
+            self._key = (node, leaf)
+            self._attr = _curve_attr_object(leaf, leaf)
+
+    @staticmethod
+    def className():
+        return "MCurveAttribute"
+
+    @staticmethod
+    def createCurveAttr(attrLongName, attrShortName, ret=None):
+        return _curve_attr_object(str(attrLongName), str(attrShortName))
+
+    @staticmethod
+    def createCurve(attrLongName, attrShortName, node, values, positions, ret=None):
+        import maya.cmds as cmds
+
+        path = _subd_path(node._id).fullPathName()
+        long_name = str(attrLongName)
+        try:
+            cmds.addAttr(path, longName=long_name, shortName=str(attrShortName), attributeType="double", keyable=True)
+        except RuntimeError:
+            pass
+        store = _CURVE_ATTRS.setdefault((path, long_name), {})
+        store.clear()
+        for i, (pos, val) in enumerate(zip(positions, values)):
+            store[i] = (float(pos), float(val))
+        return _curve_attr_object(long_name, str(attrShortName))
+
+    def _store(self):
+        if self._key is None:
+            _fail(message="The curve attribute is not attached to a node")
+        return _CURVE_ATTRS.setdefault(self._key, {})
+
+    def _resolve(self):
+        if self._key is not None:
+            if not _CURVE_ATTRS.get(self._key) and self._key[0] in _CURVE_ATTRS.get(("alias", self._key[1]), {}):
+                return _CURVE_ATTRS[("alias", self._key[1])]
+        return self._store()
+
+    def getNumEntries(self, returnStatus=None):
+        return len(self._store())
+
+    def getEntries(self, indexes, positions, values, returnStatus=None):
+        store = self._store()
+        _arr_fill(indexes, sorted(store))
+        _arr_fill(positions, [store[i][0] for i in sorted(store)])
+        _arr_fill(values, [store[i][1] for i in sorted(store)])
+
+    def addEntries(self, positions, values, returnStatus=None):
+        store = self._store()
+        if len(positions) != len(values):
+            _fail(message="positions and values must have the same length")
+        at = max(store) + 1 if store else 0
+        for pos, val in zip(positions, values):
+            store[at] = (float(pos), float(val))
+            at += 1
+
+    def deleteEntries(self, indexes, returnStatus=None):
+        store = self._store()
+        for i in indexes:
+            store.pop(int(i), None)
+
+    def setValueAtIndex(self, value, index, returnStatus=None):
+        store = self._store()
+        i = int(index)
+        if i not in store:
+            _fail(message="No entry at index %d" % i)
+        store[i] = (store[i][0], float(value))
+
+    def setPositionAtIndex(self, position, index, returnStatus=None):
+        store = self._store()
+        i = int(index)
+        if i not in store:
+            _fail(message="No entry at index %d" % i)
+        store[i] = (float(position), store[i][1])
+
+    def getValuesAtPositions(self, positions, values, returnStatus=None):
+        _arr_fill(values, [self._at(float(p)) for p in positions])
+
+    def _at(self, position):
+        store = self._store()
+        if not store:
+            return 0.0
+        pts = sorted(store.values())
+        if position <= pts[0][0]:
+            return pts[0][1]
+        if position >= pts[-1][0]:
+            return pts[-1][1]
+        for (p0, v0), (p1, v1) in zip(pts, pts[1:]):
+            if p0 <= position <= p1:
+                if p1 == p0:
+                    return v1
+                f = (position - p0) / (p1 - p0)
+                return v0 + (v1 - v0) * f
+        return pts[-1][1]
+
+    def getValueAtPosition(self, position, value, returnStatus=None):
+        _put(value, self._at(float(position)))
+
+    def sampleValueCurve(self, numberOfSamples, values, returnStatus=None):
+        n = int(numberOfSamples)
+        store = self._store()
+        if not store or n <= 0:
+            _arr_fill(values, [])
+            return
+        pts = sorted(store.values())
+        lo, hi = pts[0][0], pts[-1][0]
+        if n == 1:
+            _arr_fill(values, [self._at(lo)])
+            return
+        _arr_fill(values, [self._at(lo + (hi - lo) * i / (n - 1.0)) for i in range(n)])
+
+    def hasIndex(self, index, ReturnStatus=None):
+        return int(index) in self._store()
+
+    def sort(self, ascending=True):
+        store = self._store()
+        items = sorted(store.values(), key=lambda e: e[0], reverse=not ascending)
+        store.clear()
+        for i, e in enumerate(items):
+            store[i] = e
+        return MStatus(MStatus.kSuccess)
+
+    def pack(self):
+        store = self._store()
+        items = [store[i] for i in sorted(store)]
+        store.clear()
+        for i, e in enumerate(items):
+            store[i] = e
+        return MStatus(MStatus.kSuccess)
+
+    def setCurve(self, values, positions):
+        store = self._store()
+        store.clear()
+        for i, (pos, val) in enumerate(zip(positions, values)):
+            store[i] = (float(pos), float(val))
+        return MStatus(MStatus.kSuccess)
+
+class MFnNonExtendedLight(MFnDagNode):
+    """A point, directional, spot or area light's shadow settings on the light node."""
+
+    def __init__(self, obj=None, ret=None):
+        MFnDagNode.__init__(self)
+        if obj is not None:
+            self.setObject(obj)
+
+    @staticmethod
+    def className():
+        return "MFnNonExtendedLight"
+
+    def type(self):
+        return getattr(MFn, "kLight", MFn.kDagNode)
+
+    def setObject(self, obj):
+        if isinstance(obj, MDagPath):
+            path = MDagPath(obj)
+            if path.hasFn(MFn.kTransform):
+                path.extendToShape()
+            obj = path.node()
+        if not isinstance(obj, MObject) or obj._kind != "node":
+            _fail()
+        kind = _om2.MFnDependencyNode(obj).typeName
+        if "light" not in str(kind).lower() or "ambient" in str(kind).lower():
+            _fail()
+        self._obj, self._path = MObject(obj), None
+        return self
+
+    def _node(self):
+        return _subd_path(self._obj._id).fullPathName()
+
+    def _read(self, name, default=0):
+        import maya.cmds as cmds
+
+        node = self._node()
+        try:
+            return cmds.getAttr(node + "." + name)
+        except RuntimeError:
+            return default
+
+    def _write(self, name, value, kind="double"):
+        import maya.cmds as cmds
+
+        node = self._node()
+        try:
+            cmds.setAttr(node + "." + name, value)
+        except RuntimeError:
+            cmds.addAttr(node, longName=name, attributeType=kind, keyable=True)
+            cmds.setAttr(node + "." + name, value)
+        return MStatus.kSuccess
+
+    def shadowRadius(self, ret=None):
+        return self._read("shadowRadius", 0.0)
+
+    def setShadowRadius(self, shadow_radius):
+        return self._write("shadowRadius", float(shadow_radius), "double")
+
+    def castSoftShadows(self, ret=None):
+        return bool(self._read("castSoftShadows", False))
+
+    def setCastSoftShadows(self, cast_soft_shadows):
+        return self._write("castSoftShadows", bool(cast_soft_shadows), "bool")
+
+    def useDepthMapShadows(self, ret=None):
+        return bool(self._read("useDepthMapShadows", False))
+
+    def setUseDepthMapShadows(self, use_depth_map):
+        return self._write("useDepthMapShadows", bool(use_depth_map), "bool")
+
+    def depthMapFilterSize(self, ret=None):
+        return int(self._read("dmapFilterSize", 1))
+
+    def setDepthMapFilterSize(self, depth_map_filter_size):
+        return self._write("dmapFilterSize", int(depth_map_filter_size), "long")
+
+    def depthMapResolution(self, ret=None):
+        return int(self._read("dmapResolution", 512))
+
+    def setDepthMapResolution(self, depth_map_resolution):
+        return self._write("dmapResolution", int(depth_map_resolution), "long")
+
+    def depthMapBias(self, ret=None):
+        return float(self._read("dmapBias", 0.001))
+
+    def setDepthMapBias(self, depth_map_bias):
+        return self._write("dmapBias", float(depth_map_bias), "double")
+
+    def useDepthMapAutoFocus(self, ret=None):
+        return bool(self._read("useDmapAutoFocus", True))
+
+    def setUseDepthMapAutoFocus(self, use_depth_map_auto_focus):
+        return self._write("useDmapAutoFocus", bool(use_depth_map_auto_focus), "bool")
+
+    def depthMapWidthFocus(self, ret=None):
+        return float(self._read("dmapWidthFocus", 100.0))
+
+    def setDepthMapWidthFocus(self, depth_map_width_focus):
+        return self._write("dmapWidthFocus", float(depth_map_width_focus), "double")
+
+    def depthMapFocus(self, ret=None):
+        return float(self._read("dmapFocus", 90.0))
+
+    def setDepthMapFocus(self, depth_map_focus):
+        return self._write("dmapFocus", float(depth_map_focus), "double")
+
 
 class _SmoothInt(int):
     def __call__(self):

@@ -662,6 +662,11 @@ the script uses it.
 - OpenMaya 1.0 MFnSubd: the host has no subdivision surface node, so a surface is a polygon cage on a mesh node and its finer levels are worked out from that cage; edits and creases are kept beside the cage, base-level position writes land on the mesh, `convertToNurbs` returns kFailure with an empty array, and `tessellateViaNurbs` hands back the cage mesh.
 - OpenMaya 1.0 MProfiler: events are timed in the Python process from the moment recording is switched on; the profiler window and GPU/worker sampling are not fed, `getEventTime`/`getEventDuration` are nanoseconds, and `saveRecording`/`loadRecording` use the host's own JSON layout rather than the reference's binary buffer.
 - OpenMaya 1.0 MMeshSmoothOptions: the value object is complete and its division, smoothness, border, hard-edge and UV switches reach `MFnMesh` smooth display and smoothing; the host's smoothing command takes only Catmull-Clark/OpenSubdiv method levels, so the boundary and crease rules, smooth-triangle flag and face-varying boundary are kept and read back but do not alter the generated mesh.
+- OpenMaya 1.0 MFnNonExtendedLight: `shadowRadius` is a dynamic double added to the light on first use because the host's non-ambient lights have no such attribute; the depth-map calls read and write the light's `dmap*` attributes, and size values are stored as the host's long attributes.
+- OpenMaya 1.0 MFnNumericData: the value holds its created type for `numericType`, and the typed `setDataN`/`getDataN` calls share one list of numbers, so a reader of another numeric width returns the stored values rather than failing on the width.
+- OpenMaya 1.0 MCurveAttribute: the host has no curve attribute type, so `createCurve` adds a dynamic double attribute to the node and keeps the indexed positions and values beside it in the process; a saved scene keeps the attribute but not its curve entries, and a curve made with `createCurveAttr` alone has no node to hold entries until `createCurve` runs.
+- OpenMaya 1.0 MFnArrayAttrsData: the value is an in-memory data object, not a scene node; the array calls hand back the stored arrays themselves, so appending through one function set is visible through another on the same object, but nothing is saved with the scene.
+- OpenMaya 1.0 MFnNumericAttribute: `createAddr` makes a numeric attribute of the address type with a numeric placeholder rather than a live C pointer; the compound `create` with child attributes keeps the children as attribute descriptions, so `child` and their defaults can be read back.
 
 - OpenMaya 1.0 MArgParser: `getFlagArgument` and `getCommandArgument` return the argument text as it arrived; pass an `MScriptUtil` pointer to receive a number, since the host does not choose one of the typed overloads on its own.
 - OpenMaya 1.0 MArrayDataHandle: nested array elements are not stored as a separate layer, so `inputArrayValue` and `outputArrayValue` return an empty handle for ordinary elements, and an array added with `addElementArray`/`addLastArray` keeps no inner values.
@@ -777,6 +782,7 @@ the script uses it.
 - OpenMaya.MGlobal: currentToolContext: the tool context is the viewport's, not a scene object, so the call returns a null object
 - OpenMaya.MGlobal: selectFromScreen: picking viewport pixels belongs to a view that a script call does not have here, so the call reports failure
 - OpenMaya.MGlobal: root/leaf/template selection modes and per-instance masks: the host has object and component modes, so these modes report object or component and appear as object masks
+- OpenMaya.MFnNurbsSurface: CV, knot and trim edits are not in Aztek yet; the calls report kNotImplemented. Surface UVs are held in the Python API for the session and are not written to the scene. Ray intersection has no solver and reports no hit.
 - OpenMaya.MFileIO: isReadingFile, isWritingFile, isOpeningFile, isNewingFile, isSavingReference, isImportingFile and isReferencingFile describe an operation started through MFileIO or the file class; a direct `file` command runs outside the class's view of the current stage
 - OpenMaya.MFileIO: beforeOpenUserFileTranslator and its four siblings have no Python translator object to hand back, so they return None; the before*Filename getters are filled
 - OpenMaya.MFileIO: metadata/setMetadata keep the Python object last given, because the scene has no adsk::Data association store behind the file
@@ -786,6 +792,8 @@ the script uses it.
 - OpenMaya.MFnAssembly: assembly nodes and representations: the scene has no assembly node type, so the function set rejects every node and the representation calls report failure; getTopLevelAssemblies is empty
 - OpenMaya.MFnGeometryData: the geometry conversion matrix is kept with the geometry data value for the session, because the scene holds no matrix on geometry
 - OpenMaya.MFnGeometryData: object groups are numbered component sets kept with the geometry data value for the session; component tags are the scene-held component sets and are read and written through the tag commands
+- OpenMaya.MItMeshPolygon: isHoled reports false: a polygon in the kernel has one boundary loop, with no interior holes to describe
+- OpenMaya.MTrimBoundaryArray: getMergedBoundary hands back the one curve a boundary holds; several curves have no merged curve in the host, so the result is a null object
 - OpenMaya.MDataHandle: typeId and acceptedTypeIds: the host stores values, not data-type ids, so the id is the null id and the accepted list comes back empty
 - OpenMaya.MDataHandle: asAddr returns 0: a handle holds a value, not a caller-usable address
 - OpenMaya.MDataHandle: geometryTransformMatrix is the identity: geometry reaches a compute already in object space
@@ -800,3 +808,22 @@ the script uses it.
 - OpenMaya.MFnSpotLight: create ignores UIvisible, because the host has no separate invisible creation state for a light
 - OpenMaya.MFnAnisotropyShader: rotateAngle is the host anisotropic material's angle attribute; tangentUCamera, tangentVCamera, correlationX, correlationY and anisotropicReflectivity are added as dynamic attributes when a shader is created and are kept, but the host shader does not read them
 - OpenMaya 1.0 MFnCamera: the film-back settings the host has no channel for (vertical lock, tumble pivot, use-pivot-as-local, near and far focus) are kept as hidden attributes on the camera shape; projection and post-projection matrices, the film frustum and depth of field are computed from the camera's focal length, apertures and f-stop, with a fixed 0.001-inch circle of confusion and no lens distortion.
+- OpenMaya.MCacheFormatDescription: the description holds its distribution, frame time, notes and channels and answers from them, but the host's cache read and write paths do not consume a description yet; the reference exposes no public constructor, so construction here is an extra way to fill one
+- OpenMaya.MFnVolumeLight: colorRamp and penumbraRamp are compound attributes added to the shape the first time they are asked for; the host's own volume-light render path reads the ramp lines a scene file stores, so a live ramp is for scripts and round-trips through the node, not through the renderer
+- OpenMaya.MFnVolumeLight: shadowAngle and faceAxis are added as dynamic attributes on first use, because the host volume light carries neither
+- OpenMaya.MFnVolumeLight: create ignores UIvisible, because the host has no separate invisible creation state for a light
+- OpenMaya.MFnNurbsCurve: cv and cvs return a null object: the host has no object that stands for a CV or a CV range
+- OpenMaya.MFnNurbsCurve: setKnot, setKnots and removeKnot report not implemented: the host cannot rewrite a curve's knot vector in place; rebuild, reverse and makeMultipleEndKnots go through the curve edit commands
+- OpenMaya.MFnNurbsCurve: createWithEditPoints accepts the edit points and form, while create2D, createRational and uniformParam have no host effect; the host builds a non-rational interpolating curve
+- OpenMaya.MFnNurbsCurve: area, normal, getDerivativesAtParm and isPlanar measure the curve from sampled points rather than from an exact analytic form
+- OpenMaya.MFnLayeredShader: hardwareColor and hardwareShader are added as dynamic colour attributes when the shader is created or first asked for, because the host layeredShader type carries only its layers and compositing flag
+- OpenMaya.MFnLayeredShader: create ignores UIvisible, because the host has no separate invisible creation state for a shader
+- OpenMaya.MAngle: the documented `as` is a Python keyword, so it is on the class under that name but only reachable through getattr; asUnits is the same conversion
+- OpenMaya.MFnGenericAttribute: the accepted data types, numeric types and type ids are recorded on the attribute, but the host keeps a generic attribute as its float placeholder and does not use that set to check what connects to it
+
+- OpenMaya.MDagPath: getDrawOverrideInfo returns None: draw overrides belong to the viewport here, not to a scene path
+- OpenMaya.MDagPath: matchTransform combines the three paths' world matrices; the offset parent matrix and pivot flags are accepted but the host matrix has no separate offset or pivot fields to preserve
+- OpenMaya.MDagPath: pathCount and getAllPathsBelow follow the host's paths, which do not yet represent instanced shapes more than once
+- OpenMaya.MDataHandle: asFalloffFunction returns 0; the host's generic attributes carry no falloff function, so the first value is the empty answer
+- OpenMaya.MDagPath: getDisplayStatus answers 0 invisible, 1 visible or 2 template from the path's own visibility and template flags; the other display states have no host equivalent
+- OpenMaya.MDagPath: matchLocalMatrix takes the requested world matrix and the path's parent matrix; the offset parent matrix flag is accepted but the host matrix has no separate offset field
