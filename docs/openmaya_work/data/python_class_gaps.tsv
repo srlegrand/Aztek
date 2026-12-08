@@ -49,7 +49,7 @@ MEdit		missing class	10	0	10	(whole class)
 MEulerRotation	maya.OpenMaya	present	32	37	0			kTolerance
 MEvaluationGraph		missing class	6	0	6	(whole class)		
 MEvaluationManager		missing class	4	0	4	(whole class)		
-MEvaluationNode		missing class	15	0	15	(whole class)		
+MEvaluationNode	maya.OpenMaya	present	15	15	0			
 MEvaluationNodeIterator		missing class	8	0	8	(whole class)		
 MEventMessage	maya.OpenMaya	present	3	9	0			kDefaultAction; kDoAction; kDoNotDoAction
 MExternalContentInfoTable		missing class	7	0	7	(whole class)		
@@ -85,7 +85,7 @@ MFnDirectionalLight		missing class	9	0	9	(whole class)
 MFnDoubleArrayData		missing class	10	0	10	(whole class)		
 MFnDoubleIndexedComponent	maya.OpenMaya	present	11	18	2	getCompleteData; setCompleteData		
 MFnEnumAttribute	maya.OpenMaya	present	13	84	4	defaultValue; fieldIndex; getDefault; setDefault		kDelete; kNothing; kNothingChanged; kReset
-MFnExpression		missing class	15	0	15	(whole class)		
+MFnExpression	maya.OpenMaya	present	15	15	0			
 MFnFalloffData		missing class	6	0	6	(whole class)		
 MFnFloatArrayData		missing class	10	0	10	(whole class)		
 MFnFloatVectorArrayData		missing class	10	0	10	(whole class)		
