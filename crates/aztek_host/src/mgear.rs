@@ -16,15 +16,76 @@ const RELEASES: &str = "https://api.github.com/repos/srlegrand/mgear/releases";
 pub const MODULE_DIR: &str = "mGear-aztek";
 pub const MOD_FILE: &str = "aztek-mGear.mod";
 
-/// The platform part of a release asset's name.
+/// The platform part of a release asset's name. The macOS zip holds universal plug-ins; elsewhere each processor has
+/// its own.
 pub fn platform() -> &'static str {
+    let arm = cfg!(target_arch = "aarch64");
     if cfg!(windows) {
-        "windows-x64"
+        if arm { "windows-arm64" } else { "windows-x64" }
     } else if cfg!(target_os = "macos") {
         "macos"
+    } else if arm {
+        "linux-arm64"
     } else {
         "linux-x64"
     }
+}
+
+/// Whether a plug-in file, by its first bytes, is a library this Aztek's system and processor can load. A zip made
+/// for another platform or processor is refused before anything of it is unpacked.
+pub fn plugin_fits(head: &[u8]) -> Result<(), String> {
+    let arm = cfg!(target_arch = "aarch64");
+    let u16le = |o: usize| head.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32le = |o: usize| head.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let u32be = |o: usize| head.get(o..o + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    let want = if arm { "arm64" } else { "x86-64" };
+    if cfg!(windows) {
+        let pe = u32le(0x3c).map(|o| o as usize);
+        let machine = pe.filter(|&o| head.starts_with(b"MZ") && head.get(o..o + 4) == Some(&b"PE\0\0"[..])).and_then(|o| u16le(o + 4));
+        return match machine {
+            Some(m) if m == if arm { 0xaa64 } else { 0x8664 } => Ok(()),
+            Some(m) => Err(format!("it is a Windows library for another processor (machine {m:#x}), not {want}")),
+            None => Err("it is not a Windows library".into()),
+        };
+    }
+    if cfg!(target_os = "macos") {
+        let cpu = if arm { 0x0100_000c } else { 0x0100_0007 };
+        if u32le(0) == Some(0xfeed_facf) {
+            return if u32le(4) == Some(cpu) { Ok(()) } else { Err(format!("it is a macOS library for another processor, not {want}")) };
+        }
+        if u32be(0) == Some(0xcafe_babe) {
+            let n = u32be(4).unwrap_or(0).min(16) as usize;
+            if (0..n).any(|i| u32be(8 + i * 20) == Some(cpu)) {
+                return Ok(());
+            }
+            return Err(format!("it is a macOS library without {want} in it"));
+        }
+        return Err("it is not a macOS library".into());
+    }
+    if !head.starts_with(b"\x7fELF") {
+        return Err("it is not a Linux library".into());
+    }
+    match u16le(18) {
+        Some(m) if m == if arm { 183 } else { 62 } => Ok(()),
+        Some(m) => Err(format!("it is a Linux library for another processor (machine {m}), not {want}")),
+        None => Err("it is not a Linux library".into()),
+    }
+}
+
+/// A release zip's name says its plug-in ABI and platform: one for another platform, or for a newer ABI than this
+/// Aztek's, is refused. A name without them (a zip renamed by hand) is left to the check of its plug-ins.
+fn name_fits(zip_path: &Path) -> Result<(), String> {
+    let name = zip_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let Some(rest) = name.strip_suffix(".zip").and_then(|n| n.split("-aztek-abi").nth(1)) else { return Ok(()) };
+    let Some((abi, plat)) = rest.split_once('-') else { return Ok(()) };
+    let Ok(abi) = abi.parse::<u32>() else { return Ok(()) };
+    if plat != platform() {
+        return Err(format!("{name} is mGear built for {plat}; this Aztek needs the {} build", platform()));
+    }
+    if abi > crate::native_plugin::ABI_VERSION {
+        return Err(format!("{name} is built for plug-in ABI {abi}, newer than this Aztek's ({}); update Aztek", crate::native_plugin::ABI_VERSION));
+    }
+    Ok(())
 }
 
 /// How a release's zip for this Aztek ends: its plug-in ABI and platform.
@@ -83,6 +144,7 @@ pub fn installed() -> Value {
 /// Unpacks a release's zip into the modules folder, over what an earlier install left, and puts it in force.
 pub fn install(zip_path: &Path) -> Result<Value, String> {
     let file = std::fs::File::open(zip_path).map_err(|e| format!("Couldn't open {}: {e}", zip_path.display()))?;
+    name_fits(zip_path)?;
     let mut z = zip::ZipArchive::new(file).map_err(|e| format!("{} isn't a zip: {e}", zip_path.display()))?;
     // Only the module's own two names: nothing of the zip lands anywhere else in the folder.
     let mut entries = Vec::new();
@@ -95,7 +157,21 @@ pub fn install(zip_path: &Path) -> Result<Value, String> {
             return Err(format!("{} isn't an mGear for Aztek release: it holds {}", zip_path.display(), f.name().unwrap_or_default()));
         }
         has_def |= first == MOD_FILE;
-        entries.push((i, rel, f.is_dir()));
+        let is_dir = f.is_dir();
+        let lib = rel.extension().and_then(|e| e.to_str()).is_some_and(|e| ["so", "dll", "bundle", "dylib", "mll"].contains(&e));
+        if !is_dir && lib && rel.components().nth(1).is_some_and(|c| c.as_os_str() == "plug-ins") {
+            let mut head = Vec::with_capacity(4096);
+            std::io::Read::read_to_end(&mut std::io::Read::take(f, 4096), &mut head).map_err(|e| e.to_string())?;
+            if let Err(why) = plugin_fits(&head) {
+                return Err(format!(
+                    "{} isn't mGear built for this Aztek ({}): its plug-in {} can't load here, {why}. Nothing was installed.",
+                    zip_path.display(),
+                    platform(),
+                    rel.display()
+                ));
+            }
+        }
+        entries.push((i, rel, is_dir));
     }
     if !has_def {
         return Err(format!("{} has no {MOD_FILE}", zip_path.display()));
@@ -199,5 +275,46 @@ mod tests {
         assert_eq!(r["asset"]["url"], json!("u3"));
         assert_eq!(r["asset"]["digest"], json!("sha256:ab"));
         assert!(pick(&json!([])).get("error").is_some());
+    }
+
+    /// The first bytes of an ELF library for a processor (62 x86-64, 183 arm64).
+    fn elf(machine: u16) -> Vec<u8> {
+        let mut b = vec![0u8; 64];
+        b[..4].copy_from_slice(b"\x7fELF");
+        b[18..20].copy_from_slice(&machine.to_le_bytes());
+        b
+    }
+
+    fn zip_with(path: &Path, plugin: &[u8]) {
+        use std::io::Write;
+        let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        z.start_file(MOD_FILE, o).unwrap();
+        z.write_all(b"+ MAYAVERSION:aztek mGear 5.4.8 ./mGear-aztek\n").unwrap();
+        z.start_file(format!("{MODULE_DIR}/plug-ins/mgear_solvers.so"), o).unwrap();
+        z.write_all(plugin).unwrap();
+        z.finish().unwrap();
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn a_build_for_another_processor_or_platform_is_refused_before_anything_is_unpacked() {
+        assert_eq!(platform(), "linux-x64");
+        assert!(plugin_fits(&elf(62)).is_ok());
+        assert!(plugin_fits(&elf(183)).unwrap_err().contains("another processor"));
+        assert!(plugin_fits(b"MZ\0\0").is_err());
+        let dir = std::env::temp_dir().join(format!("aztek-mgear-fit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let arm = dir.join("mgear-5.4.8-aztek-abi4-linux-x64.zip");
+        zip_with(&arm, &elf(183));
+        let e = install(&arm).unwrap_err();
+        assert!(e.contains("can't load here") && e.contains("Nothing was installed"), "{e}");
+        let other = dir.join("mgear-5.4.8-aztek-abi4-linux-arm64.zip");
+        zip_with(&other, &elf(62));
+        assert!(install(&other).unwrap_err().contains("this Aztek needs the linux-x64 build"));
+        let newer = dir.join(format!("mgear-5.4.8-aztek-abi{}-linux-x64.zip", crate::native_plugin::ABI_VERSION + 1));
+        zip_with(&newer, &elf(62));
+        assert!(install(&newer).unwrap_err().contains("newer than this Aztek's"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
