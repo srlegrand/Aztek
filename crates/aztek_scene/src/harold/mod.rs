@@ -4,7 +4,9 @@
 
 pub mod bake;
 pub mod commands;
+pub mod compat;
 pub mod displace;
+pub mod external;
 pub mod lights;
 pub mod materials;
 pub mod network;
@@ -44,6 +46,8 @@ pub struct Request {
     pub interactive: bool,
     /// AOVs to add to the scene's.
     pub aovs: Vec<String>,
+    /// Per object path, the UV set its render mesh carries. An object not named here keeps its current set.
+    pub uv_sets: HashMap<String, String>,
 }
 
 /// One mesh as translated: the evaluated mesh it came from, and its subdivision, so the next translation can tell
@@ -51,6 +55,8 @@ pub struct Request {
 struct Cached {
     source: Arc<Mesh>,
     levels: u32,
+    /// The named UV set the mesh carries, empty for the current set.
+    uv_set: String,
     data: Arc<MeshData>,
     /// Per triangle, the cage face it came from.
     tri_faces: Vec<u32>,
@@ -60,6 +66,8 @@ struct Cached {
 #[derive(Default)]
 pub struct Translator {
     meshes: HashMap<NodeId, Cached>,
+    /// The meshes of surfaces from outside the graph, by their geometry.
+    external: external::Meshes,
     pub textures: Option<Arc<TextureCache>>,
     /// Statistics of the last translation.
     pub reused: usize,
@@ -113,7 +121,7 @@ pub fn render_shapes(g: &mut Graph) -> Vec<NodeId> {
     out
 }
 
-/// Subdivision levels for a shape: Arnold's subdivision settings, or the smooth preview's.
+/// Subdivision levels for a shape: its ai subdivision settings, or the smooth preview's.
 fn subdiv_levels(g: &mut Graph, id: NodeId, smooth: i32, ignore: bool) -> u32 {
     if ignore {
         return 0;
@@ -128,7 +136,16 @@ fn subdiv_levels(g: &mut Graph, id: NodeId, smooth: i32, ignore: bool) -> u32 {
     0
 }
 
-fn build_mesh(name: &str, mesh: &Mesh, levels: u32) -> (MeshData, Vec<u32>) {
+/// The corner layer a named set lives in, as an index into the render mesh's UV lists. The current set is 0.
+fn uv_layer(mesh: &Mesh, uv_set: Option<&str>) -> usize {
+    let Some(set) = uv_set.filter(|s| !s.is_empty()) else { return 0 };
+    crate::uv_sets::layer(mesh, set)
+        .and_then(|layer| layer.strip_prefix("uv").and_then(|n| n.parse::<usize>().ok()))
+        .unwrap_or(0)
+}
+
+fn build_mesh(name: &str, mesh: &Mesh, levels: u32, uv_set: Option<&str>) -> (MeshData, Vec<u32>) {
+    let layer = uv_layer(mesh, uv_set);
     let (mesh, faces): (std::borrow::Cow<Mesh>, Option<Vec<u32>>) = if levels > 0 {
         let mut map = aztek_geo::ops::subdivide::SubdivideMap::default();
         let opts = aztek_geo::ops::subdivide::SubdivideOptions { levels: levels as i32, sharp_boundary: true, keep_hard_edges: false };
@@ -137,10 +154,10 @@ fn build_mesh(name: &str, mesh: &Mesh, levels: u32) -> (MeshData, Vec<u32>) {
     } else {
         (std::borrow::Cow::Borrowed(mesh), None)
     };
-    let opts = aztek_geo::render_mesh::RenderMeshOptions { max_uv_sets: 1, tangents: false, colors: false, wireframe: false, sections: false, ..Default::default() };
+    let opts = aztek_geo::render_mesh::RenderMeshOptions { max_uv_sets: layer as i32 + 1, tangents: false, colors: false, wireframe: false, sections: false, ..Default::default() };
     let rm = aztek_geo::render_mesh::build_render_mesh(&mesh, &opts);
     let tris: Vec<[u32; 3]> = rm.indices.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-    let uvs: Vec<Vec2> = rm.uvs.first().map(|u| u.iter().map(|x| Vec2::new(x[0], x[1])).collect()).unwrap_or_default();
+    let uvs: Vec<Vec2> = rm.uvs.get(layer).map(|u| u.iter().map(|x| Vec2::new(x[0], x[1])).collect()).unwrap_or_default();
     let tri_faces: Vec<u32> = rm.triangle_faces.iter().map(|&f| faces.as_ref().map_or(f, |m| m.get(f as usize).copied().unwrap_or(f))).collect();
     let n = tris.len();
     (MeshData::new(name, rm.positions.clone(), rm.normals.clone(), uvs, tris, vec![0; n]), tri_faces)
@@ -154,30 +171,32 @@ impl Translator {
         }
     }
 
-    /// The renderer's mesh for a shape, from the cache when its evaluated mesh is the same, refit when only points moved.
-    fn mesh_for(&mut self, shape: NodeId, name: &str, mesh: &Arc<Mesh>, levels: u32) -> (Arc<MeshData>, Vec<u32>) {
+    /// The renderer's mesh for a shape, from the cache when its evaluated mesh and UV set are the same, refit when only
+    /// points moved.
+    fn mesh_for(&mut self, shape: NodeId, name: &str, mesh: &Arc<Mesh>, levels: u32, uv_set: Option<&str>) -> (Arc<MeshData>, Vec<u32>) {
+        let wanted = uv_set.unwrap_or("").to_string();
         if let Some(c) = self.meshes.get(&shape) {
-            if Arc::ptr_eq(&c.source, mesh) && c.levels == levels {
+            if Arc::ptr_eq(&c.source, mesh) && c.levels == levels && c.uv_set == wanted {
                 self.reused += 1;
                 return (c.data.clone(), c.tri_faces.clone());
             }
             // Same topology, points moved: a cheaper path when no subdivision is involved.
-            if levels == 0 && c.levels == 0 && c.source.only_points_differ(mesh) {
-                let (fresh, tri_faces) = build_mesh(name, mesh, 0);
+            if levels == 0 && c.levels == 0 && c.uv_set == wanted && c.source.only_points_differ(mesh) {
+                let (fresh, tri_faces) = build_mesh(name, mesh, 0, uv_set);
                 if fresh.tris == c.data.tris {
                     let mut d = MeshData { bvh: c.data.bvh.clone(), ..fresh };
                     d.refit();
                     let data = Arc::new(d);
                     self.refit += 1;
-                    self.meshes.insert(shape, Cached { source: mesh.clone(), levels, data: data.clone(), tri_faces: tri_faces.clone() });
+                    self.meshes.insert(shape, Cached { source: mesh.clone(), levels, uv_set: wanted, data: data.clone(), tri_faces: tri_faces.clone() });
                     return (data, tri_faces);
                 }
             }
         }
-        let (d, tri_faces) = build_mesh(name, mesh, levels);
+        let (d, tri_faces) = build_mesh(name, mesh, levels, uv_set);
         let data = Arc::new(d);
         self.built += 1;
-        self.meshes.insert(shape, Cached { source: mesh.clone(), levels, data: data.clone(), tri_faces: tri_faces.clone() });
+        self.meshes.insert(shape, Cached { source: mesh.clone(), levels, uv_set: wanted, data: data.clone(), tri_faces: tri_faces.clone() });
         (data, tri_faces)
     }
 }
@@ -225,7 +244,7 @@ fn camera_at(g: &mut Graph, shape: NodeId) -> aztek_render::camera::Camera {
     }
 }
 
-/// Visibility bits from Maya's render stats and Arnold's visibility settings.
+/// Visibility bits from the reference's render stats and the ai visibility settings.
 fn visibility_of(g: &mut Graph, id: NodeId) -> u8 {
     let mut m = 0u8;
     let on = |g: &mut Graph, a: &str| get_b(g, id, a, true);
@@ -282,6 +301,8 @@ fn shader_table(mb: &mut materials::MatBuilder, shape: NodeId) -> (Vec<u32>, Vec
 /// Builds the renderer's scene from the session at its current frame.
 pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<(Scene, settings::Common), String> {
     let mut warnings = Vec::new();
+    // Colour management first: textures come into its rendering space as the render reads them.
+    crate::color_mgt::sync(&mut s.graph);
     let (mut opts, common, mut motion) = settings::read(&mut s.graph, &mut warnings);
     if let Some(w) = req.width {
         opts.width = w.max(1);
@@ -314,6 +335,8 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
     tr.refit = 0;
     tr.built = 0;
 
+    // Surfaces from outside the graph, the USD stages proxies hold among them, at the current time.
+    let outside = external::gather(s);
     let g = &mut s.graph;
     let cam_shape = find_camera(g, req.camera.as_deref()).ok_or("no camera to render through")?;
     let fps = crate::anim::fps();
@@ -345,9 +368,10 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
     let mut net = std::mem::take(&mut scene.network);
     let mut mats = std::mem::take(&mut scene.materials);
     let mut names = std::mem::take(&mut scene.material_names);
+    let mut attrs = std::mem::take(&mut scene.bake_attributes);
     {
         let mut nb = NetBuilder { g, net: &mut net, built: HashMap::new(), warnings: Vec::new(), scene_path: scene_path.clone(), project: project.clone(), ignore_textures: opts.ignore_textures, textures: scene.textures.clone() };
-        let mut mb = materials::MatBuilder { nb: &mut nb, materials: &mut mats, names: &mut names, built: HashMap::new() };
+        let mut mb = materials::MatBuilder { nb: &mut nb, materials: &mut mats, names: &mut names, attributes: &mut attrs, built: HashMap::new() };
         let mid = times.len() / 2;
         let mut instance_shapes: Vec<NodeId> = Vec::new();
         let ignore_subdiv = mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreSubdivision", false));
@@ -359,7 +383,13 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
             }
             let name = mb.nb.g.path(shape);
             let levels = subdiv_levels(mb.nb.g, shape, smooth, ignore_subdiv);
-            let (data, tri_faces) = tr.mesh_for(shape, &name, &mesh, levels);
+            let uv_set = req.uv_sets.get(&name).filter(|s| !s.is_empty()).cloned();
+            if let Some(set) = &uv_set {
+                if crate::uv_sets::layer(&mesh, set).is_none() {
+                    warnings.push(format!("{name}: no UV set {set}"));
+                }
+            }
+            let (data, tri_faces) = tr.mesh_for(shape, &name, &mesh, levels, uv_set.as_deref());
             let (shader_ids, groups) = shader_table(&mut mb, shape);
             // Per triangle, which of the shape's shading groups: through the cage face.
             let face_group = crate::shading::face_groups(&mesh, &groups);
@@ -372,7 +402,7 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
                     if !Arc::ptr_eq(m, &mesh) && !m.only_points_differ(&mesh) {
                         break;
                     }
-                    let pts = if Arc::ptr_eq(m, &mesh) { data.keys[0].clone() } else { build_mesh(&name, m, levels).0.keys[0].clone() };
+                    let pts = if Arc::ptr_eq(m, &mesh) { data.keys[0].clone() } else { build_mesh(&name, m, levels, uv_set.as_deref()).0.keys[0].clone() };
                     if pts.len() != data.keys[0].len() {
                         break;
                     }
@@ -451,6 +481,32 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
             scene.geo.instances.push(inst);
             instance_shapes.push(st.shape);
         }
+        // Surfaces from outside the graph: one material per look, each geometry's mesh shared by its placements.
+        let mut looks: Vec<(external::Look, u32)> = Vec::new();
+        for sf in &outside {
+            if !visible(mb.nb.g, sf.shape) || sf.geometry.tris.is_empty() {
+                continue;
+            }
+            let m = match looks.iter().find(|(l, _)| *l == sf.look) {
+                Some((_, m)) => *m,
+                None => {
+                    let m = mb.preview(&format!("{}:look{}", mb.nb.g.path(sf.shape), looks.len()), &sf.look);
+                    looks.push((sf.look.clone(), m));
+                    m
+                }
+            };
+            let data = tr.external.get(&sf.name, &sf.geometry);
+            let mesh_index = scene.geo.meshes.len() as u32;
+            scene.geo.meshes.push(data);
+            let mut inst = Instance::new(&sf.name, mesh_index, mat4(&sf.world), vec![m]);
+            let g = &mut *mb.nb.g;
+            inst.visibility = visibility_of(g, sf.shape);
+            inst.receive_shadows = get_b(g, sf.shape, "receiveShadows", true);
+            inst.id = crate::harold::object_id(&sf.name);
+            inst.opaque = sf.look.opacity >= 1.0;
+            scene.geo.instances.push(inst);
+            instance_shapes.push(sf.shape);
+        }
         // Atmosphere: what the options node's atmosphere plug connects.
         let opts_node = mb.nb.g.find(settings::OPTIONS).ok().flatten();
         if let Some(o) = opts_node {
@@ -484,7 +540,8 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
     scene.network = net;
     scene.materials = mats;
     scene.material_names = names;
-    // A default light when there are none and the globals ask for one, as Maya's own default light. Glowing surfaces
+    scene.bake_attributes = attrs;
+    // A default light when there are none and the globals ask for one, as the reference's own default light. Glowing surfaces
     // don't count: they are lights only to the renderer.
     let no_lights = scene.lights.is_empty();
     lights::emissive(&mut scene);

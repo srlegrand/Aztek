@@ -1,0 +1,543 @@
+// cleanUpScene: the procedures behind File > Optimize Scene Size, one per kind of unused node. The work is done by the
+// cleanUpScene command (Aztek has it built in), each procedure here asking it for one category or looking for nodes
+// of one type. Each returns how many nodes went. Referenced, locked and default nodes always stay.
+//
+// The cleanUpScene command itself is built in, so this file does not define a procedure of that name: scripts source
+// this file to reach the procedures below, as they do the reference's.
+
+// Whether a node may be removed: not from a reference, not locked, not one every scene is made with.
+proc int cleanUp_removable(string $node)
+{
+    if (!`objExists $node`)
+        return 0;
+    if (`referenceQuery -isNodeReferenced $node`)
+        return 0;
+    int $locked[] = `lockNode -q -lock $node`;
+    if (size($locked) && $locked[0])
+        return 0;
+    string $kept[] = `ls -undeletable $node`;
+    return size($kept) == 0;
+}
+
+// One category of the cleanUpScene command; how many nodes went.
+proc int cleanUp_category(string $flag)
+{
+    string $gone[] = `eval ("cleanUpScene -" + $flag)`;
+    return size($gone);
+}
+
+// Transforms with no children and no connections, deepest first, so a group left empty by its children going goes too.
+global proc string[] listEmptyGroups(string $uiString)
+{
+    string $out[];
+    string $all[] = `ls -long -type transform`;
+    for ($t in $all) {
+        string $kids[] = `listRelatives -children -fullPath $t`;
+        if (size($kids))
+            continue;
+        string $conns[] = `listConnections $t`;
+        if (size($conns))
+            continue;
+        if (!cleanUp_removable($t))
+            continue;
+        $out[size($out)] = $t;
+    }
+    return $out;
+}
+
+global proc int deleteEmptyGroups()
+{
+    return cleanUp_category("emptyTransforms");
+}
+
+global proc int deleteUnknownNodes()
+{
+    return cleanUp_category("unknownNodes");
+}
+
+global proc int deleteUnusedConstraints()
+{
+    return cleanUp_category("constraints");
+}
+
+global proc int deleteUnusedExpressions()
+{
+    return cleanUp_category("expressions");
+}
+
+global proc int deleteUnusedLocators()
+{
+    return cleanUp_category("locators");
+}
+
+global proc int deleteUnusedPairBlends()
+{
+    return cleanUp_category("pairBlends");
+}
+
+global proc int deleteUnusedSets()
+{
+    return cleanUp_category("emptySets");
+}
+
+// "display" for display layers. Aztek has no render layers, so "render" finds none.
+global proc int deleteEmptyLayers(string $type)
+{
+    if ($type == "display")
+        return cleanUp_category("displayLayers");
+    return 0;
+}
+
+// Nodes of one type with no more than $minVal connections.
+global proc int deleteUnusedCommon(string $typ, int $minVal, string $uiString)
+{
+    string $types[] = { $typ };
+    return deleteUnusedCommon_Multi($types, $minVal, $uiString);
+}
+
+global proc int deleteUnusedCommon_Multi(string $typ[], int $minVal, string $uiString)
+{
+    string $doomed[];
+    for ($t in $typ) {
+        string $nodes[] = `ls -long -type $t`;
+        for ($n in $nodes) {
+            string $conns[] = `listConnections $n`;
+            if (size($conns) <= $minVal && cleanUp_removable($n))
+                $doomed[size($doomed)] = $n;
+        }
+    }
+    if (size($doomed))
+        delete $doomed;
+    return size($doomed);
+}
+
+// Shapes of one type with no more than $minVal connections, alone under a transform that has none: the transform goes
+// with them.
+global proc int deleteUnusedInUnusedHierarchy(string $typ, int $minVal, string $uiString)
+{
+    string $types[] = { $typ };
+    return deleteUnusedInUnusedHierarchy_Multi($types, $minVal, $uiString);
+}
+
+global proc int deleteUnusedInUnusedHierarchy_Multi(string $typ[], int $minVal, string $uiString)
+{
+    string $doomed[];
+    for ($t in $typ) {
+        string $nodes[] = `ls -long -type $t`;
+        for ($n in $nodes) {
+            string $conns[] = `listConnections $n`;
+            if (size($conns) > $minVal || !cleanUp_removable($n))
+                continue;
+            string $parent[] = `listRelatives -parent -fullPath $n`;
+            if (!size($parent)) {
+                $doomed[size($doomed)] = $n;
+                continue;
+            }
+            string $siblings[] = `listRelatives -children -fullPath $parent[0]`;
+            string $pconns[] = `listConnections $parent[0]`;
+            if (size($siblings) == 1 && !size($pconns) && cleanUp_removable($parent[0]))
+                $doomed[size($doomed)] = $parent[0];
+        }
+    }
+    if (size($doomed))
+        delete $doomed;
+    return size($doomed);
+}
+
+global proc int deleteUnusedNurbsSurfaces()
+{
+    return deleteUnusedInUnusedHierarchy("nurbsSurface", 0, "");
+}
+
+// Everything Optimize Scene Size removes.
+global proc performCleanUpSceneForEverything()
+{
+    string $gone[] = `cleanUpScene`;
+    print ("Optimize Scene Size removed " + size($gone) + " node(s).\n");
+}
+
+// What File > Optimize Scene Size runs: every category, as its options start.
+global proc performCleanUpScene()
+{
+    performCleanUpSceneForEverything();
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// Option box state and the built-in categories.
+//
+// The 17 procedures above do the work; these fill the Optimize Scene Size option box, keep the category choices in
+// optionVars and run the chosen categories. The cleanUpScene command stays the one that removes the nodes.
+
+global string $gCleanUpFlags[] = { "emptySets", "emptyTransforms", "displayLayers", "animationCurves", "expressions",
+    "groupIds", "renderingNodes", "locators", "constraints", "pairBlends", "unitConversions", "unknownNodes" };
+global string $gCleanUpLabels[] = { "Empty sets", "Empty transforms", "Empty display layers", "Unused animation curves",
+    "Unused expressions", "Unused group IDs", "Unused rendering nodes", "Lone locators", "Idle constraints",
+    "Unused pair blends", "Unused unit conversions", "Unknown nodes" };
+global string $gCleanUpSummary[] = {};
+global string $gCleanUpSteps[] = {};
+
+proc int cleanUpFlagIndex(string $flag)
+{
+    global string $gCleanUpFlags[];
+    for ($i = 0; $i < size($gCleanUpFlags); $i++)
+        if ($gCleanUpFlags[$i] == $flag)
+            return $i;
+    return -1;
+}
+
+global proc cleanUp_Initialize()
+{
+    global string $gCleanUpFlags[];
+    if (size($gCleanUpFlags) == 0) {
+        $gCleanUpFlags = { "emptySets", "emptyTransforms", "displayLayers", "animationCurves", "expressions",
+            "groupIds", "renderingNodes", "locators", "constraints", "pairBlends", "unitConversions", "unknownNodes" };
+    }
+    for ($flag in $gCleanUpFlags) {
+        string $key = "cleanUp_" + $flag;
+        if (!`optionVar -exists $key`)
+            optionVar -intValue $key 1;
+    }
+    if (!`optionVar -exists cleanUp_progressReporting`)
+        optionVar -intValue cleanUp_progressReporting 1;
+    cleanUp_lastSummaryFromOptions();
+}
+
+proc cleanUp_lastSummaryFromOptions()
+{
+    global string $gCleanUpSummary[];
+    global string $gCleanUpSteps[];
+    $gCleanUpSummary = {};
+    $gCleanUpSteps = {};
+    if (`optionVar -exists cleanUp_lastSummary`) {
+        string $text = `optionVar -query cleanUp_lastSummary`;
+        if ($text != "")
+            tokenize $text "|" $gCleanUpSummary;
+    }
+    if (`optionVar -exists cleanUp_lastSteps`) {
+        string $text = `optionVar -query cleanUp_lastSteps`;
+        if ($text != "")
+            tokenize $text "|" $gCleanUpSteps;
+    }
+}
+
+global proc cleanUp_EnableProgressReporting(int $enable)
+{
+    optionVar -intValue cleanUp_progressReporting $enable;
+    if (`checkBox -exists cleanUpProgressReporting`)
+        catchQuiet(`checkBox -edit -value ($enable != 0) cleanUpProgressReporting`);
+}
+
+global proc cleanUp_GetSummary(string $summary[], string $steps[])
+{
+    global string $gCleanUpSummary[];
+    global string $gCleanUpSteps[];
+    cleanUp_lastSummaryFromOptions();
+    for ($item in $gCleanUpSummary)
+        $summary[size($summary)] = $item;
+    for ($item in $gCleanUpSteps)
+        $steps[size($steps)] = $item;
+}
+
+global proc scOpt_setOptionVars(string $which[])
+{
+    global string $gCleanUpFlags[];
+    for ($name in $which) {
+        int $index = cleanUpFlagIndex($name);
+        if ($index < 0)
+            continue;
+        string $control = "cleanUp_" + $name;
+        int $on = `optionVar -exists $control` ? `optionVar -query $control` : 1;
+        if (`checkBox -exists $control`)
+            catchQuiet($on = `checkBox -query -value $control`);
+        optionVar -intValue $control $on;
+    }
+}
+
+global proc scOpt_saveAndClearOptionVars(int $clear)
+{
+    global string $gCleanUpFlags[];
+    for ($flag in $gCleanUpFlags) {
+        string $key = "cleanUp_" + $flag;
+        if ($clear) {
+            optionVar -intValue $key 0;
+            if (`checkBox -exists $key`)
+                catchQuiet(`checkBox -edit -value 0 $key`);
+        } else if (`checkBox -exists $key`)
+            catchQuiet(`checkBox -edit -value (`optionVar -query $key`) $key`);
+    }
+}
+
+global proc scOpt_performOneCleanup(string $which[])
+{
+    global string $gCleanUpFlags[];
+    global string $gCleanUpLabels[];
+    global string $gCleanUpSummary[];
+    global string $gCleanUpSteps[];
+    string $command = "cleanUpScene";
+    int $count = 0;
+    $gCleanUpSummary = {};
+    $gCleanUpSteps = {};
+    for ($name in $which) {
+        int $index = cleanUpFlagIndex($name);
+        if ($index < 0)
+            continue;
+        $command += " -" + $name;
+        $gCleanUpSteps[size($gCleanUpSteps)] = $gCleanUpLabels[$index];
+    }
+    string $gone[];
+    if ($command == "cleanUpScene")
+        catchQuiet($gone = `cleanUpScene`);
+    else
+        catchQuiet($gone = `eval $command`);
+    $count = size($gone);
+    $gCleanUpSummary[0] = "Removed " + $count + " node(s).";
+    optionVar -stringValue cleanUp_lastSummary (stringArrayToString($gCleanUpSummary, "|"));
+    optionVar -stringValue cleanUp_lastSteps (stringArrayToString($gCleanUpSteps, "|"));
+    if (`optionVar -query cleanUp_progressReporting`) {
+        if (`textScrollList -exists cleanUpSummaryList`) {
+            textScrollList -edit -removeAll cleanUpSummaryList;
+            for ($line in $gCleanUpSummary)
+                textScrollList -edit -append $line cleanUpSummaryList;
+        }
+    }
+    return $count;
+}
+
+global proc createCleanUpSceneTabUI(string $tabLayout)
+{
+    global string $gCleanUpFlags[];
+    global string $gCleanUpLabels[];
+    setParent $tabLayout;
+    columnLayout -adjustableColumn true cleanUpCategoryLayout;
+    for ($i = 0; $i < size($gCleanUpFlags); $i++) {
+        checkBox -label $gCleanUpLabels[$i] -value (`optionVar -query ("cleanUp_" + $gCleanUpFlags[$i])`) ("cleanUp_" + $gCleanUpFlags[$i]);
+    }
+    checkBox -label "Progress reporting" -value 1 cleanUpProgressReporting;
+    setParent $tabLayout;
+    columnLayout -adjustableColumn true cleanUpSummaryLayout;
+    textScrollList -height 100 cleanUpSummaryList;
+    setParent $tabLayout;
+}
+
+global proc cleanUpSceneSetup(string $parent, int $forceFactorySettings)
+{
+    global string $gCleanUpFlags[];
+    cleanUp_Initialize();
+    if ($parent != "") setParent $parent;
+    for ($flag in $gCleanUpFlags) {
+        string $control = "cleanUp_" + $flag;
+        if ($forceFactorySettings && `optionVar -exists $control`)
+            optionVar -intValue $control 1;
+        if (`checkBox -exists $control`)
+            catchQuiet(`checkBox -edit -value (`optionVar -query $control`) $control`);
+    }
+    if (`checkBox -exists cleanUpProgressReporting`)
+        catchQuiet(`checkBox -edit -value (`optionVar -query cleanUp_progressReporting`) cleanUpProgressReporting`);
+    if (`textScrollList -exists cleanUpSummaryList`) {
+        string $summary[];
+        string $steps[];
+        cleanUp_GetSummary($summary, $steps);
+        textScrollList -edit -removeAll cleanUpSummaryList;
+        for ($line in $summary)
+            textScrollList -edit -append $line cleanUpSummaryList;
+    }
+}
+
+global proc cleanUpSceneCallback(string $parent, int $doIt)
+{
+    global string $gCleanUpFlags[];
+    if ($parent != "") setParent $parent;
+    string $which[];
+    for ($flag in $gCleanUpFlags) {
+        string $control = "cleanUp_" + $flag;
+        if (`checkBox -exists $control`)
+            catchQuiet(`optionVar -intValue $control (`checkBox -query -value $control`)`);
+        if (`optionVar -query $control`)
+            $which[size($which)] = $flag;
+    }
+    if (`checkBox -exists cleanUpProgressReporting`)
+        catchQuiet(`optionVar -intValue cleanUp_progressReporting (`checkBox -query -value cleanUpProgressReporting`)`);
+    if ($doIt) {
+        scOpt_performOneCleanup($which);
+        cleanUpSceneSetup($parent, 0);
+        if (`exists hideOptionBox`)
+            catchQuiet(`hideOptionBox`);
+    }
+}
+
+proc string cleanUpOptionBox()
+{
+    if (`exists getOptionBox`)
+        return `getOptionBox`;
+    string $win = "cleanUpSceneOptionsWindow";
+    if (!`window -exists $win`) {
+        window -title "Optimize Scene Size" -widthHeight 420 360 $win;
+        columnLayout -adjustableColumn true cleanUpSceneOptionsLayout;
+        showWindow $win;
+    }
+    return "cleanUpSceneOptionsLayout";
+}
+
+global proc cleanUpOptions()
+{
+    cleanUp_Initialize();
+    string $parent = cleanUpOptionBox();
+    setParent $parent;
+    string $tabs = `tabLayout -innerMarginWidth 5 -innerMarginHeight 5 cleanUpSceneTabs`;
+    createCleanUpSceneTabUI($tabs);
+    if (`exists getOptionBoxApplyBtn`)
+        catchQuiet(`button -edit -label "Clean Up" -command ("cleanUpSceneCallback \"" + $tabs + "\" 1") (getOptionBoxApplyBtn())`);
+    if (`exists getOptionBoxSaveBtn`)
+        catchQuiet(`button -edit -command ("cleanUpSceneCallback \"" + $tabs + "\" 0") (getOptionBoxSaveBtn())`);
+    if (`exists getOptionBoxResetBtn`)
+        catchQuiet(`button -edit -command ("cleanUpSceneSetup \"" + $tabs + "\" 1") (getOptionBoxResetBtn())`);
+    if (`exists setOptionBoxTitle`)
+        catchQuiet(`setOptionBoxTitle "Optimize Scene Size"`);
+    cleanUpSceneSetup($tabs, 0);
+    if (`exists showOptionBox`)
+        catchQuiet(`showOptionBox`);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// User cleanups: entries a user adds, each with a label, a command, a default and its own optionVar. The registry is
+// kept in optionVars, so a cleanup added in one session is listed again in the next.
+
+global proc int userCleanUp_GetNumCleanUps()
+{
+    if (`optionVar -exists userCleanUp_num`)
+        return `optionVar -query userCleanUp_num`;
+    return 0;
+}
+
+global proc string userCleanUp_GetLabel(int $cleanUpNum)
+{
+    string $key = "userCleanUp_label_" + $cleanUpNum;
+    if (`optionVar -exists $key`)
+        return `optionVar -query $key`;
+    return "";
+}
+
+global proc string userCleanUp_GetCommand(int $cleanUpNum)
+{
+    string $key = "userCleanUp_command_" + $cleanUpNum;
+    if (`optionVar -exists $key`)
+        return `optionVar -query $key`;
+    return "";
+}
+
+global proc string userCleanUp_GetControlName(int $cleanUpNum)
+{
+    return "userCleanUp_check_" + $cleanUpNum;
+}
+
+global proc string userCleanUp_GetOptionVarName(int $cleanUpNum)
+{
+    string $key = "userCleanUp_optionVar_" + $cleanUpNum;
+    if (`optionVar -exists $key`)
+        return `optionVar -query $key`;
+    return "userCleanUp_" + $cleanUpNum;
+}
+
+global proc int userCleanUp_GetDefaultValue(int $cleanUpNum)
+{
+    string $key = "userCleanUp_default_" + $cleanUpNum;
+    if (`optionVar -exists $key`)
+        return `optionVar -query $key`;
+    return 0;
+}
+
+global proc string[] userCleanUp_GetOptionVars()
+{
+    string $vars[];
+    int $count = userCleanUp_GetNumCleanUps();
+    int $i = 0;
+    while ($i < $count) {
+        $vars[size($vars)] = userCleanUp_GetOptionVarName($i);
+        $i++;
+    }
+    return $vars;
+}
+
+global proc int userCleanUp_SetOptionVars(int $forceFactorySettings)
+{
+    int $count = userCleanUp_GetNumCleanUps();
+    int $i = 0;
+    while ($i < $count) {
+        string $control = userCleanUp_GetControlName($i);
+        string $var = userCleanUp_GetOptionVarName($i);
+        int $value = userCleanUp_GetDefaultValue($i);
+        if ($forceFactorySettings || !`optionVar -exists $var`)
+            optionVar -intValue $var $value;
+        if (`checkBox -exists $control`)
+            catchQuiet(`checkBox -edit -value (`optionVar -query $var`) $control`);
+        $i++;
+    }
+    return $count;
+}
+
+global proc userCleanUp_CreateUI()
+{
+    int $count = userCleanUp_GetNumCleanUps();
+    int $i = 0;
+    while ($i < $count) {
+        string $control = userCleanUp_GetControlName($i);
+        if (!`checkBox -exists $control`)
+            checkBox -label (userCleanUp_GetLabel($i)) -value 0 $control;
+        $i++;
+    }
+    userCleanUp_SetOptionVars(0);
+}
+
+global proc userCleanUp_ListCleanUps()
+{
+    int $count = userCleanUp_GetNumCleanUps();
+    int $i = 0;
+    while ($i < $count) {
+        print (userCleanUp_GetLabel($i) + "\n");
+        $i++;
+    }
+}
+
+global proc int userCleanUp_PerformCleanUpScene()
+{
+    int $performed = 0;
+    int $count = userCleanUp_GetNumCleanUps();
+    int $i = 0;
+    while ($i < $count) {
+        string $var = userCleanUp_GetOptionVarName($i);
+        int $on = (`optionVar -exists $var`) ? `optionVar -query $var` : userCleanUp_GetDefaultValue($i);
+        string $control = userCleanUp_GetControlName($i);
+        if (`checkBox -exists $control`)
+            catchQuiet($on = `checkBox -query -value $control`);
+        if ($on) {
+            string $command = userCleanUp_GetCommand($i);
+            if ($command != "") {
+                catchQuiet(eval($command));
+                $performed++;
+            }
+        }
+        $i++;
+    }
+    return $performed;
+}
+
+global proc userCleanUp_CleanUpSceneSetup(string $parent, string $forceFactorySettings)
+{
+    if ($parent != "") setParent $parent;
+    userCleanUp_CreateUI();
+    if ($forceFactorySettings == "1" || $forceFactorySettings == "true")
+        userCleanUp_SetOptionVars(1);
+    else
+        userCleanUp_SetOptionVars(0);
+}
+
+global proc userCleanUp_CleanUpSceneCallback(string $parent, string $doIt)
+{
+    if ($parent != "") setParent $parent;
+    userCleanUp_SetOptionVars(0);
+    if ($doIt == "1" || $doIt == "true") {
+        userCleanUp_PerformCleanUpScene();
+        if (`exists hideOptionBox`)
+            catchQuiet(`hideOptionBox`);
+    }
+}

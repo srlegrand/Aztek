@@ -15,6 +15,8 @@ mod core;
 pub mod ctx_cmds;
 pub mod feedback;
 mod gpu;
+mod voxel_gpu;
+mod gl;
 mod harold_view;
 pub mod mel;
 pub mod node_manip;
@@ -54,6 +56,14 @@ pub mod sys_more;
 pub mod sys_prefs;
 pub mod profiler;
 pub mod sys_info;
+pub mod sys_small;
+pub mod ui_small;
+pub mod tree_view;
+pub mod color_prefs;
+pub mod attr_patterns;
+pub mod dyn_small;
+pub mod shade_compare;
+pub mod cam_view;
 pub mod about;
 pub mod channel_box;
 pub mod cmd_fields;
@@ -86,7 +96,7 @@ pub use crate::query::outliner;
 pub fn take_ui_requests_for_tests() -> Value {
     core::take_ui_requests()
 }
-use crate::gpu::{Gpu, Shared};
+use crate::gpu::{Gpu, Shared, VkGpu};
 use crate::view::View;
 
 pub(crate) struct Host {
@@ -95,6 +105,11 @@ pub(crate) struct Host {
     views: HashMap<i32, Box<View>>,
     next_view: i32,
     shared: Option<Arc<Shared>>,
+    /// Why Vulkan could not start, once it has failed: it is tried once, so the history says it once, and the views
+    /// show it in place of a picture.
+    gpu_error: Option<String>,
+    /// Whether the history has said the views draw with OpenGL.
+    gl_said: bool,
 }
 
 thread_local! {
@@ -163,7 +178,7 @@ pub(crate) fn with<R>(f: impl FnOnce(&mut Host) -> R) -> R {
             if b.is_none() {
                 crate::core::install_logger();
                 crate::sys_host::install_crash_handler();
-                *b = Some(Host { core: Core::new(), views: HashMap::new(), next_view: 1, shared: None });
+                *b = Some(Host { core: Core::new(), views: HashMap::new(), next_view: 1, shared: None, gpu_error: None, gl_said: false });
             }
             let host = b.as_mut().unwrap();
             LIVE.with(|l| l.set(host as *mut Host));
@@ -501,6 +516,14 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
                 Value::Null
             }
             "animCurves" => query::anim_curves(c, &arg),
+            "timeSliderCurves" => {
+                let g = &c.s.graph;
+                if aztek_scene::anim_time::slider_shows_layer_weight() && !aztek_scene::anim_layers::selected_weight_curves(g).is_empty() {
+                    json!(aztek_scene::anim::slider_curves(g, g.selection()).into_iter().map(|curve| g.path(curve)).collect::<Vec<_>>())
+                } else {
+                    Value::Null
+                }
+            }
             "nodeGraph" => query::node_graph(c, &arg),
             "uiRequests" => core::take_ui_requests(),
             "registerUiNames" => {
@@ -635,6 +658,14 @@ pub extern "C" fn aztek_ui_take_ops() -> *mut c_char {
 pub extern "C" fn aztek_ui_event(ev: *const c_char) {
     let ev: Value = serde_json::from_str(&cstr(ev)).unwrap_or(Value::Null);
     with(|h| h.core.ui_event(&ev));
+}
+
+/// The shelf bar's shelves, {"shelves": [names], "current": index}: scripts see them as $gShelfTopLevel's shelfLayouts.
+#[no_mangle]
+pub extern "C" fn aztek_ui_set_shelves(json: *const c_char) {
+    let v: Value = serde_json::from_str(&cstr(json)).unwrap_or(Value::Null);
+    let names: Vec<String> = v["shelves"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect();
+    scriptui::set_builtin_shelves(&names, v["current"].as_u64().unwrap_or(0) as usize);
 }
 
 /// Script UI: how commands reach the shell for what must answer at once (dialogs, playblast).
@@ -783,6 +814,9 @@ pub extern "C" fn aztek_view_create(
 ) -> i32 {
     let cam = camera::CamKind::from_name(&cstr(camera)).unwrap_or(camera::CamKind::Persp);
     with(|h| {
+        if h.gpu_error.is_some() {
+            return 0;
+        }
         let Some((dh, wh)) = handles(platform, display, window, extra) else {
             h.core.push("// Error: viewport: unsupported window system //", core::LineKind::Error);
             return 0;
@@ -795,16 +829,21 @@ pub extern "C" fn aztek_view_create(
                 }
                 Err(e) => {
                     h.core.push(format!("// Error: Vulkan: {e} //"), core::LineKind::Error);
+                    h.core.push(
+                        "// Warning: no Vulkan: the latest driver for your graphics card may bring it. The viewport draws with OpenGL meanwhile, where it can. //",
+                        core::LineKind::Warning,
+                    );
+                    h.gpu_error = Some(e.to_string());
                     return 0;
                 }
             }
         }
         let shared = h.shared.clone().unwrap();
-        match unsafe { Gpu::new(shared, dh, wh, width.max(1) as u32, height.max(1) as u32) } {
+        match unsafe { VkGpu::new(shared, dh, wh, width.max(1) as u32, height.max(1) as u32) } {
             Ok(gpu) => {
                 let id = h.next_view;
                 h.next_view += 1;
-                h.views.insert(id, Box::new(View::new(gpu, cam, dpr)));
+                h.views.insert(id, Box::new(View::new(Gpu::Vk(Box::new(gpu)), cam, dpr)));
                 id
             }
             Err(e) => {
@@ -813,6 +852,70 @@ pub extern "C" fn aztek_view_create(
             }
         }
     })
+}
+
+/// Whether the shell should make its views with OpenGL (#315): 1 when Vulkan has failed to start, or AZTEK_VIEWPORT is
+/// "opengl"; 0 to try Vulkan first.
+#[no_mangle]
+pub extern "C" fn aztek_view_wants_gl() -> i32 {
+    let forced = std::env::var("AZTEK_VIEWPORT").is_ok_and(|v| v.eq_ignore_ascii_case("opengl") || v.eq_ignore_ascii_case("gl"));
+    (forced || with(|h| h.gpu_error.is_some())) as i32
+}
+
+/// Makes a model panel that draws with OpenGL, in the context current when it is called, which must be current at every
+/// call to the view after it, its destruction included (#315). loader answers the context's functions by name.
+/// Returns its id, or 0 with the reason in the history and in aztek_view_error.
+#[no_mangle]
+pub extern "C" fn aztek_view_create_gl(loader: Option<gl::Loader>, user: *mut c_void, width: i32, height: i32, samples: i32, dpr: f64, camera: *const c_char) -> i32 {
+    let cam = camera::CamKind::from_name(&cstr(camera)).unwrap_or(camera::CamKind::Persp);
+    let Some(loader) = loader else { return 0 };
+    with(|h| {
+        let made = unsafe { gl::GlGpu::new(loader, user, width.max(1) as u32, height.max(1) as u32, samples.max(1) as u32) }.and_then(|g| gl::GlRenderer::try_new(&g).map(|_| g));
+        match made {
+            Ok(g) => {
+                if !h.gl_said {
+                    h.gl_said = true;
+                    h.core.push(format!("// OpenGL device: {} //", g.version), core::LineKind::Info);
+                    h.core.push("// Warning: the viewport draws with OpenGL, as Vulkan isn't available: the Legacy renderer alone, materials in their colours under the default lighting. //", core::LineKind::Warning);
+                }
+                let id = h.next_view;
+                h.next_view += 1;
+                h.views.insert(id, Box::new(View::new(Gpu::Gl(Box::new(g)), cam, dpr)));
+                id
+            }
+            Err(e) => {
+                h.core.push(format!("// Error: OpenGL: {e} //"), core::LineKind::Error);
+                h.gpu_error = Some(match h.gpu_error.take() {
+                    Some(v) => format!("{v}; OpenGL: {e}"),
+                    None => format!("OpenGL: {e}"),
+                });
+                0
+            }
+        }
+    })
+}
+
+/// The framebuffer an OpenGL view draws its next frame into, and its samples: the shell's, which changes when the view is
+/// resized.
+#[no_mangle]
+pub extern "C" fn aztek_view_gl_target(id: i32, framebuffer: u32, samples: i32) {
+    with(|h| {
+        use_view(h, id, |_, v| {
+            if let Some(g) = v.gpu.gl_mut() {
+                g.framebuffer = framebuffer;
+                g.samples = samples.max(1) as u32;
+            }
+        });
+    })
+}
+
+/// Why the views can't draw, when Vulkan failed to start; null while it hasn't. Freed with aztek_free.
+#[no_mangle]
+pub extern "C" fn aztek_view_error() -> *mut c_char {
+    match with(|h| h.gpu_error.clone()) {
+        Some(e) => out(e),
+        None => std::ptr::null_mut(),
+    }
 }
 
 #[no_mangle]
@@ -893,6 +996,26 @@ pub extern "C" fn aztek_view_get(id: i32, key: *const c_char) -> *mut c_char {
     with(|h| out_json(use_view(h, id, |_, v| v.get(&key)).unwrap_or(Value::Null)))
 }
 
+/// Updates a menu in the native view. The borrowed image is tightly packed RGBA.
+///
+/// # Safety
+/// A non-null `rgba` must point to `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn aztek_view_menu_overlay(id: i32, x: i32, y: i32, width: i32, rgba: *const u8, len: usize) {
+    let rgba = if width > 0 && !rgba.is_null() && len <= isize::MAX as usize {
+        let stride = width as usize * 4;
+        if len % stride != 0 {
+            return;
+        }
+        unsafe { std::slice::from_raw_parts(rgba, len) }
+    } else {
+        &[]
+    };
+    with(|h| {
+        use_view(h, id, |_, v| v.set_menu_overlay(x, y, width.max(1) as usize, rgba));
+    });
+}
+
 /// Renders a view and writes it as a binary PPM (for tests and bug reports). Returns 1 on success.
 #[no_mangle]
 pub extern "C" fn aztek_view_capture(id: i32, path: *const c_char) -> i32 {
@@ -915,13 +1038,8 @@ pub extern "C" fn aztek_view_capture(id: i32, path: *const c_char) -> i32 {
 pub extern "C" fn aztek_view_hit(id: i32, x: f64, y: f64) -> *mut c_char {
     with(|h| {
         let hit = use_view(h, id, |core, v| {
-            let items = viewport::gather(&mut core.s.graph);
-            v.vp.rect = [0.0, 0.0, v.gpu.extent.width as f64, v.gpu.extent.height as f64];
-            let px = DVec2::new(x, y);
-            if let Some(id) = v.vp.pick_rig(&core.s.graph, px) {
-                return core.s.graph.path(id);
-            }
-            v.vp.raycast(&items, px).map(|(i, _, _)| core.s.graph.path(items[i].xf)).unwrap_or_default()
+            v.vp.rect = [0.0, 0.0, v.gpu.extent().width as f64, v.gpu.extent().height as f64];
+            v.vp.marking_menu_target(&mut core.s.graph, DVec2::new(x, y)).map(|id| core.s.graph.path(id)).unwrap_or_default()
         });
         out(hit.unwrap_or_default())
     })

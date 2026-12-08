@@ -11,6 +11,7 @@
 #include <deque>
 #include <mutex>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,10 @@ namespace az {
 
 extern const AzHost* host;
 extern void* pluginToken;
+
+// The dependency-graph context a thread evaluates in. MDGContextGuard swaps it and puts it back.
+MDGContext currentDGContext();
+void setDGContext(const MDGContext& context);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // JSON
@@ -73,8 +78,8 @@ private:
 
 Json query(const char* op, const Json& args, MStatus* status = 0);
 Json command(const char* name, const Json& args, const Json& flags = Json::object(), MStatus* status = 0);
-Json mel(const std::string& src, MStatus* status = 0);
-Json python(const std::string& src, MStatus* status = 0);
+Json mel(const std::string& src, MStatus* status = 0, bool undoEnabled = true);
+Json python(const std::string& src, MStatus* status = 0, bool undoEnabled = true);
 void log(const std::string& text, int kind);
 std::string take(char* s);  // a host string, freed
 MStatus fail(MStatus::MStatusCode code, const std::string& message);
@@ -87,6 +92,7 @@ std::string quoted(const std::string& s);
 
 struct MeshData;
 struct CurveData;
+struct SurfaceData;
 struct NodeClass;
 
 // An attribute as the plug-in made it.
@@ -101,11 +107,22 @@ struct AttrSpec {
     int components = 1;  // 2 or 3 for numeric compounds
     std::vector<double> def = std::vector<double>(1, 0.0);
     std::string defString;
+    void* blind = 0;
     bool readable = true, writable = true, storable = true, keyable = false, hidden = false, array = false;
     bool connectable = true, channelBox = false, color = false, builder = false, cached = true;
+    bool indexMattered = true, indeterminant = false, renderSource = false, extension = false;
+    bool worldSpace = false, affectsWorldSpace = false, usedAsFilename = false, affectsAppearance = false;
+    bool proxy = false, governing = false, enforcingUniqueName = false;
+    int disconnectBehavior = 2;  // MFnAttribute::kNothing
+    std::vector<std::string> categories;
     bool point = false;  // made by createPoint: its numbers are named X, Y and Z
     bool hasMin = false, hasMax = false, hasSoftMin = false, hasSoftMax = false;
     double min = 0, max = 0, softMin = 0, softMax = 0;
+    // A compound numeric attribute carries one bound per part.
+    std::vector<double> mins, maxs;
+    // Types a generic attribute accepts.
+    std::vector<int> dataAccepts, numericAccepts;
+    std::vector<MTypeId> pluginAccepts;
     std::vector<std::pair<std::string, int> > fields;
     std::vector<std::shared_ptr<AttrSpec> > children;
     AttrSpec* parent = 0;
@@ -115,19 +132,56 @@ struct AttrSpec {
     std::string pluginType;
 };
 
+struct GeomObjectGroup {
+    MFn::Type type = MFn::kInvalid;
+    MObject component;
+    int subsetState = 0;
+};
+
+struct GeomComponentTag {
+    MObject contents;
+    MFn::Type type = MFn::kInvalid;
+    int category = 0;
+    int subsetState = 0;
+};
+
+struct ArrayAttrValue {
+    int kind = 0;  // MFnArrayAttrsData::Type
+    std::vector<double> doubles;
+    std::vector<MVector> vectors;
+    std::vector<int> ints;
+    std::vector<std::string> strings;
+};
+
 struct ObjectData {
     MFn::Type type = MFn::kInvalid;
     int64_t node = -1;  // a scene node
     std::shared_ptr<AttrSpec> attr;
     std::shared_ptr<MeshData> mesh;
     std::shared_ptr<CurveData> curve;
-    std::vector<double> nums;  // numeric and matrix data
+    std::shared_ptr<SurfaceData> surface;
+    std::shared_ptr<MFalloffFunction> falloff;
+    std::vector<double> nums;  // numeric, matrix and float-vector data
     int numericType = 0;
     std::string str;              // string data; a component's node path
     std::vector<std::string> strs;  // string array data
     std::vector<int> ids;         // component indices
     std::vector<int> ids2;        // second indices of a double-indexed component
+    std::vector<int> ids3;        // third indices of a triple-indexed component
+    std::vector<MUint64> ids64;   // a 64-bit single-indexed component's elements
+    std::vector<unsigned int> uints;  // unsigned integer array data
+    std::vector<MUint64> uints64;     // 64-bit unsigned integer array data
+    std::vector<MMatrix> matrices;    // matrix array data
+    std::vector<MFloatVector> fvectors;  // float-vector array data
     bool complete = false;        // a component standing for all
+    int completeU = 0, completeV = 0, completeW = 0;  // the full range of a multi-indexed component
+    MUint64 complete64 = 0;       // the full range of a 64-bit single-indexed component
+    std::vector<double> geomMatrix;  // a geometry data object's matrix, row-major
+    bool hasGeomMatrix = false;
+    std::map<unsigned int, GeomObjectGroup> objectGroups;
+    std::map<std::string, GeomComponentTag> componentTags;
+    std::map<std::string, ArrayAttrValue> arrayAttrs;  // MFnArrayAttrsData contents
+    std::vector<MObject> components;                   // MFnComponentListData contents
     void* plugin = 0;
     std::shared_ptr<struct PluginDataBox> pxData;  // a plug-in data value
 };
@@ -167,12 +221,65 @@ struct MeshData {
     AzMeshArrays arrays;
     std::vector<double> points;  // edited points, written back as a new handle
     bool pointsEdited = false;
+    // A mesh the kit edits itself: points, faces and the derived edges, independent of the host.
+    bool owned = false;
+    std::vector<int64_t> counts, connects;
+    std::vector<int64_t> edges, cornerEdges;
+    std::vector<double> cornerNormals, pointNormals;
+    std::vector<unsigned char> normalLocks;
+    bool hasUVs = false;
+    std::vector<int64_t> cornerMaps;
+    std::vector<double> mapUVs;
+    std::map<std::string, std::vector<int64_t> > uvCornerMaps;
+    std::map<std::string, std::vector<double> > uvValues;
+    std::string currentUVSet;
+    std::vector<unsigned int> pinIds;
+    std::vector<double> pinData;
+    std::map<int, std::vector<std::vector<int64_t> > > holes;
+    // The colors a function set keeps on the mesh: one entry per point or per corner, RGBA.
+    struct ColorSet {
+        std::string family;
+        int representation = 3;  // MFnMesh::kRGB
+        bool clamped = false;
+        bool perInstance = false;
+        bool perVertex = false;
+        std::vector<float> colors;
+        std::vector<unsigned char> assigned;
+        ColorSet() : family("colorSet") {}
+    };
+    std::map<std::string, ColorSet> colorSets;
+    std::string currentColorSet;
+    bool displayColors = false;
+    // Blind data: the declared attributes, and a value record per component that has any.
+    struct BlindAttr {
+        std::string longName, shortName, format;
+    };
+    std::map<int, std::vector<BlindAttr> > blindTypes;
+    struct BlindValue {
+        int kind = 0;  // 0 int, 1 float, 2 double, 3 bool, 4 string, 5 binary
+        std::vector<double> nums;
+        std::string text;
+    };
+    struct BlindRecord {
+        int compId = -1;
+        int compType = 0;
+        int blindDataId = 0;
+        std::map<std::string, BlindValue> values;
+    };
+    std::vector<BlindRecord> blindData;
+    std::map<int, double> creaseEdges, creaseVertices;
+    std::map<int, int> edgeSmoothness;
+    std::set<int> invisibleFaces;
+    bool checkSamePointTwice = true;
     MeshData();
     ~MeshData();
     void setHandle(AzMesh* h);
     const AzMeshArrays& get();
     void loadPoints();
     AzMesh* commit();  // the handle with the edited points
+    void makeEditable();
+    void rebuildEdges();
+    void refreshArrays();
 };
 
 
@@ -185,6 +292,7 @@ struct NodeClass {
     MCreatorFunction creator = 0;
     int kind = 0;  // AZ_NODE_DEPEND, AZ_NODE_DEFORMER or AZ_NODE_LOCATOR
     std::string classification;  // as registered: a draw override is found by it
+    std::string owner;           // the plug-in that registered it, as its file name
     std::vector<std::shared_ptr<AttrSpec> > attrs;  // as added
     std::vector<std::pair<AttrSpec*, AttrSpec*> > affects;
     // Each attribute's index on the host's type, and the component of a vec3 child.
@@ -247,6 +355,7 @@ struct BlockImpl {
     struct F3 { float v[3]; };
     struct D2 { double v[2]; };
     struct D3 { double v[3]; };
+    struct D4 { double v[4]; };
     std::deque<S2> s2;
     std::deque<S3> s3;
     std::deque<I2> i2;
@@ -255,6 +364,8 @@ struct BlockImpl {
     std::deque<F3> f3;
     std::deque<D2> d2;
     std::deque<D3> d3;
+    std::deque<D4> d4;
+    std::deque<void*> addr;
     std::deque<MVector> vec;
     std::deque<MFloatVector> fvec;
     std::deque<MMatrix> mat;

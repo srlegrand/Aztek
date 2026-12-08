@@ -19,11 +19,85 @@ MeshData::~MeshData() {
 void MeshData::setHandle(AzMesh* h) {
     if (haveArrays && host) host->mesh_arrays_free(&arrays);
     haveArrays = false;
+    owned = false;
     memset(&arrays, 0, sizeof arrays);
     if (handle && host) host->mesh_release(handle);
     handle = h;
 }
+void MeshData::makeEditable() {
+    if (owned) return;
+    const AzMeshArrays& a = get();
+    if (a.points && a.point_count) points.assign(a.points, a.points + a.point_count * 3);
+    if (a.counts && a.face_count) counts.assign(a.counts, a.counts + a.face_count);
+    if (a.connects && a.corner_count) connects.assign(a.connects, a.connects + a.corner_count);
+    if (a.edges && a.edge_count) edges.assign(a.edges, a.edges + a.edge_count * 2);
+    if (a.corner_edges && a.corner_count) cornerEdges.assign(a.corner_edges, a.corner_edges + a.corner_count);
+    if (a.corner_normals && a.corner_count) cornerNormals.assign(a.corner_normals, a.corner_normals + a.corner_count * 3);
+    if (a.point_normals && a.point_count) pointNormals.assign(a.point_normals, a.point_normals + a.point_count * 3);
+    hasUVs = a.has_uvs != 0;
+    if (a.corner_maps && a.corner_count) cornerMaps.assign(a.corner_maps, a.corner_maps + a.corner_count);
+    if (a.map_uvs && a.map_count) mapUVs.assign(a.map_uvs, a.map_uvs + a.map_count * 2);
+    if (!currentUVSet.empty()) uvCornerMaps[currentUVSet] = cornerMaps;
+    pointsEdited = true;
+    owned = true;
+    haveArrays = false;
+    rebuildEdges();
+}
+void MeshData::rebuildEdges() {
+    edges.clear();
+    cornerEdges.assign(connects.size(), -1);
+    std::map<std::pair<int64_t, int64_t>, int64_t> seen;
+    size_t c = 0;
+    for (size_t f = 0; f < counts.size(); ++f) {
+        int64_t n = counts[f];
+        for (int64_t k = 0; k < n; ++k) {
+            int64_t a = connects[c + k], b = connects[c + (k + 1) % n];
+            std::pair<int64_t, int64_t> key(a < b ? a : b, a < b ? b : a);
+            std::map<std::pair<int64_t, int64_t>, int64_t>::iterator it = seen.find(key);
+            int64_t id;
+            if (it == seen.end()) {
+                id = (int64_t)edges.size() / 2;
+                seen[key] = id;
+                edges.push_back(key.first);
+                edges.push_back(key.second);
+            } else {
+                id = it->second;
+            }
+            cornerEdges[c + k] = id;
+        }
+        c += (size_t)n;
+    }
+}
+void MeshData::refreshArrays() {
+    arrays.shape = 0;
+    arrays.points = points.data();
+    arrays.point_count = points.size() / 3;
+    arrays.counts = counts.data();
+    arrays.face_count = counts.size();
+    arrays.connects = connects.data();
+    arrays.corner_count = connects.size();
+    arrays.corner_edges = cornerEdges.empty() ? 0 : cornerEdges.data();
+    arrays.edges = edges.empty() ? 0 : edges.data();
+    arrays.edge_count = edges.size() / 2;
+    arrays.corner_normals = cornerNormals.empty() ? 0 : cornerNormals.data();
+    arrays.point_normals = pointNormals.empty() ? 0 : pointNormals.data();
+    arrays.has_uvs = hasUVs ? 1 : 0;
+    arrays.corner_maps = cornerMaps.empty() ? 0 : cornerMaps.data();
+    arrays.map_uvs = mapUVs.empty() ? 0 : mapUVs.data();
+    arrays.map_count = mapUVs.size() / 2;
+    arrays.point_ids = 0;
+    arrays.point_id_count = 0;
+    arrays.edge_ids = 0;
+    arrays.edge_id_count = 0;
+    arrays.face_ids = 0;
+    arrays.face_id_count = 0;
+    arrays.owner = 0;
+}
 const AzMeshArrays& MeshData::get() {
+    if (owned) {
+        refreshArrays();
+        return arrays;
+    }
     if (!haveArrays && handle && host) {
         host->mesh_arrays_of(handle, &arrays);
         haveArrays = true;
@@ -34,8 +108,14 @@ void MeshData::loadPoints() {
     if (pointsEdited) return;
     const AzMeshArrays& a = get();
     points.assign(a.points, a.points ? a.points + a.point_count * 3 : a.points);
+    pointsEdited = true;
 }
 AzMesh* MeshData::commit() {
+    if (owned && host) {
+        AzMesh* h = host->mesh_build(points.data(), points.size() / 3, counts.data(), counts.size(),
+                                     connects.data(), connects.size());
+        return h ? h : handle;
+    }
     if (pointsEdited && handle && host) {
         AzMesh* h = host->mesh_with_points(handle, points.data(), points.size() / 3);
         std::vector<double> keep;
@@ -64,13 +144,50 @@ BlockImpl& az::looseStorage() {
 
 static BlockImpl& store(BlockImpl* b) { return b ? *b : looseStorage(); }
 
+namespace {
+struct CurrentContext {
+    MDGContext value;
+};
+thread_local CurrentContext currentContext;
+}
+
+MDGContext az::currentDGContext() { return currentContext.value; }
+void az::setDGContext(const MDGContext& context) { currentContext.value = context; }
+
 MDGContext MDGContext::fsNormal;
 MDGContext::MDGContext() : normal_(true) {}
 MDGContext::MDGContext(const MTime& t) : normal_(false), time_(t) {}
+MDGContext& MDGContext::operator=(const MDGContext& other) {
+    normal_ = other.normal_;
+    time_ = other.time_;
+    return *this;
+}
+const MDGContext MDGContext::current() { return az::currentDGContext(); }
+const MDGContext MDGContext::makeCurrent(MStatus* st) const {
+    MDGContext previous = az::currentDGContext();
+    az::setDGContext(*this);
+    if (st) *st = MS::kSuccess;
+    return previous;
+}
+const char* MDGContext::className() { return "MDGContext"; }
 bool MDGContext::isNormal(MStatus* st) const { if (st) *st = MS::kSuccess; return normal_; }
-bool MDGContext::isCurrent(MStatus* st) const { if (st) *st = MS::kSuccess; return true; }
+bool MDGContext::isCurrent(MStatus* st) const {
+    if (st) *st = MS::kSuccess;
+    const MDGContext current = az::currentDGContext();
+    if (normal_ != current.normal_) return false;
+    return normal_ || time_ == current.time_;
+}
 MStatus MDGContext::getTime(MTime& t) const { t = time_; return MS::kSuccess; }
 MTime MDGContext::getTime(MStatus* st) const { if (st) *st = MS::kSuccess; return time_; }
+
+MDGContextGuard::MDGContextGuard(const MDGContext& tempContext) : saved_(new MDGContext(az::currentDGContext())) {
+    az::setDGContext(tempContext);
+}
+MDGContextGuard::~MDGContextGuard() {
+    if (!saved_) return;
+    az::setDGContext(*static_cast<MDGContext*>(saved_));
+    delete static_cast<MDGContext*>(saved_);
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // MDataHandle
@@ -160,6 +277,12 @@ bool MDataHandle::isGeneric(bool& numeric, bool& null) const {
     return azSpec && azSpec->fn == MFn::kGenericAttribute;
 }
 MFnNumericData::Type MDataHandle::numericType() const { return azSpec ? (MFnNumericData::Type)azSpec->numeric : MFnNumericData::kInvalid; }
+MTypeId MDataHandle::typeId() const {
+    if (!azSpec || azSpec->pluginType.empty()) return MTypeId();
+    PluginDataType* t = pluginDataTypeNamed(azSpec->pluginType);
+    return t ? t->id : MTypeId();
+}
+MObject MDataHandle::attribute() const { return azSpec ? attrObject(azSpec) : MObject(); }
 MFnData::Type MDataHandle::type() const {
     if (!azSpec) return MFnData::kInvalid;
     if (azSpec->type == "mesh") return MFnData::kMesh;
@@ -176,9 +299,16 @@ short& MDataHandle::asShort() const { BlockImpl& s = store(azBlock); s.sh.push_b
 int& MDataHandle::asInt() const { BlockImpl& s = store(azBlock); s.i.push_back((int)number()); return s.i.back(); }
 int& MDataHandle::asLong() const { return asInt(); }
 int64_t& MDataHandle::asInt64() const { BlockImpl& s = store(azBlock); s.i64.push_back((int64_t)number()); return s.i64.back(); }
+void*& MDataHandle::asAddr() const { BlockImpl& s = store(azBlock); s.addr.push_back(0); return s.addr.back(); }
 float& MDataHandle::asFloat() const { BlockImpl& s = store(azBlock); s.f.push_back((float)number()); return s.f.back(); }
 double& MDataHandle::asDouble() const { BlockImpl& s = store(azBlock); s.d.push_back(number()); return s.d.back(); }
 double MDataHandle::asGenericDouble() const { return number(); }
+bool MDataHandle::asGenericBool() const { return number() != 0; }
+unsigned char MDataHandle::asGenericChar() const { return (unsigned char)number(); }
+float MDataHandle::asGenericFloat() const { return (float)number(); }
+short MDataHandle::asGenericShort() const { return (short)number(); }
+int MDataHandle::asGenericInt() const { return (int)number(); }
+int64_t MDataHandle::asGenericInt64() const { return (int64_t)number(); }
 MDistance MDataHandle::asDistance() const { return MDistance(number(), MDistance::kCentimeters); }
 MAngle MDataHandle::asAngle() const { return MAngle(number(), MAngle::kRadians); }
 MTime MDataHandle::asTime() const { return MTime(number(), MTime::uiUnit()); }
@@ -203,6 +333,19 @@ AZ_VEC_AS(asInt3, i3, int3, I3, 3)
 AZ_VEC_AS(asLong3, i3, int3, I3, 3)
 AZ_VEC_AS(asFloat3, f3, float3, F3, 3)
 AZ_VEC_AS(asDouble3, d3, double3, D3, 3)
+double4& MDataHandle::asDouble4() const {
+    BlockImpl& s = store(azBlock);
+    s.d4.push_back(BlockImpl::D4());
+    for (int k = 0; k < 4; ++k) s.d4.back().v[k] = 0;
+    int i = index(0);
+    if (i >= 0 && azBlock && azBlock->block) {
+        for (int k = 0; k < 4; ++k) s.d4.back().v[k] = host->block_number(azBlock->block, i, hostElement(*this), k);
+    } else {
+        for (size_t k = 0; k < 4 && k < azLoose.size(); ++k) s.d4.back().v[k] = azLoose[k];
+        if (azLoose.empty()) s.d4.back().v[0] = number();
+    }
+    return s.d4.back().v;
+}
 
 MVector& MDataHandle::asVector() const {
     BlockImpl& s = store(azBlock);
@@ -258,6 +401,15 @@ MObject MDataHandle::asNurbsCurve() const {
     return h ? curveObject(h) : MObject();
 }
 MObject MDataHandle::asNurbsCurveTransformed() const { return asNurbsCurve(); }
+MObject MDataHandle::asNurbsSurface() const { return MObject(); }
+MObject MDataHandle::asNurbsSurfaceTransformed() const { return asNurbsSurface(); }
+MObject MDataHandle::asSubdSurface() const { return MObject(); }
+MObject MDataHandle::asSubdSurfaceTransformed() const { return asSubdSurface(); }
+MObject MDataHandle::asFalloffFunction() const { return MObject(); }
+MDataBlock MDataHandle::datablock(MStatus* st) const {
+    if (st) *st = azBlock ? MS::kSuccess : MS::kInvalidParameter;
+    return MDataBlock(azBlock);
+}
 MMatrix MDataHandle::geometryTransformMatrix() const { return MMatrix(); }
 
 static MObject newData(MFn::Type t) {
@@ -366,6 +518,14 @@ void MDataHandle::set(short a, short b, short c) { setVec(a, b, c); }
 void MDataHandle::set(int a, int b, int c) { setVec(a, b, c); }
 void MDataHandle::set(float a, float b, float c) { setVec(a, b, c); }
 void MDataHandle::set(double a, double b, double c) { setVec(a, b, c); }
+void MDataHandle::set4Double(double a, double b, double c, double d) {
+    azLoose.clear();
+    azLoose.push_back(a);
+    azLoose.push_back(b);
+    azLoose.push_back(c);
+    azLoose.push_back(d);
+    setVec(a, b, c);
+}
 void MDataHandle::set(const MString& v) {
     int i = index(0);
     if (i >= 0) host->block_set_string(azBlock->block, i, hostElement(*this), v.asChar());
@@ -384,6 +544,7 @@ MStatus MDataHandle::set(MPxData* value) {
 }
 
 MStatus MDataHandle::set(const MObject& data) {
+    if (!azSpec) return MS::kInvalidParameter;
     const std::shared_ptr<ObjectData>& d = data.azData();
     int i = index(0);
     if (i < 0) return MS::kInvalidParameter;
@@ -464,6 +625,15 @@ void MDataHandle::set3Int(int a, int b, int c) { set(a, b, c); }
 void MDataHandle::set3Float(float a, float b, float c) { set(a, b, c); }
 void MDataHandle::set3Double(double a, double b, double c) { set(a, b, c); }
 void MDataHandle::setString(const MString& v) { set(v); }
+MStatus MDataHandle::setMObject(const MObject& data) { return set(data); }
+MStatus MDataHandle::setMPxData(MPxData* data) { return set(data); }
+void MDataHandle::setGenericBool(bool value, bool) { setNumber(value ? 1 : 0); }
+void MDataHandle::setGenericChar(unsigned char value, bool) { setNumber(value); }
+void MDataHandle::setGenericDouble(double value, bool) { setNumber(value); }
+void MDataHandle::setGenericFloat(float value, bool) { setNumber(value); }
+void MDataHandle::setGenericShort(short value, bool) { setNumber(value); }
+void MDataHandle::setGenericInt(int value, bool) { setNumber(value); }
+void MDataHandle::setGenericInt64(int64_t value, bool) { setNumber((double)value); }
 
 MStatus MDataHandle::copy(const MDataHandle& src) {
     if (!azSpec || !src.azSpec) return MS::kInvalidParameter;
@@ -595,6 +765,8 @@ MStatus MArrayDataHandle::set(const MArrayDataBuilder& b) {
     azIds = b.azAdded;
     return MS::kSuccess;
 }
+MStatus MArrayDataHandle::set(MArrayDataBuilder& b) { return set(static_cast<const MArrayDataBuilder&>(b)); }
+const char* MArrayDataHandle::className() { return "MArrayDataHandle"; }
 
 MArrayDataBuilder::MArrayDataBuilder() : azBlock(0) {}
 MArrayDataBuilder::MArrayDataBuilder(const MObject& attr, unsigned int, MStatus* st) : azBlock(currentBlock()) {
@@ -627,6 +799,10 @@ MDataHandle MArrayDataBuilder::addElement(unsigned int index, MStatus* st) {
     return h;
 }
 MDataHandle MArrayDataBuilder::addLast(MStatus* st) { return addElement(azAdded.empty() ? 0 : (unsigned int)azAdded.back() + 1, st); }
+MArrayDataHandle MArrayDataBuilder::addLastArray(MStatus* st) { return MArrayDataHandle(addLast(st), st); }
+MArrayDataHandle MArrayDataBuilder::addElementArray(unsigned int index, MStatus* st) {
+    return MArrayDataHandle(addElement(index, st), st);
+}
 MStatus MArrayDataBuilder::removeElement(unsigned int index) {
     std::vector<int>::iterator it = std::find(azAdded.begin(), azAdded.end(), (int)index);
     if (it == azAdded.end()) return MS::kInvalidParameter;
@@ -663,8 +839,9 @@ MArrayDataHandle MDataBlock::outputArrayValue(const MPlug& p, MStatus* st) { ret
 MArrayDataHandle MDataBlock::outputArrayValue(const MObject& a, MStatus* st) { return MArrayDataHandle(handleOf(b_, specOf(a), -1, st)); }
 MStatus MDataBlock::setClean(const MPlug&) { return MS::kSuccess; }
 MStatus MDataBlock::setClean(const MObject&) { return MS::kSuccess; }
-bool MDataBlock::isClean(const MPlug&, MStatus* st) { if (st) *st = MS::kSuccess; return false; }
+bool MDataBlock::isClean(const MPlug&) { return false; }
 bool MDataBlock::isClean(const MObject&, MStatus* st) { if (st) *st = MS::kSuccess; return false; }
+MStatus MDataBlock::setContext(const MDGContext&) { return MS::kSuccess; }
 MDGContext MDataBlock::context(MStatus* st) {
     if (st) *st = MS::kSuccess;
     if (b_ && b_->block) {

@@ -1,5 +1,5 @@
 //! The FBX plug-in's settings, as the reference keeps them: one command a setting (FBXImportSkins -v true, FBXImportSkins
-//! -q), the Autodesk Media & Entertainment preset's values to start with, FBXResetImport and FBXResetExport to go back
+//! -q), the Media & Entertainment preset's values to start with, FBXResetImport and FBXResetExport to go back
 //! to them, FBXPushSettings and FBXPopSettings around a script's changes, and the take queries of a file read with
 //! FBXRead. The import and export options windows set these same commands.
 
@@ -258,8 +258,15 @@ fn given(a: &Args) -> Option<Value> {
     a.get("value").cloned().or_else(|| a.positional.first().cloned())
 }
 
+/// The FBX versions as the reference's export options list them; a label's first year, spaces gone and 00 added, is
+/// the version's value.
+const VERSION_LABELS: &[&str] = &["FBX 2020", "FBX 2019", "FBX 2018", "FBX 2016/2017", "FBX 2014/2015", "FBX 2013", "FBX 2012", "FBX 2011", "FBX 2010", "FBX 2009", "FBX 2006"];
+
 fn setting_cmd(name: &'static str) -> impl Fn(&mut Session, &Args) -> CmdResult + Send + Sync + 'static {
     move |_s, a| {
+        if a.bool("uiVersionList") {
+            return Ok(json!(VERSION_LABELS));
+        }
         if a.bool("query") || given(a).is_none() {
             return Ok(match name {
                 "FBXImportUpAxis" | "FBXExportUpAxis" if word(name).is_empty() => json!(if crate::world::up_z() { "z" } else { "y" }),
@@ -322,6 +329,11 @@ pub fn register(c: &mut Commands<Session>) {
         } else {
             CommandDef::<Session>::new(o.name, &doc, setting_cmd(o.name))
         };
+        let cmd = if o.name == "FBXExportFileVersion" {
+            cmd.flag(FlagDef::new("uiVersionList", "uivl", ArgType::Bool, Value::Null, "The versions as the export options list them, newest first."))
+        } else {
+            cmd
+        };
         c.register(cmd.positional("value").flag(val()).flag(q()).undoable(false));
     }
     // -ti is the take's own flag.
@@ -341,11 +353,11 @@ pub fn register(c: &mut Commands<Session>) {
         .undoable(false),
     );
     let plain = |name: &str, doc: &str, f: fn(&mut Session, &Args) -> CmdResult| CommandDef::<Session>::new(name, doc, f).undoable(false);
-    c.register(plain("FBXResetImport", "Every import setting back to the Autodesk Media & Entertainment preset.", |_s, _a| {
+    c.register(plain("FBXResetImport", "Every import setting back to the Media & Entertainment preset.", |_s, _a| {
         reset_import();
         Ok(Value::Null)
     }));
-    c.register(plain("FBXResetExport", "Every export setting back to the Autodesk Media & Entertainment preset.", |_s, _a| {
+    c.register(plain("FBXResetExport", "Every export setting back to the Media & Entertainment preset.", |_s, _a| {
         reset_export();
         Ok(Value::Null)
     }));
@@ -374,13 +386,13 @@ pub fn register(c: &mut Commands<Session>) {
             .undoable(false),
         );
     }
-    c.register(plain("FBXLoadMBImportPresetFile", "The MotionBuilder import preset: constraints and skeleton definitions on.", |_s, _a| {
+    c.register(plain("FBXLoadMBImportPresetFile", "The motion capture import preset: constraints and skeleton definitions on.", |_s, _a| {
         reset_import();
         let _ = set("FBXImportConstraints", &json!(true));
         let _ = set("FBXImportSkeletonType", &json!("humanik"));
         Ok(Value::Null)
     }));
-    c.register(plain("FBXLoadMBExportPresetFile", "The MotionBuilder export preset: constraints and skeleton definitions on.", |_s, _a| {
+    c.register(plain("FBXLoadMBExportPresetFile", "The motion capture export preset: constraints and skeleton definitions on.", |_s, _a| {
         reset_export();
         let _ = set("FBXExportConstraints", &json!(true));
         let _ = set("FBXExportSkeletonDefinitions", &json!(true));

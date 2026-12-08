@@ -2,11 +2,11 @@
 
 fn no_op(c: &mut Commands<Session>, names: &[&str]) {
     for name in names {
-        c.register(Cmd::new(name, "Refreshes the HumanIK window; here it follows the scene by itself.", |_s, _a| Ok(Value::Null)).undoable(false).positional("ignored"));
+        c.register(Cmd::new(name, "Refreshes the Humanoid IK window; here it follows the scene by itself.", |_s, _a| Ok(Value::Null)).undoable(false).positional("ignored"));
     }
 }
 
-/// What the HumanIK window draws.
+/// What the Humanoid IK window draws.
 fn window_info(s: &mut Session) -> Value {
     let cur = current(s);
     let g = &mut s.graph;
@@ -30,10 +30,31 @@ fn window_info(s: &mut Session) -> Value {
 }
 
 /// Every command register makes: the mayaHIK plug-in's (#167).
-pub const NAMES: &[&str] = &["hikCreateSkeleton", "hikCreateDefinition", "hikRemoveCharacterObject", "GetHIKNodeName", "hikGetNodeIdFromName", "hikGetNodeCount", "hikGetSkNode", "hikGetCurrentCharacter", "hikSetCurrentCharacter", "hikGetCurrentSource", "hikSetCurrentSource", "hikSetCurrentSourceFromCharacter", "hikSetSource", "mayaHIKgetInputCharacter", "hikCharacterLock", "hikToggleLockDefinition", "hikEnableCharacter", "hikDefinitionStatus", "hikNameMatch", "hikMirrorMatching", "hikSaveTemplate", "hikLoadTemplate", "hikCreateControlRig", "hikDeleteControlRig", "hikBakeToSkeleton", "hikBake", "hikBakeToControlRig", "hikStraightenArms", "hikInfo", "setCharacterObject", "hikSetCharacterObject"];
+pub const NAMES: &[&str] = &["hikCreateSkeleton", "hikCreateDefinition", "hikRemoveCharacterObject", "GetHIKNodeName", "hikGetNodeIdFromName", "hikGetNodeCount", "hikGetSkNode", "hikGetCurrentCharacter", "hikSetCurrentCharacter", "hikGetCurrentSource", "hikSetCurrentSource", "hikSetCurrentSourceFromCharacter", "hikSetSource", "mayaHIKgetInputCharacter", "hikCharacterLock", "hikToggleLockDefinition", "hikEnableCharacter", "hikDefinitionStatus", "hikNameMatch", "hikMirrorMatching", "hikSaveTemplate", "hikLoadTemplate", "hikCreateControlRig", "hikDeleteControlRig", "hikBakeToSkeleton", "hikBake", "hikBakeToControlRig", "hikStraightenArms", "hikInfo", "setCharacterObject", "hikSetCharacterObject", "hikRemoveSkFromCharacter", "hikSetCharacterInput", "mayaHIKsetCharacterInput", "hikGetCharacterInputString", "hikReadStancePoseTRSOffsets", "hikBakeCharacterPre", "hikBakeCharacterPost"];
 
 pub fn register(c: &mut Commands<Session>) {
     register_types();
+    c.register(Cmd::new("aztekHikEnsureSolver", "Get or create the solver for a character definition.", |s, a| {
+        let ch = character(&s.graph, a.pos_str(0).unwrap_or_default(), "hikGetOrBuildSolverNode")?;
+        let solver = ensure_solver(&mut s.graph, ch)?;
+        Ok(json!(s.graph.path(solver)))
+    }).positional("character"));
+    c.register(Cmd::new("aztekHikBodyPartSelectionMask", "The body parts selected in a control set.", |s, a| {
+        Ok(json!(s.graph.find(a.pos_str(0).unwrap_or_default())?.map_or(0, |set| selected_mask(&s.graph, set))))
+    }).undoable(false).positional("control set"));
+    c.register(Cmd::new("aztekHikSyncControls", "Align a control set to the solved pose.", |s, a| {
+        if let Some(set) = s.graph.find(a.pos_str(0).unwrap_or_default())? {
+            sync_controls(&mut s.graph, set, a.positional.get(1).and_then(Value::as_i64).unwrap_or(65535) as u32)?;
+        }
+        Ok(Value::Null)
+    }).positional("control set, body part mask"));
+    c.register(Cmd::new("aztekHikSyncSelection", "Align the selected rig for a manipulation.", |s, _| {
+        sync_selection(s)?;
+        Ok(Value::Null)
+    }));
+    c.register(Cmd::new("aztekHikPrepareKey", "Evaluate the rig channels in the current keying scope.", |s, _| {
+        Ok(json!(prepare_key(s).iter().map(|p| s.graph.plug_name(p)).collect::<Vec<_>>()))
+    }).undoable(false));
     c.register(
         Cmd::new("hikCreateSkeleton", "Make a standard humanoid skeleton in T-pose, joints named Character1_Hips and so on: -n the name, -h height, -sc spine joints, -fg fingers, -ch a character definition with it. Returns the joints.", make_skeleton)
             .flag(f("name", "n", ArgType::String, "Name, and the joints' prefix."))
@@ -123,6 +144,41 @@ pub fn register(c: &mut Commands<Session>) {
         refresh_rig(g, c)?;
         Ok(Value::Null)
     }).positional("character, slot"));
+    // The procedures of the reference's Humanoid IK scripts that tools call by name (mGear's Humanoid IK Mapper among them).
+    c.register(Cmd::new("hikRemoveSkFromCharacter", "Empty a character's slot: character, slot id.", |s, a| {
+        let (Some(cn), Some(slot)) = (a.pos_str(0).map(str::to_string), slot_arg(a, 1)) else { fail!("hikRemoveSkFromCharacter: character, slot") };
+        let g = &mut s.graph;
+        let c = character(g, &cn, "hikRemoveSkFromCharacter")?;
+        set_slot(g, c, slot, None)?;
+        refresh_rig(g, c)?;
+        Ok(Value::Null)
+    }).positional("character, slot"));
+    for name in ["hikSetCharacterInput", "mayaHIKsetCharacterInput"] {
+        c.register(Cmd::new(name, "Drive a character from another: character, source; an empty source stops it.", |s, a| {
+            let Some(t) = a.pos_str(0).map(str::to_string) else { fail!("hikSetCharacterInput: character, source") };
+            let src = a.pos_str(1).filter(|v| !v.trim().is_empty()).unwrap_or("None").trim().to_string();
+            set_source(s, &t, &src)?;
+            Ok(Value::Null)
+        }).positional("character, source"));
+    }
+    c.register(Cmd::new("hikGetCharacterInputString", "What drives a character: the source character's name, or None, Stance or Control Rig.", |s, a| {
+        let (_, ch) = the_character(s, a, "hikGetCharacterInputString")?;
+        Ok(json!(current_source(&s.graph, ch)))
+    }).undoable(false).positional("character"));
+    c.register(Cmd::new("hikReadStancePoseTRSOffsets", "Take a character's stance from where its joints are now. Locking the definition takes it too.", |s, a| {
+        the_character(s, a, "hikReadStancePoseTRSOffsets")?;
+        Ok(Value::Null)
+    }).undoable(false).positional("character"));
+    c.register(Cmd::new("hikBakeCharacterPre", "Ready a character's bake: selects every node in its definition, the nodes Humanoid IK drives.", |s, a| {
+        let (_, ch) = the_character(s, a, "hikBakeCharacterPre")?;
+        let nodes: Vec<String> = slots_of(&s.graph, ch).into_values().collect();
+        s.run("select", json!({"args": nodes, "replace": true}))?;
+        Ok(json!(nodes))
+    }).positional("character"));
+    c.register(Cmd::new("hikBakeCharacterPost", "After a character's bake: nothing is left to undo.", |s, a| {
+        the_character(s, a, "hikBakeCharacterPost")?;
+        Ok(Value::Null)
+    }).undoable(false).positional("character"));
     c.register(Cmd::new("GetHIKNodeName", "The name of a slot by its id.", |_s, a| Ok(json!(slot_arg(a, 0).map(|i| slot_names()[i].clone()).unwrap_or_default()))).undoable(false).positional("id"));
     c.register(Cmd::new("hikGetNodeIdFromName", "The id of a slot by its name, -1 if there is none.", |_s, a| Ok(json!(a.pos_str(0).and_then(slot_index).map(|i| i as i64).unwrap_or(-1)))).undoable(false).positional("name"));
     c.register(Cmd::new("hikGetNodeCount", "How many slots a definition has.", |_s, _a| Ok(json!(SLOT_COUNT))).undoable(false));
@@ -140,8 +196,8 @@ pub fn register(c: &mut Commands<Session>) {
             Ok(json!(slots_of(&s.graph, ch).into_values().collect::<Vec<_>>()))
         }).undoable(false).positional("character"));
     }
-    c.register(Cmd::new("hikGetCurrentCharacter", "The character the HumanIK window is on.", |s, _a| Ok(json!(current(s).unwrap_or_default()))).undoable(false));
-    c.register(Cmd::new("hikSetCurrentCharacter", "Make a character the HumanIK window's. Returns it.", |s, a| {
+    c.register(Cmd::new("hikGetCurrentCharacter", "The character the Humanoid IK window is on.", |s, _a| Ok(json!(current(s).unwrap_or_default()))).undoable(false));
+    c.register(Cmd::new("hikSetCurrentCharacter", "Make a character the Humanoid IK window's. Returns it.", |s, a| {
         let Some(n) = a.pos_str(0).map(str::to_string) else { fail!("hikSetCurrentCharacter: name a character") };
         character(&s.graph, &n, "hikSetCurrentCharacter")?;
         set_current(s, &n);
@@ -273,7 +329,10 @@ pub fn register(c: &mut Commands<Session>) {
         Ok(json!(n))
     }).positional("file, character").flag(f("prefix", "p", ArgType::String, "What joint names carry before the template's.")));
     c.register(Cmd::new("hikCreateControlRig", "Build a control rig on a character (the current one when none is named): FK hips, spine, neck and head, IK hands and feet with pole vectors. Returns the controls.", |s, a| {
-        let (n, _) = the_character(s, a, "hikCreateControlRig")?;
+        let (n, ch) = the_character(s, a, "hikCreateControlRig")?;
+        if has_control_rig(&s.graph, ch) {
+            fail!("hikCreateControlRig: {n} already has a control rig");
+        }
         s.graph.open_chunk("Control Rig");
         let r = (|| -> CmdResult<Value> {
             set_source(s, &n, "None")?;
@@ -296,6 +355,6 @@ pub fn register(c: &mut Commands<Session>) {
         let (_, ch) = the_character(s, a, "hikStraightenArms")?;
         Ok(json!(straighten_arms(&mut s.graph, ch)?))
     }).positional("the character"));
-    c.register(Cmd::new("hikInfo", "What the HumanIK window draws, as JSON.", |s, _a| Ok(window_info(s))).undoable(false));
+    c.register(Cmd::new("hikInfo", "What the Humanoid IK window draws, as JSON.", |s, _a| Ok(window_info(s))).undoable(false));
     no_op(c, &["hikUpdateDefinitionUI", "hikUpdateCharacterList", "hikUpdateSourceList", "hikUpdateContextualUI", "hikUpdateCurrentCharacterFromUI", "hikUpdateCurrentSourceFromUI", "hikUpdateSkeletonUI", "hikControlRigSelectionChangedCallback", "hikSelectDefinitionTab", "hikUpdateTool", "hikUpdateCustomRigUI"]);
 }

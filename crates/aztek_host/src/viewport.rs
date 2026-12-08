@@ -36,6 +36,11 @@ pub struct DrawItem {
     pub smooth: i32,
 }
 
+/// A shape's Double Sided (Render Stats): off, the view draws its front faces only (#341).
+fn double_sided(g: &aztek_scene::graph::Graph, shape: NodeId) -> bool {
+    g.node(shape).and_then(|n| n.ty().attr_index("doubleSided").map(|i| n.bool(i))).unwrap_or(true)
+}
+
 /// Whether an edge is on a border of the first UV set: on the mesh's border, or with its faces' UVs apart along it.
 fn uv_border(m: &Mesh, uvs: &[[f32; 2]], e: Index, faces: usize) -> bool {
     if faces != 2 {
@@ -142,6 +147,15 @@ pub fn gather(g: &mut Graph) -> Vec<DrawItem> {
         let Some(n) = g.node(id) else { continue };
         if n.ty().is_a("nurbsSurface") && !n.bool(DagNode::INTERMEDIATE_OBJECT) && visible(g, id) {
             if let Some(mesh) = n.data().mesh(SurfaceShape::OUT_MESH).cloned() {
+                let world = n.data().matrix(DagNode::WORLD_MATRIX);
+                out.push(DrawItem { shape: id, xf: aztek_scene::dag::transform_of(g, id), world, mesh, smooth: 0 });
+            }
+            continue;
+        }
+        // A GPU cache draws its file's meshes at the scene's time, under its own transform.
+        if n.ty().is_a(aztek_scene::gpu_cache::NODE_TYPE) && visible(g, id) {
+            let Some(at) = n.ty().attr_index("outMesh") else { continue };
+            if let Some(mesh) = n.data().mesh(at).cloned() {
                 let world = n.data().matrix(DagNode::WORLD_MATRIX);
                 out.push(DrawItem { shape: id, xf: aztek_scene::dag::transform_of(g, id), world, mesh, smooth: 0 });
             }
@@ -346,11 +360,28 @@ fn material_push(base: Push, m: &DrawMaterial, sets: Option<&MatSets>) -> (MatPu
 /// parameters: `frame` the roughness and weights, `offs.w` the base weight, `ambient` the specular colour, and `coat`
 /// the coat and transmission.
 fn realtime_push(mp: &MatPush, m: &DrawMaterial, highlight: f32) -> crate::render::RtPush {
+    let mut base = mp.base;
+    // A transmissive surface is drawn solid and taken apart by the screen-space refraction pass (#302): blending it
+    // against the background here would show that background twice.
+    if m.pbr.transmission_weight > 0.5 {
+        base.color[3] = 1.0;
+    }
+    // The lambert family's colour comes unweighted, as the Legacy renderer weights it by the diffuse itself; here it
+    // is weighted by the base weight as Harold renders it (#329). A mapped colour is weighted in the shader.
+    if !m.pbr.base_in_color {
+        for c in &mut base.color[..3] {
+            *c *= m.pbr.base_weight;
+        }
+    }
+    let mut misc = mp.misc;
+    if m.pbr.emission_map {
+        misc[2] += 32.0;
+    }
     crate::render::RtPush {
-        base: mp.base,
+        base,
         uv: mp.uv,
         frame: [m.pbr.metalness, m.pbr.specular_roughness, m.pbr.diffuse_roughness, m.pbr.specular_weight],
-        misc: mp.misc,
+        misc,
         gain: mp.gain,
         offs: [mp.offs[0], mp.offs[1], mp.offs[2], m.pbr.base_weight],
         ambient: [m.pbr.specular_color[0], m.pbr.specular_color[1], m.pbr.specular_color[2], highlight],
@@ -381,6 +412,10 @@ pub enum Tool {
     /// The Interactive Groom tools on hair descriptions.
     Groom,
     InsertJoint,
+    /// IK Handle Tool: click the start joint, then the end joint.
+    IkHandle,
+    /// IK Spline Handle Tool: the start joint, the end joint, then the curve when the tool doesn't make one.
+    IkSplineHandle,
     MultiCut,
     InsertLoop,
     OffsetLoop,
@@ -411,6 +446,8 @@ pub enum Tool {
     CamWalk,
     /// Drag in the view to change the current time.
     ModelTime,
+    /// A draggerContext: the mouse runs its scripts.
+    Dragger,
     /// Clicks add points to the selected curve; Enter adds them.
     CurveAddPt,
     /// Clicks and drags place Bezier anchors and their tangents; Enter makes the curve.
@@ -606,6 +643,9 @@ pub struct Display {
     pub shadows: bool,
     /// The Realtime renderer's bounce light: screen-space global illumination off what the view shows.
     pub bounce_light: bool,
+    /// The Realtime renderer's reflections of the scene (screen-space and the ground plane). Off by default (#343):
+    /// surfaces still reflect the sky dome and glass still refracts.
+    pub reflections: bool,
     /// The camera's depth of field, as Harold renders it, when the camera has it on. Off by default.
     pub depth_of_field: bool,
     /// Show > Lights: the icons.
@@ -651,9 +691,11 @@ impl Default for Display {
             textured: false,
             default_material: false,
             light_mode: crate::lighting::LightMode::Default,
-            two_sided: true,
+            // Off, as in the reference's view: back faces take no light and show black (#341).
+            two_sided: false,
             shadows: false,
             bounce_light: true,
+            reflections: false,
             depth_of_field: false,
             lights: true,
         }
@@ -724,6 +766,14 @@ pub struct Viewport {
     pub disp: Display,
     /// The light the Realtime renderer's shadow map is drawn from, and its camera: read by `View` before the frame.
     pub shadow: Option<crate::lighting::ShadowPlan>,
+    /// The ground plane's reflection pass draws with this view instead of the camera's (#302).
+    pub planar: Option<DMat4>,
+    /// The mesh that is the reflector, left out of the mirrored draw.
+    pub planar_skip: NodeId,
+    /// A flat colour for the mirrored pass instead of the material, for measuring its image (#302).
+    pub planar_debug_color: Option<[f32; 3]>,
+    /// Drawing the scene without its transmissive surfaces, for glass to see what it lets through (#302).
+    pub back: bool,
     /// The sky dome the Realtime renderer lights from.
     pub environment: Option<aztek_scene::lights::EnvironmentLight>,
     /// The Realtime renderer's shadow map, bound as set 4 of its material pipelines.
@@ -800,6 +850,8 @@ pub struct Viewport {
     /// What the modelling tools draw over the scene, world space.
     pub tool_lines: Vec<(DVec3, DVec3, [u8; 4])>,
     pub tool_points: Vec<(DVec3, [u8; 4])>,
+    /// Words beside a world point, as the Multi-Cut Tool's percentage along the edge (#340).
+    pub tool_texts: Vec<(DVec3, String, [u8; 4])>,
     /// What CreateRound makes: polySphere, polyCylinder, polyCone or polyTorus.
     pub round_kind: String,
     /// The Show Manipulator tool's lines, world space.
@@ -828,6 +880,10 @@ impl Viewport {
             lit: None,
             shadow: None,
             environment: None,
+            planar: None,
+            planar_skip: NO_NODE,
+            planar_debug_color: None,
+            back: false,
             rt_shadow_set: None,
             contact: None,
             look_camera: NO_NODE,
@@ -879,6 +935,7 @@ impl Viewport {
             frame: DMat3::IDENTITY,
             tool_lines: Vec::new(),
             tool_points: Vec::new(),
+            tool_texts: Vec::new(),
             node_lines: Vec::new(),
             round_kind: String::new(),
             snap_relative: true,
@@ -1114,6 +1171,10 @@ impl Viewport {
             self.mats.fallback = g.find(shading::INITIAL_SG).ok().flatten().and_then(|sg| materials.get(&sg).cloned());
             self.mats.materials = materials;
             self.mats.version = g.version();
+            if gpu.is_gl() {
+                self.mats.sets.clear();
+                return;
+            }
             crate::textures::with_cache(gpu, |c| {
                 for m in self.mats.materials.values() {
                     for t in [&m.color_map, &m.alpha_map].into_iter().flatten() {
@@ -1125,7 +1186,8 @@ impl Viewport {
             });
         }
         self.mats.sets.clear();
-        if !self.disp.textured || !r_supports(gpu) {
+        // The OpenGL viewport draws materials in their colours, without their maps (#315).
+        if !self.disp.textured || gpu.is_gl() || !r_supports(gpu) {
             return;
         }
         let mut found = Vec::new();
@@ -1159,10 +1221,52 @@ impl Viewport {
         }
     }
 
+    /// Whether any material in the scene lets light through, so the behind-glass draw is worth making (#302).
+    pub fn needs_back(&self) -> bool {
+        self.mats.materials.values().any(|m| m.pbr.transmission_weight > 0.5)
+    }
+
+
+    /// Whether any material in the scene is glossy enough to reflect, so the ground plane's mirrored draw is worth
+    /// making (#302).
+    /// The shapes whose shading group lets light through, for the shadow map to leave out: glass passes light, so an
+    /// opaque shadow under it would be wrong, and the glass would refract that black floor.
+    pub fn transmissive_shapes(&self, items: &[DrawItem]) -> std::collections::HashSet<NodeId> {
+        let groups: Vec<NodeId> = self
+            .mats
+            .materials
+            .iter()
+            .filter(|(_, m)| m.pbr.transmission_weight > 0.5)
+            .map(|(&sg, _)| sg)
+            .collect();
+        if groups.is_empty() {
+            return Default::default();
+        }
+        // `members` is keyed by the shape and holds the groups that shade it, not the other way round.
+        let member = |node: NodeId| {
+            self.mats
+                .members
+                .get(&node)
+                .is_some_and(|gs| groups.iter().any(|sg| gs.iter().any(|(g, _)| g == sg)))
+        };
+        items
+            .iter()
+            .filter(|it| member(it.shape) || member(it.xf))
+            .map(|it| it.shape)
+            .collect()
+    }
+
+    pub fn needs_planar(&self) -> bool {
+        self.mats.materials.values().any(|m| {
+            m.pbr.metalness > 0.05 || (m.pbr.specular_weight > 0.0 && m.pbr.specular_roughness < 0.45)
+        })
+    }
+
     /// This frame's lights, highlights and links, as the view's Lighting menu asks. Runs before the frame's command
     /// buffer, so the shadow map it plans can be drawn first.
     pub fn prepare_lights(&mut self, gpu: &Gpu, r: &Renderer, s: &mut Session, items: &[DrawItem], realtime: bool) {
-        if !r.materials {
+        // The OpenGL viewport lights with the default key and fill only (#315).
+        if !r.materials() || gpu.is_gl() {
             return;
         }
         let lit = self.lit.get_or_insert_with(|| crate::lighting::ViewLights::new(gpu, r));
@@ -1184,11 +1288,43 @@ impl Viewport {
         self.contact = self.shadow.and_then(|p| {
             let l = chosen.get(p.light)?;
             let toward = view.transform_vector3(l.world.z_axis.truncate()).normalize_or_zero();
-            let reach = (self.disp.ao_radius * 0.25).clamp(0.01, 2.0) as f32;
+            let reach = (self.shadow.map_or(0.0, |p| p.texel) * 8.0).clamp(0.01, 0.5) as f32;
             Some((toward.as_vec3().to_array(), reach, 0.6))
         });
         // The block carries the shadow camera in view space: a 2D map's matrix, or a cube light's position.
         lit.write_block(mode, &chosen, &view, &proj, self.disp.two_sided, self.cam.orthographic, shadow_plan.map(|p| p.block(&view)));
+    }
+
+    /// The far side of the transmissive bodies, for glass's second interface: back faces only, into the pass's own
+    /// image. The meshes are the ones the scene pass has already built.
+    pub fn draw_backfaces(&mut self, gpu: &mut Gpu, r: &Renderer, items: &[DrawItem], glass: &std::collections::HashSet<NodeId>) {
+        if glass.is_empty() {
+            return;
+        }
+        let view = self.cam.view();
+        let vp = self.cam.proj(self.aspect()) * view;
+        r.bind_backface(gpu);
+        for it in items.iter().filter(|it| glass.contains(&it.shape)) {
+            let Some(entry) = self.meshes.get(&it.shape) else { continue };
+            let Some((vb, ib, n)) = &entry.tris else { continue };
+            r.push(gpu, &push(vp * it.world, it.world, view, [1.0; 4], 0.0, 1.0));
+            r.draw(gpu, vb, Some((ib, *n)), 0);
+        }
+    }
+
+    /// Recover the real view-space position of each mirrored vertex for lighting and shadow lookup.
+    pub fn write_planar_lights(&mut self, s: &mut Session, mirror: DMat4) {
+        let view = self.cam.view();
+        let proj = self.cam.proj(self.aspect());
+        let Some(lit) = self.lit.as_mut() else { return };
+        let mode = self.disp.light_mode;
+        let chosen = crate::lighting::chosen(&mut s.graph, mode, visible);
+        // A reflection is its own inverse: the same matrix takes a mirrored point back to the real one, and puts the
+        // eye where the mirror sees from, so the underside the reflection shows is lit as an underside (#336).
+        let mirrored = view * mirror * view.inverse();
+        let clip_to_view = mirrored * proj.inverse();
+        let eye = mirrored.w_axis.truncate();
+        lit.write_planar_block(mode, &chosen, &view, clip_to_view, eye, self.disp.two_sided, self.cam.orthographic, self.shadow.map(|p| p.block(&view)));
     }
 
     pub fn draw(&mut self, gpu: &mut Gpu, r: &Renderer, s: &mut Session, items: &[DrawItem], scale: f64, realtime: bool) {
@@ -1198,8 +1334,10 @@ impl Viewport {
             return;
         }
         r.set_viewport(gpu, x as f32, y as f32, w as f32, h as f32);
-        let vp = self.view_proj();
+        let planar = self.planar.is_some();
+        // The planar pass keeps the main camera: the models are mirrored instead.
         let view = self.cam.view();
+        let vp = self.cam.proj((w / h.max(1.0)).max(1e-6)) * view;
         let colors = GridStyle::colors();
         // An orthographic view's grid follows what it shows.
         if self.grid.is_some() && (self.cam.orthographic || self.grid_up_z != aztek_scene::world::up_z() || self.grid_colors != colors) {
@@ -1214,31 +1352,22 @@ impl Viewport {
             self.grid = Some((gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &lines), lines.len() as u32));
             self.grid_bold = (!bold.is_empty()).then(|| (gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &bold), bold.len() as u32));
         }
-        if self.show_grid {
-            r.bind(gpu, Kind::SmoothLines);
-            let mut p = push(vp, DMat4::IDENTITY, view, [1.0; 4], 0.0, 1.0);
-            p.n2 = [w as f32, h as f32, 0.5, 0.0];
-            r.push(gpu, &p);
-            let (gb, gn) = self.grid.as_ref().unwrap();
-            if *gn > 0 {
-                r.draw(gpu, gb, None, *gn);
-            }
-            if let Some((bb, bn)) = &self.grid_bold {
-                p.n2[2] = 1.0;
-                r.push(gpu, &p);
-                r.draw(gpu, bb, None, *bn);
-            }
-        }
-
         let g = &s.graph;
         let mode = components::mode(g);
         let sel = g.selection().to_vec();
         // The UV Editor's Checker: on the meshes whose UVs it shows, the selected ones.
-        let checker_set = (r.materials && crate::ui_cmds::pref_bool("uvChecker", false)).then(|| crate::textures::with_cache(gpu, |c| c.checker(gpu)));
+        let checker_set = (r.materials() && !gpu.is_gl() && crate::ui_cmds::pref_bool("uvChecker", false)).then(|| crate::textures::with_cache(gpu, |c| c.checker(gpu)));
         let lead = sel.last().copied();
         let mut transparent: Vec<Clear> = Vec::new();
         let smooth_cage = self.smooth_cage || (self.force_cage && self.tool == Tool::MultiCut);
         for it in items {
+            // The ground plane's own mesh is the reflector, not part of what it reflects (#302).
+            if planar && it.shape == self.planar_skip {
+                continue;
+            }
+            // The planar pass mirrors the model, not the camera: positions and normals follow, the view and lights
+            // stay the main pass's (#302).
+            let world = self.planar.map_or(it.world, |m| m * it.world);
             let entry = self.meshes.entry(it.shape).or_insert_with(|| GpuMesh {
                 drawn: None,
                 mesh_gen: 0,
@@ -1357,7 +1486,8 @@ impl Viewport {
             let is_surface = surfaces::is_surface(g, it.shape);
             let selected = !is_surface && self.disp.highlight && (sel.contains(&it.xf) || sel.contains(&it.shape));
             // The live surface shows no components, whatever the selection type (#125).
-            let hilited = selected && mode != ComponentMode::Object && !s.live_surface.contains(&it.shape);
+            // An object picked whole beside components shows as selected, not hilited.
+            let hilited = selected && mode != ComponentMode::Object && !s.live_surface.contains(&it.shape) && !components::is_whole(g, it.xf);
             let checkered = !is_surface && (sel.contains(&it.xf) || sel.contains(&it.shape));
             let child_lit = !is_surface && self.disp.highlight && ds::select_state(g, it.shape, &sel) == ds::SelectState::Child;
             let wire_sel: &[NodeId] = if self.disp.highlight { &sel } else { &[] };
@@ -1445,7 +1575,7 @@ impl Viewport {
                     // Soft selection's falloff in false colour, by softSelect's colour ramp: yellow at the selection
                     // through red to black, to begin with.
                     let pts = components::convert(&it.mesh, mode, comps, ComponentMode::Vertex, false);
-                    let w = aztek_scene::mesh_edit::transform::soft_weights(g, &it.mesh, &it.world, &pts);
+                    let w = aztek_scene::mesh_edit::transform::soft_weights(g, &it.mesh, &world, &pts);
                     let ramp = aztek_scene::soft_select::FalseColors::current();
                     let mut pv = Vec::new();
                     for p in 0..it.mesh.point_capacity() {
@@ -1571,7 +1701,7 @@ impl Viewport {
                 entry.batch_faces = faces;
                 entry.batches = batches;
             }
-            let mvp = vp * it.world;
+            let mvp = vp * world;
             // Paint skin weights: the painted influence's weight in grey, white for 1, as the reference's colour feedback.
             let mut painted = false;
             // The values in grey, white for 1, as the reference's colour feedback; a held influence reads blue.
@@ -1580,6 +1710,17 @@ impl Viewport {
             } else if self.tool == Tool::PaintSkin && s.paint_ctx.color_feedback && s.paint_ctx.skin_paint_mode != 0 {
                 // Select mode picks components on the plain shaded mesh, as the reference's (#104).
                 aztek_scene::skin::skin_of(g, it.shape).and_then(|sk| {
+                    // With Skin Tools layers: the current layer's paint target.
+                    if let Some(l) = aztek_scene::skin_layers::layers_of(g, sk) {
+                        if let Some(id) = l.current {
+                            if let Some(t) = aztek_scene::skin_layers::paint_target(g, sk, &l, id) {
+                                let v = aztek_scene::skin_layers::target_values(&l, id, t);
+                                let mut k = DefaultHasher::new();
+                                (id, format!("{t:?}"), v.iter().map(|x| x.to_bits()).fold(0u64, |a, b| a.rotate_left(5) ^ b)).hash(&mut k);
+                                return Some((v, k.finish(), false));
+                            }
+                        }
+                    }
                     let (bind, inf) = (aztek_scene::skin::bind_of(g, sk)?, aztek_scene::skin::paint_influence(s, sk)?);
                     Some((aztek_scene::skin::point_weights(&bind, inf), inf as u64, bind.locks.get(inf as usize).copied().unwrap_or(false)))
                 })
@@ -1631,7 +1772,7 @@ impl Viewport {
                 }
                 if let Some((vb, ib, n)) = &entry.weight_tris {
                     r.bind(gpu, Kind::ColorTris);
-                    r.push(gpu, &push(mvp, it.world, view, [1.0; 4], 0.0, 1.0));
+                    r.push(gpu, &push(mvp, world, view, [1.0; 4], 0.0, 1.0));
                     r.draw(gpu, vb, Some((ib, *n)), 0);
                     painted = true;
                 }
@@ -1665,7 +1806,7 @@ impl Viewport {
                 let b = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &v);
                 r.bind(gpu, Kind::Lines);
                 r.set_line_width(gpu, 1.0);
-                r.push(gpu, &push(mvp, it.world, view, [1.0; 4], 1e-3, 1.0));
+                r.push(gpu, &push(mvp, world, view, [1.0; 4], 1e-3, 1.0));
                 r.draw(gpu, &b, None, v.len() as u32);
                 gpu.drop_buffer(b);
                 continue;
@@ -1695,6 +1836,8 @@ impl Viewport {
                     let (obj_xray, obj_cull, obj_flip) = (own("xRay"), own("backFaceCulling"), own("flipNormals"));
                     // displaySurface -two off: single sided, so the back faces go.
                     let obj_cull = obj_cull || [it.xf, it.shape].iter().any(|&n| s.extras.display_surface.get(&(n, "twoSidedLighting".to_string())) == Some(&false));
+                    // Double Sided off in the shape's Render Stats: its back faces are not drawn, as in the reference (#341).
+                    let obj_cull = obj_cull || !double_sided(&s.graph, it.shape);
                     let flip = |pc: &mut Push| {
                         if obj_flip {
                             for row in [&mut pc.n0, &mut pc.n1, &mut pc.n2] {
@@ -1707,7 +1850,7 @@ impl Viewport {
                     if on_live && self.disp.highlight && self.live.color.is_some() {
                         r.bind(gpu, Kind::Tint);
                         let c = self.live.color.unwrap_or([0.2, 0.42, 0.95]);
-                        let mut pc = push(mvp, it.world, view, [c[0], c[1], c[2], self.live.alpha.unwrap_or(1.0)], retopo, 1.0);
+                        let mut pc = push(mvp, world, view, [c[0], c[1], c[2], self.live.alpha.unwrap_or(1.0)], retopo, 1.0);
                         pc.n2[3] = self.disp.flat as i32 as f32;
                         flip(&mut pc);
                         r.push(gpu, &pc);
@@ -1715,14 +1858,14 @@ impl Viewport {
                     } else if self.disp.xray || obj_xray {
                         // X-Ray: see-through, no sorting.
                         r.bind(gpu, Kind::Tint);
-                        let mut pc = push(mvp, it.world, view, [0.55, 0.55, 0.55, 0.45], retopo, 1.0);
+                        let mut pc = push(mvp, world, view, [0.55, 0.55, 0.55, 0.45], retopo, 1.0);
                         pc.n2[3] = self.disp.flat as i32 as f32;
                         flip(&mut pc);
                         r.push(gpu, &pc);
                         r.draw(gpu, vb, Some((ib, *n)), 0);
-                    } else if self.disp.default_material && (self.disp.light_mode == crate::lighting::LightMode::Default || !r.materials) && !(checker_set.is_some() && checkered) {
+                    } else if self.disp.default_material && (self.disp.light_mode == crate::lighting::LightMode::Default || !r.materials()) && !(checker_set.is_some() && checkered) {
                         r.bind(gpu, if self.disp.backface || obj_cull { Kind::ShadedCull } else { Kind::Shaded });
-                        let mut pc = push(mvp, it.world, view, [0.5, 0.5, 0.5, 1.0], retopo, 1.0);
+                        let mut pc = push(mvp, world, view, [0.5, 0.5, 0.5, 1.0], retopo, if self.disp.two_sided { 1.0 } else { 2.0 });
                         pc.n2[3] = self.disp.flat as i32 as f32;
                         flip(&mut pc);
                         r.push(gpu, &pc);
@@ -1754,7 +1897,7 @@ impl Viewport {
                             None if partial.is_some() => (None, &[]),
                             None => (entry.batch_ib.as_ref(), &batches),
                         };
-                        let depth = (view * it.world.w_axis).z;
+                        let depth = (view * world.w_axis).z;
                         for (bi, b) in draw_list.iter().enumerate() {
                             let green = no_material();
                             let grey = default_grey();
@@ -1770,32 +1913,49 @@ impl Viewport {
                             } else {
                                 self.mats.materials.get(&b.group).or(self.mats.fallback.as_ref()).unwrap_or(&green)
                             };
-                            let mut pc = push(mvp, it.world, view, [m.color[0], m.color[1], m.color[2], 1.0], retopo, 1.0);
+                            // A flat colour for measuring the mirrored pass; not used for the normal picture.
+                            let flat = if planar { self.planar_debug_color.map(|c| DrawMaterial { unlit: true, color: c, ..no_material() }) } else { None };
+                            let m = flat.as_ref().unwrap_or(m);
+                            if self.back && m.pbr.transmission_weight > 0.5 {
+                                continue;
+                            }
+                            // The mirrored vertex keeps the real model's normal: the planar image is the real scene's
+                            // shading, mirrored about the floor, which is what the floor shows (#302).
+                            let shade = if planar { it.world } else { world };
+                            let mut pc = push(mvp, shade, view, [m.color[0], m.color[1], m.color[2], 1.0], retopo, 1.0);
                             pc.n2[3] = self.disp.flat as i32 as f32;
                             flip(&mut pc);
                             let (mut mp, clear) = material_push(pc, m, if checker_sets.is_some() { checker_sets.as_ref() } else if plain { None } else { self.mats.sets.get(&b.group).filter(|_| style.textured) });
                             stamp_lights(&self.lit, &mut mp, it.shape, if plain { NO_NODE } else { b.group });
+                            // Glass is drawn with the solid surfaces when the Realtime renderer's screen-space refraction
+                            // pass takes it apart (#302); the legacy renderer still blends it.
+                            let refractive = realtime && r.realtime() && m.pbr.transmission_weight > 0.5;
                             // The isolated draws are for this frame only, so see-through ones go now rather than later.
-                            if clear && shown_batches.is_none() && r.materials {
-                                transparent.push(Clear { shape: it.shape, world: it.world, batch: bi, depth, retopo });
+                            if clear && !refractive && shown_batches.is_none() && r.materials() {
+                                transparent.push(Clear { shape: it.shape, world, batch: bi, depth, retopo });
                                 continue;
                             }
                             let (Some(ib), Some(uvs)) = (draw_ib, entry.uvs.as_ref()) else { continue };
-                            if r.materials {
+                            if r.materials() {
                                 let sets = if checker_sets.is_some() { checker_sets.as_ref() } else if plain { None } else { self.mats.sets.get(&b.group).filter(|_| style.textured) };
-                                let white = crate::textures::with_cache(gpu, |c| c.white(gpu));
-                                let kind = match (clear, self.disp.backface || obj_cull) {
-                                    (false, false) => Kind::Material,
-                                    (false, true) => Kind::MaterialCull,
-                                    (true, false) => Kind::MaterialBlend,
-                                    (true, true) => Kind::MaterialBlendCull,
+                                let white = crate::textures::white(gpu);
+                                let solid = !clear || refractive;
+                                let kind = match (solid, self.disp.backface || obj_cull) {
+                                    (true, false) => Kind::Material,
+                                    (true, true) => Kind::MaterialCull,
+                                    (false, false) => Kind::MaterialBlend,
+                                    (false, true) => Kind::MaterialBlendCull,
                                 };
-                                let lights = self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| l.set);
-                                if realtime && r.realtime {
+                                let lights = self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| if planar { l.planar_set } else { l.set });
+                                if realtime && r.realtime() {
                                     let env = self.lit.as_ref().and_then(|l| l.env_set).unwrap_or(white);
                                     let shadow = self.rt_shadow_set.unwrap_or(white);
                                     let rp = realtime_push(&mp, m, self.lit.as_ref().map_or(0.0, |l| l.index.get(&b.group).copied().unwrap_or(0) as f32));
-                                    r.bind_realtime(gpu, kind, sets.and_then(|x| x.color).unwrap_or(white), sets.and_then(|x| x.alpha).unwrap_or(white), lights, env, shadow);
+                                    if planar || self.back {
+                                        r.bind_realtime_planar(gpu, kind, sets.and_then(|x| x.color).unwrap_or(white), sets.and_then(|x| x.alpha).unwrap_or(white), lights, env, shadow);
+                                    } else {
+                                        r.bind_realtime(gpu, kind, sets.and_then(|x| x.color).unwrap_or(white), sets.and_then(|x| x.alpha).unwrap_or(white), lights, env, shadow);
+                                    }
                                     r.push_realtime(gpu, &rp);
                                 } else {
                                     r.bind_material(gpu, kind, sets.and_then(|x| x.color).unwrap_or(white), sets.and_then(|x| x.alpha).unwrap_or(white), lights);
@@ -1815,15 +1975,17 @@ impl Viewport {
                             gpu.drop_buffer(b);
                         }
                     }
+                    if !planar && !self.back {
                     if let Some((ti, tn)) = &entry.mirror_tint {
                         r.bind(gpu, Kind::Tint);
-                        r.push(gpu, &push(mvp, it.world, view, [0.2, 0.6, 1.0, 0.45], 2e-4, 1.0));
+                        r.push(gpu, &push(mvp, world, view, [0.2, 0.6, 1.0, 0.45], 2e-4, 1.0));
                         r.draw(gpu, vb, Some((ti, *tn)), 0);
                     }
                     if let Some((ti, tn)) = &entry.tint {
                         r.bind(gpu, Kind::Tint);
-                        r.push(gpu, &push(mvp, it.world, view, [1.0, 0.45, 0.05, 0.45], 2e-4, 1.0));
+                        r.push(gpu, &push(mvp, world, view, [1.0, 0.45, 0.05, 0.45], 2e-4, 1.0));
                         r.draw(gpu, vb, Some((ti, *tn)), 0);
+                    }
                     }
                 }
             }
@@ -1832,7 +1994,7 @@ impl Viewport {
             }
             // Wireframe Overlay: a mesh built on the live surface draws its wire in the overlay's colour, unless its
             // components are showing.
-            let overlay = if on_live && !hilited { self.live.wire } else { None };
+            let overlay = if on_live && !hilited && !planar && !self.back { self.live.wire } else { None };
             if let Some(c) = overlay {
                 let col = [c[0], c[1], c[2], 1.0];
                 let m = &it.mesh;
@@ -1846,26 +2008,44 @@ impl Viewport {
                     let b = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &lv);
                     r.bind(gpu, Kind::Lines);
                     r.set_line_width(gpu, 1.0);
-                    r.push(gpu, &push(mvp, it.world, view, [1.0; 4], 1.5e-3 + retopo, 1.0));
+                    r.push(gpu, &push(mvp, world, view, [1.0; 4], 1.5e-3 + retopo, 1.0));
                     r.draw(gpu, &b, None, lv.len() as u32);
                     gpu.drop_buffer(b);
                 }
             }
-            if let Some((lb, ln)) = entry.lines.as_ref().filter(|_| overlay.is_none()) {
+            if let Some((lb, ln)) = entry.lines.as_ref().filter(|_| overlay.is_none() && !planar && !self.back) {
                 r.bind(gpu, if self.disp.xray_active && hilited { Kind::LinesOnTop } else { Kind::Lines });
                 r.set_line_width(gpu, if selected && mode == ComponentMode::Object { 1.5 } else { 1.0 });
-                r.push(gpu, &push(mvp, it.world, view, [1.0; 4], 1.5e-3 + retopo, 1.0));
+                r.push(gpu, &push(mvp, world, view, [1.0; 4], 1.5e-3 + retopo, 1.0));
                 r.draw(gpu, lb, None, *ln);
             }
-            if let Some((pb, pn)) = &entry.points {
-                r.bind(gpu, if self.disp.xray_active && hilited { Kind::PointsOnTop } else { Kind::Points });
-                r.push(gpu, &push(mvp, it.world, view, [1.0; 4], 2e-3, (5.0 * scale) as f32));
-                r.draw(gpu, pb, None, *pn);
+            if !planar && !self.back {
+                if let Some((pb, pn)) = &entry.points {
+                    r.bind(gpu, if self.disp.xray_active && hilited { Kind::PointsOnTop } else { Kind::Points });
+                    r.push(gpu, &push(mvp, world, view, [1.0; 4], 2e-3, (5.0 * scale) as f32));
+                    r.draw(gpu, pb, None, *pn);
+                }
+            }
+        }
+        // The grid reads the depth of solid geometry so it can cross through a surface.
+        if self.show_grid && !planar && !self.back {
+            r.bind(gpu, Kind::SmoothLines);
+            let mut p = push(vp, DMat4::IDENTITY, view, [1.0; 4], 0.0, 1.0);
+            p.n2 = [w as f32, h as f32, 0.5, 0.0];
+            r.push(gpu, &p);
+            let (gb, gn) = self.grid.as_ref().unwrap();
+            if *gn > 0 {
+                r.draw(gpu, gb, None, *gn);
+            }
+            if let Some((bb, bn)) = &self.grid_bold {
+                p.n2[2] = 1.0;
+                r.push(gpu, &p);
+                r.draw(gpu, bb, None, *bn);
             }
         }
         // See-through materials last, the furthest first, reading the depth the solid ones wrote.
         transparent.sort_by(|a, b| a.depth.total_cmp(&b.depth));
-        for c in &transparent {
+        for c in transparent.iter().filter(|_| !planar && !self.back) {
             let Some(entry) = self.meshes.get(&c.shape) else { continue };
             let (Some((vb, _, _)), Some(ib), Some(uvs)) = (&entry.tris, entry.batch_ib.as_ref(), entry.uvs.as_ref()) else { continue };
             let Some(b) = entry.batches.get(c.batch).copied() else { continue };
@@ -1876,10 +2056,10 @@ impl Viewport {
             let sets = self.mats.sets.get(&b.group);
             let (mut mp, _) = material_push(pc, m, sets);
             stamp_lights(&self.lit, &mut mp, c.shape, b.group);
-            let white = crate::textures::with_cache(gpu, |c| c.white(gpu));
-            let kind = if self.disp.backface { Kind::MaterialBlendCull } else { Kind::MaterialBlend };
+            let white = crate::textures::white(gpu);
+            let kind = if self.disp.backface || !double_sided(&s.graph, c.shape) { Kind::MaterialBlendCull } else { Kind::MaterialBlend };
             let lights = self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| l.set);
-            if realtime && r.realtime {
+            if realtime && r.realtime() {
                 let env = self.lit.as_ref().and_then(|l| l.env_set).unwrap_or(white);
                 let shadow = self.rt_shadow_set.unwrap_or(white);
                 let rp = realtime_push(&mp, m, self.lit.as_ref().map_or(0.0, |l| l.index.get(&b.group).copied().unwrap_or(0) as f32));
@@ -1891,7 +2071,12 @@ impl Viewport {
             }
             r.draw_material(gpu, vb, uvs, ib, b.first, b.count);
         }
-        crate::usd_view::draw(gpu, r, s, vp, view);
+        if planar || self.back {
+            return;
+        }
+        if !gpu.is_gl() {
+            crate::usd_view::draw(gpu, r, s, vp, view);
+        }
         self.draw_image_planes(gpu, r, s);
         self.draw_ghosts(gpu, r, s);
         self.draw_poly_display(gpu, r, s, items);
@@ -2272,7 +2457,7 @@ impl Viewport {
         }
         let (vp, view) = (self.view_proj(), self.cam.view());
         for d in draws {
-            let tex = if d.file.is_empty() || d.display_mode == 1 { None } else { crate::textures::with_cache(gpu, |c| c.get(gpu, &d.file, true)) };
+            let tex = if d.file.is_empty() || d.display_mode == 1 || gpu.is_gl() { None } else { crate::textures::with_cache(gpu, |c| c.get(gpu, &d.file, true)) };
             let (iw, ih) = tex.map_or((1, 1), |t| t.size);
             let ga = d.right.length() / d.up.length().max(1e-12);
             let (fx, fy) = aztek_scene::image_plane::fitted(d.fit, ga, iw as f64 / ih.max(1) as f64, d.to_size);
@@ -2281,7 +2466,7 @@ impl Viewport {
             let (cs, sn) = (rot.cos(), rot.sin());
             let (rx, ux) = (rr * cs + uu * sn, uu * cs - rr * sn);
             let corners = [d.center - rx - ux, d.center + rx - ux, d.center + rx + ux, d.center - rx + ux];
-            let Some(t) = tex.filter(|_| r.materials) else {
+            let Some(t) = tex.filter(|_| r.materials()) else {
                 let col = c8([110, 110, 110, 255]);
                 let mut v = Vec::new();
                 for k in 0..4 {
@@ -2310,7 +2495,7 @@ impl Viewport {
             let sets = MatSets { color: Some(t.set), alpha: with_alpha.then_some(t.set), alpha_has_alpha: t.has_alpha };
             let pc = push(vp, DMat4::IDENTITY, view, [d.gain[0], d.gain[1], d.gain[2], 1.0], 0.0, 1.0);
             let (mp, clear) = material_push(pc, &m, Some(&sets));
-            let white = crate::textures::with_cache(gpu, |c| c.white(gpu));
+            let white = crate::textures::white(gpu);
             r.bind_material(gpu, if clear { Kind::MaterialBlend } else { Kind::Material }, t.set, sets.alpha.unwrap_or(white), self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| l.set));
             r.push_material(gpu, &mp);
             r.draw_material(gpu, &vb, &ub, &ib, 0, 6);
@@ -2386,6 +2571,16 @@ impl Viewport {
             e.bvh = Some(MeshBvh::new(&it.mesh));
         }
         e.bvh.as_ref()
+    }
+
+    /// The object under the pointer for the right-click marking menu.
+    pub fn marking_menu_target(&mut self, g: &mut Graph, px: DVec2) -> Option<NodeId> {
+        let items = gather(g);
+        if let Some(id) = self.pick_rig(g, px) {
+            return Some(id);
+        }
+        let items = self.filter_items(g, items);
+        self.raycast(&items, px).map(|(i, _, _)| items[i].xf)
     }
 
     /// The nearest mesh hit under a viewport pixel: (item index, face, world point).
@@ -2547,7 +2742,7 @@ impl Viewport {
     fn pick_basic(&mut self, s: &Session, items: &[DrawItem], px: DVec2, mode: ComponentMode) -> Option<(usize, ComponentMode, Index)> {
         let g = &s.graph;
         let sel = g.selection();
-        let hil: Vec<usize> = (0..items.len()).filter(|&i| sel.contains(&items[i].xf) && !surfaces::is_surface(g, items[i].shape)).collect();
+        let hil: Vec<usize> = (0..items.len()).filter(|&i| sel.contains(&items[i].xf) && !components::is_whole(g, items[i].xf) && !surfaces::is_surface(g, items[i].shape)).collect();
         if mode == ComponentMode::Face {
             let hit_items: Vec<DrawItem> = hil
                 .iter()
@@ -2689,8 +2884,8 @@ impl Viewport {
         p
     }
 
-    /// The point on the curves' segments nearest px on screen, within 40 pixels of it.
-    fn nearest_on_curves(&self, segs: &[(DVec3, DVec3)], px: DVec2) -> Option<DVec3> {
+    /// The point on the curves' segments nearest px on screen, up to the given distance.
+    fn nearest_on_curves(&self, segs: &[(DVec3, DVec3)], px: DVec2, max_dist: f64) -> Option<DVec3> {
         let screen = self.screen();
         let mut best: Option<(f64, DVec3)> = None;
         for &(a, b) in segs {
@@ -2698,7 +2893,7 @@ impl Viewport {
             let ab = pb - pa;
             let t = if ab.length_squared() < 1e-9 { 0.0 } else { ((px - pa).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) };
             let dist = (pa + ab * t - px).length();
-            if dist < 40.0 && best.is_none_or(|x| dist < x.0) {
+            if dist < max_dist && best.is_none_or(|x| dist < x.0) {
                 best = Some((dist, a.lerp(b, t)));
             }
         }
@@ -2709,7 +2904,7 @@ impl Viewport {
     /// as place_point does.
     pub fn place_joint_point(&self, curves: &[(DVec3, DVec3)], px: DVec2) -> DVec3 {
         if self.snap == 3 {
-            if let Some(p) = self.nearest_on_curves(curves, px) {
+            if let Some(p) = self.nearest_on_curves(curves, px, 40.0) {
                 return p;
             }
         }
@@ -2992,7 +3187,7 @@ impl Viewport {
         let sel = g.selection();
         let mut best: Option<(f64, NodeId, usize)> = None;
         for (shape, xf, cvs, _) in curve_cvs(g) {
-            if !sel.contains(&xf) && !sel.contains(&shape) {
+            if (!sel.contains(&xf) && !sel.contains(&shape)) || components::is_whole(g, xf) {
                 continue;
             }
             for (i, p) in cvs.iter().enumerate() {
@@ -3073,7 +3268,7 @@ impl Viewport {
                 let lit = components::hilited_meshes(g);
                 let others: Vec<DrawItem> = items
                     .iter()
-                    .filter(|it| !sel.contains(&it.xf) && !sel.contains(&it.shape) && !lit.contains(&it.shape) && self.pickable(g, it.shape))
+                    .filter(|it| (components::is_whole(g, it.xf) || (!sel.contains(&it.xf) && !sel.contains(&it.shape))) && !lit.contains(&it.shape) && self.pickable(g, it.shape))
                     .map(|it| DrawItem { shape: it.shape, xf: it.xf, world: it.world, mesh: it.mesh.clone(), smooth: 0 })
                     .collect();
                 if others.is_empty() {
@@ -3868,7 +4063,7 @@ impl Viewport {
                     None => return world,
                 }
             }
-            3 => match self.nearest_on_curves(&d.snap_curves, px) {
+            3 => match self.nearest_on_curves(&d.snap_curves, px, f64::INFINITY) {
                 Some(p) => p,
                 None => return world,
             },
@@ -4844,4 +5039,26 @@ pub fn strand_ribbons(sets: &[aztek_scene::harold::strands::Strands], eye: DVec3
         }
     }
     (verts, idx)
+}
+
+#[cfg(test)]
+mod shadow_cast_tests {
+    use super::*;
+
+    /// Glass lets the light through, so the shadow pass leaves it out: an opaque shadow under a transmissive shape would
+    /// be refracted by the glass and blacken the floor it stands on.
+    #[test]
+    fn a_transmissive_material_keeps_its_shapes_out_of_the_shadow_map() {
+        let mut vp = Viewport::new(CamKind::Persp);
+        let group: NodeId = 1;
+        let glass: NodeId = 2;
+        let mut material = no_material();
+        material.pbr.transmission_weight = 1.0;
+        vp.mats.materials.insert(group, material);
+        vp.mats.members.insert(glass, vec![(group, None)]);
+        let item = |shape: NodeId| DrawItem { shape, xf: 9, world: DMat4::IDENTITY, mesh: Arc::new(Mesh::default()), smooth: 0 };
+        let skip = vp.transmissive_shapes(&[item(glass), item(3)]);
+        assert!(skip.contains(&glass));
+        assert_eq!(skip.len(), 1);
+    }
 }

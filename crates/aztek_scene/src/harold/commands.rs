@@ -1,12 +1,16 @@
-//! Render commands: `render` as Maya's, `hrender` as Harold's own with `arnoldRender` accepted for scripts written for
-//! it, `renderSettings` for output names, and `renderWindowEditor` for the render view's images. The render view's
+//! Render commands: `render` as the reference's, `hrender` as Harold's own, also under the reference renderer's name
+//! (compat::RENDER_COMMAND) for scripts written for it, `renderSettings` for output names, and `renderWindowEditor` for the render view's images. The render view's
 //! state lives here: the running render, interactive rendering, and kept snapshots.
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aztek_ops::{fail, ArgType, Args, CmdResult, CommandDef, Commands, FlagDef};
+use aztek_render::bake::{Bake, BakeFormat, BakeObject, BakePass, BakePassSpec, BakeRequest, BakeView, BitDepth};
+use aztek_render::film::{aov_kind, AOV_NAMES};
 use aztek_render::render::{JobOptions, Render};
+use aztek_render::scene::Scene;
 use glam::Vec4;
 use serde_json::{json, Value};
 
@@ -52,6 +56,7 @@ pub struct Snapshot {
 pub struct State {
     pub translator: Translator,
     pub job: Option<Render>,
+    pub bake: Option<Bake>,
     /// Interactive: restart when the scene changes.
     pub ipr: bool,
     /// The graph version and time the running render was made from.
@@ -94,6 +99,9 @@ fn time_key(s: &Session) -> u64 {
 pub fn start(s: &mut Session, req: Request, interactive: bool) -> Result<(), String> {
     if let Some(mut j) = s.extras.harold.job.take() {
         j.cancel();
+    }
+    if let Some(mut b) = s.extras.harold.bake.take() {
+        b.cancel();
     }
     let t = std::time::Instant::now();
     let mut tr = std::mem::take(&mut s.extras.harold.translator);
@@ -299,6 +307,7 @@ fn request_from(a: &Args) -> Request {
         region,
         interactive: false,
         aovs: Vec::new(),
+        uv_sets: HashMap::new(),
     }
 }
 
@@ -386,7 +395,7 @@ fn hrender(s: &mut Session, a: &Args) -> CmdResult {
     Ok(json!(files))
 }
 
-/// Maya's `render`: the current frame through the given camera, waiting, returning the image's path.
+/// The reference's `render`: the current frame through the given camera, waiting, returning the image's path.
 fn render_cmd(s: &mut Session, a: &Args) -> CmdResult {
     let r = hrender(s, a)?;
     Ok(match r {
@@ -460,6 +469,455 @@ fn render_window_editor(s: &mut Session, a: &Args) -> CmdResult {
     Ok(json!("renderView"))
 }
 
+const DEFAULT_BAKE_ATTRIBUTES: &[&str] = &[
+    "baseColor",
+    "baseMetalness",
+    "baseDiffuseRoughness",
+    "specularColor",
+    "specularRoughness",
+    "specularIOR",
+    "coatRoughness",
+    "emissionColor",
+    "emissionLuminance",
+    "geometryOpacity",
+];
+
+struct BakeTarget {
+    name: String,
+    path: String,
+    uv_sets: Vec<String>,
+    current_uv: String,
+    uv_set: String,
+    /// The selected set's index in the object's UV set list.
+    uv_index: u32,
+}
+
+fn push_parts(out: &mut Vec<String>, s: &str) {
+    for part in s.split(|c: char| c == ',' || c.is_whitespace()) {
+        if !part.is_empty() {
+            out.push(part.to_string());
+        }
+    }
+}
+
+fn arg_list(v: Option<&Value>) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(v) = v {
+        match v {
+            Value::String(s) => push_parts(&mut out, s),
+            Value::Array(items) => {
+                for item in items {
+                    if let Some(s) = item.as_str() {
+                        push_parts(&mut out, s);
+                    } else if let Some(n) = item.as_i64() {
+                        out.push(n.to_string());
+                    }
+                }
+            }
+            other => {
+                if let Some(s) = other.as_str() {
+                    push_parts(&mut out, s);
+                } else if let Some(n) = other.as_i64() {
+                    out.push(n.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn arg_pairs(v: Option<&Value>) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for item in arg_list(v) {
+        let (name, value) = item.split_once('=').ok_or_else(|| format!("expected pass=value, not {item}"))?;
+        if name.is_empty() || value.is_empty() {
+            return Err(format!("expected pass=value, not {item}"));
+        }
+        out.push((name.to_string(), value.to_string()));
+    }
+    Ok(out)
+}
+
+fn parse_bake_format(s: &str) -> Result<BakeFormat, String> {
+    BakeFormat::from_name(s).ok_or_else(|| format!("haroldBake: unknown format {s}"))
+}
+
+fn parse_bake_depth(s: &str) -> Result<BitDepth, String> {
+    match s.trim() {
+        "8" => Ok(BitDepth::Eight),
+        "16" => Ok(BitDepth::Sixteen),
+        "32" => Ok(BitDepth::ThirtyTwo),
+        "24" => Err("haroldBake: 24-bit output is not supported".into()),
+        other => Err(format!("haroldBake: unknown bit depth {other}; use 8, 16 or 32")),
+    }
+}
+
+fn parse_background(s: &str) -> Result<Vec4, String> {
+    let parts: Vec<&str> = s.split(|c: char| c == ',' || c.is_whitespace()).filter(|p| !p.is_empty()).collect();
+    if parts.len() != 4 {
+        return Err("haroldBake: -background takes four numbers, red green blue alpha".into());
+    }
+    let mut v = [0.0f32; 4];
+    for (i, p) in parts.iter().enumerate() {
+        v[i] = p.parse().map_err(|_| format!("haroldBake: -background: {p} is not a number"))?;
+    }
+    Ok(Vec4::from_array(v))
+}
+
+fn depth_value(v: &Value) -> Result<BitDepth, String> {
+    if let Some(i) = v.as_i64() {
+        parse_bake_depth(&i.to_string())
+    } else if let Some(s) = v.as_str() {
+        parse_bake_depth(s)
+    } else {
+        Err("haroldBake: -depth takes 8, 16 or 32".into())
+    }
+}
+
+fn split_target(s: &Session, row: &str) -> (String, Option<String>) {
+    if s.graph.find(row).ok().flatten().is_some() {
+        return (row.to_string(), None);
+    }
+    if let Some((name, uv)) = row.rsplit_once(':') {
+        if !name.is_empty() && !uv.is_empty() && s.graph.find(name).ok().flatten().is_some() {
+            return (name.to_string(), Some(uv.to_string()));
+        }
+    }
+    (row.to_string(), None)
+}
+
+fn bake_targets(s: &mut Session, rows: &[String], default_uv: Option<&str>, warnings: &mut Vec<String>) -> Result<Vec<BakeTarget>, String> {
+    let list: Vec<String> = if rows.is_empty() {
+        s.graph.selection().iter().map(|&id| s.graph.path(id)).collect()
+    } else {
+        rows.to_vec()
+    };
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for row in list {
+        let (name, row_uv) = split_target(s, &row);
+        if name.contains(".f[") {
+            return Err(format!("haroldBake: component names are not supported: {name}"));
+        }
+        let Some(id) = s.graph.find(&name).ok().flatten() else {
+            return Err(format!("haroldBake: no object {name}"));
+        };
+        let Some(shape) = crate::components::as_mesh(&s.graph, id) else {
+            return Err(format!("haroldBake: {name} is not a mesh"));
+        };
+        let path = s.graph.path(shape);
+        let mesh = crate::components::mesh_of(&mut s.graph, shape).ok_or_else(|| format!("haroldBake: {name} has no mesh"))?;
+        let uv_sets = crate::uv_sets::all(&mesh);
+        let current = crate::uv_sets::current(&mesh);
+        let wanted = row_uv.or_else(|| default_uv.map(str::to_string)).unwrap_or_else(|| current.clone());
+        let Some(index) = uv_sets.iter().position(|set| set == &wanted) else {
+            warnings.push(format!("haroldBake: {name}: no UV set {wanted}; skipping it"));
+            continue;
+        };
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        out.push(BakeTarget { name, path, uv_sets, current_uv: current, uv_set: wanted, uv_index: index as u32 });
+    }
+    Ok(out)
+}
+
+fn instance_index(scene: &Scene, path: &str) -> Option<u32> {
+    scene.geo.instances.iter().position(|i| i.name == path).map(|i| i as u32)
+}
+
+fn available_attributes(scene: &Scene, objects: &[BakeObject]) -> Vec<String> {
+    let mut out = Vec::new();
+    for object in objects {
+        if let Some(instance) = scene.geo.instances.get(object.instance as usize) {
+            for &m in &instance.shaders {
+                if let Some(attrs) = scene.bake_attributes.get(m as usize) {
+                    for a in attrs {
+                        if !out.contains(&a.name) {
+                            out.push(a.name.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn find_spec<'a>(specs: &'a mut [BakePassSpec], name: &str) -> Result<&'a mut BakePassSpec, String> {
+    specs.iter_mut().find(|s| s.pass.name() == name).ok_or_else(|| format!("haroldBake: no pass named {name}"))
+}
+
+fn bake_status_json(s: &Session) -> Value {
+    let Some(job) = &s.extras.harold.bake else {
+        return json!({
+            "running": false,
+            "done": true,
+            "cancelled": false,
+            "object": "",
+            "objectIndex": 0,
+            "objects": 0,
+            "pass": "",
+            "passIndex": 0,
+            "passes": 0,
+            "texelsDone": 0,
+            "texelsTotal": 0,
+            "elapsed": 0.0,
+            "warnings": [],
+            "files": [],
+            "manifests": [],
+        });
+    };
+    let st = job.status();
+    let (files, manifests, error) = match job.result() {
+        Some(Ok(r)) => (
+            r.files.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>(),
+            r.manifests.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>(),
+            Value::Null,
+        ),
+        Some(Err(e)) => (Vec::new(), Vec::new(), Value::String(e)),
+        None => (Vec::new(), Vec::new(), Value::Null),
+    };
+    json!({
+        "running": !st.done,
+        "done": st.done,
+        "cancelled": st.cancelled,
+        "object": st.object,
+        "objectIndex": st.object_index,
+        "objects": st.objects,
+        "pass": st.pass,
+        "passIndex": st.pass_index,
+        "passes": st.passes,
+        "texelsDone": st.texels_done,
+        "texelsTotal": st.texels_total,
+        "elapsed": st.elapsed.as_secs_f64(),
+        "warnings": st.warnings,
+        "files": files,
+        "manifests": manifests,
+        "error": error,
+    })
+}
+
+fn harold_bake(s: &mut Session, a: &Args) -> CmdResult {
+    if a.bool("cancel") {
+        if let Some(job) = s.extras.harold.bake.as_mut() {
+            job.cancel();
+        }
+        return Ok(json!(true));
+    }
+    if a.bool("status") {
+        return Ok(bake_status_json(s));
+    }
+    let rows = arg_list(a.get("objects"));
+    let default_uv = a.get("uvSet").and_then(Value::as_str).filter(|s| !s.is_empty());
+    let mut warnings = Vec::new();
+    let targets = bake_targets(s, &rows, default_uv, &mut warnings).map_err(aztek_ops::CommandError::new)?;
+    if targets.is_empty() {
+        fail!("haroldBake: no objects with a usable UV set to bake");
+    }
+    let width = a.int("width", 512).clamp(1, 16384) as u32;
+    let height = a.int("height", 512).clamp(1, 16384) as u32;
+    let samples = a.int("samples", 16).clamp(1, 1_000_000) as u32;
+    let aa = a.int("aa", 1);
+    if aa != 1 && aa != 4 {
+        fail!("haroldBake: -aa takes 1 or 4");
+    }
+    let aa = aa as u32;
+    let padding = a.int("padding", 4).clamp(0, 1024) as u32;
+    let folder = PathBuf::from(a.string("folder", "textures"));
+    let name = a.string("name", "");
+    let background = parse_background(&a.string("background", "0 0 0 0")).map_err(aztek_ops::CommandError::new)?;
+    let format = parse_bake_format(&a.string("format", "exr")).map_err(aztek_ops::CommandError::new)?;
+    let global_depth = a.get("depth").map(depth_value).transpose().map_err(aztek_ops::CommandError::new)?;
+    let view = match a.string("view", "normal").as_str() {
+        "normal" => BakeView::Normal,
+        "camera" => BakeView::Camera,
+        other => fail!("haroldBake: -view takes normal or camera, not {other}"),
+    };
+    let isolate = a.bool("isolate");
+    let merge = a.bool("mergePasses");
+    let mut specs = vec![BakePassSpec::beauty()];
+    for n in arg_list(a.get("aovs")) {
+        specs.push(BakePassSpec::aov(n));
+    }
+    for n in arg_list(a.get("attributes")) {
+        specs.push(BakePassSpec::attribute(n));
+    }
+    for (pass, value) in arg_pairs(a.get("passFormat")).map_err(aztek_ops::CommandError::new)? {
+        let f = parse_bake_format(&value).map_err(aztek_ops::CommandError::new)?;
+        find_spec(&mut specs, &pass).map_err(aztek_ops::CommandError::new)?.format = Some(f);
+    }
+    for (pass, value) in arg_pairs(a.get("passDepth")).map_err(aztek_ops::CommandError::new)? {
+        let d = parse_bake_depth(&value).map_err(aztek_ops::CommandError::new)?;
+        find_spec(&mut specs, &pass).map_err(aztek_ops::CommandError::new)?.depth = Some(d);
+    }
+    if global_depth.is_none() {
+        for spec in &mut specs {
+            if spec.depth.is_some() {
+                continue;
+            }
+            spec.depth = match &spec.pass {
+                BakePass::Beauty => Some(if spec.format.unwrap_or(format) == BakeFormat::Exr { BitDepth::Sixteen } else { BitDepth::Eight }),
+                BakePass::Aov(_) => {
+                    let f = spec.format.unwrap_or(format);
+                    Some(if matches!(f, BakeFormat::Jpeg | BakeFormat::Tga) { BitDepth::Eight } else { BitDepth::Sixteen })
+                }
+                BakePass::Attribute(_) => None,
+            };
+        }
+    }
+
+    // One translation per distinct UV set name and index, so each object's render mesh carries its selected set.
+    let mut groups: Vec<(String, u32, Vec<usize>)> = Vec::new();
+    for (i, target) in targets.iter().enumerate() {
+        match groups.iter_mut().find(|(name, index, _)| name == &target.uv_set && *index == target.uv_index) {
+            Some((_, _, rows)) => rows.push(i),
+            None => groups.push((target.uv_set.clone(), target.uv_index, vec![i])),
+        }
+    }
+
+    let mut tr = std::mem::take(&mut s.extras.harold.translator);
+    let mut translated_groups: Vec<(Arc<Scene>, Vec<BakeObject>)> = Vec::new();
+    for (uv_set, _, members) in &groups {
+        let uv_sets: HashMap<String, String> = members.iter().map(|&i| (targets[i].path.clone(), uv_set.clone())).collect();
+        let translated = super::translate(s, &mut tr, &Request { width: Some(width), height: Some(height), uv_sets, ..Default::default() });
+        let (mut scene, _) = translated.map_err(aztek_ops::CommandError::new)?;
+        warnings.extend(scene.warnings.iter().cloned());
+        let mut objects = Vec::new();
+        for &i in members {
+            let target = &targets[i];
+            if let Some(instance) = instance_index(&scene, &target.path) {
+                objects.push(BakeObject { instance, uv_set: target.uv_set.clone(), uv_set_index: target.uv_index });
+            } else {
+                warnings.push(format!("haroldBake: {} is not rendered", target.name));
+            }
+        }
+        if objects.is_empty() {
+            continue;
+        }
+        if isolate {
+            let keep: HashSet<u32> = objects.iter().map(|o| o.instance).collect();
+            for (i, instance) in scene.geo.instances.iter_mut().enumerate() {
+                if !keep.contains(&(i as u32)) {
+                    instance.visibility = 0;
+                }
+            }
+        }
+        translated_groups.push((Arc::new(scene), objects));
+    }
+    s.extras.harold.translator = tr;
+    if translated_groups.is_empty() {
+        fail!("haroldBake: no rendered objects to bake");
+    }
+    for spec in &specs {
+        if let BakePass::Aov(aov) = &spec.pass {
+            if aov_kind(aov, &translated_groups[0].0.options.light_groups).is_none() {
+                fail!("haroldBake: unknown AOV {aov}");
+            }
+        }
+    }
+
+    let mut available = Vec::new();
+    for (scene, objects) in &translated_groups {
+        for name in available_attributes(scene, objects) {
+            if !available.contains(&name) {
+                available.push(name);
+            }
+        }
+    }
+    for spec in &specs {
+        if let BakePass::Attribute(attr) = &spec.pass {
+            if !available.contains(attr) {
+                fail!("haroldBake: no selected material has attribute {attr}");
+            }
+        }
+    }
+
+    if specs[0].format.unwrap_or(format) == BakeFormat::Exr {
+        warnings.push("haroldBake: EXR beauty is linear; sRGB does not apply".into());
+    }
+
+    let requests: Vec<(Arc<Scene>, BakeRequest)> = translated_groups
+        .into_iter()
+        .map(|(scene, objects)| {
+            let request = BakeRequest {
+                objects,
+                width,
+                height,
+                samples,
+                aa,
+                padding,
+                passes: specs.clone(),
+                view,
+                format,
+                depth: global_depth.unwrap_or(BitDepth::Sixteen),
+                background,
+                output_folder: folder.clone(),
+                name: name.clone(),
+                seed: 0,
+                merge_passes: merge,
+                isolate,
+                stream_threshold: 1024 * 1024,
+            };
+            (scene, request)
+        })
+        .collect();
+    if let Some(mut j) = s.extras.harold.job.take() {
+        j.cancel();
+    }
+    if let Some(mut b) = s.extras.harold.bake.take() {
+        b.cancel();
+    }
+    if a.bool("async") {
+        let job = Bake::start_groups(requests, 0);
+        for w in warnings {
+            job.add_warning(w);
+        }
+        s.extras.harold.bake = Some(job);
+        return Ok(json!({"started": true}));
+    }
+    let result = aztek_render::bake::bake_groups(&requests).map_err(aztek_ops::CommandError::new)?;
+    warnings.extend(result.warnings);
+    let files: Vec<String> = result.files.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    let manifests: Vec<String> = result.manifests.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    Ok(json!({"files": files, "manifests": manifests, "warnings": warnings}))
+}
+
+fn harold_bake_info(s: &mut Session, a: &Args) -> CmdResult {
+    let rows = arg_list(a.get("objects"));
+    let default_uv = a.get("uvSet").and_then(Value::as_str).filter(|s| !s.is_empty());
+    let mut warnings = Vec::new();
+    let targets = bake_targets(s, &rows, default_uv, &mut warnings).map_err(aztek_ops::CommandError::new)?;
+    let mut tr = std::mem::take(&mut s.extras.harold.translator);
+    let translated = super::translate(s, &mut tr, &Request::default());
+    s.extras.harold.translator = tr;
+    let (scene, _) = translated.map_err(aztek_ops::CommandError::new)?;
+    let mut attributes = Vec::new();
+    let mut objects = Vec::new();
+    for target in &targets {
+        let Some(instance) = instance_index(&scene, &target.path) else { continue };
+        let object = BakeObject { instance, uv_set: target.uv_set.clone(), uv_set_index: target.uv_index };
+        for name in available_attributes(&scene, std::slice::from_ref(&object)) {
+            if !attributes.contains(&name) {
+                attributes.push(name);
+            }
+        }
+        objects.push(json!({
+            "name": target.name.clone(),
+            "path": target.path.clone(),
+            "uvSets": target.uv_sets.clone(),
+            "currentUvSet": target.current_uv.clone(),
+        }));
+    }
+    let aovs: Vec<&str> = AOV_NAMES.iter().copied().filter(|n| *n != "RGBA").collect();
+    Ok(json!({
+        "aovs": aovs,
+        "attributes": attributes,
+        "defaultAttributes": DEFAULT_BAKE_ATTRIBUTES,
+        "objects": objects,
+    }))
+}
+
 pub fn register(c: &mut Commands<Session>) {
     let common = |cmd: Cmd| {
         cmd.flag(f("camera", "cam", ArgType::String, "Camera to render through."))
@@ -475,7 +933,7 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("signature", "sig", ArgType::Bool, "Only the signature."))
             .undoable(false),
     );
-    for (name, doc) in [("hrender", "Renders with Harold: the current frame, a sequence (-seq), every frame the settings name (-batch), or interactively (-ipr start)."), ("arnoldRender", "hrender under the name other scripts use.")] {
+    for (name, doc) in [("hrender", "Renders with Harold: the current frame, a sequence (-seq), every frame the settings name (-batch), or interactively (-ipr start)."), (super::compat::RENDER_COMMAND, "hrender under the name scripts written for the reference use.")] {
         c.register(
             common(Cmd::new(name, doc, hrender).positional("camera"))
                 .flag(f("seq", "seq", ArgType::Any, "Frames: \"1 10\", \"1 10 2\" or one frame."))
@@ -515,6 +973,38 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("exposure", "exp", ArgType::Float, "Display exposure, stops."))
             .flag(f("gamma", "ga", ArgType::Float, "Display gamma."))
             .flag(f("currentCamera", "crc", ArgType::Bool, "The camera rendered through."))
+            .undoable(false),
+    );
+    c.register(
+        Cmd::new("haroldBake", "Bakes beauty, AOVs and material attributes over object UVs into image files and a manifest. Beauty is always included. Returns the files, manifests and warnings.", harold_bake)
+            .flag(f("objects", "obj", ArgType::List, "Objects to bake, each name or name:uvSet; the selection when empty."))
+            .flag(f("aovs", "aovs", ArgType::List, "AOV names: N, Z, diffuse_direct, RGBA_key and the rest of the renderer's list."))
+            .flag(f("attributes", "attr", ArgType::List, "OpenPBR, standard surface or translated attribute names."))
+            .flag(f("width", "w", ArgType::Int, "Image width; 512 without it."))
+            .flag(f("height", "h", ArgType::Int, "Image height; 512 without it."))
+            .flag(f("samples", "s", ArgType::Int, "Path samples per texel; 16 without it."))
+            .flag(f("aa", "aa", ArgType::Int, "Coverage samples: 1, or 4 for 2x2."))
+            .flag(f("padding", "pad", ArgType::Int, "Texels of seam fill; 4 without it."))
+            .flag(f("uvSet", "uv", ArgType::String, "Default UV set for rows without one; the object's current set without it."))
+            .flag(f("folder", "f", ArgType::String, "Output folder; textures without it."))
+            .flag(f("name", "n", ArgType::String, "File name prefix."))
+            .flag(f("background", "bg", ArgType::String, "Background outside coverage: red green blue alpha."))
+            .flag(f("format", "fmt", ArgType::String, "Global format: exr, png, tif, jpg or tga."))
+            .flag(f("depth", "d", ArgType::Int, "Global bit depth: 8, 16 or 32. 24 is not supported."))
+            .flag(f("passFormat", "pf", ArgType::List, "Per-pass formats: pass=format pairs."))
+            .flag(f("passDepth", "pd", ArgType::List, "Per-pass bit depths: pass=depth pairs."))
+            .flag(f("view", "v", ArgType::String, "normal, the default, or camera."))
+            .flag(f("isolate", "iso", ArgType::Bool, "Remove surrounding geometry from the bake; keep lights, IBL, sky and atmosphere."))
+            .flag(f("mergePasses", "mp", ArgType::Bool, "One EXR per object with every pass as channels."))
+            .flag(f("async", "as", ArgType::Bool, "Start the bake and return at once; poll -status."))
+            .flag(f("status", "st", ArgType::Bool, "The running or last bake's status."))
+            .flag(f("cancel", "c", ArgType::Bool, "Stop the running bake and wait for it."))
+            .undoable(false),
+    );
+    c.register(
+        Cmd::new("haroldBakeInfo", "The AOV names, the attributes present on the selected objects' materials, the default attribute subset and each object's UV sets.", harold_bake_info)
+            .flag(f("objects", "obj", ArgType::List, "Objects to inspect, each name or name:uvSet; the selection when empty."))
+            .flag(f("uvSet", "uv", ArgType::String, "Default UV set for rows without one."))
             .undoable(false),
     );
 }

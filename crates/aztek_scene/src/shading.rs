@@ -1244,6 +1244,11 @@ pub struct PbrParams {
     pub transmission_weight: f32,
     /// Emitted radiance: emission colour times its weight or luminance.
     pub emission: [f32; 3],
+    /// The emission colour is the base picture itself: the shader emits the sample it reads, times the weight.
+    pub emission_map: bool,
+    /// Whether the drawn colour already carries base_weight. False for the lambert family, whose colour the Legacy
+    /// renderer weights by the diffuse itself: the Realtime renderer weights it by base_weight.
+    pub base_in_color: bool,
 }
 
 impl Default for PbrParams {
@@ -1261,6 +1266,8 @@ impl Default for PbrParams {
             coat_ior: 1.6,
             transmission_weight: 0.0,
             emission: [0.0; 3],
+            emission_map: false,
+            base_in_color: true,
         }
     }
 }
@@ -1287,7 +1294,7 @@ pub struct DrawMaterial {
 }
 
 /// The OpenPBR values behind a material, by the names its node type gives them.
-fn pbr_of(g: &mut Graph, material: NodeId, ty: &str, specular: Option<&DrawSpecular>) -> PbrParams {
+fn pbr_of(g: &mut Graph, material: NodeId, ty: &str) -> PbrParams {
     let num = |g: &mut Graph, name: &str, d: f64| value_f(g, material, name).unwrap_or(d) as f32;
     let col = |g: &mut Graph, name: &str, d: DVec3| value_v(g, material, name).unwrap_or(d);
     let mut p = PbrParams::default();
@@ -1327,18 +1334,26 @@ fn pbr_of(g: &mut Graph, material: NodeId, ty: &str, specular: Option<&DrawSpecu
             p.emission = [color[0] * emission, color[1] * emission, color[2] * emission];
         }
         _ => {
-            // The older materials: a matte base and the highlight drawn above it.
-            p.diffuse_roughness = 1.0;
+            // The lambert family, as Harold renders it (harold/materials.rs, `legacy`): a standard surface whose base
+            // weight is the diffuse, with the highlight's colour doubled (0.5, the reference's default, reads as a full
+            // specular), the same roughness, refraction as transmission, and incandescence and ambient as emission.
+            p.base_weight = num(g, "diffuse", 0.8);
+            p.base_in_color = false;
             p.specular_weight = 0.0;
-            if let Some(s) = specular {
+            p.specular_roughness = 0.2;
+            if crate::harold::materials::legacy_has_highlight(ty) {
                 p.specular_weight = 1.0;
-                p.specular_color = s.color;
-                p.specular_roughness = match s.model {
-                    SpecularModel::Phong => (2.0 / (s.shininess.max(1.0) + 2.0)).sqrt(),
-                    SpecularModel::Blinn => s.shininess.clamp(0.0, 1.0).sqrt(),
-                };
+                let c = f3(col(g, "specularColor", DVec3::splat(0.5)));
+                p.specular_color = [c[0] * 2.0, c[1] * 2.0, c[2] * 2.0];
+                p.specular_roughness = crate::harold::materials::legacy_roughness(ty, &mut |a, d| num(g, a, d));
             }
-            p.emission = f3(col(g, "incandescence", DVec3::ZERO));
+            let transparency = col(g, "transparency", DVec3::ZERO);
+            if transparency.max_element() > 0.0 && value_f(g, material, "refractions").is_some_and(|x| x != 0.0) {
+                p.transmission_weight = (transparency.element_sum() / 3.0).clamp(0.0, 1.0) as f32;
+                p.specular_ior = num(g, "refractiveIndex", 1.0).max(1.0);
+            }
+            let own = col(g, "incandescence", DVec3::ZERO) + col(g, "color", DVec3::splat(0.5)) * col(g, "ambientColor", DVec3::ZERO);
+            p.emission = f3(own);
         }
     }
     p
@@ -1445,7 +1460,44 @@ pub fn on_disk(g: &mut Graph, file: NodeId, resolved: std::path::PathBuf) -> Opt
     crate::psd::layer_set_png(&resolved, &set)
 }
 
+/// An image node a view can load straight from its file: the file node, or Harold's aiImage (#345).
+fn is_image_node(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| n.ty().is_a("file") || n.ty().name == "aiImage")
+}
+
+/// An aiImage as the views draw it, read as Harold reads it: its filename, placed by sscale/tscale and soffset/toffset,
+/// with multiply and offset on the colour and missingTextureColor where the image is not found (#345).
+fn ai_image_ref(g: &mut Graph, img: NodeId, scene: Option<&str>, project: Option<&str>) -> TextureRef {
+    let text = |g: &mut Graph, a: &str| plug_named(g, img, a).and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
+    let written = text(g, "filename");
+    let space = text(g, "colorSpace");
+    let num = |g: &mut Graph, a: &str, d: f64| value_f(g, img, a).unwrap_or(d) as f32;
+    TextureRef {
+        baked: None,
+        file: img,
+        resolved: resolve_texture(&written, scene, project).map(|p| p.display().to_string()),
+        written,
+        srgb: !matches!(space.to_lowercase().as_str(), "raw" | "linear" | "scene-linear rec.709-srgb" | "scene-linear rec 709/srgb" | "utility - raw"),
+        coverage: [1.0, 1.0],
+        translate_frame: [0.0, 0.0],
+        rotate_frame: 0.0,
+        repeat: [num(g, "sscale", 1.0), num(g, "tscale", 1.0)],
+        offset: [num(g, "soffset", 0.0), num(g, "toffset", 0.0)],
+        rotate_uv: 0.0,
+        wrap: [true, true],
+        mirror: [false, false],
+        default_color: f3(value_v(g, img, "missingTextureColor").unwrap_or(DVec3::ZERO)),
+        gain: f3(value_v(g, img, "multiply").unwrap_or(DVec3::ONE)),
+        color_offset: f3(value_v(g, img, "offset").unwrap_or(DVec3::ZERO)),
+        invert: false,
+        alpha_is_luminance: false,
+    }
+}
+
 fn texture_ref(g: &mut Graph, file: NodeId, scene: Option<&str>, project: Option<&str>) -> TextureRef {
+    if g.node(file).is_some_and(|n| n.ty().name == "aiImage") {
+        return ai_image_ref(g, file, scene, project);
+    }
     let written = plug_named(g, file, "fileTextureName").and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
     let space = plug_named(g, file, "colorSpace").and_then(|p| g.value(&p).ok()).and_then(|v| if let PlugValue::String(x) = v { Some(x) } else { None }).unwrap_or_default();
     let two = |g: &mut Graph, a: &str, d: f32| value_v(g, file, a).map_or([d, d], |x| [x.x as f32, x.y as f32]);
@@ -1478,7 +1530,7 @@ fn map_feeding(g: &mut Graph, id: NodeId, attr: &str, scene: Option<&str>, proje
     let i = g.node(id)?.ty().attr_index(attr)? as i32;
     let whole = g.source(&PlugRef::new(id, i));
     let any = whole.or_else(|| (0..3).find_map(|k| g.source(&PlugRef::component(id, i, k))))?;
-    if g.node(any.node).is_some_and(|n| n.ty().is_a("file")) {
+    if is_image_node(g, any.node) {
         return Some(texture_ref(g, any.node, scene, project));
     }
     // One channel of a node into one channel of the colour: the node's colour is still the closest picture of it.
@@ -1571,7 +1623,22 @@ pub fn draw_material(g: &mut Graph, sg: NodeId, scene: Option<&str>, project: Op
         color = DVec3::new(pic.mean[0] as f64, pic.mean[1] as f64, pic.mean[2] as f64) * weight;
     }
     let specular = draw_specular(g, material, &t.name);
-    let pbr = pbr_of(g, material, &t.name, specular.as_ref());
+    let mut pbr = pbr_of(g, material, &t.name);
+    // An emission colour fed by the same picture as the base is that picture, emitted. The connected plug's own value
+    // is the node's default, not the map, so the shader has to emit the base sample it already reads.
+    if let Some(base) = color_map.as_ref() {
+        let weight_attr = if t.name == "openPBRSurface" { "emissionLuminance" } else { "emission" };
+        let weight = value_f(g, material, weight_attr).unwrap_or(0.0);
+        let color_attr = if t.name == "aiStandardSurface" { "emission_color" } else { "emissionColor" };
+        if weight > 0.0 {
+            if let Some(em) = map_feeding(g, material, color_attr, scene, project) {
+                if em.resolved.is_some() && em.resolved == base.resolved {
+                    pbr.emission = [weight as f32; 3];
+                    pbr.emission_map = true;
+                }
+            }
+        }
+    }
     Some(DrawMaterial {
         specular,
         pbr,

@@ -7,9 +7,9 @@ use super::network::{get_b, get_f, get_s};
 use crate::graph::Graph;
 use crate::plug::NodeId;
 
-pub const OPTIONS: &str = "defaultArnoldRenderOptions";
-pub const FILTER: &str = "defaultArnoldFilter";
-pub const DRIVER: &str = "defaultArnoldDriver";
+pub const OPTIONS: &str = "defaultHaroldRenderOptions";
+pub const FILTER: &str = "defaultHaroldFilter";
+pub const DRIVER: &str = "defaultHaroldDriver";
 pub const GLOBALS: &str = "defaultRenderGlobals";
 pub const RESOLUTION: &str = "defaultResolution";
 
@@ -46,7 +46,7 @@ fn find(g: &Graph, name: &str, ty: &str) -> Option<NodeId> {
     g.nodes().into_iter().find(|&id| g.node(id).is_some_and(|n| n.ty().name == ty))
 }
 
-/// Maya's imageFormat numbers for the formats Harold writes.
+/// The reference's imageFormat numbers for the formats Harold writes.
 pub fn format_name(code: i64, key: &str) -> String {
     if !key.is_empty() && super::FORMATS.contains(&key.to_ascii_lowercase().as_str()) {
         return key.to_ascii_lowercase();
@@ -121,7 +121,7 @@ pub fn read(g: &mut Graph, warnings: &mut Vec<String>) -> (Options, Common, Moti
         if !get_b(g, a, "threads_autodetect", true) && threads > 0 {
             o.threads = threads as usize;
         }
-        o.bucket_size = int(g, "bucketSize", 64).clamp(8, 256);
+        o.bucket_size = int(g, "bucketSize", 64).clamp(8, 64);
         motion.enabled = get_b(g, a, "motion_blur_enable", false) && !o.ignore_motion_blur;
         motion.deform = get_b(g, a, "mb_object_deform_enable", true);
         motion.camera = get_b(g, a, "mb_camera_enable", false);
@@ -170,7 +170,7 @@ pub fn read(g: &mut Graph, warnings: &mut Vec<String>) -> (Options, Common, Moti
         let key = get_s(g, r, "imfPluginKey");
         common.format = format_name(get_f(g, r, "imageFormat", 51.0) as i64, &key);
         let ren = get_s(g, r, "currentRenderer");
-        if !ren.is_empty() && !matches!(ren.as_str(), "arnold" | "harold") {
+        if !ren.is_empty() && crate::harold::compat::renderer(&ren) != crate::harold::compat::RENDERER {
             warnings.push(format!("renderer {ren} in the file: rendered with Harold"));
         }
     }

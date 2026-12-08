@@ -16,11 +16,12 @@ using namespace az;
 // MFileObject
 
 MFileObject::MFileObject() {}
-MFileObject::MFileObject(const MFileObject& o) : full_(o.full_), resolved_(o.resolved_) {}
+MFileObject::MFileObject(const MFileObject& o) : full_(o.full_), resolved_(o.resolved_), method_(o.method_) {}
 MFileObject::~MFileObject() {}
 MFileObject& MFileObject::operator=(const MFileObject& o) {
     full_ = o.full_;
     resolved_ = o.resolved_;
+    method_ = o.method_;
     return *this;
 }
 
@@ -118,6 +119,88 @@ MString MFileObject::fullName() const { return expandedFullName(); }
 bool MFileObject::exists() const { return resolvedFullName().length() > 0; }
 bool MFileObject::isSet() const { return !full_.empty(); }
 
+namespace {
+bool fileAt(const std::string& path) {
+    FILE* f = path.empty() ? 0 : fopen(path.c_str(), "rb");
+    if (!f) return false;
+    fclose(f);
+    return true;
+}
+
+// The search path's elements, each keeping the separator that follows it.
+std::vector<std::string> pathElements(const std::string& path) {
+    std::vector<std::string> out;
+    std::string current;
+    const auto keep = [&out](std::string& part) {
+        while (part.size() > 1 && part[part.size() - 1] == '/') part.erase(part.size() - 1);
+        if (!part.empty()) out.push_back(part + "/");
+        part.clear();
+    };
+    for (size_t i = 0; i < path.size(); ++i) {
+        const char c = path[i];
+        if (c == ':' || c == ';') {
+            keep(current);
+            continue;
+        }
+        current += c;
+    }
+    keep(current);
+    return out;
+}
+}  // namespace
+
+unsigned int MFileObject::pathCount() {
+    if (full_.empty()) return 0;
+    std::vector<std::string> elements = pathElements(expandedPath().asChar());
+    return elements.empty() ? 1u : (unsigned int)elements.size();
+}
+
+MString MFileObject::ithPath(unsigned int index) {
+    std::vector<std::string> elements = pathElements(expandedPath().asChar());
+    if (elements.empty()) return index == 0 ? MString() : MString();
+    return index < elements.size() ? MString(elements[index].c_str()) : MString();
+}
+
+MString MFileObject::ithFullName(unsigned int index) {
+    std::vector<std::string> elements = pathElements(expandedPath().asChar());
+    if (elements.empty()) return index == 0 ? rawFullName() : MString();
+    return index < elements.size() ? MString((elements[index] + rawName().asChar()).c_str()) : MString();
+}
+
+bool MFileObject::exists(unsigned int index) {
+    std::vector<std::string> elements = pathElements(expandedPath().asChar());
+    std::string name = rawName().asChar();
+    if (elements.empty()) return index == 0 && fileAt(name);
+    return index < elements.size() && fileAt(elements[index] + name);
+}
+
+void MFileObject::setResolveMethod(MFileResolveMethod method) { method_ = method; }
+MFileObject::MFileResolveMethod MFileObject::resolveMethod() const { return method_; }
+
+bool MFileObject::isAbsolutePath(const MString& fileName) {
+    const char* p = fileName.asChar();
+    if (!p || !*p) return false;
+    if (*p == '/' || *p == '\\') return true;
+    return p[0] && p[1] == ':';
+}
+
+MString MFileObject::getResolvedFullName(const MString& rawFullName) {
+    MFileObject file;
+    file.setRawFullName(rawFullName);
+    return file.expandedFullName();
+}
+
+MString MFileObject::getResolvedFullName(const MString& rawFullName, bool& exists, MFileResolveMethod method) {
+    MFileObject file;
+    file.setRawFullName(rawFullName);
+    file.setResolveMethod(method);
+    MString expanded = file.expandedFullName();
+    exists = fileAt(expanded.asChar());
+    if (method == kNone) return expanded;
+    MString resolved = file.resolvedFullName();
+    return resolved.length() ? resolved : expanded;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // MUuid
 
@@ -143,6 +226,12 @@ MUuid::MUuid(const unsigned char* bytes, MStatus* st) : valid_(bytes != 0) {
     else
         memset(b_, 0, 16);
     if (st) *st = bytes ? MS::kSuccess : MS::kInvalidParameter;
+}
+MUuid::MUuid(const unsigned int* words) : valid_(words != 0) {
+    if (words)
+        memcpy(b_, words, 16);
+    else
+        memset(b_, 0, 16);
 }
 MUuid& MUuid::operator=(const MUuid& o) {
     memcpy(b_, o.b_, 16);
@@ -172,12 +261,14 @@ MString MUuid::asString() const {
     *p = 0;
     return MString(out);
 }
-void MUuid::generate() {
+MUuid::operator MString() const { return asString(); }
+MStatus MUuid::generate() {
     static std::mt19937_64 rng(std::random_device{}());
     for (int i = 0; i < 16; ++i) b_[i] = (unsigned char)(rng() & 0xff);
     b_[6] = (unsigned char)((b_[6] & 0x0f) | 0x40);
     b_[8] = (unsigned char)((b_[8] & 0x3f) | 0x80);
     valid_ = true;
+    return MS::kSuccess;
 }
 bool MUuid::valid() const { return valid_; }
 
@@ -455,12 +546,70 @@ Json watchOf(const char* kind, int64_t msg = -1, int64_t node = -1) {
 int64_t nodeArg(const MObject& o) { return nodeOf(o); }
 int64_t pathArg(const MDagPath& p) { return p.azNode() > 0 ? p.azNode() : -1; }
 
+// A callback whose message the host does not send yet: the id is ours, so the plug-in can still remove it.
+MCallbackId local(void* fn, MStatus* status) {
+    if (!fn) {
+        if (status) *status = MS::kInvalidParameter;
+        return 0;
+    }
+    if (status) *status = MS::kSuccess;
+    return MMessage::azNewId();
+}
+
+// User event callbacks are the kit's: kept here so posting can call them and removal can forget them.
+struct UserCallback {
+    MMessage::MBasicFunction fn;
+    void* client;
+};
+std::mutex userLock;
+std::map<std::string, std::map<MCallbackId, UserCallback> >& userEvents() {
+    static std::map<std::string, std::map<MCallbackId, UserCallback> > events;
+    return events;
+}
+bool forgetUserCallback(MCallbackId id) {
+    std::lock_guard<std::mutex> g(userLock);
+    bool found = false;
+    for (std::map<std::string, std::map<MCallbackId, UserCallback> >::iterator e = userEvents().begin(); e != userEvents().end(); ++e)
+        if (e->second.erase(id)) found = true;
+    return found;
+}
+
 }  // namespace
 
 static std::atomic<long long> nextOwnId(1LL << 40);
 MCallbackId MMessage::azNewId() { return (MCallbackId)nextOwnId++; }
 
+MCallbackId MLockMessage::setNodeLockQueryCallback(MObject&, MLockEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+MCallbackId MLockMessage::setNodeLockDAGQueryCallback(MDagPath&, MLockDagEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+MCallbackId MLockMessage::setPlugLockQueryCallback(MPlug&, MLockPlugEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+MCallbackId MLockMessage::setPlugLockQueryCallback(MObject&, MLockPlugEventFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+const char* MLockMessage::className() { return "MLockMessage"; }
+MCallbackId MObjectSetMessage::addSetMembersModifiedCallback(MObject&, MMessage::MNodeFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+const char* MObjectSetMessage::className() { return "MObjectSetMessage"; }
+
+MCallbackId MPaintMessage::addVertexColorCallback(MPathObjectPlugColorsFunction, void*, MStatus* status) {
+    if (status) *status = MS::kSuccess;
+    return azNewId();
+}
+const char* MPaintMessage::className() { return "MPaintMessage"; }
+
 MStatus MMessage::removeCallback(MCallbackId id) {
+    if (forgetUserCallback(id)) return MS::kSuccess;
     Reg* r = 0;
     {
         std::lock_guard<std::mutex> g(regLock);
@@ -661,4 +810,197 @@ void MEventMessage::getEventNames(MStringArray& names) {
     flags.set("listEvents", Json(true));
     Json r = command("scriptJob", Json::array(), flags);
     for (const Json& v : r.items()) names.append(MString(v.str().c_str()));
+}
+
+// MUserEventMessage
+
+MStatus MUserEventMessage::registerUserEvent(const MString& event) {
+    if (event.length() == 0) return MS::kInvalidParameter;
+    std::lock_guard<std::mutex> g(userLock);
+    if (userEvents().count(event.asChar())) return MS::kFailure;
+    userEvents()[event.asChar()];
+    return MS::kSuccess;
+}
+bool MUserEventMessage::isUserEvent(const MString& event) {
+    std::lock_guard<std::mutex> g(userLock);
+    return userEvents().count(event.asChar()) != 0;
+}
+MStatus MUserEventMessage::deregisterUserEvent(const MString& event) {
+    std::lock_guard<std::mutex> g(userLock);
+    return userEvents().erase(event.asChar()) ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MCallbackId MUserEventMessage::addUserEventCallback(const MString& event, MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    if (!func || event.length() == 0) {
+        if (status) *status = MS::kInvalidParameter;
+        return 0;
+    }
+    std::lock_guard<std::mutex> g(userLock);
+    std::map<std::string, std::map<MCallbackId, UserCallback> >::iterator it = userEvents().find(event.asChar());
+    if (it == userEvents().end()) {
+        if (status) *status = MS::kInvalidParameter;
+        return 0;
+    }
+    MCallbackId id = MMessage::azNewId();
+    UserCallback callback = { func, clientData };
+    it->second[id] = callback;
+    if (status) *status = MS::kSuccess;
+    return id;
+}
+MStatus MUserEventMessage::postUserEvent(const MString& event, void* clientData) {
+    std::vector<UserCallback> callbacks;
+    {
+        std::lock_guard<std::mutex> g(userLock);
+        std::map<std::string, std::map<MCallbackId, UserCallback> >::iterator it = userEvents().find(event.asChar());
+        if (it == userEvents().end()) return MS::kFailure;
+        for (std::map<MCallbackId, UserCallback>::const_iterator c = it->second.begin(); c != it->second.end(); ++c)
+            callbacks.push_back(c->second);
+    }
+    for (size_t i = 0; i < callbacks.size(); ++i) callbacks[i].fn(clientData ? clientData : callbacks[i].client);
+    return MS::kSuccess;
+}
+
+// MCameraSetMessage
+
+MCallbackId MCameraSetMessage::addCameraLayerCallback(MMessage::MCameraLayerFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCameraSetMessage::addCameraChangedCallback(MMessage::MCameraLayerCameraFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MCameraMessage
+
+MCallbackId MCameraMessage::addBeginManipulationCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCameraMessage::addEndManipulationCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MContainerMessage
+
+MCallbackId MContainerMessage::addPublishAttrCallback(MMessage::MNodeStringBoolFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MContainerMessage::addBoundAttrCallback(MMessage::MNodeStringBoolFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MConditionMessage
+
+MCallbackId MConditionMessage::addConditionCallback(const MString&, MMessage::MStateFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+MStatus MConditionMessage::getConditionNames(MStringArray& names) {
+    if (!host) return MS::kSuccess;
+    Json flags = Json::object();
+    flags.set("listConditions", Json(true));
+    MStatus status;
+    Json r = command("scriptJob", Json::array(), flags, &status);
+    if (!status) return status;
+    for (const Json& v : r.items()) names.append(MString(v.str().c_str()));
+    return MS::kSuccess;
+}
+
+bool MConditionMessage::getConditionState(const MString& name, MStatus* status) {
+    if (!host) {
+        if (status) *status = MS::kSuccess;
+        return false;
+    }
+    Json args = Json::array();
+    args.push(name);
+    MStatus st;
+    Json r = command("isTrue", args, Json::object(), &st);
+    if (status) *status = st;
+    return st && r.truth();
+}
+
+// MModelMessage
+
+MCallbackId MModelMessage::addCallback(Message, MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addBeforeDuplicateCallback(MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addPostDuplicateNodeListCallback(MMessage::MBasicListOfPairsFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addAfterDuplicateCallback(MMessage::MBasicFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addNodeAddedToModelCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MModelMessage::addNodeRemovedFromModelCallback(const MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+
+// MPolyMessage
+
+MCallbackId MPolyMessage::addPolyComponentIdChangedCallback(MObject&, bool[], unsigned int, MMessage::MComponentFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MPolyMessage::addPolyTopologyChangedCallback(MObject&, MMessage::MNodeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MPolyMessage::addUVSetChangedCallback(MObject&, MPolyMessage::MNodeStringTypeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MPolyMessage::addColorSetChangedCallback(MObject&, MPolyMessage::MNodeStringTypeColorSetFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+unsigned int MPolyMessage::deletedId() { return 0xffffffffu; }
+
+// MTimerMessage
+
+namespace {
+MTimerMessage::sleepCallbackPtr sleepFn = 0;
+}
+
+MCallbackId MTimerMessage::addTimerCallback(float, MMessage::MElapsedTimeFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MStatus MTimerMessage::setSleepCallback(sleepCallbackPtr sleepFunc) {
+    sleepFn = sleepFunc;
+    return MS::kSuccess;
+}
+MTimerMessage::sleepCallbackPtr MTimerMessage::sleepCallback() { return sleepFn; }
+
+// MCommandMessage
+
+MCallbackId MCommandMessage::addCommandCallback(MMessage::MStringFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCommandMessage::addCommandOutputCallback(MMessageFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCommandMessage::addCommandOutputFilterCallback(MMessageFilterFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
+}
+MCallbackId MCommandMessage::addProcCallback(MMessage::MStringIntBoolIntFunction func, void* clientData, MStatus* status) {
+    (void)clientData;
+    return local((void*)func, status);
 }

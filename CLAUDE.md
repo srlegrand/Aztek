@@ -11,16 +11,28 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   attribute names, defaults, hotkeys, menus, marking menus, channel box colours. When in doubt, do what the reference does.
 - Name the reference only where nothing else works: module, command, node, attribute, file-format and plug-in names that
   scripts and files depend on (`maya.cmds`, `mayaUSDImport`, `mayaAscii`, `MAYA_SCRIPT_PATH`, the `.ma` header). Everywhere
-  else, code identifiers, comments, docs, help text, tests and the interface, write "the reference". No logo, icons,
+  else, code identifiers, comments, docs, help text, tests and the interface, write "the reference".
+- The reference's renderer is treated the same way: Harold is ours and mirrors it. Its name appears only where files
+  and scripts depend on it (the `ai` node types and attributes, USD's `arnold:` tokens, the `arnoldRender` command);
+  its settings node names and renderer name live in `aztek_scene/src/harold/compat.rs`, which maps them to Harold's
+  (`defaultHaroldRenderOptions`, renderer `harold`) and back on saving. Everywhere else write Harold, the `ai` nodes, or
+  "the reference's renderer". No logo, icons,
   branding or artwork from it. The project's history and any earlier code it came from are not mentioned.
+- Names: docs/NAMING.md. A product or trademark name from the reference (or a third party it ships) is never Aztek's own:
+  ask srlegrand what to call it before building it. Decided: Harold (Arnold), XJEN (XGen), Bicrust (Bifrost), Nash
+  (MASH), Humanoid IK / `humanoidIK` (HumanIK, mayaHIK), `azSkinTools2` (ngSkinTools2), `unwrap3D` (Unfold3D). Generic
+  plug-in names get an `aztek` prefix. Nothing is copied from the reference's code.
+- Plug-ins: what the reference keeps in a plug-in, Aztek keeps in a built-in plug-in of its own name, which the
+  reference's name finds as an alias (`crates/aztek_scene/src/plugin_names.rs`, `aztek_host/src/builtin_plugins.rs`),
+  so `requires` lines and `loadPlugin` calls find it; saved files require the reference's names.
 - The Python API is `aztek.cmds`; `maya.cmds` / `maya.mel` are thin shims onto it so existing scripts run.
-- Scope: modelling, UVs, rigging, animation, viewport navigation, manipulators, script editor, preferences, one unified dynamics system (cloth, particles, rigid bodies), the Harold renderer, and Bicurious, which is part of the dynamics rather than a separate system. Dynamics and rendering deliberately depart from the reference where it carries old overlapping systems: `.ma` files using any of them load into the one system, and the interface says only Cloth, Particles and Harold.
+- Scope: modelling, UVs, rigging, animation, viewport navigation, manipulators, script editor, preferences, one unified dynamics system (cloth, particles, rigid bodies), the Harold renderer, and Bicrust, which is part of the dynamics rather than a separate system. Dynamics and rendering deliberately depart from the reference where it carries old overlapping systems: `.ma` files using any of them load into the one system, and the interface says only Cloth, Particles and Harold.
 - Never add AI or Claude attribution anywhere: no Co-Authored-By, session links or "Generated with" lines in commits,
   no credits in files, READMEs or comments.
-- Pushing to `origin main` is allowed when tests pass. Every push builds and releases through GitHub Actions, so a push also carries the README, docs and website's download links up to date. No `git pull`; merge what's on origin with `git merge --ff-only`. Commit only what you mean to: check for stray files before `git add`.
+- Pushing to `origin main` is allowed when tests pass. Main builds once a day through GitHub Actions (not on each push); a release still needs a manual run or a `v*` tag. No `git pull`; merge what's on origin with `git merge --ff-only`. Commit only what you mean to: check for stray files before `git add`.
 - `parity/` is the parity ledger (parity/README.md). After adding a command, flag, node type or attribute, run
-  `cargo run -p aztek_host --example parity -- --write` and commit what it changes; tick rows of the hand-checked areas
-  as their features land.
+  `cargo run -p aztek_host --example parity -- --write` and commit the changed ledger rows. Tick rows of the
+  hand-checked areas as their features land. Cargo builds the parity summary from the ledger.
 - Writing style in docs and comments: dry and plain, no em dashes, dates as DD/MM/YYYY.
 - Licence: MIT-0 (LICENSE). Keep the README, website, Cargo.toml and packaging saying the same. Copies of the repo on any
   other host are welcome: the README, the website and the About box say so; keep them saying it.
@@ -69,7 +81,7 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   editor), `viewport.*`, `widgets.*` (option boxes, time and range sliders, splash, About), `grapheditor.*`,
   `uveditor.*`, `dopesheet.*`, `nodeeditor.*`, `toolsettings.*`, `shapeeditor.cpp`, `runtime.cpp` (script-built windows),
   `animlayers.cpp` (Anim tab), `hikwindow.cpp` (Human IK), `markingmenu.*`, `icons.cpp` (icons drawn with QPainter), `style.qss`.
-- `site/` the website (GitHub Pages, `.github/workflows/pages.yml`; `sh site/build.sh _site` to preview). It uses the
+- `site/` the website (`sh site/build.sh _site` to preview; no workflow deploys it). It uses the
   images in `docs/`; keep it and the README saying the same things.
 - `app/icons` logo and app icon (SVG sources, PNG, ICO). `docs/` README screenshots.
 
@@ -84,14 +96,17 @@ command once on release so the history shows one reference-style line.
     build.bat                  # Windows (PowerShell script build.ps1), which fetches them into build\ and makes build\dist
     cargo test --workspace     # all Rust tests; keep them green
 
+On a bare Linux machine with no desktop (a fresh container or server), run `tools/install-build-deps.sh` once first:
+it installs the OpenGL, Vulkan and xcb packages the bundled Qt needs, plus Xvfb for the UI checks.
+
 The build never uses the system's Qt or Python: `tools/bundle/versions.sh` holds the versions, `tools/qt/fetch-qt.sh`
 and `tools/python/fetch-python.sh` fetch them once, and `tools/python/fetch-pyside.sh` installs PySide6 and shiboken6
 against that Qt. `cargo test` still needs a Python 3.13 for pyo3: point `PYO3_PYTHON` at
 `build/python/bin/python3.13` once `./build.sh` has fetched it, and add
 `RUSTFLAGS="-L $PWD/build/python/lib -C link-arg=-Wl,-rpath,$PWD/build/python/lib"` so the test programs find its library.
 
-The GitHub Action `.github/workflows/build.yml` builds Linux, Rocky Linux 8 and 9 and Windows on every push to main and attaches
-the packages to the release. `packaging/` holds the RPM spec, the deb and Windows installer scripts and the install checks; see
+The GitHub Action `.github/workflows/build.yml` builds Linux, Rocky Linux 8 and 9, Windows and macOS once a day from main and attaches
+the packages to the release when started by hand or by a `v*` tag. `packaging/` holds the RPM spec, the deb and Windows installer scripts and the install checks; see
 `docs/PACKAGING.md`.
 
 Checking a real `.ma` with no UI: `cargo run --release -p aztek_scene --example load_ma -- file.ma` lists warnings and how far the
@@ -118,14 +133,13 @@ Run it before and after a change to a mesh op; `crates/aztek_geo/tests/dense.rs`
 
 ## Issues
 
-The issue bot (docs/ISSUE_BOT.md) works on GitHub issues unattended by `.claude/skills/fix-issue/SKILL.md`; the same
-skill applies when working on an issue by hand.
+`.claude/skills/fix-issue/SKILL.md` is how to work on a GitHub issue.
 
 ## Working loop
 
 Pick the next gap from PARITY.md ("Not yet") or below, implement it to the reference's behaviour, add tests in the crate's
-`tests/`, build, check it in the UI with screenshots, update PARITY.md's status with the date. Commit locally in small
-steps with plain messages (no attribution); srlegrand pushes.
+`tests/`, build, check it in the UI with screenshots, update PARITY.md's status with the date. Commit in small steps
+with plain messages (no attribution) and push to main once the tests pass, as in the Rules.
 
 ## Next
 

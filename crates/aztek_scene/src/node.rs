@@ -193,6 +193,24 @@ fn every_node_attrs() -> Vec<AttrDef> {
     ]
 }
 
+/// The string attributes that hold a file's path, by node type, as the reference marks them used as filenames: Some(true)
+/// for an image, Some(false) for any other file (#344). The file node's fileTextureName is marked where it is declared.
+fn path_attr(ty: &str, attr: &str) -> Option<bool> {
+    Some(match (ty, attr) {
+        ("aiImage", "filename") | ("imagePlane", "imageName") | ("hyperLayout", "imageName") => true,
+        ("AlembicNode", "abc_File")
+        | ("aiPhotometricLight", "aiFilename")
+        | ("audio", "filename")
+        | ("illustratorCurves", "illustratorFilename")
+        | ("colorManagementGlobals", "configFilePath")
+        | ("viewColorManager", "lutFile")
+        | ("aiOptions", "log_filename")
+        | ("gpuCache", "cacheFileName")
+        | ("xgmCurveToSpline" | "xgmModifierNoise" | "xgmModifierSplineCache", "cacheFile") => false,
+        _ => return None,
+    })
+}
+
 pub mod types {
     use super::*;
 
@@ -242,6 +260,10 @@ pub mod types {
                 ty.attrs.push(a);
             }
         }
+        // Every DAG node has instObjGroups in the reference, transforms too: scripts find a node's sets through it.
+        if ty.dag && !ty.attrs.iter().any(|x| x.name == "instObjGroups") {
+            ty.attrs.push(AttrDef { category: EVERY_NODE.into(), ..crate::shading::inst_obj_groups() });
+        }
         if let Some(m) = given_message {
             ty.attrs.push(m);
         }
@@ -250,6 +272,14 @@ pub mod types {
         }
         ty.frozen_attr = ty.attrs.iter().position(|a| a.name == "frozen");
         let type_name = ty.name.clone();
+        // A string holding a file's path is marked so the editors put a browse button beside it (#344).
+        for a in &mut ty.attrs {
+            if a.ty == crate::plug::PlugType::String {
+                if let Some(image) = path_attr(&type_name, &a.name) {
+                    a.flags |= flags::FILE | if image { flags::IMAGE } else { 0 };
+                }
+            }
+        }
         for a in &mut ty.attrs {
             if a.unit == aztek_ops::units::Unit::None && matches!(a.ty, crate::plug::PlugType::Float | crate::plug::PlugType::Vec3) {
                 a.unit = crate::unit_tables::attr_unit(&type_name, &a.name);
@@ -340,6 +370,16 @@ pub mod types {
             }
             let dag = register_type(crate::transform::DagNode::make_type()).expect("dagNode");
             let shape = register_type(crate::transform::Shape::make_type(dag.clone())).expect("shape");
+            // The reference's abstract shapes between shape and the geometry types, so `ls -type controlPoint`,
+            // `objectType -isAType deformableShape` and `nodeType -inherited` answer as there. They add no attributes.
+            let abstract_type = |name: &str, base: &Arc<NodeType>, doc: &str| {
+                register_type(NodeType { name: name.into(), base: Some(base.clone()), dag: true, doc: doc.into(), ..Default::default() }).expect(name)
+            };
+            let geometry = abstract_type("geometryShape", &shape, "A shape that is geometry. Abstract.");
+            let deformable = abstract_type("deformableShape", &geometry, "Geometry deformers can act on. Abstract.");
+            let control = abstract_type("controlPoint", &deformable, "Geometry made of points: vertices or CVs. Abstract.");
+            abstract_type("surfaceShape", &control, "A surface: a mesh or a NURBS surface. Abstract.");
+            abstract_type("curveShape", &control, "A curve. Abstract.");
             register_type(crate::transform::Transform::make_type(dag)).expect("transform");
             register_type(crate::transform::Locator::make_type(shape)).expect("locator");
             crate::mesh_nodes::register_types();

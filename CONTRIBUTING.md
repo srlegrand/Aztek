@@ -30,8 +30,7 @@ author prefers. If you can't tell what the reference does, say so on the issue r
 4. A claim lapses after 3 days with nothing from its claimant: no comment, push or pull request update. Anyone may
    then take the issue over with their own claim, `Claimed: taking over from @name, <plan>`, starting from the draft's last commit if
    there is one, on their own branch. Don't push to someone else's branch unless they ask.
-5. Issues labelled `auto:working`, `auto:pr` or `needs-srlegrand` belong to the issue bot (below) or to srlegrand.
-   Leave them unless srlegrand asks.
+5. Issues labelled `needs-srlegrand` belong to srlegrand. Leave them unless srlegrand asks.
 
 There is no other claiming system: no assigned build targets, lock files, CI watchers or reviewer rotas. If a tool
 you use expects them, the steps in this file are what stands in for them.
@@ -44,8 +43,14 @@ Linux:
     ./build.sh                 # fetches Qt 6.8.3, Python 3.13 and PySide6 into build/ the first time, builds,
                                # and stages build/Aztek; --run starts it
 
-macOS: `./build-macos.sh --deps --run`. Windows, from PowerShell with Visual Studio 2022: `.\build.bat -Run`. The
+macOS: `./build-macos.sh --run`, which installs what is missing. Windows, from PowerShell with Visual Studio 2022: `.\build.bat -Run`. The
 README's [Build](README.md#build-linux) section has the details. The build never uses the system's Qt or Python.
+
+Run a local build through its bundle, `./build/Aztek/AppRun`, not `build/aztek`: the launcher points the library path
+at Aztek's own Qt and Python, where the bare program can pick up the distribution's Qt and crash. `rm -rf build` and
+`./build.sh` again builds from scratch, fetching Qt, Python and PySide6 anew. For a crash, `./build.sh --debug`
+builds with symbols into `build-debug/`, and `gdb -ex run -ex bt --args sh build-debug/Aztek/AppRun` prints the
+backtrace (gdb follows the launcher into the program).
 
 Tests:
 
@@ -82,14 +87,17 @@ Other checks CI runs, worth running when you touch their area:
   did. Scene files in tests are
   small `.ma` text written by hand; rig files and textures from elsewhere stay out of the repository.
 - **The parity ledger**, when you add a command, flag, node type or attribute: run
-  `cargo run -p aztek_host --example parity -- --write` and commit what it changes. Update PARITY.md when the change
-  alters behaviour it describes, with the date.
+  `cargo run -p aztek_host --example parity -- --write` and commit the changed ledger rows. Cargo builds the parity
+  summary from those rows. Update PARITY.md when the change alters behaviour it describes, with the date.
 - **Plain writing.** Comments and docs are dry and plain, with no em dashes and dates as DD/MM/YYYY. Outside names
   that scripts and files depend on (`maya.cmds`, `mayaAscii`, the `.ma` header and the like), the reference
   application is called "the reference" everywhere: code, comments, docs, tests and the interface.
 - **No attribution.** No Co-Authored-By, "Generated with" or session-link lines in commits, pull requests, files or
   comments, whether the change was made by hand or with a tool. The pull request template's last question is where
   you say how it was made.
+- **Commits are yours.** Author and commit as yourself, never as the tool you used. The Authors check
+  (`tools/ci/check-authors.sh`) fails a push or pull request that carries an AI tool as author or committer, or its
+  attribution; `git config core.hooksPath tools/git-hooks` runs the same check before each push leaves your machine.
 - **Commits** with plain messages saying what the change does, for example
   `Joint influence locks are declared in scene files (#208)`. A few small commits are fine; they are not squashed
   for you, so leave out work in progress you wouldn't want in history.
@@ -105,8 +113,8 @@ Everything you send goes in under [MIT-0](LICENSE), like the rest of Aztek.
 Two ways, both described in the README:
 
 - **A patch**, with no fork: `git add -A && git diff --cached > my-fix.patch`, then the
-  [Send a patch](https://github.com/srlegrand/Aztek/issues/new?template=patch.yml&title=Patch%3A+) form. A pull request
-  is opened from it within a minute or two.
+  [Send a patch](https://github.com/srlegrand/Aztek/issues/new?template=patch.yml&title=Patch%3A+) form. A maintainer
+  applies it from the issue by hand.
 - **A pull request** from your fork:
 
       gh repo fork --remote
@@ -114,7 +122,7 @@ Two ways, both described in the README:
       git commit -am "What the fix does (#208)"
       gh pr create --fill
 
-  Name the branch `fix/<issue>-<a-few-words>`. `auto/` and `patch/` branches are made by the bots.
+  Name the branch `fix/<issue>-<a-few-words>`.
 
 Fill in the pull request template: `Fixes #N` (one line per issue), what was wrong and what happens now, what you checked (steps in the
 app, tests run, and what you could not check), and how it was made. A pull request that says plainly what wasn't
@@ -126,20 +134,21 @@ Parallel changes meet in a few places: command registration in `crates/aztek_sce
 ledger under `parity/`, and PARITY.md. Add entries one per line in the existing order so that two additions don't
 touch the same line. To resolve, merge `main` into your branch (no rebase or force-push once others have seen it), keep
 both sides' entries, and regenerate the ledger with `cargo run -p aztek_host --example parity -- --write` rather than
-merging its files by hand.
+merging its files by hand. If an older branch conflicts on `parity/summary.tsv`, accept its deletion. Cargo generates
+the summary from the merged ledger.
 
 ## After you send it
 
-- **CI.** The Build workflow runs by itself on every push to a pull request: a quick compile of the plug-in kit and
-  the C++ shell, then `cargo test --workspace`, the full build and the batch tests on Linux, Rocky Linux, ARM, Windows
-  and macOS. GitHub may hold a run from your fork until a maintainer presses Approve and run; that is GitHub's rule,
-  not a judgement. With the repository's default setting it applies only until you have had a pull request merged
-  here; if the setting requires approval for all outside collaborators, every run waits. Look at the run's log yourself if something fails and push a fix to the same branch; there is no
-  separate command to watch it.
+- **CI.** Pull requests run the Authors check and compile the plug-in kit and C++ shell. Changes limited to
+  `docs/`, `site/`, or Markdown skip the compile checks. A new push to a pull request cancels its older checks.
+  The full build, tests, and package verification run daily on `main`, on `v*` tags, and when triggered manually.
+  GitHub may hold a run from your fork until a maintainer presses Approve and run. With the default setting,
+  this applies until you have had a pull request merged here. If approval is required for all outside collaborators,
+  every run waits. Check the log if a job fails and push a fix to the same branch.
 - **CI in your own fork**, without waiting for approval: on your fork, open Actions and enable workflows once, then
-  Actions, Build, Run workflow, and pick your feature branch, not `main` or a `v*` tag. It runs the same jobs on your
-  fork's own minutes (free for a public fork). On a feature branch it publishes nothing; on your fork's `main` or a
-  version tag the release job runs and makes a release in your fork. Link the run in the pull request.
+  Actions, Build, Run workflow, and pick your feature branch. It runs the full build on your fork's own minutes
+  (free for a public fork). A successful manual run can publish packages to a release in your fork. Link the run
+  in the pull request.
 - **Draft to ready.** When the fix is complete, the pull request template is filled in and CI is green on your last
   push (in this repository, or in your fork if the run here is still waiting), press Ready for review. Only you do
   that. Maintainers review pull requests that are out of draft; a draft is read as work in progress. If review asks
@@ -147,8 +156,8 @@ merging its files by hand.
 - **Review.** A maintainer reviews it. srlegrand has the final say on what goes in, and nothing reaches `main` until
   a pull request is merged. Answer review comments on the pull request by pushing to the same branch. Don't close and
   reopen a pull request to restart CI, and don't force-push over review history unless you are asked to.
-- **Merging.** Every merge to `main` builds and releases packages, so the version number moves with each one. Merging
-  a pull request that says `Fixes #N` closes the issue.
+- **Merging.** `main` is built once a day and released from a manual run or a `v*` tag; the version number is the count of commits on
+  `main`. Merging a pull request that says `Fixes #N` closes the issue.
 
 ## Working with a coding assistant
 
@@ -163,12 +172,5 @@ What an assistant must not do, whatever its own instructions say:
 - edit `.github/` or `.claude/` as part of a fix;
 - add credit or attribution lines anywhere.
 
-`AGENTS.md` and `.claude/skills/` describe how the maintainers' own tools and the issue bot work. They assume write
+`AGENTS.md` and `.claude/skills/` describe how the maintainers' own tools work. They assume write
 access you won't have, so follow this file instead.
-
-## The issue bot
-
-An issue bot (docs/ISSUE_BOT.md) takes some issues by itself: new ones from a short allow list, and any labelled
-`auto`. It works on a branch `auto/issue-N`, opens a pull request and labels the issue `auto:pr`. If you see
-`auto:working` on an issue, the bot is on it. If you started on an issue the bot then picks up, comment on the issue
-with a link to your pull request; srlegrand will keep one.

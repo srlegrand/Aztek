@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1457 commands.
+1513 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -532,6 +532,7 @@ Arguments: value
 
 | Flag | Short | Description |
 | --- | --- | --- |
+| `uiVersionList` | `uivl` | The versions as the export options list them, newest first. |
 | `value` | `v` | The value. |
 | `query` | `q` | Give the value. |
 
@@ -1304,11 +1305,11 @@ Load an import preset file: -f path.
 
 ## FBXLoadMBExportPresetFile
 
-The MotionBuilder export preset: constraints and skeleton definitions on.
+The motion capture export preset: constraints and skeleton definitions on.
 
 ## FBXLoadMBImportPresetFile
 
-The MotionBuilder import preset: constraints and skeleton definitions on.
+The motion capture import preset: constraints and skeleton definitions on.
 
 ## FBXPopSettings
 
@@ -1339,11 +1340,11 @@ Arguments: value
 
 ## FBXResetExport
 
-Every export setting back to the Autodesk Media & Entertainment preset.
+Every export setting back to the Media & Entertainment preset.
 
 ## FBXResetImport
 
-Every import setting back to the Autodesk Media & Entertainment preset.
+Every import setting back to the Media & Entertainment preset.
 
 ## FourViewLayout
 
@@ -1375,11 +1376,27 @@ Open the Graph Editor.
 
 ## HIKCharacterControlsTool
 
-The Human IK window.
+The Humanoid IK window.
 
 ## HumanIK
 
-The Human IK window: characters, sources, definitions and controls.
+The Humanoid IK window: characters, sources, definitions and controls.
+
+## IKHandleTool
+
+The IK handle tool: click the start joint, then the end joint.
+
+## IKHandleToolOptions
+
+The IK handle tool and its settings.
+
+## IKSplineHandleTool
+
+The IK spline handle tool: click the start joint, then the end joint (then the curve, with Auto create curve off).
+
+## IKSplineHandleToolOptions
+
+The IK spline handle tool and its settings.
 
 ## InsertJointTool
 
@@ -1474,6 +1491,10 @@ The Shape Editor: blend shapes and their targets.
 ## SingleViewLayout
 
 One view: the perspective.
+
+## SkinToolsWindow
+
+The Skin Tools window: skin layers, their masks and the layer tools.
 
 ## SlideEdgeTool
 
@@ -2225,7 +2246,7 @@ Arguments: a curve (the selection when none); the curveInfo node with -q and -e
 
 ## arnoldRender
 
-hrender under the name other scripts use.
+hrender under the name scripts written for the reference use.
 
 Arguments: camera
 
@@ -2539,6 +2560,40 @@ Arguments: a NURBS surface (the selection when none)
 | `edit` | `e` | Edit mode: change the node's settings the flags name. |
 | `caching` | `cch` | The node's caching: keeps every attribute computed so nothing is computed again. |
 | `nodeState` | `nds` | The node's state: 0 normal, 1 has no effect (the input passes through), 2 blocking (it stops computing and keeps what it gave). |
+
+## assignCommand
+
+The name commands by number, 1 up (in name order here): -q -numElements counts them; -q with -name, -command, -annotation, -keyString or -data1 to -data3 and an index reads one; -e with an index changes it; -keyString with -alt, -ctl and -kup binds a key to it; -delete removes it; -q -keyArray lists the keys bound; -q -index gives a name's number.
+
+Arguments: index
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | Read. |
+| `edit` | `e` | Change. |
+| `addDivider` | `ad` | A divider before the command in the hotkey editor's list: accepted. |
+| `altModifier` | `alt` | With -keyString: with Alt. |
+| `annotation` | `ann` | What the command does. |
+| `command` | `c` | The command it runs. |
+| `commandModifier` | `cmd` | With -keyString: with Command, as Ctrl here. |
+| `ctrlModifier` | `ctl` | With -keyString: with Ctrl. |
+| `data1` | `da1` | A string of the user's own kept with it. |
+| `data2` | `da2` | A second one. |
+| `data3` | `da3` | A third one. |
+| `delete` | `d` | Removes the command at the index given. |
+| `dividerString` | `ds` | A divider's text: accepted. |
+| `enableCommandRepeat` | `ecr` | Accepted: every command can be repeated. |
+| `factorySettings` | `fs` | Only the default name commands stay. |
+| `index` | `i` | With -q and a name: its number. |
+| `keyArray` | `ka` | With -q: the keys bound. |
+| `keyString` | `k` | The key to bind the command to (NONE unbinds it); with -q, its key and modifiers. |
+| `keyUp` | `kup` | With -keyString: on release. |
+| `name` | `n` | The command's name; with -e, a new one. |
+| `numDividersPreceding` | `ndp` | Accepted: there are no dividers here. |
+| `numElements` | `num` | With -q: how many name commands there are. |
+| `optionModifier` | `opt` | With -keyString: with Option, as Alt here. |
+| `sortByKey` | `sbk` | Accepted: the list is in name order. |
+| `sourceUserCommands` | `suc` | Accepted: the user's commands are always loaded. |
 
 ## attachCurve
 
@@ -3571,6 +3626,24 @@ The Attribute Editor's Type menu: the light's shape becomes another type under t
 
 Arguments: the light, then the type
 
+## aztekCmdFieldKey
+
+For a cmdScrollFieldExecuter: gives a key press (modifiers, key) to its -filterKeyPress script. Returns 1 when the script took it.
+
+Arguments: field modifiers key
+
+## aztekCmdShellRun
+
+For a cmdShell: runs a line typed into it, as MEL, and adds the line and what it printed and gave to the field.
+
+Arguments: shell line
+
+## aztekCommandLineRun
+
+For a commandLine: runs a line entered in it, in its language, keeps it in its history and shows what it gave.
+
+Arguments: commandLine line
+
 ## aztekEnvironment
 
 The environment variables Aztek knows of: -q lists each with whether it is read and its value in force; -value name gives one, Aztek's own spelling first; -list name gives a list of folders; -icon name finds an icon on XBMLANGPATH; -shelfFiles gives the shelf files on MAYA_SHELF_PATH.
@@ -3583,6 +3656,16 @@ The environment variables Aztek knows of: -q lists each with whether it is read 
 | `icon` | `i` | The file of this icon, or an empty string. |
 | `shelfFiles` | `sf` | The shelf_*.mel files on the shelf path. |
 
+## aztekHotBox
+
+For the shell's hotbox: its rows, style, transparency and right-click setting as one object; -shown x y when it pops at the pointer, -used when something in it was picked, -hidden when it went away by itself.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `shown` | `sh` |  |
+| `used` | `u` |  |
+| `hidden` | `hd` |  |
+
 ## aztekIlluminatesByDefault
 
 The Attribute Editor's Illuminates by Default: whether a light is in defaultLightSet; -set puts it in or out.
@@ -3592,6 +3675,12 @@ Arguments: the light
 | Flag | Short | Description |
 | --- | --- | --- |
 | `set` | `set` | In or out. |
+
+## aztekMenuSetShown
+
+For the main window: the menu set it now shows, by label, made current.
+
+Arguments: label
 
 ## aztekMgear
 
@@ -3674,7 +3763,7 @@ What file runs for a USD type or extension.
 
 ## aztekUserFolder
 
-Where scripts, plug-ins, modules and preferences kept between versions are looked for: -mode aztek (Aztek's own folder), link (an existing folder of the reference's, used in place, written to only by Help > Install mGear) or custom, with -folder and -version; -copyFrom folder copies one into Aztek's own. -q describes what is in force.
+Where scripts, plug-ins, modules and preferences kept between versions are looked for: -mode aztek (Aztek's own folder), link (an existing folder of the reference's, used in place, written to only by Help > Install > mGear) or custom, with -folder and -version; -copyFrom folder copies one into Aztek's own. -q describes what is in force.
 
 | Flag | Short | Description |
 | --- | --- | --- |
@@ -5179,6 +5268,188 @@ Writes the Script Editor's lines to a file as well: -open file gives a descripto
 | `status` | `s` | 0 while the file with this descriptor is open. |
 | `query` | `q` | Query. |
 
+## cmdScrollFieldExecuter
+
+Script UI: cmdScrollFieldExecuter, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `appendText` | `at` |  |
+| `autoCloseBraces` | `acb` |  |
+| `clear` | `clr` |  |
+| `commandCompletion` | `cco` |  |
+| `copySelection` | `cp` |  |
+| `currentLine` | `cl` |  |
+| `cutSelection` | `ct` |  |
+| `execute` | `exc` |  |
+| `executeAll` | `exa` |  |
+| `fileChangedCommand` | `fcc` |  |
+| `filename` | `fn` |  |
+| `filterKeyPress` | `fkp` |  |
+| `hasFocus` | `hf` |  |
+| `hasSelection` | `hsl` |  |
+| `insertText` | `it` |  |
+| `load` | `ld` |  |
+| `loadContents` | `ldc` |  |
+| `loadFile` | `ldf` |  |
+| `modificationChangedCommand` | `mcc` |  |
+| `modified` | `mod` |  |
+| `numberOfLines` | `nl` |  |
+| `objectPathCompletion` | `opc` |  |
+| `pasteSelection` | `pst` |  |
+| `redo` | `rd` |  |
+| `removeStoredContents` | `rsc` |  |
+| `replaceAll` | `rpa` |  |
+| `saveFile` | `svf` |  |
+| `saveSelection` | `sv` |  |
+| `saveSelectionToShelf` | `svs` |  |
+| `searchAndSelect` | `sas` |  |
+| `searchDown` | `sd` |  |
+| `searchMatchCase` | `smc` |  |
+| `searchString` | `ss` |  |
+| `searchWraps` | `sw` |  |
+| `select` | `sl` |  |
+| `selectAll` | `sla` |  |
+| `selectedText` | `slt` |  |
+| `showLineNumbers` | `sln` |  |
+| `showTabsAndSpaces` | `sts` |  |
+| `showTooltipHelp` | `sth` |  |
+| `source` | `src` |  |
+| `sourceType` | `st` |  |
+| `spacesPerTab` | `spt` |  |
+| `storeContents` | `stc` |  |
+| `tabsForIndent` | `tfi` |  |
+| `text` | `t` |  |
+| `textLength` | `tl` |  |
+| `undo` | `ud` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## cmdScrollFieldReporter
+
+Script UI: cmdScrollFieldReporter, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `clear` | `clr` |  |
+| `copySelection` | `cp` |  |
+| `cutSelection` | `ct` |  |
+| `echoAllCommands` | `eac` |  |
+| `filterSourceType` | `fst` |  |
+| `hasFocus` | `hf` |  |
+| `lineNumbers` | `ln` |  |
+| `pasteSelection` | `pst` |  |
+| `receiveFocusCommand` | `rfc` |  |
+| `saveSelection` | `sv` |  |
+| `saveSelectionToShelf` | `svs` |  |
+| `select` | `sl` |  |
+| `selectAll` | `sla` |  |
+| `stackTrace` | `st` |  |
+| `suppressErrors` | `se` |  |
+| `suppressInfo` | `si` |  |
+| `suppressResults` | `sr` |  |
+| `suppressStackTrace` | `sst` |  |
+| `suppressWarnings` | `sw` |  |
+| `text` | `t` |  |
+| `textLength` | `tl` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## cmdShell
+
+Script UI: cmdShell, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `clear` | `cl` |  |
+| `command` | `c` |  |
+| `numberOfHistoryLines` | `nhl` |  |
+| `numberOfSavedLines` | `nsl` |  |
+| `prompt` | `pr` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## collider
 
 Make the selected meshes colliders: cloth, particles and rigid bodies hit them. Returns the collider nodes.
@@ -5203,6 +5474,23 @@ Arguments: objects
 | --- | --- | --- |
 | `rgbColor` | `rgb` | An RGB colour. |
 | `userDefined` | `ud` | One of the eight user colours, 1 to 8. |
+
+## colorEditor
+
+The modal colour picker: opens on -rgbValue or -hsvValue (black when neither), -alpha 1 unless given. Returns "r g b 1" when OK was pressed, "r g b 0" when cancelled; -q -rgbValue, -hsvValue, -alpha and -result read what it gave last.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` |  |
+| `alpha` | `a` |  |
+| `hsvValue` | `hsv` |  |
+| `rgbValue` | `rgb` |  |
+| `mini` | `m` |  |
+| `parent` | `p` |  |
+| `position` | `pos` |  |
+| `result` | `r` |  |
+| `useDisplaySpace` | `uds` |  |
+| `useVpColorPicker` | `vcp` |  |
 
 ## colorIndex
 
@@ -5300,6 +5588,166 @@ Arguments: name
 | `query` | `q` |  |
 | `edit` | `e` |  |
 
+## colorInputWidgetGrp
+
+Script UI: colorInputWidgetGrp, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `label` | `l` |  |
+| `rgbValue` | `rgb` |  |
+| `hsvValue` | `hsv` |  |
+| `alphaValue` | `alp` |  |
+| `forceDragRefresh` | `fdr` |  |
+| `changeCommand` | `cc` |  |
+| `columnWidth1` | `cw1` |  |
+| `columnAlign1` | `cl1` |  |
+| `columnAttach1` | `ct1` |  |
+| `columnOffset1` | `co1` |  |
+| `columnWidth2` | `cw2` |  |
+| `columnAlign2` | `cl2` |  |
+| `columnAttach2` | `ct2` |  |
+| `columnOffset2` | `co2` |  |
+| `adjustableColumn2` | `ad2` |  |
+| `columnWidth3` | `cw3` |  |
+| `columnAlign3` | `cl3` |  |
+| `columnAttach3` | `ct3` |  |
+| `columnOffset3` | `co3` |  |
+| `adjustableColumn3` | `ad3` |  |
+| `columnWidth4` | `cw4` |  |
+| `columnAlign4` | `cl4` |  |
+| `columnAttach4` | `ct4` |  |
+| `columnOffset4` | `co4` |  |
+| `adjustableColumn4` | `ad4` |  |
+| `columnWidth5` | `cw5` |  |
+| `columnAlign5` | `cl5` |  |
+| `columnAttach5` | `ct5` |  |
+| `columnOffset5` | `co5` |  |
+| `adjustableColumn5` | `ad5` |  |
+| `columnWidth6` | `cw6` |  |
+| `columnAlign6` | `cl6` |  |
+| `columnAttach6` | `ct6` |  |
+| `columnOffset6` | `co6` |  |
+| `adjustableColumn6` | `ad6` |  |
+| `adjustableColumn` | `adj` |  |
+| `columnWidth` | `cw` |  |
+| `columnAlign` | `cal` |  |
+| `columnAttach` | `cat` |  |
+| `rowAttach` | `rat` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## colorSliderButtonGrp
+
+Script UI: colorSliderButtonGrp, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `buttonLabel` | `bl` |  |
+| `buttonCommand` | `bc` |  |
+| `symbolButtonCommand` | `sbc` |  |
+| `symbolButtonDisplay` | `sbd` |  |
+| `image` | `i` |  |
+| `label` | `l` |  |
+| `rgbValue` | `rgb` |  |
+| `hsvValue` | `hsv` |  |
+| `alphaValue` | `alp` |  |
+| `forceDragRefresh` | `fdr` |  |
+| `changeCommand` | `cc` |  |
+| `dragCommand` | `dc` |  |
+| `useDisplaySpace` | `uds` |  |
+| `useVpColorPicker` | `vcp` |  |
+| `columnWidth1` | `cw1` |  |
+| `columnAlign1` | `cl1` |  |
+| `columnAttach1` | `ct1` |  |
+| `columnOffset1` | `co1` |  |
+| `columnWidth2` | `cw2` |  |
+| `columnAlign2` | `cl2` |  |
+| `columnAttach2` | `ct2` |  |
+| `columnOffset2` | `co2` |  |
+| `adjustableColumn2` | `ad2` |  |
+| `columnWidth3` | `cw3` |  |
+| `columnAlign3` | `cl3` |  |
+| `columnAttach3` | `ct3` |  |
+| `columnOffset3` | `co3` |  |
+| `adjustableColumn3` | `ad3` |  |
+| `columnWidth4` | `cw4` |  |
+| `columnAlign4` | `cl4` |  |
+| `columnAttach4` | `ct4` |  |
+| `columnOffset4` | `co4` |  |
+| `adjustableColumn4` | `ad4` |  |
+| `columnWidth5` | `cw5` |  |
+| `columnAlign5` | `cl5` |  |
+| `columnAttach5` | `ct5` |  |
+| `columnOffset5` | `co5` |  |
+| `adjustableColumn5` | `ad5` |  |
+| `columnWidth6` | `cw6` |  |
+| `columnAlign6` | `cl6` |  |
+| `columnAttach6` | `ct6` |  |
+| `columnOffset6` | `co6` |  |
+| `adjustableColumn6` | `ad6` |  |
+| `adjustableColumn` | `adj` |  |
+| `columnWidth` | `cw` |  |
+| `columnAlign` | `cal` |  |
+| `columnAttach` | `cat` |  |
+| `rowAttach` | `rat` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## colorSliderGrp
 
 Script UI: colorSliderGrp, with create, edit and query as in the reference's command.
@@ -5311,9 +5759,12 @@ Arguments: name
 | `label` | `l` |  |
 | `rgbValue` | `rgb` |  |
 | `hsvValue` | `hsv` |  |
+| `alphaValue` | `alp` |  |
 | `forceDragRefresh` | `fdr` |  |
 | `changeCommand` | `cc` |  |
 | `dragCommand` | `dc` |  |
+| `useDisplaySpace` | `uds` |  |
+| `useVpColorPicker` | `vcp` |  |
 | `columnWidth1` | `cw1` |  |
 | `columnAlign1` | `cl1` |  |
 | `columnAttach1` | `ct1` |  |
@@ -5455,6 +5906,49 @@ What is echoed: -st on echoes commands called from Python too, -f and -af filter
 | `lineNumbers` | `ln` | Line numbers in messages. |
 | `state` | `st` | Echo everything. |
 
+## commandLine
+
+Script UI: commandLine, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `command` | `c` |  |
+| `enterCommand` | `ec` |  |
+| `holdFocus` | `hf` |  |
+| `numberOfHistoryLines` | `nhl` |  |
+| `sourceType` | `st` |  |
+| `inputAnnotation` | `ian` |  |
+| `outputAnnotation` | `oan` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## commandLogging
 
 The commands run, kept in memory for crash logs (-rc, -hs entries) and written to a log file (-lc, -lf; -rl puts the default file back). -q asks.
@@ -5467,6 +5961,70 @@ The commands run, kept in memory for crash logs (-rc, -hs entries) and written t
 | `logFile` | `lf` | The log file; logging moves to it. |
 | `resetLogFile` | `rl` | Log to the default file, aztekCommandLog.txt in the application folder. |
 | `query` | `q` | Query mode. |
+
+## commandPort
+
+Opens or closes a command port, a socket clients connect to and write commands into; each write runs and its result goes back. A plain name is a UNIX socket in /tmp, "/path" a socket at that path, ":port" a local INET socket. Query: whether the named port is open. There is no authentication: any client runs commands with this session's permissions.
+
+Arguments: the port's name (mayaCommand when none is given)
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `bufferSize` | `bs` | The buffer's size in characters, 4096 by default. A longer command closes the connection; a longer result is replaced by an error. |
+| `close` | `cl` | Close the port and delete its socket file. Connections already made stay open. |
+| `echoOutput` | `eo` | Send everything the commands print to the client, not only the results. |
+| `listPorts` | `lp` | The open ports' names. |
+| `name` | `n` | The port's name: a UNIX socket in /tmp, a full socket path starting with "/", or ":port" for a local INET socket. |
+| `noreturn` | `nr` | Results go to the Script Editor rather than back to the client. |
+| `pickleOutput` | `po` | Python results go back pickled. |
+| `prefix` | `pre` | A command taking one string, run with each write (each line a write of its own); only the last answer goes back. |
+| `returnNumCommands` | `rnc` | Send back how many commands were read and run, not their results. Ignored with -noreturn. |
+| `securityWarning` | `sw` | Warn when a client sends commands. |
+| `sourceType` | `stp` | The language of what is written: "mel" (the default) or "python". |
+| `query` | `q` | Query mode. |
+
+## componentBox
+
+Script UI: componentBox, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `execute` | `exe` |  |
+| `labelWidth` | `lw` |  |
+| `maxHeight` | `mh` |  |
+| `maxWidth` | `mw` |  |
+| `precision` | `pre` |  |
+| `rowHeight` | `rh` |  |
+| `selectedAttr` | `sla` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
 
 ## componentEditor
 
@@ -5632,6 +6190,8 @@ A modal question with buttons. Returns the button pressed, or -dismissString whe
 | `dismissString` | `ds` |  |
 | `icon` | `icn` |  |
 | `backgroundColor` | `bgc` |  |
+| `annotation` | `ann` |  |
+| `detailedMessage` | `dm` |  |
 | `parent` | `p` |  |
 
 ## connectAttr
@@ -7996,6 +8556,19 @@ Arguments: the effector (the selection when none)
 | `hide` | `hi` | Hide it when attached to a handle. |
 | `name` | `n` | Its name. |
 
+## emit
+
+Add particles to particles that exist: -o the particles, -pos x y z for each new one, then -at an attribute followed by its values, -vv x y z or -fv n, one per new particle in turn. Returns their ids.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `object` | `o` | The particle shape, or its transform, to add to. Needed: the selection is not used. |
+| `position` | `pos` | Where one new particle goes, in the particles' space (world): x y z. Repeat it, once for each. |
+| `attribute` | `at` | The per particle attribute the values after it set: position, velocity, rgbPP, opacityPP, lifespanPP, radiusPP or mass. Repeat it for another. |
+| `floatValue` | `fv` | A number for the next new particle's attribute; on each axis of a vector attribute. |
+| `vectorValue` | `vv` | A vector for the next new particle's attribute; its length for a number attribute. |
+| `flagOrder` |  | The flags' order, one name per use: MEL passes it, as the values pair with the attributes by it. |
+
 ## emitter
 
 Make an emitter: -type omni, dir, surf, curve or vol, -r rate, -spd speed. With a mesh named or selected it emits off its surface. Only the emitter, as the reference makes it: connectDynamic -em (or -particles here) gives it particles to emit into. Returns [emitter], or [object, emitter] on an object.
@@ -8350,6 +8923,100 @@ Arguments: the profile, then the path (the selection when none)
 | `caching` | `cch` | The node's caching: keeps every attribute computed so nothing is computed again. |
 | `nodeState` | `nds` | The node's state: 0 normal, 1 has no effect (the input passes through), 2 blocking (it stops computing and keeps what it gave). |
 
+## falloffCurve
+
+Script UI: falloffCurve, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `addControlVertex` | `acv` |  |
+| `asString` | `as` |  |
+| `changeCommand` | `cc` |  |
+| `currentKey` | `ck` |  |
+| `currentKeyValue` | `ckv` |  |
+| `customCurveWidget` | `ccw` |  |
+| `deleteControlVertex` | `dcv` |  |
+| `optionVar` | `ov` |  |
+| `readOnly` | `ro` |  |
+| `snapToGrid` | `stg` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## falloffCurveAttr
+
+Script UI: falloffCurveAttr, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `addControlVertex` | `acv` |  |
+| `asString` | `as` |  |
+| `attribute` | `at` |  |
+| `changeCommand` | `cc` |  |
+| `currentKey` | `ck` |  |
+| `currentKeyValue` | `ckv` |  |
+| `customCurveWidget` | `ccw` |  |
+| `deleteControlVertex` | `dcv` |  |
+| `readOnly` | `ro` |  |
+| `selectedPositionControl` | `spc` |  |
+| `selectedValueControl` | `svc` |  |
+| `snapToGrid` | `stg` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## fcheck
 
 Show images in their own windows: a file, every file a wildcard matches (a window each), or with a trailing dot (mySequence.) the numbered images of a sequence, played.
@@ -8479,6 +9146,23 @@ Arguments: the file
 | `uiConfiguration` | `uc` | Whether panels are saved with the scene (on). Query: whether they are. |
 | `uiLoadConfiguration` | `ulc` | Whether panels saved with a scene are read (on). Query: whether they are. |
 | `writable` | `w` | Query: whether the file can be written: the scene's file by the file system, a referenced one never. |
+
+## fileBrowserDialog
+
+The older file browser, run as fileDialog2: -m 0 read, 1 or 2 write, 4 a folder (add 100 for short names), -ft and -fl the filters, -an and -in the action's label, -wt the title. The file picked goes to -fileCommand as (file name, file type). Returns the dialog's name.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `actionName` | `an` |  |
+| `dialogStyle` | `ds` |  |
+| `fileCommand` | `fc` |  |
+| `fileType` | `ft` |  |
+| `filterList` | `fl` |  |
+| `includeName` | `in` |  |
+| `mode` | `m` |  |
+| `operationMode` | `om` |  |
+| `tipMessage` | `tm` |  |
+| `windowTitle` | `wt` |  |
 
 ## fileDialog
 
@@ -9008,6 +9692,52 @@ Arguments: name
 | `query` | `q` |  |
 | `edit` | `e` |  |
 
+## floatSlider2
+
+Script UI: floatSlider2, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `changeCommand1` | `cc1` |  |
+| `changeCommand2` | `cc2` |  |
+| `maximum` | `max` |  |
+| `minimum` | `min` |  |
+| `polarity` | `pol` |  |
+| `positionControl1` | `pc1` |  |
+| `positionControl2` | `pc2` |  |
+| `value1` | `v1` |  |
+| `value2` | `v2` |  |
+| `values` | `vs` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## floatSliderButtonGrp
 
 Script UI: floatSliderButtonGrp, with create, edit and query as in the reference's command.
@@ -9254,6 +9984,15 @@ Clear undo history. which='past' drops the steps undo would revert, so undo cann
 | --- | --- | --- |
 | `which` | `w` | past, future or all. |
 
+## fontDialog
+
+Pick a font: returns its name, or an empty string. -FontList returns every font with no dialog; -scalable keeps scalable fonts only.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `FontList` | `fl` |  |
+| `scalable` | `sc` |  |
+
 ## formLayout
 
 Script UI: formLayout, with create, edit and query as in the reference's command.
@@ -9359,6 +10098,19 @@ Arguments: name
 | `width` | `w` |  |
 | `query` | `q` |  |
 | `edit` | `e` |  |
+
+## framelessDialog
+
+A modal message with buttons and no frame: -t the title, -m the message, -pat a path under it, -b each button, -pr the primary ones. Returns the button pressed.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `button` | `b` |  |
+| `message` | `m` |  |
+| `parent` | `p` |  |
+| `path` | `pat` |  |
+| `primary` | `pr` |  |
+| `title` | `t` |  |
 
 ## freeFormFillet
 
@@ -9724,6 +10476,147 @@ Arguments: surfaces; the node or a surface it feeds with -q and -e
 
 The selected skeletons go to their bind pose.
 
+## gpuCache
+
+Write objects' geometry over a frame range to Alembic files for gpuCache shapes to play back: -startTime, -endTime, -directory, -fileName, -prefix, -saveMultipleFiles (a file each, the default), -allDagObjects. Returns the files written.
+
+Arguments: objects
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `startTime` | `st` | First frame. |
+| `endTime` | `et` | Last frame. |
+| `simulationRate` | `smr` | Frames between samples (1). |
+| `sampleMultiplier` | `spm` | Accepted. |
+| `directory` | `dir` | Folder the files go in (the project's cache/alembic). |
+| `fileName` | `f` | The file's name, without .abc. |
+| `prefix` | `p` | Put before each file's name. |
+| `saveMultipleFiles` | `smf` | A file for each object (true). |
+| `allDagObjects` | `all` | Every object in the scene. |
+| `optimize` | `o` | Accepted: the file holds the meshes as they are. |
+| `optimizationThreshold` | `ot` | Accepted. |
+| `writeMaterials` | `wm` | Accepted. |
+| `writeUVs` | `wuv` | Accepted: UVs are written. |
+| `useBaseTessellation` | `ubt` | Accepted. |
+| `showStats` | `ss` | Accepted. |
+| `showGlobalStats` | `sgs` | Accepted. |
+| `dataFormat` | `df` | ogawa, the only one written. |
+| `mergeHierarchy` | `mh` | Accepted. |
+| `writeToFile` | `wf` | Accepted. |
+
+## grabColor
+
+Waits for a mouse press and returns the colour of the pixel under the cursor: red, green and blue (-rgb, the default) or hue, saturation and value (-hsv), with -a its alpha after.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `alpha` | `a` |  |
+| `hsvValue` | `hsv` |  |
+| `rgbValue` | `rgb` |  |
+
+## gradientControl
+
+Script UI: gradientControl, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `adaptiveScaling` | `as` |  |
+| `attribute` | `at` |  |
+| `clearAttribute` | `cla` |  |
+| `displayKeyInfo` | `dki` |  |
+| `highlightMode` | `hlm` |  |
+| `numberOfControls` | `nc` |  |
+| `readOnly` | `ro` |  |
+| `refreshOnRelease` | `ror` |  |
+| `selectedColorControl` | `scc` |  |
+| `selectedInterpControl` | `sic` |  |
+| `selectedPositionControl` | `spc` |  |
+| `staticNumberOfControls` | `snc` |  |
+| `staticPositions` | `sp` |  |
+| `upperLimitControl` | `ulc` |  |
+| `verticalLayout` | `vl` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## gradientControlNoAttr
+
+Script UI: gradientControlNoAttr, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `addEntry` | `ae` |  |
+| `asString` | `as` |  |
+| `changeCommand` | `cc` |  |
+| `currentKey` | `ck` |  |
+| `currentKeyChanged` | `ckc` |  |
+| `currentKeyColorValue` | `clv` |  |
+| `currentKeyCurveValue` | `cvv` |  |
+| `currentKeyInterpValue` | `civ` |  |
+| `displayKeyInfo` | `dki` |  |
+| `dragCommand` | `dc` |  |
+| `highlightMode` | `hlm` |  |
+| `optionVar` | `ov` |  |
+| `rampAsColor` | `rac` |  |
+| `readOnly` | `ro` |  |
+| `staticNumberOfControls` | `snc` |  |
+| `valueAtPoint` | `vap` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## graphDollyCtx
 
 A graphDollyCtx tool context: create by name, -e and -q its settings. setToolTo makes it current.
@@ -9923,6 +10816,44 @@ Arguments: CVs (the selection when none)
 | `caching` | `cch` | The node's caching: keeps every attribute computed so nothing is computed again. |
 | `nodeState` | `nds` | The node's state: 0 normal, 1 has no effect (the input passes through), 2 blocking (it stops computing and keeps what it gave). |
 
+## haroldBake
+
+Bakes beauty, AOVs and material attributes over object UVs into image files and a manifest. Beauty is always included. Returns the files, manifests and warnings.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `objects` | `obj` | Objects to bake, each name or name:uvSet; the selection when empty. |
+| `aovs` | `aovs` | AOV names: N, Z, diffuse_direct, RGBA_key and the rest of the renderer's list. |
+| `attributes` | `attr` | OpenPBR, standard surface or translated attribute names. |
+| `width` | `w` | Image width; 512 without it. |
+| `height` | `h` | Image height; 512 without it. |
+| `samples` | `s` | Path samples per texel; 16 without it. |
+| `aa` | `aa` | Coverage samples: 1, or 4 for 2x2. |
+| `padding` | `pad` | Texels of seam fill; 4 without it. |
+| `uvSet` | `uv` | Default UV set for rows without one; the object's current set without it. |
+| `folder` | `f` | Output folder; textures without it. |
+| `name` | `n` | File name prefix. |
+| `background` | `bg` | Background outside coverage: red green blue alpha. |
+| `format` | `fmt` | Global format: exr, png, tif, jpg or tga. |
+| `depth` | `d` | Global bit depth: 8, 16 or 32. 24 is not supported. |
+| `passFormat` | `pf` | Per-pass formats: pass=format pairs. |
+| `passDepth` | `pd` | Per-pass bit depths: pass=depth pairs. |
+| `view` | `v` | normal, the default, or camera. |
+| `isolate` | `iso` | Remove surrounding geometry from the bake; keep lights, IBL, sky and atmosphere. |
+| `mergePasses` | `mp` | One EXR per object with every pass as channels. |
+| `async` | `as` | Start the bake and return at once; poll -status. |
+| `status` | `st` | The running or last bake's status. |
+| `cancel` | `c` | Stop the running bake and wait for it. |
+
+## haroldBakeInfo
+
+The AOV names, the attributes present on the selected objects' materials, the default attribute subset and each object's UV sets.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `objects` | `obj` | Objects to inspect, each name or name:uvSet; the selection when empty. |
+| `uvSet` | `uv` | Default UV set for rows without one. |
+
 ## haroldExportHss
 
 Writes the scene as Harold renders it to a Harold scene file (.hss) for the harold program; a file per frame with -startFrame and -endFrame. Returns the files written.
@@ -9952,20 +10883,60 @@ Arguments: node
 
 ## headsUpDisplay
 
-Text in the views: -s section -b block -l label -c command; -rem removes; -ex tests; -lh lists.
+Text blocks over the views: -s section (0 to 9) -b block, -l label, -c command with a trigger (-ev, -cc, -ct, -cf, -ac, -con, -atr) or -pre preset, and their formatting. Returns the new block's ID; -rem, -rid and -rp remove one, -ex tests, -lh lists, -nfb and -lob find blocks, -lv shows or hides the lot.
 
 Arguments: name
 
 | Flag | Short | Description |
 | --- | --- | --- |
-| `section` | `s` | Screen section, 0 to 9. |
-| `block` | `b` | Row in the section. |
-| `label` | `l` | Label text. |
-| `command` | `c` | MEL giving the value. |
-| `visible` | `vis` | Show it. |
-| `remove` | `rem` | Remove it. |
-| `exists` | `ex` | Whether it exists. |
-| `listHeadsUpDisplays` | `lh` | List them. |
+| `allDescendants` | `ad` |  |
+| `allowOverlap` | `ao` |  |
+| `attachToRefresh` | `atr` |  |
+| `attributeChange` | `ac` |  |
+| `block` | `b` |  |
+| `blockAlignment` | `ba` |  |
+| `blockSize` | `bs` |  |
+| `command` | `c` |  |
+| `conditionChange` | `cc` |  |
+| `conditionFalse` | `cf` |  |
+| `conditionTrue` | `ct` |  |
+| `connectionChange` | `con` |  |
+| `dataAlignment` | `da` |  |
+| `dataFontSize` | `dfs` |  |
+| `dataWidth` | `dw` |  |
+| `decimalPrecision` | `dp` |  |
+| `disregardIndex` | `di` |  |
+| `event` | `ev` |  |
+| `exists` | `ex` |  |
+| `getOption` | `op` |  |
+| `gridColor` | `gco` |  |
+| `label` | `l` |  |
+| `labelFontSize` | `lfs` |  |
+| `labelWidth` | `lw` |  |
+| `lastOccupiedBlock` | `lob` |  |
+| `layoutVisibility` | `lv` |  |
+| `listConditions` | `lc` |  |
+| `listEvents` | `le` |  |
+| `listHeadsUpDisplays` | `lh` |  |
+| `listNodeChanges` | `lnc` |  |
+| `listPresets` | `lp` |  |
+| `name` | `n` |  |
+| `nextFreeBlock` | `nfb` |  |
+| `nodeChanges` | `nc` |  |
+| `padding` | `p` |  |
+| `preset` | `pre` |  |
+| `refresh` | `r` |  |
+| `remove` | `rem` |  |
+| `removeID` | `rid` |  |
+| `removePosition` | `rp` |  |
+| `resetNodeChanges` | `rnc` |  |
+| `scriptResult` | `sr` |  |
+| `section` | `s` |  |
+| `setOption` | `so` |  |
+| `showGrid` | `sg` |  |
+| `visible` | `vis` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
 
 ## headsUpMessage
 
@@ -10003,6 +10974,42 @@ Arguments: a command, or a pattern with -l
 | `rolloverMode` | `rm` | Held only. |
 | `syntaxOnly` | `so` | Only the synopsis. |
 
+## helpLine
+
+Script UI: helpLine, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## hide
 
 Hide objects (visibility off). Defaults to the selection. Components (or, with none named, the component selection in a component mode) hide their faces.
@@ -10029,6 +11036,18 @@ Arguments: the character
 | `time` | `t` | The range: "1:100" (the playback range by default). |
 | `sampleBy` | `sb` | Frames between keys (1). |
 | `eulerFilter` | `ef` | Run the Euler filter on the rotations (on by default). |
+
+## hikBakeCharacterPost
+
+After a character's bake: nothing is left to undo.
+
+Arguments: character
+
+## hikBakeCharacterPre
+
+Ready a character's bake: selects every node in its definition, the nodes Humanoid IK drives.
+
+Arguments: character
 
 ## hikBakeToControlRig
 
@@ -10062,7 +11081,7 @@ Arguments: character, on, validate
 
 ## hikControlRigSelectionChangedCallback
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
@@ -10141,9 +11160,15 @@ Turn a character's solve on or off: character, on. Off lets the joints go and on
 
 Arguments: character, on
 
+## hikGetCharacterInputString
+
+What drives a character: the source character's name, or None, Stance or Control Rig.
+
+Arguments: character
+
 ## hikGetCurrentCharacter
 
-The character the HumanIK window is on.
+The character the Humanoid IK window is on.
 
 ## hikGetCurrentSource
 
@@ -10195,7 +11220,7 @@ Held for scripts: -rap, the release all pinning flag. It has no effect, since th
 
 ## hikInfo
 
-What the HumanIK window draws, as JSON.
+What the Humanoid IK window draws, as JSON.
 
 ## hikIsCharacterizationLocked
 
@@ -10236,9 +11261,21 @@ Arguments: root joints
 | `character` | `c` | The character. |
 | `prefix` | `p` | A prefix to ignore. |
 
+## hikReadStancePoseTRSOffsets
+
+Take a character's stance from where its joints are now. Locking the definition takes it too.
+
+Arguments: character
+
 ## hikRemoveCharacterObject
 
 Empty a character's slot: character, slot.
+
+Arguments: character, slot
+
+## hikRemoveSkFromCharacter
+
+Empty a character's slot: character, slot id.
 
 Arguments: character, slot
 
@@ -10250,9 +11287,15 @@ Arguments: file, character
 
 ## hikSelectDefinitionTab
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
+
+## hikSetCharacterInput
+
+Drive a character from another: character, source; an empty source stops it.
+
+Arguments: character, source
 
 ## hikSetCharacterObject
 
@@ -10262,7 +11305,7 @@ Arguments: joint, character, slot, 0
 
 ## hikSetCurrentCharacter
 
-Make a character the HumanIK window's. Returns it.
+Make a character the Humanoid IK window's. Returns it.
 
 Arguments: character
 
@@ -10296,55 +11339,55 @@ Lock or unlock the current character's definition.
 
 ## hikUpdateCharacterList
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateContextualUI
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateCurrentCharacterFromUI
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateCurrentSourceFromUI
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateCustomRigUI
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateDefinitionUI
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateSkeletonUI
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateSourceList
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
 ## hikUpdateTool
 
-Refreshes the HumanIK window; here it follows the scene by itself.
+Refreshes the Humanoid IK window; here it follows the scene by itself.
 
 Arguments: ignored
 
@@ -10365,6 +11408,53 @@ Arguments: objects
 A stub outside the UI: returns nothing, since panels and their cameras live there.
 
 Arguments: control x y
+
+## hotBox
+
+The hotbox: with no flags it pops up, -release puts it away (running -noClickCommand when that was quick and nothing was picked, -noClickPosition adding the pointer's place). The row flags show and hide the rows of menus (-*ToggleMenus, -*OnlyMenus, -showAllToggleMenus, -menuSetOnly, -menuSetToggle); -displayHotbox, -displayZonesOnly and -displayCenterOnly how much of it is drawn, -displayStyle which; -transparenyLevel, -rmbPopups and -updateMenus the rest.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `PaneOnlyMenus` | `po` |  |
+| `PaneToggleMenus` | `pt` |  |
+| `animationOnlyMenus` | `ao` |  |
+| `animationToggleMenus` | `at` |  |
+| `clothOnlyMenus` | `clo` |  |
+| `clothToggleMenus` | `clt` |  |
+| `commonOnlyMenus` | `co` |  |
+| `commonToggleMenus` | `ct` |  |
+| `customMenuSetsToggleMenus` | `cst` |  |
+| `displayCenterOnly` | `dco` |  |
+| `displayHotbox` | `dh` |  |
+| `displayStyle` | `ds` |  |
+| `displayZonesOnly` | `dzo` |  |
+| `dynamicsOnlyMenus` | `do` |  |
+| `dynamicsToggleMenus` | `dt` |  |
+| `liveOnlyMenus` | `lo` |  |
+| `liveToggleMenus` | `lt` |  |
+| `menuSetOnly` | `mso` |  |
+| `menuSetToggle` | `mst` |  |
+| `modelingOnlyMenus` | `mdo` |  |
+| `modelingToggleMenus` | `mdt` |  |
+| `noClickCommand` | `ncc` |  |
+| `noClickDelay` | `ncd` |  |
+| `noClickPosition` | `ncp` |  |
+| `noKeyPress` | `nkp` |  |
+| `polygonsOnlyMenus` | `plo` |  |
+| `polygonsToggleMenus` | `plt` |  |
+| `position` | `pos` |  |
+| `release` | `rl` |  |
+| `renderingOnlyMenus` | `ro` |  |
+| `renderingToggleMenus` | `rt` |  |
+| `riggingOnlyMenus` | `rgo` |  |
+| `riggingToggleMenus` | `rgt` |  |
+| `rmbPopups` | `rmb` |  |
+| `showAllToggleMenus` | `a` |  |
+| `surfacesOnlyMenus` | `so` |  |
+| `surfacesToggleMenus` | `st` |  |
+| `transparenyLevel` | `tr` |  |
+| `updateMenus` | `um` |  |
+| `query` | `q` |  |
 
 ## hotkey
 
@@ -10530,7 +11620,7 @@ Arguments: name
 | Flag | Short | Description |
 | --- | --- | --- |
 | `sliderLabel` | `sl` |  |
-| `sliderLabelFontSize` | `slf` |  |
+| `sliderLabelFontSize` | `sfs` |  |
 | `sliderLabelWidth` | `slw` |  |
 | `type` | `t` |  |
 | `value` | `v` |  |
@@ -10547,7 +11637,7 @@ Arguments: name
 | `sliderPressCommand` | `spc` |  |
 | `sliderReleaseCommand` | `src` |  |
 | `buttonLabel` | `bl` |  |
-| `buttonLabelFontSize` | `blf` |  |
+| `buttonLabelFontSize` | `bfs` |  |
 | `buttonWidth` | `bw` |  |
 | `buttonShape` | `bsh` |  |
 | `buttonPressCommand` | `bpc` |  |
@@ -10623,6 +11713,10 @@ Arguments: name
 | `useAlpha` | `ua` |  |
 | `flexibleWidthType` | `fwt` |  |
 | `flexibleWidthValue` | `fwv` |  |
+| `flipX` | `fx` |  |
+| `flipY` | `fy` |  |
+| `handleNodeDropCallback` | `hnd` |  |
+| `labelEditingCallback` | `lec` |  |
 | `annotation` | `ann` |  |
 | `backgroundColor` | `bgc` |  |
 | `defineTemplate` | `dt` |  |
@@ -10659,17 +11753,35 @@ Arguments: name
 
 | Flag | Short | Description |
 | --- | --- | --- |
-| `style` | `st` |  |
-| `image` | `i` |  |
-| `image1` | `i1` |  |
-| `label` | `l` |  |
 | `value` | `v` |  |
 | `onCommand` | `onc` |  |
 | `offCommand` | `ofc` |  |
 | `changeCommand` | `cc` |  |
 | `flat` | `fla` |  |
+| `highlightImage` | `hi` |  |
+| `selectionImage` | `si` |  |
+| `selectionHighlightImage` | `shi` |  |
+| `style` | `st` |  |
+| `image` | `i` |  |
+| `image1` | `i1` |  |
+| `image2` | `i2` |  |
+| `image3` | `i3` |  |
+| `label` | `l` |  |
 | `font` | `fn` |  |
 | `align` | `al` |  |
+| `disabledImage` | `di` |  |
+| `flipX` | `fx` |  |
+| `flipY` | `fy` |  |
+| `imageOverlayLabel` | `iol` |  |
+| `labelOffset` | `lo` |  |
+| `marginHeight` | `mh` |  |
+| `marginWidth` | `mw` |  |
+| `overlayLabelBackColor` | `olb` |  |
+| `overlayLabelColor` | `olc` |  |
+| `rotation` | `rot` |  |
+| `runTimeCommand` | `rtc` |  |
+| `useAlpha` | `ua` |  |
+| `version` | `ver` |  |
 | `annotation` | `ann` |  |
 | `backgroundColor` | `bgc` |  |
 | `defineTemplate` | `dt` |  |
@@ -10706,18 +11818,167 @@ Arguments: name
 
 | Flag | Short | Description |
 | --- | --- | --- |
-| `style` | `st` |  |
-| `image` | `i` |  |
-| `image1` | `i1` |  |
-| `label` | `l` |  |
 | `select` | `sl` |  |
 | `collection` | `cl` |  |
 | `onCommand` | `onc` |  |
 | `offCommand` | `ofc` |  |
 | `changeCommand` | `cc` |  |
 | `flat` | `fla` |  |
+| `highlightImage` | `hi` |  |
+| `selectionImage` | `si` |  |
+| `selectionHighlightImage` | `shi` |  |
+| `style` | `st` |  |
+| `image` | `i` |  |
+| `image1` | `i1` |  |
+| `image2` | `i2` |  |
+| `image3` | `i3` |  |
+| `label` | `l` |  |
 | `font` | `fn` |  |
 | `align` | `al` |  |
+| `disabledImage` | `di` |  |
+| `flipX` | `fx` |  |
+| `flipY` | `fy` |  |
+| `imageOverlayLabel` | `iol` |  |
+| `labelOffset` | `lo` |  |
+| `marginHeight` | `mh` |  |
+| `marginWidth` | `mw` |  |
+| `overlayLabelBackColor` | `olb` |  |
+| `overlayLabelColor` | `olc` |  |
+| `rotation` | `rot` |  |
+| `runTimeCommand` | `rtc` |  |
+| `useAlpha` | `ua` |  |
+| `version` | `ver` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## iconTextRadioCollection
+
+A set of radio items, one selected.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `select` | `sl` |  |
+| `disableCommands` | `dcm` |  |
+| `collectionItemArray` | `cia` |  |
+| `numberOfCollectionItems` | `nci` |  |
+| `global` | `gl` |  |
+| `parent` | `p` |  |
+| `exists` | `ex` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+| `defineTemplate` | `dt` |  |
+| `useTemplate` | `ut` |  |
+
+## iconTextScrollList
+
+Script UI: iconTextScrollList, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `allowMultiSelection` | `ams` |  |
+| `append` | `a` |  |
+| `changeCommand` | `cc` |  |
+| `deselectAll` | `da` |  |
+| `doubleClickCommand` | `dcc` |  |
+| `dragFeedbackVisible` | `dfv` |  |
+| `dropRectCallback` | `drc` |  |
+| `editIndexed` | `ei` |  |
+| `editable` | `ed` |  |
+| `itemAt` | `ia` |  |
+| `itemTextColor` | `itc` |  |
+| `numberOfIcons` | `nic` |  |
+| `numberOfRows` | `nr` |  |
+| `removeAll` | `ra` |  |
+| `selectCommand` | `sc` |  |
+| `selectIndexedItem` | `sii` |  |
+| `selectItem` | `si` |  |
+| `visualRectAt` | `vra` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## iconTextStaticLabel
+
+Script UI: iconTextStaticLabel, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `style` | `st` |  |
+| `image` | `i` |  |
+| `image1` | `i1` |  |
+| `image2` | `i2` |  |
+| `image3` | `i3` |  |
+| `label` | `l` |  |
+| `font` | `fn` |  |
+| `align` | `al` |  |
+| `disabledImage` | `di` |  |
+| `flipX` | `fx` |  |
+| `flipY` | `fy` |  |
+| `imageOverlayLabel` | `iol` |  |
+| `labelOffset` | `lo` |  |
+| `marginHeight` | `mh` |  |
+| `marginWidth` | `mw` |  |
+| `overlayLabelBackColor` | `olb` |  |
+| `overlayLabelColor` | `olc` |  |
+| `rotation` | `rot` |  |
+| `runTimeCommand` | `rtc` |  |
+| `useAlpha` | `ua` |  |
+| `version` | `ver` |  |
 | `annotation` | `ann` |  |
 | `backgroundColor` | `bgc` |  |
 | `defineTemplate` | `dt` |  |
@@ -10756,11 +12017,11 @@ Arguments: start and end joints (the selection when -sj/-ee are not given), or t
 | --- | --- | --- |
 | `curve` | `c` | Spline IK: the curve to follow. Queried, the curve. |
 | `createCurve` | `ccv` | Spline IK: make a curve through the joints (the default). |
-| `parentCurve` | `pcv` | Accepted for existing scripts: the curve drives in world space. |
+| `parentCurve` | `pcv` | Spline IK: the created curve goes under the start joint's parent (on). |
 | `rootOnCurve` | `roc` | Spline IK: the start joint goes to the curve's start (on by default). |
-| `simplifyCurve` | `scv` | Accepted for existing scripts. |
-| `rootTwistMode` | `rtm` | Accepted for existing scripts. |
-| `twistType` | `tws` | Accepted for existing scripts (linear). |
+| `simplifyCurve` | `scv` | Spline IK: the created curve is a cubic of -numSpans spans (on); off, it passes through every joint. |
+| `rootTwistMode` | `rtm` | Spline IK: twist turns the start joint a little too (off). |
+| `twistType` | `tws` | Spline IK: linear (the default), easeIn, easeOut or easeInOut. |
 | `startJoint` | `sj` | First joint of the chain. |
 | `endEffector` | `ee` | Last joint of the chain. Queried, the effector. |
 | `solver` | `sol` | ikRPsolver (default), ikSCsolver or a solver node's name. |
@@ -10772,10 +12033,8 @@ Arguments: start and end joints (the selection when -sj/-ee are not given), or t
 | `roll` | `rl` | Turn of the chain's start, degrees. |
 | `offset` | `ofs` | Slide along the curve (spline IK). |
 | `autoPriority` | `ap` | Set the priority from the chain's depth in the hierarchy. |
-| `createCurve` | `ccv` | Spline IK: create a curve. Accepted for the solver to come. |
-| `parentCurve` | `pcv` | Spline IK: parent the curve. Accepted for the solver to come. |
-| `snapCurve` | `snc` | Spline IK: snap the curve. Accepted for the solver to come. |
-| `numSpans` | `ns` | Spline IK: spans of the curve. |
+| `snapCurve` | `snc` | Spline IK with -c: the curve moves to start at the start joint (off). |
+| `numSpans` | `ns` | Spline IK: spans of the created curve (1). |
 | `disableHandles` | `dh` | Set the handles to full FK: ikBlend 0. |
 | `enableHandles` | `eh` | Set the handles to full IK: ikBlend 1. |
 | `jointList` | `jl` | Query: the joints the handle drives. |
@@ -12294,6 +13553,43 @@ Arguments: name
 | `query` | `q` |  |
 | `edit` | `e` |  |
 
+## keyframeTangentControl
+
+Script UI: keyframeTangentControl, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `precision` | `pre` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## keyingGroup
 
 A keying group: objects (and groups inside it) keyed as one. Keying an activator (-act) keys the group when the global filter (-fil) lets its category (-cat) through. The set flags work as the sets command's. Returns its name; -q lists it.
@@ -12568,6 +13864,19 @@ Arguments: name
 | `width` | `w` |  |
 | `query` | `q` |  |
 | `edit` | `e` |  |
+
+## layoutDialog
+
+A modal dialog whose inside -uiScript builds, under a formLayout it is given as the parent. layoutDialog -dismiss ends it with a string, which the call gives back; closed any other way it gives "dismiss", as it does with no interface to show it in.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `title` | `t` | The window's title. |
+| `uiScript` | `ui` | What builds the dialog's inside: MEL, or a Python callable. |
+| `dismiss` | `dis` | Ends the dialog that is open, which gives this string back. |
+| `parent` | `p` | The window the dialog belongs to. |
+| `backgroundColor` | `bgc` | The dialog's background, red green blue 0 to 1. |
+| `resizable` | `res` | Whether it can be resized. |
 
 ## license
 
@@ -13414,6 +14723,12 @@ The character driving a character, or nothing.
 
 Arguments: character
 
+## mayaHIKsetCharacterInput
+
+Drive a character from another: character, source; an empty source stops it.
+
+Arguments: character, source
+
 ## mayaUSDExport
 
 Write the scene to a USD file: usda, usdc, usdz or usd by the file's extension. Flags as the reference's USD plug-in's. Returns the file.
@@ -13809,6 +15124,32 @@ Arguments: name
 | `query` | `q` |  |
 | `edit` | `e` |  |
 
+## menuSet
+
+The main window's menu sets: the reference's five (modelingMenuSet, riggingMenuSet, animationMenuSet, fxMenuSet, renderingMenuSet) and any made with a new name and -label. -currentMenuSet makes one current, which switches the main window's menus for the five; -addMenu, -insertMenu, -moveMenu, -removeMenu and -menuArray hold the menus scripts put in a set (the five's own menus are the window's and aren't listed).
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | Read. |
+| `edit` | `e` | Change. |
+| `addMenu` | `am` | A menu to put at the end of the set. |
+| `allMenuSets` | `ams` | With -q: every menu set's name. |
+| `currentMenuSet` | `cms` | Makes a set current; with -q, the current one. |
+| `exists` | `ex` | Whether a menu set of the name is there. |
+| `hotBoxVisible` | `hbv` | Whether the set shows in the hotbox. |
+| `insertMenu` | `im` | A menu and the place to put it in the set. |
+| `label` | `l` | The set's label. |
+| `menuArray` | `ma` | The set's menus: given, they replace them; with -q, the list. |
+| `moveMenu` | `mm` | A menu of the set and the place to move it to. |
+| `moveMenuSet` | `mms` | A set and the place to move it to among the sets. |
+| `numberOfMenuSets` | `nms` | With -q: how many sets there are. |
+| `numberOfMenus` | `nm` | With -q: how many menus the set has. |
+| `permanent` | `p` | A set that can't be removed. |
+| `removeMenu` | `rm` | Takes a menu out of the set. |
+| `removeMenuSet` | `rms` | Removes a set made by a script. |
+
 ## mergeAnimLayers
 
 Merge layers into one, keeping the result: -mt top or bottom selected layer, -ic children too, -rlm automatic, additive or override, -db delete the merged layers, -sb sample by, -sm keys only where needed, -fd its tolerance. With none named, the selected layers. Returns the layer merged into.
@@ -13935,7 +15276,11 @@ Arguments: panel
 | `activeOnly` | `ao` |  |
 | `activeView` | `av` |  |
 | `allObjects` | `alo` |  |
+| `ambientOcclusion` | `aoc` |  |
 | `backfaceCulling` | `bfc` |  |
+| `bounceLight` | `bl` |  |
+| `reflections` | `rfl` |  |
+| `depthOfField` | `dof` |  |
 | `camera` | `cam` |  |
 | `cameras` | `ca` |  |
 | `clipGhosts` | `cg` |  |
@@ -14393,6 +15738,47 @@ Arguments: name
 | `data2` | `da2` | A second one. |
 | `data3` | `da3` | A third one. |
 | `default` | `d` | A default name command: not saved with the hotkey set. |
+
+## nameField
+
+Script UI: nameField, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `object` | `o` |  |
+| `nameChangeCommand` | `ncc` |  |
+| `changeCommand` | `cc` |  |
+| `receiveFocusCommand` | `rfc` |  |
+| `drawInactiveFrame` | `dif` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
 
 ## namespace
 
@@ -22819,6 +24205,12 @@ Arguments: name
 | `addKeyword` | `ak` | One more search keyword. |
 | `addTag` | `at` | One more search tag. |
 
+## saveAllShelves
+
+Writes every shelf of a shelf tab layout to the prefs shelves folder as shelf_Name.mel. The main window's shelves are kept written as they change; this writes them now.
+
+Arguments: shelfTabLayout
+
 ## savePrefObjects
 
 Save the preference nodes to userPrefObjects.ma in the preferences folder. Returns true when it is written.
@@ -22836,6 +24228,12 @@ Save preferences to the preferences folder. With no flags, all of them: optionVa
 | `menuSets` | `ms` | Save the menu set preferences. |
 | `plugins` | `pl` | Save the plug-in preferences. |
 | `uiLayout` | `ui` | Save each window's size and place. |
+
+## saveShelf
+
+Writes a shelf as the reference's shelf file: the shelf's name, then the file (.mel added). A shelf a script made is written from its buttons; one of the main window's by the window. Gives true once written.
+
+Arguments: file
 
 ## saveToolSettings
 
@@ -23663,6 +25061,25 @@ Select the faces enclosed by the selected edges: a flood fill that stops at sele
 | Flag | Short | Description |
 | --- | --- | --- |
 | `larger` |  | Keep the largest region instead of the smaller ones. |
+
+## selectContext
+
+A selectContext tool context: create by name, -e and -q its settings. setToolTo makes it current.
+
+Arguments: [name]
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `image1` | `i1` |  |
+| `image2` | `i2` |  |
+| `image3` | `i3` |  |
+| `title` | `t` |  |
+| `exists` | `ex` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+| `name` | `n` |  |
+| `history` | `ch` |  |
+| `dragSlider` | `ds` |  |
 
 ## selectDisplayLayerMembers
 
@@ -24574,6 +25991,7 @@ Arguments: type
 
 | Flag | Short | Description |
 | --- | --- | --- |
+| `parent` | `p` | The transform the new node goes under, for a DAG node such as a light or a place3dTexture. |
 | `isColorManaged` | `icm` | The node's colours are colour managed. Accepted: textures read their colour space here. |
 | `asRendering` | `ar` | A rendering node. |
 | `asUtility` | `au` | A utility. |
@@ -25050,6 +26468,76 @@ Arguments: joints, then the mesh (the selection when none); a skinCluster or ski
 | `deformerTools` | `dt` | Query: the skin's tool objects (it has none). |
 | `dumpInfo` | `dui` | Query: per geometry, its index, how many points it acts on and how many there are. |
 | `geometryIndices` | `gi` | Query: the index of each geometry. |
+
+## skinLayers
+
+Skin Tools' layers on a skinned mesh or skinCluster. -init starts them (a base layer with the weights the skin has), -delete takes them away leaving the weights as they blend; -add name a layer (-parent, -index), -remove, -duplicate, -mergeDown id; -e -layer id with -name, -enabled, -opacity, -parent (-1 the top), -index, -paintTarget, -lockInfluences, -mirrorEffects, or -weights with -target (an influence, mask or dq). -q with -layers, -current, -influences, -exists, -dataNode, -weights -target, or -layer id for one layer. -mirrorAxis, -mirrorDirection, -seamWidth and -influencePairs set how Mirror works on this skin.
+
+Arguments: a skinned mesh or a skinCluster
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `initialize` | `init` | Start layers on the skin. |
+| `delete` | `d` | Take the layers away; the weights stay. |
+| `exists` | `ex` | With -q: whether the skin has layers. |
+| `layers` | `ls` | With -q: every layer, bottom first among siblings. |
+| `influences` | `inf` | With -q: the skin's influences, by matrix element. |
+| `dataNode` | `dn` | With -q: the node holding the layers. |
+| `add` | `a` | Add a layer of this name, empty, and make it current. |
+| `remove` | `rm` | Remove a layer and its children. |
+| `duplicate` | `dup` | Copy a layer, above it. |
+| `mergeDown` | `md` | Merge a layer into the one under it. |
+| `layer` | `l` | The layer edited or queried; the current one if not given. |
+| `current` | `cur` | The current layer, the one tools and the brush work on. |
+| `name` | `n` | A layer's name. |
+| `enabled` | `en` | Whether a layer takes part. |
+| `opacity` | `op` | How much a layer covers what is below, 0 to 1. |
+| `parent` | `p` | The layer group a layer is in, -1 none. |
+| `index` | `i` | A layer's place among its siblings, 0 the bottom. |
+| `paintTarget` | `pt` | What the brush paints on the layer: an influence, mask or dq. |
+| `lockInfluences` | `li` | The influences whose weights on the layer no tool changes. |
+| `mirrorEffects` | `me` | What Mirror mirrors on the layer: three booleans, weights, mask, dq. |
+| `target` | `t` | With -weights: an influence, mask or dq. |
+| `weights` | `w` | A value per point for -target; with -q, gives them. An empty list removes a mask or dq. |
+| `mirrorAxis` | `ma` | x, y or z. |
+| `mirrorDirection` | `mdi` | positiveToNegative, negativeToPositive or flip. |
+| `seamWidth` | `sw` | Around the axis, how wide a band blends the two sides. |
+| `influencePairs` | `ip` | Influence pairs across the axis, by matrix element; with -q, every influence's pair. |
+| `query` | `q` | Query. |
+| `edit` | `e` | Edit. |
+
+## skinLayersTool
+
+Skin Tools' tools on a layer (-layer, else the current one): -flood with -target, -mode replace, add, scale, smooth or sharpen, -intensity, -iterations; -assignFromClosestJoint (-influences); -unify; -mirror (-mirrorWeights, -mirrorMask, -mirrorDq); -stamp x y z, one dab of the brush. -sc limits a tool to the selected points. -exportFile and -importFile write and read the layers (-vertexTransferMode closestPoint or vertexId); -transferFrom another skinned mesh copies its layers. -mode, -intensity, -iterations, -distribute and -brushMirror with no mesh set the brush; -q gives them.
+
+Arguments: a skinned mesh or a skinCluster
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `layer` | `l` | The layer; the current one if not given. |
+| `target` | `t` | An influence, mask or dq; the layer's paint target if not given. |
+| `flood` | `fl` | Apply the mode to every point (or the selected ones). |
+| `mode` | `m` | replace, add, scale, smooth or sharpen. |
+| `intensity` | `int` | The value set, added or scaled by, or how strongly smooth and sharpen work. |
+| `iterations` | `it` | How many times smooth and sharpen run. |
+| `distribute` | `dis` | Weight taken from an influence goes to the layer's others. |
+| `brushMirror` | `bm` | Mirror what a flood or a stroke changed. |
+| `selectedComponents` | `sc` | Only the selected points. |
+| `assignFromClosestJoint` | `acj` | Each point fully to the influence bound nearest it. |
+| `influences` | `inf` | The influences -assignFromClosestJoint picks from. |
+| `unify` | `u` | The points take the average of their weights. |
+| `mirror` | `mi` | Mirror the layer across the skin's mirror axis. |
+| `mirrorWeights` | `mw` | With -mirror: the weights. |
+| `mirrorMask` | `mm` | With -mirror: the mask. |
+| `mirrorDq` | `mdq` | With -mirror: the dual quaternion weights. |
+| `stamp` | `st` | One dab of the brush at this world point. |
+| `invert` | `inv` | With -stamp: the inverse, as Ctrl does. |
+| `smooth` | `sm` | With -stamp: smooth, as Shift does. |
+| `exportFile` | `ef` | Write the layers to a file. |
+| `importFile` | `if` | Read layers from a file onto the skin, replacing its own. |
+| `transferFrom` | `tf` | Copy another skinned mesh's layers onto this one. |
+| `vertexTransferMode` | `vtm` | How points match: closestPoint (by bind place) or vertexId. |
+| `query` | `q` | Query the brush. |
 
 ## skinPaintStamp
 
@@ -27548,6 +29036,147 @@ Arguments: the slider's name ($gPlayBackSlider)
 | `visibleChangeCommand` | `vcc` |  |
 | `width` | `w` |  |
 
+## timeField
+
+Script UI: timeField, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `precision` | `pre` |  |
+| `autoUnitWidth` | `auw` |  |
+| `value` | `v` |  |
+| `minValue` | `min` |  |
+| `maxValue` | `max` |  |
+| `step` | `s` |  |
+| `changeCommand` | `cc` |  |
+| `dragCommand` | `dc` |  |
+| `enterCommand` | `ec` |  |
+| `receiveFocusCommand` | `rfc` |  |
+| `editable` | `ed` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
+## timeFieldGrp
+
+Script UI: timeFieldGrp, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `precision` | `pre` |  |
+| `step` | `s` |  |
+| `enable1` | `en1` |  |
+| `enable2` | `en2` |  |
+| `enable3` | `en3` |  |
+| `enable4` | `en4` |  |
+| `label` | `l` |  |
+| `numberOfFields` | `nf` |  |
+| `value` | `v` |  |
+| `value1` | `v1` |  |
+| `value2` | `v2` |  |
+| `value3` | `v3` |  |
+| `value4` | `v4` |  |
+| `extraLabel` | `el` |  |
+| `changeCommand` | `cc` |  |
+| `changeCommand1` | `cc1` |  |
+| `changeCommand2` | `cc2` |  |
+| `changeCommand3` | `cc3` |  |
+| `changeCommand4` | `cc4` |  |
+| `dragCommand` | `dc` |  |
+| `dragCommand1` | `dc1` |  |
+| `dragCommand2` | `dc2` |  |
+| `dragCommand3` | `dc3` |  |
+| `dragCommand4` | `dc4` |  |
+| `columnWidth1` | `cw1` |  |
+| `columnAlign1` | `cl1` |  |
+| `columnAttach1` | `ct1` |  |
+| `columnOffset1` | `co1` |  |
+| `columnWidth2` | `cw2` |  |
+| `columnAlign2` | `cl2` |  |
+| `columnAttach2` | `ct2` |  |
+| `columnOffset2` | `co2` |  |
+| `adjustableColumn2` | `ad2` |  |
+| `columnWidth3` | `cw3` |  |
+| `columnAlign3` | `cl3` |  |
+| `columnAttach3` | `ct3` |  |
+| `columnOffset3` | `co3` |  |
+| `adjustableColumn3` | `ad3` |  |
+| `columnWidth4` | `cw4` |  |
+| `columnAlign4` | `cl4` |  |
+| `columnAttach4` | `ct4` |  |
+| `columnOffset4` | `co4` |  |
+| `adjustableColumn4` | `ad4` |  |
+| `columnWidth5` | `cw5` |  |
+| `columnAlign5` | `cl5` |  |
+| `columnAttach5` | `ct5` |  |
+| `columnOffset5` | `co5` |  |
+| `adjustableColumn5` | `ad5` |  |
+| `columnWidth6` | `cw6` |  |
+| `columnAlign6` | `cl6` |  |
+| `columnAttach6` | `ct6` |  |
+| `columnOffset6` | `co6` |  |
+| `adjustableColumn6` | `ad6` |  |
+| `adjustableColumn` | `adj` |  |
+| `columnWidth` | `cw` |  |
+| `columnAlign` | `cal` |  |
+| `columnAttach` | `cat` |  |
+| `rowAttach` | `rat` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
+
 ## timePort
 
 Script UI: timePort, with create, edit and query as in the reference's command.
@@ -27705,6 +29334,46 @@ The tolerances modelling operations use when not given their own: -linear (posit
 | `query` | `q` | Query mode. |
 | `linear` | `l` | The positional tolerance, in the current linear unit (0.01 cm). |
 | `angular` | `a` | The tangential tolerance, in the current angular unit (0.1 degrees). |
+
+## toolBar
+
+Script UI: toolBar, with create, edit and query as in the reference's command.
+
+Arguments: name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `area` | `a` |  |
+| `allowedArea` | `aa` |  |
+| `content` | `con` |  |
+| `label` | `l` |  |
+| `annotation` | `ann` |  |
+| `backgroundColor` | `bgc` |  |
+| `defineTemplate` | `dt` |  |
+| `docTag` | `dtg` |  |
+| `dragCallback` | `dgc` |  |
+| `dropCallback` | `dpc` |  |
+| `enable` | `en` |  |
+| `enableBackground` | `ebg` |  |
+| `enableKeyboardFocus` | `ekf` |  |
+| `exists` | `ex` |  |
+| `fullPathName` | `fpn` |  |
+| `height` | `h` |  |
+| `highlightColor` | `hlc` |  |
+| `isObscured` | `io` |  |
+| `manage` | `m` |  |
+| `noBackground` | `nbg` |  |
+| `numberOfPopupMenus` | `npm` |  |
+| `parent` | `p` |  |
+| `popupMenuArray` | `pma` |  |
+| `preventOverride` | `po` |  |
+| `statusBarMessage` | `sbm` |  |
+| `useTemplate` | `ut` |  |
+| `visible` | `vis` |  |
+| `visibleChangeCommand` | `vcc` |  |
+| `width` | `w` |  |
+| `query` | `q` |  |
+| `edit` | `e` |  |
 
 ## toolButton
 
@@ -28878,6 +30547,9 @@ Arguments: bodies to act on
 | `query` | `q` | Query a value. |
 | `edit` | `e` | Edit an existing node. |
 | `name` | `n` | Name of the new node. |
+| `axisX` | `ax` | The axis it turns about, X (0 by default). |
+| `axisY` | `ay` | The axis it turns about, Y (1 by default). |
+| `axisZ` | `az` | The axis it turns about, Z (0 by default). |
 | `magnitude` | `m` | Strength. |
 | `attenuation` | `att` | How fast it weakens with distance. |
 | `maxDistance` | `mxd` | How far it reaches (turns the limit on). |

@@ -32,6 +32,20 @@ sys.stdout = _Out(3)
 sys.stderr = _Out(2)
 
 
+def _show_warning(message, category, filename, lineno, file=None, line=None):
+    """Python's warnings (SyntaxWarning, DeprecationWarning...) go to the history as warnings, not as errors."""
+    if file is not None and file is not sys.stderr:
+        _plain_show_warning(message, category, filename, lineno, file, line)
+        return
+    _aztek.write("# Warning: %s:%s: %s: %s #" % (filename, lineno, category.__name__, message), 4)
+
+
+import warnings as _warnings
+
+_plain_show_warning = _warnings.showwarning
+_warnings.showwarning = _show_warning
+
+
 # Run before each command: lets aztek.api write out point edits it holds back.
 _before_call = []
 _plain_arg_commands = set()
@@ -311,6 +325,9 @@ class _ApiImporter:
         "maya.internal.nodes": None,
         "maya.internal.nodes.proximitywrap": None,
         "maya.internal.nodes.proximitywrap.node_interface": "maya_misc",
+        # Skin Tools, built in: the reference's ngSkinTools2 package and its API.
+        "ngSkinTools2": "skin_tools_pkg",
+        "ngSkinTools2.api": "skin_tools_api",
     }
 
     @classmethod
@@ -320,7 +337,7 @@ class _ApiImporter:
     def find_spec(self, name, path=None, target=None):
         # Only names of ours: importing machinery for any other name would come back here.
         if name in self.EXTRA:
-            package = self.EXTRA[name] is None
+            package = self.EXTRA[name] is None or name == "ngSkinTools2"
         elif name in self.PACKAGES:
             package = True
         elif self.canonical(name) in self.SOURCES:

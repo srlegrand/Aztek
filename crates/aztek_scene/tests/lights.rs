@@ -264,7 +264,7 @@ fn harold_lights_read_for_the_realtime_renderer() {
     assert!((env.color[0] - 0.5).abs() < 1e-6 && (env.color[1] - 1.0).abs() < 1e-6 && (env.color[2] - 2.0).abs() < 1e-6);
     assert!(aztek_scene::lights::scene_light(&mut s.graph, id).is_none());
 
-    // The other Arnold lights are the legacy kinds the realtime shader already reads.
+    // The other ai lights are the legacy kinds the realtime shader already reads.
     for (ty, kind) in [("aiAreaLight", aztek_scene::lights::Kind::Area), ("aiMeshLight", aztek_scene::lights::Kind::Area), ("aiPhotometricLight", aztek_scene::lights::Kind::Spot)] {
         let tr = run(&mut s, "shadingNode", json!({"args": [ty], "asLight": true}));
         let sh = run(&mut s, "listRelatives", json!({"args": [tr], "shapes": true}))[0].as_str().unwrap().to_string();
@@ -289,5 +289,56 @@ fn a_photometric_light_reads_its_ies_profile() {
     let ies = l.ies.expect("the profile parsed");
     assert!((ies.at(glam::Vec3::new(0.0, 0.0, -1.0)) - 1.0).abs() < 1e-4);
     assert!((ies.at(glam::Vec3::new(1.0, 0.0, 0.0)) - 0.0).abs() < 1e-4);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn shading_node_parent_puts_a_light_or_place3d_texture_under_a_transform() {
+    // The reference's documentation of shadingNode -parent: "Specify the parent in the DAG under which the new node belongs."
+    let mut s = session();
+    run(&mut s, "createNode", json!({"args": ["transform"], "name": "rig"}));
+    let tr = run(&mut s, "shadingNode", json!({"args": ["pointLight"], "asLight": true, "parent": "rig"}));
+    assert_eq!(tr, "pointLight1");
+    assert_eq!(run(&mut s, "listRelatives", json!({"args": ["pointLight1"], "parent": true})), json!(["rig"]));
+    assert_eq!(run(&mut s, "listRelatives", json!({"args": ["pointLight1"], "shapes": true})), json!(["pointLightShape1"]));
+    run(&mut s, "shadingNode", json!({"args": ["place3dTexture"], "asUtility": true, "parent": "rig"}));
+    assert_eq!(run(&mut s, "listRelatives", json!({"args": ["place3dTexture1"], "parent": true})), json!(["rig"]));
+    // Without the flag, a light goes at the world's top.
+    run(&mut s, "shadingNode", json!({"args": ["spotLight"], "asLight": true}));
+    assert_eq!(run(&mut s, "listRelatives", json!({"args": ["spotLight1"], "parent": true})), json!([]));
+    // A parent that isn't there is an error, and makes nothing.
+    assert!(s.run("shadingNode", json!({"args": ["pointLight"], "asLight": true, "parent": "nothing"})).is_err());
+    assert_eq!(run(&mut s, "objExists", json!({"args": ["pointLight2"]})), false);
+}
+
+#[test]
+fn a_sky_dome_fed_by_an_ai_image_draws_its_image_in_the_view() {
+    // #345: an aiImage on a sky dome's colour is the view's environment image, read whole from its filename as Harold
+    // reads it, with the dome's diffuse, specular and camera weights.
+    let mut s = session();
+    let d = run(&mut s, "shadingNode", json!({"args": ["aiSkyDomeLight"], "asLight": true}));
+    let shape = run(&mut s, "listRelatives", json!({"args": [d], "shapes": true}))[0].as_str().unwrap().to_string();
+    let img = run(&mut s, "shadingNode", json!({"args": ["aiImage"], "asTexture": true})).as_str().unwrap().to_string();
+    let path = std::env::temp_dir().join(format!("aztek_dome_{}.png", std::process::id()));
+    std::fs::write(&path, b"not read here").unwrap();
+    run(&mut s, "setAttr", json!({"args": [format!("{img}.filename"), path.to_string_lossy()], "type": "string"}));
+    run(&mut s, "setAttr", json!({"args": [format!("{img}.multiply"), 0.5, 0.5, 0.5], "type": "double3"}));
+    run(&mut s, "connectAttr", json!({"args": [format!("{img}.outColor"), format!("{shape}.color")], "force": true}));
+    run(&mut s, "setAttr", json!({"args": [format!("{shape}.intensity"), 2.0]}));
+    run(&mut s, "setAttr", json!({"args": [format!("{shape}.camera"), 0.0]}));
+    run(&mut s, "setAttr", json!({"args": [format!("{shape}.aiSpecular"), 0.25]}));
+    run(&mut s, "setAttr", json!({"args": [format!("{shape}.aiDiffuse"), 0.0]}));
+    let id = s.graph.find(&shape).unwrap().unwrap();
+    let env = aztek_scene::lights::environment_of(&mut s.graph, id, None, None).unwrap();
+    let image = env.image.expect("the aiImage is the dome's image");
+    assert!(image.baked.is_none(), "the file itself, not a small picture of it");
+    // File paths resolve with forward slashes on every platform, as the reference writes them.
+    assert_eq!(image.resolved.as_deref(), Some(path.to_string_lossy().replace('\\', "/").as_str()));
+    assert_eq!(image.gain, [0.5; 3]);
+    // An image is its own radiance: the dome's colour is its intensity.
+    assert_eq!(env.color, [2.0; 3]);
+    assert_eq!(env.camera, 0.0);
+    assert_eq!(env.specular, 0.25);
+    assert_eq!(env.diffuse, 0.0);
     let _ = std::fs::remove_file(path);
 }

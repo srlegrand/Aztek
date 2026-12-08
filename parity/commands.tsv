@@ -24,9 +24,9 @@ animLayer	done	auto
 animView	missing	
 annotate	done	auto
 appHome	done	auto
-applyAttrPattern	missing	
+applyAttrPattern	done	auto
 applyMetadata	missing	
-applyTake	missing	
+applyTake	n/a	out of scope (decided 02/12/2026): input devices
 arcLenDimContext	missing	
 arcLengthDimension	done	auto
 arclen	done	auto
@@ -37,18 +37,18 @@ artAttrPaintVertexCtx	done	auto
 artAttrSkinPaintCtx	done	auto
 artAttrTool	missing	
 artBuildPaintMenu	missing	
-artFluidAttrCtx	missing	
+artFluidAttrCtx	n/a	out of scope (CLAUDE.md): fluids and oceans
 artPuttyCtx	done	auto
 artSelectCtx	done	auto
 artSetPaintCtx	done	auto
 artUserPaintCtx	done	auto
 arubaNurbsToPoly	done	auto
-assembly	missing	
+assembly	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 assignCommand	partial	ui_cmds.rs: name commands numbered in name order, not creation order; dividers accepted but not kept
-assignInputDevice	missing	
+assignInputDevice	n/a	out of scope (decided 02/12/2026): input devices
 assignViewportFactories	missing	
 attachCurve	done	auto
-attachDeviceAttr	missing	
+attachDeviceAttr	n/a	out of scope (decided 02/12/2026): input devices
 attachSurface	done	auto
 attrColorSliderGrp	done	auto
 attrControlGrp	done	auto
@@ -61,7 +61,7 @@ attributeInfo	done	auto
 attributeMenu	done	auto
 attributeName	done	auto
 attributeQuery	done	auto
-audioTrack	missing	
+audioTrack	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 autoKeyframe	done	auto
 autoPlace	done	auto
 autoSave	done	auto
@@ -80,7 +80,7 @@ bezierAnchorPreset	done	auto
 bezierAnchorState	done	auto
 bezierCurveToNurbs	done	auto
 bezierInfo	done	auto
-binMembership	missing	
+binMembership	done	auto
 bindSkin	done	auto
 blend2	done	auto
 blendShape	done	auto
@@ -88,12 +88,12 @@ blendShapeEditor	done	auto
 blendShapePanel	done	auto
 blendTwoAttr	done	auto
 blindDataType	done	auto
-bluePencilDrawCtx	missing	
-bluePencilFrame	missing	
-bluePencilLayer	missing	
-bluePencilNode	missing	
-bluePencilStroke	missing	
-bluePencilUtil	missing	
+bluePencilDrawCtx	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+bluePencilFrame	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+bluePencilLayer	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+bluePencilNode	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+bluePencilStroke	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+bluePencilUtil	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 boneLattice	done	auto
 boundary	done	auto
 boxDollyCtx	done	auto
@@ -111,12 +111,12 @@ cacheFileTrack	missing
 callbacks	done	auto
 camera	done	auto
 cameraSet	missing	
-cameraView	missing	
+cameraView	done	auto
 canCreateCaddyManip	missing	
 canCreateManip	missing	
 canvas	done	auto
-changeSubdivComponentDisplayLevel	missing	
-changeSubdivRegion	missing	
+changeSubdivComponentDisplayLevel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+changeSubdivRegion	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 channelBox	done	auto
 character	done	auto
 characterMap	done	auto
@@ -130,7 +130,7 @@ circularFillet	done	auto
 clearCache	missing	
 clip	done	auto
 clipEditor	done	auto
-clipEditorCurrentTimeCtx	missing	
+clipEditorCurrentTimeCtx	done	auto
 clipMatching	done	auto
 clipSchedule	done	auto
 clipSchedulerOutliner	missing	
@@ -141,18 +141,18 @@ cmdFileOutput	done	auto
 cmdScrollFieldExecuter	done	auto
 cmdScrollFieldReporter	done	auto
 cmdShell	done	auto
-coarsenSubdivSelectionList	missing	
+coarsenSubdivSelectionList	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 collision	missing	
 color	done	auto
-colorAtPoint	missing	
+colorAtPoint	done	auto
 colorEditor	done	auto
 colorIndex	done	auto
 colorIndexSliderGrp	done	auto
 colorInputWidgetGrp	done	auto
 colorManagementCatalog	missing	
-colorManagementConvert	missing	
-colorManagementFileRules	missing	
-colorManagementPrefs	missing	
+colorManagementConvert	done	auto
+colorManagementFileRules	done	auto
+colorManagementPrefs	done	auto
 colorSliderButtonGrp	done	auto
 colorSliderGrp	done	auto
 columnLayout	done	auto
@@ -175,11 +175,11 @@ connectionInfo	done	auto
 constrain	missing	
 constructionHistory	done	auto
 container	done	auto
-containerBind	missing	
-containerProxy	missing	
-containerPublish	missing	
-containerTemplate	missing	
-containerView	missing	
+containerBind	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+containerProxy	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+containerPublish	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+containerTemplate	n/a	out of scope (decided 02/12/2026): blue pencil and containers
+containerView	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 contentBrowser	missing	
 contextInfo	done	auto
 control	done	auto
@@ -194,17 +194,17 @@ copyFlexor	done	auto
 copyKey	done	auto
 copySkinWeights	done	auto
 crashInfo	done	auto
-createAttrPatterns	missing	
+createAttrPatterns	done	auto
 createDisplayLayer	done	auto
 createEditor	missing	
 createLayeredPsdFile	missing	
 createNode	done	auto
 createRenderLayer	missing	
-createSubdivRegion	missing	
+createSubdivRegion	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 ctxAbort	done	auto
 ctxCompletion	done	auto
 ctxEditMode	done	auto
-ctxTraverse	missing	
+ctxTraverse	done	auto
 currentCtx	done	auto
 currentTime	done	auto
 currentTimeCtx	done	auto
@@ -234,23 +234,23 @@ dbtrace	done	auto
 defaultLightListCheckBox	missing	
 defaultNavigation	done	auto
 defineDataServer	done	auto
-defineVirtualDevice	missing	
+defineVirtualDevice	n/a	out of scope (decided 02/12/2026): input devices
 deformableShape	done	auto
 deformer	done	auto
 deformerEvaluator	done	auto
 deformerWeights	done	auto
 delete	done	auto
 deleteAttr	done	auto
-deleteAttrPattern	missing	
+deleteAttrPattern	done	auto
 deleteExtension	done	auto
 deleteUI	done	auto
 deltaMush	done	auto
 detachCurve	done	auto
-detachDeviceAttr	missing	
+detachDeviceAttr	n/a	out of scope (decided 02/12/2026): input devices
 detachSurface	done	auto
-deviceEditor	missing	
-deviceManager	missing	
-devicePanel	missing	
+deviceEditor	n/a	out of scope (decided 02/12/2026): input devices
+deviceManager	n/a	out of scope (decided 02/12/2026): input devices
+devicePanel	n/a	out of scope (decided 02/12/2026): input devices
 dgInfo	done	auto
 dgValidateCurve	done	auto
 dgdirty	done	auto
@@ -287,7 +287,7 @@ dopeSheetEditor	done	auto
 doubleProfileBirailSurface	done	auto
 drag	done	auto
 dragAttrContext	missing	
-draggerContext	missing	
+draggerContext	done	auto
 dropoffLocator	done	auto
 duplicate	done	auto
 duplicateCurve	done	auto
@@ -296,22 +296,22 @@ dynCache	done	auto
 dynExport	missing	
 dynExpression	done	auto
 dynGlobals	missing	
-dynPaintEditor	missing	
+dynPaintEditor	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 dynParticleCtx	missing	
-dynPref	missing	
-dynamicLoad	missing	
+dynPref	done	auto
+dynamicLoad	done	auto
 editDisplayLayerGlobals	done	auto
 editDisplayLayerMembers	done	auto
 editMetadata	done	auto
 editRenderLayerAdjustment	missing	
 editRenderLayerGlobals	missing	
 editRenderLayerMembers	missing	
-editor	missing	
+editor	done	auto
 editorTemplate	done	auto
 effector	done	auto
-emit	missing	
+emit	done	auto
 emitter	done	auto
-enableDevice	missing	
+enableDevice	n/a	out of scope (decided 02/12/2026): input devices
 encodeString	done	auto
 error	done	auto
 evalDeferred	done	auto
@@ -339,12 +339,12 @@ fileInfo	done	auto
 filePathEditor	missing	
 filletCurve	done	auto
 filter	done	auto
-filterButterworthCtx	missing	
+filterButterworthCtx	done	auto
 filterCurve	done	auto
 filterExpand	done	auto
-filterGaussianCtx	missing	
+filterGaussianCtx	done	auto
 filterInstances	done	auto
-filterKeyReducerCtx	missing	
+filterKeyReducerCtx	done	auto
 filterStudioImport	done	auto
 findDeformers	done	auto
 findKeyframe	done	auto
@@ -360,9 +360,9 @@ floatSliderButtonGrp	done	auto
 floatSliderGrp	done	auto
 flow	done	auto
 flowLayout	done	auto
-fluidCacheInfo	missing	
-fluidEmitter	missing	
-fluidVoxelInfo	missing	
+fluidCacheInfo	n/a	out of scope (CLAUDE.md): fluids and oceans
+fluidEmitter	n/a	out of scope (CLAUDE.md): fluids and oceans
+fluidVoxelInfo	n/a	out of scope (CLAUDE.md): fluids and oceans
 flushUndo	done	auto
 fontDialog	done	auto
 formLayout	done	auto
@@ -379,10 +379,10 @@ geometryAttrInfo	done	auto
 geometryConstraint	done	auto
 getAttr	done	auto
 getClassification	done	auto
-getDefaultBrush	missing	
+getDefaultBrush	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 getFileList	done	auto
-getFluidAttr	missing	
-getInputDeviceRange	missing	
+getFluidAttr	n/a	out of scope (CLAUDE.md): fluids and oceans
+getInputDeviceRange	n/a	out of scope (decided 02/12/2026): input devices
 getMetadata	done	auto
 getModifiers	done	auto
 getModulePath	done	auto
@@ -391,8 +391,8 @@ getParticleAttr	done	auto
 getRenderDependencies	missing	
 getRenderTasks	missing	
 ghosting	done	auto
-glRender	missing	
-glRenderEditor	missing	
+glRender	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
+glRenderEditor	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 globalStitch	done	auto
 goal	missing	
 grabColor	done	auto
@@ -406,9 +406,9 @@ grid	done	auto
 gridLayout	done	auto
 group	done	auto
 hardenPointCurve	done	auto
-hardware	missing	
-hardwareRenderPanel	missing	
-hasMetadata	missing	
+hardware	done	auto
+hardwareRenderPanel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
+hasMetadata	done	auto
 headsUpDisplay	done	auto
 headsUpMessage	done	auto
 help	done	auto
@@ -426,9 +426,9 @@ hotkeySet	done	auto
 hudButton	done	auto
 hudSlider	done	auto
 hudSliderButton	done	auto
-hwReflectionMap	missing	
-hwRender	missing	
-hwRenderLoad	missing	
+hwReflectionMap	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
+hwRender	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
+hwRenderLoad	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 hyperGraph	missing	
 hyperPanel	missing	
 hyperShade	done	auto
@@ -449,7 +449,7 @@ ikfkDisplayMethod	done	auto
 illustratorCurves	done	auto
 image	done	auto
 imagePlane	done	auto
-imfPlugins	missing	
+imfPlugins	done	auto
 inViewEditor	missing	
 inViewMessage	done	auto
 inheritTransform	done	auto
@@ -500,7 +500,7 @@ lassoContext	done	auto
 lattice	done	auto
 latticeDeformKeyCtx	missing	
 launch	done	auto
-launchImageEditor	missing	
+launchImageEditor	done	auto
 layerButton	done	auto
 layeredShaderPort	missing	
 layeredTexturePort	missing	
@@ -512,19 +512,19 @@ lightlink	done	auto
 linearPrecision	done	auto
 listAnimatable	done	auto
 listAttr	done	auto
-listAttrPatterns	missing	
+listAttrPatterns	done	auto
 listCameras	done	auto
 listConnections	done	auto
-listDeviceAttachments	missing	
+listDeviceAttachments	n/a	out of scope (decided 02/12/2026): input devices
 listHistory	done	auto
-listInputDeviceAxes	missing	
-listInputDeviceButtons	missing	
-listInputDevices	missing	
+listInputDeviceAxes	n/a	out of scope (decided 02/12/2026): input devices
+listInputDeviceButtons	n/a	out of scope (decided 02/12/2026): input devices
+listInputDevices	n/a	out of scope (decided 02/12/2026): input devices
 listNodeTypes	done	auto
 listNodesWithIncorrectNames	done	auto
 listRelatives	done	auto
 listSets	done	auto
-loadFluid	missing	
+loadFluid	n/a	out of scope (CLAUDE.md): fluids and oceans
 loadModule	done	auto
 loadPlugin	done	auto
 loadPrefObjects	done	auto
@@ -552,7 +552,7 @@ marker	done	auto
 matchTransform	done	auto
 matrixUtil	done	auto
 mayaDpiSetting	done	auto
-mayaHasRenderSetup	missing	
+mayaHasRenderSetup	done	auto
 melInfo	done	auto
 melOptions	done	auto
 memory	done	auto
@@ -561,17 +561,17 @@ menuBarLayout	done	auto
 menuEditor	missing	
 menuItem	done	auto
 menuSet	partial	script_tools.rs: the five built-in sets list only menus scripts added; a set of a script's own is kept current but the main window still shows one of the five
-menuSetPref	missing	
-messageLine	missing	
+menuSetPref	done	auto
+messageLine	done	auto
 mimicManipulation	done	auto
-minimizeApp	missing	
+minimizeApp	done	auto
 mirrorJoint	done	auto
 mlDeformer	done	auto
 modelCurrentTimeCtx	done	auto
 modelEditor	done	auto
 modelPanel	done	auto
 moduleInfo	done	auto
-mouse	missing	
+mouse	done	auto
 movIn	done	auto
 movOut	done	auto
 move	done	auto
@@ -579,7 +579,7 @@ moveKeyCtx	done	auto
 moveVertexAlongDirection	done	auto
 movieInfo	done	auto
 multiProfileBirailSurface	done	auto
-multiTouch	missing	
+multiTouch	done	auto
 mute	done	auto
 nBase	missing	
 nParticle	done	auto
@@ -591,7 +591,7 @@ namespaceInfo	done	auto
 newton	done	auto
 nodeCast	done	auto
 nodeEditor	done	auto
-nodeIconButton	missing	
+nodeIconButton	done	auto
 nodeOutliner	missing	
 nodePreset	done	auto
 nodeTreeLister	missing	
@@ -608,8 +608,8 @@ nurbsSelect	done	auto
 nurbsSquare	done	auto
 nurbsToPoly	done	auto
 nurbsToPolygonsPref	done	auto
-nurbsToSubdiv	missing	
-nurbsToSubdivPref	missing	
+nurbsToSubdiv	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+nurbsToSubdivPref	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 nurbsUVSet	done	auto
 objExists	done	auto
 objectCenter	done	auto
@@ -619,7 +619,7 @@ offsetCurve	done	auto
 offsetCurveOnSurface	done	auto
 offsetSurface	done	auto
 ogs	missing	
-ogsRender	missing	
+ogsRender	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 openCLInfo	done	auto
 openGLExtension	done	auto
 openMayaPref	done	auto
@@ -631,9 +631,9 @@ orbitCtx	done	auto
 orientConstraint	done	auto
 outlinerEditor	done	auto
 outlinerPanel	done	auto
-outputWindow	missing	
+outputWindow	done	auto
 overrideModifier	done	auto
-paintEffectsDisplay	missing	
+paintEffectsDisplay	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 pairBlend	done	auto
 palettePort	missing	
 panZoom	done	auto
@@ -648,10 +648,10 @@ paramLocator	done	auto
 parent	done	auto
 parentConstraint	done	auto
 particle	done	auto
-particleExists	missing	
+particleExists	done	auto
 particleFill	missing	
-particleInstancer	missing	
-particleRenderInfo	missing	
+particleInstancer	n/a	out of scope (decided 07/12/2026): particle instancing is not part of the unified dynamics
+particleRenderInfo	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 partition	done	auto
 pasteKey	done	auto
 pathAnimation	done	auto
@@ -659,7 +659,7 @@ pause	done	auto
 perCameraVisibility	missing	
 percent	done	auto
 performanceOptions	done	auto
-pfxstrokes	missing	
+pfxstrokes	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 pickWalk	done	auto
 picture	done	auto
 pixelMove	done	auto
@@ -723,7 +723,7 @@ polyCreateFacetCtx	done	auto
 polyCube	done	auto
 polyCut	done	auto
 polyCutCtx	done	auto
-polyCutUVCtx	missing	
+polyCutUVCtx	done	auto
 polyCylinder	done	auto
 polyCylindricalProjection	done	auto
 polyDelEdge	done	auto
@@ -811,7 +811,7 @@ polySplitVertex	done	auto
 polyStraightenUVBorder	done	auto
 polySubdivideEdge	done	auto
 polySubdivideFacet	done	auto
-polyToSubdiv	missing	
+polyToSubdiv	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 polyTorus	done	auto
 polyTransfer	done	auto
 polyTriangulate	done	auto
@@ -841,13 +841,13 @@ projectionContext	missing
 projectionManip	missing	
 promptDialog	done	auto
 propModCtx	missing	
-propMove	missing	
+propMove	done	auto
 proximityWrap	done	auto
 psdChannelOutliner	missing	
 psdEditTextureFile	missing	
 psdExport	done	auto
 psdTextureFile	done	auto
-querySubdiv	missing	
+querySubdiv	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 quit	done	auto
 radial	done	auto
 radioButton	done	auto
@@ -856,15 +856,15 @@ radioCollection	done	auto
 radioMenuItemCollection	done	auto
 rampColorPort	missing	
 rangeControl	done	auto
-readTake	missing	
+readTake	n/a	out of scope (decided 02/12/2026): input devices
 rebuildCurve	done	auto
 rebuildSurface	done	auto
 recordAttr	done	auto
-recordDevice	missing	
+recordDevice	n/a	out of scope (decided 02/12/2026): input devices
 redo	done	auto
 referenceEdit	done	auto
 referenceQuery	done	auto
-refineSubdivSelectionList	missing	
+refineSubdivSelectionList	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 refresh	done	auto
 refreshEditorTemplates	missing	
 regionSelectKeyCtx	missing	
@@ -875,7 +875,7 @@ removeJoint	done	auto
 removeMultiInstance	done	auto
 rename	done	auto
 renameAttr	done	auto
-renameUI	missing	
+renameUI	done	auto
 render	done	auto
 renderGlobalsNode	missing	
 renderInfo	missing	
@@ -885,16 +885,16 @@ renderPartition	missing
 renderPassRegistry	missing	
 renderQualityNode	missing	
 renderSettings	done	auto
-renderThumbnailUpdate	missing	
+renderThumbnailUpdate	done	auto
 renderWindowEditor	done	auto
 renderWindowSelectContext	missing	
 renderer	done	auto
 reorder	done	auto
-reorderContainer	missing	
+reorderContainer	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 reorderDeformers	done	auto
 requires	done	auto
 reroot	done	auto
-resampleFluid	missing	
+resampleFluid	n/a	out of scope (CLAUDE.md): fluids and oceans
 resetTool	done	auto
 resolutionNode	done	auto
 resourceManager	done	auto
@@ -912,10 +912,10 @@ roundConstantRadius	done	auto
 rowColumnLayout	done	auto
 rowLayout	done	auto
 runTimeCommand	done	auto
-runup	missing	
+runup	done	auto
 sampleImage	missing	
 saveAllShelves	done	auto
-saveFluid	missing	
+saveFluid	n/a	out of scope (CLAUDE.md): fluids and oceans
 saveImage	missing	
 saveInitialState	missing	
 saveMenu	missing	
@@ -952,34 +952,34 @@ select	done	auto
 selectContext	done	auto
 selectKey	done	auto
 selectKeyCtx	done	auto
-selectKeyframeRegionCtx	missing	
+selectKeyframeRegionCtx	done	auto
 selectMode	done	auto
 selectPref	done	auto
 selectPriority	done	auto
 selectType	done	auto
 selectionConnection	done	auto
 separator	done	auto
-sequenceManager	missing	
+sequenceManager	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 setAttr	done	auto
 setAttrMapping	done	auto
 setDefaultShadingGroup	missing	
 setDrivenKeyframe	done	auto
-setDynamic	missing	
+setDynamic	done	auto
 setEditCtx	done	auto
-setFluidAttr	missing	
+setFluidAttr	n/a	out of scope (CLAUDE.md): fluids and oceans
 setFocus	done	auto
 setInfinity	done	auto
-setInputDeviceMapping	missing	
+setInputDeviceMapping	n/a	out of scope (decided 02/12/2026): input devices
 setKeyCtx	done	auto
 setKeyPath	done	auto
 setKeyframe	done	auto
 setKeyframeBlendshapeTargetWts	done	auto
-setMenuMode	missing	
+setMenuMode	done	auto
 setNodeTypeFlag	done	auto
 setParent	done	auto
 setParticleAttr	done	auto
 setRenderPassType	missing	
-setStartupMessage	missing	
+setStartupMessage	done	auto
 setToolTo	done	auto
 setUITemplate	done	auto
 setXformManip	done	auto
@@ -987,22 +987,22 @@ sets	done	auto
 shadingConnection	missing	
 shadingGeometryRelCtx	missing	
 shadingLightRelCtx	missing	
-shadingNetworkCompare	missing	
+shadingNetworkCompare	done	auto
 shadingNode	done	auto
 shapeCompare	done	auto
-shapeEditor	missing	
-shapePanel	missing	
+shapeEditor	done	auto
+shapePanel	done	auto
 shelfButton	done	auto
 shelfLayout	done	auto
 shelfTabLayout	done	auto
-shot	missing	
-shotRipple	missing	
-shotTrack	missing	
+shot	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+shotRipple	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+shotTrack	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 showHelp	done	auto
 showHidden	done	auto
 showManipCtx	done	auto
 showMetadata	missing	
-showSelectionInTitle	missing	
+showSelectionInTitle	done	auto
 showShadingGroupAttrEditor	missing	
 showWindow	done	auto
 simplify	done	auto
@@ -1041,32 +1041,32 @@ stereoRigManager	missing
 stitchSurface	done	auto
 stitchSurfacePoints	done	auto
 stringArrayIntersector	done	auto
-stroke	missing	
-subdAutoProjection	missing	
-subdCleanTopology	missing	
-subdCollapse	missing	
-subdDuplicateAndConnect	missing	
-subdEditUV	missing	
-subdLayoutUV	missing	
-subdListComponentConversion	missing	
-subdMapCut	missing	
-subdMapSewMove	missing	
-subdMatchTopology	missing	
-subdMirror	missing	
-subdPlanarProjection	missing	
-subdToBlind	missing	
-subdToPoly	missing	
-subdTransferUVsToCache	missing	
-subdiv	missing	
-subdivCrease	missing	
-subdivDisplaySmoothness	missing	
+stroke	n/a	out of scope (CLAUDE.md): paint effects and toon lines
+subdAutoProjection	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdCleanTopology	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdCollapse	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdDuplicateAndConnect	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdEditUV	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdLayoutUV	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdListComponentConversion	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdMapCut	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdMapSewMove	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdMatchTopology	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdMirror	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdPlanarProjection	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdToBlind	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdToPoly	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdTransferUVsToCache	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdiv	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdivCrease	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
+subdivDisplaySmoothness	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 substituteGeometry	done	auto
 suitePrefs	done	auto
 surface	done	auto
-surfaceSampler	missing	
+surfaceSampler	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 surfaceShaderList	missing	
 swatchDisplayPort	missing	
-swatchRefresh	missing	
+swatchRefresh	done	auto
 switchTable	done	auto
 symbolButton	done	auto
 symbolCheckBox	done	auto
@@ -1104,15 +1104,15 @@ threePointArcCtx	done	auto
 thumbnailCaptureComponent	missing	
 timeCode	done	auto
 timeControl	done	auto
-timeEditor	missing	
-timeEditorAnimSource	missing	
-timeEditorBakeClips	missing	
-timeEditorClip	missing	
-timeEditorClipLayer	missing	
-timeEditorClipOffset	missing	
-timeEditorComposition	missing	
-timeEditorPanel	missing	
-timeEditorTracks	missing	
+timeEditor	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorAnimSource	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorBakeClips	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorClip	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorClipLayer	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorClipOffset	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorComposition	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorPanel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+timeEditorTracks	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 timeField	done	auto
 timeFieldGrp	done	auto
 timePort	done	auto
@@ -1122,7 +1122,7 @@ timerX	done	auto
 toggle	done	auto
 toggleAxis	done	auto
 toggleDisplacement	missing	
-toggleWindowVisibility	missing	
+toggleWindowVisibility	done	auto
 tolerance	done	auto
 toolBar	done	auto
 toolButton	done	auto
@@ -1134,14 +1134,14 @@ torus	done	auto
 track	done	auto
 trackCtx	done	auto
 transferAttributes	done	auto
-transferShadingSets	missing	
+transferShadingSets	done	auto
 transformCompare	done	auto
 transformLimits	done	auto
 translator	done	auto
 treeLister	missing	
-treeView	missing	
+treeView	done	auto
 trim	done	auto
-truncateFluidCache	missing	
+truncateFluidCache	n/a	out of scope (CLAUDE.md): fluids and oceans
 truncateHairCache	missing	
 tumble	done	auto
 tumbleCtx	done	auto
@@ -1149,7 +1149,7 @@ turbulence	done	auto
 twoPointArcCtx	done	auto
 ubercam	missing	
 uiTemplate	done	auto
-unassignInputDevice	missing	
+unassignInputDevice	n/a	out of scope (decided 02/12/2026): input devices
 undo	done	auto
 undoInfo	done	auto
 unfold	done	auto
@@ -1182,7 +1182,7 @@ walkCtx	done	auto
 warning	done	auto
 webBrowser	missing	
 weightsColor	done	auto
-whatsNewHighlight	missing	
+whatsNewHighlight	done	auto
 window	done	auto
 windowPref	done	auto
 wire	done	auto
@@ -1193,7 +1193,7 @@ workspaceControlState	done	auto
 workspaceLayoutManager	done	auto
 wrinkle	done	auto
 wrinkleContext	missing	
-writeTake	missing	
+writeTake	n/a	out of scope (decided 02/12/2026): input devices
 xform	done	auto
 xformConstraint	done	auto
 xpmPicker	missing	

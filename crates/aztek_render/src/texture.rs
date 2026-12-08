@@ -5,32 +5,136 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use glam::{Vec2, Vec4};
 
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum ColorSpace {
+    /// The sRGB curve over Rec.709 primaries.
     #[default]
     Srgb,
-    /// Scene linear: values used as they are.
+    /// Linear Rec.709.
     Linear,
     /// Data, never converted: normal maps, roughness, masks.
     Raw,
+    /// Any other space OCIO's config knows, by its canonical name there (ACEScg, ACES2065-1, Rec.2020, P3, gamma
+    /// curves and the like).
+    Ocio(&'static str),
+}
+
+/// What a space is converted into at load: the rendering space of the colour management in force (`color`). With it off
+/// nothing is converted.
+fn ocio_config() -> Option<&'static ocio::Config> {
+    static CONFIG: OnceLock<Option<ocio::Config>> = OnceLock::new();
+    CONFIG.get_or_init(|| ocio::Config::create_from_builtin_config(crate::color::BUILTIN_CONFIG).ok()).as_ref()
+}
+
+/// The conversion from a space of the built-in config into linear Rec.709, to tell what a space is.
+fn ocio_to_rec709(name: &str) -> Option<ocio::CpuProcessor> {
+    ocio_config().and_then(|c| c.get_processor(name, crate::color::LINEAR_REC709).ok()).map(|p| p.default_cpu_processor())
+}
+
+/// What a name the config knows comes to: Linear when it converts to linear Rec.709 unchanged, Srgb when it is the sRGB
+/// curve over Rec.709, an Ocio space otherwise. None for a name the config doesn't have. The reference's default
+/// config's names are read as the built-in config's.
+fn ocio_classify(s: &str) -> Option<ColorSpace> {
+    static SEEN: OnceLock<Mutex<HashMap<String, Option<ColorSpace>>>> = OnceLock::new();
+    let seen = SEEN.get_or_init(Default::default);
+    if let Some(c) = seen.lock().unwrap().get(s) {
+        return *c;
+    }
+    let found = (|| {
+        let config = ocio_config()?;
+        let canonical = config.canonical_name(crate::color::reference_space(s));
+        if canonical.is_empty() {
+            return None;
+        }
+        let cs = config.get_color_space(canonical)?;
+        if cs.is_data() {
+            return Some(ColorSpace::Raw);
+        }
+        let p = ocio_to_rec709(canonical)?;
+        let probe = [0.0f32, 0.02, 0.18, 0.5, 0.9];
+        let (mut same, mut curve) = (true, true);
+        for (i, &a) in probe.iter().enumerate() {
+            let mut px = [a, probe[(i + 2) % probe.len()], probe[(i + 4) % probe.len()]];
+            let before = px;
+            p.apply_rgb(&mut px);
+            for k in 0..3 {
+                same &= (px[k] - before[k]).abs() < 1e-4;
+                curve &= (px[k] - srgb_to_linear(before[k])).abs() < 1e-3;
+            }
+        }
+        Some(if same {
+            ColorSpace::Linear
+        } else if curve {
+            ColorSpace::Srgb
+        } else {
+            ColorSpace::Ocio(Box::leak(canonical.to_string().into_boxed_str()))
+        })
+    })();
+    seen.lock().unwrap().insert(s.to_string(), found);
+    found
 }
 
 impl ColorSpace {
-    /// Maya's and OCIO's names, read tolerantly.
+    /// The reference's and OCIO's names, read tolerantly: a name OCIO's studio config has goes by what it converts to,
+    /// any other by the words in it.
     pub fn parse(s: &str) -> ColorSpace {
         let l = s.to_ascii_lowercase();
         if l.contains("raw") || l == "utility - raw" || l == "data" || l == "non-color" {
-            ColorSpace::Raw
-        } else if l.contains("linear") || l.contains("acescg") || l.contains("aces2065") {
+            return ColorSpace::Raw;
+        }
+        if let Some(c) = ocio_classify(s.trim()) {
+            return c;
+        }
+        if l.contains("linear") || l.contains("acescg") || l.contains("aces2065") {
             ColorSpace::Linear
         } else {
             ColorSpace::Srgb
         }
+    }
+}
+
+impl serde::Serialize for ColorSpace {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            ColorSpace::Srgb => s.serialize_str("Srgb"),
+            ColorSpace::Linear => s.serialize_str("Linear"),
+            ColorSpace::Raw => s.serialize_str("Raw"),
+            ColorSpace::Ocio(name) => {
+                use serde::ser::SerializeMap;
+                let mut m = s.serialize_map(Some(1))?;
+                m.serialize_entry("Ocio", name)?;
+                m.end()
+            }
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ColorSpace {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(serde::Deserialize)]
+        enum Named {
+            Ocio(String),
+        }
+        #[derive(serde::Deserialize)]
+        #[serde(untagged)]
+        enum Written {
+            Plain(String),
+            Named(Named),
+        }
+        Ok(match Written::deserialize(d)? {
+            Written::Plain(x) => match x.as_str() {
+                "Srgb" => ColorSpace::Srgb,
+                "Linear" => ColorSpace::Linear,
+                "Raw" => ColorSpace::Raw,
+                other => ColorSpace::parse(other),
+            },
+            Written::Named(Named::Ocio(name)) => ColorSpace::parse(&name),
+        })
     }
 }
 
@@ -75,15 +179,21 @@ struct Level {
     w: u32,
     h: u32,
     texels: Texels,
+    /// Bits per channel of the file this level was read from.
+    source_depth: u8,
 }
 
 #[derive(Debug)]
 pub struct Image {
     levels: Vec<Level>,
     srgb: bool,
+    /// Linear Rec.709 into the rendering space, for texels kept as they were read and converted as they are sampled.
+    to_render: Option<glam::Mat3>,
     pub has_alpha: bool,
     pub width: u32,
     pub height: u32,
+    /// Bits per channel of the source file.
+    pub source_depth: u8,
     pub bytes: usize,
 }
 
@@ -144,7 +254,7 @@ impl Level {
             ),
             Texels::F32(_) => Texels::F32(acc.iter().map(|v| v.to_array()).collect()),
         };
-        Level { w, h, texels }
+        Level { w, h, texels, source_depth: self.source_depth }
     }
 
     fn bytes(&self) -> usize {
@@ -155,6 +265,7 @@ impl Level {
 impl Image {
     fn from_level(base: Level, srgb: bool, has_alpha: bool, budget_left: Option<usize>) -> Image {
         let (width, height) = (base.w, base.h);
+        let source_depth = base.source_depth;
         let mut levels = vec![base];
         while levels.last().is_some_and(|l| l.w > 1 || l.h > 1) {
             let next = levels.last().unwrap().half(srgb);
@@ -167,7 +278,7 @@ impl Image {
             }
         }
         let bytes = levels.iter().map(Level::bytes).sum();
-        Image { levels, srgb, has_alpha, width, height, bytes }
+        Image { levels, srgb, to_render: None, has_alpha, width, height, source_depth, bytes }
     }
 
     /// Filtered lookup: `width` is the footprint in UV units, picking the level.
@@ -180,10 +291,11 @@ impl Image {
         let i = (l.floor() as usize).min(self.levels.len() - 1);
         let f = l - l.floor();
         let a = self.levels[i].bilinear(uv, self.srgb);
-        if f < 1e-3 || i + 1 >= self.levels.len() {
-            return a;
+        let c = if f < 1e-3 || i + 1 >= self.levels.len() { a } else { a.lerp(self.levels[i + 1].bilinear(uv, self.srgb), f) };
+        match &self.to_render {
+            Some(m) => (*m * c.truncate()).extend(c.w),
+            None => c,
         }
-        a.lerp(self.levels[i + 1].bilinear(uv, self.srgb), f)
     }
 }
 
@@ -191,34 +303,58 @@ impl Image {
 fn read_level(path: &Path) -> Result<(Level, bool, bool), String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if ext == "exr" {
-        let img = exr::prelude::read_first_rgba_layer_from_file(
-            path,
-            |res, _| {
-                let (w, h) = (res.width(), res.height());
-                (w, h, vec![[0.0f32, 0.0, 0.0, 1.0]; w * h])
-            },
-            |(w, _h, px), pos, (r, g, b, a): (f32, f32, f32, f32)| {
-                px[pos.y() * *w + pos.x()] = [r, g, b, a];
-            },
-        )
-        .map_err(|e| e.to_string())?;
-        let (w, h, px) = img.layer_data.channel_data.pixels;
+        use exr::prelude::*;
+        let image = read_first_flat_layer_from_file(path).map_err(|e| e.to_string())?;
+        let layer = image.layer_data;
+        let (w, h) = (layer.size.width(), layer.size.height());
+        let mut px = vec![[0.0f32, 0.0, 0.0, 1.0]; w * h];
+        let mut source_depth = 0u8;
+        for channel in &layer.channel_data.list {
+            let name = format!("{}", channel.name);
+            let depth = match &channel.sample_data {
+                FlatSamples::F16(_) => 16,
+                FlatSamples::F32(_) => 32,
+                FlatSamples::U32(_) => 32,
+            };
+            source_depth = source_depth.max(depth);
+            let k = match name.as_str() {
+                "R" => Some(0),
+                "G" => Some(1),
+                "B" => Some(2),
+                "A" => Some(3),
+                "Y" | "Z" => Some(0),
+                _ => None,
+            };
+            if let Some(k) = k {
+                for (i, v) in channel.sample_data.values_as_f32().enumerate() {
+                    if i < px.len() {
+                        px[i][k] = v;
+                    }
+                }
+            }
+        }
         let has_alpha = px.iter().any(|p| p[3] < 1.0);
-        return Ok((Level { w: w as u32, h: h as u32, texels: Texels::F32(px) }, true, has_alpha));
+        return Ok((Level { w: w as u32, h: h as u32, texels: Texels::F32(px), source_depth }, true, has_alpha));
     }
     let reader = image::ImageReader::open(path).map_err(|e| e.to_string())?.with_guessed_format().map_err(|e| e.to_string())?;
     let img = reader.decode().map_err(|e| e.to_string())?;
     let declares_alpha = img.color().has_alpha();
-    let float = !matches!(img, image::DynamicImage::ImageRgb8(_) | image::DynamicImage::ImageRgba8(_) | image::DynamicImage::ImageLuma8(_) | image::DynamicImage::ImageLumaA8(_));
+    let source_depth = match &img {
+        image::DynamicImage::ImageLuma8(_) | image::DynamicImage::ImageLumaA8(_) | image::DynamicImage::ImageRgb8(_) | image::DynamicImage::ImageRgba8(_) => 8,
+        image::DynamicImage::ImageLuma16(_) | image::DynamicImage::ImageLumaA16(_) | image::DynamicImage::ImageRgb16(_) | image::DynamicImage::ImageRgba16(_) => 16,
+        image::DynamicImage::ImageRgb32F(_) | image::DynamicImage::ImageRgba32F(_) => 32,
+        _ => 32,
+    };
+    let float = source_depth > 8;
     let (w, h) = (img.width(), img.height());
     if float {
         let px: Vec<[f32; 4]> = img.into_rgba32f().pixels().map(|p| p.0).collect();
         let has_alpha = declares_alpha && px.iter().any(|p| p[3] < 1.0);
-        Ok((Level { w, h, texels: Texels::F32(px) }, true, has_alpha))
+        Ok((Level { w, h, texels: Texels::F32(px), source_depth }, true, has_alpha))
     } else {
         let px: Vec<[u8; 4]> = img.into_rgba8().pixels().map(|p| p.0).collect();
         let has_alpha = declares_alpha && px.iter().any(|p| p[3] != 255);
-        Ok((Level { w, h, texels: Texels::U8(px) }, false, has_alpha))
+        Ok((Level { w, h, texels: Texels::U8(px), source_depth }, false, has_alpha))
     }
 }
 
@@ -274,6 +410,8 @@ type Slot = Arc<OnceLock<Option<Arc<Image>>>>;
 #[derive(Default)]
 pub struct TextureCache {
     slots: RwLock<HashMap<(String, ColorSpace), Slot>>,
+    /// The colour management the images were converted under: another one reads them again.
+    generation: AtomicU64,
     pub bytes: AtomicUsize,
     /// Megabytes; 0 is no limit.
     pub budget_mb: AtomicUsize,
@@ -294,7 +432,11 @@ impl TextureCache {
         c
     }
 
-    fn slot(&self, path: &str, space: ColorSpace) -> Slot {
+    fn slot(&self, path: &str, space: ColorSpace, generation: u64) -> Slot {
+        if self.generation.swap(generation, Ordering::SeqCst) != generation {
+            self.slots.write().unwrap().clear();
+            self.bytes.store(0, Ordering::Relaxed);
+        }
         let key = (path.to_string(), space);
         if let Some(s) = self.slots.read().unwrap().get(&key) {
             return s.clone();
@@ -302,24 +444,54 @@ impl TextureCache {
         self.slots.write().unwrap().entry(key).or_default().clone()
     }
 
-    /// The image of a file, loaded at the first ask. None for a file that won't read, warned once.
+    /// The image of a file, loaded at the first ask, in the rendering space of the colour management in force. None for
+    /// a file that won't read, warned once.
     pub fn image(&self, path: &str, space: ColorSpace) -> Option<Arc<Image>> {
-        let slot = self.slot(path, space);
+        let cm = crate::color::current();
+        let slot = self.slot(path, space, cm.generation);
         slot.get_or_init(|| match read_level(Path::new(path)) {
             Ok((level, float, has_alpha)) => {
+                // With colour management off nothing is converted: every texel is read as it is.
+                let space = if cm.enabled() { space } else { ColorSpace::Raw };
+                // Another space: every texel into the rendering space through OCIO, kept as floats.
+                let level = match space {
+                    ColorSpace::Ocio(name) => match cm.to_rendering(name) {
+                        Some(p) => {
+                            let mut px: Vec<[f32; 4]> = match level.texels {
+                                Texels::F32(px) => px,
+                                Texels::U8(px) => px.into_iter().map(|p| p.map(|c| c as f32 / 255.0)).collect(),
+                            };
+                            for t in &mut px {
+                                let mut rgb = [t[0], t[1], t[2]];
+                                p.apply_rgb(&mut rgb);
+                                t[..3].copy_from_slice(&rgb);
+                            }
+                            Level { w: level.w, h: level.h, texels: Texels::F32(px), source_depth: level.source_depth }
+                        }
+                        None => {
+                            self.warnings.lock().unwrap().push(format!("{path}: no conversion from colour space {name}, read as it is"));
+                            level
+                        }
+                    },
+                    _ => level,
+                };
                 let srgb = space == ColorSpace::Srgb && !float;
                 // Float images in sRGB space are decoded at load.
                 let level = if space == ColorSpace::Srgb && float {
                     match level.texels {
-                        Texels::F32(px) => Level { w: level.w, h: level.h, texels: Texels::F32(px.into_iter().map(|p| [srgb_to_linear(p[0]), srgb_to_linear(p[1]), srgb_to_linear(p[2]), p[3]]).collect()) },
-                        t => Level { w: level.w, h: level.h, texels: t },
+                        Texels::F32(px) => Level { w: level.w, h: level.h, texels: Texels::F32(px.into_iter().map(|p| [srgb_to_linear(p[0]), srgb_to_linear(p[1]), srgb_to_linear(p[2]), p[3]]).collect()), source_depth: level.source_depth },
+                        t => Level { w: level.w, h: level.h, texels: t, source_depth: level.source_depth },
                     }
                 } else {
                     level
                 };
                 let budget = self.budget_mb.load(Ordering::Relaxed) * 1024 * 1024;
                 let left = if budget == 0 { None } else { Some(budget.saturating_sub(self.bytes.load(Ordering::Relaxed))) };
-                let img = Image::from_level(level, srgb, has_alpha, left);
+                let mut img = Image::from_level(level, srgb, has_alpha, left);
+                // sRGB and linear Rec.709 texels go into the rendering space as they are sampled.
+                if matches!(space, ColorSpace::Srgb | ColorSpace::Linear) {
+                    img.to_render = cm.from_rec709();
+                }
                 if left.is_some() && img.levels[0].w < img.width {
                     self.warnings.lock().unwrap().push(format!("{path}: texture memory limit reached, read at {} wide", img.levels[0].w));
                 }
@@ -374,6 +546,19 @@ impl TexHandle {
         self.pattern != TilePattern::None
     }
 
+    /// The source file's bit depth, 0 when no file reads. Tiled textures use the first tile found.
+    pub fn source_depth(&self) -> u8 {
+        let path = if self.pattern == TilePattern::None {
+            self.key.path.clone()
+        } else {
+            match any_tile(&self.key) {
+                Some(p) => p.to_string_lossy().into_owned(),
+                None => return 0,
+            }
+        };
+        self.cache.image(&path, self.key.space).map_or(0, |i| i.source_depth)
+    }
+
     pub fn sample(&self, uv: Vec2, width: f32) -> Option<Vec4> {
         if self.pattern == TilePattern::None {
             let img = self.single.get_or_init(|| self.cache.image(&self.key.path, self.key.space));
@@ -404,6 +589,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn source_depth_records_the_file_bits() {
+        let dir = std::env::temp_dir().join(format!("aztek-texture-depth-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rgb8 = dir.join("rgb8.png");
+        image::save_buffer_with_format(&rgb8, &[255, 0, 0], 1, 1, image::ExtendedColorType::Rgb8, image::ImageFormat::Png).unwrap();
+        let cache = TextureCache::new(0);
+        assert_eq!(cache.image(&rgb8.display().to_string(), ColorSpace::Raw).unwrap().source_depth, 8);
+        let rgb16 = dir.join("rgb16.png");
+        let mut bytes = Vec::new();
+        for c in [65535u16, 0, 0] {
+            bytes.extend_from_slice(&c.to_ne_bytes());
+        }
+        image::save_buffer_with_format(&rgb16, &bytes, 1, 1, image::ExtendedColorType::Rgb16, image::ImageFormat::Png).unwrap();
+        assert_eq!(cache.image(&rgb16.display().to_string(), ColorSpace::Raw).unwrap().source_depth, 16);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn udim_tiles_name_files() {
         let k = TextureKey { path: "/t/skin.<UDIM>.png".into(), space: ColorSpace::Srgb };
         assert_eq!(k.tile_path(Vec2::new(0.5, 0.5)), "/t/skin.1001.png");
@@ -415,7 +618,7 @@ mod tests {
     #[test]
     fn mips_keep_the_mean() {
         let px: Vec<[u8; 4]> = (0..64 * 64).map(|i| if (i % 64 + i / 64) % 2 == 0 { [255, 255, 255, 255] } else { [0, 0, 0, 255] }).collect();
-        let img = Image::from_level(Level { w: 64, h: 64, texels: Texels::U8(px) }, false, false, None);
+        let img = Image::from_level(Level { w: 64, h: 64, texels: Texels::U8(px), source_depth: 8 }, false, false, None);
         let fine = img.sample(Vec2::new(0.5 / 64.0, 1.0 - 0.5 / 64.0), 0.0).x;
         assert!((fine - 1.0).abs() < 1e-3);
         let coarse = img.sample(Vec2::splat(0.5), 1.0).x;
@@ -428,6 +631,39 @@ mod tests {
         assert_eq!(ColorSpace::parse("Raw"), ColorSpace::Raw);
         assert_eq!(ColorSpace::parse("scene-linear Rec.709-sRGB"), ColorSpace::Linear);
         assert_eq!(ColorSpace::parse("Utility - Raw"), ColorSpace::Raw);
+        assert_eq!(ColorSpace::parse("Linear Rec.709 (sRGB)"), ColorSpace::Linear);
+        assert_eq!(ColorSpace::parse("sRGB Encoded Rec.709 (sRGB)"), ColorSpace::Srgb);
+        assert_eq!(ColorSpace::parse("ACEScg"), ColorSpace::Ocio("ACEScg"));
+        assert_eq!(ColorSpace::parse("lin_ap0"), ColorSpace::Ocio("ACES2065-1"));
+    }
+
+    /// Textures come into the rendering space, ACEScg by default (#222): an sRGB texel through the sRGB curve and Rec.709
+    /// into AP1 as it is sampled, an ACEScg one as it is, a Rec.2020 one through OCIO at load.
+    #[test]
+    fn textures_come_into_the_rendering_space() {
+        let dir = std::env::temp_dir().join(format!("aztek_tex_cm_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("red.png");
+        image::save_buffer(&f, &[255u8, 0, 0, 255].repeat(4), 2, 2, image::ColorType::Rgba8).unwrap();
+        let path = f.to_string_lossy().to_string();
+        let cache = TextureCache::new(0);
+        let at = |space| cache.image(&path, space).unwrap().sample(Vec2::splat(0.5), 0.0).truncate();
+        let srgb = at(ColorSpace::Srgb);
+        assert!((srgb - glam::Vec3::new(0.6131, 0.0702, 0.0206)).abs().max_element() < 2e-3, "{srgb}");
+        assert_eq!(at(ColorSpace::parse("ACEScg")), glam::Vec3::X);
+        assert_eq!(at(ColorSpace::Raw), glam::Vec3::X);
+        // Rec.2020's red lies just inside AP1's.
+        let wide = at(ColorSpace::parse("Linear Rec.2020"));
+        assert!((wide - glam::Vec3::new(0.9749, 0.0022, 0.0048)).abs().max_element() < 2e-3, "{wide}");
+    }
+
+    #[test]
+    fn color_spaces_round_trip_through_a_scene_file() {
+        for c in [ColorSpace::Srgb, ColorSpace::Linear, ColorSpace::Raw, ColorSpace::parse("ACEScg")] {
+            let text = serde_json::to_string(&c).unwrap();
+            assert_eq!(serde_json::from_str::<ColorSpace>(&text).unwrap(), c, "{text}");
+        }
+        assert_eq!(serde_json::to_string(&ColorSpace::Srgb).unwrap(), "\"Srgb\"");
     }
 }
 

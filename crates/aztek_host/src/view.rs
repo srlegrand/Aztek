@@ -21,6 +21,8 @@ struct PaintStroke {
     skin: aztek_scene::plug::NodeId,
     inf: u32,
     bind: aztek_scene::skin::SkinBind,
+    /// With Skin Tools layers on the skin, the brush paints the current layer's target instead.
+    layers: Option<(aztek_scene::skin_layers::Layers, u32, aztek_scene::skin_layers::Target)>,
     applied: bool,
     invert: bool,
     smooth: bool,
@@ -116,8 +118,8 @@ pub struct View {
     pub renderer: RendererKind,
     /// The Realtime renderer's shadow map.
     realtime: Option<crate::realtime::Realtime>,
-    /// What turns the drawn scene into the window's picture.
-    post: crate::post::Post,
+    /// What turns the drawn scene into the window's picture. None in the OpenGL viewport, which draws straight to it.
+    post: Option<crate::post::Post>,
     /// Renderers of sample counts no longer in use: what was allocated against their layouts is still about.
     retired: Vec<Renderer>,
     pub vp: Viewport,
@@ -148,6 +150,7 @@ pub struct View {
     drag_lines: usize,
     /// The drag's last preview command, run for real on release.
     last_drag: Option<(String, Value)>,
+    rig_drag: bool,
     /// Soft select's falloff being sized: B held and a drag.
     soft_drag: Option<(DVec2, f64)>,
     /// B held: where the mouse is, for the falloff circle.
@@ -183,22 +186,33 @@ pub struct View {
     /// Frame rate for the heads up display.
     frame_times: std::collections::VecDeque<std::time::Instant>,
     pub background: [f32; 4],
+    /// A parity capture: the picture alone, over the Render View's background. Black only when the scene has no dome.
+    parity: bool,
     pub show_grid: bool,
     pub needs_redraw: bool,
+    menu_triangles: Vec<LineVertex>,
     /// Last frame read back on request, as RGB.
     pub capture: Option<(u32, u32, Vec<u8>)>,
     pub want_capture: bool,
     /// Whether this view already said the device cannot draw the Realtime renderer.
     rt_warned: bool,
+    /// A swapchain remake that failed: retry at the next frame rather than every time the window moves.
+    resize_retry: bool,
+    resize_reported: bool,
 }
 
 impl Drop for View {
     fn drop(&mut self) {
+        if self.gpu.is_gl() {
+            return;
+        }
         // Nothing of the post pass's is in use once the queue is idle.
         unsafe {
             let _ = self.gpu.device.queue_wait_idle(self.gpu.queue);
         }
-        self.post.destroy(&self.gpu);
+        if let Some(mut post) = self.post.take() {
+            post.destroy(&self.gpu);
+        }
         if let Some(rt) = self.realtime.take() {
             rt.release(&self.gpu);
         }
@@ -208,11 +222,13 @@ impl Drop for View {
 impl View {
     pub fn new(gpu: Gpu, kind: CamKind, dpr: f64) -> View {
         let r = Renderer::new(&gpu);
-        let post = crate::post::Post::new(&gpu);
+        let post = (!gpu.is_gl()).then(|| crate::post::Post::new(&gpu));
+        // Without Vulkan the view draws with OpenGL, which has the Legacy renderer alone (#315).
+        let renderer = if gpu.is_gl() { RendererKind::Viewport2 } else { RendererKind::Realtime };
         View {
             gpu,
             r,
-            renderer: RendererKind::Realtime,
+            renderer,
             realtime: None,
             post,
             retired: Vec::new(),
@@ -233,6 +249,7 @@ impl View {
             brush_drag: None,
             drag_lines: 0,
             last_drag: None,
+            rig_drag: false,
             soft_drag: None,
             soft_cursor: None,
             brush_dragged: false,
@@ -253,11 +270,15 @@ impl View {
             cam_redo: Vec::new(),
             frame_times: Default::default(),
             background: [0.36, 0.36, 0.36, 1.0],
+            parity: false,
             show_grid: true,
             needs_redraw: true,
+            menu_triangles: Vec::new(),
             capture: None,
             want_capture: false,
             rt_warned: false,
+            resize_retry: false,
+            resize_reported: false,
         }
     }
 
@@ -267,8 +288,10 @@ impl View {
         match self.gpu.set_samples(want) {
             Ok(true) => {
                 self.retired.push(std::mem::replace(&mut self.r, Renderer::new(&self.gpu)));
-                self.post.destroy(&self.gpu);
-                self.post = crate::post::Post::new(&self.gpu);
+                if let Some(mut post) = self.post.take() {
+                    post.destroy(&self.gpu);
+                }
+                self.post = Some(crate::post::Post::new(&self.gpu));
                 self.needs_redraw = true;
             }
             Ok(false) => {}
@@ -277,20 +300,56 @@ impl View {
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
-        if let Err(e) = self.gpu.recreate_swapchain(w, h) {
-            log::error!("viewport resize: {e}");
+        match self.gpu.recreate_swapchain(w, h) {
+            Ok(()) => {
+                self.resize_retry = false;
+                self.resize_reported = false;
+            }
+            Err(e) => {
+                // A remake can fail with a temporary condition (an out-of-date surface, a lost device being reset).
+                // Keep the view alive, say so once, and try again at the next frame instead of dying or repeating.
+                self.resize_retry = true;
+                if !self.resize_reported {
+                    self.resize_reported = true;
+                    log::error!("viewport resize: {e}; retrying at the next frame");
+                }
+            }
         }
         self.needs_redraw = true;
+    }
+
+    /// Whether the scene has a sky dome: the Render View's background, and so the parity capture's.
+    fn has_dome(&mut self, core: &mut Core) -> bool {
+        crate::lighting::chosen_environment(&mut core.s.graph, crate::lighting::LightMode::All, crate::viewport::visible, core.s.scene_path.as_deref(), None).is_some()
     }
 
     pub fn render(&mut self, core: &mut Core) {
         if self.vp.tool == Tool::MultiCut {
             self.sync_multi_cut_scene(core);
         }
-        let e = self.gpu.extent;
+        let e = self.gpu.extent();
         self.vp.rect = [0.0, 0.0, e.width as f64, e.height as f64];
+        // A parity capture is the picture alone, over the Render View's background: the scene's sky dome when it has
+        // one (the view's own background, which is what the window shows), and black when it has none. Forcing black on
+        // a domed scene darkened the capture, and every brightness comparison drawn from it.
+        if self.parity && !self.has_dome(core) {
+            self.background = [0.0, 0.0, 0.0, 1.0];
+        }
         let bg = self.background;
         let prof = Prof::start();
+        // A remake that failed last time is tried again here, before anything asks the swapchain for an image.
+        if self.resize_retry {
+            match self.gpu.recreate_swapchain(e.width, e.height) {
+                Ok(()) => {
+                    self.resize_retry = false;
+                    self.resize_reported = false;
+                }
+                Err(_) => {
+                    self.needs_redraw = true;
+                    return;
+                }
+            }
+        }
         let mut frame = self.gpu.begin_frame_deferred();
         prof.mark("  wait for the last frame");
         if frame.is_none() {
@@ -298,14 +357,14 @@ impl View {
             self.resize(e.width, e.height);
             frame = self.gpu.begin_frame_deferred();
         }
-        let e = self.gpu.extent;
+        let e = self.gpu.extent();
         self.vp.rect = [0.0, 0.0, e.width as f64, e.height as f64];
         let Some(index) = frame else {
             self.needs_redraw = true;
             return;
         };
         // The last frame is done with them: the post pass reads this size's images.
-        self.post.bind_images(&self.gpu);
+        // (Bound after the lights are read: the reflections fall back on this frame's sky dome.)
         // The camera it looked through is gone (a new scene, a delete): back to the perspective camera.
         if !matches!(self.cam_node.as_str(), "persp" | "top" | "front" | "side") && !matches!(core.s.graph.find(&self.cam_node), Ok(Some(_))) {
             self.cam_node = "persp".to_string();
@@ -340,19 +399,36 @@ impl View {
         }
         self.vp.look_camera = core.s.graph.find(&self.cam_node).ok().flatten().and_then(|id| aztek_scene::cameras::shape_of(&core.s.graph, id)).unwrap_or(aztek_scene::plug::NO_NODE);
         self.vp.prepare_materials(&self.gpu, &mut core.s);
-        let realtime = self.renderer == RendererKind::Realtime && self.r.realtime;
-        if self.renderer == RendererKind::Realtime && !self.r.realtime && !self.rt_warned {
+        let realtime = self.renderer == RendererKind::Realtime && self.r.realtime();
+        if self.renderer == RendererKind::Realtime && !self.r.realtime() && !self.rt_warned {
             self.rt_warned = true;
             core.push("// Warning: the Default renderer needs a graphics device with 256 bytes of push constants: drawing with Legacy //".to_string(), crate::core::LineKind::Warning);
         }
         self.vp.prepare_lights(&self.gpu, &self.r, &mut core.s, &items, realtime);
-        // The shadow map is drawn before the scene's pass, with the lights read.
+        if self.gpu.is_gl() {
+            self.render_gl(core, &items, bg, index);
+            return;
+        }
+        let post = self.post.as_mut().expect("a Vulkan view has its post pass");
+        // The post pass reads the scene's images, its material and the sky dome the reflections fall back on.
+        let (env, env_rot, env_set) = self.vp.lit.as_ref().map(|l| l.environment()).unwrap_or(([0.0; 4], [0.0, 0.0, 0.0, 1.0], None));
+        // The scene's colour management: the view transform the picture is shown through.
+        post.set_color(&self.gpu, &aztek_scene::color_mgt::sync(&mut core.s.graph));
+        post.bind_images(&self.gpu, env_set);
+        let (reflector, reflector_up, reflector_point) = ground_reflector(&items);
+        let planar_on = realtime && self.vp.disp.reflections && !self.vp.disp.xray && reflector != aztek_scene::plug::NO_NODE;
+        self.vp.planar_debug_color = std::env::var("AZTEK_PLANAR_DEBUG_COLOR").ok().map(|_| [0.0, 1.0, 0.0]);
+        // Draw the shadow map before any pass that samples it.
+        let mut glass = std::collections::HashSet::new();
         if realtime {
             if self.realtime.is_none() {
                 self.realtime = Some(crate::realtime::Realtime::new(&self.gpu, self.r.rt_shadow_layout));
             }
+            // A transmissive shape passes light instead of blocking it: drawing it into the shadow map would put an
+            // opaque shadow under the glass and the glass would refract that black floor. Leave it out of the casters.
+            glass = self.vp.transmissive_shapes(&items);
             if let Some(rt) = self.realtime.as_mut() {
-                rt.render(&mut self.gpu, &items, self.vp.shadow);
+                rt.render(&mut self.gpu, &items, self.vp.shadow, &glass);
             }
             // The material pipelines' set 4 has this renderer's four bindings: it is bound whether or not a shadow map
             // is drawn this frame, and the shader skips the sampling when no light casts one (#228 review).
@@ -360,8 +436,42 @@ impl View {
         } else {
             self.vp.rt_shadow_set = None;
         }
+        // What glass lets through: the scene without its transmissive surfaces, drawn from the camera's own view
+        // and lights (#302). Nothing is drawn when no material transmits.
+        if realtime && self.vp.needs_back() {
+            self.vp.back = true;
+            self.gpu.begin_back();
+            self.vp.draw(&mut self.gpu, &self.r, &mut core.s, &items, self.dpr, realtime);
+            self.gpu.end_back();
+            self.vp.back = false;
+        }
+        // The ground plane's reflection: the scene mirrored below the world's ground, drawn before the camera's own view
+        // so the floor can read what it reflects (#302).
+        if planar_on {
+            let up = DVec3::new(reflector_up[0] as f64, reflector_up[1] as f64, reflector_up[2] as f64);
+            let point = DVec3::new(reflector_point[0], reflector_point[1], reflector_point[2]);
+            let mut r = DMat4::IDENTITY;
+            for i in 0..3 {
+                for j in 0..3 {
+                    r.col_mut(i)[j] = if i == j { 1.0 } else { 0.0 } - 2.0 * up[i] * up[j];
+                }
+            }
+            let mirror = DMat4::from_translation(point) * r * DMat4::from_translation(-point);
+            self.vp.planar_skip = reflector;
+            self.vp.planar = Some(mirror);
+            self.vp.write_planar_lights(&mut core.s, mirror);
+            self.gpu.begin_planar();
+            self.vp.draw(&mut self.gpu, &self.r, &mut core.s, &items, self.dpr, realtime);
+            self.gpu.end_planar();
+            self.vp.planar = None;
+        }
         self.gpu.begin_scene([bg[0], bg[1], bg[2], 1.0]);
         self.vp.draw(&mut self.gpu, &self.r, &mut core.s, &items, self.dpr, realtime);
+        // Glass's far side, for its second interface: drawn now that the scene's own meshes are built.
+        if realtime {
+            self.gpu.begin_backface();
+            self.vp.draw_backfaces(&mut self.gpu, &self.r, &items, &glass);
+        }
         prof.mark("  draw");
         if crate::usd_view::busy() {
             core.version += 1;
@@ -369,6 +479,8 @@ impl View {
         for w in crate::textures::with_cache(&self.gpu, |c| c.take_warnings()) {
             core.push(format!("// Warning: {w} //"), crate::core::LineKind::Warning);
         }
+        // The guides go on a layer of their own, which the post pass lays over the finished picture (#300).
+        self.gpu.begin_overlay();
         self.overlay(core, &items);
         prof.mark("  overlay");
         // The scene is drawn: it goes to the window through the post effects.
@@ -393,15 +505,49 @@ impl View {
             high_quality: realtime,
             bounce: if realtime && d.bounce_light && !d.xray { 1.0 } else { 0.0 },
             dof,
+            reflections: realtime && !d.xray && std::env::var("AZTEK_REFLECTIONS").map_or(true, |v| v != "0"),
+            scene_reflections: d.reflections,
+            debug_reflection: std::env::var("AZTEK_REFLECTION_DEBUG").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            planar_reflection: planar_on,
+            up: reflector_up,
+            view: self.vp.cam.view().as_mat4(),
+            env,
+            env_rot,
+            // The dome behind the scene as the camera sees it in Harold: its colour, or its image at the dome's
+            // intensity and exposure, times its camera weight; a camera of 0 leaves the view's own background (#345).
+            bg_env: match &self.vp.environment {
+                Some(e) if e.camera <= 0.0 => [0.0; 4],
+                Some(e) => [e.color[0] * e.camera, e.color[1] * e.camera, e.color[2] * e.camera, if e.image.is_some() { 2.0 } else { 1.0 }],
+                None => [0.0; 4],
+            },
         };
-        self.gpu.begin_occlusion();
-        self.post.draw_occlusion(&self.gpu, proj, ortho, &settings);
+        // Reflections and refraction, from the scene's colour, depth and material, before the picture is put together.
+        self.gpu.begin_reflection();
+        self.post.as_ref().unwrap().draw_reflection(&self.gpu, proj, ortho, &settings);
+        self.gpu.end_reflection();
+        // A small low-pass of the reflection image, so one bright texel does not come back as a speckle (#302), and
+        // the filtered copies the gather picks a level from by the surface's roughness.
+        if settings.reflections {
+            self.gpu.begin_refl_blur();
+            self.post.as_ref().unwrap().draw_reflection_blur(&self.gpu, proj, ortho, &settings);
+            self.gpu.end_refl_blur();
+            self.gpu.build_reflection_mips();
+        }
+        self.gpu.begin_occlusion_after();
+        self.post.as_ref().unwrap().draw_occlusion(&self.gpu, proj, ortho, &settings);
         if settings.bounce > 0.0 {
             self.gpu.begin_bounce();
-            self.post.draw_bounce(&self.gpu, proj, ortho, &settings);
+            self.post.as_ref().unwrap().draw_bounce(&self.gpu, proj, ortho, &settings);
+            // The bounce's rays are stochastic: low-pass it along each axis into a soft, continuous field before the
+            // picture reads it, so no single hit comes back as a bright texel (#302).
+            self.gpu.begin_bounce_blur_h();
+            self.post.as_ref().unwrap().draw_bounce_blur(&self.gpu, proj, ortho, &settings, true);
+            self.gpu.begin_bounce_blur_v();
+            self.post.as_ref().unwrap().draw_bounce_blur(&self.gpu, proj, ortho, &settings, false);
+            // The pass stays open: begin_post ends whichever pass is current.
         }
         self.gpu.begin_post(index);
-        self.post.draw(&self.gpu, proj, ortho, &settings);
+        self.post.as_ref().unwrap().draw(&self.gpu, proj, ortho, &settings);
         let ok = self.gpu.end_frame(index);
         prof.mark("  submit");
         if self.want_capture {
@@ -416,6 +562,29 @@ impl View {
             self.resize(w, h);
         }
         self.needs_redraw = self.vp.drag.is_some() && false;
+    }
+
+    /// The OpenGL viewport's frame (#315): the scene with the Legacy renderer and the guides over it, straight to the
+    /// window, with none of the Vulkan passes between.
+    fn render_gl(&mut self, core: &mut Core, items: &[crate::viewport::DrawItem], bg: [f32; 4], index: u32) {
+        self.vp.rt_shadow_set = None;
+        self.r.set_color(&aztek_scene::color_mgt::sync(&mut core.s.graph));
+        self.gpu.begin_scene([bg[0], bg[1], bg[2], 1.0]);
+        self.vp.draw(&mut self.gpu, &self.r, &mut core.s, items, self.dpr, false);
+        if crate::usd_view::busy() {
+            core.version += 1;
+        }
+        self.gpu.begin_overlay();
+        self.overlay(core, items);
+        self.gpu.end_frame(index);
+        if self.want_capture {
+            self.want_capture = false;
+            match self.gpu.read_back(index) {
+                Ok(c) => self.capture = Some(c),
+                Err(e) => log::error!("capture: {e}"),
+            }
+        }
+        self.needs_redraw = false;
     }
 
     /// Component commands act in what the view the user is in shows.
@@ -934,6 +1103,13 @@ impl View {
         for (at, text, col) in &numbers {
             text::label(text, *at + DVec2::new(4.0 * s, -3.0 * s), 6.0 * s, c8(*col), &mut tris);
         }
+        // Tool words beside their points, such as the Multi-Cut Tool's percentage along the edge.
+        let screen = self.vp.screen();
+        for (at, words, col) in &self.vp.tool_texts {
+            if let Some(q) = screen.project(*at) {
+                text::label(words, q + DVec2::new(8.0 * s, -8.0 * s), 7.0 * s, c8(*col), &mut tris);
+            }
+        }
         // Axis triad, bottom left.
         if hud_shown && crate::ui_cmds::hud_on("viewAxis") {
             let origin = DVec2::new(34.0 * s, h - 34.0 * s);
@@ -1100,37 +1276,68 @@ impl View {
         if let Some((at, t)) = &readout {
             text::label(t, *at + DVec2::new(14.0 * s, -10.0 * s), size, c8([255, 240, 150, 255]), &mut tris);
         }
-        if lines.is_empty() && tris.is_empty() {
+        if lines.is_empty() && tris.is_empty() && self.menu_triangles.is_empty() {
             return;
         }
         // Pixels straight to clip space.
         let m = DMat4::from_cols_array(&[2.0 / w, 0.0, 0.0, 0.0, 0.0, 2.0 / h, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, -1.0, 0.0, 1.0]);
-        if !tris.is_empty() {
-            let b = self.gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &tris);
+        self.screen_triangles(&tris, w, h, m);
+        if !lines.is_empty() {
+            let b = self.gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &lines);
             self.r.set_viewport(&self.gpu, 0.0, 0.0, w as f32, h as f32);
-            self.r.bind(&self.gpu, Kind::ColorTrisOnTop);
+            self.r.bind(&self.gpu, Kind::LinesOnTop);
+            self.r.set_line_width(&self.gpu, s as f32);
             let mut p: Push = bytemuck::Zeroable::zeroed();
             p.mvp = m.as_mat4().to_cols_array();
             p.n1[3] = 1.0;
             p.color = [1.0; 4];
             self.r.push(&self.gpu, &p);
-            self.r.draw(&self.gpu, &b, None, tris.len() as u32);
+            self.r.draw(&self.gpu, &b, None, lines.len() as u32);
             self.gpu.drop_buffer(b);
         }
-        if lines.is_empty() {
+        let menu = std::mem::take(&mut self.menu_triangles);
+        self.screen_triangles(&menu, w, h, m);
+        self.menu_triangles = menu;
+    }
+
+    fn screen_triangles(&mut self, vertices: &[LineVertex], w: f64, h: f64, m: DMat4) {
+        if vertices.is_empty() {
             return;
         }
-        let b = self.gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &lines);
+        let b = self.gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, vertices);
         self.r.set_viewport(&self.gpu, 0.0, 0.0, w as f32, h as f32);
-        self.r.bind(&self.gpu, Kind::LinesOnTop);
-        self.r.set_line_width(&self.gpu, (1.0 * s) as f32);
+        self.r.bind(&self.gpu, Kind::ColorTrisOnTop);
         let mut p: Push = bytemuck::Zeroable::zeroed();
         p.mvp = m.as_mat4().to_cols_array();
         p.n1[3] = 1.0;
         p.color = [1.0; 4];
         self.r.push(&self.gpu, &p);
-        self.r.draw(&self.gpu, &b, None, lines.len() as u32);
+        self.r.draw(&self.gpu, &b, None, vertices.len() as u32);
         self.gpu.drop_buffer(b);
+    }
+
+    pub(crate) fn set_menu_overlay(&mut self, x: i32, y: i32, width: usize, rgba: &[u8]) {
+        self.menu_triangles.clear();
+        // ponytail: menu rows are mostly flat colours. Use the existing screen pass until large overlays need textures.
+        for (row, pixels) in rgba.chunks_exact(width * 4).enumerate() {
+            let pixels: &[[u8; 4]] = bytemuck::cast_slice(pixels);
+            let top = y as f32 + row as f32;
+            let mut left = x as f32;
+            for run in pixels.chunk_by(|a, b| a == b) {
+                let right = left + run.len() as f32;
+                if run[0][3] != 0 {
+                    let bottom = top + 1.0;
+                    let color = c8(run[0]);
+                    let vertex = |x, y| LineVertex { pos: [x, y, 0.5], color };
+                    self.menu_triangles.extend([
+                        vertex(left, top), vertex(right, top), vertex(right, bottom),
+                        vertex(left, top), vertex(right, bottom), vertex(left, bottom),
+                    ]);
+                }
+                left = right;
+            }
+        }
+        self.needs_redraw = true;
     }
 
     /// The drag's offset in numbers, as the reference shows in the view during a manipulator drag.
@@ -1541,8 +1748,13 @@ impl View {
                     if let Some((i, wp, n)) = self.vp.brush_hit(&core.s, &items, px) {
                         let skin = aztek_scene::skin::skin_of(&core.s.graph, items[i].shape);
                         if let Some(skin) = skin {
+                            let layers = aztek_scene::skin_layers::layers_of(&core.s.graph, skin).and_then(|l| {
+                                let id = l.current?;
+                                let t = aztek_scene::skin_layers::paint_target(&core.s.graph, skin, &l, id)?;
+                                Some((l, id, t))
+                            });
                             if let (Some(b), Some(inf)) = (aztek_scene::skin::bind_of(&core.s.graph, skin), aztek_scene::skin::paint_influence(&core.s, skin)) {
-                                self.stroke = Some(PaintStroke { skin, inf, bind: (*b).clone(), applied: false, invert: mods & CTRL != 0, smooth: mods & SHIFT != 0, last: None });
+                                self.stroke = Some(PaintStroke { skin, inf, bind: (*b).clone(), layers, applied: false, invert: mods & CTRL != 0, smooth: mods & SHIFT != 0, last: None });
                                 self.paint_dab(core, &items, i, wp, n);
                                 self.vp.brush = Some((wp, n));
                             }
@@ -1619,6 +1831,13 @@ impl View {
                 };
                 if let (Some(h), Some(pv)) = (start_drag, pivot) {
                     let comps = components::mode(&core.s.graph) != ComponentMode::Object;
+                    self.rig_drag = !comps && !self.vp.pivot_mode && matches!(self.vp.eff_tool(), Tool::Move | Tool::Rotate)
+                        && aztek_scene::hik_rig::selected_manip_rig(&core.s).is_some();
+                    self.last_drag = None;
+                    let before = core.s.graph.undo_stack().newest_id();
+                    if self.rig_drag { let _ = core.exec_silent("aztekHikSyncSelection", json!({})); }
+                    let aligned = before != core.s.graph.undo_stack().newest_id();
+                    let pv = if aligned { self.vp.manip_pivot(&mut core.s, &items).unwrap_or(pv) } else { pv };
                     let targets = core.s.graph.selection().iter().map(|&id| core.s.graph.path(id)).collect();
                     // Points a V-snapped move can land on: other objects' vertices, or the unselected ones of these.
                     let mut snap_points = Vec::new();
@@ -1651,7 +1870,7 @@ impl View {
                         Some((r, sc)) => (Some(r), Some(sc)),
                         None => (None, None),
                     };
-                    self.vp.drag = Some(Drag { handle: h, start: px, pivot: pv, applied: false, components: comps, choose_axis, targets, snap_points, snap_curves, start_rotate, start_scale });
+                    self.vp.drag = Some(Drag { handle: h, start: px, pivot: pv, applied: aligned, components: comps, choose_axis, targets, snap_points, snap_curves, start_rotate, start_scale });
                     self.drag_lines = 0;
                     return true;
                 }
@@ -1913,7 +2132,7 @@ impl View {
                         if d.applied {
                             core.retract_preview();
                         }
-                        let ok = core.exec_silent(&cmd, call.clone()).is_ok();
+                        let ok = if self.rig_drag { core.rig_drag(&cmd, call.clone(), true) } else { core.exec_silent(&cmd, call.clone()) }.is_ok();
                         self.last_drag = if ok { Some((cmd, call)) } else { None };
                         self.vp.drag.as_mut().unwrap().applied = ok;
                     }
@@ -2047,7 +2266,7 @@ impl View {
                     if d.applied {
                         if let Some((cmd, call)) = self.last_drag.take() {
                             core.retract_preview();
-                            let _ = core.exec(&cmd, call);
+                            if self.rig_drag { let _ = core.rig_drag(&cmd, call, false); } else { let _ = core.exec(&cmd, call); }
                             // Snap Pivot Orientation: a pivot moved onto a vertex, edge or face takes its axes.
                             if self.vp.pivot_mode && self.vp.snap_pivot_ori && !matches!(d.handle, Handle::PivotRing(_)) && !d.targets.is_empty() {
                                 let _ = core.exec("setPivot", json!({"args": d.targets, "orientToSurface": true}));
@@ -2228,7 +2447,7 @@ impl View {
     fn sculpt_dab(&mut self, core: &mut Core, wp: DVec3, n: DVec3) {
         let Some(st) = self.sculpt.as_mut() else { return };
         let mut ctx = core.s.sculpt_ctx.clone();
-        ctx.mirror = aztek_scene::mesh_nodes::symmetry_spec(&core.s.graph, st.shape).filter(|s| !s.is_radial());
+        ctx.mirror = aztek_scene::mesh_nodes::symmetry_spec(&core.s.graph, st.shape);
         if ctx.tool == "freeze" {
             let mut fr = core.s.sculpt_ctx.frozen.remove(&st.shape).unwrap_or_default();
             aztek_scene::sculpt::paint_freeze(&mut fr, &st.mesh, &st.world, wp, &ctx, st.invert);
@@ -2284,14 +2503,32 @@ impl View {
             }
             None => vec![wp],
         };
+        let brush = aztek_scene::skin_layers::brush();
         for at in dabs {
-            aztek_scene::skin::stamp(&mut st.bind, &items[i].mesh, &items[i].world, at, Some(n), st.inf, &ctx, st.invert, st.smooth);
+            match st.layers.as_mut() {
+                Some((l, id, t)) => {
+                    aztek_scene::skin_layers::stamp_layer(l, *id, *t, &items[i].mesh, &items[i].world, at, Some(n), &ctx, &brush, st.invert, st.smooth);
+                }
+                None => {
+                    aztek_scene::skin::stamp(&mut st.bind, &items[i].mesh, &items[i].world, at, Some(n), st.inf, &ctx, st.invert, st.smooth);
+                }
+            }
         }
         st.last = Some(wp);
         if st.applied {
             core.s.undo();
         }
-        st.applied = aztek_scene::skin::commit_paint(&mut core.s.graph, st.skin, st.bind.clone()).is_ok();
+        st.applied = match st.layers.as_ref() {
+            Some((l, id, t)) => {
+                let mut l = l.clone();
+                if brush.mirror {
+                    let what = [matches!(t, aztek_scene::skin_layers::Target::Influence(_)), *t == aztek_scene::skin_layers::Target::Mask, *t == aztek_scene::skin_layers::Target::Dq];
+                    let _ = aztek_scene::skin_layers::mirror(&mut core.s.graph, st.skin, &mut l, *id, what);
+                }
+                aztek_scene::skin_layers::commit(&mut core.s.graph, st.skin, l).is_ok()
+            }
+            None => aztek_scene::skin::commit_paint(&mut core.s.graph, st.skin, st.bind.clone()).is_ok(),
+        };
         core.version += 1;
     }
 
@@ -2310,6 +2547,7 @@ impl View {
                 self.snap_first = None;
                 self.vp.tool_lines.clear();
                 self.vp.tool_points.clear();
+                self.vp.tool_texts.clear();
                 self.vp.constraint = None;
                 self.vp.select_brush = None;
                 self.pick_hist.clear();
@@ -2333,6 +2571,8 @@ impl View {
                     "sculpt" => Tool::Sculpt,
                     "groom" => Tool::Groom,
                     "insertJoint" => Tool::InsertJoint,
+                    "ikHandle" => Tool::IkHandle,
+                    "ikSplineHandle" => Tool::IkSplineHandle,
                     "curveCv" => Tool::CurveCv,
                     "curveEp" => Tool::CurveEp,
                     "multiCut" => Tool::MultiCut,
@@ -2348,6 +2588,7 @@ impl View {
                     "camBoxDolly" => Tool::CamBoxDolly,
                     "camWalk" => Tool::CamWalk,
                     "modelTime" => Tool::ModelTime,
+                    "dragger" => Tool::Dragger,
                     "curveAddPt" => Tool::CurveAddPt,
                     "curveBezier" => Tool::CurveBezier,
                     "arcTwo" => Tool::ArcTwo,
@@ -2368,7 +2609,8 @@ impl View {
             "wireOnShaded" => self.vp.wire_on_shaded = v.as_bool().unwrap_or(false),
             "renderer" => {
                 if let Some(k) = v.as_str().and_then(RendererKind::parse) {
-                    self.renderer = k;
+                    // The OpenGL viewport has the Legacy renderer alone (#315).
+                    self.renderer = if self.gpu.is_gl() { RendererKind::Viewport2 } else { k };
                 }
             }
             "grid" => self.show_grid = v.as_bool().unwrap_or(true),
@@ -2442,6 +2684,7 @@ impl View {
                             "twoSided" => d.two_sided = b,
                             "shadows" => d.shadows = b,
                             "bounceLight" => d.bounce_light = b,
+                            "reflections" => d.reflections = b,
                             "depthOfField" => d.depth_of_field = b,
                             "ambientOcclusion" => d.ambient_occlusion = b,
                             "aoRadius" => d.ao_radius = x.as_f64().unwrap_or(2.0).clamp(0.01, 1000.0),
@@ -2527,6 +2770,7 @@ impl View {
                 self.vp.grid_extent = v.as_f64().unwrap_or(12.0).max(1.0);
                 self.vp.reset_grid(&mut self.gpu);
             }
+            "viewCubeVisible" => crate::view_cube::set_hidden(!v.as_bool().unwrap_or(true)),
             "viewCube" => {
                 let action = v.get("action").and_then(Value::as_str).unwrap_or("redraw").to_string();
                 self.cube_action(core, &action);
@@ -2541,6 +2785,7 @@ impl View {
                 let g = v.as_f64().unwrap_or(0.36) as f32;
                 self.background = [g, g, g, 1.0];
             }
+            "parity" => self.parity = v.as_bool().unwrap_or(false),
             "manipSize" => self.vp.manip_scale = v.as_f64().unwrap_or(1.0),
             "axisOrientation" => self.vp.axis_mode = v.as_str().unwrap_or("world").to_string(),
             "curveDegree" => self.vp.curve_degree = v.as_i64().unwrap_or(3),
@@ -2638,6 +2883,8 @@ impl View {
             "wireframe" => json!(self.vp.wireframe),
             "wireOnShaded" => json!(self.vp.wire_on_shaded),
             "renderer" => json!(self.renderer.name()),
+            // What the view draws with: "vulkan", or "opengl" where Vulkan couldn't start (#315).
+            "backend" => json!(if self.gpu.is_gl() { "opengl" } else { "vulkan" }),
             "grid" => json!(self.show_grid),
             "dragging" => json!(self.vp.drag.is_some() || self.nav.is_some() || self.marquee.is_some()),
             "brushDragged" => json!(self.brush_dragged),
@@ -2653,7 +2900,7 @@ impl View {
             "isolated" => json!(self.vp.iso.active()),
             "disp" => {
                 let d = &self.vp.disp;
-                json!({"polygons": d.polygons, "surfaces": d.surfaces, "curves": d.curves, "joints": d.joints, "ikHandles": d.ik_handles, "deformers": d.deformers, "locators": d.locators, "cameras": d.cameras, "lights": d.lights, "displayLights": d.light_mode.name(), "twoSided": d.two_sided, "shadows": d.shadows, "bounceLight": d.bounce_light, "depthOfField": d.depth_of_field, "ambientOcclusion": d.ambient_occlusion, "aoRadius": d.ao_radius, "aoIntensity": d.ao_intensity, "samples": self.gpu.sample_number(), "manipulators": d.manipulators, "flat": d.flat, "textured": d.textured, "defaultMaterial": d.default_material, "boundingBox": d.bounding_box, "xray": d.xray, "xrayJoints": d.xray_joints, "xrayActive": d.xray_active, "backface": d.backface, "filmGate": d.film_gate, "resGate": d.res_gate, "safeAction": d.safe_action, "highlight": d.highlight, "grid": self.show_grid, "wireframe": self.vp.wireframe, "wireOnShaded": self.vp.wire_on_shaded})
+                json!({"polygons": d.polygons, "surfaces": d.surfaces, "curves": d.curves, "joints": d.joints, "ikHandles": d.ik_handles, "deformers": d.deformers, "locators": d.locators, "cameras": d.cameras, "lights": d.lights, "displayLights": d.light_mode.name(), "twoSided": d.two_sided, "shadows": d.shadows, "bounceLight": d.bounce_light, "reflections": d.reflections, "depthOfField": d.depth_of_field, "ambientOcclusion": d.ambient_occlusion, "aoRadius": d.ao_radius, "aoIntensity": d.ao_intensity, "samples": self.gpu.sample_number(), "manipulators": d.manipulators, "flat": d.flat, "textured": d.textured, "defaultMaterial": d.default_material, "boundingBox": d.bounding_box, "xray": d.xray, "xrayJoints": d.xray_joints, "xrayActive": d.xray_active, "backface": d.backface, "filmGate": d.film_gate, "resGate": d.res_gate, "safeAction": d.safe_action, "highlight": d.highlight, "grid": self.show_grid, "wireframe": self.vp.wireframe, "wireOnShaded": self.vp.wire_on_shaded})
             }
             _ => Value::Null,
         }
@@ -2723,6 +2970,31 @@ pub fn finish_joint_chain(core: &mut Core) {
 }
 
 /// Component names with their mirror images, on meshes whose symmetry is on.
+/// The mesh a ground plane's reflection is for: the widest flat one at the world's ground, along either up axis, and
+/// that axis. Its own image would hide everything the mirrored scene puts below it (#302).
+fn ground_reflector(items: &[crate::viewport::DrawItem]) -> (aztek_scene::plug::NodeId, [f32; 3], [f64; 3]) {
+    let mut best = (aztek_scene::plug::NO_NODE, [0.0, 1.0, 0.0], 0.0, [0.0; 3]);
+    for it in items {
+        let b = it.mesh.bounds();
+        let (lo, hi) = (it.world.transform_point3(b.min), it.world.transform_point3(b.max));
+        // Y up and Z up are both tried: a scene keeps its own geometry whatever the preferences' up axis is.
+        for (axis, up) in [(1usize, [0.0, 1.0, 0.0]), (2usize, [0.0, 0.0, 1.0])] {
+            let height = (hi[axis] - lo[axis]).abs();
+            if height > 0.05 || lo[axis].abs() > 0.05 || hi[axis].abs() > 0.05 {
+                continue;
+            }
+            let (a, c) = if axis == 1 { (0, 2) } else { (0, 1) };
+            let area = ((hi[a] - lo[a]) * (hi[c] - lo[c])).abs();
+            if area > best.2 {
+                let mut point = [(lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, (lo.z + hi.z) * 0.5];
+                point[axis] = hi[axis];
+                best = (it.shape, up, area, point);
+            }
+        }
+    }
+    (best.0, best.1, best.3)
+}
+
 fn with_mirror_images(core: &mut Core, picked: Vec<String>) -> Vec<String> {
     let mut out = Vec::new();
     for name in picked {
@@ -2775,8 +3047,9 @@ pub fn select_picked(core: &mut Core, picked: Vec<String>, mods: i32) {
         }
         return;
     }
-    // An object picked in a component mode is a click out of it: object mode, that object (#124).
-    if comps && picked.iter().all(|p| !p.contains('.')) {
+    // An object picked in a component mode is a click out of it: object mode, that object (#124). With Shift or
+    // Ctrl+Shift it joins the components in the selection list whole instead, as the reference's.
+    if comps && picked.iter().all(|p| !p.contains('.')) && !shift {
         let _ = core.exec("selectMode", json!({"object": true}));
     }
     let call = if ctrl && shift {
@@ -2850,5 +3123,20 @@ mod renderer_tests {
         assert_eq!(RendererKind::parse("Default"), Some(RendererKind::Realtime));
         assert_eq!(RendererKind::parse("eevee"), None);
         assert_eq!(RendererKind::default(), RendererKind::Realtime);
+    }
+}
+
+#[cfg(test)]
+mod reflector_tests {
+    use super::ground_reflector;
+    use aztek_scene::plug::NO_NODE;
+
+    #[test]
+    fn the_reflections_example_has_a_ground_reflector() {
+        let mut s = aztek_scene::Session::new();
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/rendering/reflections.ma");
+        aztek_scene::ma_file::open_scene(&mut s, path).expect("open the reflections example");
+        let items = crate::viewport::gather(&mut s.graph);
+        assert_ne!(ground_reflector(&items).0, NO_NODE);
     }
 }

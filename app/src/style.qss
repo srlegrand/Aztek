@@ -5,7 +5,7 @@ QToolBar#toolbox { background: @chrome; }
 QMenuBar { background: @window; }
 QMenuBar::item { padding: 3px 8px; background: transparent; }
 QMenuBar::item:selected { background: @hi; }
-QMenuBar#panelMenus { background: @chrome; font-size: 8pt; }
+QMenuBar#panelMenus { background: @chrome; }
 QMenuBar#panelMenus::item { padding: 1px 6px; }
 QToolBar#panelBar { background: @chrome; }
 QMenu { background: @menu; border: 1px solid @border; }
@@ -19,7 +19,7 @@ QDockWidget::title { background: @chrome; padding: 3px 6px; }
 QTabWidget::pane { border: none; }
 QTabBar::tab { background: @chrome; padding: 3px 10px; border: 1px solid @border; border-bottom: none; }
 QTabBar::tab:selected { background: @button; }
-QTabWidget#shelfTabs QTabBar::tab { padding: 1px 8px; font-size: 8pt; }
+QTabWidget#shelfTabs QTabBar::tab { padding: 1px 8px; }
 QPushButton#feelButton { background: #ff8a00; color: #101010; font-weight: bold; font-size: 16px; border: 1px solid #ffc27a; border-radius: 3px; padding: 10px 18px; border-radius: 4px; }
 QPushButton#feelButton:hover { background: #ffa533; }
 QPushButton#feelButton:pressed { background: #e07400; }
@@ -96,3 +96,67 @@ QToolButton#mapButton:hover { background: @button; }
 QToolButton#statusHandle { border: none; border-left: 1px solid @border; border-right: 1px solid @hover; background: @chrome; margin: 2px 2px; padding: 0; color: @dim; font-size: 9px; }
 QToolButton#statusHandle:hover { background: @hi; }
 QToolButton#statusHandle:checked { background: @chrome; }
+
+/* The Attribute Editor's chrome, to the reference's own measurements. */
+QMenu#aeMenu { background: @menu; border: 1px solid @border; padding: 2px 0; }
+QMenu#aeMenu::item { padding: 1px 20px 1px 22px; font-size: 11px; color: @text; }
+QMenu#aeMenu::item:selected { background: @hi; color: @hitext; }
+QMenu#aeMenu::item:disabled { color: @disabled; }
+QMenu#aeMenu::separator { height: 1px; background: @chrome; margin: 3px 4px; }
+QWidget#aeMenuBar { background: @window; border: none; }
+QWidget#aeMenuBar QToolButton#aeMenuItem { background: transparent; border: none; padding: 4px 8px; font-size: 11px; color: @text; }
+QWidget#aeMenuBar QToolButton#aeMenuItem:hover { background: @hi; color: @hitext; }
+QWidget#aeMenuBar QToolButton#aeMenuItem::menu-indicator { image: none; width: 0; }
+QToolButton#aePin { background: transparent; border: none; color: @text; font-size: 13px; padding: 0 4px; }
+QToolButton#aePin:hover { background: @hover; }
+QToolButton#aePin:checked { color: @bright; }
+QTabWidget#aeTabs::pane { border: none; background: @window; top: 0px; }
+QTabWidget#aeTabs QTabBar { background: @window; }
+QTabWidget#aeTabs QTabBar::tab { background: @alt; color: @text; border: 1px solid @border; border-bottom: none; padding: 3px 6px; margin-right: 1px; font-size: 11px; min-height: 16px; }
+QTabWidget#aeTabs QTabBar::tab:selected { background: @button; color: @bright; }
+QTabWidget#aeTabs QTabBar::tab:hover { background: @hover; }
+QWidget#aePage { background: @window; }
+QLabel#aeTypeLabel { font-size: 11px; color: @text; }
+QLabel#aeRowLabel { font-size: 11px; color: @text; }
+QLabel#aeDimLabel { font-size: 11px; color: @disabled; }
+QPushButton#aeSmallButton, QToolButton#aeSmallButton { background: @button; border: 1px solid @border; color: @text; font-size: 11px; padding: 0 4px; }
+QPushButton#aeSmallButton:hover, QToolButton#aeSmallButton:hover { background: @hover; }
+QPushButton#aeSmallButton:pressed, QToolButton#aeSmallButton:pressed { background: @chrome; }
+QToolButton#aeSmallButton::menu-indicator { image: none; width: 0; }
+QToolButton#aeLinkButton { border: none; background: transparent; }
+QPushButton#aeBottomButton { background: @button; border: 1px solid @border; color: @text; font-size: 11px; padding: 2px 4px; }
+QPushButton#aeBottomButton:hover { background: @hover; }
+QToolButton#aeArrowButton { background: @button; border: 1px solid @border; color: @text; font-size: 10px; padding: 0; }
+QWidget#aeNotesArea { background: @window; }
+QFrame#aeDottedLine { border: none; border-top: 1px dotted @dim; max-height: 1px; }
+QLabel#aeNotesLabel { font-size: 11px; font-weight: bold; color: @bright; }
+QPlainTextEdit#aeNotes { background: @base; border: 1px solid @border; color: @text; font-size: 11px; }
+QWidget#aePage QComboBox { background: @button; border: 1px solid @border; color: @text; font-size: 11px; padding: 1px 4px; }
+QWidget#aePage QCheckBox { font-size: 11px; }
+QWidget#aePage QLabel { font-size: 11px; }
+QPushButton#aeTinyButton { background: @button; border: 1px solid @border; color: @text; font-size: 10px; padding: 0; }
+QPushButton#aeTinyButton:hover { background: @hover; }
+QWidget#aePage QComboBox:disabled { background: @alt; color: @disabled; border: 1px solid @border; }
+QWidget#aePage QCheckBox:disabled { color: @disabled; }
+QTabWidget#aeTabs QTabBar::tab:first { margin-left: 10px; }
+QWidget#aePage QSlider::groove:horizontal { background: @handle; height: 4px; border: none; }
+QWidget#aePage QSlider::sub-page:horizontal { background: @handle; height: 4px; }
+QWidget#aePage QSlider::handle:horizontal { background: @text; width: 7px; margin: -4px 0; border: 1px solid @border; }
+QLabel#aeEmpty { color: @text; font-size: 11px; background: @window; }
+QTableWidget#aeInputTable { background: @base; gridline-color: @chrome; color: @text; font-size: 11px; border: 1px solid @border; }
+QTableWidget#aeInputTable QHeaderView::section { background: @alt; color: @bright; border: 1px solid @border; padding: 1px 4px; font-size: 11px; }
+QToolButton#aeManageGeometry { background: transparent; border: none; color: @text; font-size: 11px; }
+QToolButton#aeManageGeometry:hover { color: @bright; }
+QToolButton#aeManageGeometry::menu-indicator { image: none; width: 0; }
+
+/* The Attribute Editor's fields wear the Channel Box's field colours and selection. */
+QLineEdit#aeField { background: @base; border: none; color: @text; font-size: 11px; padding: 0 3px; selection-background-color: @hi; selection-color: @hitext; }
+QLineEdit#aeField:read-only { background: @alt; color: @dim; }
+QLineEdit#aeField:disabled { background: @chrome; color: @disabled; }
+QLineEdit#aeField[connected="true"] { background: #f1f1a5; color: #101010; }
+QLineEdit#aeField[keyed="true"] { background: #dd727a; color: #1e1e1e; }
+QLineEdit#aeField[locked="true"] { background: @button; color: @dim; }
+QWidget#aeSectionBody { background: @alt; }
+QWidget#aeSectionHead { background: @section; color: @sectiontext; border-top: 1px solid @light; border-bottom: 1px solid @shadow; }
+QWidget#aeSectionHead:hover { border-top-color: @hi; }
+QFrame#aeRowLine { background: @chrome; border: none; }

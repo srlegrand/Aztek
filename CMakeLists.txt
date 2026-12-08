@@ -14,7 +14,8 @@ endif()
 
 find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
 # Qt's Gui target tells whatever links it to link the system's OpenGL libraries as well (libOpenGL and libGLX, through
-# WrapOpenGL). Aztek draws with Vulkan and calls nothing in them, but with Qt's own kit the linker still wrote both
+# WrapOpenGL). Aztek draws with Vulkan, or with OpenGL through the functions Qt's context hands it (#315), and links
+# nothing in them, but with Qt's own kit the linker still wrote both
 # into the program, --as-needed or not: Qt's library uses OpenGL through libGL, so the linker counts libOpenGL as
 # wanted. The program then would not start on a system without libOpenGL.so.0, which a desktop need not have. Taken
 # off the link line here; Qt's libraries bring the OpenGL they need themselves.
@@ -103,6 +104,7 @@ add_executable(aztek WIN32
   app/src/panels.cpp
   app/src/animlayers.cpp
   app/src/hikwindow.cpp
+  app/src/skintools.cpp
   app/src/widgets.cpp
   app/src/toolsettings_xform.cpp
   app/src/markingmenu.cpp
@@ -151,10 +153,18 @@ add_executable(aztek WIN32
   app/src/icons_render.cpp
   app/src/renderview.cpp
   app/src/rendersettings.cpp
+  app/src/rendertotexture.cpp
   app/src/scriptui.cpp
+  app/src/examples.cpp
   app/src/resources.qrc
   $<$<PLATFORM_ID:Windows>:app/icons/aztek.rc>)
 add_dependencies(aztek aztek_host_build)
+# The examples built into the program as :/examples, so every copy has them even where no examples folder came with
+# it; examples.cpp writes them out to the user's data folder then. A new or removed file configures again.
+file(GLOB_RECURSE AZTEK_EXAMPLE_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/examples/*)
+if(AZTEK_EXAMPLE_FILES)
+  qt_add_resources(aztek aztek_examples PREFIX "/" BASE ${CMAKE_SOURCE_DIR} FILES ${AZTEK_EXAMPLE_FILES})
+endif()
 if(APPLE)
   # Aztek.app: macdeployqt adds Qt, the release build adds MoltenVK and the icon.
   set_target_properties(aztek PROPERTIES MACOSX_BUNDLE TRUE

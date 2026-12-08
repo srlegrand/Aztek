@@ -1,4 +1,4 @@
-// Help > Install mGear: the release of mGear built for this Aztek (github.com/srlegrand/mgear) downloaded and unpacked
+// Help > Install > mGear: the release of mGear built for this Aztek (github.com/srlegrand/mgear) downloaded and unpacked
 // as a module into the user folder's modules folder, then its menu added, as its userSetup adds it at start-up.
 #include "updates.h"
 #include "aztek.h"
@@ -42,6 +42,8 @@ void unpack(QWidget* w, const QString& file, const QString& version) {
                    "except Exception as e:\n"
                    "    print('mGear is installed; its menu comes at the next start (%s)' % e)\n")
                .arg(scripts));
+    // Its scripts may warn as they load; the last line says how the install went.
+    log(QString("mGear %1 is installed in %2").arg(version, QDir::toNativeSeparators(done["path"].toString())));
     QMessageBox::information(w, kTitle, QString("mGear %1 is installed in\n%2\n\nIts menu is in the menu bar.")
                                             .arg(version, QDir::toNativeSeparators(done["path"].toString())));
 }
@@ -105,7 +107,7 @@ void found(QWidget* w, const QJsonObject& rel) {
     QString text = QString("mGear %1, built for Aztek, goes into the modules folder of your user folder:\n%2")
                        .arg(rel["version"].toString(), modules);
     if (!have.isEmpty()) text += QString("\n\nIt replaces mGear %1 installed there.").arg(have["version"].toString());
-    text += "\n\nA Maya build of mGear in the same folder is left as it is; Aztek uses this one.";
+    text += "\n\nA build of mGear for the reference in the same folder is left as it is; Aztek uses this one.";
     if (QMessageBox::question(w, kTitle, text, QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) != QMessageBox::Ok) return;
     download(w, rel);
 }

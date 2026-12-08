@@ -1,0 +1,35 @@
+# Commits are authored by people: no AI tool as author or committer, and no attribution trailers or links.
+# tools/ci/check-authors.sh has the patterns.
+name: Authors
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: authors-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  authors:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # Branch pushes merge main into the branch; without main as an exclusion the range would include all of main's
+      # past and report it as the pusher's work. The default branch and pull requests do not need this.
+      - name: Fetch main for the history check
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+
+      - name: Check
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            tools/ci/check-authors.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            tools/ci/check-authors.sh "${{ github.event.before }}" "${{ github.sha }}"
+          else
+            tools/ci/check-authors.sh "${{ github.event.before }}" "${{ github.sha }}" origin/main
+          fi

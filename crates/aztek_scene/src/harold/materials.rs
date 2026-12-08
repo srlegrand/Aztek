@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use aztek_render::shader::{HairInputs, Input, Material, Node, Out, Standard};
+use aztek_render::shader::{AttributeKind, BakeAttribute, HairInputs, Input, Material, Node, NormalMod, NormalSpace, Out, Standard};
 use glam::Vec3;
 
 use super::network::{get_b, get_f, get_v, NetBuilder};
@@ -14,6 +14,7 @@ pub struct MatBuilder<'a, 'b> {
     pub nb: &'b mut NetBuilder<'a>,
     pub materials: &'b mut Vec<Material>,
     pub names: &'b mut Vec<String>,
+    pub attributes: &'b mut Vec<Vec<BakeAttribute>>,
     pub built: HashMap<NodeId, u32>,
 }
 
@@ -39,11 +40,56 @@ fn scale(nb: &mut NetBuilder, i: Input, k: f32) -> Input {
     }
 }
 
+/// The standard surface's specular roughness for a highlight of the lambert family, from the attributes `num` reads
+/// (name, default). Harold renders with it and the Realtime viewport draws with it, so both show the same highlight.
+pub(crate) fn legacy_roughness(ty: &str, num: &mut dyn FnMut(&str, f64) -> f32) -> f32 {
+    let rough = match ty {
+        "phong" => {
+            // Exponent n to GGX alpha: alpha^2 = 2 / (n + 2); roughness = sqrt(alpha).
+            let n = num("cosinePower", 20.0).max(1.0);
+            (2.0 / (n + 2.0)).sqrt().sqrt()
+        }
+        "phongE" => num("roughness", 0.5) * 0.8,
+        "anisotropic" => num("roughness", 0.7) * 0.6,
+        // blinn, and rampShader's highlight, which is a blinn's.
+        _ => num("eccentricity", 0.3).max(0.0).sqrt() * 0.8,
+    };
+    rough.clamp(0.0, 1.0)
+}
+
+/// Whether a lambert-family material has a highlight: all but lambert itself.
+pub(crate) fn legacy_has_highlight(ty: &str) -> bool {
+    matches!(ty, "blinn" | "phong" | "phongE" | "anisotropic" | "rampShader")
+}
+
 impl MatBuilder<'_, '_> {
     fn push(&mut self, name: &str, m: Material) -> u32 {
         self.materials.push(m);
         self.names.push(name.into());
+        self.attributes.push(Vec::new());
         (self.materials.len() - 1) as u32
+    }
+
+    /// A UsdPreviewSurface as the standard surface: its diffuse colour or texture as the base, its roughness, metalness
+    /// and opacity, and its index of refraction's specular.
+    pub fn preview(&mut self, name: &str, look: &super::external::Look) -> u32 {
+        let mut s = Standard { base: Input::c(1.0), base_color: Input::Const(look.color), specular_roughness: Input::c(look.roughness), metalness: Input::c(look.metallic), opacity: Input::c(look.opacity), ..Default::default() };
+        if let Some((file, space)) = look.texture.as_ref().filter(|_| !self.nb.ignore_textures) {
+            let space = if space.is_empty() {
+                // `auto`: what the file holds says, as UsdUVTexture reads it.
+                let ext = std::path::Path::new(file).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+                if matches!(ext.as_str(), "exr" | "hdr") { aztek_render::texture::ColorSpace::Linear } else { aztek_render::texture::ColorSpace::Srgb }
+            } else {
+                aztek_render::texture::ColorSpace::parse(space)
+            };
+            let key = aztek_render::texture::TextureKey { path: file.clone(), space };
+            let tex = Node::File { tex: std::sync::Arc::new(aztek_render::texture::TexHandle::new(key, self.nb.textures.clone())), place: Default::default(), uv: None, default: Vec3::splat(0.5), gain: Vec3::ONE, offset: Vec3::ZERO, alpha_gain: 1.0, alpha_offset: 0.0, invert: false, alpha_is_luminance: false, exposure: 0.0 };
+            s.base_color = Input::Link(self.nb.net.add(tex), Out::Rgb);
+        }
+        let attributes = standard_attributes_from(&s);
+        let slot = self.push(name, Material::Standard(Box::new(s)));
+        self.attributes[slot as usize] = attributes;
+        slot
     }
 
     /// The material a material node becomes, made once.
@@ -59,8 +105,38 @@ impl MatBuilder<'_, '_> {
         let slot = self.push(&name, Material::default());
         self.built.insert(id, slot);
         let m = self.translate(id, &ty, &name);
+        let attributes = self.bake_attributes(id, &ty, &name, &m);
         self.materials[slot as usize] = m;
+        self.attributes[slot as usize] = attributes;
         slot
+    }
+
+    /// The bakeable source attributes of a material, in the names its source node uses.
+    fn bake_attributes(&mut self, id: NodeId, ty: &str, name: &str, m: &Material) -> Vec<BakeAttribute> {
+        match ty {
+            "openPBRSurface" => openpbr_attributes(self.nb, id),
+            "standardSurface" => standard_attributes(self.nb, id, false, m),
+            "aiStandardSurface" => standard_attributes(self.nb, id, true, m),
+            "lambert" | "blinn" | "phong" | "phongE" | "anisotropic" | "rampShader" | "mia_material" | "mia_material_x" | "mia_material_x_passes" => match m {
+                Material::Standard(s) => {
+                    self.nb.warn(format!("{name} ({ty}): attribute bake uses the translated standard surface names"));
+                    standard_attributes_from(s)
+                }
+                _ => Vec::new(),
+            },
+            "aiStandardHair" => {
+                self.nb.warn(format!("{name} ({ty}): hair attributes are not baked"));
+                Vec::new()
+            }
+            "surfaceShader" | "aiFlat" | "aiUtility" | "aiAmbientOcclusion" | "aiShadowMatte" | "aiMixShader" | "layeredShader" => {
+                self.nb.warn(format!("{name} ({ty}): attributes are not baked for this material"));
+                Vec::new()
+            }
+            _ => {
+                self.nb.warn(format!("{name} ({ty}): attributes are not baked for this material"));
+                Vec::new()
+            }
+        }
     }
 
     fn standard(&mut self, id: NodeId, snake: bool) -> Standard {
@@ -126,7 +202,7 @@ impl MatBuilder<'_, '_> {
         s
     }
 
-    /// Maya's lambert family into the standard surface.
+    /// The reference's lambert family into the standard surface.
     fn legacy(&mut self, id: NodeId, ty: &str, name: &str) -> Material {
         let nb = &mut *self.nb;
         let mut s = Standard::default();
@@ -169,30 +245,20 @@ impl MatBuilder<'_, '_> {
         match ty {
             "lambert" => s.specular = Input::c(0.0),
             "blinn" | "phong" | "phongE" | "anisotropic" | "rampShader" => {
-                // The highlight's colour at Maya's default of 0.5 reads as the standard surface's full specular.
+                // The highlight's colour at the reference's default of 0.5 reads as the standard surface's full specular.
                 let sc = nb.input(id, "specularColor");
                 s.specular_color = scale(nb, sc, 2.0);
                 s.specular = Input::c(1.0);
-                let rough = match ty {
-                    "blinn" => nb.num(id, "eccentricity", 0.3).max(0.0).sqrt() * 0.8,
-                    "phong" => {
-                        // Exponent n to GGX alpha: alpha^2 = 2 / (n + 2); roughness = sqrt(alpha).
-                        let n = nb.num(id, "cosinePower", 20.0).max(1.0);
-                        (2.0 / (n + 2.0)).sqrt().sqrt()
-                    }
-                    "phongE" => nb.num(id, "roughness", 0.5) * 0.8,
-                    "anisotropic" => {
-                        let (sx, sy) = (nb.num(id, "spreadX", 13.0).max(0.1), nb.num(id, "spreadY", 3.0).max(0.1));
-                        s.specular_anisotropy = Input::c(((sx - sy).abs() / (sx + sy)).min(1.0));
-                        s.specular_rotation = Input::c(nb.num(id, "angle", 0.0) / 360.0 + if sy > sx { 0.25 } else { 0.0 });
-                        nb.num(id, "roughness", 0.7) * 0.6
-                    }
-                    _ => {
-                        skipped.push("colour ramps");
-                        nb.num(id, "eccentricity", 0.3).max(0.0).sqrt() * 0.8
-                    }
-                };
-                s.specular_roughness = Input::c(rough.clamp(0.0, 1.0));
+                if ty == "anisotropic" {
+                    let (sx, sy) = (nb.num(id, "spreadX", 13.0).max(0.1), nb.num(id, "spreadY", 3.0).max(0.1));
+                    s.specular_anisotropy = Input::c(((sx - sy).abs() / (sx + sy)).min(1.0));
+                    s.specular_rotation = Input::c(nb.num(id, "angle", 0.0) / 360.0 + if sy > sx { 0.25 } else { 0.0 });
+                }
+                if ty == "rampShader" {
+                    skipped.push("colour ramps");
+                }
+                let rough = legacy_roughness(ty, &mut |a, d| nb.num(id, a, d));
+                s.specular_roughness = Input::c(rough);
                 let refl = nb.num(id, "reflectivity", 0.5);
                 if refl > 0.0 && get_v(nb.g, id, "reflectedColor", Vec3::ZERO).max_element() > 0.0 {
                     skipped.push("reflected colour");
@@ -236,6 +302,8 @@ impl MatBuilder<'_, '_> {
         s.transmission_scatter_anisotropy = i(self, "transmissionScatterAnisotropy");
         s.subsurface = i(self, "subsurfaceWeight");
         s.subsurface_color = i(self, "subsurfaceColor");
+        // The source's float subsurfaceRadius is not read here; the translated standard surface uses the
+        // subsurfaceRadiusScale colour as its radius. The bake table still exposes both source attributes.
         s.subsurface_radius = i(self, "subsurfaceRadiusScale");
         s.subsurface_anisotropy = i(self, "subsurfaceScatterAnisotropy");
         s.sheen = i(self, "fuzzWeight");
@@ -379,4 +447,148 @@ impl MatBuilder<'_, '_> {
             }
         }
     }
+}
+
+/// The 37 openPBRSurface attributes, in the names the source node uses.
+const OPENPBR_ATTRIBUTES: &[(&str, AttributeKind)] = &[
+    ("baseColor", AttributeKind::Color),
+    ("baseDiffuseRoughness", AttributeKind::Scalar),
+    ("baseMetalness", AttributeKind::Scalar),
+    ("baseWeight", AttributeKind::Scalar),
+    ("coatColor", AttributeKind::Color),
+    ("coatDarkening", AttributeKind::Scalar),
+    ("coatIOR", AttributeKind::Scalar),
+    ("coatRoughness", AttributeKind::Scalar),
+    ("coatRoughnessAnisotropy", AttributeKind::Scalar),
+    ("coatWeight", AttributeKind::Scalar),
+    ("emissionColor", AttributeKind::Color),
+    ("emissionLuminance", AttributeKind::Scalar),
+    ("fuzzColor", AttributeKind::Color),
+    ("fuzzRoughness", AttributeKind::Scalar),
+    ("fuzzWeight", AttributeKind::Scalar),
+    ("geometryOpacity", AttributeKind::Scalar),
+    ("geometryThinWalled", AttributeKind::Bool),
+    ("specularColor", AttributeKind::Color),
+    ("specularIOR", AttributeKind::Scalar),
+    ("specularRoughness", AttributeKind::Scalar),
+    ("specularRoughnessAnisotropy", AttributeKind::Scalar),
+    ("specularWeight", AttributeKind::Scalar),
+    ("subsurfaceColor", AttributeKind::Color),
+    ("subsurfaceRadius", AttributeKind::Scalar),
+    ("subsurfaceRadiusScale", AttributeKind::Vector),
+    ("subsurfaceScatterAnisotropy", AttributeKind::Scalar),
+    ("subsurfaceWeight", AttributeKind::Scalar),
+    ("thinFilmIOR", AttributeKind::Scalar),
+    ("thinFilmThickness", AttributeKind::Scalar),
+    ("thinFilmWeight", AttributeKind::Scalar),
+    ("transmissionColor", AttributeKind::Color),
+    ("transmissionDepth", AttributeKind::Scalar),
+    ("transmissionDispersionAbbeNumber", AttributeKind::Scalar),
+    ("transmissionDispersionScale", AttributeKind::Scalar),
+    ("transmissionScatter", AttributeKind::Color),
+    ("transmissionScatterAnisotropy", AttributeKind::Scalar),
+    ("transmissionWeight", AttributeKind::Scalar),
+];
+
+fn openpbr_attributes(nb: &mut NetBuilder, id: NodeId) -> Vec<BakeAttribute> {
+    OPENPBR_ATTRIBUTES
+        .iter()
+        .map(|&(name, kind)| BakeAttribute { name: name.into(), input: nb.input(id, name), kind, normal_space: NormalSpace::World })
+        .collect()
+}
+
+fn standard_attributes(nb: &mut NetBuilder, id: NodeId, snake: bool, m: &Material) -> Vec<BakeAttribute> {
+    let mut out = Vec::new();
+    for &(camel, _, sn, _, _) in STANDARD {
+        let name = if snake { sn } else { camel };
+        out.push(BakeAttribute { name: name.into(), input: nb.input(id, name), kind: standard_kind(camel), normal_space: NormalSpace::World });
+    }
+    if let Material::Standard(s) = m {
+        if let Some(a) = normal_attribute("normalCamera", &s.normal) {
+            out.push(a);
+        }
+        if let Some(a) = normal_attribute(if snake { "coat_normal" } else { "coatNormal" }, &s.coat_normal) {
+            out.push(a);
+        }
+    }
+    out
+}
+
+fn standard_attributes_from(s: &Standard) -> Vec<BakeAttribute> {
+    let mut out = Vec::new();
+    for &(camel, _, _, _, _) in STANDARD {
+        if let Some(input) = standard_input(s, camel) {
+            out.push(BakeAttribute { name: camel.into(), input, kind: standard_kind(camel), normal_space: NormalSpace::World });
+        }
+    }
+    if let Some(a) = normal_attribute("normalCamera", &s.normal) {
+        out.push(a);
+    }
+    if let Some(a) = normal_attribute("coatNormal", &s.coat_normal) {
+        out.push(a);
+    }
+    out
+}
+
+fn normal_attribute(name: &str, normal: &NormalMod) -> Option<BakeAttribute> {
+    match normal {
+        NormalMod::Map { map, tangent, .. } => Some(BakeAttribute {
+            name: name.into(),
+            input: *map,
+            kind: AttributeKind::Normal,
+            normal_space: if *tangent { NormalSpace::Tangent } else { NormalSpace::World },
+        }),
+        _ => None,
+    }
+}
+
+fn standard_kind(name: &str) -> AttributeKind {
+    if matches!(name, "baseColor" | "specularColor" | "transmissionColor" | "transmissionScatter" | "subsurfaceColor" | "sheenColor" | "coatColor" | "emissionColor") {
+        AttributeKind::Color
+    } else {
+        AttributeKind::Scalar
+    }
+}
+
+fn standard_input(s: &Standard, name: &str) -> Option<Input> {
+    Some(match name {
+        "base" => s.base,
+        "baseColor" => s.base_color,
+        "diffuseRoughness" => s.diffuse_roughness,
+        "metalness" => s.metalness,
+        "specular" => s.specular,
+        "specularColor" => s.specular_color,
+        "specularRoughness" => s.specular_roughness,
+        "specularIOR" => s.specular_ior,
+        "specularAnisotropy" => s.specular_anisotropy,
+        "specularRotation" => s.specular_rotation,
+        "transmission" => s.transmission,
+        "transmissionColor" => s.transmission_color,
+        "transmissionDepth" => s.transmission_depth,
+        "transmissionScatter" => s.transmission_scatter,
+        "transmissionScatterAnisotropy" => s.transmission_scatter_anisotropy,
+        "transmissionExtraRoughness" => s.transmission_extra_roughness,
+        "subsurface" => s.subsurface,
+        "subsurfaceColor" => s.subsurface_color,
+        "subsurfaceRadius" => s.subsurface_radius,
+        "subsurfaceScale" => s.subsurface_scale,
+        "subsurfaceAnisotropy" => s.subsurface_anisotropy,
+        "sheen" => s.sheen,
+        "sheenColor" => s.sheen_color,
+        "sheenRoughness" => s.sheen_roughness,
+        "coat" => s.coat,
+        "coatColor" => s.coat_color,
+        "coatRoughness" => s.coat_roughness,
+        "coatAnisotropy" => s.coat_anisotropy,
+        "coatRotation" => s.coat_rotation,
+        "coatIOR" => s.coat_ior,
+        "coatAffectColor" => s.coat_affect_color,
+        "coatAffectRoughness" => s.coat_affect_roughness,
+        "thinFilmThickness" => s.thin_film_thickness,
+        "thinFilmIOR" => s.thin_film_ior,
+        "emission" => s.emission,
+        "emissionColor" => s.emission_color,
+        "opacity" => s.opacity,
+        _ => return None,
+    })
 }

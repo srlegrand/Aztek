@@ -232,6 +232,27 @@ print(found)
     );
 }
 
+fn face_vertex_refresh() {
+    fresh();
+    expect(
+        r#"
+cmds.polyPlane(n="pl", sx=2, sy=1, ch=False)
+sel = om.MSelectionList(); sel.add("pl"); dp = om.MDagPath(); sel.getDagPath(0, dp)
+dp.extendToShape()
+it = om.MItMeshFaceVertex(dp)
+it.next()
+index = it.vertexId()
+point = it.position()
+om.MFnMesh(dp).setPoint(index, om.MPoint(point.x, point.y + 1, point.z))
+assert it.updateSurface() is None
+assert it.geomChanged() is None
+assert it.vertexId() == index and it.position().y == point.y + 1
+assert cmds.pointPosition("pl.vtx[%d]" % index, w=True)[1] == point.y + 1
+"#,
+        &[],
+    );
+}
+
 fn plugs_and_commands() {
     fresh();
     expect(
@@ -296,6 +317,282 @@ w0 = om.MDoubleArray(); skin.getWeights(bp, om.MObject(), 0, w0)
 print(w0.length())
 "#,
         &["3 1.5 1.25 1.25 3 1", "2 ['j1', 'j2']", "24 2 12.0", "12"],
+    );
+}
+
+fn name_aliases() {
+    fresh();
+    // MArgParser: the 1.0 names keep the M prefix; the values are the same as the 2.0 calls.
+    expect(
+        r#"
+syntax = om.MSyntax()
+syntax.addFlag("-a", "-angle", om.MSyntax.kAngle)
+syntax.addFlag("-d", "-distance", om.MSyntax.kDistance)
+syntax.addFlag("-t", "-time", om.MSyntax.kTime)
+syntax.addArg(om.MSyntax.kAngle)
+syntax.addArg(om.MSyntax.kDistance)
+syntax.addArg(om.MSyntax.kTime)
+args = om.MArgList(["45", "2", "5", "-a", "30", "-d", "3", "-t", "6"])
+p = om.MArgParser(syntax, args)
+print(round(p.commandArgumentMAngle(0).asDegrees(), 4), round(p.commandArgumentMDistance(1).asCentimeters(), 4), round(p.commandArgumentMTime(2).value, 4))
+print(round(p.flagArgumentMAngle("angle", 0).asDegrees(), 4), round(p.flagArgumentMDistance("distance", 0).asCentimeters(), 4), round(p.flagArgumentMTime("time", 0).value, 4))
+"#,
+        &["45.0 2.0 5.0", "30.0 3.0 6.0"],
+    );
+    // MFnDagNode: the 1.0 setter is not the generated setIsIntermediateObject alias.
+    expect(
+        r#"
+cmds.polyCube(n="box")
+sel = om.MSelectionList(); sel.add("box"); dp = om.MDagPath(); sel.getDagPath(0, dp); dp.extendToShape()
+fn = om.MFnDagNode(dp)
+print(fn.setIntermediateObject(True) is None, cmds.getAttr("boxShape.intermediateObject"))
+print(fn.setIntermediateObject(False) is None, cmds.getAttr("boxShape.intermediateObject"))
+"#,
+        &["True True", "True False"],
+    );
+    // MFnNurbsSurface: degree and the Parm spelling, with its point and vector out arguments.
+    expect(
+        r#"
+cmds.nurbsPlane(n="surf", u=2, v=2, degree=3)
+sel = om.MSelectionList(); sel.add("surf"); dp = om.MDagPath(); sel.getDagPath(0, dp); dp.extendToShape()
+fn = om.MFnNurbsSurface(dp)
+print(fn.degreeU(), fn.degreeV(), fn.degreeU() == fn.degreeInU(), fn.degreeV() == fn.degreeInV())
+pos = om.MPoint(); du = om.MVector(); dv = om.MVector()
+r = fn.getDerivativesAtParm(0.5, 0.5, pos, du, dv, om.MSpace.kWorld)
+print(r is None, isinstance(pos, om.MPoint), du.length() > 0.0, dv.length() > 0.0)
+"#,
+        &["3 3 True True", "True True True True"],
+    );
+    // MItMeshFaceVertex: the reported vertId and the matching faceVertId.
+    expect(
+        r#"
+cmds.polyPlane(n="pl", sx=2, sy=2)
+sel = om.MSelectionList(); sel.add("pl"); dp = om.MDagPath(); sel.getDagPath(0, dp)
+it = om.MItMeshFaceVertex(dp)
+print(it.vertId() == it.vertexId(), it.faceVertId() == it.faceVertexId(), 0 <= it.faceVertId() < 4)
+"#,
+        &["True True True"],
+    );
+    // MItMeshPolygon: the 1.0 predicates answer for one index; the 2.0 names still return the lists.
+    expect(
+        r#"
+cmds.polyPlane(n="pl", sx=2, sy=2)
+sel = om.MSelectionList(); sel.add("pl"); dp = om.MDagPath(); sel.getDagPath(0, dp)
+it = om.MItMeshPolygon(dp)
+e = it.connectedEdges()[0]
+f = it.connectedFaces()[0]
+v = it.connectedVertices()[0]
+print(it.isConnectedToEdge(e), it.isConnectedToEdge(-1))
+print(it.isConnectedToFace(f), it.isConnectedToFace(-1))
+print(it.isConnectedToVertex(v), it.isConnectedToVertex(-1))
+"#,
+        &["True False", "True False", "True False"],
+    );
+    // MQuaternion: the 1.0 getter fills the axis and the angle; the setter turns the quaternion.
+    expect(
+        r#"
+import math
+q = om.MQuaternion()
+print(q.setAxisAngle(om.MVector(0, 0, 1), math.pi / 2) is None)
+axis = om.MVector()
+t = om.MScriptUtil(); t.createFromDouble(0.0); tp = t.asDoublePtr()
+ok = q.getAxisAngle(axis, tp)
+print(ok, round(axis.x, 4), round(axis.y, 4), round(axis.z, 4), round(om.MScriptUtil.getDouble(tp), 4))
+print(round(q.w, 4), round(q.z, 4))
+"#,
+        &["True", "True 0.0 0.0 1.0 1.5708", "0.7071 0.7071"],
+    );
+    // MStringArray: indexOf returns -1 where the list's index raises.
+    expect(
+        r#"
+sa = om.MStringArray()
+sa.append("a"); sa.append("b")
+print(sa.indexOf("b"), sa.indexOf("missing"), sa.index("a"))
+"#,
+        &["1 -1 0"],
+    );
+}
+
+fn face_vertex_tangents_and_colours() {
+    fresh();
+    // MItMeshFaceVertex: tangents and binormals from the UV set, tangent ids, and colour indices.
+    expect(
+        r#"
+cmds.polyPlane(n="pl", sx=2, sy=2)
+sel = om.MSelectionList(); sel.add("pl"); dp = om.MDagPath(); sel.getDagPath(0, dp); dp.extendToShape()
+it = om.MItMeshFaceVertex(dp)
+t = it.getTangent(); b = it.getBinormal(); n = om.MVector(); it.getNormal(n)
+print(round(t.length(), 4), round(b.length(), 4), round(t * b, 4), round(t * n, 4))
+print(it.tangentId() >= 0, it.tangentId() == it.tangentId())
+print(round(it.getTangent(om.MSpace.kWorld).length(), 4), round(it.getBinormal(om.MSpace.kWorld).length(), 4))
+ids = []
+while not it.isDone():
+    ids.append(it.tangentId()); it.next()
+print(len(ids), min(ids) >= 0, len(set(ids)) <= len(ids))
+p = om.MScriptUtil(); p.createFromInt(-99); ip = p.asIntPtr()
+it.reset(); print(it.getColorIndex(ip) is None, om.MScriptUtil.getInt(ip))
+cmds.polyColorSet("pl", create=True, colorSet="paint")
+cmds.polyColorPerVertex("pl.vtx[*]", rgb=(1.0, 0.0, 0.0))
+it.reset()
+print(it.hasColor(), round(it.getColor().r, 4), round(it.getColor().g, 4))
+ok = it.getColorIndex(ip, "paint")
+print(ok is None, om.MScriptUtil.getInt(ip) == it.faceId() * 4 + it.faceVertId())
+q = om.MScriptUtil(); q.createFromInt(-99); iq = q.asIntPtr()
+print(it.getColorIndex(iq, "missing") is None, om.MScriptUtil.getInt(iq))
+"#,
+        &[
+            "1.0 1.0 0.0 0.0",
+            "True True",
+            "1.0 1.0",
+            "16 True True",
+            "True -1",
+            "True 1.0 0.0",
+            "True True",
+            "True -1",
+        ],
+    );
+}
+
+fn dag_colours_and_sets() {
+    fresh();
+    // MFnDagNode: object colour, drawing overrides and the colours the node draws in.
+    expect(
+        r#"
+cmds.polyCube(n="box")
+sel = om.MSelectionList(); sel.add("box"); dp = om.MDagPath(); sel.getDagPath(0, dp); dp.extendToShape()
+fn = om.MFnDagNode(dp)
+print(fn.objectColorIndex(), fn.objectColor(), fn.objectColorType(), fn.usingObjectColor())
+print(fn.setObjectColor(3) is None, fn.objectColorIndex(), fn.objectColor())
+print(fn.setUseObjectColor(True) is None, fn.usingObjectColor(), fn.objectColorType() == om.MFnDagNode.kUseIndexColor)
+print(fn.setObjectColorType(om.MFnDagNode.kUseRGBColor) is None, fn.objectColorType() == om.MFnDagNode.kUseRGBColor)
+print(fn.setObjectColor(om.MColor(1, 0, 0)) is None, round(cmds.getAttr("boxShape.objectColorR"), 4))
+print(fn.setUseObjectColor(False) is None, fn.objectColorType() == om.MFnDagNode.kUseDefaultColor)
+print(fn.drawOverrideEnabled(), fn.drawOverrideIsReference(), fn.drawOverrideIsTemplate())
+c = om.MColor(0.25, 0.5, 0.75); print(fn.drawOverrideColor(c), round(c.r, 4))
+cmds.setAttr("boxShape.overrideEnabled", 1); cmds.setAttr("boxShape.overrideColor", 13)
+print(fn.drawOverrideEnabled(), fn.drawOverrideIsReference(), fn.drawOverrideIsTemplate())
+print(fn.drawOverrideColor(c), round(c.r, 4), round(c.g, 4))
+cmds.setAttr("boxShape.overrideDisplayType", 2); print(fn.drawOverrideIsReference(), fn.drawOverrideIsTemplate())
+cmds.setAttr("boxShape.overrideDisplayType", 1); print(fn.drawOverrideIsReference(), fn.drawOverrideIsTemplate())
+cmds.setAttr("boxShape.overrideEnabled", 0); cmds.select(clear=True)
+print(fn.usingHiliteColor(), 0.0 <= fn.dormantColor().r <= 1.0, 0.0 <= fn.activeColor().r <= 1.0)
+cmds.select("box")
+print(fn.usingHiliteColor(), round(fn.hiliteColor().r, 4), round(fn.hiliteColor().g, 4))
+"#,
+        &[
+            "0 0 0 False",
+            "True 3 3",
+            "True True True",
+            "True True",
+            "True 1.0",
+            "True True",
+            "False False False",
+            "False 0.25",
+            "True False False",
+            "True 1.0 0.0",
+            "True False",
+            "False True",
+            "False True True",
+            "True 0.3176 1.0",
+        ],
+    );
+    // MFnDagNode: the sets a shape belongs to, whole or by component, and the renderable-only filter.
+    expect(
+        r#"
+cmds.polyCube(n="box")
+cmds.sets("boxShape", n="wholeSet")
+cmds.sets("box.f[0:1]", n="faceSet")
+sel = om.MSelectionList(); sel.add("box"); dp = om.MDagPath(); sel.getDagPath(0, dp); dp.extendToShape()
+fn = om.MFnDagNode(dp)
+sets = om.MObjectArray(); comps = om.MObjectArray()
+print(fn.getConnectedSetsAndMembers(0, sets, comps, False) is None, sets.length() == comps.length(), sets.length() >= 2)
+names = [om.MFnDependencyNode(sets[i]).name() for i in range(sets.length())]
+print("wholeSet" in names, "faceSet" in names)
+i = names.index("faceSet")
+els = om.MIntArray(); om.MFnSingleIndexedComponent(comps[i]).getElements(els)
+print(comps[i].isNull(), comps[i].apiType() == om.MFn.kMeshPolygonComponent, list(els))
+j = names.index("wholeSet")
+print(comps[j].isNull())
+only = om.MObjectArray(); empty = om.MObjectArray()
+fn.getConnectedSetsAndMembers(0, only, empty, True)
+render = [om.MFnDependencyNode(only[k]).name() for k in range(only.length())]
+print(render.count("wholeSet"), render.count("faceSet"), "initialShadingGroup" in render)
+"#,
+        &[
+            "True True True",
+            "True True",
+            "False True [0, 1]",
+            "True",
+            "0 0 True",
+        ],
+    );
+}
+
+fn wrapper_aliases() {
+    fresh();
+    // MFnNurbsSurface: the 1.0 CV getters fill caller storage and fail as RuntimeError.
+    expect(
+        r#"
+cmds.nurbsPlane(n="surf", u=2, v=2, degree=3)
+sel = om.MSelectionList(); sel.add("surf"); dp = om.MDagPath(); sel.getDagPath(0, dp); dp.extendToShape()
+fn = om.MFnNurbsSurface(dp)
+def raises(f):
+    try:
+        f()
+        return False
+    except RuntimeError:
+        return True
+cvs = om.MPointArray()
+r = fn.getCVs(cvs)
+pt = om.MPoint()
+r2 = fn.getCV(1, 1, pt)
+idx = 1 * fn.numCVsInV() + 1
+print(r is None, r2 is None, cvs.length() > 0, isinstance(cvs[0], om.MPoint))
+print(round(pt.x, 4) == round(cvs[idx].x, 4), round(pt.y, 4) == round(cvs[idx].y, 4), round(pt.z, 4) == round(cvs[idx].z, 4))
+print(raises(lambda: fn.getCV(999, 0, om.MPoint())), raises(lambda: fn.getCVs(om.MIntArray())))
+"#,
+        &["True True True True", "True True True", "True True"],
+    );
+    // MPxCommand: typed getters check the stored result type; getCurrentResult checks the out array.
+    expect(
+        r#"
+import maya.OpenMayaMPx as mpx
+def raises(f):
+    try:
+        f()
+        return False
+    except RuntimeError:
+        return True
+mpx.MPxCommand.clearResult()
+mpx.MPxCommand.setResult(7)
+print(mpx.MPxCommand.currentIntResult())
+print(raises(mpx.MPxCommand.currentDoubleResult), raises(mpx.MPxCommand.currentStringResult), raises(lambda: mpx.MPxCommand.getCurrentResult(om.MIntArray())))
+mpx.MPxCommand.setResult(2.5)
+print(mpx.MPxCommand.currentDoubleResult(), raises(mpx.MPxCommand.currentIntResult))
+mpx.MPxCommand.setResult("hello")
+print(mpx.MPxCommand.currentStringResult(), raises(mpx.MPxCommand.currentIntResult))
+mpx.MPxCommand.setResult([1, 2, 3])
+ints = om.MIntArray()
+print(mpx.MPxCommand.getCurrentResult(ints) is None, list(ints), raises(mpx.MPxCommand.currentIntResult))
+doubles = om.MDoubleArray([9.0])
+print(raises(lambda: mpx.MPxCommand.getCurrentResult(doubles)), list(doubles))
+mpx.MPxCommand.setResult([1.5, 2.5])
+d2 = om.MDoubleArray()
+print(mpx.MPxCommand.getCurrentResult(d2) is None, list(d2))
+mpx.MPxCommand.setResult(["a", "b"])
+sa = om.MStringArray()
+print(mpx.MPxCommand.getCurrentResult(sa) is None, list(sa), raises(mpx.MPxCommand.currentStringResult))
+"#,
+        &[
+            "7",
+            "True True True",
+            "2.5 True",
+            "hello True",
+            "True [1, 2, 3] True",
+            "True [9.0]",
+            "True [1.5, 2.5]",
+            "True ['a', 'b'] True",
+        ],
     );
 }
 
@@ -398,7 +695,12 @@ fn python_api_v1() {
     transforms_and_values();
     meshes();
     iterators();
+    face_vertex_refresh();
     plugs_and_commands();
     curves_and_skins();
+    name_aliases();
+    face_vertex_tangents_and_colours();
+    dag_colours_and_sets();
+    wrapper_aliases();
     plugins();
 }

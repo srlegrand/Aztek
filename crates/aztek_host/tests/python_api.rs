@@ -1066,10 +1066,10 @@ print(cmds.pluginInfo("broken", q=True, loaded=True), cmds.loadPlugin("noSuch", 
         ),
         &[
             // The plug-ins that come with Aztek are loaded from the start.
-            "False ['AbcExport', 'AbcImport', 'fbx', 'gltf', 'matrixNodes', 'mayaHIK', 'mayaUsdPlugin', 'objExport', 'quatNodes', 'xjenToolkit']",
+            "False ['azSkinTools2', 'aztekAbcExport', 'aztekAbcImport', 'aztekBookmarks', 'aztekCurveWarp', 'aztekDeformerEvaluator', 'aztekDynamics', 'aztekGpuCache', 'aztekInvertShape', 'aztekMatrixNodes', 'aztekMeshReorder', 'aztekNearestPoint', 'aztekObj', 'aztekPoseInterpolator', 'aztekQuatNodes', 'aztekSweep', 'aztekUsd', 'fbx', 'gltf', 'harold', 'humanoidIK', 'unwrap3D', 'xjenToolkit']",
             "Plug-in \"testPlugin\" was not found on the plug-in path.",
             "['testPlugin']",
-            "True ['AbcExport', 'AbcImport', 'fbx', 'gltf', 'matrixNodes', 'mayaHIK', 'mayaUsdPlugin', 'objExport', 'quatNodes', 'testPlugin', 'xjenToolkit'] Testers 1.2 True",
+            "True ['azSkinTools2', 'aztekAbcExport', 'aztekAbcImport', 'aztekBookmarks', 'aztekCurveWarp', 'aztekDeformerEvaluator', 'aztekDynamics', 'aztekGpuCache', 'aztekInvertShape', 'aztekMatrixNodes', 'aztekMeshReorder', 'aztekNearestPoint', 'aztekObj', 'aztekPoseInterpolator', 'aztekQuatNodes', 'aztekSweep', 'aztekUsd', 'fbx', 'gltf', 'harold', 'humanoidIK', 'testPlugin', 'unwrap3D', 'xjenToolkit'] Testers 1.2 True",
             "['asksCmd', 'boomCmd', 'innerCmd', 'makeLoc', 'modCmd', 'plainCmd'] ['chatty', 'doubler']",
             "['testPlugin'] True",
             "cannot start",
@@ -1326,4 +1326,92 @@ fn python_api() {
     animation();
     plugins();
     real_world();
+    rig_tools();
+    skin_tools();
+    geodesic_bind();
+}
+
+fn geodesic_bind() {
+    fresh();
+    py(r#"
+left = cmds.polyCube(name="left", width=4)[0]
+right = cmds.polyCube(name="right", width=4)[0]
+cmds.move(3, 0, 0, right)
+cmds.select(clear=True)
+root = cmds.joint(name="root", position=(-1, 0, 0))
+skins = [cmds.skinCluster(root, mesh, toSelectedBones=True, bindMethod=3)[0] for mesh in (left, right)]
+node = cmds.geomBind(skins, bindMethod=3, geodesicVoxelParams=(64, True))
+assert node == "geomBind1", node
+assert cmds.geomBind(node, q=True, gvp=True) == "64 1 "
+assert cmds.geomBind(node, q=True, fo=True) == "0.2 "
+assert cmds.geomBind(node, q=True, mi=True) == "-1 "
+assert cmds.geomBind(node, q=True, bm=True) is None
+assert cmds.getAttr(node + ".gvr") == 64
+assert cmds.connectionInfo(skins[1] + ".gb", sfd=True) == node + ".skinClusters"
+assert cmds.connectionInfo(node + ".bp", sfd=True) == "bindPose1.message"
+assert cmds.geomBind(node, edit=True, maxInfluences=1, geodesicVoxelParams=(32, False)) is None
+assert cmds.geomBind(node, query=True, maxInfluences=True) == "1 "
+assert cmds.geomBind(node, query=True, geodesicVoxelParams=True) == "32 0 "
+"#);
+}
+
+/// Skin Tools' API, the reference's ngSkinTools2.api, on a bound cylinder.
+fn skin_tools() {
+    fresh();
+    mel("select -cl; joint -n j0 -p 0 0 0; select -cl; joint -n j1 -p 0 5 0; polyCylinder -n tube -h 10 -sy 4; move 0 5 0 tube; skinCluster -tsb -n sk j0 j1 tube;");
+    expect(
+        "from ngSkinTools2 import api\n\
+         layers = api.init_layers('tube')\n\
+         base = layers.list()[0]\n\
+         top = layers.add('top')\n\
+         s = api.FloodSettings(); s.mode = api.PaintMode.replace; s.intensity = 1.0\n\
+         api.flood_weights(top, influence='j1', settings=s)\n\
+         top.opacity = 0.5\n\
+         n = len(top.get_weights('j1'))\n\
+         top.set_weights(api.NamedPaintTarget.MASK, [1.0] * n)\n\
+         import maya.cmds as cmds\n\
+         w = cmds.skinPercent('sk', 'tube.vtx[0]', q=True, t='j1')\n\
+         print(base.name, top.name, [l.name for l in layers.list()], top.opacity, round(w, 3) >= 0.5, api.get_layers_enabled('tube'), api.target_info.get_related_skin_cluster('tube'))",
+        &["base weights top ['base weights', 'top'] 0.5 True True sk"],
+    );
+    expect(
+        "from ngSkinTools2 import api\n\
+         m = api.Mirror('tube'); m.axis = 'y'; m.mirror_direction = api.MirrorOptions.directionPositiveToNegative\n\
+         print(m.axis, m.mirror_direction, api.Layers('tube').current_layer().name)\n\
+         layers = api.Layers('tube'); layers.delete(layers.layer_by_name('top')); print(len(layers.list()))",
+        &["y positiveToNegative top", "1"],
+    );
+}
+
+/// What rigging tools (mGear's pymaya among them) ask of the API: the world as a DAG node, the parent of a top-level
+/// node, and a three-value attribute as a compound of three.
+fn rig_tools() {
+    fresh();
+    mel("createNode transform -n top;");
+    expect(
+        "import maya.api.OpenMaya as om\n\
+         sel = om.MSelectionList(); sel.add('top')\n\
+         fn = om.MFnDagNode(sel.getDagPath(0))\n\
+         w = fn.parent(0)\n\
+         wfn = om.MFnDagNode(w)\n\
+         print(w.hasFn(om.MFn.kWorld), wfn.name(), repr(wfn.fullPathName()), wfn.parentCount(), wfn.childCount() >= 1)",
+        &["True world '' 0 True"],
+    );
+    expect(
+        "import maya.api.OpenMaya as om\n\
+         sel = om.MSelectionList(); sel.add('top')\n\
+         p = om.MFnDependencyNode(sel.getDependNode(0)).findPlug('translate', False)\n\
+         a = p.attribute()\n\
+         c = om.MFnCompoundAttribute(a)\n\
+         print(a.hasFn(om.MFn.kCompoundAttribute), a.hasFn(om.MFn.kNumericAttribute), p.isCompound, c.numChildren(), om.MFnAttribute(c.child(1)).name, p.child(2).partialName(useLongNames=True))",
+        &["True True True 3 translateY translateZ"],
+    );
+    expect(
+        "import maya.api.OpenMaya as om\n\
+         sel = om.MSelectionList(); sel.add('top')\n\
+         p = om.MFnDependencyNode(sel.getDependNode(0)).findPlug('rotate', False)\n\
+         c = p.child(0).attribute()\n\
+         print(p.attribute().hasFn(om.MFn.kCompoundAttribute), c.hasFn(om.MFn.kUnitAttribute), c.hasFn(om.MFn.kCompoundAttribute))",
+        &["True True False"],
+    );
 }

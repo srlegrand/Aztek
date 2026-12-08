@@ -1,6 +1,7 @@
 # Third-party material
 
-Aztek is MIT-0. Six pieces of it come from elsewhere under the MIT licence, which asks for its notice to go with copies.
+Aztek is MIT-0. Six pieces of it come from elsewhere under the MIT licence, which asks for its notice to go with copies,
+and one, the `ocio` crate, under BSD-3-Clause, which asks the same.
 
 The programs and packages also carry Qt and PySide6/shiboken6, under the LGPL, and Python, under the PSF licence. They
 are not part of the source: every build fetches them (`tools/qt/fetch-qt.sh`, `tools/python/fetch-pyside.sh`) and every
@@ -45,12 +46,60 @@ Copyright (c) 2015 Chad Vernon. Licence: MIT, full text in `crates/aztek_host/te
 
 ## openusd
 
-`crates/vendor/openusd/` is the `openusd` crate, version 0.8.0 as published on crates.io (https://github.com/mxpv/openusd),
-with its examples and tests left out and its `zip` dependency moved from 8 to 9, which takes a few small changes in
-`src/usdz/reader.rs` and `src/usd_utils/package.rs`. It is built into the program in place of the crates.io copy until
-a release past 0.8.0 makes the same move.
+USD stages are read and written through the `openusd` and `openusd-schemas` crates (https://github.com/mxpv/openusd), at
+git revision 9ba06114fdb6a43e33f534cc0f8fa4aa1292ee2c, the one Moho pins, so both read the same stages. Built into the
+program unmodified. Copyright (c) 2024 Maksym Pavlenko. Licence: MIT.
 
-Copyright (c) 2024 Maksym Pavlenko. Licence: MIT, full text in `crates/vendor/openusd/LICENSE`.
+## Moho
+
+The USD stages the viewport shows and Harold renders are read through Moho (https://github.com/doubleailes/Moho), a
+scene index over openusd stages in the model of Hydra 2.0, at git revision 2559589ddbe0a049e0964a7e316073c6116cc73a.
+It brings in `openusd-mtlx` from the same openusd revision. Built into the program unmodified. Copyright (c) 2026
+Philippe Llerena. Licence: MIT.
+
+## ocio
+
+Harold converts textures in colour spaces other than sRGB, linear Rec.709 and raw (ACEScg, ACES2065-1, P3, Rec.2020,
+camera logs) through the `ocio` crate, version 0.3 (https://github.com/doubleailes/ocio-rs), a Rust port of
+OpenColorIO, with its built-in studio config. It is built into the program unmodified, from crates.io. Licence:
+BSD-3-Clause, which asks for this notice to go with copies of the program:
+
+```
+Copyright Contributors to the OpenColorIO Project.
+Copyright (c) 2026 Philippe Llerena.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+* Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## opensubdiv-rs
+
+The tests compare Aztek's subdivision with OpenSubdiv's rules through the `opensubdiv-rs` crate, version 0.7
+(https://github.com/doubleailes/OpenSubdiv-rs), a Rust port of OpenSubdiv, from crates.io (`crates/aztek_geo/tests/opensubdiv.rs`).
+Aztek does not ship it. Copyright (c) 2026 Philippe Llerena. Licence: MIT, and for the parts translated from
+OpenSubdiv the Tomorrow Open Source Technology License 1.0; both texts and its NOTICE are in the crate.
 
 ## The reference's command list
 

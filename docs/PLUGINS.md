@@ -5,7 +5,7 @@ Aztek loads two kinds of plug-in:
 - Python plug-ins (`.py`), as they are.
 - Compiled plug-ins (`.so`, `.dll`, `.bundle`) built with Aztek's plug-in kit.
 
-A compiled plug-in built for the reference can't load: it links the reference's own libraries, which Aztek does not have. The Plug-in Manager lists such a file as "Compiled for Maya" and leaves it alone. With its source, it can be rebuilt for Aztek, usually with no change to the code.
+A compiled plug-in built for the reference can't load: it links the reference's own libraries, which Aztek does not have. The Plug-in Manager lists such a file as "Compiled for the reference" and leaves it alone. With its source, it can be rebuilt for Aztek, usually with no change to the code.
 
 ## Plug-ins that come with Aztek
 
@@ -14,13 +14,18 @@ export). They load at start, are listed in the Plug-in Manager under "Aztek (bui
 from loading there. `loadPlugin fbx`, `unloadPlugin fbx` and `pluginInfo -q -loaded fbx` work as for any other. File >
 Import and File > Export list a format while its plug-in is loaded.
 
+What the reference keeps in a plug-in, Aztek keeps in a built-in plug-in of its own name, and the reference's name finds
+it: `loadPlugin mtoa` loads `harold`, `pluginInfo -q -loaded mayaHIK` asks about `humanoidIK`, and a scene's `requires
+"AbcImport"` finds `aztekAbcImport`. Saved files require the reference's names for the nodes they hold. The table is
+in docs/NAMING.md and `crates/aztek_scene/src/plugin_names.rs`.
+
 ### mGear
 
-mGear's plug-ins don't ship with Aztek. Help > Install mGear installs mGear built for Aztek: the release of
+mGear's plug-ins don't ship with Aztek. Help > Install > mGear installs mGear built for Aztek: the release of
 https://github.com/srlegrand/mgear for this Aztek's plug-in ABI and platform, with mGear's scripts and icons and its
 plug-ins compiled with the kit, as a module in the `modules` folder of the user folder chosen at the first start
-(`~/aztek`, or a Maya user folder): `aztek-mGear.mod` and `mGear-aztek/`. The module's block is for `MAYAVERSION:aztek`,
-so Maya passes over it, and Aztek takes it before a Maya build of mGear in the same folder, whose plug-ins can't load
+(`~/aztek`, or the reference's user folder): `aztek-mGear.mod` and `mGear-aztek/`. The module's block is for `MAYAVERSION:aztek`,
+so the reference passes over it, and Aztek takes it before the reference's build of mGear in the same folder, whose plug-ins can't load
 here. `aztekMgear -install` does the same from a script, `-installFile` installs a release's zip, `-query` says what is
 installed.
 
@@ -106,6 +111,10 @@ loadPlugin "/path/to/build/myPlugin.so";
 ```
 
 A class or method the kit does not have yet fails the build and names it. Report it at https://github.com/srlegrand/Aztek/issues with the name.
+
+The audit against the reference's OpenMaya module, with every missing class, method and constant and the compliance
+plan and estimate, is in [openmaya_1_0/README.md](openmaya_1_0/README.md). The module class lists, the Python 1.0
+name audit, the dependency order and the subagent rules are in [openmaya_work/README.md](openmaya_work/README.md).
 
 Samples: `devkit/samples` (`helloCmd`, `scaleNode`, `rippleDeformer`).
 

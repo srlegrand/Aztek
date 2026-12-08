@@ -98,7 +98,8 @@ pub struct LightBlock {
     pub head: [i32; 4],
     /// The realtime renderer's one shadow map: world to the light's clip space.
     pub shadow_matrix: [f32; 16],
-    /// Shadow bias (a world-space normal offset), one over its size, the light it shadows, and the map's kind.
+    /// One map texel, in world units (0 for a cube, where the shader works it out per receiver); one over the map's
+    /// size, the light it shadows, and the map's kind.
     pub shadow: [f32; 4],
     /// A point light's view-space position; unused by a 2D map.
     pub shadow_pos: [f32; 4],
@@ -110,6 +111,9 @@ pub struct LightBlock {
     pub env_rot: [f32; 4],
     /// View space back to world, so a reflection can be looked up in a world-space environment.
     pub view_to_world: [f32; 16],
+    /// Where the eye is in view space: the origin, or the mirrored camera when the planar reflection draws, so the
+    /// side a mirrored surface shows is lit as that side (#336).
+    pub eye: [f32; 4],
     pub lights: [GpuLight; MAX_LIGHTS],
 }
 
@@ -262,7 +266,10 @@ pub fn chosen_environment(g: &mut Graph, mode: LightMode, shown: impl Fn(&Graph,
 pub struct ShadowPlan {
     pub light: usize,
     pub camera: ShadowCamera,
+    /// One map texel in world units for a single map; 0 for a cube, where the shader works it out per receiver.
     pub bias: f32,
+    /// One map texel in world units at the scene's middle, for the contact shadow's reach.
+    pub texel: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -336,8 +343,8 @@ pub fn shadow_plan(lights: &[SceneLight], items: &[crate::viewport::DrawItem]) -
     let (lo, hi) = scene_bounds(items);
     let center = (lo + hi) * 0.5;
     let radius = ((hi - lo).length() * 0.5).max(1e-3) as f64;
-    let bias = (radius * 0.01).clamp(0.001, 1.0) as f32;
     let axis = (-light.world.z_axis.truncate()).normalize_or_zero();
+    let res = crate::realtime::SHADOW_SIZE as f64;
     match light.kind {
         Kind::Directional => {
             let eye = center - axis * (radius * 3.0 + 1.0);
@@ -345,7 +352,9 @@ pub fn shadow_plan(lights: &[SceneLight], items: &[crate::viewport::DrawItem]) -
             let view = DMat4::look_at_rh(eye, center, up);
             let r = radius * 1.15;
             let proj = DMat4::orthographic_rh(-r, r, -r, r, 0.01, radius * 8.0 + 2.0);
-            Some(ShadowPlan { light: index, camera: ShadowCamera::Map2D(proj * view), bias })
+            // One texel of the orthographic map, in world units.
+            let texel = (2.0 * r / res) as f32;
+            Some(ShadowPlan { light: index, camera: ShadowCamera::Map2D(proj * view), bias: texel, texel })
         }
         Kind::Spot => {
             let eye = light.world.w_axis.truncate();
@@ -358,13 +367,18 @@ pub fn shadow_plan(lights: &[SceneLight], items: &[crate::viewport::DrawItem]) -
             // The near plane as close to the scene as it can be: perspective depth has most of its precision near it, and
             // a far plane far past the scene leaves too little to tell a caster from what it shadows.
             let proj = DMat4::perspective_rh(2.0 * half, 1.0, near.max(0.01), far.max(near + 0.1));
-            Some(ShadowPlan { light: index, camera: ShadowCamera::Map2D(proj * view), bias })
+            // One texel of the perspective map where the scene's middle sits, in world units.
+            let texel = (2.0 * half.tan() * (center - eye).length() / res) as f32;
+            Some(ShadowPlan { light: index, camera: ShadowCamera::Map2D(proj * view), bias: texel, texel })
         }
         Kind::Point | Kind::Area | Kind::Volume => {
             let position = light.world.w_axis.truncate();
             let (near, far) = scene_distance_range(items, position);
             let faces = cube_faces(position, near.max(0.01), far.max(near + 0.1));
-            Some(ShadowPlan { light: index, camera: ShadowCamera::Cube { faces, position, near: near.max(0.01) as f32, far: far.max(near + 0.1) as f32 }, bias })
+            // A cube face's texel grows with the receiver's distance: the shader works it out where it shades. The
+            // scene's middle still gives the contact shadow a reach.
+            let texel = (2.0 * (center - position).length() / res) as f32;
+            Some(ShadowPlan { light: index, camera: ShadowCamera::Cube { faces, position, near: near.max(0.01) as f32, far: far.max(near + 0.1) as f32 }, bias: 0.0, texel })
         }
         Kind::Ambient => None,
     }
@@ -415,9 +429,11 @@ fn scene_bounds(items: &[crate::viewport::DrawItem]) -> (DVec3, DVec3) {
 /// A view's lighting buffers and descriptor set.
 pub struct ViewLights {
     block: Buffer,
+    planar_block: Buffer,
     speculars: Buffer,
     pool: vk::DescriptorPool,
     pub set: vk::DescriptorSet,
+    pub planar_set: vk::DescriptorSet,
     /// Indices into the highlight table, by shading group. 0 is no highlight.
     pub index: HashMap<NodeId, u32>,
     /// The shapes whose mask isn't all lights.
@@ -428,7 +444,9 @@ pub struct ViewLights {
     /// The sky dome for the Realtime renderer: its loaded image set, colour, rotation and strength.
     pub env_set: Option<vk::DescriptorSet>,
     env_key: Option<String>,
+    /// The dome as diffuse surfaces take it (aiDiffuse), and as reflections see it (aiSpecular) (#345).
     env: [f32; 4],
+    env_spec: [f32; 4],
     env_rot: [f32; 4],
 }
 
@@ -451,30 +469,38 @@ impl ViewLights {
             env: [0.0; 4],
             env_rot: [0.0, 0.0, 0.0, 1.0],
             view_to_world: DMat4::IDENTITY.as_mat4().to_cols_array(),
+            eye: [0.0; 4],
             lights: [GpuLight::zeroed(); MAX_LIGHTS],
         };
         let block = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, std::slice::from_ref(&start));
+        let planar_block = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, std::slice::from_ref(&start));
         let speculars = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, &vec![[[0.0f32; 4]; 2]; MAX_SPECULARS]);
         unsafe {
             let d = &gpu.device;
-            let sizes = [vk::DescriptorPoolSize::default().ty(vk::DescriptorType::UNIFORM_BUFFER).descriptor_count(2)];
-            let pool = d.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(1).pool_sizes(&sizes), None).expect("light pool");
-            let layouts = [r.light_layout];
-            let set = d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&layouts)).expect("light set")[0];
+            let sizes = [vk::DescriptorPoolSize::default().ty(vk::DescriptorType::UNIFORM_BUFFER).descriptor_count(4)];
+            let pool = d.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(2).pool_sizes(&sizes), None).expect("light pool");
+            let layouts = [r.light_layout, r.light_layout];
+            let sets = d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&layouts));
+            let (set, planar_set) = (sets.as_ref().expect("light sets")[0], sets.as_ref().expect("light sets")[1]);
             let infos = [
                 [vk::DescriptorBufferInfo::default().buffer(block.buffer).offset(0).range(std::mem::size_of::<LightBlock>() as u64)],
                 [vk::DescriptorBufferInfo::default().buffer(speculars.buffer).offset(0).range((MAX_SPECULARS * 32) as u64)],
+                [vk::DescriptorBufferInfo::default().buffer(planar_block.buffer).offset(0).range(std::mem::size_of::<LightBlock>() as u64)],
             ];
             let writes = [
                 vk::WriteDescriptorSet::default().dst_set(set).dst_binding(0).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[0]),
                 vk::WriteDescriptorSet::default().dst_set(set).dst_binding(1).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[1]),
+                vk::WriteDescriptorSet::default().dst_set(planar_set).dst_binding(0).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[2]),
+                vk::WriteDescriptorSet::default().dst_set(planar_set).dst_binding(1).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[1]),
             ];
             d.update_descriptor_sets(&writes, &[]);
             ViewLights {
                 block,
+                planar_block,
                 speculars,
                 pool,
                 set,
+                planar_set,
                 index: HashMap::new(),
                 masks: HashMap::new(),
                 mask_key: None,
@@ -483,6 +509,7 @@ impl ViewLights {
                 env_set: None,
                 env_key: None,
                 env: [0.0; 4],
+                env_spec: [0.0; 4],
                 env_rot: [0.0, 0.0, 0.0, 1.0],
             }
         }
@@ -511,17 +538,25 @@ impl ViewLights {
     /// The sky dome image for this frame, or white when there is none. The colour and rotation go in the block.
     pub fn write_environment(&mut self, gpu: &Gpu, env: Option<&aztek_scene::lights::EnvironmentLight>) {
         self.env = [0.0; 4];
+        self.env_spec = [0.0; 4];
         self.env_rot = [0.0, 0.0, 0.0, 1.0];
         let mut key = None;
         if let Some(e) = env {
-            self.env = [e.color[0], e.color[1], e.color[2], 1.0];
+            self.env = [e.color[0] * e.diffuse, e.color[1] * e.diffuse, e.color[2] * e.diffuse, 1.0];
+            self.env_spec = [e.color[0] * e.specular, e.color[1] * e.specular, e.color[2] * e.specular, 1.0];
             let q = e.rotation;
             self.env_rot = [q.x as f32, q.y as f32, q.z as f32, q.w as f32];
             if let Some(t) = &e.image {
                 let path = t.resolved.clone();
                 key = path.clone();
                 if self.env_key != path || self.env_set.is_none() {
-                    self.env_set = path.as_ref().and_then(|p| crate::textures::with_cache(gpu, |c| c.get(gpu, p, t.srgb)).map(|l| l.set));
+                    // An image file or aiImage is loaded whole; any other network feeding the dome comes as its picture
+                    // over the UV square, which is the latlong the dome reads (#345).
+                    self.env_set = crate::textures::with_cache(gpu, |c| match &t.baked {
+                        Some(pic) => c.get_picture(gpu, pic),
+                        None => path.as_ref().and_then(|p| c.get(gpu, p, t.srgb)),
+                    })
+                    .map(|l| l.set);
                 }
             }
         }
@@ -536,32 +571,43 @@ impl ViewLights {
     /// This frame's block. `lights` are what the mode chose; `shadow` the light and its world-to-clip matrix when the
     /// Realtime renderer draws one.
     pub fn write_block(&mut self, mode: LightMode, lights: &[SceneLight], view: &DMat4, proj: &DMat4, two_sided: bool, ortho: bool, shadow: Option<ShadowBlock>) {
+        self.write_block_at(false, mode, lights, view, proj.inverse(), DVec3::ZERO, two_sided, ortho, shadow);
+    }
+
+    /// The planar reflection uses the main lights and shadows with its own clip-to-view transform, seen from `eye`, the
+    /// mirrored camera in view space.
+    pub fn write_planar_block(&mut self, mode: LightMode, lights: &[SceneLight], view: &DMat4, clip_to_view: DMat4, eye: DVec3, two_sided: bool, ortho: bool, shadow: Option<ShadowBlock>) {
+        self.write_block_at(true, mode, lights, view, clip_to_view, eye, two_sided, ortho, shadow);
+    }
+
+    fn write_block_at(&mut self, planar: bool, mode: LightMode, lights: &[SceneLight], view: &DMat4, clip_to_view: DMat4, eye: DVec3, two_sided: bool, ortho: bool, shadow: Option<ShadowBlock>) {
+        let target = if planar { &self.planar_block } else { &self.block };
         let path = mode.shader_mode();
-        // The default path reads nothing of the block but its head.
+        // The default path reads only its head and the inverse projection, which the view's position and size change
+        // every frame; writing it is cheap.
         if path == 0 {
-            if !self.written_default {
-                write(
-                    &self.block,
-                    std::slice::from_ref(&LightBlock {
-                        inv_proj: DMat4::IDENTITY.as_mat4().to_cols_array(),
-                        head: [0; 4],
-                        shadow_matrix: DMat4::IDENTITY.as_mat4().to_cols_array(),
-                        shadow: [-1.0; 4],
-                        shadow_pos: [0.0; 4],
-                        shadow_range: [0.0; 4],
-                        env: [0.0; 4],
-                        env_rot: [0.0, 0.0, 0.0, 1.0],
-                        view_to_world: DMat4::IDENTITY.as_mat4().to_cols_array(),
-                        lights: [GpuLight::zeroed(); MAX_LIGHTS],
-                    }),
-                );
-                self.written_default = true;
-            }
+            write(
+                target,
+                std::slice::from_ref(&LightBlock {
+                    inv_proj: clip_to_view.as_mat4().to_cols_array(),
+                    head: [0; 4],
+                    shadow_matrix: DMat4::IDENTITY.as_mat4().to_cols_array(),
+                    shadow: [-1.0; 4],
+                    shadow_pos: [0.0; 4],
+                    shadow_range: [0.0; 4],
+                    env: [0.0; 4],
+                    env_rot: [0.0, 0.0, 0.0, 1.0],
+                    view_to_world: view.inverse().as_mat4().to_cols_array(),
+                    eye: f4(eye, 1.0),
+                    lights: [GpuLight::zeroed(); MAX_LIGHTS],
+                }),
+            );
+            self.written_default = true;
             return;
         }
         self.written_default = false;
         let mut block = LightBlock {
-            inv_proj: proj.inverse().as_mat4().to_cols_array(),
+            inv_proj: clip_to_view.as_mat4().to_cols_array(),
             head: [path, lights.len().min(MAX_LIGHTS) as i32, two_sided as i32, ortho as i32],
             shadow_matrix: DMat4::IDENTITY.as_mat4().to_cols_array(),
             shadow: [-1.0; 4],
@@ -570,6 +616,7 @@ impl ViewLights {
             env: self.env,
             env_rot: self.env_rot,
             view_to_world: view.inverse().as_mat4().to_cols_array(),
+            eye: f4(eye, 1.0),
             lights: [GpuLight::zeroed(); MAX_LIGHTS],
         };
         if let Some(s) = shadow {
@@ -585,7 +632,7 @@ impl ViewLights {
             }
             block.lights[i] = g;
         }
-        write(&self.block, std::slice::from_ref(&block));
+        write(target, std::slice::from_ref(&block));
     }
 
     /// Which lights each drawn shape takes, when the scene or the lights have changed. Empty, and cheap, while every light
@@ -613,9 +660,16 @@ impl ViewLights {
         self.masks.get(&shape).copied().unwrap_or(ALL_LIGHTS)
     }
 
+    /// The sky dome the frame's reflection pass falls back on: its colour and strength (w 1 with an image), its rotation,
+    /// and the descriptor set holding the image.
+    pub fn environment(&self) -> ([f32; 4], [f32; 4], Option<vk::DescriptorSet>) {
+        (self.env_spec, self.env_rot, self.env_set)
+    }
+
     pub fn release(self, gpu: &mut Gpu) {
         unsafe { gpu.device.destroy_descriptor_pool(self.pool, None) };
         gpu.drop_buffer(self.block);
+        gpu.drop_buffer(self.planar_block);
         gpu.drop_buffer(self.speculars);
     }
 }
@@ -647,6 +701,28 @@ mod tests {
         let up = faces[2] * p.extend(1.0);
         let ndc_up = up.truncate() / up.w;
         assert!(!(0.0..=1.0).contains(&ndc_up.z) || ndc_up.x.abs() > 1.0 || ndc_up.y.abs() > 1.0, "+Y looks away: {ndc_up:?}");
+    }
+
+    /// A cube face's depth image holds the distance along its own axis, not the ray's length: that is what the
+    /// shader's `cube_distance` decodes, and what it must compare the receiver against.
+    #[test]
+    fn a_cube_face_stores_its_own_axis_distance() {
+        let eye = DVec3::new(10.0, 18.0, 10.0);
+        let (near, far) = (1.0f64, 100.0f64);
+        let faces = cube_faces(eye, near, far);
+        let at = eye + DVec3::new(5.0, 3.0, 0.0);
+        let clip = faces[0] * at.extend(1.0);
+        let decoded = far * near / (far + (clip.z / clip.w) * (near - far));
+        assert!((decoded - 5.0).abs() < 1e-6, "{decoded}");
+        // The ray is longer than the axis, so comparing against its length would shadow too little.
+        assert!((at - eye).length() > 5.5);
+        // The axis is a world-space maximum. A turned frame changes which component is largest, which is why the
+        // shader must take it from the vector it sampled the cube with, not from the view-space one.
+        let turned = DMat4::from_rotation_y(0.7) * (at - eye).extend(0.0);
+        let (world, view) = (DVec3::new(5.0, 3.0, 0.0), turned.truncate());
+        let axis = |v: DVec3| v.x.abs().max(v.y.abs()).max(v.z.abs());
+        assert!((axis(world) - 5.0).abs() < 1e-6);
+        assert!((axis(view) - 5.0).abs() > 1e-3, "the view-space maximum moved: {}", axis(view));
     }
 
     #[test]

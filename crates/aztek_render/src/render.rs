@@ -2,7 +2,7 @@
 //! Progressive: a coarse preview first, then one camera sample per pixel per pass, each pass refining the whole image,
 //! until every pixel has its AA samples squared, or with adaptive sampling until its noise is under the threshold.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -67,14 +67,19 @@ impl Default for JobOptions {
 
 fn pixel_range(o: &crate::scene::Options) -> [u32; 4] {
     match o.region {
-        Some([x0, y0, x1, y1]) => [x0.min(o.width), y0.min(o.height), x1.min(o.width).max(x0), y1.min(o.height).max(y0)],
+        Some([x0, y0, x1, y1]) => [x0.min(o.width), y0.min(o.height), x1.max(x0).min(o.width), y1.max(y0).min(o.height)],
         None => [0, 0, o.width, o.height],
     }
 }
 
+/// The tile edge in pixels. 8..=64: larger tiles measured slower and the per-worker tile buffer grows with the tile.
+fn tile_size(o: &crate::scene::Options) -> u32 {
+    o.bucket_size.clamp(8, 64)
+}
+
 fn tiles(o: &crate::scene::Options) -> Vec<[u32; 4]> {
     let [x0, y0, x1, y1] = pixel_range(o);
-    let b = o.bucket_size.clamp(8, 32);
+    let b = tile_size(o);
     let mut out = Vec::new();
     let mut y = y0;
     while y < y1 {
@@ -107,6 +112,56 @@ fn max_passes(o: &crate::scene::Options) -> u32 {
     }
 }
 
+/// Marks the pixels whose 3x3 neighbourhood error is under `threshold`. The separable max is the same maximum as the
+/// direct nine-neighbour scan, including its zero floor and NaN handling, and reuses the two scratch vectors.
+fn adaptive_done(film: &mut Film, threshold: f32, err: &mut Vec<f32>, horiz: &mut Vec<f32>) -> usize {
+    let n = film.counts.len();
+    err.clear();
+    err.extend((0..n).map(|i| film.error(i)));
+    horiz.clear();
+    horiz.resize(n, 0.0);
+    let (w, h) = (film.width as usize, film.height as usize);
+    for y in 0..h {
+        let row = y * w;
+        for x in 0..w {
+            let mut e = 0.0f32;
+            if x > 0 {
+                e = e.max(err[row + x - 1]);
+            }
+            e = e.max(err[row + x]);
+            if x + 1 < w {
+                e = e.max(err[row + x + 1]);
+            }
+            horiz[row + x] = e;
+        }
+    }
+    let mut remaining = 0;
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x;
+            let mut e = 0.0f32;
+            if y > 0 {
+                e = e.max(horiz[i - w]);
+            }
+            e = e.max(horiz[i]);
+            if y + 1 < h {
+                e = e.max(horiz[i + w]);
+            }
+            film.done[i] = e < threshold;
+            if !film.done[i] {
+                remaining += 1;
+            }
+        }
+    }
+    remaining
+}
+
+struct TileScratch<'a> {
+    tracer: Tracer<'a>,
+    done: Vec<bool>,
+    samples: Vec<(usize, SampleOut, f32, f32)>,
+}
+
 impl Shared {
     fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
@@ -125,8 +180,45 @@ impl Shared {
     }
 
     /// One pass over the image: every unfinished pixel in the region gets one more camera sample.
-    fn pass(&self, filter: &FilterTable, list: &[[u32; 4]], index: u32, adaptive: bool) {
-        self.passes(filter, list, index..index + 1, adaptive)
+    fn pass(&self, filter: &FilterTable, list: &[[u32; 4]], scratch: &mut [TileScratch<'_>], index: u32, adaptive: bool) {
+        let w = self.scene.options.width;
+        let next = AtomicUsize::new(0);
+        scratch.par_iter_mut().for_each(|scratch| {
+            while let Some(&[x0, y0, x1, y1]) = list.get(next.fetch_add(1, Ordering::Relaxed)) {
+                if self.cancelled() {
+                    return;
+                }
+                scratch.done.clear();
+                if adaptive {
+                    let film = self.film.lock().unwrap();
+                    for y in y0..y1 {
+                        scratch.done.extend_from_slice(&film.done[(y * w + x0) as usize..(y * w + x1) as usize]);
+                    }
+                }
+                scratch.samples.clear();
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        if self.cancelled() {
+                            return;
+                        }
+                        if adaptive && scratch.done[((y - y0) * (x1 - x0) + x - x0) as usize] {
+                            continue;
+                        }
+                        let (out, wt, d) = self.pixel_sample(&scratch.tracer, filter, x, y, index);
+                        scratch.samples.push(((y * w + x) as usize, out, wt, d));
+                    }
+                }
+                if !scratch.samples.is_empty() {
+                    let mut film = self.film.lock().unwrap();
+                    for (i, out, wt, d) in &scratch.samples {
+                        film.add(*i, out, *wt, *d);
+                    }
+                    drop(film);
+                    self.samples.fetch_add(scratch.samples.len() as u64, Ordering::Relaxed);
+                }
+                self.rays.fetch_add(scratch.tracer.rays.replace(0), Ordering::Relaxed);
+            }
+        });
     }
 
     /// Several samples per pixel, each bucket taking them all before the next: no waiting between passes.
@@ -179,35 +271,29 @@ impl Shared {
         let o = &s.options;
         let [x0, y0, x1, y1] = pixel_range(o);
         let filter = FilterTable::new(crate::scene::FilterKind::Box, 1.0);
-        let rows: Vec<u32> = (y0..y1).step_by(block as usize).collect();
-        let w = o.width;
-        let blocks: Vec<Vec<(u32, u32, Vec4)>> = rows
-            .par_iter()
-            .map(|&y| {
-                let tr = Tracer::new(s);
-                let mut v = Vec::new();
-                for x in (x0..x1).step_by(block as usize) {
-                    if self.cancelled() {
-                        break;
+        let w = o.width as usize;
+        let mut img = vec![Vec4::ZERO; w * o.height as usize];
+        if w != 0 {
+            img[y0 as usize * w..y1 as usize * w]
+                .par_chunks_mut(w * block as usize)
+                .enumerate()
+                .for_each(|(row, band)| {
+                    let y = y0 + row as u32 * block;
+                    let tr = Tracer::new(s);
+                    for x in (x0..x1).step_by(block as usize) {
+                        if self.cancelled() {
+                            break;
+                        }
+                        let cx = (x + block / 2).min(x1 - 1);
+                        let cy = (y + block / 2).min(y1 - 1);
+                        let (out, _, _) = self.pixel_sample(&tr, &filter, cx, cy, 0);
+                        let end = (x + block).min(x1) as usize;
+                        for pixels in band.chunks_exact_mut(w) {
+                            pixels[x as usize..end].fill(out.color.extend(out.alpha));
+                        }
                     }
-                    let cx = (x + block / 2).min(x1 - 1);
-                    let cy = (y + block / 2).min(y1 - 1);
-                    let (out, _, _) = self.pixel_sample(&tr, &filter, cx, cy, 0);
-                    v.push((x, y, out.color.extend(out.alpha)));
-                }
-                self.rays.fetch_add(tr.rays.get(), Ordering::Relaxed);
-                v
-            })
-            .collect();
-        let mut img = vec![Vec4::ZERO; (o.width * o.height) as usize];
-        for row in blocks {
-            for (x, y, c) in row {
-                for yy in y..(y + block).min(y1) {
-                    for xx in x..(x + block).min(x1) {
-                        img[(yy * w + xx) as usize] = c;
-                    }
-                }
-            }
+                    self.rays.fetch_add(tr.rays.get(), Ordering::Relaxed);
+                });
         }
         *self.preview.lock().unwrap() = Some(img);
     }
@@ -225,29 +311,26 @@ impl Shared {
         st.rays_per_second = st.rays as f64 / st.elapsed.as_secs_f64().max(1e-6);
         st.memory_bytes = self.scene.memory_bytes() + {
             let f = self.film.lock().unwrap();
-            f.sums.len() * f.weights.len() * 16 + f.weights.len() * 24
+            f.memory_bytes()
         };
         let mut w = self.scene.textures.take_warnings();
         st.warnings.append(&mut w);
     }
 
-    fn run(&self, job: JobOptions) {
+    fn run(&self, job: JobOptions, progressive: bool) {
         let o = &self.scene.options;
         let filter = FilterTable::new(o.filter, o.filter_width);
         let list = tiles(o);
         let base = base_passes(o);
         let max = max_passes(o);
-        if job.preview {
-            for block in [16u32, 4] {
-                if self.cancelled() {
-                    break;
-                }
-                self.preview_pass(block);
-                self.update_status(0, base, false, true);
-            }
+        let mut err = Vec::new();
+        let mut horiz = Vec::new();
+        if job.preview && !self.cancelled() {
+            self.preview_pass(16);
+            self.update_status(0, base, false, true);
         }
         let mut pass = 0;
-        if !job.preview {
+        if !progressive {
             // Batch: every bucket takes all its base samples in one go.
             self.passes(&filter, &list, 0..base, false);
             pass = base;
@@ -255,9 +338,18 @@ impl Shared {
                 self.update_status(pass, base, false, false);
             }
         }
+        let mut scratch = Vec::new();
+        if pass < max {
+            let workers = rayon::current_num_threads().min(list.len());
+            scratch.resize_with(workers, || TileScratch {
+                tracer: Tracer::new(&self.scene),
+                done: Vec::new(),
+                samples: Vec::new(),
+            });
+        }
         while pass < max && !self.cancelled() {
             let adaptive = o.adaptive && pass >= base;
-            self.pass(&filter, &list, pass, adaptive);
+            self.pass(&filter, &list, &mut scratch, pass, adaptive);
             if self.cancelled() {
                 break;
             }
@@ -268,25 +360,7 @@ impl Shared {
             if o.adaptive && pass >= base {
                 // Pixels whose neighbourhood is under the threshold stop.
                 let mut film = self.film.lock().unwrap();
-                let (w, h) = (film.width as i64, film.height as i64);
-                let err: Vec<f32> = (0..film.counts.len()).map(|i| film.error(i)).collect();
-                let mut remaining = 0;
-                for i in 0..film.counts.len() {
-                    let (x, y) = (i as i64 % w, i as i64 / w);
-                    let mut e = 0.0f32;
-                    for dy in -1..=1 {
-                        for dx in -1..=1 {
-                            let (xx, yy) = (x + dx, y + dy);
-                            if xx >= 0 && yy >= 0 && xx < w && yy < h {
-                                e = e.max(err[(yy * w + xx) as usize]);
-                            }
-                        }
-                    }
-                    film.done[i] = e < o.adaptive_threshold;
-                    if !film.done[i] {
-                        remaining += 1;
-                    }
-                }
+                let remaining = adaptive_done(&mut film, o.adaptive_threshold, &mut err, &mut horiz);
                 drop(film);
                 if remaining == 0 {
                     self.update_status(pass, pass, false, false);
@@ -302,6 +376,15 @@ impl Shared {
 
 impl Render {
     pub fn start(scene: Arc<Scene>, job: JobOptions) -> Render {
+        Self::start_job(scene, job, job.preview)
+    }
+
+    /// Refine the whole image one pass at a time, with or without a coarse preview.
+    pub fn start_progressive(scene: Arc<Scene>, job: JobOptions) -> Render {
+        Self::start_job(scene, job, true)
+    }
+
+    fn start_job(scene: Arc<Scene>, job: JobOptions, progressive: bool) -> Render {
         let (w, h) = (scene.options.width, scene.options.height);
         let film = Film::new(w, h, &scene.options.aovs, &scene.options.light_groups);
         let shared = Arc::new(Shared { scene, film: Mutex::new(film), preview: Mutex::new(None), cancel: AtomicBool::new(false), rays: AtomicU64::new(0), samples: AtomicU64::new(0), status: Mutex::new(Status::default()), started: Instant::now() });
@@ -312,8 +395,8 @@ impl Render {
             .spawn(move || {
                 let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("harold-{i}")).build();
                 match pool {
-                    Ok(p) => p.install(|| sh.run(job)),
-                    Err(_) => sh.run(job),
+                    Ok(p) => p.install(|| sh.run(job, progressive)),
+                    Err(_) => sh.run(job, progressive),
                 }
             })
             .expect("render thread");
@@ -378,4 +461,53 @@ pub fn render(scene: Arc<Scene>, threads: usize) -> (Film, Status) {
     let mut r = Render::start(scene, JobOptions { preview: false, threads: if threads == 0 { std::thread::available_parallelism().map_or(2, |n| n.get()) } else { threads } });
     r.wait();
     (r.film(), r.status())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tile_size_is_the_documented_eight_to_sixty_four() {
+        let mut o = crate::scene::Options::default();
+        for (set, want) in [(7, 8), (8, 8), (32, 32), (64, 64), (128, 64)] {
+            o.bucket_size = set;
+            assert_eq!(tile_size(&o), want, "bucket {set}");
+        }
+    }
+
+    #[test]
+    fn adaptive_separable_max_matches_the_nine_neighbour_scan() {
+        let (w, h) = (7usize, 5usize);
+        let mut film = Film::new(w as u32, h as u32, &[], &["default".to_string()]);
+        for i in 0..w * h {
+            film.counts[i] = 2;
+            film.m2[i] = ((i * 37) % 13) as f32 * 0.01;
+        }
+        let mut err = Vec::new();
+        let mut horiz = Vec::new();
+        let threshold = 0.2;
+        let remaining = adaptive_done(&mut film, threshold, &mut err, &mut horiz);
+        let errs: Vec<f32> = (0..w * h).map(|i| film.error(i)).collect();
+        let mut want_remaining = 0;
+        for y in 0..h {
+            for x in 0..w {
+                let mut e = 0.0f32;
+                for dy in -1i32..=1 {
+                    for dx in -1i32..=1 {
+                        let (xx, yy) = (x as i32 + dx, y as i32 + dy);
+                        if xx >= 0 && yy >= 0 && (xx as usize) < w && (yy as usize) < h {
+                            e = e.max(errs[yy as usize * w + xx as usize]);
+                        }
+                    }
+                }
+                let done = e < threshold;
+                assert_eq!(film.done[y * w + x], done, "pixel {x},{y}");
+                if !done {
+                    want_remaining += 1;
+                }
+            }
+        }
+        assert_eq!(remaining, want_remaining);
+    }
 }

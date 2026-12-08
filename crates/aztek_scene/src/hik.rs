@@ -1,4 +1,4 @@
-//! HumanIK characters: definitions mapping joints to slots through `.ch`, T-pose checks, sources, baking and the procedures scripts
+//! Humanoid IK characters: definitions mapping joints to slots through `.ch`, T-pose checks, sources, baking and the procedures scripts
 //! call. Nodes are in `hik_nodes.rs`, the retarget in `hik_solve.rs`, slot tables in `hik_slots.rs`, the control rig and the
 //! commands for definitions' files in `hik_rig.rs`. Procedure names come from the reference's own scripts as community code quotes them;
 //! The reference documents none of them.
@@ -269,6 +269,22 @@ fn dest_of_type(g: &Graph, c: NodeId, ty: &str) -> Option<NodeId> {
 
 /// The nodes that take a target's state to its joints, made if need be: the solver and the HIKState2SK.
 fn ensure_output(g: &mut Graph, c: NodeId) -> CmdResult<(NodeId, NodeId)> {
+    let solver = ensure_solver(g, c)?;
+    let def = PlugRef::new(c, C_OUT_DEF as i32);
+    let out = match dest_of_type(g, c, "HIKState2SK") {
+        Some(k) => k,
+        None => {
+            let t = types::find("HIKState2SK").unwrap();
+            let k = g.create_node(&t, "HIKState2SK1", NO_NODE, true)?;
+            g.connect(&def, &PlugRef::new(k, K_DEF as i32), false)?;
+            g.connect(&PlugRef::new(solver, V_OUT as i32), &PlugRef::new(k, K_STATE as i32), false)?;
+            k
+        }
+    };
+    Ok((solver, out))
+}
+
+pub(crate) fn ensure_solver(g: &mut Graph, c: NodeId) -> CmdResult<NodeId> {
     let def = PlugRef::new(c, C_OUT_DEF as i32);
     let solver = match g.destinations(&def).into_iter().find(|d| d.attr == V_DEF as i32 && g.node(d.node).is_some_and(|n| n.ty().name == "HIKSolverNode")) {
         Some(d) => d.node,
@@ -282,17 +298,7 @@ fn ensure_output(g: &mut Graph, c: NodeId) -> CmdResult<(NodeId, NodeId)> {
             v
         }
     };
-    let out = match dest_of_type(g, c, "HIKState2SK") {
-        Some(k) => k,
-        None => {
-            let t = types::find("HIKState2SK").unwrap();
-            let k = g.create_node(&t, "HIKState2SK1", NO_NODE, true)?;
-            g.connect(&def, &PlugRef::new(k, K_DEF as i32), false)?;
-            g.connect(&PlugRef::new(solver, V_OUT as i32), &PlugRef::new(k, K_STATE as i32), false)?;
-            k
-        }
-    };
-    Ok((solver, out))
+    Ok(solver)
 }
 
 const CHANNELS: [(usize, usize); 3] = [(Transform::TRANSLATE, 0), (Transform::ROTATE, 1), (Transform::SCALE, 2)];
@@ -466,7 +472,7 @@ pub(crate) fn set_source(s: &mut Session, target: &str, source: &str) -> CmdResu
     let c = character(&s.graph, target, "hikSetCurrentSource")?;
     let source = source.trim();
     let g = &mut s.graph;
-    g.open_chunk("HumanIK source");
+    g.open_chunk("Humanoid IK source");
     let r = (|| -> CmdResult<usize> {
         if let Some(k) = dest_of_type(g, c, "HIKState2SK") {
             if is_driving(g, k) {
@@ -482,7 +488,10 @@ pub(crate) fn set_source(s: &mut Session, target: &str, source: &str) -> CmdResu
             }
         }
         match source {
-            "" | "None" | "Control Rig" => return Ok(0),
+            "" | "None" | "Control Rig" => {
+                crate::hik_rig::restore_control_input(g, c)?;
+                return Ok(0);
+            }
             _ => {}
         }
         if !is_locked(g, c) {

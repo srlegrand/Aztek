@@ -1,6 +1,6 @@
 # XJEN
 
-XJEN is Aztek's counterpart of the reference's XGen: hair, fur and feathers grown on meshes, groomed with brushes and
+XJEN is Aztek's counterpart of the reference's grooming system: hair, fur and feathers grown on meshes, groomed with brushes and
 modifiers, drawn in the views and rendered by Harold. It ships as the `xjenToolkit` plug-in (the reference's
 `xgenToolkit`), loaded at start. Its node types, commands and Python module keep the reference's names (`xgm*`,
 `xgenm`), as Harold keeps the `ai*` node types, so the reference's scenes, presets and scripts load unchanged.
@@ -35,7 +35,7 @@ Two systems, both current in the 2027 release.
   (Copy, Copy Variance, Cut, Noise, Noise Frequency, Noise Correlation, Copy Scale, Noise Scale). Noise has Frequency,
   Correlation, Preserve Length and Live or Baked (to Alembic). Guide has Blend and region maps; Linear Wire has
   Smoothness, Breakage and Reference State; both create guides or wires (10 percent of the hair density by default),
-  take selected curves, and can be made dynamic through an nHair system. Curve to Spline takes scene curves or an
+  take selected curves, and can be made dynamic through a dynamic hair system. Curve to Spline takes scene curves or an
   Alembic cache, with Align To Normal.
 - Tools (Generate > Interactive Groom Tools, the Hair shelf): Density, Place, Length, Cut, Width, Twist, Comb, Grab,
   Smooth, Noise, Clump, Part, Freeze, Select. Common settings: Size (screen space), Strength, Collide with Meshes (off),
@@ -54,7 +54,7 @@ Two systems, both current in the 2027 release.
   (offset and length into per-vertex arrays), positions, widths, texcoords (V from 0 at the root to 1 at the tip) and
   the root's patch UV, with motion samples. The devkit's `XgSplineApi.h` (`XgFnSpline`, `XgItSpline`) reads it.
 
-**XGen** (the original system, still shipped, often called legacy). Collections (palettes) of descriptions whose data
+**Collections** (the original system, still shipped, often called legacy). Collections (palettes) of descriptions whose data
 lives in files beside the scene.
 
 - Files: `.xgen` (collection: descriptions, modifiers, patch bindings, guide attributes), `.xdsc` (description),
@@ -68,10 +68,10 @@ lives in files beside the scene.
 - Python API `xgenm` (`import xgenm as xg`): creation and deletion, object access (`palettes`, `descriptions`,
   `objects`, `getActive`, `setActive`), attributes (`getAttr`, `setAttr`, `attrs`, custom attributes), FX modules
   (`fxModules`, `addFXModule`, `moveFXModule`), culling, binding, file IO (`importPalette`, `exportPalette`, deltas,
-  `importDescription`, `exportDescription`), callbacks, messages, repositories; the Maya extension (guides, patches,
+  `importDescription`, `exportDescription`), callbacks, messages, repositories; the reference's extension (guides, patches,
   `modifyFaceBinding`, `bakedGroomManagerBake`); commands `xgmGuideGeom`, `xgmPatchInfo`, `xgmBakeGuideVertices`.
-- Generate menu: XGen Editor, XGen Library, Create Description, Import and Export Collections or Descriptions, Export
-  Selection as Archive(s), Batch Convert Scene to XGen Archive(s), Convert XGen Primitives to Polygons, Convert to
+- Generate menu: the editor, the library, Create Description, Import and Export Collections or Descriptions, Export
+  Selection as Archive(s), Batch Convert Scene to Archive(s), Convert Primitives to Polygons, Convert to
   Interactive Groom, Import Preset, Export as Preset, then the Interactive Groom items, Cache and Display HUD.
 
 Sources (2027 documentation): [Interactive Groom Editor](https://help.autodesk.com/cloudhelp/2027/ENU/Maya-CharEffEnvBuild/files/GUID-5371B34C-3630-4F65-B6EA-8B99DF73F0B0.htm),
@@ -104,7 +104,7 @@ Each step ends with tests stating the reference's result, the plug-in loading an
 round trips, and screenshots.
 
 1. **Strands in Harold and in the views.** Harold gets a curve primitive (round, ribbon and oriented ribbon, the
-   Arnold curve modes, with minimum pixel width), its own BVH leaves for curve segments, motion keys, and the
+   reference renderer's curve modes, with minimum pixel width), its own BVH leaves for curve segments, motion keys, and the
    `aiStandardHair` shader. The views draw strands as tapered, tube-shaded lines in one GPU buffer per description,
    fast at millions of segments. Both are tested on plain NURBS curves first (the reference renders curves with
    `aiRenderCurve`).
@@ -121,10 +121,10 @@ round trips, and screenshots.
 5. **Editor and the rest of the menu.** The Interactive Groom Editor, the Hair shelf, presets (export and import),
    Transfer, Convert Interactive Groom to Polygons, Select Splines on Selected Face.
 6. **Alembic** (PLAN 4.2), then the Cache menu, Spline Cache, Noise baked, Curve to Spline from a cache.
-7. **XGen (collections).** `.xgen` and `.xdsc` read and written, primitives, generators, guides, the sixteen FX modules,
-   SeExpr expressions, Ptex maps, archives, the XGen Editor and Library, the `xgenm` Python API, Convert to
-   Interactive Groom. Needs an expression language and a Ptex reader; both have permissive licences (SeExpr Apache
-   2.0, Ptex BSD) and are to be checked before they are taken.
+7. **Collections.** `.xgen` and `.xdsc` read and written, primitives, generators, guides, the sixteen FX modules,
+   expressions, Ptex maps, archives, the editor and library, the `xgenm` Python API, Convert to
+   Interactive Groom. Begun 30/11/2026: see "Step 7 as begun" below. Ptex is read with the `ptex-rust` crate (MIT
+   and the Ptex BSD licence); the expression language is Aztek's own reader.
 8. **Dynamics.** Make Guides and Wires Dynamic once the unified solver simulates hair. Under way: `hairSystem`
    simulates curves made dynamic with `makeCurvesDynamic` since 17/11/2026 (docs/DYNAMICS.md, Hair); guides and wires
    are not hooked to it yet.
@@ -230,7 +230,40 @@ round trips, and screenshots.
 - Noise Baked: `xjenBakeModifier noise1 -file -frameRange` writes the modifier's output and sets Mode to Baked, which
   plays the file; Live again on Mode 0.
 - Curve to Spline: Cache File reads its curves from an Alembic file instead of connected curves.
-- The reference's cache layout for descriptions (what XGen writes under a description in Alembic) is to be read from
+- The reference's cache layout for descriptions (what the reference writes under a description in Alembic) is to be read from
   a file the reference wrote; until then Aztek's caches play in Aztek.
 
 The aim beyond parity, kept for after it: views that draw hair as Harold renders it.
+
+## Step 7 as begun (30/11/2026)
+
+Scenes with collections now grow their hair. The palette, descriptions, patches and guides stay held as the file
+had them (written back unchanged, no longer reported as unknown types); `xjen/collections/` reads the palette's
+`.xgen` file and its maps and hands the hair to the views and to Harold as the Interactive Groom's is.
+
+- Finding the files: the `.xgen` file the palette names, beside the scene or in its project (and its `scenes`
+  folder); `${PROJECT}` as the workspace's root, the scene folder's parent, the scene folder, then the project the
+  file was written in. Loading the scene warns when either is missing.
+- Expressions: `$variables`, assignments, `#` comments, arithmetic, comparisons, `? :`, vectors, `map(folder[,
+  channel])`, `rand()` per primitive, the usual maths, `$cLength` and `$cWidth`; `rampUI(...)` ramps.
+- Maps: Ptex per patch (`<folder>/<patch>.ptx`), read at up to 8 by 8 texels a face, sampled at each root's Ptex face.
+  Ptex faces follow the mesh: a quad is one, any other face one per corner.
+- Generators: Random (Density per unit area, Mask as the chance to keep a root, Offset along the normal) and Guide (one
+  hair per guide).
+- Spline primitive: Length, Width with Taper, Taper Start and the Width Ramp, CV count from FX CV Count. Interpolation
+  1 shapes hair between its three nearest guides, the guides' points read in the frame (along the face's v, normal,
+  normal x that), checked against a scene's guide nodes. Groomed descriptions lean from the normal toward Offset U
+  (the face's u) and V by their length in quarter turns, turn by Offset N in degrees, and bend at each Bend Parameter
+  toward Bend U and V; read so a groom's hair runs down the legs and back along the spine. Both readings come from one
+  groomed scene and are to be checked against the reference's render of it.
+- FX modules: Clumping (centres at Point Density per unit area, hair pulled toward the hair grown at its nearest
+  centre by Clump times the mask, more where Clump Scale is lower, roots kept), Noise (a smooth field, Magnitude times
+  Magnitude Scale along the hair, a tenth of Magnitude at full, Frequency at the root, the mask per hair) and Cut
+  (Amount off the tip). The rest are not read yet.
+- The views draw at most 150,000 hairs a description, the same ones each time; Harold renders all of them.
+
+Not yet: the other generators and primitives (cards, spheres, archives), the other FX modules, Clumping's own noise,
+copy, curl, flatness and control maps, clump points from the `.xuv` files (centres are placed afresh), the hair
+shaders the descriptions use (Harold renders the hair with its default material), editing collections, the editor,
+`xgenm`, writing `.xgen` files, and Convert to Interactive Groom.
+

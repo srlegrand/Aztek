@@ -470,7 +470,7 @@ QWidget* shape_editor(QWidget* parent) {
 
 
 QWidget* human_ik(QWidget* parent) {
-    auto* win = window_shell(parent, "Human IK", 640, 720);
+    auto* win = window_shell(parent, "Humanoid IK", 640, 720);
     auto* v = new QVBoxLayout(win);
     v->setContentsMargins(0, 0, 0, 0);
     v->addWidget(human_ik_panel(win), 1);
@@ -1223,7 +1223,10 @@ QWidget* groom_editor(QWidget* parent) {
     return win;
 }
 
+QWidget* skin_tools_window(QWidget* parent);
+
 QWidget* make_editor_window(const QString& id, QWidget* parent) {
+    if (id == "skinTools") return skin_tools_window(parent);
     if (id == "interactiveGroomEditor") return groom_editor(parent);
     if (id == "spreadSheet") return spread_sheet(parent);
     if (id == "componentEditor") return component_editor(parent);

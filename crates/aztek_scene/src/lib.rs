@@ -1,6 +1,8 @@
 //! Aztek's scene graph: dependency graph, transform hierarchy, plugs, node types, naming and the scene document.
 
 pub mod alembic;
+pub mod gpu_cache;
+pub mod skin_layers;
 pub mod anim;
 pub mod extensions;
 pub mod sys_misc;
@@ -107,6 +109,7 @@ pub mod ref_cmds;
 pub mod ref_attrs;
 pub mod ref_core;
 pub mod ref_scene;
+pub mod prop_move;
 pub mod ref_xforms;
 pub mod harold;
 pub mod harold_nodes;
@@ -136,10 +139,13 @@ pub mod node;
 pub mod plug;
 pub mod scene_file;
 pub mod sculpt;
+pub mod plugin_names;
 pub mod scripted;
 pub mod session;
 pub mod unit_tables;
 pub mod shading;
+pub mod transfer_shading;
+pub mod color_mgt;
 pub mod soft_select;
 pub mod split_rings_modifier;
 pub mod general_cmds;

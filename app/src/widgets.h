@@ -8,6 +8,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPixmap>
+#include <QPointer>
 #include <QWidget>
 #include <QWidgetAction>
 #include <functional>
@@ -130,7 +131,7 @@ private:
     double bm_from_ = 0, bm_by_ = 0;
     int bookmark_at(double x, int* part) const;
     // timeControl's settings (refresh_state).
-    QColor cur_color_{210, 210, 210, 120}, fg_color_{150, 150, 150}, bg_color_{45, 45, 45};
+    QColor cur_color_, fg_color_, bg_color_;
     QString waveform_ = "top", path_ = "timeControl1";
     int tick_span_ = 1;
     bool global_time_ = true, snap_ = true, enabled_ = true;
@@ -226,8 +227,9 @@ public:
     // Popped by something other than a key (hotBox -noKeyPress): the key's release doesn't put it away.
     void set_hold(bool hold) { hold_ = hold; }
     bool holding() const { return hold_; }
-    void popup(QPoint global, const QList<QAction*>& panel_actions);
+    void popup(QWidget* window, QPoint global, const QList<QAction*>& panel_actions);
     void finish();
+    QRect painted_bounds() const;
     // Zone: 0 north, 1 east, 2 south, 3 west, 4 the Aztek box in the middle.
     void set_zones(std::function<QList<MarkItem>(int, QPoint)> f) { zones_ = std::move(f); }
 signals:
@@ -241,6 +243,11 @@ protected:
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
     void keyReleaseEvent(QKeyEvent*) override;
+    void hideEvent(QHideEvent*) override;
+    // While up, the space bar is the hotbox's wherever focus is: its repeats are swallowed and its release puts it away
+    // (#346).
+    //.
+    bool eventFilter(QObject* watched, QEvent* e) override;
 private:
     int zone_at(QPoint p) const;
     void mark_used();
@@ -255,9 +262,12 @@ private:
     QHash<QString, bool> rows_;
     QPoint center_;
     QPoint origin_;
+    QPointer<QWidget> previous_focus_;
     qint64 shown_ms_ = 0;
     bool used_ = false;
     bool hold_ = false;
+    // The space bar is still down: a menu opened from the hotbox and closed after the release puts the hotbox away.
+    bool space_down_ = false;
     QString style_ = "dh";
     int transparency_ = 25;
     bool rmb_ = true;

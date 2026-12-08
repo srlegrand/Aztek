@@ -21,6 +21,7 @@ const MVector MVector::xNegAxis(-1, 0, 0);
 const MVector MVector::yNegAxis(0, -1, 0);
 const MVector MVector::zNegAxis(0, 0, -1);
 const MPoint MPoint::origin(0, 0, 0);
+const MFloatPoint MFloatPoint::origin(0, 0, 0, 1);
 const MMatrix MMatrix::identity;
 const MEulerRotation MEulerRotation::identity;
 const MQuaternion MQuaternion::identity;
@@ -74,6 +75,44 @@ std::ostream& operator<<(std::ostream& os, const MVector& v) { return os << "[" 
 
 MFloatVector::MFloatVector(const MFloatPoint& p) : x(p.x), y(p.y), z(p.z) {}
 MFloatVector::MFloatVector(const MPoint& p) : x((float)p.x), y((float)p.y), z((float)p.z) {}
+MColorArray::MColorArray(const float src[][4], unsigned int count) {
+    for (unsigned int i = 0; i < count; ++i) v_.push_back(MColor(src[i][0], src[i][1], src[i][2], src[i][3]));
+}
+MColorArray::MColorArray(const double src[][4], unsigned int count) {
+    for (unsigned int i = 0; i < count; ++i) v_.push_back(MColor((float)src[i][0], (float)src[i][1], (float)src[i][2], (float)src[i][3]));
+}
+MStatus MColorArray::set(const MColor& element, unsigned int index) {
+    if (index >= v_.size()) return MS::kFailure;
+    v_[index] = element;
+    return MS::kSuccess;
+}
+MStatus MColorArray::set(unsigned int index, float r, float g, float b, float a) { return set(MColor(r, g, b, a), index); }
+MStatus MColorArray::set(float val[4], unsigned int index) { return set(MColor(val[0], val[1], val[2], val[3]), index); }
+MStatus MColorArray::set(float elements[][4], unsigned int size) {
+    v_.resize(size);
+    for (unsigned int i = 0; i < size; ++i) v_[i] = MColor(elements[i][0], elements[i][1], elements[i][2], elements[i][3]);
+    return MS::kSuccess;
+}
+MStatus MColorArray::set(double elements[][4], unsigned int size) {
+    v_.resize(size);
+    for (unsigned int i = 0; i < size; ++i) v_[i] = MColor((float)elements[i][0], (float)elements[i][1], (float)elements[i][2], (float)elements[i][3]);
+    return MS::kSuccess;
+}
+MStatus MColorArray::remove(unsigned int index) {
+    if (index >= v_.size()) return MS::kFailure;
+    v_.erase(v_.begin() + index);
+    return MS::kSuccess;
+}
+MStatus MColorArray::insert(const MColor& element, unsigned int index) {
+    if (index > v_.size()) return MS::kFailure;
+    v_.insert(v_.begin() + index, element);
+    return MS::kSuccess;
+}
+MStatus MColorArray::get(float dest[][4]) const {
+    for (size_t i = 0; i < v_.size(); ++i) { dest[i][0] = v_[i].r; dest[i][1] = v_[i].g; dest[i][2] = v_[i].b; dest[i][3] = v_[i].a; }
+    return MS::kSuccess;
+}
+
 MFloatVector MFloatVector::operator*(const MFloatMatrix& m) const {
     return MFloatVector(x * m[0][0] + y * m[1][0] + z * m[2][0], x * m[0][1] + y * m[1][1] + z * m[2][1], x * m[0][2] + y * m[1][2] + z * m[2][2]);
 }
@@ -87,6 +126,26 @@ MStatus MFloatVector::normalize() {
     return MS::kSuccess;
 }
 bool MFloatVector::isEquivalent(const MFloatVector& o, float tol) const { return (*this - o).length() <= tol; }
+float MFloatVector::angle(const MFloatVector& other) const {
+    float lengths = length() * other.length();
+    if (lengths == 0.0f) return 0.0f;
+    float cosine = (*this * other) / lengths;
+    if (cosine > 1.0f) cosine = 1.0f;
+    if (cosine < -1.0f) cosine = -1.0f;
+    return std::acos(cosine);
+}
+bool MFloatVector::isParallel(const MFloatVector& other, float tolerance) const {
+    return (*this ^ other).length() <= tolerance;
+}
+MFloatVector MFloatVector::transformAsNormal(const MFloatMatrix& matrix) const {
+    MFloatMatrix inverse = matrix.inverse();
+    MFloatVector a(inverse[0][0], inverse[0][1], inverse[0][2]);
+    MFloatVector b(inverse[1][0], inverse[1][1], inverse[1][2]);
+    MFloatVector c(inverse[2][0], inverse[2][1], inverse[2][2]);
+    return MFloatVector(x * a.x + y * b.x + z * c.x,
+                        x * a.y + y * b.y + z * c.y,
+                        x * a.z + y * b.z + z * c.z);
+}
 MFloatVector operator*(int s, const MFloatVector& v) { return v * (float)s; }
 MFloatVector operator*(short s, const MFloatVector& v) { return v * (float)s; }
 MFloatVector operator*(unsigned int s, const MFloatVector& v) { return v * (float)s; }
@@ -126,13 +185,77 @@ MPoint& MPoint::homogenize() {
 double MPoint::distanceTo(const MPoint& o) const { return (*this - o).length(); }
 bool MPoint::isEquivalent(const MPoint& o, double tol) const { return distanceTo(o) <= tol && std::fabs(w - o.w) <= tol; }
 std::ostream& operator<<(std::ostream& os, const MPoint& p) { return os << "[" << p.x << ", " << p.y << ", " << p.z << ", " << p.w << "]"; }
+std::ostream& operator<<(std::ostream& os, const MPointArray& array) {
+    os << "[";
+    for (unsigned int i = 0; i < array.length(); ++i) {
+        if (i) os << ", ";
+        os << array[i];
+    }
+    return os << "]";
+}
+std::ostream& operator<<(std::ostream& os, const MVectorArray& array) {
+    os << "[";
+    for (unsigned int i = 0; i < array.length(); ++i) {
+        if (i) os << ", ";
+        os << array[i];
+    }
+    return os << "]";
+}
 
+MStatus MFloatPoint::get(double dest[4]) const {
+    dest[0] = x;
+    dest[1] = y;
+    dest[2] = z;
+    dest[3] = w;
+    return MS::kSuccess;
+}
+MStatus MFloatPoint::get(float dest[4]) const {
+    dest[0] = x;
+    dest[1] = y;
+    dest[2] = z;
+    dest[3] = w;
+    return MS::kSuccess;
+}
 MFloatPoint MFloatPoint::operator*(const MFloatMatrix& m) const {
     MFloatPoint r;
     for (int c = 0; c < 4; ++c) r[c] = x * m[0][c] + y * m[1][c] + z * m[2][c] + w * m[3][c];
     return r;
 }
+MFloatPoint& MFloatPoint::cartesianize() {
+    if (std::fabs(w) > 1.0e-12f && w != 1.0f) {
+        x /= w;
+        y /= w;
+        z /= w;
+        w = 1.0f;
+    }
+    return *this;
+}
+MFloatPoint& MFloatPoint::rationalize() {
+    if (std::fabs(w) > 1.0e-12f) {
+        x /= w;
+        y /= w;
+        z /= w;
+    }
+    return *this;
+}
+MFloatPoint& MFloatPoint::homogenize() {
+    x *= w;
+    y *= w;
+    z *= w;
+    return *this;
+}
 float MFloatPoint::distanceTo(const MFloatPoint& o) const { return (*this - o).length(); }
+bool MFloatPoint::isEquivalent(const MFloatPoint& o, float tolerance) const {
+    return distanceTo(o) <= tolerance && std::fabs(w - o.w) <= tolerance;
+}
+const char* MFloatPoint::className() { return "MFloatPoint"; }
+MFloatPoint operator*(int s, const MFloatPoint& p) { return p * s; }
+MFloatPoint operator*(short s, const MFloatPoint& p) { return p * s; }
+MFloatPoint operator*(unsigned int s, const MFloatPoint& p) { return p * s; }
+MFloatPoint operator*(unsigned short s, const MFloatPoint& p) { return p * s; }
+MFloatPoint operator*(float s, const MFloatPoint& p) { return p * s; }
+MFloatPoint operator*(double s, const MFloatPoint& p) { return p * s; }
+MFloatPoint operator*(const MFloatMatrix& m, const MFloatPoint& p) { return p * m; }
 std::ostream& operator<<(std::ostream& os, const MFloatPoint& p) { return os << "[" << p.x << ", " << p.y << ", " << p.z << ", " << p.w << "]"; }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -274,11 +397,20 @@ MMatrix MMatrix::operator+(const MMatrix& o) const {
     for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) p.matrix[r][c] += o.matrix[r][c];
     return p;
 }
+MMatrix& MMatrix::operator+=(const MMatrix& o) {
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] += o.matrix[r][c];
+    return *this;
+}
 MMatrix MMatrix::operator-(const MMatrix& o) const {
     MMatrix p(*this);
     for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) p.matrix[r][c] -= o.matrix[r][c];
     return p;
 }
+MMatrix& MMatrix::operator-=(const MMatrix& o) {
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] -= o.matrix[r][c];
+    return *this;
+}
+MMatrix operator*(double s, const MMatrix& m) { return m * s; }
 bool MMatrix::operator==(const MMatrix& o) const { return memcmp(matrix, o.matrix, sizeof matrix) == 0; }
 bool MMatrix::operator!=(const MMatrix& o) const { return !(*this == o); }
 std::ostream& operator<<(std::ostream& os, const MMatrix& m) {
@@ -300,15 +432,61 @@ MFloatMatrix::MFloatMatrix(const MMatrix& m) {
     for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] = (float)m[r][c];
 }
 MStatus MFloatMatrix::get(float out[4][4]) const { memcpy(out, matrix, sizeof matrix); return MS::kSuccess; }
+MStatus MFloatMatrix::get(double out[4][4]) const {
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) out[r][c] = matrix[r][c];
+    return MS::kSuccess;
+}
 MFloatMatrix MFloatMatrix::transpose() const { return MFloatMatrix(MMatrix(*this).transpose()); }
 MFloatMatrix& MFloatMatrix::setToIdentity() {
     for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] = r == c ? 1.0f : 0.0f;
     return *this;
 }
-MFloatMatrix MFloatMatrix::inverse() const { return MFloatMatrix(MMatrix(*this).inverse()); }
+MFloatMatrix& MFloatMatrix::setToProduct(const MFloatMatrix& left, const MFloatMatrix& right) {
+    return *this = left * right;
+}
+MFloatMatrix& MFloatMatrix::operator+=(const MFloatMatrix& right) {
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] += right.matrix[r][c];
+    return *this;
+}
+MFloatMatrix MFloatMatrix::operator+(const MFloatMatrix& right) const {
+    MFloatMatrix sum(*this);
+    return sum += right;
+}
+MFloatMatrix& MFloatMatrix::operator-=(const MFloatMatrix& right) {
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] -= right.matrix[r][c];
+    return *this;
+}
+MFloatMatrix MFloatMatrix::operator-(const MFloatMatrix& right) const {
+    MFloatMatrix difference(*this);
+    return difference -= right;
+}
+MFloatMatrix& MFloatMatrix::operator*=(const MFloatMatrix& right) { return *this = *this * right; }
 MFloatMatrix MFloatMatrix::operator*(const MFloatMatrix& o) const { return MFloatMatrix(MMatrix(*this) * MMatrix(o)); }
+MFloatMatrix& MFloatMatrix::operator*=(float s) {
+    for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) matrix[r][c] *= s;
+    return *this;
+}
+MFloatMatrix MFloatMatrix::operator*(float s) const {
+    MFloatMatrix scaled(*this);
+    return scaled *= s;
+}
+MFloatMatrix operator*(float s, const MFloatMatrix& m) { return m * s; }
 bool MFloatMatrix::operator==(const MFloatMatrix& o) const { return memcmp(matrix, o.matrix, sizeof matrix) == 0; }
 bool MFloatMatrix::operator!=(const MFloatMatrix& o) const { return !(*this == o); }
+MFloatMatrix MFloatMatrix::inverse() const { return MFloatMatrix(MMatrix(*this).inverse()); }
+MFloatMatrix MFloatMatrix::adjoint() const { return MFloatMatrix(MMatrix(*this).adjoint()); }
+MFloatMatrix MFloatMatrix::homogenize() const { return MFloatMatrix(MMatrix(*this).homogenize()); }
+float MFloatMatrix::det4x4() const { return (float)MMatrix(*this).det4x4(); }
+float MFloatMatrix::det3x3() const { return (float)MMatrix(*this).det3x3(); }
+bool MFloatMatrix::isEquivalent(const MFloatMatrix& other, float tolerance) const {
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            if (std::fabs(matrix[r][c] - other.matrix[r][c]) > tolerance) return false;
+    return true;
+}
+std::ostream& operator<<(std::ostream& os, const MFloatMatrix& m) {
+    return os << MMatrix(m);
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Rotations
@@ -379,6 +557,64 @@ static double wrapPi(double a) {
 }
 
 MEulerRotation MEulerRotation::bound() const { return MEulerRotation(wrapPi(x), wrapPi(y), wrapPi(z), order); }
+MEulerRotation& MEulerRotation::boundIt(const MEulerRotation& src) { return *this = src.bound(); }
+MEulerRotation& MEulerRotation::boundIt() { return *this = bound(); }
+MEulerRotation MEulerRotation::bound(const MEulerRotation& src) { return src.bound(); }
+
+MEulerRotation& MEulerRotation::operator=(const MQuaternion& q) { return *this = decompose(q.asMatrix(), order); }
+MEulerRotation& MEulerRotation::operator=(const MMatrix& m) { return *this = decompose(m, order); }
+MEulerRotation& MEulerRotation::operator=(const MVector& v) {
+    x = v.x;
+    y = v.y;
+    z = v.z;
+    return *this;
+}
+
+MEulerRotation MEulerRotation::operator*(const MEulerRotation& o) const {
+    return decompose(asMatrix() * o.asMatrix(), order);
+}
+MEulerRotation MEulerRotation::operator*(const MQuaternion& o) const {
+    return decompose(asMatrix() * o.asMatrix(), order);
+}
+MEulerRotation& MEulerRotation::operator*=(const MEulerRotation& o) { return *this = *this * o; }
+MEulerRotation& MEulerRotation::operator*=(const MQuaternion& o) { return *this = *this * o; }
+
+bool MEulerRotation::isZero(double tol) const {
+    return std::fabs(x) <= tol && std::fabs(y) <= tol && std::fabs(z) <= tol;
+}
+MEulerRotation MEulerRotation::inverse() const {
+    MQuaternion q = asQuaternion();
+    q.conjugateIt();
+    return decompose(q.asMatrix(), order);
+}
+MEulerRotation& MEulerRotation::invertIt() { return *this = inverse(); }
+
+MEulerRotation MEulerRotation::alternateSolution() const {
+    return MEulerRotation(wrapPi(x + M_PI), wrapPi(M_PI - y), wrapPi(z + M_PI), order);
+}
+MEulerRotation& MEulerRotation::setToAlternateSolution(const MEulerRotation& src) { return *this = src.alternateSolution(); }
+MEulerRotation& MEulerRotation::setToAlternateSolution() { return *this = alternateSolution(); }
+MEulerRotation MEulerRotation::alternateSolution(const MEulerRotation& src) { return src.alternateSolution(); }
+
+MEulerRotation& MEulerRotation::setToClosestSolution(const MEulerRotation& src, const MEulerRotation& target) {
+    return *this = src.closestSolution(target);
+}
+MEulerRotation& MEulerRotation::setToClosestSolution(const MEulerRotation& target) {
+    return *this = closestSolution(target);
+}
+MEulerRotation MEulerRotation::closestCut(const MEulerRotation& target) const {
+    return closestSolution(target).bound();
+}
+MEulerRotation& MEulerRotation::setToClosestCut(const MEulerRotation& src, const MEulerRotation& target) {
+    return *this = src.closestCut(target);
+}
+MEulerRotation& MEulerRotation::setToClosestCut(const MEulerRotation& target) { return *this = closestCut(target); }
+MEulerRotation MEulerRotation::closestSolution(const MEulerRotation& src, const MEulerRotation& target) {
+    return src.closestSolution(target);
+}
+MEulerRotation MEulerRotation::closestCut(const MEulerRotation& src, const MEulerRotation& target) {
+    return src.closestCut(target);
+}
 
 MEulerRotation MEulerRotation::closestSolution(const MEulerRotation& t) const {
     MEulerRotation a = *this;
@@ -492,6 +728,14 @@ MQuaternion MQuaternion::normal() const {
     return l > kEps ? MQuaternion(x / l, y / l, z / l, w / l) : *this;
 }
 MQuaternion& MQuaternion::normalizeIt() { return *this = normal(); }
+MStatus MQuaternion::get(double dest[4]) const {
+    if (!dest) return MS::kInvalidParameter;
+    dest[0] = x; dest[1] = y; dest[2] = z; dest[3] = w;
+    return MS::kSuccess;
+}
+MQuaternion& MQuaternion::negateIt() { x = -x; y = -y; z = -z; w = -w; return *this; }
+MQuaternion& MQuaternion::scaleIt(double scale) { x *= scale; y *= scale; z *= scale; w *= scale; return *this; }
+MQuaternion::operator MMatrix() const { return asMatrix(); }
 MQuaternion MQuaternion::conjugate() const { return MQuaternion(-x, -y, -z, w); }
 MQuaternion& MQuaternion::conjugateIt() { return *this = conjugate(); }
 MQuaternion MQuaternion::inverse() const {
@@ -540,6 +784,23 @@ std::ostream& operator<<(std::ostream& os, const MQuaternion& q) { return os << 
 MTransformationMatrix::MTransformationMatrix() {
     for (int i = 0; i < 3; ++i) { s_[i] = 1; sh_[i] = 0; }
 }
+MTransformationMatrix& MTransformationMatrix::operator=(const MTransformationMatrix& o) {
+    if (this != &o) {
+        t_ = o.t_;
+        for (int i = 0; i < 3; ++i) { s_[i] = o.s_[i]; sh_[i] = o.sh_[i]; }
+        r_ = o.r_;
+        ro_ = o.ro_;
+        rp_ = o.rp_;
+        sp_ = o.sp_;
+        rpt_ = o.rpt_;
+        spt_ = o.spt_;
+    }
+    return *this;
+}
+MTransformationMatrix& MTransformationMatrix::operator=(const MMatrix& m) {
+    *this = MTransformationMatrix(m);
+    return *this;
+}
 
 MTransformationMatrix::MTransformationMatrix(const MMatrix& m) {
     MVector r0(m[0][0], m[0][1], m[0][2]), r1(m[1][0], m[1][1], m[1][2]), r2(m[2][0], m[2][1], m[2][2]);
@@ -573,9 +834,18 @@ MMatrix MTransformationMatrix::asScaleMatrix() const {
     return s * sh;
 }
 MMatrix MTransformationMatrix::asRotateMatrix() const { return ro_.asMatrix() * r_.asMatrix(); }
+static MMatrix translationMatrix(const MVector& v) {
+    MMatrix m;
+    m.matrix[3][0] = v.x;
+    m.matrix[3][1] = v.y;
+    m.matrix[3][2] = v.z;
+    return m;
+}
 MMatrix MTransformationMatrix::asMatrix() const {
-    MMatrix m = asScaleMatrix() * asRotateMatrix();
-    m.matrix[3][0] = t_.x; m.matrix[3][1] = t_.y; m.matrix[3][2] = t_.z;
+    MMatrix sp = translationMatrix(MVector(sp_.x, sp_.y, sp_.z));
+    MMatrix rp = translationMatrix(MVector(rp_.x, rp_.y, rp_.z));
+    MMatrix m = sp.inverse() * asScaleMatrix() * sp * translationMatrix(spt_) * rp.inverse() * asRotateMatrix() * rp *
+                translationMatrix(rpt_) * translationMatrix(t_);
     return m;
 }
 MMatrix MTransformationMatrix::asMatrix(double percent) const {
@@ -597,6 +867,7 @@ MStatus MTransformationMatrix::setScale(const double s[3], MSpace::Space) { for 
 MStatus MTransformationMatrix::addScale(const double s[3], MSpace::Space) { for (int i = 0; i < 3; ++i) s_[i] += s[i]; return MS::kSuccess; }
 MStatus MTransformationMatrix::getShear(double out[3], MSpace::Space) const { for (int i = 0; i < 3; ++i) out[i] = sh_[i]; return MS::kSuccess; }
 MStatus MTransformationMatrix::setShear(const double s[3], MSpace::Space) { for (int i = 0; i < 3; ++i) sh_[i] = s[i]; return MS::kSuccess; }
+MStatus MTransformationMatrix::addShear(const double s[3], MSpace::Space) { for (int i = 0; i < 3; ++i) sh_[i] += s[i]; return MS::kSuccess; }
 MQuaternion MTransformationMatrix::rotation() const { return r_.asQuaternion(); }
 MStatus MTransformationMatrix::getRotation(double out[3], RotationOrder& order) const {
     out[0] = r_.x; out[1] = r_.y; out[2] = r_.z;
@@ -610,6 +881,23 @@ MStatus MTransformationMatrix::setRotation(const double r[3], RotationOrder orde
 }
 MStatus MTransformationMatrix::setRotationQuaternion(double x, double y, double z, double w, MSpace::Space) {
     rotateTo(MQuaternion(x, y, z, w));
+    return MS::kSuccess;
+}
+MStatus MTransformationMatrix::addRotationQuaternion(double x, double y, double z, double w, MSpace::Space space) {
+    MStatus st;
+    rotateBy(MQuaternion(x, y, z, w), space, &st);
+    return st;
+}
+MStatus MTransformationMatrix::addRotation(const double rotation[3], RotationOrder order, MSpace::Space space) {
+    if (order <= kInvalid || order >= kLast) return MS::kInvalidParameter;
+    MStatus st;
+    MEulerRotation add(rotation[0], rotation[1], rotation[2], (MEulerRotation::RotationOrder)(order - 1));
+    rotateBy(add, space, &st);
+    return st;
+}
+MStatus MTransformationMatrix::setToRotationAxis(const MVector& axis, double angle) {
+    MQuaternion q(angle, axis);
+    r_ = MEulerRotation::decompose(q.asMatrix(), r_.order);
     return MS::kSuccess;
 }
 MStatus MTransformationMatrix::getRotationQuaternion(double& x, double& y, double& z, double& w, MSpace::Space) const {
@@ -644,9 +932,34 @@ MStatus MTransformationMatrix::reorderRotation(RotationOrder order) {
     return MS::kSuccess;
 }
 MPoint MTransformationMatrix::scalePivot(MSpace::Space, MStatus* st) const { if (st) *st = MS::kSuccess; return sp_; }
-MStatus MTransformationMatrix::setScalePivot(const MPoint& p, MSpace::Space, bool) { sp_ = p; return MS::kSuccess; }
+MStatus MTransformationMatrix::setScalePivot(const MPoint& p, MSpace::Space, bool balance) {
+    if (balance) {
+        MVector d(p.x - sp_.x, p.y - sp_.y, p.z - sp_.z);
+        spt_ += MVector(d.x * (1.0 - s_[0]), d.y * (1.0 - s_[1]), d.z * (1.0 - s_[2]));
+    }
+    sp_ = p;
+    return MS::kSuccess;
+}
+MVector MTransformationMatrix::scalePivotTranslation(MSpace::Space, MStatus* st) const {
+    if (st) *st = MS::kSuccess;
+    return spt_;
+}
+MStatus MTransformationMatrix::setScalePivotTranslation(const MVector& v, MSpace::Space) { spt_ = v; return MS::kSuccess; }
 MPoint MTransformationMatrix::rotatePivot(MSpace::Space, MStatus* st) const { if (st) *st = MS::kSuccess; return rp_; }
-MStatus MTransformationMatrix::setRotatePivot(const MPoint& p, MSpace::Space, bool) { rp_ = p; return MS::kSuccess; }
+MStatus MTransformationMatrix::setRotatePivot(const MPoint& p, MSpace::Space, bool balance) {
+    if (balance) {
+        MVector d(p.x - rp_.x, p.y - rp_.y, p.z - rp_.z);
+        MVector turned = d * asRotateMatrix();
+        rpt_ += d - turned;
+    }
+    rp_ = p;
+    return MS::kSuccess;
+}
+MVector MTransformationMatrix::rotatePivotTranslation(MSpace::Space, MStatus* st) const {
+    if (st) *st = MS::kSuccess;
+    return rpt_;
+}
+MStatus MTransformationMatrix::setRotatePivotTranslation(const MVector& v, MSpace::Space) { rpt_ = v; return MS::kSuccess; }
 bool MTransformationMatrix::isEquivalent(const MTransformationMatrix& o, double tol) const { return asMatrix().isEquivalent(o.asMatrix(), tol); }
 bool MTransformationMatrix::operator==(const MTransformationMatrix& o) const { return asMatrix() == o.asMatrix(); }
 bool MTransformationMatrix::operator!=(const MTransformationMatrix& o) const { return !(*this == o); }
@@ -654,6 +967,16 @@ bool MTransformationMatrix::operator!=(const MTransformationMatrix& o) const { r
 // ---------------------------------------------------------------------------------------------------------------------
 
 MBoundingBox::MBoundingBox() : empty_(true) {}
+MBoundingBox::MBoundingBox(const MBoundingBox& other) : lo_(other.lo_), hi_(other.hi_), empty_(other.empty_) {}
+MBoundingBox::~MBoundingBox() {}
+MBoundingBox& MBoundingBox::operator=(const MBoundingBox& other) {
+    if (this != &other) {
+        lo_ = other.lo_;
+        hi_ = other.hi_;
+        empty_ = other.empty_;
+    }
+    return *this;
+}
 MBoundingBox::MBoundingBox(const MPoint& a, const MPoint& b) : empty_(true) { expand(a); expand(b); }
 void MBoundingBox::clear() { empty_ = true; lo_ = hi_ = MPoint(); }
 void MBoundingBox::expand(const MPoint& p0) {

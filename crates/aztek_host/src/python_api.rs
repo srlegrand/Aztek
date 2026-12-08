@@ -1,7 +1,7 @@
 //! The native queries the Python API (aztek.api.OpenAztek) is built on: nodes by id, plug descriptions, matrices, bulk
 //! mesh data, ray hits and closest points. Everything else it does goes through the commands.
 
-use aztek_geo::normals::{corner_normals, point_normals, CornerNormalOptions, NormalWeight};
+use aztek_geo::normals::{corner_normals, corner_tangents, point_normals, CornerNormalOptions, NormalWeight};
 use aztek_geo::{Index, Mesh, INVALID};
 use aztek_scene::graph::Graph;
 use aztek_scene::mesh_nodes::MeshNode;
@@ -53,6 +53,7 @@ fn describe_attr(a: &AttrDef) -> Value {
         "softMax": a.soft_max,
         "nice": a.nice_name,
         "default": value_to_json(&a.default_value),
+        "extension": on(flags::EXTENSION),
         // A typed attribute's array data: doubleArray, Int32Array, stringArray, pointArray, vectorArray or floatArray.
         "arrayData": aztek_scene::array_data::of(&a.default_value).map(|d| d.kind.clone()),
     })
@@ -212,6 +213,7 @@ pub fn read_query(g: &Graph, op: &str, a: &Value) -> Option<Result<Value, String
                     "parent": g.parent(id),
                     "children": g.children(id),
                     "intermediate": dag && n.bool(DagNode::INTERMEDIATE_OBJECT),
+                    "locked": n.is_locked(),
                 })
             }
             "node.attrs" => {
@@ -302,6 +304,31 @@ pub fn query(core: &mut Core, op: &str, a: &Value) -> Result<Value, String> {
             g.edit_attr(&p, def).map_err(|e| e.to_string())?;
             Value::Null
         }
+        "node.setLocked" => {
+            g.set_node_locked(id_of(a)?, a.get("locked").and_then(Value::as_bool).unwrap_or(false));
+            Value::Null
+        }
+        "attr.rename" => {
+            // MDGModifier::renameAttribute gives both names at once, so one edit carries the pair.
+            let id = id_of(a)?;
+            let old = text_of(a, "attr")?;
+            let short = text_of(a, "short")?;
+            let long = text_of(a, "long")?;
+            let p = g.plug(&format!("{}.{}", g.path(id), old)).map_err(|e| e.to_string())?;
+            let mut def = g.attr(&p).clone();
+            let leaf = |name: &str, new: &str| name.rsplit_once('.').map_or_else(|| new.to_string(), |(head, _)| format!("{head}.{new}"));
+            def.name = leaf(&def.name, long);
+            def.short_name = leaf(&def.short_name, short);
+            if def.ty == PlugType::Vec3 {
+                for (c, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
+                    def.child_names[c] = format!("{long}{axis}");
+                    def.child_short[c] = format!("{short}{}", axis.to_lowercase());
+                }
+            }
+            let at = PlugRef { component: -1, element: -1, ..p };
+            g.edit_attr(&at, def).map_err(|e| e.to_string())?;
+            Value::Null
+        }
         "dag.bounds" => {
             g.evaluate();
             let b = object_bounds(g, id_of(a)?);
@@ -310,6 +337,111 @@ pub fn query(core: &mut Core, op: &str, a: &Value) -> Result<Value, String> {
             } else {
                 Value::Null
             }
+        }
+        "dag.colors" => {
+            // The colours the viewport would draw this node in: dormant, active and the highlight, as 0 to 1 RGBA.
+            let id = id_of(a)?;
+            fn rgba(c: [u8; 4]) -> Value {
+                json!([c[0] as f64 / 255.0, c[1] as f64 / 255.0, c[2] as f64 / 255.0, c[3] as f64 / 255.0])
+            }
+            let kind = match crate::viewport::type_category(g, id) {
+                "polymesh" => "polymesh",
+                "curve" => "nurbsCurve",
+                "surface" => "nurbsSurface",
+                "joint" => "joint",
+                "locator" => "locator",
+                "light" => "light",
+                "camera" => "camera",
+                "deformer" => "cluster",
+                "ikHandle" => "ikHandle",
+                _ => "background",
+            };
+            let dormant_index = aztek_scene::draw_style::display_index(kind, false).unwrap_or(0);
+            let dormant = aztek_scene::draw_style::dormant_color(kind, aztek_scene::draw_style::palette_bytes(dormant_index));
+            let active = match aztek_scene::draw_style::display_rgb(kind) {
+                Some(c) => {
+                    let b = |x: f64| (x.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                    [b(c[0]), b(c[1]), b(c[2]), 255]
+                }
+                None => {
+                    let index = aztek_scene::draw_style::display_index(kind, true).unwrap_or(dormant_index);
+                    aztek_scene::draw_style::palette_bytes(index)
+                }
+            };
+            let sel = g.selection().to_vec();
+            let state = aztek_scene::draw_style::select_state(g, id, &sel);
+            let hilite = aztek_scene::draw_style::selected_color(g, id, &sel).unwrap_or_else(aztek_scene::draw_style::lead_color);
+            json!({
+                "dormant": rgba(dormant),
+                "active": rgba(active),
+                "hilite": rgba(hilite),
+                "usingHilite": state != aztek_scene::draw_style::SelectState::None,
+            })
+        }
+        "dag.override" => {
+            let id = id_of(a)?;
+            let o = aztek_scene::draw_style::override_on(g, id)
+                .ok_or("(kInvalidParameter): Object is incompatible with this method")?;
+            let has_color = o.enabled && (o.use_rgb || o.color > 0);
+            let color = if !has_color {
+                [0u8, 0, 0, 255]
+            } else if o.use_rgb {
+                let b = |x: f64| (x.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+                [b(o.rgb.x), b(o.rgb.y), b(o.rgb.z), 255]
+            } else {
+                aztek_scene::draw_style::palette_bytes(o.color)
+            };
+            json!({
+                "enabled": o.enabled,
+                "displayType": o.display_type,
+                "hasColor": has_color,
+                "color": [color[0] as f64 / 255.0, color[1] as f64 / 255.0, color[2] as f64 / 255.0, color[3] as f64 / 255.0],
+            })
+        }
+        "dag.sets" => {
+            // The sets a DAG node's instance belongs to, and its components in each: a null kind means the whole node.
+            let id = id_of(a)?;
+            let instance = a.get("instance").and_then(Value::as_u64).unwrap_or(0);
+            if instance != 0 {
+                return Err("(kFailure): Object is not instanced".into());
+            }
+            let renderable = a.get("renderable").and_then(Value::as_bool).unwrap_or(false);
+            let mut out = Vec::new();
+            for set in aztek_scene::object_sets::sets_of(g, id) {
+                let Some(sn) = g.node(set) else { continue };
+                if renderable
+                    && !(sn.ty().is_a(aztek_scene::shading::SG_TYPE)
+                        || sn.ty().attr_index("renderableOnlySet").is_some_and(|i| sn.bool(i)))
+                {
+                    continue;
+                }
+                let mine: Vec<_> = aztek_scene::object_sets::members(g, set).into_iter().filter(|m| m.node == id).collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                if mine.iter().any(|m| m.kind == components::ComponentMode::Object) {
+                    out.push(json!({"set": set, "kind": Value::Null, "ids": []}));
+                    continue;
+                }
+                let kind = mine[0].kind;
+                let mut ids: Vec<i64> = mine
+                    .iter()
+                    .filter(|m| m.kind == kind)
+                    .flat_map(|m| m.ids.iter().map(|&i| i as i64))
+                    .collect();
+                ids.sort_unstable();
+                ids.dedup();
+                let name = match kind {
+                    components::ComponentMode::Vertex => "vertex",
+                    components::ComponentMode::Edge => "edge",
+                    components::ComponentMode::Face => "face",
+                    components::ComponentMode::VertexFace => "vtxFace",
+                    components::ComponentMode::Uv => "uv",
+                    components::ComponentMode::Object => continue,
+                };
+                out.push(json!({"set": set, "kind": name, "ids": ids}));
+            }
+            json!(out)
         }
         "mesh.hits" => {
             let (_, m) = out_mesh(g, id_of(a)?)?;
@@ -334,6 +466,62 @@ pub fn query(core: &mut Core, op: &str, a: &Value) -> Result<Value, String> {
                 return Ok(Value::Null);
             }
             json!([best.1.x, best.1.y, best.1.z, best.2])
+        }
+        "mesh.colors" => {
+            // A colour set's per-corner values in face order, plus the set names and the current one.
+            let id = id_of(a)?;
+            let (_, m) = out_mesh(g, id)?;
+            let Some(m) = m else { return Ok(json!({"sets": [], "current": "", "set": "", "values": []})) };
+            let sets = aztek_geo::colors::sets(&m);
+            let current = aztek_geo::colors::current(&m);
+            let asked = a.get("set").and_then(Value::as_str).unwrap_or("");
+            let set = if asked.is_empty() { current.clone() } else { asked.to_string() };
+            let values = aztek_geo::colors::values(&m, &set);
+            let mut flat = Vec::new();
+            if !values.is_empty() {
+                for f in 0..m.face_capacity() {
+                    if !m.face_valid(f) {
+                        continue;
+                    }
+                    for c in m.face_corners(f) {
+                        let v = values.get(c as usize).copied().unwrap_or([0.0; 4]);
+                        flat.extend([v[0] as f64, v[1] as f64, v[2] as f64, v[3] as f64]);
+                    }
+                }
+            }
+            json!({
+                "sets": sets,
+                "current": current,
+                "set": if values.is_empty() { String::new() } else { set },
+                "values": flat,
+            })
+        }
+        "mesh.tangents" => {
+            // MikkTSpace tangents for one UV set, per corner in face order (xyz and the bitangent sign).
+            let id = id_of(a)?;
+            let (_, m) = out_mesh(g, id)?;
+            let Some(m) = m else { return Ok(json!({"uvSet": "", "tangents": []})) };
+            let asked = a.get("set").and_then(Value::as_str).unwrap_or("");
+            let set = if asked.is_empty() { aztek_scene::uv_sets::current(&m) } else { asked.to_string() };
+            let Some(layer) = aztek_scene::uv_sets::layer(&m, &set) else {
+                return Err(format!("(kInvalidParameter): No UV set named {set}"));
+            };
+            let normals = corner_normals(&m, &CornerNormalOptions::default());
+            let tris = aztek_geo::triangulate::triangulate(&m, &Default::default());
+            let t = corner_tangents(&m, &tris, &normals, &layer, true);
+            let mut flat = Vec::new();
+            if !t.is_empty() {
+                for f in 0..m.face_capacity() {
+                    if !m.face_valid(f) {
+                        continue;
+                    }
+                    for c in m.face_corners(f) {
+                        let v = t[c as usize];
+                        flat.extend([v[0] as f64, v[1] as f64, v[2] as f64, v[3] as f64]);
+                    }
+                }
+            }
+            json!({"uvSet": set, "tangents": flat})
         }
         "curve.data" => {
             let id = id_of(a)?;

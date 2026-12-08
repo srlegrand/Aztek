@@ -164,6 +164,10 @@ const DISP: &[(&str, &str)] = &[
     ("lights", "lights"),
     ("twoSided", "twoSidedLighting"),
     ("shadows", "shadows"),
+    ("bounceLight", "bounceLight"),
+    ("reflections", "reflections"),
+    ("ambientOcclusion", "ambientOcclusion"),
+    ("depthOfField", "depthOfField"),
     ("manipulators", "manipulators"),
     ("xray", "xray"),
     ("xrayJoints", "jointXray"),
@@ -249,7 +253,7 @@ fn get_panel(a: &Args) -> CmdResult {
     })
 }
 
-const EDITOR_FLAGS: &str = "activeOnly:ao:b activeView:av:b allObjects:alo:b backfaceCulling:bfc:b camera:cam:a cameras:ca:b clipGhosts:cg:b controlVertices:cv:b controllers:ctrl:b deformers:df:b dimensions:dim:b displayAppearance:da:a displayLights:dl:a displayTextures:dtx:b dynamicConstraints:dc:b dynamics:dy:b fluids:fl:b follicles:fo:b fogging:fg:b grid:gr:b hairSystems:hs:b handles:ha:b headsUpDisplay:hud:b hulls:hu:b ikHandles:ikh:b imagePlane:imp:b joints:j:b jointXray:jx:b lights:lt:b locators:lc:b lockMainConnection:lck:b lowQualityLighting:lql:b manipulators:m:b motionTrails:mt:b nCloths:ncl:b nParticles:npa:b nRigids:nr:b nurbsCurves:nc:b nurbsSurfaces:ns:b objectFilterShowInHUD:ofs:b panel:pnl:a parent:p:a pivots:pv:b planes:pl:b pluginObjects:po:a2 pluginShapes:ps:b polymeshes:pm:b rendererName:rnm:a selectionHiliteDisplay:sel:b shadows:sdw:b smoothWireframe:swf:b sortTransparent:st:b strokes:str:b subdivSurfaces:sds:b textures:tx:b twoSidedLighting:tsl:b useDefaultMaterial:udm:b viewObjects:vo:b viewSelected:vs:b wireframeBackingStore:wbs:b wireframeOnShaded:wos:b xray:xr:b activeComponentsXray:acx:b exists:ex:b query:q:b edit:e:b queried::a";
+const EDITOR_FLAGS: &str = "activeOnly:ao:b activeView:av:b allObjects:alo:b ambientOcclusion:aoc:b backfaceCulling:bfc:b bounceLight:bl:b reflections:rfl:b depthOfField:dof:b camera:cam:a cameras:ca:b clipGhosts:cg:b controlVertices:cv:b controllers:ctrl:b deformers:df:b dimensions:dim:b displayAppearance:da:a displayLights:dl:a displayTextures:dtx:b dynamicConstraints:dc:b dynamics:dy:b fluids:fl:b follicles:fo:b fogging:fg:b grid:gr:b hairSystems:hs:b handles:ha:b headsUpDisplay:hud:b hulls:hu:b ikHandles:ikh:b imagePlane:imp:b joints:j:b jointXray:jx:b lights:lt:b locators:lc:b lockMainConnection:lck:b lowQualityLighting:lql:b manipulators:m:b motionTrails:mt:b nCloths:ncl:b nParticles:npa:b nRigids:nr:b nurbsCurves:nc:b nurbsSurfaces:ns:b objectFilterShowInHUD:ofs:b panel:pnl:a parent:p:a pivots:pv:b planes:pl:b pluginObjects:po:a2 pluginShapes:ps:b polymeshes:pm:b rendererName:rnm:a selectionHiliteDisplay:sel:b shadows:sdw:b smoothWireframe:swf:b sortTransparent:st:b strokes:str:b subdivSurfaces:sds:b textures:tx:b twoSidedLighting:tsl:b useDefaultMaterial:udm:b viewObjects:vo:b viewSelected:vs:b wireframeBackingStore:wbs:b wireframeOnShaded:wos:b xray:xr:b activeComponentsXray:acx:b exists:ex:b query:q:b edit:e:b queried::a";
 
 fn add_spec(mut c: Cmd, spec: &str) -> Cmd {
     for t in spec.split_whitespace() {
@@ -306,8 +310,9 @@ fn editor_default(flag: &str) -> Value {
         "displayAppearance" => json!("smoothShaded"),
         "displayLights" => json!("default"),
         "rendererName" => json!("vp2Renderer"),
-        "headsUpDisplay" | "selectionHiliteDisplay" | "twoSidedLighting" => json!(true),
-        "displayTextures" | "wireframeOnShaded" | "xray" | "jointXray" | "activeComponentsXray" | "backfaceCulling" | "useDefaultMaterial" | "activeOnly" | "viewSelected" | "shadows" => json!(false),
+        "headsUpDisplay" | "selectionHiliteDisplay" | "bounceLight" => json!(true),
+        "ambientOcclusion" | "depthOfField" | "reflections" => json!(false),
+        "twoSidedLighting" | "displayTextures" | "wireframeOnShaded" | "xray" | "jointXray" | "activeComponentsXray" | "backfaceCulling" | "useDefaultMaterial" | "activeOnly" | "viewSelected" | "shadows" => json!(false),
         k if OBJECT_FLAGS.contains(&k) => json!(true),
         _ => Value::Null,
     }
@@ -408,7 +413,7 @@ fn panel_common(kind: &'static str, a: &Args) -> CmdResult {
             Ok(match q.as_str() {
                 "camera" => json!(x.camera),
                 "label" => json!(x.label),
-                "modelEditor" | "outlinerEditor" | "blendShapeEditor" | "poseEditor" => json!(x.name),
+                "modelEditor" | "outlinerEditor" | "blendShapeEditor" | "shapeEditor" | "poseEditor" => json!(x.name),
                 "control" => json!(x.parent),
                 "parent" => json!(x.parent),
                 "type" => json!(x.scripted_type),
@@ -475,6 +480,7 @@ fn panel_common(kind: &'static str, a: &Args) -> CmdResult {
         "modelPanel" | "scriptedPanel" => crate::scriptui::embed_panel(kind, &n, Some(&parent), &cam),
         "outlinerPanel" => crate::scriptui::embed_panel("outlinerEditor", &n, Some(&parent), ""),
         "blendShapePanel" => crate::scriptui::embed_panel("blendShapeEditor", &n, Some(&parent), ""),
+        "shapePanel" => crate::scriptui::embed_panel("shapeEditor", &n, Some(&parent), ""),
         "posePanel" => crate::scriptui::embed_panel("poseEditor", &n, Some(&parent), ""),
         _ => {}
     }
@@ -1242,7 +1248,7 @@ pub fn register(s: &mut Session) {
 
     let spec = "camera:cam:a modelEditor:me:b label:l:a parent:p:a control:ctl:b copy:cp:a createString:cs:b defineTemplate:dt:a docTag:dtg:a editString:es:b exists:ex:b init:in:b isUnique:iu:b menuBarVisible:mbv:b needsInit:ni:b popupMenuProcedure:pmp:a replacePanel:rp:a tearOff:to:b tearOffCopy:toc:a tearOffRestore:tor:b menuBarRepeatLast:mrl:b unParent:up:b useTemplate:ut:a barLayout:bl:b query:q:b edit:e:b queried::a";
     s.register(add_spec(Cmd::new("modelPanel", "A panel holding a view: -q -cam, -e -cam, -me its editor.", |_s, a| panel_common("modelPanel", a)).positional("name").undoable(false), spec));
-    for (name, editor) in [("outlinerPanel", "outlinerEditor:oe:b"), ("blendShapePanel", "blendShapeEditor:be:b"), ("posePanel", "poseEditor:pe:b")] {
+    for (name, editor) in [("outlinerPanel", "outlinerEditor:oe:b"), ("blendShapePanel", "blendShapeEditor:be:b"), ("shapePanel", "shapeEditor:se:b"), ("posePanel", "poseEditor:pe:b")] {
         let kind: &'static str = name;
         let c = Cmd::new(kind, "A panel holding an editor of its kind: the editor has the panel's name.", move |_s, a| panel_common(kind, a)).positional("name").undoable(false);
         s.register(add_spec(add_spec(c, editor), "label:l:a parent:p:a control:ctl:b copy:cp:a createString:cs:b defineTemplate:dt:a docTag:dtg:a editString:es:b exists:ex:b init:in:b isUnique:iu:b menuBarVisible:mbv:b needsInit:ni:b popupMenuProcedure:pmp:a replacePanel:rp:a tearOff:to:b tearOffCopy:toc:a tearOffRestore:tor:b menuBarRepeatLast:mrl:b unParent:up:b useTemplate:ut:a query:q:b edit:e:b queried::a"));

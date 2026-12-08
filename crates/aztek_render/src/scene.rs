@@ -9,7 +9,7 @@ use crate::bvh::Aabb;
 use crate::camera::Camera;
 use crate::geom::Geometry;
 use crate::lights::{Light, Shape};
-use crate::shader::{Material, Network, Node};
+use crate::shader::{BakeAttribute, Material, Network, Node};
 use crate::texture::TextureCache;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -22,7 +22,7 @@ pub enum FilterKind {
     Mitchell,
     CatmullRom,
     Sinc,
-    /// One sample at the pixel centre, unweighted: Arnold's closest for data AOVs.
+    /// One sample at the pixel centre, unweighted: the closest filter, for data AOVs.
     Closest,
 }
 
@@ -86,7 +86,7 @@ impl FilterKind {
     }
 }
 
-/// A homogeneous fog filling the scene's bounds: Arnold's atmosphere volume, simplified.
+/// A homogeneous fog filling the scene's bounds: aiAtmosphereVolume, simplified.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug)]
 pub struct Atmosphere {
     pub density: f32,
@@ -147,7 +147,7 @@ pub struct Options {
 }
 
 impl Default for Options {
-    /// Arnold's defaults.
+    /// The reference renderer's defaults.
     fn default() -> Self {
         Options {
             width: 960,
@@ -208,6 +208,9 @@ pub struct Scene {
     pub network: Network,
     pub materials: Vec<Material>,
     pub material_names: Vec<String>,
+    /// Per material, the source attributes a bake can write; empty when the material has none.
+    #[serde(default)]
+    pub bake_attributes: Vec<Vec<BakeAttribute>>,
     pub lights: Vec<Light>,
     pub camera: Camera,
     pub options: Options,
@@ -233,17 +236,19 @@ fn empty_bounds() -> Aabb {
 impl Scene {
     pub fn new(options: Options) -> Scene {
         let budget = options.texture_max_memory_mb;
-        Scene { geo: Geometry::default(), network: Network::default(), materials: vec![Material::default()], material_names: vec!["default".into()], lights: Vec::new(), camera: Camera::default(), options, atmosphere: None, textures: Arc::new(TextureCache::new(budget)), traced: Vec::new(), bounds: Aabb::EMPTY, warnings: Vec::new() }
+        Scene { geo: Geometry::default(), network: Network::default(), materials: vec![Material::default()], material_names: vec!["default".into()], bake_attributes: vec![Vec::new()], lights: Vec::new(), camera: Camera::default(), options, atmosphere: None, textures: Arc::new(TextureCache::new(budget)), traced: Vec::new(), bounds: Aabb::EMPTY, warnings: Vec::new() }
     }
 
     pub fn add_material(&mut self, name: &str, m: Material) -> u32 {
         self.materials.push(m);
         self.material_names.push(name.into());
+        self.bake_attributes.push(Vec::new());
         (self.materials.len() - 1) as u32
     }
 
     /// Builds the hierarchy over instances, mesh light tables and the dome's distribution. Call after any change.
     pub fn prepare(&mut self) {
+        self.bake_attributes.resize_with(self.materials.len(), Vec::new);
         self.geo.build();
         self.bounds = self.geo.bounds();
         // Mesh lights' tables need the hierarchy's instances in place.

@@ -541,6 +541,8 @@ struct ScriptUi::Item {
     QPointer<QDockWidget> dock;
     // Popup menus: the button and modifiers that bring them up.
     int popup_button = 3;
+    // The application's shelves and what scripts put on them: no widget of this file's own.
+    bool builtin_shelf = false;
 };
 
 ScriptUi* ScriptUi::get() {
@@ -585,6 +587,36 @@ void ScriptUi::add_builtin_editor(const QString& name, const QString& kind, QWid
     items_.insert(name, it);
 }
 
+void ScriptUi::set_shelves(QWidget* bar, const QStringList& names, int current, const ShelfHooks& hooks) {
+    shelf_hooks_ = hooks;
+    Item* top = items_.value("ShelfLayout");
+    if (!top) {
+        top = new Item();
+        top->path = top->name = "ShelfLayout";
+        top->kind = "shelfTabLayout";
+        top->builtin_shelf = true;
+        items_.insert(top->path, top);
+    }
+    top->w = bar;
+    for (Item* k : QList<Item*>(top->kids))
+        if (!names.contains(k->name)) remove(k);
+    for (const QString& n : names) {
+        const QString path = "ShelfLayout|" + n;
+        if (items_.value(path)) continue;
+        auto* it = new Item();
+        it->path = path;
+        it->name = n;
+        it->kind = "shelfLayout";
+        it->builtin_shelf = true;
+        it->parent = top;
+        top->kids.append(it);
+        items_.insert(path, it);
+    }
+    QJsonArray list;
+    for (const QString& n : names) list.append(n);
+    aztek_ui_set_shelves(QJsonDocument(QJsonObject{{"shelves", list}, {"current", current}}).toJson(QJsonDocument::Compact).constData());
+}
+
 ViewportWidget* ScriptUi::embedded_view(const QString& panel) const {
     return embedded_.value(panel);
 }
@@ -604,6 +636,21 @@ void ScriptUi::apply_op(const QJsonObject& op) {
         if (Item* it = items_.value(path)) edit(it, op["props"].toObject());
     } else if (what == "delete") {
         if (Item* it = items_.value(path)) remove(it);
+    } else if (what == "rename") {
+        // renameUI: the item and everything under it go by their new paths.
+        const QString to = op["to"].toString(), under = path + "|";
+        QList<QPair<QString, Item*>> moved;
+        for (auto i = items_.begin(); i != items_.end(); ++i)
+            if (i.key() == path || i.key().startsWith(under)) moved.append({i.key(), i.value()});
+        for (auto& [key, it] : moved) {
+            items_.remove(key);
+            it->path = key == path ? to : to + key.mid(path.size());
+            if (key == path) {
+                it->name = short_name(to);
+                if (it->w) it->w->setObjectName(it->name);
+            }
+            items_.insert(it->path, it);
+        }
     } else if (what == "show") {
         if (Item* it = items_.value(path)) show_window(it);
     } else if (what == "waitCursor") {
@@ -632,6 +679,12 @@ void ScriptUi::create(const QJsonObject& op) {
     items_.insert(it->path, it);
 
     const QString& k = it->kind;
+    // A button on one of the application's shelves goes on that shelf, where the user keeps it.
+    if (parent && parent->builtin_shelf) {
+        it->builtin_shelf = true;
+        if (k == "shelfButton" && shelf_hooks_.add) shelf_hooks_.add(parent->name, it->path, props);
+        return;
+    }
     if (k == "window" || k == "workspaceControl" || k == "dockControl" || k == "progressWindow") {
         build_window(it, props);
     } else if (k == "menu" || k == "popupMenu") {
@@ -972,6 +1025,17 @@ QMenuBar* ScriptUi::menu_bar_of(Item* it) {
     return nullptr;
 }
 
+// A menu or item's action carries its name, as the reference's do, and its full path, so MQtUtil.findMenuItem finds it.
+void ScriptUi::name_action(Item* it) {
+    if (!it->action) return;
+    it->action->setObjectName(it->name);
+    it->action->setProperty("azPath", it->path);
+    if (it->menu) {
+        it->menu->setObjectName(it->name);
+        it->menu->setProperty("azPath", it->path);
+    }
+}
+
 void ScriptUi::build_menu(Item* it, Item* parent, const QJsonObject& props) {
     QString label = props.contains("label") ? props["label"].toString() : it->name;
     if (it->kind == "popupMenu") {
@@ -985,8 +1049,15 @@ void ScriptUi::build_menu(Item* it, Item* parent, const QJsonObject& props) {
     } else {
         QMenuBar* bar = menu_bar_of(parent ? parent : it);
         if (!bar) return;
-        it->menu = bar->addMenu(amp(label));
+        // On the main window a script's menu goes before Help, which stays last, as in the reference.
+        QAction* help = nullptr;
+        if (main_ && bar == main_->menuBar())
+            for (QAction* a : bar->actions())
+                if (a->menu() && a->menu()->objectName() == "mainHelpMenu") help = a;
+        it->menu = new QMenu(amp(label), bar);
+        bar->insertMenu(help, it->menu);
         it->action = it->menu->menuAction();
+        name_action(it);
         if (main_ && bar == main_->menuBar()) main_menus_.append(it->menu);
     }
     QString path = it->path;
@@ -1014,6 +1085,7 @@ void ScriptUi::build_menu_item(Item* it, Item* parent, const QJsonObject& props)
     if (as_bool(props["subMenu"])) {
         it->menu = m->addMenu(amp(label));
         it->action = it->menu->menuAction();
+        name_action(it);
         return;
     }
     if (as_bool(props["optionBox"])) {
@@ -1038,6 +1110,7 @@ void ScriptUi::build_menu_item(Item* it, Item* parent, const QJsonObject& props)
     }
     it->action = m->addAction(amp(label));
     QString path = it->path;
+    name_action(it);
     connect(it->action, &QAction::triggered, this, [this, path](bool checked) {
         auto* i = items_.value(path);
         QJsonObject set;
@@ -1499,6 +1572,7 @@ void ScriptUi::place(Item* parent, Item* child) {
 }
 
 void ScriptUi::remove(Item* it) {
+    if (it->builtin_shelf && it->kind == "shelfButton" && shelf_hooks_.remove) shelf_hooks_.remove(it->path);
     for (Item* k : QList<Item*>(it->kids)) remove(k);
     if (it->parent) {
         it->parent->kids.removeOne(it);
@@ -2477,6 +2551,48 @@ void ScriptUi::build_control(Item* it, const QJsonObject& props) {
         f->setFrameShape(style == "none" ? QFrame::NoFrame : horizontal ? QFrame::HLine : QFrame::VLine);
         f->setFrameShadow(QFrame::Sunken);
         it->w = f;
+    } else if (k == "treeView") {
+        // treeView: the core keeps the items; the shell draws them and reports what the user does with them.
+        auto* t = new QTreeWidget();
+        t->setHeaderHidden(true);
+        t->setColumnCount(1);
+        t->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        t->header()->setStretchLastSection(false);
+        auto name_of = [](QTreeWidgetItem* i) { return i->data(0, Qt::UserRole).toString(); };
+        connect(t, &QTreeWidget::itemSelectionChanged, this, [this, path, t, name_of] {
+            QJsonArray sel;
+            for (QTreeWidgetItem* i : t->selectedItems()) sel.append(name_of(i));
+            fire(path, QJsonObject(), QJsonArray{"__treeSelect"}, sel);
+        });
+        connect(t, &QTreeWidget::itemExpanded, this, [this, path, name_of](QTreeWidgetItem* i) { fire(path, QJsonObject(), QJsonArray{"__treeExpand"}, QJsonArray{name_of(i), 1}); });
+        connect(t, &QTreeWidget::itemCollapsed, this, [this, path, name_of](QTreeWidgetItem* i) { fire(path, QJsonObject(), QJsonArray{"__treeExpand"}, QJsonArray{name_of(i), 0}); });
+        connect(t, &QTreeWidget::itemDoubleClicked, this, [this, path, t, name_of](QTreeWidgetItem* i, int column) {
+            Item* me = items_.value(path);
+            if (column == t->property("azLabelColumn").toInt() && me && !me->prop("editLabelCommand").isNull() && !me->prop("editLabelCommand").isUndefined()) {
+                i->setFlags(i->flags() | Qt::ItemIsEditable);
+                t->editItem(i, column);
+            }
+            fire(path, QJsonObject(), QJsonArray{"__treeDouble"}, QJsonArray{name_of(i)});
+        });
+        connect(t, &QTreeWidget::itemChanged, this, [this, path, t, name_of](QTreeWidgetItem* i, int column) {
+            if (column != t->property("azLabelColumn").toInt()) return;
+            i->setFlags(i->flags() & ~Qt::ItemIsEditable);
+            fire(path, QJsonObject(), QJsonArray{"__treeEdit"}, QJsonArray{name_of(i), i->text(column)});
+        });
+        // A button is a column of its own: a click presses it, a right click runs its -rightPressCommand.
+        connect(t, &QTreeWidget::itemClicked, this, [this, path, t, name_of](QTreeWidgetItem* i, int column) {
+            int b = i->data(column, Qt::UserRole + 1).toInt();
+            if (b > 0) fire(path, QJsonObject(), QJsonArray{"__treeButton"}, QJsonArray{name_of(i), b, 0});
+            (void)t;
+        });
+        t->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(t, &QTreeWidget::customContextMenuRequested, this, [this, path, t, name_of](const QPoint& at) {
+            QTreeWidgetItem* i = t->itemAt(at);
+            if (!i) return;
+            int b = i->data(t->columnAt(at.x()), Qt::UserRole + 1).toInt();
+            if (b > 0) fire(path, QJsonObject(), QJsonArray{"__treeButton"}, QJsonArray{name_of(i), b, 1});
+        });
+        it->w = t;
     } else if (k == "textScrollList" || k == "iconTextScrollList") {
         auto* l = new QListWidget();
         l->setUniformItemSizes(true);
@@ -2531,7 +2647,7 @@ void ScriptUi::build_control(Item* it, const QJsonObject& props) {
         g->setMinimumSize(200, 120);
         g->refresh();
         it->w = g;
-    } else if (k == "blendShapeEditor") {
+    } else if (k == "blendShapeEditor" || k == "shapeEditor") {
         auto* b = new ShapeEditor();
         b->setMinimumSize(160, 80);
         it->w = b;
@@ -3714,6 +3830,83 @@ void ScriptUi::apply_control(Item* it, const QJsonObject& props) {
             auto* c = static_cast<QComboBox*>(it->parts["combo"]);
             c->setMaxVisibleItems(std::max(1, int(as_number(props["maxVisibleItems"]))));
         }
+    } else if (k == "treeView") {
+        auto* t = static_cast<QTreeWidget*>(w);
+        if (props.contains("allowMultiSelection")) t->setSelectionMode(as_bool(props["allowMultiSelection"]) ? QAbstractItemView::ExtendedSelection : QAbstractItemView::SingleSelection);
+        if (props.contains("__tree") || props.contains("numberOfButtons") || props.contains("hideButtons") || props.contains("attachButtonRight")) {
+            // Drawn again once the event that changed it is over: a click's own item must outlive its signals.
+            QTimer::singleShot(0, t, [this, path = it->path] {
+                Item* it = items_.value(path);
+                if (!it || !it->w) return;
+                auto* t = static_cast<QTreeWidget*>(it->w);
+                QSignalBlocker block(t);
+                const int vscroll = t->verticalScrollBar() ? t->verticalScrollBar()->value() : 0;
+                const int buttons = as_bool(it->prop("hideButtons")) ? 0 : std::max(0, int(as_number(it->prop("numberOfButtons"))));
+                // -attachButtonRight 1 puts the buttons after the label; by default they come before it.
+                const bool right = as_bool(it->prop("attachButtonRight"));
+                const int label_col = right ? 0 : buttons;
+                t->setProperty("azLabelColumn", label_col);
+                t->setColumnCount(1 + buttons);
+                t->clear();
+                QHash<QString, QTreeWidgetItem*> made;
+                QList<QTreeWidgetItem*> open;
+                for (const QJsonValue& v : it->prop("__tree").toArray()) {
+                    QJsonObject o = v.toObject();
+                    const QString name = o["name"].toString(), parent = o["parent"].toString();
+                    QTreeWidgetItem* p = made.value(parent);
+                    auto* i = p ? new QTreeWidgetItem(p) : new QTreeWidgetItem(t);
+                    made.insert(name, i);
+                    i->setData(0, Qt::UserRole, name);
+                    i->setText(label_col, (o.contains("label") ? o["label"].toString() : name) + o["suffix"].toString());
+                    if (o.contains("annotation")) i->setToolTip(label_col, o["annotation"].toString());
+                    if (o.contains("textColor")) i->setForeground(label_col, color_of(o["textColor"]));
+                    if (o.contains("labelBackgroundColor")) i->setBackground(label_col, color_of(o["labelBackgroundColor"]));
+                    if (as_bool(o["highlite"]) && o.contains("highliteColor")) i->setBackground(label_col, color_of(o["highliteColor"]));
+                    QFont f = i->font(label_col);
+                    const QString font = o["font"].toString();
+                    if (font.contains("bold", Qt::CaseInsensitive)) f.setBold(true);
+                    if (font.contains("oblique", Qt::CaseInsensitive) || font.contains("italic", Qt::CaseInsensitive)) f.setItalic(true);
+                    // -fontFace: 0 plain, 1 bold, 2 italic, 3 both.
+                    if (o.contains("fontFace")) {
+                        const int face = o["fontFace"].toInt();
+                        f.setBold(face & 1);
+                        f.setItalic(face & 2);
+                    }
+                    i->setFont(label_col, f);
+                    if (o.contains("enableLabel") && !as_bool(o["enableLabel"])) i->setForeground(label_col, t->palette().color(QPalette::Disabled, QPalette::Text));
+                    const QJsonArray bs = o["buttons"].toArray();
+                    for (int b = 0; b < buttons; ++b) {
+                        const int col = right ? 1 + b : b;
+                        QJsonObject bo = bs.at(b).toObject();
+                        if (!as_bool(bo.value("visible"), true)) continue;
+                        i->setData(col, Qt::UserRole + 1, as_bool(bo.value("enable"), true) ? b + 1 : 0);
+                        i->setText(col, bo["text"].toString());
+                        i->setTextAlignment(col, Qt::AlignCenter);
+                        if (!bo["tooltip"].toString().isEmpty()) i->setToolTip(col, bo["tooltip"].toString());
+                        const QString image = bo["image"].toString();
+                        if (!image.isEmpty()) i->setIcon(col, QIcon(image));
+                        const QString state = bo["state"].toString("buttonUp");
+                        QColor back = t->palette().color(QPalette::Button);
+                        if (state == "buttonDown") back = t->palette().color(QPalette::Highlight);
+                        else if (state == "buttonThirdState") back = t->palette().color(QPalette::Mid);
+                        if (bo.contains("transparencyColor") && as_bool(bo["transparencyOverride"])) back = color_of(bo["transparencyColor"]);
+                        i->setBackground(col, back);
+                    }
+                    i->setHidden(!as_bool(o.value("visible"), true));
+                    if (as_bool(o["expanded"])) open.append(i);
+                    if (as_bool(o["selected"])) i->setSelected(true);
+                }
+                for (QTreeWidgetItem* i : open) i->setExpanded(true);
+                for (int b = 0; b < buttons; ++b) {
+                    const int col = right ? 1 + b : b;
+                    t->header()->setSectionResizeMode(col, QHeaderView::Fixed);
+                    t->setColumnWidth(col, 22);
+                }
+                t->header()->setSectionResizeMode(label_col, QHeaderView::Stretch);
+                if (t->verticalScrollBar()) t->verticalScrollBar()->setValue(vscroll);
+            });
+        }
+        if (props.contains("verticalScrollPosition") && t->verticalScrollBar()) t->verticalScrollBar()->setValue(int(as_number(props["verticalScrollPosition"])));
     } else if (k == "textScrollList" || k == "iconTextScrollList") {
         auto* l = static_cast<QListWidget*>(w);
         QSignalBlocker block(l);
@@ -4077,6 +4270,14 @@ void ScriptUi::apply_common(Item* it, const QJsonObject& props) {
 void ScriptUi::edit(Item* it, const QJsonObject& props) {
     for (auto i = props.begin(); i != props.end(); ++i) it->props.insert(i.key(), i.value());
     const QString& k = it->kind;
+    // The application's shelves: a script picks the shelf in front; the rest is the Shelf Editor's.
+    if (it->builtin_shelf) {
+        if (k == "shelfTabLayout" && props.contains("selectTabIndex") && shelf_hooks_.select) {
+            int i = int(as_number(props["selectTabIndex"])) - 1;
+            if (i >= 0 && i < it->kids.size()) shelf_hooks_.select(it->kids[i]->name);
+        }
+        return;
+    }
     if (k == "menuItem") {
         apply_menu_item(it, props);
         return;

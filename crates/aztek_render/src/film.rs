@@ -32,7 +32,7 @@ impl AovKind {
     }
 }
 
-/// The AOV names Harold knows, Arnold's names, for the Render Settings list.
+/// The AOV names Harold knows, the same as the reference renderer's, for the Render Settings list.
 pub const AOV_NAMES: &[&str] = &[
     "RGBA", "direct", "indirect", "diffuse", "diffuse_direct", "diffuse_indirect", "specular", "specular_direct", "specular_indirect", "coat", "coat_direct", "coat_indirect", "sheen", "sheen_direct", "sheen_indirect", "sss",
     "sss_direct", "sss_indirect", "transmission", "transmission_direct", "transmission_indirect", "emission", "background", "volume", "albedo", "diffuse_albedo", "N", "P", "Z", "ID", "object_id", "material_id", "shadow_matte", "A",
@@ -232,6 +232,16 @@ impl Film {
         (self.m2[i] / (n - 1.0) / n).sqrt()
     }
 
+    /// Bytes held by the film's pixel buffers: one `Vec4` per AOV per pixel, then the per-pixel weights and adaptive
+    /// statistics.
+    pub fn memory_bytes(&self) -> usize {
+        let floats = std::mem::size_of::<f32>();
+        self.sums.iter().map(|s| s.len() * std::mem::size_of::<Vec4>()).sum::<usize>()
+            + (self.weights.len() + self.nearest.len() + self.mean.len() + self.m2.len()) * floats
+            + self.counts.len() * std::mem::size_of::<u32>()
+            + self.done.len()
+    }
+
     pub fn index_of(&self, name: &str) -> Option<usize> {
         self.aovs.iter().position(|(a, _)| a == name)
     }
@@ -269,6 +279,15 @@ mod tests {
         for n in AOV_NAMES {
             assert!(aov_kind(n, &g).is_some(), "{n}");
         }
+    }
+
+    #[test]
+    fn memory_sums_the_real_pixel_buffers() {
+        let film = Film::new(4, 3, &["N".to_string()], &["default".to_string()]);
+        let n = 12usize;
+        // Beauty plus N: two AOV vectors of 12 Vec4s, five per-pixel arrays, and done.
+        let expected = 2 * n * std::mem::size_of::<Vec4>() + 5 * n * std::mem::size_of::<f32>() + n;
+        assert_eq!(film.memory_bytes(), expected);
     }
 
     #[test]

@@ -295,20 +295,27 @@ fn axis_of(a: &Args, cmd: &str) -> CmdResult<usize> {
 
 fn distribute_shells(s: &mut Session, a: &Args) -> CmdResult {
     let shells = all_shells(s, a, "texDistributeShells")?;
-    let axis = axis_of(a, "texDistributeShells")?;
+    let (axis, sign) = match a.string("direction", "u").as_str() {
+        "left" => (0, -1.0),
+        "down" => (1, -1.0),
+        "right" => (0, 1.0),
+        "up" => (1, 1.0),
+        _ => (axis_of(a, "texDistributeShells")?, 1.0),
+    };
     let spacing = a.float("spacing", 0.0);
     // In the order they lie, from the first one's edge, each the spacing on from the one before.
     let mut order: Vec<(usize, usize)> = shells.iter().enumerate().flat_map(|(i, l)| (0..l.len()).map(move |j| (i, j))).collect();
-    order.sort_by(|x, y| shells[x.0][x.1].centre()[axis].total_cmp(&shells[y.0][y.1].centre()[axis]));
+    order.sort_by(|x, y| (sign * shells[x.0][x.1].centre()[axis]).total_cmp(&(sign * shells[y.0][y.1].centre()[axis])));
     let mut moves: Vec<Vec<Move>> = shells.iter().map(|l| vec![Move::by(DVec2::ZERO); l.len()]).collect();
     let mut edge = None;
     for (i, j) in order {
         let sh = &shells[i][j];
-        let start = edge.unwrap_or(sh.lo[axis]);
+        let leading = if sign > 0.0 { sh.lo[axis] } else { sh.hi[axis] };
+        let start = edge.unwrap_or(leading);
         let mut off = DVec2::ZERO;
-        off[axis] = start - sh.lo[axis];
+        off[axis] = start - leading;
         moves[i][j] = Move::by(off);
-        edge = Some(start + sh.size()[axis] + spacing);
+        edge = Some(start + sign * (sh.size()[axis] + spacing));
     }
     apply(s, a, "texDistributeShells", "Distribute Shells", moves)
 }
@@ -639,7 +646,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(poly_flag(Cmd::new("texGatherShells", "Move each shell named by whole tiles so its middle is in 0 to 1. Returns the nodes.", gather_shells)));
     c.register(
         poly_flag(Cmd::new("texDistributeShells", "Space the shells named along U or V, in the order they lie, from the first one's edge, -spacing apart. Returns the nodes.", distribute_shells))
-            .flag(f("direction", "d", S, "u or v.").choices(&["u", "v"]))
+            .flag(f("direction", "d", S, "u, v, left, right, down or up.").choices(&["u", "v", "left", "right", "down", "up"]))
             .flag(f("spacing", "sp", Fl, "Gap between shells, in UV units (0).")),
     );
     c.register(
@@ -1146,6 +1153,9 @@ fn warp_image(s: &mut Session, a: &Args) -> CmdResult {
         Ok((0..c.corner_capacity()).map(|k| if c.corner_valid(k) { uv_at(&c, k) } else { DVec2::ZERO }).collect())
     };
     let (src, dst) = (uvs_of(&in_set)?, uvs_of(&out_set)?);
+    // The image samples in the rendering space; the file it writes is sRGB like the one it read, so each texel goes
+    // back to linear Rec.709 before it is encoded.
+    let to_rec709 = aztek_render::color::current().from_rec709().map(|m| m.inverse());
     let fill = glam::DVec3::ZERO;
     let mut px = vec![glam::Vec4::new(fill.x as f32, fill.y as f32, fill.z as f32, 1.0); w * h];
     for f in 0..m.face_capacity() {
@@ -1186,7 +1196,11 @@ fn warp_image(s: &mut Session, a: &Args) -> CmdResult {
                     }
                     if n > 0.0 {
                         // Image rows go down, V up.
-                        px[(h - 1 - y) * w + x] = sum / n;
+                        let mut c = sum / n;
+                        if let Some(m) = &to_rec709 {
+                            c = (*m * c.truncate()).extend(c.w);
+                        }
+                        px[(h - 1 - y) * w + x] = c;
                     }
                 }
             }

@@ -396,6 +396,16 @@ class MItMeshVertex(_MeshIter):
         _flush_points()
         return self
 
+    def geomChanged(self):
+        # Points written since the last step are in, and the cached count has to come from the mesh again.
+        _flush_points()
+        self._n = None
+        self._m()
+        return self
+
+    def vertex(self):
+        return self.currentItem()
+
     def getNormal(self, *args):
         """getNormal(space) or getNormal(faceId, space)."""
         m = self._m()
@@ -408,6 +418,10 @@ class MItMeshVertex(_MeshIter):
         m = self._m()
         i = self._index()
         return MVectorArray([m.corner_normal(m.corner(f, i), space) for f in m.vertex_faces()[i]])
+
+    def getNormalIndices(self):
+        ids = self._m().normal_ids()[0]
+        return MIntArray([ids[c] for c in self._corners()])
 
     def numConnectedEdges(self):
         return len(self._m().vertex_edges()[self._index()])
@@ -445,13 +459,55 @@ class MItMeshVertex(_MeshIter):
         ef = m.edge_faces()
         return any(len(ef[e]) == 1 for e in m.vertex_edges()[self._index()])
 
-    def getColor(self, *a):
-        return MColor()
+    def getColor(self, *args):
+        colorSetName = args[-1] if args and isinstance(args[-1], str) else None
+        c = self._m().color_at(self._corners()[0], colorSetName)
+        return MColor(*c) if c is not None else MColor()
+
+    def hasColor(self, faceId=None):
+        m = self._m()
+        if not m.colors()["values"]:
+            return False
+        if faceId is None:
+            return any(m.color_at(c) is not None for c in self._corners())
+        return m.color_at(m.corner(faceId, self._index())) is not None
+
+    def getColors(self, colorSetName=None):
+        m = self._m()
+        if not m.colors(colorSetName)["values"]:
+            return MColorArray()
+        out = MColorArray()
+        for c in self._corners():
+            v = m.color_at(c, colorSetName)
+            out.append(MColor(*v) if v is not None else MColor())
+        return out
+
+    def getColorIndices(self, colorSetName=None):
+        m = self._m()
+        if not m.colors(colorSetName)["values"]:
+            return MIntArray()
+        seen = {}
+        out = MIntArray()
+        for c in self._corners():
+            v = m.color_at(c, colorSetName)
+            key = tuple(round(float(x), 5) for x in v) if v is not None else None
+            if key not in seen:
+                seen[key] = len(seen)
+            out.append(seen[key])
+        return out
 
     def _corners(self):
         m = self._m()
         i = self._index()
         return [m.corner(f, i) for f in m.vertex_faces()[i]]
+
+    def getOppositeVertex(self, edgeId):
+        m = self._m()
+        i = self._index()
+        if edgeId not in m.vertex_edges()[i]:
+            _fail(message="Edge is not connected to this vertex")
+        a, b = m.edge_ends(edgeId)
+        return b if a == i else a
 
     def hasUVs(self, uvSet=""):
         return self._m().has_uvs
@@ -481,6 +537,49 @@ class MItMeshVertex(_MeshIter):
                 vs.append(v)
                 fs.append(f)
         return (us, vs, fs)
+
+    def getUVIndices(self, uvSet=""):
+        m = self._m()
+        if not m.has_uvs:
+            return MIntArray()
+        return MIntArray([m.corner_maps[c] for c in self._corners()])
+
+    def _put_uvs(self, updates):
+        m = self._m()
+        us, vs = [], []
+        for c in range(m.num_corners):
+            if c in updates:
+                u, v = updates[c]
+            elif m.has_uvs:
+                u, v = m.uv_of_corner(c)
+            else:
+                u = v = 0.0
+            us.append(float(u))
+            vs.append(float(v))
+        _cmds.setMeshUVs(_api("node.info", id=m.shape)["path"], u=us, v=vs)
+
+    def setUV(self, *args):
+        """setUV(uv, uvSet="") or setUV(faceId, uv, uvSet="")."""
+        rest = list(args)
+        face = None
+        if rest and isinstance(rest[0], int) and not isinstance(rest[0], bool):
+            face = rest.pop(0)
+        if not rest:
+            _fail()
+        point = rest[0]
+        u, v = (point.v[0], point.v[1]) if hasattr(point, "v") else (point[0], point[1])
+        m = self._m()
+        corners = [m.corner(face, self._index())] if face is not None else self._corners()
+        self._put_uvs({c: (u, v) for c in corners})
+        return self
+
+    def setUVs(self, uArray, vArray, faceIds, uvSet=""):
+        if not len(uArray) == len(vArray) == len(faceIds):
+            _fail(message="The arrays differ in length")
+        m = self._m()
+        i = self._index()
+        self._put_uvs({m.corner(f, i): (uArray[k], vArray[k]) for k, f in enumerate(faceIds)})
+        return self
 
 
 class MItMeshEdge(_MeshIter):
@@ -787,11 +886,46 @@ class MItMeshFaceVertex(_MeshIter):
     def getUVIndex(self, uvSet=""):
         return self._m().corner_maps[self._index()]
 
-    def hasColor(self):
-        return False
+    def getTangent(self, space=MSpace.kObject, uvSet=None):
+        m = self._m()
+        t = m.tangent_at(self._index(), uvSet)
+        if t is None:
+            return MVector()
+        v = m.dir_out(t[0], t[1], t[2], space)
+        return v if v.length() > 0.0 else MVector()
 
-    def getColor(self, *a):
-        return MColor()
+    def getBinormal(self, space=MSpace.kObject, uvSet=None):
+        m = self._m()
+        t = m.tangent_at(self._index(), uvSet)
+        if t is None:
+            return MVector()
+        c = self._index()
+        n = m.corner_normals
+        b = MVector(n[c * 3], n[c * 3 + 1], n[c * 3 + 2]) ^ MVector(t[0], t[1], t[2])
+        if t[3] < 0.0:
+            b = -b
+        return m.dir_out(b.x, b.y, b.z, space)
+
+    def tangentId(self):
+        ids = self._m().tangent_ids()
+        return ids[self._index()]
+
+    def hasColor(self):
+        return bool(self._m().colors()["sets"])
+
+    def getColor(self, *args):
+        # A colour set name, or an MColor to fill as the 1.0 out parameter.
+        colorSetName = args[-1] if args and isinstance(args[-1], str) else None
+        c = self._m().color_at(self._index(), colorSetName)
+        color = MColor(*c) if c is not None else MColor()
+        if args and isinstance(args[0], MColor):
+            args[0].r, args[0].g, args[0].b, args[0].a = color.r, color.g, color.b, color.a
+            return None
+        return color
+
+    def getColorIndex(self, colorSetName=None):
+        d = self._m().colors(colorSetName)
+        return self._index() if d["values"] else -1
 
 
 class MItGeometry:

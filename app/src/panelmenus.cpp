@@ -250,6 +250,8 @@ void ModelPanel::build_menus() {
     flag_item(lighting, v, "Shadows", "shadows", *flags);
     // The Default renderer's bounce light: screen-space global illumination, off what the view shows.
     flag_item(lighting, v, "Bounce Light", "bounceLight", *flags);
+    // The Default renderer's reflections of the scene, off until turned on (#343): surfaces still take the sky dome.
+    flag_item(lighting, v, "Reflections", "reflections", *flags);
     // Ambient occlusion: this view's switch, with its reach and strength under it. The choice is kept for new views.
     QAction* ao = lighting->addAction("Ambient Occlusion");
     ao->setCheckable(true);
@@ -388,8 +390,12 @@ void ModelPanel::build_menus() {
     }
     connect(renderer, &QMenu::aboutToShow, this, [v, renderer] {
         const QString now = v->get("renderer").remove('"');
-        for (QAction* a : renderer->actions())
+        // Without Vulkan the view draws with OpenGL, which has Legacy alone (#315).
+        const bool gl = v->get("backend").remove('"') == "opengl";
+        for (QAction* a : renderer->actions()) {
             if (a->data().toString() == now) a->setChecked(true);
+            if (a->data().toString() == "realtime") a->setEnabled(!gl);
+        }
     });
 
     // Show: what this view draws.
@@ -528,6 +534,7 @@ void ModelPanel::build_menus() {
     connect(lighting, &QMenu::aboutToShow, all_lights, [v, all_lights] { all_lights->setChecked(parse(v->get("disp")).toObject()["displayLights"].toString() == "all"); });
     bar_flag("shadows", "Shadows", "shadows");
     bar_flag("bounceLight", "Bounce Light (Default renderer)", "bounceLight");
+    bar_flag("reflections", "Reflections (Default renderer)", "reflections");
     // Ambient occlusion, which both renderers draw. Realtime takes more samples in the post pass.
     QAction* ao_button = bar_->addAction(icon("ambientOcclusion"), "Ambient Occlusion");
     ao_button->setCheckable(true);

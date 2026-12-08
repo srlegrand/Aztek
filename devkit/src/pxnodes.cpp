@@ -66,6 +66,7 @@ const MPxTransformationMatrix MPxTransformationMatrix::identity;
 
 MPxTransformationMatrix::MPxTransformationMatrix() : scaleValue(1, 1, 1), scalePivotValue(0, 0, 0), rotatePivotValue(0, 0, 0) {}
 MPxTransformationMatrix::MPxTransformationMatrix(const MMatrix& m) : scaleValue(1, 1, 1), scalePivotValue(0, 0, 0), rotatePivotValue(0, 0, 0) { decomposeMatrix(m); }
+MPxTransformationMatrix::MPxTransformationMatrix(const MTransformationMatrix& m) : scaleValue(1, 1, 1), scalePivotValue(0, 0, 0), rotatePivotValue(0, 0, 0) { decomposeMatrix(m.asMatrix()); }
 MPxTransformationMatrix::MPxTransformationMatrix(const MPxTransformationMatrix& o) { *this = o; }
 MPxTransformationMatrix::~MPxTransformationMatrix() {}
 MPxTransformationMatrix& MPxTransformationMatrix::operator=(const MPxTransformationMatrix& o) {
@@ -80,15 +81,36 @@ MPxTransformationMatrix& MPxTransformationMatrix::operator=(const MPxTransformat
     rotatePivotTranslationValue = o.rotatePivotTranslationValue;
     return *this;
 }
+MPxTransformationMatrix& MPxTransformationMatrix::operator=(const MMatrix& m) {
+    decomposeMatrix(m);
+    return *this;
+}
+MPxTransformationMatrix& MPxTransformationMatrix::operator=(const MTransformationMatrix& m) {
+    decomposeMatrix(m.asMatrix());
+    return *this;
+}
 void MPxTransformationMatrix::copyValues(MPxTransformationMatrix* o) {
     if (o) *this = *o;
 }
 MTypeId MPxTransformationMatrix::typeId() const { return baseTransformationMatrixId; }
 bool MPxTransformationMatrix::operator==(const MPxTransformationMatrix& o) const { return isEquivalent(o, 0.0); }
 bool MPxTransformationMatrix::operator!=(const MPxTransformationMatrix& o) const { return !isEquivalent(o, 0.0); }
+bool MPxTransformationMatrix::operator==(const MTransformationMatrix& o) const { return isEquivalent(o, 0.0); }
+bool MPxTransformationMatrix::operator!=(const MTransformationMatrix& o) const { return !isEquivalent(o, 0.0); }
+bool MPxTransformationMatrix::operator==(const MMatrix& o) const { return isEquivalent(o, 0.0); }
+bool MPxTransformationMatrix::operator!=(const MMatrix& o) const { return !isEquivalent(o, 0.0); }
 bool MPxTransformationMatrix::isEquivalent(const MPxTransformationMatrix& o, double tol) const { return asMatrix().isEquivalent(o.asMatrix(), tol); }
-MStatus MPxTransformationMatrix::reverse() { return decomposeMatrix(asMatrixInverse()); }
-MStatus MPxTransformationMatrix::transformBy(const MTransformationMatrix& x, MSpace::Space, RotationOrder*) { return decomposeMatrix(asMatrix() * x.asMatrix()); }
+bool MPxTransformationMatrix::isEquivalent(const MTransformationMatrix& o, double tol) const { return asMatrix().isEquivalent(o.asMatrix(), tol); }
+bool MPxTransformationMatrix::isEquivalent(const MMatrix& o, double tol) const { return asMatrix().isEquivalent(o, tol); }
+MPxTransformationMatrix MPxTransformationMatrix::reverse() const {
+    MPxTransformationMatrix inverted;
+    inverted.decomposeMatrix(asMatrixInverse());
+    return inverted;
+}
+MPxTransformationMatrix& MPxTransformationMatrix::transformBy(const MTransformationMatrix& x) {
+    decomposeMatrix(asMatrix() * x.asMatrix());
+    return *this;
+}
 
 MMatrix MPxTransformationMatrix::asMatrix() const {
     MVector sp(scalePivotValue), rp(rotatePivotValue);
@@ -107,6 +129,19 @@ MMatrix MPxTransformationMatrix::asMatrixInverse() const { return asMatrix().inv
 MMatrix MPxTransformationMatrix::asScaleMatrix() const {
     MVector sp(scalePivotValue);
     return tmat(-sp) * scaling(scaleValue) * shearing(shearValue) * tmat(sp) * tmat(scalePivotTranslationValue);
+}
+MMatrix MPxTransformationMatrix::asScaleMatrixInverse() const { return asScaleMatrix().inverse(); }
+MMatrix MPxTransformationMatrix::asRotateMatrixInverse() const { return asRotateMatrix().inverse(); }
+MMatrix MPxTransformationMatrix::asInterpolationMatrix(const MTransformationMatrix& toM, double percent, bool rot, int) const {
+    const MMatrix from = asMatrix();
+    const MMatrix to = toM.asMatrix();
+    MMatrix out;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c) out[r][c] = from[r][c] * (1.0 - percent) + to[r][c] * percent;
+    if (!rot)
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 3; ++c) out[r][c] = from[r][c];
+    return out;
 }
 MMatrix MPxTransformationMatrix::asRotateMatrix() const {
     MVector rp(rotatePivotValue);
@@ -138,11 +173,11 @@ MStatus MPxTransformationMatrix::translateBy(const MVector& v, MSpace::Space) {
     translationValue += v;
     return MS::kSuccess;
 }
-MQuaternion MPxTransformationMatrix::rotation(MStatus* st) const {
+MQuaternion MPxTransformationMatrix::rotation(MSpace::Space, MStatus* st) const {
     ok(st);
     return rotationValue.asQuaternion();
 }
-MEulerRotation MPxTransformationMatrix::eulerRotation(MStatus* st) const {
+MEulerRotation MPxTransformationMatrix::eulerRotation(MSpace::Space, MStatus* st) const {
     ok(st);
     return rotationValue;
 }
@@ -156,11 +191,13 @@ MStatus MPxTransformationMatrix::rotateTo(const MEulerRotation& e, MSpace::Space
 }
 MStatus MPxTransformationMatrix::rotateBy(const MQuaternion& q, MSpace::Space) { return rotateTo(rotationValue.asQuaternion() * q); }
 MStatus MPxTransformationMatrix::rotateBy(const MEulerRotation& e, MSpace::Space s) { return rotateBy(e.asQuaternion(), s); }
-MPxTransformationMatrix::RotationOrder MPxTransformationMatrix::rotationOrder(MStatus* st) const { return convertRotationOrder(rotationValue.order, st); }
-MStatus MPxTransformationMatrix::setRotationOrder(RotationOrder order, bool preserve) {
-    MStatus st;
-    MEulerRotation::RotationOrder o = convertRotationOrder(order, &st);
-    if (!st) return st;
+MTransformationMatrix::RotationOrder MPxTransformationMatrix::rotationOrder(MStatus* st) const {
+    if (st) *st = MS::kSuccess;
+    return (MTransformationMatrix::RotationOrder)((int)rotationValue.order + 1);
+}
+MStatus MPxTransformationMatrix::setRotationOrder(MTransformationMatrix::RotationOrder order, bool preserve) {
+    if (order < MTransformationMatrix::kXYZ || order >= MTransformationMatrix::kLast) return MS::kInvalidParameter;
+    MEulerRotation::RotationOrder o = (MEulerRotation::RotationOrder)((int)order - 1);
     if (preserve)
         rotationValue.reorderIt(o);
     else
@@ -227,6 +264,31 @@ MQuaternion MPxTransformationMatrix::rotateOrientation(MSpace::Space, MStatus* s
     ok(st);
     return rotateOrientationValue;
 }
+MEulerRotation MPxTransformationMatrix::eulerRotateOrientation(MSpace::Space, MStatus* st) const {
+    ok(st);
+    return MEulerRotation::decompose(rotateOrientationValue.asMatrix(), rotationValue.order);
+}
+MStatus MPxTransformationMatrix::unSquishIt() {
+    shearValue = MVector();
+    return MS::kSuccess;
+}
+MMatrix MPxTransformationMatrix::unSquishMatrix() const {
+    MPxTransformationMatrix unsquished(*this);
+    unsquished.shearValue = MVector();
+    return unsquished.asMatrix();
+}
+MQuaternion MPxTransformationMatrix::preRotation() const { return MQuaternion(); }
+
+MPxTransformationMatrixPreRotation::MPxTransformationMatrixPreRotation() : MPxTransformationMatrix() {}
+MPxTransformationMatrixPreRotation::MPxTransformationMatrixPreRotation(const MTransformationMatrix& xform)
+    : MPxTransformationMatrix(xform.asMatrix()), preRotation_(xform.rotationOrientation()) {}
+MPxTransformationMatrixPreRotation::MPxTransformationMatrixPreRotation(
+    const MPxTransformationMatrixPreRotation& other)
+    : MPxTransformationMatrix(other), preRotation_(other.preRotation_) {}
+MPxTransformationMatrixPreRotation::MPxTransformationMatrixPreRotation(const MMatrix& matrix)
+    : MPxTransformationMatrix(matrix) {}
+MPxTransformationMatrixPreRotation::~MPxTransformationMatrixPreRotation() {}
+MQuaternion MPxTransformationMatrixPreRotation::preRotation() const { return preRotation_; }
 MStatus MPxTransformationMatrix::setRotateOrientation(const MQuaternion& q, MSpace::Space, bool) {
     rotateOrientationValue = q;
     return MS::kSuccess;
@@ -245,6 +307,18 @@ MEulerRotation::RotationOrder MPxTransformationMatrix::convertRotationOrder(Rota
 MPxTransformationMatrix::RotationOrder MPxTransformationMatrix::convertRotationOrder(MEulerRotation::RotationOrder o, MStatus* st) {
     ok(st);
     return (RotationOrder)(o + 1);
+}
+MEulerRotation::RotationOrder MPxTransformationMatrix::convertTransformationRotationOrder(MTransformationMatrix::RotationOrder o, MStatus* st) {
+    if (o < MTransformationMatrix::kXYZ || o >= MTransformationMatrix::kLast) {
+        if (st) *st = MS::kInvalidParameter;
+        return MEulerRotation::kXYZ;
+    }
+    ok(st);
+    return (MEulerRotation::RotationOrder)((int)o - 1);
+}
+MTransformationMatrix::RotationOrder MPxTransformationMatrix::convertEulerRotationOrder(MEulerRotation::RotationOrder o, MStatus* st) {
+    ok(st);
+    return (MTransformationMatrix::RotationOrder)((int)o + 1);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -303,9 +377,49 @@ BUILTIN(MPxTransform, parentInverseMatrix, "parentInverseMatrix")
 BUILTIN(MPxTransform, xformMatrix, "xformMatrix")
 BUILTIN(MPxTransform, offsetParentMatrix, "offsetParentMatrix")
 BUILTIN(MPxTransform, visibility, "visibility")
+BUILTIN(MPxTransform, nodeBoundingBoxMin, "boundingBoxMin")
+BUILTIN(MPxTransform, nodeBoundingBoxMinX, "boundingBoxMinX")
+BUILTIN(MPxTransform, nodeBoundingBoxMinY, "boundingBoxMinY")
+BUILTIN(MPxTransform, nodeBoundingBoxMinZ, "boundingBoxMinZ")
+BUILTIN(MPxTransform, nodeBoundingBoxMax, "boundingBoxMax")
+BUILTIN(MPxTransform, nodeBoundingBoxMaxX, "boundingBoxMaxX")
+BUILTIN(MPxTransform, nodeBoundingBoxMaxY, "boundingBoxMaxY")
+BUILTIN(MPxTransform, nodeBoundingBoxMaxZ, "boundingBoxMaxZ")
+BUILTIN(MPxTransform, nodeBoundingBoxSize, "boundingBoxSize")
+BUILTIN(MPxTransform, nodeBoundingBoxSizeX, "boundingBoxSizeX")
+BUILTIN(MPxTransform, nodeBoundingBoxSizeY, "boundingBoxSizeY")
+BUILTIN(MPxTransform, nodeBoundingBoxSizeZ, "boundingBoxSizeZ")
+BUILTIN(MPxTransform, center, "center")
+BUILTIN(MPxTransform, boundingBoxCenterX, "centerX")
+BUILTIN(MPxTransform, boundingBoxCenterY, "centerY")
+BUILTIN(MPxTransform, boundingBoxCenterZ, "centerZ")
+BUILTIN(MPxTransform, intermediateObject, "intermediateObject")
+BUILTIN(MPxTransform, isTemplated, "isTemplated")
+BUILTIN(MPxTransform, ghosting, "ghosting")
+BUILTIN(MPxTransform, instObjGroups, "instObjGroups")
+BUILTIN(MPxTransform, objectGroups, "objectGroups")
+BUILTIN(MPxTransform, objectGrpCompList, "objectGrpCompList")
+BUILTIN(MPxTransform, objectGroupId, "objectGroupId")
+BUILTIN(MPxTransform, objectGroupColor, "objectGroupColor")
+BUILTIN(MPxTransform, useObjectColor, "useObjectColor")
+BUILTIN(MPxTransform, objectColor, "objectColor")
+BUILTIN(MPxTransform, drawOverride, "drawOverride")
+BUILTIN(MPxTransform, overrideDisplayType, "overrideDisplayType")
+BUILTIN(MPxTransform, overrideLevelOfDetail, "overrideLevelOfDetail")
+BUILTIN(MPxTransform, overrideShading, "overrideShading")
+BUILTIN(MPxTransform, overrideTexturing, "overrideTexturing")
+BUILTIN(MPxTransform, overridePlayback, "overridePlayback")
+BUILTIN(MPxTransform, overrideEnabled, "overrideEnabled")
+BUILTIN(MPxTransform, overrideVisibility, "overrideVisibility")
+BUILTIN(MPxTransform, overrideColor, "overrideColor")
+BUILTIN(MPxTransform, lodVisibility, "lodVisibility")
+BUILTIN(MPxTransform, renderLayerInfo, "renderLayerInfo")
+BUILTIN(MPxTransform, renderLayerId, "renderLayerId")
+BUILTIN(MPxTransform, renderLayerRenderable, "renderLayerRenderable")
+BUILTIN(MPxTransform, renderLayerColor, "renderLayerColor")
 BUILTIN(MPxConstraint, enableRestPosition, "enableRestPosition")
 BUILTIN(MPxConstraint, lockOutput, "lockOutput")
-BUILTIN(MPxSurfaceShape, isRenderable, "isRenderable")
+BUILTIN(MPxSurfaceShape, azIsRenderableAttr, "isRenderable")
 BUILTIN(MPxSurfaceShape, mControlPoints, "controlPoints")
 BUILTIN(MPxSurfaceShape, mControlValueX, "xValue")
 BUILTIN(MPxSurfaceShape, mControlValueY, "yValue")
@@ -317,8 +431,21 @@ BUILTIN(MPxSurfaceShape, nodeBoundingBoxMax, "boundingBoxMax")
 BUILTIN(MPxSurfaceShape, nodeBoundingBoxSize, "boundingBoxSize")
 #undef BUILTIN
 
-MPxTransform::MPxTransform() : baseTransformationMatrix(0) {}
-MPxTransform::MPxTransform(MPxTransformationMatrix* tm) : baseTransformationMatrix(tm) {}
+MPxTransform::MPxTransform() : baseTransformationMatrix(0), limitEnabled_(), limitValues_() {}
+MPxTransform::MPxTransform(MPxTransformationMatrix* tm) : baseTransformationMatrix(tm), limitEnabled_(), limitValues_() {}
+
+MPxTransformPreRotation::MPxTransformPreRotation() : MPxTransform(), preRotation_() {}
+MPxTransformPreRotation::MPxTransformPreRotation(const MPxTransformPreRotation& other)
+    : MPxTransform(other), preRotation_(other.preRotation_) {}
+MPxTransformPreRotation& MPxTransformPreRotation::operator=(const MPxTransformPreRotation& other) {
+    MPxTransform::operator=(other);
+    preRotation_ = other.preRotation_;
+    return *this;
+}
+MPxTransformPreRotation::~MPxTransformPreRotation() {}
+MQuaternion MPxTransformPreRotation::getPreRotation() const { return preRotation_; }
+void MPxTransformPreRotation::setPreRotation(const MQuaternion& preRotation) { preRotation_ = preRotation; }
+MQuaternion MPxTransform::getPreRotation() const { return MQuaternion(); }
 MPxTransform::~MPxTransform() { delete baseTransformationMatrix; }
 MPxNode::Type MPxTransform::type() const { return kTransformNode; }
 void MPxTransform::postConstructor() {}
@@ -339,7 +466,7 @@ MStatus MPxTransform::computeLocalTransformation(MPxTransformationMatrix* xform,
     if (!xform) return MS::kInvalidParameter;
     MEulerRotation::RotationOrder order = (MEulerRotation::RotationOrder)block.inputValue(rotateOrder).asShort();
     xform->translateTo(block.inputValue(translate).asVector());
-    xform->setRotationOrder(MPxTransformationMatrix::convertRotationOrder(order), false);
+    xform->setRotationOrder(MPxTransformationMatrix::convertEulerRotationOrder(order), false);
     MVector r = block.inputValue(rotate).asVector();
     xform->rotateTo(MEulerRotation(r.x, r.y, r.z, order));
     xform->scaleTo(block.inputValue(scale).asVector());
@@ -353,14 +480,14 @@ MStatus MPxTransform::computeLocalTransformation(MPxTransformationMatrix* xform,
     return MS::kSuccess;
 }
 
-MMatrix MPxTransform::getMatrix(const MDGContext&, MStatus* st) {
+MMatrix MPxTransform::getMatrix(MStatus* st) {
     MDagPath p = MDagPath::azOf(azNodeId_);
     MStatus s;
     MMatrix m = p.inclusiveMatrix(&s) * p.exclusiveMatrixInverse(&s);
     if (st) *st = s;
     return m;
 }
-MMatrix MPxTransform::getMatrixInverse(const MDGContext& c, MStatus* st) { return getMatrix(c, st).inverse(); }
+MMatrix MPxTransform::getMatrixInverse(MStatus* st) { return getMatrix(st).inverse(); }
 void MPxTransform::resetTransformation(const MMatrix& m) {
     if (baseTransformationMatrix) baseTransformationMatrix->decomposeMatrix(m);
 }
@@ -373,6 +500,302 @@ MPxTransformationMatrix* MPxTransform::transformationMatrixPtr() const {
     return baseTransformationMatrix;
 }
 const MPxTransformationMatrix& MPxTransform::transformationMatrix() const { return *transformationMatrixPtr(); }
+
+MVector MPxTransform::azClampTranslation(const MVector& v) const {
+    MVector r = v;
+    if (limitEnabled_[MFnTransform::kTranslateMinX] && r.x < limitValues_[MFnTransform::kTranslateMinX])
+        r.x = limitValues_[MFnTransform::kTranslateMinX];
+    if (limitEnabled_[MFnTransform::kTranslateMaxX] && r.x > limitValues_[MFnTransform::kTranslateMaxX])
+        r.x = limitValues_[MFnTransform::kTranslateMaxX];
+    if (limitEnabled_[MFnTransform::kTranslateMinY] && r.y < limitValues_[MFnTransform::kTranslateMinY])
+        r.y = limitValues_[MFnTransform::kTranslateMinY];
+    if (limitEnabled_[MFnTransform::kTranslateMaxY] && r.y > limitValues_[MFnTransform::kTranslateMaxY])
+        r.y = limitValues_[MFnTransform::kTranslateMaxY];
+    if (limitEnabled_[MFnTransform::kTranslateMinZ] && r.z < limitValues_[MFnTransform::kTranslateMinZ])
+        r.z = limitValues_[MFnTransform::kTranslateMinZ];
+    if (limitEnabled_[MFnTransform::kTranslateMaxZ] && r.z > limitValues_[MFnTransform::kTranslateMaxZ])
+        r.z = limitValues_[MFnTransform::kTranslateMaxZ];
+    return r;
+}
+MVector MPxTransform::azClampScale(const MVector& v) const {
+    MVector r = v;
+    if (limitEnabled_[MFnTransform::kScaleMinX] && r.x < limitValues_[MFnTransform::kScaleMinX])
+        r.x = limitValues_[MFnTransform::kScaleMinX];
+    if (limitEnabled_[MFnTransform::kScaleMaxX] && r.x > limitValues_[MFnTransform::kScaleMaxX])
+        r.x = limitValues_[MFnTransform::kScaleMaxX];
+    if (limitEnabled_[MFnTransform::kScaleMinY] && r.y < limitValues_[MFnTransform::kScaleMinY])
+        r.y = limitValues_[MFnTransform::kScaleMinY];
+    if (limitEnabled_[MFnTransform::kScaleMaxY] && r.y > limitValues_[MFnTransform::kScaleMaxY])
+        r.y = limitValues_[MFnTransform::kScaleMaxY];
+    if (limitEnabled_[MFnTransform::kScaleMinZ] && r.z < limitValues_[MFnTransform::kScaleMinZ])
+        r.z = limitValues_[MFnTransform::kScaleMinZ];
+    if (limitEnabled_[MFnTransform::kScaleMaxZ] && r.z > limitValues_[MFnTransform::kScaleMaxZ])
+        r.z = limitValues_[MFnTransform::kScaleMaxZ];
+    return r;
+}
+MVector MPxTransform::azClampShear(const MVector& v) const {
+    MVector r = v;
+    if (limitEnabled_[MFnTransform::kShearMinXY] && r.x < limitValues_[MFnTransform::kShearMinXY])
+        r.x = limitValues_[MFnTransform::kShearMinXY];
+    if (limitEnabled_[MFnTransform::kShearMaxXY] && r.x > limitValues_[MFnTransform::kShearMaxXY])
+        r.x = limitValues_[MFnTransform::kShearMaxXY];
+    if (limitEnabled_[MFnTransform::kShearMinXZ] && r.y < limitValues_[MFnTransform::kShearMinXZ])
+        r.y = limitValues_[MFnTransform::kShearMinXZ];
+    if (limitEnabled_[MFnTransform::kShearMaxXZ] && r.y > limitValues_[MFnTransform::kShearMaxXZ])
+        r.y = limitValues_[MFnTransform::kShearMaxXZ];
+    if (limitEnabled_[MFnTransform::kShearMinYZ] && r.z < limitValues_[MFnTransform::kShearMinYZ])
+        r.z = limitValues_[MFnTransform::kShearMinYZ];
+    if (limitEnabled_[MFnTransform::kShearMaxYZ] && r.z > limitValues_[MFnTransform::kShearMaxYZ])
+        r.z = limitValues_[MFnTransform::kShearMaxYZ];
+    return r;
+}
+MEulerRotation MPxTransform::azClampRotation(const MEulerRotation& e) const {
+    MEulerRotation r = e;
+    if (limitEnabled_[MFnTransform::kRotateMinX] && r.x < limitValues_[MFnTransform::kRotateMinX])
+        r.x = limitValues_[MFnTransform::kRotateMinX];
+    if (limitEnabled_[MFnTransform::kRotateMaxX] && r.x > limitValues_[MFnTransform::kRotateMaxX])
+        r.x = limitValues_[MFnTransform::kRotateMaxX];
+    if (limitEnabled_[MFnTransform::kRotateMinY] && r.y < limitValues_[MFnTransform::kRotateMinY])
+        r.y = limitValues_[MFnTransform::kRotateMinY];
+    if (limitEnabled_[MFnTransform::kRotateMaxY] && r.y > limitValues_[MFnTransform::kRotateMaxY])
+        r.y = limitValues_[MFnTransform::kRotateMaxY];
+    if (limitEnabled_[MFnTransform::kRotateMinZ] && r.z < limitValues_[MFnTransform::kRotateMinZ])
+        r.z = limitValues_[MFnTransform::kRotateMinZ];
+    if (limitEnabled_[MFnTransform::kRotateMaxZ] && r.z > limitValues_[MFnTransform::kRotateMaxZ])
+        r.z = limitValues_[MFnTransform::kRotateMaxZ];
+    return r;
+}
+
+MVector MPxTransform::getTranslation(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->translation(space, st); }
+MStatus MPxTransform::translateTo(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->translateTo(azClampTranslation(v), space) : MS::kFailure;
+}
+MStatus MPxTransform::translateBy(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->translateTo(azClampTranslation(tm->translation(space) + v), space) : MS::kFailure;
+}
+MQuaternion MPxTransform::getRotation(MSpace::Space, MStatus* st) { return transformationMatrixPtr()->rotation(MSpace::kTransform, st); }
+MEulerRotation MPxTransform::getEulerRotation(MSpace::Space, MStatus* st) { return transformationMatrixPtr()->eulerRotation(MSpace::kTransform, st); }
+MStatus MPxTransform::rotateTo(const MQuaternion& q, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    if (!tm) return MS::kFailure;
+    MEulerRotation e = MEulerRotation::decompose(q.asMatrix(), tm->eulerRotation().order);
+    return tm->rotateTo(azClampRotation(e), space);
+}
+MStatus MPxTransform::rotateBy(const MQuaternion& q, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    if (!tm) return MS::kFailure;
+    MQuaternion target = tm->rotation() * q;
+    MEulerRotation e = MEulerRotation::decompose(target.asMatrix(), tm->eulerRotation().order);
+    return tm->rotateTo(azClampRotation(e), space);
+}
+MStatus MPxTransform::rotateTo(const MEulerRotation& e, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->rotateTo(azClampRotation(e), space) : MS::kFailure;
+}
+MStatus MPxTransform::rotateBy(const MEulerRotation& e, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    if (!tm) return MS::kFailure;
+    return rotateBy(e.asQuaternion(), space);
+}
+MVector MPxTransform::getScale(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->scale(space, st); }
+MStatus MPxTransform::scaleTo(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->scaleTo(azClampScale(v), space) : MS::kFailure;
+}
+MStatus MPxTransform::scaleBy(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    if (!tm) return MS::kFailure;
+    return tm->scaleTo(azClampScale(MVector(tm->scale(space).x * v.x, tm->scale(space).y * v.y, tm->scale(space).z * v.z)), space);
+}
+MVector MPxTransform::getShear(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->shear(space, st); }
+MStatus MPxTransform::shearTo(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->shearTo(azClampShear(v), space) : MS::kFailure;
+}
+MStatus MPxTransform::shearBy(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    if (!tm) return MS::kFailure;
+    MVector s = tm->shear(space);
+    return tm->shearTo(azClampShear(MVector(s.x * v.x, s.y * v.y, s.z * v.z)), space);
+}
+MPoint MPxTransform::getScalePivot(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->scalePivot(space, st); }
+MPoint MPxTransform::getRotatePivot(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->rotatePivot(space, st); }
+MVector MPxTransform::getScalePivotTranslation(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->scalePivotTranslation(space, st); }
+MVector MPxTransform::getRotatePivotTranslation(MSpace::Space space, MStatus* st) { return transformationMatrixPtr()->rotatePivotTranslation(space, st); }
+MStatus MPxTransform::setScalePivot(const MPoint& p, MSpace::Space space, bool balance) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->setScalePivot(p, space, balance) : MS::kFailure;
+}
+MStatus MPxTransform::setScalePivotTranslation(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->setScalePivotTranslation(v, space) : MS::kFailure;
+}
+MStatus MPxTransform::setRotatePivot(const MPoint& p, MSpace::Space space, bool balance) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->setRotatePivot(p, space, balance) : MS::kFailure;
+}
+MStatus MPxTransform::setRotatePivotTranslation(const MVector& v, MSpace::Space space) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->setRotatePivotTranslation(v, space) : MS::kFailure;
+}
+MTransformationMatrix::RotationOrder MPxTransform::getRotationOrder() {
+    return (MTransformationMatrix::RotationOrder)transformationMatrixPtr()->rotationOrder();
+}
+MStatus MPxTransform::setRotationOrder(MTransformationMatrix::RotationOrder ro, bool reorder) {
+    if (ro <= MTransformationMatrix::kInvalid || ro >= MTransformationMatrix::kLast) return MS::kInvalidParameter;
+    return transformationMatrixPtr()->setRotationOrder(ro, reorder);
+}
+MQuaternion MPxTransform::getRotateOrientation(MSpace::Space apiSpace, MStatus* st) {
+    return transformationMatrixPtr()->rotateOrientation(apiSpace, st);
+}
+MStatus MPxTransform::setRotateOrientation(const MQuaternion& q, MSpace::Space apiSpace, bool balance) {
+    MPxTransformationMatrix* tm = transformationMatrixPtr();
+    return tm ? tm->setRotateOrientation(q, apiSpace, balance) : MS::kFailure;
+}
+MStatus MPxTransform::clearLimits() {
+    for (int i = 0; i < 24; ++i) {
+        limitEnabled_[i] = false;
+        limitValues_[i] = 0.0;
+    }
+    return MS::kSuccess;
+}
+static int limitIndex(MFnTransform::LimitType type) {
+    int i = (int)type;
+    return i >= 0 && i < 24 ? i : -1;
+}
+bool MPxTransform::isLimited(MFnTransform::LimitType type, MStatus* st) const {
+    int i = limitIndex(type);
+    if (i < 0) {
+        if (st) *st = MS::kInvalidParameter;
+        return false;
+    }
+    if (st) *st = MS::kSuccess;
+    return limitEnabled_[i];
+}
+double MPxTransform::limitValue(MFnTransform::LimitType type, MStatus* st) const {
+    int i = limitIndex(type);
+    if (i < 0) {
+        if (st) *st = MS::kInvalidParameter;
+        return 0.0;
+    }
+    if (st) *st = MS::kSuccess;
+    return limitValues_[i];
+}
+MStatus MPxTransform::setLimit(MFnTransform::LimitType type, double value) {
+    int i = limitIndex(type);
+    if (i < 0) return MS::kInvalidParameter;
+    limitValues_[i] = value;
+    return MS::kSuccess;
+}
+MStatus MPxTransform::enableLimit(MFnTransform::LimitType type, bool flag) {
+    int i = limitIndex(type);
+    if (i < 0) return MS::kInvalidParameter;
+    limitEnabled_[i] = flag;
+    return MS::kSuccess;
+}
+MStatus MPxTransform::updateMatrixAttrs() { return MS::kSuccess; }
+MStatus MPxTransform::updateMatrixAttrs(MObject&) { return MS::kSuccess; }
+void MPxTransform::mustCallValidateAndSet(MObject&) {}
+static bool azNonAffineEnabled = false;
+MStatus MPxTransform::setNonAffineMatricesEnabled(bool enabled) {
+    azNonAffineEnabled = enabled;
+    return MS::kSuccess;
+}
+bool MPxTransform::isNonAffineMatricesEnabled(MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return azNonAffineEnabled;
+}
+void MPxTransform::copyInternalData(MPxNode*) {}
+
+MVector MPxTransform::applyTranslationLimits(const MVector& value, MDataBlock&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return value;
+}
+MVector MPxTransform::applyTranslationLocks(const MVector& toTest, const MVector&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MEulerRotation MPxTransform::applyRotationLimits(const MEulerRotation& value, MDataBlock&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return value;
+}
+MEulerRotation MPxTransform::applyRotationLocks(const MEulerRotation& toTest, const MEulerRotation&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MVector MPxTransform::applyScaleLimits(const MVector& value, MDataBlock&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return value;
+}
+MVector MPxTransform::applyScaleLocks(const MVector& toTest, const MVector&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MVector MPxTransform::applyShearLocks(const MVector& toTest, const MVector&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MEulerRotation MPxTransform::applyRotateOrientationLocks(const MEulerRotation& toTest, const MEulerRotation&,
+                                                         MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MVector MPxTransform::applyScaleLocksPivot(const MPoint& toTest, const MPoint&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return MVector(toTest.x, toTest.y, toTest.z);
+}
+MVector MPxTransform::applyRotatePivotLocks(const MPoint& toTest, const MPoint&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return MVector(toTest.x, toTest.y, toTest.z);
+}
+MVector MPxTransform::applyScaleLocksPivotTranslate(const MVector& toTest, const MVector&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MVector MPxTransform::applyRotatePivotLocksTranslate(const MVector& toTest, const MVector&, MStatus* st) {
+    if (st) *st = MS::kSuccess;
+    return toTest;
+}
+MStatus MPxTransform::dirtyMatrix() { return MS::kSuccess; }
+MStatus MPxTransform::dirtyTranslation(const MVector&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyRotation(const MEulerRotation&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyScale(const MVector&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyShear(const MVector&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyRotateOrientation(const MEulerRotation&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyScalePivot(const MPoint&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyRotatePivot(const MPoint&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyScalePivotTranslation(const MVector&) { return MS::kSuccess; }
+MStatus MPxTransform::dirtyRotatePivotTranslation(const MVector&) { return MS::kSuccess; }
+MStatus MPxTransform::checkAndSetTranslation(MDataBlock&, const MPlug&, const MVector&, MSpace::Space) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetRotation(MDataBlock&, const MPlug&, const MEulerRotation&, MSpace::Space) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetScale(MDataBlock&, const MPlug&, const MVector&, MSpace::Space) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetShear(MDataBlock&, const MPlug&, const MVector&, MSpace::Space) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetRotateOrientation(MDataBlock&, const MPlug&, const MEulerRotation&, MSpace::Space,
+                                                   bool) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetRotatePivot(MDataBlock&, const MPlug&, const MPoint&, MSpace::Space, bool) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetRotatePivotTranslation(MDataBlock&, const MPlug&, const MVector&, MSpace::Space) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetScalePivot(MDataBlock&, const MPlug&, const MPoint&, MSpace::Space, bool) {
+    return MS::kSuccess;
+}
+MStatus MPxTransform::checkAndSetScalePivotTranslation(MDataBlock&, const MPlug&, const MVector&, MSpace::Space) {
+    return MS::kSuccess;
+}
 
 namespace {
 struct MatrixCall {
@@ -593,6 +1016,149 @@ bool MSelectionMask::intersects(const MSelectionMask& o, MStatus* st) const {
     return (bits_ & o.bits_) != 0;
 }
 
+MPxBakeEngine::MPxBakeEngine() : needTransparency_(false), minUV_(2, 0.0f), maxUV_(2, 1.0f) {}
+MPxBakeEngine::~MPxBakeEngine() {}
+void MPxBakeEngine::setNeedTransparency(bool t) { needTransparency_ = t; }
+void MPxBakeEngine::getUVRange(MFloatArray minUV, MFloatArray maxUV) {
+    minUV = minUV_;
+    maxUV = maxUV_;
+}
+
+MObject MPxObjectSet::dagSetMembers;
+MObject MPxObjectSet::DNSetMembers;
+MObject MPxObjectSet::memberWireframeColor;
+MObject MPxObjectSet::annotation;
+MObject MPxObjectSet::isLayer;
+MObject MPxObjectSet::verticesOnlySet;
+MObject MPxObjectSet::edgesOnlySet;
+MObject MPxObjectSet::facetsOnlySet;
+MObject MPxObjectSet::editPointsOnlySet;
+MObject MPxObjectSet::renderableOnlySet;
+MObject MPxObjectSet::partition;
+MObject MPxObjectSet::groupNodes;
+MObject MPxObjectSet::usedByNodes;
+MPxObjectSet::MPxObjectSet() {}
+MPxObjectSet::~MPxObjectSet() {}
+MPxNode::Type MPxObjectSet::type() const { return kObjectSet; }
+bool MPxObjectSet::canBeDeleted(bool) { return true; }
+MObject MPxObjectSet::thisMObject() const { return MPxNode::thisMObject(); }
+
+MPxMultiPolyTweakUVCommand::MPxMultiPolyTweakUVCommand() {}
+MPxMultiPolyTweakUVCommand::~MPxMultiPolyTweakUVCommand() {}
+MStatus MPxMultiPolyTweakUVCommand::parseSyntax(MArgDatabase&) { return MS::kSuccess; }
+MSyntax MPxMultiPolyTweakUVCommand::newSyntax() { return MSyntax(); }
+MStatus MPxMultiPolyTweakUVCommand::preProcessUVs(const MObject&, const MIntArray&) { return MS::kSuccess; }
+MStatus MPxMultiPolyTweakUVCommand::getTweakedUVs(const MObject&, MIntArray&, MFloatArray&, MFloatArray&) { return MS::kNotImplemented; }
+MStatus MPxMultiPolyTweakUVCommand::doIt(const MArgList&) { return MS::kSuccess; }
+MStatus MPxMultiPolyTweakUVCommand::undoIt() { return MS::kSuccess; }
+MStatus MPxMultiPolyTweakUVCommand::redoIt() { return MS::kSuccess; }
+bool MPxMultiPolyTweakUVCommand::isUndoable() const { return false; }
+
+MPxPolyTweakUVCommand::MPxPolyTweakUVCommand() {}
+MPxPolyTweakUVCommand::~MPxPolyTweakUVCommand() {}
+MStatus MPxPolyTweakUVCommand::parseSyntax(MArgDatabase&) { return MS::kSuccess; }
+MStatus MPxPolyTweakUVCommand::getTweakedUVs(const MObject&, MIntArray&, MFloatArray&, MFloatArray&) { return MS::kNotImplemented; }
+MSyntax MPxPolyTweakUVCommand::newSyntax() { return MSyntax(); }
+MStatus MPxPolyTweakUVCommand::doIt(const MArgList&) { return MS::kSuccess; }
+MStatus MPxPolyTweakUVCommand::undoIt() { return MS::kSuccess; }
+MStatus MPxPolyTweakUVCommand::redoIt() { return MS::kSuccess; }
+bool MPxPolyTweakUVCommand::isUndoable() const { return false; }
+
+MPxImageFile::MPxImageFile() {}
+MPxImageFile::~MPxImageFile() {}
+MStatus MPxImageFile::open(MString, MImageFileInfo*) { return MS::kNotImplemented; }
+MStatus MPxImageFile::load(MImage&, unsigned int) { return MS::kNotImplemented; }
+MStatus MPxImageFile::glLoad(const MImageFileInfo&, unsigned int) { return MS::kNotImplemented; }
+MStatus MPxImageFile::close() { return MS::kNotImplemented; }
+
+MPxMaterialInformation::MPxMaterialInformation() : fMaterialType(kSimpleMaterial) {}
+MPxMaterialInformation::MPxMaterialInformation(MObject& materialNode) : fMaterialNode(materialNode), fMaterialType(kSimpleMaterial) {}
+MPxMaterialInformation::~MPxMaterialInformation() {}
+bool MPxMaterialInformation::useMaterialAsTexture() { return fMaterialType == kTexture; }
+
+MPxFileTranslator::MPxFileTranslator() {}
+MPxFileTranslator::~MPxFileTranslator() {}
+MStatus MPxFileTranslator::reader(const MFileObject&, const MString&, FileAccessMode) { return MS::kNotImplemented; }
+MStatus MPxFileTranslator::writer(const MFileObject&, const MString&, FileAccessMode) { return MS::kNotImplemented; }
+bool MPxFileTranslator::haveReadMethod() const { return false; }
+bool MPxFileTranslator::haveWriteMethod() const { return false; }
+bool MPxFileTranslator::haveNamespaceSupport() const { return false; }
+bool MPxFileTranslator::haveReferenceMethod() const { return false; }
+bool MPxFileTranslator::allowMultipleFileOptimization() const { return false; }
+MString MPxFileTranslator::defaultExtension() const { return MString(); }
+MString MPxFileTranslator::filter() const { return MString(); }
+bool MPxFileTranslator::canBeOpened() const { return false; }
+MPxFileTranslator::MFileKind MPxFileTranslator::identifyFile(const MFileObject&, const char*, short) const { return kNotMyFileType; }
+MPxFileTranslator::FileAccessMode MPxFileTranslator::fileAccessMode() { return kUnknownAccessMode; }
+
+MPxMayaAsciiFilterOutput::MPxMayaAsciiFilterOutput(void* outputFile) : file_(outputFile) {}
+MPxMayaAsciiFilterOutput& MPxMayaAsciiFilterOutput::operator<<(const char* data) {
+    if (data) text_ += data;
+    return *this;
+}
+
+MPxMayaAsciiFilter::MPxMayaAsciiFilter() {}
+MPxMayaAsciiFilter::~MPxMayaAsciiFilter() {}
+bool MPxMayaAsciiFilter::haveWriteMethod() const { return true; }
+bool MPxMayaAsciiFilter::haveReadMethod() const { return true; }
+MStatus MPxMayaAsciiFilter::reader(const MFileObject& file, const MString& options, FileAccessMode) {
+    fileObject_ = file;
+    return processReadOptions(options);
+}
+MStatus MPxMayaAsciiFilter::writer(const MFileObject& file, const MString& options, FileAccessMode) {
+    fileObject_ = file;
+    return processWriteOptions(options);
+}
+const MFileObject MPxMayaAsciiFilter::file() const { return fileObject_; }
+MStatus MPxMayaAsciiFilter::processReadOptions(const MString&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::processWriteOptions(const MString&) { return MS::kSuccess; }
+bool MPxMayaAsciiFilter::writesRequirements() const { return true; }
+bool MPxMayaAsciiFilter::writesMetadata() const { return true; }
+bool MPxMayaAsciiFilter::writesCreateNode(const MObject&) const { return true; }
+bool MPxMayaAsciiFilter::writesSetAttr(const MPlug&) const { return true; }
+bool MPxMayaAsciiFilter::writesConnectAttr(const MPlug&, const MPlug&) const { return true; }
+bool MPxMayaAsciiFilter::writesDisconnectAttr(const MPlug&, const MPlug&) const { return true; }
+bool MPxMayaAsciiFilter::writesParentNode(const MDagPath&, const MDagPath&) const { return true; }
+bool MPxMayaAsciiFilter::writesSelectNode(const MObject&) const { return true; }
+bool MPxMayaAsciiFilter::writesFileReference(const MFileObject&) const { return true; }
+MStatus MPxMayaAsciiFilter::writePostHeader(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::writePostRequires(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::writePreCreateNodesBlock(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::writePostCreateNodesBlock(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::writePreConnectAttrsBlock(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::writePostConnectAttrsBlock(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+MStatus MPxMayaAsciiFilter::writePreTrailer(MPxMayaAsciiFilterOutput&) { return MS::kSuccess; }
+
+static std::map<std::string, MPxPolyTrg::polyTrgFnct>& triangulations() {
+    static std::map<std::string, MPxPolyTrg::polyTrgFnct> functions;
+    return functions;
+}
+MPxPolyTrg::MPxPolyTrg() {}
+MPxPolyTrg::~MPxPolyTrg() {}
+void MPxPolyTrg::postConstructor() {}
+MStatus MPxPolyTrg::compute(const MPlug&, MDataBlock&) { return MS::kNotImplemented; }
+bool MPxPolyTrg::isAbstractClass() const { return true; }
+MStatus MPxPolyTrg::registerTrgFunction(const char* name, polyTrgFnct f) {
+    if (!name || !*name || !f) return MS::kInvalidParameter;
+    std::map<std::string, polyTrgFnct>& functions = triangulations();
+    if (functions.count(name)) return MS::kFailure;
+    functions[name] = f;
+    return MS::kSuccess;
+}
+MStatus MPxPolyTrg::unregisterTrgFunction(const char* name) {
+    if (!name || !*name) return MS::kInvalidParameter;
+    return triangulations().erase(name) ? MS::kSuccess : MStatus(MS::kFailure);
+}
+
+MPxRepresentation::MPxRepresentation(MPxAssembly* assembly, const MString& name) : fAssembly_(assembly), fName_(name) {}
+MPxRepresentation::~MPxRepresentation() {}
+bool MPxRepresentation::inactivate() { return true; }
+MString MPxRepresentation::getName() const { return fName_; }
+bool MPxRepresentation::canApplyEdits() const { return false; }
+void MPxRepresentation::getExternalContent(MExternalContentInfoTable&) const {}
+void MPxRepresentation::setExternalContent(const MExternalContentLocationTable&) {}
+MPxAssembly* MPxRepresentation::getAssembly() const { return fAssembly_; }
+
 MPxSurfaceShape::MPxSurfaceShape() {}
 MPxSurfaceShape::~MPxSurfaceShape() {}
 MPxNode::Type MPxSurfaceShape::type() const { return kSurfaceShape; }
@@ -612,9 +1178,86 @@ MObject MPxSurfaceShape::createFullRenderGroup() const { return MObject(); }
 MSelectionMask MPxSurfaceShape::getShapeSelectionMask() const { return MSelectionMask(MSelectionMask::kSelectObjectsMask); }
 MSelectionMask MPxSurfaceShape::getComponentSelectionMask() const { return MSelectionMask(); }
 bool MPxSurfaceShape::excludeAsPluginShape() const { return true; }
+void MPxSurfaceShape::transformUsing(const MMatrix& matrix, const MObjectArray& componentList) {
+    transformUsing(matrix, componentList, kNoPointCaching, 0);
+}
 void MPxSurfaceShape::transformUsing(const MMatrix&, const MObjectArray&, MVertexCachingMode, MPointArray*) {}
 void MPxSurfaceShape::tweakUsing(const MMatrix&, const MObjectArray&, MVertexCachingMode, MPointArray*, MArrayDataHandle&) {}
-void MPxSurfaceShape::childChanged(MBoundingBoxChangedMode) {}
+void MPxSurfaceShape::childChanged(MChildChanged) {}
+bool MPxSurfaceShape::evalNodeAffectsDrawDb(const MEvaluationNode&) { return false; }
+void MPxSurfaceShape::weightedTransformUsing(const MTransformationMatrix& xform, const MMatrix* space, const MObjectArray& componentList,
+                                             MVertexCachingMode cachingMode, MPointArray* pointCache, const MPlane*) {
+    const MMatrix matrix = space ? xform.asMatrix() * *space : xform.asMatrix();
+    transformUsing(matrix, componentList, cachingMode, pointCache);
+}
+void MPxSurfaceShape::weightedTweakUsing(const MTransformationMatrix& xform, const MMatrix* space, const MObjectArray& componentList,
+                                         MVertexCachingMode cachingMode, MPointArray* pointCache, const MPlane*, MArrayDataHandle& handle) {
+    const MMatrix matrix = space ? xform.asMatrix() * *space : xform.asMatrix();
+    tweakUsing(matrix, componentList, cachingMode, pointCache, handle);
+}
+bool MPxSurfaceShape::vertexOffsetDirection(MObject&, MVectorArray& direction, MVertexOffsetMode, bool) {
+    direction.clear();
+    return false;
+}
+MObject MPxSurfaceShape::newControlPointComponent() const { return MObject(); }
+MPxSurfaceShape::MatchResult MPxSurfaceShape::matchComponent(const MSelectionList&, const MAttributeSpecArray&, MSelectionList&) {
+    return kMatchNone;
+}
+MFn::Type MPxSurfaceShape::renderGroupComponentType() const { return MFn::kInvalid; }
+bool MPxSurfaceShape::canMakeLive() const { return false; }
+bool MPxSurfaceShape::closestPoint(const MPoint&, const MVector&, MPoint&, MVector&, bool, double) { return false; }
+void MPxSurfaceShape::closestPoint(const MPoint&, MPoint&, double) {}
+bool MPxSurfaceShape::pointAtParm(const MPoint&, MPoint&) { return false; }
+MPxGeometryIterator* MPxSurfaceShape::geometryIteratorSetup(MObjectArray&, MObject&, bool) { return 0; }
+bool MPxSurfaceShape::acceptsGeometryIterator(bool) { return false; }
+bool MPxSurfaceShape::acceptsGeometryIterator(MObject&, bool, bool) { return false; }
+MObjectArray MPxSurfaceShape::activeComponents() const { return MObjectArray(); }
+bool MPxSurfaceShape::hasActiveComponents() const { return false; }
+bool MPxSurfaceShape::isRenderable() const { return renderable_; }
+void MPxSurfaceShape::setRenderable(bool renderable) { renderable_ = renderable; }
+MMatrix MPxSurfaceShape::getWorldMatrix(MDataBlock&, unsigned int) const { return MMatrix(); }
+bool MPxSurfaceShape::convertToTweakNodePlug(MPlug&) const { return false; }
+
+void MPxComponentShape::transformUsing(const MMatrix& matrix, const MObjectArray& componentList) {
+    transformUsing(matrix, componentList, kNoPointCaching, 0);
+}
+void MPxComponentShape::transformUsing(const MMatrix& matrix, const MObjectArray& componentList, MVertexCachingMode cachingMode, MPointArray* pointCache) {
+    MPxSurfaceShape::transformUsing(matrix, componentList, cachingMode, pointCache);
+}
+void MPxComponentShape::componentToPlugs(MObject& component, MSelectionList& list) const {
+    if (!component.hasFn(MFn::kSingleIndexedComponent)) return;
+    MFnSingleIndexedComponent elements(component);
+    MPlug plug(thisMObject(), mControlPoints);
+    int count = elements.elementCount();
+    for (int i = 0; i < count; ++i) {
+        int index = elements.element(i);
+        if (index < 0) continue;
+        MPlug at = plug;
+        at.selectAncestorLogicalIndex((unsigned int)index, mControlPoints);
+        list.add(at, false);
+    }
+}
+bool MPxComponentShape::match(const MSelectionMask& mask, const MObjectArray& componentList) const {
+    if (componentList.length() == 0) return mask.intersects(MSelectionMask::kSelectObjectsMask);
+    for (unsigned int i = 0; i < componentList.length(); ++i)
+        if (componentList[i].hasFn(MFn::kMeshVertComponent) && mask.intersects(MSelectionMask::kSelectMeshVerts)) return true;
+    return false;
+}
+MObject MPxComponentShape::createFullVertexGroup() const {
+    MStatus status;
+    MFnSingleIndexedComponent group;
+    MObject all = group.create(MFn::kMeshVertComponent, &status);
+    if (!status) return MObject();
+    group.setCompleteData((int)myfCps.length());
+    return all;
+}
+MObject MPxComponentShape::localShapeInAttr() const { return mControlPoints; }
+MVectorArray* MPxComponentShape::getControlPoints() { return &myfCps; }
+MStatus MPxComponentShape::setControlPoints(MVectorArray* cps) {
+    if (!cps) return MS::kInvalidParameter;
+    myfCps = *cps;
+    return MS::kSuccess;
+}
 
 MPxSurfaceShapeUI::MPxSurfaceShapeUI() {}
 MPxSurfaceShapeUI::~MPxSurfaceShapeUI() {}
@@ -1335,3 +1978,146 @@ int nodeIkSolve(void*, void* inst, const char* input, char** output, char** erro
     if (output) *output = host->string_new(out.dump().c_str());
     return AZ_OK;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Geometry iterator proxy
+
+MPxGeometryIterator::MPxGeometryIterator(void* userGeometry, MObjectArray& components)
+    : geometry_(userGeometry), current_(0), maxPoints_(0), object_(0) {
+    for (unsigned int i = 0; i < components.length(); ++i) components_.push_back(components[i]);
+}
+
+MPxGeometryIterator::MPxGeometryIterator(void* userGeometry, MObject& components)
+    : geometry_(userGeometry), current_(0), maxPoints_(0), object_(0) {
+    if (!components.isNull()) components_.push_back(components);
+}
+
+MPxGeometryIterator::~MPxGeometryIterator() {}
+
+bool MPxGeometryIterator::isDone() const {
+    if (!components_.empty()) return current_ >= (int)components_.size();
+    return current_ >= maxPoints_;
+}
+
+MStatus MPxGeometryIterator::next() {
+    ++current_;
+    return MS::kSuccess;
+}
+
+void MPxGeometryIterator::reset() { current_ = 0; }
+
+void MPxGeometryIterator::component(MObject& component) {
+    component = current_ >= 0 && (size_t)current_ < components_.size() ? components_[current_] : MObject();
+}
+
+bool MPxGeometryIterator::hasPoints() const { return false; }
+
+int MPxGeometryIterator::iteratorCount() const {
+    return components_.empty() ? maxPoints_ : (int)components_.size();
+}
+
+MPoint MPxGeometryIterator::point() const { return MPoint(); }
+
+void MPxGeometryIterator::setPoint(const MPoint&) const {}
+
+int MPxGeometryIterator::setPointGetNext(MPoint&) { return 0; }
+
+int MPxGeometryIterator::index() const { return current_; }
+
+bool MPxGeometryIterator::hasNormals() const { return false; }
+
+int MPxGeometryIterator::indexUnsimplified() const { return 0; }
+
+int MPxGeometryIterator::currentPoint() const { return current_; }
+
+void MPxGeometryIterator::setCurrentPoint(int point) { current_ = point; }
+
+int MPxGeometryIterator::maxPoints() const { return maxPoints_; }
+
+void MPxGeometryIterator::setMaxPoints(int points) { maxPoints_ = points; }
+
+void MPxGeometryIterator::setObject(MPxSurfaceShape& object) { object_ = &object; }
+
+void* MPxGeometryIterator::geometry() const { return geometry_; }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// MCacheFormatDescription
+
+MCacheFormatDescription::MCacheFormatDescription()
+    : distribution_(kNoFile), timePerFrame_(1.0) {}
+
+MCacheFormatDescription::~MCacheFormatDescription() {}
+
+void MCacheFormatDescription::setDistribution(CacheFileDistribution distribution) { distribution_ = distribution; }
+
+void MCacheFormatDescription::setTimePerFrame(const MTime& timePerFrame) { timePerFrame_ = timePerFrame; }
+
+void MCacheFormatDescription::addDescriptionInfo(const MString& info) { descriptionInfo_.append(info); }
+
+unsigned int MCacheFormatDescription::addChannel(const MString& channelName, const MString& interpretation,
+                                                CacheDataType dataType, CacheSamplingType samplingType,
+                                                const MTime& samplingRate, const MTime& startTime,
+                                                const MTime& endTime, MStatus* status) {
+    if (channelName.length() == 0) {
+        if (status) *status = MS::kFailure;
+        return 0;
+    }
+    Channel channel;
+    channel.name = channelName;
+    channel.interpretation = interpretation;
+    channel.dataType = dataType;
+    channel.samplingType = samplingType;
+    channel.samplingRate = samplingRate;
+    channel.startTime = startTime;
+    channel.endTime = endTime;
+    channels_.push_back(channel);
+    if (status) *status = MS::kSuccess;
+    return (unsigned int)channels_.size() - 1;
+}
+
+MCacheFormatDescription::CacheFileDistribution MCacheFormatDescription::getDistribution() const { return distribution_; }
+
+MTime MCacheFormatDescription::getTimePerFrame() const { return timePerFrame_; }
+
+void MCacheFormatDescription::getStartAndEndTimes(MTime& startTime, MTime& endTime) const {
+    if (channels_.empty()) {
+        startTime = MTime();
+        endTime = MTime();
+        return;
+    }
+    startTime = channels_[0].startTime;
+    endTime = channels_[0].endTime;
+    for (size_t i = 1; i < channels_.size(); ++i) {
+        if (channels_[i].startTime < startTime) startTime = channels_[i].startTime;
+        if (endTime < channels_[i].endTime) endTime = channels_[i].endTime;
+    }
+}
+
+void MCacheFormatDescription::getDescriptionInfo(MStringArray& info) const { info = descriptionInfo_; }
+
+MStringArray MCacheFormatDescription::getDescriptionInfo() const { return descriptionInfo_; }
+
+unsigned int MCacheFormatDescription::getNumChannels() const { return (unsigned int)channels_.size(); }
+
+MString MCacheFormatDescription::getChannelName(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].name : MString();
+}
+MString MCacheFormatDescription::getChannelInterpretation(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].interpretation : MString();
+}
+MCacheFormatDescription::CacheDataType MCacheFormatDescription::getChannelDataType(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].dataType : kUnknownData;
+}
+MCacheFormatDescription::CacheSamplingType MCacheFormatDescription::getChannelSamplingType(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].samplingType : kRegular;
+}
+MTime MCacheFormatDescription::getChannelSamplingRate(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].samplingRate : MTime();
+}
+MTime MCacheFormatDescription::getChannelStartTime(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].startTime : MTime();
+}
+MTime MCacheFormatDescription::getChannelEndTime(unsigned int channelIndex) const {
+    return channelIndex < channels_.size() ? channels_[channelIndex].endTime : MTime();
+}
+const char* MCacheFormatDescription::className() { return "MCacheFormatDescription"; }

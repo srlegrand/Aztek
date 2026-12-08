@@ -1,5 +1,5 @@
 // Render Settings: the Common tab (file output, cameras, image size) on defaultRenderGlobals and defaultResolution,
-// the Harold tab on defaultArnoldRenderOptions, its filter and driver, and the AOVs tab on aiAOV nodes. Every control
+// the Harold tab on defaultHaroldRenderOptions, its filter and driver, and the AOVs tab on aiAOV nodes. Every control
 // reads with getAttr and writes with setAttr, so each change is undoable and shows in the history.
 #include "renderui.h"
 #include "host.h"
@@ -32,9 +32,9 @@ namespace {
 
 const char* kGlobals = "defaultRenderGlobals";
 const char* kRes = "defaultResolution";
-const char* kOpt = "defaultArnoldRenderOptions";
-const char* kFilter = "defaultArnoldFilter";
-const char* kDriver = "defaultArnoldDriver";
+const char* kOpt = "defaultHaroldRenderOptions";
+const char* kFilter = "defaultHaroldFilter";
+const char* kDriver = "defaultHaroldDriver";
 
 // The AOVs Harold makes, in the order the list shows them.
 const char* const kAovNames[] = {"RGBA", "direct", "indirect", "diffuse", "diffuse_direct", "diffuse_indirect", "specular", "specular_direct", "specular_indirect",
@@ -427,7 +427,7 @@ private:
         f = frame(v, body, "Diagnostics", false);
         tick(f, "Autodetect threads", o + ".threads_autodetect", true);
         whole(f, "Threads", o + ".threads", -256, 256);
-        whole(f, "Bucket size", o + ".bucketSize", 8, 1024);
+        whole(f, "Bucket size", o + ".bucketSize", 8, 64);
         choice(f, "Bucket scanning", o + ".bucketScanning", {"Top", "Left", "Random", "Spiral", "Hilbert"});
         choice(f, "Verbosity", o + ".log_verbosity", {"Errors", "Warnings", "Info", "Debug"});
         struct I { const char* label; const char* attr; };

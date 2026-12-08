@@ -113,6 +113,8 @@ fn ensure_built_in(m: &mut Model) {
     for (kind, name) in [
         ("mainWindow", MAIN_WINDOW),
         ("progressBar", MAIN_PROGRESS),
+        ("paneLayout", MAIN_PANE),
+        ("shelfTabLayout", SHELF_TOP),
         ("timeControl", TIME_SLIDER),
         ("outlinerEditor", "outlinerPanel1"),
         ("animCurveEditor", "graphEditor1GraphEd"),
@@ -127,11 +129,51 @@ fn ensure_built_in(m: &mut Model) {
     }
 }
 
+/// The application's shelves as the shelfLayouts of SHELF_TOP, so scripts can name one as a shelfButton's parent and
+/// read which is in front. Kept in step by the shell; nothing is sent back to it.
+pub fn set_builtin_shelves(names: &[String], current: usize) {
+    with_model(|m| {
+        let Some(top) = m.controls.iter().find(|(_, c)| c.path == SHELF_TOP).map(|(id, _)| *id) else { return };
+        let have: Vec<Id> = m.controls.get(&top).map(|c| c.children.clone()).unwrap_or_default();
+        // Shelves gone from the bar go from the model, with what scripts put on them.
+        for k in &have {
+            let keep = m.controls.get(k).is_some_and(|c| c.kind == "shelfLayout" && names.contains(&c.name));
+            if !keep {
+                let mut stack = vec![*k];
+                while let Some(x) = stack.pop() {
+                    if let Some(c) = m.controls.remove(&x) {
+                        stack.extend(c.children);
+                    }
+                }
+            }
+        }
+        let mut kids = Vec::new();
+        for n in names {
+            let existing = m.controls.iter().find(|(_, c)| c.parent == Some(top) && c.name == *n).map(|(id, _)| *id);
+            let id = existing.unwrap_or_else(|| {
+                m.next += 1;
+                let id = m.next;
+                m.controls.insert(id, Control { kind: "shelfLayout".into(), name: n.clone(), path: format!("{SHELF_TOP}|{n}"), parent: Some(top), children: Vec::new(), props: Map::new() });
+                id
+            });
+            kids.push(id);
+        }
+        if let Some(t) = m.controls.get_mut(&top) {
+            t.children = kids;
+            t.props.insert("selectTabIndex".into(), json!(current + 1));
+        }
+    });
+}
+
 /// The names scripts know these by, and read from `$gMainWindow` and `$gMainProgressBar`.
 pub const MAIN_WINDOW: &str = "MayaWindow";
 pub const MAIN_PROGRESS: &str = "MainProgressBar";
 /// The time slider: the one timeControl, which scripts read from `$gPlayBackSlider`.
 pub const TIME_SLIDER: &str = "timeControl1";
+/// The pane the views are in, `$gMainPane`: scripts unmanage it to stop the views drawing while they work.
+pub const MAIN_PANE: &str = "MainPane";
+/// The shelves' tabs, `$gShelfTopLevel`: each shelf is a shelfLayout in it, named as its tab.
+pub const SHELF_TOP: &str = "ShelfLayout";
 
 pub fn set_from_python(on: bool) -> bool {
     FROM_PYTHON.with(|f| f.replace(on))
@@ -223,6 +265,34 @@ fn truth(v: &Value) -> bool {
 // Finding
 
 impl Model {
+    /// renameUI: the control's short name, its path and those of everything under it.
+    fn rename(&mut self, old: &str, new: &str) -> Result<String, String> {
+        let Some(id) = self.find(old) else { return Err(format!("renameUI: object '{old}' not found.")) };
+        let c = self.get(id).cloned().ok_or_else(|| format!("renameUI: object '{old}' not found."))?;
+        if c.kind == "mainWindow" {
+            return Err(format!("renameUI: '{old}' belongs to the application."));
+        }
+        let was = c.path.clone();
+        let now = match was.rsplit_once('|') {
+            Some((head, _)) => format!("{head}|{new}"),
+            None => new.to_string(),
+        };
+        if self.controls.values().any(|x| x.path == now) {
+            return Err(format!("renameUI: '{new}' is already in use."));
+        }
+        let under = format!("{was}|");
+        for x in self.controls.values_mut() {
+            if x.path == was {
+                x.path = now.clone();
+                x.name = new.to_string();
+            } else if let Some(rest) = x.path.strip_prefix(&under) {
+                x.path = format!("{now}|{rest}");
+            }
+        }
+        op(json!({"op": "rename", "path": was, "to": now}));
+        Ok(now)
+    }
+
     pub fn find(&self, name: &str) -> Option<Id> {
         let n = name.trim_start_matches('|');
         // The menu inside an optionMenuGrp, as the reference names it.
@@ -412,7 +482,7 @@ const KINDS: &[(&str, &str)] = &[
     ("symbolButton", "image:i:a command:c:a"),
     ("symbolCheckBox", "image:i:a onImage:oni:a offImage:ofi:a disableOnImage:dni:a disableOffImage:dfi:a innerMargin:im:b version:ver:a value:v:b onCommand:onc:a offCommand:ofc:a changeCommand:cc:a"),
     ("text", "label:l:a align:al:a font:fn:a recomputeSize:rs:b wordWrap:ww:b hyperlink:hl:b dropRectCallback:drc:a"),
-    ("textField", "text:tx:a placeholderText:pht:a editable:ed:b changeCommand:cc:a textChangedCommand:tcc:a enterCommand:ec:a alwaysInvokeEnterCommandOnReturn:aie:b receiveFocusCommand:rfc:a insertText:it:a insertionPosition:ip:a fileName:fi:a font:fn:a searchField:sf:b"),
+    ("textField", "disableButtons:db:b disableClearButton:dcb:b disableHistoryButton:dhb:b drawInactiveFrame:dif:b text:tx:a placeholderText:pht:a editable:ed:b changeCommand:cc:a textChangedCommand:tcc:a enterCommand:ec:a alwaysInvokeEnterCommandOnReturn:aie:b receiveFocusCommand:rfc:a insertText:it:a insertionPosition:ip:a fileName:fi:a font:fn:a searchField:sf:b"),
     ("textFieldGrp", "label:l:a text:tx:a placeholderText:pht:a editable:ed:b changeCommand:cc:a textChangedCommand:tcc:a forceChangeCommand:fcc:b fileName:fi:a insertText:it:a insertionPosition:ip:a"),
     ("textFieldButtonGrp", "label:l:a text:tx:a placeholderText:pht:a editable:ed:b changeCommand:cc:a textChangedCommand:tcc:a forceChangeCommand:fcc:b fileName:fi:a insertText:it:a insertionPosition:ip:a buttonLabel:bl:a buttonCommand:bc:a enableButton:eb:b"),
     ("scrollField", "text:tx:a editable:ed:b wordWrap:ww:b changeCommand:cc:a enterCommand:ec:a keyPressCommand:kpc:a font:fn:a numberOfLines:nl:a insertText:it:a insertionPosition:ip:a clear:cl:b selection:sl:b"),
@@ -429,7 +499,7 @@ const KINDS: &[(&str, &str)] = &[
     ("checkBox", "label:l:a value:v:b changeCommand:cc:a onCommand:onc:a offCommand:ofc:a align:al:a editable:ed:b recomputeSize:rs:b"),
     ("checkBoxGrp", "label:l:a numberOfCheckBoxes:ncb:a label1:l1:a label2:l2:a label3:l3:a label4:l4:a labelArray2:la2:a2 labelArray3:la3:a3 labelArray4:la4:a4 value1:v1:b value2:v2:b value3:v3:b value4:v4:b valueArray2:va2:a2 valueArray3:va3:a3 valueArray4:va4:a4 changeCommand:cc:a changeCommand1:cc1:a changeCommand2:cc2:a changeCommand3:cc3:a changeCommand4:cc4:a onCommand:onc:a onCommand1:on1:a onCommand2:on2:a onCommand3:on3:a onCommand4:on4:a offCommand:ofc:a offCommand1:of1:a offCommand2:of2:a offCommand3:of3:a offCommand4:of4:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b editable:ed:b vertical:vr:b"),
     ("radioButton", "label:l:a select:sl:b collection:cl:a changeCommand:cc:a onCommand:onc:a offCommand:ofc:a align:al:a editable:ed:b data:da:a recomputeSize:rs:b"),
-    ("radioButtonGrp", "label:l:a numberOfRadioButtons:nrb:a label1:l1:a label2:l2:a label3:l3:a label4:l4:a labelArray2:la2:a2 labelArray3:la3:a3 labelArray4:la4:a4 select:sl:a shareCollection:scl:a changeCommand:cc:a changeCommand1:cc1:a changeCommand2:cc2:a changeCommand3:cc3:a changeCommand4:cc4:a onCommand:onc:a onCommand1:on1:a onCommand2:on2:a onCommand3:on3:a onCommand4:on4:a offCommand:ofc:a offCommand1:of1:a offCommand2:of2:a offCommand3:of3:a offCommand4:of4:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b data1:da1:a data2:da2:a data3:da3:a data4:da4:a editable:ed:b vertical:vr:b"),
+    ("radioButtonGrp", "annotation1:an1:a annotation2:an2:a annotation3:an3:a annotation4:an4:a labelAnnotation:la:a label:l:a numberOfRadioButtons:nrb:a label1:l1:a label2:l2:a label3:l3:a label4:l4:a labelArray2:la2:a2 labelArray3:la3:a3 labelArray4:la4:a4 select:sl:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b shareCollection:scl:a changeCommand:cc:a changeCommand1:cc1:a changeCommand2:cc2:a changeCommand3:cc3:a changeCommand4:cc4:a onCommand:onc:a onCommand1:on1:a onCommand2:on2:a onCommand3:on3:a onCommand4:on4:a offCommand:ofc:a offCommand1:of1:a offCommand2:of2:a offCommand3:of3:a offCommand4:of4:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b data1:da1:a data2:da2:a data3:da3:a data4:da4:a editable:ed:b vertical:vr:b"),
     ("optionMenu", "label:l:a value:v:a select:sl:a numberOfItems:ni:b itemListLong:ill:b itemListShort:ils:b changeCommand:cc:a alwaysCallChangeCommand:acc:b deleteAllItems:dai:b beforeShowPopup:bsp:a postMenuCommand:pmc:a postMenuCommandOnce:pmo:b maxVisibleItems:mvi:a"),
     ("optionMenuGrp", "label:l:a extraLabel:el:a value:v:a select:sl:a numberOfItems:ni:b itemListLong:ill:b itemListShort:ils:b changeCommand:cc:a alwaysCallChangeCommand:acc:b deleteAllItems:dai:b"),
     ("menuItem", "label:l:a command:c:a subMenu:sm:b tearOff:to:b checkBox:cb:b radioButton:rb:b divider:d:b dividerLabel:dl:a optionBox:ob:b optionBoxIcon:obi:a boldFont:bld:b italicized:itl:b image:i:a imageOverlayLabel:iol:a insertAfter:ia:a collection:cl:a data:da:a dragMenuCommand:dmc:a dragDoubleClickCommand:ddc:a echoCommand:ec:b radialPosition:rp:a mnemonic:mn:a keyEquivalent:ke:a altModifier:alt:b ctrlModifier:ctl:b shiftModifier:sht:b commandModifier:cmd:b sourceType:stp:a isOptionBox:iob:b isCheckBox:icb:b isRadioButton:irb:b familyImage:fi:a version:ver:a ltVersion:lt:a allowOptionBoxes:aob:b postMenuCommand:pmc:a postMenuCommandOnce:pmo:b enableCommandRepeat:ecr:b header:hdr:b longDivider:ld:b runTimeCommand:rtc:a"),
@@ -459,9 +529,10 @@ const KINDS: &[(&str, &str)] = &[
     ("dopeSheetEditor", "autoFit:af:a autoFitTime:aft:a displayActiveKeyTangents:dat:a displayActiveKeys:dak:a displayInfinities:di:a displayKeys:dk:a displayTangents:dtn:a displayValues:dv:a dropCommand:dc:a hierarchyBelow:hb:b lookAt:la:a outliner:o:a selectionWindow:sel:a showScene:sc:b showSummary:ss:b showTicks:stk:b snapTime:st:a snapValue:sv:a control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
     ("animCurveEditor", "areCurvesSelected:acs:b autoFit:af:a autoFitTime:aft:a classicMode:cm:b clipTime:ct:a constrainDrag:cd:a curvesShown:cs:b denormalizeCurvesCommand:dcc:a displayActiveKeyTangents:dat:a displayActiveKeys:dak:a displayInfinities:di:a displayKeys:dk:a displayNormalized:dn:b displayTangents:dtn:a displayValues:dv:a keyingTime:kt:a lookAt:la:a menu:m:a normalizeCurvesCommand:ncc:a outliner:o:a preSelectionHighlight:psh:b renormalizeCurves:rnc:b resultSamples:rs:a resultScreenSamples:rss:a resultUpdate:ru:a showActiveCurveNames:acn:b showBufferCurves:sb:a showCurveNames:scn:b showResults:sr:a showUpstreamCurves:suc:b simpleKeyView:skv:a smoothness:s:a snapTime:st:a snapValue:sv:a stackedCurves:sc:b stackedCurvesMax:scx:a stackedCurvesMin:scm:a stackedCurvesSpace:scs:a valueLinesToggle:vlt:a control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
     ("blendShapeEditor", "targetControlList:tcl:b targetList:tl:b verticalSliders:vs:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
+    ("shapeEditor", "targetControlList:tcl:b targetList:tl:b verticalSliders:vs:b clearSelection:cs:b lowestSelection:ls:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
     ("preloadRefEd", "selectCommand:sc:a selectFileNode:sf:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
     ("poseEditor", "targetControlList:tcl:b targetList:tl:b verticalSliders:vs:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
-    ("componentEditor", "floatField:ff:a floatSlider:fs:a hidePathName:hpn:b hideZeroColumns:hzc:b lockInput:lck:b newTab:nt:a3 operationCount:oc:b operationLabels:ol:b operationType:ot:a precision:pre:a removeTab:rt:a selected:sl:b setOperationLabel:sol:a2 showObjects:so:a showSelected:ss:b sortAlpha:sa:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
+    ("componentEditor", "justifyHeaders:jh:b showNamespaces:sn:b floatField:ff:a floatSlider:fs:a hidePathName:hpn:b hideZeroColumns:hzc:b lockInput:lck:b newTab:nt:a3 operationCount:oc:b operationLabels:ol:b operationType:ot:a precision:pre:a removeTab:rt:a selected:sl:b setOperationLabel:sol:a2 showObjects:so:a showSelected:ss:b sortAlpha:sa:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
     ("spreadSheetEditor", "attrRegExp:are:a execute:exe:a fixedAttrList:fal:a1 header:hdr:b keyableOnly:ko:b longNames:ln:b niceNames:nn:b precision:pre:a selectedAttr:sla:b showShapes:ssh:b control:ctl:b defineTemplate:dt:a docTag:dtg:a filter:f:a forceMainConnection:fmc:a highlightConnection:hlc:a lockMainConnection:lck:b mainListConnection:mlc:a panel:pnl:a selectionConnection:slc:a stateString:sts:b unParent:up:b unlockMainConnection:ulk:b updateMainConnection:upd:b useTemplate:ut:a"),
     ("keyframeOutliner", "animCurve:ac:a display:dsp:a"),
     ("keyframeStats", "animEditor:ae:a precision:pre:a autoUnitWidth:auw:a timeAnnotation:tan:a valueAnnotation:van:a"),
@@ -479,9 +550,14 @@ const KINDS: &[(&str, &str)] = &[
     ("falloffCurve", crate::more_controls::CURVE_FLAGS),
     ("falloffCurveAttr", crate::more_controls::CURVE_ATTR_FLAGS),
     ("componentBox", crate::more_controls::COMPONENT_BOX_FLAGS),
+    ("treeView", crate::tree_view::FLAGS),
     ("gradientControl", crate::ramp_controls::ATTR_FLAGS),
     ("gradientControlNoAttr", crate::ramp_controls::NO_ATTR_FLAGS),
     ("helpLine", ""),
+    // The line of messages under the command line: the help line's widget here.
+    ("messageLine", ""),
+    // A button standing for a node: its icon and label, as an icon text button draws them.
+    ("nodeIconButton", BUTTON_ICON),
     ("timeField", "precision:pre:a autoUnitWidth:auw:b"),
     ("timeFieldGrp", "precision:pre:a step:s:a enable1:en1:b enable2:en2:b enable3:en3:b enable4:en4:b"),
     ("toolBar", "area:a:a allowedArea:aa:a content:con:a label:l:a"),
@@ -490,8 +566,8 @@ const KINDS: &[(&str, &str)] = &[
 ];
 
 /// Editors can be made with no layout to go in, and put in one later with -e -parent.
-fn is_editor(kind: &str) -> bool {
-    matches!(kind, "preloadRefEd" | "outlinerEditor" | "nodeEditor" | "dopeSheetEditor" | "animCurveEditor" | "blendShapeEditor" | "poseEditor" | "componentEditor" | "spreadSheetEditor" | "keyframeOutliner" | "textureWindow")
+pub(crate) fn is_editor(kind: &str) -> bool {
+    matches!(kind, "preloadRefEd" | "outlinerEditor" | "nodeEditor" | "dopeSheetEditor" | "animCurveEditor" | "blendShapeEditor" | "shapeEditor" | "poseEditor" | "componentEditor" | "spreadSheetEditor" | "keyframeOutliner" | "textureWindow")
 }
 
 /// The widget a command makes, when it is another command's with more on it.
@@ -506,6 +582,8 @@ fn display_of(cmd: &str) -> &str {
         "toolBar" => "dockControl",
         // A field showing an object's name, renaming it when typed in: a text field here, kept by script_tools.
         "nameField" => "textField",
+        "messageLine" => "helpLine",
+        "nodeIconButton" => "iconTextButton",
         c => c,
     }
 }
@@ -1145,7 +1223,7 @@ fn apply_one(m: &mut Model, id: Id, kind: &str, key: &str, raw: &Value, changed:
         _ => {
             // Flags by value: a number where a switch is given and so on stay as they came.
             let v = match raw {
-                Value::Array(a) if a.len() == 1 && !matches!(key, "columnWidth" | "backgroundColor") => a[0].clone(),
+                Value::Array(a) if a.len() == 1 && !matches!(key, "columnWidth" | "backgroundColor" | "__tree") => a[0].clone(),
                 o => o.clone(),
             };
             set(m, id, key, v, changed);
@@ -1319,6 +1397,15 @@ pub(crate) fn model_edit(path: &str, flags: &Map<String, Value>) -> Result<(), S
             op(json!({"op": "edit", "path": c.path, "props": changed}));
         }
         Ok(())
+    })
+}
+
+/// One flag sent to the shell as it is, changed or not: what the shell shows went its own way and comes back.
+pub(crate) fn force_edit(path: &str, key: &str, v: Value) {
+    with_model(|m| {
+        if let Some(c) = m.find(path).and_then(|id| m.get(id)) {
+            op(json!({"op": "edit", "path": c.path, "props": {key: v}}));
+        }
     })
 }
 
@@ -3469,6 +3556,8 @@ pub fn register(s: &mut Session) {
                         o.insert(k.to_string(), query(m, id, k));
                     }
                     let c = m.get(id).unwrap();
+                    o.insert("hasCurrentFrameColor".into(), json!(c.props.contains_key("currentFrameColor")));
+                    o.insert("hasForegroundColor".into(), json!(c.props.contains_key("foregroundColor")));
                     o.insert("enableBackground".into(), json!(c.props.contains_key("backgroundColor") && c.props.get("enableBackground").is_none_or(truth) && !c.props.get("noBackground").is_some_and(truth)));
                     o.insert("path".into(), json!(c.path));
                     o.insert("snap".into(), snap);
@@ -3508,6 +3597,9 @@ pub fn register(s: &mut Session) {
             }
             if crate::more_controls::is_mine(cmd) {
                 return crate::more_controls::command(s, cmd, a);
+            }
+            if crate::tree_view::is_mine(cmd) {
+                return crate::tree_view::command(s, a);
             }
             if crate::ramp_controls::is_mine(cmd) {
                 return crate::ramp_controls::command(s, cmd, a);
@@ -3601,11 +3693,46 @@ pub fn register(s: &mut Session) {
         .undoable(false),
     );
 
+    s.register(
+        Cmd::new("toggleWindowVisibility", "Hide a shown window, or show a hidden one.", |_s, a| {
+            let Some(n) = a.pos_str(0) else { fail!("toggleWindowVisibility: name a window.") };
+            let r = with_model(|m| -> Result<(String, bool), String> {
+                let id = m.find(n).filter(|&id| m.cat(id) == Cat::Window).ok_or_else(|| format!("toggleWindowVisibility: window '{n}' not found."))?;
+                let c = m.controls.get_mut(&id).unwrap();
+                let now = !c.props.get("visible").is_some_and(truth);
+                c.props.insert("visible".into(), json!(now));
+                Ok((c.path.clone(), now))
+            });
+            let (p, shown) = r.map_err(aztek_ops::CommandError::new)?;
+            if shown {
+                op(json!({"op": "show", "path": p}));
+            } else {
+                op(json!({"op": "edit", "path": p, "props": {"visible": false}}));
+            }
+            Ok(Value::Null)
+        })
+        .positional("window")
+        .undoable(false),
+    );
+
     let mut del = Cmd::new("deleteUI", "Delete windows, layouts, controls, menus: -window -layout -control -menu -menuItem pick the kind.", |_s, a| delete_ui(a)).positional("names").undoable(false);
     for (n, sh) in [("window", "wnd"), ("layout", "lay"), ("control", "ctl"), ("menu", "m"), ("menuItem", "mi"), ("panel", "pnl"), ("panelConfig", "pc"), ("editor", "ed"), ("collection", "cl"), ("radioMenuItemCollection", "ric"), ("uiTemplate", "uit"), ("exists", "ex"), ("toolContext", "tc")] {
         del = del.flag(f(n, sh, ArgType::Bool));
     }
     s.register(del);
+
+    s.register(
+        Cmd::new("renameUI", "Rename a window, layout, control or menu: renameUI old new. Returns the new full name.", |_s, a| {
+            let names = a.named();
+            let (Some(old), Some(new)) = (names.first(), names.get(1)) else { fail!("renameUI: give the object and its new name.") };
+            if new.is_empty() || new.contains('|') {
+                fail!("renameUI: '{new}' is not a valid name.");
+            }
+            with_model(|m| m.rename(old, new)).map(Value::String).map_err(aztek_ops::CommandError::new)
+        })
+        .positional("old new")
+        .undoable(false),
+    );
 
     s.register(
         Cmd::new("setParent", "The parent new controls go under: a name, .. for one level up, -top the window, -menu the menu parent instead. -q reads it.", |_s, a| set_parent(a))

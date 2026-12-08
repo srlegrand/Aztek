@@ -69,6 +69,7 @@ const BUILT_IN: &[(&str, &str)] = &[
     ("curveEPContext", "curveEPCtx"),
     ("insertJointContext", "insertJointCtx"),
     ("polyCutContext", "polyCutCtx"),
+    ("PolyCutUVCtx", "polyCutUVCtx"),
     ("polySplitContext", "polySplitCtx"),
     ("polyCreateFacetContext", "polyCreateFacetCtx"),
     ("polyAppendFacetContext", "polyAppendFacetCtx"),
@@ -107,6 +108,8 @@ fn tool_of(kind: &str) -> Option<&'static str> {
         "curveCVCtx" => "curveCv",
         "curveEPCtx" => "curveEp",
         "insertJointCtx" => "insertJoint",
+        "ikHandleCtx" => "ikHandle",
+        "ikSplineHandleCtx" => "ikSplineHandle",
         "polySplitCtx" | "polySplitCtx2" => "multiCut",
         "polyCreateFacetCtx" => "createPolygon",
         "polyAppendFacetCtx" => "appendPolygon",
@@ -124,6 +127,7 @@ fn tool_of(kind: &str) -> Option<&'static str> {
         "threePointArcCtx" => "arcThree",
         "showManipCtx" => "showManip",
         "polySelectCtx" | "polySuperCtx" | "scriptCtx" | "userCtx" => "select",
+        "draggerContext" => "dragger",
         "polyCreaseCtx" => "crease",
         "polyMergeEdgeCtx" => "mergeEdge",
         "polyMergeFacetCtx" => "mergeFacet",
@@ -142,7 +146,8 @@ fn tool_of(kind: &str) -> Option<&'static str> {
         "selectKeyCtx" | "graphSelectContext" | "keyframeRegionSelectKeyCtx" => "key:select",
         "graphDollyCtx" | "keyframeRegionDollyCtx" => "key:dolly",
         "graphTrackCtx" | "keyframeRegionTrackCtx" => "key:track",
-        "currentTimeCtx" | "keyframeRegionCurrentTimeCtx" => "key:time",
+        "currentTimeCtx" | "keyframeRegionCurrentTimeCtx" | "clipEditorCurrentTimeCtx" => "key:time",
+        "selectKeyframeRegionCtx" => "key:select",
         // The UV Editor's.
         "texMoveContext" => "uv:move",
         "texRotateContext" => "uv:rotate",
@@ -150,6 +155,7 @@ fn tool_of(kind: &str) -> Option<&'static str> {
         "texSelectContext" => "uv:select",
         "texMoveUVShellContext" => "uv:shell",
         "texCutContext" => "uv:cut",
+        "polyCutUVCtx" => "cutSewUv",
         "texSmoothContext" => "uv:smooth",
         "texTweakUVContext" => "uv:tweak",
         "texSelectShortestPathCtx" => "uv:path",
@@ -176,7 +182,10 @@ fn context_of_tool(tool: &str) -> &'static str {
         "curveCv" => "curveContext",
         "curveEp" => "curveEPContext",
         "insertJoint" => "insertJointContext",
+        "ikHandle" => "ikHandleContext",
+        "ikSplineHandle" => "ikSplineHandleContext",
         "multiCut" => "polySplitContext",
+        "cutSewUv" => "PolyCutUVCtx",
         "createPolygon" => "polyCreateFacetContext",
         "appendPolygon" => "polyAppendFacetContext",
         "targetWeld" => "targetWeldContext",
@@ -215,6 +224,15 @@ pub fn prop(context: &str, key: &str) -> Value {
     with_ctx(|c| c.all.get(context).map(|x| (x.kind.clone(), x.props.get(key).cloned()))).map_or(Value::Null, |(kind, v)| {
         live_prop(&kind, key).or_else(|| v.filter(|v| !v.is_null())).unwrap_or_else(|| default_prop(&kind, key))
     })
+}
+
+/// Sets what a tool reports back through -q: the dragger's points, button and modifier.
+pub fn set_live(context: &str, key: &str, v: Value) {
+    with_ctx(|c| {
+        if let Some(x) = c.all.get_mut(context) {
+            x.props.insert(key.to_string(), v);
+        }
+    });
 }
 
 pub fn current() -> String {
@@ -314,6 +332,9 @@ const TYPES: &[(&str, &str)] = &[
     ("scriptCtx", "baseClassName:bcn:a cumulativeLists:cls:b enableRootSelection:ers:b escToQuit:esc:b exitUponCompletion:euc:b expandSelectionList:esl:b finalCommandScript:fcs:a forceAddSelect:fas:b ignoreInvalidItems:iii:b lastAutoComplete:lac:b objectComponent:ocm:b showManipulators:sm:b toolCursorType:tct:a toolFinish:tf:a toolStart:ts:a totalSelectionSets:tss:a allComponents:alc:m allObjects:alo:m animBreakdown:abd:m animCurve:ac:m animInTangent:ait:m animKeyframe:ak:m animOutTangent:aot:m camera:ca:m cluster:cl:m collisionModel:clm:m controlVertex:cv:m curve:c:m curveKnot:ck:m curveOnSurface:cos:m curveParameterPoint:cpp:m dimension:dim:m dynamicConstraint:dc:m edge:eg:m editPoint:ep:m emitter:em:m facet:fc:m field:fi:m fluid:fl:m follicle:fo:m hairSystem:hs:m handle:ha:m hull:hl:m ikEndEffector:iee:m ikHandle:ikh:m imagePlane:ip:m implicitGeometry:ig:m isoparm:iso:m joint:j:m jointPivot:jp:m lattice:la:m latticePoint:lp:m light:lt:m localRotationAxis:ra:m locator:lc:m locatorUV:luv:m locatorXYZ:xyz:m nCloth:ncl:m nParticle:npr:m nParticleShape:nps:m nRigid:nr:m nonlinear:nl:m nurbsCurve:nc:m nurbsSurface:ns:m orientationLocator:ol:m particle:pr:m particleShape:ps:m plane:pl:m polymesh:p:m polymeshEdge:pe:m polymeshFace:pf:m polymeshFreeEdge:pfe:m polymeshUV:puv:m polymeshVertex:pv:m polymeshVtxFace:pvf:m rigidBody:rb:m rigidConstraint:rc:m rotatePivot:rp:m scalePivot:sp:m sculpt:sc:m selectHandle:sh:m setAllowExcessCount:sae:m setAutoComplete:sac:m setAutoToggleSelection:sat:m setDoneSelectionPrompt:dsp:m setNoSelectionHeadsUp:snh:m setNoSelectionPrompt:snp:m setSelectionCount:ssc:m setSelectionHeadsUp:ssh:m setSelectionPrompt:ssp:m spring:spr:m springComponent:spc:m stroke:str:m subdiv:sd:m subdivMeshEdge:sme:m subdivMeshFace:smf:m subdivMeshPoint:smp:m subdivMeshUV:smu:m surfaceEdge:se:m surfaceFace:sf:m surfaceKnot:sk:m surfaceParameterPoint:spp:m surfaceRange:sr:m surfaceUV:suv:m texture:tx:m vertex:v:m"),
     ("userCtx", "toolStart:ts:a toolFinish:tf:a finalCommandScript:fcs:a setSelectionCount:ssc:a setAllowExcessCount:sae:b setAutoToggleSelection:sat:b setAutoComplete:sac:b setDoneSelectionPrompt:dsp:a setNoSelectionPrompt:nsp:a setNoSelectionHeadsUp:nsh:a setSelectionPrompt:ssp:a setSelectionHeadsUp:ssh:a totalSelectionSets:tss:a exitUponCompletion:euc:b enableRootSelection:ers:b ignoreInvalidItems:iii:b cumulativeLists:cls:b expandSelectionList:esl:b showManipulators:sm:b baseClassName:bcn:a toolCursorType:tct:a allComponents:alc:b vertex:v:b edge:eg:b facet:fc:b curve:c:b polymesh:pl:b"),
     ("graphDollyCtx", ""),
+    // A tool a script drives: its press, drag, hold and release scripts run with the points the mouse gives, which
+    // -q -anchorPoint and -dragPoint read.
+    ("draggerContext", "anchorPoint:ap:a dragPoint:dp:a button:bu:a modifier:mo:a pressCommand:pc:a dragCommand:dc:a holdCommand:hc:a releaseCommand:rc:a initialize:inz:a finalize:fnz:a cursor:cur:a projection:pr:a plane:pl:a space:sp:a snapping:snp:b stepsCount:sc:a currentStep:cs:a drawString:ds:a undoMode:um:a name:n:a image1:i1:a image2:i2:a image3:i3:a"),
     ("graphTrackCtx", ""),
     ("graphSelectContext", ""),
     ("directKeyCtx", "option:o:a selectedOnly:slo:b"),
@@ -329,6 +350,13 @@ const TYPES: &[(&str, &str)] = &[
     ("keyframeRegionDollyCtx", "scale:s:a"),
     ("keyframeRegionTrackCtx", "scale:s:a"),
     ("keyframeRegionCurrentTimeCtx", ""),
+    ("clipEditorCurrentTimeCtx", ""),
+    ("selectKeyframeRegionCtx", ""),
+    // The Graph Editor's filters: settings held, -apply runs filterCurve with them. endTime has no short name of its
+    // own here, -e being edit.
+    ("filterButterworthCtx", "apply:a:b cutoffFrequency:cof:a samplingRate:sr:a keepKeysOnFrame:kof:b selectedKeys:sk:b startTime:s:a endTime::a"),
+    ("filterGaussianCtx", "apply:a:b width:w:a sampleCount:sc:a useQuaternion:uq:b selectedKeys:sk:b startTime:s:a endTime::a"),
+    ("filterKeyReducerCtx", "apply:a:b precision:pre:a precisionMode:pm:a preserveKeyTangent:pkt:m keySync:ks:b selectedKeys:sk:b startTime:s:a endTime::a"),
     ("texMoveContext", "snap:s:b snapValue:sv:a snapComponentsRelative:scr:b position:p:b editPivotMode:epm:b editPivotPosition:epp:a tweakMode:twk:b"),
     ("texRotateContext", "snap:s:b snapValue:sv:a snapComponentsRelative:scr:b position:p:b editPivotMode:epm:b editPivotPosition:epp:a tweakMode:twk:b"),
     ("texScaleContext", "snap:s:b snapValue:sv:a snapComponentsRelative:scr:b position:p:b editPivotMode:epm:b editPivotPosition:epp:a tweakMode:twk:b"),
@@ -336,6 +364,8 @@ const TYPES: &[(&str, &str)] = &[
     ("texMoveUVShellContext", "iterations:it:a mask:m:a position:p:b shellBorder:sb:a tolerance:to:a"),
     ("texCutContext", "adjustSize:as:b displayShellBorders:dsb:b edgeSelectSensitive:ess:a mode:m:a moveRatio:mr:a showTextureBorders:stb:b size:sz:a steadyStroke:ss:b steadyStrokeDistance:ssd:a touchToSew:tts:b"),
     ("texSmoothContext", ""),
+    // The 3D Cut and Sew UV tool's.
+    ("polyCutUVCtx", "loopSpeed:ls:a mapBordersColor:mbc:rgb showCheckerMap:scm:b showTextureBorders:stb:b showUVShellColoring:ssc:b steadyStroke:ss:b steadyStrokeDistance:ssd:a symmetry:sym:a"),
     ("texSmudgeUVContext", "dragSlider:ds:a effectType:et:a functionType:ft:a pressure:prs:a radius:r:a smudgeIsMiddle:sim:b"),
     ("texTweakUVContext", "position:p:b tolerance:to:a"),
     ("texLatticeDeformContext", "envelope:ev:a height:h:a width:w:a latticeColumns:lc:a latticeRows:lr:a snapPixelMode:spm:b useBoundingRect:ubr:b showMoveManipulator:smm:b"),
@@ -358,6 +388,7 @@ fn parse_flags(mut c: Cmd, spec: &str) -> Cmd {
         c = c.flag(match ty {
             "b" => f(long, short, ArgType::Bool),
             "m" => f(long, short, ArgType::Any).multi(1),
+            "rgb" => f(long, short, ArgType::Any).multi(3),
             _ => f(long, short, ArgType::Any),
         });
     }
@@ -553,6 +584,29 @@ fn default_prop(kind: &str, key: &str) -> Value {
         ("manipMoveContext", "snapValue") => json!(1.0),
         ("manipRotateContext", "snapValue") => json!(15.0),
         ("manipScaleContext", "snapValue") => json!(1.0),
+        ("draggerContext", "anchorPoint" | "dragPoint") => json!([0.0, 0.0, 0.0]),
+        ("draggerContext", "button") => json!(1),
+        ("draggerContext", "modifier") => json!("none"),
+        ("draggerContext", "projection") => json!("viewPlane"),
+        ("draggerContext", "space") => json!("world"),
+        ("draggerContext", "undoMode") => json!("step"),
+        ("draggerContext", "stepsCount") => json!(1),
+        ("draggerContext", "currentStep") => json!(0),
+        ("filterButterworthCtx", "cutoffFrequency") => json!(7.0),
+        ("filterButterworthCtx" | "filterGaussianCtx", "samplingRate") => json!(aztek_scene::anim::fps()),
+        ("filterGaussianCtx", "width") => json!(1.0),
+        ("filterGaussianCtx", "sampleCount") => json!(0),
+        ("filterKeyReducerCtx", "precision") => json!(5.0),
+        ("filterKeyReducerCtx", "precisionMode") => json!(1),
+        ("filterKeyReducerCtx", "preserveKeyTangent") => json!([]),
+        ("filterButterworthCtx" | "filterGaussianCtx" | "filterKeyReducerCtx", "apply" | "keepKeysOnFrame" | "selectedKeys" | "useQuaternion" | "keySync") => json!(false),
+        ("filterButterworthCtx" | "filterGaussianCtx" | "filterKeyReducerCtx", "startTime" | "endTime") => json!(0.0),
+        ("polyCutUVCtx", "steadyStroke" | "showCheckerMap") => json!(false),
+        ("polyCutUVCtx", "showTextureBorders" | "showUVShellColoring") => json!(true),
+        ("polyCutUVCtx", "steadyStrokeDistance") => json!(4.0),
+        ("polyCutUVCtx", "loopSpeed") => json!(1),
+        ("polyCutUVCtx", "symmetry") => json!(0),
+        ("polyCutUVCtx", "mapBordersColor") => json!([1.0, 1.0, 1.0]),
         (_, "activeHandle") => json!(3),
         (_, "position") => json!([0.0, 0.0, 0.0]),
         (_, "degree") => json!(3),
@@ -575,6 +629,18 @@ fn default_prop(kind: &str, key: &str) -> Value {
         ("jointCtx", "symmetryAxis") => json!("x"),
         ("jointCtx", "stickyH") => json!("off"),
         ("jointCtx", "weightH" | "poWeightH") => json!(1.0),
+        // The IK Handle and IK Spline Handle tools', as the reference's.
+        ("ikHandleCtx", "solverTypeH") => json!("ikRPsolver"),
+        ("ikSplineHandleCtx", "solverTypeH") => json!("ikSplineSolver"),
+        ("ikHandleCtx" | "ikSplineHandleCtx", "forceSolverH" | "snapHandleH") => json!(true),
+        ("ikHandleCtx" | "ikSplineHandleCtx", "autoPriorityH" | "ikFKSwitching") => json!(false),
+        ("ikHandleCtx" | "ikSplineHandleCtx", "stickyH") => json!("off"),
+        ("ikHandleCtx" | "ikSplineHandleCtx", "priorityH") => json!(1),
+        ("ikHandleCtx" | "ikSplineHandleCtx", "weightH" | "poWeightH") => json!(1.0),
+        ("ikSplineHandleCtx", "rootOnCurve" | "parentCurve" | "createCurve" | "simplifyCurve") => json!(true),
+        ("ikSplineHandleCtx", "createRootAxis" | "snapCurve" | "rootTwistMode") => json!(false),
+        ("ikSplineHandleCtx", "numSpans") => json!(1),
+        ("ikSplineHandleCtx", "twistType") => json!("linear"),
         _ => Value::Null,
     }
 }
@@ -611,6 +677,9 @@ fn context_command(kind: &'static str, s: &mut Session, a: &Args) -> CmdResult {
         })
         .map_err(CommandError::new)?;
         apply_to_views(s, &k, &flags);
+        if flags.get("apply").is_some_and(truthy) {
+            filter_apply(s, &k, &n)?;
+        }
         return Ok(json!(n));
     }
     let n = with_ctx(|c| -> Result<String, String> {
@@ -636,7 +705,48 @@ fn context_command(kind: &'static str, s: &mut Session, a: &Args) -> CmdResult {
         Ok(n)
     })
     .map_err(CommandError::new)?;
+    if flags.get("apply").is_some_and(truthy) {
+        filter_apply(s, kind, &n)?;
+    }
     Ok(json!(n))
+}
+
+/// A Graph Editor filter context's -apply: filterCurve with the context's settings, on the curves of the selected keys,
+/// or on the selection's curves when no key is selected. Only the settings given to the context are passed on, so the
+/// rest take filterCurve's defaults.
+fn filter_apply(s: &mut Session, kind: &str, name: &str) -> CmdResult {
+    let filter = match kind {
+        "filterButterworthCtx" => "butterworth",
+        "filterGaussianCtx" => "gaussian",
+        "filterKeyReducerCtx" => "keyReducer",
+        _ => return Ok(Value::Null),
+    };
+    // -apply is an action, not a setting: it isn't kept.
+    let props = with_ctx(|c| c.all.get_mut(name).map(|x| {
+        x.props.remove("apply");
+        x.props.clone()
+    }))
+    .unwrap_or_default();
+    let mut call = json!({"filter": filter});
+    for key in ["cutoffFrequency", "samplingRate", "keepKeysOnFrame", "selectedKeys", "startTime", "endTime", "width", "sampleCount", "useQuaternion", "precision", "precisionMode", "keySync"] {
+        if let Some(v) = props.get(key).filter(|v| !v.is_null()) {
+            call[key] = match key {
+                "keepKeysOnFrame" | "selectedKeys" | "useQuaternion" | "keySync" => json!(truthy(v)),
+                _ => v.clone(),
+            };
+        }
+    }
+    if let Some(v) = props.get("preserveKeyTangent") {
+        let first = v.as_array().and_then(|a| a.first()).cloned().unwrap_or_else(|| v.clone());
+        if first.is_string() {
+            call["preserveKeyTangent"] = first;
+        }
+    }
+    let curves = s.run("keyframe", json!({"query": true, "selected": true, "name": true})).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
+    if !curves.is_empty() {
+        call["args"] = Value::Array(curves);
+    }
+    s.run("filterCurve", call)
 }
 
 /// The manipulator's position: the middle of what is selected.
@@ -927,22 +1037,48 @@ fn pan_zoom(s: &mut Session, a: &Args) -> CmdResult {
 pub fn register(s: &mut Session) {
     s.register(add_ctx_flags(
         Cmd::new("manipPivot", "Puts the manipulator somewhere else until the selection changes: -p the place, -o the orientation, -reset, -q.", |s, a| {
+            // The transform tools' settings manipPivot reaches: (flag, the tools' flag), and the tools.
+            const TOOL_ORI: [(&str, &str, &str); 3] = [("moveToolOri", "manipMoveContext", "Move"), ("rotateToolOri", "manipRotateContext", "Rotate"), ("scaleToolOri", "manipScaleContext", "Scale")];
+            const SNAPS: [(&str, &str); 2] = [("snapPos", "snapPivotPos"), ("snapOri", "snapPivotOri")];
             if a.bool("query") {
                 let q = asked(a).unwrap_or_default();
+                if let Some(&(_, cmd, ctx)) = TOOL_ORI.iter().find(|t| t.0 == q) {
+                    return s.run(cmd, json!({"query": true, "queried": ["mode"], "args": [ctx]}));
+                }
+                if let Some(&(_, flag)) = SNAPS.iter().find(|t| t.0 == q) {
+                    return s.run("manipMoveContext", json!({"query": true, "queried": [flag], "args": ["Move"]}));
+                }
                 return with_ctx(|c| {
+                    let ori = c.settings.get("manipPivot").and_then(|x| x.get("orientation").cloned());
                     Ok(match q.as_str() {
-                        "position" => json!(c.manip_pivot.unwrap_or([0.0; 3])),
-                        "orientation" => c.settings.get("manipPivot").and_then(|x| x.get("orientation").cloned()).unwrap_or(json!([0.0, 0.0, 0.0])),
-                        "valid" => json!(c.manip_pivot.is_some()),
+                        "position" | "pos" => json!(c.manip_pivot.unwrap_or([0.0; 3])),
+                        "orientation" | "ori" => ori.unwrap_or(json!([0.0, 0.0, 0.0])),
+                        "valid" | "posValid" => json!(c.manip_pivot.is_some()),
+                        "oriValid" => json!(ori.is_some()),
                         "pinPivot" => json!(c.pivot_pinned),
                         _ => Value::Null,
                     })
                 });
             }
+            // The tools' axis orientation and pivot snapping, for all three tools at once where it is one setting.
+            for (flag, cmd, ctx) in TOOL_ORI {
+                if let Some(m) = a.get(flag).and_then(Value::as_i64) {
+                    s.run(cmd, json!({"edit": true, "mode": m, "args": [ctx]}))?;
+                }
+            }
+            for (flag, tool_flag) in SNAPS {
+                if a.has(flag) {
+                    for (_, cmd, ctx) in TOOL_ORI {
+                        let mut call = json!({"edit": true, "args": [ctx]});
+                        call[tool_flag] = json!(a.bool(flag));
+                        s.run(cmd, call)?;
+                    }
+                }
+            }
             let selected: Vec<String> = s.run("ls", json!({"selection": true, "flatten": true})).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
             with_ctx(|c| {
                 c.last_selection = selected;
-                if a.bool("reset") || a.bool("resetPosition") {
+                if a.bool("reset") || a.bool("resetPosition") || a.bool("resetPos") {
                     c.manip_pivot = None;
                 }
                 if a.has("pinPivot") {
@@ -952,13 +1088,18 @@ pub fn register(s: &mut Session) {
                         c.manip_pivot = None;
                     }
                 }
-                if let Some(p) = a.vec3("position") {
+                if let Some(p) = a.vec3("position").or_else(|| a.vec3("pos")) {
                     c.manip_pivot = Some(p);
                 }
-                if let Some(o) = a.get("orientation") {
-                    c.settings.entry("manipPivot".to_string()).or_default().insert("orientation".to_string(), o.clone());
+                if let Some(o) = a.get("orientation").or_else(|| a.get("ori")) {
+                    // Angles come back as floats, however they were typed.
+                    let o = match o.as_array() {
+                        Some(v) if v.iter().all(Value::is_number) => json!(v.iter().filter_map(Value::as_f64).collect::<Vec<f64>>()),
+                        _ => o.clone(),
+                    };
+                    c.settings.entry("manipPivot".to_string()).or_default().insert("orientation".to_string(), o);
                 }
-                if a.bool("reset") || a.bool("resetOrientation") {
+                if a.bool("reset") || a.bool("resetOrientation") || a.bool("resetOri") {
                     if let Some(x) = c.settings.get_mut("manipPivot") {
                         x.remove("orientation");
                     }
@@ -968,7 +1109,9 @@ pub fn register(s: &mut Session) {
             Ok(Value::Null)
         })
         .undoable(false),
-        "position:p:a orientation:o:a pinPivot:pin:b reset:r:b resetOrientation:ro:b resetPosition:rp:b valid:v:b query:q:b edit:e:b queried::a",
+        "position:p:a orientation:o:a pinPivot:pin:b reset:r:b resetOrientation:ro:b resetPosition:rp:b valid:v:b query:q:b edit:e:b queried::a \
+         pos::a ori::a resetPos::b resetOri::b posValid:pv:b oriValid:ov:b moveToolOri:mto:a rotateToolOri:rto:a scaleToolOri:sto:a \
+         snapPos:sp:b snapOri:so:b",
     ));
     s.register(add_ctx_flags(
         Cmd::new("manipOptions", "How manipulators look and work: -scale, -handleSize and so on.", |s, a| {
@@ -1017,6 +1160,18 @@ pub fn register(s: &mut Session) {
         Cmd::new("panZoom", "panZoom [camera]: pans and zooms the camera's 2D film (its horizontalPan, verticalPan and zoom, panZoomEnabled on): -l -r -u -d in inches, -z the zoom ratio; relative unless -abs.", |s, a| pan_zoom(s, a)).positional("[camera]"),
         "leftDistance:l:a rightDistance:r:a upDistance:u:a downDistance:d:a zoomRatio:z:a absolute:abs:b relative:rel:b",
     ));
+    s.register(
+        Cmd::new("ctxTraverse", "Walks from what is selected, as the arrow keys do in the selection tools: -up the parent, -down the first child, -left and -right the siblings.", |s, a| {
+            let dir = ["up", "down", "left", "right"].into_iter().find(|d| a.bool(d)).unwrap_or("down");
+            s.run("pickWalk", json!({"direction": dir}))?;
+            Ok(Value::Null)
+        })
+        .flag(f("up", "up", ArgType::Bool))
+        .flag(f("down", "d", ArgType::Bool))
+        .flag(f("left", "l", ArgType::Bool))
+        .flag(f("right", "r", ArgType::Bool))
+        .undoable(true),
+    );
     s.register(
         Cmd::new("ctxCompletion", "Tells the current tool to finish, as Enter does.", |_s, _a| {
             with_ctx(|c| c.completing = true);

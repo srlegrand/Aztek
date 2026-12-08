@@ -1,6 +1,8 @@
 # USD in Aztek
 
-USD is read and written by the native Rust crate `openusd`, with no C++ library to install. Commands take the names and
+USD is read and written by the native Rust crate `openusd`, with no C++ library to install. The stages proxy shapes show in the
+viewport and Harold renders are read through Moho, a Hydra 2.0 scene index over openusd, so an edit or a new frame reads again only
+the prims it changed. Commands take the names and
 flags of the reference's USD plug-in and of the Animal Logic USD plug-in, so scripts written for those run where the commands exist. `docs/COMMANDS.md`
 lists every command with its flags.
 
@@ -30,7 +32,7 @@ What crosses:
 | blendShape deformers | `BlendShape` prims with inbetweens |
 | Keys | time samples, a sample per frame; reading makes linear keys |
 | lambert, blinn, phong, standardSurface, file, place2dTexture | `UsdPreviewSurface`, `UsdUVTexture`, `UsdPrimvarReader_float2`, `UsdTransform2d` |
-| Arnold shaders (`aiFlat`, `aiStandardSurface` ...), read only | `arnold:` shaders on `outputs:arnold:surface`; the RenderSettings' `arnold:global:background` to `defaultArnoldRenderOptions.background` |
+| The reference renderer's shaders (`aiFlat`, `aiStandardSurface` ...), read only | `arnold:` shaders on `outputs:arnold:surface`; the RenderSettings' `arnold:global:background` to `defaultHaroldRenderOptions.background` |
 | Face assignments | `GeomSubset`s in the `materialBind` family |
 | Instanced shapes | instanceable prims on a hidden prototype; `PointInstancer` reads as instances |
 | Attributes tagged `USD_ATTR_x`, or listed in `USD_UserExportedAttributesJson` | custom attributes, `userProperties:` |

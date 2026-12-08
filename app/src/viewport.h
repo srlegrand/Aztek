@@ -3,9 +3,12 @@
 #include <functional>
 #include <QHash>
 #include <QStringList>
+#include <QSize>
 #include <QWidget>
 
 class QStackedLayout;
+class QOpenGLContext;
+class QWindow;
 class QMenuBar;
 class QToolBar;
 class QGridLayout;
@@ -18,11 +21,14 @@ public:
     explicit ViewportWidget(const QString& camera, QWidget* parent = nullptr);
     ~ViewportWidget() override;
     int id() const { return id_; }
-    QPaintEngine* paintEngine() const override { return nullptr; }
+    // Vulkan, or OpenGL where there is no Vulkan (#315), draws on the native window; Qt paints it only to say why there
+    // is no picture.
+    QPaintEngine* paintEngine() const override { return error_.isEmpty() ? nullptr : QWidget::paintEngine(); }
     void set(const QString& key, const QString& json);
     QString get(const QString& key) const;
     QString camera() const { return camera_; }
     bool capture(const QString& path);
+    void menu_overlay_changed();
 signals:
     void rightClick(QPoint global, int mods);
     void activated(ViewportWidget* self);
@@ -41,7 +47,18 @@ protected:
     void dropEvent(QDropEvent*) override;
 private:
     void ensure();
+    void paint_error();
+    // With OpenGL, the view draws on a child window of its own, which takes no input, in a context of its own.
+    void ensure_gl();
+    bool gl_begin();
+    void gl_frame();
+    QWindow* gl_win_ = nullptr;
+    QOpenGLContext* gl_ctx_ = nullptr;
+    // The size the OpenGL view last drew at, in physical pixels.
+    QSize gl_size_;
+    QString error_;
     void render_frame();
+    bool menu_overlay_dirty_ = true;
 #ifdef Q_OS_MACOS
     bool render_queued_ = false;
 #endif
@@ -112,10 +129,17 @@ public:
     void set_all(const QString& key, const QString& json);
 signals:
     void rightClick(QPoint global, int mods);
+protected:
+    bool event(QEvent*) override;
+    bool eventFilter(QObject*, QEvent*) override;
 private:
     void relayout();
+    void position_dividers();
     QList<ModelPanel*> panels_;
     QGridLayout* grid_;
+    QWidget* row_divider_ = nullptr;
+    QWidget* column_divider_ = nullptr;
+    int divider_offset_ = 0;
     int kind_ = 0;
     int last_multi_ = 4;
     int last_multi_focus_ = 1;

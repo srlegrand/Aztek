@@ -2,6 +2,7 @@
 //! multiple importance sampling, one standard surface material, sample counts per ray type, progressive rendering.
 //! Pure Rust on the CPU; it knows nothing of the scene graph, which translates into `Scene`.
 
+pub mod bake;
 pub mod bsdf;
 pub mod bvh;
 pub mod camera;
@@ -10,6 +11,7 @@ pub mod hair;
 pub mod math;
 pub mod shader;
 pub mod texture;
+pub mod color;
 pub mod first_hit;
 pub mod integrator;
 pub mod lights;

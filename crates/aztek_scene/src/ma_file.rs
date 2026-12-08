@@ -1356,7 +1356,7 @@ const DRAW_CHANNELS: &[&str] = &[
 ];
 
 /// Rigging and animation nodes that are all attributes and connections.
-const PLAIN_NODES: &[&str] = &["timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
+const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
 /// The same under a transform.
 const PLAIN_SHAPES: &[&str] = &["hairSystem", "imagePlane", "poseInterpolator", "xgmSplineDescription", "solver", "particles", "field", "emitter", "follicle", "distanceDimShape", "paramDimension", "annotationShape", "dropoffLocator", "lattice", "baseLattice", "softModHandle", "mayaUsdProxyShape", "AL_usdmaya_ProxyShape", "ProxyUsdGeomCamera"];
 
@@ -1745,10 +1745,10 @@ const QUIET_TYPES: &[&str] = &[
     "blindDataTemplate",
 ];
 
-/// A renderer's nodes, which rendering being out of scope leaves behind on saving: RenderMan's, Arnold's, and the plug-ins' display helpers.
+/// A renderer's nodes, which rendering being out of scope leaves behind on saving: RenderMan's, the ai types the reference's renderer adds that Harold has no node for, and the plug-ins' display helpers.
 fn is_render_type(ty: &str) -> bool {
-    let arnold = ty.strip_prefix("ai").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_uppercase()));
-    arnold || ty.starts_with("rman") || ty.starts_with("Pxr") || ty.starts_with("d_") || matches!(ty, "displayPoints" | "stereoRigCamera" | "stereoRigTransform")
+    let ai = ty.strip_prefix("ai").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_uppercase()));
+    ai || ty.starts_with("rman") || ty.starts_with("Pxr") || ty.starts_with("d_") || matches!(ty, "displayPoints" | "stereoRigCamera" | "stereoRigTransform")
 }
 
 const DEFAULT_CAMERAS: &[&str] = &["persp", "top", "front", "side", "perspShape", "topShape", "frontShape", "sideShape"];
@@ -2237,7 +2237,17 @@ impl Build<'_> {
             let (lo, hi) = set.path.last().and_then(|s| s.range).or(set.path.first().and_then(|s| s.range)).unwrap_or((-1, -1));
             let count = (hi - lo + 1).max(1) as usize;
             let stride = (set.values.len() / count).max(1);
-            for (k, chunk) in set.values.chunks(stride).enumerate().take(count) {
+            let sparse_weights = n.ty == "componentFalloff" && set.path.last().is_some_and(|p| matches!(p.name.as_str(), "wht" | "weights"));
+            let mut remaining = set.values.as_slice();
+            for k in 0..count {
+                let width = if sparse_weights {
+                    let Some(n) = remaining.first().and_then(Tok::num) else { break };
+                    (n as usize).saturating_mul(2).saturating_add(1)
+                } else {
+                    stride.min(remaining.len())
+                };
+                let Some(chunk) = remaining.get(..width).filter(|c| !c.is_empty()) else { break };
+                remaining = &remaining[width..];
                 let text: Vec<String> = set
                     .path
                     .iter()
@@ -2665,6 +2675,9 @@ impl Build<'_> {
         }
         if let Some(v) = n.num(&["nw", "normalizeWeights"]) {
             let _ = g.set_value(PlugRef::new(id, at("normalizeWeights") as i32), PlugValue::Int(v as i64));
+        }
+        if let Some(v) = n.num(&["bm", "bindMethod"]) {
+            let _ = g.set_value(PlugRef::new(id, at("bindMethod") as i32), PlugValue::Int(v as i64));
         }
         Some(id)
     }
@@ -3167,6 +3180,14 @@ impl Build<'_> {
             let (sn, sa) = self.real_source(c);
             let Some(src) = self.id(sn) else { continue };
             let st = self.s.graph.node(src).unwrap().type_arc().clone();
+            if matches!(sa.as_str(), "msg" | "message") {
+                if let Some((from, to)) = crate::rig_misc::legacy_geom_bind_link(&self.s.graph, src, dst, &c.dst_attr) {
+                    if let Err(e) = self.s.graph.connect(&from, &to, false) {
+                        self.warnings.push(format!("geomBind: {e}"));
+                    }
+                    continue;
+                }
+            }
             // A plug-in's deformer on a curve: read by `curve_deformers`.
             if crate::scripted::is_plugin_deformer(&st.name) && dt.name == crate::curves::SHAPE_TYPE && matches!(plain_attr(&sa).as_str(), "og" | "outputGeometry") {
                 continue;
@@ -3621,6 +3642,7 @@ fn plug_value(def: &AttrDef, comp: i32, values: &[Tok], _factor: f64) -> Option<
         }
         PlugType::String => PlugValue::String(f0.text()?.to_string()),
         PlugType::Matrix => PlugValue::Matrix(matrix_from(values)?),
+        PlugType::Mesh if def.name == "weightedGeometry" => PlugValue::Mesh(Some(Arc::new(read_weight_mesh(values)?))),
         // A plug-in's data: what its readASCII takes, the words after -type and its name.
         PlugType::Data if def.category.starts_with(crate::scripted::PLUGIN_DATA) => {
             let kind = &def.category[crate::scripted::PLUGIN_DATA.len()..];
@@ -3653,6 +3675,35 @@ fn plug_value(def: &AttrDef, comp: i32, values: &[Tok], _factor: f64) -> Option<
         }
         _ => return None,
     })
+}
+
+fn read_weight_mesh(mut values: &[Tok]) -> Option<Mesh> {
+    let section = |v: &mut &[Tok], name| {
+        if v.first()?.text()? != name {
+            return None;
+        }
+        let count = v.get(1)?.num()? as usize;
+        *v = &v[2..];
+        Some(count)
+    };
+    let points = section(&mut values, "verts")?.checked_mul(3)?;
+    let lin = FILE_UNITS.with(Cell::get).0;
+    let mut mesh = MaMesh {
+        points: values.get(..points)?.chunks_exact(3).map(|p| tok_vec3(p) * lin).collect(),
+        ..Default::default()
+    };
+    values = &values[points..];
+    let edges = section(&mut values, "edges")?.checked_mul(3)?;
+    mesh.edges = values.get(..edges)?.chunks_exact(3).map(|e| [0, 1, 2].map(|i| e[i].num().unwrap_or(0.0) as i64)).collect();
+    values = &values[edges..];
+    let faces = section(&mut values, "faces")?;
+    for _ in 0..faces {
+        let count = values.first()?.num()? as usize;
+        let ids = values.get(1..=count)?;
+        mesh.faces.push(MaFace { edges: ids.iter().filter_map(Tok::num).map(|x| x as i64).collect(), ..Default::default() });
+        values = values.get(count.checked_add(1)?..)?;
+    }
+    Some(mesh.build("weightedGeometry", &mut Vec::new()))
 }
 
 fn apply_tweaks(doc: &Doc, m: &mut Mesh, tweaks: &[usize]) {
@@ -3877,6 +3928,16 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
             b.create_pose(i);
         }
     }
+    // The pose is created after the other nodes' connections were read.
+    for c in &doc.conns {
+        if doc.nodes[c.src].ty == "dagPose" && doc.nodes[c.dst].ty == "geomBind"
+            && matches!(c.dst_attr.as_str(), "bp" | "bindPose")
+        {
+            if let (Some(src), Some(dst)) = (b.id(c.src), b.id(c.dst)) {
+                b.plain_connection(c, c.src, &c.src_attr, src, dst);
+            }
+        }
+    }
     for i in 0..count {
         b.apply_locks(i);
     }
@@ -4022,9 +4083,9 @@ pub fn read_text(s: &mut Session, text: &str, import: bool) -> Vec<String> {
             if !found && doc.nodes.iter().any(missing) {
                 match loaded {
                     Err(e) => before.push(format!("plug-in {name} did not load: {e}")),
-                    // mGear's come from Help > Install mGear, built for Aztek.
+                    // mGear's come from Help > Install > mGear, built for Aztek.
                     Ok(_) if ["mgear_solvers", "mGearWeightDriver", "weightDriver", "cvwrap"].contains(&name.as_str()) => {
-                        before.push(format!("plug-in {name} was not found on the plug-in path: it is mGear's, which Help > Install mGear installs"))
+                        before.push(format!("plug-in {name} was not found on the plug-in path: it is mGear's, which Help > Install > mGear installs"))
                     }
                     Ok(_) => before.push(format!("plug-in {name} was not found on the plug-in path")),
                 }
@@ -4327,6 +4388,25 @@ fn write_stored(out: &mut String, m: &Stored) {
         }
         let _ = writeln!(out, " ;");
     }
+}
+
+fn write_weight_mesh(out: &mut String, attr: &str, m: &Stored) {
+    let _ = write!(out, "\tsetAttr \".{attr}\" -type \"mesh\" \"verts\" {}", m.points.len());
+    for &point in &m.points {
+        let _ = write!(out, " {}", vec_text(file_vec(units::Unit::Linear, point)));
+    }
+    let _ = write!(out, "\n\t\t\"edges\" {}", m.edges.len());
+    for &(a, b, smooth) in &m.edges {
+        let _ = write!(out, " {a} {b} {}", 1 - smooth);
+    }
+    let _ = write!(out, "\n\t\t\"faces\" {}", m.faces.len());
+    for (edges, _) in &m.faces {
+        let _ = write!(out, " {}", edges.len());
+        for e in edges {
+            let _ = write!(out, " {e}");
+        }
+    }
+    let _ = writeln!(out, "\n\t\t\"uvMaps\" 1 0 \"mi\" \"map1\" \"uv\" 0 \"fv\" 0;");
 }
 
 fn matrix_text(m: &DMat4) -> String {
@@ -4763,6 +4843,9 @@ impl Writer<'_> {
                 PlugValue::String(v) if !v.is_empty() => {
                     let _ = writeln!(self.out, "\tsetAttr \".{short}\" -type \"string\" {};", quoted(&v));
                 }
+                PlugValue::Int(v) if !matches!(def.default_value, PlugValue::Int(x) if x == v) => {
+                    let _ = writeln!(self.out, "\tsetAttr \".{short}\" {v};");
+                }
                 _ => {}
             }
         }
@@ -4904,6 +4987,10 @@ impl Writer<'_> {
         let _ = writeln!(o, "\tsetAttr \".dr\" {dr};");
         let _ = writeln!(o, "\tsetAttr \".skm\" {sm};");
         let _ = writeln!(o, "\tsetAttr \".nw\" {nw};");
+        let bm = n.int(t.attr_index("bindMethod").unwrap());
+        if bm != 0 {
+            let _ = writeln!(o, "\tsetAttr \".bm\" {bm};");
+        }
         let _ = writeln!(o, "\tsetAttr \".ucm\" yes;");
         for &(e, j) in &infs {
             let jp = self.s.graph.path(j);
@@ -5405,6 +5492,16 @@ impl Writer<'_> {
             text.push_str(&attr_add_lines(a));
         }
         text.push_str(&self.plain_attr_lines(id));
+        // Skin layers: the layers as one string, and the skinCluster they are for.
+        if n.ty().name == crate::skin_layers::DATA_TYPE {
+            if let Some(sk) = crate::skin_layers::skin_of_data(g, id) {
+                if let Some(l) = crate::skin_layers::layers_of(g, sk) {
+                    let json = serde_json::to_string(&crate::plug::Data::to_json(&l)).unwrap_or_default();
+                    let _ = writeln!(text, "\tsetAttr \".lj\" -type \"string\" {};", quoted(&json));
+                }
+                self.conns.push(format!("connectAttr {} {};", quoted(&format!("{}.msg", g.path(sk))), quoted(&format!("{}.sc", g.path(id)))));
+            }
+        }
         // The reference's HIKState2SK reads each joint it drives.
         if n.ty().name == "HIKState2SK" {
             let k = id;
@@ -5445,6 +5542,17 @@ impl Writer<'_> {
         let n = g.node(id).unwrap();
         let t = n.type_arc().clone();
         let mut text = String::new();
+        let weight_mesh = (t.name == "componentFalloff").then(|| {
+            t.attr_index("weightedGeometry").and_then(|a| n.value(a).as_mesh()).map(|m| stored_mesh(m))
+        }).flatten();
+        if weight_mesh.is_some() {
+            for (name, short) in [("weightInfoLayers", "wil"), ("weightLayers", "whl")] {
+                let count = g.group_indices(id, name).len();
+                if count > 0 {
+                    let _ = writeln!(text, "\tsetAttr -s {count} \".{short}\";");
+                }
+            }
+        }
         let line = |p: &PlugRef, v: &PlugValue, out: &mut String| {
             let name = if shading::writes_short(g, p.node) { shading::short_plug(g, p) } else { g.plug_name(p) };
             let attr = name.split_once('.').map_or("", |x| x.1);
@@ -5474,9 +5582,25 @@ impl Writer<'_> {
                 PlugValue::Matrix(m) => {
                     let _ = writeln!(out, "\tsetAttr \".{attr}\" -type \"matrix\" {};", matrix_text(m));
                 }
+                PlugValue::Mesh(Some(_)) if g.attr(p).name == "weightedGeometry" => {
+                    if let Some(mesh) = &weight_mesh {
+                        write_weight_mesh(out, attr, mesh);
+                    }
+                }
                 v @ PlugValue::Data(_) => {
                     if let Some(d) = crate::array_data::of(v) {
-                        let _ = writeln!(out, "\tsetAttr \".{attr}\" {};", crate::array_data::file_text(d, fmt_num, quoted));
+                        let text = if let Some(m) = weight_mesh.as_ref().filter(|m| d.kind == "componentWeights" && m.points.len() != m.point_of.len()) {
+                            let mut remapped = crate::array_data::ArrayData::empty("componentWeights");
+                            for pair in d.nums.chunks_exact(2) {
+                                if let Some(&p) = m.point_of.get(pair[0] as usize).filter(|&&p| p >= 0) {
+                                    remapped.nums.extend([p as f64, pair[1]]);
+                                }
+                            }
+                            crate::array_data::file_text(&remapped, fmt_num, quoted)
+                        } else {
+                            crate::array_data::file_text(d, fmt_num, quoted)
+                        };
+                        let _ = writeln!(out, "\tsetAttr \".{attr}\" {text};");
                     } else if let Some((kind, text)) = crate::scripted::plugin_data_text(v) {
                         let _ = writeln!(out, "\tsetAttr \".{attr}\" -type {} {text};", quoted(&kind));
                     }
@@ -5488,7 +5612,7 @@ impl Writer<'_> {
             if !a.has(flags::INPUT) || !a.has(flags::STORABLE) || !wanted(i, a) {
                 continue;
             }
-            // A HumanIK node's vectors go by axis: the reference's files name .HipsTx and never .HipsT.
+            // A Humanoid IK node's vectors go by axis: the reference's files name .HipsTx and never .HipsT.
             if t.name.starts_with("HIK") && a.ty == PlugType::Vec3 {
                 let (value, rest) = (n.value(i).as_vec3(), a.default_value.as_vec3());
                 for c in 0..3 {
@@ -5540,6 +5664,13 @@ impl Writer<'_> {
                 continue;
             }
             if !self.keep.contains(&dst.node) || !self.keep.contains(&src.node) {
+                continue;
+            }
+            if dn.ty().name == "transferFalloff" && sn.ty().name == "componentFalloff" && dst.element == 0
+                && src.element < 0 && g.attr(&dst).name == "weightFunction" && g.attr(&src).name == "outputWeightFunction"
+            {
+                let (a, b) = (g.path(src.node), g.path(dst.node));
+                self.conn(&format!("{a}.wft"), &format!("{b}.iwf"));
                 continue;
             }
             // A character and its clips: written by write_character, with a member's keys going to the character's value.
@@ -5863,6 +5994,20 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
     for p in &plugins {
         let _ = writeln!(w.out, "requires {} {};", quoted(p), quoted(&crate::scripted::plugin_version(p)));
     }
+    // The reference's plug-ins for the nodes Aztek keeps in its core or its own plug-ins (mtoa for the ai nodes,
+    // matrixNodes for decomposeMatrix), so the reference loads them before the nodes.
+    let mut reference: BTreeSet<&str> = BTreeSet::new();
+    for &id in &w.keep {
+        if let Some(p) = w.s.graph.node(id).and_then(|n| crate::plugin_names::reference_plugin_of_type(&n.ty().name)) {
+            if !plugins.contains(p) {
+                reference.insert(p);
+            }
+        }
+    }
+    for p in &reference {
+        let _ = writeln!(w.out, "requires {} \"1.0\";", quoted(p));
+        plugins.insert(p.to_string());
+    }
     // The plug-ins of nodes kept as unknown, as the file they came from named them, and the unknown plug-ins the scene
     // named with no nodes kept.
     let mut unknown_plugins: BTreeMap<String, (String, Vec<String>, Vec<String>)> = unknown_plugins.into_iter().map(|(p, (v, tys))| (p, (v, tys.into_iter().collect(), Vec::new()))).collect();
@@ -6021,7 +6166,7 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
         w.s.graph.close_chunk();
         w.s.graph.evaluate();
     }
-    (w.out, w.warnings)
+    (crate::harold::compat::to_file_names(&w.out), w.warnings)
 }
 
 /// An animCurve's lines: its node, tangents and keys, and its infinities.
@@ -6309,6 +6454,7 @@ pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     s.scene_path = Some(path.to_string());
     s.scene_type = Some(if binary.is_some() { Format::Mb } else { Format::Ma });
     crate::shading::scene_was_read(s);
+    warnings.extend(crate::xjen::collections::scene_opened(s));
     s.mark_saved();
     Ok(warnings)
 }
@@ -6426,19 +6572,13 @@ fn file_command(s: &mut Session, a: &Args) -> CmdResult {
         let Some(path) = path_arg else { fail!("file: -reference needs a path") };
         return crate::references::file_reference(s, a, &path);
     }
-    if let Some(t) = &type_flag {
-        // A file is read by what's in it; the type is what the next save writes.
-        let reading = ["open", "import", "reference"].iter().any(|f| a.bool(f));
-        let format = Format::of_type(t)?;
-        if !reading {
-            s.scene_type = Some(format);
-        }
+    let explicit_format = type_flag.as_deref().map(Format::of_type).transpose()?;
+    let transferring = ["open", "import", "save", "exportAll", "exportSelected"].iter().any(|f| a.bool(f));
+    if let Some(format) = explicit_format.filter(|_| !transferring) {
+        s.scene_type = Some(format);
     }
     let format_for = |s: &Session, path: &str| -> Format {
-        match s.scene_type {
-            Some(f) if extension(path).is_empty() || type_flag.is_some() => f,
-            _ => Format::of_path(path),
-        }
+        explicit_format.or_else(|| s.scene_type.filter(|_| extension(path).is_empty())).unwrap_or_else(|| Format::of_path(path))
     };
     // As the reference: a script has to say -force to throw changes away.
     if (a.bool("new") || a.bool("open")) && !a.bool("force") && s.is_modified() {
@@ -6516,7 +6656,7 @@ fn file_command(s: &mut Session, a: &Args) -> CmdResult {
     }
     if a.bool("save") {
         let Some(path) = path_arg.or_else(|| s.scene_path.clone()) else { fail!("file: the scene has no name; use file -rename first") };
-        let path = with_type_extension(&path, s.scene_type.map(Format::type_name));
+        let path = with_type_extension(&path, explicit_format.or(s.scene_type).map(Format::type_name));
         let format = format_for(s, &path);
         save_scene(s, &path, format).map_err(aztek_ops::CommandError::new)?;
         return Ok(json!(path));
@@ -6565,7 +6705,7 @@ fn usd_file(s: &mut Session, a: &Args, path: Option<&str>, ty: Option<&str>) -> 
     }
     if s.commands.find("aztekUsdFile").is_none() {
         let t = ty.unwrap_or("USD Import");
-        return Some(Err(aztek_ops::CommandError::new(format!("file: unknown file type {t}: the mayaUsdPlugin plug-in is not loaded"))));
+        return Some(Err(aztek_ops::CommandError::new(format!("file: unknown file type {t}: the aztekUsd plug-in is not loaded"))));
     }
     let mut call = json!({"file": path, "options": a.string("options", "")});
     call[*moving] = json!(true);
@@ -6582,7 +6722,7 @@ fn abc_file(s: &mut Session, a: &Args, path: Option<&str>, ty: Option<&str>) -> 
         return None;
     }
     if s.commands.find("AbcImport").is_none() {
-        return Some(Err(aztek_ops::CommandError::new("file: unknown file type Alembic: the AbcImport plug-in is not loaded")));
+        return Some(Err(aztek_ops::CommandError::new("file: unknown file type Alembic: the aztekAbcImport plug-in is not loaded")));
     }
     Some(match *moving {
         "open" => {
@@ -6761,7 +6901,7 @@ fn obj_file(s: &mut Session, a: &Args, path: Option<&str>, ty: Option<&str>) -> 
     }
     if s.commands.find("importObj").is_none() {
         let t = ty.unwrap_or("OBJ");
-        return Some(Err(aztek_ops::CommandError::new(format!("file: unknown file type {t}: the objExport plug-in is not loaded"))));
+        return Some(Err(aztek_ops::CommandError::new(format!("file: unknown file type {t}: the aztekObj plug-in is not loaded"))));
     }
     Some(match *moving {
         "open" => {

@@ -1,6 +1,11 @@
 // Aztek plug-in kit: JSON, calls to the host, MStatus, MString, MTypeId, MObject, units.
 #include "internal.h"
 #include <algorithm>
+#include <chrono>
+
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
 
 #include <cmath>
 #include <cstdio>
@@ -8,6 +13,7 @@
 #include <cstring>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 namespace az {
 
@@ -313,14 +319,14 @@ Json command(const char* name, const Json& args, const Json& flags, MStatus* sta
     return answer(host->command(name, a.dump().c_str(), flags.isObject() ? flags.dump().c_str() : "{}"), status);
 }
 
-Json mel(const std::string& src, MStatus* status) {
+Json mel(const std::string& src, MStatus* status, bool undoEnabled) {
     if (!host) { if (status) *status = fail(MStatus::kFailure, "not loaded"); return Json(); }
-    return answer(host->mel(src.c_str()), status);
+    return answer(undoEnabled ? host->mel(src.c_str()) : host->script_without_undo(src.c_str(), 0), status);
 }
 
-Json python(const std::string& src, MStatus* status) {
+Json python(const std::string& src, MStatus* status, bool undoEnabled) {
     if (!host) { if (status) *status = fail(MStatus::kFailure, "not loaded"); return Json(); }
-    return answer(host->python(src.c_str()), status);
+    return answer(undoEnabled ? host->python(src.c_str()) : host->script_without_undo(src.c_str(), 1), status);
 }
 
 void log(const std::string& text, int kind) {
@@ -500,7 +506,8 @@ const char* fnName(MFn::Type t) {
         AZ_FN_NAME(kDagNode) AZ_FN_NAME(kTransform) AZ_FN_NAME(kJoint) AZ_FN_NAME(kIkHandle)
         AZ_FN_NAME(kIkEffector) AZ_FN_NAME(kShape) AZ_FN_NAME(kGeometric) AZ_FN_NAME(kSurface) AZ_FN_NAME(kMesh)
         AZ_FN_NAME(kCurve) AZ_FN_NAME(kNurbsCurve) AZ_FN_NAME(kNurbsSurface) AZ_FN_NAME(kLocator) AZ_FN_NAME(kCamera)
-        AZ_FN_NAME(kLight) AZ_FN_NAME(kLattice) AZ_FN_NAME(kGeometryFilt) AZ_FN_NAME(kWeightGeometryFilt)
+        AZ_FN_NAME(kLight) AZ_FN_NAME(kNonAmbientLight) AZ_FN_NAME(kAreaLight) AZ_FN_NAME(kNonExtendedLight)
+        AZ_FN_NAME(kLattice) AZ_FN_NAME(kGeometryFilt) AZ_FN_NAME(kWeightGeometryFilt)
         AZ_FN_NAME(kSkinClusterFilter) AZ_FN_NAME(kBlendShape) AZ_FN_NAME(kCluster) AZ_FN_NAME(kFFD)
         AZ_FN_NAME(kNonLinear) AZ_FN_NAME(kWire) AZ_FN_NAME(kTweak) AZ_FN_NAME(kPolyTweak) AZ_FN_NAME(kAnimCurve)
         AZ_FN_NAME(kAnimCurveTimeToAngular) AZ_FN_NAME(kAnimCurveTimeToDistance) AZ_FN_NAME(kAnimCurveTimeToTime)
@@ -509,6 +516,7 @@ const char* fnName(MFn::Type t) {
         AZ_FN_NAME(kAnimCurveUnitlessToUnitless) AZ_FN_NAME(kConstraint) AZ_FN_NAME(kAimConstraint)
         AZ_FN_NAME(kOrientConstraint) AZ_FN_NAME(kParentConstraint) AZ_FN_NAME(kPointConstraint)
         AZ_FN_NAME(kScaleConstraint) AZ_FN_NAME(kSet) AZ_FN_NAME(kShadingEngine) AZ_FN_NAME(kLambert)
+        AZ_FN_NAME(kReflect) AZ_FN_NAME(kPhong)
         AZ_FN_NAME(kMultiplyDivide) AZ_FN_NAME(kPolyCreator) AZ_FN_NAME(kPolyPrimitive) AZ_FN_NAME(kPolyCube)
         AZ_FN_NAME(kPolySphere) AZ_FN_NAME(kPolyCylinder) AZ_FN_NAME(kPolyCone) AZ_FN_NAME(kPolyMesh)
         AZ_FN_NAME(kPolyTorus) AZ_FN_NAME(kPluginDependNode) AZ_FN_NAME(kPluginDeformerNode)
@@ -518,11 +526,19 @@ const char* fnName(MFn::Type t) {
         AZ_FN_NAME(kMessageAttribute) AZ_FN_NAME(kGenericAttribute) AZ_FN_NAME(kAttribute3Double)
         AZ_FN_NAME(kAttribute3Float) AZ_FN_NAME(kDoubleLinearAttribute) AZ_FN_NAME(kDoubleAngleAttribute)
         AZ_FN_NAME(kTimeAttribute) AZ_FN_NAME(kData) AZ_FN_NAME(kNumericData) AZ_FN_NAME(kMeshData)
-        AZ_FN_NAME(kMatrixData) AZ_FN_NAME(kStringData) AZ_FN_NAME(kGeometryData) AZ_FN_NAME(kComponent)
-        AZ_FN_NAME(kSingleIndexedComponent) AZ_FN_NAME(kDoubleIndexedComponent) AZ_FN_NAME(kMeshComponent)
+        AZ_FN_NAME(kMatrixData) AZ_FN_NAME(kStringData) AZ_FN_NAME(kGeometryData) AZ_FN_NAME(kNurbsSurfaceData)
+        AZ_FN_NAME(kSubdivData) AZ_FN_NAME(kSphereData) AZ_FN_NAME(kWeightFunctionData)
+        AZ_FN_NAME(kDoubleArrayData) AZ_FN_NAME(kFloatArrayData) AZ_FN_NAME(kIntArrayData)
+        AZ_FN_NAME(kUintArrayData) AZ_FN_NAME(kUInt64ArrayData) AZ_FN_NAME(kMatrixArrayData)
+        AZ_FN_NAME(kFloatVectorArrayData) AZ_FN_NAME(kStringArrayData) AZ_FN_NAME(kPointArrayData)
+        AZ_FN_NAME(kVectorArrayData) AZ_FN_NAME(kComponentListData) AZ_FN_NAME(kDynArrayAttrsData)
+        AZ_FN_NAME(kComponent)
+        AZ_FN_NAME(kSingleIndexedComponent) AZ_FN_NAME(kDoubleIndexedComponent) AZ_FN_NAME(kTripleIndexedComponent)
+        AZ_FN_NAME(kUint64SingleIndexedComponent) AZ_FN_NAME(kMeshComponent)
         AZ_FN_NAME(kMeshVertComponent) AZ_FN_NAME(kMeshEdgeComponent) AZ_FN_NAME(kMeshPolygonComponent)
         AZ_FN_NAME(kMeshMapComponent) AZ_FN_NAME(kMeshVtxFaceComponent) AZ_FN_NAME(kCurveCVComponent)
-        AZ_FN_NAME(kCurveEPComponent) AZ_FN_NAME(kPlugin) AZ_FN_NAME(kWorld)
+        AZ_FN_NAME(kCurveEPComponent) AZ_FN_NAME(kSurfaceCVComponent) AZ_FN_NAME(kSurfaceEPComponent)
+        AZ_FN_NAME(kSurfaceKnotComponent) AZ_FN_NAME(kIsoparmComponent) AZ_FN_NAME(kPlugin) AZ_FN_NAME(kWorld)
     }
     return "kInvalid";
 }
@@ -576,6 +592,19 @@ MString MStatus::errorString() const {
     return MString(codeText(code_));
 }
 
+void MStatus::pAPIerror(const char* file, int line) const {
+    (void)file;
+    (void)line;
+    perror();
+}
+void MStatus::set(bool status, unsigned char statusCode, unsigned char) {
+    code_ = status ? MS::kSuccess : (MS::MStatusCode)statusCode;
+    text_.reset();
+}
+void MStatus::setSuccess() {
+    code_ = MS::kSuccess;
+    text_.reset();
+}
 void MStatus::setErrorString(const MString& t) { text_ = std::make_shared<std::string>(t.asChar()); }
 
 void MStatus::perror(const char* t) const {
@@ -670,6 +699,20 @@ static std::wstring wide(const std::string& s) {
 }
 
 const wchar_t* MString::asWChar() const { w_ = wide(s_); return w_.c_str(); }
+static std::string narrow(const wchar_t* text) {
+    std::string out;
+    if (!text) return out;
+    for (const wchar_t* p = text; *p; ++p) out.push_back((*p < 128) ? (char)*p : '?');
+    return out;
+}
+MStatus MString::setUTF8(const char* text) { if (!text) return MS::kInvalidParameter; s_ = text; return MS::kSuccess; }
+MStatus MString::setWChar(const wchar_t* text) { if (!text) return MS::kInvalidParameter; s_ = narrow(text); return MS::kSuccess; }
+MStatus MString::setWChar(const wchar_t* text, int length) {
+    if (!text || length < 0) return MS::kInvalidParameter;
+    std::wstring w(text, text + length);
+    s_ = narrow(w.c_str());
+    return MS::kSuccess;
+}
 unsigned int MString::length() const { return (unsigned int)s_.size(); }
 unsigned int MString::numChars() const { return (unsigned int)wide(s_).size(); }
 void MString::clear() { s_.clear(); }
@@ -810,12 +853,155 @@ MStatus MString::format(const MString& fmt, const MString& a1, const MString& a2
 MString operator+(const char* a, const MString& b) { return MString(a) + b; }
 std::ostream& operator<<(std::ostream& os, const MString& s) { return os << s.asChar(); }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// MStringResourceId
+
+MStringResourceId::MStringResourceId() {}
+MStringResourceId::MStringResourceId(const char* pluginId, const char* keyString, const MString& defaultValue)
+    : pluginId_(pluginId ? pluginId : ""), keyString_(keyString ? keyString : ""), defaultValue_(defaultValue.asChar()) {}
+MStringResourceId::MStringResourceId(const MStringResourceId& other)
+    : pluginId_(other.pluginId_), keyString_(other.keyString_), defaultValue_(other.defaultValue_) {}
+MStringResourceId::~MStringResourceId() {}
+MStringResourceId& MStringResourceId::operator=(const MStringResourceId& other) {
+    if (this != &other) {
+        pluginId_ = other.pluginId_;
+        keyString_ = other.keyString_;
+        defaultValue_ = other.defaultValue_;
+    }
+    return *this;
+}
+bool MStringResourceId::operator==(const MStringResourceId& other) const {
+    return pluginId_ == other.pluginId_ && keyString_ == other.keyString_ && defaultValue_ == other.defaultValue_;
+}
+bool MStringResourceId::operator!=(const MStringResourceId& other) const { return !(*this == other); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// MStringResource
+
+namespace {
+
+typedef std::map<std::string, std::string> StringResourceTable;
+
+StringResourceTable& stringResources() {
+    static StringResourceTable table;
+    return table;
+}
+
+std::mutex& stringResourceMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+} // namespace
+
+MStringResource::MStringResource() {}
+MStringResource::~MStringResource() {}
+
+MStatus MStringResource::registerString(const MStringResourceId& id) {
+    const std::string key = id.pluginId_ + '\n' + id.keyString_;
+    std::lock_guard<std::mutex> lock(stringResourceMutex());
+    stringResources()[key] = id.defaultValue_;
+    return MS::kSuccess;
+}
+
+const MString MStringResource::getString(const MStringResourceId& id, MStatus& status) {
+    const std::string key = id.pluginId_ + '\n' + id.keyString_;
+    std::string text;
+    {
+        std::lock_guard<std::mutex> lock(stringResourceMutex());
+        StringResourceTable& table = stringResources();
+        StringResourceTable::const_iterator found = table.find(key);
+        if (found != table.end()) text = found->second;
+    }
+    if (text.empty()) {
+        status = MS::kFailure;
+        status.setErrorString(MString("String resource not found"));
+        return MString();
+    }
+    status = MS::kSuccess;
+    return MString(text.c_str());
+}
+
+MString MStringArray::operator[](unsigned int index) const {
+    return index < length() ? v_[index] : MString();
+}
+MString& MStringArray::operator[](unsigned int index) {
+    static thread_local MString missing;
+    return index < length() ? v_[index] : missing;
+}
+MStatus MStringArray::set(const MString& element, unsigned int index) {
+    return index < length() ? ArrayOf::set(element, index) : MStatus(MS::kInvalidParameter);
+}
+MStatus MStringArray::set(char* element, unsigned int index) {
+    return set(MString(element), index);
+}
+MStatus MStringArray::remove(unsigned int index) {
+    return index < length() ? ArrayOf::remove(index) : MStatus(MS::kInvalidParameter);
+}
+void MStringArray::reserveFor(size_t length) {
+    const size_t capacity = v_.capacity();
+    if (length <= capacity) return;
+    const size_t growth = std::max<size_t>(increment_, capacity / 4);
+    v_.reserve(std::max(length, capacity + std::min(growth, v_.max_size() - capacity)));
+}
+MStatus MStringArray::setLength(unsigned int length) {
+    try {
+        reserveFor(length);
+        return ArrayOf::setLength(length);
+    } catch (const std::bad_alloc&) {
+        return MS::kFailure;
+    } catch (const std::length_error&) {
+        return MS::kFailure;
+    }
+}
+MStatus MStringArray::insert(const MString& element, unsigned int index) {
+    try {
+        if (index <= length() && v_.size() < v_.capacity()) return ArrayOf::insert(element, index);
+        // An index past the end grows the array by one empty string.
+        // Copy before reserving in case the input is an element of this array.
+        const MString value = index <= length() ? element : MString();
+        reserveFor(v_.size() + 1);
+        return ArrayOf::insert(value, std::min(index, length()));
+    } catch (const std::bad_alloc&) {
+        return MS::kFailure;
+    } catch (const std::length_error&) {
+        return MS::kFailure;
+    }
+}
+MStatus MStringArray::get(MString out[]) const {
+    return out ? ArrayOf::get(out) : MStatus(MS::kFailure);
+}
+MStatus MStringArray::get(char* out[]) const {
+    if (!out) return MS::kFailure;
+    for (size_t i = 0; i < v_.size(); ++i) out[i] = const_cast<char*>(v_[i].asChar());
+    return MS::kSuccess;
+}
+int MStringArray::indexOf(const MString& element) const {
+    const auto found = std::find(v_.cbegin(), v_.cend(), element);
+    return found == v_.cend() ? -1 : static_cast<int>(found - v_.cbegin());
+}
+
 std::ostream& operator<<(std::ostream& os, const MIntArray& a) {
     os << "[";
     for (unsigned i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
     return os << "]";
 }
+std::ostream& operator<<(std::ostream& os, const MInt64Array& a) {
+    os << "[";
+    for (unsigned i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
+    return os << "]";
+}
+std::ostream& operator<<(std::ostream& os, const MFloatArray& a) {
+    os << "[";
+    for (unsigned i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
+    return os << "]";
+}
 std::ostream& operator<<(std::ostream& os, const MDoubleArray& a) {
+    os << "[";
+    for (unsigned i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
+    return os << "]";
+}
+std::ostream& operator<<(std::ostream& os, const MCallbackIdArray& a) {
     os << "[";
     for (unsigned i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
     return os << "]";
@@ -826,6 +1012,7 @@ std::ostream& operator<<(std::ostream& os, const MDoubleArray& a) {
 
 MTypeId::MTypeId() : id_(0) {}
 MTypeId::MTypeId(unsigned int id) : id_(id) {}
+MTypeId::~MTypeId() {}
 MTypeId::MTypeId(unsigned int prefix, unsigned int id) : id_((prefix << 8) | (id & 0xFF)) {}
 MTypeId::MTypeId(const MTypeId& o) : id_(o.id_) {}
 MTypeId& MTypeId::operator=(const MTypeId& o) { id_ = o.id_; return *this; }
@@ -860,19 +1047,31 @@ bool MObject::hasFn(MFn::Type t) const {
     MFn::Type mine = d_->type;
     if (t == mine) return true;
     switch (t) {
-    case MFn::kData: return mine == MFn::kMeshData || mine == MFn::kNumericData || mine == MFn::kMatrixData || mine == MFn::kStringData;
-    case MFn::kGeometryData: return mine == MFn::kMeshData;
+    case MFn::kData:
+        return mine == MFn::kMeshData || mine == MFn::kNumericData || mine == MFn::kMatrixData ||
+               mine == MFn::kStringData || mine == MFn::kNurbsSurfaceData || mine == MFn::kNurbsCurveData ||
+               mine == MFn::kSubdivData || mine == MFn::kSphereData || mine == MFn::kWeightFunctionData ||
+               mine == MFn::kDoubleArrayData || mine == MFn::kFloatArrayData || mine == MFn::kIntArrayData ||
+               mine == MFn::kUintArrayData || mine == MFn::kUInt64ArrayData || mine == MFn::kMatrixArrayData ||
+               mine == MFn::kFloatVectorArrayData || mine == MFn::kStringArrayData || mine == MFn::kPointArrayData ||
+               mine == MFn::kVectorArrayData || mine == MFn::kComponentListData || mine == MFn::kDynArrayAttrsData;
+    case MFn::kGeometryData:
+        return mine == MFn::kMeshData || mine == MFn::kNurbsSurfaceData || mine == MFn::kNurbsCurveData ||
+               mine == MFn::kSubdivData;
     // The reference's numbers aren't in ranges by kind: each kind is named.
     case MFn::kComponent:
-        return mine == MFn::kSingleIndexedComponent || mine == MFn::kDoubleIndexedComponent || mine == MFn::kMeshComponent || mine == MFn::kMeshVertComponent ||
+        return mine == MFn::kSingleIndexedComponent || mine == MFn::kDoubleIndexedComponent || mine == MFn::kTripleIndexedComponent ||
+               mine == MFn::kUint64SingleIndexedComponent || mine == MFn::kMeshComponent || mine == MFn::kMeshVertComponent ||
                mine == MFn::kMeshEdgeComponent || mine == MFn::kMeshPolygonComponent || mine == MFn::kMeshMapComponent || mine == MFn::kMeshVtxFaceComponent ||
-               mine == MFn::kCurveCVComponent || mine == MFn::kCurveEPComponent;
+               mine == MFn::kCurveCVComponent || mine == MFn::kCurveEPComponent || mine == MFn::kSurfaceCVComponent ||
+               mine == MFn::kSurfaceEPComponent || mine == MFn::kSurfaceKnotComponent || mine == MFn::kIsoparmComponent;
     case MFn::kMeshComponent:
         return mine == MFn::kMeshVertComponent || mine == MFn::kMeshEdgeComponent || mine == MFn::kMeshPolygonComponent || mine == MFn::kMeshMapComponent ||
                mine == MFn::kMeshVtxFaceComponent;
     case MFn::kSingleIndexedComponent:
         return mine == MFn::kMeshVertComponent || mine == MFn::kMeshEdgeComponent || mine == MFn::kMeshPolygonComponent || mine == MFn::kMeshMapComponent ||
-               mine == MFn::kCurveCVComponent || mine == MFn::kCurveEPComponent;
+               mine == MFn::kCurveCVComponent || mine == MFn::kCurveEPComponent || mine == MFn::kSurfaceCVComponent ||
+               mine == MFn::kSurfaceEPComponent || mine == MFn::kSurfaceKnotComponent || mine == MFn::kIsoparmComponent;
     case MFn::kDoubleIndexedComponent: return mine == MFn::kMeshVtxFaceComponent;
     default: return false;
     }
@@ -907,9 +1106,16 @@ unsigned int MObjectHandle::hashCode() const {
     if (n >= 0) return (unsigned int)n;
     return (unsigned int)(std::uintptr_t)o_.azData().get();
 }
+MObjectHandle& MObjectHandle::operator=(const MObject& o) { o_ = o; return *this; }
+MObjectHandle& MObjectHandle::operator=(const MObjectHandle& o) { o_ = o.o_; return *this; }
+unsigned int MObjectHandle::objectHashCode(const MObject& o) {
+    if (o.isNull()) return 0;
+    return (unsigned int)(std::uintptr_t)o.azData().get();
+}
 bool MObjectHandle::operator==(const MObjectHandle& o) const { return o_ == o.o_; }
 bool MObjectHandle::operator==(const MObject& o) const { return o_ == o; }
 bool MObjectHandle::operator!=(const MObjectHandle& o) const { return !(o_ == o.o_); }
+bool MObjectHandle::operator!=(const MObject& o) const { return !(o_ == o); }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Units
@@ -959,6 +1165,13 @@ MTime MTime::operator*(double d) const { MTime r(*this); r.seconds_ *= d; return
 MTime MTime::operator/(double d) const { MTime r(*this); r.seconds_ /= d; return r; }
 MTime& MTime::operator+=(const MTime& o) { seconds_ += o.seconds_; return *this; }
 MTime& MTime::operator-=(const MTime& o) { seconds_ -= o.seconds_; return *this; }
+MTime& MTime::operator*=(double d) { seconds_ *= d; return *this; }
+MTime& MTime::operator/=(double d) { seconds_ /= d; return *this; }
+MTime& MTime::operator++() { seconds_ += 1.0 / framesPerSecond(unit_); return *this; }
+MTime& MTime::operator++(int) { MTime& result = *this; ++(*this); return result; }
+MTime& MTime::operator--() { seconds_ -= 1.0 / framesPerSecond(unit_); return *this; }
+MTime& MTime::operator--(int) { MTime& result = *this; --(*this); return result; }
+MTime::MTick MTime::ticksPerSecond() { return 141120000; }
 bool MTime::operator==(const MTime& o) const { return std::fabs(seconds_ - o.seconds_) < 1e-9; }
 bool MTime::operator!=(const MTime& o) const { return !(*this == o); }
 bool MTime::operator<(const MTime& o) const { return seconds_ < o.seconds_ && !(*this == o); }
@@ -985,8 +1198,15 @@ MAngle::Unit MAngle::unit() const { return unit_; }
 double MAngle::value() const { return radians_ / radiansPer(unit_); }
 MStatus MAngle::setUnit(Unit u) { if (u == kInvalid || u >= kLast) return MS::kInvalidParameter; unit_ = u; return MS::kSuccess; }
 MStatus MAngle::setValue(double v) { radians_ = v * radiansPer(unit_); return MS::kSuccess; }
-double MAngle::as(Unit u) const { return radians_ / radiansPer(u); }
-double MAngle::asUnits(Unit u) const { return as(u); }
+double MAngle::as(Unit u, MStatus* ReturnStatus) const {
+    if (u == kInvalid || u >= kLast) {
+        if (ReturnStatus) *ReturnStatus = MS::kInvalidParameter;
+        return 0.0;
+    }
+    if (ReturnStatus) *ReturnStatus = MS::kSuccess;
+    return radians_ / radiansPer(u);
+}
+double MAngle::asUnits(Unit u, MStatus* ReturnStatus) const { return as(u, ReturnStatus); }
 double MAngle::asRadians() const { return radians_; }
 double MAngle::asDegrees() const { return as(kDegrees); }
 double MAngle::asAngMinutes() const { return as(kAngMinutes); }
@@ -994,6 +1214,10 @@ double MAngle::asAngSeconds() const { return as(kAngSeconds); }
 MAngle::Unit MAngle::uiUnit() { return kDegrees; }
 MStatus MAngle::setUIUnit(Unit u) { return u == kDegrees ? MStatus(MS::kSuccess) : MStatus(MS::kNotImplemented); }
 MAngle::Unit MAngle::internalUnit() { return kRadians; }
+double MAngle::internalToUI(double internalValue) { return internalValue / radiansPer(uiUnit()); }
+double MAngle::uiToInternal(double uiValue) { return uiValue * radiansPer(uiUnit()); }
+MStatus MAngle::setInternalUnit(Unit u) { return u == kRadians ? MStatus(MS::kSuccess) : MStatus(MS::kNotImplemented); }
+const char* MAngle::className() { return "MAngle"; }
 
 static double cmPer(MDistance::Unit u) {
     switch (u) {
@@ -1016,13 +1240,406 @@ MDistance::Unit MDistance::unit() const { return unit_; }
 double MDistance::value() const { return cm_ / cmPer(unit_); }
 MStatus MDistance::setUnit(Unit u) { if (u == kInvalid || u >= kLast) return MS::kInvalidParameter; unit_ = u; return MS::kSuccess; }
 MStatus MDistance::setValue(double v) { cm_ = v * cmPer(unit_); return MS::kSuccess; }
-double MDistance::as(Unit u) const { return cm_ / cmPer(u); }
-double MDistance::asUnits(Unit u) const { return as(u); }
+double MDistance::as(Unit u, MStatus* st) const {
+    if (u == kInvalid || u >= kLast) {
+        if (st) *st = MS::kInvalidParameter;
+        return 0.0;
+    }
+    if (st) *st = MS::kSuccess;
+    return cm_ / cmPer(u);
+}
+double MDistance::asUnits(Unit u, MStatus* st) const { return as(u, st); }
 double MDistance::asCentimeters() const { return cm_; }
 double MDistance::asMeters() const { return as(kMeters); }
 double MDistance::asMillimeters() const { return as(kMillimeters); }
 double MDistance::asInches() const { return as(kInches); }
 double MDistance::asFeet() const { return as(kFeet); }
-MDistance::Unit MDistance::uiUnit() { return kCentimeters; }
-MStatus MDistance::setUIUnit(Unit u) { return u == kCentimeters ? MStatus(MS::kSuccess) : MStatus(MS::kNotImplemented); }
-MDistance::Unit MDistance::internalUnit() { return kCentimeters; }
+double MDistance::asYards() const { return as(kYards); }
+double MDistance::asMiles() const { return as(kMiles); }
+double MDistance::asKilometers() const { return as(kKilometers); }
+// The kit stores a distance in centimeters; the two units only name the scale a number is given or read in.
+static MDistance::Unit& uiDistanceUnit() {
+    static MDistance::Unit u = MDistance::kCentimeters;
+    return u;
+}
+static MDistance::Unit& internalDistanceUnit() {
+    static MDistance::Unit u = MDistance::kCentimeters;
+    return u;
+}
+static bool validDistanceUnit(MDistance::Unit u) { return u > MDistance::kInvalid && u < MDistance::kLast; }
+MDistance::Unit MDistance::uiUnit() { return uiDistanceUnit(); }
+MStatus MDistance::setUIUnit(Unit u) {
+    if (!validDistanceUnit(u)) return MS::kInvalidParameter;
+    uiDistanceUnit() = u;
+    return MS::kSuccess;
+}
+MDistance::Unit MDistance::internalUnit() { return internalDistanceUnit(); }
+double MDistance::internalToUI(double internalValue) {
+    return internalValue * cmPer(internalDistanceUnit()) / cmPer(uiDistanceUnit());
+}
+double MDistance::uiToInternal(double uiValue) {
+    return uiValue * cmPer(uiDistanceUnit()) / cmPer(internalDistanceUnit());
+}
+MStatus MDistance::setInternalUnit(Unit u) {
+    if (!validDistanceUnit(u)) return MS::kInvalidParameter;
+    internalDistanceUnit() = u;
+    return MS::kSuccess;
+}
+const char* MDistance::className() { return "MDistance"; }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Atomic integer operations
+
+int MAtomic::preIncrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedIncrement(reinterpret_cast<volatile long*>(variable)));
+#else
+    return __atomic_add_fetch(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::postIncrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), 1));
+#else
+    return __atomic_fetch_add(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::increment(volatile int* variable, int incrementValue) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), incrementValue));
+#else
+    return __atomic_fetch_add(variable, incrementValue, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::preDecrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedDecrement(reinterpret_cast<volatile long*>(variable)));
+#else
+    return __atomic_sub_fetch(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::postDecrement(volatile int* variable) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), -1));
+#else
+    return __atomic_fetch_sub(variable, 1, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::decrement(volatile int* variable, int decrementValue) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(variable), -decrementValue));
+#else
+    return __atomic_fetch_sub(variable, decrementValue, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::set(volatile int* variable, int newValue) {
+#if defined(_MSC_VER)
+    return static_cast<int>(_InterlockedExchange(reinterpret_cast<volatile long*>(variable), newValue));
+#else
+    return __atomic_exchange_n(variable, newValue, __ATOMIC_SEQ_CST);
+#endif
+}
+
+int MAtomic::compareAndSwap(volatile int* variable, int compareValue, int swapValue) {
+#if defined(_MSC_VER)
+    return _InterlockedCompareExchange(reinterpret_cast<volatile long*>(variable), swapValue, compareValue) ==
+           compareValue;
+#else
+    return __atomic_compare_exchange_n(variable, &compareValue, swapValue, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+#endif
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Spin lock
+
+MSpinLock::MSpinLock() {}
+MSpinLock::~MSpinLock() {}
+void MSpinLock::lock() {
+    while (flag_.test_and_set(std::memory_order_acquire)) {
+    }
+}
+void MSpinLock::unlock() { flag_.clear(std::memory_order_release); }
+bool MSpinLock::tryLock() { return !flag_.test_and_set(std::memory_order_acquire); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Thread locks
+
+MMutexLock::MMutexLock() {}
+MMutexLock::~MMutexLock() {}
+void MMutexLock::lock() { mutex_.lock(); }
+void MMutexLock::unlock() { mutex_.unlock(); }
+bool MMutexLock::tryLock() { return mutex_.try_lock(); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// IFF tags
+
+MIffTag::MIffTag() : value_(0) {}
+MIffTag::MIffTag(unsigned char a, unsigned char b, unsigned char c, unsigned char d)
+    : value_((static_cast<unsigned int>(a) << 24) | (static_cast<unsigned int>(b) << 16) |
+             (static_cast<unsigned int>(c) << 8) | static_cast<unsigned int>(d)) {}
+MIffTag::MIffTag(unsigned int tag) : value_(tag) {}
+MIffTag::~MIffTag() {}
+bool MIffTag::operator==(const MIffTag& tag) const { return value_ == tag.value_; }
+
+const MIffTag MIffTag::kFORM('F', 'O', 'R', 'M');
+const MIffTag MIffTag::kCAT('C', 'A', 'T', ' ');
+const MIffTag MIffTag::kLIST('L', 'I', 'S', 'T');
+const MIffTag MIffTag::kPROP('P', 'R', 'O', 'P');
+const MIffTag MIffTag::kFOR4('F', 'O', 'R', '4');
+const MIffTag MIffTag::kFOR8('F', 'O', 'R', '8');
+const MIffTag MIffTag::kCAT4('C', 'A', 'T', '4');
+const MIffTag MIffTag::kCAT8('C', 'A', 'T', '8');
+const MIffTag MIffTag::kLIS4('L', 'I', 'S', '4');
+const MIffTag MIffTag::kLIS8('L', 'I', 'S', '8');
+const MIffTag MIffTag::kPRO4('P', 'R', 'O', '4');
+const MIffTag MIffTag::kPRO8('P', 'R', 'O', '8');
+
+std::ostream& operator<<(std::ostream& os, const MUintArray& a) {
+    os << "[";
+    for (unsigned int i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
+    return os << "]";
+}
+
+std::ostream& operator<<(std::ostream& os, const MUint64Array& a) {
+    os << "[";
+    for (unsigned int i = 0; i < a.length(); ++i) os << (i ? ", " : "") << a[i];
+    return os << "]";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Interned strings, streams and computation state
+
+struct MUniqueString::Entry {
+    MString text;
+    std::size_t hashValue;
+    std::uint64_t id;
+};
+
+namespace {
+
+struct UniqueStringTable {
+    std::mutex lock;
+    std::map<std::string, std::weak_ptr<const MUniqueString::Entry> > entries;
+    std::uint64_t nextId = 1;
+};
+
+UniqueStringTable& uniqueStrings() {
+    static UniqueStringTable table;
+    return table;
+}
+
+std::shared_ptr<const MUniqueString::Entry> internText(const MString& text) {
+    UniqueStringTable& table = uniqueStrings();
+    std::lock_guard<std::mutex> guard(table.lock);
+    std::map<std::string, std::weak_ptr<const MUniqueString::Entry> >::iterator found =
+        table.entries.find(text.str());
+    if (found != table.entries.end()) {
+        std::shared_ptr<const MUniqueString::Entry> entry = found->second.lock();
+        if (entry) return entry;
+    }
+    std::shared_ptr<MUniqueString::Entry> entry = std::make_shared<MUniqueString::Entry>();
+    entry->text = text;
+    entry->hashValue = std::hash<std::string>()(text.str());
+    entry->id = table.nextId++;
+    table.entries[text.str()] = entry;
+    return entry;
+}
+
+}  // namespace
+
+MUniqueString::MUniqueString() : entry_(internText(MString())) {}
+MUniqueString::MUniqueString(const MUniqueString& other) : entry_(other.entry_) {}
+MUniqueString::~MUniqueString() {}
+MUniqueString::MUniqueString(MUniqueString&& other) : entry_(std::move(other.entry_)) {
+    other.entry_ = internText(MString());
+}
+MUniqueString& MUniqueString::operator=(MUniqueString&& other) {
+    if (this != &other) {
+        entry_ = std::move(other.entry_);
+        other.entry_ = internText(MString());
+    }
+    return *this;
+}
+const MString& MUniqueString::string() const { return entry_->text; }
+size_t MUniqueString::hash() const { return entry_->hashValue; }
+std::size_t MUniqueString::identity() const { return (std::size_t)entry_->id; }
+bool MUniqueString::operator==(const MUniqueString& other) const { return entry_.get() == other.entry_.get(); }
+bool MUniqueString::operator!=(const MUniqueString& other) const { return !(*this == other); }
+bool MUniqueString::operator>(const MUniqueString& other) const { return entry_->id > other.entry_->id; }
+bool MUniqueString::operator>=(const MUniqueString& other) const { return entry_->id >= other.entry_->id; }
+bool MUniqueString::operator<(const MUniqueString& other) const { return entry_->id < other.entry_->id; }
+bool MUniqueString::operator<=(const MUniqueString& other) const { return entry_->id <= other.entry_->id; }
+bool MUniqueString::operator==(const MString& other) const { return entry_->text == other; }
+bool MUniqueString::operator==(const char* other) const { return other && entry_->text == other; }
+bool MUniqueString::operator!=(const MString& other) const { return !(*this == other); }
+bool MUniqueString::operator!=(const char* other) const { return !(*this == other); }
+MUniqueString MUniqueString::intern(const MString& s) {
+    MUniqueString result;
+    result.entry_ = internText(s);
+    return result;
+}
+
+std::ostream& MStreamUtils::stdErrorStream() { return std::cerr; }
+std::ostream& MStreamUtils::stdOutStream() { return std::cout; }
+
+MStatus MStreamUtils::writeChar(std::ostream& out, const char value, bool binary) {
+    if (binary) out.write(&value, 1);
+    else out << value;
+    return out ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::writeCharBuffer(std::ostream& out, const char* value, bool binary) {
+    if (!value) return MS::kFailure;
+    if (binary) out.write(value, (std::streamsize)std::strlen(value));
+    else out << value;
+    return out ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::writeInt(std::ostream& out, const int value, bool binary) {
+    if (binary) out.write(reinterpret_cast<const char*>(&value), sizeof(value));
+    else out << value;
+    return out ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::writeFloat(std::ostream& out, const float value, bool binary) {
+    if (binary) out.write(reinterpret_cast<const char*>(&value), sizeof(value));
+    else out << value;
+    return out ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::writeDouble(std::ostream& out, const double value, bool binary) {
+    if (binary) out.write(reinterpret_cast<const char*>(&value), sizeof(value));
+    else out << value;
+    return out ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::readChar(std::istream& in, char& value, bool binary) {
+    if (binary) in.read(&value, 1);
+    else in.get(value);
+    return in ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::readCharBuffer(std::istream& in, char*& value, unsigned int length, bool binary) {
+    (void)binary;
+    if (!in) return MS::kFailure;
+    value = new char[(size_t)length + 1];
+    unsigned int read = 0;
+    while (read < length && in.get(value[read])) ++read;
+    value[read] = '\0';
+    return read == length ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::readInt(std::istream& in, int& value, bool binary) {
+    if (binary) in.read(reinterpret_cast<char*>(&value), sizeof(value));
+    else in >> value;
+    return in ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::readFloat(std::istream& in, float& value, bool binary) {
+    if (binary) in.read(reinterpret_cast<char*>(&value), sizeof(value));
+    else in >> value;
+    return in ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+MStatus MStreamUtils::readDouble(std::istream& in, double& value, bool binary) {
+    if (binary) in.read(reinterpret_cast<char*>(&value), sizeof(value));
+    else in >> value;
+    return in ? MStatus(MS::kSuccess) : MStatus(MS::kFailure);
+}
+
+MComputation::MComputation()
+    : active_(false), progressBar_(false), min_(0), max_(100), value_(0) {}
+MComputation::~MComputation() {}
+void MComputation::beginComputation(bool showProgressBar, bool, bool) {
+    active_ = true;
+    progressBar_ = showProgressBar;
+    min_ = 0;
+    max_ = 100;
+    value_ = 0;
+}
+bool MComputation::isInterruptRequested() { return false; }
+void MComputation::endComputation() {
+    active_ = false;
+    progressBar_ = false;
+}
+MStatus MComputation::setProgressRange(const int minValue, const int maxValue) {
+    if (maxValue <= minValue) return MS::kInvalidParameter;
+    if (!active_ || !progressBar_) return MS::kFailure;
+    min_ = minValue;
+    max_ = maxValue;
+    value_ = minValue;
+    return MS::kSuccess;
+}
+int MComputation::progressMin(MStatus* ReturnStatus) const {
+    if (!active_ || !progressBar_) {
+        if (ReturnStatus) *ReturnStatus = MS::kFailure;
+        return -1;
+    }
+    if (ReturnStatus) *ReturnStatus = MS::kSuccess;
+    return min_;
+}
+int MComputation::progressMax(MStatus* ReturnStatus) const {
+    if (!active_ || !progressBar_) {
+        if (ReturnStatus) *ReturnStatus = MS::kFailure;
+        return -1;
+    }
+    if (ReturnStatus) *ReturnStatus = MS::kSuccess;
+    return max_;
+}
+MStatus MComputation::setProgress(const int amount) {
+    if (!active_ || !progressBar_) return MS::kFailure;
+    value_ = amount;
+    return MS::kSuccess;
+}
+int MComputation::progress(MStatus* ReturnStatus) const {
+    if (!active_ || !progressBar_) {
+        if (ReturnStatus) *ReturnStatus = MS::kFailure;
+        return -1;
+    }
+    if (ReturnStatus) *ReturnStatus = MS::kSuccess;
+    return value_;
+}
+MStatus MComputation::setProgressStatus(const MString& text) {
+    if (!active_ || !progressBar_) return MS::kFailure;
+    status_ = text;
+    return MS::kSuccess;
+}
+const char* MComputation::className() { return "MComputation"; }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// MTimer
+
+namespace {
+double steadySeconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+}
+
+MTimer::MTimer() : begin_(0.0), end_(0.0), running_(false) {}
+MTimer::MTimer(const MTimer& other) : begin_(other.begin_), end_(other.end_), running_(other.running_) {}
+MTimer::~MTimer() {}
+void MTimer::beginTimer() {
+    begin_ = steadySeconds();
+    end_ = 0.0;
+    running_ = true;
+}
+void MTimer::endTimer() {
+    if (!running_) return;
+    end_ = steadySeconds();
+    running_ = false;
+}
+double MTimer::elapsedTime() {
+    double elapsed = running_ ? steadySeconds() - begin_ : (end_ >= begin_ ? end_ - begin_ : 0.0);
+    if (elapsed < 0.0) elapsed = 0.0;
+    return std::floor(elapsed * 100.0 + 0.5) / 100.0;
+}
+MTimer& MTimer::operator=(const MTimer& rhs) {
+    begin_ = rhs.begin_;
+    end_ = rhs.end_;
+    running_ = rhs.running_;
+    return *this;
+}
+bool MTimer::operator==(const MTimer& rhs) const { return begin_ == rhs.begin_ && end_ == rhs.end_; }
+bool MTimer::operator!=(const MTimer& rhs) const { return !(*this == rhs); }
+void MTimer::clear() {
+    begin_ = 0.0;
+    end_ = 0.0;
+    running_ = false;
+}

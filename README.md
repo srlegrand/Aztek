@@ -13,21 +13,27 @@
 
     git clone https://github.com/srlegrand/Aztek.git
     cd Aztek
-    ./build.sh --deps --run          # Linux
+    ./build.sh --deps --run
 
 ## Build Windows
 
     git clone https://github.com/srlegrand/Aztek.git
     cd Aztek
-    .\build.bat -Run                 # Windows, from PowerShell, with Visual Studio 2022
+    .\build.bat -Run
+
+From PowerShell, with Visual Studio 2022.
 
 ## Build Mac
 
     git clone https://github.com/srlegrand/Aztek.git
     cd Aztek
-    ./build-macos.sh --deps --run    # macOS, with Homebrew
+    ./build-macos.sh --run
 
-Prebuilt packages are under [Install](#install).
+On a new Mac, `git clone` asks to install Xcode's command line tools first: install them, then run it again. The
+script installs whatever else is missing (Homebrew, which asks for your password, CMake, Ninja, MoltenVK and Rust).
+
+What you build yourself runs straight away: Windows checks programs that were downloaded. Prebuilt packages are under
+[Install](#install), and [Running unsigned builds](#running-unsigned-builds) says how to open the Windows one.
 
 <details>
 <summary>Build details for Linux, macOS and Windows</summary>
@@ -46,9 +52,15 @@ built for that Qt, into that Python, builds against all three and stages the res
 wheels need glibc 2.28, so the same versions build on Rocky 8. Nothing comes from the system's Qt or Python; later builds reuse the fetched ones, and
 `tools/bundle/versions.sh` holds the versions.
 
-**macOS**, with [Homebrew](https://brew.sh): `--deps` installs Xcode's command line tools, CMake, Ninja, MoltenVK and
-Rust. Every build fetches Qt 6.8.3, Python 3.13 and PySide6 6.8.3 and puts them, with MoltenVK, inside
-`build/aztek.app`, signed ad hoc. `--package` also makes `dist/aztek-macos-<arch>.zip`, and `--install` puts Aztek.app
+Run what was built with `build/Aztek/AppRun`, not `build/aztek`: AppRun points the program at its own Qt and Python.
+A build folder that was once configured against the system's Qt is configured again against the fetched one; to
+start completely afresh, `rm -rf build build-debug` and run the script again. For a crash, `./build.sh --debug` keeps
+its symbols in `build-debug/Aztek`, and `gdb -ex run -ex bt --args sh build-debug/Aztek/AppRun` prints a backtrace
+with Aztek's own functions named.
+
+**macOS.** The script installs what is missing before it builds: Xcode's command line tools, [Homebrew](https://brew.sh)
+(added to `~/.zprofile` when it isn't on the path), CMake, Ninja, MoltenVK and Rust; `--deps` also updates them. Every build fetches Qt 6.8.3, Python 3.13 and PySide6 6.8.3 and puts them, with MoltenVK, inside
+`build/aztek.app`, signed ad hoc, or with your Developer ID when `AZTEK_SIGN_IDENTITY` names one (docs/PACKAGING.md). `--package` also makes `dist/aztek-macos-<arch>.zip`, and `--install` puts Aztek.app
 in `~/Applications`. macOS is new: the viewport, menus and shortcuts haven't been checked there yet.
 
 **Windows**, from PowerShell or a command prompt: Visual Studio 2022 (or its Build Tools) with "Desktop development with
@@ -110,26 +122,28 @@ and what happens after you send it.
 <summary><h3>By hand: build it, change it, send a patch or a pull request</h3></summary>
 
 1. **Get the tools, the source, and build it.** You need `git`, and `gh` (GitHub's command line tool) if you will
-   send a pull request. What the build itself needs is under [Build](#build).
+   send a pull request. What the build itself needs is under [Build Linux](#build-linux).
 
    Linux:
 
-       sudo apt install git        # or: sudo dnf install git, sudo pacman -S git
+       sudo apt install git
        git clone https://github.com/srlegrand/Aztek.git
        cd Aztek
        ./build.sh --deps --run
 
-   For `gh`, follow [its Linux instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md): the `gh`
+   On Fedora or Rocky it is `sudo dnf install git`, on Arch `sudo pacman -S git`. For `gh`, follow [its Linux instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md): the `gh`
    that Debian and Ubuntu ship themselves is too old to work with GitHub (as of 11/2025, by its maintainers' note).
 
-   macOS, with [Homebrew](https://brew.sh):
+   macOS:
 
-       brew install git gh
        git clone https://github.com/srlegrand/Aztek.git
        cd Aztek
-       ./build-macos.sh --deps --run
+       ./build-macos.sh --run
 
-   Windows, from PowerShell, with Visual Studio 2022 and Qt installed as [Build](#build) says:
+   `git clone` asks to install Xcode's command line tools the first time: install them and run it again. The build
+   script installs Homebrew and the rest. For `gh`, run `brew install gh` in a new terminal.
+
+   Windows, from PowerShell, with Visual Studio 2022 installed as [Build Windows](#build-windows) says:
 
        winget install --id Git.Git
        winget install --id GitHub.cli
@@ -307,12 +321,12 @@ A 3D application for modelling, UVs, rigging, animation, dynamics and rendering,
 geometry, Vulkan viewport), Qt Widgets shell in C++, a MEL interpreter, and embedded Python with `aztek.cmds`,
 compatibility modules so existing scripts import unchanged, and the Python API, OpenAztek (`aztek.api.OpenAztek`, and 1.0 as
 `aztek.OpenAztek`), which those scripts reach as `maya.api.OpenMaya` and `maya.OpenMaya`. Reads and writes `.ma` and `.mb` files; USD and OBJ come as plug-ins (mayaUsdPlugin, objExport), as in the reference. [PARITY.md](PARITY.md) has the behaviour
-target and status, including known differences; [docs/COMMANDS.md](docs/COMMANDS.md) lists all 1328 commands;
+target and status, including known differences; [docs/COMMANDS.md](docs/COMMANDS.md) lists all 1513 commands;
 [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) lists the environment variables and which are read.
 
 Website: [srlegrand.github.io/Aztek](https://srlegrand.github.io/Aztek/). Licence: [MIT-0](LICENSE).
 
-**Download** from the [releases page](https://github.com/srlegrand/Aztek/releases): Windows installer or zip, Rocky Linux 9 and 8 `.rpm`, Ubuntu 26.04 and 24.04 `.deb`, an AppImage for any other Linux (x86_64 and 64-bit ARM), Linux `.tar.gz`, and an early macOS build for Apple silicon. Install steps are under [Install](#install).
+**Download** from the [releases page](https://github.com/srlegrand/Aztek/releases). Packages include the Windows installer or zip, Rocky Linux `.rpm`, Ubuntu `.deb`, Arch Linux `.pkg.tar.zst` (x86_64 and aarch64), Linux AppImages and `.tar.gz`, and an early macOS build for Apple silicon. See [Install](#install).
 
 | Modelling history | A flag in a breeze | A tower knocked down |
 | --- | --- | --- |
@@ -355,7 +369,7 @@ Every extra copy makes the project harder to lose.
 **Rigging**
 
 - **Skeletons and skinning:** joints (orient, mirror, insert, segment scale compensate), RP, SC and spline IK, every constraint, smooth
-  skin with weight painting, mirror and copy, dual quaternion; HumanIK characters with definitions, T-pose checks, control rig and
+  skin with weight painting, mirror and copy, dual quaternion; Humanoid IK characters with definitions, T-pose checks, control rig and
   retargeting between skeletons of different sizes. Controls keep their colours: drawing overrides, templates, reference display,
   display layer colours and wireframe colours.
 
@@ -466,7 +480,7 @@ Left to right: a Venom rig, whose download names no author; Toph, a fan art rig 
 
 ## In the works
 
-- **Bicurious:** liquids, smoke, fire and procedural graphs inside the same solver as cloth, particles and rigid bodies,
+- **Bicrust:** liquids, smoke, fire and procedural graphs inside the same solver as cloth, particles and rigid bodies,
   colliding with and pushing them.
 - **Harold:** render layers and render setup, hair and curves, USD stages in renders.
 - **Dynamics speed:** large cloth with self collision at interactive rates.
@@ -475,7 +489,8 @@ Left to right: a Venom rig, whose download names no author; Toph, a fan art rig 
 ## Examples
 
 File > Examples opens over fifty scenes from the `examples` folder, a submenu per area, and the example scripts in the
-Script Editor. Every one opens without a warning; a test plays each.
+Script Editor. Every one opens without a warning; a test plays each. Every copy of Aztek has them: the packages carry
+the folder, and the program carries its own copy, which it writes to your data folder when no folder came with it.
 
 ![Twelve of the example scenes in the viewport](docs/examples.jpg)
 
@@ -560,7 +575,7 @@ The reference has one look, and Classic is it, the default. There are 26 built-i
 changes the interface's colours, fonts and the shapes of its buttons, fields, tabs, arrows and scroll bars, live, and
 Aztek keeps the choice. They are listed from darkest to lightest, and the icons turn dark on the light ones. Keating,
 Novacek, Springer and Buxton are the Dracula, Nord and Solarized colour schemes as their authors publish them; Shaq
-follows Unreal Engine 5's editor, DonnieAlex Blender's, Martino Softimage XSI and Macintosh macOS. The timeline and the drawn editors (Graph,
+follows Unreal Engine 5's editor, DonnieAlex Blender's and Macintosh macOS. The timeline and the drawn editors (Graph,
 Node and UV Editor, marking menus) keep their own colours.
 
 **Random!**, at the bottom of the box, makes a theme with every option at random, fonts included, and applies it: pick
@@ -572,7 +587,7 @@ or bold menus and tabs, the fill (classic, flat or gradient), bevels (none, sing
 radius, border width, padding, the tab, arrow and scroll bar styles, the buttons (soft, glossy, outline, inset, chunky,
 underlined or pills), the edges round panels (line, groove, raised, thick, rounded or a drop shadow) and the panel title
 bars (gradient, underlined, a highlight stripe, inverse or a folder tab). Every built-in theme has its own mix of these;
-Martino follows Softimage XSI: warm grey panels, soft rounded buttons, blue-grey section bars, dark rounded entry
+Martino has warm grey panels, soft rounded buttons, blue-grey section bars, dark rounded entry
 fields and a white bar for what is picked. Built-in themes stay as they are and saving makes a
 copy of your own, kept as JSON in the Aztek settings folder's `themes` directory, which Import and Export pass around.
 On Linux that folder is `~/.config/aztek` by default, and Aztek copies existing settings there without replacing files already present.
@@ -591,17 +606,17 @@ On Linux that folder is `~/.config/aztek` by default, and Aztek copies existing 
 | **Gibson**: forest green and lime, humanist type, soft gradients | **Shaq**: after Unreal Engine 5's editor: near-black and charcoal panels, black fields, its bright blue, Roboto | **Springer**: Solarized dark with its yellow and orange: condensed type, single bevels, square edges |
 | ![Ozymok](docs/theme-slate.jpg) | ![Keating](docs/theme-dracula.jpg) | ![DonnieAlex](docs/theme-classic98.jpg) |
 | **Ozymok**: plum and hot pink, Gill-style type with italic menus, gradient buttons with a single bevel | **Keating**: the Dracula scheme: pink highlights, purple section bars, rounded type, very round corners | **DonnieAlex**: after Blender, in DonnieAlex's high-contrast take: mid-dark grey regions, its blue for panel headers and selection, grey rounded widgets, serif type |
-| ![Novacek](docs/theme-nord.jpg) | ![Alias](docs/theme-alias.jpg) | ![Tureski](docs/theme-pewter.jpg) |
-| **Novacek**: the Nord scheme: frost blues, geometric type, borderless, round-topped tabs | **Alias**: the late-90s animation package's dark scheme: slate panels, white section bars, fixed-width type | **Tureski**: warm pewter grey and orange, wide Verdana-style type, double bevels, orange section bars |
+| ![Novacek](docs/theme-nord.jpg) | ![Terminus](docs/theme-terminus.jpg) | ![Tureski](docs/theme-pewter.jpg) |
+| **Novacek**: the Nord scheme: frost blues, geometric type, borderless, round-topped tabs | **Terminus**: a late-90s dark scheme: slate panels, white section bars, fixed-width type | **Tureski**: warm pewter grey and orange, wide Verdana-style type, double bevels, orange section bars |
 
 ### Light
 
 | | | |
 |---|---|---|
 | ![Sebdvvv](docs/theme-studio96.jpg) | ![Martino](docs/theme-martino.jpg) | ![Krieger](docs/theme-desktop98.jpg) |
-| **Sebdvvv**: the mid-90s workstation animation packages: pink fields, bold italic menus, bevels | **Martino**: after Softimage XSI: warm grey, soft rounded buttons, blue-grey section bars, dark rounded fields, white selection | **Krieger**: silver and navy, two-tone bevels, 1998 |
-| ![Wavefront](docs/theme-workstation.jpg) | ![Hourihan](docs/theme-poweranimator.jpg) | ![Hourcade](docs/theme-sky.jpg) |
-| **Wavefront**: the light grey workstation desktop the reference first ran on | **Hourihan**: light grey with mid grey fields and darker section bars, round-topped tabs | **Hourcade**: pale sky blue and navy, humanist type, navy section bars, round pills |
+| **Sebdvvv**: the mid-90s workstation animation packages: pink fields, bold italic menus, bevels | **Martino**: warm grey, soft rounded buttons, blue-grey section bars, dark rounded fields, white selection | **Krieger**: silver and navy, two-tone bevels, 1998 |
+| ![Workstation](docs/theme-workstation.jpg) | ![Hourihan](docs/theme-hourihan.jpg) | ![Hourcade](docs/theme-sky.jpg) |
+| **Workstation**: the light grey workstation desktop of the early 1990s | **Hourihan**: light grey with mid grey fields and darker section bars, round-topped tabs | **Hourcade**: pale sky blue and navy, humanist type, navy section bars, round pills |
 | ![Buxton](docs/theme-solarized-light.jpg) | ![Hall](docs/theme-paper.jpg) | ![AshT](docs/theme-ash.jpg) |
 | **Buxton**: Solarized light with its cyan and magenta: serif type, round-topped tabs | **Hall**: cream paper and red ink, typewriter type, bold menus, square corners, black section bars | **AshT**: after Hello Kitty: candy pink and white, red highlights and section bars, black outlines, rounded type |
 | ![Macintosh](docs/theme-macos.jpg) | ![Stam](docs/theme-lilac.jpg) |  |
@@ -609,7 +624,7 @@ On Linux that folder is `~/.config/aztek` by default, and Aztek copies existing 
 
 ## Install
 
-Packages are on the [releases page](https://github.com/srlegrand/Aztek/releases): each build of the main branch is a release of its own, numbered 2.N where N counts the changes so far. A build from source of the same commit shows the same number in Help > About. Each package goes out on its own: one whose build or check failed is left out of that release and the rest are published, and the website links every download to the newest release that has it.
+Packages are on the [releases page](https://github.com/srlegrand/Aztek/releases): every change to the main branch is built, and a release is made from one of those builds when it is started by hand or by a `v*` tag, numbered 2.N where N counts the changes so far. A build from source of the same commit shows the same number in Help > About. Each package goes out on its own: one whose build or check failed is left out of that release and the rest are published, and the website links every download to the newest release that has it.
 
 **Updates.** On its first start Aztek asks whether to check for new versions when it starts; the answer can be changed in
 Preferences > Interface, and Help > Check for Updates works either way. The check asks GitHub for the latest release and
@@ -622,20 +637,42 @@ source is pointed at `git pull`. It goes through the proxy in `HTTPS_PROXY`, min
 | System | Package | Install |
 | --- | --- | --- |
 | Rocky Linux 8 | `aztek-<version>-1.el8.x86_64.rpm` | `sudo dnf install ./aztek-*.el8.x86_64.rpm` |
-| Rocky Linux 9 | `aztek-<version>-1.el9.x86_64.rpm` | `sudo dnf install epel-release`, then `sudo dnf install ./aztek-*.el9.x86_64.rpm` |
+| Rocky Linux 9 | `aztek-<version>-1.el9.x86_64.rpm` | `sudo dnf install ./aztek-*.el9.x86_64.rpm` |
+| AlmaLinux 10, Rocky Linux 10 | `aztek-<version>-1.el9.x86_64.rpm` (runs unchanged on EL10) | `sudo dnf install ./aztek-*.el9.x86_64.rpm` |
 | Ubuntu 24.04, 26.04 | `aztek_<version>-1_ubuntu24.04_amd64.deb`, `..._ubuntu26.04_...` | `sudo apt install ./aztek_*.deb` |
+| Arch Linux (x86_64), Arch Linux ARM (aarch64) | `aztek-<version>-1-<arch>.pkg.tar.zst` | Download the package for your architecture, then run `sudo pacman -U ./aztek-*.pkg.tar.zst` |
 | Any other Linux, x86_64 | `aztek-<version>-x86_64.AppImage` | `chmod +x aztek-*.AppImage`, then run it (Qt, Python and PySide6 are inside) |
+| Linux, x86_64, built on Ubuntu 24.04 | `aztek-linux-x86_64.tar.gz` | `tar -xzf aztek-linux-x86_64.tar.gz`, then run `Aztek/AppRun` |
 | Linux on 64-bit ARM, glibc 2.34+ (early) | `aztek-<version>-aarch64.AppImage` | `chmod +x aztek-*.AppImage`, then run it. Needs a Vulkan driver (Mesa's on a Raspberry Pi 5, Asahi, Snapdragon laptops) |
-| Windows 10 and 11 | `aztek-<version>-setup-x64.exe`, or the zip | Run it. It isn't signed, so SmartScreen asks first. Its "Add Aztek to PATH" puts the install's `bin` on PATH, so `aztek`, `aztekpy` and `harold` work from any prompt |
-| macOS 14+, Apple silicon (early) | `aztek-macos-arm64.zip` | Unzip, then right-click Aztek.app and Open the first time: it isn't notarized |
+| Windows 10 and 11 | `aztek-<version>-setup-x64.exe`, or `aztek-windows-x86_64.zip` | Run it. It isn't signed, so SmartScreen asks first: see [Running unsigned builds](#running-unsigned-builds). Its "Add Aztek to PATH" puts the install's `bin` on PATH, so `aztek`, `aztekpy` and `harold` work from any prompt |
+| macOS 14+, Apple silicon (early) | `aztek-macos-arm64.zip` | Unzip and open Aztek.app. It is signed with an Apple Developer ID and notarized by Apple, so it opens normally |
 
-Every package carries Python 3.13 and Qt and PySide6/shiboken6 6.8.3, the VFX Reference Platform CY2027's versions.
-None needs Qt or Python installed. The ARM AppImage is the other exception: it uses
-Rocky 9's Qt and has no PySide6, as there is no arm64 Linux kit or wheel.
+Every package carries Python 3.13 and Qt. The ARM AppImage and Arch Linux ARM package bundle Rocky 9's Qt and ship
+without PySide6. Other packages bundle Qt and PySide6/shiboken6 6.8.3, the VFX Reference Platform CY2027's versions.
 
 The viewport needs a Vulkan driver: NVIDIA's own driver has one, and Mesa's `mesa-vulkan-drivers` covers AMD and Intel. On macOS it
-draws through MoltenVK, which comes inside Aztek.app.
+draws through MoltenVK, which comes inside Aztek.app. On Windows the graphics card's own driver brings it; Intel graphics
+older than the 6th generation have none on Windows, so on a laptop that also has an NVIDIA or AMD chip, choose that one
+for Aztek in Windows' graphics settings. Without Vulkan the viewport draws with OpenGL 3.3 instead, with the Legacy
+renderer alone: materials in their colours under the default lighting, without textures, scene lights or the Default
+renderer's effects. Without either the viewport says why, and the rest of Aztek still works.
 [docs/PACKAGING.md](docs/PACKAGING.md) has the details, and how the packages are built.
+
+### Running unsigned builds
+
+The Windows package isn't signed with a paid certificate, so SmartScreen asks before running it the first time. Each new
+download asks again. The macOS build is signed with an Apple Developer ID and notarized by Apple, so it opens normally.
+Builds made from source are never asked about.
+
+**Windows.** The installer and `aztek.exe` show "Windows protected your PC": click **More info**, then **Run anyway**.
+For the zip, unblock it before unzipping, so the files inside don't each ask: right-click the zip, Properties, tick
+**Unblock**, OK. Or in PowerShell:
+
+    Unblock-File .\aztek-windows-x86_64.zip
+
+Already unzipped, from inside the folder it went to:
+
+    Get-ChildItem -Recurse | Unblock-File
 
 ## Hotkeys
 

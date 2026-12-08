@@ -31,7 +31,7 @@ fn is_primitive(ty: &str) -> bool {
         || matches!(ty, "makeNurbSphere" | "makeNurbCone" | "makeNurbCylinder" | "makeNurbTorus" | "makeNurbPlane" | "makeNurbCube" | "makeNurbCircle" | "makeNurbsSquare")
 }
 
-/// HumanIK's joint-state attrs keep the values their solver works in, and only pass through files.
+/// Humanoid IK's joint-state attrs keep the values their solver works in, and only pass through files.
 fn is_hik(ty: &str) -> bool {
     ty.starts_with("HIK") || ty.starts_with("hik") || ty == "CustomRigRetargeterNode"
 }
@@ -83,6 +83,7 @@ pub const FLAGS: &[Row] = &[
     ("rotate", &[("pivot", Linear), ("by", Angle), ("to", Angle), ("x", Angle), ("y", Angle), ("z", Angle), ("orientAxes", Angle)]),
     ("move", &[("x", Linear), ("y", Linear), ("z", Linear), ("by", Linear), ("to", Linear)]),
     ("scale", &[("pivot", Linear), ("orientAxes", Angle)]),
+    ("propMove", &[("translate", Linear), ("rotate", Angle), ("pivot", Linear)]),
     ("duplicate", &[("translate", Linear), ("rotate", Angle), ("pivotPoint", Linear)]),
     ("joint", &[("position", Linear), ("orientation", Angle), ("scaleOrientation", Angle), ("angleX", Angle), ("angleY", Angle), ("angleZ", Angle), ("limitX", Angle), ("limitY", Angle), ("limitZ", Angle)]),
     ("ikHandle", &[("twist", Angle), ("roll", Angle), ("offset", Linear)]),
@@ -100,6 +101,7 @@ pub const FLAGS: &[Row] = &[
     ("circle", &[("center", Linear), ("centerX", Linear), ("centerY", Linear), ("centerZ", Linear), ("radius", Linear), ("sweep", Angle), ("first", Linear), ("firstPointX", Linear), ("firstPointY", Linear), ("firstPointZ", Linear), ("tolerance", Linear)]),
     ("angleBetween", &[("vector1", Linear), ("vector1X", Linear), ("vector1Y", Linear), ("vector1Z", Linear), ("vector2", Linear), ("vector2X", Linear), ("vector2Y", Linear), ("vector2Z", Linear)]),
     ("nurbsSquare", &[("center", Linear), ("sideLength1", Linear)]),
+    ("emit", &[("position", Linear)]),
     ("sphere", &[("pivot", Linear), ("radius", Linear), ("startSweep", Angle), ("endSweep", Angle)]),
     ("cone", &[("pivot", Linear), ("radius", Linear), ("startSweep", Angle), ("endSweep", Angle)]),
     ("cylinder", &[("pivot", Linear), ("radius", Linear), ("startSweep", Angle), ("endSweep", Angle)]),

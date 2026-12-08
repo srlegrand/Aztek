@@ -116,7 +116,7 @@ the file; a warning says so.
 | `MAYA_OFFSCREEN_HRB` | no |  |
 | `MAYA_EXR_LONGNAME` | no |  |
 | `MAYA_QUICKTIME_ENCODING_GAMMA` | no |  |
-| `OCIO` | no |  |
+| `OCIO` | yes | An OCIO config file, used in place of the scene's and the built-in one. Its colour space, display and view names are used as they are. |
 | `OCIO_ACTIVE_DISPLAYS` | no |  |
 | `OCIO_ACTIVE_VIEWS` | no |  |
 | `OCIO_INACTIVE_COLORSPACES` | no |  |
@@ -124,7 +124,7 @@ the file; a warning says so.
 | `MAYA_COLOR_MANAGEMENT_POLICY_LOCK` | no |  |
 | `MAYA_COLOR_MGT_NO_LOGGING` | no |  |
 | `MAYA_ENABLE_DEPRECATED_VIEWPORT` | no |  |
-| `MAYA_VP2_DEVICE_OVERRIDE` | no | Aztek's view draws with Vulkan only. |
+| `MAYA_VP2_DEVICE_OVERRIDE` | no | Aztek's view draws with Vulkan, or with OpenGL where Vulkan can't start (`AZTEK_VIEWPORT`). |
 | `MAYA_ALLOW_OPENGL_REMOTE_SESSION` | no |  |
 | `MAYA_VP2_USE_LINEAR_NC_SPACE_DEPTH_PRIORITY` | no |  |
 | `MAYA_VP2_OFF_NON_PE_FRAGMENT` | no |  |
@@ -189,6 +189,9 @@ the file; a warning says so.
 | `AZTEK_STUDIO_PREFS` | yes | Folders of preferences a studio provides. |
 | `AZTEK_LOCATION` | yes | Set at start to where Aztek is installed. |
 | `AZTEK_MSAA` | yes | Samples a pixel the view starts with: 1, 2, 4 or 8. Overrides the saved choice. |
+| `AZTEK_VIEWPORT` | yes | `opengl`: the views draw with OpenGL 3.3, as they do where Vulkan can't start, with the Legacy renderer alone. |
+| `AZTEK_VULKAN_GEODESIC` | yes | `1`: use experimental Vulkan distance propagation in geomBind, including in batch. CPU propagation is used if Vulkan is unavailable or a GPU bind exceeds its resource limits. Read at start. |
+| `AZTEK_GL_DEBUG` | yes | The OpenGL view's errors, and the driver's messages, are written to standard error. |
 | `AZTEK_UPDATE_URL` | yes | Where updates are asked about. |
 | `AZTEK_ECHO` | yes | The Script Editor's lines are also written to standard error. |
 | `AZTEK_PROFILE` | yes | Timings of the view's drawing are written out. |
@@ -196,4 +199,4 @@ the file; a warning says so.
 | `AZTEK_PYTHON_PACKAGES` | yes | Where `aztekpy -m pip install` puts packages, and the folder every session imports them from first. By default `python/<version>/site-packages` in Aztek's own user folder. |
 | `AZTEK_SKIP_QT_CHECK` | yes | Python imports a PySide built for another Qt without the check that stops it. |
 
-18 of the reference's 122 are read.
+19 of the reference's 122 are read.

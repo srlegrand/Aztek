@@ -164,6 +164,29 @@ fn list_connections(s: &mut Session, a: &Args) -> CmdResult {
                 }
             }
         }
+        // A node's object sets, as its instObjGroups' connections to the sets' dagSetMembers in the reference: sets hold
+        // their members here, but scripts look for a node's sets this way.
+        let iog = g.node(node).and_then(|n| n.ty().attr_index("instObjGroups"));
+        let asks_iog = match (&attr, iog) {
+            (None, Some(_)) => true,
+            (Some(p), Some(i)) => p.attr as usize == i,
+            _ => false,
+        };
+        if want_dst && asks_iog && g.node(node).is_some_and(|n| n.ty().dag) {
+            for (i, set) in crate::object_sets::sets_of(g, node).into_iter().enumerate() {
+                let Some(sn) = g.node(set) else { continue };
+                if (!ty.is_empty() && !ty.iter().any(|t| sn.ty().is_a(t))) || (!exact.is_empty() && !exact.iter().any(|t| sn.ty().name == *t)) {
+                    continue;
+                }
+                if pairs {
+                    out.push(json!(format!("{}.instObjGroups[0]", g.path(node))));
+                }
+                let v = if plugs { json!(format!("{}.dagSetMembers[{i}]", g.path(set))) } else { json!(g.path(set)) };
+                if pairs || !out.contains(&v) {
+                    out.push(v);
+                }
+            }
+        }
     }
     Ok(Value::Array(out))
 }
@@ -312,10 +335,21 @@ fn delete_cmd(s: &mut Session, a: &Args, prev: &aztek_ops::RunFn<Session>) -> Cm
             targets.extend(s.graph.descendants(id));
         }
     }
+    // With a kind of input named, -shape takes in the shapes' inputs too rather than deleting the shapes.
+    let kinds = ["channels", "expressions", "constraints", "staticChannels", "timeAnimationCurves", "unitlessAnimationCurves"].iter().any(|k| a.bool(k));
+    let shapes_too = kinds && a.bool("shape");
+    if shapes_too {
+        let extra: Vec<NodeId> = targets.iter().flat_map(|&t| crate::dag::shapes(&s.graph, t, false)).collect();
+        for sh in extra {
+            if !targets.contains(&sh) {
+                targets.push(sh);
+            }
+        }
+    }
     let attrs = type_list(a, "attribute");
     let g = &mut s.graph;
     for id in targets {
-        if a.bool("shape") {
+        if a.bool("shape") && !kinds {
             for sh in crate::dag::shapes(g, id, true) {
                 g.delete_node(sh)?;
             }
@@ -337,12 +371,16 @@ fn delete_cmd(s: &mut Session, a: &Args, prev: &aztek_ops::RunFn<Session>) -> Cm
             let t = src.ty();
             let curve = is_anim_curve(t);
             let driven_key = t.name.starts_with("animCurveU");
+            // With -channels or -staticChannels, -timeAnimationCurves false and -unitlessAnimationCurves false keep
+            // the curves of that kind.
+            let modified = a.bool("channels") || a.bool("staticChannels");
+            let kept = curve && ((driven_key && a.has("unitlessAnimationCurves") && !a.bool("unitlessAnimationCurves")) || (!driven_key && a.has("timeAnimationCurves") && !a.bool("timeAnimationCurves")));
             let hit = (a.bool("expressions") && t.name == "expression")
                 || (a.bool("constraints") && is_constraint(t))
-                || (a.bool("channels") && (curve || t.name == "expression"))
-                || (a.bool("timeAnimationCurves") && curve && !driven_key)
-                || (a.bool("unitlessAnimationCurves") && driven_key)
-                || (a.bool("staticChannels") && curve && crate::anim::keys_of(g, sp.node).keys.windows(2).all(|w| (w[0].v - w[1].v).abs() < 1e-9))
+                || (a.bool("channels") && ((curve && !kept) || t.name == "expression"))
+                || (!modified && a.bool("timeAnimationCurves") && curve && !driven_key)
+                || (!modified && a.bool("unitlessAnimationCurves") && driven_key)
+                || (a.bool("staticChannels") && curve && !kept && crate::anim::keys_of(g, sp.node).keys.windows(2).all(|w| (w[0].v - w[1].v).abs() < 1e-9))
                 || a.bool("inputConnectionsAndNodes")
                 || (a.has("attribute") && !a.bool("channels") && !a.bool("expressions") && !a.bool("constraints"));
             if hit && !doomed.contains(&sp.node) {
@@ -384,12 +422,17 @@ fn select_cmd(s: &mut Session, a: &Args, prev: &aztek_ops::RunFn<Session>) -> Cm
     } else if a.bool("allDependencyNodes") {
         ids = g.nodes();
     }
+    // Objects named after components stay after them: the reference's list keeps its order.
+    let mut after: Vec<NodeId> = Vec::new();
     for name in a.named() {
         if crate::components::is_component_string(&name) {
             items.push(json!(name));
             continue;
         }
         let found = if name.contains('*') || name.contains('?') { matching_nodes(g, &name) } else { vec![node_of(g, &name, "select")?] };
+        if !items.is_empty() {
+            after.extend(found.iter().copied());
+        }
         for id in found {
             // A set stands for its members, and those of the sets it holds, unless -ne.
             if !a.bool("noExpand") && g.node(id).is_some_and(crate::object_sets::is_set) {
@@ -430,7 +473,8 @@ fn select_cmd(s: &mut Session, a: &Args, prev: &aztek_ops::RunFn<Session>) -> Cm
         return prev(s, a);
     }
     let mut call = a.clone();
-    call.positional = ids.iter().map(|&i| json!(s.graph.path(i))).chain(items).collect();
+    let path = |i: &NodeId| json!(s.graph.path(*i));
+    call.positional = ids.iter().filter(|i| !after.contains(i)).map(path).chain(items).chain(ids.iter().filter(|i| after.contains(i)).map(path)).collect();
     if call.positional.is_empty() && !a.bool("add") && !a.bool("deselect") && !a.bool("toggle") {
         s.graph.select(&[], SelectMode::Replace);
         return Ok(Value::Null);
@@ -2286,11 +2330,16 @@ pub fn register(c: &mut Commands<Session>) {
                     return Ok(json!(s.graph.path(id)));
                 }
             }
-            let id = s.graph.create_node(&t, &a.string("name", ""), NO_NODE, true)?;
+            // -parent puts a DAG node (place3dTexture and the like) under that transform; a dependency node has no
+            // place in the DAG, so the flag leaves it as it is.
+            let parent = shading_parent(&s.graph, a)?;
+            let parent = if t.dag { parent } else { NO_NODE };
+            let id = s.graph.create_node(&t, &a.string("name", ""), parent, true)?;
             crate::utility_nodes::seed(&mut s.graph, id)?;
             Ok(json!(s.graph.path(id)))
         })
         .positional("type")
+        .flag(f("parent", "p", S, "The transform the new node goes under, for a DAG node such as a light or a place3dTexture."))
         .flag(f("isColorManaged", "icm", B, "The node's colours are colour managed. Accepted: textures read their colour space here."))
         .flag(f("asRendering", "ar", B, "A rendering node."))
         .flag(f("asUtility", "au", B, "A utility."))
@@ -2320,7 +2369,7 @@ pub fn register(c: &mut Commands<Session>) {
         let mut v = Vec::new();
         for (name, short, ty, doc) in [
             ("channels", "c", B, "Animation curves and expressions on the channels."), ("expressions", "e", B, "Expressions on the channels."), ("constraints", "cn", B, "Constraints on the object."),
-            ("hierarchy", "hi", S, "below or both: the objects under it too."), ("shape", "s", B, "Only the shapes."), ("staticChannels", "sc", B, "Curves whose keys all hold one value."),
+            ("hierarchy", "hi", S, "below or both: the objects under it too."), ("shape", "s", B, "Only the shapes; with a kind of input named, the shapes' inputs too."), ("staticChannels", "sc", B, "Curves whose keys all hold one value."),
             ("timeAnimationCurves", "tac", B, "Curves over time."), ("unitlessAnimationCurves", "uac", B, "Driven key curves."), ("attribute", "at", A, "Only on these attributes."), ("inputConnectionsAndNodes", "icn", B, "Everything feeding the channels."),
             ("controlPoints", "cp", B, "Accepted for existing scripts."), ("motionPaths", "mp", B, "Accepted for existing scripts."),
             ("all", "all", B, "Every object in the scene, for the kind the other flags name: delete -all -c, delete -all -e, delete -all -cn."),
@@ -2819,14 +2868,50 @@ pub fn register(c: &mut Commands<Session>) {
         },
     );
     c.register(
-        Cmd::new("hilite", "Hilite objects for component work: named, -r to replace, -u to take away, -tgl.", |s, a| {
-            let names = a.named();
-            let mode = if a.bool("unHilite") { "deselect" } else if a.bool("toggle") { "toggle" } else if a.bool("replace") { "" } else { "add" };
-            let mut call = json!({"args": names});
-            if !mode.is_empty() {
-                call[mode] = json!(true);
+        Cmd::new("hilite", "Hilite objects for component work: named, -r to replace, -u to take away, -tgl. What is selected stays selected, as whole objects beside the hilited objects' components.", |s, a| {
+            use crate::components::{self, ComponentMode};
+            let g = &mut s.graph;
+            let mut ids = Vec::new();
+            for n in a.named() {
+                let Some(id) = g.find(&n)? else { fail!("hilite: no object named {n}") };
+                ids.push(id);
             }
-            run(s, "select", call)
+            let object_mode = components::mode(g) == ComponentMode::Object;
+            // The objects selected now and not hilited stay in the list whole.
+            let mut whole: Vec<(NodeId, bool)> = if object_mode {
+                g.selection().iter().copied().filter(|id| !ids.contains(id)).map(|id| (id, false)).collect()
+            } else {
+                components::whole_objects(g).into_iter().filter(|w| !ids.contains(&w.0)).collect()
+            };
+            let lit: Vec<NodeId> = if object_mode {
+                Vec::new()
+            } else {
+                g.selection().iter().copied().filter(|id| !whole.iter().any(|w| w.0 == *id)).collect()
+            };
+            let mut next: Vec<NodeId> = if a.bool("replace") { Vec::new() } else { lit };
+            if a.bool("unHilite") {
+                next.retain(|id| !ids.contains(id));
+            } else if a.bool("toggle") {
+                for &id in &ids {
+                    if let Some(i) = next.iter().position(|&x| x == id) {
+                        next.remove(i);
+                    } else {
+                        next.push(id);
+                    }
+                }
+            } else {
+                for &id in &ids {
+                    if !next.contains(&id) {
+                        next.push(id);
+                    }
+                }
+            }
+            whole.retain(|w| !next.contains(&w.0));
+            let mut sel: Vec<NodeId> = whole.iter().map(|w| w.0).collect();
+            sel.extend(next);
+            components::set_whole(g, whole);
+            g.select(&sel, crate::graph::SelectMode::Replace);
+            Ok(Value::Null)
         })
         .positional("objects")
         .flag(f("replace", "r", B, "Replace what is hilited."))
@@ -3074,7 +3159,8 @@ pub fn register(c: &mut Commands<Session>) {
             ("addNamespace", "add", S), ("setNamespace", "set", S), ("removeNamespace", "rm", S), ("parent", "p", S), ("exists", "ex", A), ("relativeNames", "rel", B), ("isRootNamespace", "ir", A), ("validateName", "vn", S),
             ("mergeNamespaceWithRoot", "mnr", B), ("mergeNamespaceWithParent", "mnp", B), ("mergeNamespaceWithOther", "mno", S), ("collapseAncestors", "ch", S), ("deleteNamespaceContent", "dnc", B), ("rename", "ren", A), ("moveNamespace", "mv", A), ("force", "f", B), ("recurse", "r", B), ("absoluteName", "an", B),
         ] {
-            ns = ns.flag(f(name, short, ty, "As in the reference."));
+            let flag = f(name, short, ty, "As in the reference.");
+            ns = ns.flag(if matches!(name, "rename" | "moveNamespace") { flag.multi(2) } else { flag });
         }
         c.register(ns);
     }
@@ -3093,5 +3179,18 @@ fn objects_of(a: &Args, g: &Graph) -> Vec<String> {
         g.selection().iter().map(|&i| g.path(i)).collect()
     } else {
         named
+    }
+}
+
+/// shadingNode -parent: the transform named, or none when the flag isn't given.
+pub(crate) fn shading_parent(g: &Graph, a: &Args) -> CmdResult<NodeId> {
+    let name = a.string("parent", "");
+    if name.is_empty() {
+        return Ok(NO_NODE);
+    }
+    match g.find(&name)? {
+        Some(id) if g.node(id).is_some_and(|n| n.ty().is_a("transform")) => Ok(id),
+        Some(_) => fail!("shadingNode: {name} is not a transform."),
+        None => fail!("shadingNode: No object matches name: {name}"),
     }
 }

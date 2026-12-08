@@ -1,6 +1,7 @@
 //! The table of functions a plug-in gets: `AzHost` in abi.h, field for field.
 
 use std::ffi::{c_char, c_void};
+use std::path::Path;
 use std::sync::Arc;
 
 use aztek_geo::{Index, Mesh};
@@ -103,6 +104,7 @@ pub(crate) struct AzHost {
     pub deregister_data: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_char,
     pub block_data: unsafe extern "C" fn(*mut Block, i32, i32) -> *mut c_void,
     pub block_set_data: unsafe extern "C" fn(*mut Block, i32, i32, *const c_char, *mut c_void),
+    pub script_without_undo: unsafe extern "C" fn(*const c_char, i32) -> *mut c_char,
 }
 
 pub(crate) static TABLE: AzHost = AzHost {
@@ -164,6 +166,7 @@ pub(crate) static TABLE: AzHost = AzHost {
     deregister_data,
     block_data,
     block_set_data,
+    script_without_undo,
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -304,7 +307,18 @@ fn json_arg(p: *const c_char) -> Value {
 }
 
 unsafe extern "C" fn query(op: *const c_char, args: *const c_char) -> *mut c_char {
+    if text(op) == "app.resourcesDir" {
+        let exe = aztek_core::paths::executable_dir();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let candidates = [exe.join("../Resources"), exe.join("../share/aztek"), exe.clone(), source];
+        let dir = candidates.iter().find(|dir| dir.join("examples").is_dir()).unwrap_or(&exe);
+        let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+        return answer(Ok(Value::String(dir.to_string_lossy().into_owned())));
+    }
     let (op, args) = (text(op).to_string(), json_arg(args));
+    if op == "file.activity" {
+        return answer(Ok(serde_json::json!(aztek_scene::file_more::file_activity(args.as_str().unwrap_or("")))));
+    }
     if let Some(r) = aztek_scene::graph::in_compute(|g| python_api::read_query(g, &op, &args)).flatten() {
         return answer(r);
     }
@@ -346,6 +360,21 @@ unsafe extern "C" fn python(src: *const c_char) -> *mut c_char {
     #[cfg(not(feature = "python"))]
     let r: Result<Value, String> = Err(format!("(kFailure): this build has no Python: {src}"));
     answer(r)
+}
+
+unsafe extern "C" fn script_without_undo(src: *const c_char, python: i32) -> *mut c_char {
+    let src = text(src).to_string();
+    answer(with_core(|c| {
+        let undo = c.s.graph.undo_stack().enabled();
+        c.s.graph.undo_stack_mut().set_enabled(false);
+        let result = if python != 0 {
+            crate::core::python_from_mel(c, &src)
+        } else {
+            c.mel_checked(&src)
+        };
+        c.s.graph.undo_stack_mut().set_enabled(undo);
+        result
+    }).and_then(|r| r))
 }
 
 unsafe extern "C" fn scene_version() -> u64 {

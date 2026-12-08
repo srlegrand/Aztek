@@ -281,6 +281,20 @@ std::string MSyntax::azHostFlags() const {
 // MArgParser, MArgDatabase
 
 MArgParser::MArgParser() : query_(false), edit_(false), selectionDefault_(false) {}
+MArgParser::MArgParser(const MArgParser& rhs)
+    : uses_(rhs.uses_), args_(rhs.args_), objects_(rhs.objects_), query_(rhs.query_), edit_(rhs.edit_),
+      selectionDefault_(rhs.selectionDefault_) {}
+MArgParser& MArgParser::operator=(const MArgParser& rhs) {
+    if (this != &rhs) {
+        uses_ = rhs.uses_;
+        args_ = rhs.args_;
+        objects_ = rhs.objects_;
+        query_ = rhs.query_;
+        edit_ = rhs.edit_;
+        selectionDefault_ = rhs.selectionDefault_;
+    }
+    return *this;
+}
 MArgParser::~MArgParser() {}
 
 MArgParser::MArgParser(const MSyntax& syntax, const MArgList& args, MStatus* st) : query_(false), edit_(false), selectionDefault_(syntax.azSelectionDefault()) {
@@ -445,6 +459,9 @@ bool MArgParser::commandArgumentBool(unsigned int i, MStatus* st) const { bool v
 int MArgParser::commandArgumentInt(unsigned int i, MStatus* st) const { int v = 0; MStatus s = getCommandArgument(i, v); if (st) *st = s; return v; }
 double MArgParser::commandArgumentDouble(unsigned int i, MStatus* st) const { double v = 0; MStatus s = getCommandArgument(i, v); if (st) *st = s; return v; }
 MString MArgParser::commandArgumentString(unsigned int i, MStatus* st) const { MString v; MStatus s = getCommandArgument(i, v); if (st) *st = s; return v; }
+MDistance MArgParser::commandArgumentMDistance(unsigned int i, MStatus* st) const { MDistance v; MStatus s = getCommandArgument(i, v); if (st) *st = s; return v; }
+MAngle MArgParser::commandArgumentMAngle(unsigned int i, MStatus* st) const { MAngle v; MStatus s = getCommandArgument(i, v); if (st) *st = s; return v; }
+MTime MArgParser::commandArgumentMTime(unsigned int i, MStatus* st) const { MTime v; MStatus s = getCommandArgument(i, v); if (st) *st = s; return v; }
 
 MStatus MArgParser::getObjects(MStringArray& out) const {
     out.clear();
@@ -766,3 +783,25 @@ MStatus MFnPlugin::deregisterCommand(const MString& name) {
     // The host may still run undo steps of the command: its class stays until the plug-in goes.
     return MS::kSuccess;
 }
+
+MStatus MArgList::get(unsigned int i, bool& ret) const { MStatus s; ret = asBool(i, &s); return s; }
+MStatus MArgList::get(unsigned int i, int& ret) const { MStatus s; ret = asInt(i, &s); return s; }
+MStatus MArgList::get(unsigned int i, double& ret) const { MStatus s; ret = asDouble(i, &s); return s; }
+MStatus MArgList::get(unsigned int i, MString& ret) const { MStatus s; ret = asString(i, &s); return s; }
+MStatus MArgList::get(unsigned int i, MDistance& ret) const { MStatus s; ret = asDistance(i, &s); return s; }
+MStatus MArgList::get(unsigned int i, MAngle& ret) const { MStatus s; ret = asAngle(i, &s); return s; }
+MStatus MArgList::get(unsigned int i, MTime& ret) const { MStatus s; ret = asTime(i, &s); return s; }
+MStatus MArgList::get(unsigned int& i, MVector& ret, unsigned int n) const { MStatus s; ret = asVector(i, n, &s); return s; }
+MStatus MArgList::get(unsigned int& i, MPoint& ret, unsigned int n) const { MStatus s; ret = asPoint(i, n, &s); return s; }
+MStatus MArgList::get(unsigned int& i, MMatrix& ret) const { MStatus s; ret = asMatrix(i, &s); return s; }
+MStatus MArgList::get(unsigned int& i, MIntArray& ret) const { MStatus s; ret = asIntArray(i, &s); return s; }
+MStatus MArgList::get(unsigned int& i, MDoubleArray& ret) const { MStatus s; ret = asDoubleArray(i, &s); return s; }
+MStatus MArgList::get(unsigned int& i, MStringArray& ret) const { MStatus s; ret = asStringArray(i, &s); return s; }
+
+MStatus MPxCommand::setUndoable(bool) { return MS::kSuccess; }
+MStatus MPxCommand::getCurrentResult(int& val) { val = currentIntResult(); return MS::kSuccess; }
+MStatus MPxCommand::getCurrentResult(double& val) { val = currentDoubleResult(); return MS::kSuccess; }
+MStatus MPxCommand::getCurrentResult(MString& val) { val = currentStringResult(); return MS::kSuccess; }
+MStatus MPxCommand::getCurrentResult(MIntArray& val) { val.clear(); return MS::kSuccess; }
+MStatus MPxCommand::getCurrentResult(MDoubleArray& val) { val.clear(); return MS::kSuccess; }
+MStatus MPxCommand::getCurrentResult(MStringArray& val) { val.clear(); return MS::kSuccess; }

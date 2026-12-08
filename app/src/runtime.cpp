@@ -150,6 +150,8 @@ void MainWindow::build_runtime() {
     tool("ShortestEdgePathTool", "shortestPath", "Shortest Edge Path Tool");
     tool("JointTool", "joint", "Joint Tool");
     tool("InsertJointTool", "insertJoint", "Insert Joint Tool");
+    tool("IKHandleTool", "ikHandle", "IK Handle Tool");
+    tool("IKSplineHandleTool", "ikSplineHandle", "IK Spline Handle Tool");
     tool("SculptMeshActivateBrushSculpt", "sculpt", "Sculpt brush");
     tool("MultiCutTool", "multiCut", "Multi-Cut");
     tool("SplitEdgeRingTool", "insertLoop", "Insert Edge Loop");
@@ -173,6 +175,8 @@ void MainWindow::build_runtime() {
     tool("YawPitchTool", "camYawPitch", "Yaw-Pitch Tool");
     r("ArtPaintAttrToolOptions", "Tools", "Paint Attribute and its settings", [this] { set_tool("paintAttr"); show_tool_settings(); });
     r("JointToolOptions", "Skeleton", "Create Joints and its settings", [this] { set_tool("joint"); show_tool_settings(); });
+    r("IKHandleToolOptions", "Skeleton", "Create IK Handle and its settings", [this] { set_tool("ikHandle"); show_tool_settings(); });
+    r("IKSplineHandleToolOptions", "Skeleton", "Create IK Spline Handle and its settings", [this] { set_tool("ikSplineHandle"); show_tool_settings(); });
     r("OrientJoint", "Skeleton", "Orient Joint", [] { orient_selected_joints(); });
     r("OrientJointOptions", "Skeleton", "Orient Joint options", [] { open_orient_joint_options(); });
     r("EditMembershipTool", "Tools", "Edit Membership", [this] { set_tool("editMembership"); show_tool_settings(); });
@@ -196,6 +200,7 @@ void MainWindow::build_runtime() {
     r("HypershadeWindow", "Windows", "Hypershade", [this] { show_hypershade(); });
     r("RenderViewWindow", "Windows", "Harold RenderView", [this] { show_render_view(this); });
     r("RenderGlobalsWindow", "Windows", "Render Settings", [this] { show_render_settings(this); });
+    r("RenderToTextureWindow", "Rendering", "Render to Texture settings", [this] { show_render_to_texture(this); });
     r("RenderIntoNewWindow", "Rendering", "Render the current frame", [this] { render_current_frame(this); });
     r("RenderCurrentFrame", "Rendering", "Render the current frame", [this] { render_current_frame(this); });
     r("IPRRenderIntoNewWindow", "Rendering", "IPR render the current frame", [this] { render_ipr(this); });
@@ -240,10 +245,13 @@ void MainWindow::build_runtime() {
     window("ChannelControlEditor", "channelControl", "Channel Control");
     window("ShapeEditor", "shapeEditor", "Shape Editor");
     window("HumanIK", "humanIK", "Humanoid IK");
+    window("SkinToolsWindow", "skinTools", "Skin Tools");
     window("HIKCharacterControlsTool", "humanIK", "Humanoid IK");
     window("ModelingToolkitWindow", "modelingToolkit", "Modeling Toolkit");
     window("GridOptions", "gridOptions", "Grid Options");
     window("AddAttribute", "addAttribute", "Add Attribute");
+    window("EditAttribute", "editAttribute", "Edit Attribute");
+    window("DeleteAttribute", "deleteAttribute", "Delete Attribute");
     r("ShelfEditor", "Windows", "Shelf Editor", [this] { shelf_bar_->open_editor(); });
     r("OutlinerWindow", "Windows", "Outliner", [this] { outliner_dock_->show(); outliner_dock_->raise(); });
     r("ToggleChannelsLayers", "Windows", "Channel Box / Layer Editor", [this] { channel_dock_->setVisible(!channel_dock_->isVisible()); });
@@ -496,7 +504,7 @@ void MainWindow::build_runtime() {
     r("HotBoxPress", "Menus", "Hold for the hotbox, tap for one or four views", [this] {
         space_held_ = true;
         // At once, as the reference's: a quick tap with nothing picked still toggles the view.
-        if (hotbox_ && !hotbox_->isVisible()) show_hotbox(QCursor::pos(), false);
+        if (!hotbox_ || !hotbox_->isVisible()) show_hotbox(QCursor::pos(), false);
     });
     r("HotBoxRelease", "Menus", "Hold for the hotbox, tap for one or four views", [this] {
         space_held_ = false;
@@ -737,7 +745,7 @@ void MainWindow::set_pivot_mode(bool on) {
     help_line_->setText(on ? "Edit Pivot: drag the manipulator to move the pivot. D or Insert leaves." : QString());
 }
 
-bool MainWindow::hotkey(QKeyEvent* k, bool press) {
+bool MainWindow::hotkey(QKeyEvent* k, bool press, bool only_hotbox) {
     int code = k->key();
     QString key = key_name(code);
     if (k->isAutoRepeat()) return held_.contains(code);
@@ -754,6 +762,7 @@ bool MainWindow::hotkey(QKeyEvent* k, bool press) {
     bool ctrl = m & Qt::ControlModifier, shift = (m & Qt::ShiftModifier) && !shifted_symbol(code), alt = m & Qt::AltModifier;
     for (const HotkeyBinding& h : hotkeys_) {
         if (h.key.compare(key, Qt::CaseInsensitive) != 0 || h.ctrl != ctrl || h.shift != shift || h.alt != alt) continue;
+        if (only_hotbox && h.press != "HotBoxPress") return false;
         // Modelling tools take Tab themselves.
         held_[code] = h.release;
         run_command(h.press);
@@ -1000,6 +1009,9 @@ void MainWindow::handle_ui_request(const QString& r) {
     } else if (name == "aboutBox") {
         // license -showProductInfoDialog.
         show_about(this);
+    } else if (name == "minimizeApp") {
+        // minimizeApp: the main window goes to the task bar; its tool windows go with it.
+        showMinimized();
     } else if (name == "launch") {
         // launch: a page, movie, PDF or folder in the application the system has for it.
         QUrl url = payload.contains("://") ? QUrl(payload) : QUrl::fromLocalFile(payload);

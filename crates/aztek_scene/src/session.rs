@@ -36,6 +36,8 @@ pub(crate) struct WalkGhosts {
 pub struct Session {
     pub graph: Graph,
     pub commands: Commands<Session>,
+    /// The host may supply an accelerator for `geomBind`'s distance pass.
+    pub geodesic_accelerator: Option<aztek_geo::voxel_bind::DistanceBackend>,
     pub(crate) walk_ghosts: WalkGhosts,
     /// Compounds declared with addAttr(at='compound') that have no children yet: multi or not.
     pub(crate) pending_compounds: BTreeMap<(NodeId, String), bool>,
@@ -55,6 +57,8 @@ pub struct Session {
     pub buffer_curves: std::collections::HashMap<NodeId, crate::anim::Keys>,
     /// The characters keys go to when nothing is selected (currentCharacters).
     pub current_characters: Vec<NodeId>,
+    /// What clip -copy took, for clip -paste.
+    pub clip_clipboard: Option<serde_json::Value>,
     /// The live surface: what Quad Draw and snapping draw on.
     pub live_surface: Vec<NodeId>,
     /// optionVar's values.
@@ -91,6 +95,7 @@ impl Session {
         let mut s = Session {
             graph: Graph::new(),
             commands: Commands::default(),
+            geodesic_accelerator: None,
             walk_ghosts: WalkGhosts::default(),
             pending_compounds: BTreeMap::new(),
             naming_prefs: json!({}),
@@ -101,6 +106,7 @@ impl Session {
             key_selection: Vec::new(),
             buffer_curves: Default::default(),
             current_characters: Vec::new(),
+            clip_clipboard: None,
             live_surface: Vec::new(),
             option_vars: BTreeMap::new(),
             snap_modes: BTreeMap::new(),
@@ -117,6 +123,7 @@ impl Session {
         crate::modifiers::register(&mut s.commands);
         crate::modifiers::register_stack_commands(&mut s.commands);
         crate::instancing::register(&mut s.commands);
+        crate::prop_move::register(&mut s.commands);
         crate::mesh_nodes::register(&mut s.commands);
         crate::component_query::register(&mut s.commands);
         crate::mesh_edit::register(&mut s.commands);
@@ -136,6 +143,7 @@ impl Session {
         crate::pins::register(&mut s.commands);
         crate::pose_interpolator::register(&mut s.commands);
         crate::optimize::register(&mut s.commands);
+        crate::transfer_shading::register(&mut s.commands);
         crate::rig::register(&mut s.commands);
         crate::constraint::register(&mut s.commands);
         crate::ik::register(&mut s.commands);
@@ -236,6 +244,7 @@ impl Session {
         Session {
             graph: Graph::new(),
             commands: Commands::default(),
+            geodesic_accelerator: None,
             walk_ghosts: WalkGhosts::default(),
             pending_compounds: BTreeMap::new(),
             naming_prefs: json!({}),
@@ -253,6 +262,7 @@ impl Session {
             extras: Default::default(),
             buffer_curves: Default::default(),
             current_characters: Default::default(),
+            clip_clipboard: None,
             option_vars: BTreeMap::new(),
             snap_modes: BTreeMap::new(),
             new_nodes_from: None,
@@ -300,6 +310,11 @@ impl CommandHost for Session {
         &mut self.commands
     }
     fn selection_paths(&self) -> Vec<String> {
+        // Objects picked whole beside components: the list is mixed, as the reference's, so a command taking the
+        // selection gets both (a blendShape on the picked vertices of the last object, say).
+        if !crate::components::whole_objects(&self.graph).is_empty() {
+            return crate::components::selection_list(&self.graph);
+        }
         self.graph
             .selection()
             .iter()

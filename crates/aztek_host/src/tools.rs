@@ -77,6 +77,9 @@ pub struct ToolState {
     /// picked points, with where it last stepped.
     pub normal_drag: Option<crate::tools_quad::NormalDrag>,
     pub relax_picked: Option<DVec2>,
+    /// IK Handle and IK Spline Handle tools: the start joint clicked, then the end joint.
+    pub ik_start: Option<NodeId>,
+    pub ik_end: Option<NodeId>,
 }
 
 /// Screen-space hit on any drawn mesh.
@@ -154,10 +157,68 @@ pub fn ring_preview(m: &Mesh, e: Index, t: f64) -> Vec<(DVec3, DVec3)> {
     out
 }
 
+/// The ikHandle call the IK Handle Tool (spline: the IK Spline Handle Tool) makes from a start joint to an end joint, with
+/// the tool context's settings; `curve` is the one clicked when the spline tool doesn't make its own.
+pub fn ik_handle_call(start: &str, end: &str, curve: Option<&str>, spline: bool) -> Value {
+    let ctx = if spline { "ikSplineHandleContext" } else { "ikHandleContext" };
+    let setting = |k: &str| crate::ctx_cmds::prop(ctx, k);
+    let mut call = json!({"startJoint": start, "endEffector": end});
+    let number = |v: Value| v.as_f64().or_else(|| v.as_str().and_then(|t| t.trim().parse().ok()));
+    let flag = |v: Value| v.as_bool().or_else(|| v.as_str().map(|t| t == "true" || t == "1")).or_else(|| v.as_i64().map(|k| k != 0));
+    if let Some(sol) = setting("solverTypeH").as_str().filter(|t| !t.is_empty()) {
+        call["solver"] = json!(if spline { "ikSplineSolver" } else { sol });
+    }
+    if let Some(v) = number(setting("priorityH")) {
+        call["priority"] = json!(v as i64);
+    }
+    for (k, to) in [("weightH", "weight"), ("poWeightH", "positionWeight")] {
+        if let Some(v) = number(setting(k)) {
+            call[to] = json!(v);
+        }
+    }
+    for (k, to) in [("snapHandleH", "snapHandleFlagToggle"), ("forceSolverH", "forceSolver")] {
+        if let Some(v) = flag(setting(k)) {
+            call[to] = json!(v);
+        }
+    }
+    if flag(setting("autoPriorityH")) == Some(true) {
+        call["autoPriority"] = json!(true);
+    }
+    if let Some(v) = setting("stickyH").as_str().filter(|t| *t == "off" || *t == "sticky") {
+        call["sticky"] = json!(v);
+    }
+    if spline {
+        for k in ["rootOnCurve", "parentCurve", "createCurve", "simplifyCurve", "rootTwistMode"] {
+            if let Some(v) = flag(setting(k)) {
+                call[k] = json!(v);
+            }
+        }
+        // Auto create root axis can only be on with Root on curve off, as the reference greys it.
+        if flag(setting("createRootAxis")) == Some(true) && flag(setting("rootOnCurve")) == Some(false) {
+            call["createRootAxis"] = json!(true);
+        }
+        if let Some(v) = number(setting("numSpans")) {
+            call["numSpans"] = json!((v as i64).max(1));
+        }
+        if let Some(v) = setting("twistType").as_str() {
+            call["twistType"] = json!(v);
+        }
+        if let Some(c) = curve {
+            call["curve"] = json!(c);
+            call["createCurve"] = json!(false);
+            if let Some(v) = flag(setting("snapCurve")) {
+                call["snapCurve"] = json!(v);
+            }
+        }
+    }
+    call
+}
+
 impl View {
     pub(crate) fn tool_preview_clear(&mut self) {
         self.vp.tool_lines.clear();
         self.vp.tool_points.clear();
+        self.vp.tool_texts.clear();
     }
 
     pub(crate) fn apply_preview(&mut self, core: &mut Core, cmd: &str, call: Value) {
@@ -184,6 +245,8 @@ impl View {
     pub fn tool_mouse(&mut self, core: &mut Core, kind: i32, button: i32, px: DVec2, mods: i32, items: &[DrawItem]) -> Option<bool> {
         match self.vp.tool {
             Tool::InsertJoint => Some(self.insert_joint(core, kind, button, px)),
+            Tool::IkHandle => Some(self.ik_handle_tool(core, kind, button, px, items, false)),
+            Tool::IkSplineHandle => Some(self.ik_handle_tool(core, kind, button, px, items, true)),
             Tool::MultiCut => Some(self.multi_cut(core, kind, button, px, mods, items)),
             Tool::InsertLoop => Some(self.insert_loop(core, kind, button, px, items)),
             Tool::OffsetLoop => Some(self.offset_loop(core, kind, button, px, items)),
@@ -194,6 +257,7 @@ impl View {
             Tool::AppendPolygon => Some(self.append_polygon(kind, button, px, items)),
             Tool::QuadDraw => Some(self.quad_draw(core, kind, button, px, mods, items)),
             Tool::CutSew => Some(self.cut_sew(core, kind, button, px, mods, items)),
+            Tool::Dragger => Some(self.dragger(core, kind, button, px, mods)),
             _ => None,
         }
     }
@@ -252,6 +316,54 @@ impl View {
         self.ts.cut_world.pop();
         self.ts.dots.pop();
         self.tool_preview_clear();
+    }
+
+    /// IK Handle Tool and IK Spline Handle Tool (#317): a click on the start joint, then one on the end joint makes the
+    /// handle with the tool's settings, as the reference does. The spline tool with Auto create curve off waits for a
+    /// click on the curve as well. The tool stays on for the next handle.
+    fn ik_handle_tool(&mut self, core: &mut Core, kind: i32, button: i32, px: DVec2, items: &[DrawItem], spline: bool) -> bool {
+        if kind != 0 || button != 1 {
+            return false;
+        }
+        let ctx = if spline { "ikSplineHandleContext" } else { "ikHandleContext" };
+        let setting = |k: &str| crate::ctx_cmds::prop(ctx, k);
+        // A joint picked earlier that an undo took away starts the tool over.
+        let alive = |core: &Core, id: Option<NodeId>| id.filter(|&j| core.s.graph.node(j).is_some());
+        self.ts.ik_start = alive(core, self.ts.ik_start);
+        self.ts.ik_end = alive(core, self.ts.ik_end);
+        let joint = self.vp.pick_rig(&core.s.graph, px).filter(|&j| aztek_scene::rig::is_joint(&core.s.graph, j));
+        let mut curve = None;
+        match (self.ts.ik_start, self.ts.ik_end) {
+            (None, _) => {
+                let Some(j) = joint else { return false };
+                self.ts.ik_start = Some(j);
+                let _ = core.exec("select", json!({"args": [core.s.graph.path(j)], "replace": true}));
+                return true;
+            }
+            (Some(start), None) => {
+                let Some(j) = joint.filter(|&j| j != start) else { return false };
+                self.ts.ik_end = Some(j);
+                let wait = spline && !setting("createCurve").as_bool().unwrap_or(true);
+                if wait {
+                    let names = [core.s.graph.path(start), core.s.graph.path(j)];
+                    let _ = core.exec("select", json!({"args": names, "replace": true}));
+                    return true;
+                }
+            }
+            (Some(_), Some(_)) => {
+                let names = self.vp.pick(&core.s, items, px);
+                let g = &core.s.graph;
+                curve = names.iter().find(|n| g.find(n).ok().flatten().and_then(|id| aztek_scene::curves::as_curve(g, id)).is_some()).cloned();
+                if curve.is_none() {
+                    return false;
+                }
+            }
+        }
+        let (Some(start), Some(end)) = (self.ts.ik_start.take(), self.ts.ik_end.take()) else { return false };
+        let g = &core.s.graph;
+        let call = ik_handle_call(&g.path(start), &g.path(end), curve.as_deref(), spline);
+        let _ = core.exec("ikHandle", call);
+        true
     }
 
     /// Insert Joint Tool: a drag from a joint places a new one on the way to its child, sliding along the bone.
@@ -388,6 +500,10 @@ impl View {
                 if let Some(s) = &snap {
                     let (point, at) = place(self, s);
                     self.vp.tool_points.push((at, kind_color(&point)));
+                    // The cut point's place along the edge, from the edge's first vertex, as the reference shows it.
+                    if let Some(t) = point.get("t").and_then(Value::as_f64) {
+                        self.vp.tool_texts.push((at, multi_cut_percent(t), [235, 235, 235, 255]));
+                    }
                     if let Some(l) = list.last() {
                         self.vp.tool_lines.push((*l, at, c.line_color));
                     }
@@ -1068,6 +1184,12 @@ impl View {
     }
 }
 
+/// The Multi-Cut Tool's readout of a place along an edge: whole percents, one decimal when it falls between (#340).
+pub(crate) fn multi_cut_percent(t: f64) -> String {
+    let p = (t.clamp(0.0, 1.0) * 1000.0).round() / 10.0;
+    if p.fract() == 0.0 { format!("{p:.0}%") } else { format!("{p:.1}%") }
+}
+
 pub(crate) fn multi_cut_targets(core: &Core) -> &[NodeId] {
     core.multi_cut.as_ref().filter(|(scene, _)| *scene == core.s.graph.scene_serial())
         .map_or(&[], |(_, targets)| targets.as_slice())
@@ -1076,6 +1198,15 @@ pub(crate) fn multi_cut_targets(core: &Core) -> &[NodeId] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #340: the place along the edge reads as a percentage.
+    #[test]
+    fn multi_cut_reads_the_place_along_the_edge_in_percent() {
+        assert_eq!(multi_cut_percent(0.5), "50%");
+        assert_eq!(multi_cut_percent(0.25), "25%");
+        assert_eq!(multi_cut_percent(0.3333), "33.3%");
+        assert_eq!(multi_cut_percent(1.2), "100%");
+    }
 
     #[test]
     fn multi_cut_forgets_targets_when_the_scene_is_cleared() {
@@ -1129,3 +1260,107 @@ fn append_call(core: &Core, it: &DrawItem, edges: &[Index], world: &[DVec3]) -> 
     }
     Some(json!({"mesh": core.s.graph.path(it.shape), "items": items}))
 }
+
+impl View {
+    /// The draggerContext tool: a press sets the anchor and runs the press script, a drag moves the drag point and
+    /// runs the drag script, a release runs the release script. With -undoMode step (the default) the three undo as one.
+    fn dragger(&mut self, core: &mut Core, kind: i32, button: i32, px: DVec2, mods: i32) -> bool {
+        let ctx = crate::ctx_cmds::current();
+        let get = |k: &str| crate::ctx_cmds::prop(&ctx, k);
+        let at = self.dragger_point(core, px, &get("projection"), &get("plane"), &get("space"));
+        let point = json!([at.x, at.y, at.z]);
+        let set = |k: &str, v: Value| crate::ctx_cmds::set_live(&ctx, k, v);
+        let step = get("undoMode").as_str() != Some("all");
+        match kind {
+            0 => {
+                if !(1..=3).contains(&button) {
+                    return false;
+                }
+                set("anchorPoint", point.clone());
+                set("dragPoint", point);
+                set("button", json!(button));
+                let modifier = if mods & SHIFT != 0 { "shift" } else if mods & CTRL != 0 { "ctrl" } else { "none" };
+                set("modifier", json!(modifier));
+                let steps = get("currentStep").as_i64().unwrap_or(0) % get("stepsCount").as_i64().unwrap_or(1).max(1) + 1;
+                set("currentStep", json!(steps));
+                if step {
+                    let _ = core.exec_silent("undoInfo", json!({"openChunk": true}));
+                }
+                self.ts.press = Some(px);
+                if let Some(cb) = Some(get("pressCommand")).filter(|v| !v.is_null()) {
+                    core.run_callback(&cb, &[]);
+                }
+                true
+            }
+            1 => {
+                if self.ts.press.is_none() {
+                    return false;
+                }
+                set("dragPoint", point);
+                if let Some(cb) = Some(get("dragCommand")).filter(|v| !v.is_null()) {
+                    core.run_callback(&cb, &[]);
+                }
+                true
+            }
+            2 => {
+                if self.ts.press.take().is_none() {
+                    return false;
+                }
+                set("dragPoint", point);
+                if let Some(cb) = Some(get("releaseCommand")).filter(|v| !v.is_null()) {
+                    core.run_callback(&cb, &[]);
+                }
+                if step {
+                    let _ = core.exec_silent("undoInfo", json!({"closeChunk": true}));
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Where the dragger's point is: on the plane through the origin facing the view (viewPlane), through the selected
+    /// object (objectViewPlane), on a plane by its normal (plane), along an axis (xAxis, yAxis, zAxis), or in pixels
+    /// with -space screen.
+    fn dragger_point(&self, core: &Core, px: DVec2, projection: &Value, plane: &Value, space: &Value) -> DVec3 {
+        if space.as_str() == Some("screen") {
+            return DVec3::new(px.x, self.vp.size().y - px.y, 0.0);
+        }
+        let (o, d) = self.vp.cam.ray(px, self.vp.size());
+        let view_n = (self.vp.cam.eye() - self.vp.cam.coi).normalize_or_zero();
+        let selected = || {
+            let g = &core.s.graph;
+            g.selection().first().and_then(|&id| g.node(id)).map(|n| n.matrix(aztek_scene::transform::Transform::WORLD_MATRIX).w_axis.truncate()).unwrap_or(DVec3::ZERO)
+        };
+        let on_plane = |n: DVec3, p0: DVec3| {
+            let den = n.dot(d);
+            if den.abs() < 1e-12 { p0 } else { o + d * (n.dot(p0 - o) / den) }
+        };
+        match projection.as_str().unwrap_or("viewPlane") {
+            "objectViewPlane" => on_plane(view_n, selected()),
+            "plane" => {
+                let n = plane.as_array().map(|a| DVec3::new(a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(1.0), a.get(2).and_then(Value::as_f64).unwrap_or(0.0))).unwrap_or(DVec3::Y);
+                on_plane(n.normalize_or_zero(), DVec3::ZERO)
+            }
+            axis @ ("xAxis" | "yAxis" | "zAxis") => {
+                // The point on the axis nearest the mouse ray.
+                let a = match axis {
+                    "xAxis" => DVec3::X,
+                    "yAxis" => DVec3::Y,
+                    _ => DVec3::Z,
+                };
+                let b = a.dot(d);
+                let den = 1.0 - b * b;
+                if den.abs() < 1e-12 {
+                    DVec3::ZERO
+                } else {
+                    let w = -o;
+                    let t = (a.dot(w) * 1.0 - b * d.dot(w)) / den;
+                    a * -t
+                }
+            }
+            _ => on_plane(view_n, DVec3::ZERO),
+        }
+    }
+}
+

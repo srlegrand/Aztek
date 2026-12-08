@@ -1,5 +1,6 @@
 // The Rust host library's C interface. Strings are UTF-8; returned strings are freed with aztek_free.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -58,6 +59,8 @@ char* aztek_ui_take_ops(void);
 void aztek_ui_event(const char* json);
 typedef void (*AztekUiHook)(const char* kind, const char* json);
 void aztek_ui_set_hook(AztekUiHook hook);
+// The shelf bar's shelves, {"shelves": [names], "current": index}, for scripts to find as $gShelfTopLevel.
+void aztek_ui_set_shelves(const char* json);
 void aztek_ui_answer(const char* json);
 void aztek_ui_progress_cancel(void);
 int aztek_ui_in_hook(void);
@@ -85,9 +88,19 @@ enum { AZTEK_XCB = 1, AZTEK_XLIB = 2, AZTEK_WIN32 = 3, AZTEK_WAYLAND = 4, AZTEK_
 
 int aztek_view_create(int platform, void* display, uint64_t window, void* extra, int width, int height, double dpr,
                       const char* camera);
+// Why views can't draw (Vulkan failed to start), or null.
+char* aztek_view_error(void);
+// 1 when views should draw with OpenGL: Vulkan failed to start, or AZTEK_VIEWPORT=opengl.
+int aztek_view_wants_gl(void);
+// An OpenGL view in the context current now, which must be current at every later call to it (#315).
+typedef const void* (*aztek_gl_loader)(const char* name, void* user);
+int aztek_view_create_gl(aztek_gl_loader loader, void* user, int width, int height, int samples, double dpr, const char* camera);
+// The framebuffer an OpenGL view draws its next frame into, and its samples.
+void aztek_view_gl_target(int id, unsigned int framebuffer, int samples);
 void aztek_view_destroy(int id);
 void aztek_view_resize(int id, int width, int height);
 void aztek_view_render(int id);
+void aztek_view_menu_overlay(int id, int x, int y, int width, const unsigned char* rgba, size_t len);
 int aztek_view_mouse(int id, int kind, int button, double x, double y, int mods, int buttons);
 int aztek_view_on_cube(int id, double x, double y);
 void aztek_view_wheel(int id, double delta);

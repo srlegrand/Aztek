@@ -95,7 +95,7 @@ thread_local! {
     static KINDS: std::cell::RefCell<std::collections::HashMap<PathBuf, (Stamp, Kind)>> = std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
-pub const FOREIGN_NOTE: &str = "This plug-in was compiled for Maya. It needs to be recompiled for Aztek from its source, with Aztek's plug-in kit (docs/PLUGINS.md).";
+pub const FOREIGN_NOTE: &str = "This plug-in was compiled for the reference. It needs to be recompiled for Aztek from its source, with Aztek's plug-in kit (docs/PLUGINS.md).";
 
 /// Where the names of the plug-ins loaded at start are kept.
 fn autoload_file() -> PathBuf {
@@ -518,7 +518,8 @@ fn load_one(s: &mut Session, a: &Args, name: &str, key: &str, quiet: bool, out: 
         // One that comes with Aztek.
         if let Some(b) = crate::builtin_plugins::find(name) {
             crate::builtin_plugins::load(s, b);
-            out.push(json!(b.name));
+            // Under the name asked for: a script loading the reference's name gets that name back.
+            out.push(json!(name));
             return Ok(());
         }
         if plugin_named(&key).is_some() {

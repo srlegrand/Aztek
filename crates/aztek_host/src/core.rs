@@ -115,6 +115,13 @@ impl Core {
         crate::sys_host::register(&mut c.s);
         crate::sys_more::register(&mut c.s);
         crate::sys_info::register(&mut c.s);
+        crate::sys_small::register(&mut c.s);
+        crate::ui_small::register(&mut c.s);
+        crate::color_prefs::register(&mut c.s);
+        crate::attr_patterns::register(&mut c.s);
+        crate::dyn_small::register(&mut c.s);
+        crate::shade_compare::register(&mut c.s);
+        crate::cam_view::register(&mut c.s);
         crate::about::register(&mut c.s);
         crate::attr_menus::register(&mut c.s);
         crate::sys_prefs::register(&mut c.s);
@@ -122,6 +129,9 @@ impl Core {
         c.mel_state.set_global_string("gMainWindow", crate::scriptui::MAIN_WINDOW);
         c.mel_state.set_global_string("gMainProgressBar", crate::scriptui::MAIN_PROGRESS);
         c.mel_state.set_global_string("gPlayBackSlider", crate::scriptui::TIME_SLIDER);
+        c.mel_state.set_global_string("gChannelBoxName", crate::channel_box::MAIN);
+        c.mel_state.set_global_string("gMainPane", crate::scriptui::MAIN_PANE);
+        c.mel_state.set_global_string("gShelfTopLevel", crate::scriptui::SHELF_TOP);
         c.ensure_defaults();
         #[cfg(feature = "python")]
         crate::python::register_commands(&mut c.s);
@@ -134,6 +144,9 @@ impl Core {
         crate::mgear::register_commands(&mut c.s);
         crate::environment::register_commands(&mut c.s);
         crate::environment::startup();
+        if aztek_core::env::get("AZTEK_VULKAN_GEODESIC").as_deref() == Some("1") {
+            c.s.geodesic_accelerator = Some(crate::voxel_gpu::accelerate);
+        }
         aztek_scene::unit_tables::tag_commands(&mut c.s.commands);
         c
     }
@@ -366,6 +379,9 @@ impl Core {
 
     /// What the user did in a script window; see `scriptui::shell_event`.
     pub fn ui_event(&mut self, ev: &Value) {
+        if crate::tree_view::ui_event(self, ev) {
+            return;
+        }
         let due = crate::scriptui::shell_event(ev);
         crate::attr_ui::shell_changed(self, ev);
         crate::more_controls::shell_changed(self, ev);
@@ -388,6 +404,7 @@ impl Core {
         crate::more_controls::idle(self);
         crate::script_tools::idle(self);
         crate::ramp_controls::idle(self);
+        crate::ui_small::idle(&mut self.s);
         crate::host_general::watch(&mut self.s);
         aztek_scene::messages::flush(&mut self.s);
         self.run_conditions();
@@ -494,6 +511,25 @@ impl Core {
                 Err(msg)
             }
         }
+    }
+
+    /// Replay every HIK drag sample against the same pre-drag pose. Its alignment and its edit undo together.
+    pub(crate) fn rig_drag(&mut self, cmd: &str, call: Value, preview: bool) -> Result<Value, String> {
+        let before = self.s.graph.undo_stack().newest_id();
+        self.s.graph.open_chunk("Manipulate Control Rig");
+        let result = (|| {
+            aztek_scene::hik_rig::sync_selection(&mut self.s).map_err(|e| e.to_string())?;
+            let value = if preview { self.exec_silent(cmd, call)? } else { self.exec(cmd, call)? };
+            aztek_scene::hik_rig::sync_selection(&mut self.s).map_err(|e| e.to_string())?;
+            Ok(value)
+        })();
+        self.s.graph.close_chunk();
+        let after = self.s.graph.undo_stack().newest_id();
+        if after != before {
+            if result.is_err() { self.s.undo(); }
+            else if preview { self.preview.push(after); }
+        }
+        result
     }
 
     /// Undoes the last silent command, if it recorded anything and nothing came after it: a drag's preview step.
@@ -971,6 +1007,10 @@ pub const UI_COMMANDS: &[(&str, &str)] = &[
     ("PlaybackToggle", "Start or stop playback."),
     ("JointTool", "The joint tool: click to place joints."),
     ("InsertJointTool", "The insert joint tool: drag from a joint to add one on the bone."),
+    ("IKHandleTool", "The IK handle tool: click the start joint, then the end joint."),
+    ("IKHandleToolOptions", "The IK handle tool and its settings."),
+    ("IKSplineHandleTool", "The IK spline handle tool: click the start joint, then the end joint (then the curve, with Auto create curve off)."),
+    ("IKSplineHandleToolOptions", "The IK spline handle tool and its settings."),
     ("SculptMeshActivateBrushSculpt", "The sculpt brush."),
     ("MultiCutTool", "The Multi-Cut tool."),
     ("SplitEdgeRingTool", "The Insert Edge Loop tool."),
@@ -989,8 +1029,9 @@ pub const UI_COMMANDS: &[(&str, &str)] = &[
     ("ArtPaintAttrToolOptions", "The paint attribute tool and its settings."),
     ("EditMembershipTool", "The edit membership tool: which points a deformer holds."),
     ("ShapeEditor", "The Shape Editor: blend shapes and their targets."),
-    ("HumanIK", "The Human IK window: characters, sources, definitions and controls."),
-    ("HIKCharacterControlsTool", "The Human IK window."),
+    ("HumanIK", "The Humanoid IK window: characters, sources, definitions and controls."),
+    ("SkinToolsWindow", "The Skin Tools window: skin layers, their masks and the layer tools."),
+    ("HIKCharacterControlsTool", "The Humanoid IK window."),
     ("ToolSettingsWindow", "Show the Tool Settings."),
     ("SelectTool", "The select tool."),
     ("MoveTool", "The move tool."),

@@ -235,6 +235,13 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
             nodes.push(id);
         }
     }
+    if !arg.ends_with(":hideLayerWeight") {
+        for (plug, _) in aztek_scene::anim_layers::selected_weight_curves(g) {
+            if !nodes.contains(&plug.node) {
+                nodes.insert(0, plug.node);
+            }
+        }
+    }
     for id in nodes {
         let mut curves = Vec::new();
         // A channel in layers shows a curve per layer, by the layer editor's Show filter.
@@ -303,7 +310,8 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
                 [long, short, curve_name].iter().filter(|x| !x.is_empty()).find_map(|x| aztek_scene::draw_style::curve_color(x))
             };
             let mut entry = json!({"curve": g.path(c), "channel": channel, "plug": g.plug_name(&p), "component": p.component, "keys": keys, "samples": samples, "weighted": k.weighted, "buffer": buffer});
-            if let Some(rgb) = custom {
+            let weight = aztek_scene::anim_layers::is_layer(g, id) && p.attr == aztek_scene::anim_layer_nodes::L_WEIGHT as i32;
+            if let Some(rgb) = custom.or_else(|| weight.then_some([0.72, 0.49, 0.88])) {
                 entry["rgb"] = json!(rgb);
             }
             curves.push(entry);
@@ -495,13 +503,16 @@ fn node_attrs(g: &Graph, id: NodeId) -> Value {
             // Locked: shown but not typed into, as in the Channel Box (#212). A vector's parts lock one by one.
             "locked": g.is_locked(&aztek_scene::plug::PlugRef::new(id, i as i32)),
             "childLocked": (0..3).map(|k| g.is_locked(&aztek_scene::plug::PlugRef::component(id, i as i32, k as i32))).collect::<Vec<bool>>(),
-            // A vector's parts keyed one by one, as Set Key on its row keys them.
+            // A vector's parts keyed or driven one by one, as Set Key and Connect on its row do.
             "childKeyed": (0..3).map(|k| g.source(&aztek_scene::plug::PlugRef::component(id, i as i32, k)).is_some_and(|s| g.node(s.node).is_some_and(|n| n.ty().name.starts_with("animCurve")))).collect::<Vec<bool>>(),
+            "childConnected": (0..3).map(|k| g.source(&aztek_scene::plug::PlugRef::component(id, i as i32, k)).is_some()).collect::<Vec<bool>>(),
             // Wire and interface colours are shown as they are stored; materials' are linear.
             "displayColor": matches!(a.name.as_str(), "overrideColorRGB" | "objectColorRGB" | "wireColorRGB" | "outlinerColor"),
             "color": a.flags & flags::COLOR != 0,
             "pair": !a.child_names[0].is_empty() && a.child_names[2].is_empty(),
             "file": a.flags & flags::FILE != 0,
+            // A path naming an image: its browse button looks for images and the row says where it was found (#344).
+            "image": a.flags & flags::IMAGE != 0,
             // What a texture can drive: the colours and the numbers of materials, textures, utilities and lights, as the
             // reference puts a map button on each of those rows.
             "mappable": a.flags & flags::INPUT != 0
@@ -512,7 +523,56 @@ fn node_attrs(g: &Graph, id: NodeId) -> Value {
             "hardMax": a.max_value,
         }));
     }
-    json!({"name": n.name(), "path": path, "type": n.ty().name, "doc": n.ty().doc, "attrs": attrs})
+    // A blend shape's targets, as the reference lists them in its Weight frame: the alias is the target's name.
+    let mut weights = Vec::new();
+    if n.ty().name == "blendShape" {
+        let blend = aztek_scene::deform_blend::blend_of(g, id);
+        for t in &blend.targets {
+            let plug = format!("{path}.weight[{}]", t.index);
+            let value = g.plug(&plug).ok().and_then(|p| g.peek(&p)).map(|v| match v {
+                PlugValue::Float(x) => x,
+                PlugValue::Int(x) => x as f64,
+                PlugValue::Bool(x) => if x { 1.0 } else { 0.0 },
+                _ => 0.0,
+            }).unwrap_or(0.0);
+            weights.push(json!({"name": t.name, "index": t.index, "plug": plug, "value": value}));
+        }
+    }
+    // A deformer's input geometry, for its Deformer Attributes table.
+    let mut geometry = String::new();
+    if matches!(n.ty().name.as_str(), "skinCluster" | "blendShape" | "cluster" | "sculpt" | "wrap" | "shrinkWrap" | "softMod" | "nonLinear" | "lattice") {
+        for (src, dst) in g.connections() {
+            if dst.node != id || src.node == id {
+                continue;
+            }
+            if let Some(sn) = g.node(src.node) {
+                if sn.ty().is_a("shape") || sn.ty().name == "mesh" {
+                    geometry = g.path(src.node);
+                    break;
+                }
+            }
+        }
+    }
+    // The first node this one reads from and the first it feeds, for the two buttons beside its name.
+    let mut input_node = String::new();
+    let mut output_node = String::new();
+    for i in 0..n.ty().attrs.len() {
+        let plug = aztek_scene::plug::PlugRef::new(id, i as i32);
+        if let Some(src) = g.source(&plug) {
+            if src.node != id {
+                input_node = g.path(src.node);
+                break;
+            }
+        }
+    }
+    for (src, dst) in g.connections() {
+        if src.node == id && dst.node != id {
+            output_node = g.path(dst.node);
+            break;
+        }
+    }
+    json!({"name": n.name(), "path": path, "type": n.ty().name, "doc": n.ty().doc, "attrs": attrs, "weights": weights,
+           "inputNode": input_node, "outputNode": output_node, "geometry": geometry, "uuid": n.uuid()})
 }
 
 /// The attribute editor's tabs for a node: the transform, its shape, and the shape's history, as the reference shows them.
@@ -560,6 +620,15 @@ pub fn attribute_editor(core: &Core, path: &str) -> Value {
             tabs.insert(0, xf);
         }
     }
+    // A light's default light set comes last, as the reference tabifies it.
+    let light = tabs.iter().any(|&t| g.node(t).is_some_and(|n| n.ty().is_a("light") || matches!(n.ty().name.as_str(), "ambientLight" | "directionalLight" | "pointLight" | "spotLight" | "areaLight" | "volumeLight")));
+    if light {
+        if let Ok(Some(set)) = g.find("defaultLightSet") {
+            if !tabs.contains(&set) {
+                tabs.push(set);
+            }
+        }
+    }
     json!({"focus": g.path(id), "tabs": tabs.iter().map(|&t| node_attrs(g, t)).collect::<Vec<_>>()})
 }
 
@@ -568,7 +637,9 @@ pub fn texture_path(core: &mut Core, node: &str) -> Value {
     let project = aztek_scene::shading::project_dir(&mut core.s);
     let scene = core.s.scene_path.clone();
     let g = &mut core.s.graph;
-    let Ok(p) = g.plug(&format!("{node}.fileTextureName")) else { return Value::Null };
+    // A node's fileTextureName, or the image attribute named (aiImage.filename, imagePlane.imageName, #344).
+    let plug = if node.contains('.') { node.to_string() } else { format!("{node}.fileTextureName") };
+    let Ok(p) = g.plug(&plug) else { return Value::Null };
     let written = match g.value(&p) {
         Ok(PlugValue::String(x)) => x,
         _ => String::new(),
@@ -681,7 +752,8 @@ pub fn layers(core: &Core) -> Value {
 pub fn state(core: &Core) -> Value {
     let g = &core.s.graph;
     let mode = if components::is_multi(g) { "multi" } else if components::is_uv_shell(g) { "uvShell" } else { components::mode_name(components::mode(g)) };
-    let sel = components::component_strings(g, false);
+    // The reference's selection list: whole objects beside the components keep their places.
+    let sel = components::selection_list(g);
     let sel = if sel.is_empty() { g.selection().iter().map(|&id| g.path(id)).collect() } else { sel };
     json!({
         "mode": mode,
