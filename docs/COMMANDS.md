@@ -14347,7 +14347,7 @@ Arguments: meshes (the selection when none)
 
 ## makePaintable
 
-Held for scripts: registers node type and attribute as paintable. -at, -ui, -ac, -aca, -rm, -ca; -q lists type, attribute, kind and name for each. The Paint Attributes tool does not read this list: it paints deformer weights only.
+Held for scripts: registers node type and attribute as paintable. -at, -ui, -ac, -aca, -rm, -ca; -q lists type, attribute, kind and name for each. The Paint Attributes tool reads it for plug-in deformers: an active multiFloat entry offers that deformer's per-point map.
 
 Arguments: node type and attribute
 
