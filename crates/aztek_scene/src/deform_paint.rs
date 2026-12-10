@@ -8,7 +8,7 @@
 //!
 //! A compiled plug-in's deformer paints as the reference's does: its weights, and the per-point maps the plug-in made
 //! paintable with makePaintable -attrType multiFloat (myDeformer.myDeformer1.bulgeWeights for a bulgeWeightList[g].bulgeWeights[p]
-//! attribute).
+//! attribute, or myDeformer.myDeformer1.bulgeWeightList.bulgeWeights when another map also ends in bulgeWeights).
 
 use aztek_geo::Mesh;
 use aztek_ops::{fail, objects, ArgType, Args, CmdResult, Commands};
@@ -19,7 +19,8 @@ use crate::components;
 use crate::deform::{self, f, floats_of, input_mesh, set_floats, Cmd, WEIGHTS};
 use crate::deform_blend::{blend_of, set_blend, PAINT_TARGET};
 use crate::graph::Graph;
-use crate::plug::{NodeId, PlugValue};
+use crate::node::NodeType;
+use crate::plug::{AttrDef, NodeId, PlugType, PlugValue};
 use crate::rig::world;
 use crate::session::Session;
 use crate::skin::{asked, modes, PaintCtx, PaintOp, Stamp};
@@ -57,15 +58,34 @@ fn paintable(ty: &str) -> bool {
     crate::deform::is_deformer(ty) || crate::scripted::is_plugin_deformer(ty)
 }
 
-/// A plug-in deformer's per-point map named by its last part (bulgeWeights, or its short name): the index of an
-/// attribute nested two deep, list[g].map[p].
-fn plugin_map_attr(g: &Graph, n: NodeId, map: &str) -> Option<usize> {
-    let node = g.node(n)?;
-    if !crate::scripted::is_plugin_deformer(node.ty().name.as_str()) {
+/// A plug-in deformer type's per-point map: a float attribute nested two deep, list[g].map[p]. It is named by its full long
+/// or short name (bulgeWeightList.bulgeWeights, bwl.bw) or by its last part (bulgeWeights, bw). A full name is matched
+/// first; a last part that two maps share names neither. Gives the attribute's index and the name the paint tool lists
+/// it by: its last part, or its full long name when another map's last part is the same.
+pub fn plugin_map(ty: &NodeType, map: &str) -> Option<(usize, String)> {
+    if !crate::scripted::is_plugin_deformer(&ty.name) {
         return None;
     }
-    let last = |name: &str| name.rsplit('.').next().map(str::to_string);
-    node.ty().attrs.iter().position(|a| a.nest_levels() == 2 && (last(&a.name).as_deref() == Some(map) || last(&a.short_name).as_deref() == Some(map)))
+    let last = |name: &str| name.rsplit('.').next().unwrap_or(name).to_string();
+    let maps: Vec<(usize, &AttrDef)> = ty.attrs.iter().enumerate().filter(|(_, a)| a.nest_levels() == 2 && a.ty == PlugType::Float).collect();
+    let (i, a) = match maps.iter().find(|(_, a)| a.name == map || a.short_name == map) {
+        Some(&found) => found,
+        None => {
+            let mut by_last = maps.iter().filter(|(_, a)| last(&a.name) == map || last(&a.short_name) == map);
+            match (by_last.next(), by_last.next()) {
+                (Some(&found), None) => found,
+                _ => return None,
+            }
+        }
+    };
+    let shown = last(&a.name);
+    let shared = maps.iter().filter(|(_, b)| last(&b.name) == shown).count() > 1;
+    Some((i, if shared { a.name.clone() } else { shown }))
+}
+
+/// [`plugin_map`] on a deformer node.
+fn plugin_map_attr(g: &Graph, n: NodeId, map: &str) -> Option<(usize, String)> {
+    plugin_map(g.node(n)?.ty(), map)
 }
 
 /// What the tool can paint on a mesh: [`paintables`], and the per-point maps of plug-in deformers that makePaintable
@@ -81,8 +101,15 @@ pub fn paintables_in(s: &Session, mesh: NodeId) -> Vec<String> {
         }
         let name = n.name().to_string();
         for p in &s.extras.more.paintable {
-            if p.active && p.node_type == ty && p.attr_type == "multiFloat" && plugin_map_attr(g, h, &p.attr).is_some() {
-                out.push(format!("{ty}.{name}.{}", p.attr));
+            if !(p.active && p.node_type == ty && p.attr_type == "multiFloat") {
+                continue;
+            }
+            // Listed once, however many spellings of it were made paintable.
+            if let Some((_, shown)) = plugin_map_attr(g, h, &p.attr) {
+                let entry = format!("{ty}.{name}.{shown}");
+                if !out.contains(&entry) {
+                    out.push(entry);
+                }
             }
         }
     }
@@ -115,14 +142,15 @@ pub fn paintables(g: &Graph, mesh: NodeId) -> Vec<String> {
     out
 }
 
-/// The deformer node on this mesh and the slot an attribute name stands for.
+/// The deformer node on this mesh and the slot an attribute name stands for. What follows the node name may hold dots:
+/// a plug-in map's full name, bulgeWeightList.bulgeWeights.
 pub fn resolve(g: &Graph, attr: &str, mesh: NodeId) -> Option<(NodeId, Slot)> {
-    let mut parts = attr.split('.');
+    let mut parts = attr.splitn(3, '.');
     let (_ty, node, what) = (parts.next()?, parts.next()?, parts.next()?);
     let id = g.find(node).ok().flatten()?;
     let n = deform::node_on(g, id, mesh)?;
     if !matches!(what, "weights" | "baseWeights") {
-        if let Some(a) = plugin_map_attr(g, n, what) {
+        if let Some((a, _)) = plugin_map_attr(g, n, what) {
             return Some((n, Slot::PluginMap(a as u16)));
         }
     }
@@ -390,7 +418,7 @@ fn set_brush(ctx: &mut PaintCtx, a: &Args, cmd: &str) -> CmdResult<()> {
 }
 
 pub fn select_attr(s: &mut Session, attr: &str) -> CmdResult<()> {
-    let mut parts = attr.split('.');
+    let mut parts = attr.splitn(3, '.');
     let (Some(_), Some(node), Some(_)) = (parts.next(), parts.next(), parts.next()) else { fail!("artAttrCtx: {attr} is not nodeType.node.attribute") };
     if s.graph.find(node)?.is_none() {
         fail!("artAttrCtx: no node named {node}");
