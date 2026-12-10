@@ -163,15 +163,25 @@ pub fn resolve(g: &Graph, attr: &str, mesh: NodeId) -> Option<(NodeId, Slot)> {
     Some((n, slot))
 }
 
-/// The attribute the tool is on for this mesh: the one chosen, or else the first the mesh offers.
+/// The attribute the tool is on for this mesh: the one chosen, or else the first the mesh offers. A plug-in map chosen
+/// while makePaintable had it active and turned off since gives nothing, so neither the brush nor a flood writes to it.
 pub fn current(s: &Session, mesh: NodeId) -> Option<(NodeId, Slot)> {
     let g = &s.graph;
     if !s.attr_ctx.attr.is_empty() {
-        if let Some(x) = resolve(g, &s.attr_ctx.attr, mesh) {
-            return Some(x);
+        if let Some((n, slot)) = resolve(g, &s.attr_ctx.attr, mesh) {
+            if let Slot::PluginMap(a) = slot {
+                return plugin_map_active(s, n, a as usize).then_some((n, slot));
+            }
+            return Some((n, slot));
         }
     }
     paintables_in(s, mesh).first().and_then(|a| resolve(g, a, mesh))
+}
+
+/// Whether an active multiFloat makePaintable entry, under any of its names, stands for this plug-in map.
+fn plugin_map_active(s: &Session, n: NodeId, attr: usize) -> bool {
+    let Some(ty) = s.graph.node(n).map(|x| x.ty()) else { return false };
+    s.extras.more.paintable.iter().any(|p| p.active && p.node_type == ty.name && p.attr_type == "multiFloat" && plugin_map(ty, &p.attr).is_some_and(|(i, _)| i == attr))
 }
 
 /// The values, one per point of the given capacity. What was never painted is 1.

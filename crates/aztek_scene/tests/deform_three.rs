@@ -668,9 +668,15 @@ fn paints_a_plugin_deformers_weights_and_the_maps_it_made_paintable() {
     // Flood.
     paint_ctx(&mut s, json!({"value": 0.0, "clear": true}));
     assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[7]"), 0.0);
-    // Not paintable once makePaintable turns it off.
+    // Not paintable once makePaintable turns it off, though the tool still has it picked: a flood or a stroke leaves
+    // it, and the weights, alone.
     run(&mut s, "makePaintable", json!({"args": ["paintTestDeformer", "bulgeWeights"], "activate": false}));
     assert_eq!(run(&mut s, "artAttrCtx", json!({"query": true, "queried": ["paintableAttrs"]})), json!(["paintTestDeformer.paintTestDeformer1.weights"]));
+    paint_ctx(&mut s, json!({"value": 0.75, "clear": true}));
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[7]"), 0.0);
+    assert!(s.run("attrPaintStamp", json!({"args": ["pCube1"], "position": [-0.5, -0.5, 0.5]})).is_err());
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[0]"), 0.0);
+    assert_eq!(get(&mut s, "paintTestDeformer1.weightList[0].weights[0]"), 0.25);
 }
 
 #[test]
