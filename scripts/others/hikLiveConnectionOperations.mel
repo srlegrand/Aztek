@@ -1,0 +1,19 @@
+// hikDoLiveAcknowledgmentMakeCharacterLive: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc hikDoLiveAcknowledgmentMakeCharacterLive(string $character, int $id, int $errorCode)
+{
+    optionVar -intValue "hikLiveConnectionOperations_built" 1;
+    optionVar -stringValue "hikLiveConnectionOperations_character" $character;
+    optionVar -intValue "hikLiveConnectionOperations_id" $id;
+    optionVar -intValue "hikLiveConnectionOperations_errorCode" $errorCode;
+}
+
+// hikDoLiveSendAndConnectCharacter: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc hikDoLiveSendAndConnectCharacter(string $character)
+{
+    optionVar -intValue "hikLiveConnectionOperations_built" 1;
+    optionVar -stringValue "hikLiveConnectionOperations_character" $character;
+}

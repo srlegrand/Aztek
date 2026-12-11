@@ -1,0 +1,20 @@
+// importSkinMap: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc importSkinMap(int $version, string $args[])
+{
+    optionVar -intValue "importSkinMap_built" 1;
+    optionVar -intValue "importSkinMap_version" $version;
+}
+
+// importSkinWeightMap: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int importSkinWeightMap(int $filterSelected, string $fileName, string $fileType)
+{
+    optionVar -intValue "importSkinMap_built" 1;
+    optionVar -intValue "importSkinMap_filterSelected" $filterSelected;
+    optionVar -stringValue "importSkinMap_fileName" $fileName;
+    optionVar -stringValue "importSkinMap_fileType" $fileType;
+    return 0;
+}

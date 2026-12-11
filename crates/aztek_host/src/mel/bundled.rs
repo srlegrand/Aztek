@@ -1049,6 +1049,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/hikLiveConnectionOperations.mel", include_str!("../../../../scripts/others/hikLiveConnectionOperations.mel")),
+    ("others/hikLiveConnectionUtils.mel", include_str!("../../../../scripts/others/hikLiveConnectionUtils.mel")),
+    ("others/iges_export_options.mel", include_str!("../../../../scripts/others/iges_export_options.mel")),
+    ("others/iges_import_options.mel", include_str!("../../../../scripts/others/iges_import_options.mel")),
+    ("others/ik2Bsolver.mel", include_str!("../../../../scripts/others/ik2Bsolver.mel")),
+    ("others/ikHdsWin.mel", include_str!("../../../../scripts/others/ikHdsWin.mel")),
+    ("others/ikSpringSolver.mel", include_str!("../../../../scripts/others/ikSpringSolver.mel")),
+    ("others/ikfkjdsWin.mel", include_str!("../../../../scripts/others/ikfkjdsWin.mel")),
+    ("others/importSkinMap.mel", include_str!("../../../../scripts/others/importSkinMap.mel")),
+    ("others/insertPipelineSubMenu.mel", include_str!("../../../../scripts/others/insertPipelineSubMenu.mel")),
+    ("others/jdsWin.mel", include_str!("../../../../scripts/others/jdsWin.mel")),
+    ("startup/ikHandleValues.mel", include_str!("../../../../scripts/startup/ikHandleValues.mel")),
+    ("startup/initCreateNodeOptionVars.mel", include_str!("../../../../scripts/startup/initCreateNodeOptionVars.mel")),
+    ("startup/initMainWindow.mel", include_str!("../../../../scripts/startup/initMainWindow.mel")),
+    ("startup/initRenderSequence.mel", include_str!("../../../../scripts/startup/initRenderSequence.mel")),
+    ("startup/initToolSettings.mel", include_str!("../../../../scripts/startup/initToolSettings.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

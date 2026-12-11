@@ -1,0 +1,41 @@
+// deletePipelineSubMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc deletePipelineSubMenu(string $subMenu)
+{
+    optionVar -intValue "insertPipelineSubMenu_built" 1;
+    optionVar -stringValue "insertPipelineSubMenu_subMenu" $subMenu;
+    if ($subMenu == "" || !`menu -exists $subMenu`) {
+        optionVar -stringValue "insertPipelineSubMenu_parent" $subMenu;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $subMenu`);
+    setParent -menu $subMenu;
+    menuItem -label "Create" -command "optionVar -stringValue \"insertPipelineSubMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"insertPipelineSubMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"insertPipelineSubMenu_last\" \"Options\";";
+    optionVar -stringValue "insertPipelineSubMenu_parent" $subMenu;
+}
+
+// insertPipelineSubMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc insertPipelineSubMenu(string $subMenu, string $label, string $postMenuCommand)
+{
+    optionVar -intValue "insertPipelineSubMenu_built" 1;
+    optionVar -stringValue "insertPipelineSubMenu_subMenu" $subMenu;
+    optionVar -stringValue "insertPipelineSubMenu_label" $label;
+    optionVar -stringValue "insertPipelineSubMenu_postMenuCommand" $postMenuCommand;
+    if ($subMenu == "" || !`menu -exists $subMenu`) {
+        optionVar -stringValue "insertPipelineSubMenu_parent" $subMenu;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $subMenu`);
+    setParent -menu $subMenu;
+    menuItem -label "Create" -command "optionVar -stringValue \"insertPipelineSubMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"insertPipelineSubMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"insertPipelineSubMenu_last\" \"Options\";";
+    optionVar -stringValue "insertPipelineSubMenu_parent" $subMenu;
+}

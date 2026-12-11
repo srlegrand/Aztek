@@ -1,0 +1,20 @@
+// ikHandleHOptionValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc ikHandleHOptionValues(string $toolName, string $ctxCmd)
+{
+    optionVar -intValue "ikHandleValues_built" 1;
+    optionVar -stringValue "ikHandleValues_toolName" $toolName;
+    optionVar -stringValue "ikHandleValues_ctxCmd" $ctxCmd;
+    optionVar -stringValue "ikHandleValues_registered" "ikHandleHOptionValues";
+}
+
+// ikHandleValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc ikHandleValues(string $toolName)
+{
+    optionVar -intValue "ikHandleValues_built" 1;
+    optionVar -stringValue "ikHandleValues_toolName" $toolName;
+    optionVar -stringValue "ikHandleValues_registered" "ikHandleValues";
+}

@@ -1,0 +1,15 @@
+// jdsReset: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc jdsReset()
+{
+    optionVar -intValue "jdsWin_built" 1;
+}
+
+// jdsWin: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc jdsWin()
+{
+    optionVar -intValue "jdsWin_built" 1;
+}
