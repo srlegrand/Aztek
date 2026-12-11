@@ -39,7 +39,7 @@ global proc nurbsToPolyAddOptions(string $parent)
 {
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     setParent $parent;
 
     // The buttons switch the pages through nurbsToPolyVisibility.
@@ -108,5 +108,5 @@ global proc nurbsToPolyAddOptions(string $parent)
     setParent $parent;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 }

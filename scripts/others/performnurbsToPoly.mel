@@ -32,11 +32,11 @@ proc performnurbsToPoly_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true nurbsToPolyOptions`;
     nurbsToPolyAddOptions($parent);
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Tessellate" -command ("nurbsToPolyCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("nurbsToPolyCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

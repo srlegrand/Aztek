@@ -84,7 +84,7 @@ global proc createSubCharacterOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createSubCharacterOptionsLayout`;
     textFieldGrp -label "Name:" createSubCharacterNameField;
     radioButtonGrp -label "Attributes:" -numberOfRadioButtons 3
@@ -92,7 +92,7 @@ global proc createSubCharacterOptions()
         -changeCommand "updateSubCharWidgetsCB" createSubCharacterAttributesGrp;
     checkBoxGrp -label "" -numberOfCheckBoxes 4 -labelArray4 "Translate" "Rotate" "Scale" "Visibility" createSubCharacterExclude;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create Subcharacter Set" -command ("createSubCharacterCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("createSubCharacterCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

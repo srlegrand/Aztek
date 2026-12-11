@@ -47,14 +47,14 @@ proc performCreateColorSet_optionBox(string $selectCmd)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createColorSetOptions`;
     textFieldGrp -label "Color set name:" createColorSetNameField;
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Clamped" createColorSetClampedBox;
     radioButtonGrp -label "Representation:" -numberOfRadioButtons 3 -labelArray3 "A" "RGB" "RGBA"
         createColorSetRepresentationRadio;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $tail = " \"" + encodeString($selectCmd) + "\"";
     button -edit -label "Create" -command ("performCreateColorSetCallback " + $parent + " 1" + $tail)

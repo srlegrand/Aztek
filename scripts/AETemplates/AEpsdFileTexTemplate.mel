@@ -216,7 +216,7 @@ global proc AEpsdFileTextureBrowser(string $cmd)
 
 global proc AEpsdFileTextureNameNew(string $fileAttribute)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     rowLayout -numberOfColumns 3 textureNameLayout;
         text -label "Image Name";
         textField textureNameField;
@@ -288,7 +288,7 @@ global proc AEpsdAlphaToUse(string $alphaList, string $alphaToUseMenu)
 
 global proc AEpsdFileTextureLayerSets(string $layerSets)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     rowLayout -numberOfColumns 2 linkLayerSetLayout;
         text -label "Link to Layer Set" linkLayerLabel;
         formLayout -height 240 -width 100 linkLayerSetTreeForm;
@@ -310,7 +310,7 @@ global proc AEpsdFileTextureLayerSets(string $layerSets)
 
 global proc AEpsdFileTextureAlphaList(string $alphaList)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     rowLayout -numberOfColumns 2 alphaToUseLayout;
         text -label "Alpha to Use" alphaToUseLabel;
         optionMenu -label "" -changeCommand ("AEpsdAlphaToUse " + $alphaList + " alphaToUseMenu") alphaToUseMenu;
@@ -368,7 +368,7 @@ global proc checkPreFilter(string $nodeName)
 
 global proc AEpsdFileTextureReload(string $ftn)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     rowLayout -numberOfColumns 5 -columnAlign5 "center" "center" "center" "center" "center";
         text -label "";
         button -label "Reload" psdFileReloadBtn;

@@ -72,7 +72,7 @@ proc performBoundary_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true boundaryOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Curve ordering automatic" boundaryOrderControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Common end points required" boundaryEndPointControl;
@@ -80,7 +80,7 @@ proc performBoundary_optionBox(int $inTool, string $goToTool)
     floatFieldGrp -label "End point tolerance:" -numberOfFields 1 boundaryEndPointToleranceControl;
     intFieldGrp -label "Output (0 NURBS, 1 polygons):" -numberOfFields 1 boundaryPolygonControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

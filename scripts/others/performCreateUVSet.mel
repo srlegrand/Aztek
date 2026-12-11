@@ -40,11 +40,11 @@ proc performCreateUVSet_optionBox(string $selectCmd)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createUVSetOptions`;
     textFieldGrp -label "UV set name:" createUVSetNameField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $tail = " \"" + encodeString($selectCmd) + "\"";
     button -edit -label "Create" -command ("performCreateUVSetCallback " + $parent + " 1" + $tail) (getOptionBoxApplyBtn());

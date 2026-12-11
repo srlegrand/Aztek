@@ -74,7 +74,7 @@ proc performRemoveConstraintTarget_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true removeTargetOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label "Constraint type:" -label1 "All"
         -changeCommand ("dimAllConstraintsCallback " + $parent + " `checkBoxGrp -query -value1 removeTargetAllControl`")
@@ -83,7 +83,7 @@ proc performRemoveConstraintTarget_optionBox()
     for ($i = 0; $i < size($labels); $i++)
         checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 $labels[$i] ("removeTargetType" + $i);
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Remove" -command ("removeTargetCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("removeTargetCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

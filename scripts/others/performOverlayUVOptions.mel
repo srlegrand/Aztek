@@ -218,7 +218,7 @@ proc uvShadeOptions()
 	//	option box is consistent with the layout of the rest of the 
 	//	application.
 	//
-	catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`)`);
 
 	//	STEP 4: Create option box contents.
 	//	===================================

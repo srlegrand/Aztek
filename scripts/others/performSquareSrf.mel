@@ -99,7 +99,7 @@ proc performSquareSrf_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true squareSurfaceOptions`;
     intFieldGrp -label "Continuity of curve 1 (0 fixed, 1 tangent, 2 implied tangent):" -numberOfFields 1
         squareSurfaceContinuity1Control;
@@ -112,7 +112,7 @@ proc performSquareSrf_optionBox(int $inTool, string $goToTool)
     floatFieldGrp -label "End point tolerance:" -numberOfFields 1 squareSurfaceEndPointToleranceControl;
     intFieldGrp -label "Output (0 NURBS, 1 polygons):" -numberOfFields 1 squareSurfacePolygonControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

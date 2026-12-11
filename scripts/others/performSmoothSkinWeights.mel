@@ -49,7 +49,7 @@ global proc smoothSkinWeightsOptions()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true smoothSkinWeightsOptionsLayout`;
     floatSliderGrp -label "Required weight distance:" -field true -minValue 0 -maxValue 1 smoothSkinWeightsDistance;
@@ -58,7 +58,7 @@ global proc smoothSkinWeightsOptions()
     checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Obey max influences" smoothSkinWeightsObeyMaxInfluences;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Smooth Weights" -command ("smoothSkinWeightsCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

@@ -89,14 +89,14 @@ proc performProjectCurveOnMesh_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true projectCurveOnMeshOptions`;
     radioButtonGrp -label "Direction:" -numberOfRadioButtons 4 -labelArray4 "Active view" "X" "Y" "Z"
         projectCurveOnMeshDirectionControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Project onto edges" projectCurveOnMeshEdgesOnlyControl;
     floatFieldGrp -label "Tolerance:" -numberOfFields 1 projectCurveOnMeshToleranceControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Project" -command ("performProjectCurveOnMeshCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

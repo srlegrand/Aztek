@@ -57,7 +57,7 @@ proc performSetTangent_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true setTangentOptions`;
     string $labels[] = {"Auto", "Spline", "Linear", "Flat", "Stepped", "Stepped next", "Clamped", "Plateau", "Fixed"};
     optionMenuGrp -label "In tangent:" setTangentInMenu;
@@ -67,7 +67,7 @@ proc performSetTangent_optionBox()
     for ($l in $labels)
         menuItem -label $l;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Apply" -command ("setTangentCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("setTangentCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -398,7 +398,7 @@ global proc string resetPropertyPanel(string $parent, string $selectionCallback,
 
     int $templated = 0;
     if (`exists uiTemplate` && `uiTemplate -exists attributeEditorTemplate`) {
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
         $templated = 1;
     }
     setParent $parent;

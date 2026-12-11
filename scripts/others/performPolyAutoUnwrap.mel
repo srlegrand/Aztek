@@ -179,7 +179,7 @@ proc performPolyAutoUnwrap_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     waitCursor -state 1;
 
     scrollLayout -childResizable true;
@@ -221,7 +221,7 @@ proc performPolyAutoUnwrap_optionBox()
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Enter Tool" -command ("performPolyAutoUnwrapCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

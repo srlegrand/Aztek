@@ -78,7 +78,7 @@ proc performExtendCurve_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true extendCurveOptions`;
     string $settle = "extendCurveEnableBoth extendCurveJoinControl extendCurveMethodControl extendCurveStartControl"
         + " extendCurveKnotsControl extendCurveOriginalsControl ";
@@ -93,7 +93,7 @@ proc performExtendCurve_optionBox(int $inTool, string $goToTool)
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Remove multiple knots" extendCurveKnotsControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep originals" extendCurveOriginalsControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $tool = "\"" + $goToTool + "\"";
     if ($inTool)

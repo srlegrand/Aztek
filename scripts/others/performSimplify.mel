@@ -102,7 +102,7 @@ proc performSimplify_optionBox(string $connection)
     setOptionBoxCommandName("simplify");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true simplifyOptions`;
     radioButtonGrp -label "Time range:" -numberOfRadioButtons 3 -labelArray3 "All" "Start/End" "Time slider"
         -changeCommand ("simplifyWidgetsEnable \"" + $connection + "\"") simplifyTimeRangeRadio;
@@ -110,7 +110,7 @@ proc performSimplify_optionBox(string $connection)
     floatFieldGrp -label "Time tolerance:" -numberOfFields 1 simplifyTimeToleranceField;
     floatFieldGrp -label "Value tolerance:" -numberOfFields 1 simplifyValueToleranceField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $args = "\"" + $parent + "\" ";
     string $quoted = "\"" + $connection + "\"";

@@ -91,11 +91,11 @@ proc performSpotLight_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true spotLightOptions`;
     createSpotLightTabUI($parent);
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("spotLightCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("spotLightCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

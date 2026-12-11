@@ -50,12 +50,12 @@ proc performUntrim_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true untrimOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Untrim all" untrimAllControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep original" untrimKeepOriginalControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

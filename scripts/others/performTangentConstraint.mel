@@ -103,7 +103,7 @@ proc performTangentConstraint_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true tangentConstraintOptions`;
     floatSliderGrp -label "Weight:" -field true -minValue 0 -maxValue 1 -fieldMaxValue 1000 tangentConstraintWeight;
@@ -119,7 +119,7 @@ proc performTangentConstraint_optionBox()
     textFieldGrp -label "World up object:" tangentConstraintWorldUpObject;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Add" -command ("tangentConstraintCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("tangentConstraintCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

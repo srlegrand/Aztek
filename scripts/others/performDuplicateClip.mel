@@ -118,7 +118,7 @@ global proc duplicateClipOptions()
     // Aztek may not define the reference's DefaultTemplate; the controls keep their plain look without it.
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
 
     tabLayout -scrollable true -tabsVisible false;
@@ -142,7 +142,7 @@ global proc duplicateClipOptions()
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Duplicate Clip" -command ("duplicateClipCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("duplicateClipCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

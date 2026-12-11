@@ -21,7 +21,7 @@ global proc addMultiListerPanel(string $whichPanel)
 {
 	setParent $whichPanel;
 
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 	string $panelForm = `formLayout`;
 	string $textWidget = `text -label (uiRes("m_multiListerPanel.kMultiListerNotSupportedError"))`;
 	formLayout -edit

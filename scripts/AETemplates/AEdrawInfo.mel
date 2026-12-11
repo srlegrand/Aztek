@@ -71,9 +71,9 @@ global proc drawInfoObjColorReplace(string $layerColorAttr)
 
 global proc drawInfoObjColorNew(string $layerColorAttr)
 {
-    setUITemplate -pushTemplate attributeEditorTemplate;
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
     colorIndexSliderGrp -label "" -invisible 1 -value 1 -minValue 1 -maxValue 32 objIndexColorSlider;
-    setUITemplate -popTemplate;
+    catchQuiet(`setUITemplate -popTemplate`);
     colorIndexSliderGrp -edit -extraLabel "" objIndexColorSlider;
     drawInfoObjColorReplace($layerColorAttr);
 }
@@ -185,17 +185,17 @@ global proc drawInfoObjRGBAlphaReplace(string $alphaAttr)
 
 global proc drawInfoObjRGBColorNew(string $layerColorAttr)
 {
-    setUITemplate -pushTemplate attributeEditorTemplate;
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
     colorSliderGrp -label "" objRGBColorSlider;
-    setUITemplate -popTemplate;
+    catchQuiet(`setUITemplate -popTemplate`);
     drawInfoObjRGBColorReplace($layerColorAttr);
 }
 
 global proc drawInfoObjRGBAlphaNew(string $alphaAttr)
 {
-    setUITemplate -pushTemplate attributeEditorTemplate;
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
     floatSliderGrp -label "Alpha" -annotation "The layer colour's opacity" objRGBAlphaSlider;
-    setUITemplate -popTemplate;
+    catchQuiet(`setUITemplate -popTemplate`);
     drawInfoObjRGBAlphaReplace($alphaAttr);
 }
 
@@ -212,11 +212,11 @@ global proc drawInfoObjColorTypeReplace(string $layerColorAttr)
 
 global proc drawInfoObjColorTypeNew(string $layerColorAttr)
 {
-    setUITemplate -pushTemplate attributeEditorTemplate;
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
     optionMenuGrp -label "Colour Type" objOverrideColorType;
     menuItem -label "Indexed";
     menuItem -label "RGB";
-    setUITemplate -popTemplate;
+    catchQuiet(`setUITemplate -popTemplate`);
     drawInfoObjColorTypeReplace($layerColorAttr);
 }
 

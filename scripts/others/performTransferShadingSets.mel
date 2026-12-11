@@ -58,14 +58,14 @@ proc performTransferShadingSets_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true transferShadingSetsOptions`;
     radioButtonGrp -label "Sample space:" -numberOfRadioButtons 2 -labelArray2 "World" "Local"
         transferShadingSetsSpaceRadio;
     radioButtonGrp -label "Search method:" -numberOfRadioButtons 2
         -labelArray2 "Closest along normal" "Closest to point" transferShadingSetsSearchRadio;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Transfer" -command ("transferShadingSetsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("transferShadingSetsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

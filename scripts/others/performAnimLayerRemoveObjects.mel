@@ -99,14 +99,14 @@ global proc animLayerRemoveObjectsOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true animLayerRemoveObjectsOptionsLayout`;
     radioButtonGrp -label "Attributes:" -numberOfRadioButtons 3
         -labelArray3 "All keyable" "From Channel Box" "All keyable except"
         -changeCommand "updateAnimLayerRemoveObjectsWidgetsCB" animLayerRemoveObjectsAttributesGrp;
     checkBoxGrp -label "" -numberOfCheckBoxes 4 -labelArray4 "Translate" "Rotate" "Scale" "Visibility" animLayerRemoveObjectsExclude;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Remove" -command ("animLayerRemoveObjectsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("animLayerRemoveObjectsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

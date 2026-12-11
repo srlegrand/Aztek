@@ -72,7 +72,7 @@ proc performSnapshot_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true snapshotOptions`;
     radioButtonGrp -label "Time range:" -numberOfRadioButtons 2 -labelArray2 "Time slider" "Start/End"
         -onCommand1 ("snapshotEnabling " + $parent + " 1") -onCommand2 ("snapshotEnabling " + $parent + " 2")
@@ -83,7 +83,7 @@ proc performSnapshot_optionBox()
     radioButtonGrp -label "Update:" -numberOfRadioButtons 3 -labelArray3 "Always" "Key frames only" "On demand"
         snapshotUpdateButtons;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Snapshot" -command ("snapshotCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("snapshotCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -66,11 +66,11 @@ proc performSoftMod_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true softModOptions`;
     softModUI($parent);
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("softModCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("softModCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -75,7 +75,7 @@ global proc geomToBBoxOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true geomToBBoxOptionsLayout`;
     string $refresh = "boundingBoxOptionsCallback " + $parent + " 0; boundingBoxOptionsSetup " + $parent + " 0";
     radioButtonGrp -label "Bounding box per:" -numberOfRadioButtons 2 -labelArray2 "Object" "Hierarchy"
@@ -86,7 +86,7 @@ global proc geomToBBoxOptions()
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Bake animation" -changeCommand $refresh geomToBBoxBakeBox;
     intFieldGrp -label "Start, end, sample by:" -numberOfFields 3 geomToBBoxRangeFields;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Convert" -command ("boundingBoxOptionsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("boundingBoxOptionsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

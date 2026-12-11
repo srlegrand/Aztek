@@ -50,7 +50,7 @@ proc performCreateDynamicConstraint_optionBox(string $type)
     // Aztek doesn't define the reference's DefaultTemplate yet; the controls keep their plain look without it.
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
 
     tabLayout -scrollable true -tabsVisible false;
     string $parent = `columnLayout -adjustableColumn true`;
@@ -58,7 +58,7 @@ proc performCreateDynamicConstraint_optionBox(string $type)
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Use component sets" createDynamicConstraintUseSets;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     // The type goes into the commands unquoted, as the menu items pass it.
     button -edit -label "Create" -command ("performCreateDynamicConstraintCallback " + $parent + " 1 " + $type)

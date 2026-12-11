@@ -52,13 +52,13 @@ proc performMatchTransform_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true matchTransformOptions`;
     checkBoxGrp -numberOfCheckBoxes 3 -label "Match:" -labelArray3 "Translation" "Rotation" "Scale" matchTransformChecks;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Match" -command ("performMatchTransformCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performMatchTransformCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

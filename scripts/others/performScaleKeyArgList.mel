@@ -159,7 +159,7 @@ proc performScaleKeyArgList_optionBox(string $connection, int $fromEditor)
     setOptionBoxCommandName("scaleKey");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true scaleKeyOptions`;
     string $enable = "scaleKeyWidgetsEnable \"" + $connection + "\"";
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below" scaleKeyHierarchyRadio;
@@ -178,7 +178,7 @@ proc performScaleKeyArgList_optionBox(string $connection, int $fromEditor)
     floatFieldGrp -label "Value scale/pivot:" -numberOfFields 2 scaleKeyValueFields;
     floatFieldGrp -label "New start/end:" -numberOfFields 2 scaleKeyNewRangeFields;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quotedParent = "\"" + $parent + "\"";
     string $quotedConnection = "\"" + $connection + "\"";

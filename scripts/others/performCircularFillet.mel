@@ -80,7 +80,7 @@ proc performCircularFillet_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true circularFilletOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Create curve on surface" circularFilletCurveOnSurfaceControl;
     floatFieldGrp -label "Radius:" -numberOfFields 1 circularFilletRadiusControl;
@@ -88,7 +88,7 @@ proc performCircularFillet_optionBox(int $inTool, string $goToTool)
     floatFieldGrp -label "Position tolerance:" -numberOfFields 1 circularFilletPositionToleranceControl;
     floatFieldGrp -label "Tangent tolerance:" -numberOfFields 1 circularFilletTangentToleranceControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

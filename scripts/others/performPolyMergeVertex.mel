@@ -40,13 +40,13 @@ proc performPolyMergeVertex_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyMergeVertexOptions`;
     floatSliderGrp -label "Threshold:" -field true -minValue 0 -maxValue 1 -fieldMaxValue 100000 -precision 4
         polyMergeVertexThreshold;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Always merge for two vertices" polyMergeVertexMergeTwo;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Merge" -command ("performPolyMergeVertexCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyMergeVertexCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -49,13 +49,13 @@ proc performPolyDistributeShells_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true distributeShellsOptions`;
     radioButtonGrp -label "Direction:" -numberOfRadioButtons 2 -labelArray2 "U" "V" distributeShellsDirectionControl;
     floatSliderGrp -label "Padding:" -field true -minValue 0 -maxValue 0.1 -fieldMaxValue 1
         -changeCommand "updateShellPadding" distributeShellsPaddingControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Distribute" -command ("DistributeShellsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("DistributeShellsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

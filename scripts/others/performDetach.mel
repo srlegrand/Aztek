@@ -153,11 +153,11 @@ proc performDetach_optionBox(string $kind, int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true -annotation $kind detachOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep original" detachKeepOriginalBox;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     string $label = "Detach" + ($inTool ? " Tool" : "");

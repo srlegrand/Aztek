@@ -93,7 +93,7 @@ global proc mirrorSkinWeightsOptions()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true mirrorSkinWeightsOptionsLayout`;
     radioButtonGrp -numberOfRadioButtons 3 -label "Mirror across:" -labelArray3 "XY" "YZ" "XZ"
@@ -116,7 +116,7 @@ global proc mirrorSkinWeightsOptions()
     checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Normalize" mirrorSkinWeightsNormalize;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Mirror" -command ("mirrorSkinWeightsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("mirrorSkinWeightsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

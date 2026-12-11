@@ -85,7 +85,7 @@ proc performPeakRemover_optionBox(string $connection)
     setOptionBoxCommandName("filterCurve");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`)`);
     string $parent = `columnLayout -adjustableColumn true peakRemoverOptions`;
     floatFieldGrp -label "Threshold:" -numberOfFields 1 peakRemoverThresholdField;
     if ($useTemplate)
@@ -275,7 +275,7 @@ proc peakRemoverOptions( string $selectionConnection, int $performAction )
 	// Build the window, with a tab layout
 	//
 	string $widgetList[] = `getStandardWindow $optionBoxTitle 0 "noOptions"`;
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
 	// Make the form invisible while we create the widgets in the window
 	//

@@ -123,7 +123,7 @@ global proc exportDeformerWeightsOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true exportDeformerWeightsOptionsLayout`;
     textFieldGrp -label "Deformer:" exportDeformerWeightsDeformerControl;
     textFieldButtonGrp -label "File:" -buttonLabel "Browse..." -buttonCommand "exportDefWeightBrowse"
@@ -132,7 +132,7 @@ global proc exportDeformerWeightsOptions()
         menuItem -label "XML";
         menuItem -label "JSON";
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Export" -command ("exportDeformerWeightsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("exportDeformerWeightsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

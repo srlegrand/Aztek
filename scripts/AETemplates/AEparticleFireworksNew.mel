@@ -601,7 +601,7 @@ proc azFwCreatePositionsLayout(string $nodeName)
 global proc AEparticleFireworksNew(string $nodeAttr)
 {
     string $node = azFwNodeFromAttr($nodeAttr);
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     if (!azFwHasAttr($node, "_fireworksRocket")) {
         if (`frameLayout -exists AEparticleFireworksFrame`) {
             catchQuiet(`frameLayout -edit -manage false AEparticleFireworksFrame`);
@@ -626,7 +626,7 @@ global proc AEparticleFireworksReplace(string $nodeAttr)
         return;
     }
 
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     if (!`frameLayout -exists AEparticleFireworksFrame`)
         frameLayout -borderVisible true -collapse true -collapsable true -label "Fireworks" AEparticleFireworksFrame;
     if (!`columnLayout -exists AEparticleFireworksColumn`)

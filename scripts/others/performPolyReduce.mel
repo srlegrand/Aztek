@@ -115,7 +115,7 @@ proc performPolyReduce_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyReduceOptions`;
     string $refresh = "performPolyReduceCallback " + $parent + " 0; performPolyReduceSetup " + $parent + " 0";
     radioButtonGrp -label "Reduce by:" -numberOfRadioButtons 3 -labelArray3 "Percentage" "Vertex count" "Triangle count"
@@ -134,7 +134,7 @@ proc performPolyReduce_optionBox()
     checkBoxGrp -label "" -numberOfCheckBoxes 2 -vertical
         -labelArray2 "Preserve topology" "Triangulate" polyReduceTopologyBoxes;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Reduce" -command ("performPolyReduceCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyReduceCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

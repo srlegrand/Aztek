@@ -133,7 +133,7 @@ proc creationOptionBox(string $cacheType)
 	//  option box is consistent with the layout of the rest of the
 	//  application.
 	//
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
     //  STEP 4: Create option box contents.
 	//  ===================================

@@ -73,12 +73,12 @@ proc performPolyWedgeFace_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyWedgeFaceOptions`;
     floatSliderGrp -label "Arc angle:" -field true -minValue 0 -maxValue 180 -fieldMinValue -360 -fieldMaxValue 360 polyWedgeFaceAngle;
     intSliderGrp -label "Divisions:" -field true -minValue 1 -maxValue 50 -fieldMinValue 1 -fieldMaxValue 1000 polyWedgeFaceDivisions;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Wedge" -command ("performPolyWedgeFaceCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyWedgeFaceCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -166,7 +166,7 @@ global proc createNodeAddCallback(string $panelName)
 {
     string $ned = $panelName + "CreateNodeEd";
     catchQuiet(`waitCursor -state on`);
-    catchQuiet(`setUITemplate -pushTemplate NONE`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate NONE`)`);
     createNodeOneTimeInit();
     createNodeAddMenus($ned);
     string $baseForm = `formLayout`;

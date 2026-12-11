@@ -168,7 +168,7 @@ global proc makeRedirectableOptions ()
 
 	setOptionBoxCommandName("redirect");
 
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 	waitCursor -state 1;
 	tabLayout -scr true -tv false;	// To get the scroll bars
 

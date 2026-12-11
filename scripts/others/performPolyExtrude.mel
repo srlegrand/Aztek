@@ -183,7 +183,7 @@ global proc drawPolyExtrudeOptions(int $operation, string $optionBoxLayout)
     setParent $optionBoxLayout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $form = `formLayout polyExtrudeOptionsLayout`;
     waitCursor -state 1;
 
@@ -221,7 +221,7 @@ global proc drawPolyExtrudeOptions(int $operation, string $optionBoxLayout)
         $form;
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Extrude"
         -command ("polyExtrudeOptionsCallback 1 " + $operation + "; evalDeferred \"hideOptionBox\"")

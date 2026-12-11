@@ -52,13 +52,13 @@ proc performMatchRotate_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true matchRotateOptions`;
     checkBoxGrp -numberOfCheckBoxes 3 -label "Rotation axes:" -labelArray3 "X" "Y" "Z" matchRotateChecks;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Match" -command ("performMatchRotateCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performMatchRotateCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

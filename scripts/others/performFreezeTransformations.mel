@@ -63,7 +63,7 @@ proc performFreezeTransformations_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true freezeTransformationsOptions`;
     checkBoxGrp -numberOfCheckBoxes 3 -label "Freeze:" -labelArray3 "Translate" "Rotate" "Scale"
@@ -73,7 +73,7 @@ proc performFreezeTransformations_optionBox()
     checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Preserve normals" freezeTransformationsPreserveNormals;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Freeze Transform" -command ("performFreezeTransformationsCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

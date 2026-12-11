@@ -241,7 +241,7 @@ global proc VRLoadAttributes(string $strNodeName)
 global proc AEVROverrideFlags(string $node)
 {
     if (`uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     editorTemplate -beginLayout "Vector Renderer Control" -collapse true;
     editorTemplate -callCustom "VRCreateAttributes" "VRLoadAttributes" $node;
     editorTemplate -label "Overwrite Default Values" -addDynamicControl "vrOverwriteDefaults" "VREnableUI";

@@ -48,13 +48,13 @@ proc performMatchPivots_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true matchPivotsOptions`;
     checkBoxGrp -numberOfCheckBoxes 2 -label "Pivots:" -labelArray2 "Rotate pivot" "Scale pivot" matchPivotsChecks;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Match" -command ("performMatchPivotsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performMatchPivotsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

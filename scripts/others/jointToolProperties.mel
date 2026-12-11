@@ -308,7 +308,7 @@ global proc jointToolProperties ()
 {
     jointOrientUtils;
 
-	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`)`);
 
 	string	$parent = `toolPropertyWindow -q -location`;
 	string	$curctx = `currentCtx`;

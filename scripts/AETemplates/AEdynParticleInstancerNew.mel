@@ -429,7 +429,7 @@ global proc AEdynParticleInstancerReplace(string $nodeAttr)
     $AEselectedParticle = $nodeName;
 
     if (`uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     if (!`columnLayout -exists ParticleInstancerColumn`) {
         columnLayout ParticleInstancerColumn;
         if (`uiTemplate -exists attributeEditorTemplate`)
@@ -497,7 +497,7 @@ global proc AEdynParticleInstancerNew(string $nodeAttr)
     string $nodeName = $parts[0];
 
     if (`uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     if (!`columnLayout -exists ParticleInstancerColumn`)
         columnLayout ParticleInstancerColumn;
     setParent ..;

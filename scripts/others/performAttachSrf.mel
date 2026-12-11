@@ -80,7 +80,7 @@ proc performAttachSrf_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true attachSrfOptions`;
     string $refresh = "attachSrfVisibility " + $parent
         + " (`radioButtonGrp -q -select attachSrfMethodControl` - 1)"
@@ -95,7 +95,7 @@ proc performAttachSrf_optionBox(int $inTool, string $goToTool)
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep multiple knots" attachSrfKeepMultipleKnotsControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep originals" attachSrfKeepOriginalsControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $tool = "\"" + $goToTool + "\"";
     if ($inTool)

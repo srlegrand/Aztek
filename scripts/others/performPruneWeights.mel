@@ -39,13 +39,13 @@ global proc pruneWeightOptions()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true pruneWeightOptionsLayout`;
     floatSliderGrp -label "Prune below:" -field true -minValue 0 -maxValue 1 -precision 3 pruneWeightsBelow;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Prune" -command ("pruneWeightCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("pruneWeightCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -1,0 +1,234 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+//
+//  Description:
+//      Option tool callback for Artisan False Coloring Ramp
+//
+//
+//  Procedure Name:
+//      artisanRampCallback
+//
+//  Description:
+//      Initialize the color ramp values.
+//
+//  Input Arguments:
+//
+//  Return Value:
+//      None.
+//
+// 
+
+global proc setRampMinColorCallback(string $currContext)
+{
+    
+    colorEditor;
+    if (`colorEditor -query -result`) {
+        float $values[];
+        $values = `colorEditor -query -rgb`;
+        artAttrCtx -e -rampMinColor $values[0] $values[1] $values[2] $currContext;
+    }
+}
+
+global proc setRampMaxColorCallback(string $currContext)
+{    
+    colorEditor;
+    if (`colorEditor -query -result`) {
+        float $values[];
+        $values = `colorEditor -query -rgb`;
+        artAttrCtx -e -rampMaxColor $values[0] $values[1] $values[2] $currContext;
+    }
+}
+
+global proc artisanCreateRamp(string $parent, int $addColorTabs)
+// Add ramp widget
+//
+{
+
+	setParent $parent;
+
+	// false color ramp
+	checkBoxGrp -label1 "" -label (uiRes("m_artisanRampCallback.kArtUseColorRamp"))  
+		-annotation (uiRes("m_artisanRampCallback.kArtUseColorRampAnnot"))
+		-numberOfCheckBoxes 1 
+		-value1 on
+		artisanRampUseRamp;
+
+	if ($addColorTabs == 1) {	
+		rowLayout -nc 4 -cw 1 120 -cw 2 35 -cw 3 160 -cw 4 35
+			-annotation (uiRes("m_artisanRampCallback.kArtColorRampAnnot"))
+			artisanColorRampRowLayout;	
+	}
+	else {
+		rowLayout -nc 2 -cw 1 120 -cw 2 160
+			-annotation (uiRes("m_artisanRampCallback.kArtColorRampNoTabAnnot"))
+			artisanColorRampRowLayout;
+	}
+	
+	text -label (uiRes("m_artisanRampCallback.kArtRampColorCurve")) artColorRampText;	    
+
+	if ($addColorTabs == 1) {			 
+		button -bgc 0 0 0              
+				-w 30 -h 30
+				-label ""			    
+				artRampMinColorButton;
+	}
+		      
+	gradientControlNoAttr
+		-h 60
+		-rampAsColor true
+		-displayKeyInfo true
+		artisanColorRamp;
+
+	if ($addColorTabs == 1) {			    
+		button -bgc 1 1 1
+				-w 30 -h 30			    
+				-label ""
+				artRampMaxColorButton;			    
+    }
+    
+	setParent .. ;
+
+    rowColumnLayout -nc 2 -cw 1 270 -cw 2 60 artisanSelectedColorRowColumnLayout;	
+	   colorSliderGrp -label (uiRes("m_artisanRampCallback.kArtSkinColorSlider")) 
+	   				-annotation (uiRes("m_artisanRampCallback.kArtSkinColorSliderAnnot"))
+			        artisanColorRampSlider;	
+	   columnLayout; setParent .. ;
+	    
+	setParent .. ;
+	    
+	rowLayout -nc 2 -cw 2 230
+		-annotation (uiRes("m_artisanRampCallback.kArtColorPresetsAnnot"))
+		artisanColorPresetsRowLayout;
+		text -label
+		(uiRes("m_artisanRampCallback.kColorCurvePresets")) artisanColorPresetsText;
+		int $presetCellSize = 23;
+		gridLayout -numberOfColumns 3 -autoGrow false -cellWidthHeight $presetCellSize $presetCellSize artisanColorPresetsGrid;
+				iconTextButton -image "colorPresetBlackRedYellow.png" artHotColorIconButton;   
+				iconTextButton -image "colorPresetSpectrum.png" artFullRangeColorIconButton; 
+				iconTextButton -image "colorPresetGrayscale.png" artGreyColorIconButton; 
+		setParent ..;
+	setParent ..;
+	    	
+	setParent $parent;
+}
+
+
+
+global proc artisanUpdateRampColorEnable()
+//	Description:
+//
+{
+	if (`checkBoxGrp -q -exists artisanRampUseRamp`)
+	{	
+		int $enabled = `checkBoxGrp -q -value1 artisanRampUseRamp`;
+
+		if (`layout -exists artisanColorRampRowLayout`)
+			layout -e -enable $enabled artisanColorRampRowLayout;
+		if (`layout -exists artisanColorPresetsRowLayout`)
+			layout -e -enable $enabled artisanColorPresetsRowLayout;
+		if (`layout -exists artisanSelectedColorRowColumnLayout`)
+			layout -e -enable $enabled artisanSelectedColorRowColumnLayout;
+	}
+}
+
+global proc artisanSetColorRampKey (string $artCommand, string $parent)
+{
+	setParent $parent;
+	string $currContext = `currentCtx`;
+	
+	if (`colorSliderGrp -q -exists artisanColorRampSlider` &&
+		`gradientControlNoAttr -q -exists artisanColorRamp`)
+	{
+		float $t[] = `colorSliderGrp -q -rgb artisanColorRampSlider`;
+		gradientControlNoAttr -e -currentKeyColorValue $t[0] $t[1] $t[2] artisanColorRamp;
+
+		string $rampValue = `gradientControlNoAttr -q -asString artisanColorRamp`;
+		string $rampCmd = "artAttrCtx -e -colorRamp \"" + $rampValue + "\" " + $currContext;
+		eval ($rampCmd);
+	}
+}
+
+
+global proc artisanRampCallback( string $artCommand )
+{
+	string $currContext = `currentCtx`;
+	string $changeCmd = "artAttrCtx -e -useColorRamp #1 "+ $currContext; 
+	string $valueCmd = "artAttrCtx -q -useColorRamp " + $currContext;
+	string $parent = `setParent -q`; // It's assumed the current parent is the appropriate tool settings layout
+
+	checkBoxGrp -e 
+		-value1 `eval $valueCmd`
+		-cc  ($changeCmd)
+		artisanRampUseRamp;
+		
+	$valueCmd = "artAttrCtx -q -colorRamp " + $currContext; 
+	string $value =`eval $valueCmd`;
+	$changeCmd = "artAttrCtx -e -colorRamp \" #1 \" "+ $currContext;
+	
+	gradientControlNoAttr -e
+		-asString $value
+	    -changeCommand $changeCmd
+		artisanColorRamp;		
+
+	float $t[] = `gradientControlNoAttr -q -currentKeyColorValue artisanColorRamp`;
+	colorSliderGrp -e
+		-changeCommand ("artisanSetColorRampKey \"" + $artCommand + "\" \"" + $parent +"\"")
+		-rgb $t[0] $t[1] $t[2]
+		artisanColorRampSlider;
+
+    if(`button -exists artRampMinColorButton`)
+    {
+	    string $cmd = $artCommand + " -q -rampMinColor " + $currContext;
+	    string $minColorCallback = "setRampMinColorCallback(\"" + $currContext + "\")";
+	    float $color[] = `eval $cmd`;
+        button -e 
+			-bgc $color[0] $color[1] $color[2] 
+			-command $minColorCallback
+			artRampMinColorButton;
+		
+		artAttrCtx -e -useMaxMinColor true $currContext;
+    }
+
+    if(`button -exists artRampMaxColorButton`)
+    {
+	    string $cmd = $artCommand + " -q -rampMaxColor " + $currContext; 
+	    string $maxColorCallback = "setRampMaxColorCallback(\"" + $currContext + "\")";
+	    $color = `eval $cmd`;
+        button -e 
+			-bgc $color[0] $color[1] $color[2] 
+			-command $maxColorCallback
+			artRampMaxColorButton;
+    }
+
+	string $artHotColorRampPreset = "\"1,0,0,0.5,1,1,1,0,1,1,0,0,0,0,1\"";
+	string $artFullRangeColorRampPreset = "\"1,0,0,1,1,1,0.5,0,0.75,1,1,1,0,0.5,1,0,1,0,0.25,1,0,0,1,0,1\"";
+	string $artGrayColorRampPreset = "\"0.5,0.5,0.5,0.5,1,1,1,1,1,1,0,0,0,0,1\"";
+
+	if (`iconTextButton -exists artHotColorIconButton`) {
+		string $cmd = $artCommand + " -e -colorRamp " + $artHotColorRampPreset + " " + $currContext;
+		iconTextButton -e 
+			-command ($cmd)
+			artHotColorIconButton;   
+	}
+	
+	if (`iconTextButton -exists artFullRangeColorIconButton`) {
+		string $cmd = $artCommand + " -e -colorRamp " + $artFullRangeColorRampPreset + " " + $currContext;
+		iconTextButton -e 
+			-command ($cmd)
+			artFullRangeColorIconButton;
+	}
+		
+	if (`iconTextButton -exists  artGreyColorIconButton`) {
+		string $cmd = $artCommand + " -e -colorRamp " + $artGrayColorRampPreset + " " + $currContext;
+		iconTextButton -e 
+			-command ($cmd) 
+			artGreyColorIconButton;
+	}
+
+	artisanUpdateRampColorEnable;
+}

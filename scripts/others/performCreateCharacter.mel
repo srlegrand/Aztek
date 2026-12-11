@@ -106,7 +106,7 @@ global proc createCharacterOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createCharacterOptionsLayout`;
     textFieldGrp -label "Name:" createCharacterNameField;
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below" createCharacterHierarchyGrp;
@@ -115,7 +115,7 @@ global proc createCharacterOptions()
         -changeCommand "updateCharWidgetsCB" createCharacterAttributesGrp;
     checkBoxGrp -label "" -numberOfCheckBoxes 4 -labelArray4 "Translate" "Rotate" "Scale" "Visibility" createCharacterExclude;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create Character Set" -command ("createCharacterCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("createCharacterCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

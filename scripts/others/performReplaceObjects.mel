@@ -39,7 +39,7 @@ proc performReplaceObjects_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true replaceObjectsOptions`;
     checkBoxGrp -label "Transforms:" -numberOfCheckBoxes 2 -label1 "Rotation" -label2 "Scale"
         replaceObjectsTransformControl;
@@ -47,7 +47,7 @@ proc performReplaceObjects_optionBox()
         replaceObjectsTypeControl;
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Keep original" replaceObjectsKeepControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Replace" -command ("replaceObjectsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("replaceObjectsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

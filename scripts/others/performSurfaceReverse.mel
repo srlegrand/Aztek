@@ -57,7 +57,7 @@ proc performSurfaceReverse_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true reverseSurfaceOptions`;
     radioButtonGrp -label "Surface direction:" -numberOfRadioButtons 4 -labelArray4 "U" "V" "Swap" "Both"
         reverseSurfaceDirectionButtons;
@@ -71,7 +71,7 @@ proc performSurfaceReverse_optionBox(int $inTool, string $goToTool)
             -offCommand2 ("scriptCtx -edit -lastAutoComplete false " + $goToTool)
             scriptToolExtraWidget;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

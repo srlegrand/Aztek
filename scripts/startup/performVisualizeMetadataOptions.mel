@@ -656,7 +656,7 @@ proc visualizeMetadataOptions()
     string $layout = getOptionBox();
     setParent $layout;
     setOptionBoxCommandName("visualizeMetadata");
-    catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
     waitCursor -state 1;
     tabLayout -tabsVisible 0 -scrollable 1 -innerMarginWidth 4;

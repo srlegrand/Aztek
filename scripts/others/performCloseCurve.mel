@@ -70,14 +70,14 @@ proc performCloseCurve_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true closeCurveOptions`;
     intFieldGrp -label "Shape (0 ignore, 1 preserve, 2 blend):" -numberOfFields 1 closeCurvePreserveShapeControl;
     floatFieldGrp -label "Blend bias:" -numberOfFields 1 closeCurveBlendBiasControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Insert knot" closeCurveBlendKnotInsertionControl;
     floatFieldGrp -label "Insert parameter:" -numberOfFields 1 closeCurveParameterControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

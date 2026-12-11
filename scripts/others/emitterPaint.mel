@@ -325,7 +325,7 @@ proc epBuildWindow(string $context)
     string $renderNames[] = epRenderTypeNames();
 
     if (`exists setUITemplate`)
-        catchQuiet(eval("setUITemplate -pushTemplate DefaultTemplate"));
+        catchQuiet(eval("catchQuiet(`setUITemplate -pushTemplate DefaultTemplate"))`);
 
     window -title "Emitter Paint" emitterPaintWindow;
     columnLayout -adjustableColumn true -columnAlign "left" epColumn;

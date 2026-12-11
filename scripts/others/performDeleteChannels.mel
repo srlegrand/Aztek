@@ -70,7 +70,7 @@ proc performDeleteChannels_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true deleteChannelsOptions`;
     radioButtonGrp -numberOfRadioButtons 2 -label "Hierarchy:" -labelArray2 "Selected" "Below" deleteChannelsHierarchy;
@@ -81,7 +81,7 @@ proc performDeleteChannels_optionBox()
     checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Shapes" deleteChannelsShapes;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Delete" -command ("deleteChannelsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("deleteChannelsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

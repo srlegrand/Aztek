@@ -82,7 +82,7 @@ proc performIntersectCrv_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true crvIntersectOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Along a direction (off: closest points)" crvIntersectUseDirectionControl;
     floatFieldGrp -label "Direction X:" -numberOfFields 1 crvIntersectDirectionXControl;
@@ -91,7 +91,7 @@ proc performIntersectCrv_optionBox(int $inTool, string $goToTool)
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Use global tolerance" crvIntersectUseGlobalTolControl;
     floatFieldGrp -label "Tolerance:" -numberOfFields 1 crvIntersectToleranceControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

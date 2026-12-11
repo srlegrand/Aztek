@@ -66,7 +66,7 @@ global proc addInfluenceOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true addInfluenceOptionsLayout`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Use geometry"
         -changeCommand ("addInfluenceCallback " + $parent + " 0; addInfluenceSetup " + $parent + " 0")
@@ -79,7 +79,7 @@ global proc addInfluenceOptions()
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Weight locking" addInfluenceLockBox;
     floatSliderGrp -label "Default weight:" -field true -minValue 0 -maxValue 1 addInfluenceWeightSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Add" -command ("addInfluenceCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("addInfluenceCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

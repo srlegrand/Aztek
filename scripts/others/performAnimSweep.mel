@@ -210,7 +210,7 @@ proc animsweepOptions ()
 	string $layout = getOptionBox();
 	setParent $layout;
 
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 	waitCursor -state 1;
 	tabLayout -tabsVisible false -scrollable true;	// To get the scroll bars
 

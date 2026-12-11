@@ -53,7 +53,7 @@ proc performProjectCurve_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true projectCurveOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Along surface normal" projectCurveUseNormalControl;
     floatFieldGrp -label "Direction X:" -numberOfFields 1 projectCurveDirectionXControl;
@@ -61,7 +61,7 @@ proc performProjectCurve_optionBox(int $inTool, string $goToTool)
     floatFieldGrp -label "Direction Z:" -numberOfFields 1 projectCurveDirectionZControl;
     floatFieldGrp -label "Tolerance:" -numberOfFields 1 projectCurveToleranceControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

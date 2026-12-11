@@ -13,7 +13,7 @@ global proc scriptCtxCommonProperties()
     // plain look.
     int $template = `uiTemplate -exists OptionsTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionsTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
     setParent $location;
     // Named after the current tool, so each tool gets one sheet however often this runs.
     string $sheet = "notThere" + $current;
@@ -26,5 +26,5 @@ global proc scriptCtxCommonProperties()
         setParent ..;
     }
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 }

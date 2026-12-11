@@ -78,7 +78,7 @@ global proc setBreakdownOptions(string $selectionConnection)
     setOptionBoxCommandName("setKeyframe");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true setBreakdownOptionsLayout`;
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below"
         setBreakdownHierarchyRadio;
@@ -87,7 +87,7 @@ global proc setBreakdownOptions(string $selectionConnection)
     checkBoxGrp -label "Include:" -numberOfCheckBoxes 2 -vertical -labelArray2 "Control points" "Shapes"
         setBreakdownIncludeBoxes;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quotedParent = "\"" + $parent + "\"";
     string $quotedConnection = "\"" + $selectionConnection + "\"";

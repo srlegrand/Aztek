@@ -63,7 +63,7 @@ proc performPolyDuplicateEdge_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyDuplicateEdgeOptions`;
     floatSliderGrp -label "Offset:" -field true -minValue 0 -maxValue 1 polyDuplicateEdgeOffsetSlider;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Delete edge" polyDuplicateEdgeDeleteBox;
@@ -72,7 +72,7 @@ proc performPolyDuplicateEdge_optionBox()
         polyDuplicateEdgeFlowBox;
     floatSliderGrp -label "Adjust edge flow:" -field true -minValue -5 -maxValue 5 polyDuplicateEdgeAdjustSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Offset" -command ("performPolyDuplicateEdgeCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

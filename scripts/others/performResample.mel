@@ -85,11 +85,11 @@ proc performResample_optionBox(string $connection)
     setOptionBoxCommandName("filterCurve");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true resampleOptions`;
     floatFieldGrp -label "Resample step (frames):" -numberOfFields 1 resampleStepField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $args = "\"" + $parent + "\" ";
     string $quoted = "\"" + $connection + "\"";

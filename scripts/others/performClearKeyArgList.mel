@@ -133,7 +133,7 @@ proc performClearKeyArgList_optionBox(string $connection, int $fromEditor)
     setOptionBoxCommandName("cutKey");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true clearKeyOptions`;
     string $enable = "clearKeyWidgetsEnable \"" + $connection + "\"";
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below" clearKeyHierarchyRadio;
@@ -147,7 +147,7 @@ proc performClearKeyArgList_optionBox(string $connection, int $fromEditor)
         clearKeyIncludeBoxes;
     text -label "" -align "left" clearKeyRangeHelp;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $args = "\"" + $parent + "\" 1 \"" + $connection + "\" " + $fromEditor + " 1";
     button -edit -label "Delete Keys" -command ("clearKeyCallback " + $args) (getOptionBoxApplyBtn());

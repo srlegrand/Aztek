@@ -79,14 +79,14 @@ proc performBlendShapeRemove_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true blendShapeRemoveOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Specify node"
         -changeCommand ("blendShapeRemoveCallback " + $parent + " 0; blendShapeRemoveSetup " + $parent + " 0")
         blendShapeRemoveSpecifyBox;
     textFieldGrp -label "Existing nodes:" blendShapeRemoveNodeField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Apply" -command ("blendShapeRemoveCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("blendShapeRemoveCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

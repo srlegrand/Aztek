@@ -44,7 +44,7 @@ proc performPolyMerge_optionBox(int $mode)
     // Aztek has OptionBoxTemplate once setDefaultTemplates has run; the controls keep their plain look without it.
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     waitCursor -state 1;
 
     string $parent = `formLayout polyMergeOptions`;
@@ -69,7 +69,7 @@ proc performPolyMerge_optionBox(int $mode)
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Merge" -command ("performPolyMergeCallback " + $parent + " 1 " + $mode) (getOptionBoxApplyBtn());
     button -edit -command ("performPolyMergeCallback " + $parent + " 0 " + $mode + "; hideOptionBox")

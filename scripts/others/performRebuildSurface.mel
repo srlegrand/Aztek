@@ -127,7 +127,7 @@ proc performRebuildSurface_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true rebuildSurfaceOptions`;
     string $refresh = "rebuildSurfaceVisibility \"" + $parent + "\""
         + " `checkBoxGrp -query -value1 rebuildSurfaceUseGlobalTolBox`"
@@ -161,7 +161,7 @@ proc performRebuildSurface_optionBox(int $inTool, string $goToTool)
         rebuildSurfaceOutputRadio;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep original" rebuildSurfaceKeepOriginalBox;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     button -edit -label ($inTool ? "Rebuild Surface Tool" : "Rebuild")

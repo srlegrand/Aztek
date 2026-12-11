@@ -29,11 +29,11 @@ proc performSnap2PtTo2Pt_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true performSnap2PtTo2PtOptions`;
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Move top parent" snap2PtTo2PtMoveParent;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Snap" -command ("performSnap2PtTo2PtCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performSnap2PtTo2PtCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

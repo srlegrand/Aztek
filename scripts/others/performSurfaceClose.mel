@@ -76,7 +76,7 @@ proc performSurfaceClose_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true closeSurfaceOptions`;
     intFieldGrp -label "Direction (0 U, 1 V, 2 both):" -numberOfFields 1 closeSurfaceDirectionControl;
     intFieldGrp -label "Shape (0 ignore, 1 preserve, 2 blend):" -numberOfFields 1 closeSurfacePreserveShapeControl;
@@ -84,7 +84,7 @@ proc performSurfaceClose_optionBox(int $inTool, string $goToTool)
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Insert knot" closeSurfaceBlendKnotInsertionControl;
     floatFieldGrp -label "Insert parameter:" -numberOfFields 1 closeSurfaceParameterControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

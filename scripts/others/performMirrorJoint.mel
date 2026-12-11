@@ -59,7 +59,7 @@ proc performMirrorJoint_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true mirrorJointOptions`;
     radioButtonGrp -numberOfRadioButtons 3 -label "Mirror across:" -labelArray3 "XY" "YZ" "XZ" mirrorJointPlane;
@@ -69,7 +69,7 @@ proc performMirrorJoint_optionBox()
     textFieldGrp -label "Replace with:" mirrorJointReplace;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Mirror" -command ("mirrorJointCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("mirrorJointCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -53,7 +53,7 @@ proc performPolyCircularize_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyCircularizeOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Evenly distribute" polyCircularizeEvenBox;
     floatSliderGrp -label "Radial offset:" -field true -minValue -1 -maxValue 1 -fieldMinValue -100000
@@ -64,7 +64,7 @@ proc performPolyCircularize_optionBox()
         polyCircularizeNormalButtons;
     floatSliderGrp -label "Smoothing angle:" -field true -minValue 0 -maxValue 180 polyCircularizeAngleSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Circularize" -command ("polyCircularizeCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("polyCircularizeCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

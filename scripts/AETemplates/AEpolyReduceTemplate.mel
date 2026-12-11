@@ -455,7 +455,7 @@ proc prSymmetryPlugs(string $node)
 proc prBuildCommon(string $node, string $parentLayout, string $versionPlug, string $terminationPlug, string $percentagePlug, string $vertexCountPlug, string $triangleCountPlug, string $keepQuadsPlug, string $compactnessPlug, string $triangulatePlug, string $cachingReducePlug, string $uvWeightsPlug, string $colorWeightsPlug, string $vertexWeightCoefficientPlug, string $invertVertexWeightPlug, string $sharpnessPlug, string $useVirtualSymmetryPlug, string $symmetryTolerancePlug, string $symmetryPlanePlug, string $keepBorderPlug, string $keepBorderWeightPlug, string $keepMapBorderPlug, string $keepMapBorderWeightPlug, string $keepColorBorderPlug, string $keepColorBorderWeightPlug, string $keepFaceGroupBorderPlug, string $keepFaceGroupBorderWeightPlug, string $keepHardEdgePlug, string $keepHardEdgeWeightPlug, string $keepCreaseEdgePlug, string $keepCreaseEdgeWeightPlug, string $keepOriginalVerticesPlug, string $vertexMapNamePlug, string $legacyBorderPlug, string $legacyLinePlug, string $legacyDetailPlug)
 {
     prRememberNode($node);
-    catchQuiet(eval("setUITemplate -pst attributeEditorTemplate"));
+    catchQuiet(eval("catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate"))`);
     string $where = `setParent -query`;
 
     columnLayout AEpolyReduceVersionLayout;

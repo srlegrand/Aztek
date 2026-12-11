@@ -51,12 +51,12 @@ proc performOffsetSurface_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true offsetSurfaceOptions`;
     intFieldGrp -label "Method (0 surface fit, 1 CV fit):" -numberOfFields 1 offsetSurfaceMethodControl;
     floatFieldGrp -label "Offset distance:" -numberOfFields 1 offsetSurfaceDistanceControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

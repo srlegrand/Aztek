@@ -58,7 +58,7 @@ proc performCreateDisplayLayer_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createDisplayLayerOptions`;
     textFieldGrp -label "Name:" createDisplayLayerNameField;
     radioButtonGrp -label "Members:" -numberOfRadioButtons 2 -labelArray2 "Selected objects" "Empty"
@@ -66,7 +66,7 @@ proc performCreateDisplayLayer_optionBox()
     checkBoxGrp -label "" -numberOfCheckBoxes 2 -vertical -labelArray2 "Make current" "Selected objects only, not their children"
         createDisplayLayerBoxes;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("createDisplayLayerCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("createDisplayLayerCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

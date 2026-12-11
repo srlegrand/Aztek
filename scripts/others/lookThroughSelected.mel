@@ -54,12 +54,12 @@ global proc lookThroughSelectedOptions(string $panelName)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true lookThroughSelectedLayout`;
     floatFieldGrp -label "Near clip plane:" -numberOfFields 1 lookThroughSelectedNearField;
     floatFieldGrp -label "Far clip plane:" -numberOfFields 1 lookThroughSelectedFarField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Look Through" -command ("lookThroughSelectedCallback \"" + $panelName + "\" " + $parent + " 1")
         (getOptionBoxApplyBtn());

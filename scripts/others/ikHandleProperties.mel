@@ -97,7 +97,7 @@ global proc ikHandleHOptionLayout(string $parentN, int $cl )
 
 	setParent $parentN;
 
-	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`)`);
 
 	frameLayout -cll true -cl $cl -label (uiRes("m_ikHandleProperties.kIKHandleSettings"))  ikHandleHFrame;
 		columnLayout ikHandleHOptions;
@@ -200,7 +200,7 @@ global proc ikHandleProperties ()
 //		None.
 //
 {
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
 	string $parent = `toolPropertyWindow -q -location`;
 	setParent $parent;

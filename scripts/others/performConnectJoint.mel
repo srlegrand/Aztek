@@ -37,12 +37,12 @@ proc performConnectJoint_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true connectJointOptions`;
     radioButtonGrp -label "Mode:" -numberOfRadioButtons 2 -labelArray2 "Connect joint" "Parent joint"
         connectJointModeRadio;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Connect" -command ("connectJointCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("connectJointCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

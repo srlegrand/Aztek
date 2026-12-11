@@ -89,7 +89,7 @@ proc polyAutoSeamUVOptions()
 
 	string $layout = getOptionBox();
 	setParent $layout;
-	catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`)`);
 	waitCursor -state 1;
 	
 	string $parent = `columnLayout`;

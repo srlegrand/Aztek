@@ -29,11 +29,11 @@ proc performSnap3PtTo3Pt_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true performSnap3PtTo3PtOptions`;
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Move top parent" snap3PtTo3PtMoveParent;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Snap" -command ("performSnap3PtTo3PtCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performSnap3PtTo3PtCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -60,7 +60,7 @@ proc performNurbsSquare_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true nurbsSquareOptions`;
     radioButtonGrp -numberOfRadioButtons 3 -label "Normal axis:" -labelArray3 "X" "Y" "Z" nurbsSquareAxis;
@@ -70,7 +70,7 @@ proc performNurbsSquare_optionBox()
     radioButtonGrp -numberOfRadioButtons 2 -label "Curve degree:" -labelArray2 "Linear" "Cubic" nurbsSquareDegree;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("nurbsSquareCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("nurbsSquareCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

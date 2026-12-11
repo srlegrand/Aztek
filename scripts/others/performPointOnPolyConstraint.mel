@@ -46,12 +46,12 @@ proc performPointOnPolyConstraint_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true pointOnPolyConstraintOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Maintain offset" pointOnPolyConstraintMaintainOffsetControl;
     floatSliderGrp -label "Weight:" -field true -minValue 0 -maxValue 10 pointOnPolyConstraintWeightControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Add" -command ("pointOnPolyConstraintCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("pointOnPolyConstraintCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -119,7 +119,7 @@ proc performPolySmooth_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polySmoothOptions`;
     radioButtonGrp -label "Add divisions:" -numberOfRadioButtons 2 -labelArray2 "Exponentially" "Linearly"
         -changeCommand "polySmoothVisibility" polySmoothMethodRadio;
@@ -135,7 +135,7 @@ proc performPolySmooth_optionBox()
     checkBoxGrp -label "Keep:" -numberOfCheckBoxes 4 -vertical
         -labelArray4 "Geometry borders" "Selection border" "Hard edges" "Map borders" polySmoothKeepBoxes;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Smooth" -command ("performPolySmoothCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolySmoothCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

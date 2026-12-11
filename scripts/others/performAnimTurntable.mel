@@ -263,7 +263,7 @@ proc AnimTurntableOptions ()
 	//	STEP 3:  Activate the default UI template.
 	//	==========================================
 	//
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 	//	STEP 4: Create option box contents.
 	//	===================================
 	//

@@ -45,12 +45,12 @@ proc performPolyStraightenUVs_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true StraightenUVsOptions`;
     floatSliderGrp -label "Angle:" -field true -minValue 0 -maxValue 90 straightenUVsAngleControl;
     checkBoxGrp -label "Straighten:" -numberOfCheckBoxes 2 -labelArray2 "U" "V" straightenUVsDirectionControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Straighten" -command ("StraightenUVsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("StraightenUVsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

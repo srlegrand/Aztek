@@ -283,7 +283,7 @@ proc pnsOptionBox()
     // Aztek doesn't define the reference's DefaultTemplate yet; the controls keep their plain look without it.
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state on;
     tabLayout -scrollable true -tabsVisible false;
     string $parent = `columnLayout -adjustableColumn true -columnAttach "both" 5`;
@@ -365,7 +365,7 @@ proc pnsOptionBox()
     setParent ..;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     // Apply and Close keeps its default command (Apply, then close), under the label New.
     string $q = "\"" + $parent + "\"";

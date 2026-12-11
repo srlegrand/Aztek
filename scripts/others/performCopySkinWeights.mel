@@ -82,7 +82,7 @@ global proc copySkinWeightsOptions()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true copySkinWeightsOptionsLayout`;
     optionMenuGrp -label "Surface association:" copySkinWeightsSurfaceAssociation;
@@ -101,7 +101,7 @@ global proc copySkinWeightsOptions()
     checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Normalize" copySkinWeightsNormalize;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Copy" -command ("copySkinWeightsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("copySkinWeightsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

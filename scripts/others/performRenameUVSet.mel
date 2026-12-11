@@ -29,11 +29,11 @@ proc performRenameUVSet_optionBox(string $uvSetName, string $objectName)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true renameUVSetOptions`;
     textFieldGrp -label "New UV set name:" renameUVSetNewNameField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $more = " \"" + $uvSetName + "\" \"" + $objectName + "\"";
     button -edit -label "Rename" -command ("performRenameUVSetCallback " + $parent + " 1" + $more) (getOptionBoxApplyBtn());

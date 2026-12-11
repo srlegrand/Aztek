@@ -68,7 +68,7 @@ proc performNurbsSphere_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true sphereOptions`;
     radioButtonGrp -numberOfRadioButtons 3 -label "Axis:" -labelArray3 "X" "Y" "Z" sphereAxis;
@@ -80,7 +80,7 @@ proc performNurbsSphere_optionBox()
     intSliderGrp -label "Number of spans:" -field true -minValue 1 -maxValue 50 -fieldMinValue 1 -fieldMaxValue 10000 sphereSpans;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("sphereCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("sphereCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

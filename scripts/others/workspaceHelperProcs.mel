@@ -262,7 +262,7 @@ global proc workspaceLayoutOptions(string $workspaceName, string $menuName)
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $apply = getOptionBoxApplyBtn();
     string $enableApply = "button -edit -enable true " + $apply;
@@ -318,7 +318,7 @@ global proc workspaceLayoutOptions(string $workspaceName, string $menuName)
         workspacesAutoSaveCheckBox;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Apply and Close" -command "applyWorkspaceChanges; hideOptionBox;" (getOptionBoxApplyAndCloseBtn());
     button -edit -enable false -command "applyWorkspaceChanges" $apply;

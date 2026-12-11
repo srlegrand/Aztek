@@ -77,7 +77,7 @@ proc performOrientConstraint_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true orientConstraintOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label "Maintain offset:" -label1 "" orientConstraintMaintainOffset;
@@ -87,7 +87,7 @@ proc performOrientConstraint_optionBox()
     floatSliderGrp -label "Weight:" -field true -minValue 0 -maxValue 1 -fieldMaxValue 1000 orientConstraintWeight;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Add" -command ("orientConstraintCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

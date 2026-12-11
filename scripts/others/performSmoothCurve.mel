@@ -46,13 +46,13 @@ proc performSmoothCurve_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true smoothCurveOptions`;
     floatSliderGrp -label "Smoothness:" -field true -minValue 0 -maxValue 100 -fieldMaxValue 10000
         smoothCurveSmoothnessControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep original" smoothCurveKeepOriginalControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

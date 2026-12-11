@@ -36,11 +36,11 @@ proc performPolyRotateUVsDirectional_optionBox(int $clockwise)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyRotateUVsDirectionalOptions`;
     floatSliderGrp -label "Rotation angle:" -field true -minValue 0 -maxValue 360 polyRotateUVsDirectionalAngleSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $args = $parent + " " + $clockwise;
     button -edit -label "Rotate" -command ("performPolyRotateUVsDirectionalCallback " + $args + " 1")

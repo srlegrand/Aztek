@@ -311,7 +311,7 @@ proc forceUVOptionBox(int $op, string $args[], string $uvSetName)
     setOptionBoxCommandName("polyForceUV");
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     waitCursor -state 1;
 
     string $parent = `formLayout`;
@@ -351,7 +351,7 @@ proc forceUVOptionBox(int $op, string $args[], string $uvSetName)
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $call = "polyForceUVCallback " + forceUVArgsLiteral($args) + " \"" + encodeString($uvSetName) + "\" ";
     button -edit -label "Apply" -command ($call + $parent + " 1 " + $op) (getOptionBoxApplyBtn());

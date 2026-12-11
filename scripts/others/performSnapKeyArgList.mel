@@ -138,7 +138,7 @@ proc performSnapKeyArgList_optionBox(string $connection, int $fromEditor)
     setOptionBoxCommandName("snapKey");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true snapKeyOptions`;
     string $enable = "snapKeyWidgetsEnable \"" + $connection + "\"";
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below" snapKeyHierarchyRadio;
@@ -156,7 +156,7 @@ proc performSnapKeyArgList_optionBox(string $connection, int $fromEditor)
     floatFieldGrp -label "Time multiple:" -numberOfFields 1 snapKeyTimeMultipleField;
     floatFieldGrp -label "Value multiple:" -numberOfFields 1 snapKeyValueMultipleField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quotedParent = "\"" + $parent + "\"";
     string $quotedConnection = "\"" + $connection + "\"";

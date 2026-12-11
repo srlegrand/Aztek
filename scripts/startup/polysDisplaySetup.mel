@@ -193,7 +193,7 @@ proc polysDisplaySetup_optionBox()
     setOptionBoxCommandName("polysDisplaySetup");
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
 
     tabLayout -tabsVisible 0 -scrollable 1;
@@ -291,7 +291,7 @@ proc polysDisplaySetup_optionBox()
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -command ("polysDisplaySetupCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("polysDisplaySetupCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -467,7 +467,7 @@ global proc polygonConstraint(string $panel)
 
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
 
     string $form = `formLayout polyConstraintForm`;
 
@@ -561,7 +561,7 @@ global proc polygonConstraint(string $panel)
         $form;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     restorePolySelectConstraint();
     polygonConstraintUpdate($panel);

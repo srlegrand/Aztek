@@ -119,7 +119,7 @@ proc performBakeSimulationArgList_optionBox(string $connection, string $preBakeC
     setOptionBoxCommandName("bakeResults");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true bakeSimulationOptions`;
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below"
         bakeSimulationHierarchyRadio;
@@ -139,7 +139,7 @@ proc performBakeSimulationArgList_optionBox(string $connection, string $preBakeC
     checkBoxGrp -label "Include:" -numberOfCheckBoxes 2 -vertical -labelArray2 "Control points" "Shapes"
         bakeSimulationIncludeBoxes;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $tail = " \"" + $connection + "\" \"" + encodeString($preBakeCmd) + "\" \"" + encodeString($postBakeCmd) + "\"";
     button -edit -label "Bake" -command ("bakeSimulationCallback \"" + $parent + "\" 1" + $tail) (getOptionBoxApplyBtn());

@@ -36,11 +36,11 @@ proc performPolyChamferVertex_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyChamferVertexOptions`;
     floatSliderGrp -label "Width:" -field true -minValue 0 -maxValue 1 -fieldMinValue 0 -fieldMaxValue 1 polyChamferVertexWidth;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Chamfer" -command ("performPolyChamferVertexCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyChamferVertexCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

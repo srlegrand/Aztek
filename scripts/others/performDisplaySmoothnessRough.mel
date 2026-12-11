@@ -40,12 +40,12 @@ proc performDisplaySmoothnessRough_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true displaySmoothnessRoughOptions`;
     radioButtonGrp -label "Affect:" -numberOfRadioButtons 2 -labelArray2 "Selected objects" "All objects"
         displaySmoothnessRoughAffectRadio;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Apply" -command ("displaySmoothnessRoughCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("displaySmoothnessRoughCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

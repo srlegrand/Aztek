@@ -116,7 +116,7 @@ proc performPolyCleanup_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyCleanupOptions`;
     string $refresh = "performPolyCleanupCallback " + $parent + " 0; performPolyCleanupSetup " + $parent + " 0";
     radioButtonGrp -label "Operation:" -numberOfRadioButtons 2 -labelArray2 "Clean up matching polygons"
@@ -142,7 +142,7 @@ proc performPolyCleanup_optionBox()
         polyCleanupZeroMapBox;
     floatSliderGrp -label "Area tolerance:" -field true -minValue 0 -maxValue 1 -precision 6 polyCleanupZeroMapSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Cleanup" -command ("performPolyCleanupCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyCleanupCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -60,7 +60,7 @@ proc performProjectTangent_optionBox(int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true projectTangentOptions`;
     intFieldGrp -label "Tangent direction (1 U, 2 V, 3 normal):" -numberOfFields 1 projectTangentDirectionControl;
     floatFieldGrp -label "Tangent scale:" -numberOfFields 1 projectTangentScaleControl;
@@ -70,7 +70,7 @@ proc performProjectTangent_optionBox(int $inTool, string $goToTool)
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Reverse direction" projectTangentReverseControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Ignore edges" projectTangentIgnoreEdgesControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quoted = "\"" + $goToTool + "\"";
     if ($inTool)

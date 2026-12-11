@@ -1945,7 +1945,7 @@ global proc addScriptEditorPanel(string $panel)
         return;
     }
 
-    setUITemplate -pushTemplate NONE;
+    catchQuiet(`setUITemplate -pushTemplate NONE`);
 
     // The stored tabs, leaving out a file that is open twice; scratch tabs are always kept.
     clear $gCommandExecuterName;
@@ -2073,7 +2073,7 @@ global proc addScriptEditorPanel(string $panel)
 
     if ($gScriptEditorSelectedTabIndex >= 1 && $gScriptEditorSelectedTabIndex <= sepTabCount())
         tabLayout -edit -selectTabIndex $gScriptEditorSelectedTabIndex $gCommandExecuterTabs;
-    setUITemplate -popTemplate;
+    catchQuiet(`setUITemplate -popTemplate`);
     selectCurrentExecuterControl();
     scriptJob -parent $panel -event quitApplication ("removeScriptEditorPanel " + $panel);
 }

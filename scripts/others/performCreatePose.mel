@@ -7,11 +7,11 @@ global proc createPoseOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createPoseOptionsLayout`;
     textFieldGrp -label "Pose name:" createPoseNameField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create Pose" -command ("createPoseCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("createPoseCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

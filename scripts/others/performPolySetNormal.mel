@@ -74,14 +74,14 @@ proc performPolySetNormal_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polySetNormalOptions`;
     floatFieldGrp -label "Normal:" -numberOfFields 3 -changeCommand "if (`checkBoxGrp -query -value1 polySetNormalNormalizeBox`) normalizeNormalValues" polySetNormalField;
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Normalize" -onCommand "normalizeNormalValues"
         polySetNormalNormalizeBox;
     radioButtonGrp -label "Mode:" -numberOfRadioButtons 2 -labelArray2 "Replace" "Add" polySetNormalModeButtons;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Set Normal" -command ("performPolySetNormalCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolySetNormalCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -118,7 +118,7 @@ global proc AEpolyRetopoTemplate_Replace(string $node)
 global proc AERetopoPreserveAttrsNew(string $preserveHardEdges)
 {
     if (`exists uiTemplate` && `uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     string $control = "";
     string $name = "preserveHardEdges";
     if (`exists plugAttr`)

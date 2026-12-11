@@ -179,7 +179,7 @@ proc performAlign_optionBox(string $type, int $inTool, string $goToTool)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true alignOptions`;
     string $enable = "alignControlsEnable " + $parent;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Attach" -changeCommand $enable alignAttachControl;
@@ -195,7 +195,7 @@ proc performAlign_optionBox(string $type, int $inTool, string $goToTool)
     floatFieldGrp -label "Curvature scale first/second:" -numberOfFields 2 alignCurvatureScaleControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep originals" alignKeepOriginalControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $callback = ($type == "surface") ? "alignSurfaceCallback" : "alignCurveCallback";
     string $setup = ($type == "surface") ? "alignSurfaceSetup" : "alignCurveSetup";

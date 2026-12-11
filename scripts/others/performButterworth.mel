@@ -89,7 +89,7 @@ proc performButterworth_optionBox(string $connection)
     setOptionBoxCommandName("filterCurve");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`)`);
     string $parent = `columnLayout -adjustableColumn true butterworthOptions`;
     floatFieldGrp -label "Cutoff frequency (Hz):" -numberOfFields 1 butterworthCutoffFrequencyField;
     floatFieldGrp -label "Sampling rate:" -numberOfFields 1 butterworthSamplingRateField;
@@ -394,7 +394,7 @@ proc butterworthOptions( string $selectionConnection, int $performAction )
 	// Build the window, with a tab layout
 	//
 	string $widgetList[] = `getStandardWindow $optionBoxTitle 0 "noOptions"`;
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
 	// Make the form invisible while we create the widgets in the window
 	//

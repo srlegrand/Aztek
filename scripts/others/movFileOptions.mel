@@ -47,7 +47,7 @@ global proc int movFileOptions(string $parent,
 
 	if ($action == "post") {
 		setParent $parent;
-		catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+		catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
 		columnLayout -adj true -rowSpacing 5 movColLayout;
 

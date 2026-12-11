@@ -65,7 +65,7 @@ global proc createWrapOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true createWrapOptionsLayout`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Exclusive bind" createWrapExclusiveBindControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Auto weight threshold"
@@ -77,7 +77,7 @@ global proc createWrapOptions()
     radioButtonGrp -label "Falloff mode:" -numberOfRadioButtons 2 -labelArray2 "Volume" "Surface"
         createWrapFalloffModeControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("createWrapCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("createWrapCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -180,7 +180,7 @@ global proc ikHandleOptionLayout(string $parentN, int $cl )
 
 	setParent $parentN;
 
-	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`)`);
 
 	frameLayout -cll true -cl $cl -label (uiRes("m_ikHandleOptionLayout.kIKHandleSettings"))  ikHandleFrame;
 		columnLayout ikHandleOptions;

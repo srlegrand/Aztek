@@ -435,7 +435,7 @@ proc int polyPerformActionBeginBox(string $commandName)
     setOptionBoxCommandName($commandName);
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
     return $template;
 }
@@ -444,7 +444,7 @@ proc polyPerformActionEndBox(int $template)
 {
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 }
 
 // The three shared buttons. Save only saves here; the box stays open.

@@ -41,7 +41,7 @@ proc performPolyMapSewMove_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyMapSewMoveOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Limit piece size"
         -changeCommand "intSliderGrp -edit -enable `checkBoxGrp -query -value1 polyMapSewMoveLimitBox` polyMapSewMoveFacesSlider"
@@ -49,7 +49,7 @@ proc performPolyMapSewMove_optionBox()
     intSliderGrp -label "Number of faces:" -field true -minValue 1 -maxValue 100 -fieldMaxValue 100000
         polyMapSewMoveFacesSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Move and Sew" -command ("performPolyMapSewMoveCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

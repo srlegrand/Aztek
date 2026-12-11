@@ -98,7 +98,7 @@ proc performBakeResults_optionBox(string $commandOptions)
     setOptionBoxCommandName("bakeResults");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true bakeResultsOptions`;
     radioButtonGrp -label "Hierarchy:" -numberOfRadioButtons 2 -labelArray2 "Selected" "Below"
         bakeResultsHierarchyRadio;
@@ -115,7 +115,7 @@ proc performBakeResults_optionBox(string $commandOptions)
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Keep unbaked keys" bakeResultsOutsideBox;
     checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Sparse curve bake" bakeResultsSparseBox;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $quotedParent = "\"" + $parent + "\"";
     string $quotedOptions = "\"" + encodeString($commandOptions) + "\"";

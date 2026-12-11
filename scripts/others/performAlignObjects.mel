@@ -75,7 +75,7 @@ proc performAlignObjects_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true alignObjectsOptions`;
     optionMenuGrp -label "Align mode:" -changeCommand "updateAlignMode \"#1\"" alignObjectsModeMenu;
         menuItem -label "Min";
@@ -88,7 +88,7 @@ proc performAlignObjects_optionBox()
     radioButtonGrp -label "Align to:" -numberOfRadioButtons 2 -labelArray2 "Selection average" "Last selected object"
         alignObjectsToButtons;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Align" -command ("performAlignObjectsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performAlignObjectsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

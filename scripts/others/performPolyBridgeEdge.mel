@@ -58,7 +58,7 @@ proc performPolyBridgeEdge_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyBridgeEdgeOptions`;
     radioButtonGrp -label "Bridge type:" -numberOfRadioButtons 3 -labelArray3 "Linear path" "Smooth path" "Smooth path + curve"
         polyBridgeEdgeTypeRadio;
@@ -68,7 +68,7 @@ proc performPolyBridgeEdge_optionBox()
     floatSliderGrp -label "Smoothing angle:" -field true -minValue 0 -maxValue 180 polyBridgeEdgeAngleSlider;
     intSliderGrp -label "Bridge offset:" -field true -minValue -10 -maxValue 10 polyBridgeEdgeOffsetSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Bridge" -command ("performPolyBridgeEdgeCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyBridgeEdgeCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

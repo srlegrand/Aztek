@@ -50,14 +50,14 @@ proc performResetTransformations_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true resetTransformationsOptions`;
     checkBoxGrp -numberOfCheckBoxes 3 -label "Reset:" -labelArray3 "Translate" "Rotate" "Scale"
         -vertical resetTransformationsChannels;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Reset Transform" -command ("performResetTransformationsCallback " + $parent + " 1")
         (getOptionBoxApplyBtn());

@@ -174,7 +174,7 @@ proc performCreateGeometryCache_optionBox(string $mode)
     setOptionBoxCommandName("geomCache");
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
 
     tabLayout -tabsVisible 0 -scrollable 1;
@@ -258,7 +258,7 @@ proc performCreateGeometryCache_optionBox(string $mode)
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $applyLabel = "Merge";
     if ($mode == "replace")

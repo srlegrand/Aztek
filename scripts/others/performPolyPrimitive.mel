@@ -633,7 +633,7 @@ proc polyPrimitiveOptionBox(string $op)
     setParent $layout;
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
     string $parent = `columnLayout -adjustableColumn true`;
     string $settings[] = polyPrimitiveSettings($op);
@@ -644,7 +644,7 @@ proc polyPrimitiveOptionBox(string $op)
     }
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("performPolyPrimitiveCallback " + $op + " " + $parent + " 1")
         (getOptionBoxApplyBtn());

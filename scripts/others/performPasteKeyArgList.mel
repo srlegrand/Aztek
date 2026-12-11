@@ -132,7 +132,7 @@ proc performPasteKeyArgList_optionBox(string $connection, int $fromEditor)
     setOptionBoxCommandName("pasteKey");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true pasteKeyOptions`;
     radioButtonGrp -label "Time range:" -numberOfRadioButtons 3 -labelArray3 "Clipboard" "Current" "Start/End"
         -changeCommand "updatePasteOptionsEnable" pasteKeyTimeRangeRadio;
@@ -155,7 +155,7 @@ proc performPasteKeyArgList_optionBox(string $connection, int $fromEditor)
     text -label "" -align "left" pasteKeyMethodHelp;
     checkBoxGrp -label "Connect:" -numberOfCheckBoxes 1 -label1 "" pasteKeyConnectBox;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Paste Keys"
         -command ("pasteKeyCallback \"" + $parent + "\" 1 \"" + $connection + "\" 1 " + $fromEditor)

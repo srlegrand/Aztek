@@ -41,7 +41,7 @@ proc string azTnsAxisFlag(string $transformType, string $axis, int $enable)
 
 global proc AElimitsLabelNew(string $nodeAttr)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorLimitsTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorLimitsTemplate`)`);
     rowLayout -numberOfColumns 6;
         text -label "";
         text -label "";
@@ -189,7 +189,7 @@ global proc AElimitsNew(string $transformType, string $axis, string $attrMin)
     string $typeLabel = ($transformType == "Rot") ? "Rotate" : (($transformType == "Scale") ? "Scale" : "Translate");
     string $limitLabel = "Limit " + $typeLabel + " " + $axis;
 
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorLimitsTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorLimitsTemplate`)`);
     string $before = `setParent -query`;
     string $row = `rowLayout -numberOfColumns 6 ("LimitRow" + $transformType)`;
     $gAzTnsRows[size($gAzTnsRows)] = $before;
@@ -300,7 +300,7 @@ global proc AEworldSpacePivotsReplace(string $rotatePivot)
 
 global proc AEworldSpacePivotsNew(string $rotatePivot)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorPresetsTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorPresetsTemplate`)`);
     rowLayout -numberOfColumns 4 -columnAttach 1 "right" 0 -columnAttach 2 "both" 0 -columnAttach 3 "both" 0 -columnAttach 4 "both" 0 WorldRotatePivotGrp;
         text -label "World Rotate Pivot" WorldRotatePivotText;
         floatField wrpX;
@@ -361,7 +361,7 @@ global proc AElocalSpacePivotsReplace(string $rotatePivot)
 
 global proc AElocalSpacePivotsNew(string $rotatePivot)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorPresetsTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorPresetsTemplate`)`);
     rowLayout -numberOfColumns 4 -columnAttach 1 "right" 0 -columnAttach 2 "both" 0 -columnAttach 3 "both" 0 -columnAttach 4 "both" 0 LocalRotatePivotGrp;
         text -label "Local Rotate Pivot" LocalRotatePivotText;
         floatField lrpX;
@@ -391,7 +391,7 @@ global proc AEsetLocalPivots(string $nodeName)
 
 global proc AEnewSpecifiedManip(string $specifiedManipLocation)
 {
-    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     attrNavigationControlGrp -label "Manipulator History Node" -attribute $specifiedManipLocation specifiedManipLocationControl;
     catchQuiet(`setUITemplate -popTemplate`);
 }

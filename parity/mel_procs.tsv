@@ -543,8 +543,8 @@ AEcheckerTemplate		string $nodeName	AEcheckerTemplate.mel	missing
 AEchoiceTemplate		string $nodeName	AEchoiceTemplate.mel	missing	
 AEchooserTemplate		string $nodeName	AEchooserTemplate.mel	missing	
 AEcircularArcCommon		string $nodeName	AEcircularArcCommon.mel	missing	
-AEcircularNew		string $isCircular	AEfilletCurveTemplate.mel	missing	
-AEcircularReplace		string $isCircular	AEfilletCurveTemplate.mel	missing	
+AEcircularNew		string $isCircular	AEfilletCurveTemplate.mel	done	scripts/AETemplates/AEfilletCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEcircularReplace		string $isCircular	AEfilletCurveTemplate.mel	done	scripts/AETemplates/AEfilletCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEclampColorTemplate		string $nodeName	AEclampColorTemplate.mel	missing	
 AEclampRangeDLTemplate		string $nodeName	AEclampRangeDLTemplate.mel	missing	
 AEclampRangeTemplate		string $nodeName	AEclampRangeTemplate.mel	missing	
@@ -852,7 +852,7 @@ AEfileTextureUvTilesReplace		string $uvTilingMode, string $explicitUvTiles, stri
 AEfileTextureUvTilingModeChanged		string $nodeName, string $parent	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
 AEfileTextureViewCmd		string $ftn	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfilenameAttrCB	int	string $fileAttribute, string $filename, string $fileType	showEditor.mel	done	scripts/others/showEditor.mel
-AEfilletCurveTemplate		string $nodeName	AEfilletCurveTemplate.mel	missing	
+AEfilletCurveTemplate		string $nodeName	AEfilletCurveTemplate.mel	done	scripts/AETemplates/AEfilletCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEfilterClosestSampleTemplate		string $nodeName	AEfilterClosestSampleTemplate.mel	missing	
 AEfilterCommon		string $nodeName	AEfilterCommon.mel	missing	
 AEfilterEulerTemplate		string $nodeName	AEfilterEulerTemplate.mel	missing	
@@ -956,21 +956,21 @@ AEfluidTexture2DTemplate		string $nodeName	AEfluidTexture2DTemplate.mel	n/a	out 
 AEfluidTexture3DTemplate		string $nodeName	AEfluidTexture3DTemplate.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 AEfogCustomColorNew		string $color	AEhardwareRenderingGlobalsTemplate.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 AEfogCustomColorReplace		string $color	AEhardwareRenderingGlobalsTemplate.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
-AEfolliceUpdateSampling		string $nodeName	AEfollicleTemplate.mel	missing	
+AEfolliceUpdateSampling		string $nodeName	AEfollicleTemplate.mel	done	scripts/AETemplates/AEfollicleTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEfollicleRelated	string[]	string $node	AEfollicleRelated.mel	missing	
-AEfollicleTemplate		string $nodeName	AEfollicleTemplate.mel	missing	
-AEfollicleUpdateClumpWidth		string $nodeName	AEfollicleTemplate.mel	missing	
-AEfollicleUpdateOverrideDynamics		string $nodeName	AEfollicleTemplate.mel	missing	
-AEfollicleUpdateSimulationMethod		string $nodeName	AEfollicleTemplate.mel	missing	
-AEfollicleUpdateStartAttract		string $nodeName	AEfollicleTemplate.mel	missing	
+AEfollicleTemplate		string $nodeName	AEfollicleTemplate.mel	done	scripts/AETemplates/AEfollicleTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEfollicleUpdateClumpWidth		string $nodeName	AEfollicleTemplate.mel	done	scripts/AETemplates/AEfollicleTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEfollicleUpdateOverrideDynamics		string $nodeName	AEfollicleTemplate.mel	done	scripts/AETemplates/AEfollicleTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEfollicleUpdateSimulationMethod		string $nodeName	AEfollicleTemplate.mel	done	scripts/AETemplates/AEfollicleTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEfollicleUpdateStartAttract		string $nodeName	AEfollicleTemplate.mel	done	scripts/AETemplates/AEfollicleTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEfourByFourMatrixTemplate		string $nodeName	AEfourByFourMatrixTemplate.mel	missing	
 AEfovNew		string $focalStr, string $horStr	AEcameraTemplateCommon.mel	done	scripts/AETemplates/AEcameraTemplateCommon.mel; crates/aztek_host/tests/procs_ae_camera_template_common.rs
 AEfovReplace		string $focalStr, string $horStr	AEcameraTemplateCommon.mel	done	scripts/AETemplates/AEcameraTemplateCommon.mel; crates/aztek_host/tests/procs_ae_camera_template_common.rs
 AEfractalTemplate		string $nodeName	AEfractalTemplate.mel	missing	
 AEframeBufferTypesNew		string $frameBufferTypeAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 AEframeBufferTypesReplace		string $frameBufferTypeAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
-AEfreeformBlendNew		string $isFreeformBlend	AEfilletCurveTemplate.mel	missing	
-AEfreeformBlendReplace		string $isFreeformBlend	AEfilletCurveTemplate.mel	missing	
+AEfreeformBlendNew		string $isFreeformBlend	AEfilletCurveTemplate.mel	done	scripts/AETemplates/AEfilletCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEfreeformBlendReplace		string $isFreeformBlend	AEfilletCurveTemplate.mel	done	scripts/AETemplates/AEfilletCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEfresnelRefractiveIndexNew		string $attrName	AEanisotropicTemplate.mel	missing	
 AEfresnelRefractiveIndexReplace		string $attrName	AEanisotropicTemplate.mel	missing	
 AEfrictionMapCB		string $node	AEnClothTemplate.mel	done	scripts/AETemplates/AEnClothTemplate.mel; crates/aztek_host/tests/procs_ae_ncloth_template.rs
@@ -1191,7 +1191,7 @@ AEikSolverTemplate		string $nodeName	AEikSolverTemplate.mel	missing
 AEikSpringRestPoseControl		string $restPoseName	AEikSpringRestPoseControl.mel	missing	
 AEikSpringRestPoseControlNew		string $nodeAttr	AEikSpringRestPoseControl.mel	missing	
 AEikSpringRestPoseControlReplace		string $nodeAttr	AEikSpringRestPoseControl.mel	missing	
-AEikSystemTemplate		string $nodeName	AEikSystemTemplate.mel	missing	
+AEikSystemTemplate		string $nodeName	AEikSystemTemplate.mel	done	scripts/AETemplates/AEikSystemTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEikUpdateSolver		string $menu, string $nodeName	AEikHandleTemplate.mel	done	scripts/AETemplates/AEikHandleTemplate.mel; crates/aztek_host/tests/procs_ae_ik_handle_template.rs
 AEikWorldUpObject2New		string $plug	AEikHandleTemplate.mel	done	scripts/AETemplates/AEikHandleTemplate.mel; crates/aztek_host/tests/procs_ae_ik_handle_template.rs
 AEikWorldUpObject2Replace		string $plug	AEikHandleTemplate.mel	done	scripts/AETemplates/AEikHandleTemplate.mel; crates/aztek_host/tests/procs_ae_ik_handle_template.rs
@@ -1586,11 +1586,11 @@ AEnucleusTemplate		string $nodeName	AEnucleusTemplate.mel	missing
 AEnucleusUpdateUsePlane		string $nodeName	AEnucleusTemplate.mel	missing	
 AEnumChannelsNew		string $numChannelsAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 AEnumChannelsReplace		string $numChannelsAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
-AEnurbsAdvancedTessControls		string $nodeName	AEnurbsTessellateTemplate.mel	missing	
+AEnurbsAdvancedTessControls		string $nodeName	AEnurbsTessellateTemplate.mel	done	scripts/AETemplates/AEnurbsTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEnurbsCheckDisplayTesselation		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
 AEnurbsCheckExplicitTessellation		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
 AEnurbsCheckSmoothEdge		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
-AEnurbsCheckTessSmoothEdge		string $nodeName	AEnurbsTessellateTemplate.mel	missing	
+AEnurbsCheckTessSmoothEdge		string $nodeName	AEnurbsTessellateTemplate.mel	done	scripts/AETemplates/AEnurbsTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEnurbsCheckTextureMapStatus		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
 AEnurbsCheckUseChordHeight		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
 AEnurbsCheckUseChordHeightRatio		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
@@ -1598,14 +1598,14 @@ AEnurbsCheckUseMinScreen		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scrip
 AEnurbsCurveRelated	string[]	string $node	AEnurbsCurveRelated.mel	missing	
 AEnurbsCurveTemplate		string $nodeName	AEnurbsCurveTemplate.mel	missing	
 AEnurbsDimShapeTemplate		string $nodeName	AEnurbsDimShapeTemplate.mel	missing	
-AEnurbsFormatControls		string $nodeName	AEnurbsTessellateTemplate.mel	missing	
+AEnurbsFormatControls		string $nodeName	AEnurbsTessellateTemplate.mel	done	scripts/AETemplates/AEnurbsTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEnurbsSurfaceRelated	string[]	string $node	AEnurbsSurfaceRelated.mel	missing	
 AEnurbsSurfaceTemplate		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
 AEnurbsSurfaceUpdateRefreshButton		string $nodeName	AEnurbsSurfaceTemplate.mel	done	scripts/AETemplates/AEnurbsSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_nurbs_surface_template.rs
-AEnurbsTessellateTemplate		string $nodeName	AEnurbsTessellateTemplate.mel	missing	
+AEnurbsTessellateTemplate		string $nodeName	AEnurbsTessellateTemplate.mel	done	scripts/AETemplates/AEnurbsTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEnurbsToSubdivTemplate		string $nodeName	AEnurbsToSubdivTemplate.mel	missing	
-AEnurbsUseChordHeightControls		string $nodeName	AEnurbsTessellateTemplate.mel	missing	
-AEnurbsUseChordHeightRatioControls		string $nodeName	AEnurbsTessellateTemplate.mel	missing	
+AEnurbsUseChordHeightControls		string $nodeName	AEnurbsTessellateTemplate.mel	done	scripts/AETemplates/AEnurbsTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
+AEnurbsUseChordHeightRatioControls		string $nodeName	AEnurbsTessellateTemplate.mel	done	scripts/AETemplates/AEnurbsTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEobjectSetCommonRefreshOutliners			AEobjectSetNoScroll.mel	done	scripts/AETemplates/AEobjectSetNoScroll.mel; crates/aztek_host/tests/procs_ae_object_set_no_scroll.rs
 AEobjectSetHiddenInOutlinerNew		string $plug	AEobjectSetNoScroll.mel	done	scripts/AETemplates/AEobjectSetNoScroll.mel; crates/aztek_host/tests/procs_ae_object_set_no_scroll.rs
 AEobjectSetHiddenInOutlinerReplace		string $plug	AEobjectSetNoScroll.mel	done	scripts/AETemplates/AEobjectSetNoScroll.mel; crates/aztek_host/tests/procs_ae_object_set_no_scroll.rs
@@ -1705,7 +1705,7 @@ AEpixelAspect		string $devAspect, string $x, string $y	AEresolutionTemplate.mel	
 AEpixelAspectReplace		string $devAspect, string $x, string $y	AEresolutionTemplate.mel	done	scripts/AETemplates/AEresolutionTemplate.mel; crates/aztek_host/tests/procs_ae_resolution_template.rs
 AEpixelFilterTypeControl		string $nodeName	AErenderQualityTemplate.mel	done	scripts/AETemplates/AErenderQualityTemplate.mel; crates/aztek_host/tests/procs_ae_render_quality_template.rs
 AEplace2dTextureTemplate		string $nodeName	AEplace2dTextureTemplate.mel	missing	
-AEplace3dTextureTemplate		string $nodeName	AEplace3dTextureTemplate.mel	missing	
+AEplace3dTextureTemplate		string $nodeName	AEplace3dTextureTemplate.mel	done	scripts/AETemplates/AEplace3dTextureTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEplanarTrimSurfaceTemplate		string $nodeName	AEplanarTrimSurfaceTemplate.mel	missing	
 AEplaneTemplate		string $nodeName	AEplaneTemplate.mel	missing	
 AEpluginShaderTemplate		string $nodeName	AEpluginShaderTemplate.mel	missing	
@@ -1934,7 +1934,7 @@ AErampShaderBumpNew		string $attrName	AErampShaderTemplate.mel	missing
 AErampShaderBumpReplace		string $attrName	AErampShaderTemplate.mel	missing	
 AErampShaderCheckShadowMode		string $node	AErampShaderTemplate.mel	missing	
 AErampShaderTemplate		string $nodeName	AErampShaderTemplate.mel	missing	
-AErampTemplate		string $nodeName	AErampTemplate.mel	missing	
+AErampTemplate		string $nodeName	AErampTemplate.mel	done	scripts/AETemplates/AErampTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 AEraytraceAllNew			AErenderQualityTemplate.mel	done	scripts/AETemplates/AErenderQualityTemplate.mel; crates/aztek_host/tests/procs_ae_render_quality_template.rs
 AEraytraceAllReplace			AErenderQualityTemplate.mel	done	scripts/AETemplates/AErenderQualityTemplate.mel; crates/aztek_host/tests/procs_ae_render_quality_template.rs
 AErbfSrfTemplate		string $nodeName	AErbfSrfTemplate.mel	missing	
@@ -3945,7 +3945,7 @@ artisanCreateAttrMapFrame		string $parent, string $currTool	artisanProperties.me
 artisanCreateBrushFrame		string $parent, string $currTool	artisanProperties.mel	missing	
 artisanCreateDisplayFrame		string $parent, string $currTool	artisanProperties.mel	missing	
 artisanCreatePressureFrame		string $parent, string $currTool	artisanProperties.mel	missing	
-artisanCreateRamp		string $parent, int $addColorTabs	artisanRampCallback.mel	missing	
+artisanCreateRamp		string $parent, int $addColorTabs	artisanRampCallback.mel	done	scripts/others/artisanRampCallback.mel; crates/aztek_host/tests/procs_issue_1898.rs
 artisanCreateStrokeFrame		string $parent, string $currTool	artisanProperties.mel	missing	
 artisanDisplayCallback		string $artCommand, string $currTool	artisanCallback.mel	done	scripts/others/artisanCallback.mel
 artisanDisplayValues		string $artCommand, string $currTool	artisanValues.mel	missing	
@@ -4327,7 +4327,7 @@ blendHistoryLink		string $parent, string $node	blendHistoryLink.mel	missing
 blendHistoryReset	string	string $parent, string $node, string $widget	blendHistoryReset.mel	missing	
 blendModeOptions_AttrToUI	string	int $attrVal	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
 blendModeOptions_UIToAttr	int	string $ui	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
-blendOptionControls		string $nodeName	AEfilletCurveTemplate.mel	missing	
+blendOptionControls		string $nodeName	AEfilletCurveTemplate.mel	done	scripts/AETemplates/AEfilletCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1898.rs
 blendProperties			blendProperties.mel	missing	
 blendSetup		string $parent, int $forceFactorySettings, string $goToTool	performBlend.mel	missing	
 blendShapeAddBaseTarget		string $bsNode	blendShapeAddBaseTarget.mel	missing	
@@ -4571,7 +4571,7 @@ buildHypergraphBrushPopupMenuItems	int	string $editor, string $menu, string $fil
 buildHypergraphFilePopupMenuItems		string $editor, string $menu, string $filePath	buildHypergraphFilePopupMenuItems.mel	missing	
 buildHypergraphNodePopupMenuItems		string $hypershade, string $node	buildHypergraphNodePopupMenuItems.mel	missing	
 buildImageFileFilterList	string		fileDialogFilterTypes.mel	done	scripts/others/fileDialogFilterTypes.mel
-buildImageFormatsMenu		int $wantVector, int $wantMovie, int $wantSixteen, int $wantPSDLayered, int $wantQuantel	buildImageFormatsMenu.mel	missing	
+buildImageFormatsMenu		int $wantVector, int $wantMovie, int $wantSixteen, int $wantPSDLayered, int $wantQuantel	buildImageFormatsMenu.mel	done	scripts/others/buildImageFormatsMenu.mel; crates/aztek_host/tests/procs_issue_1898.rs
 buildImagePlaneList		string $parent, string $cameraList[]	buildImagePlaneMenu.mel	missing	
 buildImagePlaneMenu		string $parent, string $modelPanel	buildImagePlaneMenu.mel	missing	
 buildInOutTangentsMenu		string $selectionConnection, string $options	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
@@ -6248,7 +6248,7 @@ createSubdSphere			createSubdSphere.mel	n/a	out of scope (decided 02/12/2026): t
 createSubdSphereProc			createSubdSphere.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 createSubdTorus			createSubdTorus.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 createSubdTorusProc			createSubdTorus.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
-createSuitesInteractionModeDialog			createSuitesInteractionModeDialog.mel	missing	
+createSuitesInteractionModeDialog			createSuitesInteractionModeDialog.mel	done	scripts/startup/createSuitesInteractionModeDialog.mel; crates/aztek_host/tests/procs_issue_1898.rs
 createSurfaceFlowLayout		string $parent	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
 createSurfaceSampleBakeSet	string	string $shader, int $index	performSurfaceSampling.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 createSurfaceShatterTabLayout	string	string $parent	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
@@ -8174,7 +8174,7 @@ getSelectedShotMax	string		sequencerUtils.mel	done	scripts/others/sequencerUtils
 getSelectedShotMin	string		sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 getSelectedShots	string[]		sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 getSelectedToons	string[]		getSelectedToons.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-getSendToCommandForApp	string	string $command, string $app	buildSendToSubMenus.mel	missing	
+getSendToCommandForApp	string	string $command, string $app	buildSendToSubMenus.mel	done	scripts/startup/buildSendToSubMenus.mel; crates/aztek_host/tests/procs_issue_1898.rs
 getSequenceManager	string		sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 getSequenceTime	float		sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 getSequencerNode	string		sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
@@ -8209,7 +8209,7 @@ getSpriteBaseFile			spriteWizard.mel	done	scripts/others/spriteWizard.mel; crate
 getStandardWindow	string[]	string $optionBoxTitle, int $numPages, string $options	getStandardWindow.mel	done	scripts/others/getStandardWindow.mel
 getStrokeUVFromPoly	string	string $polyObj	getStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 getStrokes	string[]	int $filter	getStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-getSuitesInteractionModeSettings	string		createSuitesInteractionModeDialog.mel	missing	
+getSuitesInteractionModeSettings	string		createSuitesInteractionModeDialog.mel	done	scripts/startup/createSuitesInteractionModeDialog.mel; crates/aztek_host/tests/procs_issue_1898.rs
 getSurfaceInformation	string	string $srf	nurbsSurfaceInformation.mel	missing	
 getSurfacesInformation	string	string $srf[]	nurbsSurfaceInformation.mel	missing	
 getSurroundingFaces	string[]	string $face	includeShatterEffectsGlobals.mel	done	scripts/others/includeShatterEffectsGlobals.mel; crates/aztek_host/tests/procs_include_shatter_effects_globals.rs
@@ -9254,11 +9254,11 @@ ilrVisualizeBakedTexture		string $sg, string $file, string $shapes[], string $uv
 ilrVisualizePointCloud		string $file, string $name	ilrUtilities.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 imageFileFilter	string		imageFileFilter.mel	missing	
 imageFilesInHistory	string[]	string $thing	imageFileFilter.mel	missing	
-imageFormatIsIMFPlugin	int	int $val	buildImageFormatsMenu.mel	missing	
-imageFormatsMenuImfAttrId	int	string $menu	buildImageFormatsMenu.mel	missing	
-imageFormatsMenuImfExt	string	string $menu	buildImageFormatsMenu.mel	missing	
-imageFormatsMenuImfKey	string	string $menu	buildImageFormatsMenu.mel	missing	
-imageFormatsMenuSelectImfKey		string $menu, string $key	buildImageFormatsMenu.mel	missing	
+imageFormatIsIMFPlugin	int	int $val	buildImageFormatsMenu.mel	done	scripts/others/buildImageFormatsMenu.mel; crates/aztek_host/tests/procs_issue_1898.rs
+imageFormatsMenuImfAttrId	int	string $menu	buildImageFormatsMenu.mel	done	scripts/others/buildImageFormatsMenu.mel; crates/aztek_host/tests/procs_issue_1898.rs
+imageFormatsMenuImfExt	string	string $menu	buildImageFormatsMenu.mel	done	scripts/others/buildImageFormatsMenu.mel; crates/aztek_host/tests/procs_issue_1898.rs
+imageFormatsMenuImfKey	string	string $menu	buildImageFormatsMenu.mel	done	scripts/others/buildImageFormatsMenu.mel; crates/aztek_host/tests/procs_issue_1898.rs
+imageFormatsMenuSelectImfKey		string $menu, string $key	buildImageFormatsMenu.mel	done	scripts/others/buildImageFormatsMenu.mel; crates/aztek_host/tests/procs_issue_1898.rs
 imageFormats_melToUI	string	string $mel	imageFormats.mel	missing	
 imageWindowCheckAndImageRegion		float $top, float $left, float $bottom, float $right	imageWindowPanel.mel	done	scripts/others/imageWindowPanel.mel; crates/aztek_host/tests/procs_image_window_panel.rs
 imageWindowCreateMenubar		string $editor, string $editorCmd	imageWindowPanel.mel	done	scripts/others/imageWindowPanel.mel; crates/aztek_host/tests/procs_image_window_panel.rs
@@ -9380,7 +9380,7 @@ initializeDeviceEditor			deviceEditorUI.mel	n/a	out of scope (decided 02/12/2026
 initializeHyperShadeTabFilterTypes			filteredCollection.mel	missing	
 initializeMayaNodeTypeInfo			renderCreateBarUI.mel	done	scripts/others/renderCreateBarUI.mel; crates/aztek_host/tests/procs_render_create_bar_ui.rs
 initializeOpenHyperGraphMode		string $type	initializeOpenHyperGraphMode.mel	missing	
-initializeSuitesInteractionModeSettings			createSuitesInteractionModeDialog.mel	missing	
+initializeSuitesInteractionModeSettings			createSuitesInteractionModeDialog.mel	done	scripts/startup/createSuitesInteractionModeDialog.mel; crates/aztek_host/tests/procs_issue_1898.rs
 initializeWizardFromParticleShape		string $particle, string $newImage	spriteWizard.mel	done	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs
 insertCurveProperties			insertCurveToolScript.mel	done	scripts/others/insertCurveToolScript.mel
 insertCurveToolScript	string	int $setToTool	insertCurveToolScript.mel	done	scripts/others/insertCurveToolScript.mel
@@ -12846,7 +12846,7 @@ restoreMainWindowComponents			restoreMainWindowComponents.mel	missing
 restoreNameClashContainers			doExportContainerProxy.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 restorePolySelectConstraint			polygonConstraint.mel	done	scripts/others/polygonConstraint.mel
 restorePresetBlend			setPresetBlend.mel	missing	
-restoreSuitesInteractionModeSettings		int $updateInteractionMode	createSuitesInteractionModeDialog.mel	missing	
+restoreSuitesInteractionModeSettings		int $updateInteractionMode	createSuitesInteractionModeDialog.mel	done	scripts/startup/createSuitesInteractionModeDialog.mel; crates/aztek_host/tests/procs_issue_1898.rs
 restoreWindowStates			initMainWindow.mel	missing	
 restrictAxesCallback		string $parent, int $doIt	performModifyConstraintAxes.mel	done	scripts/others/performModifyConstraintAxes.mel
 restrictAxesSetup		string $parent, int $forceFactorySettings	performModifyConstraintAxes.mel	done	scripts/others/performModifyConstraintAxes.mel
@@ -15513,8 +15513,8 @@ updateStepSelectorAicButton		string $button	cutView.mel	done	scripts/others/cutV
 updateStrokePolyConnections	string[]	string $polyObj, string $strokeObj	getStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 updateSubCharWidgetsCB			performCreateSubcharacter.mel	done	scripts/others/performCreateSubcharacter.mel
 updateSubdHUD			initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
-updateSuitesInteractionModeSettings			createSuitesInteractionModeDialog.mel	missing	
-updateSuitesSelectInteractionModeOptions			createSuitesInteractionModeDialog.mel	missing	
+updateSuitesInteractionModeSettings			createSuitesInteractionModeDialog.mel	done	scripts/startup/createSuitesInteractionModeDialog.mel; crates/aztek_host/tests/procs_issue_1898.rs
+updateSuitesSelectInteractionModeOptions			createSuitesInteractionModeDialog.mel	done	scripts/startup/createSuitesInteractionModeDialog.mel; crates/aztek_host/tests/procs_issue_1898.rs
 updateTangentsMenu		string $plugin, int $isAdded	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 updateTearOffTitle		string $windowName, string $edLayout	showEditor.mel	partial	scripts/others/showEditor.mel; sets the MEL window title
 updateTemplateMenu		string $assetInfo	assetWindow.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers

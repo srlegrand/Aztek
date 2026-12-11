@@ -164,12 +164,12 @@ proc performPolySubdivideOptionBox(string $comp)
     setParent $box;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     waitCursor -state 1;
     string $form = $comp == "f" ? performPolySubdivideFaceBox($box) : performPolySubdivideEdgeBox($box);
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Add Divisions" -command ("performPolySubdivideCallback " + $comp + " " + $form + " 1")
         (getOptionBoxApplyBtn());

@@ -94,7 +94,7 @@ global proc AEmotionPathFollowNew(string $plug)
     $gAEmotionPathFollowCBG[$slot] = $node;
     $gAEmotionPathFollowCBG[$slot + 1] = aepParent();
 
-    catchQuiet(eval("setUITemplate -pst attributeEditorTemplate"));
+    catchQuiet(eval("catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate"))`);
     string $control = `checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Follow" AEmotionPathFollowCheckBoxGrp`;
     checkBoxGrp -edit -changeCommand ("AEmotionPathFollowControlUpdate \"" + $plug + "\" \"" + $control + "\" 0") $control;
     $gAEmotionPathFollowCBG[$slot + 2] = $control;
@@ -243,7 +243,7 @@ global proc AEmotionPathWorldUpObjectNew(string $plug)
     $gAEmotionPathWorldUpWidgets[$slot] = $node;
     $gAEmotionPathWorldUpWidgets[$slot + 1] = aepParent();
 
-    catchQuiet(eval("setUITemplate -pst attributeEditorTemplate"));
+    catchQuiet(eval("catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate"))`);
     string $field = `textFieldGrp -label "World Up Object" AEmotionPathWorldUpObjectField`;
     $gAEmotionPathWorldUpWidgets[$slot + 2] = $field;
     catchQuiet(eval("setUITemplate -ppt"));

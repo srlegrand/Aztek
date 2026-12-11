@@ -288,7 +288,7 @@ proc polyProjectionOptionBox(string $args[], string $uvSetName)
     setParent $box;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     waitCursor -state 1;
 
     // An unknown projection gets no layout name of its own, as the reference's.
@@ -341,7 +341,7 @@ proc polyProjectionOptionBox(string $args[], string $uvSetName)
         $form;
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $call = "performPolyProjectionCallback " + $p + " " + polyProjectionArgsLiteral($args) + " \""
         + encodeString($uvSetName) + "\" " + $form;

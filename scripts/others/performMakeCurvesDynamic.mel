@@ -157,7 +157,7 @@ global proc makeCurvesDynamicOptions()
 	string $layout = getOptionBox();
 	setParent $layout;
 	
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
 	tabLayout -tv false -scr true;
 	

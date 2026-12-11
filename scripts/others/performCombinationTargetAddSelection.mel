@@ -183,7 +183,7 @@ proc seAddSelAsCombTgtOptions()
 
 	setOptionBoxCommandName($commandName);
 
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 	
 	waitCursor -state 1;
 

@@ -96,13 +96,13 @@ proc performPolyChipOff_optionBox(int $operation)
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyChipOffOptions`;
     checkBoxGrp -label "" -numberOfCheckBoxes 2 -vertical
         -labelArray2 "Separate extracted faces" "Keep faces together" polyChipOffBoxes;
     floatSliderGrp -label "Offset:" -field true -minValue -1 -maxValue 1 polyChipOffOffsetSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $label = $operation == 1 ? "Duplicate" : "Extract";
     button -edit -label $label -command ("performPolyChipOffCallback " + $operation + " " + $parent + " 1")

@@ -48,10 +48,10 @@ global proc unstackShellsOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = unstackShellsOptionsUI();
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Unstack" -command ("UnstackShellsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("UnstackShellsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

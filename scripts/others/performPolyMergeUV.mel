@@ -36,12 +36,12 @@ proc performPolyMergeUV_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyMergeUVOptions`;
     floatSliderGrp -label "Distance:" -field true -minValue 0 -maxValue 1 -fieldMaxValue 100000 -precision 4
         polyMergeUVDistanceSlider;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Merge" -command ("performPolyMergeUVCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyMergeUVCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

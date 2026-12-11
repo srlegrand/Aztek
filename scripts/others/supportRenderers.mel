@@ -1,168 +1,354 @@
-// supportRenderers: keeps track of the current renderer (defaultRenderGlobals.currentRenderer), checks it is one that
-// is registered, keeps it valid as scenes open, and lets renderer UI register procedures to run when it changes.
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
 //
-// Renderers are registered with the `renderer` command. Harold is registered as "harold", and the `renderer` command
-// takes the reference renderer's name for it too, so scenes and
-// scripts written for the reference find it.
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+//
+//
+//  Creation Date:  May 16, 2002
+//
+//
+// Description:
+//
+//
+//
+//
 
 global string $gUpdateUIProcs[];
-global string $gVerifyRenderFirstTimeCalled = "Yes";
-global string $gDeviceDirectX11 = "VirtualDeviceDx11";
 
+
+// Description: Returns a string identifying the current renderer.
+//
 global proc string currentRenderer()
 {
-    return `getAttr defaultRenderGlobals.currentRenderer`;
+	return `getAttr defaultRenderGlobals.currentRenderer`;
 }
 
+
+// Description: Sets the currentRenderer attribute to the specified renderer.
+//
 global proc int setCurrentRenderer(string $renderer)
 {
-    if (!assertIsValidRenderer($renderer))
-        return 0;
-    setAttr defaultRenderGlobals.currentRenderer -type "string" $renderer;
-    return 1;
+	if( assertIsValidRenderer($renderer) )
+	{
+		// Matched. Set attribute and return success
+		setAttr "defaultRenderGlobals.currentRenderer" -type "string" $renderer;
+		return 1;
+	}
+	return 0;
 }
+
+//
+// Description: Check currentRenderer exists.
+//              Uses default renderer if the renderer does not exist.
+//
 
 global proc verifyCurrentRenderer()
 {
-    global string $gVerifyRenderFirstTimeCalled;
-    global string $gDeviceDirectX11;
+	// Verify that the current renderer is actually available.
+	// It is possible that we have loaded a new scene in which the current
+	// renderer was set to some renderer which is no longer available.
+	//
+	string $currentRenderer = currentRenderer();
 
-    string $current = currentRenderer();
-    string $preferred = `preferredRenderer -query`;
+	string $msg = (uiRes("m_supportRenderers.kUnavailableRenderer"));
+	string $preferredRenderer = `preferredRenderer -query`;
 
-    if (!`renderer -exists $current`) {
-        if (`getenv "MAYA_NO_WARNING_FOR_MISSING_DEFAULT_RENDERER"` != "1") {
-            warning (`format -stringArg $current -stringArg $preferred
-                "The renderer ^1s isn't available; switching to ^2s."`);
-        }
-        // Swapping the renderer isn't a change the user made, so an unchanged scene stays unchanged.
-        int $modified = `file -query -modified`;
-        setAttr defaultRenderGlobals.currentRenderer -type "string" $preferred;
-        if (!$modified)
-            file -modified false;
-    }
+	// Old code that sets currentRenderer to preferredRenderer
+	// is moved to TrenderBasket::setCurrentRendererCallback
 
-    // Working over a remote session, once: suggest the DirectX device where OpenGL isn't allowed remotely. Aztek has
-    // no ogs command to ask, so this is skipped until it does.
-    if (!`exists ogs`)
-        return;
-    if (eval("ogs -irs") && `getenv "MAYA_ALLOW_OPENGL_REMOTE_SESSION"` != "1") {
-        if ($gVerifyRenderFirstTimeCalled == "Yes") {
-            if (!eval("ogs -isRemoteGLSessionEnabled")) {
-                string $engine = `optionVar -exists vp2RenderingEngine` ? `optionVar -query vp2RenderingEngine` : "";
-                string $override = `getenv "MAYA_VP2_DEVICE_OVERRIDE"`;
-                if ($engine != "DirectX11" || ($override != "" && $override != $gDeviceDirectX11))
-                    print "OpenGL isn't available in a remote session; switch the viewport to DirectX 11 in the preferences.\n";
+	if (!`renderer -exists $currentRenderer`)
+	{
+        string $noWarningForMissingDefaultRenderer = `getenv "MAYA_NO_WARNING_FOR_MISSING_DEFAULT_RENDERER"`;
+		if ($noWarningForMissingDefaultRenderer != "1")
+		{
+			if ("arnold" == $currentRenderer) {
+				// Arnold not being available is a common enough warning that we will provie a custom message for it here, and 
+				// direct users to the help page that covers it.
+				// Marketing URL (MURL) https://wiki.autodesk.com/pages/viewpage.action?spaceKey=DLCG&title=MURLs+and+AKN+articles
+				string $arnoldWarning = (uiRes("m_supportRenderers.kArnoldWarning"));
+				string $arnoldMURL = "https://www.autodesk.com/maya-arnold-not-available-error";
+				warning -n (($arnoldWarning + $arnoldMURL));
+			}
+			else{
+				warning(`format -stringArg $currentRenderer -stringArg $preferredRenderer $msg`);
+			}
+		}
+
+        {
+            int $wasModified = `file -query -modified`;
+            setAttr
+                "defaultRenderGlobals.currentRenderer"
+                -type "string"
+                $preferredRenderer;
+            // If the scene wasn't dirtied prior to setting the current renderer,
+            // we want to set the scene as not modified to avoid dirtying the scene.
+            if (!$wasModified)
+            {
+                file -modified false;
             }
-            $gVerifyRenderFirstTimeCalled = "No";
         }
-    }
+	}
+
+    string $allowOpenGLWindowsRemoteSession = `getenv "MAYA_ALLOW_OPENGL_REMOTE_SESSION"`;   
+    if (`ogs -irs` && $allowOpenGLWindowsRemoteSession != "1")
+	{
+		string $msg = (uiRes("m_supportRenderers.kSwitchToDx11"));
+		global string $gVerifyRenderFirstTimeCalled = "Yes";
+		if ($gVerifyRenderFirstTimeCalled == "Yes")
+		{
+			string $vp2DeviceOverride = `getenv "MAYA_VP2_DEVICE_OVERRIDE"`;
+			string $vp2PrefEngine = `optionVar -query vp2RenderingEngine`;
+			global string $gDeviceDirectX11; //global string value is "VirtualDeviceDx11"
+			//if user prefers GL device or sets device override which is not dx11, inform user
+			if(!`ogs -isRemoteGLSessionEnabled`)
+			// If remote open gl is disabled for gl 442.92 and down
+			// then switch to direct x
+			{
+				if ($vp2PrefEngine != "DirectX11" || ($vp2DeviceOverride  != "" && $vp2DeviceOverride != $gDeviceDirectX11)) print($msg);
+			}
+
+			$gVerifyRenderFirstTimeCalled = "No";
+		}
+	}
 }
 
+// Description: called when the currentRenderer attribute is changed
+//				All render related UI changes are done here
+//
 global proc int rendererChanged()
 {
-    if (!`about -batch`) {
-        if (currentRenderer() == "mayaHardware" && `exists hwRender`
-            && !eval("hwRender -query -limitedRenderSupport"))
-            warning "This graphics card isn't good enough for the hardware renderer.";
+    if (!`about -batch`)
+    {
+		if ((currentRenderer() == "mayaHardware") &&
+			(! `hwRender -q -limitedRenderSupport`))
+		{
+			warning (uiRes("m_supportRenderers.kInsufficientGraphics"));
+		}
+
+		// Do additional UI changes here
+		//
         updateRendererUI();
     }
-    return 1;
+
+	return 1;
 }
 
+// Description: Used to register an update UI procedure (a proc that
+// updates any renderer specific UI created in that script)
+//
+// Returns: None
+//
 global proc registerUpdateRendererUIProc(string $procName)
 {
-    global string $gUpdateUIProcs[];
-    $gUpdateUIProcs[size($gUpdateUIProcs)] = $procName;
+	global string $gUpdateUIProcs[];
+
+	int $lastIdx = size($gUpdateUIProcs);
+	$gUpdateUIProcs[$lastIdx] = $procName;
 }
 
+
+// Description: Calls procedures within the UI modules to update their respective
+//				renderer related UI
+//
 global proc updateRendererUI()
 {
-    global string $gUpdateUIProcs[];
-    if (`about -batch`)
-        return;
-    for ($proc in $gUpdateUIProcs)
-        eval $proc;
+	// We only update the UI if it actually exists. If we are in batch
+	// mode, the UI does not exist.
+	//
+	if (!`about -batch`)
+	{
+		global string $gUpdateUIProcs[];
+
+		for ($i = 0; $i < size($gUpdateUIProcs); $i++)
+		{
+			eval $gUpdateUIProcs[$i];
+		}
+	}
 }
 
+// Description: raises an error if the renderer specified does not exists
+//
 global proc int assertIsValidRenderer(string $renderer)
 {
-    if (!`renderer -exists $renderer`)
-        error -showLineNumber true (`format -stringArg $renderer "^1s isn't a renderer Aztek knows."`);
-    return 1;
+	if(!`renderer -exists $renderer`)
+	{
+		string $msg = (uiRes("m_supportRenderers.kInvalidRenderer"));
+		error -showLineNumber true `format -stringArg $renderer $msg`;
+		return 0;
+	}
+	return 1;
 }
 
-// Run on every scene opened, File > New included.
 global proc rendererSceneOpenedCallback()
 {
-    int $modified = `file -query -modified`;
-    verifyCurrentRenderer();
-    scriptJob -killWithScene -attributeChange defaultRenderGlobals.currentRenderer "rendererChanged;";
-    rendererChanged();
-    if (`exists mentalrayCompatibility`)
-        eval "mentalrayCompatibility";
-    if (!$modified)
-        file -modified false;
+	//
+	// Description:
+	//	This procedure is called when a scene is opened (which also happens on
+	//	File->New).
+	//	This procedure calls procedures which initialize the current renderer
+	//	attribute and refresh rendering related UI correspondingly.
+	//
+
+	// Register if the scene was dirty, if not, we'll have to
+	// restore the scene to be unmodified.
+	// This was done to make new scene not be immediately dirty (MAYA-105363)
+    $sceneDirty = `file -query -modified`;
+
+	// make sure that currentRenderer is available
+	//
+	verifyCurrentRenderer();
+
+	// Set up a scriptJob to react when the value of the
+	// attribute changes.
+	//
+	scriptJob
+        -killWithScene
+		-attributeChange
+			"defaultRenderGlobals.currentRenderer"
+			"rendererChanged;";
+
+	// Call the rendererChanged() procedure explicitly since the
+	// verifyCurrentRenderer() procedure call above may have changed
+	// the current renderer.
+	//
+	rendererChanged();
+
+	// mental ray file compatibility
+	if(`exists mentalrayCompatibility` ) {
+		mentalrayCompatibility;
+	}
+
+	// Reset the un-modified flag on the scene, in case setting the renderer modified it.
+	if (!$sceneDirty) {
+		file -modified false;
+	}
 }
 
-// A current renderer menu's change command: the renderer whose name the menu shows becomes current.
+//
+// Description: Called when a selection is made in the current renderer option
+// menu. Sets the current renderer.
+//
+// Returns: None
+//
 global proc updateCurrentRendererSel(string $menu)
 {
-    string $label = `optionMenu -query -value $menu`;
-    string $uiName = "";
-    string $match = "";
-    string $available[] = `renderer -query -namesOfAvailableRenderers`;
-    for ($r in $available) {
-        $uiName = `renderer -query -rendererUIName $r`;
-        if ($uiName == $label) {
-            $match = $r;
-            break;
-        }
-    }
-    if ($match == "")
-        error -showLineNumber true ($uiName + " does not exist ");
+	string $selRenderer = `optionMenu -query -value $menu`;
+	string $renderers[] = `renderer -query -namesOfAvailableRenderers`;
+	string $rendererUIName = "";
 
-    setCurrentRenderer($match);
-    // The renderer's preset loads once the menu has settled.
-    evalDeferred ("if (`exists loadPreferredRenderGlobalsPreset`) loadPreferredRenderGlobalsPreset(\"" + $match + "\");");
+	for ($i = 0; $i < size($renderers); $i += 1)
+	{
+        $rendererUIName = `renderer -query -rendererUIName $renderers[$i]`;
+		if($selRenderer == $rendererUIName)
+			break;
+	}
+
+	// If the select renderer is not installed, produce error
+	//
+	if($i == size($renderers))
+	{
+		error 	-showLineNumber	true
+	       		($rendererUIName + " does not exist ");
+	}
+	else
+	{
+		setCurrentRenderer($renderers[$i]);
+        string $cmd = "loadPreferredRenderGlobalsPreset(\"" + $renderers[$i] + "\")";
+        evalDeferred $cmd;  
+	}
 }
 
-// Run at startup, after the first scene has opened, and set up for every scene opened after.
+// Description:  This procedure is called to initialize the
+//  defaultRenderGlobals.currentRenderer dynamic attribute if it does
+//  not exist yet, and set up callbacks for renderer related actions
+//  which need to be executed during SceneOpened.
+//
 global proc setupRendererSceneOpenedCallback()
 {
+    // Create the defaultRenderGlobals.currentRenderer dynamic attribute
+    // if it does not exist yet.
+    //
     verifyCurrentRenderer();
-    evalDeferred "rendererSceneOpenedCallback";
-    evalDeferred "scriptJob -event SceneOpened rendererSceneOpenedCallback";
+
+    // Invoke the scene opened callback explicitly, since the event has already
+    // occurred by the time this script is sourced during Maya startup. We want
+    // everything that procedure does to also happen during startup.
+    //
+    evalDeferred rendererSceneOpenedCallback;
+
+    // Set up a script job to call the scene opened callback whenever a new scene
+    // is opened.
+    //
+    evalDeferred "scriptJob -event SceneOpened rendererSceneOpenedCallback;";
 }
 
 global proc string[] rendererListRenderTargetSupport()
 {
-    return {"mentalRay"};
+    string $rtRenderers[] = { "mentalRay" };
+
+    return $rtRenderers;
 }
 
 global proc int rendererRenderTargetSupport(string $renderer)
 {
-    return stringArrayContains($renderer, rendererListRenderTargetSupport());
+    string $renderers[] = rendererListRenderTargetSupport();
+
+    for ($r in $renderers) {
+       if ($r == $renderer) {
+         return true;
+       }
+    }
+    return false;
 }
 
-global proc int renderTargetHasInput(string $renderTarget)
+global proc int renderTargetHasInput(string $rt)
 {
-    if ($renderTarget == "")
-        error "No render target was given.";
-    return `connectionInfo -sfd ($renderTarget + ".color")` != "" || `connectionInfo -sfd ($renderTarget + ".alpha")` != "";
+  if ($rt == "") {
+    error((uiRes("m_supportRenderers.kEmptyRenderTarget")));
+  }
+  string $colorAttr = ($rt + ".color");
+  string $alphaAttr = ($rt + ".alpha");
+  string $colorSrc = `connectionInfo -sfd $colorAttr`;
+  string $alphaSrc = `connectionInfo -sfd $alphaAttr`;
+  int $hasInput = (size($colorSrc) > 0) || (size($alphaSrc) > 0);
+  return $hasInput;
 }
 
-global proc renderTargetWarnIfNoInput(string $renderTarget)
+global proc renderTargetWarnIfNoInput(string $rt)
 {
-    if ($renderTarget != "" && !renderTargetHasInput($renderTarget))
-        warning (`format -stringArg $renderTarget "The render target ^1s has nothing connected to it."`);
+  if ($rt != "" && !renderTargetHasInput($rt)) {
+    string $msg =
+      (uiRes("m_supportRenderers.kRenderTargetHasNoInput"));
+    $msg = `format -stringArg $rt $msg`;
+    warning ($msg);
+  }
 }
 
+//
+//  Procedure Name:
+//      onscreenPlayblastSupported
+//
+//  Description:
+//		Check if the current renderer device support onscreen playblast.
+//		OGS/DX mode do not support.
+//
+//  Input Arguments:
+//      string - Current editor panel
+//
+//  Return Value:
+//      int -	1: Support onscreen playblast;
+//				0: Not support onscreen playblast;
+//
 global proc int onscreenPlayblastSupported(string $editor)
 {
-    global string $gDeviceDirectX11;
-    if (!`exists getVP2RendererDevice`)
-        return 1;
-    string $device = eval("getVP2RendererDevice \"" + encodeString($editor) + "\"");
-    return $device == $gDeviceDirectX11 ? 0 : 1;
+	int $onScreen = 1;	
+	string $currentRendererDevice = getVP2RendererDevice($editor);
+	global string $gDeviceDirectX11;
+	if ($currentRendererDevice == $gDeviceDirectX11) {
+		$onScreen = 0;
+	}
+	return $onScreen;
 }

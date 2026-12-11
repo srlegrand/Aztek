@@ -39,14 +39,14 @@ proc performPolyAverageVertex_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true polyAverageVertexOptions`;
     intSliderGrp -label "Smoothing amount:" -field true -minValue 1 -maxValue 100 -fieldMaxValue 10000
         polyAverageVertexIterations;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Average" -command ("performPolyAverageVertexCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyAverageVertexCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

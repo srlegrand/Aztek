@@ -516,7 +516,7 @@ global proc bpCreateProperties(string $layoutName) {
 	string $parent = `toolPropertyWindow -q -location`;
 	setParent $parent;
 
-	setUITemplate -pushTemplate OptionsTemplate;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
 
 	columnLayout $layoutName;
 
@@ -563,5 +563,5 @@ global proc bpCreateProperties(string $layoutName) {
 		setParent ..; //bpDrawFrame
 
 	setParent ..;
-	setUITemplate -popTemplate;
+	catchQuiet(`setUITemplate -popTemplate`);
 }

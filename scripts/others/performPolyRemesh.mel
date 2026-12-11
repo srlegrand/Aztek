@@ -68,7 +68,7 @@ proc performPolyRemesh_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyRemeshOptions`;
     floatSliderGrp -label "Refine threshold:" -field true -minValue 0.01 -maxValue 10 -fieldMaxValue 100000
         polyRemeshRefineSlider;
@@ -80,7 +80,7 @@ proc performPolyRemesh_optionBox()
     radioButtonGrp -label "Interpolation:" -numberOfRadioButtons 3 -labelArray3 "Linear" "Cubic" "Smooth"
         polyRemeshInterpolation;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Remesh" -command ("performPolyRemeshCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyRemeshCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

@@ -26,7 +26,7 @@ proc int surfHasPlug(string $plug)
 proc surfTemplatePush()
 {
     if (`exists uiTemplate` && `uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
 }
 
 proc surfTemplatePop()

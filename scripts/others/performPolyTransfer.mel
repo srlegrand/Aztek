@@ -40,12 +40,12 @@ proc performPolyTransfer_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyTransferOptions`;
     checkBoxGrp -label "Transfer:" -numberOfCheckBoxes 3 -vertical
         -labelArray3 "Vertices" "UVs" "Vertex colors" polyTransferBoxes;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Transfer" -command ("performPolyTransferCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyTransferCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

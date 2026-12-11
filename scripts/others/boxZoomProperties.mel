@@ -19,7 +19,7 @@ global proc boxZoomProperties()
 {
 	string $parent = `toolPropertyWindow -q -location`;
 
-	setUITemplate -pushTemplate OptionsTemplate;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
 
 	setParent $parent;
 
@@ -44,5 +44,5 @@ global proc boxZoomProperties()
 		setParent ..;
 	setParent ..;
 
-	setUITemplate -popTemplate;
+	catchQuiet(`setUITemplate -popTemplate`);
 }

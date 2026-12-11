@@ -52,13 +52,13 @@ proc performMatchScale_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true matchScaleOptions`;
     checkBoxGrp -numberOfCheckBoxes 3 -label "Scale axes:" -labelArray3 "X" "Y" "Z" matchScaleChecks;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Match" -command ("performMatchScaleCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performMatchScaleCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

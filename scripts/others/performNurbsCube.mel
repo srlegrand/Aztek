@@ -68,7 +68,7 @@ proc performNurbsCube_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true nurbsCubeOptions`;
     radioButtonGrp -numberOfRadioButtons 3 -label "Axis:" -labelArray3 "X" "Y" "Z" nurbsCubeAxis;
@@ -80,7 +80,7 @@ proc performNurbsCube_optionBox()
     intSliderGrp -label "V patches:" -field true -minValue 1 -maxValue 50 -fieldMinValue 1 -fieldMaxValue 10000 nurbsCubePatchesV;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("nurbsCubeCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("nurbsCubeCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

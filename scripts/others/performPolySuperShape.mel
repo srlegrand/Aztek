@@ -180,7 +180,7 @@ proc superShapeOptionBox(string $type)
     setOptionBoxCommandName("polySuperShape");
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
 
     tabLayout -scrollable true -tabsVisible false;
@@ -265,7 +265,7 @@ proc superShapeOptionBox(string $type)
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Create" -command ("polySuperShapeCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("polySuperShapeCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

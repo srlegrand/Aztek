@@ -240,7 +240,7 @@ proc createAtomTemplateOptions()
     setOptionBoxCommandName("atomTemplate");
     int $template = `uiTemplate -exists DefaultTemplate`;
     if ($template)
-        setUITemplate -pushTemplate DefaultTemplate;
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
     waitCursor -state 1;
     tabLayout -scrollable true -tabsVisible false;
     string $parent = `columnLayout -adjustableColumn 1`;
@@ -257,7 +257,7 @@ proc createAtomTemplateOptions()
     atomTemplateSharedOptions();
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $apply = getOptionBoxApplyBtn();
     catchQuiet(`button -edit -label "Apply" -command ($callback + " " + $parent + " " + 1) $apply`);

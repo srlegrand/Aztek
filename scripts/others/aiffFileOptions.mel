@@ -57,7 +57,7 @@ global proc int aiffFileOptions(string $parent, string $action, string $initialO
     if ($action == "post") {
         int $template = `uiTemplate -exists DefaultTemplate`;
         if ($template)
-            setUITemplate -pushTemplate DefaultTemplate;
+            catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
         setParent $parent;
 
         frameLayout -label "Audio Offset";
@@ -98,7 +98,7 @@ global proc int aiffFileOptions(string $parent, string $action, string $initialO
         floatFieldGrp -label "Sound offset" -numberOfFields 1 -value1 $offset -precision 2 aiffOffsetVal;
 
         if ($template)
-            setUITemplate -popTemplate;
+            catchQuiet(`setUITemplate -popTemplate`);
         return 1;
     }
 

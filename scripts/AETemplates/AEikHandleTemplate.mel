@@ -183,7 +183,7 @@ global proc AEikWorldUpObjectNew(string $plug)
     $gAEikWorldUpWidgets[$at] = $nodeName;
     $gAEikWorldUpWidgets[$at + 1] = `setParent -query`;
     if (`exists uiTemplate` && `uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     string $control = `textFieldGrp -visible 0 -label "World Up Object" AEikWorldUpObjectField`;
     if (`exists uiTemplate`)
         catchQuiet(`setUITemplate -popTemplate`);
@@ -199,7 +199,7 @@ global proc AEikWorldUpObject2New(string $plug)
     $gAEikWorldUp2Widgets[$at] = $nodeName;
     $gAEikWorldUp2Widgets[$at + 1] = `setParent -query`;
     if (`exists uiTemplate` && `uiTemplate -exists attributeEditorTemplate`)
-        catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`)`);
     string $control = `textFieldGrp -visible 0 -label "World Up Object 2" AEikWorldUpObject2Field`;
     if (`exists uiTemplate`)
         catchQuiet(`setUITemplate -popTemplate`);

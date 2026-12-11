@@ -99,7 +99,7 @@ proc performKeyReducer_optionBox(string $connection)
     setOptionBoxCommandName("filterCurve");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
+        catchQuiet(`catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`)`);
     string $parent = `columnLayout -adjustableColumn true keyReducerOptions`;
     radioButtonGrp -label "Precision mode:" -numberOfRadioButtons 2 -labelArray2 "Value" "Percentage"
         -changeCommand "keyReducerPrecisionModeChanged" keyReducerPrecisionModeRadio;
@@ -415,7 +415,7 @@ proc keyReducerOptions( string $selectionConnection, int $performAction )
 	// Build the window, with a tab layout
 	//
 	string $widgetList[] = `getStandardWindow $optionBoxTitle 0 "noOptions"`;
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 
 	// Make the form invisible while we create the widgets in the window
 	//

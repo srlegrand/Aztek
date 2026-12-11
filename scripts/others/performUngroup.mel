@@ -46,14 +46,14 @@ proc performUngroup_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true ungroupOptions`;
     radioButtonGrp -numberOfRadioButtons 2 -label "Ungroup under:" -labelArray2 "Parent" "World" ungroupUnder;
     checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Preserve position" ungroupPreservePosition;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Ungroup" -command ("performUngroupCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performUngroupCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

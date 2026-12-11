@@ -44,13 +44,13 @@ proc performPolyToCurve_optionBox()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true polyToCurveOptions`;
     radioButtonGrp -label "Degree:" -numberOfRadioButtons 2 -labelArray2 "1 Linear" "3 Cubic" polyToCurveDegree;
     radioButtonGrp -label "Form:" -numberOfRadioButtons 3 -labelArray3 "Open" "Periodic" "Best guess" polyToCurveForm;
     checkBoxGrp -label "" -label1 "Conform to Smooth Mesh Preview" -numberOfCheckBoxes 1 polyToCurveConform;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Convert" -command ("performPolyToCurveCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyToCurveCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

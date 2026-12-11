@@ -46,7 +46,7 @@ global proc detachSkinOptions()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true detachSkinOptionsLayout`;
     radioButtonGrp -numberOfRadioButtons 3 -label "History:"
@@ -54,7 +54,7 @@ global proc detachSkinOptions()
     checkBoxGrp -numberOfCheckBoxes 1 -label "Coloring:" -label1 "Remove joint colors" detachSkinRemoveColors;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Unbind Skin" -command ("detachSkinCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("detachSkinCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

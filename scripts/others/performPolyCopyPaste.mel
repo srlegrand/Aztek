@@ -39,7 +39,7 @@ proc ppcpOptionBox()
     // Aztek doesn't define the reference's OptionBoxTemplate everywhere; the controls keep their plain look without it.
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     waitCursor -state 1;
 
     // The form and the check boxes share a name; the boxes are found with the form as the current parent.
@@ -59,7 +59,7 @@ proc ppcpOptionBox()
 
     waitCursor -state 0;
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -command ("performPolyCopyPasteCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("performPolyCopyPasteCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

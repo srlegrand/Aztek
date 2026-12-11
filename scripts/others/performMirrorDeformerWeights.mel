@@ -72,14 +72,14 @@ global proc mirrorDeformerWeightsOptions()
     setParent $box;
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true mirrorDeformerWeightsOptionsLayout`;
     textFieldGrp -label "Deformer:" mirrorDeformerWeightsDeformer;
     radioButtonGrp -label "Mirror across:" -numberOfRadioButtons 3 -labelArray3 "XY" "YZ" "XZ"
         mirrorDeformerWeightsPlaneControl;
     checkBoxGrp -numberOfCheckBoxes 1 -label1 "Direction: positive to negative" mirrorDeformerWeightsDirectionControl;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Mirror" -command ("mirrorDeformerWeightsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("mirrorDeformerWeightsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

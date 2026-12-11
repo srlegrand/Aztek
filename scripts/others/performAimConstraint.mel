@@ -131,7 +131,7 @@ proc performAimConstraint_optionBox()
     setParent $layout;
     int $template = `uiTemplate -exists OptionBoxTemplate`;
     if ($template)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
 
     string $parent = `columnLayout -adjustableColumn true aimConstraintOptions`;
     checkBoxGrp -numberOfCheckBoxes 1 -label "Maintain offset:" -label1 ""
@@ -152,7 +152,7 @@ proc performAimConstraint_optionBox()
     floatSliderGrp -label "Weight:" -field true -minValue 0 -maxValue 1 -fieldMaxValue 1000 aimConstraintWeight;
 
     if ($template)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     button -edit -label "Add" -command ("aimConstraintCallback " + $parent + " 1") (getOptionBoxApplyBtn());
     button -edit -command ("aimConstraintCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());

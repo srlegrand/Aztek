@@ -78,7 +78,7 @@ global proc seAddCombShpOptions()
     //  STEP 3:  Create option box contents.
     //  ====================================
     //
-	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	catchQuiet(`catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`)`);
 	waitCursor -state 1;
 	
 	string $parent = `columnLayout -adjustableColumn 1`;

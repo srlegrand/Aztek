@@ -242,7 +242,7 @@ global proc addHyperGraphPanel(string $whichPanel)
     string $editor = $whichPanel + "HyperGraphEd";
     azHgRemember($editor);
     catchQuiet(`waitCursor -state on`);
-    catchQuiet(`setUITemplate -pushTemplate NONE`);
+    catchQuiet(`catchQuiet(`setUITemplate -pushTemplate NONE`)`);
 
     if ($gAzHgFirst == 0) {
         $gAzHgFirst = 1;
