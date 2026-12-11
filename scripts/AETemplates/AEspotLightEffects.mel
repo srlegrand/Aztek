@@ -156,7 +156,6 @@ global proc AEspotLightEffects(string $nodeName)
     string $node = $nodeName;
     if ($node == "")
         $node = spotCurrent();
-    editorTemplate -beginScrollLayout;
     editorTemplate -beginLayout "Light Effects" -collapse 0;
     editorTemplate -addControl "lightGlow";
     editorTemplate -callCustom "AEspotLightGlowNew" "AEspotLightGlowReplace" "lightGlow";
@@ -170,7 +169,6 @@ global proc AEspotLightEffects(string $nodeName)
     editorTemplate -callCustom "AEintensityCurvePointer" "AEintensityCurvePointer" "lightIntensityCurve";
     editorTemplate -endLayout;
     editorTemplate -addExtraControls;
-    editorTemplate -endScrollLayout;
     AEcolorRegionReplace("", "", "");
     AEdecayRegionReplace("");
 }

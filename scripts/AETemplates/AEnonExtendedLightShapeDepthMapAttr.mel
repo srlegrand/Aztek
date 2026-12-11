@@ -195,7 +195,6 @@ global proc AEnonExtendedLightShapeDepthMapAttr(string $nodeName)
     optionMenuGrp -label "Reuse From" "AEDmapReuseMenu";
     menuItem -label "Light";
     menuItem -label "File";
-    editorTemplate -beginScrollLayout;
     editorTemplate -beginLayout "Depth Map Shadows" -collapse 0;
     editorTemplate -addControl "useDepthMapShadows";
     editorTemplate -addControl "depthMapResolution";
@@ -208,7 +207,6 @@ global proc AEnonExtendedLightShapeDepthMapAttr(string $nodeName)
     editorTemplate -callCustom "AEvolumeShadowSamplesNew" "AEvolumeShadowSamplesReplace" ($node + ".volumeShadowSamples");
     editorTemplate -endLayout;
     editorTemplate -addExtraControls;
-    editorTemplate -endScrollLayout;
     checkUseDepthMapShadows($node);
     checkuseDepthMapreadDepthMap($node);
     checkNonExtendedLightShapeNodeUseDepthMapAutoClipping($node);

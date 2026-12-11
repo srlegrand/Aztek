@@ -7200,3 +7200,7 @@ query, presets, query-colour rows and the editor windows. Numeric blind data app
 query-colour canvas have no host feature, so the script keeps their state and text forms, as `docs/SCRIPT_GAPS.md`
 records. The test is `crates/aztek_host/tests/procs_03_12_blind_data_editor.rs` with the batch script
 `crates/aztek_host/tests/batch/blind_data_editor.mel`.
+
+## Light and selector templates
+
+11/12/2026. The light Attribute Editor batch: the spot, volume and tangent-constraint pages and their row callbacks, and the obsolete selector menu procedures. The spot page dims the barn doors and decay regions from the node's flags, the volume page chooses its shape and shadow rows, and the tangent page dims the rest tangent and world-up rows. Tests are `crates/aztek_host/tests/procs_issue_1895.rs`. The files whose paint, bake set or panel commands are missing are recorded in `docs/SCRIPT_GAPS.md`. Unchecked against the reference.

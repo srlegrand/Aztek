@@ -212,7 +212,6 @@ global proc AElightCommon(string $nodeName)
     global string $gAElightNode;
     $gAElightNode = alightShape($nodeName);
     string $node = $gAElightNode;
-    editorTemplate -beginScrollLayout;
     editorTemplate -beginLayout "Light Type" -collapse 0;
     editorTemplate -callCustom "AElightTypeNew" "AElightTypeReplace" "lightType";
     editorTemplate -endLayout;
@@ -230,5 +229,4 @@ global proc AElightCommon(string $nodeName)
     editorTemplate -callCustom "AEmakeLightExclusive" "AEreplaceLightExclusive" "instObjGroups";
     editorTemplate -endLayout;
     editorTemplate -addExtraControls;
-    editorTemplate -endScrollLayout;
 }
