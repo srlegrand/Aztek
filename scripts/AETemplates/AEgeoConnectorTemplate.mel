@@ -1,0 +1,44 @@
+global proc disableAttrsForFluid( string $nodeName )
+{
+	string $destinations[];
+	$destinations = `connectionInfo -destinationFromSource ($nodeName + ".sweptGeometry")`;
+	for( $destination in $destinations) {
+		if(`nodeType $destination` == "fluidShape") continue;
+		editorTemplate -dimControl $nodeName "resilience" false;
+		editorTemplate -dimControl $nodeName "friction" false;
+		return;
+	}
+	editorTemplate -dimControl $nodeName "resilience" true;
+	editorTemplate -dimControl $nodeName "friction" true;
+}
+global proc disableOffsetForNonParticles( string $nodeName )
+{
+	string $dest[] = `connectionInfo -destinationFromSource ($nodeName+".sweptGeometry")`;
+	for( $d in $dest ) {
+		editorTemplate -dimControl $nodeName "offset" (`nodeType $d` != "particle");
+	}
+}
+global proc AEgeoConnectorTemplate ( string $nodeName )
+{
+
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Geo Connector Attributes")  -collapse 0;
+
+			editorTemplate -addControl "tessellationFactor" "disableAttrsForFluid";
+			editorTemplate -addControl "resilience";
+			editorTemplate -addControl "friction";
+			editorTemplate -addControl "offset" "disableOffsetForNonParticles";
+
+		editorTemplate -endLayout;
+
+		editorTemplate -suppress "currentTime";
+		editorTemplate -suppress "nodeState";
+		editorTemplate -suppress "caching";
+		editorTemplate -suppress "inputForce";
+		
+
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+}

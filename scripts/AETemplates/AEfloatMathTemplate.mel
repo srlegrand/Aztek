@@ -1,0 +1,49 @@
+global proc AEfloatMathOperationNew(string $attr)
+{
+    columnLayout;
+
+    attrEnumOptionMenuGrp -l ("Operation")
+        -enumeratedItem 0 ("Add")
+        -enumeratedItem 1 ("Subtract")
+        -enumeratedItem 2 ("Multiply")
+        -enumeratedItem 3 ("Divide")
+        -enumeratedItem 4 ("Min")
+        -enumeratedItem 5 ("Max")
+        -enumeratedItem 6 ("Power")
+        operation;
+
+    setParent ..;
+
+    AEfloatMathOperationReplace($attr);
+}
+global proc AEfloatMathOperationReplace(string $attr)
+{
+    attrEnumOptionMenuGrp -e -at $attr operation;
+}
+global proc AEfloatMathTemplate(string $node)
+{
+    AEswatchDisplay $node;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginNoOptimize;
+
+    editorTemplate -beginLayout "Input Layers" -collapse 0;
+    editorTemplate -label ("Float A") -addControl "floatA";
+    editorTemplate -label ("Float B") -addControl "floatB";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout ("Math Operation") -collapse 0;
+    editorTemplate -ccu
+        "AEfloatMathOperationNew"
+        "AEfloatMathOperationReplace"
+        "operation";
+    editorTemplate -endLayout;
+
+    editorTemplate -addExtraControls;
+
+    editorTemplate -suppress "operation";
+    editorTemplate -suppress "caching";
+    editorTemplate -suppress "nodeState";
+
+    editorTemplate -endNoOptimize;
+    editorTemplate -endScrollLayout;
+}

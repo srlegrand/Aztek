@@ -1,0 +1,57 @@
+global proc AElayeredShaderInteractivePortNew (string $inputs)
+{
+	string $layeredName[];
+	tokenize($inputs, ".", $layeredName);
+
+	string $portName = `layeredShaderPort -node $layeredName[0] layeredPort`;
+
+
+	setUITemplate -pst attributeEditorTemplate;
+	string $selectedColorControl = 
+		`attrColorSliderGrp -label ("Color") 
+			selectedColorControl`;
+
+	string $selectedTransparencyControl = 
+		`attrColorSliderGrp -label ("Transparency") 
+			selectedTransparencyControl`;
+	setUITemplate -ppt;
+
+
+
+	layeredShaderPort -e -scc $selectedColorControl 	$portName;
+	layeredShaderPort -e -stc $selectedTransparencyControl 	$portName;
+}
+global proc AElayeredShaderInteractivePortReplace (string $inputs)
+{
+	string $layeredName[];
+	tokenize($inputs, ".", $layeredName);
+
+	layeredShaderPort -edit -node $layeredName[0] layeredPort;
+}
+global proc AElayeredShaderTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -callCustom AEshaderTypeNew AEshaderTypeReplace
+				"message";
+	editorTemplate -beginLayout ("Layered Shader Attr") -collapse 0;
+		editorTemplate -callCustom "AElayeredShaderInteractivePortNew" 
+				"AElayeredShaderInteractivePortReplace" 
+				"inputs";
+		editorTemplate -addControl "compositingFlag";
+        editorTemplate -addControl "renderPassMode";
+	editorTemplate -endLayout;
+
+    editorTemplate -beginLayout ("Hardware Shading Attr") -collapse true;
+	    editorTemplate -addControl "hardwareColor";
+	    editorTemplate -s "hardwareShader";
+	editorTemplate -endLayout;
+
+	AEblackHoleControl $nodeName;
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

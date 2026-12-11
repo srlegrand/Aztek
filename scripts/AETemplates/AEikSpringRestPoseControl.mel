@@ -1,0 +1,69 @@
+global proc AEikSpringRestPoseControlNew( string $nodeAttr )
+{
+	if( !`objExists $nodeAttr` ) return;
+
+	string $buffer[];
+	tokenize($nodeAttr, ".", $buffer);
+	string $node = $buffer[0];
+	string $attr = $buffer[1];
+
+	setUITemplate -pst attributeEditorTemplate;
+	columnLayout -columnAttach "both" 5 -rowSpacing 2 -columnWidth 420;
+
+	string $poseForm = `formLayout -w 400 ($attr + "Form")`;
+    string $poseLabel = `attributeName -nice $nodeAttr`;
+	string $label = `text -label $poseLabel  -align "right" -h 25 -w 110`;
+	string $cmd = "ikSpringSolverRestPose " + $node;
+	string $button = `button -label ("Set To Current Pose")  -h 25 -w 125 -c $cmd ($attr + "Button")`;
+
+	formLayout
+			-edit
+				-attachForm $label "left"  10
+				-attachNone $label "right"
+				-attachForm $label "top" 0
+				-attachNone $label "bottom"
+
+				-attachControl $button "left" 5 $label
+				-attachNone $button "right"
+				-attachForm $button "top" 0
+				-attachNone $button "bottom"
+				$poseForm;
+	setParent ..;
+
+	setUITemplate -ppt;
+}
+global proc AEikSpringRestPoseControlReplace( string $nodeAttr )
+{
+	string $buffer[];
+	tokenize($nodeAttr, ".", $buffer);
+	string $node = $buffer[0];
+	string $attr = $buffer[1];
+
+	int $attrExists = `objExists $nodeAttr`;
+
+	string $layoutName = $attr + "Form";
+	int $uiExists = `formLayout -q -exists $layoutName`;
+
+	if( $uiExists && $attrExists )
+	{
+		formLayout -e -vis true $layoutName;
+
+		string $buttonName = $attr + "Button";
+		string $cmd = "ikSpringSolverRestPose " + $node;
+		button -e -c $cmd $buttonName;
+	}
+	else if( $uiExists && !$attrExists )
+	{
+		formLayout -e -vis false $layoutName;
+	}
+	else if( !$uiExists && $attrExists )
+	{
+		AEikSpringRestPoseControlNew( $nodeAttr );
+	}
+
+}
+global proc AEikSpringRestPoseControl( string $restPoseName )
+{
+	editorTemplate -callCustom "AEikSpringRestPoseControlNew" 
+						"AEikSpringRestPoseControlReplace" $restPoseName;
+}

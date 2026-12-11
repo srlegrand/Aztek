@@ -1,0 +1,27 @@
+global proc AEparticleIncandescenceNew( string $attrName )
+{
+	setUITemplate -pst attributeEditorTemplate;	
+ 	attrFieldGrp -attribute $attrName -label ("Incandescence New")
+    	particleIncandescenceGrp;
+    setUITemplate -ppt;
+}
+global proc AEparticleIncandescenceReplace( string $attrName )
+{
+ 	attrFieldGrp -e -attribute $attrName -label ("Incandescence Replace")
+    	particleIncandescenceGrp;
+}
+global proc AEparticleIncandMapperTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Incandescence Mapper Attr") -collapse 0;
+		editorTemplate -callCustom "AEparticleIncandescenceNew"
+			"AEparticleIncandescenceReplace" "particleIncandescence";
+		editorTemplate -endLayout;
+	
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

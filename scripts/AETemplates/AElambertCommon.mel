@@ -1,0 +1,35 @@
+global proc AEshaderBumpNew (string $attrName)
+{
+	setUITemplate -pst attributeEditorTemplate;
+
+	attrNavigationControlGrp 
+		-label ("Bump Mapping")
+		-at $attrName
+		-dragCallback "AEdragCallback"
+		bumpControl;
+
+	setUITemplate -ppt;
+}
+global proc AEshaderBumpReplace (string $attrName)
+{
+	attrNavigationControlGrp -edit
+		-at $attrName
+		bumpControl;
+}
+global proc AElambertCommon ( string $nodeName )
+{
+	editorTemplate -callCustom AEshaderTypeNew AEshaderTypeReplace "message";
+
+	editorTemplate -beginLayout ("Common Material Attr") -collapse 0;
+		editorTemplate -addControl "color";
+		editorTemplate -addControl "transparency";
+		editorTemplate -addControl "ambientColor";
+		editorTemplate -addControl "incandescence";
+		editorTemplate -callCustom "AEshaderBumpNew" "AEshaderBumpReplace"
+			 		"normalCamera";
+		editorTemplate -addControl "diffuse";
+		editorTemplate -addControl "translucence";
+		editorTemplate -addControl "translucenceDepth";
+		editorTemplate -addControl "translucenceFocus";
+	editorTemplate -endLayout;
+}

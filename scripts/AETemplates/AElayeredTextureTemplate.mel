@@ -1,0 +1,83 @@
+global proc AElayeredTextureInteractivePortNew (string $inputs)
+{
+	string $layeredName[];
+	tokenize($inputs, ".", $layeredName);
+
+	string $portName = `layeredTexturePort -node $layeredName[0] layeredPort`;
+
+
+	setUITemplate -pst attributeEditorTemplate;
+	string $selectedColorControl =
+		`attrColorSliderGrp -label ("Color")
+			selectedColorControl`;
+
+	int $index = 0;
+	int $validIndices[] = `getAttr -multiIndices $inputs`;
+	if (size($validIndices) > 0) {
+		$index = $validIndices[0];
+	}
+	string $selectedAlphaControl =
+		`attrFieldSliderGrp -label ("Alpha")
+			-attribute ($inputs + "[" + $index + "].alpha")
+			selectedAlphaControl`;
+
+	string $selectedBlendModeControl =
+		`attrEnumOptionMenuGrp
+			-label ("Blend Mode")
+			-ei 0	("Blend None")
+			-ei 1	("Blend Over")
+			-ei 2	("Blend In")
+			-ei 3	("Blend Out")
+			-ei 4 	("Blend Add")
+			-ei 5 	("Blend Subtract")
+			-ei 6 	("Blend Multiply")
+			-ei 7 	("Blend Diff")
+			-ei 8 	("Blend Lighten")
+			-ei 9 	("Blend Darken")
+			-ei 10	("Blend Saturate")
+			-ei 11	("Blend Desaturate")
+			-ei 12	("Blend Illum")
+			-ei 13	("Blend CPV Modulate")
+			selectedBlendModeControl`;
+
+	string $selectedIsVisibleControl =
+		`checkBoxGrp
+			-numberOfCheckBoxes 1
+			-label1 ("Layer Is Visible")
+			selectedIsVisibleControl`;
+
+	setUITemplate -ppt;
+
+
+
+	layeredTexturePort -e -scc $selectedColorControl $portName;
+	layeredTexturePort -e -sac $selectedAlphaControl $portName;
+	layeredTexturePort -e -sbc $selectedBlendModeControl $portName;
+	layeredTexturePort -e -svc $selectedIsVisibleControl $portName;
+}
+global proc AElayeredTextureInteractivePortReplace (string $inputs)
+{
+	string $layeredName[];
+	tokenize($inputs, ".", $layeredName);
+
+	layeredTexturePort -edit -node $layeredName[0] layeredPort;
+}
+global proc AElayeredTextureTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -beginLayout ("Layered Texture Attr") -collapse 0;
+		editorTemplate -callCustom "AElayeredTextureInteractivePortNew"
+				"AElayeredTextureInteractivePortReplace"
+				"inputs";
+
+	editorTemplate -endLayout;
+	editorTemplate -addControl "alphaIsLuminance";
+	editorTemplate -addControl "hardwareColor";
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

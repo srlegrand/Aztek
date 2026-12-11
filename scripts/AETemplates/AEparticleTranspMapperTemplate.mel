@@ -1,0 +1,27 @@
+global proc AEparticleTransparencyNew( string $attrName )
+{
+	setUITemplate -pst attributeEditorTemplate;	
+ 	attrFieldGrp -attribute $attrName -label ("Transparency New")
+    	particleTransparencyGrp;
+    setUITemplate -ppt;
+}
+global proc AEparticleTransparencyReplace( string $attrName )
+{
+ 	attrFieldGrp -e -attribute $attrName -label ("Transparency Replace")
+    	particleTransparencyGrp;
+}
+global proc AEparticleTranspMapperTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Transparency Mapper Attr") -collapse 0;
+			editorTemplate -callCustom "AEparticleTransparencyNew"
+				"AEparticleTransparencyReplace" "particleTransparency";
+		editorTemplate -endLayout;	
+	
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

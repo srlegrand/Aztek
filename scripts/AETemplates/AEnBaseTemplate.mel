@@ -1,0 +1,374 @@
+proc int isActiveNode( string $nodeName )
+{
+	string $startStatePlugs[] = `connectionInfo -dfs ($nodeName + ".startState")`;
+	if( size($startStatePlugs) == 1 ){
+		string $node = `plugNode $startStatePlugs[0]`;
+		if( `nodeType $node` == "nucleus" ){
+			string $plug = `plugAttr $startStatePlugs[0]`;
+			if( `match "inputActiveStart" $plug` != "" 	){
+				return( true );
+			}
+		}
+	}
+	return( false );
+}
+proc AEnBaseMapCommon( string $attrName, int $createControlGroup )
+{
+	int $numCommon = 3;	// Number of attributes that affect both active (i.e.,
+	string $attrs[] = {
+		"thicknessMap",
+		"bounceMap",
+		"frictionMap",
+		"massMap",
+		"dampingMap",
+		"averageDampingMap",
+		"stretchMap",
+		"bendMap",
+		"rigidityMap",
+		"deformabilityMap",
+		"startAttractMap"
+	};
+	string $labels[] = {
+		("Thickness Map"),
+		("Bounce Map"),
+		("Friction Map"),
+		("Mass Map"),
+		("Damping Map"),
+		("Average Damping Map"),
+		("Stretch Map"),
+		("Bend Map"),
+		("Rigidity Map"),
+		("Deformability Map"),
+		("Start Attract Map")
+	};
+
+	string $attr = `plugAttr $attrName`;
+	int $index = size($attrs);
+	while( $index-- > 0 ){
+		if( $attrs[$index] == $attr ){
+			break;
+		}
+	}
+	if( $index < 0 ){
+		error(("Unsupported Attr"));
+	}
+
+	string $nodeName = `plugNode $attrName`;
+	int $isActiveNode = isActiveNode( $nodeName );
+
+	if( $createControlGroup ){
+		setUITemplate -pst attributeEditorTemplate;
+		attrNavigationControlGrp
+				-label $labels[$index]
+				-at $attrName
+				-enable ($isActiveNode || ($index < $numCommon))
+				$attr;
+		setUITemplate -ppt;
+	} else {
+		attrNavigationControlGrp -edit
+				-at $attrName
+				-enable ($isActiveNode || ($index < $numCommon))
+				$attr;
+		if( !$index ) {
+			if( !$isActiveNode ){
+				eval("setAttr " + $nodeName + ".selfCollisionFlag 0");
+			}
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"pointMass\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"damping\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"averageDamping\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"stretch\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"bend\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"rigidity\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"deformability\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"startAttract\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"restLengthScale\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"numStretchIter\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"numBendIter\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"numRigidityIterations\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"selfCollisionFlag\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"numSelfCollisionIterations\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"numSelfCollisionSubcycles\" " + (!$isActiveNode));
+			evalDeferred("editorTemplate -dimControl " + $nodeName + " \"numDampingIterations\" " + (!$isActiveNode));
+		}
+	}
+
+}
+global proc AEnBaseMapNew (string $attrName )
+{
+	AEnBaseMapCommon( $attrName, true );
+}
+global proc AEnBaseMapReplace (string $attrName )
+{
+	AEnBaseMapCommon( $attrName, false );
+}
+global proc AEnBaseTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Surface Properties")  -collapse 0;
+			editorTemplate -beginNoOptimize;
+			editorTemplate -suppress "numSubdivisions";
+			editorTemplate -label ("Thickness")  -addControl "thickness";
+			editorTemplate -label ("Bounce")  -addControl "bounce";
+			editorTemplate -label ("Friction")  -addControl "friction";
+			editorTemplate -label ("Mass")  -addControl "pointMass";
+			editorTemplate -beginLayout ("Surface Properties Maps")  -collapse 1;
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "thicknessMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "bounceMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "frictionMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "massMap";
+			editorTemplate -endLayout;
+		editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Dynamic Properties")  -collapse 0;
+			editorTemplate -label ("Air Push Distance")  -addControl "airPushDistance";
+			editorTemplate -label ("Air Push Vorticity")  -addControl "airPushVorticity";
+			editorTemplate -label ("Shadow Dropoff")  -addControl "windShadowDistance";
+			editorTemplate -label ("Shadow Diffusion")  -addControl "windShadowDiffusion";
+			editorTemplate -label ("Damping")  -addControl "damping";
+			editorTemplate -label ("Average Damping")  -addControl "averageDamping";
+			editorTemplate -label ("Stretch")  -addControl "stretch";
+			editorTemplate -label ("Bend Stiffness")  -addControl "bend";
+			editorTemplate -label ("Rigidity")  -addControl "rigidity";
+			editorTemplate -label ("Deformability")  -addControl "deformability";
+			editorTemplate -label ("Start Attract")  -addControl "startAttract";
+			editorTemplate -label ("Rest Length Scale")  -addControl "restLengthScale";
+			editorTemplate -beginLayout ("Dynamic Properties Maps")  -collapse 1;
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "dampingMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "averageDampingMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "stretchMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "bendMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "rigidityMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "deformabilityMap";
+				editorTemplate -callCustom "AEnBaseMapNew" "AEnBaseMapReplace" "startAttractMap";
+
+			editorTemplate -endLayout;
+		editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Quality Settings")  -collapse 0;
+			editorTemplate -label ("Numberof Stretch Iterations")  -addControl "numStretchIter";
+			editorTemplate -label ("Numberof Bend Iterations")  -addControl "numBendIter";
+			editorTemplate -label ("Rigidity Iterations")  -addControl "numRigidityIterations";
+			editorTemplate -label ("Damping Iterations")  -addControl "numDampingIterations";
+			editorTemplate -label ("Collision Flag")  -addControl "collisionFlag";
+			editorTemplate -label ("Self Collision Flag")  -addControl "selfCollisionFlag";
+			editorTemplate -label ("Self Collision Iterations")  -addControl "numSelfCollisionIterations";
+			editorTemplate -label ("Self Collision Subcycles")  -addControl "numSelfCollisionSubcycles";
+			editorTemplate -label ("Sphere Tree")  -addControl "sphereTree";
+			editorTemplate -endNoOptimize;
+		editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Solver Overrides")  -collapse 1;
+			editorTemplate -beginNoOptimize;
+			editorTemplate -label ("Override Dynamics")  -addControl "solverOverride";
+			editorTemplate -label ("Gravity")  -addControl "gravity";
+			editorTemplate -label ("Gravity Direction")  -addControl "gravityDirection";
+			editorTemplate -label ("Lift")  -addControl "lift";
+			editorTemplate -label ("Drag")  -addControl "drag";
+			editorTemplate -label ("Drag Offset")  -addControl "dragOffset";
+			editorTemplate -label ("Wind Speed")  -addControl "windSpeed";
+			editorTemplate -label ("Wind Direction")  -addControl "windDirection";
+			editorTemplate -s "collisionDrag";
+			editorTemplate -endNoOptimize;
+		editorTemplate -endLayout;
+
+		editorTemplate -endLayout;
+		editorTemplate -suppress "active";
+		editorTemplate -suppress "collide";
+		editorTemplate -suppress "nextState";
+		editorTemplate -suppress "collisionMesh";
+		editorTemplate -suppress "inputMesh";
+		editorTemplate -suppress "outputMesh";	
+		editorTemplate -suppress "playFromCache";
+
+		editorTemplate -beginLayout ("Time Attributes")  -collapse true;
+			editorTemplate -addControl "startFrame";
+			editorTemplate -addControl "currentTime";
+		editorTemplate -endLayout;
+
+
+		editorTemplate -suppress "normalizeVelocity";
+
+		editorTemplate -suppress "cacheWidth";
+		editorTemplate -suppress "inheritColor";
+		editorTemplate -suppress "age";
+		editorTemplate -suppress "particleId";
+		editorTemplate -suppress "idQuery";
+		editorTemplate -suppress "attributeQuery";
+		editorTemplate -suppress "levelOfDetail";
+		editorTemplate -suppress "shapeNameMsg";
+		editorTemplate -suppress "event";
+		editorTemplate -suppress "eventCount";
+		editorTemplate -suppress "eventTest";
+		editorTemplate -suppress "centroid";
+		editorTemplate -suppress "opacityPP";
+		editorTemplate -suppress "lifespanPP";
+		editorTemplate -suppress "rgbPP";
+		editorTemplate -suppress "goalPP";
+		editorTemplate -suppress "ageNormalized";
+		editorTemplate -suppress "expressionsAfterDynamics";
+		editorTemplate -suppress "seed";
+		editorTemplate -suppress "useLifespanPP";
+
+		editorTemplate -suppress "collisionData";
+		editorTemplate -suppress "collisionResilience";
+		editorTemplate -suppress "collisionFriction";
+		editorTemplate -suppress "traceDepth";
+		editorTemplate -suppress "goalGeometry";
+		editorTemplate -suppress "goalActive";
+		editorTemplate -suppress "goalSmoothness";
+
+		editorTemplate -suppress "inputGeometry";
+		editorTemplate -suppress "inputGeometrySpace";
+		editorTemplate -suppress "enforceCountFromHistory";
+		editorTemplate -suppress "targetGeometrySpace";
+		editorTemplate -suppress "targetGeometryWorldMatrix";
+	
+		editorTemplate -suppress "goalPP0";
+		editorTemplate -suppress "goalPPCache";
+		editorTemplate -suppress "opacityPP0";
+		editorTemplate -suppress "opacityPPCache";
+		editorTemplate -suppress "rgbPP0";
+		editorTemplate -suppress "rgbPPCache";
+		editorTemplate -suppress "lifespanPP0";
+		editorTemplate -suppress "lifespanPPCache";
+		editorTemplate -suppress "input";
+		editorTemplate -suppress "output";
+		editorTemplate -suppress "nextId";
+		editorTemplate -suppress "nextId0";
+		editorTemplate -suppress "currentSceneTime";
+		editorTemplate -suppress "lastSceneTime";
+		editorTemplate -suppress "inputForce";
+		editorTemplate -suppress "goalWeight";
+		editorTemplate -suppress "goalStatus";
+		editorTemplate -suppress "age0";
+		editorTemplate -suppress "particleId0";
+		editorTemplate -suppress "mass";
+		editorTemplate -suppress "eventSeed";
+		editorTemplate -suppress "eventRandState";
+		editorTemplate -suppress "eventRandStateX";
+		editorTemplate -suppress "eventRandStateY";
+		editorTemplate -suppress "eventRandStateZ";
+		editorTemplate -suppress "eventCountCache";
+		editorTemplate -suppress "eventName";
+		editorTemplate -suppress "eventValid";
+		editorTemplate -suppress "eventCount";
+		editorTemplate -suppress "eventEmit";
+		editorTemplate -suppress "eventSplit";
+		editorTemplate -suppress "eventDie";
+		editorTemplate -suppress "eventRandom";
+		editorTemplate -suppress "eventSpread";
+		editorTemplate -suppress "eventProc";
+		editorTemplate -suppress "traceDepthPP";
+		editorTemplate -suppress "currentTimeSave";
+		editorTemplate -suppress "useStartupCache";
+		editorTemplate -suppress "startupCachePath";
+		editorTemplate -suppress "startupCacheFrame";
+	
+		editorTemplate -suppress "spriteNumPP";
+		editorTemplate -suppress "spriteScaleXPP";
+		editorTemplate -suppress "spriteScaleYPP";
+		editorTemplate -suppress "spriteTwistPP";
+		editorTemplate -suppress "radiusPP";
+		editorTemplate -suppress "incandescencePP";
+
+		editorTemplate -suppress "instanceData";
+		editorTemplate -suppress "instanceAttributeMapping";
+		editorTemplate -suppress "instancePointData";
+
+		editorTemplate -suppress "__ApplySprite__";
+		editorTemplate -suppress "startIndexPP";
+		editorTemplate -suppress "spriteNumRamp";
+		editorTemplate -suppress "spriteNumRampU";
+		editorTemplate -suppress "worldVelocityInObjectSpace";
+
+
+		editorTemplate -suppress "_fireworksRocket";
+		editorTemplate -suppress "fireworksColors";
+		editorTemplate -suppress "rocketTrailColors";
+		editorTemplate -suppress "launchPositionManipMessage";
+		editorTemplate -suppress "burstPositionManipMessage";
+		editorTemplate -suppress "minSparksCount";
+		editorTemplate -suppress "maxSparksCount";
+		editorTemplate -suppress "sparksColorSpread";
+		editorTemplate -suppress "maxBurstSpeed";
+		editorTemplate -suppress "rocketGravity";
+		editorTemplate -suppress "launchPositionPP";
+		editorTemplate -suppress "burstPositionPP";
+		editorTemplate -suppress "launchFramePP";
+		editorTemplate -suppress "burstFramePP";
+		editorTemplate -suppress "initialVelocity";
+		editorTemplate -suppress "launched";
+		editorTemplate -suppress "hasBurst";
+		editorTemplate -suppress "colorPaletteProc";
+		editorTemplate -suppress "spin";
+		editorTemplate -suppress "showAllBurstPositions";
+		editorTemplate -suppress "showAllLaunchPositions";
+		editorTemplate -suppress "localGravX";
+		editorTemplate -suppress "localGravY";
+		editorTemplate -suppress "localGravZ";
+		editorTemplate -suppress "burstColorIndex";
+		editorTemplate -suppress "explodeChance";
+		editorTemplate -suppress "displayGeometry";
+		editorTemplate -suppress "spinSpeed";
+		editorTemplate -suppress "spinSpread";
+		editorTemplate -suppress "rocketsMessage";
+		editorTemplate -suppress "deformedPosition";
+
+		editorTemplate -suppress "position";
+		editorTemplate -suppress "velocity";
+		editorTemplate -suppress "acceleration";
+		editorTemplate -suppress "dieOnEmissionVolumeExit";
+		editorTemplate -suppress "lifespan";
+		editorTemplate -suppress "lifespanMode";
+		editorTemplate -suppress "lifespanRandom";
+		editorTemplate -suppress "dynamicsWeight";
+		editorTemplate -suppress "forcesInWorld";
+		editorTemplate -suppress "conserve";
+		editorTemplate -suppress "emissionInWorld";
+		editorTemplate -suppress "maxCount";
+		editorTemplate -suppress "inheritFactor";
+		editorTemplate -suppress "cacheData";
+		editorTemplate -suppress "depthSort";
+		editorTemplate -suppress "particleRenderType";
+
+		
+
+		AEshapeTemplate $nodeName;
+	
+			editorTemplate -suppress "ignoreSelfShadowing";
+			editorTemplate -suppress "controlPoints";
+			editorTemplate -suppress "weights";
+			editorTemplate -suppress "tweak";
+			editorTemplate -suppress "relativeTweak";
+			editorTemplate -suppress "currentUVSet";
+			editorTemplate -suppress "uvSet";
+			editorTemplate -suppress "compInstObjGroups";
+			editorTemplate -suppress "smoothShading";
+			editorTemplate -suppress "castsShadows";
+			editorTemplate -suppress "receiveShadows";
+			editorTemplate -suppress "motionBlur";
+			editorTemplate -suppress "primaryVisibility";
+			editorTemplate -suppress "visibleInReflections";
+			editorTemplate -suppress "visibleInRefractions";
+			editorTemplate -suppress "doubleSided";
+        	editorTemplate -suppress "opposite";
+			editorTemplate -suppress "geometryAntialiasingOverride";
+			editorTemplate -suppress "antialiasingLevel";
+			editorTemplate -suppress "shadingSamplesOverride";
+			editorTemplate -suppress "shadingSamples";
+			editorTemplate -suppress "maxShadingSamples";
+			editorTemplate -suppress "volumeSamplesOverride";
+			editorTemplate -suppress "volumeSamples";
+			editorTemplate -suppress "depthJitter";
+			editorTemplate -suppress "maxVisibilitySamplesOverride";
+			editorTemplate -suppress "maxVisibilitySamples";
+			editorTemplate -suppress "boundingBoxScale"; 
+			editorTemplate -suppress "featureDisplacement";
+			editorTemplate -suppress "initialSampleRate";
+			editorTemplate -suppress "extraSampleRate";
+			editorTemplate -suppress "textureThreshold";
+			editorTemplate -suppress "normalThreshold";
+			editorTemplate -suppress "displayImmediate";
+
+		editorTemplate -addExtraControls;
+
+	editorTemplate -endScrollLayout;
+
+}

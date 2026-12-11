@@ -1,0 +1,151 @@
+global string $gCurveControlLookupTable[];
+global int $gCurveControlLookupTableCreated = false;
+proc string localizedAttrName( string $name ) {
+	if( $name == "Selected Color" ) {
+		return ("Sel Clr");
+	} else if( $name == "Selected Position" ) {
+		return ("Sel Pos");
+	} else if( $name == "Selected Value" ) {
+		return ("Sel Val");
+	}
+}
+global proc AEmakeLargeCurve(	string $nodeAttr,
+								int $bound )
+{
+global string $gCurveControlLookupTable[];
+
+	string $buffer[];
+	tokenize($nodeAttr, ".", $buffer);
+	string $attr = $buffer[ size($buffer) - 1];
+
+	string $curveAttrName = $attr + "Curve";
+	string $spName = $attr +"Sp";
+	string $svName = $attr +"Sv";
+
+	setUITemplate -pst attributeEditorTemplate;
+	columnLayout -rowSpacing 2;
+
+	string $curveForm = `formLayout ($curveAttrName + "Form")`;
+		string $spc	= `attrFieldSliderGrp -label (localizedAttrName("Selected Position"))
+			-cw 1 123 -annotation (localizedAttrName("Selected Position")) $spName`;
+		string $svc = `attrFieldSliderGrp -label (localizedAttrName("Selected Value"))
+			-cw 1 123 -annotation (localizedAttrName("Selected Value")) $svName`;
+
+		string $rframe = `frameLayout -lv 0 -cll 0 ($curveForm + "fr")`;
+		string $widgetName = `falloffCurveAttr
+								-at $nodeAttr
+								-w 148 -h 148
+								$curveAttrName`;
+		setParent ..;
+
+		string $resetValue = lookupTableLookup($gCurveControlLookupTable, "curveAttrName", $nodeAttr, "resetValue");
+
+		string $resetCommand = "falloffCurveAttr -edit -asString \"" + $resetValue + "\" " + $widgetName;
+		string $reset = `button -label ("Reset Curve") -command $resetCommand`;
+
+		formLayout
+			-edit
+				-attachForm $spc "left"  0
+				-attachNone $spc "right"
+				-attachForm $spc "top" 0
+				-attachNone $spc "bottom"
+
+				-attachForm $svc "left" 0 
+				-attachNone $svc "right"
+				-attachControl $svc "top" 0 $spc
+				-attachNone $svc "bottom"
+
+				-attachControl $rframe "left" 2 $svc
+				-attachNone $rframe "right"
+				-attachForm $rframe "top" 0
+				-attachNone $rframe "bottom"
+
+				$curveForm;
+
+		formLayout
+			-edit
+				-attachForm $reset "left" 32
+				-attachControl $reset "right" 8 $rframe
+				-attachControl $reset "top" 0 $svc
+				-attachNone $reset "bottom"
+
+				$curveForm;
+
+	setParent ..;
+
+	falloffCurveAttr -e -spc $spc $widgetName;
+	falloffCurveAttr -e -svc $svc $widgetName;
+	setUITemplate -ppt;
+}
+global proc AEmakeCurveControlInteractiveNew_doIt(string $nodeAttr)
+{
+	AEmakeLargeCurve( $nodeAttr,1 );
+}
+global proc AEmakeCurveControlInteractiveNew (string $nodeAttr)
+{
+	AEmakeCurveControlInteractiveNew_doIt( $nodeAttr );
+}
+global proc AEmakeCurveControlInteractiveReplace (string $nodeAttr)
+{
+	string $buffer[];
+	tokenize($nodeAttr, ".", $buffer);
+	string $attr = $buffer[1];
+
+	string $curveAttrName = $attr + "Curve";
+	string $editButton = $attr + "CurveEdit";
+
+	falloffCurveAttr -edit -at $nodeAttr $curveAttrName;
+}
+global proc AEaddCurveControl_doIt( string $curveAttrName )
+{
+	string $curveTitle;
+	string $nodeAttr[];
+
+	tokenize ($curveAttrName,".",$nodeAttr);
+	if( size($nodeAttr) == 2 ) {
+		
+		$curveTitle = `attributeName -nice $curveAttrName`;
+
+		$curveAttrName = $nodeAttr[1];     
+	}
+
+	editorTemplate -beginLayout $curveTitle -collapse false;
+
+	editorTemplate -callCustom 
+						"AEmakeCurveControlInteractiveNew"
+						"AEmakeCurveControlInteractiveReplace" $curveAttrName;
+
+    editorTemplate -endLayout;
+}
+global proc AEaddCurveControl( string $curveAttrName, string $resetValue )
+{
+global string $gCurveControlLookupTable[];
+global int $gCurveControlLookupTableCreated;
+
+	if (!$gCurveControlLookupTableCreated) {
+		string $columns[];
+
+		$columns[0] = "curveAttrName";
+		$columns[1] = "resetValue";
+		$columns[2] = "componentName";
+		$columns[3] = "optionVar";
+
+		lookupTable($gCurveControlLookupTable, $columns);
+		$gCurveControlLookupTableCreated = true;
+	}
+	if (lookupTableRowExists($gCurveControlLookupTable, "curveAttrName", $curveAttrName)) {
+		lookupTableEdit($gCurveControlLookupTable, "curveAttrName", $curveAttrName, "resetValue", $resetValue);
+	}
+	else {
+		string $row[];
+
+		$row[0] = $curveAttrName;
+		$row[1] = $resetValue;
+		$row[2] = "None";
+		$row[3] = "None";
+
+		lookupTableAddRow($gCurveControlLookupTable, $row);
+	}
+
+	AEaddCurveControl_doIt( $curveAttrName );
+}

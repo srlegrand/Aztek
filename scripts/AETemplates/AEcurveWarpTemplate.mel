@@ -1,0 +1,123 @@
+global proc CurveWarpCheckControls ( string $nodeName )
+{
+        if ( `objExists $nodeName` == 0 )
+            return;
+
+        string $nodeAttr = $nodeName + ".aimMode";
+        int $aimMode = `getAttr $nodeAttr`;
+
+        if ($aimMode == 3) {
+            editorTemplate  -dimControl $nodeName "aimCurveMode" false;
+        } else {
+            editorTemplate  -dimControl $nodeName "aimCurveMode" true;
+        }
+}
+global proc MASHcurveWarpSingleInputBuildQt(string $nodeName)
+{
+    string $buffer[];
+    tokenize($nodeName, ".", $buffer);
+    $nodeName = $buffer[0];
+
+    python("import MASHsingleInputQtWidget");
+    rowLayout -numberOfColumns 2 -columnWidth2 139 250 inCurveLay;
+    text -w 105 -h 20 -vis 1
+    -label (getPluginResource("curveWarp", "kCurve"))
+    -align "right" -font "plainLabelFont" ;
+    python("MASHsingleInputQtWidget.build_qt_widget('inCurveLay', '" + $nodeName + "', 'nurbsCurve,bezierCurve', 'inputCurve', 'worldSpace,worldSpace', '')");
+    setParent..;
+
+}
+global proc MASHcurveWarpInputUpdateQt(string $nodeName )
+{
+    string $buffer[];
+    tokenize($nodeName, ".", $buffer);
+    $nodeName = $buffer[0];
+    python("MASHsingleInputQtWidget.update_qt_widget('inCurveLay', '" + $nodeName + "', 'nurbsCurve,bezierCurve', 'inputCurve', 'worldSpace,worldSpace', '')");
+}
+global proc MASHcurveWarpAimCurveSingleInputBuildQt(string $nodeName)
+{
+    string $buffer[];
+    tokenize($nodeName, ".", $buffer);
+    $nodeName = $buffer[0];
+
+    python("import MASHsingleInputQtWidget");
+    rowLayout -numberOfColumns 2 -columnWidth2 139 250 aimCurveLay;
+    text -w 105 -h 20 -vis 1
+    -label (getPluginResource("curveWarp", "kAimCurve"))
+    -align "right" -font "plainLabelFont" ;
+    python("MASHsingleInputQtWidget.build_qt_widget('aimCurveLay', '" + $nodeName + "', 'nurbsCurve,bezierCurve', 'aimCurve', 'worldSpace,worldSpace', 'CurveWarpAimCurve')");
+    setParent..;
+
+}
+global proc MASHcurveWarpAimCurveInputUpdateQt(string $nodeName )
+{
+    string $buffer[];
+    tokenize($nodeName, ".", $buffer);
+    $nodeName = $buffer[0];
+    python("MASHsingleInputQtWidget.update_qt_widget('aimCurveLay', '" + $nodeName + "', 'nurbsCurve,bezierCurve', 'aimCurve', 'worldSpace,worldSpace', 'CurveWarpAimCurve')");
+}
+global proc AEcurveWarpTemplate( string $nodeName )
+{
+
+
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -beginLayout (getPluginResource("curveWarp", "kCurveWarp")) -collapse false;
+
+		string $inputCurve = getPluginResource("curveWarp", "kCurve");
+		string $aimCurve = getPluginResource("curveWarp", "kAimCurve");
+	    if (catchQuiet(`python("import MASHsingleInputQtWidget")`)) {
+			editorTemplate -callCustom ("AEsingleInputNew \""+$inputCurve+"\"")
+				("AEsingleInputReplace \""+$inputCurve+"\"")
+				"inputCurve";
+
+            editorTemplate -callCustom ("AEsingleInputNew \""+$aimCurve+"\"")
+                ("AEsingleInputReplace \""+$aimCurve+"\"")
+                "aimCurve";
+		}
+		else {
+			editorTemplate -callCustom "MASHcurveWarpSingleInputBuildQt" "MASHcurveWarpInputUpdateQt" "";
+			editorTemplate -suppress "inputCurve";
+
+            editorTemplate -callCustom "MASHcurveWarpAimCurveSingleInputBuildQt" "MASHcurveWarpAimCurveInputUpdateQt" "";
+		}
+
+        editorTemplate -label (getPluginResource("curveWarp", "kAim")) -addControl "aimMode" "CurveWarpCheckControls";
+        editorTemplate -label (getPluginResource("curveWarp", "kAimCurveMode")) -addControl "aimCurveMode";
+		editorTemplate -label (getPluginResource("curveWarp", "kAlignment")) -addControl "alignmentMode";
+		editorTemplate -label (getPluginResource("curveWarp", "kFlipAxis")) -addControl "flipAxis";
+        editorTemplate -label (getPluginResource("curveWarp", "kEnvelope")) -addControl "envelope";
+        editorTemplate -label (getPluginResource("curveWarp", "kOffset")) -addControl "offset";
+        editorTemplate -label (getPluginResource("curveWarp", "kOffset")) -addControl "extendCurve";
+        editorTemplate -label (getPluginResource("curveWarp", "kKeepLength")) -addControl "keepLength";
+        editorTemplate -label (getPluginResource("curveWarp", "kLoopCurves")) -addControl "loopClosedCurves";
+        editorTemplate -label (getPluginResource("curveWarp", "kAccuracy")) -addControl "samplingAccuracy";
+
+        editorTemplate -beginLayout  (getPluginResource("curveWarp", "kMeshScaling"))  -collapse true;
+        editorTemplate -label (getPluginResource("curveWarp", "kLengthScale")) -addControl "lengthScale";
+        editorTemplate -label (getPluginResource("curveWarp", "kMaxScale")) -addControl "maxScale";
+		AEaddCurveControl ($nodeName+".scaleCurve", "0, 0.5, 0.333, 0.5, 0.667, 0.5, 1, 0.5");
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout (getPluginResource("curveWarp", "kCurveRotation")) -collapse true;
+		editorTemplate -label (getPluginResource("curveWarp", "kRotation")) -addControl "rotation";
+		editorTemplate -label (getPluginResource("curveWarp", "kTwistRotation"))  -addControl "twistRotation";
+		AEaddCurveControl ($nodeName+".twistCurve", "0, 0.5, 0.333, 0.5, 0.667, 0.5, 1, 0.5");
+        editorTemplate -endLayout;
+
+	editorTemplate -endLayout;
+
+	editorTemplate -addExtraControls;
+
+	editorTemplate -endScrollLayout;
+
+	editorTemplate -suppress "caching";
+	editorTemplate -suppress "nodeState";
+	editorTemplate -suppress "frozen";
+	editorTemplate -suppress "aimCurve";
+	editorTemplate -suppress "input";
+    editorTemplate -suppress "weightList";
+    editorTemplate -suppress "map64BitIndices";
+    editorTemplate -suppress "weightFunction";
+	editorTemplate -suppress "originalGeometry";
+}

@@ -1,0 +1,261 @@
+global proc checkInstancedClip ( string $nodeName )
+{
+	if (size($nodeName) == 0)
+		return;
+
+	string $nodeAttr = $nodeName + ".clipInstance";
+	int $isInstance = `getAttr $nodeAttr`;
+	int $isSource = !$isInstance;
+
+	editorTemplate -dimControl $nodeName "enable"      ($isSource);
+	editorTemplate -dimControl $nodeName "weight"      ($isSource);
+	editorTemplate -dimControl $nodeName "weightStyle" ($isSource);
+	editorTemplate -dimControl $nodeName "startFrame"  ($isSource);
+	editorTemplate -dimControl $nodeName "preCycle"    ($isSource);
+	editorTemplate -dimControl $nodeName "postCycle"   ($isSource);
+	editorTemplate -dimControl $nodeName "scale"       ($isSource);
+	editorTemplate -dimControl $nodeName "hold"        ($isSource);
+	editorTemplate -dimControl $nodeName "sourceStart" ($isSource);
+	editorTemplate -dimControl $nodeName "sourceEnd"   ($isSource);
+	editorTemplate -dimControl $nodeName "pose"        ($isInstance);
+}
+global proc checkAnimClipTimeWarpAE( string $nodeName )
+{
+	if (size($nodeName) == 0)
+		return;
+
+	string $nodeAttr = $nodeName + ".timeWarp";
+	int $isConnected = `connectionInfo -id $nodeAttr`;
+	int $dim = (! $isConnected);
+	editorTemplate -dimControl $nodeName "timeWarpEnable" ($dim);
+	editorTemplate -dimControl $nodeName "timeWarp" ($dim);
+}
+proc clipChannelDeleteChildUI(string $children[], int $count)
+{
+	if ($count == 0)
+		return;
+
+	int $total = size($children);
+	int $start = $total - $count;
+	if ($start <= 0)
+		return;
+
+	string $cmd;
+	for ( $ii = $start; $ii < $total; $ii++)
+		if (size($children[$ii]))
+			$cmd += ($children[$ii] + " ");
+
+	if (size($cmd))
+		eval ("deleteUI " + $cmd);
+}
+proc clipChannelDisableUI(string $children[])
+{
+	clipChannelDeleteChildUI($children,size($children));
+	button -e -enable false allAbsButton;
+	button -e -enable false allRelButton;
+	button -e -enable false relativeRootsButton;
+	text -e -enable false absoluteTitleTxt;	
+	text -e -enable false relativeTitleTxt;
+
+}
+global proc setClipChannelOffsets(int $toWhat, string $clipName, string $charName)
+{
+	string $sched = `character -q -sc $charName`;
+	if (size($sched) == 0) {
+		return;
+	}
+
+	int $clipIndex = `clipSchedule -name $clipName -q -ci $sched`;
+	string $cmd = ("clipSchedule -ci "+$clipIndex+" ");
+	switch ($toWhat) {
+	case 0: 
+		$cmd += "-allRelative";
+		break;
+	case 1:
+		$cmd += "-allAbsolute";
+		break;
+	case 2:
+	default:
+		$cmd += "-defaultAbsolute";
+		break;
+	}
+	$cmd += (" "+$sched);
+	evalEcho $cmd;
+	
+}
+proc clipChannelHookupClipButtons(string $clipName, string $charName)
+{
+	button -e -enable true allAbsButton;
+	button -e -enable true allRelButton;
+	button -e -enable true relativeRootsButton;
+	text -e -enable true absoluteTitleTxt;
+	text -e -enable true relativeTitleTxt;
+	button -e -c ("setClipChannelOffsets(1,\""+$clipName+"\",\""+$charName+"\")") allAbsButton;
+	button -e -c ("setClipChannelOffsets(0,\""+$clipName+"\",\""+$charName+"\")") allRelButton;
+	button -e -c ("setClipChannelOffsets(2,\""+$clipName+"\",\""+$charName+"\")") relativeRootsButton;	
+}
+global proc clipChannelOffsetsNew( string $attrName )
+{
+	frameLayout -borderVisible false -collapsable true -labelVisible false -collapse false clipChannelOffsetLayout;
+	setUITemplate -pst attributeEditorTemplate;
+	formLayout channelButtonForm;
+		button -label ("All Absolute")  
+			-annotation ("Setallthechannelstoabsolute Annot")  allAbsButton;
+		button -label ("All Relative")  
+			-annotation ("Setallthechannelstorelative Annot")  allRelButton;
+		button -label ("Relative Roots")
+			-annotation ("Set Relative Roots Annot")  relativeRootsButton;
+
+		formLayout -e
+			-af  allAbsButton top 5
+			-ap  allAbsButton left 0  2
+			-ap  allAbsButton right 0  32
+			-af  allAbsButton bottom 5
+
+			-af  allRelButton top 5
+			-ap  allRelButton left 0  34
+			-ap  allRelButton right 0  66
+			-af  allRelButton bottom 5
+			
+			-af relativeRootsButton top 5
+			-ap relativeRootsButton left 0  68
+			-ap relativeRootsButton right 0  98
+			-af relativeRootsButton bottom 5 
+			
+			channelButtonForm;
+		setParent ..;
+	setParent ..;
+
+	rowLayout -nc 2 
+		-width 10 
+		-cw 1 50 
+		-cw 2 50 
+		-cal 1 "center" 
+		-cal 2 "left"
+		-cat 1 "right" 0
+		-cat 2 "left" 7
+		channelOffsetTitle;
+		text -fn "boldLabelFont" -label ("Absolute") absoluteTitleTxt;
+		text -fn "boldLabelFont" -label ("Relative") relativeTitleTxt;
+	setParent ..;
+	formLayout channelOffsetForm;
+		columnLayout channelOffsetLayout;
+		setParent ..;
+	setUITemplate -ppt;
+	setParent ..;
+	clipChannelOffsetsReplace( $attrName );
+}
+global proc clipChannelOffsetsReplace( string $clipPlugName )
+{
+	setParent channelOffsetLayout;
+
+	string $children[] = `columnLayout -query -childArray channelOffsetLayout`;
+	int $childCount = size($children);
+
+	string $buffer[];
+	tokenize($clipPlugName,".",$buffer);
+	string $clipName = $buffer[0];
+	string $chars[] = `clip -q -character $clipName`;
+	if((0 == `getAttr ($clipName+".clipInstance")`) ||
+	   (size($chars) == 0)) {
+		clipChannelDisableUI($children);
+		return;
+	}
+	
+	string $sched = `character -q -sc $chars[0]`;
+	if (size($sched) == 0) {
+		clipChannelDisableUI($children);
+		return;
+	}
+
+	clipChannelHookupClipButtons($clipName,$chars[0]);
+	
+	int $clipIndex = `clipSchedule -name $clipName -q -ci $sched`;
+	string $attrs[] = `clipSchedule -ci $clipIndex -q -listPairs $sched`;
+
+	setParent channelOffsetLayout;
+
+	int $radioButtonCount = 0;
+	int $attrCount = size($attrs);
+	clipChannelDeleteChildUI($children,$childCount-$attrCount);
+	setParent channelOffsetLayout;
+	for ($ii = $attrCount-1; $ii >= 0; $ii--) {
+		tokenize($attrs[$ii]," ",$buffer);
+
+		string $charPlug = `character -q -cp $buffer[0]`;
+		if (size($charPlug) > 0) {
+			int $memberIndex = `character -q -mi $charPlug`;
+			string $acAttr = ($clipName+".absoluteChannel["+$memberIndex+"]");
+			if ($radioButtonCount < $childCount) {
+				radioButtonGrp -e -label2 ("   " + $buffer[0]) $children[$radioButtonCount];
+				connectControl $children[$radioButtonCount] $acAttr;
+			} else {
+				string $radioButtonGrp = `radioButtonGrp -nrb 2 -label "" -label1 "" -label2 ("   " + $buffer[0])`;
+				radioButtonGrp -e -data1 1 -data2 0 $radioButtonGrp;
+				radioButtonGrp -e -cw 1 30 $radioButtonGrp;
+				radioButtonGrp -e -cw 2 30 $radioButtonGrp;
+				radioButtonGrp -e -cw 3 300 $radioButtonGrp;
+				connectControl $radioButtonGrp $acAttr;
+			}
+			$radioButtonCount++;
+		}
+	}
+}
+global proc AEanimClipTemplate( string $nodeName )
+{
+
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Anim Clip Attributes")  -collapse 0;
+
+			editorTemplate -addControl "enable";
+
+			editorTemplate -addSeparator;
+
+			editorTemplate -addControl "weight";
+			editorTemplate -addControl "weightStyle";
+			editorTemplate -addSeparator;
+
+			editorTemplate -addControl "startFrame";
+			editorTemplate -addControl "preCycle";
+			editorTemplate -addControl "postCycle";
+			editorTemplate -addControl "scale";
+			editorTemplate -addControl "hold";
+			editorTemplate -addControl "sourceStart";
+			editorTemplate -addControl "sourceEnd";
+
+			editorTemplate -addSeparator;
+
+			editorTemplate -addControl "timeWarpEnable";
+			editorTemplate -addControl "timeWarp" "checkAnimClipTimeWarpAE";
+
+			editorTemplate -addControl "instancedClipAttributes" "checkInstancedClip";
+
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Channel Offsets")  -collapse 1;
+
+			editorTemplate -callCustom "clipChannelOffsetsNew" "clipChannelOffsetsReplace" "absoluteChannel";
+
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Source Clip Attributes")  -collapse 1;
+
+			editorTemplate -addControl "pose";
+
+		editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+
+		editorTemplate -suppress "clipName";
+		editorTemplate -suppress "cycle";
+		editorTemplate -suppress "clipInstance";
+		editorTemplate -suppress "offset";
+		editorTemplate -suppress "absoluteRotations";
+		editorTemplate -suppress "offsetXform";
+		editorTemplate -suppress "clipData";
+
+		editorTemplate -addExtraControls;
+
+	editorTemplate -endScrollLayout;
+}

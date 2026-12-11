@@ -1,0 +1,37 @@
+global proc AEmaterialOverrideShadingGroupNew(string $attr)
+{
+	setUITemplate -pst attributeEditorTemplate;
+
+	attrNavigationControlGrp
+		-label ("Override Shader")
+		materialOverrideShadingGroupControl;
+
+	setUITemplate -ppt;
+
+	AEmaterialOverrideShadingGroupReplace $attr;
+}
+global proc AEmaterialOverrideShadingGroupReplace(string $attr)
+{
+	attrNavigationControlGrp -edit
+		-attribute $attr
+		-createNew ("materialOverrideNewNode " + $attr)
+		-connectToExisting ("connectionOverrideReplaceNode " + $attr)
+		materialOverrideShadingGroupControl;
+}
+global proc AEmaterialOverrideTemplate(string $nodeName) {
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Override Properties") -collapse false;
+			editorTemplate -label ("Enabled") -addControl "enabled";
+			editorTemplate -callCustom "AEmaterialOverrideShadingGroupNew" "AEmaterialOverrideShadingGroupReplace" "attrValue";
+			editorTemplate -suppress "attribute";
+		editorTemplate -endLayout;
+		editorTemplate -suppress "parentList";
+		editorTemplate -suppress "previous";
+		editorTemplate -suppress "selfEnabled";
+		editorTemplate -suppress "parentEnabled";
+		editorTemplate -suppress "parentNumIsolatedChildren";
+		editorTemplate -suppress "connectionStr";
+		editorTemplate -suppress "localRender";
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

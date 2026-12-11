@@ -1,0 +1,67 @@
+global proc AEhairTubeBumpNew (string $attrName)
+{
+	setUITemplate -pst attributeEditorTemplate;
+
+	attrNavigationControlGrp 
+		-label ("Bump Mapping")
+		-at $attrName
+		-dragCallback "AEdragCallback"
+		bumpControl;
+
+	setUITemplate -ppt;
+}
+global proc AEhairTubeBumpReplace (string $attrName)
+{
+	attrNavigationControlGrp -edit
+		-at $attrName
+		bumpControl;
+}
+global proc AEhairTubeShaderTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -callCustom AEshaderTypeNew AEshaderTypeReplace "message";
+	editorTemplate -addControl "tubeDirection";
+
+	editorTemplate -beginLayout ("Common Material Attributes") -collapse 0;
+		editorTemplate -addControl "color";
+		AEaddRampControl ($nodeName+".colorScale");
+		editorTemplate -addControl "transparency";
+		editorTemplate -addControl "ambientColor";
+		editorTemplate -addControl "incandescence";
+		editorTemplate -callCustom "AEhairTubeBumpNew" "AEhairTubeBumpReplace"
+			 		"normalCamera";
+		editorTemplate -addControl "diffuse";
+		editorTemplate -addControl "translucence";
+		editorTemplate -addControl "translucenceDepth";
+		editorTemplate -addControl "translucenceFocus";
+	editorTemplate -endLayout;
+
+	editorTemplate -beginLayout ("Specular Shading") -collapse 0;
+		editorTemplate -addControl "specularPower";
+		editorTemplate -addControl "specularShift";
+		editorTemplate -addControl "scatter";
+		editorTemplate -addControl "scatterPower";
+
+		AEreflectCommonSpecularShading $nodeName;
+
+	editorTemplate -endLayout;
+
+	AEreflectCommon $nodeName;
+    
+    if(isLegacyViewportEnabled())
+    {
+        editorTemplate -beginLayout ("Hardware Texturing") -collapse true;
+            AEhardwareTextureTemplate $nodeName
+                ("color transparency ambientColor incandescence "+
+                 "normalCamera diffuse translucence");
+        editorTemplate -endLayout;
+    }
+    
+	editorTemplate -suppress "tangentUCamera";
+	editorTemplate -suppress "tangentVCamera";
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,59 @@
+global proc AEoffsetCurveTemplate( string $nodeName )
+{
+	string $inputCurve = ("Input Curve");
+	editorTemplate -beginScrollLayout;
+		
+		editorTemplate -beginLayout ("Offset Curve History") -collapse false;
+
+			editorTemplate -callCustom ("AEinputNew \""+$inputCurve+"\"")
+					("AEinputReplace \""+$inputCurve+"\"")
+					"inputCurve";
+
+			editorTemplate -addControl "distance";
+			editorTemplate -addControl "connectBreaks";
+			editorTemplate -addControl "cutLoop" "cutLoopControls";
+			editorTemplate -addControl "cutRadius";
+			editorTemplate -addControl "useGivenNormal" "offsetNormalControls";
+			editorTemplate -addControl "normal";
+
+			editorTemplate -addControl "subdivisionDensity";
+			editorTemplate -addControl "tolerance";
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName;
+
+		editorTemplate -addExtraControls;
+
+	editorTemplate -endScrollLayout;
+
+	editorTemplate -suppress "stitch";
+	editorTemplate -suppress "reparameterize";
+}
+global proc cutLoopControls( string $nodeName )
+{
+	string	$cutLoopAttrName = $nodeName + ".cutLoop";
+	int	$cutLoopValue = `getAttr $cutLoopAttrName`;
+
+	if ( $cutLoopValue == 0 )
+	{
+		editorTemplate -dimControl $nodeName "cutRadius" true;
+	}
+	else
+	{
+		editorTemplate -dimControl $nodeName "cutRadius" false;
+	}
+}
+global proc offsetNormalControls( string $nodeName )
+{
+	string	$useNormalAttrName = $nodeName + ".useGivenNormal";
+	int	$useNormalValue = `getAttr $useNormalAttrName`;
+
+	if ( $useNormalValue == 0 )
+	{
+		editorTemplate -dimControl $nodeName "normal" true;
+	}
+	else
+	{
+		editorTemplate -dimControl $nodeName "normal" false;
+	}
+}

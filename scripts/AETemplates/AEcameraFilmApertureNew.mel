@@ -1,0 +1,85 @@
+proc float inchToMmFactor()
+{
+    return 25.4;
+}
+global proc AEupdateHorizontalFilmApertureField (string $hor, string $hApertureFieldInMmFullPath)
+{
+    float $fHor = `getAttr $hor`;
+    $fHor *= inchToMmFactor();
+
+    floatField -e -v $fHor $hApertureFieldInMmFullPath;
+}
+global proc AEupdateVerticalFilmApertureField (string $ver, string $vApertureFieldInMmFullPath)
+{
+	float $fVer = `getAttr $ver`;
+    $fVer *= inchToMmFactor();
+    
+    floatField -e -v $fVer $vApertureFieldInMmFullPath;
+}
+global proc AEchangeHorizontalFilmAperture(string $hor, string $hApertureFieldInMmFullPath)
+{
+    if(`getAttr -settable $hor`) {
+        float $fHor = `floatField -q -v $hApertureFieldInMmFullPath`;
+        $fHor /= inchToMmFactor();
+
+        setAttr $hor $fHor;
+    } else {
+        AEupdateHorizontalFilmApertureField($hor, $hApertureFieldInMmFullPath);
+
+        errAttrLocked($hor); 
+    }
+}
+global proc AEchangeVerticalFilmAperture(string $ver, string $vApertureFieldInMmFullPath)
+{
+    if(`getAttr -settable $ver`) {
+        float $fVer = `floatField -q -v $vApertureFieldInMmFullPath`;
+        $fVer /= inchToMmFactor();
+
+        setAttr $ver $fVer;
+    } else {
+        AEupdateVerticalFilmApertureField($ver, $vApertureFieldInMmFullPath);
+
+        errAttrLocked($ver); 
+    }
+}
+global proc AEcameraFilmApertureReplace (string $hor, string $ver)
+{   
+    float $fHor = `getAttr $hor`;
+    $fHor *= inchToMmFactor();
+    
+    float $fVer = `getAttr $ver`;
+    $fVer *= inchToMmFactor();
+
+    string $hApertureFieldInMmFullPath = `floatField -q -fpn hApertureFieldInMm`;
+    string $vApertureFieldInMmFullPath = `floatField -q -fpn vApertureFieldInMm`;
+
+    floatField -e -pre 3
+    	-cc ("AEchangeHorizontalFilmAperture " + $hor + " " + $hApertureFieldInMmFullPath) 
+        -v $fHor
+        $hApertureFieldInMmFullPath;
+
+    floatField -e -pre 3
+    	-cc ("AEchangeVerticalFilmAperture " + $ver + " " + $vApertureFieldInMmFullPath) 
+        -v $fVer
+        $vApertureFieldInMmFullPath;
+    
+    scriptJob -parent $hApertureFieldInMmFullPath -replacePrevious
+        -attributeChange $hor ("AEupdateHorizontalFilmApertureField " + $hor  + " " + $hApertureFieldInMmFullPath);
+
+    scriptJob -parent $vApertureFieldInMmFullPath -replacePrevious
+        -attributeChange $ver ("AEupdateVerticalFilmApertureField " + $ver + " " + $vApertureFieldInMmFullPath);
+}
+global proc AEcameraFilmApertureNew (string $hor, string $ver)
+{
+	setUITemplate -pst attributeEditorTemplate;
+	rowLayout -numberOfColumns 3 -cw 2 70 -cw 3 70;
+
+		text -l ("Camera Aperture In Mm") ;
+
+        floatField -pre 3 -step .1 -w 70 hApertureFieldInMm;
+        floatField -pre 3 -step .1 -w 70 vApertureFieldInMm;
+    
+	setUITemplate -ppt;
+
+    AEcameraFilmApertureReplace($hor, $ver);
+}
