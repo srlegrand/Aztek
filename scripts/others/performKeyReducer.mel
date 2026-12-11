@@ -99,13 +99,13 @@ proc performKeyReducer_optionBox(string $connection)
     setOptionBoxCommandName("filterCurve");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true keyReducerOptions`;
     radioButtonGrp -label "Precision mode:" -numberOfRadioButtons 2 -labelArray2 "Value" "Percentage"
         -changeCommand "keyReducerPrecisionModeChanged" keyReducerPrecisionModeRadio;
     floatFieldGrp -label "Precision:" -numberOfFields 1 keyReducerPrecisionField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $args = "\"" + $parent + "\" ";
     string $quoted = "\"" + $connection + "\"";
@@ -130,4 +130,399 @@ global proc string performKeyReducer(int $action, string $selectionConnection)
     if ($action == 0)
         evalEcho $cmd;
     return $cmd;
+}
+
+
+proc setOptionVars (int $forceFactorySettings)
+{
+	string $category = "Graph Editor.Key Reducer Filter";
+
+	keySetOptionBoxCommon( { "keyReducer", 
+							 "unknown",
+							 "setOptionVars", 
+							 $forceFactorySettings,
+							 $category,
+							 /*all anim curves*/0,
+							 /*selected time range*/4 } );
+
+	optionVar -init $forceFactorySettings -category $category
+		// precision
+		//
+		-iv keyReducerPrecisionMode 2
+		-fv keyReducerPrecisionAbsolute 1.0
+		-fv keyReducerPrecisionPercent 1.0
+
+		// keySync
+		//
+		-iv keyReducerKeySync 0
+		;
+
+	// preserveKeyTangent
+	//
+	keySetOptionPreserveTangents( {"keyReducer", "setOptionVars", $forceFactorySettings, $category} );
+}
+
+global proc int keyReducerPreviewToolActive()
+//
+//	Description:
+//		Returns 1 if the preview tool is active, 0 otherwise.
+//
+{
+	string $tool = filterKeyReducerTool();
+	return (`currentCtx` == $tool);
+}
+
+
+global proc keyReducerPreviewInit( int $state )
+//
+//	Description:
+//		Initialize/uninitialize the preview tool depending
+//		on $state. This initialization is responsible for
+//		installing change callbacks on the widgets to invoke
+//		the ($cmd + "PreviewUpdate") callback and update UI
+//		enable states.
+//
+{
+	keySetOptionPreviewInit( "keyReducer", $state );
+
+	string $cb = "";
+	if( $state )
+	{
+		$cb = "keyReducerPreviewUpdate";
+	}
+
+	// Check for existence of UI widgets before updating in case this is invoked
+	// during optionBox UI deletion.
+
+	if( `floatFieldGrp -ex keyReducerPrecisionAbsolute` )
+	{
+		floatFieldGrp -e
+					-dragCommand $cb
+					-changeCommand $cb
+					keyReducerPrecisionAbsolute;
+	}
+	if( `floatSliderGrp -ex keyReducerPrecisionPercent` )
+	{
+		floatSliderGrp -e
+					-dragCommand $cb
+					-changeCommand $cb
+					keyReducerPrecisionPercent;
+	}
+	if( `checkBoxGrp -ex keyReducerKeySync` )
+	{
+		checkBoxGrp -e
+					-cc $cb
+					keyReducerKeySync;
+	}
+
+	keySetOptionPreserveTangents( {"keyReducer", "previewInit", $cb} );
+
+	string $applyBtn = getOptionBoxApplyBtn();
+	int $applyEnable = !$state;
+	button -e -enable $applyEnable $applyBtn;
+}
+
+
+global proc keyReducerPreviewEnable()
+//
+//	Description:
+//		This callback is invoked when the preview option widget
+//		is checked on. Initialize the preview tool and set it
+//		as the active tool context.
+//
+{
+	keyReducerPreviewInit(1);
+	keyReducerPreviewUpdate();
+
+	// Enable filterKeyReducerCtx
+	string $tool = filterKeyReducerTool();
+	if( `currentCtx` != $tool )
+	{
+		setToolTo $tool;
+	}
+}
+
+
+global proc keyReducerPreviewUpdate()
+//
+//	Description:
+//		This callback is invoked when preview relevant widget
+//		values change. This update call is responsible for
+//		updating the tool context with the tool parameters.
+//
+{
+	string $tool = filterKeyReducerTool();
+
+	// Update the optionVars
+	global string $gOptionBox;
+	keyReducerCallback( $gOptionBox, false, "", 0 );
+
+	// Update filterKeyReducerCtx from optionVars
+	int $whichRange = `optionVar -q keyReducerWhichRange`;
+	string $range = `optionVar -q keyReducerRange`;
+
+	float $startTime = `playbackOptions -q -min`;
+	float $endTime = `playbackOptions -q -max`;
+	int $selectedKeys = 0;
+	int $mode = `optionVar -q keyReducerPrecisionMode`;
+	float $preAbs = `optionVar -q keyReducerPrecisionAbsolute`;
+	float $prePer = `optionVar -q keyReducerPrecisionPercent`;
+	float $pre = $prePer;
+	if( $mode == 1 )
+	{
+		$pre = $preAbs;
+	}
+	int $sync = `optionVar -q keyReducerKeySync`;
+
+	if( $whichRange == 4 ) {
+		$selectedKeys = 1;
+	} else if( $whichRange > 2 ) {
+		string $buff[];
+		tokenize $range ":" $buff;
+		$startTime = $buff[0];
+		$endTime = $buff[1];
+	}
+
+	int $preserveTangents[] = keySetOptionPreserveTangents( {"keyReducer", "queryOptionVars"} );
+	int $preserveFixed = $preserveTangents[0];
+	int $preserveLinear = $preserveTangents[1];
+	int $preserveFlat = $preserveTangents[2];
+	int $preserveSmooth = $preserveTangents[3];
+	int $preserveStep = $preserveTangents[4];
+	int $preserveClamped = $preserveTangents[5];
+	int $preservePlateau = $preserveTangents[6];
+	int $preserveStepNext = $preserveTangents[7];
+	int $preserveAuto = $preserveTangents[8];
+
+	string $cmd = "filterKeyReducerCtx -e";
+	$cmd += " -startTime ";
+	$cmd += $startTime;
+	$cmd += " -endTime ";
+	$cmd += $endTime;
+	$cmd += " -selectedKeys ";
+	$cmd += $selectedKeys;
+	$cmd += " -precisionMode ";
+	$cmd += ($mode-1);	// keyReducerPrecisionMode is 1-based index.
+	$cmd += " -precision ";
+	$cmd += $pre;
+	$cmd += " -keySync ";
+	$cmd += $sync;
+	if( $preserveFixed ) { $cmd += " -preserveKeyTangent \"fixed\""; }
+	if( $preserveLinear ) { $cmd += " -preserveKeyTangent \"linear\""; }
+	if( $preserveFlat ) { $cmd += " -preserveKeyTangent \"flat\""; }
+	if( $preserveSmooth ) { $cmd += " -preserveKeyTangent \"smooth\""; }
+	if( $preserveStep ) { $cmd += " -preserveKeyTangent \"step\""; }
+	if( $preserveClamped ) { $cmd += " -preserveKeyTangent \"clamped\""; }
+	if( $preservePlateau ) { $cmd += " -preserveKeyTangent \"plateau\""; }
+	if( $preserveStepNext ) { $cmd += " -preserveKeyTangent \"stepnext\""; }
+	if( $preserveAuto ) { $cmd += " -preserveKeyTangent \"auto\""; }
+	$cmd += (" " + $tool);
+	eval($cmd);
+}
+
+
+global proc keyReducerPreviewDisable()
+//
+//	Description:
+//		This callback is invoked when the preview option widget
+//		is checked off. Uninitialize the preview tool and cancel
+//		the tool context.
+//
+{
+	string $tool = filterKeyReducerTool();
+	if( `currentCtx` == $tool )
+	{
+		escapeCurrentTool();
+	}
+
+	keyReducerPreviewInit(0);
+}
+
+
+proc string keyReducerWidgets( string $tabLayout, string $selectionConnection )
+{
+	setParent $tabLayout;
+
+	string $tabForm = `columnLayout -adjustableColumn true`;
+
+	keySetOptionBoxCommon( { "keyReducer", $selectionConnection, "widgets", 1, 0, 1, 1, 1, 1 } );
+
+	radioButtonGrp -label (uiRes("m_performKeyReducer.kPrecisionMode"))
+				-label1 (uiRes("m_performKeyReducer.kAbsolute"))
+				-label2 (uiRes("m_performKeyReducer.kPercent"))
+				-nrb 2
+				-sl 2
+				-cc "keyReducerPrecisionModeChanged"
+				-ann (uiRes("m_performKeyReducer.kPrecisionModeAnnotation"))
+				keyReducerPrecisionMode;
+	floatFieldGrp -label (uiRes("m_performKeyReducer.kPrecision"))
+				-nf 1
+				-precision 3
+				-value1 1.0
+				-step 0.1
+				-vis 0
+				-en 0
+				-ann (uiRes("m_performKeyReducer.kPrecisionAbsoluteAnnotation"))
+				keyReducerPrecisionAbsolute;
+	floatSliderGrp -label (uiRes("m_performKeyReducer.kPrecision")) 
+				-f 1
+				-pre 3
+				-v 1.0
+				-min 0.0
+				-max 100.0
+				-fieldMinValue 0.0
+				-fieldMaxValue 1000.0
+				-fieldStep 0.1
+				-step 1.0
+				-vis 1
+				-en 1
+				-ann (uiRes("m_performKeyReducer.kPrecisionPercentageAnnotation"))
+				keyReducerPrecisionPercent;
+
+	separator;
+
+	checkBoxGrp -label (uiRes("m_performKeyReducer.kKeySync"))
+				-value1 0
+				-ann (uiRes("m_performKeyReducer.kSyncKeys"))
+				keyReducerKeySync;
+
+	keySetOptionPreserveTangents( {"keyReducer", "widgets"} );
+
+	int $previewActive = keyReducerPreviewToolActive();
+	keyReducerPreviewInit($previewActive);
+
+	return $tabForm;
+}
+
+
+
+proc keyReducerOptions( string $selectionConnection, int $performAction )
+{
+	// Customisation options
+	//
+	// Name of the command for this option box (think of it as the base class)
+	string $commandName = "keyReducer";
+	// Title for the option box window
+	string $optionBoxTitle = (uiRes("m_performKeyReducer.kKeyReducerCurveOptions"));
+	// Title for the apply button
+	string $applyTitle = (uiRes("m_performKeyReducer.kApplyAndClose"));
+
+	// Build the option box "methods"
+	//
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+
+	// Build the window, with a tab layout
+	//
+	string $widgetList[] = `getStandardWindow $optionBoxTitle 0 "noOptions"`;
+	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+
+	// Make the form invisible while we create the widgets in the window
+	//
+	formLayout -e -vis false $widgetList[1];
+
+	// Attach each tab
+	//
+	keyReducerWidgets $widgetList[2] $selectionConnection;
+
+	// Attach the standard buttons
+	//
+	string $buttonList[] = `addStandardButtons $commandName $applyTitle 
+		$widgetList[1] $widgetList[2] "noOptions"`;
+
+	// attach commands to the standard buttons
+	//
+	// Save
+	//
+	button -e -c ($callback + " " + $widgetList[0] + " false \"\" " + $performAction +
+				  "; hideOptionBox()") $buttonList[3];
+
+	// Close
+	//
+	button -edit -label (uiRes("m_performKeyReducer.kCancel")) -command ("keyReducerPreviewDisable; hideOptionBox") $buttonList[2];
+
+	// Reset
+	//
+	button -edit -command ($setup + " " + $widgetList[0] + " " + $selectionConnection + " true") $buttonList[1];
+
+	// Do It
+	//
+	button -edit -command ($callback + " " + $widgetList[0] + " true \"" +
+						   $selectionConnection + "\"" + $performAction) $buttonList[0];
+
+	// Preview close callback
+	keySetOptionPreviewOnClose( "keyReducerPreviewDisable" );
+
+	// Make the form layout visible so we can see what we built, and
+	// reset the template
+	//
+	formLayout -e -vis true $widgetList[1];
+	catchQuiet(`setUITemplate -popTemplate`);
+
+	//	Customize the 'Help' menu item text.
+	//	This is called from 3 different places so look at the selection
+	//	connection to try to figure out which one.
+	//
+	if (match ("graphEditor", $selectionConnection) != "") {
+		setOptionBoxHelpTag( "GraphKeyReducerCurve" );
+	} else if (match ("dopeSheet", $selectionConnection) != "") {
+		setOptionBoxHelpTag( "DopeKeyReducerCurve" );
+	} else {
+		setOptionBoxHelpTag( "" );
+	}
+
+	// Call the setup "method" to fill in the current settings
+	//
+	eval (($setup + " " + $widgetList[0] + " " + $selectionConnection + " false"));	
+	showOptionBox();
+    showWindow $widgetList[0];
+
+	keyReducerDoSelectionChanged($selectionConnection);	
+	scriptJob -protected 
+		-event "SelectionChanged" ("keyReducerDoSelectionChanged " + $selectionConnection) 
+		-parent $widgetList[2];
+}
+
+
+proc string assembleCmd( string $selectionConnection, string $options ) 
+{
+	int $precisionMode = `optionVar -q keyReducerPrecisionMode`;
+	float $precisionAbsolute = `optionVar -q keyReducerPrecisionAbsolute`;
+	float $precisionPercent = `optionVar -q keyReducerPrecisionPercent`;
+	float $precision = $precisionPercent;
+	if( $precisionMode == 1 )
+	{
+		$precision = $precisionAbsolute;
+	}
+
+	int $preserveTangents[] = keySetOptionPreserveTangents( {"keyReducer", "queryOptionVars"} );
+	int $preserveFixed = $preserveTangents[0];
+	int $preserveLinear = $preserveTangents[1];
+	int $preserveFlat = $preserveTangents[2];
+	int $preserveSmooth = $preserveTangents[3];
+	int $preserveStep = $preserveTangents[4];
+	int $preserveClamped = $preserveTangents[5];
+	int $preservePlateau = $preserveTangents[6];
+	int $preserveStepNext = $preserveTangents[7];
+	int $preserveAuto = $preserveTangents[8];
+
+	string $cmd = "doKeyReducerArgList 1 { " + 
+				"\"" + `optionVar -q keyReducerWhichRange` + "\"" +
+				",\"" + `optionVar -q keyReducerRange` + "\"" +
+				",\"" + $precisionMode + "\"" +
+				",\"" + $precision + "\"" +
+				",\"" + `optionVar -q keyReducerKeySync` + "\"" +
+				",\"" + $preserveFixed + "\"" +
+				",\"" + $preserveLinear + "\"" +
+				",\"" + $preserveFlat + "\"" +
+				",\"" + $preserveSmooth + "\"" +
+				",\"" + $preserveStep + "\"" +
+				",\"" + $preserveClamped + "\"" +
+				",\"" + $preservePlateau + "\"" +
+				",\"" + $preserveStepNext + "\"" +
+				",\"" + $preserveAuto + "\"" +
+				",\"" + $selectionConnection + "\"" +
+				",\"" + $options + "\"" +	
+				" };";
+	return $cmd;
 }

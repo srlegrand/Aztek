@@ -85,11 +85,11 @@ proc performPeakRemover_optionBox(string $connection)
     setOptionBoxCommandName("filterCurve");
     int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
     if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
+        catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
     string $parent = `columnLayout -adjustableColumn true peakRemoverOptions`;
     floatFieldGrp -label "Threshold:" -numberOfFields 1 peakRemoverThresholdField;
     if ($useTemplate)
-        setUITemplate -popTemplate;
+        catchQuiet(`setUITemplate -popTemplate`);
 
     string $args = "\"" + $parent + "\" ";
     string $quoted = "\"" + $connection + "\"";
@@ -114,4 +114,243 @@ global proc string performPeakRemover(int $action, string $selectionConnection)
     if ($action == 0)
         evalEcho $cmd;
     return $cmd;
+}
+
+
+proc setOptionVars (int $forceFactorySettings)
+{
+	string $category = "Graph Editor.Peak Removal Filter";
+
+	keySetOptionBoxCommon( { "peakRemover", 
+							 "unknown",
+							 "setOptionVars", 
+							 $forceFactorySettings,
+							 $category,
+							 /*all anim curves*/0,
+							 /*selected time range*/4 } );
+}
+
+global proc int peakRemoverPreviewToolActive()
+//
+//	Description:
+//		Returns 1 if the preview tool is active, 0 otherwise.
+//
+{
+	string $tool = filterPeakRemoverTool();
+	return (`currentCtx` == $tool);
+}
+
+
+global proc peakRemoverPreviewInit( int $state )
+//
+//	Description:
+//		Initialize/uninitialize the preview tool depending
+//		on $state. This initialization is responsible for
+//		installing change callbacks on the widgets to invoke
+//		the ($cmd + "PreviewUpdate") callback and update UI
+//		enable states.
+//
+{
+	keySetOptionPreviewInit( "peakRemover", $state );
+
+	string $applyBtn = getOptionBoxApplyBtn();
+	int $applyEnable = !$state;
+	button -e -enable $applyEnable $applyBtn;
+}
+
+
+global proc peakRemoverPreviewEnable()
+//
+//	Description:
+//		This callback is invoked when the preview option widget
+//		is checked on. Initialize the preview tool and set it
+//		as the active tool context.
+//
+{
+	peakRemoverPreviewInit(1);
+	peakRemoverPreviewUpdate();
+
+	// Enable filterPeakRemoverCtx
+	string $tool = filterPeakRemoverTool();
+	if( `currentCtx` != $tool )
+	{
+		setToolTo $tool;
+	}
+}
+
+
+global proc peakRemoverPreviewUpdate()
+//
+//	Description:
+//		This callback is invoked when preview relevant widget
+//		values change. This update call is responsible for
+//		updating the tool context with the tool parameters.
+//
+{
+	string $tool = filterPeakRemoverTool();
+
+	// Update the optionVars
+	global string $gOptionBox;
+	peakRemoverCallback( $gOptionBox, false, "", 0 );
+
+	// Update filterPeakRemoverCtx from optionVars
+	int $whichRange = `optionVar -q peakRemoverWhichRange`;
+	string $range = `optionVar -q peakRemoverRange`;
+
+	float $startTime = `playbackOptions -q -min`;
+	float $endTime = `playbackOptions -q -max`;
+	int $selectedKeys = 0;
+
+	if( $whichRange == 4 ) {
+		$selectedKeys = 1;
+	} else if( $whichRange > 2 ) {
+		string $buff[];
+		tokenize $range ":" $buff;
+		$startTime = $buff[0];
+		$endTime = $buff[1];
+	}
+
+	string $cmd = "filterPeakRemoverCtx -e";
+	$cmd += " -startTime ";
+	$cmd += $startTime;
+	$cmd += " -endTime ";
+	$cmd += $endTime;
+	$cmd += " -selectedKeys ";
+	$cmd += $selectedKeys;
+	$cmd += (" " + $tool);
+	eval($cmd);
+}
+
+
+global proc peakRemoverPreviewDisable()
+//
+//	Description:
+//		This callback is invoked when the preview option widget
+//		is checked off. Uninitialize the preview tool and cancel
+//		the tool context.
+//
+{
+	string $tool = filterPeakRemoverTool();
+	if( `currentCtx` == $tool )
+	{
+		escapeCurrentTool();
+	}
+
+	peakRemoverPreviewInit(0);
+}
+
+
+proc string peakRemoverWidgets( string $tabLayout, string $selectionConnection )
+{
+	setParent $tabLayout;
+
+	string $tabForm = `columnLayout -adjustableColumn true`;
+
+	keySetOptionBoxCommon( { "peakRemover", $selectionConnection, "widgets", 1, 0, 1, 1, 1, 1 } );
+
+	int $previewActive = peakRemoverPreviewToolActive();
+	peakRemoverPreviewInit($previewActive);
+
+	return $tabForm;
+}
+
+
+
+proc peakRemoverOptions( string $selectionConnection, int $performAction )
+{
+	// Customisation options
+	//
+	// Name of the command for this option box (think of it as the base class)
+	string $commandName = "peakRemover";
+	// Title for the option box window
+	string $optionBoxTitle = (uiRes("m_performPeakRemover.kPeakRemoverCurveOptions"));
+	// Title for the apply button
+	string $applyTitle = (uiRes("m_performPeakRemover.kApplyAndClose"));
+
+	// Build the option box "methods"
+	//
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+
+	// Build the window, with a tab layout
+	//
+	string $widgetList[] = `getStandardWindow $optionBoxTitle 0 "noOptions"`;
+	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+
+	// Make the form invisible while we create the widgets in the window
+	//
+	formLayout -e -vis false $widgetList[1];
+
+	// Attach each tab
+	//
+	peakRemoverWidgets $widgetList[2] $selectionConnection;
+
+	// Attach the standard buttons
+	//
+	string $buttonList[] = `addStandardButtons $commandName $applyTitle 
+		$widgetList[1] $widgetList[2] "noOptions"`;
+
+	// attach commands to the standard buttons
+	//
+	// Save
+	//
+	button -e -c ($callback + " " + $widgetList[0] + " false \"\" " + $performAction +
+				  "; hideOptionBox()") $buttonList[3];
+
+	// Close
+	//
+	button -edit -label (uiRes("m_performPeakRemover.kCancel")) -command ("peakRemoverPreviewDisable; hideOptionBox") $buttonList[2];
+
+	// Reset
+	//
+	button -edit -command ($setup + " " + $widgetList[0] + " " + $selectionConnection + " true") $buttonList[1];
+
+	// Do It
+	//
+	button -edit -command ($callback + " " + $widgetList[0] + " true \"" +
+						   $selectionConnection + "\"" + $performAction) $buttonList[0];
+
+	// Preview close callback
+	keySetOptionPreviewOnClose( "peakRemoverPreviewDisable" );
+
+	// Make the form layout visible so we can see what we built, and
+	// reset the template
+	//
+	formLayout -e -vis true $widgetList[1];
+	catchQuiet(`setUITemplate -popTemplate`);
+
+	//	Customize the 'Help' menu item text.
+	//	This is called from 3 different places so look at the selection
+	//	connection to try to figure out which one.
+	//
+	if (match ("graphEditor", $selectionConnection) != "") {
+		setOptionBoxHelpTag( "GraphPeakRemoverCurve" );
+	} else if (match ("dopeSheet", $selectionConnection) != "") {
+		setOptionBoxHelpTag( "DopePeakRemoverCurve" );
+	} else {
+		setOptionBoxHelpTag( "" );
+	}
+
+	// Call the setup "method" to fill in the current settings
+	//
+	eval (($setup + " " + $widgetList[0] + " " + $selectionConnection + " false"));	
+	showOptionBox();
+    showWindow $widgetList[0];
+
+	peakRemoverDoSelectionChanged($selectionConnection);	
+	scriptJob -protected 
+		-event "SelectionChanged" ("peakRemoverDoSelectionChanged " + $selectionConnection) 
+		-parent $widgetList[2];
+}
+
+
+proc string assembleCmd( string $selectionConnection, string $options ) 
+{
+	string $cmd = "doPeakRemoverArgList 1 { " + 
+				"\"" + `optionVar -q peakRemoverWhichRange` + "\"" +
+				",\"" + `optionVar -q peakRemoverRange` + "\"" +
+				",\"" + $selectionConnection + "\"" +
+				",\"" + $options + "\"" +	
+				" };";
+	return $cmd;
 }

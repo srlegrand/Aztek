@@ -340,6 +340,8 @@ const TYPES: &[(&str, &str)] = &[
     ("graphTrackCtx", ""),
     ("graphSelectContext", ""),
     ("directKeyCtx", "option:o:a selectedOnly:slo:b"),
+    ("latticeDeformKeyCtx", "latticeRows:lr:a latticeColumns:lc:a envelope:en:a slp:slp:b"),
+    ("filterPeakRemoverCtx", "startTime:st:a endTime:et:a selectedKeys:sk:b apply:a:b"),
     ("currentTimeCtx", ""),
     ("modelCurrentTimeCtx", "percent:per:a snap:sn:b"),
     ("curveEditorCtx", "direction:dir:a relativeTangentSize:rts:a tangentScale:ts:a tangentTension:tt:a"),

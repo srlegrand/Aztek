@@ -1,11 +1,18 @@
-// filterButterworthTool: makes the Graph Editor's Butterworth filter the current tool, with a context of that name the
-// first time, and gives the context.
-
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+global string $gFilterButterworthTool;
 global proc string filterButterworthTool()
 {
-    string $ctx = "filterButterworthContext";
-    if (!`filterButterworthCtx -exists $ctx`)
-        filterButterworthCtx $ctx;
-    setToolTo $ctx;
-    return $ctx;
+	global string $gFilterButterworthTool;
+	if( size($gFilterButterworthTool) == 0 || !`filterButterworthCtx -q -ex $gFilterButterworthTool`)
+	{
+		$gFilterButterworthTool = `filterButterworthCtx`;
+	}
+	return $gFilterButterworthTool;
 }
+
