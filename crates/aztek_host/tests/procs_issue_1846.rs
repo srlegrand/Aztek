@@ -16,7 +16,12 @@ fn a_blend_shape_target_can_be_flipped_on_an_axis() {
     let mut c = Core::new();
     ok(&mut c, "source doBlendShapeFlipTarget; polyCube -n flipBase; polyCube -n flipTarget; move -r 1 0 0 flipTarget; select flipTarget flipBase; blendShape -n flipBs;");
     assert_eq!(int(&mut c, "blendShape -q -weightCount flipBs;"), 1);
+    ok(&mut c, "blendShape -edit -symmetryAxis \"y\" -symmetrySpace 0 flipBs;");
+    assert_eq!(ok(&mut c, "blendShape -q -symmetryAxis flipBs;"), json!("Y"));
+    assert_eq!(int(&mut c, "blendShape -q -symmetrySpace flipBs;"), 0);
     ok(&mut c, "string $targets[] = {\"flipBs\"}; doBlendShapeFlipTarget(0, 0, $targets);");
     assert_eq!(int(&mut c, "blendShape -q -weightCount flipBs;"), 1);
+    assert_eq!(ok(&mut c, "blendShape -q -symmetryAxis flipBs;"), json!("X"));
+    assert_eq!(int(&mut c, "blendShape -q -symmetrySpace flipBs;"), 1);
     assert_eq!(ok(&mut c, "objExists flipBs;"), json!(true));
 }
