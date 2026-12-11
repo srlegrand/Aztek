@@ -385,6 +385,7 @@ the script uses it.
 - expressionEdTextEditor: EEgetFileExpression, EEupdateFileExpression, EEupdateParticleFileExpression, EElaunchEditor, EEexpressionIsInTextEditor: needs EEgetFullScriptName, EEupdateFileScript, EEapplyExpression, EEdisplayExpression, EEapplyParticleExpression, EEdynExpressionCmd (skipped, or the expression command used directly)
 - createPrefWndUI: page builders and callbacks: no colour management service in the host; the same controls and optionVars are kept and the colour callbacks are inert beyond them
 - createPrefWndUI: prefWndTimeUnitsChanged, prefWndUpdateFrameRateList: needs workingTimeUtil's getCurrentUnitCmdValue and getIndexFromCurrentUnitCmdValue (a local time-unit table is used)
+- prefWnd: the Preferences window opens on its last page; the requested tab is kept in optionVar prefWndLastTab but the host window does not select a page yet
 - createPrefWndUI: dynPrefSetRunup, prefsCreateDyn: needs dynPref (optionVars stand in)
 - createPrefWndUI: setShowEditorInMainWindow, prefsCreateElements: needs setAttributeEditorVisible, setToolSettingsVisible, setChannelsLayersVisible, setChannelsVisible and setLayersVisible (optionVars stand in)
 - createPrefWndUI: updateVP2RenderingEngine, prefsCreateDisplay: needs setRenderingEngineInModelPanel and updateViewportRendererMenu (the engine preference optionVar stands in)

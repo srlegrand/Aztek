@@ -1,8 +1,9 @@
-// prefWnd: opens the Preferences window (Aztek's own, the PreferencesWindow runtime command). The window opens on the
-// page it last showed: $whichTab is not used to pick one yet.
+// prefWnd: opens the Preferences window (Aztek's own, the PreferencesWindow runtime command). The page asked for is
+// kept in prefWndLastTab: the host window still opens on its last page rather than selecting it.
 
 global proc prefWnd(string $whichTab)
 {
+    optionVar -stringValue prefWndLastTab $whichTab;
     if (`exists PreferencesWindow`)
         eval "PreferencesWindow";
     else
