@@ -439,8 +439,7 @@ impl Interp<'_> {
             Ok(())
         };
         if global {
-            // Declaring a global again makes the name visible here. An initialiser still assigns, as the reference
-            // does; without one the value stays.
+            // A global is initialised once; declaring it again only makes the name visible here.
             let exists = match self.st().globals.get(&d.name) {
                 Some(have) => {
                     redeclared(have)?;
@@ -448,7 +447,7 @@ impl Interp<'_> {
                 }
                 None => false,
             };
-            if !exists || d.init.is_some() {
+            if !exists {
                 let v = match &d.init {
                     Some(e) => self.init_value(e, ty, initial)?,
                     None => initial,
