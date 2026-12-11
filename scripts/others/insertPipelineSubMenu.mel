@@ -1,0 +1,62 @@
+// insertPipelineSubMenu: put a submenu into the Cache menu in alphabetical order.
+
+global proc insertPipelineSubMenu(string $subMenu, string $label, string $postMenuCommand)
+{
+    global string $gMainWindow;
+    if ($gMainWindow != "")
+        setParent $gMainWindow;
+    if (!`menu -query -exists mainPipelineCacheMenu`)
+        menu -label "Cache" -tearOff true mainPipelineCacheMenu;
+    setParent -menu mainPipelineCacheMenu;
+    if (`menuItem -query -exists $subMenu`)
+        return;
+
+    string $existing[] = `menu -query -itemArray mainPipelineCacheMenu`;
+    string $labels[];
+    int $tearOff[];
+    int $isSub[];
+    string $posts[];
+    int $onces[];
+    for ($i = 0; $i < size($existing); $i++) {
+        $labels[$i] = `menuItem -query -label $existing[$i]`;
+        $tearOff[$i] = `menuItem -query -tearOff $existing[$i]`;
+        $isSub[$i] = `menuItem -query -subMenu $existing[$i]`;
+        $posts[$i] = `menuItem -query -postMenuCommand $existing[$i]`;
+        $onces[$i] = `menuItem -query -postMenuCommandOnce $existing[$i]`;
+    }
+    menu -edit -deleteAllItems mainPipelineCacheMenu;
+
+    int $i = 0;
+    for (; $i < size($existing) && $existing[$i] < $subMenu; $i++) {
+        menuItem -label $labels[$i] -tearOff $tearOff[$i] -subMenu $isSub[$i]
+            -postMenuCommand $posts[$i] -postMenuCommandOnce $onces[$i] $existing[$i];
+        if ($isSub[$i])
+            setParent -menu ..;
+    }
+
+    string $made = `menuItem -label $label -tearOff true -subMenu true $subMenu`;
+    menuItem -edit -postMenuCommand ($postMenuCommand + " " + $made)
+        -postMenuCommandOnce true $made;
+    setParent -menu ..;
+
+    for (; $i < size($existing); $i++) {
+        menuItem -label $labels[$i] -tearOff $tearOff[$i] -subMenu $isSub[$i]
+            -postMenuCommand $posts[$i] -postMenuCommandOnce $onces[$i] $existing[$i];
+        if ($isSub[$i])
+            setParent -menu ..;
+    }
+}
+
+global proc deletePipelineSubMenu(string $subMenu)
+{
+    global string $gMainWindow;
+    if ($gMainWindow != "")
+        setParent $gMainWindow;
+    if (!`menu -query -exists mainPipelineCacheMenu`)
+        return;
+    setParent -menu mainPipelineCacheMenu;
+    if (`menuItem -query -exists $subMenu`)
+        deleteUI -menuItem $subMenu;
+    if (`menu -query -numberOfItems mainPipelineCacheMenu` == 0)
+        deleteUI -menu mainPipelineCacheMenu;
+}

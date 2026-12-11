@@ -1,0 +1,37 @@
+// initCreateNodeOptionVars: make sure the create-render-node preferences exist.
+
+global proc initCreateNodeOptionVars()
+{
+    optionVar -init false -category "Hypershade"
+        -intValue createTexturesWithPlacement true
+        -stringValue create2dTextureType "normal"
+        -intValue createMaterialsWithShadingGroup true;
+}
+
+global proc refreshCreateNodeUI()
+{
+    if (`window -exists createRenderNodeWindow`) {
+        setParent createRenderNodeWindow;
+        if (`menuItem -exists placementCheckBox`)
+            menuItem -edit -checkBox (`optionVar -query createTexturesWithPlacement`) placementCheckBox;
+        if (`menuItem -exists shadingGroupCheckBox`)
+            menuItem -edit -checkBox (`optionVar -query createMaterialsWithShadingGroup`) shadingGroupCheckBox;
+    }
+    if (`panel -exists hyperShadePanel1` && `panel -query -control hyperShadePanel1` != ""
+            && `whatIs hyperShadePanelRefreshMenu` != "Unknown")
+        catchQuiet(`hyperShadePanelRefreshMenu("hyperShadePanel1", "Create")`);
+
+    if (`panel -exists visorPanel1` && `panel -query -control visorPanel1` != "") {
+        setParent visorPanel1;
+        if (`menu -exists visorPanelMenuFileMenu`) {
+            setParent -menu visorPanelMenuFileMenu;
+            if (`menuItem -exists includePlacementItem`)
+                menuItem -edit -checkBox (`optionVar -query createTexturesWithPlacement`) includePlacementItem;
+        }
+        if (`menu -exists visorPopupMenuFileMenu`) {
+            setParent -menu visorPopupMenuFileMenu;
+            if (`menuItem -exists includePlacementItem`)
+                menuItem -edit -checkBox (`optionVar -query createTexturesWithPlacement`) includePlacementItem;
+        }
+    }
+}

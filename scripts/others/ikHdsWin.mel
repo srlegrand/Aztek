@@ -1,0 +1,32 @@
+// ikHdsWin: the IK handle display scale window.
+
+global proc ikHdsReset()
+{
+    ikHandleDisplayScale 1.0;
+    if (`floatSliderGrp -exists ikHdswidget`)
+        floatSliderGrp -edit -value 1.0 ikHdswidget;
+}
+
+global proc ikHdsWin()
+{
+    float $value = `ikHandleDisplayScale -query`;
+    if (`window -exists ikHdsWnd`) {
+        showWindow ikHdsWnd;
+        return;
+    }
+    window -resizeToFitChildren true -title "IK Handle Display Scale"
+        -iconName "ikHds" -menuBar true -height 75 ikHdsWnd;
+    menu -parent ikHdsWnd -label "Reset" -enable true
+        -familyImage "menuIconReset.png" ikHdsResetMenu;
+    menuItem -parent ikHdsResetMenu -label "100%" -command "ikHdsReset" ikHdsResetToItem;
+    setParent ikHdsWnd;
+    formLayout ikHdsform;
+    columnLayout ikHdscol;
+    floatSliderGrp -columnWidth 2 150 -field true -min 0.01 -max 10.0
+        -precision 2 -value $value
+        -dragCommand "ikHandleDisplayScale #1"
+        -changeCommand "ikHandleDisplayScale #1" ikHdswidget;
+    formLayout -edit -attachForm ikHdscol "top" 3 -attachForm ikHdscol "left" 3
+        -attachForm ikHdscol "right" 3 -attachForm ikHdscol "bottom" 3 ikHdsform;
+    showWindow ikHdsWnd;
+}

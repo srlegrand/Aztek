@@ -1,0 +1,63 @@
+// ikHandleValues: fill the IK handle tool sheet from its context.
+
+global proc ikHandleHOptionValues(string $toolName, string $ctxCmd)
+{
+    string $solver = "";
+    catchQuiet($solver = `eval($ctxCmd + " -q -solverTypeH " + $toolName)`);
+    if (`optionMenuGrp -exists ikHandleHOptionMenu`) {
+        string $items[] = `optionMenuGrp -query -itemListShort ikHandleHOptionMenu`;
+        for ($i = 0; $i < size($items); $i++) {
+            string $value = $items[$i];
+            if (`whatIs ikSolverUnlocalize` != "Unknown")
+                catchQuiet($value = `ikSolverUnlocalize($items[$i])`);
+            if ($value == $solver)
+                optionMenuGrp -edit -select ($i + 1) ikHandleHOptionMenu;
+        }
+    }
+
+    int $auto = 0;
+    catchQuiet($auto = `eval($ctxCmd + " -q -autoPriorityH " + $toolName)`);
+    if (`checkBoxGrp -exists autoPriorityGrp`)
+        checkBoxGrp -edit -value1 $auto autoPriorityGrp;
+    int $snap = 0;
+    catchQuiet($snap = `eval($ctxCmd + " -q -snapHandleH " + $toolName)`);
+    if (`checkBoxGrp -exists snapHandleGrp`)
+        checkBoxGrp -edit -value1 $snap snapHandleGrp;
+    int $force = 0;
+    catchQuiet($force = `eval($ctxCmd + " -q -forceSolverH " + $toolName)`);
+    if (`checkBoxGrp -exists forceSolverGrp`)
+        checkBoxGrp -edit -value1 $force forceSolverGrp;
+
+    string $sticky = "";
+    catchQuiet($sticky = `eval($ctxCmd + " -q -stickyH " + $toolName)`);
+    if (`checkBoxGrp -exists stickyGrp`)
+        checkBoxGrp -edit -value1 ($sticky == "sticky") stickyGrp;
+
+    int $priority = 0;
+    catchQuiet($priority = `eval($ctxCmd + " -q -priorityH " + $toolName)`);
+    if (`intSliderGrp -exists priority`)
+        intSliderGrp -edit -value $priority -enable (!$auto) priority;
+
+    float $weight = 1.0;
+    float $poWeight = 1.0;
+    catchQuiet($weight = `eval($ctxCmd + " -q -weightH " + $toolName)`);
+    catchQuiet($poWeight = `eval($ctxCmd + " -q -poWeightH " + $toolName)`);
+    if (`floatSliderGrp -exists handleWeight`)
+        floatSliderGrp -edit -value $weight handleWeight;
+    if (`floatSliderGrp -exists handlePOWeight`)
+        floatSliderGrp -edit -value $poWeight handlePOWeight;
+}
+
+global proc ikHandleValues(string $toolName)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|ikHandle";
+    if (`control -exists $parent`)
+        setParent $parent;
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "kinHandle.png" "IKHandleTool"`);
+    if (`frameLayout -exists ikHandleHFrame`)
+        frameLayout -edit -enable true -collapse false ikHandleHFrame;
+    ikHandleHOptionValues($toolName, "ikHandleCtx");
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "ikHandle"`);
+}

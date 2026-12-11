@@ -1,0 +1,40 @@
+// iges_export_options: the IGES export sheet with its scale factor and reset button.
+
+global proc restoreIgesExportDefaultOptions()
+{
+    if (`floatSliderGrp -exists iges_expScaleFactor`)
+        floatSliderGrp -edit -value 1.0 iges_expScaleFactor;
+}
+
+global proc int iges_export_options(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+    int $ok = 1;
+    if ($action == "post") {
+        setParent $parent;
+        if (`formLayout -exists optionsBoxForm`)
+            catchQuiet(`formLayout -edit -visible false optionsBoxForm`);
+        columnLayout -adjustableColumn true -columnAlign "left" igesExportCol;
+        frameLayout -collapsable false -label "IGES Options";
+        columnLayout -adjustableColumn true;
+        rowLayout -numberOfColumns 3 -columnWidth 1 50;
+        text -label "";
+        text -label "Scale factor";
+        if (!`floatSliderGrp -exists iges_expScaleFactor`)
+            floatSliderGrp -min 0.000001 -max 10.0 -field true -precision 6 -step 1.0
+                -value 1.0 iges_expScaleFactor;
+        setParent ..;
+        setParent ..;
+        setParent ..;
+        button -label "Defaults" -command "restoreIgesExportDefaultOptions" -width 115 -height 19;
+        setParent ..;
+        if (`formLayout -exists optionsBoxForm`)
+            catchQuiet(`formLayout -edit -visible true optionsBoxForm`);
+    } else if ($action == "query") {
+        float $scale = 1.0;
+        catchQuiet($scale = `floatSliderGrp -query -value iges_expScaleFactor`);
+        eval($resultCallback + " \";scaleFactor=" + $scale + "\"");
+    } else {
+        $ok = 0;
+    }
+    return $ok;
+}

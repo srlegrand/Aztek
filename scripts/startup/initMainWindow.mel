@@ -1,0 +1,23 @@
+// initMainWindow: remember and restore the corner windows' docked/floating state.
+
+global proc storeWindowStates()
+{
+    string $windows[] = `lsUI -windows`;
+    for ($window in $windows) {
+        if ($window == "MayaWindow")
+            continue;
+        string $state = "";
+        catchQuiet($state = `window -query -state $window`);
+        optionVar -category "Interface" -stringValue ($window + "State") $state;
+    }
+}
+
+global proc restoreWindowStates()
+{
+    string $windows[] = `lsUI -windows`;
+    for ($window in $windows) {
+        if ($window == "MayaWindow" || !`optionVar -exists ($window + "State")`)
+            continue;
+        evalDeferred("window -edit -state `optionVar -query (\"" + $window + "State\")` " + $window);
+    }
+}

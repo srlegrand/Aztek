@@ -1,0 +1,20 @@
+// initRenderSequence: clear a stale render-sequence output override and watch scene opens.
+
+global proc initRenderSequence()
+{
+    if (`optionVar -exists "OverrideFileOutputDirectory"`)
+        optionVar -remove "OverrideFileOutputDirectory";
+    scriptJob -permanent -event "SceneOpened" "removeRenderSequenceAlternateOutputFileLocation";
+}
+
+global proc removeRenderSequenceAlternateOutputFileLocation()
+{
+    global string $gRenderSequenceOptionsWindow;
+    if (`optionVar -exists "RenderSequenceAlternateOutputFileLocation"`)
+        optionVar -remove "RenderSequenceAlternateOutputFileLocation";
+    if ($gRenderSequenceOptionsWindow != "" && `window -exists $gRenderSequenceOptionsWindow`
+            && `whatIs renderSequenceOptionsWindow` != "Unknown") {
+        deleteUI $gRenderSequenceOptionsWindow;
+        catchQuiet(`renderSequenceOptionsWindow`);
+    }
+}

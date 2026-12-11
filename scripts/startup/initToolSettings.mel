@@ -1,0 +1,38 @@
+// initToolSettings: point the tool property window at the main window or a separate one.
+
+global proc redirectToolSettings(string $destination)
+{
+    global string $gToolSettingsMainWindowLocation;
+    global string $gToolSettingsMainWindowIcon;
+    global string $gToolSettingsMainWindowName;
+    global string $gToolSettingsMainWindowResetButton;
+    global string $gToolSettingsMainWindowHelpButton;
+    global string $gToolSettingsSeparateWindowLocation;
+    global string $gToolSettingsSeparateWindowIcon;
+    global string $gToolSettingsSeparateWindowName;
+    global string $gToolSettingsSeparateWindowResetButton;
+    global string $gToolSettingsSeparateWindowHelpButton;
+
+    if ($destination == "Main Window") {
+        toolPropertyWindow -edit -location $gToolSettingsMainWindowLocation
+            -icon $gToolSettingsMainWindowIcon -field $gToolSettingsMainWindowName
+            -resetButton $gToolSettingsMainWindowResetButton
+            -helpButton $gToolSettingsMainWindowHelpButton;
+    } else if ($destination == "Separate Window") {
+        toolPropertyWindow -edit -location $gToolSettingsSeparateWindowLocation
+            -icon $gToolSettingsSeparateWindowIcon -field $gToolSettingsSeparateWindowName
+            -resetButton $gToolSettingsSeparateWindowResetButton
+            -helpButton $gToolSettingsSeparateWindowHelpButton;
+    } else if ($destination == "") {
+        toolPropertyWindow -edit -location "" -icon "" -field "" -resetButton "";
+    } else {
+        error "Unknown tool settings destination.\\n";
+    }
+}
+
+global proc int toolSettingsVisibilityStateChange(int $newState, string $layout)
+{
+    redirectToolSettings($newState ? "Main Window" : "");
+    evalDeferred("restoreLastPanelWithFocus(); updateEditorToggleCheckboxes(); updateMainWindowComponentState();");
+    return 1;
+}

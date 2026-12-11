@@ -1,0 +1,32 @@
+// ikfkjdsWin: the IK/FK joint display scale window.
+
+global proc ikfkjdsReset()
+{
+    jointDisplayScale -ikfk 1.0;
+    if (`floatSliderGrp -exists ikfkjdswidget`)
+        floatSliderGrp -edit -value 1.0 ikfkjdswidget;
+}
+
+global proc ikfkjdsWin()
+{
+    float $value = `jointDisplayScale -ikfk -query`;
+    if (`window -exists ikfkjdsWnd`) {
+        showWindow ikfkjdsWnd;
+        return;
+    }
+    window -resizeToFitChildren true -title "IK/FK Joint Display Scale"
+        -iconName "ikfkjds" -menuBar true -height 75 ikfkjdsWnd;
+    menu -parent ikfkjdsWnd -label "Reset" -enable true
+        -familyImage "menuIconReset.png" ikfkjdsResetMenu;
+    menuItem -parent ikfkjdsResetMenu -label "100%" -command "ikfkjdsReset" ikfkjdsResetToItem;
+    setParent ikfkjdsWnd;
+    formLayout ikfkjdsform;
+    columnLayout ikfkjdscol;
+    floatSliderGrp -columnWidth 2 150 -field true -min 0.01 -max 10.0
+        -fieldMaxValue 1000.0 -precision 2 -value $value
+        -dragCommand "jointDisplayScale -ikfk #1"
+        -changeCommand "jointDisplayScale -ikfk #1" ikfkjdswidget;
+    formLayout -edit -attachForm ikfkjdscol "top" 3 -attachForm ikfkjdscol "left" 3
+        -attachForm ikfkjdscol "right" 3 -attachForm ikfkjdscol "bottom" 3 ikfkjdsform;
+    showWindow ikfkjdsWnd;
+}
