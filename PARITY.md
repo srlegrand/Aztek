@@ -7209,3 +7209,12 @@ page lays out the reference's sections and rows through `editorTemplate`, keeps 
 we have not ported only when it exists, so the page still builds; the skipped base sections, the unported input-button
 helpers and the simplified related-node walks are in `docs/SCRIPT_GAPS.md`. The tests are
 `crates/aztek_host/tests/procs_ae_batch04.rs` with the batch script `crates/aztek_host/tests/batch/ae_batch04.mel`.
+### Single-procedure `others` scripts, batch 8 (11/12/2026, #1877)
+
+`scripts/others/` gains the 100 single-procedure scripts of batch 8: the polygon, render and stereo menus, the 3D paint
+and Artisan callbacks and property pages, the Attribute Editor filter helpers, the hair, solver and shading assignments,
+the curve and surface attach helpers, the layer, shelf, panel and camera helpers and the option rows, from
+`PolygonsBuildToolsMenu` to `bestPlaneTexturingValues`. Each procedure runs against the host's commands and keeps what the
+host lacks in option variables or a guarded call; the menus carry the reference's rows, and the paint, hair and attach
+limits are in `docs/SCRIPT_GAPS.md`. The tests are `crates/aztek_host/tests/procs_others_batch08.rs` with the batch
+script `crates/aztek_host/tests/batch/others_batch08.mel`.
