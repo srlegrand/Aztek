@@ -19,6 +19,8 @@ struct Objects {
     configs: BTreeMap<String, Map<String, Value>>,
     /// What editorTemplate has been told since the template began.
     template: Vec<Value>,
+    /// Nested Attribute Editor templates: a helper page must add to the caller's template.
+    template_depth: i32,
     base_templates: Vec<String>,
     counter: u32,
 }
@@ -809,9 +811,15 @@ fn editor_template(a: &Args) -> CmdResult {
     let positional: Vec<String> = a.named();
     let push = |m: Map<String, Value>| with(|o| o.template.push(Value::Object(m)));
     if a.bool("beginScrollLayout") {
-        with(|o| o.template.clear());
+        with(|o| {
+            if o.template_depth == 0 {
+                o.template.clear();
+            }
+            o.template_depth += 1;
+        });
     } else if a.bool("endScrollLayout") {
-        // The template stays until the editor has read it.
+        // The template stays until the editor has read it; an inner helper ends its own frame.
+        with(|o| o.template_depth = (o.template_depth - 1).max(0));
     } else if a.has("beginLayout") {
         let mut m = item("beginLayout");
         m.insert("title".to_string(), json!(text(a.get("beginLayout").unwrap())));
@@ -891,7 +899,10 @@ pub fn ae_template(core: &mut crate::core::Core, arg: &str) -> Value {
 
 /// What the last template said, and forgets it.
 pub fn take_template() -> Vec<Value> {
-    with(|o| std::mem::take(&mut o.template))
+    with(|o| {
+        o.template_depth = 0;
+        std::mem::take(&mut o.template)
+    })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

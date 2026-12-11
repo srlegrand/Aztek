@@ -30,7 +30,6 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEnurbsSurfaceTemplate.mel", include_str!("../../../../scripts/AETemplates/AEnurbsSurfaceTemplate.mel")),
     ("AETemplates/AEparticleFireworksNew.mel", include_str!("../../../../scripts/AETemplates/AEparticleFireworksNew.mel")),
     ("AETemplates/AEparticleLayout.mel", include_str!("../../../../scripts/AETemplates/AEparticleLayout.mel")),
-    ("AETemplates/AEpolyRetopoTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpolyRetopoTemplate.mel")),
     ("AETemplates/AEpsdFileTexTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpsdFileTexTemplate.mel")),
     ("AETemplates/AErenderGlobalsTemplate.mel", include_str!("../../../../scripts/AETemplates/AErenderGlobalsTemplate.mel")),
     ("AETemplates/AErenderLayerNoScroll.mel", include_str!("../../../../scripts/AETemplates/AErenderLayerNoScroll.mel")),
@@ -2593,6 +2592,11 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/writeIntoSegmentedCache.mel", include_str!("../../../../scripts/others/writeIntoSegmentedCache.mel")),
     ("others/xformManipulatorOptionsPopup.mel", include_str!("../../../../scripts/others/xformManipulatorOptionsPopup.mel")),
     ("others/xyzRotation.mel", include_str!("../../../../scripts/others/xyzRotation.mel")),
+    ("AETemplates/AElightGroupTemplate.mel", include_str!("../../../../scripts/AETemplates/AElightGroupTemplate.mel")),
+    ("others/PolygonsBuildToolsMenu.mel", include_str!("../../../../scripts/others/PolygonsBuildToolsMenu.mel")),
+    ("others/doActivateClipArgList.mel", include_str!("../../../../scripts/others/doActivateClipArgList.mel")),
+    ("others/polyRotateUVsAboutVertex.mel", include_str!("../../../../scripts/others/polyRotateUVsAboutVertex.mel")),
+    ("others/toggleClipOffset.mel", include_str!("../../../../scripts/others/toggleClipOffset.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
