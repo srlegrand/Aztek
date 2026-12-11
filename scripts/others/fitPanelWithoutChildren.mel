@@ -1,0 +1,35 @@
+// fitPanelWithoutChildren: frame the selected objects by their shapes, so a transform's children
+// do not enlarge the fit. The fit goes to a camera or to every panel.
+
+proc fitFrameObjects(int $animate, string $panel, string $camera, int $allPanels, string $toFrame[])
+{
+    if ($allPanels)
+        viewFit -animate $animate $camera $toFrame;
+    else
+        viewFit -animate $animate `lookThru -query $panel` $toFrame;
+}
+
+global proc fitPanelWithoutChildren(int $animate, string $panel, string $camera, int $applyAllPanels)
+{
+    if ($applyAllPanels && $camera == "")
+        return;
+    if (!$applyAllPanels && $panel == "")
+        return;
+
+    string $old[] = `ls -sl`;
+    if (size($old) == 0)
+        return;
+
+    string $frame[];
+    for ($item in $old) {
+        if (`objectType -isAType "transform" $item`) {
+            string $shapes[] = `listRelatives -fullPath -children -type "shape" $item`;
+            if (size($shapes) > 0 && `objectType -isAType "shape" $shapes[0]`) {
+                $frame[size($frame)] = $shapes[0];
+                continue;
+            }
+        }
+        $frame[size($frame)] = $item;
+    }
+    fitFrameObjects($animate, $panel, $camera, $applyAllPanels, $frame);
+}

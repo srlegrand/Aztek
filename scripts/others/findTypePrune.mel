@@ -1,0 +1,47 @@
+// findTypePrune: the nearest node of a type reachable through connections in either direction,
+// without crossing nodes of the prune types.
+
+proc string[] typePruneWalk(string $start, int $forward, string $pruneTypes[])
+{
+    string $visited[] = {$start};
+    string $queue[] = {$start};
+    string $seen[];
+    while (size($queue) > 0) {
+        string $node = $queue[0];
+        string $rest[];
+        for ($i = 1; $i < size($queue); $i++)
+            $rest[size($rest)] = $queue[$i];
+        $queue = $rest;
+
+        string $connections[];
+        if ($forward)
+            $connections = `listConnections -source false -destination true $node`;
+        else
+            $connections = `listConnections -source true -destination false $node`;
+
+        for ($next in $connections) {
+            if (stringArrayContains($next, $visited))
+                continue;
+            $visited[size($visited)] = $next;
+            if (stringArrayContains(`nodeType $next`, $pruneTypes))
+                continue;
+            $seen[size($seen)] = $next;
+            $queue[size($queue)] = $next;
+        }
+    }
+    return $seen;
+}
+
+global proc string findTypePrune(string $obj, string $type, string $pruneTypes[])
+{
+    string $past[] = typePruneWalk($obj, 0, $pruneTypes);
+    string $future[] = typePruneWalk($obj, 1, $pruneTypes);
+
+    for ($i = 0; $i < size($past) || $i < size($future); $i++) {
+        if ($i < size($past) && `nodeType $past[$i]` == $type)
+            return $past[$i];
+        if ($i < size($future) && `nodeType $future[$i]` == $type)
+            return $future[$i];
+    }
+    return "";
+}

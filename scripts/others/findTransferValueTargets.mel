@@ -1,0 +1,35 @@
+// findTransferValueTargets: when two containers and members of theirs are selected, the two
+// containers are the targets; otherwise the selection itself is.
+
+proc int transferContainerAncestor(string $container, string $candidates[])
+{
+    string $parent = `container -query -findContainer $container`;
+    while ($parent != "") {
+        if (stringArrayContains($parent, $candidates))
+            return 1;
+        $parent = `container -query -findContainer $parent`;
+    }
+    return 0;
+}
+
+global proc string[] findTransferValueTargets()
+{
+    string $selected[] = `ls -sl`;
+    if (size($selected) > 2) {
+        string $containers[] = `ls -sl -containers`;
+        if (size($containers) == 2) {
+            int $useContainers = 1;
+            for ($item in $selected) {
+                if (`container -query -isContainer $item`)
+                    continue;
+                if (!transferContainerAncestor($item, $containers)) {
+                    $useContainers = 0;
+                    break;
+                }
+            }
+            if ($useContainers)
+                return $containers;
+        }
+    }
+    return $selected;
+}

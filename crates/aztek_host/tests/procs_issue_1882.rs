@@ -259,3 +259,159 @@ fn black_box_filtering_keeps_published_members_and_the_original() {
     assert!(!filtered.is_empty());
     assert_eq!(filtered.last().map(String::as_str), Some("visibleBox"));
 }
+
+#[test]
+fn deformer_sets_and_exportable_deformers_are_listed() {
+    let mut c = Core::new();
+    ok(&mut c, "source findDeformerSet; source findExportableDeformers;");
+    ok(&mut c, "polySphere -n deformBall; cluster -n bend; select -r deformBall;");
+    let sets = strs(&mut c, "`findDeformerSet()`;");
+    assert!(!sets.is_empty(), "no deformer set found");
+    assert_eq!(ok(&mut c, &format!("objExists {};", sets[0])), json!(true));
+    let deformers = strs(&mut c, "`findExportableDeformers()`;");
+    assert!(deformers.iter().any(|d| d.starts_with("cluster") || d == "bend"), "{deformers:?}");
+}
+
+#[test]
+fn menus_are_found_by_label_and_menu_items_by_label() {
+    let mut c = Core::new();
+    ok(&mut c, "source findMenuSetFromLabel; source findMenuFromMenuSet; source findMenuItemFromLabel;");
+    ok(&mut c, "window menuLabelWindow; menu -label \"Edit Things\" editThingsMenu; menuSet namedSet -label \"Labeled Set\"; menuSet -e -addMenu editThingsMenu namedSet;");
+    let sets = strs(&mut c, "`menuSet -allMenuSets`;");
+    if sets.is_empty() {
+        assert_eq!(ok(&mut c, "findMenuSetFromLabel(\"Labeled Set\");"), json!(""));
+    } else {
+        let label = ok(&mut c, &format!("menuSet -q -label {};", sets[0]));
+        assert_eq!(ok(&mut c, &format!("findMenuSetFromLabel(\"{}\");", label.as_str().unwrap_or(""))), json!(sets[0]));
+    }
+    let menu = ok(&mut c, "findMenuFromMenuSet(\"namedSet\", \"edit things\");");
+    assert!(menu.as_str().unwrap_or("").ends_with("editThingsMenu"), "{menu}");
+
+    ok(&mut c, "window itemLabelWindow; menu itemLabelMenu; menuItem -label \"Alpha\" alphaItem; menuItem -label \"Beta\" betaItem;");
+    assert_eq!(ok(&mut c, "findMenuItemFromLabel(\"itemLabelMenu\", \"Alpha\", 0);"), json!("alphaItem"));
+    assert_eq!(ok(&mut c, "findMenuItemFromLabel(\"itemLabelMenu\", \"Alpha\", 1);"), json!("betaItem"));
+    assert_eq!(ok(&mut c, "findMenuItemFromLabel(\"itemLabelMenu\", \"Missing\", 0);"), json!(""));
+}
+
+#[test]
+fn type_search_walks_the_connection_graph_and_stops_at_prune_types() {
+    let mut c = Core::new();
+    ok(&mut c, "source findTypePrune; polyCube -n pruneBox; cluster -n pruneCluster;");
+    let found = ok(&mut c, "findTypePrune(\"pruneBox\", \"cluster\", {});");
+    assert!(found.as_str().unwrap_or("").starts_with("pruneCluster"), "{found}");
+    // A prune type on the only path hides the node behind it.
+    assert_eq!(ok(&mut c, "findTypePrune(\"pruneBox\", \"cluster\", {\"cluster\"});"), json!(""));
+}
+
+#[test]
+fn alias_names_avoid_the_names_already_taken() {
+    let mut c = Core::new();
+    ok(&mut c, "source findUniqueAliasName; polyCube -n aliasBox; aliasAttr(\"width\", \"aliasBox.tx\");");
+    assert_eq!(ok(&mut c, "findUniqueAliasName(\"aliasBox\", \"width\", 0);"), json!("width1"));
+    assert_eq!(ok(&mut c, "findUniqueAliasName(\"aliasBox\", \"height\", 0);"), json!("height"));
+}
+
+#[test]
+fn panels_and_value_targets_fall_back_sensibly() {
+    let mut c = Core::new();
+    ok(&mut c, "source findNewCurrentModelView; source findPanelInConfiguration; source findSelectedCurveLocators;");
+    let active = int(&mut c, "findNewCurrentModelView();");
+    assert!(active == 0 || active == 1, "unexpected result {active}");
+    assert!(c.mel_checked("findPanelInConfiguration(\"noSuchConfig\", \"graphEditor1\");").is_err());
+    ok(&mut c, "panelConfiguration findConfig -addPanel false \"Graph\" \"scriptedPanel\" \"graphEditor -type graphEditor\" \"\";");
+    assert_eq!(int(&mut c, "findPanelInConfiguration(\"findConfig\", \"graphEditor\");"), 0);
+    assert_eq!(strs(&mut c, "`findSelectedCurveLocators()`;"), Vec::<String>::new());
+
+    ok(&mut c, "source findTransferValueTargets; polyCube -n targetBox; select -r targetBox;");
+    assert_eq!(strs(&mut c, "`findTransferValueTargets()`;"), vec!["targetBox".to_string()]);
+}
+
+#[test]
+fn fitting_a_selection_uses_only_the_shapes() {
+    let mut c = Core::new();
+    ok(&mut c, "source fitPanelWithoutChildren; polyCube -n fitBox; select -r fitBox;");
+    ok(&mut c, "fitPanelWithoutChildren(0, \"\", \"persp\", 1);");
+    assert_eq!(strs(&mut c, "`ls -sl`;"), vec!["fitBox".to_string()]);
+}
+
+#[test]
+fn shading_nodes_and_cache_names_are_reported() {
+    let mut c = Core::new();
+    ok(&mut c, "source getAllShadingNodes; source getAutomaticCacheName; source getAutomaticNclothCacheName;");
+    ok(&mut c, "shadingNode -asShader lambert -n tidyMat; polyCube -n tidyBox;");
+    ok(&mut c, "string $shading[] = {}; getAllShadingNodes($shading);");
+    assert!(strs(&mut c, "`$shading`;").iter().any(|n| n == "tidyMat"), "{:?}", strs(&mut c, "`$shading`;"));
+    ok(&mut c, "select -r tidyBox;");
+    assert_eq!(ok(&mut c, "getAutomaticCacheName();"), json!("tidyBoxShape"));
+    ok(&mut c, "nParticle -n clothBits; select -r clothBits;");
+    let name = ok(&mut c, "getAutomaticNclothCacheName();");
+    assert!(name.as_str().unwrap_or("").starts_with("clothBits"), "{name}");
+}
+
+#[test]
+fn the_cache_command_carries_the_option_box_settings() {
+    let mut c = Core::new();
+    ok(&mut c, "source getCacheFileCmd;");
+    let cmd = ok(&mut c, "getCacheFileCmd(2, \"/tmp/cache\", {\"0\",\"1\",\"10\",\"OneFilePerFrame\",\"1\",\"\",\"1\",\"\",\"1\"});");
+    let text = cmd.as_str().unwrap_or("");
+    assert!(text.starts_with("cacheFile"), "{text}");
+    assert!(text.contains("-directory \"/tmp/cache\""), "{text}");
+    assert!(text.contains("-format OneFilePerFrame"), "{text}");
+    assert!(!text.contains("-singleCache"), "{text}");
+    assert!(text.contains("-prefix"), "{text}");
+}
+
+#[test]
+fn curve_intersections_report_parameters_on_both_curves() {
+    let mut c = Core::new();
+    ok(&mut c, "source findAllIntersections; curve -d 3 -p -2 0 0 -p -1 0 0 -p 1 0 0 -p 2 0 0 -n firstCrv; curve -d 3 -p 0 -2 0 -p 0 -1 0 -p 0 1 0 -p 0 2 0 -n secondCrv;");
+    ok(&mut c, "global string $intersectionNodes[] = {};");
+    let params = ok(&mut c, "findAllIntersections({\"firstCrv\", \"secondCrv\"}, 1, 0, 0, 0, 0, 0.01, 1, 1, $intersectionNodes);");
+    let list = params.as_array().cloned().unwrap_or_default();
+    assert!(!list.is_empty(), "no parameter list");
+    assert_eq!(int(&mut c, "size(`ls -type curveIntersect`);"), 1);
+    assert!(int(&mut c, "size($intersectionNodes);") > 0);
+}
+
+#[test]
+fn the_dolly_sheet_builds_and_reads_its_context() {
+    let mut c = Core::new();
+    ok(&mut c, "source dollyProperties; source dollyValues; window dollyWindow; toolPropertyWindow -e -location dollyWindow;");
+    ok(&mut c, "dollyProperties();");
+    assert_eq!(ok(&mut c, "floatSliderGrp -exists dollyScale;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -exists dollyLocal;"), json!(true));
+    assert_eq!(ok(&mut c, "radioButtonGrp -exists dollyOrtho;"), json!(true));
+    ok(&mut c, "string $dctx = `dollyCtx`; dollyValues($dctx);");
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -max dollyScale;"), json!(10.0));
+}
+
+#[test]
+fn nucleus_nodes_are_grouped_by_type_with_the_preference_last() {
+    let mut c = Core::new();
+    ok(&mut c, "source filterNucleusNodes;");
+    ok(&mut c, "createNode nCloth -n clothOne; createNode nParticle -n particleTwo;");
+    let sorted = strs(&mut c, "`filterNucleusNodes(\"preferredNode\", {\"particleTwo\", \"clothOne\"}, {\"nCloth\"}, 0)`;");
+    assert_eq!(sorted.first().map(String::as_str), Some("clothOne"));
+    assert_eq!(sorted.last().map(String::as_str), Some("preferredNode"));
+}
+
+#[test]
+fn a_colour_attribute_takes_the_colour_editor_value() {
+    let mut c = Core::new();
+    ok(&mut c, "source editAttributeColor; polyCube -n colorBox;");
+    ok(&mut c, "setAttr colorBox.overrideColorRGB -type double3 0.2 0.4 0.6;");
+    ok(&mut c, "editAttributeColor(\"colorBox.overrideColorRGB\");");
+    assert_eq!(nums(&mut c, "`getAttr colorBox.overrideColorRGB`;"), vec![0.2, 0.4, 0.6]);
+    ok(&mut c, "editAttributeColor(\"colorBox.tx\");");
+    assert_eq!(ok(&mut c, "getAttr colorBox.tx;"), json!(0.0));
+}
+
+#[test]
+fn the_character_and_render_globals_entries_report_missing_targets() {
+    let mut c = Core::new();
+    ok(&mut c, "source editCurrentCharAttrs; source editRenderGlobalsRW; source editLayerName;");
+    assert!(c.mel_checked("editCurrentCharAttrs();").is_err());
+    ok(&mut c, "editRenderGlobalsRW();");
+    assert!(int(&mut c, "size(`ls -type hwRenderGlobals`);") >= 1);
+    ok(&mut c, "editLayerName();");
+}

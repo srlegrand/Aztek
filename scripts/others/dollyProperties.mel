@@ -1,0 +1,35 @@
+// dollyProperties: the Dolly tool's property sheet with scale, local and centre-of-interest
+// switches, the snap target and orthographic mode.
+
+global proc dollyProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+
+    if ($parent != "")
+        setParent $parent;
+
+    if (!`columnLayout -exists dolly`)
+        columnLayout dolly;
+    if (!`frameLayout -exists dollyFrame`)
+        frameLayout -collapsable true -collapse false -label "Dolly Settings" dollyFrame;
+    if (!`columnLayout -exists dollyOptions`)
+        columnLayout dollyOptions;
+
+    if (!`floatSliderGrp -exists dollyScale`)
+        floatSliderGrp -field true -label "Scale" -min 0.01 -max 10.0 dollyScale;
+    if (!`checkBoxGrp -exists dollyLocal`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Local" dollyLocal;
+    if (!`checkBoxGrp -exists dollyCenter`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Center of interest" dollyCenter;
+    if (!`checkBoxGrp -exists dollyTowards`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Towards center" dollyTowards;
+    if (!`radioButtonGrp -exists dollySnapTarget`)
+        radioButtonGrp -numberOfRadioButtons 2 -label "Snap box dolly to"
+            -label1 "Surface" -label2 "Bounding box" -columnWidth2 2 80 dollySnapTarget;
+    if (!`radioButtonGrp -exists dollyOrtho`)
+        radioButtonGrp -numberOfRadioButtons 2 -label "Ortho mode"
+            -label1 "Ortho dolly" -label2 "Ortho zoom" -columnWidth2 2 80 dollyOrtho;
+
+    catchQuiet(`setUITemplate -popTemplate`);
+}

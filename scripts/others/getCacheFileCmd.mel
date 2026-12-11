@@ -1,0 +1,46 @@
+// getCacheFileCmd: the cacheFile command line for the cache option box's settings. Version 1 has
+// the time range only; later versions add the distribution, refresh, naming and sampling values.
+
+global proc string getCacheFileCmd(int $version, string $cacheDirectory, string $args[])
+{
+    string $distribution = "OneFilePerFrame";
+    int $refresh = 1;
+    int $perGeometry = 0;
+    int $prefix = 0;
+    float $simulationRate = 1.0;
+    int $sampleMultiplier = 1;
+    int $doubleToFloat = 0;
+    string $format = "mcc";
+
+    if ($version > 1) {
+        $distribution = $args[3];
+        $refresh = $args[4];
+        $perGeometry = $args[6];
+        $prefix = $args[8];
+    }
+    if ($version > 2) {
+        if (size($args) > 11) $simulationRate = $args[11];
+        if (size($args) > 12) $sampleMultiplier = $args[12];
+    }
+    if ($version > 3 && size($args) > 14)
+        $doubleToFloat = $args[14];
+    if ($version > 4 && size($args) > 15)
+        $format = $args[15];
+
+    string $command = "cacheFile";
+    if ($refresh)
+        $command += " -refresh";
+    if ($cacheDirectory != "")
+        $command += " -directory \"" + $cacheDirectory + "\"";
+    if (!$perGeometry)
+        $command += " -singleCache";
+    if ($prefix)
+        $command += " -prefix";
+    if ($doubleToFloat)
+        $command += " -doubleToFloat";
+    $command += " -format " + $distribution;
+    $command += " -smr " + $simulationRate;
+    $command += " -spm " + $sampleMultiplier;
+    $command += " -cacheFormat \"" + $format + "\"";
+    return $command;
+}

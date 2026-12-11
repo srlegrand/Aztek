@@ -1,0 +1,25 @@
+// getAutomaticCacheName: the first selected geometry's short name, with namespace separators
+// replaced so it is safe for a cache file name.
+
+proc string cacheSafeName(string $name)
+{
+    string $parts[];
+    int $count = tokenize($name, "|", $parts);
+    string $leaf = ($count > 0) ? $parts[$count - 1] : $name;
+    return `substituteAllString $leaf ":" "_"`;
+}
+
+global proc string getAutomaticCacheName()
+{
+    string $shapes[] = `ls -sl -type shape`;
+    if (size($shapes) == 0) {
+        for ($item in `ls -sl -type transform`) {
+            string $children[] = `listRelatives -children -shapes $item`;
+            for ($shape in $children)
+                $shapes[size($shapes)] = $shape;
+        }
+    }
+    if (size($shapes) == 0)
+        return "";
+    return cacheSafeName($shapes[0]);
+}

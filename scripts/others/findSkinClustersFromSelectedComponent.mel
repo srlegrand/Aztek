@@ -1,0 +1,11 @@
+// findSkinClustersFromSelectedComponent: the skin clusters of the object owning a component.
+
+global proc string[] findSkinClustersFromSelectedComponent(string $component, string $filter)
+{
+    string $parts[];
+    if (tokenize($component, ".", $parts) != 2) {
+        error "Select a skin component, not an object.\n";
+        return {};
+    }
+    return findRelatedSkinClusters($parts[0], $filter, "No skin cluster was found on the component.\n");
+}

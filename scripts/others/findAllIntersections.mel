@@ -1,0 +1,73 @@
+// findAllIntersections: intersect each pair of curves, collect the parameters on each curve and
+// keep the intersection nodes when history is wanted.
+
+proc string makeCurveIntersection(string $first, string $second, int $useDir,
+        float $dx, float $dy, float $dz, float $tolerance, float $firstParams[], float $secondParams[])
+{
+    string $node = `curveIntersect -ch -useDirection $useDir -direction $dx $dy $dz
+        -tolerance $tolerance $first $second`;
+    if ($node == "")
+        return "";
+
+    float $one[] = `getAttr ($node + ".parameter1")`;
+    if (size($one) == 0) {
+        delete $node;
+        return "";
+    }
+    $firstParams = $one;
+    $secondParams = `getAttr ($node + ".parameter2")`;
+    return $node;
+}
+
+global proc string[] findAllIntersections(string $crvs[], int $numCrvsToIntersect,
+        int $useDir, float $dirX, float $dirY, float $dirZ, float $tolerance,
+        int $sorted, int $history, string $intersectNodes[])
+{
+    int $last = size($crvs) - 1;
+    string $parameters[];
+    for ($i = 0; $i < $last; $i++) {
+        for ($j = 0; $j < $numCrvsToIntersect; $j++) {
+            int $other = $last - $j;
+            if ($other <= $i)
+                continue;
+            float $onFirst[];
+            float $onSecond[];
+            string $node = makeCurveIntersection($crvs[$i], $crvs[$other], $useDir,
+                $dirX, $dirY, $dirZ, $tolerance, $onFirst, $onSecond);
+            if ($node == "")
+                continue;
+
+            for ($p = 0; $p < size($onFirst); $p++) {
+                $parameters[$i] = ($parameters[$i] == "") ? ("" + $onFirst[$p])
+                    : ($parameters[$i] + " " + $onFirst[$p]);
+                $parameters[$other] = ($parameters[$other] == "") ? ("" + $onSecond[$p])
+                    : ($parameters[$other] + " " + $onSecond[$p]);
+                if ($history) {
+                    $intersectNodes[$i] = $intersectNodes[$i] + $node + ".p1[" + $p + "] ";
+                    $intersectNodes[$other] = $intersectNodes[$other] + $node + ".p2[" + $p + "] ";
+                }
+            }
+            if (!$history)
+                delete $node;
+        }
+    }
+
+    if ($sorted) {
+        for ($i = 0; $i <= $last; $i++) {
+            if ($parameters[$i] == "")
+                continue;
+            string $tokens[];
+            int $count = tokenize($parameters[$i], " ", $tokens);
+            float $values[];
+            for ($t = 0; $t < $count; $t++)
+                if ($tokens[$t] != "")
+                    $values[size($values)] = $tokens[$t];
+            float $ordered[] = `sort $values`;
+            string $text = "";
+            for ($t = 0; $t < size($ordered); $t++)
+                $text += " " + $ordered[$t];
+            $parameters[$i] = $text;
+        }
+    }
+    return $parameters;
+}

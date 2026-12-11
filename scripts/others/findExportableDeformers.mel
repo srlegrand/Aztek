@@ -1,0 +1,19 @@
+// findExportableDeformers: the deformers with weights that can be exported, the selected objects'
+// own deformers first and then the rest of the scene's.
+
+global proc string[] findExportableDeformers()
+{
+    string $result[];
+    for ($node in `listHistory`) {
+        string $handled[] = `ls -type wire -type blendShape -type weightGeometryFilter -type cluster -type skinCluster $node`;
+        string $type = `nodeType $node`;
+        if (size($handled) > 0 || $type == "cluster" || $type == "weightGeometryFilter")
+            $result[size($result)] = $node;
+    }
+
+    string $all[] = `ls -type wire -type blendShape -type weightGeometryFilter -type cluster -type skinCluster`;
+    for ($node in $all)
+        if (!stringArrayContains($node, $result))
+            $result[size($result)] = $node;
+    return $result;
+}

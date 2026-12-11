@@ -1,0 +1,40 @@
+// findNewCurrentModelView: make an already visible model view current, so a tool has a viewport
+// to draw in. Returns 1 when one was found or made active.
+
+global proc int findNewCurrentModelView()
+{
+    global string $gMainPane;
+
+    if ($gMainPane != "" && `paneLayout -exists $gMainPane`) {
+        string $children[] = `paneLayout -query -childArray $gMainPane`;
+        string $candidate = "";
+        for ($control in $children) {
+            if (`control -query -isObscured $control`)
+                continue;
+            string $panel = `getPanel -containing $control`;
+            if ($panel == "" || `getPanel -typeOf $panel` != "modelPanel")
+                continue;
+            string $editor = `modelPanel -query -modelEditor $panel`;
+            if ($editor == "") continue;
+            if (`modelEditor -query -activeView $editor`)
+                return 1;
+            if ($candidate == "")
+                $candidate = $editor;
+        }
+        if ($candidate != "") {
+            modelEditor -edit -activeView $candidate;
+            return 1;
+        }
+    }
+
+    for ($panel in `getPanel -visiblePanels`) {
+        if (`getPanel -typeOf $panel` != "modelPanel")
+            continue;
+        string $editor = `modelPanel -query -modelEditor $panel`;
+        if ($editor != "") {
+            modelEditor -edit -activeView $editor;
+            return 1;
+        }
+    }
+    return 0;
+}

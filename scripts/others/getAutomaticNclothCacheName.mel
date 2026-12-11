@@ -1,0 +1,26 @@
+// getAutomaticNclothCacheName: the first selected nCloth-like object's short name, safe for a
+// cache file name.
+
+global proc string getAutomaticNclothCacheName()
+{
+    string $objects[];
+    for ($node in `ls -sl`) {
+        for ($history in `listHistory $node`) {
+            string $type = `nodeType $history`;
+            if ($type == "nCloth" || $type == "particles" || $type == "nRigid"
+                    || $type == "nParticle" || $type == "nBase") {
+                $objects[size($objects)] = $history;
+                break;
+            }
+        }
+        if (size($objects) > 0)
+            break;
+    }
+    if (size($objects) == 0)
+        return "";
+
+    string $parts[];
+    int $count = tokenize($objects[0], "|", $parts);
+    string $name = ($count > 0) ? $parts[$count - 1] : $objects[0];
+    return `substituteAllString $name ":" "_"`;
+}

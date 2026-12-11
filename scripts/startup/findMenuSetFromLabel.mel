@@ -1,0 +1,13 @@
+// findMenuSetFromLabel: the menu set whose label matches, ignoring case.
+
+global proc string findMenuSetFromLabel(string $label)
+{
+    string $wanted = `tolower $label`;
+    string $sets[] = `menuSet -allMenuSets`;
+    for ($set in $sets) {
+        string $text = `menuSet -query -label $set`;
+        if (`tolower $text` == $wanted)
+            return $set;
+    }
+    return "";
+}

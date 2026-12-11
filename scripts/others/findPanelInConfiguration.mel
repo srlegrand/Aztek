@@ -1,0 +1,23 @@
+// findPanelInConfiguration: the 0-based index of a scripted panel type inside a panel
+// configuration, or -1 when it is not there.
+
+global proc int findPanelInConfiguration(string $panelConfiguration, string $panelType)
+{
+    string $creations[] = `panelConfiguration -query -createStrings $panelConfiguration`;
+    string $types[] = `panelConfiguration -query -typeStrings $panelConfiguration`;
+    for ($index = 0; $index < size($types); $index++) {
+        if ($types[$index] != "scriptedPanel")
+            continue;
+        string $tokens[];
+        tokenize($creations[$index], $tokens);
+        for ($i = 0; $i < size($tokens) - 1; $i++) {
+            if ($tokens[$i] != "-type" && $tokens[$i] != "-typ")
+                continue;
+            string $wanted = $tokens[$i + 1];
+            if ($wanted == $panelType || $wanted == ("\"" + $panelType + "\""))
+                return $index;
+            break;
+        }
+    }
+    return -1;
+}

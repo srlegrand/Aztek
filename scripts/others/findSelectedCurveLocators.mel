@@ -1,0 +1,32 @@
+// findSelectedCurveLocators: the locator shapes selected in the underworld of a curve.
+
+global proc string[] findSelectedCurveLocators()
+{
+    string $found[];
+    for ($selected in `ls -sl`) {
+        if (`match "\\." $selected` != "")
+            continue;
+        if (`match "->" $selected` == "")
+            continue;
+
+        string $shapes[] = `listRelatives -shapes $selected`;
+        if (size($shapes) == 0)
+            $shapes[0] = $selected;
+
+        for ($shape in $shapes) {
+            if (`nodeType $shape` != "locator")
+                continue;
+            string $parents[] = `listRelatives -allParents $selected`;
+            if (size($parents) > 0 && `nodeType $parents[0]` == "transform")
+                $parents = `listRelatives -allParents $parents[0]`;
+            if (size($parents) == 0 || `nodeType $parents[0]` != "nurbsCurve")
+                continue;
+            string $underworld[] = `listRelatives -parent $shape`;
+            if (size($underworld) > 0)
+                $found[size($found)] = $underworld[0];
+            else
+                $found[size($found)] = $shape;
+        }
+    }
+    return $found;
+}

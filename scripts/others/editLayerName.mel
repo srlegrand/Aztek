@@ -1,0 +1,7 @@
+// editLayerName: the old display-layer rename dialog is retired; the layer editor owns the name
+// now, so the callback warns and does nothing.
+
+global proc editLayerName()
+{
+    warning("Renaming a layer from this menu is obsolete; rename it in the layer editor.\n");
+}

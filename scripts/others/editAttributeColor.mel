@@ -1,0 +1,18 @@
+// editAttributeColor: open the colour editor for a three-channel numeric attribute and write the
+// chosen colour back when the dialog is accepted.
+
+global proc editAttributeColor(string $attr)
+{
+    string $type = `getAttr -type $attr`;
+    if ($type != "float3" && $type != "double3") {
+        warning ("The attribute " + $attr + " is not a colour.\n");
+        return;
+    }
+
+    float $color[] = `getAttr $attr`;
+    colorEditor -rgb $color[0] $color[1] $color[2];
+    if (`colorEditor -query -result`) {
+        $color = `colorEditor -query -rgb`;
+        setAttr $attr -type $type $color[0] $color[1] $color[2];
+    }
+}

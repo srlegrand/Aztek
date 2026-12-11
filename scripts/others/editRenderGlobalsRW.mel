@@ -1,0 +1,9 @@
+// editRenderGlobalsRW: show the hardware render globals node in the Attribute Editor.
+
+global proc editRenderGlobalsRW()
+{
+    string $nodes[] = `ls -type hwRenderGlobals`;
+    if (size($nodes) == 0)
+        error "There are no hardware render globals in this scene.\n";
+    showEditor $nodes[0];
+}

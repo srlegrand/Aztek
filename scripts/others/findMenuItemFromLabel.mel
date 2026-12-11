@@ -1,0 +1,19 @@
+// findMenuItemFromLabel: the name of a menu item with the given label, or the item $offset places
+// away from it. Disabled items are skipped and "" is returned when there is no such item.
+
+global proc string findMenuItemFromLabel(string $menu, string $label, int $offset)
+{
+    string $items[] = `menu -query -itemArray $menu`;
+    for ($i = size($items); $i-- > 0;) {
+        string $path = $menu + "|" + $items[$i];
+        if (`menuItem -query -disable $path`)
+            continue;
+        if (`menuItem -query -label $path` != $label)
+            continue;
+        int $target = $i + $offset;
+        if ($target < 0 || $target >= size($items))
+            return "";
+        return $items[$target];
+    }
+    return "";
+}

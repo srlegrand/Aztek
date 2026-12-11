@@ -1,0 +1,16 @@
+// getAllShadingNodes: every node in the scene that acts as a shading node. Shading nodes are
+// recognised by their colour output, which the package's materials, textures and utilities share.
+
+global proc getAllShadingNodes(string $allShadingNodes[])
+{
+    $allShadingNodes = {};
+    for ($node in `ls`) {
+        int $hasColor = 0;
+        catchQuiet($hasColor = `attributeQuery -node $node -exists "outColor"`);
+        if (!$hasColor)
+            continue;
+        if (`nodeType $node` == "shadingEngine")
+            continue;
+        $allShadingNodes[size($allShadingNodes)] = $node;
+    }
+}

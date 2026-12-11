@@ -1,0 +1,46 @@
+// findRelatedSkinClusters: the skin clusters in an object's history, filtered by the option box's
+// selected/unselected cluster preferences.
+
+proc string[] filterSkinClusters(string $clusters[], string $filter)
+{
+    if (size($clusters) == 0)
+        return {};
+    if ($filter != "") {
+        string $selectedKey = "skinCluster" + `capitalizeString $filter` + "Selected";
+        string $unselectedKey = "skinCluster" + `capitalizeString $filter` + "Unselected";
+        string $selectedText = "";
+        string $unselectedText = "";
+        if (`optionVar -exists $selectedKey`)
+            $selectedText = `optionVar -query $selectedKey`;
+        if (`optionVar -exists $unselectedKey`)
+            $unselectedText = `optionVar -query $unselectedKey`;
+        string $selected[] = stringToStringArray($selectedText, " ");
+        string $unselected[] = stringToStringArray($unselectedText, " ");
+
+        string $kept[];
+        int $chosen = 0;
+        for ($cluster in $clusters) {
+            if (stringArrayContains($cluster, $selected)) {
+                $kept[size($kept)] = $cluster;
+                $chosen = 1;
+            } else if (stringArrayContains($cluster, $unselected)) {
+                $chosen = 1;
+            }
+        }
+        if ($chosen)
+            return $kept;
+    }
+    return {$clusters[0]};
+}
+
+global proc string[] findRelatedSkinClusters(string $obj, string $filter, string $errorMsg)
+{
+    string $clusters[] = skinClusterChain($obj);
+    if (size($clusters) == 0 && $errorMsg != "")
+        error $errorMsg;
+
+    string $kept[] = filterSkinClusters($clusters, $filter);
+    if (size($kept) == 0 && $errorMsg != "")
+        warning ("No skin clusters were found on " + $obj + ".\n");
+    return $kept;
+}

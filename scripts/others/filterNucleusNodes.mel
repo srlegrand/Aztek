@@ -1,0 +1,97 @@
+// filterNucleusNodes: sort the nodes of a nucleus into the types that are always shown, the
+// optional groups, and the preferred node at the end.
+
+proc int nucleusParent(string $node, string $parents[], int $last)
+{
+    string $found[] = `listRelatives -parent $node`;
+    if (size($found) == 0)
+        return -1;
+    for ($i = $last; $i >= 0; $i--) {
+        if ($parents[$i] != $found[0])
+            continue;
+        if ($i < $last)
+            $parents[$i] = $parents[$last];
+        $parents[$last] = "";
+        return 1;
+    }
+    return -1;
+}
+
+proc int nucleusType(string $node, string $type)
+{
+    return size(`ls -type $type $node`) > 0;
+}
+
+proc int nucleusTexture(string $node)
+{
+    string $plugs[] = `listAttr -shortNames "outAlpha" $node`;
+    if (size($plugs) != 1 || $plugs[0] != "outAlpha")
+        return 0;
+    for ($linked in `listConnections -shapes false ($node + ".outAlpha")`) {
+        string $type = `nodeType $linked`;
+        if ($type == "nCloth" || $type == "nRigid")
+            return 1;
+    }
+    return 0;
+}
+
+global proc string[] filterNucleusNodes(string $prefNode, string $nNodes[],
+        string $alwaysTypes[], int $optional)
+{
+    string $nodes[] = stringArrayRemoveDuplicates(stringArrayRemove({""}, $nNodes));
+    int $count = size($nodes);
+
+    string $transforms[];
+    if ($optional) {
+        for ($i = $count - 1; $i >= 0; $i--) {
+            if (`nodeType $nodes[$i]` == "transform") {
+                $transforms[size($transforms)] = $nodes[$i];
+                $nodes[$i] = "";
+            }
+        }
+    }
+    int $lastTransform = size($transforms) - 1;
+
+    string $result[];
+    int $used = 0;
+    for ($type in $alwaysTypes) {
+        for ($i = 0; $i < $count; $i++) {
+            if ($nodes[$i] == "" || !nucleusType($nodes[$i], $type))
+                continue;
+            if ($lastTransform >= 0 && nucleusParent($nodes[$i], $transforms, $lastTransform) > 0) {
+                $lastTransform--;
+                $result[$used++] = $transforms[$lastTransform + 1];
+            }
+            $result[$used++] = $nodes[$i];
+            $nodes[$i] = "";
+        }
+    }
+
+    if ($optional) {
+        string $groups[] = {"nComponent", "dynamicConstraint", "material", "place2dTexture", "other"};
+        string $shaderTypes[] = `listNodeTypes "shader"`;
+        for ($group in $groups) {
+            for ($i = 0; $i < $count; $i++) {
+                if ($nodes[$i] == "")
+                    continue;
+                string $type = `nodeType $nodes[$i]`;
+                int $fits = ($group == "other" && $type != "transform")
+                    || nucleusType($nodes[$i], $group)
+                    || ($group == "material" && stringArrayContains($type, $shaderTypes))
+                    || ($group == "place2dTexture" && nucleusTexture($nodes[$i]));
+                if (!$fits)
+                    continue;
+                if ($lastTransform >= 0 && nucleusParent($nodes[$i], $transforms, $lastTransform) > 0) {
+                    $lastTransform--;
+                    $result[$used++] = $transforms[$lastTransform + 1];
+                }
+                $result[$used++] = $nodes[$i];
+                $nodes[$i] = "";
+            }
+        }
+    }
+
+    if ($prefNode != "")
+        $result[$used] = $prefNode;
+    return $result;
+}

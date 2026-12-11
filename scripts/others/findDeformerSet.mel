@@ -1,0 +1,44 @@
+// findDeformerSet: the deformer sets attached to the selected objects, or to their shapes when
+// the selection is a transform. Each set is found through the geometry filter's message output.
+
+global proc string[] findDeformerSet()
+{
+    string $filters[];
+    for ($selected in `ls -sl`) {
+        string $found[] = `listConnections -source false -destination true -type geometryFilter $selected`;
+        if (size($found) == 0) {
+            for ($relative in `listRelatives $selected`) {
+                if (size(`ls -type shape $relative`) == 0)
+                    continue;
+                $found = `listConnections -source false -destination true -type geometryFilter $relative`;
+                if (size($found) > 0)
+                    break;
+            }
+        }
+        if (size($found) == 0) {
+            for ($history in `listHistory $selected`) {
+                string $historyType = `nodeType $history`;
+                if ($historyType == "cluster" || $historyType == "weightGeometryFilter"
+                        || $historyType == "geometryFilter" || $historyType == "wire")
+                    $found[size($found)] = $history;
+            }
+        }
+        for ($filter in $found)
+            if (!stringArrayContains($filter, $filters))
+                $filters[size($filters)] = $filter;
+    }
+
+    string $sets[];
+    for ($filter in $filters) {
+        string $messages[] = `listConnections -type objectSet ($filter + ".message")`;
+        if (size($messages) > 0) {
+            $sets[size($sets)] = $messages[0];
+            continue;
+        }
+        // The packaged deformers name their membership set after the deformer.
+        string $named = $filter + "Set";
+        if (`objExists $named`)
+            $sets[size($sets)] = $named;
+    }
+    return $sets;
+}

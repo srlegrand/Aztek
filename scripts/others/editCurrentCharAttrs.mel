@@ -1,0 +1,10 @@
+// editCurrentCharAttrs: show the Attribute Editor for the current character, or complain when no
+// character is current.
+
+global proc editCurrentCharAttrs()
+{
+    string $characters[] = `currentCharacters`;
+    if (size($characters) == 0)
+        error "There is no current character.\n";
+    showEditor $characters[0];
+}

@@ -1,0 +1,14 @@
+// findUniqueAliasName: a name built from a base and a counter that is not already an alias on the
+// container.
+
+global proc string findUniqueAliasName(string $container, string $baseString, int $count)
+{
+    string $aliases[] = `aliasAttr -query $container`;
+    string $proposed = ($count > 0) ? ($baseString + $count) : $baseString;
+    for ($i = 0; $i < size($aliases); $i += 2) {
+        if ($aliases[$i] != $proposed)
+            continue;
+        return findUniqueAliasName($container, $baseString, $count + 1);
+    }
+    return $proposed;
+}

@@ -1,0 +1,53 @@
+// dollyValues: fill the Dolly property sheet from a dolly context and wire its controls back to
+// that context.
+
+global proc dollyValues(string $toolName)
+{
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "dolly.png" "DollyTool"`);
+
+    string $parent = `toolPropertyWindow -query -location` + "|dolly";
+    if (!`control -exists $parent`) {
+        dollyProperties();
+        $parent = `toolPropertyWindow -query -location` + "|dolly";
+    }
+    if (`control -exists $parent`)
+        setParent $parent;
+
+    float $scale = 1.0;
+    int $local = 0;
+    int $center = 0;
+    int $towards = 0;
+    string $snap = "surface";
+    int $orthoZoom = 0;
+    catchQuiet($scale = `dollyCtx -query -scale $toolName`);
+    catchQuiet($local = `dollyCtx -query -localDolly $toolName`);
+    catchQuiet($center = `dollyCtx -query -centerOfInterestDolly $toolName`);
+    catchQuiet($towards = `dollyCtx -query -dollyTowardsCenter $toolName`);
+    catchQuiet($snap = `dollyCtx -query -boxDollyType $toolName`);
+    catchQuiet($orthoZoom = `dollyCtx -query -orthoZoom $toolName`);
+
+    if (`floatSliderGrp -exists dollyScale`) {
+        floatSliderGrp -edit -value $scale -changeCommand ("dollyCtx -e -scale #1 " + $toolName) dollyScale;
+        floatSliderGrp -edit -value $scale dollyScale;
+    }
+    if (`checkBoxGrp -exists dollyLocal`)
+        checkBoxGrp -edit -value1 $local -changeCommand1 ("dollyCtx -e -localDolly #1 " + $toolName) dollyLocal;
+    if (`checkBoxGrp -exists dollyCenter`)
+        checkBoxGrp -edit -value1 $center -changeCommand1 ("dollyCtx -e -centerOfInterestDolly #1 " + $toolName) dollyCenter;
+    if (`checkBoxGrp -exists dollyTowards`)
+        checkBoxGrp -edit -value1 $towards -changeCommand1 ("dollyCtx -e -dollyTowardsCenter #1 " + $toolName) dollyTowards;
+    if (`radioButtonGrp -exists dollySnapTarget`) {
+        radioButtonGrp -edit -onCommand1 ("dollyCtx -e -boxDollyType surface " + $toolName)
+            -onCommand2 ("dollyCtx -e -boxDollyType bbox " + $toolName)
+            -select (($snap == "bbox") ? 2 : 1) dollySnapTarget;
+    }
+    if (`radioButtonGrp -exists dollyOrtho`) {
+        radioButtonGrp -edit -onCommand1 ("dollyCtx -e -orthoZoom false " + $toolName)
+            -onCommand2 ("dollyCtx -e -orthoZoom true " + $toolName)
+            -select ($orthoZoom + 1) dollyOrtho;
+    }
+
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect dolly`);
+}

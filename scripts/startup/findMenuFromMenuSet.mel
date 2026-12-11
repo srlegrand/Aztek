@@ -1,0 +1,16 @@
+// findMenuFromMenuSet: the menu whose label matches, ignoring case, inside a menu set.
+
+global proc string findMenuFromMenuSet(string $menuSet, string $label)
+{
+    string $wanted = `tolower $label`;
+    string $menus[] = `menuSet -query -menuArray $menuSet`;
+    if (size($menus) == 0)
+        return "";
+    for ($menu in $menus) {
+        if (!`menu -query -exists $menu`)
+            continue;
+        if (`tolower (`menu -query -label $menu`)` == $wanted)
+            return $menu;
+    }
+    return "";
+}
