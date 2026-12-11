@@ -1,0 +1,49 @@
+// performExportSelectedToMudbox: the option box for sending the selection to a sculpting application. The host has
+// no such bridge, so the request is kept; the option box still reports the limitation.
+
+global proc exportSelectedToMudboxCallback(string $parent, int $doIt)
+{
+	if ($doIt)
+		doPerformExportSelectedToMudbox();
+}
+
+global proc exportSelectedToMudboxSetup(string $parent, int $forceFactorySettings)
+{
+	if ($parent != "")
+		setParent $parent;
+	optionVar -init $forceFactorySettings -category "File.Export Selected to Sculpting"
+		-intValue exportSelectedToSculpting 1;
+}
+
+global proc doPerformExportSelectedToMudbox()
+{
+	string $selection[] = `ls -selection`;
+	if (size($selection) == 0) {
+		warning "Select the geometry to export.";
+		return;
+	}
+	optionVar -stringValue exportSelectedToMudboxRequest $selection[0];
+	warning "There is no sculpting-application bridge in this build; the selection was remembered.";
+}
+
+global proc int performExportSelectedToMudbox(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+			text -label "Export the selected geometry to the sculpting application.";
+			exportSelectedToMudboxSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("exportSelectedToMudboxCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("exportSelectedToMudboxSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Export Selected";
+		setOptionBoxHelpTag "ExportSelectedToMudbox";
+		showOptionBox();
+		return 1;
+	}
+	doPerformExportSelectedToMudbox();
+	return 1;
+}

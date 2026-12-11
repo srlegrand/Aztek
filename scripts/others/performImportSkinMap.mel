@@ -1,0 +1,70 @@
+// performImportSkinMap: the option box for importing a skin weight map onto the selected skin cluster.
+
+proc pismOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Deform.Import Skin Weight Map"
+		-intValue importSkinMapNormalize 1;
+}
+
+global proc importSkinMapOptions()
+{
+	string $layout = `getOptionBox`;
+	if ($layout == "")
+		return;
+	setParent $layout;
+	string $parent = `columnLayout -adjustableColumn true`;
+		checkBoxGrp -numberOfCheckBoxes 1 -label1 "Normalize Weights" -value1 1 importSkinNormalizeWidget;
+	setParent ..;
+	button -edit -command ("importSkinMapCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+	button -edit -command ("importSkinMapSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Import Skin Weight Map";
+	setOptionBoxHelpTag "MultipleSkinClusterOptions";
+	importSkinMapSetup($parent, 0);
+	showOptionBox();
+}
+
+global proc importSkinMapSetup(string $parent, int $forceFactorySettings)
+{
+	pismOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (`checkBoxGrp -exists importSkinNormalizeWidget`)
+		catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query importSkinMapNormalize` importSkinNormalizeWidget`);
+}
+
+global proc importSkinMapCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $normalize = 1;
+	catchQuiet($normalize = `checkBoxGrp -query -value1 importSkinNormalizeWidget`);
+	optionVar -intValue importSkinMapNormalize $normalize;
+	if ($doIt)
+		performImportSkinMap(0);
+}
+
+global proc int performImportSkinMap(int $action)
+{
+	if ($action == 1) {
+		importSkinMapOptions();
+		return 1;
+	}
+	string $clusters[] = `ls -selection -type skinCluster`;
+	if (size($clusters) == 0) {
+		warning "Select a skin cluster to import onto.";
+		return 0;
+	}
+	string $file = "";
+	catchQuiet($file = `fileDialog2 -fileMode 1 -caption "Import Skin Weight Map"`);
+	if ($file == "") {
+		optionVar -intValue performImportSkinMapRequest 1;
+		return 0;
+	}
+	if (`exists importSkinWeightMap`) {
+		catchQuiet(`importSkinWeightMap -file $file -normalize (`optionVar -query importSkinMapNormalize`) $clusters[0]`);
+	} else {
+		optionVar -stringValue performImportSkinMapFile $file;
+		warning "Importing a skin weight map is not available in this build.";
+	}
+	return 1;
+}

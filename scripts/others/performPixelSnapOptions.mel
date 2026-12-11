@@ -1,0 +1,55 @@
+// performPixelSnapOptions: the UV pixel snap option box: snap the corner or the centre of a pixel.
+
+global proc pixelSnapOptionsRefresh(string $parent)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $mode = 0;
+	catchQuiet($mode = `snapMode -query -pixelCenter`);
+	if (`radioButtonGrp -exists pixelSnapModeOption`)
+		catchQuiet(`radioButtonGrp -edit -select (($mode != 0) ? 2 : 1) pixelSnapModeOption`);
+}
+
+global proc pixelSnapOptionsSetup(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	if ($doIt == 0) {
+		catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+		radioButtonGrp -numberOfRadioButtons 2 -label "Placement" -label1 "Snap Corner" -label2 "Snap Center"
+			pixelSnapModeOption;
+		catchQuiet(`setUITemplate -popTemplate`);
+	}
+	pixelSnapOptionsRefresh($parent);
+}
+
+global proc pixelSnapOptionsCallback(string $parent, int $doIt)
+{
+	if ($doIt) {
+		int $choice = 1;
+		catchQuiet($choice = `radioButtonGrp -query -select pixelSnapModeOption`);
+		catchQuiet(`snapMode -pixelCenter ($choice - 1)`);
+	}
+	pixelSnapOptionsRefresh($parent);
+}
+
+global proc int performPixelSnapOptions(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		pixelSnapOptionsSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("pixelSnapOptionsCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("pixelSnapOptionsSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Pixel Snap";
+		setOptionBoxHelpTag "pixelSnapOptions";
+		showOptionBox();
+		return 1;
+	}
+	pixelSnapOptionsCallback("", 1);
+	return 1;
+}

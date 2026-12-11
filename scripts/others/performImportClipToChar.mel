@@ -1,0 +1,72 @@
+// performImportClipToChar: the option box for importing a clip to a character: into the visor only, or into the
+// Trax Editor and visor.
+
+proc pictOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Trax Editor.Import Clip to Characters"
+		-intValue ImportClipToTimeline 1;
+}
+
+global proc ImportClipToCharOptions()
+{
+	string $layout = `getOptionBox`;
+	if ($layout == "")
+		return;
+	setParent $layout;
+	string $parent = `columnLayout -adjustableColumn true`;
+		radioButtonGrp -numberOfRadioButtons 1 -label "Clip" -label1 "Put Clip in Visor Only" moveToLibraryMethod;
+		radioButtonGrp -numberOfRadioButtons 1 -label1 "Put Clip in Trax Editor and Visor"
+			-shareCollection moveToLibraryMethod scheduleMethod;
+	setParent ..;
+	button -edit -command ("ImportClipToCharCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+	button -edit -command ("ImportClipToCharSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Import Clip to Character";
+	setOptionBoxHelpTag "ImportClipToChar";
+	ImportClipToCharSetup($parent, 0);
+	showOptionBox();
+}
+
+global proc ImportClipToCharSetup(string $parent, int $forceFactorySettings)
+{
+	pictOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (`optionVar -query ImportClipToTimeline`)
+		catchQuiet(`radioButtonGrp -edit -select 1 scheduleMethod`);
+	else
+		catchQuiet(`radioButtonGrp -edit -select 1 moveToLibraryMethod`);
+}
+
+global proc ImportClipToCharCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $timeline = 0;
+	catchQuiet($timeline = `radioButtonGrp -query -select scheduleMethod`);
+	optionVar -intValue ImportClipToTimeline $timeline;
+	if ($doIt) {
+		performImportClipToChar(0);
+		if (`exists addToRecentCommandQueue`)
+			catchQuiet(`addToRecentCommandQueue "performImportClipToChar 0" "ImportClipToChar"`);
+	}
+}
+
+global proc int performImportClipToChar(int $action)
+{
+	if ($action == 1) {
+		ImportClipToCharOptions();
+		return 1;
+	}
+	string $clips[] = `ls -selection -type animClip`;
+	if (size($clips) == 0) {
+		optionVar -intValue performImportClipToCharRequest 1;
+		warning "Select a clip to import.";
+		return 0;
+	}
+	if (`exists clip`) {
+		catchQuiet(`clip -import $clips[0]`);
+	} else {
+		optionVar -stringValue performImportClipToCharLast $clips[0];
+	}
+	return 1;
+}

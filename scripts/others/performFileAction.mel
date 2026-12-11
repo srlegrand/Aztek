@@ -1,0 +1,96 @@
+// performFileAction: runs one file operation: open, save, import, reference or export, with the namespace handling the
+// file options ask for. The action answers success.
+
+global proc int areAllSelectedNodesReferenced()
+{
+	string $selection[] = `ls -selection`;
+	int $all = 0;
+	for ($object in $selection) {
+		int $referenced = 0;
+		catchQuiet($referenced = `referenceQuery -isNodeReferenced $object`);
+		if (!$referenced)
+			return 0;
+		$all = 1;
+	}
+	return $all;
+}
+
+global proc string findRefNodeForExpEdits()
+{
+	string $refNode = "";
+	global string $gLstRefNode[];
+	if (size($gLstRefNode) > 0) {
+		$refNode = $gLstRefNode[0];
+		clear $gLstRefNode;
+		return $refNode;
+	}
+	string $selection[] = `ls -selection`;
+	if (size($selection) > 0) {
+		if (`nodeType $selection[0]` == "reference")
+			$refNode = $selection[0];
+		else {
+			catchQuiet($refNode = `referenceQuery -rfn $selection[0]`);
+			if ($refNode == "") {
+				string $nodes[] = `listConnections -source false -destination true -type reference ($selection[0] + ".message")`;
+				if (size($nodes) > 0)
+					$refNode = $nodes[0];
+			}
+		}
+	}
+	if ($refNode == "")
+		error "Select a referenced node or a reference node.";
+	return $refNode;
+}
+
+global proc string handleNamespaceBeforeFileAction()
+{
+	string $working = "";
+	if (`optionVar -exists fileWorkingNamespaceName`)
+		catchQuiet($working = `optionVar -query fileWorkingNamespaceName`);
+	if ($working == "")
+		return "";
+	string $current = "";
+	catchQuiet($current = `namespaceInfo -currentNamespace`);
+	catchQuiet(`namespace -setNamespace $working`);
+	if (!`startsWith($current, ":")`)
+		$current = ":" + $current;
+	return $current;
+}
+
+global proc int performFileAction(string $theFile, int $fileMode, string $type)
+{
+	if ($theFile == "")
+		return 0;
+	string $fileType = $type;
+	if ($fileType == "")
+		$fileType = "mayaBinary";
+	string $command = "file -type \"" + $fileType + "\" ";
+	if ($fileMode == 0)
+		$command = "file -open -type \"" + $fileType + "\" ";
+	else if ($fileMode == 1)
+		$command = "file -save -type \"" + $fileType + "\" ";
+	else if ($fileMode == 2)
+		$command = "file -import -type \"" + $fileType + "\" ";
+	else if ($fileMode == 3)
+		$command = "file -reference -type \"" + $fileType + "\" ";
+	else if ($fileMode == 4)
+		$command = "file -exportAll -type \"" + $fileType + "\" ";
+	int $useNamespaces = 0;
+	if (`optionVar -exists useNamespacesDuringFileIO`)
+		catchQuiet($useNamespaces = `optionVar -query useNamespacesDuringFileIO`);
+	string $previous = "";
+	if ($useNamespaces)
+		$previous = handleNamespaceBeforeFileAction();
+	$command = $command + "\"" + $theFile + "\"";
+	int $status = 0;
+	if (`exists file`) {
+		catchQuiet(evalEcho($command));
+		$status = 1;
+	} else {
+		optionVar -stringValue performFileActionRequest $command;
+	}
+	if ($previous != "")
+		catchQuiet(`namespace -setNamespace $previous`);
+	optionVar -stringValue performFileActionLast $theFile;
+	return $status;
+}

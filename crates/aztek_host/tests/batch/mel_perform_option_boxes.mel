@@ -1,0 +1,44 @@
+// The option-box batch through the bundled scripts, with no display: every file loads, the setups and callbacks
+// fill their option variables and the actions run or record their request.
+
+string $files[] = {"performDeleteGeometryCacheFrames", "performDeleteNclothCacheFrames", "performExportCharacterMap", "performExportSelectedToMudbox", "performExtendCosCurve", "performFileAction", "performGridOptions", "performImportClipToChar", "performImportSkinMap", "performInterpolatorAdd", "performInterpolatorCreateGroup", "performLayer", "performLightPoints", "performPasteClip", "performPixelSnapOptions", "performPolyDistributeUVs"};
+for ($file in $files)
+    source $file;
+
+if (!`window -exists optionBoxBatchWindow`)
+    window optionBoxBatchWindow;
+columnLayout optionBoxBatchColumn;
+tabLayout optionBoxBatchTabs;
+polyCube -n optionBatchCube;
+
+deleteGeometryCacheFramesSetup("optionBoxBatchColumn", 0);
+deleteGeometryCacheFramesCallback("optionBoxBatchColumn", 0);
+performDeleteGeometryCacheFrames(0);
+if (!`optionVar -exists performDeleteGeometryCacheFramesRequest`)
+    error "performDeleteGeometryCacheFrames did not record the missing command.";
+deleteNclothCacheFramesSetup("optionBoxBatchColumn", 0);
+deleteNclothCacheFramesCallback("optionBoxBatchColumn", 0);
+
+characterMapSetup("optionBoxBatchColumn", 0);
+characterMapCallback("optionBoxBatchColumn", 0);
+gridSetup("optionBoxBatchColumn", 0);
+gridCallback("optionBoxBatchColumn", 0);
+if (`optionVar -query gridDivisions` != 10)
+    error "gridCallback did not keep the divisions.";
+
+layerSamples("optionBoxBatchColumn", 0);
+layerCallback("optionBoxBatchColumn", 0);
+createLayerTabUI("optionBoxBatchTabs");
+
+fltLightPointsSetup("optionBoxBatchColumn", 0);
+fltLightPointsCallback("optionBoxBatchColumn", 0);
+performLightPoints(0);
+
+pixelSnapOptionsSetup("optionBoxBatchColumn", 0);
+pixelSnapOptionsCallback("optionBoxBatchColumn", 0);
+
+DistributeUVsSetup("optionBoxBatchColumn", 0);
+DistributeUVsCallback("optionBoxBatchColumn", 0);
+
+if (`performFileAction("", 0, "mayaBinary")` != 0)
+    error "performFileAction accepted an empty path.";

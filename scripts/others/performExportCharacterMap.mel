@@ -1,0 +1,83 @@
+// performExportCharacterMap: the option box for exporting a character map. The matching method (attribute name,
+// order, node name or current map) is kept and used by the export.
+
+proc pecmOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Trax Editor.Export Character Map"
+		-intValue characterMapMethod 3;
+}
+
+global proc characterMapOptions()
+{
+	string $layout = `getOptionBox`;
+	if ($layout == "")
+		return;
+	setParent $layout;
+	string $parent = `columnLayout -adjustableColumn true`;
+		radioButtonGrp -numberOfRadioButtons 1 -select 1 -label "Map Method" -label1 "By Attribute Name"
+			byAttrNameMethod;
+		radioButtonGrp -numberOfRadioButtons 1 -label1 "By Attribute Order" -shareCollection byAttrNameMethod
+			byAttrOrderMethod;
+		radioButtonGrp -numberOfRadioButtons 1 -label1 "By Node Name" -shareCollection byAttrNameMethod
+			byNodeNameMethod;
+		radioButtonGrp -numberOfRadioButtons 1 -label1 "By Current Map" -shareCollection byAttrNameMethod
+			byCurrentMapMethod;
+	setParent ..;
+	button -edit -command ("characterMapCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+	button -edit -command ("characterMapSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Export Character Map";
+	setOptionBoxHelpTag "ExportCharacterMap";
+	characterMapSetup($parent, 0);
+	showOptionBox();
+}
+
+global proc characterMapSetup(string $parent, int $forceFactorySettings)
+{
+	pecmOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`radioButtonGrp -exists byAttrNameMethod`)
+		radioButtonGrp -numberOfRadioButtons 4 -label "Map Method" -label1 "By Attribute Name"
+			-label2 "By Attribute Order" -label3 "By Node Name" -label4 "By Current Map" byAttrNameMethod;
+	int $method = `optionVar -query characterMapMethod`;
+	if ($method < 1 || $method > 4)
+		$method = 1;
+	catchQuiet(`radioButtonGrp -edit -select $method byAttrNameMethod`);
+}
+
+global proc characterMapCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $method = 1;
+	catchQuiet($method = `radioButtonGrp -query -select byAttrNameMethod`);
+	optionVar -intValue characterMapMethod $method;
+	if ($doIt)
+		performExportCharacterMap(0);
+}
+
+global proc int performExportCharacterMap(int $action)
+{
+	if ($action == 1) {
+		characterMapOptions();
+		return 1;
+	}
+	string $characters[] = `ls -selection -type character`;
+	if (size($characters) == 0 && `exists getSelectedCharacters`)
+		catchQuiet($characters = getSelectedCharacters());
+	if (size($characters) == 0) {
+		warning "Select a character to export.";
+		return 0;
+	}
+	string $file = "";
+	catchQuiet($file = `fileDialog2 -fileMode 0 -caption "Export Character Map" -fileFilter "Character Map (*.xml)"`);
+	if ($file == "")
+		$file = "characterMap.xml";
+	if (`exists characterMap`) {
+		catchQuiet(`characterMap -export -file $file -method `optionVar -query characterMapMethod` $characters[0]`);
+	} else {
+		optionVar -stringValue performExportCharacterMapRequest ($file + ":" + $characters[0]);
+		warning "Exporting a character map is not available in this build.";
+	}
+	return 1;
+}

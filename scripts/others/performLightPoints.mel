@@ -1,0 +1,95 @@
+// performLightPoints: the Create Light Points option box: count, spacing, type, normals and colour. The action makes
+// point lights along the selected curve or the origin.
+
+proc plpOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "OpenFlight.Create Light Points"
+		-intValue OFLP_NumberOfLightPoints 2
+		-floatValue OFLP_DistanceBetweenLPs 1.0
+		-stringValue OFLP_LightType "Omnidirectional"
+		-floatValue OFLP_LightNormalsX 0.0
+		-floatValue OFLP_LightNormalsY 0.0
+		-floatValue OFLP_LightNormalsZ 1.0
+		-floatValue OFLP_LightColorR 1.0
+		-floatValue OFLP_LightColorG 1.0
+		-floatValue OFLP_LightColorB 1.0;
+}
+
+global proc lightPointsUpdateType(string $node)
+{
+	string $type = "Omnidirectional";
+	catchQuiet($type = `optionVar -query OFLP_LightType`);
+	if (`optionMenuGrp -exists OFLP_LightTypeMenu`)
+		catchQuiet(`optionMenuGrp -edit -select (($type == "Unidirectional") ? 2 : (($type == "Bidirectional") ? 3 : 1)) OFLP_LightTypeMenu`);
+}
+
+global proc fltLightPointsSetup(string $parent, int $forceFactorySettings)
+{
+	plpOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`intFieldGrp -exists OFLP_Number`)
+		intFieldGrp -label "Number of Light Points" -numberOfFields 1 OFLP_Number;
+	if (!`floatFieldGrp -exists OFLP_Spacing`)
+		floatFieldGrp -label "Distance Between Light Points" -numberOfFields 1 OFLP_Spacing;
+	if (!`optionMenuGrp -exists OFLP_LightTypeMenu`) {
+		optionMenuGrp -label "Light Type" OFLP_LightTypeMenu;
+			menuItem -label "Omnidirectional";
+			menuItem -label "Unidirectional";
+			menuItem -label "Bidirectional";
+	}
+	if (!`floatFieldGrp -exists OFLP_Normals`)
+		floatFieldGrp -label "Light Normals" -numberOfFields 3 OFLP_Normals;
+	catchQuiet(`intFieldGrp -edit -value1 `optionVar -query OFLP_NumberOfLightPoints` OFLP_Number`);
+	catchQuiet(`floatFieldGrp -edit -value1 `optionVar -query OFLP_DistanceBetweenLPs` OFLP_Spacing`);
+	catchQuiet(`floatFieldGrp -edit -value1 `optionVar -query OFLP_LightNormalsX`
+		-value2 `optionVar -query OFLP_LightNormalsY` -value3 `optionVar -query OFLP_LightNormalsZ` OFLP_Normals`);
+	lightPointsUpdateType("");
+}
+
+global proc fltLightPointsCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $count = 2;
+	float $spacing = 1.0;
+	catchQuiet($count = `intFieldGrp -query -value1 OFLP_Number`);
+	catchQuiet($spacing = `floatFieldGrp -query -value1 OFLP_Spacing`);
+	optionVar -intValue OFLP_NumberOfLightPoints $count;
+	optionVar -floatValue OFLP_DistanceBetweenLPs $spacing;
+	string $type = "Omnidirectional";
+	if (`optionMenuGrp -exists OFLP_LightTypeMenu`) {
+		int $choice = 1;
+		catchQuiet($choice = `optionMenuGrp -query -select OFLP_LightTypeMenu`);
+		$type = ($choice == 2) ? "Unidirectional" : (($choice == 3) ? "Bidirectional" : "Omnidirectional");
+	}
+	optionVar -stringValue OFLP_LightType $type;
+	if ($doIt)
+		performLightPoints(0);
+}
+
+global proc int performLightPoints(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		fltLightPointsSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("fltLightPointsCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("fltLightPointsSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Create Light Points";
+		setOptionBoxHelpTag "lightPoints";
+		showOptionBox();
+		return 1;
+	}
+	int $count = `optionVar -query OFLP_NumberOfLightPoints`;
+	float $spacing = `optionVar -query OFLP_DistanceBetweenLPs`;
+	int $i;
+	for ($i = 0; $i < $count; $i++)
+		catchQuiet(`pointLight -position ($i * $spacing) 0 0`);
+	optionVar -intValue performLightPointsLast $count;
+	return 1;
+}

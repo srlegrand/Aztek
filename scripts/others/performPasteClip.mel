@@ -1,0 +1,75 @@
+// performPasteClip: the option box for pasting a clip: the attribute matching and the paste time method.
+
+proc ppcOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Trax Editor.Paste Clip"
+		-intValue pasteClipMethod 4
+		-intValue pasteClipTimeMethod 3;
+}
+
+global proc pasteClipSetup(string $parent, int $forceFactorySettings)
+{
+	ppcOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`radioButtonGrp -exists byAttrNameMethod`)
+		radioButtonGrp -numberOfRadioButtons 4 -label "Match By" -label1 "Attribute Name"
+			-label2 "Attribute Order" -label3 "Node Name" -label4 "Character Map" byAttrNameMethod;
+	if (!`radioButtonGrp -exists currentTimeMethod`)
+		radioButtonGrp -numberOfRadioButtons 3 -label "Time" -label1 "Current Time" -label2 "Timeline Start"
+			-label3 "Clipboard Start" currentTimeMethod;
+	int $method = `optionVar -query pasteClipMethod`;
+	if ($method < 1 || $method > 4) $method = 1;
+	catchQuiet(`radioButtonGrp -edit -select $method byAttrNameMethod`);
+	int $time = `optionVar -query pasteClipTimeMethod`;
+	if ($time < 1 || $time > 3) $time = 3;
+	catchQuiet(`radioButtonGrp -edit -select $time currentTimeMethod`);
+}
+
+global proc pasteClipCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $method = 1;
+	int $time = 3;
+	catchQuiet($method = `radioButtonGrp -query -select byAttrNameMethod`);
+	catchQuiet($time = `radioButtonGrp -query -select currentTimeMethod`);
+	optionVar -intValue pasteClipMethod $method;
+	optionVar -intValue pasteClipTimeMethod $time;
+	if ($doIt) {
+		performPasteClip(0);
+		if (`exists addToRecentCommandQueue`)
+			catchQuiet(`addToRecentCommandQueue "performPasteClip 0" "PasteClip"`);
+	}
+}
+
+global proc pasteClipOptions()
+{
+	string $layout = `getOptionBox`;
+	if ($layout == "")
+		return;
+	setParent $layout;
+	string $parent = `columnLayout -adjustableColumn true`;
+	pasteClipSetup($parent, 0);
+	setParent ..;
+	button -edit -command ("pasteClipCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+	button -edit -command ("pasteClipSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Paste Clip";
+	setOptionBoxHelpTag "PasteClip";
+	showOptionBox();
+}
+
+global proc int performPasteClip(int $action)
+{
+	if ($action == 1) {
+		pasteClipOptions();
+		return 1;
+	}
+	if (`exists clip`) {
+		catchQuiet(`clip -pasteInstance -matchByName "byNodeName"`);
+	} else {
+		optionVar -intValue performPasteClipRequest 1;
+		warning "Pasting a clip is not available in this build.";
+	}
+	return 1;
+}

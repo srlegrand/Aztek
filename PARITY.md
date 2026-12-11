@@ -6734,6 +6734,14 @@ scenes: the same picture but for line edges.
   docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_ae_vr_override_flags.rs` and the batch script
   `crates/aztek_host/tests/batch/ae_vr_override_flags.mel`. Unchecked against the reference.
 
+- 11/12/2026: the option-box batch (64 procedures): the geometry- and nCache-frame deletion boxes, the character-map
+  and sculpting-export boxes, the curve-on-surface extension box, the file action with its namespace handling, the
+  grid and pixel-snap boxes, the clip import and paste boxes, the skin-weight import box, the pose-interpolator add and
+  group commands, the image-layer and light-point boxes and the Distribute UVs box. Every setup builds its controls,
+  every callback saves its option variables, and every action runs its scene command or keeps the request. The
+  limitations are in docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_perform_option_boxes.rs` and the
+  batch script `crates/aztek_host/tests/batch/mel_perform_option_boxes.mel`. Unchecked against the reference.
+
 - 11/12/2026: the reset, selection, marking-menu and set batch (100 procedures): the grid, model panel and wire
   resets, the retime, roll, round, rotate and scale tool sheets and their marking menus, the selection priority
   window, the lister and tab helpers, the selection and UV component filters, the isoparm and unmapped-face

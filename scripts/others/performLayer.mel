@@ -1,0 +1,72 @@
+// performLayer: the Image Layer option box. The sample count is kept; the tab UI builds the ambient light rows the
+// layer tab shows.
+
+proc plOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Image Layer" -intValue layerSamples 1;
+}
+
+global proc layerSamples(string $parent, int $forceFactorySettings)
+{
+	plOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`intSliderGrp -exists layerSamples`)
+		intSliderGrp -field true -label "Samples" -minValue 1 -maxValue 16 layerSamples;
+	catchQuiet(`intSliderGrp -edit -value `optionVar -query layerSamples` layerSamples`);
+}
+
+global proc layerCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $samples = 1;
+	catchQuiet($samples = `intSliderGrp -query -value layerSamples`);
+	optionVar -intValue layerSamples $samples;
+	if ($doIt)
+		performLayer(0);
+}
+
+global proc createLayerTabUI(string $tabLayout)
+{
+	string $tabs[] = `tabLayout -query -childArray $tabLayout`;
+	int $index = 1;
+	catchQuiet($index = `tabLayout -query -selectTabIndex $tabLayout`);
+	if (size($tabs) == 0 || $index < 1 || $index > size($tabs))
+		return;
+	string $tab = $tabs[$index - 1];
+	int $children = 0;
+	catchQuiet($children = `columnLayout -query -numberOfChildren $tab`);
+	if ($children != 0)
+		return;
+	setParent $tab;
+	floatSliderGrp -label "Intensity" ambientLightIntensity;
+	colorSliderGrp -label "Color" ambientLightColor;
+	floatSliderGrp -label "Ambient Shade" ambientLightShade;
+	separator -width 518;
+	checkBoxGrp -numberOfCheckBoxes 1 -label1 "Cast Shadows" ambientLightShadows;
+	colorSliderGrp -label "Shadow Color" ambientLightShadowColor;
+	floatSliderGrp -label "Shadow Intensity" ambientLightShadowIntensity;
+	setParent ..;
+}
+
+global proc int performLayer(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		layerSamples($parent, 0);
+		setParent ..;
+		button -edit -command ("layerCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("layerSamples \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Image Layer";
+		setOptionBoxHelpTag "layerOptions";
+		showOptionBox();
+		return 1;
+	}
+	optionVar -intValue performLayerRequest 1;
+	return 1;
+}

@@ -1,0 +1,104 @@
+// performExtendCosCurve: the option box for extending a curve on surface. The extension method, type, distance,
+// join, knot removal and original-keeping choices are option variables.
+
+proc peccOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Modeling.Curves.Extend.Extend Curve On Surface"
+		-intValue extendCosCurveMethod 0
+		-intValue extendCosCurveType 2
+		-floatValue extendCosCurveDistance 0.1
+		-floatValue extendCosCurveToPointU 0.0
+		-floatValue extendCosCurveToPointV 0.0
+		-intValue extendCosCurveStart 0
+		-intValue extendCosCurveJoin 1
+		-intValue extendCosCurveRemoveMultKnots 1
+		-intValue extendCosCurveKeepOriginal 0;
+}
+
+global proc extendCosCurveEnableBoth(string $joinWidget, string $methodWidget, string $endWidget,
+	string $knotsWidget, string $originalsWidget, int $priorityEnd)
+{
+	int $enable = 0;
+	if ($priorityEnd) {
+		int $end = 1;
+		catchQuiet($end = `radioButtonGrp -query -select $endWidget`);
+		$enable = ($end != 3) ? 1 : 0;
+		catchQuiet(`radioButtonGrp -edit -enable2 $enable $methodWidget`);
+		catchQuiet(`checkBoxGrp -edit -enable $enable $joinWidget`);
+		int $join = 0;
+		catchQuiet($join = `checkBoxGrp -query -value1 $joinWidget`);
+		catchQuiet(`checkBoxGrp -edit -enable ($join != 0) $knotsWidget`);
+		catchQuiet(`checkBoxGrp -edit -enable ($join != 0) $originalsWidget`);
+	} else {
+		int $join = 0;
+		int $method = 1;
+		catchQuiet($join = `checkBoxGrp -query -value1 $joinWidget`);
+		catchQuiet($method = `radioButtonGrp -query -select $methodWidget`);
+		$enable = ($join != 0 && $method == 1) ? 1 : 0;
+		catchQuiet(`radioButtonGrp -edit -enable3 $enable $endWidget`);
+		catchQuiet(`checkBoxGrp -edit -enable ($join != 0) $knotsWidget`);
+		catchQuiet(`checkBoxGrp -edit -enable ($join != 0) $originalsWidget`);
+	}
+}
+
+global proc extendCosCurveSetup(string $parent, int $forceFactorySettings, string $goToTool)
+{
+	peccOptionVars($forceFactorySettings);
+	if (`exists extendCosCurveToolSetup`)
+		catchQuiet(`extendCosCurveToolSetup($forceFactorySettings, $goToTool)`);
+	if ($parent != "")
+		setParent $parent;
+	if (!`checkBoxGrp -exists extendCosCurveJoinWidget`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label "Join" -label1 "" extendCosCurveJoinWidget;
+	if (!`checkBoxGrp -exists extendCosCurveRemoveKnotsWidget`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label "Remove Multiple Knots" -label1 "" extendCosCurveRemoveKnotsWidget;
+	if (!`checkBoxGrp -exists extendCosCurveOriginalsWidget`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label "Keep Original" -label1 "" extendCosCurveOriginalsWidget;
+	catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query extendCosCurveJoin` extendCosCurveJoinWidget`);
+	catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query extendCosCurveRemoveMultKnots` extendCosCurveRemoveKnotsWidget`);
+	catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query extendCosCurveKeepOriginal` extendCosCurveOriginalsWidget`);
+}
+
+global proc extendCosCurveCallback(string $parent, int $doIt, string $goToTool)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $join = 0;
+	int $knots = 0;
+	int $originals = 0;
+	catchQuiet($join = `checkBoxGrp -query -value1 extendCosCurveJoinWidget`);
+	catchQuiet($knots = `checkBoxGrp -query -value1 extendCosCurveRemoveKnotsWidget`);
+	catchQuiet($originals = `checkBoxGrp -query -value1 extendCosCurveOriginalsWidget`);
+	optionVar -intValue extendCosCurveJoin $join;
+	optionVar -intValue extendCosCurveRemoveMultKnots $knots;
+	optionVar -intValue extendCosCurveKeepOriginal $originals;
+	if ($doIt)
+		performExtendCosCurve(0, $goToTool);
+}
+
+global proc int performExtendCosCurve(int $action, string $goToTool)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		extendCosCurveSetup($parent, 0, $goToTool);
+		setParent ..;
+		button -edit -command ("extendCosCurveCallback \"" + $parent + "\" 1 \"" + $goToTool + "\"") `getOptionBoxApplyBtn`;
+		button -edit -command ("extendCosCurveSetup \"" + $parent + "\" 1 \"" + $goToTool + "\"") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Extend Curve On Surface";
+		setOptionBoxHelpTag "extendCosCurve";
+		showOptionBox();
+		return 1;
+	}
+	if (`exists extendCurveOnSurface`) {
+		catchQuiet(`extendCurveOnSurface -join (`optionVar -query extendCosCurveJoin`)
+			-distance (`optionVar -query extendCosCurveDistance`)`);
+	} else {
+		optionVar -intValue performExtendCosCurveRequest 1;
+		warning "Extending a curve on surface is not available in this build.";
+	}
+	return 1;
+}

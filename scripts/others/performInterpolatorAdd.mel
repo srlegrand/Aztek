@@ -1,0 +1,72 @@
+// performInterpolatorAdd: the option box for adding a pose to a pose interpolator: neutral poses and the twist axis.
+
+proc piaOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Deform.Create Pose Interpolator"
+		-intValue interpolatorAddNeutralPoses 1
+		-intValue interpolatorDriverTwistAxis 1;
+}
+
+global proc interpolatorAddSetup(string $parent, int $forceFactorySettings)
+{
+	piaOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`checkBoxGrp -exists interpolatorAddNeutralPosesWidget`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label "Add Neutral Poses" -label1 "" interpolatorAddNeutralPosesWidget;
+	if (!`optionMenuGrp -exists interpolatorDriverTwistAxisWidget`)
+		optionMenuGrp -label "Driver Twist Axis" interpolatorDriverTwistAxisWidget;
+		catchQuiet(`menuItem -label "X"`);
+		catchQuiet(`menuItem -label "Y"`);
+		catchQuiet(`menuItem -label "Z"`);
+	catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query interpolatorAddNeutralPoses` interpolatorAddNeutralPosesWidget`);
+	catchQuiet(`optionMenuGrp -edit -select `optionVar -query interpolatorDriverTwistAxis` interpolatorDriverTwistAxisWidget`);
+}
+
+global proc interpolatorAddCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $neutral = 1;
+	int $axis = 1;
+	catchQuiet($neutral = `checkBoxGrp -query -value1 interpolatorAddNeutralPosesWidget`);
+	catchQuiet($axis = `optionMenuGrp -query -select interpolatorDriverTwistAxisWidget`);
+	optionVar -intValue interpolatorAddNeutralPoses $neutral;
+	optionVar -intValue interpolatorDriverTwistAxis $axis;
+	if ($doIt) {
+		performInterpolatorAdd(0);
+		if (`exists addToRecentCommandQueue`)
+			catchQuiet(`addToRecentCommandQueue "performInterpolatorAdd 0" "InterpolatorAdd"`);
+	}
+}
+
+global proc string assembleInterpolatorAddCmd()
+{
+	return "performInterpolatorAdd 0";
+}
+
+global proc int performInterpolatorAdd(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		interpolatorAddSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("interpolatorAddCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("interpolatorAddSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Add Pose Interpolator Pose";
+		setOptionBoxHelpTag "InterpolatorAdd";
+		showOptionBox();
+		return 1;
+	}
+	if (`exists addPoseInterpolatorPose`) {
+		catchQuiet(`addPoseInterpolatorPose`);
+	} else {
+		optionVar -intValue performInterpolatorAddRequest 1;
+		warning "Adding a pose to a pose interpolator is not available in this build.";
+	}
+	return 1;
+}

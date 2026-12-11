@@ -1,0 +1,79 @@
+// performGridOptions: the grid option box. Setup fills the spacing, divisions, size and display rows; callback
+// stores them and applies the grid.
+
+proc pgoOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Grid"
+		-floatValue gridSpacing 1.0
+		-floatValue gridDivisions 10.0
+		-floatValue gridSize 12.0
+		-intValue displayGridAxes 1
+		-intValue displayGridLines 0
+		-intValue displayDivisionLines 1
+		-intValue displayGridPerspLabels 1
+		-intValue displayGridOrthoLabels 0
+		-intValue displayGridAxesAccented 0
+		-stringValue displayGridPerspLabelPosition "axis"
+		-stringValue displayGridOrthoLabelPosition "axis";
+}
+
+global proc gridSetup(string $parent, int $forceFactorySettings)
+{
+	pgoOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`floatFieldGrp -exists gridSpacingField`) {
+		floatFieldGrp -label "Grid Spacing" -numberOfFields 1 gridSpacingField;
+		intFieldGrp -label "Divisions" -numberOfFields 1 gridDivisionsField;
+		floatFieldGrp -label "Grid Size" -numberOfFields 1 gridSizeField;
+	}
+	catchQuiet(`floatFieldGrp -edit -value1 `optionVar -query gridSpacing` gridSpacingField`);
+	catchQuiet(`intFieldGrp -edit -value1 `optionVar -query gridDivisions` gridDivisionsField`);
+	catchQuiet(`floatFieldGrp -edit -value1 `optionVar -query gridSize` gridSizeField`);
+}
+
+global proc gridCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	float $spacing = 1.0;
+	int $divisions = 10;
+	float $size = 12.0;
+	catchQuiet($spacing = `floatFieldGrp -query -value1 gridSpacingField`);
+	catchQuiet($divisions = `intFieldGrp -query -value1 gridDivisionsField`);
+	catchQuiet($size = `floatFieldGrp -query -value1 gridSizeField`);
+	optionVar -floatValue gridSpacing $spacing;
+	optionVar -intValue gridDivisions $divisions;
+	optionVar -floatValue gridSize $size;
+	if ($doIt) {
+		if (`exists grid`)
+			catchQuiet(`grid -spacing $spacing -divisions $divisions -size $size`);
+	}
+}
+
+global proc int performGridOptions(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		gridSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("gridCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("gridSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Grid Options";
+		setOptionBoxHelpTag "gridOptions";
+		showOptionBox();
+		return 1;
+	}
+	gridCallback("", 1);
+	return 1;
+}
+
+global proc updateUnitsForGridOptions(string $windowName)
+{
+	if (`optionVar -exists gridSpacing`)
+		catchQuiet(`grid -spacing `optionVar -query gridSpacing` -size `optionVar -query gridSize``);
+}

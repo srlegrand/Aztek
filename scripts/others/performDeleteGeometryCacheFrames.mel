@@ -1,0 +1,114 @@
+// performDeleteGeometryCacheFrames: the option box that removes a frame range from a geometry cache. The range,
+// the rename mode and the backup switch are option variables; action 0 runs the deletion.
+
+proc dgcfOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Cache.Geometry Cache.Delete Frames"
+		-intValue deleteGeometryCacheFramesTimeRange 1
+		-floatValue deleteGeometryCacheFramesStartTime 1.0
+		-floatValue deleteGeometryCacheFramesEndTime 10.0
+		-intValue deleteGeometryCacheFramesRenameType 1
+		-stringValue deleteGeometryCacheFramesRename "backup"
+		-intValue deleteGeometryCacheFramesNoBackups 0;
+}
+
+global proc deleteGeometryCacheFramesEnabling()
+{
+	int $startEnd = 0;
+	catchQuiet($startEnd = `radioButtonGrp -query -select deleteGeometryCacheFramesTimeRange2`);
+	if (`floatFieldGrp -exists deleteGeometryCacheFramesDeleteStart`)
+		catchQuiet(`floatFieldGrp -edit -enable ($startEnd == 1) deleteGeometryCacheFramesDeleteStart`);
+	if (`floatFieldGrp -exists deleteGeometryCacheFramesDeleteEnd`)
+		catchQuiet(`floatFieldGrp -edit -enable ($startEnd == 1) deleteGeometryCacheFramesDeleteEnd`);
+	int $rename = 0;
+	catchQuiet($rename = `radioButtonGrp -query -select deleteGeometryCacheFramesRenameType2`);
+	if (`textFieldGrp -exists deleteGeometryCacheFramesFilename`)
+		catchQuiet(`textFieldGrp -edit -enable ($rename == 1) deleteGeometryCacheFramesFilename`);
+}
+
+global proc deleteGeometryCacheFramesSetup(string $parent, int $forceFactorySettings)
+{
+	dgcfOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`floatFieldGrp -exists deleteGeometryCacheFramesDeleteStart`)
+		floatFieldGrp -label "Start Time" deleteGeometryCacheFramesDeleteStart;
+	if (!`floatFieldGrp -exists deleteGeometryCacheFramesDeleteEnd`)
+		floatFieldGrp -label "End Time" deleteGeometryCacheFramesDeleteEnd;
+	if (!`radioButtonGrp -exists deleteGeometryCacheFramesTimeRange2`)
+		radioButtonGrp -numberOfRadioButtons 2 -label "Time Range" -label1 "Current" -label2 "Start/End"
+			deleteGeometryCacheFramesTimeRange2;
+	if (!`radioButtonGrp -exists deleteGeometryCacheFramesRenameType2`)
+		radioButtonGrp -numberOfRadioButtons 2 -label "Rename" -label1 "None" -label2 "Backup"
+			deleteGeometryCacheFramesRenameType2;
+	if (!`textFieldGrp -exists deleteGeometryCacheFramesFilename`)
+		textFieldGrp -label "Backup Name" deleteGeometryCacheFramesFilename;
+	int $range = `optionVar -query deleteGeometryCacheFramesTimeRange`;
+	if (`radioButtonGrp -exists deleteGeometryCacheFramesTimeRange2`)
+		catchQuiet(`radioButtonGrp -edit -select $range deleteGeometryCacheFramesTimeRange2`);
+	float $start = `optionVar -query deleteGeometryCacheFramesStartTime`;
+	float $end = `optionVar -query deleteGeometryCacheFramesEndTime`;
+	if (`floatFieldGrp -exists deleteGeometryCacheFramesDeleteStart`)
+		catchQuiet(`floatFieldGrp -edit -value1 $start deleteGeometryCacheFramesDeleteStart`);
+	if (`floatFieldGrp -exists deleteGeometryCacheFramesDeleteEnd`)
+		catchQuiet(`floatFieldGrp -edit -value1 $end deleteGeometryCacheFramesDeleteEnd`);
+	int $rename = `optionVar -query deleteGeometryCacheFramesRenameType`;
+	if (`radioButtonGrp -exists deleteGeometryCacheFramesRenameType2`)
+		catchQuiet(`radioButtonGrp -edit -select $rename deleteGeometryCacheFramesRenameType2`);
+	string $name = `optionVar -query deleteGeometryCacheFramesRename`;
+	if (`textFieldGrp -exists deleteGeometryCacheFramesFilename`)
+		catchQuiet(`textFieldGrp -edit -text $name deleteGeometryCacheFramesFilename`);
+	deleteGeometryCacheFramesEnabling();
+}
+
+global proc deleteGeometryCacheFramesCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $range = 1;
+	catchQuiet($range = `radioButtonGrp -query -select deleteGeometryCacheFramesTimeRange2`);
+	optionVar -intValue deleteGeometryCacheFramesTimeRange $range;
+	float $start = 1.0;
+	float $end = 10.0;
+	catchQuiet($start = `floatFieldGrp -query -value1 deleteGeometryCacheFramesDeleteStart`);
+	catchQuiet($end = `floatFieldGrp -query -value1 deleteGeometryCacheFramesDeleteEnd`);
+	optionVar -floatValue deleteGeometryCacheFramesStartTime $start;
+	optionVar -floatValue deleteGeometryCacheFramesEndTime $end;
+	int $rename = 1;
+	catchQuiet($rename = `radioButtonGrp -query -select deleteGeometryCacheFramesRenameType2`);
+	optionVar -intValue deleteGeometryCacheFramesRenameType $rename;
+	string $name = "backup";
+	catchQuiet($name = `textFieldGrp -query -text deleteGeometryCacheFramesFilename`);
+	optionVar -stringValue deleteGeometryCacheFramesRename $name;
+	if ($doIt)
+		performDeleteGeometryCacheFrames(0);
+}
+
+global proc int performDeleteGeometryCacheFrames(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		deleteGeometryCacheFramesSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("deleteGeometryCacheFramesCallback \"" + $parent + "\" 1")
+			`getOptionBoxApplyBtn`;
+		button -edit -command ("deleteGeometryCacheFramesSetup \"" + $parent + "\" 1")
+			`getOptionBoxResetBtn`;
+		setOptionBoxTitle "Delete Geometry Cache Frames";
+		setOptionBoxHelpTag "deleteGeometryCacheFrames";
+		showOptionBox();
+		return 1;
+	}
+	if (`exists deleteGeometryCacheFrames`) {
+		catchQuiet(`deleteGeometryCacheFrames -startTime `optionVar -query deleteGeometryCacheFramesStartTime`
+			-endTime `optionVar -query deleteGeometryCacheFramesEndTime``);
+	} else {
+		optionVar -intValue performDeleteGeometryCacheFramesRequest 1;
+		warning "Deleting geometry cache frames is not available in this build.";
+	}
+	return 1;
+}

@@ -1,0 +1,53 @@
+// performInterpolatorCreateGroup: makes a pose-interpolator directory group from the selected templates and
+// groups, and reparents them to it.
+
+global proc int unusedPoseInterpolatorDirectoryIndex()
+{
+	int $index = 0;
+	int $used[] = {};
+	while (1) {
+		string $attribute = "poseInterpolatorManager.poseInterpolatorDirectory[" + $index + "].parentIndex";
+		if (!`attributeExists "poseInterpolatorDirectory" "poseInterpolatorManager"`)
+			break;
+		int $parent = -1;
+		catchQuiet($parent = `getAttr $attribute`);
+		if ($parent < 0 && !intArrayContains($index, $used))
+			return $index;
+		$index++;
+	}
+	return $index;
+}
+
+global proc string unusedPoseInterpolatorDirectoryName(string $parentIndex)
+{
+	return "Group" + $parentIndex;
+}
+
+global proc setPoseInterpolatorDirectoryChildren(string $directoryIndex, string $childItems[])
+{
+	string $attribute = "poseInterpolatorManager.poseInterpolatorDirectory[" + $directoryIndex + "].childIndices";
+	optionVar -stringValue ("poseInterpolatorDirectory" + $directoryIndex) (stringArrayToString($childItems, ","));
+	if (`attributeExists "poseInterpolatorDirectory" "poseInterpolatorManager"`)
+		catchQuiet(`setAttr $attribute -type "Int32Array" $childItems`);
+}
+
+global proc performInterpolatorCreateGroup(string $tplsAndTplGroups[])
+{
+	string $items[] = $tplsAndTplGroups;
+	if (size($items) == 0 && `exists getPoseEditorTreeviewSelection`)
+		catchQuiet($items = getPoseEditorTreeviewSelection(3));
+	if (size($items) == 0) {
+		warning "Select poses or groups to put in a new group.";
+		return;
+	}
+	int $index = unusedPoseInterpolatorDirectoryIndex();
+	setPoseInterpolatorDirectoryChildren("" + $index, $items);
+	for ($item in $items) {
+		if (`startsWith($item, "-")`)
+			continue;
+		if (`attributeExists "midLayerParent" $item`)
+			catchQuiet(`setAttr ($item + ".midLayerParent") $index`);
+	}
+	optionVar -intValue poseInterpolatorLastGroup $index;
+	optionVar -intValue ("poseInterpolatorGroupCount") ($index + 1);
+}
