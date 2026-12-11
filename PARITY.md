@@ -7190,3 +7190,13 @@ query, presets, query-colour rows and the editor windows. Numeric blind data app
 query-colour canvas have no host feature, so the script keeps their state and text forms, as `docs/SCRIPT_GAPS.md`
 records. The test is `crates/aztek_host/tests/procs_03_12_blind_data_editor.rs` with the batch script
 `crates/aztek_host/tests/batch/blind_data_editor.mel`.
+
+### Single-procedure `others` scripts, batch 8 (11/12/2026, #1877)
+
+`scripts/others/` gains the 100 single-procedure scripts of batch 8: the polygon, render and stereo menus, the 3D paint
+and Artisan callbacks and property pages, the Attribute Editor filter helpers, the hair, solver and shading assignments,
+the curve and surface attach helpers, the layer, shelf, panel and camera helpers and the option rows, from
+`PolygonsBuildToolsMenu` to `bestPlaneTexturingValues`. Each procedure runs against the host's commands and keeps what the
+host lacks in option variables or a guarded call; the menus carry the reference's rows, and the paint, hair and attach
+limits are in `docs/SCRIPT_GAPS.md`. The tests are `crates/aztek_host/tests/procs_others_batch08.rs` with the batch
+script `crates/aztek_host/tests/batch/others_batch08.mel`.
