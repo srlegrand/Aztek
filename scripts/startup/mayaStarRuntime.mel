@@ -1,0 +1,45 @@
+// mayaStarRuntime: the Maya runtime commands MayaStar calls that are small wrappers around Aztek's own
+// viewport, selection, rigging and skinning commands. Each keeps the reference command's name and
+// does the same step with this build's command.
+
+// Show the focused model panel shaded with textures and the default lights.
+global proc DisplayShadedAndTextured()
+{
+    string $panel = `getPanel -withFocus`;
+    if ($panel == "")
+        return;
+    if (`getPanel -typeOf $panel` == "modelPanel")
+        catchQuiet(`modelEditor -edit -displayAppearance "smoothShaded" -displayTextures true -displayLights "default" $panel`);
+}
+
+// Hide the move, rotate and scale manipulators, keeping their contexts current.
+global proc HideManipulators()
+{
+    for ($context in { "manipMoveContext", "manipRotateContext", "manipScaleContext" }) {
+        if (`exists $context`)
+            catchQuiet(`eval($context + " -edit -manipVisible false " + $context)`);
+    }
+}
+
+// Switch the selection to polygon vertices, clearing the other polygon component masks.
+global proc SelectVertexMask()
+{
+    if (`exists setSelectMode`)
+        setSelectMode components Components;
+    selectType -smp false -sme false -smf false -smu false -pv true -pe false -pf false -puv false;
+    HideManipulators;
+}
+
+// Go to the bind pose of the selected skin.
+global proc GoToBindPose()
+{
+    if (`exists performGotoBindPose`)
+        performGotoBindPose 0;
+}
+
+// The volume skin binding tool; this build's context is skinBindCtx.
+global proc VolumeSkinBinding()
+{
+    if (`exists skinBindCtx` && `exists setToolTo`)
+        setToolTo skinBindCtx;
+}
