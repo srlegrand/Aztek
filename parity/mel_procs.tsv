@@ -6866,7 +6866,7 @@ doBlendShapeAddSelectionAsInBetweenTarget		string $bsNodeName, int $checkTopo, i
 doBlendShapeAddSelectionAsTarget	int[]	string $bs, int $top, int $targetType, string $transformName, int $editOn, int $resetWeight	doBlendShapeAddSelectionAsTarget.mel	missing	
 doBlendShapeAddTarget	int[]	string $bs, int $top, int $targetType, string $transformName, int $editOn, int $resetWeight, string $targetShapes[]	doBlendShapeAddTarget.mel	missing	
 doBlendShapeAddTargetPostDeformer		string $bsn, int $top, int $bsPostDeformer, string $transformName	doBlendShapeAddTargetPostDeformer.mel	missing	
-doBlendShapeFlipTarget		int $axis, int $storeSymmetryEdge, string $inputBSTargets[]	doBlendShapeFlipTarget.mel	partial	scripts/others/doBlendShapeFlipTarget.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs; docs/SCRIPT_GAPS.md
+doBlendShapeFlipTarget		int $axis, int $storeSymmetryEdge, string $inputBSTargets[]	doBlendShapeFlipTarget.mel	done	scripts/others/doBlendShapeFlipTarget.mel; crates/aztek_host/tests/procs_issue_1846.rs
 doBlendShapeMirrorTarget		int $direction, int $axis, int $storeSymmetryEdge	doBlendShapeMirrorTarget.mel	partial	scripts/others/doBlendShapeMirrorTarget.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs; docs/SCRIPT_GAPS.md
 doBreakdownKeyEdit		int $breakdown, string $connection	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 doBrowserHelp		string $args[]	doBrowserHelp.mel	missing	
