@@ -1,0 +1,17 @@
+// nurbsViewDirectionVector: the direction the active view looks along, in world space.
+global proc float[] nurbsViewDirectionVector(int $onlyOrtho)
+{
+    optionVar -intValue "nurbsViewDirectionVector_built" 1;
+    float $direction[3] = {0.0, 0.0, -1.0};
+    string $panel = `getPanel -withFocus`;
+    if ($panel != "") {
+        float $position[] = {0.0, 0.0, 0.0};
+        catchQuiet($position = `modelPanel -query -cameraPosition $panel`);
+        if (size($position) >= 12) {
+            $direction[0] = $position[9] - $position[0];
+            $direction[1] = $position[10] - $position[1];
+            $direction[2] = $position[11] - $position[2];
+        }
+    }
+    return $direction;
+}

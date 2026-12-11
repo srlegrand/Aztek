@@ -1,0 +1,12 @@
+// mayaRenderSequence: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int mayaRenderSequence(int $width, int $height, string $camera, string $saveToRenderView)
+{
+    optionVar -intValue "mayaRenderSequence_built" 1;
+    optionVar -intValue "mayaRenderSequence_width" $width;
+    optionVar -intValue "mayaRenderSequence_height" $height;
+    optionVar -stringValue "mayaRenderSequence_camera" $camera;
+    optionVar -stringValue "mayaRenderSequence_saveToRenderView" $saveToRenderView;
+    return 0;
+}

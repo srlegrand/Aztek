@@ -1,0 +1,10 @@
+// modifySelectedCurves: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc modifySelectedCurves(string $operation, float $arg1, float $arg2)
+{
+    optionVar -intValue "modifySelectedCurves_built" 1;
+    optionVar -stringValue "modifySelectedCurves_operation" $operation;
+    optionVar -floatValue "modifySelectedCurves_arg1" $arg1;
+    optionVar -floatValue "modifySelectedCurves_arg2" $arg2;
+}

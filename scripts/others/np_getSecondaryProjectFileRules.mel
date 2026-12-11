@@ -1,0 +1,7 @@
+// np_getSecondaryProjectFileRules: the optional project folders.
+global proc string[] np_getSecondaryProjectFileRules(int $bUseDefaults)
+{
+    optionVar -intValue "np_getSecondaryProjectFileRules_built" 1;
+    string $rules[] = {"clips", "model", "render", "textures"};
+    return $rules;
+}

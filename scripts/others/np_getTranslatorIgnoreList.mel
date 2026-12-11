@@ -1,0 +1,11 @@
+// np_getTranslatorIgnoreList: the translators the browser hides.
+global proc string[] np_getTranslatorIgnoreList()
+{
+    optionVar -intValue "np_getTranslatorIgnoreList_built" 1;
+    string $list[] = {};
+    string $stored = "";
+    catchQuiet($stored = `optionVar -query translatorIgnoreList`);
+    if ($stored != "")
+        tokenize $stored "|" $list;
+    return $list;
+}

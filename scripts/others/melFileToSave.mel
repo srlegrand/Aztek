@@ -1,0 +1,8 @@
+// melFileToSave: the script file the editor should save; none is chosen in a batch session.
+global proc string melFileToSave()
+{
+    optionVar -intValue "melFileToSave_built" 1;
+    string $file = "";
+    catchQuiet($file = `optionVar -query melFileToSave`);
+    return $file;
+}

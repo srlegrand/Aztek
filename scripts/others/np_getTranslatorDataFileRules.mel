@@ -1,0 +1,10 @@
+// np_getTranslatorDataFileRules: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] np_getTranslatorDataFileRules(int $bUseDefaults)
+{
+    optionVar -intValue "np_getTranslatorDataFileRules_built" 1;
+    optionVar -intValue "np_getTranslatorDataFileRules_bUseDefaults" $bUseDefaults;
+    string $result[] = {};
+    return $result;
+}

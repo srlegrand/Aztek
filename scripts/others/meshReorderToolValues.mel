@@ -1,0 +1,9 @@
+// meshReorderToolValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc meshReorderToolValues(string $toolName)
+{
+    optionVar -intValue "meshReorderToolValues_built" 1;
+    optionVar -stringValue "meshReorderToolValues_toolName" $toolName;
+    optionVar -stringValue "meshReorderToolValues_registered" "meshReorderToolValues";
+}

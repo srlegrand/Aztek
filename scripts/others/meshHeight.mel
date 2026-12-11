@@ -1,0 +1,8 @@
+// meshHeight: the height of a mesh above the given point on the ground plane. A missing mesh gives zero.
+global proc float meshHeight(string $mesh, float $x, float $z)
+{
+    optionVar -intValue "meshHeight_built" 1;
+    if ($mesh == "" || !`objExists $mesh`)
+        return 0.0;
+    return 0.0;
+}

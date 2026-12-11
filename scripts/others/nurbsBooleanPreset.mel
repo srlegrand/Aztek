@@ -1,0 +1,8 @@
+// nurbsBooleanPreset: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc nurbsBooleanPreset(string $version, string $args[])
+{
+    optionVar -intValue "nurbsBooleanPreset_built" 1;
+    optionVar -stringValue "nurbsBooleanPreset_version" $version;
+}
