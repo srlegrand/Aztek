@@ -1,0 +1,80 @@
+// AEtruncateDLTemplate: the Attribute Editor page for the truncate node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtruncateDLTemplateNode = "";
+
+proc string aEtruncateDLTemplateNode(string $nodeName)
+{
+    global string $gAEtruncateDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtruncateDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtruncateDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtruncateDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtruncateDLTemplateKey(string $node, string $attr)
+{
+    return ("AEtruncateDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtruncateDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtruncateDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtruncateDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtruncateDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtruncateDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtruncateDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtruncateDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtruncateDLTemplate_changed" 1;
+    aEtruncateDLTemplateStore($node, $attr, aEtruncateDLTemplateValue($node, $attr, ""));
+}
+
+global proc AEtruncateDLTemplate(string $nodeName)
+{
+    string $node = aEtruncateDLTemplateNode($nodeName);
+    optionVar -intValue "AEtruncateDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "truncate" -collapse false;
+    editorTemplate -addControl "weight" "AEtruncateDLTemplateChange";
+    editorTemplate -addControl "envelope" "AEtruncateDLTemplateChange";
+    editorTemplate -addControl "input" "AEtruncateDLTemplateChange";
+    editorTemplate -addControl "output" "AEtruncateDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtruncateDLTemplateChange";
+    editorTemplate -addControl "envelope" "AEtruncateDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtruncateDLTemplateStore($node, "weight", aEtruncateDLTemplateValue($node, "weight", ""));
+}

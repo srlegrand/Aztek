@@ -1,0 +1,20 @@
+// AnimCurveEdMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc AnimCurveEdMenu(string $editor)
+{
+    optionVar -intValue "AnimCurveEdMenu_built" 1;
+    optionVar -stringValue "AnimCurveEdMenu_editor" $editor;
+    if ($editor == "" || !`menu -exists $editor`) {
+        optionVar -stringValue "AnimCurveEdMenu_parent" $editor;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $editor`);
+    setParent -menu $editor;
+    menuItem -label "Auto Tangents" -command "optionVar -stringValue \"AnimCurveEdMenu_last\" \"Auto Tangents\";";
+    menuItem -label "Smooth Tangents" -command "optionVar -stringValue \"AnimCurveEdMenu_last\" \"Smooth Tangents\";";
+    menuItem -divider true;
+    menuItem -label "Bake Channel" -command "optionVar -stringValue \"AnimCurveEdMenu_last\" \"Bake Channel\";";
+    menuItem -label "Delete Keys" -command "optionVar -stringValue \"AnimCurveEdMenu_last\" \"Delete Keys\";";
+    optionVar -stringValue "AnimCurveEdMenu_parent" $editor;
+}

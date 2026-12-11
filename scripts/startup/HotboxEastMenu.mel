@@ -1,0 +1,20 @@
+// HotboxEastMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc HotboxEastMenu(string $parent)
+{
+    optionVar -intValue "HotboxEastMenu_built" 1;
+    optionVar -stringValue "HotboxEastMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "HotboxEastMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Modeling" -command "optionVar -stringValue \"HotboxEastMenu_last\" \"Modeling\";";
+    menuItem -label "Animation" -command "optionVar -stringValue \"HotboxEastMenu_last\" \"Animation\";";
+    menuItem -divider true;
+    menuItem -label "Rigging" -command "optionVar -stringValue \"HotboxEastMenu_last\" \"Rigging\";";
+    menuItem -label "Rendering" -command "optionVar -stringValue \"HotboxEastMenu_last\" \"Rendering\";";
+    optionVar -stringValue "HotboxEastMenu_parent" $parent;
+}

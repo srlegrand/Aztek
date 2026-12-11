@@ -1,0 +1,80 @@
+// AEsumTemplate: the Attribute Editor page for the sum node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEsumTemplateNode = "";
+
+proc string aEsumTemplateNode(string $nodeName)
+{
+    global string $gAEsumTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEsumTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEsumTemplateNode = $node;
+    return $node;
+}
+
+proc int aEsumTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEsumTemplateKey(string $node, string $attr)
+{
+    return ("AEsumTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEsumTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEsumTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEsumTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEsumTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEsumTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEsumTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEsumTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEsumTemplate_changed" 1;
+    aEsumTemplateStore($node, $attr, aEsumTemplateValue($node, $attr, ""));
+}
+
+global proc AEsumTemplate(string $nodeName)
+{
+    string $node = aEsumTemplateNode($nodeName);
+    optionVar -intValue "AEsumTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "sum" -collapse false;
+    editorTemplate -addControl "weight" "AEsumTemplateChange";
+    editorTemplate -addControl "envelope" "AEsumTemplateChange";
+    editorTemplate -addControl "input" "AEsumTemplateChange";
+    editorTemplate -addControl "output" "AEsumTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEsumTemplateChange";
+    editorTemplate -addControl "envelope" "AEsumTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEsumTemplateStore($node, "weight", aEsumTemplateValue($node, "weight", ""));
+}

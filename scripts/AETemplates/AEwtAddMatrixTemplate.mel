@@ -1,0 +1,80 @@
+// AEwtAddMatrixTemplate: the Attribute Editor page for the wt add matrix node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEwtAddMatrixTemplateNode = "";
+
+proc string aEwtAddMatrixTemplateNode(string $nodeName)
+{
+    global string $gAEwtAddMatrixTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEwtAddMatrixTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEwtAddMatrixTemplateNode = $node;
+    return $node;
+}
+
+proc int aEwtAddMatrixTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEwtAddMatrixTemplateKey(string $node, string $attr)
+{
+    return ("AEwtAddMatrixTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEwtAddMatrixTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEwtAddMatrixTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEwtAddMatrixTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEwtAddMatrixTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEwtAddMatrixTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEwtAddMatrixTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEwtAddMatrixTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEwtAddMatrixTemplate_changed" 1;
+    aEwtAddMatrixTemplateStore($node, $attr, aEwtAddMatrixTemplateValue($node, $attr, ""));
+}
+
+global proc AEwtAddMatrixTemplate(string $nodeName)
+{
+    string $node = aEwtAddMatrixTemplateNode($nodeName);
+    optionVar -intValue "AEwtAddMatrixTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "wt Add Matrix" -collapse false;
+    editorTemplate -addControl "inMatrix" "AEwtAddMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEwtAddMatrixTemplateChange";
+    editorTemplate -addControl "inputMatrix" "AEwtAddMatrixTemplateChange";
+    editorTemplate -addControl "weight" "AEwtAddMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "inMatrix" "AEwtAddMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEwtAddMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEwtAddMatrixTemplateStore($node, "inMatrix", aEwtAddMatrixTemplateValue($node, "inMatrix", ""));
+}

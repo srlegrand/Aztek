@@ -1,0 +1,82 @@
+// AEsurfaceShaderTemplate: the Attribute Editor page for the surface shader node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEsurfaceShaderTemplateNode = "";
+
+proc string aEsurfaceShaderTemplateNode(string $nodeName)
+{
+    global string $gAEsurfaceShaderTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEsurfaceShaderTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEsurfaceShaderTemplateNode = $node;
+    return $node;
+}
+
+proc int aEsurfaceShaderTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEsurfaceShaderTemplateKey(string $node, string $attr)
+{
+    return ("AEsurfaceShaderTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEsurfaceShaderTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEsurfaceShaderTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEsurfaceShaderTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEsurfaceShaderTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEsurfaceShaderTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEsurfaceShaderTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEsurfaceShaderTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEsurfaceShaderTemplate_changed" 1;
+    aEsurfaceShaderTemplateStore($node, $attr, aEsurfaceShaderTemplateValue($node, $attr, ""));
+}
+
+global proc AEsurfaceShaderTemplate(string $nodeName)
+{
+    string $node = aEsurfaceShaderTemplateNode($nodeName);
+    optionVar -intValue "AEsurfaceShaderTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "surface Shader" -collapse false;
+    editorTemplate -addControl "color" "AEsurfaceShaderTemplateChange";
+    editorTemplate -addControl "transparency" "AEsurfaceShaderTemplateChange";
+    editorTemplate -addControl "incandescence" "AEsurfaceShaderTemplateChange";
+    editorTemplate -addControl "diffuse" "AEsurfaceShaderTemplateChange";
+    editorTemplate -addControl "specularColor" "AEsurfaceShaderTemplateChange";
+    editorTemplate -addControl "roughness" "AEsurfaceShaderTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEsurfaceShaderTemplateChange";
+    editorTemplate -addControl "transparency" "AEsurfaceShaderTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEsurfaceShaderTemplateStore($node, "color", aEsurfaceShaderTemplateValue($node, "color", ""));
+}

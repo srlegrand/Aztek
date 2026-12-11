@@ -1,0 +1,80 @@
+// AEsuperTemplate: the Attribute Editor page for the super node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEsuperTemplateNode = "";
+
+proc string aEsuperTemplateNode(string $nodeName)
+{
+    global string $gAEsuperTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEsuperTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEsuperTemplateNode = $node;
+    return $node;
+}
+
+proc int aEsuperTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEsuperTemplateKey(string $node, string $attr)
+{
+    return ("AEsuperTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEsuperTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEsuperTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEsuperTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEsuperTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEsuperTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEsuperTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEsuperTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEsuperTemplate_changed" 1;
+    aEsuperTemplateStore($node, $attr, aEsuperTemplateValue($node, $attr, ""));
+}
+
+global proc AEsuperTemplate(string $nodeName)
+{
+    string $node = aEsuperTemplateNode($nodeName);
+    optionVar -intValue "AEsuperTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "super" -collapse false;
+    editorTemplate -addControl "weight" "AEsuperTemplateChange";
+    editorTemplate -addControl "envelope" "AEsuperTemplateChange";
+    editorTemplate -addControl "input" "AEsuperTemplateChange";
+    editorTemplate -addControl "output" "AEsuperTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEsuperTemplateChange";
+    editorTemplate -addControl "envelope" "AEsuperTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEsuperTemplateStore($node, "weight", aEsuperTemplateValue($node, "weight", ""));
+}

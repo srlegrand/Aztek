@@ -1,0 +1,80 @@
+// AEtranslationFromMatrixTemplate: the Attribute Editor page for the translation from matrix node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtranslationFromMatrixTemplateNode = "";
+
+proc string aEtranslationFromMatrixTemplateNode(string $nodeName)
+{
+    global string $gAEtranslationFromMatrixTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtranslationFromMatrixTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtranslationFromMatrixTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtranslationFromMatrixTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtranslationFromMatrixTemplateKey(string $node, string $attr)
+{
+    return ("AEtranslationFromMatrixTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtranslationFromMatrixTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtranslationFromMatrixTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtranslationFromMatrixTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtranslationFromMatrixTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtranslationFromMatrixTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtranslationFromMatrixTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtranslationFromMatrixTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtranslationFromMatrixTemplate_changed" 1;
+    aEtranslationFromMatrixTemplateStore($node, $attr, aEtranslationFromMatrixTemplateValue($node, $attr, ""));
+}
+
+global proc AEtranslationFromMatrixTemplate(string $nodeName)
+{
+    string $node = aEtranslationFromMatrixTemplateNode($nodeName);
+    optionVar -intValue "AEtranslationFromMatrixTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "translation From Matrix" -collapse false;
+    editorTemplate -addControl "inMatrix" "AEtranslationFromMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEtranslationFromMatrixTemplateChange";
+    editorTemplate -addControl "inputMatrix" "AEtranslationFromMatrixTemplateChange";
+    editorTemplate -addControl "weight" "AEtranslationFromMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "inMatrix" "AEtranslationFromMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEtranslationFromMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtranslationFromMatrixTemplateStore($node, "inMatrix", aEtranslationFromMatrixTemplateValue($node, "inMatrix", ""));
+}

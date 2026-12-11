@@ -1,0 +1,80 @@
+// AEvectorExtrudeTemplate: the Attribute Editor page for the vector extrude node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvectorExtrudeTemplateNode = "";
+
+proc string aEvectorExtrudeTemplateNode(string $nodeName)
+{
+    global string $gAEvectorExtrudeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvectorExtrudeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvectorExtrudeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvectorExtrudeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvectorExtrudeTemplateKey(string $node, string $attr)
+{
+    return ("AEvectorExtrudeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvectorExtrudeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvectorExtrudeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvectorExtrudeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvectorExtrudeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvectorExtrudeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvectorExtrudeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvectorExtrudeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvectorExtrudeTemplate_changed" 1;
+    aEvectorExtrudeTemplateStore($node, $attr, aEvectorExtrudeTemplateValue($node, $attr, ""));
+}
+
+global proc AEvectorExtrudeTemplate(string $nodeName)
+{
+    string $node = aEvectorExtrudeTemplateNode($nodeName);
+    optionVar -intValue "AEvectorExtrudeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "vector Extrude" -collapse false;
+    editorTemplate -addControl "weight" "AEvectorExtrudeTemplateChange";
+    editorTemplate -addControl "envelope" "AEvectorExtrudeTemplateChange";
+    editorTemplate -addControl "input" "AEvectorExtrudeTemplateChange";
+    editorTemplate -addControl "output" "AEvectorExtrudeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEvectorExtrudeTemplateChange";
+    editorTemplate -addControl "envelope" "AEvectorExtrudeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvectorExtrudeTemplateStore($node, "weight", aEvectorExtrudeTemplateValue($node, "weight", ""));
+}

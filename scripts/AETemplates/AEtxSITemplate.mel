@@ -1,0 +1,80 @@
+// AEtxSITemplate: the Attribute Editor page for the tx si node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtxSITemplateNode = "";
+
+proc string aEtxSITemplateNode(string $nodeName)
+{
+    global string $gAEtxSITemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtxSITemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtxSITemplateNode = $node;
+    return $node;
+}
+
+proc int aEtxSITemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtxSITemplateKey(string $node, string $attr)
+{
+    return ("AEtxSITemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtxSITemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtxSITemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtxSITemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtxSITemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtxSITemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtxSITemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtxSITemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtxSITemplate_changed" 1;
+    aEtxSITemplateStore($node, $attr, aEtxSITemplateValue($node, $attr, ""));
+}
+
+global proc AEtxSITemplate(string $nodeName)
+{
+    string $node = aEtxSITemplateNode($nodeName);
+    optionVar -intValue "AEtxSITemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "tx SI" -collapse false;
+    editorTemplate -addControl "weight" "AEtxSITemplateChange";
+    editorTemplate -addControl "envelope" "AEtxSITemplateChange";
+    editorTemplate -addControl "input" "AEtxSITemplateChange";
+    editorTemplate -addControl "output" "AEtxSITemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtxSITemplateChange";
+    editorTemplate -addControl "envelope" "AEtxSITemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtxSITemplateStore($node, "weight", aEtxSITemplateValue($node, "weight", ""));
+}

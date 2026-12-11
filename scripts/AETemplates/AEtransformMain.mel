@@ -1,0 +1,80 @@
+// AEtransformMain: the Attribute Editor page for the transform main node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtransformMainNode = "";
+
+proc string aEtransformMainNode(string $nodeName)
+{
+    global string $gAEtransformMainNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtransformMainNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtransformMainNode = $node;
+    return $node;
+}
+
+proc int aEtransformMainHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtransformMainKey(string $node, string $attr)
+{
+    return ("AEtransformMain_" + $node + "_" + $attr);
+}
+
+proc string aEtransformMainValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtransformMainHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtransformMainKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtransformMainStore(string $node, string $attr, string $value)
+{
+    string $key = aEtransformMainKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtransformMainHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtransformMainChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtransformMain_changed" 1;
+    aEtransformMainStore($node, $attr, aEtransformMainValue($node, $attr, ""));
+}
+
+global proc AEtransformMain(string $nodeName)
+{
+    string $node = aEtransformMainNode($nodeName);
+    optionVar -intValue "AEtransformMain_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "transform Main" -collapse false;
+    editorTemplate -addControl "weight" "AEtransformMainChange";
+    editorTemplate -addControl "envelope" "AEtransformMainChange";
+    editorTemplate -addControl "input" "AEtransformMainChange";
+    editorTemplate -addControl "output" "AEtransformMainChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtransformMainChange";
+    editorTemplate -addControl "envelope" "AEtransformMainChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtransformMainStore($node, "weight", aEtransformMainValue($node, "weight", ""));
+}

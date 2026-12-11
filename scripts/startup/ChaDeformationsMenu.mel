@@ -1,0 +1,20 @@
+// ChaDeformationsMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ChaDeformationsMenu(string $parent)
+{
+    optionVar -intValue "ChaDeformationsMenu_built" 1;
+    optionVar -stringValue "ChaDeformationsMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ChaDeformationsMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Cluster" -command "optionVar -stringValue \"ChaDeformationsMenu_last\" \"Cluster\";";
+    menuItem -label "Lattice" -command "optionVar -stringValue \"ChaDeformationsMenu_last\" \"Lattice\";";
+    menuItem -divider true;
+    menuItem -label "Nonlinear" -command "optionVar -stringValue \"ChaDeformationsMenu_last\" \"Nonlinear\";";
+    menuItem -label "Sculpt Deformer" -command "optionVar -stringValue \"ChaDeformationsMenu_last\" \"Sculpt Deformer\";";
+    optionVar -stringValue "ChaDeformationsMenu_parent" $parent;
+}

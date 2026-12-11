@@ -1,0 +1,27 @@
+// MLdeleteUnused: removes shading groups that nothing uses, leaving the two initial ones.
+global proc int MLdeleteUnused()
+{
+    optionVar -intValue "MLdeleteUnused_built" 1;
+    int $removed = 0;
+    string $groups[] = `ls -type "shadingEngine"`;
+    for ($group in $groups) {
+        if ($group == "initialShadingGroup" || $group == "initialParticleSE")
+            continue;
+        string $usedBy[] = `listConnections -source false -destination true $group`;
+        if (size($usedBy) == 0) {
+            catchQuiet(`delete $group`);
+            $removed += 1;
+        }
+    }
+    return $removed;
+}
+
+// shadingGroupUnused: whether a shading group has no members, so the unused-node pass may remove it.
+global proc int shadingGroupUnused(string $shadingGroup)
+{
+    optionVar -intValue "MLdeleteUnused_built" 1;
+    if ($shadingGroup == "" || !`objExists $shadingGroup`)
+        return 0;
+    string $members[] = `listConnections -source false -destination true $shadingGroup`;
+    return size($members) == 0;
+}

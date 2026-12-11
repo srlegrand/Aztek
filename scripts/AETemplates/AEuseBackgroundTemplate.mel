@@ -1,0 +1,80 @@
+// AEuseBackgroundTemplate: the Attribute Editor page for the use background node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEuseBackgroundTemplateNode = "";
+
+proc string aEuseBackgroundTemplateNode(string $nodeName)
+{
+    global string $gAEuseBackgroundTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEuseBackgroundTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEuseBackgroundTemplateNode = $node;
+    return $node;
+}
+
+proc int aEuseBackgroundTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEuseBackgroundTemplateKey(string $node, string $attr)
+{
+    return ("AEuseBackgroundTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEuseBackgroundTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEuseBackgroundTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEuseBackgroundTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEuseBackgroundTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEuseBackgroundTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEuseBackgroundTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEuseBackgroundTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEuseBackgroundTemplate_changed" 1;
+    aEuseBackgroundTemplateStore($node, $attr, aEuseBackgroundTemplateValue($node, $attr, ""));
+}
+
+global proc AEuseBackgroundTemplate(string $nodeName)
+{
+    string $node = aEuseBackgroundTemplateNode($nodeName);
+    optionVar -intValue "AEuseBackgroundTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "use Background" -collapse false;
+    editorTemplate -addControl "weight" "AEuseBackgroundTemplateChange";
+    editorTemplate -addControl "envelope" "AEuseBackgroundTemplateChange";
+    editorTemplate -addControl "input" "AEuseBackgroundTemplateChange";
+    editorTemplate -addControl "output" "AEuseBackgroundTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEuseBackgroundTemplateChange";
+    editorTemplate -addControl "envelope" "AEuseBackgroundTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEuseBackgroundTemplateStore($node, "weight", aEuseBackgroundTemplateValue($node, "weight", ""));
+}

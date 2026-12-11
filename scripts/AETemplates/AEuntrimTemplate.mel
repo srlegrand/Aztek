@@ -1,0 +1,81 @@
+// AEuntrimTemplate: the Attribute Editor page for the untrim node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEuntrimTemplateNode = "";
+
+proc string aEuntrimTemplateNode(string $nodeName)
+{
+    global string $gAEuntrimTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEuntrimTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEuntrimTemplateNode = $node;
+    return $node;
+}
+
+proc int aEuntrimTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEuntrimTemplateKey(string $node, string $attr)
+{
+    return ("AEuntrimTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEuntrimTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEuntrimTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEuntrimTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEuntrimTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEuntrimTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEuntrimTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEuntrimTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEuntrimTemplate_changed" 1;
+    aEuntrimTemplateStore($node, $attr, aEuntrimTemplateValue($node, $attr, ""));
+}
+
+global proc AEuntrimTemplate(string $nodeName)
+{
+    string $node = aEuntrimTemplateNode($nodeName);
+    optionVar -intValue "AEuntrimTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "untrim" -collapse false;
+    editorTemplate -addControl "color" "AEuntrimTemplateChange";
+    editorTemplate -addControl "transparency" "AEuntrimTemplateChange";
+    editorTemplate -addControl "coverage" "AEuntrimTemplateChange";
+    editorTemplate -addControl "wrapU" "AEuntrimTemplateChange";
+    editorTemplate -addControl "wrapV" "AEuntrimTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEuntrimTemplateChange";
+    editorTemplate -addControl "transparency" "AEuntrimTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEuntrimTemplateStore($node, "color", aEuntrimTemplateValue($node, "color", ""));
+}

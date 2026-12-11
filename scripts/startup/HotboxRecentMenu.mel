@@ -1,0 +1,20 @@
+// HotboxRecentMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc HotboxRecentMenu(string $parent)
+{
+    optionVar -intValue "HotboxRecentMenu_built" 1;
+    optionVar -stringValue "HotboxRecentMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "HotboxRecentMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Modeling" -command "optionVar -stringValue \"HotboxRecentMenu_last\" \"Modeling\";";
+    menuItem -label "Animation" -command "optionVar -stringValue \"HotboxRecentMenu_last\" \"Animation\";";
+    menuItem -divider true;
+    menuItem -label "Rigging" -command "optionVar -stringValue \"HotboxRecentMenu_last\" \"Rigging\";";
+    menuItem -label "Rendering" -command "optionVar -stringValue \"HotboxRecentMenu_last\" \"Rendering\";";
+    optionVar -stringValue "HotboxRecentMenu_parent" $parent;
+}

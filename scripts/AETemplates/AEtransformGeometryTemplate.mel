@@ -1,0 +1,80 @@
+// AEtransformGeometryTemplate: the Attribute Editor page for the transform geometry node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtransformGeometryTemplateNode = "";
+
+proc string aEtransformGeometryTemplateNode(string $nodeName)
+{
+    global string $gAEtransformGeometryTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtransformGeometryTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtransformGeometryTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtransformGeometryTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtransformGeometryTemplateKey(string $node, string $attr)
+{
+    return ("AEtransformGeometryTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtransformGeometryTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtransformGeometryTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtransformGeometryTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtransformGeometryTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtransformGeometryTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtransformGeometryTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtransformGeometryTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtransformGeometryTemplate_changed" 1;
+    aEtransformGeometryTemplateStore($node, $attr, aEtransformGeometryTemplateValue($node, $attr, ""));
+}
+
+global proc AEtransformGeometryTemplate(string $nodeName)
+{
+    string $node = aEtransformGeometryTemplateNode($nodeName);
+    optionVar -intValue "AEtransformGeometryTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "transform Geometry" -collapse false;
+    editorTemplate -addControl "weight" "AEtransformGeometryTemplateChange";
+    editorTemplate -addControl "envelope" "AEtransformGeometryTemplateChange";
+    editorTemplate -addControl "dropoff" "AEtransformGeometryTemplateChange";
+    editorTemplate -addControl "offset" "AEtransformGeometryTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtransformGeometryTemplateChange";
+    editorTemplate -addControl "envelope" "AEtransformGeometryTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtransformGeometryTemplateStore($node, "weight", aEtransformGeometryTemplateValue($node, "weight", ""));
+}

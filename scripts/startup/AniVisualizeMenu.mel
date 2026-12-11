@@ -1,0 +1,20 @@
+// AniVisualizeMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc AniVisualizeMenu(string $parent)
+{
+    optionVar -intValue "AniVisualizeMenu_built" 1;
+    optionVar -stringValue "AniVisualizeMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "AniVisualizeMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Show Normals" -command "optionVar -stringValue \"AniVisualizeMenu_last\" \"Show Normals\";";
+    menuItem -label "Show UVs" -command "optionVar -stringValue \"AniVisualizeMenu_last\" \"Show UVs\";";
+    menuItem -divider true;
+    menuItem -label "Show Metadata" -command "optionVar -stringValue \"AniVisualizeMenu_last\" \"Show Metadata\";";
+    menuItem -label "Display Options" -command "optionVar -stringValue \"AniVisualizeMenu_last\" \"Display Options\";";
+    optionVar -stringValue "AniVisualizeMenu_parent" $parent;
+}

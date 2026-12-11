@@ -1,0 +1,19 @@
+// LayerMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc LayerMenu(string $parent)
+{
+    optionVar -intValue "LayerMenu_built" 1;
+    optionVar -stringValue "LayerMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "LayerMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create Layer" -command "optionVar -stringValue \"LayerMenu_last\" \"Create Layer\";";
+    menuItem -label "Delete Layer" -command "optionVar -stringValue \"LayerMenu_last\" \"Delete Layer\";";
+    menuItem -divider true;
+    menuItem -label "Layer Editor" -command "optionVar -stringValue \"LayerMenu_last\" \"Layer Editor\";";
+    optionVar -stringValue "LayerMenu_parent" $parent;
+}

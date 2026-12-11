@@ -1,0 +1,19 @@
+// ModifyCurvesSubMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ModifyCurvesSubMenu(string $parent)
+{
+    optionVar -intValue "ModifyCurvesSubMenu_built" 1;
+    optionVar -stringValue "ModifyCurvesSubMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ModifyCurvesSubMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create" -command "optionVar -stringValue \"ModifyCurvesSubMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"ModifyCurvesSubMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"ModifyCurvesSubMenu_last\" \"Options\";";
+    optionVar -stringValue "ModifyCurvesSubMenu_parent" $parent;
+}

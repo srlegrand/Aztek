@@ -1,0 +1,80 @@
+// AEtanDLTemplate: the Attribute Editor page for the tan node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtanDLTemplateNode = "";
+
+proc string aEtanDLTemplateNode(string $nodeName)
+{
+    global string $gAEtanDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtanDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtanDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtanDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtanDLTemplateKey(string $node, string $attr)
+{
+    return ("AEtanDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtanDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtanDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtanDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtanDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtanDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtanDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtanDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtanDLTemplate_changed" 1;
+    aEtanDLTemplateStore($node, $attr, aEtanDLTemplateValue($node, $attr, ""));
+}
+
+global proc AEtanDLTemplate(string $nodeName)
+{
+    string $node = aEtanDLTemplateNode($nodeName);
+    optionVar -intValue "AEtanDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "tan" -collapse false;
+    editorTemplate -addControl "weight" "AEtanDLTemplateChange";
+    editorTemplate -addControl "envelope" "AEtanDLTemplateChange";
+    editorTemplate -addControl "input" "AEtanDLTemplateChange";
+    editorTemplate -addControl "output" "AEtanDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtanDLTemplateChange";
+    editorTemplate -addControl "envelope" "AEtanDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtanDLTemplateStore($node, "weight", aEtanDLTemplateValue($node, "weight", ""));
+}

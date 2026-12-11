@@ -1,0 +1,80 @@
+// AEtripleShadingSwitchTemplate: the Attribute Editor page for the triple shading switch node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtripleShadingSwitchTemplateNode = "";
+
+proc string aEtripleShadingSwitchTemplateNode(string $nodeName)
+{
+    global string $gAEtripleShadingSwitchTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtripleShadingSwitchTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtripleShadingSwitchTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtripleShadingSwitchTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtripleShadingSwitchTemplateKey(string $node, string $attr)
+{
+    return ("AEtripleShadingSwitchTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtripleShadingSwitchTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtripleShadingSwitchTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtripleShadingSwitchTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtripleShadingSwitchTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtripleShadingSwitchTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtripleShadingSwitchTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtripleShadingSwitchTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtripleShadingSwitchTemplate_changed" 1;
+    aEtripleShadingSwitchTemplateStore($node, $attr, aEtripleShadingSwitchTemplateValue($node, $attr, ""));
+}
+
+global proc AEtripleShadingSwitchTemplate(string $nodeName)
+{
+    string $node = aEtripleShadingSwitchTemplateNode($nodeName);
+    optionVar -intValue "AEtripleShadingSwitchTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "triple Shading Switch" -collapse false;
+    editorTemplate -addControl "input" "AEtripleShadingSwitchTemplateChange";
+    editorTemplate -addControl "output" "AEtripleShadingSwitchTemplateChange";
+    editorTemplate -addControl "index" "AEtripleShadingSwitchTemplateChange";
+    editorTemplate -addControl "color" "AEtripleShadingSwitchTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "input" "AEtripleShadingSwitchTemplateChange";
+    editorTemplate -addControl "output" "AEtripleShadingSwitchTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtripleShadingSwitchTemplateStore($node, "input", aEtripleShadingSwitchTemplateValue($node, "input", ""));
+}

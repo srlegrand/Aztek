@@ -1,0 +1,81 @@
+// AEtrimTemplate: the Attribute Editor page for the trim node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtrimTemplateNode = "";
+
+proc string aEtrimTemplateNode(string $nodeName)
+{
+    global string $gAEtrimTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtrimTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtrimTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtrimTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtrimTemplateKey(string $node, string $attr)
+{
+    return ("AEtrimTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtrimTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtrimTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtrimTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtrimTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtrimTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtrimTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtrimTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtrimTemplate_changed" 1;
+    aEtrimTemplateStore($node, $attr, aEtrimTemplateValue($node, $attr, ""));
+}
+
+global proc AEtrimTemplate(string $nodeName)
+{
+    string $node = aEtrimTemplateNode($nodeName);
+    optionVar -intValue "AEtrimTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "trim" -collapse false;
+    editorTemplate -addControl "color" "AEtrimTemplateChange";
+    editorTemplate -addControl "transparency" "AEtrimTemplateChange";
+    editorTemplate -addControl "coverage" "AEtrimTemplateChange";
+    editorTemplate -addControl "wrapU" "AEtrimTemplateChange";
+    editorTemplate -addControl "wrapV" "AEtrimTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEtrimTemplateChange";
+    editorTemplate -addControl "transparency" "AEtrimTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtrimTemplateStore($node, "color", aEtrimTemplateValue($node, "color", ""));
+}

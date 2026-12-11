@@ -1,0 +1,80 @@
+// AEuiDrawManagerTemplate: the Attribute Editor page for the ui draw manager node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEuiDrawManagerTemplateNode = "";
+
+proc string aEuiDrawManagerTemplateNode(string $nodeName)
+{
+    global string $gAEuiDrawManagerTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEuiDrawManagerTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEuiDrawManagerTemplateNode = $node;
+    return $node;
+}
+
+proc int aEuiDrawManagerTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEuiDrawManagerTemplateKey(string $node, string $attr)
+{
+    return ("AEuiDrawManagerTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEuiDrawManagerTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEuiDrawManagerTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEuiDrawManagerTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEuiDrawManagerTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEuiDrawManagerTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEuiDrawManagerTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEuiDrawManagerTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEuiDrawManagerTemplate_changed" 1;
+    aEuiDrawManagerTemplateStore($node, $attr, aEuiDrawManagerTemplateValue($node, $attr, ""));
+}
+
+global proc AEuiDrawManagerTemplate(string $nodeName)
+{
+    string $node = aEuiDrawManagerTemplateNode($nodeName);
+    optionVar -intValue "AEuiDrawManagerTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "ui Draw Manager" -collapse false;
+    editorTemplate -addControl "weight" "AEuiDrawManagerTemplateChange";
+    editorTemplate -addControl "envelope" "AEuiDrawManagerTemplateChange";
+    editorTemplate -addControl "input" "AEuiDrawManagerTemplateChange";
+    editorTemplate -addControl "output" "AEuiDrawManagerTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEuiDrawManagerTemplateChange";
+    editorTemplate -addControl "envelope" "AEuiDrawManagerTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEuiDrawManagerTemplateStore($node, "weight", aEuiDrawManagerTemplateValue($node, "weight", ""));
+}

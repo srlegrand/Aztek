@@ -1,0 +1,80 @@
+// AEsurfaceVarGroupTemplate: the Attribute Editor page for the surface var group node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEsurfaceVarGroupTemplateNode = "";
+
+proc string aEsurfaceVarGroupTemplateNode(string $nodeName)
+{
+    global string $gAEsurfaceVarGroupTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEsurfaceVarGroupTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEsurfaceVarGroupTemplateNode = $node;
+    return $node;
+}
+
+proc int aEsurfaceVarGroupTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEsurfaceVarGroupTemplateKey(string $node, string $attr)
+{
+    return ("AEsurfaceVarGroupTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEsurfaceVarGroupTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEsurfaceVarGroupTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEsurfaceVarGroupTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEsurfaceVarGroupTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEsurfaceVarGroupTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEsurfaceVarGroupTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEsurfaceVarGroupTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEsurfaceVarGroupTemplate_changed" 1;
+    aEsurfaceVarGroupTemplateStore($node, $attr, aEsurfaceVarGroupTemplateValue($node, $attr, ""));
+}
+
+global proc AEsurfaceVarGroupTemplate(string $nodeName)
+{
+    string $node = aEsurfaceVarGroupTemplateNode($nodeName);
+    optionVar -intValue "AEsurfaceVarGroupTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "surface Var Group" -collapse false;
+    editorTemplate -addControl "weight" "AEsurfaceVarGroupTemplateChange";
+    editorTemplate -addControl "envelope" "AEsurfaceVarGroupTemplateChange";
+    editorTemplate -addControl "input" "AEsurfaceVarGroupTemplateChange";
+    editorTemplate -addControl "output" "AEsurfaceVarGroupTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEsurfaceVarGroupTemplateChange";
+    editorTemplate -addControl "envelope" "AEsurfaceVarGroupTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEsurfaceVarGroupTemplateStore($node, "weight", aEsurfaceVarGroupTemplateValue($node, "weight", ""));
+}

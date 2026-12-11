@@ -1,0 +1,25 @@
+// FBXShowUIOptionsImport: the shared option dialog for this operation. "post" builds the controls, "query" returns the settings
+// string the caller's callback expects, and the settings are kept in an option variable between calls.
+
+global proc int FBXShowUIOptionsImport(string $parent, string $action, string $settings, string $callback)
+{
+    optionVar -intValue "FBXShowUIOptionsImport_built" 1;
+    if ($action == "post") {
+        if ($parent != "" && `control -exists $parent`)
+            setParent $parent;
+        columnLayout -adjustableColumn true -rowSpacing 5;
+        checkBox -label "Keep original geometry" -value 1 FBXShowUIOptionsImportKeepOriginal;
+        textField -text "" -placeholderText "Name" FBXShowUIOptionsImportNameField;
+        optionVar -stringValue "FBXShowUIOptionsImport_settings" $settings;
+        return 1;
+    }
+    if ($action == "query") {
+        string $options = "";
+        if (`optionVar -exists FBXShowUIOptionsImport_settings`)
+            $options = `optionVar -query FBXShowUIOptionsImport_settings`;
+        if ($callback != "")
+            catchQuiet(eval($callback + " \"" + $options + "\";"));
+        return 1;
+    }
+    return 0;
+}

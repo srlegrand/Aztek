@@ -1,0 +1,81 @@
+// AEsymmetryConstraintTemplate: the Attribute Editor page for the symmetry constraint node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEsymmetryConstraintTemplateNode = "";
+
+proc string aEsymmetryConstraintTemplateNode(string $nodeName)
+{
+    global string $gAEsymmetryConstraintTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEsymmetryConstraintTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEsymmetryConstraintTemplateNode = $node;
+    return $node;
+}
+
+proc int aEsymmetryConstraintTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEsymmetryConstraintTemplateKey(string $node, string $attr)
+{
+    return ("AEsymmetryConstraintTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEsymmetryConstraintTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEsymmetryConstraintTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEsymmetryConstraintTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEsymmetryConstraintTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEsymmetryConstraintTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEsymmetryConstraintTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEsymmetryConstraintTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEsymmetryConstraintTemplate_changed" 1;
+    aEsymmetryConstraintTemplateStore($node, $attr, aEsymmetryConstraintTemplateValue($node, $attr, ""));
+}
+
+global proc AEsymmetryConstraintTemplate(string $nodeName)
+{
+    string $node = aEsymmetryConstraintTemplateNode($nodeName);
+    optionVar -intValue "AEsymmetryConstraintTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "symmetry Constraint" -collapse false;
+    editorTemplate -addControl "constraintType" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -addControl "weight" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -addControl "targetWeight" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -addControl "enableRestPosition" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -addControl "restPosition" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "constraintType" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -addControl "weight" "AEsymmetryConstraintTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEsymmetryConstraintTemplateStore($node, "constraintType", aEsymmetryConstraintTemplateValue($node, "constraintType", ""));
+}

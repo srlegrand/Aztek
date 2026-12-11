@@ -1,0 +1,80 @@
+// AEunitConversionTemplate: the Attribute Editor page for the unit conversion node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEunitConversionTemplateNode = "";
+
+proc string aEunitConversionTemplateNode(string $nodeName)
+{
+    global string $gAEunitConversionTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEunitConversionTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEunitConversionTemplateNode = $node;
+    return $node;
+}
+
+proc int aEunitConversionTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEunitConversionTemplateKey(string $node, string $attr)
+{
+    return ("AEunitConversionTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEunitConversionTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEunitConversionTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEunitConversionTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEunitConversionTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEunitConversionTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEunitConversionTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEunitConversionTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEunitConversionTemplate_changed" 1;
+    aEunitConversionTemplateStore($node, $attr, aEunitConversionTemplateValue($node, $attr, ""));
+}
+
+global proc AEunitConversionTemplate(string $nodeName)
+{
+    string $node = aEunitConversionTemplateNode($nodeName);
+    optionVar -intValue "AEunitConversionTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "unit Conversion" -collapse false;
+    editorTemplate -addControl "weight" "AEunitConversionTemplateChange";
+    editorTemplate -addControl "envelope" "AEunitConversionTemplateChange";
+    editorTemplate -addControl "input" "AEunitConversionTemplateChange";
+    editorTemplate -addControl "output" "AEunitConversionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEunitConversionTemplateChange";
+    editorTemplate -addControl "envelope" "AEunitConversionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEunitConversionTemplateStore($node, "weight", aEunitConversionTemplateValue($node, "weight", ""));
+}

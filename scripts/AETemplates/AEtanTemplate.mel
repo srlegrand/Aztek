@@ -1,0 +1,80 @@
+// AEtanTemplate: the Attribute Editor page for the tan node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtanTemplateNode = "";
+
+proc string aEtanTemplateNode(string $nodeName)
+{
+    global string $gAEtanTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtanTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtanTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtanTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtanTemplateKey(string $node, string $attr)
+{
+    return ("AEtanTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtanTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtanTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtanTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtanTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtanTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtanTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtanTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtanTemplate_changed" 1;
+    aEtanTemplateStore($node, $attr, aEtanTemplateValue($node, $attr, ""));
+}
+
+global proc AEtanTemplate(string $nodeName)
+{
+    string $node = aEtanTemplateNode($nodeName);
+    optionVar -intValue "AEtanTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "tan" -collapse false;
+    editorTemplate -addControl "weight" "AEtanTemplateChange";
+    editorTemplate -addControl "envelope" "AEtanTemplateChange";
+    editorTemplate -addControl "input" "AEtanTemplateChange";
+    editorTemplate -addControl "output" "AEtanTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtanTemplateChange";
+    editorTemplate -addControl "envelope" "AEtanTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtanTemplateStore($node, "weight", aEtanTemplateValue($node, "weight", ""));
+}

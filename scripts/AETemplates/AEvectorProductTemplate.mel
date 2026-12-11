@@ -1,0 +1,80 @@
+// AEvectorProductTemplate: the Attribute Editor page for the vector product node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvectorProductTemplateNode = "";
+
+proc string aEvectorProductTemplateNode(string $nodeName)
+{
+    global string $gAEvectorProductTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvectorProductTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvectorProductTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvectorProductTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvectorProductTemplateKey(string $node, string $attr)
+{
+    return ("AEvectorProductTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvectorProductTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvectorProductTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvectorProductTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvectorProductTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvectorProductTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvectorProductTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvectorProductTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvectorProductTemplate_changed" 1;
+    aEvectorProductTemplateStore($node, $attr, aEvectorProductTemplateValue($node, $attr, ""));
+}
+
+global proc AEvectorProductTemplate(string $nodeName)
+{
+    string $node = aEvectorProductTemplateNode($nodeName);
+    optionVar -intValue "AEvectorProductTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "vector Product" -collapse false;
+    editorTemplate -addControl "weight" "AEvectorProductTemplateChange";
+    editorTemplate -addControl "envelope" "AEvectorProductTemplateChange";
+    editorTemplate -addControl "input" "AEvectorProductTemplateChange";
+    editorTemplate -addControl "output" "AEvectorProductTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEvectorProductTemplateChange";
+    editorTemplate -addControl "envelope" "AEvectorProductTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvectorProductTemplateStore($node, "weight", aEvectorProductTemplateValue($node, "weight", ""));
+}

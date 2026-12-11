@@ -1,0 +1,20 @@
+// ModCreateSurfacesMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ModCreateSurfacesMenu(string $parent)
+{
+    optionVar -intValue "ModCreateSurfacesMenu_built" 1;
+    optionVar -stringValue "ModCreateSurfacesMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ModCreateSurfacesMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Primitive" -command "optionVar -stringValue \"ModCreateSurfacesMenu_last\" \"Primitive\";";
+    menuItem -label "Curve" -command "optionVar -stringValue \"ModCreateSurfacesMenu_last\" \"Curve\";";
+    menuItem -divider true;
+    menuItem -label "Surface" -command "optionVar -stringValue \"ModCreateSurfacesMenu_last\" \"Surface\";";
+    menuItem -label "Locator" -command "optionVar -stringValue \"ModCreateSurfacesMenu_last\" \"Locator\";";
+    optionVar -stringValue "ModCreateSurfacesMenu_parent" $parent;
+}

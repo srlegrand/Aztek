@@ -1,0 +1,80 @@
+// AEvectorAdjustTemplate: the Attribute Editor page for the vector adjust node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvectorAdjustTemplateNode = "";
+
+proc string aEvectorAdjustTemplateNode(string $nodeName)
+{
+    global string $gAEvectorAdjustTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvectorAdjustTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvectorAdjustTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvectorAdjustTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvectorAdjustTemplateKey(string $node, string $attr)
+{
+    return ("AEvectorAdjustTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvectorAdjustTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvectorAdjustTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvectorAdjustTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvectorAdjustTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvectorAdjustTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvectorAdjustTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvectorAdjustTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvectorAdjustTemplate_changed" 1;
+    aEvectorAdjustTemplateStore($node, $attr, aEvectorAdjustTemplateValue($node, $attr, ""));
+}
+
+global proc AEvectorAdjustTemplate(string $nodeName)
+{
+    string $node = aEvectorAdjustTemplateNode($nodeName);
+    optionVar -intValue "AEvectorAdjustTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "vector Adjust" -collapse false;
+    editorTemplate -addControl "weight" "AEvectorAdjustTemplateChange";
+    editorTemplate -addControl "envelope" "AEvectorAdjustTemplateChange";
+    editorTemplate -addControl "input" "AEvectorAdjustTemplateChange";
+    editorTemplate -addControl "output" "AEvectorAdjustTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEvectorAdjustTemplateChange";
+    editorTemplate -addControl "envelope" "AEvectorAdjustTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvectorAdjustTemplateStore($node, "weight", aEvectorAdjustTemplateValue($node, "weight", ""));
+}

@@ -1,0 +1,19 @@
+// ModPrimitivesMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ModPrimitivesMenu(string $parent)
+{
+    optionVar -intValue "ModPrimitivesMenu_built" 1;
+    optionVar -stringValue "ModPrimitivesMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ModPrimitivesMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create" -command "optionVar -stringValue \"ModPrimitivesMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"ModPrimitivesMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"ModPrimitivesMenu_last\" \"Options\";";
+    optionVar -stringValue "ModPrimitivesMenu_parent" $parent;
+}

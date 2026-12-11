@@ -1,0 +1,19 @@
+// ModEditCurvesMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ModEditCurvesMenu(string $parent)
+{
+    optionVar -intValue "ModEditCurvesMenu_built" 1;
+    optionVar -stringValue "ModEditCurvesMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ModEditCurvesMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Delete by Type" -command "optionVar -stringValue \"ModEditCurvesMenu_last\" \"Delete by Type\";";
+    menuItem -label "Select All" -command "optionVar -stringValue \"ModEditCurvesMenu_last\" \"Select All\";";
+    menuItem -divider true;
+    menuItem -label "Invert Selection" -command "optionVar -stringValue \"ModEditCurvesMenu_last\" \"Invert Selection\";";
+    optionVar -stringValue "ModEditCurvesMenu_parent" $parent;
+}

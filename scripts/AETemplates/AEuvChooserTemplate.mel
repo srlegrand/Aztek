@@ -1,0 +1,80 @@
+// AEuvChooserTemplate: the Attribute Editor page for the uv chooser node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEuvChooserTemplateNode = "";
+
+proc string aEuvChooserTemplateNode(string $nodeName)
+{
+    global string $gAEuvChooserTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEuvChooserTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEuvChooserTemplateNode = $node;
+    return $node;
+}
+
+proc int aEuvChooserTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEuvChooserTemplateKey(string $node, string $attr)
+{
+    return ("AEuvChooserTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEuvChooserTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEuvChooserTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEuvChooserTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEuvChooserTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEuvChooserTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEuvChooserTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEuvChooserTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEuvChooserTemplate_changed" 1;
+    aEuvChooserTemplateStore($node, $attr, aEuvChooserTemplateValue($node, $attr, ""));
+}
+
+global proc AEuvChooserTemplate(string $nodeName)
+{
+    string $node = aEuvChooserTemplateNode($nodeName);
+    optionVar -intValue "AEuvChooserTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "uv Chooser" -collapse false;
+    editorTemplate -addControl "weight" "AEuvChooserTemplateChange";
+    editorTemplate -addControl "envelope" "AEuvChooserTemplateChange";
+    editorTemplate -addControl "input" "AEuvChooserTemplateChange";
+    editorTemplate -addControl "output" "AEuvChooserTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEuvChooserTemplateChange";
+    editorTemplate -addControl "envelope" "AEuvChooserTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEuvChooserTemplateStore($node, "weight", aEuvChooserTemplateValue($node, "weight", ""));
+}

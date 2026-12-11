@@ -1,0 +1,84 @@
+// AEtexture2dTemplate: the Attribute Editor page for the texture2d node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtexture2dTemplateNode = "";
+
+proc string aEtexture2dTemplateNode(string $nodeName)
+{
+    global string $gAEtexture2dTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtexture2dTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtexture2dTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtexture2dTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtexture2dTemplateKey(string $node, string $attr)
+{
+    return ("AEtexture2dTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtexture2dTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtexture2dTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtexture2dTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtexture2dTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtexture2dTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtexture2dTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtexture2dTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtexture2dTemplate_changed" 1;
+    aEtexture2dTemplateStore($node, $attr, aEtexture2dTemplateValue($node, $attr, ""));
+}
+
+global proc AEtexture2dTemplate(string $nodeName)
+{
+    string $node = aEtexture2dTemplateNode($nodeName);
+    optionVar -intValue "AEtexture2dTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "texture2d" -collapse false;
+    editorTemplate -addControl "color" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "alpha" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "coverage" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "translateFrame" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "rotateFrame" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "repeatUV" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "offset" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "noiseUV" "AEtexture2dTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEtexture2dTemplateChange";
+    editorTemplate -addControl "alpha" "AEtexture2dTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtexture2dTemplateStore($node, "color", aEtexture2dTemplateValue($node, "color", ""));
+}
