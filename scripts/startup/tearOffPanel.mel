@@ -1,0 +1,41 @@
+global proc string tearOffPanel (string $panelLabel, string $panelType, int $isScripted) {
+
+	string $wndName = "";
+	string $cmdStr;
+	string $whichPanel = `getPanel -withLabel $panelLabel`;
+
+	if( $whichPanel == "" ) {
+		string $enLabel = unlocalizedPanelLabel( $panelLabel );
+		if( $enLabel != $panelLabel ) {
+			$whichPanel = `getPanel -withLabel $enLabel`;
+		}
+	}
+
+	if ("" != $whichPanel) {
+		$wndName = $whichPanel + "Window";
+		if (`panel -q -to $whichPanel`) {
+			showWindow $wndName;
+		} else {
+			if ($isScripted) {
+				$cmdStr = ("scriptedPanel -e -to " + $whichPanel);
+			} else {
+				$cmdStr = ($panelType + " -e -to " + $whichPanel);
+			}
+			eval $cmdStr;
+		}
+		fillEmptyPanes;
+	} 
+	else 
+	{
+		if ($isScripted) 
+		{
+			catch (`scriptedPanel -l $panelLabel -type $panelType -to`);
+		} 
+		else 
+		{
+			$cmdStr = ($panelType + " -l \""+ $panelLabel +"\" -to;");
+			eval $cmdStr;
+		}
+	}
+	return $wndName;
+}

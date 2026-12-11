@@ -1,0 +1,65 @@
+global proc texSnapPoints(int $snapDirection)
+{
+	string $selection[] = `ls -selection`;
+	string $compSelType = `getComponentMask`;
+
+	string $selectedItems[] = `filterExpand -ex false -sm 35`;
+	if (size($selectedItems) == 0)
+	{
+		int $val = `optionVar -q polyAutoConvertAction`;
+		if ( 1 == $val ) {
+			PolySelectConvert 4;
+			$selectedItems = `filterExpand -ex false -sm 35`;
+		}
+
+		if (size($selectedItems) == 0) {
+			error(("No U Vs Selected"));
+			return;
+		}
+	}
+
+	if (size($selectedItems) != 2) {
+		error(("Select Two U Vs"));
+		setComponentMask($compSelType); 
+		select -replace $selection;
+		return;
+	}
+
+	string $selectedUVs[] = `ls -selection -flatten`;
+
+	float $uvBox[] = `polyEvaluate -boundingBoxComponent2d`;
+	float $distU = abs( $uvBox[1] - $uvBox[0] );
+	float $distV = abs( $uvBox[3] - $uvBox[2] );
+
+	float $pointA[] = `polyEditUV -q $selectedUVs[0]`;
+	float $pointB[] = `polyEditUV -q $selectedUVs[1]`;
+
+	if ($snapDirection == 0)
+	{
+		if ($pointA[1] > $pointB[1])
+			$distV = -$distV;
+		if ($pointA[0] > $pointB[0])
+			$distU = -$distU;
+
+		select -replace $selectedUVs[0];
+	}
+	else
+	{
+		if ($pointA[0] < $pointB[0])
+			$distU = -$distU;
+		if ($pointA[1] < $pointB[1])
+			$distV = -$distV;
+
+		select -replace $selectedUVs[1];
+	}
+
+	polyEditUVShell
+		-relative true
+		-uValue $distU
+		-vValue $distV
+	;
+
+	setComponentMask($compSelType); 
+
+	select -replace $selection;
+}

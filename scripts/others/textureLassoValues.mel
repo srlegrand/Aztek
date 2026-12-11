@@ -1,0 +1,17 @@
+global proc textureLassoValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	int $option = `textureLassoContext -query -drawClosed $context`;
+
+	radioButtonGrp -edit
+		-onCommand1 ("textureLassoContext -edit -drawClosed false "+$context)
+		-onCommand2 ("textureLassoContext -edit -drawClosed true "+$context)
+		-select ($option+1)
+		textureLassoOption;
+
+	string $helpTag = "LassoTool";
+	toolPropertySetCommon $context "lassoSelect.png" $helpTag;
+	toolPropertySelect "textureLasso";
+}

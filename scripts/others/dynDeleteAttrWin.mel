@@ -1,0 +1,231 @@
+global string	$gObjectsDDA[];			// List of selected objects.
+proc string[]  getAttrListDDA()
+{
+	global string	$gObjectsDDA[];		// List of selected objects.
+
+	string $attrAry[], $attrFullName[];
+
+	int $i = 0, $j = 0, $lim = size($gObjectsDDA);
+
+	if( `objectType -isa "container" $gObjectsDDA[0]` || ($lim != 1) ){
+		for ( ; $i < $lim; $i++) {
+			int $isContainer = `objectType -isa "container" $gObjectsDDA[$i]`;
+			string $attrs[] = `listAttr -ud $gObjectsDDA[$i]`;
+			for ($j = 0 ; $j < size($attrs); $j++) {
+				if( $isContainer && ( $attrs[$j] == "attributeAliasList" ) ){
+					continue;
+				}
+				string $fName = $attrs[$j];
+				if( $lim != 1){
+					$fName += " ( " + $gObjectsDDA[$i] + " )";
+				}
+				$attrFullName[size($attrFullName)] = $fName;
+			}
+		}
+	} else {
+		$attrFullName = `listAttr -ud $gObjectsDDA`;
+	}
+	$attrAry = sort($attrFullName);
+
+	return $attrFullName;
+}
+proc  doDeleteDDA( string $attr, string $object )
+{
+	deleteAttr ($object+"."+$attr);
+}
+proc int  doItDDA()
+{
+	global string	$gObjectsDDA[];		// List of selected objects.
+	global string	$gDeleteAttrWin;
+
+	setParent $gDeleteAttrWin;
+
+	string	$itemAry[] = `textScrollList -q -si attrLst`;
+
+	for ($n = 0; $n < size( $gObjectsDDA ); $n++)
+	{
+		for ($i = 0; $i < size( $itemAry ); $i++)
+		{
+			textScrollList -e -ri $itemAry[$i] attrLst;
+			doDeleteDDA( $itemAry[$i], $gObjectsDDA[$n] );
+		}
+	}
+
+	dynUpdateAttrWin;		// Inform the add window to update itself.
+	dynUpdateRenameAttrWin;	// Inform the rename window to update itself.
+
+	return( 1 );
+}
+global proc  okayDDA()
+{
+	global string $gDeleteAttrWin;
+	if (`doItDDA`) window -e -vis 0 $gDeleteAttrWin;
+}
+global proc deleteDDA()
+{
+	if (`doItDDA`) resetDDA();
+}
+global proc enableBtnsDDA()
+{
+	global string $gDeleteAttrWin;
+	setParent $gDeleteAttrWin;
+
+	if (`textScrollList -q -nsi attrLst` == 0) {
+		disable -v on okBtn;
+		disable -v on deleteBtn;
+	} else {
+		disable -v off okBtn;
+		disable -v off deleteBtn;
+	}
+}
+proc  createWinDDA()
+{
+	global string $gDeleteAttrWin;
+	
+	window 
+		-title ("Delete Attribute")  
+		-minimizeButton false 
+		-maximizeButton false 
+		-width 285 
+		-height 410 
+		-retain
+		$gDeleteAttrWin;
+	
+	formLayout -nd 100 workLyt;
+	
+	button -label ("OK")  -h 26 okBtn;
+	button -label ("Delete")  -h 26 deleteBtn;
+	button -label ("Close")  -h 26 cancelBtn;
+
+	textScrollList -allowMultiSelection true -sc "enableBtnsDDA" attrLst;	
+
+	string	$attrAry[] = getAttrListDDA();
+	
+	for ($i = 0; $i < size( $attrAry ); $i++)
+	{
+		textScrollList -e -a $attrAry[$i] attrLst;
+	}	
+
+	separator -horizontal true sep1;
+	formLayout -e
+		-af attrLst left 0
+		-af attrLst top 0
+		-af attrLst right 0
+		-ac attrLst bottom 5 sep1
+
+		-af okBtn left 5
+		-ap okBtn right 3 33
+		-af okBtn bottom 5
+
+		-ap deleteBtn left 2 33
+		-ap deleteBtn right 3 66
+		-af deleteBtn bottom 5
+		
+		-ap cancelBtn left 2 66
+		-af cancelBtn right 5
+		-af cancelBtn bottom 5 
+
+		-af sep1 left 0
+		-af sep1 right 0
+		-ac sep1 bottom 5 okBtn
+		workLyt;
+
+	disable okBtn;
+	disable deleteBtn;
+}
+proc registerDDA()
+{
+	global string $gDeleteAttrWin;
+	setParent $gDeleteAttrWin;
+
+	button -e -c ("okayDDA") okBtn;
+	button -e -c ("deleteDDA") deleteBtn;
+	button -e -c ("window -e -vis 0 "+$gDeleteAttrWin) cancelBtn;
+}
+global proc  resetDDA()
+{
+	global string   $gObjectsDDA[];		// List of selected objects.
+	global string	$gDeleteAttrWin;
+
+	setParent $gDeleteAttrWin;
+
+	textScrollList -e -deselectAll attrLst;
+}
+global proc int  dynDeleteAttrWin( string $objects[] ) 
+{
+	global string	$gDeleteAttrWin = "DeleteAttrWin";
+	global string	$gObjectsDDA[];
+	global int		$gDynDeleteAttrUpdateJob = 0;
+
+	if (size( $objects ) == 0)
+	{
+		string	$pObjects[] = `selectedNodes`;
+
+		if (size( $pObjects ) == 0)
+		{
+			if ( `window -exists $gDeleteAttrWin` && `window -q -vis $gDeleteAttrWin` ){
+				setParent $gDeleteAttrWin;
+				textScrollList -e -deselectAll attrLst;
+				disable okBtn;
+				disable deleteBtn;
+				window -e -title ("Nothing Selected") $gDeleteAttrWin;
+				return( 1 );
+			} else {
+				error ("No Objects Selected");
+				return( 0 );
+			}
+		}
+		else
+		{
+			$gObjectsDDA = $pObjects;
+		}
+	}
+	else
+	{
+		$gObjectsDDA = $objects;
+	}
+
+
+	if ( ! `window -exists $gDeleteAttrWin`) {
+		createWinDDA;
+		registerDDA;
+	} else {
+		setParent $gDeleteAttrWin;
+
+		string	$attrAry[] = getAttrListDDA();
+		textScrollList -e -ra attrLst;
+
+		for ($i = 0; $i < size( $attrAry ); $i++)
+		{
+			textScrollList -e -a $attrAry[$i] attrLst;
+		}	
+
+		disable okBtn;
+		disable deleteBtn;
+	}
+
+	setParent $gDeleteAttrWin;
+
+	if (size( $gObjectsDDA ) > 1)
+	{
+		
+		string $deleteAttribTitle = ("Delete Attrib Title");
+		window -e -title (`format -s $gObjectsDDA[0] $deleteAttribTitle`) $gDeleteAttrWin;
+	}
+	else
+	{
+		string $windowTitle		  = ("Window Title");
+		window -e -title (`format -s $gObjectsDDA[0] $windowTitle`) $gDeleteAttrWin;
+	}
+
+	if ( $gDynDeleteAttrUpdateJob == 0 ){
+		$gDynDeleteAttrUpdateJob =
+			`scriptJob -protected
+				-parent $gDeleteAttrWin
+				-event "SelectionChanged" "dynUpdateDeleteAttrWin"`;
+	}
+
+	resetDDA;
+	showWindow $gDeleteAttrWin;
+	return( 1 );
+}

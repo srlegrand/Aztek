@@ -1,0 +1,16 @@
+global proc string surfaceEditorToolScript( int $setToTool )
+{
+	string $tool = "surfaceEditorContext";
+	if( ! `curveEditorCtx -exists $tool` ) {
+		rememberCtxSettings `curveEditorCtx -i1 "surfaceEditor.png" -title ("Surface Editing Tool") $tool`;
+	}
+	setToolTo $tool;
+
+	if( 3 == $setToTool ) {
+		toolPropertyWindow;
+	}
+	else if( 4 != $setToTool ) {
+		warning ("Wrong Input");
+	}
+	return $tool;
+}

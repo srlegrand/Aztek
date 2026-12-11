@@ -1,0 +1,29 @@
+global proc texturePlacementProperties()
+{
+	string $parent = `toolPropertyWindow -q -location`;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+	setParent $parent;
+
+
+	columnLayout texturePlacement;
+		frameLayout -collapsable true -collapse false
+			-label ("Texture Placement Settings") texturePlacementFrame;
+			columnLayout texturePlacementOptions;
+				$parent = `setParent -query`;
+
+				separator -style "none";
+
+    			radioButtonGrp -nrb 2
+       				-label ("Modify Texture")
+       		 		-label1 ("Surface Placement")
+		        	-label2 ("Label Mapping")
+					texturePlacementModify;
+
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+
+}

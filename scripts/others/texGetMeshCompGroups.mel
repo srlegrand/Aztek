@@ -1,0 +1,20 @@
+global proc string[] texGetMeshCompGroups(string $type)
+{
+    if ($type == "face"){
+        ConvertSelectionToFaces();
+    } else if ($type == "UV"){
+        ConvertSelectionToUVs();
+    }
+
+    string $shapes[] = `ls -selection -objectsOnly`;
+    string $meshCompArray[];
+
+    for ($shape in $shapes)
+    {
+        string $meshCompList[] = `ls -sl $shape`;
+
+        $meshCompArray[size($meshCompArray)] = stringArrayToString($meshCompList, " ");
+    }
+
+    return $meshCompArray;
+}

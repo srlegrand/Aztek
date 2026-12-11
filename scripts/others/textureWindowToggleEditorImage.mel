@@ -1,0 +1,12 @@
+global proc textureWindowToggleEditorImage ( string $editor )
+{
+	int $draw = `optionVar -exists displayEditorImage` && `optionVar -q displayEditorImage`;
+	if ( $draw == 0 ) {
+		optionVar -intValue displayEditorImage 1;
+        textureWindow -e -vpi 0 $editor;
+	} else {
+		optionVar -intValue displayEditorImage 0;
+		textureWindow -e -vpi 1 $editor;
+	}
+
+}

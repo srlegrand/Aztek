@@ -1,0 +1,156 @@
+proc setOptionVars(int $forceFactorySettings)
+{
+    optionVar -init $forceFactorySettings -category "Cache.GPU Cache.Import"
+        -iv gpuCache_importFitTimeRange 0
+        -iv gpuCache_importSetCurrentTimeToStartFrame 0
+        ;
+}
+global proc gpuCache_importSetup(string $parent, int $forceFactorySettings)
+{
+    setOptionVars($forceFactorySettings);
+
+    setParent $parent;
+
+    checkBoxGrp -e -value1 `optionVar -q gpuCache_importFitTimeRange`               fitTimeRange;
+    checkBoxGrp -e -value1 `optionVar -q gpuCache_importSetCurrentTimeToStartFrame` setCurrentTimeToStartFrame;
+}
+global proc gpuCache_importCallback(string $parent, int $doIt)
+{
+    setParent $parent;
+
+    optionVar -intValue gpuCache_importFitTimeRange                `checkBoxGrp -q -value1 fitTimeRange`;
+    optionVar -intValue gpuCache_importSetCurrentTimeToStartFrame  `checkBoxGrp -q -value1 setCurrentTimeToStartFrame`;
+
+    if ($doIt) {
+        performGpuCacheImport 0;
+    }
+}
+proc string importOptionsUI(string $parent)
+{
+    setParent $parent;
+
+    setUITemplate -pushTemplate DefaultTemplate;
+
+    waitCursor -state 1;
+
+    string $optionLayout = `scrollLayout`;
+        columnLayout -adjustableColumn true;
+
+            checkBoxGrp
+                    -numberOfCheckBoxes 1
+                    -label1 ("Fit Time Range") 
+                    fitTimeRange;
+            checkBoxGrp
+                    -numberOfCheckBoxes 1
+                    -label1 ("Set Current Time To Start Frame") 
+                    setCurrentTimeToStartFrame;
+
+        setParent ..;
+    setParent ..;
+
+    waitCursor -state 0;
+
+    setUITemplate -popTemplate;
+
+    return $optionLayout;
+}
+proc importOptions()
+{
+    string $commandName = "GpuCacheImport";
+    string $label       = ("Import");
+
+    string $callback = "gpuCache_importCallback";
+    string $setup    = "gpuCache_importSetup";
+
+    string $layout = getOptionBox();
+
+    setOptionBoxCommandName($commandName);
+
+    string $parent = importOptionsUI($layout);
+
+
+    string $importBtn = getOptionBoxApplyBtn();
+    button -e -label $label
+           -command ($callback + " " + $parent + " 1")
+           $importBtn;
+
+    string $saveBtn = getOptionBoxSaveBtn();
+    button -e
+           -command ($callback + " " + $parent + " 0; hideOptionBox")
+           $saveBtn;
+
+    string $resetBtn = getOptionBoxResetBtn();
+    button -e
+           -command ($setup + " " + $parent + " 1")
+           $resetBtn;
+
+    setOptionBoxTitle(("Gpu Cache Import Options"));
+
+    setOptionBoxHelpTag($commandName);
+
+    eval ($setup + " " + $parent + " 0");
+
+    showOptionBox();
+}
+global proc string[] captureGpuCacheImportOptionVars(int $version)
+{
+    setOptionVars(0);
+    int $fitTimeRange                = `optionVar -q gpuCache_importFitTimeRange`;
+    int $setCurrentTimeToStartFrame  = `optionVar -q gpuCache_importSetCurrentTimeToStartFrame`;
+
+    string $args[] = {
+        "" + $fitTimeRange,
+        $setCurrentTimeToStartFrame
+    };
+
+    return $args;
+}
+proc string assembleCmd()
+{
+    int $version = 1;
+    string $args[] = captureGpuCacheImportOptionVars($version);
+    string $cmd = "doGpuCacheImportArgList " + $version + " {";
+    int $i;
+    for ($i = 0; $i < size($args); $i++) {
+        if ($i > 0) $cmd += ",";
+        $cmd += ("\"" + encodeString($args[$i]) + "\"");
+    }
+    $cmd += "};";
+    return $cmd;
+}
+global proc gpuCache_importFileOptionsUICreate(string $parent)
+{
+    importOptionsUI($parent);
+}
+global proc gpuCache_importFileOptionsUIInit(string $parent, string $filter)
+{
+    gpuCache_importSetup $parent 0;
+}
+global proc gpuCache_importFileOptionsUICommit(string $parent)
+{
+    gpuCache_importCallback $parent 0;
+}
+global proc string performGpuCacheImport(int $action)
+{
+    string $cmd;
+
+    switch ($action)
+    {
+    case 0:
+        $cmd = assembleCmd();
+
+        eval($cmd);
+
+        break;
+
+    case 1:
+        importOptions();
+        break;
+
+    case 2:
+        $cmd = assembleCmd();
+        break;
+    }
+
+    return $cmd;
+}

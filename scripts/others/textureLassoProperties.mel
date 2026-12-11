@@ -1,0 +1,27 @@
+global proc textureLassoProperties ()
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	columnLayout textureLasso;
+		frameLayout
+			-collapsable true
+			-collapse false
+			-label ("Texture Lasso Settings")
+			textureLassoFrame;
+			columnLayout textureLassoOptions;
+				separator -style "none";
+				radioButtonGrp
+					-numberOfRadioButtons 2
+					-label  ("Draw Style")
+					-label1 ("Open")
+					-label2 ("Closed")
+					textureLassoOption;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

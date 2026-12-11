@@ -1,0 +1,4 @@
+global proc templateLayer( string $state, int $setting )
+{
+	obsoleteProc( "templateLayer", "templateLayer.mel" );
+}

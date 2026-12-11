@@ -1,0 +1,26 @@
+global proc texTweakUVProperties()
+{
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	
+ 	setUITemplate -pushTemplate OptionsTemplate;
+	
+ 	columnLayout texTweakUV;
+  		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Slection Settings")
+ 			textureTweakSelectionFrame;
+
+ 			columnLayout textureSelectTweakOptions;
+ 				separator -style "none"; 
+
+				floatSliderGrp -label ("Select Snap Size") -field true
+					-minValue 1.0 -maxValue 100.0 textureTweakToolSnap ; 
+
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

@@ -1,0 +1,18 @@
+global proc texTranConstUpdate( string $textField )
+{
+	if (`textField -q -ex $textField`)
+	{
+		float $defaultColor[] = {0.25098,0.25098,0.25098}; 
+		float $activeColor[] = {0.322,0.52,0.65};
+
+		textField -e -backgroundColor $activeColor[0] $activeColor[1] $activeColor[2] $textField;
+		string $slideType = `xformConstraint -q -type`;
+		if ($slideType == "edge") 
+			textField -edit -tx ("Slide Edge") $textField;
+		else
+		{
+			textField -edit -tx ("Slide Off") $textField;
+			textField -e -backgroundColor $defaultColor[0] $defaultColor[1] $defaultColor[2] $textField;
+		}
+	}
+}

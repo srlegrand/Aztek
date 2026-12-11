@@ -1,0 +1,4 @@
+global proc texTranConstToggle() {
+	string $slideType = `xformConstraint -q -type`;
+	texTranConstSet(($slideType == "edge") ? "none" : "edge");
+}

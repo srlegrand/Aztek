@@ -1,0 +1,271 @@
+proc setOptionVars (int $forceFactorySettings)
+{			   
+	optionVar -init $forceFactorySettings -category "Hardware Fog"
+		-sv hwFogSource "fragment"
+		-sv hwFogMode "linear"
+		-fv hwFogDense 0.1
+		-fv hwFogStart 0.0
+		-fv hwFogEnd 100.0
+		-fv hwFogColorR 0.5
+		-fv hwFogColorG 0.5
+		-fv hwFogColorB 0.5
+		-fv hwFogColorA 1.0
+		;
+}
+global proc hwFogUpdateLinearControls( int $linear )
+{
+	if ($linear == 1)
+	{
+		disable -v true hwFogDense;
+		disable -v false hwFogStart;
+		disable -v false hwFogEnd;
+	}
+	else
+	{
+		disable -v false hwFogDense;
+		disable -v true hwFogStart;
+		disable -v true  hwFogEnd;
+	}
+}
+global proc hwFogOptionsSetup (string $parent, 
+							  int $forceFactorySettings)
+{
+	setOptionVars($forceFactorySettings);
+	setParent $parent;
+
+	string $sval;
+	$sval = `optionVar -query hwFogMode`;
+	int $isLinear = 0;
+	if ($sval == "linear")
+	{
+		$isLinear = 1;
+		optionMenuGrp -edit -sl 1 hwFogMode;
+	}
+	else if ($sval == "exponent")
+	{
+		optionMenuGrp -edit -sl 2 hwFogMode;
+	}
+	else // "exponent2"
+	{
+		optionMenuGrp -edit -sl 3 hwFogMode;
+	}
+
+	$sval = `optionVar -query hwFogSource`;
+	if ($sval == "fragment")
+		optionMenuGrp -edit -sl 1 hwFogSource;
+	else // "coordinate"
+		optionMenuGrp -edit -sl 2 hwFogSource;
+
+	float $val;
+	$val = `optionVar -query hwFogDense`;
+	floatSliderGrp -edit -value $val hwFogDense;
+
+	$val = `optionVar -query hwFogStart`;
+	floatSliderGrp -edit -value $val hwFogStart;
+	$val = `optionVar -query hwFogEnd`;
+	floatSliderGrp -edit -value $val hwFogEnd;
+
+	float $r,$g,$b,$a;
+	$r = `optionVar -query hwFogColorR`;
+	$g = `optionVar -query hwFogColorG`;
+	$b = `optionVar -query hwFogColorB`;
+	$a = `optionVar -query hwFogColorA`;
+	colorSliderGrp -edit -rgb $r $g $b hwFogColor;
+	floatSliderGrp -edit -value $a hwFogAlpha;
+
+	hwFogUpdateLinearControls $isLinear;
+}
+global proc hwFogOptionsCallback (string $parent, int $doIt, string $editor)
+{
+	setParent $parent;
+
+	string $modeT[];
+	$modeT[0] = "linear";
+	$modeT[1] = "exponent";
+	$modeT[2] = "exponent2";
+
+	string $sourceT[];
+	$sourceT[0] = "fragment";
+	$sourceT[1] = "coordinate";
+
+	int $val = `optionMenuGrp -query -sl hwFogMode`;
+	$val = $val - 1;
+	int $isLinear = ($val == 0);
+	optionVar -stringValue hwFogMode $modeT[$val];
+
+	$val = `optionMenuGrp -query -sl hwFogSource`;
+	$val = $val - 1;
+	optionVar -stringValue hwFogSource $sourceT[$val];
+		
+	float $fval = `floatSliderGrp -query -value hwFogDense`;
+	optionVar -floatValue hwFogDense $fval;
+
+	optionVar -floatValue hwFogStart
+		`floatSliderGrp -query -value hwFogStart`;		
+	optionVar -floatValue hwFogEnd
+		`floatSliderGrp -query -value hwFogEnd`; 
+
+	float $rgb[3];
+	$rgb = `colorSliderGrp -query -rgb hwFogColor`;
+	optionVar -floatValue hwFogColorR $rgb[0];
+	optionVar -floatValue hwFogColorG $rgb[1];
+	optionVar -floatValue hwFogColorB $rgb[2];
+	optionVar -floatValue hwFogColorA
+		`floatSliderGrp -query -value hwFogAlpha`;		
+
+	hwFogUpdateLinearControls $isLinear;
+
+	if ($doIt) {
+		hwFogOptions 0 $editor;
+	}
+}
+proc hwFogOptionsOptions(string $editor)
+{
+	string $commandName = "hwFogOptions";
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+	   
+	string $layout = getOptionBox();
+	setParent $layout;
+	setUITemplate -pushTemplate DefaultTemplate;
+	waitCursor -state 1;
+
+	string $parent = `columnLayout -adjustableColumn true`;
+	
+	frameLayout -label ("Display Mode")
+		-cl false -cll false;
+    columnLayout;
+
+	optionMenuGrp -label ("Falloff")  
+		-cc ("int $val = `optionMenuGrp -query -sl hwFogMode`; hwFogUpdateLinearControls ($val == 1) ") 
+		hwFogMode;
+	menuItem -label ("Linear") ;
+	menuItem -label ("Exponential") ;
+	menuItem -label ("Exponential Squared") ;
+	setParent -menu ..;
+	
+	optionMenuGrp -label ("Measurement")  hwFogSource;
+	menuItem -label ("Per Pixel") ; // fragment
+	menuItem -label ("Per Geometry Point") ; // coordinate
+	setParent -menu ..;
+
+	setParent $parent;
+
+	frameLayout -label ("Display Parameters")
+		-cl false -cll false;
+    columnLayout;
+
+	floatSliderGrp -label ("Density")  
+		-minValue 0.0 -maxValue 1.0
+		-fieldMinValue 0.0 -fieldMaxValue 1.0
+		hwFogDense;
+	floatSliderGrp -label ("Start")  
+		-minValue 0.0 -maxValue 1000.0
+		-fieldMinValue 0.0 -fieldMaxValue 1000000.0
+		hwFogStart;
+	floatSliderGrp -label ("End")  
+		-minValue 0.0 -maxValue 1000.0
+		-fieldMinValue 0.0 -fieldMaxValue 1000000.0
+		hwFogEnd;
+	
+	colorSliderGrp -label ("Color")  -rgb 0.0 0.0 0.0 hwFogColor;
+	floatSliderGrp -label ("Alpha")  
+		-minValue 0.0 -maxValue 1.0
+		-fieldMinValue 0.0 -fieldMaxValue 1.0
+		hwFogAlpha;
+
+	setParent $parent;
+
+	waitCursor -state 0;
+	setUITemplate -popTemplate;
+	   
+	string $applyBtn = getOptionBoxApplyBtn();
+	button -edit -label ("Set") 
+		-command ($callback + " " + $parent + " " + 1 + " \"" + $editor + "\"")
+		$applyBtn;
+
+	string $saveBtn = getOptionBoxSaveBtn();
+	button -edit 
+		-command ($callback + " " + $parent + " " + 0 + " \"" + $editor + " \"" + 
+				  "; hideOptionBox")
+		$saveBtn;
+
+	string $resetBtn = getOptionBoxResetBtn();
+	button -edit 
+		-command ($setup + " " + $parent + " " + 1)
+		$resetBtn;
+			 
+	setOptionBoxTitle ("Hardware Fog Display Options");
+
+	setOptionBoxHelpTag( "HardwareFogDisplay" );
+
+	eval (($setup + " " + $parent + " " + 0));      
+	showOptionBox();
+}
+global proc UnCollapseHwFogTab()
+{
+		string $frameLayouts[] = `lsUI -type frameLayout -long`;
+		string $frameLayout;
+		for ($frameLayout in $frameLayouts)
+		{
+			if (`startsWith $frameLayout "Viewport20OptionsWindow"`)
+			{
+				string $label = `frameLayout -q -label $frameLayout`;
+				if ($label == "Hw Fog Options")
+				{
+					frameLayout -e -collapsable true -collapse 0 $frameLayout;
+				}
+				else
+				{
+					frameLayout -e -collapsable true -collapse 1 $frameLayout;
+				}
+			}
+		}
+}
+global proc string
+hwFogOptions (int $option, string $editor)
+{
+	string $cmd="";
+	global string $gViewport2;
+	int $isV2RendererMode = (getViewportRenderer($editor) == $gViewport2);
+	if ($isV2RendererMode) {
+		createViewport20OptionsUI();		
+		UnCollapseHwFogTab();		
+	}
+	else {
+		switch ($option) 
+		{
+		  case 1: hwFogOptionsOptions $editor;
+			break;
+			
+		  default:
+			setOptionVars(false);
+			
+			string $mode = `optionVar -q hwFogMode`;
+			string $source = `optionVar -q hwFogSource`;
+			float $density = `optionVar -q hwFogDense`;
+			float $start = `optionVar -query hwFogStart`;
+			float $end = `optionVar -query hwFogEnd`;
+			float $rgba[4];
+			$rgba[0] = `optionVar -query hwFogColorR`;
+			$rgba[1] = `optionVar -query hwFogColorG`;
+			$rgba[2] = `optionVar -query hwFogColorB`;
+			$rgba[3] = `optionVar -query hwFogColorA`;
+
+			$cmd = "modelEditor -e " + 
+				" -fsc \"" + $source + "\"" +
+				" -fmd \"" + $mode + "\"" +
+				" -fdn " + $density +
+				" -fst " + $start +
+				" -fen " + $end +
+				" -fcl " + $rgba[0] + " " + $rgba[1] + " " + $rgba[2] + " " + $rgba[3] +
+				" " + $editor +
+				";" ;
+
+			if ($option == 0)
+				evalEcho $cmd;
+			break;
+		}
+	}
+	return $cmd;
+}

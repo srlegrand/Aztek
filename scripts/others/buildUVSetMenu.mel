@@ -1,0 +1,163 @@
+global proc buildUVSetMenuNames( string $menuNames[] )
+{
+
+	clear $menuNames;
+
+	string $selectObj[] = `ls -o -sl`;
+	int $numObjects = size($selectObj);
+	int $curr = 0;
+
+	for ($i=0; $i<$numObjects; $i++)	
+	{
+		string $uvSets[] = `polyUVSet -pi 1 -q -auv $selectObj[$i]`;
+		int $numUVSets = size($uvSets);
+		for( $j = 0; $j < $numUVSets; $j ++ ) {
+			string $perInstUVSet[] = `polyUVSet -uvSet $uvSets[$j] -q -pi $selectObj[$i]`;
+			if (size($perInstUVSet[0]) > 0) {
+				$uvSets[$j] = $perInstUVSet[0];
+			} else {
+				continue;
+			}
+			$menuNames[$curr] = ($selectObj[$i] + " | " + $uvSets[$j]);
+			$curr ++;
+		}
+	}
+}
+global proc buildUVSetMenu( string $parentMenu, 
+			string $menuNames[],
+			string $prefix,
+			int	$hasStaticItems )
+{
+ 	if(!$hasStaticItems) {
+		menu -e -deleteAllItems $parentMenu;
+	} else {	
+		
+		string $items[] = `menu -q -itemArray $parentMenu`;
+		int $itemCount = size($items);
+		int $i;
+
+		if($itemCount > 0) {
+			int $isOptionBox = `menuItem -q -isOptionBox $items[$itemCount-1]`;
+			int $itemsToPreserve = $isOptionBox ? 2 : 1;
+
+			for ($i=0; $i<$itemCount-$itemsToPreserve; $i++) {
+				deleteUI -menuItem $items[$i];
+			}
+		}
+	}
+		
+	setParent -m $parentMenu;
+	int $numUVSets = size($menuNames);
+
+	int $maxObjects = 100;
+	if($numUVSets > $maxObjects)
+	{
+		$numUVSets = $maxObjects;
+	}
+
+	if( $numUVSets == 0 ) {
+		menuItem -ecr false -enable false -label ("No Object Selected") -insertAfter "";		
+		return;
+	}
+
+	string $selectObj[] = `ls -o -sl`;
+	int $numObjects = size($selectObj);
+
+	for ($i=$numUVSets-1; $i>=0; $i--)	
+	{
+		string $buf[];
+		tokenize $menuNames[$i] " " $buf;
+
+		string $fullMenuItemName;
+
+		string $currUVSet[] = `polyUVSet -q -currentPerInstanceUVSet $buf[0]`;
+		string $copySelectedAnnot = ("Copy Selected Face Annot");
+		if ($currUVSet[0] == $buf[size($buf) - 1]) {
+
+			$fullMenuItemName = 
+				`menuItem -ecr false -l $menuNames[$i]
+				-checkBox true
+				-insertAfter ""
+				-annotation $copySelectedAnnot
+				($prefix+$parentMenu+$i)`;		
+
+		} else {
+			$fullMenuItemName = 
+				`menuItem -ecr false -l $menuNames[$i]
+				-insertAfter ""
+				-annotation $copySelectedAnnot
+				($prefix+$parentMenu+$i)`;		
+		}
+	
+		if( `menuItem -exists $fullMenuItemName` && ($numObjects == 1) ) {
+			menuItem -e -l $buf[size($buf)-1] $fullMenuItemName;
+		}
+	
+	}
+
+	if (size($menuNames) > $maxObjects)
+	{
+		menuItem 
+			-enableCommandRepeat false 
+			-enable false 
+			-label ("UV Set Too Many UV Sets")
+			( $prefix + "UVSetTooManyUVSets" );
+	}
+}
+global proc buildUVSetMenuWithSetUVSetCmdByIndex( 
+		string $parentMenu, string $whichPanel )
+{
+	string $menuItems[];
+	$menuItems = `menu -q -itemArray $parentMenu`;
+	int $num = size($menuItems);
+	int $i;
+	for( $i=0; $i<$num; $i++ ) {
+		if( `menuItem -q -enable $menuItems[$i]` ) {
+			string $cmd = ("textureWindow -e -suv " + $i + " " + 
+							$whichPanel + ";");
+			menuItem -e -command $cmd $menuItems[$i];
+		}
+	}
+}
+global proc buildUVSetMenuWithCopyUVsCmd( 
+		string $parentMenu, 
+		string $menuNames[] )
+{
+	setParent -m $parentMenu;
+	string $menuItems[] = `menu -q -itemArray $parentMenu`;
+	int $numUVSets = size($menuNames);
+
+	if( $numUVSets == 0 ) {
+		return;
+	}
+
+	int $i;
+	for( $i=0; $i<$numUVSets; $i++ ) 
+	{
+		string $buf[];
+		tokenize $menuNames[$i] " " $buf;
+		
+		if( size($buf) == 0 ) continue;
+
+		string $currUVSet[] = `polyUVSet -q -currentPerInstanceUVSet $buf[0]`;
+		string $destinationUVSet = $buf[size($buf) - 1];
+
+		if ($currUVSet[0] == $destinationUVSet)
+		{
+			menuItem -e -enable false $menuItems[$i];
+		} else {
+
+			string $setCurrentUVSetCmd = 
+				("polyUVSet -currentUVSet -uvSet \"" + $destinationUVSet + "\" ;");
+			string $copyCmd = ( 
+				    "if( `performPolyCopyUVsToUVsetArgList \"1\" {\"" 
+					+ $currUVSet[0] + "\", \"" 
+					+ $destinationUVSet 
+					+ "\", \"0\"}` > 0 ) { " 
+					+ $setCurrentUVSetCmd 
+					+ "}"
+					);
+			menuItem -e -command $copyCmd $menuItems[$i];
+		}
+	}
+}

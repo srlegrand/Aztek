@@ -1,0 +1,214 @@
+proc setOptionVars(int $forceFactorySettings)
+{
+	int $setPath = ($forceFactorySettings || !`optionVar -exists playblastCutViewPath`);
+
+	optionVar -init $forceFactorySettings -category "Animation.Playback.Playblast"
+		-sv playblastCutViewPath ""
+		-sv playblastCutViewFileName "<File>"
+		-iv playblastCutViewShowOrnaments 0
+		-iv playblastCutViewQuality 70
+		-iv playblastCutViewOffscreen 0
+		-fv playblastCutViewScale 1.0
+		;
+
+	if ($setPath) {
+		optionVar -sv playblastCutViewPath `getDefaultPlayblastDirectory`;
+	}
+}
+global proc playblastCutViewSetup(string $parent, int $forceFactorySettings)
+{
+	setOptionVars $forceFactorySettings;
+
+	setParent $parent;
+	
+	string $name = `optionVar -q playblastCutViewPath`;
+	textField -e -text $name filePathWidget;
+
+	string $template = `optionVar -q playblastCutViewFileName`;
+	textField -e -text $template fileNameWidget;
+
+	int $showOrnaments = `optionVar -q playblastCutViewShowOrnaments`;
+	checkBoxGrp -e -value1 $showOrnaments showOrnamentsWidget;
+
+	int $offscreen  = `optionVar -q playblastCutViewOffscreen`;
+	checkBoxGrp -e -value1 $offscreen offscreenWidget;
+
+	int $quality = `optionVar -q playblastCutViewQuality`;
+	intSliderGrp -e -value $quality qualityWidget;
+
+	float $scale = `optionVar -q playblastCutViewScale`;
+	floatSliderGrp -e -value $scale scaleWidget;
+}
+global proc playblastCutViewCallback(string $parent, int $doIt)
+{
+	setParent $parent;
+
+	string $path = `textField -q -text filePathWidget`;
+	optionVar -sv playblastCutViewPath $path;
+
+	string $filename = `textField -q -text fileNameWidget`;
+	optionVar -sv playblastCutViewFileName $filename;
+
+	int $showOrnaments = `checkBoxGrp -q -value1 showOrnamentsWidget`;
+	optionVar -iv playblastCutViewShowOrnaments $showOrnaments;
+
+	int $offscreen = `checkBoxGrp -q -value1 offscreenWidget`;
+	optionVar -iv playblastCutViewOffscreen $offscreen;
+
+	int $quality = `intSliderGrp -q -value qualityWidget`;
+	optionVar -iv playblastCutViewQuality $quality;
+
+	float $scale = `floatSliderGrp -q -value scaleWidget`;
+	optionVar -fv playblastCutViewScale $scale;
+
+	if ($doIt) {
+		performPlayblastCutView 0;
+		addToRecentCommandQueue "performPlayblastCutView 0" "Playblast";
+	}
+}
+proc string insertKeywordCmd(string $keyword)
+{
+	return `format -s $keyword "textField -e -it \"^1s\" fileNameWidget"`;
+}
+global proc createPlayblastCutViewKeywordMenu(string $parent)
+{
+	popupMenu -edit -deleteAllItems $parent;
+	setParent -menu $parent;
+	menuItem -label ("File Name Keywords") -enable 0;
+	menuItem -divider true;
+	menuItem -label ("Keyword File")     -c `insertKeywordCmd "<File>"`;
+	menuItem -label ("Keyword Scene")     -c `insertKeywordCmd "<Shot>"`;
+	menuItem -label ("Keyword Camera") -c `insertKeywordCmd "<Camera>"`;
+	menuItem -label ("Keyword Date")  -c `insertKeywordCmd "<Date>"`;
+	menuItem -label ("Keyword Time")  -c `insertKeywordCmd "<Time>"`;
+}
+global proc int playblastCutViewSetDirectory(string $dir, string $type)
+{
+	textField -e -tx $dir filePathWidget;
+	optionVar -sv playblastCutViewPath $dir;
+	return 1;
+}
+global proc playblastCutViewBrowseForFolder()
+{
+	string $startDir = `textField -q -text filePathWidget`;
+	if (size($startDir) == 0) $startDir = `internalVar -userTmpDir`;
+
+	if (`file -q -ex $startDir`) {
+		string $expandedName = `file -q -expandName $startDir`;
+		workspace -dir $expandedName;
+	}
+
+	fileBrowser("playblastCutViewSetDirectory", ("Set Dir"), "", 4);
+}
+proc string playblastCutViewWidgets(string $parent)
+{
+	setParent $parent;
+	
+	string $tabForm = `columnLayout -adj true`;
+	$defaultPlayblastDir = `getDefaultPlayblastDirectory`;
+
+	rowLayout -nc 3 -adjustableColumn 2 -cw 3 50;
+		text -label ("Path");
+		textField -tx $defaultPlayblastDir filePathWidget;
+		symbolButton -image "navButtonBrowse.png" -c "playblastCutViewBrowseForFolder" filePathButtonWidget;
+		setParent ..;
+
+	rowLayout -nc 3 -adjustableColumn 2 -cw 3 50;
+		text -label ("File Name Prefix");
+		textField -ann ("File Name Prefix Ann") fileNameWidget;
+		string $popup = `popupMenu -parent fileNameWidget`;
+		popupMenu -e -pmc ("createPlayblastCutViewKeywordMenu " + $popup) $popup;
+		separator -w 5 -style "none";
+		setParent ..;
+
+	separator;
+
+	checkBoxGrp -label ("Show Ornaments")
+		-numberOfCheckBoxes 1 -label1 ""
+		showOrnamentsWidget;
+
+	checkBoxGrp -label ("Render Offscreen")
+		-numberOfCheckBoxes 1 -label1 ""
+		offscreenWidget;
+
+	intSliderGrp -label ("Playblast Quality")
+		-field true -min 0 -max 100 -step 20
+		qualityWidget;
+
+	floatSliderGrp -label ("Playblast Scale")
+		-field yes -min .1 -max 1.0 -pre 2
+		scaleWidget;
+
+	return $tabForm;
+}
+global proc playblastCutViewOptions()
+{
+	string $commandName = "playblastCutView";
+	string $optionBoxTitle = ("Playblast Shot Options");
+	string $applyTitle = ("Playblast");
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+
+	string $layout = getOptionBox();
+	setParent $layout;
+
+	setOptionBoxCommandName($commandName);
+
+	setUITemplate -pushTemplate DefaultTemplate;
+	tabLayout -scrollable true -tabsVisible false;	// To get the scroll bars
+	string $parent = `columnLayout -adjustableColumn 1`;
+	playblastCutViewWidgets $parent;
+	setUITemplate -popTemplate;
+
+	button -e -label $applyTitle -c ($callback + " " + $parent + " " + 1) `getOptionBoxApplyBtn`;
+	button -e -c ($callback + " " + $parent + " " + 0 + "; hideOptionBox") `getOptionBoxSaveBtn`;
+	button -e -c ($setup + " " + $parent + " " + 1) `getOptionBoxResetBtn`;
+
+	setOptionBoxTitle $optionBoxTitle;
+	setOptionBoxHelpTag "PlayblastCutView";
+	eval($setup + " " + $parent + " " + 0);
+	showOptionBox;
+}
+proc string assembleCmd()
+{
+	setOptionVars false;
+
+	string $path			= `optionVar -q playblastCutViewPath`;
+	string $filename		= `optionVar -q playblastCutViewFileName`;
+	int    $showOrnaments	= `optionVar -q playblastCutViewShowOrnaments`;
+	int    $quality			= `optionVar -q playblastCutViewQuality`;
+	int    $offscreen		= `optionVar -q playblastCutViewOffscreen`;
+	float  $scale			= `optionVar -q playblastCutViewScale`;
+
+	string $cmd =
+		"doPlayblastCutViewArgList 2 { " +
+			  "\"" + $path + "\"" +
+			", \"" + $filename + "\"" +
+			", \"" + $showOrnaments + "\"" +
+			", \"" + $quality + "\"" +
+			", \"" + $offscreen + "\"" +
+			", \"" + $scale + "\"" +
+		" }";
+
+	return $cmd;
+}
+global proc string performPlayblastCutView(int $action)
+{
+	string $cmd;
+
+	switch ($action) {
+	case 0: // Execute
+		$cmd = `assembleCmd`;
+		eval $cmd;
+		break;
+
+	case 1: // Option box
+		playblastCutViewOptions;
+		break;
+
+	case 2: // Command string
+		$cmd = `assembleCmd`;
+		break;
+	}
+	return $cmd;
+}

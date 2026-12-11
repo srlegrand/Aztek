@@ -1,0 +1,223 @@
+global proc artPuttyCreateOperationFrame( 
+	string 	$parent,
+	string  $currTool
+)
+{
+	float    $artSculptBigFloat =  100000000.0;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+	setParent $parent;
+	
+	columnLayout;
+	
+    columnLayout artSculptOperationLayout;
+    
+    	separator -h 5 -style "none";
+
+        rowColumnLayout -nc 8 -cw 1 100 
+	    	-cw 2 35 -cw 3 35
+	    	-cw 4 35 -cw 5 35 
+	    	-cw 6 35 -cw 7 35
+			-cw 8 35
+	    	; 
+                         
+		text -al "right" 
+			-label ("Sculpt Operation")  
+			;
+ 
+		symbolCheckBox -h 36 -i "sculptPush.png" 
+			-ann ("Sculpt Push") artPuttyPushIcon;
+		symbolCheckBox -h 36 -i "sculptPull.png" 
+			-ann ("Sculpt Pull") artPuttyPullIcon;
+		symbolCheckBox -h 36 -i "sculptSmooth.png" 
+			-ann ("Sculpt Smooth") artPuttySmoothIcon;
+		symbolCheckBox -h 36 -i "sculptRelax.png" 
+			-ann ("Sculpt Relax") artPuttyRelaxIcon;
+		symbolCheckBox -h 36 -i "sculptPinch.png" 
+			-ann ("Sculpt Pinch") artPuttyPinchIcon;
+		symbolCheckBox -h 36 -i "sculptSlide.png" 
+			-ann ("Sculpt Slide") artPuttySlideIcon;
+		symbolCheckBox -h 36 -i "sculptErase.png" 
+			-ann ("Sculpt Erase") artPuttyEraseIcon;
+
+		setParent ..;
+		
+		separator -h 5 -style "none";
+    
+	setParent ..;
+
+	columnLayout artPuttyBrushStrengthLayout;
+		floatSliderGrp -field true -label ("Brush Strength") -columnAlign3 "left" "left" "left" -cw3 60 35 120
+			-min 1 -max 100 artPuttyBrushStrength;
+	separator -h 10 -style "none";
+	setParent ..;
+
+    columnLayout artPuttySmoothStrengthLayout;
+		checkBoxGrp -label "" -label1 ("Auto Smooth")  -cal 1 "right" autoSmooth;
+		intSliderGrp -field true -label ("Smooth Strength")  -columnAlign3 "left" "left" "left" -cw3 60 35 120
+             -min 1 -max 10 smoothStrength;
+	separator -h 10 -style "none";
+    setParent ..;
+
+	columnLayout ReferenceLayout;
+       radioButtonGrp -label ("Reference Vector")  -nrb 3 -cw4 130 75 95 80
+            -label1 ("Normal")  
+            -label2 ("First Normal")  
+            -label3 ("View")
+        rv0Radio;
+        radioButtonGrp -label "" -scl rv0Radio -nrb 3 -cw4 130 75 95 80
+            -label1 ("X Axis")  
+            -label2 ("Y Axis")  
+            -label3 ("Z Axis") 
+        rv1Radio;
+
+        radioButtonGrp -label "" -scl rv0Radio -nrb 3 -cw4 130 75 95 80
+            -label1 ("U Axis")  
+            -label2 ("V Axis")
+            -label3 ("UV Axis")
+        rv2Radio;
+
+		rowColumnLayout -nc 2 -cw 1 133 -cw 2 183 -cal 2 "center" rvUVLayout;
+		button -rs false -w 133 -vis false -c ""; // dummy button - space filler
+		checkBox	-l ("Enable UV Axis")
+					-onc "enableAdjustUVVector()"
+					-ofc "disableAdjustUVVector()"
+					-v 0
+					-vis true
+					-w 183
+					-ann ("UV Axis Annot")
+					rvUVVect;
+		setParent ..;
+
+	separator -h 10 -style "none";
+
+		rowColumnLayout -nc 2 -cw 1 330 -cw 2 20 ;
+			floatSliderGrp -field true -label ("Max Displacement")  
+				-precision 4 
+				-step 0.05 
+				-min 0.0 -fmn 0.0 -max 5.0 -fmx $artSculptBigFloat maxDisp;
+        setParent ..; 
+
+		rowColumnLayout -nc 2 -cw 1 330 -cw 2 20 ;
+			floatSliderGrp -field true -label ("Seam Pole Toleranc")  
+				-precision 4
+				-min 0.0001 -max 1.0 -value 0.05 collapseCVTol;
+		setParent ..; 
+
+	separator -h 10 -style "none";
+		
+		rowColumnLayout -nc 1 -cs 1 133  -cw 1 183;
+			button  -label ("Flood") 
+				-annotation ("Flood Surface Annot") 
+			artPuttyFloodButton;
+		setParent ..; 
+		
+	setParent ..;
+	separator -h 5 -style "none";
+ 	separator -h 5 -style "single";	
+	separator -h 5-style "none";
+
+    string $updateStroke = ("Updateon Stroke");
+    string $update		 = ("Update");
+    rowColumnLayout  -nc 3 -cw 1 133 -cw 2 155 -cw 3 70;
+        text -al "right" -label ("Referencesurface") ;
+        checkBox -label $updateStroke  refSurfaceChk;
+        button -label $update  updateButton;
+
+        text -al "right" -label ("Erase Surface") ;
+        checkBox -label $updateStroke  eraseSurfaceChk;
+        button -label $update  eraseSurfaceButton;
+    setParent ..;
+		
+	separator -h 5-style "none";
+
+ 	setParent ..;
+
+	setUITemplate -popTemplate;	
+}
+global proc artPuttyProperties()
+{
+
+
+
+	string	$currContext = `currentCtx`;
+	string	$currTool	 = `contextInfo -c $currContext`;
+
+	setUITemplate -pushTemplate DefaultTemplate;
+
+	string $parent = `toolPropertyWindow -q -location`;
+	setParent $parent;
+
+	columnLayout -adj true artPutty;
+
+	frameLayout -label ("Brush") 
+		-collapsable true -collapse false
+		artPuttyBrushFrame;
+
+		artisanCreateBrushFrame( "artPuttyBrushFrame", $currTool );
+	setParent ..;
+		
+	frameLayout -label ("Sculpt Parameters") 
+		-collapsable true -collapse false
+		artPuttyOperationFrame;
+
+		artPuttyCreateOperationFrame( "artPuttyOperationFrame", $currTool );
+	setParent ..;
+		
+	frameLayout -label ("Stroke") 
+		-collapsable true -collapse true
+		artPuttyStrokeFrame;
+
+		artisanCreateStrokeFrame( "artPuttyStrokeFrame", $currTool );
+	setParent ..;
+
+	frameLayout -label ("Stylus Pressure") 
+		-collapsable true -collapse true
+		artPuttyPressureFrame;
+
+		artisanCreatePressureFrame( "artPuttyPressureFrame", $currTool );
+	setParent ..;
+	
+	frameLayout -label ("Attribute Maps") 
+		-collapsable true -collapse true
+		artAttrAttrMapFrame;
+
+		artisanCreateAttrMapFrame( "artAttrAttrMapFrame", $currTool );
+	setParent ..;
+
+	frameLayout -label ("Display") 
+		-collapsable true -collapse true
+		artPuttyDisplayFrame;
+
+		artisanCreateDisplayFrame( "artPuttyDisplayFrame", $currTool );
+	setParent ..;
+		
+	setParent ..;
+	setUITemplate -popTemplate;
+
+	artPuttyCallback( "artPuttyCtx" );
+}
+global proc enableAdjustUVVector()
+{
+	string $ctx = `currentCtx`;
+	if( `artBaseCtx -q -dragSlider $ctx` == "none" )
+	{
+		artActivateScreenSlider( "uv_vector" );
+		if( !`checkBox -q -v rvUVVect` )
+		{
+			checkBox -e -v 1 rvUVVect;
+		}
+	}
+}
+global proc disableAdjustUVVector()
+{
+	string $ctx = `currentCtx`;
+	if( `artBaseCtx -q -dragSlider $ctx` == "uvvector" )
+	{
+		artDeactivateScreenSlider;
+		if( `checkBox -q -v rvUVVect` )
+		{
+			checkBox -e -v 0 rvUVVect;
+		}
+	}
+}

@@ -1,0 +1,13 @@
+global proc surfaceEditorValues( string $toolName )
+{	
+	string $parent = (`toolPropertyWindow -q -location` + "|surfaceEditor");
+	setParent $parent;
+
+	int $scale = `curveEditorCtx -q -rts $toolName`;
+	floatSliderGrp -e -v $scale scaleField;
+
+
+	string $helpTag = "";
+	toolPropertySetCommon $toolName "surfaceEditor.png" $helpTag;
+	toolPropertySelect surfaceEditor;
+}

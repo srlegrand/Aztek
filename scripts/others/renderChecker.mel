@@ -1,0 +1,760 @@
+global string $renderableCamera;
+global proc renderChecker(int $numTri)
+{
+	print "\n";
+	print ("Starting");
+	print ("Known Probs");
+	print "--------------------------\n";
+	maya1_0_bugs_diagnostic();
+	print "\n";
+
+	print ("Warnings");
+	print "--------\n";
+	warning_diagnostic();
+	print "\n";
+
+	print ("Implications");
+	print "-------------------------\n";
+	performance_diagnostic($numTri);
+	print "\n\n";
+	print ("Diag Complete");
+}
+global proc maya1_0_bugs_diagnostic()
+{
+	string $renderQuality[] = `listConnections defaultRenderGlobals.qual`;
+
+	if (`getAttr defaultRenderGlobals.mb` &&
+		`getAttr ($renderQuality[0] + ".ert")`)
+	{
+		print ("Blur Raytrace");
+	}
+
+	if (`getAttr defaultRenderGlobals.mb`)
+	{
+		print ("Blur");
+	}
+
+	int $format = `getAttr defaultRenderGlobals.outf`;
+	if ($format != 7 && $format != 10)
+	{
+		if ($format == 3 || $format == 4)
+		{
+			print ("Tiff");
+		}
+
+		if ($format == 12)
+		{
+			print ("Quantel");
+		}
+
+		if ($format == 0 || $format == 8 || $format == 9)
+		{
+			print ("No Mask");
+		}
+	}
+
+    if (`getAttr defaultRenderGlobals.an` && `getAttr defaultRenderGlobals.bfs` == 0.0)
+    {
+        print ("Step Zero");
+    }
+
+	if (`getAttr defaultRenderGlobals.an` && `getAttr defaultRenderGlobals.me` == 0 &&
+		`getAttr defaultRenderGlobals.bfs` > -1.0 && `getAttr defaultRenderGlobals.bfs` < 1.0)
+	{
+		print ("Fractional");
+	}
+
+
+	int $gotRenderableCamera = 0;
+	string $allCameras[] = `ls -ca`;
+	global string $renderableCamera;
+	for ($i = 0; $i < size($allCameras); $i++)
+	{
+		if (`getAttr ($allCameras[$i] + ".rnd")`)
+		{
+			$gotRenderableCamera = 1;
+			$renderableCamera = $allCameras[$i];
+			if (`getAttr ($allCameras[$i] + ".img")` == 0) {
+				string $fmt = ("No Color");
+				print `format -s $allCameras[$i] $fmt`;
+			}
+			if (`getAttr ($allCameras[$i] + ".bfc")` == 0 &&
+			    `getAttr ($allCameras[$i] + ".fcp")` / `getAttr ($allCameras[$i] + ".ncp")` > 100000.0)
+			{
+				string $fmt = ("Near Far");
+				print `format -s $allCameras[$i] $fmt`;
+			}
+		}
+	}
+	if ($gotRenderableCamera == 0)
+		print ("No Camera");
+
+	if (`getAttr defaultRenderGlobals.mb` && `getAttr defaultRenderGlobals.mbt` == 0) 
+	{
+		for ($i = 0; $i < size($allCameras); $i++)
+		{
+			if (`getAttr ($allCameras[$i] + ".rnd")`)
+			{
+				if (`getAttr ($allCameras[$i] + ".colr")` != 0 ||
+					`getAttr ($allCameras[$i] + ".colg")` != 0 ||
+					`getAttr ($allCameras[$i] + ".colb")` != 0) 
+				{
+					print ("Blur Color");
+					break;
+				}
+			}
+		}
+	}
+
+	string $allShaders[] = `ls -materials`;
+	for ($i = 0; $i < size($allShaders); $i++)
+    {
+		string $ntype = `nodeType $allShaders[$i]`;
+		if ($ntype == "blinn" || $ntype == "phong" || $ntype == "phongE" || $ntype == "lambert" || $ntype == "anisotropic")
+		{
+			string $bump[] = `listConnections ($allShaders[$i] + ".n")`;
+			string $refl[] = `listConnections ($allShaders[$i] + ".c")`;
+			string $refl2[];
+			if ($ntype != "lambert")
+				$refl2 = `listConnections ($allShaders[$i] + ".rc")`;
+			if (size($bump) != 0 && size($refl) != 0 && size($refl2) != 0)
+			{
+				$ntype = `nodeType $refl[0]`;
+				if ($ntype == "envBall" || $ntype == "envChrome" || 
+					$ntype == "envCube" || $ntype == "envSky") 
+				{
+					string $fmt = ("Bump Env");
+					print `format -s $allShaders[$i] $fmt`;
+				}
+			}
+		}
+	}
+
+	string $allLights[] = `ls -lights`;
+	for ($i = 0; $i < size($allLights); $i++)
+    {
+		string $ntype = `nodeType $allLights[$i]`;
+		if ($ntype == "spotLight" || $ntype == "pointLight" || $ntype == "volumeLight" || $ntype == "areaLight")
+		{
+			string $transf[] = `ls -dag -ap ($allLights[$i])`; 
+			if (size($transf) > 1)
+			{
+				string $fmt = ("Instanced Light");
+				print `format -s $allLights[$i] $fmt`;
+			}
+		}
+	}
+
+	zeroScale_problem();
+}
+global proc warning_diagnostic()
+{
+	string $renderQuality[] = `listConnections defaultRenderGlobals.qual`;
+	string $rez[] = `listConnections defaultRenderGlobals.res`;
+
+	string $lights[] = `ls -lights`;
+	if( size($lights) == 0 
+	&&( `getAttr defaultRenderGlobals.enableDefaultLight` == 0 ) )
+	{		
+		print ("No Lights");
+	}
+	
+	if (`getAttr defaultRenderGlobals.comp`)
+	{
+		print ("Comp Render");
+	}	
+	
+	int    $i;
+	string $allShapes[] = `ls -dag -typ shape`;
+	if (`getAttr ($renderQuality[0] + ".ert")`)
+	{
+		if (`getAttr ($renderQuality[0] + ".rfl")` == 0)
+			print ("No Reflect");
+		if (`getAttr ($renderQuality[0] + ".rfr")` == 0)
+			print ("No Refract");
+		if (`getAttr ($renderQuality[0] + ".sl")` == -1)
+			print ("No Shadow");
+		
+		int    $gotERT = 0;
+	    for ($i = 0; $i < size($allShapes); $i++) 
+		{
+	        string $type = `objectType $allShapes[$i]`;
+	        switch ($type) 
+			{
+                case "subdiv":
+	            case "nurbsSurface":
+	            case "mesh":
+	            case "polymesh":
+	            case "particle":
+					if (`getAttr ($allShapes[$i] + ".visibleInReflections")` ||
+						`getAttr ($allShapes[$i] + ".visibleInRefractions")`)
+						$gotERT = 1;
+					break;
+			}
+			if ($gotERT) break;
+		}
+		string $allLights[] = `ls -lights`;
+		for ($i = 0; $i < size($allLights); $i++)
+		{
+			if (`getAttr ($allLights[$i] + ".urs")`)
+				$gotERT = 1;
+		}
+		if ($gotERT == 0)
+			print ("No Ray Marks");
+	}
+	else
+	{
+		int $gotRTshadows = 0;
+		string $allLights[] = `ls -lights`;
+		for ($i = 0; $i < size($allLights); $i++)
+		{
+			if (`getAttr ($allLights[$i] + ".urs")`)
+				$gotRTshadows = 1;
+		}
+		if ($gotRTshadows)
+		{
+			print ("No Ray Shadows");
+		}
+	}
+	
+	string $allTextures[] = `ls -textures`;
+	for ($i = 0; $i < size($allTextures); $i++)
+	{
+		if (`nodeType $allTextures[$i]` == "file" && `getAttr ($allTextures[$i] + ".f")` < 0.1)
+		{
+			string $fmt = ("Small Filter");
+			print `format -s $allTextures[$i] $fmt`;
+			if (`getAttr ($allTextures[$i] + ".ft")` != 1) {
+				print ("Non Mip Map");
+			}
+		}
+		if (`nodeType $allTextures[$i]` == "file" && `getAttr ($allTextures[$i]
+															   + ".umr")`)
+		{
+			string $fmt = ("Use Max Res");
+			print `format -s $allTextures[$i] -s $allTextures[$i] $fmt`;
+
+		}
+		if (`nodeType $allTextures[$i]` == "file" && `getAttr ($allTextures[$i] + ".ufe")`)
+		{
+			string $tmp[];
+			string $filename = `getAttr ($allTextures[$i] + ".ftn")`;
+			tokenize ($filename, ".", $tmp);
+			if (size ($tmp) > 2)
+			{
+				string $fmt = ("File Texture");
+				print `format -s $allTextures[$i] $fmt`;
+			}
+		}
+		if (`nodeType $allTextures[$i]` == "file")
+		{
+			int $resolutionX = `getAttr ($allTextures[$i] + ".outSizeX")`;
+			int $resolutionY = `getAttr ($allTextures[$i] + ".outSizeY")`;
+			if ($resolutionX == 0 || $resolutionY == 0)
+			{
+				string $fmt = ("Missing Texture");
+				print `format -s $allTextures[$i] $fmt`;
+			}
+		}
+	}
+
+
+    string $sets[] = `ls -sets`;
+    for ($i = 0; $i < size($sets); $i++) 
+	{
+        if (`sets -q -renderable $sets[$i]`) 
+		{
+			string $ss[] = `listConnections ($sets[$i] + ".surfaceShader")`;
+			string $vs[] = `listConnections ($sets[$i] + ".volumeShader")`;
+			if (size($ss) == 0 && size($vs) == 0) {
+				string $fmt = ("No Port");
+				print `format -s $sets[$i] $fmt`;
+			}
+		}
+	}
+	
+    string $activeObjects[] = `ls -sl`;
+	int $firsttime = 1;
+    for ($i = 0; $i < size($allShapes); $i++)
+    {
+        string $type = `objectType $allShapes[$i]`;
+        int $j;
+        string $sets[];
+        switch ($type)
+        {
+            case "subdiv":
+            case "mesh":
+            case "polymesh":
+            case "renderCone":
+            case "renderSphere":
+            case "directedDisc":
+				$sets = `listConnections ($allShapes[$i] + ".iog")`;
+                for ($j = 0; $j < size($sets); $j++)
+                    if (`objectType ($sets[$j])` == "shadingEngine" &&
+						`sets -q -renderable ($sets[$j])`) break;
+				if ($j == size($sets))
+				{
+					if ($firsttime == 1)
+					{
+						$firsttime = 0;
+					}
+					select -r $allShapes[$i];
+					string $shadingGroup[] = `ls -sl -type shadingEngine`;
+					if (size($shadingGroup) == 0)
+					{
+						if ( $type == "renderCone" || $type == "renderSphere" || $type == "directedDisc" )
+						{
+							string $fmt = ("No Group");
+							print `format -s $allShapes[$i] $fmt`;
+						}
+						else
+						{
+							string $fmt = ("No Group2");
+							print `format -s $allShapes[$i] $fmt`;
+						}
+					}
+				}
+				break;
+
+            case "nurbsSurface":
+            case "particle":
+				$sets = `listConnections ($allShapes[$i] + ".iog")`;
+				for ($j = 0; $j < size($sets); $j++)
+					if (`objectType ($sets[$j])` == "shadingEngine" &&
+						`sets -q -renderable ($sets[$j])`) break;
+				if ($j == size($sets))
+				{
+					string $fmt = ("No Group3");
+					print `format -s $allShapes[$i] $fmt`;
+				}
+
+				if (`attributeQuery -exists -node $allShapes[$i] modeU`)
+                {
+					if (`getAttr ($allShapes[$i] + ".modeU")` == 4 ||
+						`getAttr ($allShapes[$i] + ".modeV")` == 4)
+					{
+						string $fmt = ("Screen Space");
+						print `format -s $allShapes[$i] $fmt`;
+					}
+				}
+				break;
+		}
+	}
+
+	volumeGeomTest();
+
+	string $allStrokes[] = `ls -type stroke`;
+	global string $renderableCamera;
+	if (size($allStrokes) != 0) {
+		if (`getAttr ($renderableCamera + ".depthType")` == 0) {
+			if (`getAttr ($renderableCamera + ".transparencyBasedDepth")` == 0) {
+				string $fmt = ("Closest Depth");
+				print `format -s $renderableCamera -s $renderableCamera $fmt`;
+			}
+		}
+		string $allLights[] = `ls -lights`;
+		for ($i = 0; $i < size($allLights); $i++)
+		{
+			string $ntype = `nodeType $allLights[$i]`;
+			if ($ntype == "spotLight" || $ntype == "pointLight" || $ntype == "volumeLight" || $ntype == "directionalLight")
+			{
+				if (`getAttr ($allLights[$i] + ".useDepthMapShadows")`) {
+					if (`getAttr($allLights[$i] + ".useMidDistDmap")`) {
+						string $fmt = ("Mid Dist Dmap");
+						print `format -s $allLights[$i] $fmt`;
+					}
+				}
+			}
+			if (`getAttr( $allLights[$i] + ".useRayTraceShadows")`) {
+				string $fmt = ("Ray Trace Shadows");
+				print `format -s $allLights[$i] $fmt`;
+			}
+		}
+		if (`getAttr ("defaultRenderGlobals.onlyRenderStrokes")`) {
+			print ("Strokes");
+			string $depthFile = `getAttr ("defaultRenderGlobals.strokesDepthFile")`;
+			if ($depthFile == "") {
+				print ("Source Depth");
+			}
+		}
+	}
+
+	
+    for ($i = 0; $i < size($lights); $i++)
+    {
+        string $ntype = `nodeType $lights[$i]`;
+        if ($ntype == "directionalLight" || $ntype == "spotLight" || 
+			$ntype == "pointLight" || $ntype == "volumeLight" || $ntype == "areaLight")
+        {
+			if (`getAttr ($lights[$i] + ".useDmapAutoFocus")` && 
+				`getAttr ($lights[$i] + ".reuseDmap")` &&
+				`getAttr ($lights[$i] + ".useDepthMapShadows")`)
+			{
+				string $fmt = ("Auto Focus");
+				print `format -s $lights[$i] $fmt`;
+			}
+		}
+	}
+
+	int $autoExposureOn = 0;
+	string $shaderGlowNode[] = `ls -type shaderGlow`;
+	for ($i = 0; $i < size($shaderGlowNode); $i++)
+	{
+		if (`getAttr ($shaderGlowNode[$i] + ".autoExposure")`) 
+		{
+			$autoExposureOn = 1;
+			break;
+		}
+	}
+	if ($autoExposureOn)
+	{
+		int $glowFlickerWarning = 0;
+		string $shaders[] = `ls -mat`;
+		for ($i = 0; $i < size($shaders); $i++)
+		{
+			if (`attributeQuery -exists -node $shaders[$i] glowIntensity` &&
+				`getAttr ($shaders[$i] + ".glowIntensity")` > 0.0)
+			{
+				$glowFlickerWarning = 1;
+				break;
+			}
+		}
+		if ($glowFlickerWarning)
+		{
+			print ("Glow");
+		}
+	}
+	
+	
+	if ($firsttime == 0)
+	{
+	    select -r $activeObjects;
+	}
+}
+global proc performance_diagnostic(int $numTri)
+{
+	string $renderQuality[] = `listConnections defaultRenderGlobals.qual`;
+	string $rez[] = `listConnections defaultRenderGlobals.res`;
+
+	if (`getAttr defaultRenderGlobals.mb` &&
+		`getAttr defaultRenderGlobals.mbt` == 1)
+	{
+		print ("Motion Blur3d");
+	}
+
+	if (`getAttr ($renderQuality[0] + ".ert")`)
+	{
+		print ("Ray On");
+        if (`getAttr ($renderQuality[0] + ".rfl")` > 2)
+		{
+			print ("High Reflection");
+		}
+	}
+
+	if (`getAttr ($renderQuality[0] + ".ss")` > 3)
+	{
+		print ("High Sample");
+	}
+	
+	if (`getAttr defaultRenderGlobals.mb` &&
+		`getAttr ($renderQuality[0] + ".mvs")` > 2)
+	{
+		print ("High Vis");
+	}
+
+    int $i;
+	int $numFileTextures = 0;
+    string $allTextures[] = `ls -textures`;
+    for ($i = 0; $i < size($allTextures); $i++)
+    {
+		if (`nodeType $allTextures[$i]` == "file" && `getAttr ($allTextures[$i] + ".uca")` == 0)
+			$numFileTextures = $numFileTextures + 1;
+	}
+	if ($numFileTextures > 20)
+	{
+		print ("File Textures");
+	}
+
+
+	string $shadingGroup[] = `ls -type shadingEngine`;
+	for ($i = 0; $i < size($shadingGroup); $i++)
+	{
+		string $members[] = `sets -query $shadingGroup[$i]`;
+		if (size($members) > 0)
+		{
+			string $shaderls[] = `listConnections ($shadingGroup[$i] + ".surfaceShader")`;
+			if (size($shaderls) != 0 &&
+				`nodeType $shaderls[0]` == "layeredShader")
+			{
+				string $fmt = ("Layered");
+				print `format -s $shaderls[0] $fmt`;
+			}
+		}
+	}
+
+
+    string $allLights[] = `ls -lights`;
+    for ($i = 0; $i < size($allLights); $i++)
+    {
+        if (`getAttr ($allLights[$i] + ".urs")`)
+        {
+			string $fmt = ("Ray Shad Exp");
+			print `format -s $allLights[$i] $fmt`;
+        }
+        if (`attributeQuery -exists -node $allLights[$i] dms` &&
+			`getAttr ($allLights[$i] + ".dms")`) 
+        {
+			if (`getAttr ($allLights[$i] + ".fs")` > 5)
+			{
+            	string $fmt = ("High Filter");
+				print `format -s $allLights[$i] $fmt`;
+			}
+			if (`getAttr ($allLights[$i] + ".dr")` > 1024)
+			{
+				string $fmt = ("High Map Res");
+				print `format -s $allLights[$i] $fmt`;
+			}
+        }
+    }
+
+
+    string $allShapes[] = `ls -g -ap`;
+    int $hasDefaultNurbTessellation = 0;
+    for ($i = 0; $i < size($allShapes); $i++)
+    {
+        if (`objectType $allShapes[$i]` == "nurbsSurface") {
+			tessellationCount ($allShapes[$i], $numTri);
+            
+
+            if (! `getAttr ($allShapes[$i]+".explicitTessellationAttributes")`) {
+                $hasDefaultNurbTessellation = 1;
+            }
+        }
+
+		if (`objectType $allShapes[$i]` == "subdiv") {
+			int $ofc = `getAttr ($allShapes[$i] + ".ofc")`;
+			int $sc = `getAttr ($allShapes[$i] + ".sc")`;
+			int $d = `getAttr ($allShapes[$i] + ".d")` - 1;
+			if ($d < 0) $d = 0;
+			int $powResult = `pow 4 $d`;
+			int $subdivCount = 2 * $ofc * $powResult * $sc * $sc;
+			if (`getAttr ($allShapes[$i] + ".featureDisplacement")`) {
+				string $sets[] = `listConnections ($allShapes[$i] + ".iog")`;
+				for ($j = 0; $j < size($sets); $j++) {
+					if (`objectType ($sets[$j])` == "shadingEngine" &&
+						`sets -q -renderable ($sets[$j])`) {
+						string $displ[] = `listConnections ($sets[$j] + 
+												".displacementShader")`;
+						if (size($displ) > 0) {
+							int $srate = `getAttr ($allShapes[$i] + ".dsr")`;
+							$subdivCount = ($subdivCount * $srate * $srate) / 2.0;
+							break;
+						}
+					}
+				}
+			}
+			if ($subdivCount > $numTri) {
+				string $fmt = ("High Tess");
+				print `format -s $allShapes[$i] -s $subdivCount $fmt`;
+			}
+		}
+	}
+
+
+    if ($hasDefaultNurbTessellation) {
+
+        print ("Nurbs Tess");
+    }
+
+	print ("Optimize");
+}
+global proc tessellationCount (string $nodeName, int $numTri)
+{
+    string $nodeAttrNumberU = $nodeName + ".numberU";
+    string $nodeAttrNumberV = $nodeName + ".numberV";
+    string $nodeAttrModeU = $nodeName + ".modeU";
+    string $nodeAttrModeV = $nodeName + ".modeV";
+    string $nodeAttrSpansU = $nodeName + ".spansU";
+    string $nodeAttrSpansV = $nodeName + ".spansV";
+	string $nodeAttrExpert = $nodeName + ".eta";
+	string $nodeAttrFactU  = $nodeName + ".nufa";
+	string $nodeAttrFactV  = $nodeName + ".nvfa";
+	string $nodeAttrCurvTol = $nodeName + ".cvto";
+	string $nodeAttrEdgeSm = $nodeName + ".ues";
+    int    $valueU = `getAttr $nodeAttrNumberU`;
+    int    $valueV = `getAttr $nodeAttrNumberV`;
+    int    $modeU  = `getAttr $nodeAttrModeU`;
+    int    $modeV  = `getAttr $nodeAttrModeV`;
+    int    $spansU = `getAttr $nodeAttrSpansU`;
+    int    $spansV = `getAttr $nodeAttrSpansV`;
+	int	   $expert = `getAttr $nodeAttrExpert`;
+	float  $factU  = `getAttr $nodeAttrFactU`;
+	float  $factV  = `getAttr $nodeAttrFactV`;
+	int	   $curvTol = `getAttr $nodeAttrCurvTol`;
+	int	   $edgeSm = `getAttr $nodeAttrEdgeSm`;
+
+    int    $number = 0;
+	int	   $minimal_subdiv = 0;
+
+	if (!$expert)
+	{
+		if ($factU <= 1.5 && $factV <= 1.5) $minimal_subdiv = 1;
+
+		$factU = $factU * (float)$spansU;
+		$factV = $factV * (float)$spansV;
+		$number = $factU * $factV * 2.0;
+	}
+    else if ($modeU == 4 || $modeV == 4) 
+	{
+        $number = $spansU * $spansV * 2; // At a minimum.
+    } 
+	else 
+	{
+        if ($modeU == 1 || $modeU == 2) 
+		{
+            $number = $valueU;
+        }
+        if ($modeU == 3) 
+		{
+            $number = $spansU * $valueU;
+        }
+        if ($modeV == 1 || $modeV == 2) 
+		{
+            $number = $number * $valueV;
+        }
+        if ($modeV == 3) 
+		{
+            $number = $number * ($spansV * $valueV);
+        }
+        $number = $number * 2; // Each quadrilateral is split into 2 triangles.
+    }
+
+	if ($edgeSm) $number = $number * 2;
+
+    if (`getAttr ($nodeName + ".featureDisplacement")`) {
+		int $j;
+        string $sets[] = `listConnections ($nodeName + ".iog")`;
+        for ($j = 0; $j < size($sets); $j++) {
+            if (`objectType ($sets[$j])` == "shadingEngine" &&
+                `sets -q -renderable ($sets[$j])`) {
+                string $displ[] = `listConnections ($sets[$j] + 
+                                        ".displacementShader")`;
+                if (size($displ) > 0) {
+                    int $srate = `getAttr ($nodeName + ".dsr")`;
+                    $number = ($number * $srate * $srate) / 2.0;
+                    break;
+                }
+            }
+        }
+    }
+
+	if ($number > $numTri)
+	{
+		string $fmt = ("Reduce Tess");
+		print `format -s $nodeName -s $number $fmt`;
+	}
+
+	if (`getAttr ($nodeName + ".du")` == 1 || `getAttr ($nodeName + ".dv")` == 1)
+	{
+		if (!$expert)
+		{
+			if (!$minimal_subdiv)
+			{
+				string $fmt = ("Degree One");
+				print `format -s $nodeName $fmt`;
+			}
+		}
+		else
+		{
+			if (($modeU == 3 && ($valueU > 1 || $valueV > 1)) ||
+				($modeU == 1 && ($valueU > $spansU+1 || $valueV > $spansV+1)))
+			{
+				string $fmt = ("Degree One2");
+				print `format -s $nodeName $fmt`;
+			}
+		}
+	}
+}
+global proc zeroScale_problem()
+{
+    string $globals[] = `ls -head 1 -renderGlobals`;
+    string $optimizeInstancesAttr = $globals[0] + ".optimizeInstances";
+    int $optimizeInstances = `getAttr $optimizeInstancesAttr`;
+
+    if ($optimizeInstances) 
+	{
+        string $allTransforms[] = `ls -transforms`;
+
+        for ($transform in $allTransforms) 
+		{
+            float $tScale[] = `xform -q -r -s $transform`;
+            int $finished = false;
+            for ($i=0; $i < 3 && !$finished; $i++) 
+			{
+                if ($tScale[$i] <= .0002 && $tScale[$i] >= -.0002) 
+				{
+                    $finished = true;
+					string $fmt = ("Zero Scale");
+					print `format -s $transform $fmt`;
+                }
+            }
+        }
+    }
+}
+global proc volumeGeomTest() 
+{
+	string $allLightGlow[] = `ls -type opticalFX`;
+	int $i;
+	for ($i = 0; $i < size($allLightGlow); $i++)
+	{
+		string $geomShape[] = `listConnections -sh true ($allLightGlow[$i] + ".glowVisibility")`;
+		string $lightName[] = `listConnections ($allLightGlow[$i] + ".glowVisibility")`;
+		if ($geomShape[0] != "") 
+		{
+			string $sets[] = `listConnections ($geomShape[0] + ".iog")`;
+			int $j;
+			for ($j = 0; $j < size($sets); $j++)
+				if (`objectType ($sets[$j])` == "shadingEngine" &&
+					`sets -q -renderable ($sets[$j])`) break;
+
+			if ($j != size($sets))
+			{
+				string $msgConnections[] = `listConnections ($allLightGlow[$i] + ".message")`;
+				int $activeGlow = 0;
+				for ($j = 0; $j<size($msgConnections) && ($activeGlow==0); $j++) {
+					if ($msgConnections[$j] == "postProcessList1")
+						$activeGlow = 1;
+				}
+				if ($activeGlow==0) {
+             		string $fmt = ("Light Glow");
+					print `format -s $allLightGlow[$i] -s $lightName[0] $fmt`;
+				}
+			}
+		}
+		else 
+		{
+			string $fmt = ("No Geom");
+			print `format -s $allLightGlow[$i] $fmt`;
+
+		}
+	}
+
+	string $miscShapes[] = `ls -type renderCone -type renderSphere -type directedDisc`;
+	for ($i = 0; $i < size($miscShapes); $i++)
+	{
+		string $connectedNodes[] = `listConnections $miscShapes[$i]`;
+		int $numConnected = size($connectedNodes);
+		for ($j = 0; $j < $numConnected; $j++) {
+			string $nodeType = `objectType $connectedNodes[$j]`;
+			switch ($nodeType) 
+			{
+				case "shadingEngine":
+					if ($numConnected < 2) {
+						string $fmt = ("Residue");
+						print `format -s $miscShapes[$i] $fmt`;
+					}
+					break;
+			}
+		}
+	}
+}

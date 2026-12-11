@@ -1,0 +1,33 @@
+global proc textureEditorToggleIsolateSelect(){
+
+	string $originalSelection[] = `ls -sl`;
+	float $origPivot[] = uvTkGetUVPivot();
+
+	string $mesh = "";
+	if (size($origPivot) == 2)
+	{
+		string $buffer[]; 
+		tokenize $originalSelection[0] "." $buffer; 
+		$mesh = $buffer[0]; 
+		setAttr ($mesh + ".uvPivot") $origPivot[0] $origPivot[1];
+	}
+
+    string $texWinName[] = `getPanel -sty polyTexturePlacementPanel`;
+    int $viewState = `optionVar -q textureWindowShaderFacesMode`;
+    textureWindowShaderFacesMode( $texWinName[0], "textureWindow", 1 );
+    if($viewState == 0 ){ 
+        textureEditorIsolateSelect 0;
+        textureEditorIsolateSelect 1;
+        txtWndUpdateEditor( $texWinName[0], "textureWindow", "null", 101 );
+    }
+
+	if (size($originalSelection[0]) > 0) 
+		select -r $originalSelection;
+	else
+		select -clear;
+
+	if (size($origPivot) == 2 && $mesh != "")
+	{
+		setAttr ($mesh + ".uvPivot") $origPivot[0] $origPivot[1];
+	}
+}

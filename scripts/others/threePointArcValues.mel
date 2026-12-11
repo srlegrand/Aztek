@@ -1,0 +1,5 @@
+global proc threePointArcValues ( string $toolName ) 
+{
+
+    arcValues($toolName, "threePointArc","threePointArcCtx");
+}

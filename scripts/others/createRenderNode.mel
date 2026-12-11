@@ -1,0 +1,281 @@
+global proc string createRenderNodeCB ( string $as, string $flag,
+								 string $type, string $postCommand )
+{
+	int $projection = (`optionVar -query create2dTextureType` == "projection");
+	int $stencil = (`optionVar -query create2dTextureType` == "stencil");
+	int $placement = `optionVar -query createTexturesWithPlacement`;
+	int $shadingGroup = `optionVar -query createMaterialsWithShadingGroup`;
+	int $createAndDrop = 0;
+	string $editor = "";
+
+	return renderCreateNode(
+		$as,
+		$flag,
+		$type, 
+		$postCommand,
+		$projection,
+		$stencil,
+		$placement,
+		$shadingGroup,
+		$createAndDrop,
+		$editor);
+}
+proc selectRenderNodeCategories(string $category, string $subCategory)
+{
+	global string $gCreateRenderNodeWindowTreeLister;
+	string $nodePath = ($category + $subCategory);
+	treeLister -e -selectPath $nodePath $gCreateRenderNodeWindowTreeLister;
+}
+global int $gCreateRenderNodePluginCallbacksRegistered = false;
+global proc createRenderNode( 
+	string $nodeTypesFlag, 
+	string $command, 
+	string $flag )
+{
+	$command = strip($command);
+	if(size($command) > 0) {
+		$command = $command + "; window -e -vis false createRenderNodeWindow;";
+	}
+
+	string $filterString;
+	string $first4 = substring($nodeTypesFlag,1,4);
+
+	if ($nodeTypesFlag == "-textures") {
+		$filterString = "texture";
+	}
+	else if ($nodeTypesFlag == "-shaders" || $nodeTypesFlag == "-shadersSG") {
+		$filterString = "shader";
+
+		if($nodeTypesFlag == "-shaders") {
+			menuItem -e -checkBox false shadingGroupCheckBox;
+		} else if($nodeTypesFlag == "-shadersSG") {
+			menuItem -e -checkBox true shadingGroupCheckBox;
+		}
+	}
+	else if ($nodeTypesFlag == "-lights") {
+		$filterString = "light";
+	}
+    else if ($nodeTypesFlag == "-utilities") {
+        $filterString = "utility imageplane postprocess/opticalFX math";
+    }
+	else if($first4 != "-all") {
+		error ("Node Error");
+	}
+
+	int $crnWindowWidth = 380; 
+	
+	global string $gCreateRenderNodeWindowTreeLister;
+
+	if (!`window -exists createRenderNodeWindow`) {
+		string $createRenderNode = ("Create Render Node");
+		window -rtf false
+			-title $createRenderNode
+			-iconName $createRenderNode
+			-menuBar true
+			-maximizeButton false
+			-ret 
+			-wh $crnWindowWidth 730 
+			createRenderNodeWindow;
+
+
+		menu -label ("Options") optionsMenu;
+
+			$includeShadingGroupItem = 
+			`menuItem 
+				-label ("Include Shading Groupwith Materials") 
+				-checkBox true
+				-annotation 
+					("Include Shading Groupwith Materials Annot")
+				shadingGroupCheckBox`;
+		menuItem
+			-edit
+			-checkBox 
+				`optionVar -query createMaterialsWithShadingGroup` 
+			-command 
+				("optionVar -intValue createMaterialsWithShadingGroup "
+					+ "`menuItem -query -checkBox " 
+					+ $includeShadingGroupItem
+					+ "`; refreshCreateNodeUI();")
+			$includeShadingGroupItem;
+
+		$createIncludePlacementItem = 
+			`menuItem 
+				-label ("Include Placement With Textures") 
+				-checkBox true
+				-annotation 
+					("Include Placement With Textures Annot")
+				placementCheckBox`;
+		menuItem
+			-edit
+			-checkBox 
+				`optionVar -query createTexturesWithPlacement` 
+			-command 
+				("optionVar -intValue createTexturesWithPlacement "
+					+ "`menuItem -query -checkBox " 
+					+ $createIncludePlacementItem
+					+ "`; refreshCreateNodeUI();")
+			$createIncludePlacementItem;
+		
+		setParent -m ..;  // from optionsMenu
+
+		menu -label ("Help") -helpMenu true;
+
+			menuItem -label ("Help On Create Render Node")
+				-enableCommandRepeat false
+				-command "showHelp CreateRenderNode";
+		
+		setParent -m ..;
+
+
+		formLayout creationWindowForm;
+
+			global string $gCreateRenderNodeWindowTreeLister;
+			$gCreateRenderNodeWindowTreeLister = createRenderNodeTreeLister($command, $filterString);
+
+			button -label ("Close") 
+				-h 26
+				-c "window -e -vis false createRenderNodeWindow" 
+				closeButton;
+		setParent ..;
+
+		formLayout -e
+			-af $gCreateRenderNodeWindowTreeLister "left" 1
+			-af $gCreateRenderNodeWindowTreeLister "right" 1
+			-af $gCreateRenderNodeWindowTreeLister "top" 1
+			-ac $gCreateRenderNodeWindowTreeLister "bottom" 5 closeButton
+
+			-af closeButton "left" 5
+			-af closeButton "right" 5
+			-af closeButton "bottom" 5
+			-an closeButton "top"
+			creationWindowForm;
+    } else {
+		refreshRenderNodeTreeLister($gCreateRenderNodeWindowTreeLister, $command, $filterString);
+	}
+  
+	setParent createRenderNodeWindow;
+
+	if ($first4 == "-all") {
+		if($nodeTypesFlag != "-all") {
+			string $mayaCategory = "Maya/";
+
+			if($nodeTypesFlag == "-allWithShadersUp") {			
+				string $subCategory = localizedNodeClassificationLabel( "Surface" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+				$subCategory = localizedNodeClassificationLabel( "Volumetric" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+				$subCategory = localizedNodeClassificationLabel( "Displacement" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+			} else if($nodeTypesFlag == "-allWithTexturesUp") {
+				string $subCategory = localizedNodeClassificationLabel( "2D Textures" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+				$subCategory = localizedNodeClassificationLabel( "3D Textures" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+				$subCategory = localizedNodeClassificationLabel( "Env Textures" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+				$subCategory = localizedNodeClassificationLabel( "Other Textures" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+			} else if($nodeTypesFlag == "-allWithLightsUp") {			
+				string $subCategory = localizedNodeClassificationLabel( "Lights" );
+				selectRenderNodeCategories($mayaCategory, $subCategory);
+
+			} else {
+                string $newNodeTypesFlag = substring($nodeTypesFlag, 2, size($nodeTypesFlag));
+                callbacks -executeCallbacks -hook "createRenderNodeSelectNodeCategories" $newNodeTypesFlag $gCreateRenderNodeWindowTreeLister;
+            }
+		}
+	}
+
+	showWindow createRenderNodeWindow;
+
+	global int $gCreateRenderNodePluginCallbacksRegistered;
+
+	if (!$gCreateRenderNodePluginCallbacksRegistered)
+	{
+		loadPlugin -addCallback createRenderNodeLoadPluginCallback;
+		unloadPlugin -addCallback createRenderNodeUnloadPluginCallback;
+		$gCreateRenderNodePluginCallbacksRegistered = true;
+	}
+}
+proc createRenderNodePluginChange(
+	string $changeType, 
+	string $plugin)
+{
+
+	if (!`window -exists createRenderNodeWindow`)
+	{
+		return;
+	}
+
+	string $pluginNodeTypeArray[] = `pluginInfo -query -dependNode $plugin`;
+
+	string $nodeType;
+	
+	int $needToRefreshTreeLister = 0;
+
+	for ($nodeType in $pluginNodeTypeArray)
+	{
+		string $classificationArray[] = `getClassification $nodeType`;
+		string $classification;
+
+		for ($classification in $classificationArray)
+		{
+            int $callbacksResults[] = `callbacks -executeCallbacks -hook "createRenderNodePluginChange" $classification`;
+            string $currentResult;
+            int $customUIRefresh = 0;
+            for ($currentResult in $callbacksResults){
+                if ($currentResult){
+                    $customUIRefresh = 1;
+                    break;
+                }
+            }
+            
+            string $tokenArray[];
+			int $numTokens = tokenize($classification, "/", $tokenArray);
+
+			if (	($tokenArray[0] == "texture")
+				||	($tokenArray[0] == "shader")
+				||	($tokenArray[0] == "light")
+				||	($tokenArray[0] == "utility")
+				||	($tokenArray[0] == "imageplane")
+				||	($tokenArray[0] == "postprocess")
+				||	$customUIRefresh )
+			{
+				$needToRefreshTreeLister = 1;
+				break;
+			}
+		}
+
+		if($needToRefreshTreeLister) {
+			 break;
+		}
+	}
+	
+	if($needToRefreshTreeLister) {
+		if($changeType == "unloadPlugin") {
+			window -e -vis false createRenderNodeWindow;
+		}
+	}
+}
+global proc createRenderNodeUnloadPluginCallback(string $plugin)
+{
+	createRenderNodePluginChange("unloadPlugin", $plugin);
+}
+global proc createRenderNodeLoadPluginCallback(string $plugin)
+{
+	createRenderNodePluginChange("loadPlugin", $plugin);
+}
+global proc refreshCreateRenderNodeWindow( string $classification )
+{
+	if (!`window -exists createRenderNodeWindow`) {
+		return;
+	}
+    window -e -vis false createRenderNodeWindow;
+}		

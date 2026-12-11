@@ -1,0 +1,112 @@
+global proc texCheckSelection(string $selectionType)
+{
+    string $selection[];
+
+    switch($selectionType){
+    case "any": // Any components
+        $selection = `filterExpand -sm 12 -sm 31 -sm 32 -sm 34 -sm 35`;
+        if (size($selection) == 0){
+            error(("No Selection"));
+        }
+        break;
+
+    case "mesh": // Meshes
+        $selection = `filterExpand -selectionMask 12`;
+        if (size($selection) == 0){
+            error(("No Mesh"));
+        }
+        break;
+
+    case "comps": // Components only
+        $selection = `filterExpand -sm 31 -sm 32 -sm 34 -sm 35`;
+        if (size($selection) == 0){
+            error(("No Components"));
+        }
+        break;
+
+    case "mesh1": // ONE mesh only
+        $selection = `filterExpand -selectionMask 12`;
+        if (size($selection) != 1){
+            error(("No Single Mesh"));
+        }
+        break;
+
+    case "face": // Faces
+        $selection = `filterExpand -selectionMask 34`;
+        if (size($selection) == 0){
+            error(("No Face"));
+        }
+        break;
+
+    case "face1": // ONE face only - Unused atm
+        $selection = `filterExpand -selectionMask 34`;
+        if (size($selection) != 1){
+            error(("No Single Face"));
+        }
+        break;
+
+    case "faceMesh": // Faces or meshes
+        $selection = `filterExpand -sm 12 -sm 34`;
+        if (size($selection) == 0){
+            error(("No Face Mesh"));
+        }
+        break;
+
+    case "faceUV": // Faces or UVs
+        $selection = `filterExpand -sm 34 -sm 35`;
+        if (size($selection) == 0){
+            error(("No Face UV"));
+        }
+        break;
+
+    case "edge": // Edges
+        $selection = `filterExpand -selectionMask 32`;
+        if (size($selection) == 0){
+            error(("No Edge"));
+        }
+        break;
+
+    case "edgeUV": // Edges or UVs
+        $selection = `filterExpand -sm 32 -sm 35`;
+        if (size($selection) == 0){
+            error(("No Edge UV"));
+        }
+        break;
+
+    case "UV": // UVs
+        $selection = `filterExpand -selectionMask 35`;
+        if (size($selection) == 0){
+            error(("No UV"));
+        }
+        break;
+
+    case "UV2": // TWO UVs only
+        $selection = `filterExpand -selectionMask 35`;
+        if (size($selection) != 2){
+            error(("No Two UV"));
+        }
+        break;
+
+    case "meshUV": // Meshes or UVs
+        $selection = `filterExpand -sm 12 -sm 35`;
+        if (size($selection) == 0){
+			error(("No Mesh UV"));
+        }
+        break;
+
+    case "multi": // Selection spans over multiple shells
+        $selection = `ls -selection`;
+        string $selectedUVs[] = `polyListComponentConversion -toUV`;
+
+        polySelectConstraint -mode 2 -shell 1 -type 0x0010;
+
+        polySelectConstraint -disable;
+
+        select $selectedUVs[0];
+        polySelectConstraint -mode 2 -shell 1 -type 0x0010;
+
+        polySelectConstraint -disable;
+
+        break;
+    }
+}

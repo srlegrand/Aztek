@@ -1,0 +1,30 @@
+global proc texSelConstUpdate( string $textField )
+{
+	if (`textField -q -ex $textField`)
+	{
+		float $defaultColor[] = {0.25098,0.25098,0.25098}; 
+		float $activeColor[] = {0.322,0.52,0.65};
+
+		textField -e -backgroundColor $activeColor[0] $activeColor[1] $activeColor[2] $textField;
+		int $uvFaceOrientation[] = `polySelectConstraint -q -ufo`;
+		if ($uvFaceOrientation[0] == 2) 
+			textField -edit -tx ("Back Facing") $textField;
+		else if ($uvFaceOrientation[0] == 1) 
+			textField -edit -tx ("Front Facing") $textField;
+		else if ( `polySelectConstraint -uvc true -q -bo` ) 
+			textField -edit -tx ("Geometry Borders") $textField;
+		else if ( `polySelectConstraint -q -ubs` ) 
+			textField -edit -tx ("Texture Borders") $textField;
+		else if ( `polySelectConstraint -q -ulp -uvc` )
+			textField -edit -tx ("UV Edge Loop") $textField;
+		else if ( `polySelectConstraint -q -urp` ) 
+			textField -edit -tx ("UV Edge Ring") $textField;
+		else if ( `polySelectConstraint -q -uv` ) 
+			textField -edit -tx ("UV Shell") $textField;
+		else
+		{
+			textField -edit -tx ("Field Off") $textField;
+			textField -e -backgroundColor $defaultColor[0] $defaultColor[1] $defaultColor[2] $textField;
+		}
+	}
+}

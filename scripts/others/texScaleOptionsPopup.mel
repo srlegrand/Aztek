@@ -1,0 +1,30 @@
+global proc texScaleOptionsPopup()
+{
+	commonTexReflectionOptionsPopup(); // North: Symmetry
+
+	menuItem
+		-label ("Step Snap")
+		-ecr true 
+		-radialPosition "E" 
+		-checkBox `texScaleContext -q -snap texScaleContext`
+		-command "texScaleContext -e -snap #1 texScaleContext"
+		;
+
+	commonTexSelectOptionsPopup(); // South
+
+	menuItem
+		-label ("Prevent Nagative Scale")
+		-version "2018"
+		-checkBox `texScaleContext -q -preventNegativeScale texScaleContext`
+		-radialPosition "W" 
+		-command "texScaleContext -e -preventNegativeScale #1 texScaleContext"
+		;
+
+	commonTexSelectionConstraintsOptionsPopup();
+	commonTexTransformConstraintsOptionsPopup();
+	menuItem -divider 1;
+	menuItem
+		-label ("Scale Options")
+		-command ( "ScaleUVTool; " + "toolPropertyWindow; " )
+		;
+}

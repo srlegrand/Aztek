@@ -1,0 +1,5 @@
+global proc texTranConstSet(string $tranType) 
+{ 
+	if ($tranType == "none" || $tranType == "edge")
+		setXformConstraint $tranType;
+}

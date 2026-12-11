@@ -1,0 +1,24 @@
+global proc string texAddShellToShell(string $shellA, string $shellB, int $order)
+{
+    string $shellAAttributes[] = stringToStringArray($shellA, "%");
+    string $shellBAttributes[] = stringToStringArray($shellB, "%");
+
+    float $area, $areaA, $areaB;
+    if ($shellAAttributes[0] != "") // Attribute will be empty for the last edge being stitched
+        $areaA = (float)$shellAAttributes[0];
+    if ($shellBAttributes[0] != "")
+        $areaB = (float)$shellBAttributes[0];
+
+    if ($order == 0){
+        $area = ($areaA > $areaB) ? $areaA : $areaB;
+    } else if ($order == 1){
+        $area = ($areaA > $areaB) ? $areaB : $areaA;
+    } else{
+        $area = ((float)$shellAAttributes[0] + (float)$shellBAttributes[0]);
+    }
+
+    string $shellString = $shellAAttributes[1] + " " + $shellBAttributes[1];
+    $shellString = (string)$area + "%" + $shellString;
+
+    return $shellString;
+}

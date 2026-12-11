@@ -1,0 +1,205 @@
+global string	$customtoolPaintColorMenuGrp = "";	// Which attr to paint.
+global proc	string customtoolPaintDisplay()
+{
+	print( ("Invoking Customer Tool Paint") );
+
+	string $context = "customtoolPaintContext";
+
+	if( ! `artAttrCtx -exists $context` ) {
+		string $tool = "customtoolPaint";
+
+		if ( ! `artAttrTool -exists $tool` ) {
+			print( ("Customer Tool Paint Defining Tool") );
+			artAttrTool -add $tool;
+		}
+
+		string $cmd = "artAttrCtx -whichTool \""+$tool+"\" "+$context;
+		rememberCtxSettings `eval( $cmd )`;
+
+		artAttrCtx -edit -colorfeedback true $context;
+		artAttrCtx -edit -activeListChangedProc "customtoolPaintToolOn" $context;
+		artAttrCtx -edit -toolOnProc "customtoolPaintToolOn" $context;
+		artAttrCtx -edit -toolOffProc "customtoolPaintToolOff" $context;
+	}
+
+	setToolTo $context;
+
+	toolPropertyWindow;
+
+	return( $context );
+}
+global proc	customtoolPaintProperties()
+{
+	print( ("Custom Tool Paint Properties") );
+
+	global string	$customtoolPaintColorMenuGrp;
+
+	string  $currContext = `currentCtx`;
+	string  $currTool    = `contextInfo -c $currContext`;
+
+	setUITemplate -pushTemplate DefaultTemplate;
+	string $parent =`toolPropertyWindow -q -location`;
+	setParent $parent;
+
+	columnLayout -adj true customtoolPaint;
+		columnLayout -adj true artAttrcustomtool;
+
+		frameLayout -label ("Example Paint Brush")
+			-collapsable true -collapse false
+			artAttrcustomtoolBrushFrame;
+
+			artisanCreateBrushFrame( "artAttrcustomtoolBrushFrame", $currTool );
+		setParent ..;
+
+		string $artCommonOpFrame = `frameLayout -l " Example Paint Settings "
+										-collapsable true -collapse false
+										artCommonOperationFrame`;
+
+			setUITemplate -pushTemplate OptionsTemplate;
+			setParent $artCommonOpFrame;
+			columnLayout;
+
+			columnLayout paintAttrColLayout;
+
+				$customtoolPaintColorMenuGrp = `optionMenuGrp -label ("Attribute To Paint")`;
+				menuItem -label "customtoolWeights1";
+				menuItem -label "customtoolWeights2";
+
+			setParent ..;
+
+			separator -h 10 -width 1 -style "none";
+
+			artAttrCreateCommonProperties();
+
+			setParent ..;
+			setUITemplate -popTemplate;
+		setParent ..;
+
+		frameLayout -l ("Example Paint Stroke")
+			-collapsable true -collapse true
+			artAttrcustomtoolStrokeFrame;
+
+			artisanCreateStrokeFrame( "artAttrcustomtoolStrokeFrame", $currTool );
+		setParent ..;
+
+		frameLayout -l ("Example Paint Stylus Pressure")
+			-collapsable true -collapse true
+			artAttrcustomtoolPressureFrame;
+
+			artisanCreatePressureFrame( "artAttrcustomtoolPressureFrame", $currTool );
+		setParent ..;
+
+		frameLayout -l ("Example Paint Attribute Maps")
+			-collapsable true -collapse true
+			artAttrAttrMapFrame;
+
+			artisanCreateAttrMapFrame( "artAttrAttrMapFrame", $currTool );
+		setParent ..;
+
+		frameLayout -l ("Example Paint Display")
+			-collapsable true -collapse true
+			artAttrcustomtoolDisplayFrame;
+
+			artisanCreateDisplayFrame( "artAttrcustomtoolDisplayFrame", $currTool );
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+
+	string $artCommand = "artAttrCtx";
+
+    artisanBrushCallback( $artCommand, $currTool );
+
+    artAttrCommonCallback( $artCommand, $currTool );
+
+    artisanStrokeCallback( $artCommand, $currTool );
+
+    artisanPressureCallback( $artCommand, $currTool );
+
+    artisanAttrMapCallback( $artCommand, $currTool );
+
+    artisanDisplayCallback( $artCommand, $currTool );
+}
+global proc	customtoolPaintValues( string $toolName )
+{
+	print( ("Custom Tool Paint Values") );
+
+
+    string  $artCommand  = "artAttrCtx";
+    string  $currContext = `currentCtx`;
+    string  $currTool    = `contextInfo -c $currContext`;
+
+    string $parent = (`toolPropertyWindow -q -location` + "|customtoolPaint");
+    setParent $parent;
+
+	string $icon = "attrPaint.png";		// You can use a custom icon here.
+	string $helpTag = "customtoolPaintTool";
+    toolPropertySetCommon $toolName $icon $helpTag;
+
+    artisanBrushValues( $artCommand, $currTool );
+ 
+    artAttrCommonValues( $artCommand, $currTool );
+
+    artisanStrokeValues( $artCommand, $currTool );
+                                                                                
+    artisanPressureValues( $artCommand, $currTool );
+
+    artisanAttrMapValues( $artCommand, $currTool );
+
+    artisanDisplayValues( $artCommand, $currTool );
+
+    toolPropertySelect customtoolPaint;
+}
+global proc	customtoolPaintToolOn()
+{
+	print( ("Custom Tool Paint On") );
+
+	global string	$customtoolPaintColorMenuGrp;
+
+	string $selected[] = `ls -sl -dag -objectsOnly -type mesh`;
+	int $numSelected = size( $selected );
+	string $mesh = "";
+	string $node = "";
+	int $i;
+	int $meshes = 0;
+
+	for ( $i = 0; $i < $numSelected; $i++ ) {
+		$node = $selected[$i];
+		if ( `nodeType $node` == "mesh" ) {
+			$mesh = $node;
+			$meshes += 1;
+		}
+	}
+
+	if ( 1 != $meshes ) {
+		print( ("Need One Mesh") );
+		return;
+	}
+
+	string $attrName = "customtoolWeights1";
+	if( `optionVar -exists customtoolPaintWhichAttr` ) {
+		$attrValue = `optionVar -query customtoolPaintWhichAttr`;
+	}
+
+
+	if ( !`attributeQuery -node $mesh -exists $attrName` ) {
+		print( ("Custom Tool Paint Adding Dynamic Attr") );
+
+		addAttr -ln $attrName -dt doubleArray $mesh;
+	}
+
+	makePaintable "mesh" $attrName;
+	artAttrPaintInstSelectAllDN( "mesh", $node + "."+ $attrName );
+}
+global proc	customtoolPaintToolOff()
+{
+	print( ("Custom Tool Paint Off") );
+
+	global string	$customtoolPaintColorMenuGrp;
+
+	string $attrNameUI = `optionMenuGrp -query -value $customtoolPaintColorMenuGrp`;
+	optionVar -stringValue customtoolPaintWhichAttr $attrNameUI;
+
+	makePaintable -remove "mesh" "customtoolWeights1";
+	makePaintable -remove "mesh" "customtoolWeights2";
+}

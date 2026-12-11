@@ -1,0 +1,34 @@
+global proc texMoveUVShellProperties()
+{
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	
+ 	setUITemplate -pushTemplate OptionsTemplate;
+	
+ 	columnLayout texMoveUVShell;
+ 		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Move Settings")
+ 			textureMoveShellFrame;
+
+ 			columnLayout textureMoveShellOptions;
+ 				separator -style "none"; 
+
+			checkBoxGrp -label "" -label1 ("Prevent Overlap")
+				textureMoveShellMaskButton ;
+
+				floatSliderGrp -label ("Shell Spacing") -field true
+					-minValue 0.0 -fieldMinValue 0.0 textureMoveShellSpacing ; 
+				
+				intSliderGrp -label ("Shell Iteration") -field true
+					-minValue 1  -fieldMinValue 1 
+					-maxValue 64 -fieldMaxValue 100
+					textureMoveIteration; 
+				
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

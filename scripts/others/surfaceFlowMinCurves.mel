@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowMinCurves( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowMinCurves( $object );
+
+	return $result;
+}

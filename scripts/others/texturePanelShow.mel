@@ -1,0 +1,20 @@
+global proc texturePanelShow()
+{
+	string $texWin = "polyTexturePlacementPanel1Window";
+	string $texTkCtrl = "UVToolkitDockControl";
+	int $hasState = `workspaceControlState -q -ex $texWin`;
+	string $textureEditorTitle = localizedPanelLabel("UV Editor");
+	tearOffRestorePanel $textureEditorTitle polyTexturePlacementPanel true;
+	if (!`window -ex $texWin`)
+		return;
+	if (`workspaceControl -q -exists $texWin`) {
+		workspaceControl -e -checksPlugins true $texWin;
+	}
+	if (!`workspaceControl -q -exists $texTkCtrl`) {
+		UVToolkitPanel();
+	}
+	else if (!`workspaceControl -q -visible $texTkCtrl`)
+		workspaceControl -e -visible true $texTkCtrl;
+	
+	workspaceControl -e -dockToControl $texWin right $texTkCtrl;
+}

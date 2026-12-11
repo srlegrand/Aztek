@@ -1,0 +1,21 @@
+global proc string[] texGetShellAreas(string $shellList[], int $progressBar)
+{
+    global string $gMainProgressBar;
+    string $prefixList[];
+    for ($i = 0; $i < `size($shellList)`; $i++)
+    {
+        string $temp[] = stringToStringArray($shellList[$i], " ");
+
+        string $faceList[] = `polyListComponentConversion -fromUV -toFace $temp`;
+        $faceAreas = `polyEvaluate -uvFaceArea $faceList`; // polyEvaluate returns a float[]
+        float $area;
+        for ($faceArea in $faceAreas)
+            $area += $faceArea;
+        $prefixList[$i] = ($area + "%" + $shellList[$i]);
+
+        if ($progressBar)
+            progressBar -edit -step 1 $gMainProgressBar;
+    }
+
+    return $prefixList;
+}

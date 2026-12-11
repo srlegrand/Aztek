@@ -1,0 +1,7 @@
+global proc texTweakMode(int $turnOn)
+{
+	texMoveContext -edit -tweakMode $turnOn texMoveContext;
+	texRotateContext -edit -tweakMode $turnOn texRotateContext;
+	texScaleContext -edit -tweakMode $turnOn texScaleContext;
+	uvTkUpdateSelectionStyleInfo;
+}

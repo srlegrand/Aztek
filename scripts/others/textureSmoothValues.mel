@@ -1,0 +1,38 @@
+global proc textureSmoothValues( string $context ) 
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	int $hasPinBorder  = `texSmoothContext -q -pb $context`;
+	checkBoxGrp -e -v1 $hasPinBorder texSmoothPinBorderCheck;
+	
+	checkBoxGrp -e 
+		-cc1 ("texSmoothContext -e -pb #1 " + $context)
+		texSmoothPinBorderCheck;
+
+
+	int $space = `texSmoothContext -q -space $context`;
+	switch ($space)
+	{
+		case 0:
+			 radioButtonGrp -e -sl 1 texSmoothSpaceRadio;
+			 $space = 1;
+		break;
+		case 1:
+			radioButtonGrp -e -sl 2  texSmoothSpaceRadio;
+			 $space = 2;
+		break;
+	}
+
+	radioButtonGrp -e
+		-nrb 2
+		-on1 ("texSmoothContext -e -space 0 " + $context)
+		-on2 ("texSmoothContext -e -space 1 " + $context)
+		-select $space
+		texSmoothSpaceRadio;
+
+
+	string $helpTag = "textureSmoothTool";
+	toolPropertySetCommon $context "texSmoothLarge.png" $helpTag; 
+	toolPropertySelect "textureSmooth";
+}

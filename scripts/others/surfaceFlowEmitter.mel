@@ -1,0 +1,6 @@
+global proc string surfaceFlowEmitter( string $object )
+{
+	string $result = main_surfaceFlowEmitter( $object );
+
+	return $result;
+}

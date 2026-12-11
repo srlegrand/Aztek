@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowMaxCurves( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowMaxCurves( $object );
+
+	return $result;
+}

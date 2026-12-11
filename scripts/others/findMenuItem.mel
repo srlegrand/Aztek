@@ -1,0 +1,621 @@
+proc int menuInMenuSet( string $menuSet, string $menu ){
+
+	string $menusArray[] = `menuSet -query -menuArray $menuSet`;
+
+	int $i;
+	int $menusArraySize = size($menusArray);
+
+	for ($i = 0; $i < $menusArraySize; $i++) {
+		
+		if( $menu == $menusArray[$i] ){
+			return true;
+		}
+	}
+
+	return false;
+}
+global proc string getMenuSetPrefix( string $menu ){
+
+	string $menuSetList[] = `menuSet -allMenuSets`;
+
+	for ( $aMenuSet in $menuSetList ){
+		if( $aMenuSet == "commonMenuSet" ){
+			if( menuInMenuSet( $aMenuSet, $menu ) ){
+				return "";	// Don't use a prefix for the common menuset
+			}
+		} else {
+			if( menuInMenuSet( $aMenuSet, $menu ) ){
+				return ("[" + `menuSet -query -label $aMenuSet` + "] ");
+			}
+		}
+	}
+	
+	return "";
+}
+global proc int searchOneMenu( string $rootMenu, string $thisMenu, string $searchString, string $path)
+{
+	global string $gMainWindow;
+	setParent $gMainWindow;
+
+	int $numItems = `menu -q -ni $thisMenu`;
+	if ($numItems == 0) { 
+		string $pmCmd = `menu -q -pmc $thisMenu`;
+		catchQuiet(eval($pmCmd));
+		$numItems = `menu -q -ni $thisMenu`;
+	}
+
+	if ($numItems == 0) return 0;
+
+	int $gotOne = 0;
+	
+	string $items[] = `menu -q -ia $thisMenu`;
+	setParent -m $thisMenu;
+	for ($i=0; $i < $numItems; ++$i) {
+
+		if (`menuItem -q -iob $items[$i]`) continue;
+		if (`menuItem -q -d $items[$i]`) continue;
+
+		string $label = `menuItem -q -l $items[$i]`;
+		string $menuLabel;
+
+		if (!`checkBox -q -v searchCaseSensitive`) {
+			$menuLabel = tolower ($label);
+		} else {
+			$menuLabel = $label;
+		}
+		$menuLabel = substituteAllString($menuLabel, ".", "");
+
+		if (`gmatch $menuLabel $searchString`) {
+			
+			if( !startsWith($path, "[" ) ){
+				$path = getMenuSetPrefix( $rootMenu ) + $path;
+			}
+			
+			scrollField -edit -it ($path+$label+"\n") 
+				searchResultsTextField;
+			$gotOne = 1;
+		} 
+		
+		if (`menuItem -q -sm $items[$i]`) {
+			string $newPath = $path+$label+"->";
+			if (searchOneMenu( $rootMenu, $items[$i], $searchString, $newPath)) {
+				$gotOne = 1;
+			}
+		}
+		setParent -m ..;
+	}
+	return $gotOne;
+}
+global proc int oldMenuSearch (string $searchString)
+{
+	int $retVal = false;
+	float $version = `getApplicationVersionAsFloat`;
+	string $msg;
+	string $renamedPrefix;
+	string $movedPrefix;
+	string $removedPrefix;
+
+
+	switch ($version) { 	
+
+	case 8.0:
+		$retVal = true;
+		
+		global string $gPolygonsSelectMenu;
+		global string $gPolygonsMeshMenu;
+		global string $gPolygonsEditMeshMenu;
+		global string $gPolygonsProxyMenu;
+		global string $gPolygonsNormalsMenu;
+		global string $gPolygonsColorMenu;
+		global string $gPolygonsCreateUVsMenu;
+		global string $gPolygonsEditUVsMenu;
+		
+		string $windowLocCmd	= "getMenuSetPrefix( $gMainWindowMenu )";
+		string $selectLocCmd 	= "getMenuSetPrefix( $gPolygonsSelectMenu )";
+		string $meshLocCmd 		= "getMenuSetPrefix( $gPolygonsMeshMenu )";
+		string $editMeshLocCmd 	= "getMenuSetPrefix( $gPolygonsEditMeshMenu )";
+		string $proxyLocCmd 	= "getMenuSetPrefix( $gPolygonsProxyMenu )";
+		string $normalsLocCmd 	= "getMenuSetPrefix( $gPolygonsNormalsMenu )";
+		string $colorLocCmd		= "getMenuSetPrefix( $gPolygonsColorMenu )";
+		string $createUVsLocCmd = "getMenuSetPrefix( $gPolygonsCreateUVsMenu )";
+		string $editUVsLocCmd 	= "getMenuSetPrefix( $gPolygonsEditUVsMenu )";
+		
+		$renamedPrefix 	= ("Renamed Prefix8");
+		$movedPrefix 	= ("Moved Prefix8");
+		$removedPrefix 	= ("Removed Prefix8");
+		
+		switch ($searchString) {
+			
+			
+			case "*selection constraints*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Selection Constraints");
+				break;
+
+			case "*extrude face*":
+			case "*extrude edge*":
+			case "*extrude vertex*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Extrude");
+				break;
+			
+			case "*bridge edge*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Br Edge");
+				break;
+
+			case "*move component*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) +  
+						("New Poly Move Comp");
+				break;
+
+			case "*poke faces*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Poke Faces");
+				break;
+				
+			case "*wedge faces*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) +  
+						("New Poly Wedge Faces");
+				break;
+
+			case "*split vertex*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) +  
+						("New Poly Split Vtx");
+				break;
+
+			case "*merge vertices*":
+			case "*merge multiple edges*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Mrg Vtx Edges");
+				break;
+
+			case "*delete edge*":
+			case "*delete vertex*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) +  
+						("New Poly Delete Edg Vtx");
+				break;
+				
+			case "*subdivide*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) +  
+						("New Subdivide");
+				break;
+
+			case "*split edge ring tool*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Spl Edg Rng Tool");
+				break;
+
+			case "*duplicate edge loop tool*":
+				$msg = 	$renamedPrefix + 
+						eval( $editMeshLocCmd ) + 
+						("New Poly Duplicate Edge Loop Tool");
+				break;			
+
+			
+			case "*transfer*":
+				$msg = 	$renamedPrefix + 
+						eval( $meshLocCmd ) + 
+						("New Poly Transfer");
+				break;			
+
+			case "*subdiv polygons*":
+				$msg = 	$renamedPrefix + 
+						eval( $proxyLocCmd ) + 
+						("New Poly Subdiv Poly Tool");
+				break;
+				
+			case "*unmirror subdiv polygons*":
+				$msg = 	$renamedPrefix + 
+						eval( $proxyLocCmd ) + 
+						("New Poly Unmirror Subdiv Poly Tool");
+				break;
+
+			case "*poly crease tool*":
+				$msg = 	$renamedPrefix + 
+						eval( $proxyLocCmd ) + 
+						("New Poly Crease Tool");
+				break;
+			case "*soften/harden*":
+				string $normalsLoc = eval( $normalsLocCmd );
+				$msg = 	$renamedPrefix + 
+						$normalsLoc + 
+						("New Poly Soft Harden1") + 
+						$normalsLoc +
+						("New Poly Soft Harden2") + 
+						$normalsLoc +
+						("New Poly Soft Harden3");
+				break;
+
+			case "*set vertex color key*":
+				$msg = 	$renamedPrefix + 
+						eval( $colorLocCmd ) + 
+						("New Poly Set Keyframe For Vertex Color");
+				break;
+
+			
+			case "*create uvs based on camera*":
+				$msg = 	$renamedPrefix + 
+						eval( $createUVsLocCmd ) + 
+						("New Poly Camera Mapping");
+				break;
+				
+			case "*normalize uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Normalize U Vs");
+				break;
+				
+			case "*unitize uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Unitize U Vs");
+				break;
+
+			case "*flip uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Flip U Vs");
+				break;
+
+			case "*rotate uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Rotate U Vs");
+				break;
+			case "*grid uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Grid U Vs");
+				break;
+
+			case "*align uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Align U Vs");
+				break;
+
+			case "*relax uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Relax U Vs");
+				break;
+
+			case "*unfold uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Unfold U Vs");
+				break;
+
+			case "*layout uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) +  
+						("New Poly Layout U Vs");
+				break;
+
+			case "*cut uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Cut U Vs");
+				break;
+
+			case "*sew uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Sew U Vs");
+				break;
+
+			case "*move and sew uvs*":
+				$msg = 	$renamedPrefix + 
+						eval( $editUVsLocCmd ) + 
+						("New Poly Move And Sew U Vs");
+				break;
+
+			case "*convert selection*":
+			case "*create meshes single sided*":
+			case "*smart command settings*":
+				$msg = 	$movedPrefix +
+						eval( $windowLocCmd ) + 
+						("New Poly Tool Options");
+				break;
+
+			case "*keep new	faces planar*":
+				$msg = 	$removedPrefix +
+						("New Poly New Faces Planar"); 
+				break;
+
+			default:
+				$retVal = false;
+				break;
+		}
+		
+		if ($retVal) break;
+
+	case 7.0:
+	case 6.5:
+	case 6.0:
+	case 5.0:
+
+	case 4.0:
+		$retVal = true;
+		
+		$renamedPrefix 	= ("Renamed Prefix4");
+		$removedPrefix 	= ("Removed Prefix4");
+		
+		switch ($searchString) {
+			case "*layer bar*":
+			case "*display layer editor*":
+				$msg = 	$removedPrefix +
+						("Display Layer Editor");
+				break;
+
+			case "*uninstall current settings*":
+				$msg = 	$renamedPrefix + 
+						("Uninstall Current Settings");
+				break;
+
+			default:
+				$retVal = false;
+				break;
+		}
+
+		if ($retVal) break;
+
+	case 3.0:
+		$retVal = true;
+		
+		$renamedPrefix 	= ("Renamed Prefix3");
+		$removedPrefix 	= ("Removed Prefix3");
+		
+		switch ($searchString) {
+			case "*create display layer*":
+				$msg = 	$removedPrefix + 
+						("Create Display Layer");
+				break;
+
+			case "*shading groups*":
+			case "*show edits one level finer*":
+			case "*run-up and cache*":
+			case "*cache current frame*":
+				$msg = $removedPrefix;
+				break;
+
+			case "*reverse and propagate*":
+				$msg = 	$removedPrefix +
+						("Reverse And Propagate");
+				break;
+
+			case "*nurbs geometry*":
+				$msg = 	$removedPrefix +
+						("Nurbs Geometry");
+				break;
+
+			case "*add air*":
+			case "*add drag*":
+			case "*add gravity*":
+			case "*add newton*":
+			case "*add radial*":
+			case "*add turbulence*":
+			case "*add uniform*":
+			case "*add vortex*":
+				$msg = 	$removedPrefix +
+						("Attach Fields");
+				break;
+
+			case "*add emitter*":
+				$msg = 	$renamedPrefix +
+						("Add Emitter");
+				break;
+			case "*connect to field*":
+				$msg = 	$renamedPrefix +
+						("Connect To Field");
+				break;
+			case "*connect to emitter*":
+				$msg = 	$renamedPrefix +
+						("Connect To Emitter");
+				break;
+			case "*connect to collision*":
+				$msg = 	$renamedPrefix +
+						("Connect To Collision");
+				break;
+			case "*add to owner*":
+				$msg = 	$renamedPrefix +
+						("Add To Owner");
+				break;
+			case "*scene caching*":
+				$msg = 	$renamedPrefix +
+						("Scene Caching");
+				break;
+			case "*show only viewing panes*":
+				$msg = 	$renamedPrefix +
+						("Viewing Panes");
+				break;
+			case "*show all panes*":
+				$msg = 	$renamedPrefix +
+						("Show All Panes");
+				break;
+			case "*display poly count*":
+				$msg = 	$renamedPrefix +
+						("Display Poly Count");
+				break;
+			case "*set normal*":
+				$msg = 	$renamedPrefix +
+						("Set Normal");
+				break;
+			case "*show edits at current level*":
+				$msg = 	$renamedPrefix +
+						("Show Edits At Current Level");
+				break;
+			case "*refine display region*":
+				$msg = 	$renamedPrefix +
+						("Refine Display Region");
+				break;
+			case "*expand display region*":
+				$msg = 	$renamedPrefix +
+						("Expand Display Region");
+				break;
+
+			case "*ui preferences*":
+			case "*general preferences*":
+				$msg = 	$renamedPrefix +
+						("Preferences");
+				break;
+		
+			default:
+				$retVal = false;
+				break;
+		}
+		if ($retVal) break;
+	}
+	
+	if ($retVal) {
+		scrollField -edit -insertText ($msg + "\n") searchResultsTextField;
+	}
+	
+	return $retVal;
+}
+global proc searchAllMenus (string $searchStringArg)
+{
+	if ($searchStringArg == "") {
+		scrollField -edit 
+			-text ("Enter A String")
+			searchResultsTextField;
+		return;
+	}
+
+	scrollField -edit -clear searchResultsTextField;
+	
+	string $searchString;
+	if (!`checkBox -q -v searchCaseSensitive`) {
+		$searchString = tolower($searchStringArg);
+	} else {
+		$searchString = $searchStringArg;
+	}
+	$searchString = "*"+$searchString+"*";
+
+	global string $gSearchLastString;
+	$gSearchLastString = $searchStringArg;
+	
+	global string $gMainWindow;
+	int $numMenus = `window -q -nm $gMainWindow`;
+
+	if ($numMenus < 1 ) exit;
+
+	string $aMenu;
+	string $menuLabel;
+	string $menuList[] = `window -q -ma $gMainWindow`;
+	
+	string $modelPanelLayoutName = `modelPanel -q -control modelPanel1`;
+	string $modelPanelMenuList[] = `menuBarLayout  -q -menuArray $modelPanelLayoutName`;	
+	appendStringArray($menuList, $modelPanelMenuList, size($modelPanelMenuList));    
+
+	string $path;
+	int $gotOne = 0;
+	int $gotOldOne = 0;
+
+	for ($aMenu in $menuList) {
+
+		if (!`menu -exists $aMenu`) continue;
+
+		$menuLabel = `menu -q -l $aMenu`;
+			
+		string $s = match("Hotbox", $menuLabel);
+		if ($s == "Hotbox") continue;
+		if ($aMenu == "HotBoxRecentCommandsMenu") continue;
+
+		$path = $menuLabel+"->";
+		if (searchOneMenu($aMenu, $aMenu, $searchString, $path)) {
+			$gotOne = 1;
+		}
+	}
+
+	if( $gotOne ){
+		scrollField -edit -insertText "\n" searchResultsTextField;
+	}
+		
+	$gotOldOne = `oldMenuSearch ($searchString)`;
+
+	if( $gotOldOne ){
+		scrollField -edit -insertText "\n" searchResultsTextField;
+	}
+
+	if( $gotOne || $gotOldOne ){
+		scrollField -edit 
+			-insertText ("No Matches")
+			searchResultsTextField;
+	} else {
+		scrollField -edit 
+			-text ("Use Wildcard")
+			searchResultsTextField;
+	}
+}
+global proc findMenuItem ()
+{
+	global string $gSearchLastString = "";
+
+	if (`window -exists menuSearchWindow`) {
+		showWindow menuSearchWindow;
+		return;
+	}
+
+	window 
+		-title ("Find Menu Item")
+		-iconName ("Find Menu")
+		-w 435 -h 250
+		menuSearchWindow;
+		
+	formLayout searchForm;
+		text -label ("Enter Search String") searchDirections;
+
+		textField 
+			-cc "searchAllMenus (`textField -q -tx searchStringField`)"
+			searchStringField;
+
+		checkBox -label ("Case Sensitive Search") -v false searchCaseSensitive;
+
+		scrollField -editable false -height 250 searchResultsTextField;
+
+		button -label ("Close")
+			-c "window -e -visible false menuSearchWindow"
+			searchCloseButton;
+
+	setParent ..;
+	
+	int $spacing = 5;
+	formLayout -e
+		-af searchDirections "left" $spacing
+		-af searchDirections "top" $spacing
+		
+		-af searchStringField "left" $spacing
+		-ac searchStringField "top" $spacing searchDirections
+		-af searchStringField "right" $spacing
+		
+		-af searchCaseSensitive "left" $spacing
+		-ac searchCaseSensitive "top" 1 searchStringField
+		-af searchCaseSensitive "right" $spacing
+		
+		-af searchResultsTextField "left" $spacing
+		-af searchResultsTextField "right" $spacing
+		-ac searchResultsTextField "top" 0 searchCaseSensitive
+		-ac searchResultsTextField "bottom" $spacing searchCloseButton
+		
+		-af searchCloseButton "left" $spacing
+		-af searchCloseButton "right" $spacing
+		-an searchCloseButton "top" 
+		-af searchCloseButton "bottom" $spacing
+		
+		searchForm;
+		
+	showWindow menuSearchWindow;
+}

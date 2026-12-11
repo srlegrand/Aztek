@@ -1,0 +1,33 @@
+global proc texRotateValues ( string $toolName ) {
+
+	string $parent = (`toolPropertyWindow -q -location` + "|texRotate");
+	setParent $parent;
+ 
+	texTranConstUpdate("texTranConstTextField");
+
+	menu -e -dai texRotateSnapPopupMenu;
+	menuItem -label ("Off") -p texRotateSnapPopupMenu -c ("texRotateContext -e -snap 0 " + $toolName);
+	menuItem -label ("On") -p texRotateSnapPopupMenu -c ("texRotateContext -e -snap 1 " + $toolName);
+	menu -e -pmc("texRotateContext -e -snap (!`texRotateContext -q -snap " + $toolName + "`) " + $toolName) texRotateSnapTogglePopupMenu; 
+
+	string $label = ""; 
+	int $snapMode = `texRotateContext -q -snap $toolName`;
+	if($snapMode) 
+		$label = "On";
+	else 
+		$label = "Off";
+ 
+	textField -e -tx $label texRotateSnapModeLabel; 
+	floatField -e -en ($snapMode != 0) -v (`texRotateContext -q -snapValue $toolName`) texRotateSnapValue;
+	
+	floatField -e -cc("texRotateContext -e -snapValue #1 " + $toolName) texRotateSnapValue; 
+
+	reflectionValues( );
+	softSelectValues( $parent );
+	commonSelectValues( $parent );
+
+	string $icon = "rotateUVcw.png";
+	string $helpTag = "texRotateTool";
+	toolPropertySetCommon $toolName $icon $helpTag;
+	toolPropertySelect "texRotate";
+}

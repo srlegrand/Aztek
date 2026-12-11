@@ -1,0 +1,55 @@
+global proc toggleAEFilter( string $nodeType, int $allTypes, int $action )
+{
+	string $filterTypes[] = `optionVar -query activeAEShowFilterTypes`;
+	int $numFilterTypes = size($filterTypes);
+	if( $numFilterTypes == 0 ){
+		return;	// No filtering, we're done
+	}
+
+	int $filterStates[];
+	if( `optionVar -exists activeAEShowFilterStates` ){
+		$filterStates = `optionVar -query activeAEShowFilterStates`;
+	}
+	int $numFilterStates = size($filterStates);
+
+	optionVar -ia activeAEShowFilterStates;
+
+	int $show = 1;	// Default value is 1 (i.e., on)
+	if( $numFilterStates > 0 ){
+		$show = $filterStates[0];
+	}
+	if( $allTypes || ($nodeType == "") ){
+		if( $show != $action ){
+			$show = !$show;
+			string $itemName = "OtherOnOff";
+			if( `menuItem -exists $itemName` ) {
+				menuItem -e -cb $show $itemName;
+			}
+		}
+	}
+	optionVar -iva activeAEShowFilterStates $show;
+
+	int $filterIndex = 1;
+	while( $filterIndex < $numFilterTypes ){
+		int $show = 1;	// Default value is 1 (i.e., on)
+		if( $filterIndex < $numFilterStates ){
+			$show = $filterStates[$filterIndex];
+			if( $allTypes || ( $filterTypes[$filterIndex] == $nodeType ) ){
+				if( $show != $action ){
+					$show = !$show;
+					string $itemName = ($filterTypes[$filterIndex] + "OnOff");
+					if( `menuItem -exists $itemName` ) {
+						menuItem -e -cb $show $itemName;
+					}
+				}
+			}
+		}
+		optionVar -iva activeAEShowFilterStates $show;
+		$filterIndex++;
+	}
+	updateAEshowAllButton();
+	global string $gAEFocusNode;
+	if( $gAEFocusNode != "" ){
+		updateAE $gAEFocusNode;
+	}
+}

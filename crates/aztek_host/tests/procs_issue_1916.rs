@@ -1,0 +1,67 @@
+use aztek_host::Core;
+fn ok(c: &mut Core, s: &str) -> serde_json::Value { c.mel_checked(s).unwrap_or_else(|e| panic!("{s}: {e}")) }
+
+#[test]
+fn issue_1916_sources_and_defines_its_procedures() {
+    let mut c = Core::new();
+    ok(&mut c, "source AEfloatMathTemplate;");
+    assert_eq!(ok(&mut c, "exists AEfloatMathOperationNew;").as_i64(), Some(1), "AEfloatMathOperationNew");
+    assert_eq!(ok(&mut c, "exists AEfloatMathOperationReplace;").as_i64(), Some(1), "AEfloatMathOperationReplace");
+    assert_eq!(ok(&mut c, "exists AEfloatMathTemplate;").as_i64(), Some(1), "AEfloatMathTemplate");
+    ok(&mut c, "source AEgeoConnectorTemplate;");
+    assert_eq!(ok(&mut c, "exists AEgeoConnectorTemplate;").as_i64(), Some(1), "AEgeoConnectorTemplate");
+    assert_eq!(ok(&mut c, "exists disableAttrsForFluid;").as_i64(), Some(1), "disableAttrsForFluid");
+    assert_eq!(ok(&mut c, "exists disableOffsetForNonParticles;").as_i64(), Some(1), "disableOffsetForNonParticles");
+    ok(&mut c, "source AEglobalStitchTemplate;");
+    assert_eq!(ok(&mut c, "exists AEglobalStitchLockSurfaceNew;").as_i64(), Some(1), "AEglobalStitchLockSurfaceNew");
+    assert_eq!(ok(&mut c, "exists AEglobalStitchLockSurfaceReplace;").as_i64(), Some(1), "AEglobalStitchLockSurfaceReplace");
+    assert_eq!(ok(&mut c, "exists AEglobalStitchTemplate;").as_i64(), Some(1), "AEglobalStitchTemplate");
+    ok(&mut c, "source AEhairConstraintTemplate;");
+    assert_eq!(ok(&mut c, "exists AEhairConstraintTemplate;").as_i64(), Some(1), "AEhairConstraintTemplate");
+    assert_eq!(ok(&mut c, "exists AEhairConstraintUpdateConstraintMethod;").as_i64(), Some(1), "AEhairConstraintUpdateConstraintMethod");
+    assert_eq!(ok(&mut c, "exists AEhairConstraintUpdatePointMethod;").as_i64(), Some(1), "AEhairConstraintUpdatePointMethod");
+    ok(&mut c, "source AEhairTubeShaderTemplate;");
+    assert_eq!(ok(&mut c, "exists AEhairTubeBumpNew;").as_i64(), Some(1), "AEhairTubeBumpNew");
+    assert_eq!(ok(&mut c, "exists AEhairTubeBumpReplace;").as_i64(), Some(1), "AEhairTubeBumpReplace");
+    assert_eq!(ok(&mut c, "exists AEhairTubeShaderTemplate;").as_i64(), Some(1), "AEhairTubeShaderTemplate");
+    ok(&mut c, "source AEhyperViewTemplate;");
+    assert_eq!(ok(&mut c, "exists AEhyperViewDescriptionNew;").as_i64(), Some(1), "AEhyperViewDescriptionNew");
+    assert_eq!(ok(&mut c, "exists AEhyperViewDescriptionReplace;").as_i64(), Some(1), "AEhyperViewDescriptionReplace");
+    assert_eq!(ok(&mut c, "exists AEhyperViewTemplate;").as_i64(), Some(1), "AEhyperViewTemplate");
+    ok(&mut c, "source AEikSpringRestPoseControl;");
+    assert_eq!(ok(&mut c, "exists AEikSpringRestPoseControl;").as_i64(), Some(1), "AEikSpringRestPoseControl");
+    assert_eq!(ok(&mut c, "exists AEikSpringRestPoseControlNew;").as_i64(), Some(1), "AEikSpringRestPoseControlNew");
+    assert_eq!(ok(&mut c, "exists AEikSpringRestPoseControlReplace;").as_i64(), Some(1), "AEikSpringRestPoseControlReplace");
+    ok(&mut c, "source AElambertCommon;");
+    assert_eq!(ok(&mut c, "exists AElambertCommon;").as_i64(), Some(1), "AElambertCommon");
+    assert_eq!(ok(&mut c, "exists AEshaderBumpNew;").as_i64(), Some(1), "AEshaderBumpNew");
+    assert_eq!(ok(&mut c, "exists AEshaderBumpReplace;").as_i64(), Some(1), "AEshaderBumpReplace");
+    ok(&mut c, "source AElayeredShaderTemplate;");
+    assert_eq!(ok(&mut c, "exists AElayeredShaderInteractivePortNew;").as_i64(), Some(1), "AElayeredShaderInteractivePortNew");
+    assert_eq!(ok(&mut c, "exists AElayeredShaderInteractivePortReplace;").as_i64(), Some(1), "AElayeredShaderInteractivePortReplace");
+    assert_eq!(ok(&mut c, "exists AElayeredShaderTemplate;").as_i64(), Some(1), "AElayeredShaderTemplate");
+    ok(&mut c, "source AElayeredTextureTemplate;");
+    assert_eq!(ok(&mut c, "exists AElayeredTextureInteractivePortNew;").as_i64(), Some(1), "AElayeredTextureInteractivePortNew");
+    assert_eq!(ok(&mut c, "exists AElayeredTextureInteractivePortReplace;").as_i64(), Some(1), "AElayeredTextureInteractivePortReplace");
+    assert_eq!(ok(&mut c, "exists AElayeredTextureTemplate;").as_i64(), Some(1), "AElayeredTextureTemplate");
+    ok(&mut c, "source AEmaterialOverrideTemplate;");
+    assert_eq!(ok(&mut c, "exists AEmaterialOverrideShadingGroupNew;").as_i64(), Some(1), "AEmaterialOverrideShadingGroupNew");
+    assert_eq!(ok(&mut c, "exists AEmaterialOverrideShadingGroupReplace;").as_i64(), Some(1), "AEmaterialOverrideShadingGroupReplace");
+    assert_eq!(ok(&mut c, "exists AEmaterialOverrideTemplate;").as_i64(), Some(1), "AEmaterialOverrideTemplate");
+    ok(&mut c, "source AEnBaseTemplate;");
+    assert_eq!(ok(&mut c, "exists AEnBaseMapNew;").as_i64(), Some(1), "AEnBaseMapNew");
+    assert_eq!(ok(&mut c, "exists AEnBaseMapReplace;").as_i64(), Some(1), "AEnBaseMapReplace");
+    assert_eq!(ok(&mut c, "exists AEnBaseTemplate;").as_i64(), Some(1), "AEnBaseTemplate");
+    ok(&mut c, "source AEoffsetCurveTemplate;");
+    assert_eq!(ok(&mut c, "exists AEoffsetCurveTemplate;").as_i64(), Some(1), "AEoffsetCurveTemplate");
+    assert_eq!(ok(&mut c, "exists cutLoopControls;").as_i64(), Some(1), "cutLoopControls");
+    assert_eq!(ok(&mut c, "exists offsetNormalControls;").as_i64(), Some(1), "offsetNormalControls");
+    ok(&mut c, "source AEparticleIncandMapperTemplate;");
+    assert_eq!(ok(&mut c, "exists AEparticleIncandMapperTemplate;").as_i64(), Some(1), "AEparticleIncandMapperTemplate");
+    assert_eq!(ok(&mut c, "exists AEparticleIncandescenceNew;").as_i64(), Some(1), "AEparticleIncandescenceNew");
+    assert_eq!(ok(&mut c, "exists AEparticleIncandescenceReplace;").as_i64(), Some(1), "AEparticleIncandescenceReplace");
+    ok(&mut c, "source AEparticleTranspMapperTemplate;");
+    assert_eq!(ok(&mut c, "exists AEparticleTranspMapperTemplate;").as_i64(), Some(1), "AEparticleTranspMapperTemplate");
+    assert_eq!(ok(&mut c, "exists AEparticleTransparencyNew;").as_i64(), Some(1), "AEparticleTransparencyNew");
+    assert_eq!(ok(&mut c, "exists AEparticleTransparencyReplace;").as_i64(), Some(1), "AEparticleTransparencyReplace");
+}

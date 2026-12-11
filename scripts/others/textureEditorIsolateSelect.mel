@@ -1,0 +1,79 @@
+proc textureEditorRemoveObjects(string $objects[]){
+	string $setExists[] = `ls textureEditorIsolateSelectSet`;
+	if (size($setExists) == 0) // If the set doesn't exist, there's nothing to remove.
+		return;
+	
+	for ($object in $objects)  
+	{  
+		string $faces[] = `polyListComponentConversion -fv -fe -fuv -fvf -tf $object`;  
+		if(size($faces) > 0){
+			sets -edit   
+				-remove textureEditorIsolateSelectSet $faces;
+		}
+	}  
+}
+global proc textureEditorIsolateSelect(int $mode){
+
+	string $compSelType = `getComponentMask`; 
+
+	string $objects[] = `ls -hl -dag -shapes -noIntermediate`;  
+	if(size($objects) == 0) 
+	{ 
+		$objects = `ls -sl -dag -shapes -noIntermediate`;  
+	}
+
+	if($mode == 0){
+		textureEditorRemoveObjects($objects);
+		return;
+	}
+
+	if($compSelType == "none")
+		return;
+	
+	string $components[] = `ls -sl`;
+
+	string $faces[] = `polyListComponentConversion 
+		-ff -fv -fe -fuv -fvf -tf $components`;
+
+	if(size($faces) == 0)
+		return;
+		
+	string $setExists[] = `ls textureEditorIsolateSelectSet`;
+
+	if( $mode == 1){
+		if (size($setExists) == 0)
+			sets -name "textureEditorIsolateSelectSet" -facets true $faces;
+		else
+			sets -edit 
+				-addElement textureEditorIsolateSelectSet $faces;
+	}
+	else if( $mode == 2){
+		if (size($setExists) == 0) // the set doesn't exist, nothing to remove
+			return;
+		else
+			sets -edit
+				-remove textureEditorIsolateSelectSet $faces;
+	}
+
+	for ($object in $objects){
+		
+		string $meshGroupIdNode[] = `listConnections -type groupId
+			$object`;
+		string $setGroupIdNode[] = `listConnections -type groupId
+			textureEditorIsolateSelectSet`;
+		
+		string $groupIdIntersector = `stringArrayIntersector`;
+		stringArrayIntersector -edit -intersect $meshGroupIdNode $groupIdIntersector;
+		stringArrayIntersector -edit -intersect $setGroupIdNode $groupIdIntersector;
+		string $groupIdNode[] = `stringArrayIntersector -query $groupIdIntersector`;
+
+		deleteUI $groupIdIntersector;
+		
+		if( size($groupIdNode) > 0 )
+		{
+			int $groupId = `getAttr ($groupIdNode[0] +".groupId")`;
+
+			setAttr ($object + ".displayFacesWithGroupId") $groupId;
+		}
+	}
+}

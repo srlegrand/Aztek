@@ -1,0 +1,28 @@
+global proc importAllOptionsUIBuilder(string $parent)
+{
+    python("maya.app.renderSetup.views.renderSetupWindow.importExportUI.ImportAllUI.addOptions(\'" + $parent + "\')");
+}
+global proc importAllOptionsUIContentBuilder(string $parent, string $selection)
+{
+    python("maya.app.renderSetup.views.renderSetupWindow.importExportUI.updateContent(\'" + $parent + "\', \'" + $selection + "\', True)");
+}
+global proc exportOptionsUIContentBuilder(string $parent, string $selection)
+{
+    python("maya.app.renderSetup.views.renderSetupWindow.importExportUI.updateContent(\'" + $parent + "\', \'" + $selection + "\', False)");
+}
+global proc exportAllOptionsUIBuilder(string $parent)
+{
+    python("maya.app.renderSetup.views.renderSetupWindow.importExportUI.ExportUI.addOptions(\'" + $parent + "\', True )");
+}
+global proc exportSelectedOptionsUIBuilder(string $parent)
+{
+    python("maya.app.renderSetup.views.renderSetupWindow.importExportUI.ExportUI.addOptions(\'" + $parent + "\', False)");
+}
+global proc importAOVsOptionsUIBuilder(string $parent)
+{
+    python("maya.app.renderSetup.views.renderSetupWindow.importExportUI.ImportAOVsUI.addOptions(\'" + $parent + "\')");
+}
+global proc importLightgroupOptionsUIBuilder(string $parent)
+{
+    python("maya.app.renderSetup.lightEditor.views.editorUI.LightEditorView.addImportOptions(\'" + $parent + "\')");
+}

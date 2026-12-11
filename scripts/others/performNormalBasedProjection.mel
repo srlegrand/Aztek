@@ -1,0 +1,155 @@
+global proc normalBasedProjectionOptions()
+{
+
+    string $commandName;
+   
+    $commandName = "NormalBasedProjection";
+	
+    string $callback = $commandName + "Callback";
+    string $setup    = $commandName + "Setup";
+    
+    string $layout = getOptionBox();
+	
+    setOptionBoxCommandName($commandName);
+    
+	setParent $layout;
+	    $parent = normalBasedProjectionOptionsUI();
+	setParent ..;
+    
+  
+    string $applyAndCloseBtn = getOptionBoxApplyAndCloseBtn();
+    button -e -command ($callback + " " + $parent + " 1; hideOptionBox;") $applyAndCloseBtn;
+	
+    string $applyBtn = getOptionBoxApplyBtn();
+    button -e -command ($callback + " " + $parent + " 1;") $applyBtn;
+
+    string $resetBtn = getOptionBoxResetBtn();
+    button -e -command($setup + " " + $parent + " 1") $resetBtn;
+
+    string $saveBtn = getOptionBoxSaveBtn();
+    button -e -command($callback + " " + $parent + " 0; hideOptionBox;") $saveBtn;
+		   
+    setOptionBoxTitle(("Normal Based Projection Options"));
+
+    setOptionBoxHelpTag($commandName);
+
+    eval ($setup + " " + $parent + " 0");
+
+    showOptionBox();
+}
+global proc string normalBasedProjectionOptionsUI()
+{
+	$layout = `columnLayout -adjustableColumn true`;
+	    frameLayout -lv false;
+			$desForm = `formLayout`;
+				$des = `text -align center -l ("Normal Based Projection Description")`;
+			setParent ..;
+			formLayout -e 
+				-af $des top 10
+				-af $des left 0
+				-af $des right 0
+				-af $des bottom 10
+				$desForm;
+		setParent ..;
+		
+		frameLayout -l ("Settings");
+			checkBoxGrp -vr -ncb 2 -label "" 
+			    -label1 ("Keep Ratio") 
+			    -label2 ("Insert Projection Before Deformers") 
+				texNorProjSettingsCheckBox;
+		setParent ..;
+		
+		frameLayout -l ("UV Set");
+		   checkBoxGrp -label "" -label1 ("Create New UV Set") -cc "normalBasedProjectionUpdateUVSetField" texNorProjUVSetCheckBox;
+		   textFieldGrp -label ("UV Set Name") texNorProjUVSetField;
+		setParent ..;
+	setParent..;
+	return $layout;
+}
+global proc normalBasedProjectionUpdateUVSetField()
+{
+	if(!`checkBoxGrp -q -ex texNorProjUVSetCheckBox` || !`textFieldGrp -q -ex texNorProjUVSetField`)
+		return;
+	textFieldGrp -e -en (`checkBoxGrp -q -value1 texNorProjUVSetCheckBox`) texNorProjUVSetField;
+}
+global proc NormalBasedProjectionCallback(string $parent, int $doIt)
+{
+    normalBasedProjectionSetOptionVars (false);
+	setParent $parent;
+	if(`checkBoxGrp -q -ex texNorProjSettingsCheckBox`)
+	{
+		optionVar -iv texNorProjKeepRatio (`checkBoxGrp -q -value1 texNorProjSettingsCheckBox`);
+		optionVar -iv texNorProjBeforeDeformers (`checkBoxGrp -q -value2 texNorProjSettingsCheckBox`);
+	}
+	if(`checkBoxGrp -q -ex texNorProjUVSetCheckBox`)
+		optionVar -iv texNorProjCreateUVSet (`checkBoxGrp -q -value1 texNorProjUVSetCheckBox`);
+	if(`textFieldGrp -q -ex texNorProjUVSetField`)
+		optionVar -sv texNorProjUVSetName (`textFieldGrp -q -tx texNorProjUVSetField`);
+    if($doIt)
+        performNormalBasedProjection 0;
+}
+global proc NormalBasedProjectionSetup(string $parent, int $forceFactorySettings)
+{
+    normalBasedProjectionSetOptionVars ($forceFactorySettings);
+    setParent $parent;
+	if(`checkBoxGrp -q -ex texNorProjSettingsCheckBox`)
+	{
+		checkBoxGrp -e -value1 (`optionVar -q texNorProjKeepRatio`) texNorProjSettingsCheckBox;
+		checkBoxGrp -e -value2 (`optionVar -q texNorProjBeforeDeformers`) texNorProjSettingsCheckBox;
+	}
+	if(`checkBoxGrp -q -ex texNorProjUVSetCheckBox`)
+	    checkBoxGrp -e -value1 (`optionVar -q texNorProjCreateUVSet`) texNorProjUVSetCheckBox;
+	if(`textFieldGrp -q -ex texNorProjUVSetField`)
+	{
+		$text = `optionVar -q texNorProjUVSetName`;
+		textFieldGrp -e -en (`optionVar -q texNorProjCreateUVSet`) -tx $text texNorProjUVSetField;
+	}
+}
+global proc normalBasedProjectionSetOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "UV Editor.Normal-Based"
+		-iv texNorProjKeepRatio 1
+		-iv texNorProjBeforeDeformers 1
+		-iv texNorProjCreateUVSet 0
+		-sv texNorProjUVSetName "uvSet"
+		;
+}
+proc string assembleCmd()
+{
+	normalBasedProjectionSetOptionVars(false);
+    string $cmd = "texNormalProjection ";
+	if(`optionVar -q texNorProjKeepRatio`)
+		$cmd += "1 ";
+	else
+		$cmd += "0 ";
+	if(`optionVar -q texNorProjBeforeDeformers`)
+		$cmd += "1 ";
+	else
+		$cmd += "0 ";
+	if(`optionVar -q texNorProjCreateUVSet`)
+		$cmd += "\"" + `optionVar -q texNorProjUVSetName` + "\"";
+	else
+		$cmd += "\"\" ";
+    return $cmd;
+}
+global proc string performNormalBasedProjection(int $action)
+{
+	string $cmd = "";
+	
+	switch ($action) {
+
+		case 0:
+			$cmd = assembleCmd();
+            evalEcho($cmd);
+			break;
+
+		case 1:
+			normalBasedProjectionOptions();
+			break;
+
+		case 2:
+			$cmd = assembleCmd();
+			break;
+	}
+	return $cmd;
+}

@@ -1,0 +1,27 @@
+global proc texSculptCacheContextValues_ResetTool( string $toolName )
+{
+	texSculptCacheContext -e -falloffType 0 -size 0.1 -strength 80 -inverted false -grabTwist 0 -showBrushRingDuringStroke 1 -sculptFalloffCurve "0.0,1.0,0.5,1.0,0.5,0.0,1.0,0.0" $toolName;
+	
+	if ( `falloffCurve -exists texSculptFalloffCurve` )
+		snapToGridChanged(1,"texSculptFalloffCurve");
+
+	string $mode = (`texSculptCacheContext -q -mode $toolName`);
+
+	switch ($mode)
+	{
+	case "Grab":
+		texSculptCacheContext -e -direction 0 $toolName;
+		break;		
+	case "Pinch":
+		texSculptCacheContext -e -strength 10 $toolName; 
+		break; 	
+	case "Smear":
+		texSculptCacheContext -e -strength 0.05 $toolName; 
+		break; 
+	case "Freeze":
+		texSculptCacheContext -e -strength 100 -pinsmooth 1 -pinsmoothandpaint 1 $toolName; 
+		break; 
+	default:
+		break;
+	}
+}

@@ -1,0 +1,78 @@
+global proc clipApplyPoseMenuCommand(string $clip)
+{
+	string $character[] = `clip -q -ch $clip`;
+	if (size($character) > 0)
+	{
+		for ($c in $character) {
+			string $poseCmd = ("pose -apply -name "+$clip+" "+$c);
+			evalEcho($poseCmd);
+		}
+	} else {
+		string $errorStr = ("Not Attached To Char");
+		error(`format -s $clip $errorStr`);
+	}
+}
+global proc clipDuplicateMenuCommand(string $clip)
+{
+	string $characters[] = `clip -q -ch $clip`;
+	string $topCharacters[];
+	if (size($characters) > 0)
+	{
+		string $curTime = `currentTime -query`;
+		
+		if (size($characters) == 1) {
+			$topCharacters[0] = $characters[0];
+		} else {
+			int $isSubCharacter[];
+			int $ii, $jj;
+			int $charCount = size($characters);
+			for ($ii = 0; $ii < $charCount; $ii++) {
+				$isSubCharacter[$ii] = 0;
+				for ($jj = 0; $jj < $charCount; $jj++) {
+					if ($ii == $jj) continue;
+					if (`character -isMember $characters[$jj] $characters[$ii]`)
+					{
+						$isSubCharacter[$ii] = 1;
+						break;
+					}
+				}
+				if (0 == $isSubCharacter[$ii]) {
+					$topCharacters[size($topCharacters)] = $characters[$ii];
+				}
+			}
+		}
+			
+		for ($c in $topCharacters) {
+			string $cmd = ("clip -startTime "+$curTime);
+			$cmd += (" -duplicate -name "+$clip+" "+$c);
+			evalEcho $cmd;
+		}
+	} else {
+		string $errorStr = "Not Attached To Char";
+		error(`format -s $clip $errorStr`);
+	}
+}
+global proc clipInstanceMenuCommand( string $source )
+{
+	string $characters[] = `clip -q -ch $source`;
+	if (size($characters) == 0)
+	{
+		string $errorStr = "Not Attached To Char";
+		error(`format -s $source $errorStr`);
+	}
+
+	string $curTime = `currentTime -query`;
+
+	for ( $character in $characters ) 
+	{
+		string $sch  = `character -q -sc $character`;
+		string $cmd  = `format -s $curTime -s $source -s $sch "clipSchedule -start ^1s -allAbsolute -in ^2s ^3s"`;
+		string $clip = eval( $cmd );
+		ghostAppendedClip $sch { $clip, $clip } 0;
+	}
+}
+global proc clipCopyMenuCommand(string $clip)
+{
+	string $cmdString = ("clip -copy "+$clip);
+	evalEcho($cmdString);
+}

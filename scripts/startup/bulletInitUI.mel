@@ -1,0 +1,581 @@
+proc addBulletMenus()
+{
+    global string $gMainWindow;
+
+    string $bulletMainMenu       = "bullet_MainMenu";
+    string $softRigidBodyMenu    = "bullet_SoftRigidBodyMenu";  
+    string $constraintMenu       = "bullet_ConstraintsMenu";
+    string $setVertexPropsMenu   = "bullet_SetVertexPropertiesMenu";    
+    string $paintVertexPropsMenu = "bullet_PaintVertexPropertiesMenu";  
+    string $rigidSetsMenu        = "bullet_RigidSetsMenu";
+    string $exportMenu           = "bullet_ExportMenu";
+
+    setParent $gMainWindow;
+	
+    menu -label ("Bullet Menu Title") -to true -familyImage "menuIconBullet.png" -vis false $bulletMainMenu;
+
+	menuSet -e -addMenu $bulletMainMenu dynamicsMenuSet;
+
+	if (`menuSet -q -currentMenuSet` == "dynamicsMenuSet") {
+		int $pos = size(`menuSet -q -menuArray commonMenuSet`) + size(`menuSet -q -menuArray dynamicsMenuSet`);
+		window -e -menuIndex $bulletMainMenu $pos $gMainWindow;
+		menu -e -vis true $bulletMainMenu;
+	}
+
+	menuItem -divider true -dividerLabel ("Bullet Create");
+	
+    menuItem -label ("Create Active RB")
+        -annotation ("Create Active RB Annot")
+        -command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.RigidBody as RigidBody; RigidBody.CreateRigidBody(True).executeCommandCB()\"" )
+        -image "bullet_rigidActive.png"
+        bullet_CreateActiveRigidBodyItem;
+		menuItem -optionBox true -image "bullet_rigidActive.png"
+				-annotation ("Create Active RB Opt") 
+				-command ( "python \"RigidBody.CreateRigidBody(True).createOptionDialog()\"" )
+				bullet_CreateActiveRigidBodyItemOB;
+
+    menuItem -label ("Create Passive RB")
+        -annotation ("Create Passive RB Annot")
+        -command ( "python \"RigidBody.CreateRigidBody(False).executeCommandCB()\"" )
+        -image "bullet_rigidPassive.png"
+        bullet_CreatePassiveRigidBodyItem;
+		menuItem -optionBox true -image "bullet_rigidPassive.png"
+				-annotation ("Create Passive RB Opt") 
+				-command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.RigidBody as RigidBody; RigidBody.CreateRigidBody(False).createOptionDialog()\"" )
+				bullet_CreatePassiveRigidBodyItemOB;
+
+	menuItem -label ("Create Ragdoll")  
+        -annotation ("Create Ragdoll Annot")
+        -command "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.Ragdoll as Ragdoll; Ragdoll.CreateRagdoll().executeCommandCB()\""
+        -image "bullet_createRagdoll.png"
+        bullet_CreateRagdollFromSkeletonItem;   
+		menuItem -optionBox true -image "bullet_createRagdoll.png"
+				-annotation ("Create Ragdoll Opt") 
+				-command ( "python \"Ragdoll.CreateRagdoll().createOptionDialog()\"" )
+				bullet_CreateRagdollItemOB;
+				
+    menuItem -label ("Create SB")
+        -annotation ("Create SB Annot")
+        -command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.SoftBody as SoftBody; SoftBody.CreateSoftBody().executeCommandCB()\"" )
+        -image "bullet_soft.png"
+        bullet_CreateSoftBodyItem;
+		menuItem -optionBox true -image "bullet_soft.png"
+				-annotation ("Create SB Opt")
+				-command ( "python \"SoftBody.CreateSoftBody().createOptionDialog()\"" )
+				bullet_CreateSoftBodyDialogItem;
+
+	menuItem -divider true;
+
+    menuItem -label ("Create RB Set")
+        -annotation ("Create RB Set Annot")
+        -command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.RigidBody as RigidBody; RigidBody.CreateRigidSet().executeCommandCB(True)\"" )
+        -image "bullet_rigidSet.png"
+        bullet_CreateRigidSetItem;
+		menuItem -optionBox true -image "bullet_rigidSet.png"
+				-annotation ("Create RB Set Opt") 
+				-command ( "python \"RigidBody.CreateRigidSet().createOptionDialog()\"" )
+				bullet_CreateRigidSetItemOB;
+
+    menuItem -divider true;
+	
+    menuItem -label ("Create RB Constraint")
+        -annotation ("Create RB Constraint Annot")
+        -command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.RigidBodyConstraint as RigidBodyConstraint; RigidBodyConstraint.CreateRigidBodyConstraint().executeCommandCB()\"" )
+        -image "bullet_rigidConstraint.png"
+        bullet_CreateRigidBodyConstraintItem;
+		menuItem -optionBox true -image "bullet_rigidConstraint.png"
+				-annotation ("Create RB Constraint Opt")
+				-command ( "python \"RigidBodyConstraint.CreateRigidBodyConstraint().createOptionDialog()\"" )
+				bullet_CreateRigidBodyConstraintItemOB;
+
+    menuItem -label ("Create SB Anchor")
+        -annotation ("Create Anchor Annot")
+        -command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.SoftBodyConstraint as SoftBodyConstraint; SoftBodyConstraint.createSoftBodyAnchorConstraint()\"" )
+        -image "bullet_createSoftBodyAnchor.png"
+        bullet_CreateSoftAnchorConstraintItem;  
+
+    menuItem -divider true -dividerLabel ("Bullet Edit");
+	
+    menuItem -subMenu true -label ("Rigid Sets") -to true -familyImage "bullet_rigidSet.png" $rigidSetsMenu;
+	
+    	menuItem -divider true -dividerLabel ("Membership");
+		menuItem -label ("Add To Rigid Set") 
+			-version 2015
+			-annotation ("Add To Rigid Set Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.addToRigidSet()\"" )
+			bullet_RigidSets_AddToSetItem;
+
+		menuItem -label ("Remove From Rigid Set") 
+			-version 2015
+			-annotation ("Remove From Rigid Set Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.removeFromRigidSet()\"" )
+			bullet_RigidSets_RemoveFromSetItem;
+
+		menuItem -label ("Extract From Rigid Set")
+			-version 2015
+			-annotation ("Extract From Rigid Set Annot")
+			-command ( "python \"RigidBody.CreateRigidSet.extractFromRigidSet()\"" )
+			-image "bullet_rigidSet.png"
+			bullet_ExtractFromRigidSetItem;
+	
+		menuItem -divider true -dividerLabel ("Modify");
+		
+		menuItem -label ("Empty Rigid Set") 
+			-version 2015
+			-annotation ("Empty Rigid Set Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.clearRigidSets()\"" )
+			bullet_RigidSets_ClearRigidSetItem;
+		menuItem -label ("Delete Rigid Set") 
+			-version 2015
+			-annotation ("Delete Rigid Set Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.deleteRigidSets()\"" )
+			bullet_RigidSets_DeleteRigidSetItem;
+
+		menuItem -divider true -dividerLabel ("Initial State");
+		
+		menuItem -label ("Set Initial State") 
+			-annotation ("Set Initial State Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.setInitialState()\"" )
+			bullet_RigidSets_SetInitialStateItem;
+
+		menuItem -label ("Reset Initial State") 
+			-annotation ("Reset Initial State Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.resetInitialState()\"" )
+			bullet_RigidSets_ResetInitialStateItem;
+
+		menuItem -label ("Selete Initial State") 
+			-version 2015
+			-annotation ("Selete Initial State Annot")
+			-image "bullet_rigidSet.png"
+			-command ( "python \"RigidBody.CreateRigidSet.selectInitialState()\"" )
+			bullet_RigidSets_SelectInitialStateItem;
+    setParent -m ..;
+
+	menuItem -subMenu true 
+			 -label ("Set SB Props") 
+			 -to true 
+			 -familyImage "nClothPaintMap.png" 
+			 $setVertexPropsMenu;
+		
+		menuItem -divider true -dividerLabel ("Set SB Prop Set");
+		
+	    menuItem -label ("Set Mass Prop") 
+			-annotation ("Set Mass Prop Annot")
+			-image "bullet_setPerParticleSoftBodyMass.png"
+			-command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.SoftBody as SoftBody; SoftBody.setSoftBodyPerParticleMass()\"" )        
+			bullet_SetVertexProperty_MassItem;
+		
+		menuItem -label ("Set Linear Stiffness Prop") 
+			-annotation ("Set Linear Stiffness Prop Annot")
+			-image "bullet_setPerParticleSoftBodyLinearStiffness.png"
+			-command ( "python \"SoftBody.setSoftBodyPerParticleLinearStiffness()\"" )        
+			bullet_SetVertexProperty_LinearStiffnessItem;
+		
+		menuItem -label ("Set Bend Resistance Prop") 
+			-annotation ("Set Bend Resistance Prop Annot")
+			-image "bullet_setPerParticleSoftBodyBendResistance.png"
+			-command ( "python \"SoftBody.setSoftBodyPerParticleBendResistance()\"" )        
+			bullet_SetVertexProperty_BendResistanceItem;
+			
+		menuItem -divider true -dividerLabel ("Set SB Prop Paint");
+		
+		menuItem -label ("Paint Mass Prop") 
+			-annotation ("Paint Mass Prop Annot")
+			-image "bullet_paintPerParticleSoftBodyMass.png"
+			-command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); import maya.app.mayabullet.SoftBody as SoftBody; SoftBody.paintSoftBodyVertexProperty('particleMass')\"" )        
+			bullet_PaintVertexProperty_MassItem;
+
+		menuItem -label ("Paint Linear Stiffness Prop") 
+			-annotation ("Paint Linear Stiffness Prop Annot")
+			-image "bullet_paintPerParticleSoftBodyLinearStiffness.png"
+			-command ( "python \"SoftBody.paintSoftBodyVertexProperty('particleLinearStiffness')\"" )        
+			bullet_PaintVertexProperty_LinearStiffnessItem;
+
+			menuItem -label ("Paint Bend Resistance Prop") 
+			-annotation ("Paint Bend Resistance Prop Annot")
+			-image "bullet_paintPerParticleSoftBodyBendResistance.png"
+			-command ( "python \"SoftBody.paintSoftBodyVertexProperty('particleBendResistance')\"" )        
+			bullet_PaintVertexProperty_BendResistanceItem;
+
+    setParent -m ..;
+
+	menuItem -label ("Add Collider")  
+        -annotation ("Add Collider Annot")
+        -command "python \"Ragdoll.AddColliders().executeCommandCB()\""
+        -image "bullet_createColliders.png"
+        bullet_AddCollidersToSkeletonItem;  
+		menuItem -optionBox true -image "bullet_createColliders.png"
+				-annotation ("Add Collider Opt") 
+				-command ( "python \"Ragdoll.AddColliders().createOptionDialog()\"" )
+				bullet_AddCollidersItemOB;
+
+    menuItem -divider true -dividerLabel ("Bullet Export");
+
+    menuItem -label ("Export Selected") 
+        -annotation ("Export Selected Annot")
+        -image "menuIconBullet.png"
+        -command ( "python \"AlembicExport.exportSelected()\"" )
+        bullet_AlembicExport_ExportSelected;
+
+	menuItem -label ("Export All") 
+        -annotation ("Export All Annot")
+        -image "menuIconBullet.png"
+        -command ( "python \"AlembicExport.exportAll()\"" )
+        bullet_AlembicExport_ExportAll;
+
+    menuItem -divider true -dividerLabel ("Bullet Solver");
+
+    menuItem -label ("Select Solver") 
+        -annotation ("Select Solver Annot")
+        -image "bullet_selectSolverNode.png"
+        -command ( "python \"import maya.app.mayabullet.BulletUtils as BulletUtils; BulletUtils.checkPluginLoaded(); BulletUtils.selectSolver()\"" )
+        bullet_SelectSolverItem;
+
+    menuItem -label ("Remove Bullet Objects") 
+        -annotation ("Remove Bullet Objects Annot")
+        -command ( "python \"BulletUtils.removeBulletObjectsFromList()\"" )
+        bullet_RemoveBulletObjectsItem;
+
+    menuItem -label ("Delete Bullet System") 
+        -annotation ("Delete Bullet System Annot")
+        -command ( "bullet_DeleteEntireSystem" )
+        bullet_DeleteSystemItem;
+
+    menuItem -divider true -dividerLabel ("Help");
+
+    menuItem -label ("Bullet Help") 
+        -annotation ("Bullet Help Annot")
+        -command "showHelp Bullet"
+        bullet_BulletHelpItem;
+
+    setParent -m ..; // for main menu
+}
+proc removeBulletMenus()
+{
+    if (`menu -ex bullet_MainMenu`) {
+        deleteUI -menu bullet_MainMenu;
+    }
+}
+proc addBulletShelf()
+{
+    global string $gShelfTopLevel;
+
+    string $shelfName = "Bullet"; // consider making global var
+    string $shelfButtonPrefix = "bullet_shelf_";
+
+    string $st, $shelfTabs[] = `shelfTabLayout -q -childArray $gShelfTopLevel`;
+    for ($st in $shelfTabs)
+    {
+        if ($st == $shelfName)
+            return;
+    }
+
+    int $currentShelfNum = `tabLayout -q -sti $gShelfTopLevel`;
+
+    addNewShelfTab($shelfName);
+
+    tabLayout -e -sti $currentShelfNum $gShelfTopLevel;
+    optionVar -iv selectedShelf $currentShelfNum;
+
+
+    string $menuItems[] = {
+         "bullet_CreateActiveRigidBodyItem"
+        ,"bullet_CreateRigidSetItem"
+        ,"bullet_CreatePassiveRigidBodyItem"
+        ,"bullet_CreateSoftBodyItem"
+        ,"bullet_CreateRigidBodyConstraintItem"
+        ,"bullet_CreateSoftAnchorConstraintItem"
+        ,"bullet_SetVertexProperty_MassItem"
+        ,"bullet_PaintVertexProperty_MassItem"
+        ,"bullet_AddCollidersToSkeletonItem"
+        ,"bullet_CreateRagdollFromSkeletonItem"
+        ,"bullet_SelectSolverItem"
+        ,"bullet_InteractivePlaybackItem"
+        };
+    string $menuItem;
+
+    string $currentShelf = `tabLayout -q -st $gShelfTopLevel`;
+    tabLayout -e -st $shelfName $gShelfTopLevel;
+    for ($menuItem in $menuItems) {
+        menuItemToShelf $menuItem;
+        string $tmpShelfButtons[] = `shelfLayout -q -childArray $shelfName`;
+        if (!size($tmpShelfButtons))
+            continue;
+
+        string $shelfButton_old = $tmpShelfButtons[`size $tmpShelfButtons`-1];
+        shelfButton 
+            -command            `shelfButton -q -command $shelfButton_old`
+            -doubleClickCommand `shelfButton -q -doubleClickCommand $shelfButton_old`
+            -image1             `shelfButton -q -image1 $shelfButton_old`
+            -imageOverlayLabel  `shelfButton -q -imageOverlayLabel $shelfButton_old`
+            -label              (("Solver Properties")+`shelfButton -q -label $shelfButton_old`)
+            -style              `shelfButton -q -style $shelfButton_old`
+            -width              `shelfButton -q -width $shelfButton_old`
+            -height             `shelfButton -q -height $shelfButton_old`
+            -ann                `shelfButton -q -ann $shelfButton_old`
+            ($shelfButtonPrefix+$shelfButton_old);
+        deleteUI $shelfButton_old;
+    }
+    tabLayout -e -st $currentShelf $gShelfTopLevel;
+}
+proc registerNodeHelp()
+{
+	string $nodeTypes[] = `pluginInfo -q -dependNode "bullet"`;
+
+	for ($nodeType in $nodeTypes)
+	{
+		string $nodeHelp = ("showHelp \"" + $nodeType + "\"");
+		addAttributeEditorNodeHelp( $nodeType, $nodeHelp );
+	}
+}
+global string $gMayaBullet_CutCopyPastePath_Orig = "";
+proc string rawScriptResultToPath (string $rawResult) {
+    python("from maya.app.mayabullet import MayaUtils");
+    string $tmp = ( "\"" + $rawResult + "\"" ); 
+    return `python(("MayaUtils.rawScriptResultToPath(" + $tmp + ")"))`;
+}
+proc string[] listSiblings(string $node, string $parent) {
+    if (size($parent)==0)
+        $parent = `listRelatives -parent $node`;
+    string $siblings[] = `listRelatives -children $parent`;
+    return `stringArrayRemove {$node} $siblings`;
+}
+global proc bullet_CreateUI()
+{
+    bullet_DeleteUI();
+
+    addBulletMenus();
+    addBulletShelf();
+    registerNodeHelp();
+
+    makePaintable -attrType "doubleArray" "bulletSoftBodyShape" "particleMass";
+    makePaintable -attrType "doubleArray" "bulletSoftBodyShape" "particleLinearStiffness";
+    makePaintable -attrType "doubleArray" "bulletSoftBodyShape" "particleBendResistance";
+    
+    global string $gMayaBullet_CutCopyPastePath_Orig;
+    string $rawResult = `whatIs cutCopyPaste.mel`;
+    $gMayaBullet_CutCopyPastePath_Orig = rawScriptResultToPath( $rawResult );
+    eval( "source bulletCutCopyPaste.mel" );
+
+	python("maya.app.mayabullet.MayaDynamicsIntegration.addDynamicConnectHook()");
+}
+global proc bullet_DeleteUI()
+{
+    removeBulletMenus();
+
+    global string $gMayaBullet_CutCopyPastePath_Orig;
+    if ( size($gMayaBullet_CutCopyPastePath_Orig) > 0 ) {
+        eval( "source \"" + $gMayaBullet_CutCopyPastePath_Orig + "\"" );
+    }
+	
+	python("maya.app.mayabullet.MayaDynamicsIntegration.removeDynamicConnectHook");
+}
+proc string[] find_first_mesh(string $node)
+{
+    $groupParts = `listConnections -d true -s false -type "groupParts" $node`;
+
+    if (`size $groupParts`)
+    {
+        for ($gp in $groupParts)
+        {
+             $meshes = find_first_mesh($gp);
+             if (`size $meshes`)
+             {
+                 return $meshes;
+             }
+        }
+    }
+
+    return `listConnections -d true -s false -type "mesh" $node`;
+}
+global proc bullet_DeleteEntireSystem ()
+{
+    string $toDelete[];
+
+    string $bulletConstraints[] = `ls -type "bulletRigidBodyConstraintShape" -type "bulletSoftConstraintShape"`;
+    for ($bulletConstraint in $bulletConstraints)
+    {
+        $parent = `listRelatives -p $bulletConstraint`;
+        if (`size $parent`)
+            $toDelete[(size($toDelete))] = stringArrayToString($parent, ",");
+    }
+
+    if (`size $toDelete`)
+        delete $toDelete;
+		
+    $fields = `ls -type "field"`;
+    if (`size $fields`)
+    {
+        $toDelete = {};
+
+		for ($f in $fields)
+		{	
+			int $skip = 0;
+			$destinations = `listConnections -source false -shapes true $f`;
+			$destinations = stringArrayRemoveDuplicates($destinations);
+			for ($d in $destinations)
+			{
+				$type = `objectType $d`;
+				if ($type != "bulletRigidBodyShape" &&
+				    $type != "bulletSoftBodyShape"  &&
+					$type != "bulletSolverShape")
+				{
+					$skip = 1;
+					break;
+				}
+			}
+			if (!$skip)
+			{
+				$toDelete[(size($toDelete))] = $f;
+			}
+		}
+
+		if (size($toDelete))
+			delete $toDelete;
+	}
+
+    $rigidShapes = `ls -type "bulletRigidBodyShape"`;
+    if (`size $rigidShapes`)
+    {
+        $toDelete = {};
+
+        string $rs;
+        string $ragdollRoots[];
+
+        for ($rs in $rigidShapes)
+        {
+            if (`getAttr ($rs + ".bodyType")` == 2)
+            {
+                string $pbs[] = `listConnections -type "pairBlend" $rs`;
+                string $pairBlends[] = stringArrayRemoveDuplicates($pbs);
+                if (`size $pairBlends`)
+                {
+                    string $pb;
+                    for ($pb in $pairBlends)
+                        delete $pb;
+                }
+            }
+
+            string $parents[] = `listRelatives -parent $rs`;
+
+            if (size(listSiblings($rs,$parents[0])) == 0)
+            {
+                $toDelete[(size($toDelete))] = $parents[0];
+            }
+            else
+            {
+                $toDelete[(size($toDelete))] = $rs;
+            }
+
+            string $grandparents[] = `listRelatives -parent $parents`;
+
+            if (`size($grandparents)` && `startsWith $grandparents[0] "Ragdoll"` )
+            {
+                $ragdollRoots[(size($ragdollRoots))] = $grandparents[0];
+            }
+
+        }
+
+        if (size($toDelete))
+            delete $toDelete;
+
+        $toDelete = {};
+
+        for ($ragdollRoot in $ragdollRoots)
+        {
+            $childNodes = `listRelatives -children $ragdollRoot`;
+            if (size($childNodes)==0)
+            {
+                $toDelete[(size($toDelete))] = $ragdollRoot;
+            }
+        }
+
+        if (size($toDelete))
+            delete $toDelete;
+
+    }
+
+	$toDelete = {};
+
+	$rigidSets = `ls -type "bulletRigidSet"`;
+	if (`size $rigidSets`)
+	{
+		for ($rs in $rigidSets)
+		{
+			$rsMembers = `sets -q $rs`;
+
+			if (`size $rsMembers`) 
+			{
+				showHidden $rsMembers;
+			}
+		}
+
+		$toDelete = $rigidSets;
+	}
+
+	$rigidSolved = `ls -type "bulletRigidCollection"`;
+
+	if (`size $rigidSolved`)
+	{
+		for ($rs in $rigidSolved)
+		{
+			$solvedMeshes = find_first_mesh( $rs );
+
+			if (`size $solvedMeshes`) {
+				$toDelete[(size($toDelete))] = stringArrayToString($solvedMeshes, ",");
+			}
+		}
+	}
+
+	if (size($toDelete))
+		delete $toDelete;
+
+    $softShapes = `ls -type "bulletSoftBodyShape"`;
+    $toDelete = $softShapes;
+
+
+    for ($sb in $softShapes)
+    {
+        $inputMesh = `listConnections -s true -d false -shapes true -type "mesh" $sb `;
+
+		for ($ip in $inputMesh)
+			setAttr ($ip + ".intermediateObject") false;
+
+		$inputT = `listRelatives -p $inputMesh`;
+        $solvedMesh = `listConnections -s false -d true -shapes true -type "mesh" $sb `;
+		$solvedT = `listRelatives -p $solvedMesh`;
+
+		$solvedT = `stringArrayRemove $inputT $solvedT`;
+
+		if (size($solvedT))
+			$toDelete[(size($toDelete))] = stringArrayToString($solvedT, ",");
+		else
+			$toDelete[(size($toDelete))] = stringArrayToString($solvedMesh, ",");
+    }
+
+    if (size($toDelete))
+        delete $toDelete;
+
+    $bulletSolvers = `ls -type "bulletSolverShape"`;
+    for ($bulletSolver in $bulletSolvers)
+    {
+        $solverParent = `listRelatives -p $bulletSolver`;
+        if (`size $solverParent`)
+            delete $solverParent;
+    }
+}
+global proc bullet_EnableExportMenuItems(string $items[])
+{
+    loadPlugin -qt AbcBullet;
+    int $enable  = `pluginInfo -q -loaded AbcBullet`;
+    string $item = "";
+    for ($item in $items) {
+        menuItem -e -en $enable $item;
+    }
+}

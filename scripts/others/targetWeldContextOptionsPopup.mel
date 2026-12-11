@@ -1,0 +1,32 @@
+global proc targetWeldContextOptionsPopup()
+{
+	string $toolName = `currentCtx`;
+
+	int $toCenter = `targetWeldCtx -q -mergeToCenter $toolName`;
+	int $preserveUV = `targetWeldCtx -q -preserveUV $toolName`;
+
+	menuItem
+		-label ("Merge To Center Mode")
+		-radialPosition	"W"
+		-checkBox	$toCenter
+		-command	("targetWeldCtx -e -mergeToCenter 1 " + $toolName +
+                     "; if (`exists dR_updateCommandPanel`) dR_updateCommandPanel;");
+
+	menuItem
+		-label ("Merge To Target Mode")
+		-radialPosition	"E"
+		-checkBox	(!$toCenter)
+		-command	("targetWeldCtx -e -mergeToCenter 0 " + $toolName +
+                     "; if (`exists dR_updateCommandPanel`) dR_updateCommandPanel;");
+
+    menuItem -ecr false
+        -label ("Preserve U Vs")
+		-checkBox   $preserveUV
+        -command    ("targetWeldCtx -e -preserveUV " + (!$preserveUV) + " " + $toolName +
+                     "; if (`exists dR_updateCommandPanel`) dR_updateCommandPanel;");
+
+    menuItem -d 1;
+    menuItem -ecr false
+        -label      ("Reset Settings")
+        -command    ("resetTool " + $toolName + "; if (`exists dR_updateCommandPanel`) dR_updateCommandPanel;");
+}

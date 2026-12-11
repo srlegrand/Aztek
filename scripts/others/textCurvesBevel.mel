@@ -1,0 +1,110 @@
+global proc textCurvesBevel(string $font,
+							string $textString )
+
+{
+
+	string $totalText = substituteAllString( $textString, "\\", "\\\\" );
+	$totalText = substituteAllString( $totalText, "\"", "\\\"" );
+
+	string $textNode = evalEcho("createNode makeTextCurves -n \"textForBevel#\"");
+	evalEcho("setAttr -type \"string\" " + $textNode + ".text \"" + $totalText + "\";");
+	evalEcho("setAttr -type \"string\" " + $textNode + ".font \"" + $font + "\";");
+
+	string $bevelNode = evalEcho("createNode bevelPlus");
+	string $innerStyleCurveNode = evalEcho("createNode styleCurve -n \"innerStyleCurve#\"");
+	string $outerStyleCurveNode = evalEcho("createNode styleCurve -n \"outerStyleCurve#\"");
+
+	int $outerBevelCurve = `optionVar -q outerStyleBevelCurve`;
+	evalEcho("setAttr " + $outerStyleCurveNode + ".style " + $outerBevelCurve + ";");
+
+	int $sameAsOuter = `optionVar -q innerStyleSameAsOuter`;
+	if($sameAsOuter) {
+		evalEcho("setAttr " + $innerStyleCurveNode + ".style " + $outerBevelCurve + ";");
+	} else {
+		int $innerBevelCurve = `optionVar -q innerStyleBevelCurve`;
+		evalEcho("setAttr " + $innerStyleCurveNode + ".style " + $innerBevelCurve + ";");
+	}
+
+
+	float $bevelPlusWidth = `optionVar -q bevelPlusWidth` ;	
+	float $bevelPlusDepth = `optionVar -q bevelPlusDepth` ;
+	float $bevelPlusExtrudeHt = `optionVar -q bevelPlusExtrudeHeight` ;
+	int $bevelPlusCaps = `optionVar -q bevelPlusCaps` ;
+	int $bevelPlusInsideCurves = `optionVar -q bevelPlusInsideCurves` ;	
+	int $bevelPlusSides = `optionVar -q bevelPlusNSides` ;
+	float $tol = `optionVar -q bevelPlusTolerance` ;
+	if( `optionVar -q bevelPlusUseGlobalTol` ) {
+		$tol = `optionVar -q positionalTolerance`;
+	}
+
+	evalEcho("setAttr " + $bevelNode + ".width " + $bevelPlusWidth + ";");
+	evalEcho("setAttr " + $bevelNode + ".depth " + $bevelPlusDepth + ";");
+	evalEcho("setAttr " + $bevelNode + ".extrudeDepth " + $bevelPlusExtrudeHt + ";");
+	evalEcho("setAttr " + $bevelNode + ".capSides " + $bevelPlusCaps + ";");
+	evalEcho("setAttr " + $bevelNode + ".numberOfSides " + $bevelPlusSides + ";");
+	evalEcho("setAttr " + $bevelNode + ".tolerance " + $tol + ";");
+	evalEcho("setAttr " + $bevelNode + ".bevelInside " + $bevelPlusInsideCurves + ";");
+
+	evalEcho("setAttr " + $bevelNode + ".normalsOutwards true");
+
+
+	int $pFormat = `optionVar -q bevelPlusPolyFormat`;
+	int $pCount = `optionVar -q bevelPlusPolyCount`;
+	int $pUseChordRatio = `optionVar -q bevelPlusPolyUseChordRatio`;
+	float $pChordRatio = `optionVar -q bevelPlusPolyChordRatio`;
+	int $pUseChordHeight = `optionVar -q bevelPlusPolyUseChordHeight`;
+	float $pChordHeight = `optionVar -q bevelPlusPolyChordHeight`;
+	int $pTypeU = `optionVar -q bevelPlusPolyTypeU`;
+	int $pNumberU = `optionVar -q bevelPlusPolyNumberU`;
+	int $pTypeV = `optionVar -q bevelPlusPolyTypeV`;
+	int $pNumberV = `optionVar -q bevelPlusPolyNumberV`;
+
+	evalEcho("setAttr " + $bevelNode + ".polyOutUseChordHeight false");
+	evalEcho("setAttr " + $bevelNode + ".polyOutUseChordHeightRatio false");
+
+	if(`about -linux`) {
+		evalEcho("setAttr " + $bevelNode + ".orderedCurves false");
+	} else {
+		evalEcho("setAttr " + $bevelNode + ".orderedCurves true");
+	}
+
+	string $meshNode = evalEcho("createNode mesh");
+
+	string $cmd;
+	$cmd += ("connectAttr " + $textNode + ".outputCurve "     + $bevelNode + ".inputCurves;\n");
+	$cmd += ("connectAttr " + $textNode + ".count "           + $bevelNode + ".count;\n");
+	$cmd += ("connectAttr " + $textNode + ".position "        + $bevelNode + ".position;\n");
+	$cmd += ("connectAttr " + $innerStyleCurveNode + ".outCurve " + $bevelNode + ".innerStyleCurve;\n");
+	$cmd += ("connectAttr " + $outerStyleCurveNode + ".outCurve " + $bevelNode + ".outerStyleCurve;\n");
+
+	$cmd += ("connectAttr " + $bevelNode + ".outputPoly " + $meshNode + ".inMesh;\n");
+
+	$cmd += ("sets -edit -forceElement initialShadingGroup " + $meshNode + ";\n");
+
+	$cmd += ("CenterPivot;\n");
+	
+	$cmd += ("select " + $meshNode + ";\n");
+	
+	string $errorCheck = " int $intArr[] = `polyEvaluate -v`; ";
+	$errorCheck += "int $numVerts = 0; ";
+	$errorCheck += "if (size($intArr) > 0) $numVerts = $intArr[0]; ";
+	$errorCheck += "if ($numVerts > 0) { ";
+	$cmd += $errorCheck;
+	
+	$cmd = $cmd + "polyCleanupArgList 3 { \"0\",\"2\",\"1\",\"0\",";
+	$cmd = $cmd + "\"1\",\"0\",\"0\",\"0\",\"0\",\"1e-005\",\"0\",\"";
+	$cmd = $cmd + "1e-005\",\"1\",\"0\",\"0\",\"-1\",\"0\" };\n";
+	$cmd = $cmd + "polyProjection -ch 1 -type Planar -ibd off -icx 0.5 ";
+	$cmd = $cmd + "-icy 0.5 -ra 0 -isu 1 -isv 1 -md z ;\n";
+	$cmd = $cmd + "select -r `listConnections -t \"shape\"`;\n";
+	
+	$cmd = $cmd + "};\n";
+	
+	$cmd = $cmd + "changeSelectMode -object;\n";
+	
+	evalEcho $cmd;
+	
+	select $textNode;
+	
+	return;
+}

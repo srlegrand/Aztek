@@ -1,0 +1,137 @@
+global string $objNameList[];
+global int $freeSlotInObjList = 0;
+global int $nFreeSlots = 0;
+global proc string initDynamicAttrbPaint( string $name )
+{	
+	global string $objNameList[];
+	global int $freeSlotInObjList;
+	global int $nFreeSlots;
+
+	int $slot;
+
+	for ( $slot = $freeSlotInObjList; $slot < $nFreeSlots; $slot++ ) {
+	
+	string $message1 = ("One Slot");
+	print (`format -s $slot $message1`);
+		if ( $objNameList[$slot] == "" ) {
+			string $message = ("Two Slot");
+			print (`format -s $slot $message`);
+			break;
+		}
+	}  
+
+	if ( $slot == $nFreeSlots ) {
+		$nFreeSlots++;
+		$freeSlotInObjList = $nFreeSlots;
+	}	
+	
+	string $message2 = ("Three Slot");
+	print (`format -s $slot $message2`);
+		
+	$objNameList[$slot]  = $name ;
+	
+	string $cmd = "objExists " + $name + ".testAttr" ;
+	
+	if ( eval($cmd) == 0) {
+		addAttr -longName "testAttr" -dt doubleArray pPlaneShape1;
+		setAttr pPlaneShape1.testAttr -type doubleArray  36 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0;
+	}
+
+	
+	return ( "-id " + $slot);
+		   
+}
+global proc finishDynamicAttrbPaint( int $slot )
+{
+	global string $objNameList[];
+	global int $freeSlotInObjList;
+
+	string $message = ("Four Slot");
+	print (`format -s $slot $message`);
+	
+	$objNameList[$slot] = "";
+	if ( $slot < $freeSlotInObjList ) {
+		$freeSlotInObjList = $slot;
+	}
+}
+global proc setDynamicAttrbPaintValue(
+	int $slot,
+	int $index,
+	float $val
+)
+{
+	global string $objNameList[];
+	string $objname ;
+	
+	string $message = ("Five Slot");
+	print (`format -s $slot $message`);
+	if ( $objNameList[$slot] != "" ) {
+		$objname = $objNameList[$slot] ;
+	}
+	
+	string $cmd = "getAttr " + $objname + ".testAttr" ;
+	float $attrValues[] = eval($cmd) ;
+	$attrValues[$index] = $val ;
+	
+	string $newAttrValues = "36 ";
+	for ( $attrValue in $attrValues ) {
+		$newAttrValues += ($attrValue + " ");
+	}
+	
+	
+	$cmd = "setAttr " +$objname + ".testAttr -type doubleArray " +  $newAttrValues ;
+	eval($cmd) ;
+}
+global proc float getDynamicAttrbPaintValue( int $slot, int $index )
+{
+	global string $objNameList[];
+	string $objname ;
+	
+	string $message = ("Six Slot");
+	print (`format -s $slot $message`);
+	
+	if ( $objNameList[$slot] != "" ) {
+		$objname = $objNameList[$slot] ;
+	}
+	string $cmd = "getAttr " + $objname + ".testAttr" ;
+	float $attrValues[] = eval($cmd) ;
+	return $attrValues[$index]  ;
+}
+proc string setupTool()
+{
+	string $context =`eval "artUserPaintCtx -i1 \"userPaint.png\" -cf false -dl true -whichTool \"userPaint\" "`;
+	resetTool $context ;
+
+artUserPaintCtx -e
+		-ic "initDynamicAttrbPaint"
+		-fc "finishDynamicAttrbPaint"
+		-svc "setDynamicAttrbPaintValue"
+		-gvc "getDynamicAttrbPaintValue"
+		-gsc ""
+		-cc ""
+		-tcc ""
+		-gac ""
+		$context;
+		
+	setToolTo $context;
+	toolPropertyWindow;
+	
+	return $context ;
+}
+global proc dynamicAttrbPaint( string $context )
+{
+	file -f -new ;
+	
+	$shapeNames = `polyPlane -w 1 -h 1 -sx 5 -sy 5 -ax 0 1 0 -tx 1 -ch 1 ` ;
+	fitPanel -selected;
+	$context = setupTool() ;
+	
+	artAttrCtx -e -radius 0.1 $context ;
+
+	artAttrCtx -e -opacity 1 $context ;
+
+	artAttrCtx -e -stampProfile "solid" $context ;
+
+	artUserPaintCtx -e -value 1.0 $context;
+	artUserPaintCtx -e -colorfeedback true $context;	
+}

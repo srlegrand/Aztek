@@ -1,0 +1,11 @@
+global proc svgCreateTool() 
+{
+	if( !`pluginInfo -q -loaded "Type"`) {
+		return;
+	}
+
+	typeInitPlugin;
+
+	python("import maya.app.type.svgSetup as svg");
+	python("svg.createSVGTool()");
+}

@@ -1,0 +1,56 @@
+global proc texCutContextProperties()
+{
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	
+ 	setUITemplate -pushTemplate OptionsTemplate;
+	
+ 	columnLayout texCutContext;
+ 		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Cut Sew Brush Settings")
+ 			textureCutFrame;
+
+ 			columnLayout texCutOptions;
+ 				separator -style "none";   
+                
+				floatSliderGrp -label ("Edge Select Sensitivity") -field true
+				    -annotation ("Sensitive Annotation")
+					-minValue 0.1 -fieldMinValue 0.1 
+                    -maxValue 0.5 -fieldMaxValue 0.5 
+                    texCutEdgeSelectionSensitiveItem ; 
+
+				floatSliderGrp -label ("Brush Size") -field true
+				    -annotation ("Falloff Size Annotation")
+					-minValue 0.00001 -fieldMinValue 0.00001 
+                    -maxValue 1.0 -fieldMaxValue 1.0 
+                    texSewBrushSizeItem ;                
+								
+                separator -height 10; 
+                checkBoxGrp -label "" -label1 ("SS")
+				    -annotation ("Steady Stroke Annotation")
+                    texCutSteadyStroke ;
+                
+				floatSliderGrp -label ("SSD") -field true
+					-minValue 0.0 -fieldMinValue 0.0 texCutSteadyStrokeDistance ; 
+				
+                separator -height 10;
+				
+				floatSliderGrp -label ("Move Ratio") -field true
+				    -annotation ("Move Ratio Annotation")
+					-minValue 0.0 -fieldMinValue 0.0 
+                    -maxValue 1.0 -fieldMaxValue 1.0 
+                    texCutMoveRatio ;
+
+				separator -height 10 dsbSpearator;
+                
+                checkBoxGrp -label "" -label1 ("DSB")
+                    texCutDisplayShellBorder_CBG ;
+                 
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

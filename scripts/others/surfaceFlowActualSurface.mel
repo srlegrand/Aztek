@@ -1,0 +1,6 @@
+global proc string surfaceFlowActualSurface( string $object )
+{
+	string $result = main_surfaceFlowActualSurface( $object );
+
+	return $result;
+}

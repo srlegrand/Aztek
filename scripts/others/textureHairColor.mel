@@ -1,0 +1,12 @@
+global proc textureHairColor( string $hairSystem, string $textureNode )
+{
+	string $follicles[] = hairCurvesFromSystem( $hairSystem );
+	string $follicle;
+	for( $follicle in $follicles ){
+		float $u = getAttr( $follicle + ".parameterU" );
+		float $v = getAttr( $follicle + ".parameterV" );
+		setAttr ( $follicle + ".colorBlend" ) 1.0;
+		float $col[] = `colorAtPoint -o RGB -u $u -v $v $textureNode`;
+		setAttr ($follicle + ".color") -type double3 $col[0] $col[1] $col[2];
+	}
+}

@@ -1,0 +1,152 @@
+global proc xgmTogglePlaceRemove()
+{
+	int $currentRemoveValue = `xgmPlaceBrushContext -q -opMode xgmPlaceBrushTool`;
+	
+	int $newRemoveValue;
+	if($currentRemoveValue == 1)
+	{
+		$newRemoveValue = 2;
+	}
+	else if($currentRemoveValue == 2)
+	{
+		$newRemoveValue = 1;
+	}
+
+	xgmPlaceBrushContext -e -opMode $newRemoveValue xgmPlaceBrushTool;
+}
+global proc xgmTogglePlaceInterpolate()
+{
+	int $newInterpolate  = !`xgmPlaceBrushContext -q -interpolate xgmPlaceBrushTool`;
+	xgmPlaceBrushContext -e -interpolate $newInterpolate xgmPlaceBrushTool;
+}
+global proc xgmSwitchPlaceInterpolateFrom(int $interpolateFrom) 
+{
+	xgmPlaceBrushContext -e -interpolateFrom $interpolateFrom xgmPlaceBrushTool;
+}
+global proc contextXGenPlaceToolMM()
+{
+	int $currentRemoveValue = `xgmPlaceBrushContext -q -opMode xgmPlaceBrushTool` - 1;
+	menuItem
+		-label ("Remove")
+		-command xgmTogglePlaceRemove
+		-checkBox $currentRemoveValue
+		-radialPosition "N" 
+		-enableCommandRepeat 1
+		;
+
+	menuItem
+		-label ("Clear All")
+		-command "xgmPlaceBrushContext -e -clearAll xgmPlaceBrushTool"
+		-radialPosition "NE" 
+		-enableCommandRepeat 1
+		;
+			
+	menuItem
+		-label ("Symmetry")
+		-subMenu 1
+		-radialPosition "E" 
+		-enableCommandRepeat 1
+		;
+		
+		radioMenuItemCollection;
+		string $currentSymmetryType = `xgmPlaceBrushContext -q -brushSymmetryType xgmPlaceBrushTool`;
+		menuItem
+			-label ("Off")
+			-radialPosition "N" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 0)"
+			-radioButton ($currentSymmetryType == 0)
+			-enableCommandRepeat 1
+			;
+			
+		menuItem
+			-label ("Object X")
+			-radialPosition "NE" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 1)"
+			-radioButton ($currentSymmetryType == 1)
+			-enableCommandRepeat 1
+			;
+
+		menuItem
+			-label ("Object Y")
+			-radialPosition "E" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 2)"
+			-radioButton ($currentSymmetryType == 2)
+			-enableCommandRepeat 1
+			;
+			
+		menuItem
+			-label ("Object Z")
+			-radialPosition "SE" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 3)"
+			-radioButton ($currentSymmetryType == 3)
+			-enableCommandRepeat 1
+			;
+			
+		menuItem
+			-label ("World X")
+			-radialPosition "SW" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 4)"
+			-radioButton ($currentSymmetryType == 4)
+			-enableCommandRepeat 1
+			;
+
+		menuItem
+			-label ("World Y")
+			-radialPosition "W" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 5)"
+			-radioButton ($currentSymmetryType == 5)
+			-enableCommandRepeat 1
+			;
+			
+		menuItem
+			-label ("World Z")
+			-radialPosition "NW" 
+			-command "xgmSwitchSymmetryType(\"xgmPlaceBrushContext\", \"xgmPlaceBrushTool\", 6)"
+			-radioButton ($currentSymmetryType == 6)
+			-enableCommandRepeat 1
+			;
+
+	setParent -m ..;
+	
+	int $currentInterpolate = `xgmPlaceBrushContext -q -interpolate xgmPlaceBrushTool`;
+	menuItem
+		-label ("Interpolate From")
+		-subMenu 1
+		-radialPosition "W"
+		-enable $currentInterpolate
+		-enableCommandRepeat 1
+		;
+		
+		if($currentInterpolate)
+		{
+			radioMenuItemCollection;
+			string $currentInterpolateFrom = `xgmPlaceBrushContext -q -interpolateFrom xgmPlaceBrushTool`;
+			menuItem
+				-label ("Current Description")
+				-command "xgmSwitchPlaceInterpolateFrom(1)"
+				-radialPosition "W"
+				-radioButton ($currentInterpolateFrom == 1)
+				-enableCommandRepeat 1
+				;
+				
+			menuItem
+				-label ("Interp Source")
+				-command "xgmSwitchPlaceInterpolateFrom(2)"
+				-radialPosition "S"
+				-radioButton ($currentInterpolateFrom == 2)
+				-enableCommandRepeat 1
+				;
+		}
+		
+	setParent -m ..;
+	
+	menuItem
+		-label ("Interpolate")
+		-command xgmTogglePlaceInterpolate
+		-checkBox $currentInterpolate
+		-radialPosition "NW" 
+		-enableCommandRepeat 1
+		;
+	
+	setParent -menu ..;
+}

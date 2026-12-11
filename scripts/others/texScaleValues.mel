@@ -1,0 +1,38 @@
+global proc texScaleValues ( string $toolName ) {
+
+	string $parent = (`toolPropertyWindow -q -location` + "|texScale");
+	setParent $parent; 
+
+	texTranConstUpdate("texTranConstTextField");
+
+	menu -e -dai texScaleSnapPopupMenu;
+	menuItem -label ("Off") -p texScaleSnapPopupMenu -c ("texScaleContext -e -snap 0 " + $toolName);
+	menuItem -label ("On") -p texScaleSnapPopupMenu -c ("texScaleContext -e -snap 1 " + $toolName);
+	menu -e -pmc("texScaleContext -e -snap (!`texScaleContext -q -snap " + $toolName + "`) " + $toolName) texScaleSnapTogglePopupMenu;
+ 
+	string $label = ""; 
+	int $snapMode = `texScaleContext -q -snap $toolName`;
+	if($snapMode) 
+		$label = "On";
+	else 
+		$label = "Off";
+ 
+	textField -e -tx $label texScaleSnapModeLabel; 
+	floatField -e -en ($snapMode != 0) -v (`texScaleContext -q -snapValue $toolName`) texScaleSnapValue;
+	
+	floatField -e -cc("texScaleContext -e -snapValue #1 " + $toolName) texScaleSnapValue; 
+
+	checkBoxGrp -e  
+	    -value1 (`texScaleContext -q -preventNegativeScale $toolName`)
+		-cc1 ("texScaleContext -e -preventNegativeScale #1 " + $toolName)
+		texPreventNegativeScaleCheck;
+
+	reflectionValues( );
+	softSelectValues( $parent );
+	commonSelectValues( $parent );
+
+	string $icon = "texScale.xpm";
+	string $helpTag = "texScaleTool";
+	toolPropertySetCommon $toolName $icon $helpTag;
+	toolPropertySelect "texScale";
+}

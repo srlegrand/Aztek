@@ -1,0 +1,151 @@
+global proc artBlendShapeSelectTarget(
+	string 	$artCommand,
+	string	$target
+)
+{
+	global string $artBlendShapeCurrentTarget;
+	if (`textScrollList -q -ex blendShapeTargetList`) {
+		if ($target == "") {
+			string $sel[] = `textScrollList -q -si blendShapeTargetList`;
+			$target =  $sel[0];
+		} else {
+			textScrollList -e -si $target blendShapeTargetList;
+			int $index[] = `textScrollList -q -sii blendShapeTargetList`;
+			textScrollList -e -shi $index[0] blendShapeTargetList;
+		}
+	}
+
+	$artBlendShapeCurrentTarget = $target;
+
+	string $cmd1 = ($artCommand + " -q -asl `currentCtx`");
+	string $blendShapeAttr = eval( $cmd1 );
+
+	string $tokens[];
+	if ( tokenize( $blendShapeAttr, ".",  $tokens ) == 3 )
+	{
+		string $nodeType = $tokens[0];
+		string $nodeName = $tokens[1];
+
+		int $isParallelBlender = 0;
+		catchQuiet($isParallelBlender = `getAttr ($nodeName + ".parallelBlender")`);
+		if ($isParallelBlender) {
+
+			if (endsWith($target, "weights")) {
+
+				$blendShapeAttr = ( $nodeType + "." + $nodeName + ".weights" );
+
+			} else {
+
+				$blendShapeAttr = ( $nodeType + "." + $nodeName + ".paintTargetWeights" );
+			}
+
+		} else {
+
+			if ( $nodeName == $target )
+				$blendShapeAttr = ( $nodeType + "." + $nodeName + ".weights" );
+			else
+				$blendShapeAttr = ( $nodeType + "." + $nodeName + ".paintTargetWeights" );
+		}
+	}
+
+	string $cmd2 = ($artCommand + " -e -pas \"" + $blendShapeAttr + "\" `currentCtx`");
+	eval( $cmd2 );
+}
+global proc artKeyFrameTargetWtsAttr(string $artCommand)
+{
+	int $tIndex[] = artBlendShapeTargetIndex();
+
+	string $sArr[] = `ls -sl`;
+	if(!size($sArr)){
+		warning( ("No Objects Selected"));
+		return ;
+	}
+
+	string $bsn;
+	string $cmd = "artAttrCtx -q -attrSelected " + `currentCtx` ;
+	string $attrSelected = eval($cmd);
+	string $tokens[] ;
+	if( tokenize( $attrSelected, ".",  $tokens) == 3)
+	{
+		$bsn = $tokens[1];
+	}
+	
+	int $groupIndex = 0;
+	$tokens = `listConnections -s false -d true -c true  $bsn`;
+	if (! size($tokens)) {
+		return ;
+	}
+	int $tokenCount ;
+	for($tokenCount =0 ; $tokenCount< size($tokens); $tokenCount++)
+	{
+		string $connParts[];
+		tokenize($tokens[$tokenCount],".[]", $connParts);		
+		if(size($connParts))
+		{
+			string $searchStr = "outputGeometry";			
+			int $count;	
+			for($count = 0; $count < size($connParts); $count++)
+			{
+				string $tempStr = $connParts[$count];
+				if(0 == `strcmp $tempStr $searchStr`)
+				{
+					string $outputGeom[] = `listConnections $tokens[$tokenCount]`;
+					if(0 == `strcmp $sArr[0] $outputGeom[0]`)
+					$groupIndex = $connParts[$count+1];					
+				}
+			}			
+		}
+	}//
+
+	$cmd = "setKeyframe -at inputTarget[" + $groupIndex + "]";
+	if ( $tIndex[0] == 1 )
+	{
+		$cmd +=	".weights";
+	}
+	else
+	{
+		if ( $tIndex[1] >= 0 )
+		{
+			$cmd +=	".inputTargetGroup[" + $tIndex[1] + "].targetWeights";
+		}
+		else
+		{
+			$cmd +=	".normalizationGroup[" + -$tIndex[1] + "].normalizationWeights";
+		}
+	}
+	$cmd +=	" " + $bsn;
+	eval($cmd);	
+}
+global proc artisanKeyFrameCallback(
+	string 	$artCommand,
+	string	$target)
+{
+	button -e
+		-c ( "artKeyFrameTargetWtsAttr " + $artCommand )
+		artKeyFrameTargetWtsButton;	
+}
+global proc artAttrBlendShapeCallback(
+	string	$artCommand
+)
+{
+
+	string $currContext = `currentCtx`;
+	string $currTool	= `contextInfo -c $currContext`;
+
+	artisanBrushCallback( $artCommand, $currTool );
+
+	
+	artAttrCommonCallback( $artCommand, $currTool );
+	
+	artisanKeyFrameCallback( $artCommand, $currTool );
+
+	artisanKeyFrameCallback( $artCommand, $currTool );
+
+	artisanStrokeCallback( $artCommand, $currTool );
+
+	artisanPressureCallback( $artCommand, $currTool );
+
+	artisanAttrMapCallback( $artCommand, $currTool );
+
+	artisanDisplayCallback( $artCommand, $currTool );	
+}

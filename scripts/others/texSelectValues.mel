@@ -1,0 +1,14 @@
+global proc texSelectValues ( string $toolName ) {
+
+	string $parent = (`toolPropertyWindow -q -location` + "|texSelect");
+	setParent $parent;
+
+	reflectionValues( );
+	softSelectValues( $parent );
+	commonSelectValues( $parent );
+
+	string $icon = "texSelect.xpm";
+	string $helpTag = "texSelectTool";
+	toolPropertySetCommon $toolName $icon $helpTag;
+	toolPropertySelect "texSelect";
+}

@@ -1,0 +1,48 @@
+global proc textCurvesSet(
+ 	int $dohistory,
+	int $dohow,
+	string $dofont,
+	string $text )
+{
+	string $textDag[], $letters[], $curves[];
+	string $results, $tmp[], $name, $tmpCmd;
+	int $i, $n;
+	int $historyOnTextCurvesNeeded = 0;
+
+	string $totalText = substituteAllString( $text, "\\", "\\\\" );
+	$totalText = substituteAllString( $totalText, "\"", "\\\"" );
+
+	string $cmd = "textCurves -ch " + $historyOnTextCurvesNeeded +
+		" -f \"" + $dofont + "\" -t \"" + $totalText + "\"";
+    if ( catch( $textDag = evalEcho($cmd) ) )
+	{
+		return;
+	}
+
+	if( ! $dohow ) {
+		select -r $textDag[0];
+		return;
+	}
+
+	$letters = `listRelatives -c $textDag[0]`;
+
+	float $tol = `optionVar -q positionalTolerance`;
+	$n = size( $letters );
+	for( $i=0; $i<$n; $i++ ) {
+		$name = ("Trim " + $letters[$i] + " #");
+		$tmpCmd = "planarSrf -name \"" + $name + "\" -ch " +
+			$dohistory + " -tol " + $tol + " -o on -po " + ($dohow == 2) + " " + $letters[$i];
+ 		$tmp = evalEcho( $tmpCmd );
+		if( "" == $results ) {
+			$results = `group -n ("Trim " + $textDag[0] + " #") $tmp[0]`;
+		}
+		else {
+			parent $tmp[0] $results;
+		}
+	}
+
+	if( ! $dohistory ) {
+		delete $textDag[0];
+	}
+	select -r $results;
+}

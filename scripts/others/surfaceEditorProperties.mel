@@ -1,0 +1,38 @@
+proc surfaceEditorSetCallbacks( string $parent )
+{
+    setParent $parent;
+
+    floatSliderGrp -e
+        -cc "curveEditorCtx -e -rts #1 `currentCtx`"
+        scaleField;
+}
+global proc surfaceEditorProperties()
+{
+    string $parent = `toolPropertyWindow -q -location`;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+    setParent $parent;
+
+	columnLayout -adj true surfaceEditor;
+		frameLayout -collapsable true -collapse false
+			-label ("Settings") ;
+
+    		columnLayout;
+
+			  $parent = `setParent -query`;
+			  separator -style "none";
+
+			  floatSliderGrp -field true
+				  -label ("Tangent Manip Size") 
+				  -min 0.1 -max 10.0 -fmn 0.01 -fmx 100.0 -v -5.0
+				  scaleField;
+
+    		setParent ..;
+   		setParent ..;
+	setParent ..;
+
+    setUITemplate -popTemplate;
+
+	surfaceEditorSetCallbacks( $parent );
+}

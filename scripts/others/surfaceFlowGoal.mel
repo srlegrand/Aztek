@@ -1,0 +1,6 @@
+global proc string surfaceFlowGoal( string $object )
+{
+	string $result = main_surfaceFlowGoal( $object );
+
+	return $result;
+}

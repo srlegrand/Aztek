@@ -1,0 +1,76 @@
+global proc targetWeldContextProperties ()
+{
+	global int $gToolOptionBoxTemplateDescriptionMarginWidth;
+	global int $gToolOptionBoxTemplateFrameSpacing;
+	
+	string $parent = `toolPropertyWindow -q -location`;
+	setUITemplate -pushTemplate ToolOptionBoxTemplate;
+	setParent $parent;
+
+	$parent = `formLayout targetWeldContext`;
+	
+		string $descriptionFrame = 
+		`frameLayout -label ("Description Frame") 
+					-marginWidth $gToolOptionBoxTemplateDescriptionMarginWidth`;	
+
+			columnLayout;
+			text -label ("Target Weld Tool Desc") targetWeldContextToolLabel1;
+			
+		setParent $parent;
+
+		string $settingsFrame = 
+		`frameLayout -label ("Settings Frame")`;
+
+			columnLayout targetWeldContextOptions;
+				
+			radioButtonGrp -numberOfRadioButtons 2 
+				-label ("Mode")
+				-label1 ("Target Vert")
+				-label2 ("Center")
+				-vertical 
+				targetWeldContextModeGrp;
+					
+			checkBoxGrp
+                -label ("Preserve U Vs")
+                targetWeldPreserveUVsGrp;
+
+		setParent $parent;
+		
+		string $hotkeys = `columnLayout`;
+			string $lmb = getPluginResource("modelingToolkit", "kLMB");
+			string $mmb = getPluginResource("modelingToolkit", "kMMB");
+			string $name = "right", $desc = "left";
+
+			frameLayout -l (getPluginResource("modelingToolkit", "kShortcuts")) -collapsable true -collapse 1;
+				rowColumnLayout -numberOfColumns 2 -cw 1 180 -cw 2 200 -columnSpacing 2 10;
+					text -align $name -font boldLabelFont -label $lmb;
+					text -align $desc -label (getPluginResource("modelingToolkit", "kTargetWeldShortcut0")) -ww true;
+					separator;separator;
+
+					text -align $name -font boldLabelFont -label $mmb;
+					text -align $desc -label (getPluginResource("modelingToolkit", "kTargetWeldShortcut1")) -ww true;
+				setParent ..;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	formLayout -e
+		-attachForm $descriptionFrame "top" $gToolOptionBoxTemplateFrameSpacing
+		-attachForm $descriptionFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-attachForm $descriptionFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-attachNone $descriptionFrame "bottom"
+		
+		-attachControl $settingsFrame "top" $gToolOptionBoxTemplateFrameSpacing $descriptionFrame
+		-attachForm $settingsFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-attachForm $settingsFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-attachNone $settingsFrame "bottom"
+
+		-attachControl $hotkeys "top" $gToolOptionBoxTemplateFrameSpacing $settingsFrame
+		-attachForm $hotkeys "left" $gToolOptionBoxTemplateFrameSpacing
+		-attachForm $hotkeys "right" $gToolOptionBoxTemplateFrameSpacing
+		-attachNone $hotkeys "bottom"
+
+	$parent;
+
+	setUITemplate -popTemplate;
+}

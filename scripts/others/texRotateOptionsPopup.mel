@@ -1,0 +1,22 @@
+global proc texRotateOptionsPopup()
+{
+	commonTexReflectionOptionsPopup(); // North: Symmetry
+
+	menuItem
+		-label ("Step Snap")
+		-ecr true 
+		-radialPosition "E" 
+		-checkBox `texRotateContext -q -snap texRotateContext`
+		-command "texRotateContext -e -snap #1 texRotateContext"
+		;
+
+	commonTexSelectOptionsPopup(); // South
+
+	commonTexSelectionConstraintsOptionsPopup();
+	commonTexTransformConstraintsOptionsPopup();
+	menuItem -divider 1;
+	menuItem
+		-label ("Rotate Options")
+		-command ( "RotateTool; " + "toolPropertyWindow; " )
+		;
+}

@@ -1,0 +1,211 @@
+global proc enableDisableChannelMenu( string $parent )
+{
+	int $channelsSelected = `selectedChannels`;
+
+	menuItem -e -enable $channelsSelected ( $parent + "|keyItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|breakdownItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|muteItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|unmuteItem" );		
+	menuItem -e -enable $channelsSelected ( $parent + "|copyItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|cutItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|pasteItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|deleteItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|duplicateAttrValueItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|lockItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|unlockItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|unkeyableItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|lockUnkeyableItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|unkeyableDisplayedItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|keyableItem" );
+
+	menuItem -e -enable $channelsSelected ( $parent + "|breakItem" );
+	menuItem -e -enable $channelsSelected ( $parent + "|selectConnectionItem" );	
+
+	int $sync = `optionVar -q channelsGraphEditorSync`;
+	menuItem -e -cb $sync cbGraphEdSyncMenu;
+
+	global string $gPlayBackSlider;
+	int $tcDisplay = `timeControl -q -showKeysCombined $gPlayBackSlider`;
+	menuItem -e -cb $tcDisplay cbTimelineSyncMenu;
+
+	global string $gChannelBoxName;
+
+	string $targets[] = `channelBox -query -mainObjectList $gChannelBoxName`;
+	int $haveTargets = size($targets) > 0;
+
+	global string $gChannelBoxSelectedMainAttributes[];
+	global string $gChannelBoxSelectedHistoryAttributes[];
+	global string $gChannelBoxSelectedShapeAttributes[];
+
+	int $haveAttributes = 
+		(size($gChannelBoxSelectedMainAttributes)
+		+ size($gChannelBoxSelectedHistoryAttributes)
+		+ size($gChannelBoxSelectedShapeAttributes)) > 0;
+
+	menuItem -e -enable $channelsSelected ( $parent + "|copySelectedItem" );
+	menuItem -e -enable ($haveTargets && $haveAttributes) ( $parent + "|pasteSelectedItem" );
+}
+global proc toggleChannelBoxGraphEdSync(int $enable)
+{
+	global int $gChannelFcurveEdSyncCallback;
+	optionVar -iv channelsGraphEditorSync $enable;
+
+	if ($enable) {
+		if ($gChannelFcurveEdSyncCallback < 0) {
+			$gChannelFcurveEdSyncCallback = `scriptJob -event "ChannelBoxLabelSelected" syncChannelBoxFcurveEd`;
+		}
+	} else {
+		if ($gChannelFcurveEdSyncCallback > 0) {
+			scriptJob -k $gChannelFcurveEdSyncCallback;
+			$gChannelFcurveEdSyncCallback = -1;
+		}
+	}
+}
+global proc toggleChannelBoxTimelineSync(int $enable)
+{
+	global string $gChannelBoxName;
+	global string $gPlayBackSlider;	
+	
+	if ($enable) {
+		string $syncTimeline = `timeControl -q -showKeys $gPlayBackSlider`;
+		timeControl -e -showKeys $gChannelBoxName $gPlayBackSlider;
+		timeControl -e -showKeysCombined 1 $gPlayBackSlider;
+	} else {
+		timeControl -e -showKeysCombined 0 $gPlayBackSlider;
+		timeControl -e -showKeys "active" $gPlayBackSlider;
+	}
+}
+global proc generateChannelMenu( string $parent, int $popupMenu )
+{
+	setParent -m $parent;
+
+	if( 0 != `menu -q -ni $parent` ) {
+		enableDisableChannelMenu $parent;
+
+	} else {
+		if( $popupMenu ) {
+			menuItem -label ("Channels");
+			menuItem -d true;
+			menuItem -d true;
+		}
+		menuItem -label ("Key Selected") -c "channelBoxCommand -key" keyItem;
+		menuItem -label ("Key All") -c "channelBoxCommand -keyall" keyAllItem;
+		menuItem -label ("Break Down Selected") -c "channelBoxCommand -breakdown" breakdownItem;
+		menuItem -label ("Break Down All") -c "channelBoxCommand -breakdownall" breakdownAllItem;
+		menuItem -label ("Mute Selected") -c "channelBoxCommand -mute" muteItem;
+		menuItem -label ("Mute All") -c "channelBoxCommand -muteall" muteAllItem;
+		menuItem -label ("Unmute Selected") -c "channelBoxCommand -unmute" unmuteItem;
+		menuItem -label ("Unmute All") -c "channelBoxCommand -unmuteall" unmuteAllItem;
+
+		menuItem -divider true;
+		
+		int $sync = `optionVar -q channelsGraphEditorSync`;
+		menuItem -label ("Sync Graph Editor")
+			-cb $sync -c "toggleChannelBoxGraphEdSync #1"
+			-annotation ("Sync Graph Editor Annot")
+			cbGraphEdSyncMenu;
+
+		int $tcDisplay = `timeControl -q -showKeysCombined timeControl1`;
+		menuItem -label ("Sync Timeline")
+			-cb $tcDisplay -c "toggleChannelBoxTimelineSync #1"
+			-annotation ("Sync Timeline Annot")
+			cbTimelineSyncMenu;
+
+		menuItem -divider true;
+
+		menuItem -label ("Cut Selected") -c "channelBoxCommand -cut" cutItem;
+		menuItem -label ("Copy Selected") -c "channelBoxCommand -copy" copyItem;
+		menuItem -label ("Paste Selected") -c "channelBoxCommand -paste" pasteItem;
+		menuItem -label ("Delete Selected") -c "channelBoxCommand -delete" deleteItem;
+
+		menuItem -d true;
+		
+		menuItem -label ("Copy Selected Attribute Values")
+			-version 2025
+			-command "channelBoxCopySelectedAttributeValues" copySelectedItem;
+		menuItem -label ("Paste Selected Attribute Values")
+			-version 2025
+			-command "channelBoxPasteSelectedAttributeValues" pasteSelectedItem;
+
+		menuItem -divider true;
+
+		menuItem -label ("Duplicate Values") -c "copyAttrValues" duplicateAttrValueItem;
+		menuItem -label ("Freeze") -subMenu true;
+			menuItem -label ("Translate") -c "channelBoxCommand -freezeTranslate" freezeTranslateItem;
+			menuItem -label ("Rotate") -c "channelBoxCommand -freezeRotate" freezeRotateItem;
+			menuItem -label ("Scale") -c "channelBoxCommand -freezeScale" freezeScaleItem;
+			menuItem -label ("All") -c "channelBoxCommand -freezeAll" freezeAllItem;
+		setParent -m ..;
+		
+		menuItem -d true;
+
+		menuItem -label ("Break Connections") -c "channelBoxCommand -break" breakItem;
+		menuItem -label ("Select Connection") -c "channelBoxCommand -selectConnection" selectConnectionItem;
+
+		menuItem -d true;
+
+		menuItem -label ("Lock Selected") -c "channelBoxCommand -lock" lockItem;
+		menuItem -label ("Unlock Selected") -c "channelBoxCommand -unlock" unlockItem;
+		menuItem -label ("Hide Selected") -c "channelBoxCommand -unkeyable" unkeyableItem;
+		menuItem -label ("Lock Hide Selected") -c "channelBoxCommand -lockUnkeyable" lockUnkeyableItem;
+		menuItem -label ("Make Selected Nonkeyable") -c "channelBoxCommand -unkeyableDisplayed" unkeyableDisplayedItem;
+		menuItem -label ("Make Selected Keyable") -c "channelBoxCommand -keyable" keyableItem;		
+		
+		menuItem -d true;
+		
+		menuItem -label ("Add To Selected Layers") -c "channelBoxCommand -addToLayers" addToLayersItem;
+		menuItem -label ("Remove From Selected Layers") -c "channelBoxCommand -removeFromLayers" removeFromLayersItem;
+		
+		
+		enableDisableChannelMenu $parent;
+	}
+}
+global proc buildChannelBoxOptionMenu( string $parent ) {
+	
+	setParent -m $parent;
+	menu -e -dai $parent;
+
+    radioMenuItemCollection;
+    menuItem -label ("Slowest") 
+		-radioButton (0.01 == `channelBox -q -speed mainChannelBox`)
+		-c "channelBoxSettings slowest #1";
+    menuItem -label ("Slow") 
+		-radioButton (0.1 == `channelBox -q -speed mainChannelBox`)
+		-c "channelBoxSettings slow #1";
+	menuItem -label ("Medium") 
+		-radioButton (1.0 == `channelBox -q -speed mainChannelBox`)
+		-c "channelBoxSettings medium #1";
+	menuItem -label ("Fast") 
+		-radioButton (10.0 == `channelBox -q -speed mainChannelBox`)
+		-c "channelBoxSettings fast #1";
+	menuItem -d true;
+	menuItem -label ("Hyperbolic") 
+		-checkBox `channelBox -q -hyperbolic mainChannelBox`
+		-c "channelBoxSettings hyperbolic #1";
+	menuItem -d true;
+	menuItem -label ("Show Namespace") 
+		-checkBox `channelBox -q -showNamespace mainChannelBox`
+		-c "channelBoxSettings showNamespace #1";
+	menuItem -d true;
+
+	radioMenuItemCollection;
+	menuItem -label ("No Manips") 
+		-annotation ("No Manips Anot")
+		-radioButton ("none" == `channelBox -q -useManips mainChannelBox` )
+		-c "channelBoxSettings useManips 0";
+	menuItem -label ("Invisible Manips") 
+		-annotation ("Invis Manips Anot")
+		-radioButton ("invisible" == `channelBox -q -useManips mainChannelBox` )
+		-c "channelBoxSettings useManips 1";
+	menuItem -label ("Standard Manips") 
+		-annotation ("Standard Manips Anot")
+		-radioButton ("standard" == `channelBox -q -useManips mainChannelBox` )
+		-c "channelBoxSettings useManips 2";
+	menuItem -d true;
+
+	menuItem -label ("Change Precision")
+		-command "channelBoxCommand -precision";
+
+	menuItem -label ("Reset Default") 
+		-command "channelBoxCommand -reset";
+}

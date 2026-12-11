@@ -1,0 +1,56 @@
+global proc texStraightenUVEdges(string $axis, string $uvEdgeList[]) 
+{ 
+    while (size($uvEdgeList) != 0) 
+    { 
+        string $edgeLoop[], $removeList[], $scannedEdges[]; 
+        $stopLoop = false; 
+        string $uvEdgePair[] = stringToStringArray($uvEdgeList[0], " "); 
+        $edgeLoop[size($edgeLoop)] = $uvEdgePair[0]; 
+        $edgeLoop[size($edgeLoop)] = $uvEdgePair[1]; 
+        $removeList[size($removeList)] = $uvEdgeList[0]; 
+ 
+        while ($stopLoop == false) 
+        { 
+            int $compAdded = false; 
+            for ($i = 0; $i < `size($uvEdgeList)`; $i++) 
+            { 
+                if (stringArrayContains($uvEdgeList[$i], $scannedEdges) == false) 
+                { 
+                    string $singleEdgeUVs[] = stringToStringArray($uvEdgeList[$i], " "); 
+                    if (stringArrayContains($singleEdgeUVs[0], $edgeLoop) || stringArrayContains($singleEdgeUVs[1], $edgeLoop)) 
+                    { 
+                        for ($uv in $singleEdgeUVs) 
+                        { 
+                            if (stringArrayContains($uv, $edgeLoop) == false) 
+                            { 
+                                $compAdded = true; 
+                                $edgeLoop[size($edgeLoop)] = $uv; 
+                                $scannedEdges[size($scannedEdges)] = $uvEdgeList[$i]; 
+                                $removeList[size($removeList)] = $uvEdgeList[$i]; 
+                            } 
+                        } 
+                    } 
+                } 
+            } 
+ 
+            if ($compAdded == false){ 
+                $stopLoop = true; 
+            } 
+        } 
+ 
+        for ($item in $removeList){ 
+            if (stringArrayContains($item, $uvEdgeList)){ 
+                int $index = stringArrayFind($item, 0, $uvEdgeList); 
+                string $itemArray[] = stringToStringArray($item, " "); 
+                stringArrayRemoveAtIndex($index, $uvEdgeList); 
+            } 
+        } 
+ 
+        select $edgeLoop; 
+        if ($axis == "U"){ 
+            alignUV("avgV"); 
+        } else { 
+            alignUV("avgU"); 
+        } 
+    } 
+}

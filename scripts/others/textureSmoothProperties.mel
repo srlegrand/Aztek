@@ -1,0 +1,42 @@
+global proc textureSmoothProperties()
+{
+	string $emptyLabel = "";
+	if (`about -linux`) {
+		$emptyLabel = " ";
+	}
+
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	
+ 	setUITemplate -pushTemplate OptionsTemplate;
+	
+ 	columnLayout textureSmooth;
+
+ 		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Smooth Settings")
+ 			textureSmoothFrame;
+
+			columnLayout texSmoothOptions;
+				separator -style "none";
+
+				checkBoxGrp -ncb 1 
+					-label ("Smooth Pin") 
+					-label1 $emptyLabel
+					texSmoothPinBorderCheck;
+
+				radioButtonGrp -nrb 2
+					-label ("Space")  
+					-label1 ("UV Space") 
+					-label2 ("World") 
+					texSmoothSpaceRadio;
+
+			setParent ..;
+		setParent ..;
+
+
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

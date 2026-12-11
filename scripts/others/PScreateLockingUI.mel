@@ -1,0 +1,310 @@
+global proc PSupdateLockingUI ( string $parent, string $selectedItem )
+{
+	setParent $parent;
+
+	int $LOCKED_List_Limit, $NONLOCKED_List_Limit;
+	string $LOCKED_List[], $NONLOCKED_List[];
+
+	$LOCKED_List = `listAttr  -m -l -s -v -r -w -c $selectedItem`;
+	$NONLOCKED_List = `listAttr -m -u -s -v -r -w -c $selectedItem`;
+	$LOCKED_List_Limit = size( $LOCKED_List );
+	$NONLOCKED_List_Limit = size( $NONLOCKED_List );
+
+	if( !`exists lockingKeyableWnd_uiNames` ) {
+	}
+
+	$LOCKED_List = sort($LOCKED_List);
+	$LOCKED_UI_List = lockingKeyableWnd_uiNames( $LOCKED_List, $selectedItem );
+	$NONLOCKED_List = sort($NONLOCKED_List);
+	$NONLOCKED_UI_List = lockingKeyableWnd_uiNames( $NONLOCKED_List, $selectedItem );
+
+	string $node, $buffer[];
+	tokenize( $selectedItem, ".", $buffer );
+	if( size( $buffer ) > 0 ) {
+		$node = $buffer[0];
+	} else {
+		$node = $selectedItem;
+	}
+
+	textScrollList -e -m 0 LOCKED_List;
+	textScrollList -e -m 0 LOCKED_LONG_List;
+	textScrollList -e -m 0 NONLOCKED_LONG_List;
+
+	textScrollList -e -ra LOCKED_List;
+	textScrollList -e -ra LOCKED_LONG_List;
+	textScrollList -e -ra NONLOCKED_List;
+	textScrollList -e -ra NONLOCKED_LONG_List;
+
+	int $i;
+	for ( $i=0; $i < $LOCKED_List_Limit; $i++ )
+	{
+		textScrollList -e -a $LOCKED_UI_List[$i] LOCKED_List;
+		textScrollList -e -a $LOCKED_List[$i] LOCKED_LONG_List;
+	}
+
+	for ( $i=0; $i < $NONLOCKED_List_Limit; $i++ )
+	{
+		int $isLocking;
+		string  $attrName = ( $node + "." + $NONLOCKED_List[$i] );
+
+		if( !catch( $isLocking = `getAttr -l $attrName` )
+		&&( $isLocking == 0 ) )
+		{					
+			textScrollList -e -a $NONLOCKED_UI_List[$i] NONLOCKED_List;
+			textScrollList -e -a $NONLOCKED_List[$i] NONLOCKED_LONG_List;
+		}
+	}
+
+	textScrollList -e -m 1 LOCKED_List;
+	textScrollList -e -m 1 NONLOCKED_List;
+
+	button -e 
+		-c ( "PS_unlockAttributes " + $parent + " " + $selectedItem )
+		NONLOCKED_Button;
+	button -e
+		-c ( "PS_lockAttributes " + $parent + " " + $selectedItem )
+		LOCKED_Button;
+
+	disable LOCKED_Button;
+	disable NONLOCKED_Button;
+}
+global proc PS_lockAttributes ( string $parent, string $selectedItem )
+{
+	setParent $parent;
+
+	string $selectedAttrs[];
+	int $selectedAttrsSize;
+	int $selectedIndices[];
+
+	$selectedIndices = `textScrollList -q -sii NONLOCKED_List`;
+	$selectedAttrsSize = size( $selectedIndices );
+	string $longNames[] = `textScrollList -q -ai NONLOCKED_LONG_List`;
+	
+	for( $index in $selectedIndices ) {
+		$selectedAttrs[size($selectedAttrs)] = $longNames[$index-1];
+	}
+
+	string $node, $buffer[];
+	tokenize( $selectedItem, ".", $buffer );
+	if( size( $buffer ) > 0 ) {
+		$node = $buffer[0];
+	} else {
+		$node = $selectedItem;
+	}
+
+	int $changeAll = `checkBox -q -v CC_LOCKALL_Box`;
+
+	if ( $changeAll ){
+		string $baseType = `nodeType $selectedItem`;
+
+		string $allNodes[] = `selectedNodes`;
+
+		int $limit = `size($allNodes)`;
+		string $thisNode;
+		int $index;
+		for ( $index=0; $index<$limit; $index++ ){
+			$thisNode = $allNodes[$index];
+			if ( `nodeType $thisNode` == $baseType ){
+				int $i;
+				for ( $i=0; $i<$selectedAttrsSize; $i++ ){
+					setAttr -l on ( $thisNode + "." + $selectedAttrs[$i] );
+				}
+			}
+		}
+	} else {  // only change the selected node
+
+		int $i;
+		for( $i=0; $i < $selectedAttrsSize; $i++ )
+		{
+			setAttr -l on ( $node + "." + $selectedAttrs[$i] );
+		}
+	}
+
+	PSupdateLockingUI $parent $selectedItem;
+}
+global proc PS_unlockAttributes ( string $parent, string $selectedItem )
+{
+	setParent $parent;
+	
+	string $selectedAttrs[];
+	int $selectedAttrsSize;
+	int $selectedIndices[];
+
+	$selectedIndices = `textScrollList -q -sii LOCKED_List`;
+	$selectedAttrsSize = size( $selectedIndices );
+	string $longNames[] = `textScrollList -q -ai LOCKED_LONG_List`;
+
+	for( $index in $selectedIndices ) {
+		$selectedAttrs[size($selectedAttrs)] = $longNames[$index-1];
+	}
+
+	string $node, $buffer[];
+	tokenize( $selectedItem, ".", $buffer );
+	if( size( $buffer ) > 0 ) {
+		$node = $buffer[0];
+	} else {
+		$node = $selectedItem;
+	}
+
+	int $changeAll = `checkBox -q -v CC_LOCKALL_Box`;
+
+	if ( $changeAll ){
+		string $baseType = `nodeType $selectedItem`;
+
+		string $allNodes[] = `selectedNodes`;
+
+		int $limit = `size($allNodes)`;
+		string $thisNode;
+		int $index;
+		for ( $index=0; $index<$limit; $index++ ){
+			$thisNode = $allNodes[$index];
+			if ( `nodeType $thisNode` == $baseType ){
+				int $i;
+				for ( $i=0; $i<$selectedAttrsSize; $i++ ){
+					string $pAttr[] = `attributeQuery -lp -n $thisNode $selectedAttrs[$i]`;
+					if (size($pAttr) > 0) {
+						int $pLock;
+						$pLock = `getAttr -l ( $thisNode + "." + $pAttr[0] )`;
+						if ($pLock == 1) {
+							setAttr  -l off ( $thisNode + "." + $pAttr[0] );
+							string $cAttr[] = `attributeQuery -lc -n $thisNode $pAttr[0]`;
+							int $cCount = size($cAttr);
+							for ( $c=0; $c<$cCount; $c++ ){
+								setAttr -l 1 ( $thisNode + "." + $cAttr[$c] );
+							}
+						}
+					}
+					setAttr -l off ( $thisNode + "." + $selectedAttrs[$i] );
+				}
+			}
+		}
+	} else {  // only change the selected node
+		int $i;
+		for( $i=0; $i < $selectedAttrsSize; $i++ )
+		{
+			string $pAttr[] = `attributeQuery -lp -n $node $selectedAttrs[$i]`;
+			if (size($pAttr) > 0) {
+				int $pLock;
+				$pLock = `getAttr -l ( $node + "." + $pAttr[0] )`;
+				if ($pLock == 1) {
+					setAttr  -l off ( $node + "." + $pAttr[0] );
+					string $cAttr[] = `attributeQuery -lc -n $node $pAttr[0]`;
+					int $cCount = size($cAttr);
+					for ( $c=0; $c<$cCount; $c++ ){
+						setAttr -l 1 ( $node + "." + $cAttr[$c] );
+					}
+				}
+			}
+			setAttr -l off ( $node + "." + $selectedAttrs[$i] );	
+		}
+	}
+
+	PSupdateLockingUI $parent $selectedItem;
+}
+global proc PScreateLockingUI( string $parent, string $node )
+{
+	setParent $parent;
+
+	string $myContainer = `formLayout containerForm`;
+
+	text -label ("Locked") LOCKED_Text;
+
+	text -label ("Non Locked") NONLOCKED_Text;
+
+	string $nkButton = `button -label ("Move Right")
+		-c ( "PS_unlockAttributes " + $parent + " " + $node )
+		-h 26
+		NONLOCKED_Button`;
+
+	string $kButton = `button -label ("Move Left")
+		-c ( "PS_lockAttributes " + $parent + " " + $node )
+		-h 26
+		LOCKED_Button`;
+
+	button -label ("Close") -h 26 -c "deleteUI LockingKeyable" CLOSE_Button;
+
+	optionVar -init false -category "Channel Control" -iv CClockAllSame 1;
+
+	checkBox
+		-label ("Change All Objects")
+		-v `optionVar -q CClockAllSame`
+		-cc "optionVar -intValue CClockAllSame #1"
+		CC_LOCKALL_Box;
+
+	textScrollList
+		-ams 1
+		-h 150
+		-sc ("disable LOCKED_Button; disable -v false " + $nkButton + ";textScrollList -e -da NONLOCKED_List" )
+		LOCKED_List;
+
+	textScrollList
+		-ams 1
+		-h 150
+		-sc ("disable NONLOCKED_Button; disable -v false " + $kButton + ";textScrollList -e -da LOCKED_List" )
+		NONLOCKED_List;
+
+	textScrollList
+		-ams 1
+		-visible 0
+		LOCKED_LONG_List;
+	textScrollList
+		-ams 1
+		-visible 0
+		NONLOCKED_LONG_List;
+
+	separator -hr true LOCKED_Sep;
+
+
+	formLayout -edit
+		-af LOCKED_Text top 10 
+		-af LOCKED_Text left 10
+		-ap LOCKED_Text right 10 50
+		-an LOCKED_Text bottom
+
+		-af NONLOCKED_Text top 10
+		-ap NONLOCKED_Text left 10 50
+		-af NONLOCKED_Text right 10 
+		-an NONLOCKED_Text bottom
+
+		-af LOCKED_List top 30
+		-af LOCKED_List left 10
+		-ap LOCKED_List right 0 50
+		-ac LOCKED_List bottom 10 LOCKED_Sep
+
+		-af NONLOCKED_List top 30
+		-ap NONLOCKED_List left 0 50
+		-af NONLOCKED_List right 10
+		-ac NONLOCKED_List bottom 10 LOCKED_Sep
+
+		-an LOCKED_Sep top
+		-af LOCKED_Sep left 0
+		-af LOCKED_Sep right 0
+		-af LOCKED_Sep bottom 60
+
+		-an CC_LOCKALL_Box top
+		-af CC_LOCKALL_Box left 15
+		-af CC_LOCKALL_Box bottom 35
+		-an CC_LOCKALL_Box right
+
+		-an CLOSE_Button top
+		-ap CLOSE_Button right 2 66
+		-ap CLOSE_Button left 2 33
+		-af CLOSE_Button bottom 5
+
+		-an NONLOCKED_Button top
+		-ap NONLOCKED_Button right 2 33
+		-af NONLOCKED_Button left 5
+		-af NONLOCKED_Button bottom 5
+
+		-an LOCKED_Button top
+		-ap LOCKED_Button left 2 66
+		-af LOCKED_Button right 5
+		-af LOCKED_Button bottom 5
+
+		$myContainer;
+
+
+
+	PSupdateLockingUI $parent $node;
+	showWindow;
+}

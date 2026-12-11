@@ -1,0 +1,85 @@
+global proc texMoveProperties () {
+
+	string $emptyLabel = "";
+	if (`about -linux`) {
+		$emptyLabel = " ";
+	}
+
+	string $parent = `toolPropertyWindow -q -location`;
+	setParent $parent;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	columnLayout texMove;
+
+		frameLayout -collapsable true -collapse false
+			-label ("Move Snap Settings") texMoveSnapFrame;
+			columnLayout texMoveOptions; 
+			rowLayout -nc 3 -cw3 132 20 129;
+				text -align right 
+					-l ("Tran Const Label")
+					-ann ("Tran Const Ann")
+					texTranConstLabel;
+	
+				string $constraintButton = `iconTextButton
+					-w 17 -h 26
+					-image ("popupMenuIcon.png")
+					-ann ("Tran Const Ann")
+					texTranConstPopupButton`;
+	
+				string $constraintMenu = `popupMenu -b 1 -p $constraintButton`;
+				menu -e -pmc ("buildTexTranConstMenu " + $constraintMenu) $constraintMenu;
+				string $constraintToggle = `popupMenu -b 2 -p $constraintButton`;
+				menu -e -pmc "texTranConstToggle" $constraintToggle;
+	
+				textField 
+					-ed false
+					-width 131
+					-height 25
+					-ann ("Tran Const Ann")
+					texTranConstTextField;
+	
+			setParent ..;
+
+			rowLayout -nc 4 -cw4 132 20 77 52;  
+				text -align right   
+					 -l ("Step Snap Label") 
+					 -ann ("Step Snap Ann") 
+					 texMoveSnapLabel;  
+	  
+				string $snapButton = `iconTextButton  
+					-w 17 -h 26  
+					-image ("popupMenuIcon.png")  
+					-ann ("Step Snap Ann") 
+					texMoveSnapButton`;  
+	  
+				popupMenu -b 1 -p $snapButton texMoveSnapPopupMenu;  
+				popupMenu -b 2 -p $snapButton texMoveSnapTogglePopupMenu; 
+	  
+				textField   
+					-ed false  
+					-width 77  
+					-height 25  
+					-ann `"Step Snap Ann"`  
+					texMoveSnapModeLabel;  
+	  
+				floatField -w 52 -pre 2 -v 1.0 texMoveSnapValue;  
+  
+			setParent ..;
+			
+				checkBoxGrp -ncb 1 
+					-label1 ("Retain Component Spacing")
+					texMoveSnapCompRelative;
+
+			setParent ..;
+
+		setParent ..;
+
+		commonSelectProperties(true, true);
+		softSelectProperties(true, true);
+		reflectionProperties(true, true);
+
+	setParent ..;	
+
+	setUITemplate -popTemplate;
+}

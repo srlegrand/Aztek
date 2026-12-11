@@ -1,0 +1,118 @@
+global string $gConeNamePrefix[];
+global int $gConePaintFreeSlot = 0;
+global int $gConePaintSlots = 0;
+global proc conePaint( string $context )
+{
+	artUserPaintCtx -e
+		-ic "initConePaint"
+		-fc "finishConePaint"
+		-svc "setConePaintValue"
+		-gvc "getConePaintValue"
+		-gsc ""
+		-cc ""
+		-tcc ""
+		-gac ""
+		$context;
+}
+global proc string initConePaint( string $name )
+{
+	global string $gConeNamePrefix[];
+	global int $gConePaintFreeSlot;
+	global int $gConePaintSlots;
+
+	int $slot;
+
+	for ( $slot = $gConePaintFreeSlot; $slot < $gConePaintSlots; $slot++ ) {
+		if ( $gConeNamePrefix[$slot] == "" ) {
+			break;
+		}
+	}  
+
+	if ( $slot == $gConePaintSlots ) {
+		$gConePaintSlots++;
+		$gConePaintFreeSlot = $gConePaintSlots;
+	}
+
+	if ( `nodeType $name` == "nurbsSurface" || `nodeType $name` == "mesh" ) 
+	{
+		string $parent[] = `listRelatives -p $name`;
+		$gConeNamePrefix[$slot] = $parent[0] + "cone";
+	}
+
+	return ( "-id " + $slot
+		 + " -grid 20 20 "
+		   + " -position world "
+		   + "-directionType worldV " 
+		   + "-stampPosition world " );
+}
+global proc finishConePaint( int $slot )
+{
+	global string $gConeNamePrefix[];
+	global int $gConePaintFreeSlot;
+
+	$gConeNamePrefix[$slot] = "";
+	if ( $slot < $gConePaintFreeSlot ) {
+		$gConePaintFreeSlot = $slot;
+	}
+}
+global proc setConePaintValue(
+	int $slot,
+	int $index,
+	float $val,
+	float $x,
+	float $y,
+	float $z,
+	float $u,
+	float $v,
+	float $w,
+	float $spX,
+	float $spY,
+	float $spZ
+)
+{
+	global string $gConeNamePrefix[];
+
+	if ( $gConeNamePrefix[$slot] != "" ) {
+		string $objname = $gConeNamePrefix[$slot] + $index;
+
+		if ( `objExists $objname` ) {
+
+			cone -e -axis $u $v $w $objname;
+
+			if ( $val > 0 ) {
+				scale $val $val $val $objname;
+			} else {
+				delete $objname;
+			}
+
+		} else if ( $val > 0 ) {
+			string $sname[];
+
+			
+
+			$sname=`cone -r .5 -hr 5.0 -ch on -name $objname -axis $u $v $w`;
+			if ( $sname[0] != $objname ) {
+				string $coneError = ("Cone Name Failed");
+				catch (error (`format -s $objname -s $sname[0] $coneError`) );
+			}
+			scale $val $val $val;
+			move $x $y $z;
+		}
+	}
+}
+global proc float getConePaintValue( int $slot, int $index )
+{
+	global string $gConeNamePrefix[];
+
+	if ( $gConeNamePrefix[$slot] != "" ) {
+		string $objname = $gConeNamePrefix[$slot] + $index;
+
+		if ( `objExists $objname` ) {
+			return `getAttr ($objname + ".sx")`;
+		} else {
+			return 0.0;
+		}
+	} else {
+		return 0.0;
+	}
+}

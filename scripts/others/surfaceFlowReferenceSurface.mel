@@ -1,0 +1,6 @@
+global proc string surfaceFlowReferenceSurface( string $object )
+{
+	string $result = main_surfaceFlowReferenceSurface( $object );
+
+	return $result;
+}

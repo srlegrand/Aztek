@@ -1,0 +1,204 @@
+proc int isShapeNode( string $node )
+{ 
+	string $selNodeType = `nodeType $node`;
+	if ( $selNodeType == "mesh" ) {
+		if (`getAttr ($node + ".intermediateObject")` == false) 
+            return 1; 
+    } 
+    else 
+	{	
+		string $shapesResult[] = `listRelatives -children -shapes -fullPath -ni $node`;
+		if ( size($shapesResult) > 0 )
+		{
+			return 1;
+		} 
+	}
+	return 0;
+} 
+proc int baseIndex( string $bsn, string $shapeName )
+{
+    string $bases[] = `blendShape -query -geometry $bsn`;
+    for ($ii = 0; $ii < size($bases); ++ $ii)
+    {
+        if ($bases[$ii] == $shapeName)
+            return $ii;
+        $parent = `listRelatives -parent -path $bases[$ii]`;
+        if ($parent[0] == $shapeName)
+            return $ii; 
+    }
+            
+	return -1;
+}  
+global proc doBlendShapeAddTargetPostDeformer(
+	string	$bsn, 
+	int		$top,
+	int		$bsPostDeformer,
+	string  $transformName
+	)
+{  	
+	if ($bsn == "" || $bsn == "\"\"")
+	{
+		error ( ("Must Specify Node"));
+		return; 
+	}
+
+	string $sel[]=`ls -sl`;
+	int $cnt = size($sel); 
+
+	if ( $bsPostDeformer == 1 )
+	{
+		if(`objExists $transformName` == 0)
+		{
+			error( ("Invalid Transform Name") );
+			return;
+		}
+	}
+		
+	if ($cnt != 1 || isShapeNode($sel[0]) == 0 )
+	{
+		if ( $bsPostDeformer == 1 )
+		{
+			if(`objectType $transformName` == "joint")
+			{
+				string $transformPlug = $transformName + ".worldMatrix";
+				string $skinClusterName[] = `listConnections -type "skinCluster" -source on $transformPlug`;
+				if(size($skinClusterName) == 0)
+					error( ("Must Select Base Shape"));
+
+				string $geo[] = `skinCluster -q -geometry $skinClusterName[0]`;
+				if(size($geo) == 1)
+					$sel[0] = $geo[0];
+				else
+				{
+					error( "Must Select Base Shape" );
+					return;
+				}
+			}
+		}
+		else
+		{
+			error( "Must Select Base Shape" );
+			return;
+		}
+	}
+
+	int $wc=`blendShape -q -wc $bsn`;
+	if ($wc > 0) {
+		int $mi = bsMultiIndexForTarget($bsn,$wc-1);
+		if (-1 != $mi) {
+			$wc = $mi+1;
+		}
+	} 
+
+	string $tgt[] = `duplicate $sel[0]`;  
+	
+	$cmd = "blendShape -e ";
+
+	if (!$top)
+	{
+		$cmd += (" -tc " + $top);
+	}
+
+	$cmd += " -t " + $sel[0] + " " + $wc + " " + $tgt[0] + " 1";
+	if ( $bsPostDeformer == 0 )
+		$cmd += " -tangentSpace";
+	else if ( $bsPostDeformer == 1 )
+		$cmd += " -transform " + $transformName;
+	$cmd += " -w "+ $wc + " 1 " + $bsn;
+
+	evalEcho $cmd;
+
+	delete $tgt;		
+	
+	$bIdx = baseIndex($bsn, $sel[0]);
+	if ($bIdx != -1) {
+		$cmd = "blendShape -e -rtd " + $bIdx + " " + $wc + " " + $bsn; 
+		evalEcho $cmd;
+	}
+
+	select $sel[0]; 
+}
+global proc doBlendShapeAddNormalTarget(string $bsn)
+{
+    string $sel[]=`ls -sl`;
+    if (size($sel) != 1 || isShapeNode($sel[0]) == 0 )
+    {
+        error( "Must Select Base Shape" );
+		return;
+    }
+    else
+    {   
+        string $tgt[] = `duplicate $sel[0]`;
+        int $wc=`blendShape -q -wc $bsn`;
+        blendShape -e -t $sel[0] $wc $tgt[0] 1 -w $wc 1 $bsn;
+        delete $tgt;
+		select $sel[0];
+
+    }
+}
+global proc postDeformerModeCB()
+{
+    int $selectItem = `optionMenuGrp -q -select bsPostDeformerModeList`;
+    if($selectItem == 1)
+        textFieldButtonGrp -e -enable 0 bsTransformNameFBGrp;
+    else if($selectItem == 2)
+        textFieldButtonGrp -e -enable 1 bsTransformNameFBGrp;
+}
+global proc transformNameButtonCB(string $textFieldName)
+{
+    string $selection[] = `ls -sl -type "transform"`;
+	if(size($selection))
+		textFieldButtonGrp -e -text $selection[0] -forceChangeCommand $textFieldName;
+	else
+		warning ("No Transform Selected") ;
+}
+global proc AddTransformNameWindow(string $bsNodeName)
+{
+	if(`window -exists transformWindow`) 
+		showWindow transformWindow;
+	else
+	{
+		window -title ("BS Transform Title") transformWindow;
+		setUITemplate -pushTemplate DefaultTemplate;
+		columnLayout -adjustableColumn true -rowSpacing 0;
+		text -label  ("BS Add Transform Target") -h 35 -align "center" -fn "boldLabelFont";
+		text -label ("BS Add Transform Annotation") -align "center";
+		text -label "" -h 20;
+		setParent ..;
+
+		textFieldButtonGrp -label "" -text ""
+			-editable true -buttonLabel ("BS Use Selected")
+			-adjustableColumn 2
+			-w 400
+			-cw 1 50 -cw 2 150 -cw 3 100
+			-textChangedCommand("button -e -enable true selectButton")
+			-buttonCommand("transformNameButtonCB(\"bsEditorTransformNameFBGrp\")") bsEditorTransformNameFBGrp;
+
+		string $transformButtonForm = `formLayout -width 430 transformButtons`;
+		button -label ("BS Transform Select")
+			-p $transformButtonForm
+			-enable false
+			-command ("string $transformName = `textFieldButtonGrp -q -text bsEditorTransformNameFBGrp`; doBlendShapeAddTargetPostDeformer " + $bsNodeName +" 1 1 $transformName;deleteUI transformWindow") selectButton;
+
+		button -label ("BST Transform Cancle")
+			-p $transformButtonForm
+			-command ("deleteUI transformWindow") cancleButton;
+		setParent ..;
+
+		formLayout -edit
+			-attachForm        selectButton     "top"       10
+			-attachForm        selectButton     "left"      3
+			-attachPosition	   selectButton     "right"     1    50
+			-attachForm  	   selectButton     "bottom"    0
+
+			-attachForm       cancleButton       "top"	    10
+			-attachPosition	  cancleButton       "left"     1    50
+			-attachForm	      cancleButton	     "right"	3
+			-attachForm  	  cancleButton       "bottom"   0
+
+			$transformButtonForm;   
+
+		setUITemplate -popTemplate;
+		showWindow;
+	}
+}

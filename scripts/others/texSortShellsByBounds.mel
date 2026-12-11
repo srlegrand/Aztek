@@ -1,0 +1,26 @@
+global proc string[] texSortShellsByBounds(string $shellList[], string $direction)
+{
+    float $boundingSize;
+    string $prefixList[];
+    for ($i = 0; $i < `size($shellList)`; $i++)
+    {
+        float $uvBox[] = eval("polyEvaluate -boundingBoxComponent2d " + $shellList[$i]);
+
+        if (($direction == "right") || ($direction == "left")){
+            $boundingSize = ($uvBox[1] - $uvBox[0]); // U
+        } else if (($direction == "up") || ($direction == "down")){
+            $boundingSize = ($uvBox[2] - $uvBox[3]); // V
+        }
+        $prefixList[$i] = ($boundingSize + " " + $shellList[$i]);
+    }
+
+    string $sortedList[] = `sort($prefixList)`;
+    for ($i = 0; $i < size($sortedList); $i++){
+        string $regex = "[^ ]+ *";
+        $sortedList[$i] = `substitute $regex $sortedList[$i] ""`;
+    }
+
+    $sortedList = texReverseStringArray($sortedList);
+
+    return $sortedList;
+}

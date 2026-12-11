@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowParticles( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowParticles( $object );
+
+	return $result;
+}

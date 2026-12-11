@@ -1,0 +1,56 @@
+global proc textureDisplacePlane(int $res, string $texture)
+{
+
+	string $result[] = `polyPlane -w 1 -h 1 -sx $res -sy $res -ax 0 1 0 -createUVs 1 -ch 1`;
+	string $plane = $result[0];
+	int $x,$y;
+	int $xSize = $res+1;
+	int $zSize = $res+1;
+	int $planeZ, $planeX;
+	int $totalSize = $xSize * $zSize;
+	string $exp = ( "float $u, $v;\n"
+				    + $plane + ".rotateX = 0;\n"
+					+"float $dummy = " + $texture + ".outColorR;\n");
+	string $nType = nodeType( $texture );
+	if( $nType == "oceanShader" ){
+		rotate 0.0 -90 0.0 $plane;
+		$exp += ("float $minU = " +$plane+ ".scaleX * (-0.5) + " + $plane + ".translateX;\n");
+		$exp += ("float $minV = " +$plane+ ".scaleZ * (-0.5) + " + $plane + ".translateZ;\n");
+		$exp += ("float $maxU = " +$plane+ ".scaleX *   0.5  + " + $plane + ".translateX;\n");
+		$exp += ("float $maxV = " +$plane+ ".scaleZ *   0.5  + " + $plane + ".translateZ;\n");
+	} else {
+		$exp += "float $minU = 0.0;\n";
+		$exp += "float $minV = 0.0;\n";
+		$exp += "float $maxU = 1.0;\n";
+		$exp += "float $maxV = 1.0;\n";
+	}
+	if( $res > 20 ){
+		$exp += ("int $i;\n"
+				+"float $disp[] = `colorAtPoint -mu $minU -mv $minV -xu $maxU -xv $maxV -su " 
+									+ $xSize + " -sv " + $zSize + " " + $texture + "`;\n"
+				+"string $str = \"setAttr " + $plane + ".pnts[0:" + ($totalSize-1) + "].pnty\";\n"
+				+"for( $i = 0; $i < " + $totalSize + "; $i++ ){\n"
+				+"    $str += ( \" \" + $disp[$i]);\n"
+				+"}\n"
+				+"eval $str");
+
+	} else {
+		$exp += ("float $disp[] = `colorAtPoint -mu $minU -mv $minV -xu $maxU -xv $maxV -su " 
+									+ $xSize + " -sv " + $zSize + " " + $texture + "`;\n");
+		for( $z = 0; $z < $zSize; $z++ ){
+			$planeZ = ($zSize - $z - 1) * $xSize;
+			for( $x = 0; $x < $xSize; $x++ ){
+				$exp += ( $plane + ".pnts[" + ($planeZ + $x) + "].pnty = $disp[" + ($planeZ + $x) + "];\n");
+			}
+		}
+	}
+	if( $res > 10 ){
+		print ("Creating Expression");
+	}
+	waitCursor -state on;
+	expression -s $exp;
+	waitCursor -state off;
+	if( $res > 10 ){
+		print ("Done");
+	}
+}

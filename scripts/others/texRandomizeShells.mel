@@ -1,0 +1,150 @@
+global proc texRandomizeShells(int $translateU, int $translateV, float $translateValue,
+							   int $rotateCW, int $rotateCCW, float $rotateValue,
+							   int $scaleUp, int $scaleDown, float $scaleValue)
+{
+	string $selection[] = `ls -selection`;
+	string $compSelType = `getComponentMask`;
+
+	string $selectedUVs[] = `filterExpand -selectionMask 35`;
+	string $selectedFaces[] = `filterExpand -selectionMask 34`;
+	if (size($selectedUVs) == 0 && size($selectedFaces) == 0)
+	{
+		int $val = `optionVar -q polyAutoConvertAction`;
+		if ( 1 == $val ) {
+			PolySelectConvert 4;
+			$selectedUVs = `filterExpand -ex false -sm 35`;
+		}
+
+		if (size($selectedUVs) == 0) {
+			error(("No U Vs Selected"));
+			return;
+		}
+	}
+
+	polySelectBorderShell(0);
+	string $shellList[] = texGetShells();
+
+	int $shellsRemaining  = size($shellList); // Shell counters
+	$shellsTotal = $shellsRemaining;
+
+	global string $gMainProgressBar;
+	progressBar -e
+		-beginProgress
+		-isInterruptable true
+		-minValue 0
+		-maxValue $shellsTotal
+		-status ("Uv Editor Randomize Msg")
+		$gMainProgressBar;
+
+	for ($shell in $shellList)
+	{
+		if (`progressBar -q -isCancelled $gMainProgressBar`)
+		{
+			warning(("Uv Editor Randomize Interupt Msg"));
+			break;
+		}
+
+		string $message = ("Uv Editor Randomize Shell Msg1");
+		$message += $shellsRemaining;
+		$message += ("Uv Editor Randomize Shell Msg2");
+
+		progressBar
+			-edit
+			-progress ($shellsTotal - $shellsRemaining)
+			-status $message
+			$gMainProgressBar;
+
+		eval("select -r " + $shell);
+		texUpdateUvCoords();
+
+		texRandomizeSingleShell($translateU, $translateV, $translateValue,
+								$rotateCW, $rotateCCW, $rotateValue,
+								$scaleUp, $scaleDown, $scaleValue);
+
+		$shellsRemaining -= 1;
+	}
+
+	progressBar -e -endProgress $gMainProgressBar;
+
+	setComponentMask($compSelType); 
+
+	select -replace $selection;
+}
+global proc texRandomizeSingleShell(int $translateU, int $translateV, float $translateValue,
+									int $rotateCW, int $rotateCCW, float $rotateValue,
+									int $scaleUp, int $scaleDown, float $scaleValue)
+{
+    if ($translateU || $translateV)
+    {
+        if ($translateU) // ...along U
+        {
+            $translateValue = `rand (-$translateValue) $translateValue`;
+            polyEditUV -uValue $translateValue;
+        }
+
+        if ($translateV) // ...along V
+        {
+            $translateValue = `rand (-$translateValue) $translateValue`;
+            polyEditUV -vValue $translateValue;
+        }
+    }
+
+    if ($rotateCW || $rotateCCW)
+    {
+        if (($rotateCW) && ($rotateCCW)){ // ...both directions
+            $rotateValue = `rand (-$rotateValue) $rotateValue`;
+            polyEditUV
+                -angle $rotateValue
+                -pivotU `optionVar -q "manipulatorCoordU_NSUV"`
+                -pivotV `optionVar -q "manipulatorCoordV_NSUV"`
+            ;
+        } else if ($rotateCW){ // ...clockwise
+            $rotateValue = `rand (-$rotateValue) 0`;
+            polyEditUV
+                -angle $rotateValue
+                -pivotU `optionVar -q "manipulatorCoordU_NSUV"`
+                -pivotV `optionVar -q "manipulatorCoordV_NSUV"`
+            ;
+        } else if ($rotateCCW){ // ...counter-clockwise
+            $rotateValue = `rand 0 $rotateValue`;
+            polyEditUV
+                -angle $rotateValue
+                -pivotU `optionVar -q "manipulatorCoordU_NSUV"`
+                -pivotV `optionVar -q "manipulatorCoordV_NSUV"`
+            ;
+        }
+    }
+
+    if ($scaleUp == 1 || $scaleDown == 1)
+    {
+        if (($scaleUp) && ($scaleDown)){ // ...up and down
+            float $valueUp = ($scaleValue / 100) + 1; // Convert to decimal number
+            float $valueDown = 1 - ($scaleValue / 100);
+            $scaleValue = `rand $valueDown $valueUp`;
+            polyEditUV
+                -pivotU `optionVar -q "manipulatorCoordU_NSUV"`
+                -pivotV `optionVar -q "manipulatorCoordV_NSUV"`
+                -scaleU $scaleValue
+                -scaleV $scaleValue
+            ;
+        } else if ($scaleUp){ // ...up
+            float $valueUp = ($scaleValue / 100) + 1;
+            $scaleValue = `rand 1.0 $valueUp`;
+            polyEditUV
+                -pivotU `optionVar -q "manipulatorCoordU_NSUV"`
+                -pivotV `optionVar -q "manipulatorCoordV_NSUV"`
+                -scaleU $scaleValue
+                -scaleV $scaleValue
+            ;
+        } else if ($scaleDown){ // ...down
+            float $valueDown = 1 - ($scaleValue / 100);
+            $scaleValue = `rand $valueDown 1.0`;
+            polyEditUV
+                -pivotU `optionVar -q "manipulatorCoordU_NSUV"`
+                -pivotV `optionVar -q "manipulatorCoordV_NSUV"`
+                -scaleU $scaleValue
+                -scaleV $scaleValue
+            ;
+        }
+    }
+}

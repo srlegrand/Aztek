@@ -1,0 +1,20 @@
+global proc vector texGetPolyInfoNormalVector(string $vectorString)
+{
+    float $x, $y, $z;
+    vector $normalVector;
+
+    string $tokens[];
+    int $tokenCount = `tokenize $vectorString " " $tokens`;
+
+    if (($tokenCount > 3) && ($tokens[0] == "FACE_NORMAL"))
+    {
+        $x = ($tokens[$tokenCount-3]);
+        $y = ($tokens[$tokenCount-2]);
+        $z = ($tokens[$tokenCount-1]);
+        $normalVector = << $x, $y, $z >>;
+
+        $normalVector = `unit $normalVector`;
+    }
+
+    return $normalVector;
+}

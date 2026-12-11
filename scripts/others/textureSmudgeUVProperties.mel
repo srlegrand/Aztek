@@ -1,0 +1,40 @@
+global proc textureSmudgeUVProperties()
+{
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	
+ 	setUITemplate -pushTemplate OptionsTemplate;
+	
+ 	columnLayout textureSmudgeUV;
+ 		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Smudge Settings")
+ 			textureSmudgeDeformFrame;
+
+ 			columnLayout textureSmudgeDeformOptions;
+ 				separator -style "none"; 
+				optionMenuGrp -label ("Effect Type") textureSmudgeEffectType ; 
+					menuItem -label ("Fixed");
+					menuItem -label ("Smudge") ;
+					
+				optionMenuGrp -label ("Falloff Type") textureSmudgeFunctionType;
+					menuItem -label ("Exponential");
+					menuItem -label ("Linear");
+					menuItem -label ("Constant");
+
+				floatSliderGrp -label ("Smudge Size") -field true
+					-minValue 0.0 -fieldMinValue 0.0 textureSmudgeSmudgeSize ; 
+					
+				string $pressure = ("Pressure");
+				
+				floatSliderGrp -label $pressure -field true 
+					-minValue 0.0 -maxValue 1.0 textureSmudgePressure ; 
+				checkBoxGrp -label "" -label1 ("Middle Mouse Initiates")
+					textureSmudgeMiddleButton ;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

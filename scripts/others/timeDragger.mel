@@ -1,0 +1,13 @@
+global proc timeDragger() 
+{
+	superCtx TimeDragger;
+
+	modelCurrentTimeCtx modelViewTimeDragger;
+	superCtx -edit -attach modelViewTimeDragger TimeDragger;
+	currentTimeCtx currentTimeContext;
+	superCtx -edit -attach currentTimeContext TimeDragger;
+	keyframeRegionCurrentTimeCtx keyframeRegionCurrentTimeContext;
+	superCtx -edit -attach keyframeRegionCurrentTimeContext TimeDragger;
+	clipEditorCurrentTimeCtx clipEditorCurrentTimeContext;
+	superCtx -edit -attach clipEditorCurrentTimeContext TimeDragger;
+}

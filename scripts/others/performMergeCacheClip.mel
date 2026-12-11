@@ -1,0 +1,305 @@
+global string $gMergeCacheClipCurrentProject = "CurrentProject";
+global string $gMergeCacheClipSceneNameForPrefs = "";
+global proc mergeCacheSetDirOptionVar()
+{
+	global string $gMergeCacheClipCurrentProject;
+	global string $gMergeCacheClipSceneNameForPrefs;
+
+	string $value = `textFieldGrp -q -tx cacheDir`;
+	if( $value != "" ) 
+	{
+		string $currentProj = (`workspace -q -rd` + "data\/");
+		if( $currentProj == $value ) {
+			$value = $gMergeCacheClipCurrentProject;
+		}
+		optionVar -sv mergeCacheClipDirName $value;
+		$gMergeCacheClipSceneNameForPrefs = `file -q -loc`;
+	}
+	else {
+		optionVar -sv mergeCacheClipDirName $gMergeCacheClipCurrentProject;
+	}
+}
+global proc int mergeCacheSetDirectory( string $dir, string $type )
+{
+	textFieldGrp -e -tx $dir cacheDir;
+	mergeCacheSetDirOptionVar();
+	return 1;
+}
+global proc mergeCacheBrowseForFolder()
+{
+	string $cmd = "mergeCacheSetDirectory ";
+	string $action = ("Set Dir");
+	
+	string $startInDir = `textFieldGrp -q -tx cacheDir`;
+	if( size( $startInDir) == 0) {
+		$startInDir = `internalVar -uwd`;
+	}
+	if( `file -q -ex $startInDir` ) {
+		workspace -dir $startInDir;
+	}
+	fileBrowser( $cmd, $action, "", 4);
+}
+proc setOptionVars (int $forceFactorySettings)
+{
+	global string $gMergeCacheClipCurrentProject;
+	global string $gMergeCacheClipSceneNameForPrefs;
+
+	string $currSceneName = `file -q -loc`;
+	if( $currSceneName != $gMergeCacheClipSceneNameForPrefs ) {
+		optionVar -rm mergeCacheClipDirName;
+	}
+
+	optionVar -init $forceFactorySettings -category "Trax Editor.Merge Cache Clip"
+		-sv mergeCacheClipName "mergedClip"
+		-sv mergeCacheClipDirName "CurrentProject"
+		-iv mergeCacheClipDistrib 1
+		-fv mergeCacheClipSimulationRate 1
+		-iv mergeCacheClipSampleMultiplier 1
+		-iv mergeCacheClipDeleteOrig 0
+		;
+}
+global proc mergeCacheClipSetup (string $parent, int $forceFactorySettings)
+{
+	global string $gMergeCacheClipCurrentProject;
+	setOptionVars( $forceFactorySettings );
+
+	setParent $parent;
+	
+	string $mergeCacheClipName = `optionVar -query mergeCacheClipName`;
+	textFieldGrp -e -text $mergeCacheClipName mergeCacheClipNameGrp;
+
+	checkBoxGrp -e -v1 `optionVar -query mergeCacheClipDeleteOrig` 
+		mergeCacheClipDelete;
+
+	int $distOpt = `optionVar -q mergeCacheClipDistrib`;
+	if( $distOpt == 1 ) {
+		radioButtonGrp -e -sl 1 mergeCacheClipDist1;
+	}
+	else if( $distOpt == 2 ) {
+		radioButtonGrp -e -sl 1 mergeCacheClipDist2;
+	}
+
+	verifyWorkspaceFileRule( "fileCache", "cache/nCache" );
+	string $dirToUse = cacheGetCurrentDir("fileCache", "mergeCacheClipDirName", $gMergeCacheClipCurrentProject, true);
+	textFieldGrp -e -tx $dirToUse cacheDir;
+
+	floatFieldGrp -e 
+		-v1 `optionVar -q mergeCacheClipSimulationRate`
+		mergeCacheClipSimRate;
+	
+	intFieldGrp -e
+		-v1 `optionVar -q mergeCacheClipSampleMultiplier`
+		mergeCacheClipSampleMult;
+}
+global proc mergeCacheClipCallback (string $parent, int $doIt, string $clipEd)
+{
+    setParent $parent;
+
+	string $mergeCacheClipName = `textFieldGrp -q -text mergeCacheClipNameGrp`;
+	optionVar -stringValue mergeCacheClipName $mergeCacheClipName;
+
+	optionVar -iv mergeCacheClipDeleteOrig `checkBoxGrp -q -v1 mergeCacheClipDelete`;
+	
+	int $distMode = 1;
+	if( `radioButtonGrp -q -sl mergeCacheClipDist1` )
+		$distMode = 1;
+	else if ( `radioButtonGrp -q -sl mergeCacheClipDist2`)
+		$distMode = 2;
+	optionVar -iv mergeCacheClipDistrib $distMode;
+
+	optionVar -fv mergeCacheClipSimulationRate
+		`floatFieldGrp -q -v1 mergeCacheClipSimRate`;
+	optionVar -iv mergeCacheClipSampleMultiplier
+		`intFieldGrp -q -v1 mergeCacheClipSampleMult`;
+
+	if ($doIt)
+		performMergeCacheClip false $clipEd;
+}
+proc string mergeCacheClipWidgets( string $parent )
+{
+	global string $gMergeCacheClipCurrentProject;
+	setParent $parent;
+	
+	string $tabForm = `columnLayout -adj true`;
+	
+	rowLayout -nc 3
+		-cw3 400 5 50
+		-adjustableColumn 1
+		-cal 1 "both"
+		-cal 2 "both"
+		-cal 3 "left"
+		-ct3 "both" "both" "left";
+
+		verifyWorkspaceFileRule( "fileCache", "cache/nCache" );
+		string $dirToUse = cacheGetCurrentDir("fileCache", "mergeCacheClipDirName", $gMergeCacheClipCurrentProject, true);
+		textFieldGrp
+			-label ("Cache Directory")
+			-tx $dirToUse
+			-cc ( "mergeCacheSetDirOptionVar" )
+			-adjustableColumn 2
+			cacheDir;
+		separator -w 5 -style "none";
+		symbolButton -image "navButtonBrowse.png" 
+			-c ( "mergeCacheBrowseForFolder" )
+				cacheDirBrowser;
+	setParent ..;
+	
+	rowLayout -nc 3 
+		-cw3 100 5 100
+		-adjustableColumn 1
+		-cal 1 "left"
+		-cal 2 "both"
+		-cal 3 "left"
+		-ct3 "left" "both" "left";
+
+	textFieldGrp	-label ("Name") 
+					-text ("Merged Clip Text")  mergeCacheClipNameGrp;
+	setParent ..;
+	
+	separator -h 5 -style "none";
+
+	radioButtonGrp 
+		-label ("Cache File Distribution") -nrb 1
+		-l1 ("One Per Frame")
+	mergeCacheClipDist1;
+
+	radioButtonGrp 
+		-label "" -nrb 1
+		-scl mergeCacheClipDist1
+		-l1 ("One File")
+	mergeCacheClipDist2;
+
+	separator -h 5 -style "none";
+
+	floatFieldGrp -label ("Simulation Rate") -nf 1
+		-extraLabel ("Simulation Rate End")
+		mergeCacheClipSimRate;
+	
+	intFieldGrp -label ("Sample Multiplier") -nf 1
+		-extraLabel ("Sample Multiplier End")
+		mergeCacheClipSampleMult;
+
+	checkBoxGrp -numberOfCheckBoxes 1
+		-label ("File Cleanup")
+		-label1 ("Delete After") 
+		-v1 0
+		mergeCacheClipDelete;
+
+	return $tabForm;
+}
+global proc mergeCacheClipOptions (string $clipEd)
+{
+	string $commandName = "mergeCacheClip";
+
+	string $applyTitle = ("Merge Cache Clip");
+	
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+
+	string $layout = getOptionBox();
+	setParent $layout;
+
+	setOptionBoxCommandName($commandName);
+
+	setUITemplate -pushTemplate DefaultTemplate;
+	waitCursor -state 1;
+	tabLayout -scr true -tv false;	// To get the scroll bars
+
+	string $parent = `columnLayout -adjustableColumn 1`;
+
+	mergeCacheClipWidgets $parent;
+
+	waitCursor -state 0;
+	setUITemplate -popTemplate;
+
+	string $applyBtn = getOptionBoxApplyBtn();
+	button -edit
+		-label ("Merge Clip")
+		-command ($callback + " " + $parent + " " + 1 + " \"" + $clipEd + "\"")
+		$applyBtn;
+
+	string $saveBtn = getOptionBoxSaveBtn();
+	button -edit 
+		-command ($callback + " " + $parent + " " + 0 + "\"" + $clipEd + "\"; hideOptionBox")
+		$saveBtn;
+
+	string $resetBtn = getOptionBoxResetBtn();
+	button -edit 
+		-command ($setup + " " + $parent + " " + 1)
+		$resetBtn;
+
+	setOptionBoxTitle ("Merge Clip Options");
+
+	setOptionBoxHelpTag( "MergeCacheClip" );
+
+	eval (($setup + " " + $parent + " " + 0));	
+	
+	showOptionBox();
+}
+proc string assembleCmd(string $clipEd)
+{
+	if( size(`ls -sl -type cacheFile`) <= 1) {
+		error( ("Choose More"));
+		return "";
+	}
+	global string $gMergeCacheClipCurrentProject;
+	global string $gMergeCacheClipSceneNameForPrefs;
+	$gMergeCacheClipSceneNameForPrefs = `file -q -loc`;
+	
+	string $cmd;
+	
+	string $dir = `optionVar -query mergeCacheClipDirName`;
+	if( $dir == $gMergeCacheClipCurrentProject ) {
+		$dir = "";
+	}
+
+	string $keep = "merge";
+	if( `optionVar -query mergeCacheClipDeleteOrig` == 1) {
+		$keep = "mergeDelete";
+	}
+	
+	string $distrib = "OneFilePerFrame";
+	if (`optionVar -query mergeCacheClipDistrib` == 2) {
+		$distrib = "OneFile";
+	}
+	
+	string $name = `optionVar -query mergeCacheClipName`;
+	float $simRate = `optionVar -q mergeCacheClipSimulationRate`;
+	int $sampleMult = `optionVar -q mergeCacheClipSampleMultiplier`;
+
+	$cmd =	("doMergeCache 1 { \"0\", \"0.0\", \"0.0\"" + 
+				",\"" + $distrib + "\"" +
+				",\"" + $dir + "\"" +
+				",\"" + $name+ "\"" +		
+				",\"0\",\"0\"" +
+				",\"" + $simRate + "\"" +
+				",\"" + $sampleMult + "\"" +
+				",\"" + $keep + "\"" +
+				",\"geom\"" +
+			" };");
+
+	return $cmd;
+}
+global proc string performMergeCacheClip (int $action, string $clipEd)
+{
+	string $cmd = "";
+
+	switch ($action) {
+
+		case 0:
+			setOptionVars(false);
+
+			$cmd = `assembleCmd($clipEd)`;
+
+			if ($cmd != "")
+			    evalEcho($cmd);
+			break;
+
+		case 1:
+			mergeCacheClipOptions($clipEd);
+			break;
+		case 2:
+			$cmd = `assembleCmd($clipEd)`;
+	}
+	return $cmd;
+}

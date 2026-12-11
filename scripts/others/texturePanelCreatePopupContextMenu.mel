@@ -1,0 +1,269 @@
+proc createLayoutPopupMenu(string $rp)
+{
+    menuItem -rp $rp -l ("Layout") -sm 1;
+        menuItem -rp "SW" -l ("Layout UV") -image "polyLayoutUV.png"  -ecr 1 -c "LayoutUV";
+        menuItem -rp "SW" -optionBox 1                                                -ecr 1 -c "LayoutUVOptions";
+        menuItem -rp "W"  -l ("Layout Along U")                   -ecr 1 -c "texLayoutAlong(0)" -version "2018";
+        menuItem -rp "NW" -l ("Layout Along V")                   -ecr 1 -c "texLayoutAlong(1)" -version "2018";
+        setParent -menu ..;
+}
+proc createUnfoldpopupMenu(string $rp)
+{
+    menuItem -rp $rp -l ("Unfold") -sm 1;
+        menuItem -rp "W" -l ("Unfold") -image "polyUnfoldUV.png"  -ecr 1 -c "UnfoldUV";
+        menuItem -rp "W" -optionBox 1                                               -ecr 1 -c "UnfoldUVOptions";
+        menuItem -rp "NW"  -l ("Unfold Along U")                -ecr 1 -c "uvTkDoUnfoldAlong(2)" -version "2018";
+        menuItem -rp "SW" -l ("Unfold Along V")                 -ecr 1 -c "uvTkDoUnfoldAlong(1)" -version "2018";
+        setParent -menu ..;
+}
+proc createMappingPopupMenu(string $rp)
+{
+    menuItem -rp $rp -l ("Mapping") -sm 1;
+        menuItem -rp "N"  -l ("Planar Mapping")            -image "polyPlanProj.png"   -ecr 1 -c "UVPlanarProjection";
+        menuItem -rp "N"  -optionBox 1                                                                      -ecr 1 -c "UVPlanarProjectionOptions";
+        menuItem -rp "NE" -l ("Normal Based Mapping") -image "polyNormalProj.png" -ecr 1 -c "UVNormalBasedProjection" -version "2018";
+        menuItem -rp "NE" -optionBox 1                                                                      -ecr 1 -c "UVNormalBasedProjectionOptions";
+        menuItem -rp "NW" -l ("Automatic Mapping")      -image "polyAutoProj.png"   -ecr 1 -c "UVAutomaticProjection";
+        menuItem -rp "NW" -optionBox 1                                                                      -ecr 1 -c "UVAutomaticProjectionOptions";
+        setParent -menu ..;
+}
+proc createRotatePopupSubMenu()
+{
+    menuItem -rp "E" -l ("Rotate CW")         -image "polyRotateUVCW.png"  -ecr 1 -c "uvTkDoRotate(1,  0)";
+    menuItem -rp "W" -l ("Rotate CCW") -image "polyRotateUVCCW.png" -ecr 1 -c "uvTkDoRotate(0,  0)";
+}
+proc createAlignPopupSubMenu()
+{
+    menuItem -rp "NE" -l ("Max V")              -image "UVAlignTop.png"         -ecr 1 -c "performAlignUV maxV";
+    menuItem -rp "E"  -l ("Center V")        -image "UVAlignMiddleV.png"     -ecr 1 -c "performAlignUV avgV";
+    menuItem -rp "SE" -l ("Min V")              -image "UVAlignBottom.png"      -ecr 1 -c "performAlignUV minV";
+    menuItem -rp "S" -l ("Linear Align") -image "polyAlignUVLinear.png"  -ecr 1 -c "texLinearAlignUVs" -version "2018";
+    menuItem -rp "SW" -l ("Min U")              -image "UVAlignLeft.png"        -ecr 1 -c "performAlignUV minU";
+    menuItem -rp "W"  -l ("Center U")        -image "UVAlignMiddleU.png"     -ecr 1 -c "performAlignUV avgU";
+    menuItem -rp "NW" -l ("Max U")              -image "UVAlignRight.png"       -ecr 1 -c "performAlignUV maxU";
+}
+global proc texturePanelCreatePopupContextMenu( string $parent )
+{
+    if (!`popupMenu -query -exists $parent`)
+        return;
+    popupMenu -edit -deleteAllItems $parent;
+    setParent -menu $parent;
+	string $mask = getComponentMask();
+    if ($mask == "polymeshUV")
+    {
+        menuItem -rp "N" -l ("Snap") -sm 1;
+            menuItem -rp "NE" -l ("Snap Together") -image "polyUVSnapPoints.png"        -ecr 1 -c "UVSnapTogether" -version "2018";
+            menuItem -rp "NE" -optionBox 1                                                                  -ecr 1 -c "UVSnapTogetherOptions";
+            menuItem -rp "SE" -l ("Match U Vs")         -image "polyMatchUV.png"             -ecr 1 -c "MatchUVs" -version "2018";
+            menuItem -rp "SE" -optionBox 1                                                                  -ecr 1 -c "MatchUVsOptions";
+            menuItem -rp "SW" -l ("Match Grid")       -image "polySnapUVsToGrid.png"       -ecr 1 -c "GridUV";
+            menuItem -rp "SW" -optionBox 1                                                                  -ecr 1 -c "GridUVOptions";
+            menuItem -rp "NW" -l ("Snap Stack")   -image "polyUVSnapStackShells.png"   -ecr 1 -c "texSnapStackShells" -version "2018";
+            setParent -menu ..;
+        menuItem -rp "NE" -l ("Straighten") -sm 1;
+            menuItem -rp "N" -l ("Straighten U Vs")       -image "polyStraightenUV.png"        -ecr 1 -c "UVStraighten" -version "2018";
+            menuItem -rp "N" -optionBox 1                                                                          -ecr 1 -c "UVStraightenOptions";
+            menuItem -rp "NE"  -l ("Straighten Border") -image "polyStraightenUVBorder.png"  -ecr 1 -c "StraightenUVBorder";
+            menuItem -rp "NE"  -optionBox 1                                                                          -ecr 1 -c "StraightenUVBorderOptions";
+            menuItem -rp "NW" -l ("Straighten Shell")   -image "polyStraightenUVShell.png"   -ecr 1 -c "texStraightenShell" -version "2018";
+            setParent -menu ..;
+        menuItem -rp "E" -l ("Optimize") -image "polyOptimizeUV.png"  -ecr 1 -c "OptimzeUVs";
+        menuItem -rp "E"  -optionBox 1                                                  -ecr 1 -c "OptimzeUVsOptions";
+        menuItem -rp "SE" -l ("Align U Vs") -sm 1;
+            createAlignPopupSubMenu();
+            setParent -menu ..;
+        menuItem -rp "S" -l ("Rotate U Vs") -sm 1;
+            createRotatePopupSubMenu();
+            setParent -menu ..;
+        createLayoutPopupMenu("SW");
+        createUnfoldpopupMenu("W");
+        menuItem -rp "NW" -l ("Normalize") -image "polyNormalizeUVs.png"       -ecr 1 -c "NormalizeUVs";
+        menuItem -rp "NW" -optionBox 1                                                          -ecr 1 -c "NormalizeUVsOptions";
+        
+        menuItem -l ("Distribute") -image "UVDistributeUVs.png"       	 -ecr 1 -c "DistributeUVs" -version "2018";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "DistributeUVsOptions";
+        menuItem -l ("Flip")             -image "polyFlipUVs.png"           	 -ecr 1 -c "FlipUVs";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "FlipUVsOptions";
+        menuItem -l ("Map Border")  -image "polyMapUVBorder.png"       	 -ecr 1 -c "MapUVBorder";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "MapUVBorderOptions";
+        menuItem -l ("Symmetrize") -image "polySymmetrizeUV.png"      	 -ecr 1 -c "SymmetrizeUV";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "SymmetrizeUVOptions";
+        menuItem -l ("Unitize")       -image "polyUnitizeUVs.png"       	     -ecr 1 -c "UnitizeUVs";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "UnitizeUVsOptions";
+        menuItem -divider true;
+        menuItem -l ("Auto Seams")  -image "polyAutoSeamsLarge.png"    	 -ecr 1 -c "performPolyAutoSeamUV 0" -version "2018";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "performPolyAutoSeamUV 1" ;
+        menuItem -divider true;
+        menuItem -l ("Create UV Shell") -image "polyCreateUVShell.png"  -ecr 1 -c "CreateUVShellAlongBorder";
+        menuItem -divider true;
+        menuItem -l ("Cut U Vs")       -image "polyCutUV.png"              	 -ecr 1 -c "CutUVs";
+        menuItem -l ("Delete U Vs") -image "polyMapDel.png"        	         -ecr 1 -c "DeleteUVs";
+        menuItem -l ("Merge U Vs")   -image "polyMergeUV.png"            	 -ecr 1 -c "MergeUV";
+        menuItem -optionBox 1                                                           	 -ecr 1 -c "MergeUVOptions";
+        menuItem -l ("Sew U Vs")       -image "polySewUV.png"              	 -ecr 1 -c "SewUVs";
+        menuItem -divider true;
+        menuItem -l ("Measure Pixel Distance") -image "polyMeasureUV.png" -ecr 1 -c "texCalculatePixelDistance" -version "2018";
+        menuItem -divider true;
+    }
+    else if ($mask == "meshUVShell")
+    {
+        createMappingPopupMenu("N");
+        menuItem -rp "NE" -l ("Flip Along V") -ecr 1 -c "polyFlipUV -flipType 1 -local on -cutUV 1";
+        menuItem -rp "E"  -l ("Optimize") -image "polyOptimizeUV.png"    -ecr 1 -c "OptimzeUVs";
+        menuItem -rp "E"  -optionBox 1                                                                                  -ecr 1 -c "OptimzeUVsOptions";
+        menuItem -rp "SE" -l ("Align Shells") -sm 1;
+            createAlignPopupSubMenu();
+            setParent -menu ..;
+        menuItem -rp "S" -l ("Rotate Shell") -sm 1;
+            createRotatePopupSubMenu();
+            setParent -menu ..;
+        createLayoutPopupMenu("SW");
+        createUnfoldpopupMenu("W");
+        menuItem -rp "NW" -l ("Flip Along U") -ecr 1 -c "polyFlipUV -flipType 0 -local on -cutUV 1";
+        
+        menuItem -l ("Auto Seams")      -image "polyAutoSeamsLarge.png"     -ecr 1 -c "performPolyAutoSeamUV 0" -version "2018";
+        menuItem -optionBox 1                                                                                           -ecr 1 -c "performPolyAutoSeamUV 1";
+        menuItem -divider true;
+        menuItem -l ("Match Grid")        -image "polySnapUVsToGrid.png"        -ecr 1 -c "GridUV";
+        menuItem -optionBox 1                                                                                               -ecr 1 -c "GridUVOptions";
+        menuItem -l ("Match U Vs")         -image "polyMatchUV.png"              -ecr 1 -c "MatchUVs" -version "2018";
+        menuItem -optionBox 1                                                                                               -ecr 1 -c "MatchUVsOptions";
+        menuItem -l ("Normalize")        -image "polyNormalizeUVs.png"         -ecr 1 -c "NormalizeUVs";
+        menuItem -optionBox 1                                                                                               -ecr 1 -c "NormalizeUVsOptions";
+        menuItem -l ("Straighten Border") -image "polyStraightenUVBorder.png"   -ecr 1 -c "StraightenUVBorder";
+        menuItem -optionBox 1                                                                                               -ecr 1 -c "StraightenUVBorderOptions";
+        menuItem -l ("Straighten U Vs")    -image "polyStraightenUV.png"         -ecr 1 -c "UVStraighten" -version "2018";
+        menuItem -optionBox 1                                                                                               -ecr 1 -c "UVStraightenOptions";
+        menuItem -l ("Unitize")          -image "polyUnitizeUVs.png"           -ecr 1 -c "UnitizeUVs";
+        menuItem -optionBox 1                                                                                               -ecr 1 -c "UnitizeUVsOptions";
+        menuItem -divider true;
+        menuItem -l ("Distribute Shells") -image "UVDistributeShells.png" -sm 1 -version "2018";
+            menuItem -l ("Right") -ecr 1 -c "uvTkDoDistributeShells\"right\"";
+            menuItem -l ("Left")   -ecr 1 -c "uvTkDoDistributeShells\"left\"";
+            menuItem -l ("Up")       -ecr 1 -c "uvTkDoDistributeShells\"up\"";
+            menuItem -l ("Down")   -ecr 1 -c "uvTkDoDistributeShells\"down\"";
+            menuItem -divider true;
+            menuItem -l ("Towards Target") -ecr 1 -c "texDistributeShells(1, 0, \"\", {})" -version "2018";
+            setParent -menu ..;
+        menuItem -l ("Gather Shells")                -image "polyGatherShell.png"       -ecr 1 -c "UVGatherShells" -version "2018";
+        menuItem -l ("Orient Shells")                -image "polyOrientShell.png"       -ecr 1 -c "UVOrientShells" -version "2018";
+        menuItem -l ("Randomize Shells")          -image "polyRandomizeShell.png"    -ecr 1 -c "RandomizeShells" -version "2018";
+        menuItem -optionBox 1                                                                               -ecr 1 -c "RandomizeShellsOptions";
+        menuItem -l ("Snap Stack Shells")     -image "polyUVSnapStackShells.png" -ecr 1 -c "texSnapStackShells" -version "2018";
+        menuItem -l ("Stack Shells")                  -image "polyStackShell.png"        -ecr 1 -c "texStackShells({})" -version "2018";
+        menuItem -l ("Stack Orient Shells") -image "polyStackOrient.png"       -ecr 1 -c "texStackShells({});UVOrientShells" -version "2018";
+		menuItem -l ("Stack Similar")		 -image "polyStackSimilarShells.png" -ecr 1 -c "UVStackSimilarShells" -version "2018";
+		menuItem -optionBox 1                                                                               -ecr 1 -c "UVStackSimilarShellsOptions";
+        menuItem -l ("Unstack Shells")              -image "polyUnstackShell.png"      -ecr 1 -c "UVUnstackShells" -version "2018";
+        menuItem -optionBox 1                                                                               -ecr 1 -c "UVUnstackShellsOptions";
+        menuItem -divider true;
+    }
+    else if ($mask == "vertex")
+    {
+        menuItem -rp "E"  -l ("Optimize")      -image "polyOptimizeUV.png"       -ecr 1 -c "OptimzeUVs";
+        menuItem -rp "E"  -optionBox 1                                                                                          -ecr 1 -c "OptimzeUVsOptions";
+        menuItem -rp "SE" -l ("Create UV Shell") -image "polyCreateUVShell.png"      -ecr 1 -c "CreateUVShellAlongBorder";
+        createLayoutPopupMenu("SW");
+        createUnfoldpopupMenu("W");
+        menuItem -rp "NW" -l ("Normalize")     -image "polyNormalizeUVs.png"       -ecr 1 -c "NormalizeUVs";
+        menuItem -rp "NW" -optionBox 1                                                                                          -ecr 1 -c "NormalizeUVsOptions";
+    }
+    else if ($mask == "edge")
+    {
+        menuItem -rp "N"  -l ("Move And Sew Edges")                    -image "polyMoveSew.png"              -ecr 1 -c "performPolyMapSewMove 0";
+        menuItem -rp "N"  -optionBox 1                                                                                              -ecr 1 -c "performPolyMapSewMove 1";
+        menuItem -rp "NE" -l ("Straighten Shell") -image "polyStraightenUVShell.png"    -ecr 1 -c "texStraightenShell" -version "2018";
+        menuItem -rp "E"  -l ("Optimize")        -image "polyOptimizeUV.png"         -ecr 1 -c "OptimzeUVs";
+        menuItem -rp "E"  -optionBox 1                                                                                              -ecr 1 -c "OptimzeUVsOptions";
+        menuItem -rp "SE" -l ("Sew")                                               -image "polySewUV.png"                -ecr 1 -c "SewUVs";
+        menuItem -rp "S"  -l ("Stitch Together")                        -image "polyUVMultiStitch.png"        -ecr 1 -c "StitchTogether" -version "2018";
+        menuItem -rp "S"  -optionBox 1                                                                                              -ecr 1 -c "StitchTogetherOptions";
+        menuItem -rp "SW" -l ("Cut")                                               -image "polyCutUV.png"                -ecr 1 -c "CutUVs";
+        createUnfoldpopupMenu("W");
+        menuItem -rp "NW" -l ("Orient Shellto Edges")              -image "polyOrientToEdge.png"         -ecr 1 -c "texOrientEdge" -version "2018" ;
+    }
+    else if ($mask == "facet")
+    {
+        createMappingPopupMenu("N");
+        menuItem -rp "NE" -l ("Straighten U Vs") -image "polyStraightenUV.png"   -ecr 1 -c "UVStraighten" -version "2018";
+        menuItem -rp "NE" -optionBox 1                                                                                      -ecr 1 -c "UVStraightenOptions";
+        menuItem -rp "E"  -l ("Optimize")      -image "polyOptimizeUV.png"   -ecr 1 -c "OptimzeUVs";
+        menuItem -rp "E"  -optionBox 1                                                                                      -ecr 1 -c "OptimzeUVsOptions";
+        menuItem -rp "SE" -l ("Create UV Shell") -image "polyCreateUVShell.png"  -ecr 1 -c "CreateUVShellAlongBorder";
+        menuItem -rp "S"  -l ("Rotate Faces") -sm 1;
+            createRotatePopupSubMenu();
+            setParent -menu ..;
+        createLayoutPopupMenu("SW");
+        createUnfoldpopupMenu("W");
+        menuItem -rp "NW" -l ("Normalize") -image "polyNormalizeUVs.png"       -ecr 1 -c "NormalizeUVs";
+        menuItem -rp "NW" -optionBox 1                                                                                      -ecr 1 -c "NormalizeUVsOptions";
+        
+        menuItem -l ("Cycle")                                      -image "cycleUVs.png"           -ecr 1 -c "polyRotateUVsByVertex";
+        menuItem -l ("Flip")       -image "polyFlipUVs.png"        -ecr 1 -c "FlipUVs";
+        menuItem -optionBox 1                                                                                   -ecr 1 -c "FlipUVsOptions";
+        menuItem -l ("Match Grid")  -image "polySnapUVsToGrid.png"  -ecr 1 -c "GridUV";
+        menuItem -optionBox 1                                                                                   -ecr 1 -c "GridUVOptions";
+        menuItem -l ("Match U Vs")   -image "polyMatchUV.png"        -ecr 1 -c "MatchUVs" -version "2018";
+        menuItem -optionBox 1                                                                                   -ecr 1 -c "MatchUVsOptions";
+        menuItem -l ("Symmetrize") -image "polySymmetrizeUV.png"   -ecr 1 -c "SymmetrizeUV";
+        menuItem -optionBox 1                                                                                   -ecr 1 -c "SymmetrizeUVOptions";
+        menuItem -divider true;
+    }        
+    
+    menuItem -l ("Tools") -sm 1;
+        menuItem -l ("Cut Tool")               -image "cutUVTool.png"        -c "setToolTo texCutUVContext; texCutContext -edit -mode Cut -i1 \"UV_Cut_ToolLarge.png\" texCutUVContext;";
+        menuItem -optionBox 1                                                               -c "setToolTo texCutUVContext; texCutContext -edit -mode Cut -i1 \"UV_Cut_ToolLarge.png\" texCutUVContext; toolPropertyWindow;";
+        menuItem -l ("Sew Tool")               -image "sewUVTool.png"        -c "setToolTo texCutUVContext; texCutContext -edit -mode Sew -i1 \"UV_Sew_ToolLarge.png\" texCutUVContext;";
+        menuItem -optionBox 1                                                               -c "setToolTo texCutUVContext; texCutContext -edit -mode Sew -i1 \"UV_Cut_ToolLarge.png\" texCutUVContext; toolPropertyWindow;";
+        menuItem -divider true;
+        menuItem -l ("Optimize Tool")     -image "optimizeUVTool.png"   -c "Unfold3DContext -e -optimize -i1 \"UV_Optimize_BrushLarge.png\" texUnfoldUVContext;setToolTo texUnfoldUVContext;";
+        menuItem -optionBox 1                                                               -c "Unfold3DContext -e -optimize -i1 \"UV_Optimize_BrushLarge.png\" texUnfoldUVContext;setToolTo texUnfoldUVContext; toolPropertyWindow;";
+        menuItem -l ("Unfold Tool")         -image "unfoldUVTool.png"     -c "Unfold3DContext -e -unfold -i1 \"UV_Unfold_BrushLarge.png\" texUnfoldUVContext;setToolTo texUnfoldUVContext;";
+        menuItem -optionBox 1                                                               -c "Unfold3DContext -e -unfold -i1 \"UV_Unfold_BrushLarge.png\" texUnfoldUVContext;setToolTo texUnfoldUVContext; toolPropertyWindow;";
+        menuItem -divider true;
+        menuItem -l ("Grab Tool")             -image "grabUVTool.png"       -c "texSculptCacheContext -e -m Grab -i1 \"UV_Grab_BrushLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj;";
+        menuItem -optionBox 1                                 -image "grabUVTool.png"       -c "texSculptCacheContext -e -m Grab -i1 \"UV_Grab_BrushLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj; toolPropertyWindow;";
+        menuItem -l ("Lattice Tool")       -image "UVLatticeTool.png"    -c "LatticeUVTool;";
+        menuItem -optionBox 1                                                               -c "LatticeUVToolOptions;";
+        menuItem -l ("Pin Tool")               -image "pinUVTool.png"        -c "texSculptCacheContext -e -m Freeze -i1 \"UV_Freeze_ToolLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj;";
+        menuItem -optionBox 1                                                               -c "texSculptCacheContext -e -m Freeze -i1 \"UV_Freeze_ToolLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj; toolPropertyWindow;";
+        menuItem -l ("Pinch Tool")           -image "pinchUVTool.png"      -c "texSculptCacheContext -e -m Pinch -i1 \"UV_Pinch_ToolLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj;";
+        menuItem -optionBox 1                                                               -c "texSculptCacheContext -e -m Pinch -i1 \"UV_Pinch_ToolLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj; toolPropertyWindow;";
+        menuItem -l ("Smear Tool")           -image "smearUVTool.png"      -c "texSculptCacheContext -e -m Smear -i1 \"UV_Smear_ToolLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj;";
+        menuItem -optionBox 1                                                               -c "texSculptCacheContext -e -m Smear -i1 \"UV_Smear_ToolLarge.png\" texSculptCacheContextObj;setToolTo texSculptCacheContextObj; toolPropertyWindow;";
+        menuItem -l ("Symmetrize Tool") -image "symmetrizeUVTool.png" -c "SymmetrizeUVContext -e -i1 \"UVSymmetrizeTool.png\" texSymmetrizeUVContext;setToolTo texSymmetrizeUVContext;";
+        menuItem -optionBox 1                                                               -c "SymmetrizeUVContext -e -i1 \"UVSymmetrizeTool.png\" texSymmetrizeUVContext;setToolTo texSymmetrizeUVContext; toolPropertyWindow;";
+        setParent -menu ..;
+    menuItem -divider true;
+    menuItem -l ("Pinning") -sm 1;
+        menuItem -l ("Pin Selection")     -image "polyPinUV.png"        -ecr 1 -c "PinSelection";
+        menuItem -optionBox 1                                                               -ecr 1 -c "PinSelectionOptions";
+        menuItem -l ("Inverse Pinning") -image "invertUVpinning.png"  -ecr 1 -c "UVEditorInvertPin";
+        menuItem -l ("Unpin Selection") -image "unpinUV.png"          -ecr 1 -c "UnpinSelection";
+        menuItem -l ("Unpin All")             -image "unpinAllUV.png"       -ecr 1 -c "UVEditorUnpinAll";
+	menuItem -divider true;
+    menuItem -l ("Reset Settings") -version 2019 -sm 1;
+	    menuItem -l ("Reset UV Editor UI")   -ecr 1 -c "UVEditorResetAllToDefault";
+    setParent -menu ..;
+    menuItem -divider true;
+    commonTexSelectionConstraintsOptionsPopup();
+    commonTexTransformConstraintsOptionsPopup();
+    menuItem -divider true;
+    menuItem -l ("Toggle Shell Borders") -c "ToggleUVShellBorder";
+
+    string $texWinName[] = `getPanel -sty polyTexturePlacementPanel`;
+    string $editor = $texWinName[0];
+    int $dtb = textureWindowTexBorder(0,0);
+    int  $id = textureWindowTextureImage(0,0);
+    int $dct = textureWindowDisplayCheckered(0,0);
+    int $ddt = textureWindowDistortion(0,0);
+    string $cmdTail = (";txtWndUpdateEditor(\""+$editor+"\", \"textureWindow\", \"null\", 101);");
+    menuItem -l ("Texture Borders") -c ("textureWindowTexBorder(1,"+($dtb?"0 ":"1 ")+")"+$cmdTail) -cb $dtb;
+    menuItem -divider true;
+    menuItem -l ("Display Image") -c ("textureWindowTextureImage(1,"+($id?"0 ":"1 ")+")"+$cmdTail) -cb $id;
+    menuItem -l ("Checker Map") -c ("performTextureViewCheckerMapOptions 0;textureWindowDisplayCheckered(1,"+($dct?"0 ":"1 -ccm 0 ")+")"+$cmdTail) -cb $dct;
+    menuItem -l ("Distortion Shader") -c ("textureWindowDistortion(1,"+($ddt?"0 ":"1 ")+")"+$cmdTail) -cb $ddt;
+
+    if (`exists contextUVToolsVertexUserMM`)
+        contextUVToolsVertexUserMM $parent;
+}

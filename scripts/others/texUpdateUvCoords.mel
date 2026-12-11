@@ -1,0 +1,40 @@
+global proc texUpdateUvCoords()
+{
+    float $coords[];
+    string $cTool = "";
+    $cTool = `currentCtx`;
+
+    switch($cTool)
+    {
+    case "moveSuperContext": // Move
+        $coords = `texMoveContext -q -position texMoveContext`;
+        optionVar -floatValue "manipulatorCoordU_NSUV" $coords[0];
+        optionVar -floatValue "manipulatorCoordV_NSUV" $coords[1];
+        break;
+
+    case "RotateSuperContext": // Rotate
+        $coords = `texRotateContext -q -position texRotateContext`;
+        optionVar -floatValue "manipulatorCoordU_NSUV" $coords[0];
+        optionVar -floatValue "manipulatorCoordV_NSUV" $coords[1];
+        break;
+
+    case "scaleSuperContext": // Scale
+        $coords = `texScaleContext -q -position texScaleContext`;
+        optionVar -floatValue "manipulatorCoordU_NSUV" $coords[0];
+        optionVar -floatValue "manipulatorCoordV_NSUV" $coords[1];
+        break;
+
+    case "ModelingToolkitSuperCtx": // Modelling toolkit
+        $coords = `ModelingToolkitSuperCtx -q -position ModelingToolkitSuperCtx`;
+        optionVar -floatValue "manipulatorCoordU_NSUV" $coords[0];
+        optionVar -floatValue "manipulatorCoordV_NSUV" $coords[1];
+        break;
+
+    default: // Move
+        setToolTo "moveSuperContext";
+        $coords = `texMoveContext -q -position texMoveContext`;
+        optionVar -floatValue "manipulatorCoordU_NSUV" $coords[0];
+        optionVar -floatValue "manipulatorCoordV_NSUV" $coords[1];
+        setToolTo $cTool;
+    }
+}

@@ -1,0 +1,486 @@
+global proc referenceEditsWindowPrint(string $textScrollList){
+
+	string $edit[] = `iconTextScrollList -q -si $textScrollList`;
+	print ("Reference Edit");
+	print $edit;
+
+}
+global proc referenceEditsWindowRemoveSelectedEdits( string $referenceFile,
+													 string $referenceNode,
+													 string $textScrollList,
+													 string $editQueryCmds[],
+													 int	$unknownEdits,
+													 string $refreshButton)
+{
+	int $referenceUnloaded = `file -q -dr $referenceFile`;
+	int $isEditsFile = `referenceQuery -isExportEdits $referenceFile`;
+	if ($isEditsFile) {
+		error(("Offline Edits Not Removable"));
+	}
+
+	string $selectedEdits[] = `iconTextScrollList -q -selectItem $textScrollList`;
+	int $refreshWindow = 0;
+	
+	string $fullEditList[] = {};
+	int $useFullList = size($editQueryCmds) > 0;
+
+	if( $useFullList ) {
+		for( $cmd in $editQueryCmds )
+            $fullEditList = stringArrayCatenate( $fullEditList, eval($cmd) );
+                
+	}
+   
+	int $i = 0;
+	int $len = size($selectedEdits);
+	for ($i = 0; $i < $len; $i++) 
+	{
+		string $edit;
+		if( $useFullList )
+			$edit = $fullEditList[$i];
+		else
+			$edit = $selectedEdits[$i];
+		string $buffer[];
+		int $numTokens = `tokenize $edit " " $buffer`;
+		
+		if (!`gmatch $buffer[0] "--------"` && 
+			!`gmatch $buffer[0] "----------------------------------------"`){ 
+
+			string $cmd = "referenceEdit -failedEdits true ";
+			$cmd += "-successfulEdits true -editCommand ";
+
+			if($buffer[0] == "setAttr" && $buffer[2] == "-lock")
+			{
+				if($buffer[3] == "on")
+				{
+					$cmd += "lock";
+				}
+				else if($buffer[3] == "off")
+				{
+					$cmd += "unlock";
+				}
+			}
+			else
+			{
+				$cmd += $buffer[0];
+			}
+			$cmd += " -removeEdits ";
+
+			switch( $buffer[0] ) {
+				case "addAttr":
+					$cmd += $buffer[$numTokens-1];
+					$cmd += ".";
+					$cmd += $buffer[2];
+					break;
+				case "deleteAttr":
+					$cmd += $buffer[1];
+					break;
+				case "connectAttr":
+					$cmd += $buffer[1];
+					$cmd += " ";
+					$cmd += $buffer[2];
+					break;
+				case "disconnectAttr":
+					if ($referenceUnloaded) {
+					$cmd += $buffer[$numTokens-2];
+					} else {
+						$cmd += $buffer[$numTokens-1];
+					}
+					break;
+				case "setAttr":
+					$cmd += $buffer[1];
+					break;
+				case "relationship":
+					$cmd += $buffer[2];
+					break;	
+				case "parent":
+					if( $buffer[$numTokens-2] == "-w" ){
+						$cmd += $buffer[$numTokens-1];
+					} else {
+						$cmd += $buffer[$numTokens-2];
+					}
+					break;
+			}
+
+			evalEcho($cmd);
+			$refreshWindow = 1;
+			
+		}
+	}//end for
+
+
+	if ($refreshWindow)
+	{
+		string $refreshCmd = `button -q -command $refreshButton`;
+		eval($refreshCmd);
+	}
+}
+global proc referenceEditsWindowBuildList(string $reference, 
+										  string $edit,
+										  string $textScrollList,
+										  string $unknownRefNode,
+										  int $unknownEdits,
+										  string $editQueryCmds[],
+										  string $filterWidget)
+{
+	int $showFullPath = `optionVar -q refEditsShowFullPath`;
+	int $showPath = `optionVar -q refEditsShowPath`;
+	int $showNS = `optionVar -q refEditsShowNamespaces`;
+
+	string $refFile = `referenceQuery -filename $reference`;
+	int $referenceUnloaded = `file -q -dr $refFile`;
+	int $isEditsFile = `referenceQuery -isExportEdits $refFile`;
+	
+	string $firstEdits[];
+	string $secondEdits[];
+	string $secondText;
+	if(!$unknownEdits)
+	{
+		if( !$showPath || !$showNS ) {
+			$editQueryCmds[size($editQueryCmds)] = ("referenceQuery -fld 0 -scs 1 -ec " + 
+														$edit + " -es " + $reference);
+			$editQueryCmds[size($editQueryCmds)] = ("referenceQuery -fld 1 -scs 0 -ec " + 
+														$edit + " -es " + $reference);
+		}
+
+		if (! $referenceUnloaded && $edit == "parent") {
+			$firstEdits = `referenceQuery 
+							-fld 0 -scs 1 -liveEdits
+							-sdp $showPath -sns $showNS -sfp $showFullPath
+							-ec $edit -es $reference`;
+		} else {
+			string $cmd = ("referenceQuery -fld 0 -scs 1 -sdp "+$showPath);
+			if ($isEditsFile) {
+				$cmd += " -liveEdits ";
+			}
+			$cmd += ("-sns "+$showNS+" -sfp "+$showFullPath+" -ec "+$edit+" -es "+$reference);
+			$firstEdits = `eval $cmd`;
+		}
+		$secondEdits = `referenceQuery 
+							-fld 1 -scs 0 
+							-sdp $showPath -sns $showNS -sfp $showFullPath
+							-ec $edit -es $reference`;
+		$secondText = " failed_";
+	} else {
+	    if($unknownRefNode != "")
+		{
+			if( !$showPath || !$showNS ) {
+				$editQueryCmds[size($editQueryCmds)] = ("referenceQuery -fld 0 -scs 1 -ec " + $edit 
+					+ " -es -onReferenceNode " + $reference + " " + $unknownRefNode);
+				$editQueryCmds[size($editQueryCmds)] = ("referenceQuery -fld 1 -scs 0 -ec " + $edit 
+					+ " -es -onReferenceNode " + $reference + " " + $unknownRefNode);
+			}
+			
+			$firstEdits = `referenceQuery
+								-fld 0 -scs 1 
+								-sdp $showPath -sns $showNS -sfp $showFullPath
+								-ec $edit -es -onReferenceNode $reference $unknownRefNode`;
+			$secondEdits = `referenceQuery 
+								-fld 1 -scs 0 
+								-sdp $showPath -sns $showNS -sfp $showFullPath
+								-ec $edit -es -onReferenceNode $unknownRefNode`;
+			$secondText = " truly_unknown_";
+		}
+	}
+	
+	string $filter = `textFieldGrp -query -text $filterWidget`;	
+		
+	int $count = 0;	
+	string $matches[];
+	for ($editItem in $firstEdits){
+		int $match = `gmatch $editItem ("*" + $filter + "*")`;
+		if ($match){
+			$matches[$count] = $editItem;
+			$count ++;
+		}
+	}
+	
+	$firstEdits = $matches;
+	
+	$count = 0;	
+	clear $matches;
+	for ($editItem in $secondEdits){
+		int $match = `gmatch $editItem ("*" + $filter + "*")`;
+		if ($match){
+			$matches[$count] = $editItem;
+			$count ++;
+		}
+	}
+	$secondEdits = $matches;
+
+	if (`size ($firstEdits)`){
+
+		iconTextScrollList -edit
+			-append "----------------------------------------"
+			$textScrollList;
+
+		iconTextScrollList -edit
+			-append ("-------- " + $edit + " --------")
+			$textScrollList;
+
+		iconTextScrollList -edit
+			-append "----------------------------------------"
+			$textScrollList;
+
+		for ($refEdit in $firstEdits){
+
+			iconTextScrollList -edit
+				-append $refEdit
+				$textScrollList;
+
+		}
+	}
+
+	if (`size ($secondEdits)`){
+
+		iconTextScrollList -edit
+			-append "----------------------------------------"
+			$textScrollList;
+
+		iconTextScrollList -edit
+			-append ("--------" + $secondText + $edit + " --------")
+			$textScrollList;
+
+		iconTextScrollList -edit
+			-append "----------------------------------------"
+			$textScrollList;
+
+		for ($refEdit in $secondEdits){
+
+			iconTextScrollList -edit
+				-append $refEdit
+				$textScrollList;
+
+		}
+	}
+
+}
+global proc referenceEditsWindowBuildListCmdDefault( string $referenceNode,
+												string $textScrollList,
+												string $unknownRefNode,
+												int $unknownEdits,                                    
+												string $filterWidget)
+{
+   string $editQueryCmds[] = {};
+   referenceEditsWindowBuildListCmd($referenceNode,
+                                    $textScrollList,
+                                    $unknownRefNode,
+                                    $unknownEdits,
+                                    $editQueryCmds,
+                                    $filterWidget);
+}
+global proc referenceEditsWindowBuildListCmd( string $referenceNode,
+                                              string $textScrollList,
+                                              string $unknownRefNode,
+                                              int $unknownEdits,
+                                              string $editQueryCmds[],
+                                              string $filterWidget)
+{		
+						
+		iconTextScrollList -edit -removeAll $textScrollList;
+									
+		referenceEditsWindowBuildList( $referenceNode, "setAttr", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "connectAttr", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "disconnectAttr", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "addAttr", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "deleteAttr", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "parent", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "relationship", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+		referenceEditsWindowBuildList( $referenceNode, "breakRelationship", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );	
+		referenceEditsWindowBuildList( $referenceNode, "lock", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );								
+		referenceEditsWindowBuildList( $referenceNode, "unlock", $textScrollList,
+										$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );										
+}
+global proc referenceEditsWindow( string $referenceFile,
+						   int $unknownEdits)
+{
+	if ($referenceFile == "") {
+		error(("Must Select Referenced File"));
+	}
+	string $referenceNode = `referenceQuery -referenceNode $referenceFile`;
+	string $unknownRefNode = "";
+	if( $unknownEdits ){
+		string $tmpNodes[] = `listConnections -source true -type reference ( $referenceNode + ".unknownReference" )`;
+		if( size($tmpNodes) == 1 ){
+			$unknownRefNode = $tmpNodes[0];
+		}
+	}
+	
+	string $convertedRefNodeName = `substitute ":" $referenceNode "_"`;
+	string $window = ("refEditsWin_" + $convertedRefNodeName);
+
+	if (`window -exists $window`) {
+		deleteUI -window $window;
+	}
+
+	
+	string $windowTitle = ("Ref Edits Title");
+	if( $unknownRefNode != "" ){
+		window -w 250 -h 580 -title `format -s $unknownRefNode $windowTitle` $window;
+	} else {
+		window -w 250 -h 580 -title `format -s $referenceNode $windowTitle` $window;
+	}
+	
+	string $mainForm = `formLayout -numberOfDivisions 100 ($window + "_formLayout")`;
+	
+	optionVar -init false -category "Reference Editor"
+		-iv "refEditsShowFullPath" 0
+		-iv "refEditsShowPath" 1
+		-iv "refEditsShowNamespaces" 1
+		;
+		
+	string $showFullPathCheckBox = `checkBox -label ("Show Full Path")`;
+	string $showPathCheckBox = `checkBox -label ("Show Dag Path")`;
+	string $showNamespacesCheckBox = `checkBox -label ("Show Namespaces")`;
+	
+	string $textScrollList = `iconTextScrollList ($window + "_textScrollList")`;
+    iconTextScrollList -edit
+		-allowMultiSelection true
+		-doubleClickCommand ("referenceEditsWindowPrint " + $textScrollList)
+		$textScrollList;
+
+	string $filterWidget = `textFieldGrp -label ("Filter") ($window + "_filterWidget")`;
+
+	string $unknownEditsString;
+	if($unknownEdits)
+	{
+	    $unknownEditsString = "1";
+	}
+	else
+	{
+	    $unknownEditsString = "0";
+	}
+    
+	string $windowRefreshCmd = ("referenceEditsWindowBuildListCmdDefault \"" + 
+									$referenceNode + "\" \"" + 
+									$textScrollList + "\" \"" + 
+									$unknownRefNode + "\" \"" + 
+									$unknownEditsString + "\" \"" +                             
+									$filterWidget + "\";" );
+
+    string $referenceEditsWindowCmd = ("referenceEditsWindow \"" + 
+        $referenceFile + "\" \"" +
+        $unknownEdits + "\"");
+	int $showFullPath = `optionVar -q refEditsShowFullPath`;
+	checkBox -e 
+		-value $showFullPath
+		-changeCommand ("{" +
+			"int $checked = `checkBox -q -v " + $showFullPathCheckBox + "`; " +
+			"optionVar -iv refEditsShowFullPath $checked; " +
+			"checkBox -e -enable (!$checked) " + $showPathCheckBox + "; " +
+			"checkBox -e -enable (!$checked) " + $showNamespacesCheckBox + "; " +
+			$windowRefreshCmd + "}")
+		$showFullPathCheckBox;
+	checkBox -e 
+		-enable (!$showFullPath)
+		-value `optionVar -q refEditsShowPath`
+		-changeCommand ("{ optionVar -iv \"refEditsShowPath\" `checkBox -q -v " + $showPathCheckBox + "`; " + $windowRefreshCmd + "}")
+		$showPathCheckBox;
+	checkBox -e 
+		-enable (!$showFullPath)
+		-value `optionVar -q refEditsShowNamespaces`
+		-cc ("referenceEditsShowNamespacesCallback " + $showNamespacesCheckBox + " \"" + $referenceFile + "\" " + $unknownEdits)
+		$showNamespacesCheckBox;
+
+	textFieldGrp -edit -changeCommand ($windowRefreshCmd) $filterWidget;
+
+	int $showNS = `optionVar -q refEditsShowNamespaces`;
+    string $editQueryCmds[] = {};
+	if( $unknownEdits == 0 || $unknownRefNode != ""  ) {
+		
+		referenceEditsWindowBuildListCmd($referenceNode, $textScrollList,
+	    								$unknownRefNode, $unknownEdits, $editQueryCmds, $filterWidget );
+
+	}
+    
+
+	int $i = 0;
+	int $len = size($editQueryCmds);
+
+	string $queryCmdString = "{";
+	for($i = 0; $i < $len && $showNS == 0; $i++) {
+		if( $i > 0 ) {
+			$queryCmdString += ", ";
+		}
+		$queryCmdString += ("\"" + $editQueryCmds[$i] + "\"");
+	}
+	$queryCmdString += "}";
+
+	string $buttonForm = `formLayout -numberOfDivisions 100`;
+
+		string $refreshButton = `button -label ("Refresh Edit") ($window + "_refreshButton")`;
+
+		string $removeButton = `button -label ("Remove Edit") ($window + "_removeButton")`;
+
+		button -edit -command ($windowRefreshCmd) $refreshButton;
+
+		button -edit
+			-command ("referenceEditsWindowRemoveSelectedEdits \"" +
+				($referenceFile) + "\" " + ($referenceNode) + " " + ($textScrollList) + 
+				" " + ($queryCmdString) + " " + ($unknownEdits) + " \"" + ($refreshButton) + "\"")
+			$removeButton;
+
+		formLayout -edit
+			-attachForm		$refreshButton     "top"		0
+			-attachForm		$refreshButton     "left"		0
+			-attachForm		$refreshButton     "bottom"		0
+			-attachPosition $refreshButton     "right"		0 50
+
+			-attachForm		$removeButton		"top"		0
+			-attachPosition $removeButton		"left"		0 50
+			-attachForm     $removeButton		"bottom"	0
+			-attachForm     $removeButton		"right"		0
+
+			$buttonForm;
+
+		setParent $mainForm;
+
+	formLayout -edit
+		-attachForm		$showFullPathCheckBox	"top"	5
+		-attachForm		$showFullPathCheckBox	"left"	5
+		-attachForm		$showPathCheckBox		"top"	5
+		-attachControl	$showPathCheckBox		"left"	5	$showFullPathCheckBox
+		-attachForm		$showNamespacesCheckBox	"top"	5
+		-attachControl	$showNamespacesCheckBox	"left"	5	$showPathCheckBox
+
+		-attachForm     $filterWidget		"top"		5 
+		-attachControl  $filterWidget		"left"		5 	$showNamespacesCheckBox
+		-attachForm		$filterWidget		"right"		5 
+		-attachNone		$filterWidget		"bottom"
+
+		-attachControl  $textScrollList     "top"		5	$filterWidget
+		-attachForm     $textScrollList     "left"		5
+		-attachForm		$textScrollList     "bottom"	35
+		-attachForm		$textScrollList     "right"		5 
+
+		-attachControl	$buttonForm		    "top"		5	$textScrollList
+		-attachForm     $buttonForm			"left"		5
+		-attachForm     $buttonForm			"bottom"	5
+		-attachForm     $buttonForm			"right"		5
+
+		$mainForm;
+
+	int $isLocked = `getAttr ($referenceNode + ".locked")`;
+	if( $isLocked ) { button -edit -enable false $removeButton; }
+	
+	showWindow $window;
+
+}
+global proc referenceEditsShowNamespacesCallback(string $checkBox, string $referenceFile, int $unknownEdits)
+{
+    int $showNamespaces = `checkBox -query -value $checkBox`;
+    optionVar -intValue "refEditsShowNamespaces" $showNamespaces;
+    int $optionVar = `optionVar -query "refEditsShowNamespaces"`;
+
+    string $windowCmd = ("referenceEditsWindow \"" + $referenceFile + "\" " + $unknownEdits + "");
+
+    evalDeferred($windowCmd);
+}

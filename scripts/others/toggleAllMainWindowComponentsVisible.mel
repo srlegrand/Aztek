@@ -1,0 +1,11 @@
+global proc toggleAllMainWindowComponentsVisible()
+{
+
+	optionVar -init false -category "Interface" -iv "allMainWindowComponentsVisible" 1;
+
+	int $toggle = `optionVar -query allMainWindowComponentsVisible`;
+
+	optionVar -intValue allMainWindowComponentsVisible (!$toggle);
+
+	setAllMainWindowComponentsVisible $toggle;
+}

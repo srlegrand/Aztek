@@ -1,0 +1,714 @@
+proc smoothShardEdges( string $object, int $shardCount, int $shardIndexList[], 
+					   string $shardEdgeList[], int $verbose )
+{
+	string $face;
+	string $faceList[];
+    int    $faceCount;
+	string $edgeList[];
+	string $faceEdgeList[];
+	string $edgeFaceList[];
+	int    $edgeFaceCount;
+	int    $faceEdgeCount;
+	int    $edgeCount;
+	int    $shardIndex;
+	int    $faceIndex;
+	int    $indexList[];
+
+
+	if ($verbose == true )
+	{
+		print( ("Smoothing Shard Edges") );
+	}
+
+	int $shardEdgeCount = size( $shardEdgeList );
+
+	for ( $i = 0; $i < $shardEdgeCount; $i++ )
+	{
+		if ( $shardEdgeList[ $i ] == "" )
+		{
+			continue;
+		}
+
+		tokenize( $shardEdgeList[$i], " ", $edgeList );
+		$edgeCount = size( $edgeList );
+
+		for ( $j = 0; $j < $edgeCount; $j++ )
+		{
+			$faceList  = getFaceList( $edgeList[ $j ] );
+			$faceCount = size( $faceList );
+
+			for ( $k = 0; $k < $faceCount; $k++ )
+			{
+				$face          = $faceList[ $k ];
+				$faceEdgeList  = getEdgeList( $face );
+				$faceEdgeCount = size( $faceEdgeList );
+
+				clear( $indexList );
+
+				for ( $ii = 0; $ii < $faceEdgeCount; $ii++ )
+				{
+					$edgeFaceList  = getFaceList( $faceEdgeList[$ii] );
+					$edgeFaceCount = size( $edgeFaceList );
+
+					for ( $jj = 0; $jj < $edgeFaceCount; $jj++ )
+					{
+						if ( $face != $edgeFaceList[$jj] )
+						{
+							int $index = getIndex( $edgeFaceList[ $jj ] );
+	
+							$shardIndex = $shardIndexList[ $index ] - 1;
+							$indexList[ $shardIndex ] = $indexList[ $shardIndex ] + 1;
+						}
+					}
+				}
+
+				$faceIndex = getIndex( $face );
+
+				int $newIndex = $shardIndexList[ $faceIndex ];
+				int $count    = -1;
+
+				for ( $ii = 0; $ii < $shardCount; $ii++ )
+				{
+					if ( $count < $indexList[$ii] )
+					{
+						$newIndex = $ii + 1;
+						$count    = $indexList[$ii];
+					}
+				}
+
+				if ( $newIndex != $shardIndexList[ $faceIndex ]) 
+				{
+		
+					$shardIndexList[ $faceIndex ] = $newIndex;
+				}
+			}
+		}
+	}
+}
+proc string[] addFacesToShard( string $faceList[], int $shardIndex, int $shardIndexList[] )
+{
+	string $buffer[];
+	string $newFaceList[];
+
+	clear( $newFaceList );
+
+	int $faceCount = size( $faceList );
+	int $index     = 0;
+
+	for ( $i = 0; $i < $faceCount; $i++ )
+	{
+		string $face = $faceList[ $i ];
+
+		tokenize( $face, "[]", $buffer );
+		string $baseName = $buffer[0];
+		tokenize( $buffer[1], ":", $buffer );
+
+		int $bufferSize = size( $buffer );
+
+		int $start = (int) $buffer[0];
+		int $end   = $start;
+
+		if ( $bufferSize == 2 )
+		{
+			$end = (int) $buffer[1];
+		}
+
+		for ( $j = $start; $j <= $end; $j++ )
+		{
+			if ( $shardIndexList[ $j ] == 0 )
+			{
+				$newFaceList[ $index ] = $baseName + "[" + $j + "]";
+				$shardIndexList[$j]    = $shardIndex;
+				$index++;
+			}
+		}
+	}
+
+	return $newFaceList;
+}
+proc int createShard( string $face, int $shardIndexList[], int $shardIndex, 
+						     int $desiredFaceCount)
+{
+	string $vertexList[];
+	string $faceList[];
+	string $uniqueFaceList[];
+	string $previousFaceList[];
+	int    $faceCount;
+	int    $addFaceCount;
+	int    $totalFaceCount = 0;
+
+	int $index;
+
+	int $eventCount = 0;
+	int $maxTry     = 0;
+
+	while ( $totalFaceCount < $desiredFaceCount )
+    {
+		$vertexList = `polyListComponentConversion -toVertex $face`;
+
+		$faceList = `polyListComponentConversion -toFace $vertexList`;
+		$faceCount = size( $faceList );
+
+		$uniqueFaceList = addFacesToShard( $faceList, $shardIndex, $shardIndexList );
+		$addedFaceCount = size( $uniqueFaceList );
+
+		if ( $addedFaceCount == 0 ) 
+		{
+			int $count = size( $previousFaceList );
+
+			if ( ( $eventCount < $maxTry ) && ( $count > 1 ) )
+			{
+				$face = $previousFaceList[ $eventCount ];
+				$eventCount++;
+				continue;
+			}
+			else 
+			{
+				break;
+			}
+		}
+
+		else
+		{
+			$eventCount = 0;
+
+			$totalFaceCount += $addedFaceCount;
+
+			$index = rand( 0, $addedFaceCount );
+
+			while ( $face == $uniqueFaceList[ $index ] )
+			{
+				if ( $addedFaceCount > 1 )
+				{
+					$index = rand( 0.0, $addedFaceCount );
+				}
+				else
+				{
+					break;
+				}
+			}
+	
+			$face = $uniqueFaceList[ $index ];
+
+			if ( $addedFaceCount > 1 )
+			{
+				clear( $previousFaceList );
+				$previousFaceList = $uniqueFaceList;
+				$maxTry = $addedFaceCount;
+			}
+		}
+    }
+
+	return $totalFaceCount;
+}
+proc edgePerturbation( string $object, int $shardCount, int $shardIndexList[], 
+					   float $perturb, string $shardEdgeList[], int $verbose )
+{
+	int    $index;
+	int    $vertexCount[] = `polyEvaluate -vertex $object`;
+	int    $perturbedVertices[];
+	int    $faceCount = 0;
+	int    $edgeCount;
+	int    $pCount = 0;
+	string $perturbOperations[];
+	string $faceList[];
+	string $vertexList[];
+
+
+	for ( $i = 0; $i < $vertexCount[0]; $i++ )
+	{
+		$perturbedVertices[ $i ] = 0;
+	}
+
+	if ( $verbose == true )
+	{
+		print( ("Perturbing Shard Edges") );
+	}
+
+	for ( $i = 0; $i < $shardCount; $i++ )
+	{
+		string $edgeList[];
+
+		tokenize( $shardEdgeList[$i], " ", $edgeList );
+		$edgeList  = expandList( $edgeList );
+		$edgeCount = size( $shardEdgeList );
+
+		for ( $j = 0; $j < $edgeCount; $j++ )
+		{
+			$vertexList     = getVertexList( $edgeList[ $j ] );
+			$vertexCount[0] = size( $vertexList );
+
+			for ( $k = 0; $k < $vertexCount[0]; $k++ )
+			{
+				int $process = true;
+
+				$index = getIndex( $vertexList[$k] );
+
+				if ( $perturbedVertices[ $index ] == 1 )
+				{
+					continue;
+				}
+
+				string $eList[] = getEdgeList( $vertexList[$k] );
+				int    $count   = size( $eList );
+
+				for ( $ii = 0; $ii < $count; $ii++ )
+				{
+					$faceList  = getFaceList( $eList[$ii] );
+					$faceCount = size( $faceList );
+
+					if ( $faceCount == 1 )
+					{
+						$process = false;
+						break;
+					}
+				}
+
+				if ( $process == true )
+				{
+					int $edgeIndex = rand( 0, $count );
+					string $vList[] = getVertexList( $eList[ $edgeIndex ] );
+	
+					float $v1[] = `xform -q -t $vList[0]`;
+					float $v2[] = `xform -q -t $vList[1]`;
+	
+					vector $tangent = unit( << $v2[0]-$v1[0], $v2[1]-$v1[1], $v2[2]-$v1[2] >> );
+	
+					float $x = rand( -$perturb, 0.0 ) * $tangent.x;
+					float $y = rand( -$perturb, 0.0 ) * $tangent.y;
+					float $z = rand( -$perturb, 0.0 ) * $tangent.z;
+	
+					string $op = "move -r -ls " + $x + " " + $y + " " + $z + " " + $vertexList[$k];
+					$perturbOperations[ $pCount ] = $op;
+					$pCount++;
+	
+					$perturbedVertices[ $index ] = 1;
+				}
+			}
+		}
+
+		for ( $i = 0; $i < $pCount; $i++ )
+		{
+			eval( $perturbOperations[ $i ] );
+		}
+	}
+}
+proc string[] getShardEdges( string $object, int $shardCount, int $shardIndexList[], 
+									int $verbose )
+{
+	string $edge;
+	string $edges[];
+	string $edgeList[];
+	string $faceList[];
+	int    $index0, $index1;
+	int    $faceIndex;
+    int    $edgeCount[] = `polyEvaluate -edge $object`;
+
+
+	if ( $verbose == true )
+	{
+		print( ("Creating Shard Edges") );
+	}
+
+	for ( $i = 0; $i < $edgeCount[0]; $i++ )
+	{
+		$edge = $object + ".e[" + $i + "]";
+
+		$faceList  = getFaceList( $edge );
+
+		if ( size( $faceList ) == 2 )
+		{
+			$faceIndex = getIndex( $faceList[0] );
+			$index0    = $shardIndexList[ $faceIndex ] - 1;
+			$faceIndex = getIndex( $faceList[1] );
+			$index1    = $shardIndexList[ $faceIndex ] - 1;
+
+			if ( $index0 != $index1 )
+			{
+				$edges[ $index0 ] =	$edges[ $index0 ] + $edge + " ";
+				$edges[ $index1 ] = $edges[ $index1 ] + $edge + " ";
+			}
+		}
+	}
+
+	return $edges;
+}
+proc int processLeftOverFaces( string $object, int $shardIndexList[], int $verbose )
+{
+	string $face;
+	string $edgeList[];
+	string $faceList[];
+	int    $offset       = 100000;
+	int    $polygonCount = 0;
+	int    $shardIndex;
+	int    $assignmentList[];
+	int    $faceCount = size( $shardIndexList );
+
+
+	int $totalCount = 0;
+
+	for ( $i = 0; $i < $faceCount; $i++ )
+	{
+		if ( $shardIndexList[ $i ] == 0 )
+		{
+			$face = $object + ".f[" + $i + "]";
+
+			$edgeList = `polyListComponentConversion -toEdge $face`;
+			$faceList = `polyListComponentConversion -toFace $edgeList`;
+			$faceList = expandList( $faceList );
+
+			int $edgeFaceCount = size( $faceList );
+			int $faceIndex;
+
+			for ( $j = 0; $j < $edgeFaceCount; $j++ )
+			{
+				if ( $face != $faceList[$j] )
+				{
+					$faceIndex  = getIndex( $faceList[ $j ] );
+					$shardIndex = $shardIndexList[ $faceIndex ];
+
+					if ( ($shardIndex != 0) && ($shardIndex < $offset) )
+					{
+						$shardIndexList[ $i ] = $shardIndex + $offset;
+
+						$assignmentList[$polygonCount] = $i;
+						$polygonCount++;
+					}
+				}
+			}
+
+			$totalCount++;
+		}
+	}
+
+	for ( $i = 0; $i < $polygonCount; $i++ )
+	{
+		$shardIndex = $shardIndexList[ $assignmentList[ $i ] ];
+
+		if ( $shardIndex > $offset )
+		{
+			$shardIndexList[ $assignmentList[ $i ] ] -= $offset;
+		}
+	}
+
+	if ( $verbose == true )
+	{
+		string $fmt = ("Processed Num Polygons");
+		print( `format -s $polygonCount -s $totalCount $fmt` );
+	}
+
+	return $polygonCount;
+}
+proc fillShardsWithRemainingFaces( string $object, int $shardIndexList[], int $verbose )
+{
+	int $polygonCount = 1;
+
+	if ( $verbose )
+	{
+		print( ("Processing Unallocate") );
+	}
+
+	while ( $polygonCount > 0 )
+	{
+		$polygonCount = processLeftOverFaces( $object, $shardIndexList, $verbose );
+
+		if ( $polygonCount == 0 )
+		{
+			break;
+		}
+    }
+}
+proc int[] determineShardIndices( string $object, int $shardCount, int $exactCount,
+								  int $smoothing, float $edgePerturb, string $postOp, 
+								  int $verbose )
+{
+	int $shardIndexList[];
+	int $shardIndex = 1;
+
+    int $faceCount[] = `polyEvaluate -face $object`;
+
+	int $facesPerShard = $faceCount[0]/$shardCount;
+
+	if ( $verbose == true )
+	{
+		string $fmt = ("Face Count");
+		print( `format -s $faceCount[0] $fmt` );
+	}
+
+	for ( $i = 0; $i < $faceCount[0]; $i++ )
+	{
+		$shardIndexList[$i] = 0;
+	}
+
+	for ( $i = 0; $i < $shardCount; $i++ )
+	{
+		int $faceId = rand( 0, $faceCount[0] );
+
+		int $count = 0;
+		while ( $shardIndexList[ $faceId ] > 0 )
+		{
+			$faceId = rand( 0, $faceCount[0] );
+			$count++;
+			if ( $count > 5 )
+			{
+				break;
+			}
+		}
+
+		string $face = $object + ".f[" + $faceId + "]";
+
+		if ( $verbose == true )
+		{
+			string $fmt = ("Creating Shard From Face");
+			print( `format -s $shardIndex -s $face $fmt` );
+		}
+
+		int $actualCount = createShard( $face, $shardIndexList, $shardIndex, $facesPerShard );
+
+		if ( $verbose == true )
+		{
+			string $fmt = ("Actual Face Count");
+			print( `format -s $actualCount $fmt` );
+		}
+
+		$shardIndex++;
+	}
+
+	if ( $exactCount == true )
+	{
+		fillShardsWithRemainingFaces( $object, $shardIndexList, $verbose );
+	}
+
+	string $edgeList[];
+
+	if ( ($smoothing == true) || ($edgePerturb > 0.0) )
+	{
+		$edgeList = getShardEdges( $object, $shardCount, $shardIndexList, $verbose );
+	}
+
+	if ( $smoothing == true )
+	{
+		smoothShardEdges( $object, $shardCount, $shardIndexList, $edgeList, $verbose );
+	}
+
+	if ($edgePerturb > 0.0 )
+	{
+		edgePerturbation( $object, $shardCount, $shardIndexList, $edgePerturb, $edgeList, $verbose);
+	}
+
+	return $shardIndexList;
+}
+proc string surfaceShatterObject( string $object, string $shatterName, int $shardCount, 
+								  int $exactCount, int $triangulate, int $smoothing, 
+								  float $extrude, float $edgePerturb, int $original,
+								  string $postOp, int $makeRigid, int $verbose )
+{
+	int    $faceCount[];
+	int    $shardIndices[];
+	string $shardList[];
+    string $newObject   = "";
+	string $shapeList[] = `ls -type shape`;
+
+    string $parent[] = `listRelatives -parent $object`;
+
+    string $type = `nodeType $object`;
+
+	string $fmt = ("Delete History");
+    if( $type == "nurbsSurface" )
+    {
+		string $hist[] = `listHistory $object`;
+		if (size($hist) > 2)
+		{	
+			print( `format -s $object $fmt` );
+			return $newObject;
+		}
+
+        nurbsToPoly -ch 0 -format 1 -pc 400 $object;
+        $newObject = getSelectedObject( 0 );
+    	$faceCount = `polyEvaluate -face $newObject`;
+    }
+    else
+    {
+		string $hist[] = `listHistory $object`;
+		if (size($hist) > 1)
+		{	
+			print( `format -s $object $fmt` );
+			return $newObject;
+		}
+
+    	$faceCount = `polyEvaluate -face $object`;
+        string $duplicate[] = `duplicate $object`;
+        select $duplicate[0];
+
+	  delete `ls -objectsOnly -dag -allPaths -type rigidBody $duplicate[0]`;
+    }
+
+	if ( size( $shatterName ) > 0 )
+	{
+    	rename ( $shatterName );
+	}
+	else
+	{
+    	rename ( "shatter_" + $parent[0]);
+	}
+
+    $newObject = getSelectedObject( 0 );
+
+	int $extractAllFaces = false;
+
+	if ( $triangulate == true )
+	{
+    	$faceCount = `polyEvaluate -face $newObject`;
+    	polyTriangulate -ch 0 ($newObject+".f[0:"+($faceCount[0]-1)+"]");
+    	$faceCount = `polyEvaluate -face $newObject`;
+	}
+
+	if ( $faceCount[0] <= $shardCount )
+	{
+		$extractAllFaces = true;
+	}
+
+	if ( $extractAllFaces )
+	{
+		int    $maxFace = $faceCount[0] - 1;
+
+		for ( $i = $maxFace; $i >= 0; $i-- )
+		{
+			string $face = $newObject + ".f[" + $i + "]";
+			polyChipOff -kft true -duplicate true $face;
+		}
+
+		$shardList = separateShards( $newObject, false, $verbose );
+	}
+	else
+	{
+		$shardIndices = determineShardIndices( $newObject, $shardCount, $exactCount, 
+											   $smoothing, $edgePerturb, $postOp, $verbose);
+
+		if ( strcmp( $postOp, "sets") )
+		{
+			extractShards( $newObject, $shardIndices, $verbose );
+	
+			$shardList = separateShards( $newObject, false, $verbose );
+		}
+	}
+
+    delete -ch $newObject;
+
+    processOriginalObject( $object, $newObject, $original, $postOp, $makeRigid );
+
+ 	int $makeConnections = false;
+
+    if ( $original == 4 )
+    {
+    	$makeConnections = true;
+    }
+
+	postProcessShards( $newObject, $shardList, $shardIndices, $extrude, $triangulate, 
+					   $postOp, $shapeList, $object, $makeConnections, $verbose );
+
+
+	if (size($newObject)>0)
+		print( ("Shatter Succeeded") );
+
+    return $newObject;
+}
+proc string[] _surfaceShatter ( string $name, int $shradCount, int $exactCount, int $smoothing, 
+								int $triangulate, float $extrude, float $perturb, int $original,
+								string $postOperation, int $makeRigid, int $verbose )
+{
+    string $result[];
+    clear( $result );
+
+    string $objectsDone[];
+    clear( $objectsDone );
+
+    string $selectedShapes[] = getSelectedList( "allGeometry" );
+
+    int $i;
+    for( $i = 0; $i < size( $selectedShapes ); $i ++ )
+    {
+        if( findInStringArray( $selectedShapes[$i], $objectsDone ) == -1 )
+        {
+            string $type = `nodeType $selectedShapes[$i]`;
+
+            if( ( $type == "nurbsSurface" ) || ( $type == "mesh" ) )
+            {
+				string $newObject;
+
+                $newObject = surfaceShatterObject( $selectedShapes[$i], $name, $shradCount, 
+												   $exactCount, $triangulate, $smoothing, 
+												   $extrude, $perturb, $original,
+												   $postOperation, $makeRigid, $verbose );
+
+                if( size( $newObject ) > 0 )
+                {
+                    $result = appendSingleToStringArray( $result, $newObject );
+                }
+                else
+                {
+                    string $fmt = ("Could Not Shatter");
+                    warning( `format -s $selectedShapes[$i] $fmt` );
+                }
+            }
+            else
+            {
+                string $fmt = ("Cannot Be Shattered");
+                warning( `format -s $selectedShapes[$i] $fmt` );
+            }
+
+            $objectsDone = appendSingleToStringArray( $objectsDone, $selectedShapes[$i] );
+        }
+    }
+
+    if ( $original == 4 )
+    {
+        string $parent[] = `listRelatives -parent $selectedShapes`;
+        select $parent;
+    }
+    else
+    {
+        select $result;
+    }
+
+    return $result;
+}
+global proc string[] surfaceShatter( string $name, int $shradCount, int $exactCount, 
+									 int $smoothing, int $triangulate, float $extrude, 
+									 float $perturb, int $seedValue, int $original,
+									 string $postOperation, int $makeRigid, int $verbose )
+{
+	string $result[];
+    clear( $result );
+
+    string $lastSelectionList[] = `ls -sl`;
+
+	float $time = `timerX`;
+
+    waitCursor -state on;
+
+	if ( $seedValue != 0 )
+	{
+		seed( $seedValue );
+	}
+
+    if ( catch( $result = _surfaceShatter( $name, $shradCount, $exactCount, $smoothing, 
+										   $triangulate, $extrude, $perturb, $original,
+										   $postOperation, $makeRigid, $verbose) ) )
+    {
+        shatterErrorHandler( "Surface Shatter" );
+        select $lastSelectionList;
+        clear( $result );
+    }
+
+    waitCursor -state off;
+
+	if ( $verbose )
+	{
+		$time = `timerX -st $time`;
+		string $fmt = ("Elapsed Time");
+		print( `format -s $time $fmt` );
+	}
+
+    return $result;
+}

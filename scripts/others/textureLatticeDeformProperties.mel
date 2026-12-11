@@ -1,0 +1,60 @@
+global proc textureLatticeDeformProperties()
+{
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	
+ 	setUITemplate -pushTemplate OptionsTemplate;
+	
+ 	columnLayout textureLatticeDeform;
+ 		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Lattice Settings") 
+ 			textureLatticeDeformFrame;
+ 			columnLayout textureLatticeDeformOptions;
+ 				separator -style "none"; 
+				intSliderGrp -label ("Columns")  -field true
+					-minValue 2 -maxValue 20 
+					-fieldMinValue 2 -fieldMaxValue 20 
+					texLatticeDeformColumns;
+
+				intSliderGrp -label ("Rows")  -field true
+					-minValue 2 -maxValue 20 
+					-fieldMinValue 2 -fieldMaxValue 20 
+					texLatticeDeformRows;
+
+				floatSliderGrp -label ("Falloff")  -field true
+					-minValue 0.0 -maxValue 1.0
+					-fieldMinValue 0.0 -fieldMaxValue 1.0
+					texLatticeDeformEnvelope;
+
+				checkBoxGrp -label1 ("Use Bounding Rectangle")  -label ""
+					texLatticeDeformUseBoundRect;
+
+				checkBoxGrp - label1 ("Show Move Manipulator") - label ""
+					texLatticeDeformShowMoveManipulator;
+
+			setParent ..;
+		setParent ..;
+
+
+		frameLayout -collapsable true -collapse false
+			-label ("Snap Settings")  texLatSnapFrame;
+
+			columnLayout texLatSnapOptions;
+				separator -style "none";
+
+				radioButtonGrp -nrb 2 
+					-label ("Placement")  
+					-label1 ("Snap Corner") 
+					-label2 ("Snap Center") 
+					texLatSnapMode;
+
+			setParent ..;
+
+		setParent ..;
+
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

@@ -1,0 +1,12 @@
+global proc texMoveUVShellOptionsPopup()
+{
+	string $PreventOverlapLabel = ("Prevent Overlap");
+	
+	int $preventOverlapValue = `texMoveUVShellContext -q -mask texMoveUVShellCtx`;
+
+	menuItem
+		-checkBox $preventOverlapValue
+		-label $PreventOverlapLabel
+		-command ("texMoveUVShellContext -e -mask #1 texMoveUVShellCtx")
+		-radialPosition "E";
+}

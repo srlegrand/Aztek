@@ -1,0 +1,69 @@
+global proc texPivotCycle(string $cycleType, string $position)
+{
+    string $selection[] = `ls -selection`;
+
+    texCheckSelection("comps");
+
+    string $buffer[];
+    tokenize $selection[0] "." $buffer;
+    string $mesh = $buffer[0];
+
+	float $pivotMinU, $pivotMaxU, $pivotMinV, $pivotMaxV;
+
+    if ($cycleType == "uvRange")
+    {
+		$pivotMinU = `optionVar -q polyUVpivotMinU`;
+		$pivotMaxU = `optionVar -q polyUVpivotMaxU`;
+		$pivotMinV = `optionVar -q polyUVpivotMinV`;
+		$pivotMaxV = `optionVar -q polyUVpivotMaxV`;
+    } else if ($cycleType == "selection"){
+        float $uvBox[] = `polyEvaluate -boundingBoxComponent2d`;
+
+ 		$pivotMinU = $uvBox[0];
+		$pivotMaxU = $uvBox[1];
+		$pivotMinV = $uvBox[2];
+		$pivotMaxV = $uvBox[3];
+    }
+
+	float $pivotCenterU = ($pivotMinU + $pivotMaxU) * 0.5;
+	float $pivotCenterV = ($pivotMinV + $pivotMaxV) * 0.5;
+
+    switch($position)
+    {
+    case "topLeft": // Top left
+        setAttr ($mesh + ".uvPivot") $pivotMinU $pivotMaxV;
+        break;
+
+    case "topMiddle": // Top middle
+        setAttr ($mesh + ".uvPivot") $pivotCenterU $pivotMaxV;
+        break;
+
+    case "topRight": // Top right
+        setAttr ($mesh + ".uvPivot") $pivotMaxU $pivotMaxV;
+        break;
+
+    case "middleLeft": // Middle left
+        setAttr ($mesh + ".uvPivot") $pivotMinU $pivotCenterV;
+        break;
+
+    case "middle": // Middle
+        setAttr ($mesh + ".uvPivot") $pivotCenterU $pivotCenterV;
+        break;
+
+    case "middleRight": // Middle right
+        setAttr ($mesh + ".uvPivot") $pivotMaxU $pivotCenterV;
+        break;
+
+    case "bottomLeft": // Bottom left
+        setAttr ($mesh + ".uvPivot") $pivotMinU $pivotMinV;
+        break;
+
+    case "bottomMiddle": // Bottom middle
+        setAttr ($mesh + ".uvPivot") $pivotCenterU $pivotMinV;
+        break;
+
+    case "bottomRight": // Bottom right
+        setAttr ($mesh + ".uvPivot") $pivotMaxU $pivotMinV;
+        break;
+    }
+}

@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowManips( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowManips( $object );
+
+	return $result;
+}

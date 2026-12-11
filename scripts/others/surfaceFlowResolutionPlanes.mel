@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowResolutionPlanes( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowResolutionPlanes( $object );
+
+	return $result;
+}

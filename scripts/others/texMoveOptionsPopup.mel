@@ -1,0 +1,31 @@
+global proc texMoveOptionsPopup()
+{
+	commonTexReflectionOptionsPopup(); // North: Symmetry
+
+	menuItem
+		-version "2018"
+		-label ("Step Snap")
+		-ecr true 
+		-radialPosition "E" 
+		-checkBox `texMoveContext -q -snap texMoveContext`
+		-command "texMoveContext -e -snap #1 texMoveContext"
+		;
+
+	menuItem
+		-label ("Keep Spacing")
+		-ecr true 
+		-checkBox `texMoveContext -q -snapComponentsRelative texMoveContext`
+		-radialPosition "SE" 
+		-command "texMoveContext -e -snapComponentsRelative #1 texMoveContext"
+		;
+
+	commonTexSelectOptionsPopup(); // South
+
+	commonTexSelectionConstraintsOptionsPopup();
+	commonTexTransformConstraintsOptionsPopup();
+	menuItem -divider 1;
+	menuItem
+		-label ("Move Options")
+		-command ( "MoveUVTool; " + "toolPropertyWindow; " )
+		;
+}

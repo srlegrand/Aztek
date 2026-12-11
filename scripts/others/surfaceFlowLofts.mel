@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowLofts( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowLofts( $object );
+
+	return $result;
+}

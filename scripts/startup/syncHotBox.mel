@@ -1,0 +1,27 @@
+global proc syncHotBox (string $menuSet )
+{
+	if (`hotBox -q -showAllToggleMenus`)
+		return;
+
+	int $multiRow = (`hotBox -q -polygonsToggleMenus` +
+					 `hotBox -q -surfacesToggleMenus` + 
+	                 `hotBox -q -animationToggleMenus` +
+                     `hotBox -q -dynamicsToggleMenus` +
+	                 `hotBox -q -renderingToggleMenus`);
+	if ($multiRow > 1)
+		return;
+
+	global int $gHotBoxInited = 0;
+	if (!$gHotBoxInited) {
+		hotBox -um;
+		$gHotBoxInited = 1;
+	}
+
+	hotBox -release;
+
+	if (`menuSet -q -exists $menuSet`) {
+		hotBox -menuSetOnly $menuSet;
+	}else {
+		hotBox -animationOnlyMenus;
+	}
+}

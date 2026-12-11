@@ -1,0 +1,9 @@
+global proc string[] surfaceFlowEdgeCurves( string $object )
+{
+	string $result[];
+	clear( $result );
+
+	$result = main_surfaceFlowEdgeCurves( $object );
+
+	return $result;
+}

@@ -1,0 +1,4 @@
+global proc texSculptCacheContextOptionsPopup()
+{
+	string $dummy = ("Dummy");
+}

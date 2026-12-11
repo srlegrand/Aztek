@@ -1,0 +1,149 @@
+global proc createRenderLayerOptionsUI (
+    string $parent, string $renderer) 
+{
+	setUITemplate -pushTemplate attributeEditorTemplate;
+
+	setParent $parent;
+
+	createRenderLayerFilters();
+
+	if (`columnLayout -exists ($renderer+"RenderLayerLayout")`) {
+		updateRenderLayerOptionsUI($renderer);
+		return;
+	}
+
+	columnLayout -adjustableColumn true ($renderer+"RenderLayerLayout");
+
+        attrControlGrp -label ("Enable Layers")
+            -attribute "defaultRenderGlobals.renderLayerEnable" 
+            -cc ("updateRenderLayerEnableUI(\\\""+$renderer+"\\\")")
+            ($renderer+"RenderLayerEnable");
+
+
+        attrControlGrp -label ("Enable Passes")
+            -attribute "defaultRenderGlobals.renderLayerPassEnable"
+            -cc ("updateRenderLayerPassEnableUI(\\\""+$renderer+"\\\")")
+            ($renderer+"RenderLayerPassEnable");
+
+		separator;
+
+        attrControlGrp -label ("Subdirectories")
+            -attribute "defaultRenderGlobals.renderLayerSubdirs" 
+            ($renderer+"RenderLayerSubdirs");
+
+		frameLayout
+			-label ("Render Layers")
+			-labelVisible false
+			-borderVisible false
+			-collapsable false
+			($renderer+"LayerAttrLayout");
+
+		string $spreadSheetParent;
+		if (`about -linux`)
+		{
+			$spreadSheetParent = $renderer+"LayerAttrLayout";
+		}
+		else
+		{
+
+			columnLayout -adjustableColumn true -height 250 ($renderer+"LayerLyt");
+			separator;
+			$spreadSheetParent = $renderer+"LayerLyt";
+		}
+
+ 			selectionConnection -wl -parent $spreadSheetParent 
+                ($renderer+"LayerList");
+
+            if ( `spreadSheetEditor -exists ($renderer+"LayerOutliner")` ) {
+                deleteUI ($renderer+"LayerOutliner");
+            }
+
+			spreadSheetEditor 
+				-mainListConnection ($renderer+"LayerList")
+				-ko false
+				-ln true
+				-fal {"rndr"}
+				-filter renderLayerFilter
+				($renderer+"LayerOutliner");
+
+		if (!(`about -linux`))		// when it is not unix
+		{
+			setParent ..;   // from columnLayout layerLyt
+		}
+
+		setParent ..;
+								 				
+	setParent ..;
+
+	setUITemplate -popTemplate;
+
+	updateRenderLayerOptionsUI($renderer);
+}
+global proc updateRenderLayerOptionsUI (string $renderer)
+{ 
+	int $doLayers = `getAttr "defaultRenderGlobals.renderLayerEnable"`;
+
+	int $doLayerPasses = `getAttr "defaultRenderGlobals.renderLayerPassEnable"`;
+
+	int $doSubdirs = `getAttr "defaultRenderGlobals.renderLayerSubdirs"`;
+	
+	updateRenderLayerLayoutUI($renderer, $doLayers, $doLayerPasses );
+}
+global proc updateRenderLayerLayoutUI(
+    string $renderer, int $doLayers, int $doPasses )
+{
+	createRenderLayerFilters();
+	
+	{
+        string $filter;
+        if ( $doLayers ) {
+            $filter = "renderLayerFilter";
+        }
+        else {
+            $filter = "defaultRenderLayerFilter";
+        }
+
+		if ( $doPasses )
+		{
+			spreadSheetEditor
+				-e
+				-filter $filter
+				-fal {"rndr","b","cp","s","di","sp"}
+				($renderer+"LayerOutliner");
+
+		}
+		else
+		{
+			spreadSheetEditor
+				-e
+				-filter $filter
+				-fal {"rndr"}
+				($renderer+"LayerOutliner");
+
+		}
+
+		frameLayout
+			-e
+			 -height 250
+			-m true
+			($renderer+"LayerAttrLayout");
+
+	}
+}
+global proc updateRenderLayerEnableUI(string $renderer)
+{
+	int $doPasses = 0;
+	int $doLayers = 0;
+	
+	$doLayers = `getAttr defaultRenderGlobals.renderLayerEnable`;
+	$doPasses = `getAttr defaultRenderGlobals.renderLayerPassEnable`;
+	
+	
+	updateRenderLayerLayoutUI($renderer, $doLayers, $doPasses );
+}
+global proc updateRenderLayerPassEnableUI(string $renderer)
+{
+	int $doLayers = `getAttr defaultRenderGlobals.renderLayerEnable`;
+	int $doPasses = `getAttr defaultRenderGlobals.renderLayerPassEnable`;
+	updateRenderLayerLayoutUI($renderer, $doLayers, $doPasses );
+}
