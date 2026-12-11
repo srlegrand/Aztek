@@ -1149,6 +1149,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/performPolyGridUV.mel", include_str!("../../../../scripts/others/performPolyGridUV.mel")),
+    ("others/performReplaceGeometryCacheFrames.mel", include_str!("../../../../scripts/others/performReplaceGeometryCacheFrames.mel")),
+    ("others/performReplaceNclothCacheFrames.mel", include_str!("../../../../scripts/others/performReplaceNclothCacheFrames.mel")),
+    ("others/performResetToDefault.mel", include_str!("../../../../scripts/others/performResetToDefault.mel")),
+    ("others/performSelectionToGpuCache.mel", include_str!("../../../../scripts/others/performSelectionToGpuCache.mel")),
+    ("others/performSetFullBodyIKKeys.mel", include_str!("../../../../scripts/others/performSetFullBodyIKKeys.mel")),
+    ("others/performSplitClip.mel", include_str!("../../../../scripts/others/performSplitClip.mel")),
+    ("others/performSweep.mel", include_str!("../../../../scripts/others/performSweep.mel")),
+    ("others/performTessellationSetup.mel", include_str!("../../../../scripts/others/performTessellationSetup.mel")),
+    ("others/performTextureLatticeOptions.mel", include_str!("../../../../scripts/others/performTextureLatticeOptions.mel")),
+    ("others/performTextureSmoothOptions.mel", include_str!("../../../../scripts/others/performTextureSmoothOptions.mel")),
+    ("others/performTextureSmudgeOptions.mel", include_str!("../../../../scripts/others/performTextureSmudgeOptions.mel")),
+    ("others/performTextureViewBakeTextureOptions.mel", include_str!("../../../../scripts/others/performTextureViewBakeTextureOptions.mel")),
+    ("others/performTextureViewDimImageOptions.mel", include_str!("../../../../scripts/others/performTextureViewDimImageOptions.mel")),
+    ("others/performTextureViewGridOptions.mel", include_str!("../../../../scripts/others/performTextureViewGridOptions.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

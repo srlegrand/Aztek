@@ -4624,9 +4624,9 @@ buildPixmapFileFilterList	string		fileDialogFilterTypes.mel	done	scripts/others/
 buildPlugInFileFilterList	string		fileDialogFilterTypes.mel	done	scripts/others/fileDialogFilterTypes.mel
 buildPolyConstraintContextHelpItems		string $nameRoot, string $menuParent	polySelConstraintPanel.mel	done	scripts/others/polySelConstraintPanel.mel
 buildPolyMM			buildPolyMM.mel	missing	
-buildPolyReduceButtonTitleHelp		string $applyBtn	performPolyReduce.mel	missing	
-buildPolyReduceReductionSection		string $parent	performPolyReduce.mel	missing	
-buildPolyReduceSettingsSection			performPolyReduce.mel	missing	
+buildPolyReduceButtonTitleHelp		string $applyBtn	performPolyReduce.mel	done	scripts/others/performPolyReduce.mel; crates/aztek_host/tests/procs_issue_1912.rs
+buildPolyReduceReductionSection		string $parent	performPolyReduce.mel	done	scripts/others/performPolyReduce.mel; crates/aztek_host/tests/procs_issue_1912.rs
+buildPolyReduceSettingsSection			performPolyReduce.mel	done	scripts/others/performPolyReduce.mel; crates/aztek_host/tests/procs_issue_1912.rs
 buildPolygonsSubmenu		string $parent	buildDisplayMenu.mel	done	scripts/startup/buildDisplayMenu.mel
 buildPoseContextHelpItems		string $nameRoot, string $menuParent	createPosePanelMenu.mel	missing	
 buildPreferenceEdProxySwitchMenu		string $parentMenu	preloadReferenceEditorPanel.mel	done	scripts/others/preloadReferenceEditorPanel.mel; crates/aztek_host/tests/procs_preload_reference_editor_panel.rs
@@ -5066,7 +5066,7 @@ callUpdateNeverSleep		string $nodeName	AEbulletInitialStateTemplate.mel	missing
 callUpdateSoftbodyUI		string $nodeName	AEbulletSoftBodyShapeTemplate.mel	missing	
 callUpdateUseMayaFields		string $nodeName	AEbulletSolverShapeTemplate.mel	missing	
 callbackTexWindowEditorCheckerDensityChanged			performTextureViewCheckerMapOptions.mel	missing	
-callbackTexWindowEditorImageBaseColorChanged			performTextureViewDimImageOptions.mel	missing	
+callbackTexWindowEditorImageBaseColorChanged			performTextureViewDimImageOptions.mel	done	scripts/others/performTextureViewDimImageOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 cameraBookmarkApplyCB		string $parent, string $camera	cameraBookmarkEditor.mel	done	scripts/others/cameraBookmarkEditor.mel; crates/aztek_host/tests/procs_camera_bookmark_editor.rs
 cameraBookmarkDelCB		string $parent, string $camera	cameraBookmarkEditor.mel	done	scripts/others/cameraBookmarkEditor.mel; crates/aztek_host/tests/procs_camera_bookmark_editor.rs
 cameraBookmarkDescCB		string $parent, string $camera	cameraBookmarkEditor.mel	done	scripts/others/cameraBookmarkEditor.mel; crates/aztek_host/tests/procs_camera_bookmark_editor.rs
@@ -11223,8 +11223,8 @@ performPolyFlipUV		int $flipType	textureWindowCreateToolBar.mel	done	scripts/oth
 performPolyForceUV	string	string $function, int $action	performPolyForceUV.mel	done	scripts/others/performPolyForceUV.mel; crates/aztek_host/tests/procs_04_12_joint_uv_simplify.rs
 performPolyForceUVArgList	string	string $version, string $args[], string $uvSetName	performPolyForceUVArgList.mel	done	scripts/others/performPolyForceUVArgList.mel
 performPolyGear	string	int $action	performPolyGear.mel	missing	
-performPolyGridUV	string	int $action	performPolyGridUV.mel	missing	
-performPolyGridUV_changePreset			performPolyGridUV.mel	missing	
+performPolyGridUV	string	int $action	performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
+performPolyGridUV_changePreset			performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performPolyHoleFace	string	int $showOptionBox	performPolyHoleFace.mel	done	scripts/others/performPolyHoleFace.mel
 performPolyLayoutUV	string	int $option	performPolyLayoutUV.mel	done	scripts/others/performPolyLayoutUV.mel
 performPolyLayoutUVCallback		string $parent, int $doIt	performPolyLayoutUV.mel	done	scripts/others/performPolyLayoutUV.mel
@@ -11391,13 +11391,13 @@ performRenameUVSetCallback		string $parent, int $doIt, string $uvSetName, string
 performRenameUVSetSetup		string $parent, int $forceFactorySettings	performRenameUVSet.mel	done	scripts/others/performRenameUVSet.mel
 performReplaceCacheFrames	string	int $action	performReplaceCacheFrames.mel	missing	
 performReplaceFluidCacheFrames	string	int $action	performReplaceFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
-performReplaceGeometryCacheFrames	string	int $action	performReplaceGeometryCacheFrames.mel	missing	
-performReplaceNclothCacheFrames	string	int $action	performReplaceNclothCacheFrames.mel	missing	
+performReplaceGeometryCacheFrames	string	int $action	performReplaceGeometryCacheFrames.mel	done	scripts/others/performReplaceGeometryCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
+performReplaceNclothCacheFrames	string	int $action	performReplaceNclothCacheFrames.mel	done	scripts/others/performReplaceNclothCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performReplaceObjects	string	int $option	performReplaceObjects.mel	done	scripts/others/performReplaceObjects.mel; crates/aztek_host/tests/procs_04_12_replace_objects.rs
 performReplayblastShot	string	int $action, string $shot	performReplayblastShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 performResample	string	int $action, string $selectionConnection	performResample.mel	done	scripts/others/performResample.mel
 performResetPivot			uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
-performResetToDefault	string	int $action	performResetToDefault.mel	missing	
+performResetToDefault	string	int $action	performResetToDefault.mel	done	scripts/others/performResetToDefault.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performResetTransformations	string	int $action	performResetTransformations.mel	done	scripts/others/performResetTransformations.mel
 performResetTransformationsCallback		string $parent, int $doIt	performResetTransformations.mel	done	scripts/others/performResetTransformations.mel
 performResetTransformationsSetup		string $parent, int $forceFactorySettings	performResetTransformations.mel	done	scripts/others/performResetTransformations.mel
@@ -11422,7 +11422,7 @@ performSelectNurbsBorder	string	int $option	performSelectNurbsBorder.mel	missing
 performSelectNurbsBorderCallback		string $parent, int $doIt	performSelectNurbsBorder.mel	missing	
 performSelectNurbsBorderSetup		string $parent, int $forceFactorySettings	performSelectNurbsBorder.mel	missing	
 performSelectSimilar	string	int $action	performSelectSimilar.mel	missing	
-performSelectionToGPUCache	string	string $message	performSelectionToGpuCache.mel	missing	
+performSelectionToGPUCache	string	string $message	performSelectionToGpuCache.mel	done	scripts/others/performSelectionToGpuCache.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performSetBlendshapeTargetWtKeys	string		performSetBlendshapeTargetWtKeys.mel	missing	
 performSetBreakdown	string	int $action, string $selectionConnection	performSetBreakdown.mel	done	scripts/others/performSetBreakdown.mel
 performSetCurrentUVSet	string	int $option	performSetCurrentUVSet.mel	done	scripts/others/performSetCurrentUVSet.mel
@@ -11431,7 +11431,7 @@ performSetCurrentUVSetSetup		string $parent, int $forceFactorySettings	performSe
 performSetDynStartState		int $setStartState	performSetDynStartState.mel	missing	
 performSetFluidAttrFromCurve	string	int $action	performSetFluidAttrFromCurve.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performSetFluidState	string	int $action	performSetFluidState.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
-performSetFullBodyIKKeys	string	int $action	performSetFullBodyIKKeys.mel	missing	
+performSetFullBodyIKKeys	string	int $action	performSetFullBodyIKKeys.mel	done	scripts/others/performSetFullBodyIKKeys.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performSetHierarchyRoot			performSetHierarchyRoot.mel	missing	
 performSetKeyframe	string	int $action	performSetKeyframe.mel	done	scripts/others/performSetKeyframe.mel
 performSetKeyframeArgList	string	string $version, string $args[]	performSetKeyframeArgList.mel	done	scripts/others/performSetKeyframeArgList.mel
@@ -11470,7 +11470,7 @@ performSnapPtToPtSetup		string $parent, int $forceFactorySettings	performSnapPtT
 performSnapshot	string	int $action	performSnapshot.mel	done	scripts/others/performSnapshot.mel
 performSoftMod	string[]	int $action, int $tryToReuse, int $useSuppliedCenter, float $suppliedCenter[]	performSoftMod.mel	done	scripts/others/performSoftMod.mel
 performSound		int $showOptionBox, string $node	performSound.mel	done	scripts/others/performSound.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
-performSplitClip	string	int $action, string $editor	performSplitClip.mel	missing	
+performSplitClip	string	int $action, string $editor	performSplitClip.mel	done	scripts/others/performSplitClip.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performSplitMeshWithProjectedCurve	string	int $operation	performSplitMeshWithProjectedCurve.mel	done	scripts/others/performSplitMeshWithProjectedCurve.mel
 performSplitMeshWithProjectedCurveCallback		string $parent, int $doIt	performSplitMeshWithProjectedCurve.mel	done	scripts/others/performSplitMeshWithProjectedCurve.mel
 performSplitMeshWithProjectedCurveSetup		string $parent, int $forceFactorySettings	performSplitMeshWithProjectedCurve.mel	done	scripts/others/performSplitMeshWithProjectedCurve.mel
@@ -11514,7 +11514,7 @@ performSubstituteGeometry	string	int $action	performSubstituteGeometry.mel	done	
 performSurfaceClose	string	int $action, string $goToTool	performSurfaceClose.mel	done	scripts/others/performSurfaceClose.mel
 performSurfaceReverse	string	int $action, string $goToTool	performSurfaceReverse.mel	done	scripts/others/performSurfaceReverse.mel
 performSurfaceSampling		int $action	performSurfaceSampling.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
-performSweep	string	int $action	performSweep.mel	missing	
+performSweep	string	int $action	performSweep.mel	done	scripts/others/performSweep.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performSweepPreset		int $doHistory, int $curvePartial, int $asPolygons, int $extrudeType, int $pivotType, int $pathFixed, int $profileNormal, // valid only if extrudeType is distance. float $dirX, float $dirY, float $dirZ, float $distance, float $rotate, float $scale, int $degreeAlongLength	performSweepPreset.mel	done	scripts/others/performSweepPreset.mel
 performSymmetrizeUVOptions	string	int $action	performSymmetrizeUVOptions.mel	missing	
 performTEExport	string	int $action	performTEExport.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -11524,18 +11524,18 @@ performTargetShapeAdd	string	int $action	performTargetShapeAdd.mel	missing
 performTargetShapeAddSelection	string	int $action	performTargetShapeAddSelection.mel	missing	
 performTargetShapeFlip	string	int $action	performTargetShapeFlip.mel	done	scripts/others/performTargetShapeFlip.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs
 performTargetShapeMirror	string	int $action	performTargetShapeMirror.mel	done	scripts/others/performTargetShapeMirror.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs
-performTessellationSetup	string	int $action	performTessellationSetup.mel	missing	
+performTessellationSetup	string	int $action	performTessellationSetup.mel	done	scripts/others/performTessellationSetup.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performTextureDeformer	string	int $action	performTextureDeformer.mel	done	scripts/others/performTextureDeformer.mel
-performTextureLatticeOptions	string	int $action	performTextureLatticeOptions.mel	missing	
+performTextureLatticeOptions	string	int $action	performTextureLatticeOptions.mel	done	scripts/others/performTextureLatticeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performTextureMoveShellOptions	string	int $action	performTextureMoveShellOptions.mel	missing	
-performTextureSmoothOptions	string	int $action	performTextureSmoothOptions.mel	missing	
-performTextureSmudgeOptions	string	int $action	performTextureSmudgeOptions.mel	missing	
+performTextureSmoothOptions	string	int $action	performTextureSmoothOptions.mel	done	scripts/others/performTextureSmoothOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+performTextureSmudgeOptions	string	int $action	performTextureSmudgeOptions.mel	done	scripts/others/performTextureSmudgeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performTextureToGeom	string	int $action	performTextureToGeom.mel	done	scripts/others/performTextureToGeom.mel; crates/aztek_host/tests/procs_perform_texture_to_geom.rs
 performTextureViewAlignUVsOptions	string	int $action	performTextureViewAlignUVsOptions.mel	missing	
-performTextureViewBakeTextureOptions	string	int $action	performTextureViewBakeTextureOptions.mel	missing	
+performTextureViewBakeTextureOptions	string	int $action	performTextureViewBakeTextureOptions.mel	done	scripts/others/performTextureViewBakeTextureOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performTextureViewCheckerMapOptions	string	int $action	performTextureViewCheckerMapOptions.mel	missing	
-performTextureViewDimImageOptions	string	int $action	performTextureViewDimImageOptions.mel	missing	
-performTextureViewGridOptions	string	int $action	performTextureViewGridOptions.mel	missing	
+performTextureViewDimImageOptions	string	int $action	performTextureViewDimImageOptions.mel	done	scripts/others/performTextureViewDimImageOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+performTextureViewGridOptions	string	int $action	performTextureViewGridOptions.mel	done	scripts/others/performTextureViewGridOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performTextureViewImageRangeOptions	string	int $action	performTextureViewImageRangeOptions.mel	missing	
 performTextureViewRandomizeShellsOptions	string	int $action	performTextureViewRandomizeShellsOptions.mel	missing	
 performTextureViewTextureBordersOptions	string	int $action	performTextureViewTextureBordersOptions.mel	missing	
@@ -11780,8 +11780,8 @@ polyForceUVSetup		string $parent, int $forceFactorySettings, int $operation	perf
 polyGearCallback		string $parent, int $doIt	performPolyGear.mel	missing	
 polyGearSetup		string $parent, int $forceFactorySettings	performPolyGear.mel	missing	
 polyGridUV		int $gridU, int $gridV, int $toCenters	polyGridUV.mel	missing	
-polyGridUVCallback		string $parent, int $doIt	performPolyGridUV.mel	missing	
-polyGridUVSetup		string $parent, int $forceFactorySettings	performPolyGridUV.mel	missing	
+polyGridUVCallback		string $parent, int $doIt	performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
+polyGridUVSetup		string $parent, int $forceFactorySettings	performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
 polyHoleCallback		string $parent	performPolyHoleFace.mel	done	scripts/others/performPolyHoleFace.mel
 polyHoleSetup		string $parent, int $forceFactorySettings	performPolyHoleFace.mel	done	scripts/others/performPolyHoleFace.mel
 polyIcosahedron	int	float $len	polyIcosahedron.mel	done	scripts/others/polyIcosahedron.mel
@@ -12764,12 +12764,12 @@ replaceEditor		string $replacementEditor, string $windowCommand	replaceEditor.me
 replaceFluidCacheFramesCallback		string $parent, int $doIt	performReplaceFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 replaceFluidCacheFramesEnabling			performReplaceFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 replaceFluidCacheFramesSetup		string $parent, int $forceFactorySettings	performReplaceFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
-replaceGeometryCacheFramesCallback		string $parent, int $doIt	performReplaceGeometryCacheFrames.mel	missing	
-replaceGeometryCacheFramesEnabling			performReplaceGeometryCacheFrames.mel	missing	
-replaceGeometryCacheFramesSetup		string $parent, int $forceFactorySettings	performReplaceGeometryCacheFrames.mel	missing	
-replaceNclothCacheFramesCallback		string $parent, int $doIt	performReplaceNclothCacheFrames.mel	missing	
-replaceNclothCacheFramesEnabling			performReplaceNclothCacheFrames.mel	missing	
-replaceNclothCacheFramesSetup		string $parent, int $forceFactorySettings	performReplaceNclothCacheFrames.mel	missing	
+replaceGeometryCacheFramesCallback		string $parent, int $doIt	performReplaceGeometryCacheFrames.mel	done	scripts/others/performReplaceGeometryCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
+replaceGeometryCacheFramesEnabling			performReplaceGeometryCacheFrames.mel	done	scripts/others/performReplaceGeometryCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
+replaceGeometryCacheFramesSetup		string $parent, int $forceFactorySettings	performReplaceGeometryCacheFrames.mel	done	scripts/others/performReplaceGeometryCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
+replaceNclothCacheFramesCallback		string $parent, int $doIt	performReplaceNclothCacheFrames.mel	done	scripts/others/performReplaceNclothCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
+replaceNclothCacheFramesEnabling			performReplaceNclothCacheFrames.mel	done	scripts/others/performReplaceNclothCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
+replaceNclothCacheFramesSetup		string $parent, int $forceFactorySettings	performReplaceNclothCacheFrames.mel	done	scripts/others/performReplaceNclothCacheFrames.mel; crates/aztek_host/tests/procs_issue_1912.rs
 replaceNode		string $originalNode, string $replaceNode	replaceNode.mel	missing	
 replaceNormalChanged		int $changed	performPolyAverageNormal.mel	done	scripts/others/performPolyAverageNormal.mel
 replaceObjects		int $rot, int $scale, int $inst, int $keepOriginal	replaceObjects.mel	done	scripts/others/replaceObjects.mel; crates/aztek_host/tests/procs_04_12_replace_objects.rs
@@ -12801,9 +12801,9 @@ resetDGTable		string $dgProfileSheet	dgProfiler.mel	done	scripts/others/dgProfil
 resetDRA			dynRenameAttrWin.mel	done	scripts/others/dynRenameAttrWin.mel; crates/aztek_host/tests/procs_dyn_rename_attr_win.rs
 resetData		string $melProcSheet	melProfilerWindow.mel	done	scripts/others/melProfilerWindow.mel; crates/aztek_host/tests/procs_mel_profiler_window.rs
 resetDefaultShadingGroup		string $geometry	deleteShadingGroupsAndMaterials.mel	done	scripts/others/deleteShadingGroupsAndMaterials.mel
-resetDefaultWeightsCallback		string $parent, int $doIt	performResetToDefault.mel	missing	
-resetDefaultWeightsOptions			performResetToDefault.mel	missing	
-resetDefaultWeightsSetup		string $parent, int $forceFactorySettings	performResetToDefault.mel	missing	
+resetDefaultWeightsCallback		string $parent, int $doIt	performResetToDefault.mel	done	scripts/others/performResetToDefault.mel; crates/aztek_host/tests/procs_issue_1912.rs
+resetDefaultWeightsOptions			performResetToDefault.mel	done	scripts/others/performResetToDefault.mel; crates/aztek_host/tests/procs_issue_1912.rs
+resetDefaultWeightsSetup		string $parent, int $forceFactorySettings	performResetToDefault.mel	done	scripts/others/performResetToDefault.mel; crates/aztek_host/tests/procs_issue_1912.rs
 resetEditMetadataWindow			editMetadataWindow.mel	done	scripts/others/editMetadataWindow.mel; crates/aztek_host/tests/procs_edit_metadata_window.rs; #907
 resetFontAttr		string $inputFont, string $parent, string $fontName	AEmakeTextCurvesTemplate.mel	missing	
 resetFontFieldText		string $parent, string $fontName	resetFontFieldText.mel	missing	
@@ -13170,9 +13170,9 @@ selectionMaskReset			selectionMaskStackInit.mel	done	scripts/others/selectionMas
 selectionMaskResetAll			selectionMaskStackInit.mel	done	scripts/others/selectionMaskStackInit.mel; crates/aztek_host/tests/procs_04_12_selection_mask_stack.rs
 selectionMaskRestoreOnce			selectionMaskStackInit.mel	done	scripts/others/selectionMaskStackInit.mel; crates/aztek_host/tests/procs_04_12_selection_mask_stack.rs
 selectionMaskSaveOnce			selectionMaskStackInit.mel	done	scripts/others/selectionMaskStackInit.mel; crates/aztek_host/tests/procs_04_12_selection_mask_stack.rs
-selectionToGPUCacheCreate			performSelectionToGpuCache.mel	missing	
-selectionToGPUCacheReset			performSelectionToGpuCache.mel	missing	
-selectionToGPUCacheSave			performSelectionToGpuCache.mel	missing	
+selectionToGPUCacheCreate			performSelectionToGpuCache.mel	done	scripts/others/performSelectionToGpuCache.mel; crates/aztek_host/tests/procs_issue_1912.rs
+selectionToGPUCacheReset			performSelectionToGpuCache.mel	done	scripts/others/performSelectionToGpuCache.mel; crates/aztek_host/tests/procs_issue_1912.rs
+selectionToGPUCacheSave			performSelectionToGpuCache.mel	done	scripts/others/performSelectionToGpuCache.mel; crates/aztek_host/tests/procs_issue_1912.rs
 selectiveCvsDisplay		int $hide	selectiveCvsDisplay.mel	missing	
 separateShards	string[]	string $object, int $keepOriginal, int $verbose	includeShatterEffectsGlobals.mel	done	scripts/others/includeShatterEffectsGlobals.mel; crates/aztek_host/tests/procs_include_shatter_effects_globals.rs
 seqCreateGroup			sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
@@ -13390,9 +13390,9 @@ setFluidTruncatePBCOptionVars		int $setFactorySettings	dynSetFluidOptionVars.mel
 setFocalLengthVisibility		int $visibility	initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
 setFrameBufferTypeAttr		string $menu, string $frameBufferTypeAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 setFrameRateVisibility		int $visibility	initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
-setFullBodyIKKeysCallback		string $parent, int $doIt	performSetFullBodyIKKeys.mel	missing	
-setFullBodyIKKeysOptions			performSetFullBodyIKKeys.mel	missing	
-setFullBodyIKKeysSetup		string $parent, int $forceFactorySettings	performSetFullBodyIKKeys.mel	missing	
+setFullBodyIKKeysCallback		string $parent, int $doIt	performSetFullBodyIKKeys.mel	done	scripts/others/performSetFullBodyIKKeys.mel; crates/aztek_host/tests/procs_issue_1912.rs
+setFullBodyIKKeysOptions			performSetFullBodyIKKeys.mel	done	scripts/others/performSetFullBodyIKKeys.mel; crates/aztek_host/tests/procs_issue_1912.rs
+setFullBodyIKKeysSetup		string $parent, int $forceFactorySettings	performSetFullBodyIKKeys.mel	done	scripts/others/performSetFullBodyIKKeys.mel; crates/aztek_host/tests/procs_issue_1912.rs
 setGameVertexCountVisibility		int $vis	gameVertexCountCreateUI.mel	done	scripts/others/gameVertexCountCreateUI.mel; crates/aztek_host/tests/procs_game_vertex_count_create_ui.rs
 setGeometryPaintValue		int $slot, int $index, float $val, float $u, float $v, float $x, float $y, float $z, float $nx, float $ny, float $nz	geometryPaint.mel	missing	
 setGlobalView		string $globalView	showEditor.mel	done	scripts/others/showEditor.mel
@@ -14045,9 +14045,9 @@ sphereSetup		string $parent, int $forceFactorySettings	performNurbsSphere.mel	do
 sphereUVCallBack			performPolyPrimitive.mel	done	scripts/others/performPolyPrimitive.mel
 spiral	string	float $ht, float $radius, float $numRounds	spiral.mel	done	scripts/others/spiral.mel
 spiralSurface	string	float $ht, float $radius, float $numRounds, float $tubeRadius	spiralSurface.mel	missing	
-splitClipCallback		string $parent, int $doIt	performSplitClip.mel	missing	
-splitClipOptions			performSplitClip.mel	missing	
-splitClipSetup		string $parent, int $forceFactorySettings	performSplitClip.mel	missing	
+splitClipCallback		string $parent, int $doIt	performSplitClip.mel	done	scripts/others/performSplitClip.mel; crates/aztek_host/tests/procs_issue_1912.rs
+splitClipOptions			performSplitClip.mel	done	scripts/others/performSplitClip.mel; crates/aztek_host/tests/procs_issue_1912.rs
+splitClipSetup		string $parent, int $forceFactorySettings	performSplitClip.mel	done	scripts/others/performSplitClip.mel; crates/aztek_host/tests/procs_issue_1912.rs
 splitMeshWithProjectedCurveOptions			performSplitMeshWithProjectedCurve.mel	done	scripts/others/performSplitMeshWithProjectedCurve.mel
 splitShard	int	string $shard, string $booleanTool[], float $extrudeValue, string $extrusion[], string $pieceName1[], string $pieceName2[], int $debugId	solidShatter.mel	missing	
 splitShotCallback		string $parent, int $doIt, string $shots	performSplitShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14293,9 +14293,9 @@ swapBlendShapeTargets	int	int $bsp, string $blendShapeNode, string $target1, str
 swapShotLeft		string $shot	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
 swapShotRight		string $shot	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
 swapShots		string $shot1, string $shot2	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
-sweepCallback		string $parent, int $doIt	performSweep.mel	missing	
-sweepSetup		string $parent, int $forceFactorySettings	performSweep.mel	missing	
-sweepVisibility		string $parent, int $vector, int $style, int $direction	performSweep.mel	missing	
+sweepCallback		string $parent, int $doIt	performSweep.mel	done	scripts/others/performSweep.mel; crates/aztek_host/tests/procs_issue_1912.rs
+sweepSetup		string $parent, int $forceFactorySettings	performSweep.mel	done	scripts/others/performSweep.mel; crates/aztek_host/tests/procs_issue_1912.rs
+sweepVisibility		string $parent, int $vector, int $style, int $direction	performSweep.mel	done	scripts/others/performSweep.mel; crates/aztek_host/tests/procs_issue_1912.rs
 switchAutoImageRegionVar			imageWindowPanel.mel	done	scripts/others/imageWindowPanel.mel; crates/aztek_host/tests/procs_image_window_panel.rs
 switchAutoRenderRegionVar			renderWindowPanel.mel	done	scripts/others/renderWindowPanel.mel
 switchAutoResizeVar		string $editor	renderWindowPanel.mel	done	scripts/others/renderWindowPanel.mel
@@ -14599,9 +14599,9 @@ templateLayer		string $state, int $setting	templateLayer.mel	missing
 terminateHeatMapAutoUpdateCheck			hyperGraphPanel.mel	done	scripts/others/hyperGraphPanel.mel; crates/aztek_host/tests/procs_hyper_graph_panel.rs
 tessellationCount		string $nodeName, int $numTri	renderChecker.mel	missing	
 tessellationSetup		int $surfacesOption, int $typeOption, int $framesOption, int $cameraOption, int $curvatureOption, float $uDivisionOption, float $vDivisionOption, int $uModeOption, int $uNumberOption, int $vModeOption, int $vNumberOption, int $useChordHeightOption, float $chordHeightOption, int $useChordHeightRatioOption, float $chordHeightRatioOption, int $useMinScreenOption, float $minScreenOption, int $useSmoothEdgeOption, float $smoothEdgeOption, int $edgeSwapOption	tessellationSetup.mel	missing	
-tessellationSetupCB		string $value	performTessellationSetup.mel	missing	
-tessellationSetupCallback		string $parent, int $doIt	performTessellationSetup.mel	missing	
-tessellationSetupSetup		string $parent, int $forceFactorySettings	performTessellationSetup.mel	missing	
+tessellationSetupCB		string $value	performTessellationSetup.mel	done	scripts/others/performTessellationSetup.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tessellationSetupCallback		string $parent, int $doIt	performTessellationSetup.mel	done	scripts/others/performTessellationSetup.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tessellationSetupSetup		string $parent, int $forceFactorySettings	performTessellationSetup.mel	done	scripts/others/performTessellationSetup.mel; crates/aztek_host/tests/procs_issue_1912.rs
 texAddShellToShell	string	string $shellA, string $shellB, int $order	texAddShellToShell.mel	missing	
 texAlignShells		string $action, string $shellList[], string $titleOverride	texAlignShells.mel	done	native command
 texCalculateAngle	float	string $uv1, string $uv2	texCalculateAngle.mel	done	scripts/others/texCalculateAngle.mel
@@ -15020,27 +15020,27 @@ turnSavedAsOnceOff			dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effec
 turnTextureIntoLayeredTexture		string $txtNode	turnTextureIntoLayeredTexture.mel	missing	
 tvAlignUVsCallback		string $parent, int $doIt	performTextureViewAlignUVsOptions.mel	missing	
 tvAlignUVsSetup		string $parent, int $forceFactorySettings	performTextureViewAlignUVsOptions.mel	missing	
-tvBakeTextureCallback		string $parent, int $doIt	performTextureViewBakeTextureOptions.mel	missing	
-tvBakeTextureCheckResolution			performTextureViewBakeTextureOptions.mel	missing	
-tvBakeTextureSetup		string $parent, int $forceFactorySettings	performTextureViewBakeTextureOptions.mel	missing	
+tvBakeTextureCallback		string $parent, int $doIt	performTextureViewBakeTextureOptions.mel	done	scripts/others/performTextureViewBakeTextureOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvBakeTextureCheckResolution			performTextureViewBakeTextureOptions.mel	done	scripts/others/performTextureViewBakeTextureOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvBakeTextureSetup		string $parent, int $forceFactorySettings	performTextureViewBakeTextureOptions.mel	done	scripts/others/performTextureViewBakeTextureOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 tvCheckerCallback		string $parent, int $doIt	performTextureViewCheckerMapOptions.mel	missing	
 tvCheckerSetup		string $parent, int $forceFactorySettings	performTextureViewCheckerMapOptions.mel	missing	
-tvGridCallback		string $parent, int $doIt	performTextureViewGridOptions.mel	missing	
-tvGridSetup		string $parent, int $forceFactorySettings	performTextureViewGridOptions.mel	missing	
-tvImageDimmingCallback		string $parent, int $doIt	performTextureViewDimImageOptions.mel	missing	
-tvImageDimmingSetup		string $parent, int $forceFactorySettings	performTextureViewDimImageOptions.mel	missing	
+tvGridCallback		string $parent, int $doIt	performTextureViewGridOptions.mel	done	scripts/others/performTextureViewGridOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvGridSetup		string $parent, int $forceFactorySettings	performTextureViewGridOptions.mel	done	scripts/others/performTextureViewGridOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvImageDimmingCallback		string $parent, int $doIt	performTextureViewDimImageOptions.mel	done	scripts/others/performTextureViewDimImageOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvImageDimmingSetup		string $parent, int $forceFactorySettings	performTextureViewDimImageOptions.mel	done	scripts/others/performTextureViewDimImageOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 tvImageRangeCallback		string $parent, int $doIt	performTextureViewImageRangeOptions.mel	missing	
 tvImageRangeCheckPresets			performTextureViewImageRangeOptions.mel	missing	
 tvImageRangeCheckRange			performTextureViewImageRangeOptions.mel	missing	
 tvImageRangeSetup		string $parent, int $forceFactorySettings	performTextureViewImageRangeOptions.mel	missing	
-tvLatticeToolCallback		string $parent, int $doIt	performTextureLatticeOptions.mel	missing	
-tvLatticeToolRefresh		string $parent	performTextureLatticeOptions.mel	missing	
-tvLatticeToolSetup		string $parent, int $doIt	performTextureLatticeOptions.mel	missing	
+tvLatticeToolCallback		string $parent, int $doIt	performTextureLatticeOptions.mel	done	scripts/others/performTextureLatticeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvLatticeToolRefresh		string $parent	performTextureLatticeOptions.mel	done	scripts/others/performTextureLatticeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvLatticeToolSetup		string $parent, int $doIt	performTextureLatticeOptions.mel	done	scripts/others/performTextureLatticeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 tvRandomizeShellsCallback		string $parent, int $doIt	performTextureViewRandomizeShellsOptions.mel	missing	
 tvRandomizeShellsSetup		string $parent, int $forceFactorySettings	performTextureViewRandomizeShellsOptions.mel	missing	
-tvSmudgeToolCallback		string $parent, int $doIt	performTextureSmudgeOptions.mel	missing	
-tvSmudgeToolRefresh		string $parent	performTextureSmudgeOptions.mel	missing	
-tvSmudgeToolSetup		string $parent, int $doIt	performTextureSmudgeOptions.mel	missing	
+tvSmudgeToolCallback		string $parent, int $doIt	performTextureSmudgeOptions.mel	done	scripts/others/performTextureSmudgeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvSmudgeToolRefresh		string $parent	performTextureSmudgeOptions.mel	done	scripts/others/performTextureSmudgeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+tvSmudgeToolSetup		string $parent, int $doIt	performTextureSmudgeOptions.mel	done	scripts/others/performTextureSmudgeOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 tvTextureBordersCallback		string $parent, int $doIt	performTextureViewTextureBordersOptions.mel	missing	
 tvTextureBordersSetup		string $parent, int $forceFactorySettings	performTextureViewTextureBordersOptions.mel	missing	
 twistControlDimUI		string $nodeName	AEikHandleTemplate.mel	done	scripts/AETemplates/AEikHandleTemplate.mel; crates/aztek_host/tests/procs_ae_ik_handle_template.rs
@@ -15048,9 +15048,9 @@ twistValueTypeDimUI		string $nodeName	AEikHandleTemplate.mel	done	scripts/AETemp
 twoPointArcProperties			twoPointArcProperties.mel	missing	
 twoPointArcToolScript	string	int $setToTool	twoPointArcToolScript.mel	done	scripts/others/twoPointArcToolScript.mel
 twoPointArcValues		string $toolName	twoPointArcValues.mel	missing	
-txSmoothToolCallback		string $parent, int $doIt	performTextureSmoothOptions.mel	missing	
-txSmoothToolRefresh		string $parent	performTextureSmoothOptions.mel	missing	
-txSmoothToolSetup		string $parent, int $doIt	performTextureSmoothOptions.mel	missing	
+txSmoothToolCallback		string $parent, int $doIt	performTextureSmoothOptions.mel	done	scripts/others/performTextureSmoothOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+txSmoothToolRefresh		string $parent	performTextureSmoothOptions.mel	done	scripts/others/performTextureSmoothOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
+txSmoothToolSetup		string $parent, int $doIt	performTextureSmoothOptions.mel	done	scripts/others/performTextureSmoothOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 txTweakUVToolCallback		string $parent, int $doIt	performTweakUVOptions.mel	missing	
 txTweakUVToolRefresh		string $parent	performTweakUVOptions.mel	missing	
 txTweakUVToolSetup		string $parent, int $doIt	performTweakUVOptions.mel	missing	
@@ -15420,7 +15420,7 @@ updatePolyBridgeEdgeUI			performPolyBridgeEdge.mel	missing
 updatePolyColorSwatch		int $fromColorSlider	performApplyColor.mel	missing	
 updatePolyExtrudeOptions			performPolyExtrude.mel	done	scripts/others/performPolyExtrude.mel
 updatePolyExtrudeWithCurveOptions			performPolyExtrude.mel	done	scripts/others/performPolyExtrude.mel
-updatePolyReduceTerminationCallback		string $parent	performPolyReduce.mel	missing	
+updatePolyReduceTerminationCallback		string $parent	performPolyReduce.mel	done	scripts/others/performPolyReduce.mel; crates/aztek_host/tests/procs_issue_1912.rs
 updatePrecompExportEditorUI		string $tabLayout, string $toolName, int $isAuto	performPrecompExport.mel	done	scripts/others/performPrecompExport.mel; crates/aztek_host/tests/procs_perform_precomp_export.rs
 updatePrecompExportTreeView		string $treeControl, string $layer1[], string $layer2[], string $layer3[]	performPrecompExport.mel	done	scripts/others/performPrecompExport.mel; crates/aztek_host/tests/procs_perform_precomp_export.rs
 updatePrecompExportTreeViewButton		string $treeControl, string $layer1[], string $layer2[]	performPrecompExport.mel	done	scripts/others/performPrecompExport.mel; crates/aztek_host/tests/procs_perform_precomp_export.rs
@@ -15519,7 +15519,7 @@ updateTangentsMenu		string $plugin, int $isAdded	loadAnimMenuLibrary.mel	done	sc
 updateTearOffTitle		string $windowName, string $edLayout	showEditor.mel	partial	scripts/others/showEditor.mel; sets the MEL window title
 updateTemplateMenu		string $assetInfo	assetWindow.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 updateTextureWindow		int $reason	texturePanel.mel	done	scripts/others/texturePanel.mel; crates/aztek_host/tests/procs_texture_panel.rs
-updateTextureWindowGridColors		string $colorType	performTextureViewGridOptions.mel	missing	
+updateTextureWindowGridColors		string $colorType	performTextureViewGridOptions.mel	done	scripts/others/performTextureViewGridOptions.mel; crates/aztek_host/tests/procs_issue_1912.rs
 updateThreshold			performPolyMirror.mel	done	scripts/others/performPolyMirror.mel
 updateThresholdType		string $plug, int $usePercentage, int $rebuildUI	AElodGroupTemplate.mel	done	scripts/AETemplates/AElodGroupTemplate.mel; crates/aztek_host/tests/procs_ae_lod_group_template.rs
 updateTimeSliderMenu		string $parent	TimeSliderMenu.mel	done	scripts/others/TimeSliderMenu.mel
