@@ -50,3 +50,47 @@ fn the_set_components_and_alembic_ui_run() {
     assert!(ok(&mut c, "menu -q -ni alembicMenu;").as_i64().unwrap() >= 5);
     ok(&mut c, "performAlembicHelp(); AlembicDeleteUI();");
 }
+
+#[test]
+fn the_replace_node_and_menus_run() {
+    let mut c = Core::new();
+    ok(&mut c, "source replaceNode; createNode transform -n replFrom; createNode transform -n replTo;");
+    ok(&mut c, "addAttr -longName testValue -attributeType double replFrom; addAttr -longName testValue -attributeType double replTo; setAttr replFrom.testValue 7;");
+    ok(&mut c, "replaceNode(\"replFrom\", \"replTo\");");
+    assert_eq!(ok(&mut c, "getAttr replTo.testValue;"), json!(7.0));
+
+    ok(&mut c, "window swatchWin; columnLayout swatchCol; createNode lambert -n matSwatch;");
+    ok(&mut c, "source AEswatchDisplay; AEswatchDisplayNew(\"matSwatch.message\"); AEswatchDisplayReplace(\"matSwatch.message\");");
+    assert_eq!(ok(&mut c, "control -exists swatchDisplay;"), json!(true));
+    assert_eq!(ok(&mut c, "text -q -label swatchLabel;"), json!("Material Sample"));
+    ok(&mut c, "deleteUI -window swatchWin;");
+
+    ok(&mut c, "source AEshaderTypeNew; window shaderWin; columnLayout shaderCol; createNode lambert -n shaderA; addAttr -longName keepMe -attributeType double shaderA; setAttr shaderA.keepMe 4;");
+    ok(&mut c, "AEshaderTypeNew(\"shaderA.message\");");
+    ok(&mut c, "AEshaderTypeReplace(\"shaderA.message\");");
+    assert_eq!(ok(&mut c, "optionMenuGrp -exists typeMenu;"), json!(true));
+    ok(&mut c, "createNode lambert -n shaderB; addAttr -longName keepMe -attributeType double shaderB;");
+    ok(&mut c, "AEshaderTypeDropCB(\"drag\", \"typeMenu\", {\"shaderB\"}, 0, 0, 0);");
+    assert_eq!(ok(&mut c, "getAttr shaderB.keepMe;"), json!(4.0));
+    ok(&mut c, "deleteUI -window shaderWin;");
+
+    ok(&mut c, "source DynClothMenu; source DynFieldsSolverMenu; source DynParticlesMenu; source HotboxControlsMenu;");
+    ok(&mut c, "window dynWin; menu dynMenu; DynClothMenu(\"dynMenu\");");
+    assert!(ok(&mut c, "menu -q -ni dynMenu;").as_i64().unwrap() >= 8);
+    ok(&mut c, "menu clothSub; DynCreateConvertOutputMenu(\"clothSub\"); DynCreateRestShapeMenu(\"clothSub\"); DynCreateNPaintPropertiesMenu(\"clothSub\", \"\", 0); DynCreateNPaintPropertiesMenu(\"clothSub\", \"\", 1); DynCreateNPaintPropertiesMenu(\"clothSub\", \"\", 2); DynCreateNPaintPropertiesMenu(\"clothSub\", \"\", 3);");
+    assert!(ok(&mut c, "menu -q -ni clothSub;").as_i64().unwrap() >= 10);
+    ok(&mut c, "menu fieldMenu; DynFieldsSolverMenu(\"fieldMenu\");");
+    assert!(ok(&mut c, "menu -q -ni fieldMenu;").as_i64().unwrap() >= 8);
+    ok(&mut c, "menu assignMenu; DynCreateAssignNSolverMenu(\"assignMenu\"); menu startMenu; DynCreateStartStateMenu(\"startMenu\"); createRigidSolverList(\"assignMenu\");");
+    assert!(ok(&mut c, "menu -q -ni startMenu;").as_i64().unwrap() >= 5);
+    ok(&mut c, "menu particleMenu; DynParticlesMenu(\"particleMenu\");");
+    assert!(ok(&mut c, "menu -q -ni particleMenu;").as_i64().unwrap() >= 8);
+    ok(&mut c, "NParticlesCreateOptions(\"particleMenu\"); updateNParticleStyleMenu(\"particleMenu\"); optionVar -sv NParticleStyle Balls; styleLabel(); updateNParticleStyleMenu(\"particleMenu\");");
+    assert_eq!(ok(&mut c, "styleLabel();"), json!("Style: Balls"));
+    ok(&mut c, "menu hotMenu; HotboxControlsMenu(\"hotMenu\");");
+    assert!(ok(&mut c, "menu -q -ni hotMenu;").as_i64().unwrap() >= 8);
+    ok(&mut c, "menu hotStyle; buildHotboxStyleMenu(\"hotStyle\"); menu hotWinOpts; buildWinOptions(\"hotWinOpts\");");
+    ok(&mut c, "updateHotboxOptionVarSettings(); toggleMainMenubar(1); toggleMainMenubar(0);");
+    assert_eq!(ok(&mut c, "optionVar -q mainWindowMenubarVis;"), json!(0));
+    ok(&mut c, "deleteUI -window dynWin;");
+}

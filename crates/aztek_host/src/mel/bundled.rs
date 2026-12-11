@@ -1181,6 +1181,11 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEcollectionTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcollectionTemplate.mel")),
     ("AETemplates/AEdisplayLayerNoScroll.mel", include_str!("../../../../scripts/AETemplates/AEdisplayLayerNoScroll.mel")),
     ("AETemplates/AEhikFloorContactMarkerTemplate.mel", include_str!("../../../../scripts/AETemplates/AEhikFloorContactMarkerTemplate.mel")),
+    ("others/replaceNode.mel", include_str!("../../../../scripts/others/replaceNode.mel")),
+    ("startup/DynClothMenu.mel", include_str!("../../../../scripts/startup/DynClothMenu.mel")),
+    ("startup/DynFieldsSolverMenu.mel", include_str!("../../../../scripts/startup/DynFieldsSolverMenu.mel")),
+    ("startup/DynParticlesMenu.mel", include_str!("../../../../scripts/startup/DynParticlesMenu.mel")),
+    ("startup/HotboxControlsMenu.mel", include_str!("../../../../scripts/startup/HotboxControlsMenu.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

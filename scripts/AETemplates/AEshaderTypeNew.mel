@@ -28,3 +28,42 @@ global proc AEshaderTypeReplace(string $messagePlug)
 		-cc ("evalDeferred(\"AEshaderTypeCB " + $parent + " " + $shader + "\")")
 		-dropCallback "AEshaderTypeDropCB" -annotation $shader typeMenu;
 }
+
+proc string AEshaderGetMaterialInfo(string $shaderNode)
+{
+	string $connections[] = `listConnections ($shaderNode + ".message")`;
+	for ($item in $connections) if (`objectType $item` == "materialInfo") return $item;
+	return "";
+}
+
+proc AEshaderDisconnectMaterialInfo(string $shaderNode)
+{
+	string $info = AEshaderGetMaterialInfo($shaderNode);
+	if ($info == "") return;
+	catch(`disconnectAttr ($shaderNode + ".message") ($info + ".material")`);
+}
+
+global proc AEshaderTypeDropCB(string $dragControl, string $dropControl, string $msgs[], int $x, int $y, int $type)
+{
+	if (size($msgs) != 1) return;
+	string $shader = `optionMenuGrp -q -annotation $dropControl`;
+	string $replacement = $msgs[0];
+	AEshaderDisconnectMaterialInfo($shader);
+	replaceNode $shader $replacement;
+	if (`exists showEditor`) catchQuiet(`showEditor $replacement`);
+}
+
+global proc AEshaderTypeCB(string $parent, string $shaderNode)
+{
+	setParent $parent;
+	int $select = `optionMenuGrp -q -select typeMenu`;
+	string $items[] = `optionMenuGrp -q -itemListShort typeMenu`;
+	if ($select > 0 && $select - 1 < size($items)) {
+		string $replaceType = $items[$select - 1];
+		string $replacement = `createNode $replaceType`;
+		AEshaderDisconnectMaterialInfo($shaderNode);
+		replaceNode $shaderNode $replacement;
+		if (`exists showEditor`) catchQuiet(`showEditor $replacement`);
+		if (`objExists $shaderNode`) catch(`delete $shaderNode`);
+	}
+}
