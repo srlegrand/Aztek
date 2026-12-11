@@ -1,0 +1,7 @@
+// AEmultiplyDLTemplate: the multiply math node used inside a dirty list.
+global proc AEmultiplyDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmultiply", {"input"});
+    editorTemplate -endScrollLayout;
+}

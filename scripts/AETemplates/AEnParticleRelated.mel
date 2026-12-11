@@ -1,0 +1,20 @@
+// AEnParticleRelated: the nParticle system, its solver, emitter and caches that follow a particle object. The object
+// comes first, then the connected nodes whose type is in the particle list, with duplicates removed.
+global proc string[] AEnParticleRelated(string $nNode)
+{
+    string $types[] = {"nParticle", "pointEmitter", "nucleus", "dynamicConstraint", "cacheFile", "cacheBlend"};
+    string $found[];
+    $found[0] = $nNode;
+
+    string $connected[];
+    catchQuiet($connected = `listConnections -source true -destination true $nNode`);
+    for ($other in $connected) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $other`);
+        if (stringArrayContains($kind, $types))
+            $found[size($found)] = $other;
+    }
+
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

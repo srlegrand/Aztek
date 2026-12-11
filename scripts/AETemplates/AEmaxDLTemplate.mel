@@ -1,0 +1,7 @@
+// AEmaxDLTemplate: the max math node used inside a dirty list.
+global proc AEmaxDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmax", {"input"});
+    editorTemplate -endScrollLayout;
+}

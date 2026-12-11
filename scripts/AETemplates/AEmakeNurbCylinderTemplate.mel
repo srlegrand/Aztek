@@ -1,0 +1,13 @@
+// AEmakeNurbCylinderTemplate: the make NURBS cylinder history node.
+global proc AEmakeNurbCylinderTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Cylinder History" -collapse false;
+        if (`exists AErevolvedPrimitiveCommon`)
+            AErevolvedPrimitiveCommon($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AErevolvedPrimitiveInclude`)
+        AErevolvedPrimitiveInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

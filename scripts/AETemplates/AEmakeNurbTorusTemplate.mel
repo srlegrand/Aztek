@@ -1,0 +1,14 @@
+// AEmakeNurbTorusTemplate: the make NURBS torus history node.
+global proc AEmakeNurbTorusTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Torus History" -collapse false;
+        if (`exists AErevolvedPrimitiveCommon`)
+            AErevolvedPrimitiveCommon($nodeName);
+        editorTemplate -addControl "minorSweep";
+    editorTemplate -endLayout;
+    if (`exists AErevolvedPrimitiveInclude`)
+        AErevolvedPrimitiveInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

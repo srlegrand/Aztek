@@ -1,0 +1,19 @@
+// AEoffsetCosTemplate: the offset curve on surface history node.
+global proc AEoffsetCosTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Offset Curve On Surface" -collapse false;
+        editorTemplate -callCustom ("AEinputNew \"" + "Input Curve" + "\"") ("AEinputReplace \"" + "Input Curve" + "\"") "inputCurve";
+        editorTemplate -addControl "distance";
+        editorTemplate -addControl "connectBreaks";
+        editorTemplate -addControl "cutLoop";
+        editorTemplate -addControl "subdivisionDensity";
+        editorTemplate -addControl "tolerance";
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -suppress "stitch";
+    editorTemplate -suppress "checkPoints";
+    editorTemplate -endScrollLayout;
+}

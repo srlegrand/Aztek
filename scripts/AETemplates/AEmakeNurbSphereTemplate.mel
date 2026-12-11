@@ -1,0 +1,15 @@
+// AEmakeNurbSphereTemplate: the make NURBS sphere history node.
+global proc AEmakeNurbSphereTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Sphere History" -collapse false;
+        if (`exists AErevolvedPrimitiveCommon`)
+            AErevolvedPrimitiveCommon($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AErevolvedPrimitiveInclude`)
+        AErevolvedPrimitiveInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -suppress "caching";
+    editorTemplate -suppress "nodeState";
+    editorTemplate -endScrollLayout;
+}

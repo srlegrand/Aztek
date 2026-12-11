@@ -1,0 +1,7 @@
+// AEpiTemplate: the pi constant math node.
+global proc AEpiTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kpi", {});
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,7 @@
+// AEmultiplyVectorByMatrixDLTemplate: the vector-by-matrix math node used inside a dirty list.
+global proc AEmultiplyVectorByMatrixDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "Vector Matrix Product", {"input", "matrix"});
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,18 @@
+// AElightTemplate: a light shape: colour, intensity, the two shadow sections and display.
+global proc AElightTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (!`exists AElightCommon`)
+        source AElightCommon;
+    AElightCommon($nodeName);
+    if (`exists AElightCommonShadow1`)
+        AElightCommonShadow1($nodeName);
+    if (`exists AElightCommonShadow2`)
+        AElightCommonShadow2($nodeName);
+    editorTemplate -beginLayout "Display" -collapse false;
+        if (`exists AEdagNodeTemplate`)
+            AEdagNodeTemplate($nodeName);
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

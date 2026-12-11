@@ -1,0 +1,17 @@
+// AEplusMinusAverageTemplate: the plus minus average node: its operation and three input arrays.
+global proc AEplusMinusAverageTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Plus Minus Average Attributes" -collapse false;
+        editorTemplate -addControl "operation";
+        editorTemplate -addControl "input1D";
+        editorTemplate -addControl "input2D";
+        editorTemplate -addControl "input3D";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

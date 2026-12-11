@@ -1,0 +1,14 @@
+// AEnonExtendedLightShapeShadowAttr: the soft shadow radius and cast flag a non-area light shows.
+global proc AEnonExtendedLightShapeShadowAttr(string $nodeName)
+{
+    string $lightKind = "";
+    catchQuiet($lightKind = `nodeType $nodeName`);
+    if ($lightKind == "volumeLight") {
+        editorTemplate -addControl "lightRadius";
+        editorTemplate -addControl "lightAngle";
+    } else if ($lightKind != "areaLight")
+        editorTemplate -addControl "lightRadius";
+    else
+        editorTemplate -suppress "lightRadius";
+    editorTemplate -suppress "castSoftShadows";
+}

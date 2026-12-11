@@ -1,0 +1,11 @@
+// AElightGroupTemplate: the light group node, which keeps only its group membership.
+global proc AElightGroupTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -suppress "parentList";
+    editorTemplate -suppress "previous";
+    editorTemplate -suppress "firstItem";
+    editorTemplate -suppress "lastItem";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

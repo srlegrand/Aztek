@@ -1,0 +1,7 @@
+// AEnegateTemplate: the negate math node.
+global proc AEnegateTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "knegate", {"input"});
+    editorTemplate -endScrollLayout;
+}

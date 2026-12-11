@@ -1,0 +1,7 @@
+// AEmultiplyPointByMatrixDLTemplate: the point-by-matrix math node used inside a dirty list.
+global proc AEmultiplyPointByMatrixDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "Multiply Point By Matrix", {"input", "matrix"});
+    editorTemplate -endScrollLayout;
+}

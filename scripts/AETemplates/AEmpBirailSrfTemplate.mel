@@ -1,0 +1,16 @@
+// AEmpBirailSrfTemplate: the multi-profile birail surface history node.
+global proc AEmpBirailSrfTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Multi Profile Birail" -collapse false;
+        editorTemplate -callCustom ("AEmultiInputNew \"" + "Input Profile" + "\"") ("AEmultiInputReplace \"" + "Input Profile" + "\"") "inputProfile";
+        if (`exists AEbirailSrfCommon`)
+            AEbirailSrfCommon($nodeName);
+        editorTemplate -addControl "tangentContinuityProfile1";
+        editorTemplate -addControl "tangentContinuityProfile2";
+    editorTemplate -endLayout;
+    if (`exists AEbirailSrfInclude`)
+        AEbirailSrfInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

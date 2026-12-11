@@ -1,0 +1,25 @@
+// AEmarbleTemplate: the marble texture: the two colours and the two noise sections.
+global proc AEmarbleTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Marble Attributes" -collapse false;
+        editorTemplate -addControl "fillerColor";
+        editorTemplate -addControl "veinColor";
+        editorTemplate -addControl "veinWidth";
+        editorTemplate -addControl "diffusion";
+        editorTemplate -addControl "contrast";
+    editorTemplate -endLayout;
+    editorTemplate -beginLayout "Noise Attributes" -collapse false;
+        editorTemplate -addControl "amplitude";
+        editorTemplate -addControl "ratio";
+        editorTemplate -addControl "ripples";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "depth";
+    editorTemplate -endLayout;
+    if (`exists AEtexture3dCommon`)
+        AEtexture3dCommon($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

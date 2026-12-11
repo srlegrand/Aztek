@@ -1,0 +1,10 @@
+// AEobjectSetTemplate: an object set: its members and shared set rows.
+global proc AEobjectSetTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (!`exists AEobjectSetNoScroll`)
+        source AEobjectSetNoScroll;
+    AEobjectSetNoScroll($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

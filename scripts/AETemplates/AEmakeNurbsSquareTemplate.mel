@@ -1,0 +1,17 @@
+// AEmakeNurbsSquareTemplate: the make NURBS square history node.
+global proc AEmakeNurbsSquareTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Square History" -collapse false;
+        editorTemplate -addControl "sideLength1";
+        editorTemplate -addControl "sideLength2";
+        editorTemplate -addControl "spansPerSide";
+        editorTemplate -addControl "degree";
+        editorTemplate -addControl "normal";
+        editorTemplate -addControl "center";
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

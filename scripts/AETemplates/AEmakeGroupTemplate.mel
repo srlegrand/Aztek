@@ -1,0 +1,11 @@
+// AEmakeGroupTemplate: the make group history node and its two input lists.
+global proc AEmakeGroupTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -callCustom ("AEinputNew \"" + "Input Geometry" + "\"") ("AEinputReplace \"" + "Input Geometry" + "\"") "inputGeometry";
+    editorTemplate -callCustom ("AEinputNew \"" + "Input Components" + "\"") ("AEinputReplace \"" + "Input Components" + "\"") "inputComponents";
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

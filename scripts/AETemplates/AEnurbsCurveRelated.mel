@@ -1,0 +1,28 @@
+// AEnurbsCurveRelated: the pages that belong beside a NURBS curve page. The curve comes first, then its related render
+// nodes, the follicle and hair system driven by it, and the curve last.
+global proc string[] AEnurbsCurveRelated(string $node)
+{
+    string $found[];
+    $found[0] = $node;
+
+    string $related[];
+    catchQuiet($related = `listConnections -source true -destination true -shapes true $node`);
+    for ($other in $related)
+        $found[size($found)] = $other;
+
+    for ($other in $related) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $other`);
+        if ($kind == "follicle") {
+            string $hair = "";
+            catchQuiet($hair = `listConnections -source false -destination true -type hairSystem $other`);
+            if (size($hair) > 0)
+                $found[size($found)] = $hair[0];
+            break;
+        }
+    }
+
+    $found[size($found)] = $node;
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

@@ -1,0 +1,13 @@
+// AEpartitionTemplate: a partition: its annotation, with the set list hidden.
+global proc AEpartitionTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Partition Attributes" -collapse false;
+        editorTemplate -callCustom ("AEinputNew \"" + "Annotation" + "\"") ("AEinputReplace \"" + "Annotation" + "\"") "annotation";
+    editorTemplate -endLayout;
+    editorTemplate -suppress "sets";
+    if (`exists AEentityTemplate`)
+        AEentityTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

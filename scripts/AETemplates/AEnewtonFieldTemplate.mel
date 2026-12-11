@@ -1,0 +1,17 @@
+// AEnewtonFieldTemplate: the newton field: the shared field rows and the minimum distance.
+global proc AEnewtonFieldTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEtransformMain`)
+        AEtransformMain($nodeName);
+    editorTemplate -beginLayout "Newton Field Attributes" -collapse false;
+        if (`exists AEfieldCommon`)
+            AEfieldCommon($nodeName);
+        editorTemplate -addControl "minDistance";
+        editorTemplate -suppress "ownerMassData";
+    editorTemplate -endLayout;
+    if (`exists AEfieldNoScroll`)
+        AEfieldNoScroll($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

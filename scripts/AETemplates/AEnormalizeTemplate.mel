@@ -1,0 +1,7 @@
+// AEnormalizeTemplate: the normalize math node.
+global proc AEnormalizeTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "knormalize", {"input"});
+    editorTemplate -endScrollLayout;
+}

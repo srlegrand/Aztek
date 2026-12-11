@@ -1,0 +1,7 @@
+// AEnotTemplate: the not math node.
+global proc AEnotTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "knot", {"input"});
+    editorTemplate -endScrollLayout;
+}

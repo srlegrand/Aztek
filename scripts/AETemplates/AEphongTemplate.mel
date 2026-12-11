@@ -1,0 +1,22 @@
+// AEphongTemplate: the phong shader: the shared surface, then its cosine power and hardware sections.
+global proc AEphongTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    if (`exists AElambertCommon`)
+        AElambertCommon($nodeName);
+    editorTemplate -beginLayout "Specular Shading" -collapse false;
+        editorTemplate -addControl "cosinePower";
+        if (`exists AEreflectCommonSpecularShading`)
+            AEreflectCommonSpecularShading($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AEreflectCommon`)
+        AEreflectCommon($nodeName);
+    editorTemplate -beginLayout "Hardware Texturing" -collapse true;
+        if (`exists AEhardwareTextureTemplate`)
+            AEhardwareTextureTemplate($nodeName, "color transparency ambientColor incandescence normalCamera diffuse translucence cosinePower specularColor reflectivity reflectedColor");
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

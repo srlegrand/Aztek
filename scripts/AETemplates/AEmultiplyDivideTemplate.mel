@@ -1,0 +1,16 @@
+// AEmultiplyDivideTemplate: the multiply divide node: its operation and two inputs.
+global proc AEmultiplyDivideTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Multi Divide Attributes" -collapse false;
+        editorTemplate -addControl "operation";
+        editorTemplate -addControl "input1";
+        editorTemplate -addControl "input2";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

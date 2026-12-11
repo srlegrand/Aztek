@@ -1,0 +1,20 @@
+// AElodThresholdsTemplate: the level of detail thresholds history node.
+global proc AElodThresholdsTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Lod Thresholds History" -collapse false;
+        editorTemplate -addControl "threshold";
+    editorTemplate -endLayout;
+    editorTemplate -addControl "inBoxMin";
+    editorTemplate -addControl "inBoxMax";
+    editorTemplate -addControl "camera";
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -suppress "outLevel";
+    editorTemplate -suppress "distance";
+    editorTemplate -suppress "activeLevel";
+    editorTemplate -suppress "p1";
+    editorTemplate -suppress "p2";
+    editorTemplate -endScrollLayout;
+}

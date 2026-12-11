@@ -1,0 +1,7 @@
+// AEminTemplate: the min math node.
+global proc AEminTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmin", {"input"});
+    editorTemplate -endScrollLayout;
+}

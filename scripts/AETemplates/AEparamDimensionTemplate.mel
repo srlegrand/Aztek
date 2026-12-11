@@ -1,0 +1,10 @@
+// AEparamDimensionTemplate: a parameter dimension, which is a NURBS dimension shape.
+global proc AEparamDimensionTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (!`exists AEnurbsDimShapeTemplate`)
+        source AEnurbsDimShapeTemplate;
+    AEnurbsDimShapeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

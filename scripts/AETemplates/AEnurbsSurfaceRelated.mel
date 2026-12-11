@@ -1,0 +1,16 @@
+// AEnurbsSurfaceRelated: the pages that belong beside a NURBS surface page. The surface comes first, then its related
+// render nodes, and the surface last.
+global proc string[] AEnurbsSurfaceRelated(string $node)
+{
+    string $found[];
+    $found[0] = $node;
+
+    string $related[];
+    catchQuiet($related = `listConnections -source true -destination true -shapes true $node`);
+    for ($other in $related)
+        $found[size($found)] = $other;
+
+    $found[size($found)] = $node;
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

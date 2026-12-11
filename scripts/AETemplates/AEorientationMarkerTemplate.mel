@@ -1,0 +1,16 @@
+// AEorientationMarkerTemplate: the orientation marker: its three twists and the position marker rows.
+global proc AEorientationMarkerTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Orientation Marker Attributes" -collapse false;
+        editorTemplate -addControl "upTwist";
+        editorTemplate -addControl "sideTwist";
+        editorTemplate -addControl "frontTwist";
+        if (`exists AEpositionMarkerCommon`)
+            AEpositionMarkerCommon($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AEpositionMarkerInclude`)
+        AEpositionMarkerInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

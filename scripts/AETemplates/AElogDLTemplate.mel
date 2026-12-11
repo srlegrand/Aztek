@@ -1,0 +1,7 @@
+// AElogDLTemplate: the log math node used inside a dirty list.
+global proc AElogDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "klog", {"input", "base"});
+    editorTemplate -endScrollLayout;
+}

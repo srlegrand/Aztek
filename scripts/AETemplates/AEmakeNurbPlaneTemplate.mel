@@ -1,0 +1,16 @@
+// AEmakeNurbPlaneTemplate: the make NURBS plane history node.
+global proc AEmakeNurbPlaneTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Plane History" -collapse false;
+        editorTemplate -addControl "degree";
+        editorTemplate -addControl "patchesU";
+        editorTemplate -addControl "patchesV";
+        editorTemplate -addControl "width";
+        editorTemplate -addControl "lengthRatio";
+    editorTemplate -endLayout;
+    if (`exists AEprimitiveTemplate`)
+        AEprimitiveTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

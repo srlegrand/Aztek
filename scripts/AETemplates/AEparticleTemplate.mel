@@ -1,0 +1,9 @@
+// AEparticleTemplate: a particle shape, which uses the shared particle page.
+global proc AEparticleTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (!`exists AEparticleLayout`)
+        source AEparticleLayout;
+    AEparticleLayout($nodeName);
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,33 @@
+// AEnoiseTemplate: the noise texture: noise, time, implosion and the type-dependent rows.
+global proc AEnoiseTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Noise Attributes" -collapse false;
+        editorTemplate -addControl "threshold";
+        editorTemplate -addControl "amplitude";
+        editorTemplate -addControl "ratio";
+        editorTemplate -addControl "frequencyRatio";
+        editorTemplate -addControl "depthMax";
+        editorTemplate -addControl "inflection";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "time";
+        editorTemplate -addControl "frequency";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "implode";
+        editorTemplate -addControl "implodeCenter";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "noiseType" "checkVTNoiseType";
+        editorTemplate -addControl "density";
+        editorTemplate -addControl "spottyness";
+        editorTemplate -addControl "sizeRand";
+        editorTemplate -addControl "randomness";
+        editorTemplate -addControl "falloff";
+        editorTemplate -addControl "numWaves";
+    editorTemplate -endLayout;
+    if (`exists AEtexture2dCommon`)
+        AEtexture2dCommon($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

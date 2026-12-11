@@ -1,0 +1,8 @@
+// AEmeshVarGroupTemplate: the mesh variation group.
+global proc AEmeshVarGroupTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEtransformTemplate`)
+        AEtransformTemplate($nodeName);
+    editorTemplate -endScrollLayout;
+}

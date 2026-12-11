@@ -1,0 +1,7 @@
+// AEmaxTemplate: the max math node.
+global proc AEmaxTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmax", {"input"});
+    editorTemplate -endScrollLayout;
+}

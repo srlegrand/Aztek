@@ -1,0 +1,14 @@
+// AEoffsetSurfaceTemplate: the offset surface history node.
+global proc AEoffsetSurfaceTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Offset Surface History" -collapse false;
+        editorTemplate -callCustom ("AEinputNew \"" + "Input Surface" + "\"") ("AEinputReplace \"" + "Input Surface" + "\"") "inputSurface";
+        editorTemplate -addControl "distance";
+        editorTemplate -addControl "method";
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

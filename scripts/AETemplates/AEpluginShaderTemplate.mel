@@ -1,0 +1,11 @@
+// AEpluginShaderTemplate: a plug-in shader, with the attributes every dependency node has.
+global proc AEpluginShaderTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

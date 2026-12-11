@@ -1,0 +1,18 @@
+// AEnurbsToSubdivTemplate: the NURBS to subdivision history node.
+global proc AEnurbsToSubdivTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "NURBS To Sub Div History" -collapse false;
+        editorTemplate -callCustom ("AEinputNew \"" + "Input Surface" + "\"") ("AEinputReplace \"" + "Input Surface" + "\"") "inputSurface";
+        editorTemplate -beginLayout "Options" -collapse false;
+            editorTemplate -label "Max Base Mesh Face" -addControl "maxPolyCount";
+        editorTemplate -endLayout;
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -suppress "outputSubd";
+    editorTemplate -suppress "reverseNormal";
+    editorTemplate -suppress "matchPeriodic";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

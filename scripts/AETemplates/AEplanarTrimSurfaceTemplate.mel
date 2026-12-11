@@ -1,0 +1,15 @@
+// AEplanarTrimSurfaceTemplate: the planar trim surface history node.
+global proc AEplanarTrimSurfaceTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Planar Trim Surface History" -collapse false;
+        editorTemplate -callCustom ("AEmultiInputNew \"" + "Input Surface" + "\"") ("AEmultiInputReplace \"" + "Input Surface" + "\"") "inputCurve";
+        editorTemplate -addControl "degree";
+        editorTemplate -addControl "keepOutside";
+        editorTemplate -addControl "tolerance";
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

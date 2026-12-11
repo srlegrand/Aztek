@@ -1,0 +1,24 @@
+// AEmotionTrailTemplate: the motion trail: its time range, increment and traced object.
+global proc AEmotionTrailTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Motion Trail Attributes" -collapse false;
+        editorTemplate -addControl "startTime";
+        editorTemplate -addControl "endTime";
+        editorTemplate -addControl "increment";
+        editorTemplate -suppress "update";
+        editorTemplate -callCustom ("AEinputNew \"" + "Motion Obj" + "\"") ("AEinputReplace \"" + "Motion Obj" + "\"") "inputMatrix";
+    editorTemplate -endLayout;
+    editorTemplate -suppress "animCurveChanged";
+    editorTemplate -suppress "frames";
+    editorTemplate -suppress "points";
+    editorTemplate -suppress "localPosition";
+    editorTemplate -suppress "keyframes";
+    editorTemplate -suppress "keyframeTimes";
+    editorTemplate -suppress "keyframeFlags";
+    editorTemplate -suppress "inputGeom";
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

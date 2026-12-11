@@ -1,0 +1,49 @@
+// AEpointEmitterRelated: the pages that belong beside an emitter page. The particles the emitter feeds come first, with
+// their solver, then the objects that own the emission positions, the active solver globals, and the emitter last.
+global proc string[] AEpointEmitterRelated(string $node)
+{
+    string $found[];
+
+    string $particles[];
+    catchQuiet($particles = `listConnections -source false -destination true -plugs true $node`);
+    for ($plug in $particles) {
+        if (`match "newParticles" $plug` != "newParticles")
+            continue;
+        string $parts[];
+        tokenize($plug, ".", $parts);
+        $found[size($found)] = $parts[0];
+        string $kind = "";
+        catchQuiet($kind = `nodeType $parts[0]`);
+        if ($kind == "nParticle") {
+            string $solver[];
+            catchQuiet($solver = `listConnections -source true -destination true -type nucleus $parts[0]`);
+            for ($s in $solver)
+                $found[size($found)] = $s;
+        }
+    }
+
+    string $owners[];
+    catchQuiet($owners = `listConnections -source true -destination false -plugs true $node`);
+    for ($plug in $owners) {
+        if (`match "ownerPositions" $plug` == "ownerPositions") {
+            string $parts[];
+            tokenize($plug, ".", $parts);
+            $found[size($found)] = $parts[0];
+        }
+    }
+
+    string $globals[];
+    catchQuiet($globals = `ls -type dynGlobals`);
+    if (size($globals) > 0) {
+        string $active = "";
+        catchQuiet($active = `dynGlobals -q -active`);
+        if ($active != "")
+            $found[size($found)] = $active;
+        else
+            $found[size($found)] = $globals[0];
+    }
+
+    $found[size($found)] = $node;
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

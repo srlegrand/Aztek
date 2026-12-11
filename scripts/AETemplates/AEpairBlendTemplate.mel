@@ -1,0 +1,25 @@
+// AEpairBlendTemplate: the pair blend node: the per-axis modes, driver and two inputs.
+global proc AEpairBlendTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Pair Blend" -collapse false;
+        editorTemplate -addControl "translateXMode";
+        editorTemplate -addControl "translateYMode";
+        editorTemplate -addControl "translateZMode";
+        editorTemplate -addControl "rotateMode";
+        editorTemplate -addControl "rotInterpolation";
+        editorTemplate -addControl "currentDriver";
+        editorTemplate -addControl "weight";
+        editorTemplate -addControl "inTranslate1";
+        editorTemplate -addControl "inRotate1";
+        editorTemplate -addControl "inTranslate2";
+        editorTemplate -addControl "inRotate2";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -suppress "rotateOrder";
+    editorTemplate -suppress "outTranslate";
+    editorTemplate -suppress "outRotate";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}
