@@ -55,6 +55,10 @@ global proc doPasteClipArgList(string $version, string $args[])
         $toTrack = (int)$args[5];
         $toGroup = $args[6];
     }
+    if ($toGroup != "") {
+        error "doPasteClipArgList: clip groups are not supported by this build's clipSchedule.";
+        return;
+    }
     string $absolute = "";
     if ($v >= 6 && `match "*defaultAbsolute*" $args[7]` != "")
         $absolute = " -absolute";
@@ -81,26 +85,26 @@ global proc doPasteClipArgList(string $version, string $args[])
             $failed++;
             continue;
         }
-        // Put each pasted clip on the named track or group when one was asked for.
+        // Put each pasted clip on the requested track. clipSchedule -query writes a clip as
+        // name,index,start,... so the index is the second comma-separated field, and -name makes the
+        // lookup exact instead of matching a name that merely starts with the same characters.
         for ($clip in $clips) {
-            if ($toGroup == "" && $toTrack < 0)
+            if ($toTrack < 0)
                 continue;
             string $scheduler = `character -query -scheduler $character`;
-            string $scheduled[] = `clipSchedule -query $scheduler`;
+            string $rows[] = `clipSchedule -query $scheduler`;
             int $index = -1;
-            for ($line in $scheduled)
-                if (`startsWith $line $clip`) {
-                    string $parts[];
-                    tokenize $line " " $parts;
-                    $index = (int)$parts[1];
+            for ($line in $rows) {
+                string $fields[];
+                tokenize $line "," $fields;
+                if (size($fields) >= 2 && $fields[0] == $clip) {
+                    $index = (int)$fields[1];
                     break;
                 }
+            }
             if ($index < 0)
                 continue;
-            if ($toGroup != "")
-                clipSchedule -group true -groupIndex $index -groupName $toGroup $scheduler;
-            else
-                clipSchedule -clipIndex $index -track $toTrack $scheduler;
+            clipSchedule -edit -clipIndex $index -track $toTrack $scheduler;
         }
     }
 
