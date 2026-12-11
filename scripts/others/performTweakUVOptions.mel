@@ -1,0 +1,75 @@
+// performTweakUVOptions: the Tweak UV tool option sheet and its snap size.
+
+proc string tweakUVCommand()
+{
+    if (`whatIs texTweakSuperContext` != "Unknown")
+        catchQuiet(`setToolTo texTweakSuperContext`);
+    float $snap = 1.0;
+    catchQuiet($snap = `floatSliderGrp -query -value txTweakToolSnap`);
+    return "texTweakUVContext -edit -tolerance " + $snap + " texTweakContext;";
+}
+
+global proc txTweakUVToolCallback(string $parent, int $doIt)
+{
+    if ($doIt)
+        eval(tweakUVCommand());
+    else
+        txTweakUVToolRefresh($parent);
+}
+
+global proc txTweakUVToolRefresh(string $parent)
+{
+    if (`whatIs texTweakSuperContext` != "Unknown")
+        catchQuiet(`setToolTo texTweakSuperContext`);
+    setParent $parent;
+    float $snap = 1.0;
+    catchQuiet($snap = `texTweakUVContext -query -tolerance texTweakContext`);
+    if (`floatSliderGrp -exists txTweakToolSnap`)
+        floatSliderGrp -edit -value $snap txTweakToolSnap;
+}
+
+global proc txTweakUVToolSetup(string $parent, int $doIt)
+{
+    setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if (!$doIt) {
+        if (!`columnLayout -exists TweakUV`)
+            columnLayout TweakUV;
+        if (!`frameLayout -exists txTweakUVFrame`)
+            frameLayout -collapsable true -collapse false -label "Tweak Settings" txTweakUVFrame;
+        if (!`columnLayout -exists txTweakUVOptions`)
+            columnLayout txTweakUVOptions;
+        if (!`floatSliderGrp -exists txTweakToolSnap`)
+            floatSliderGrp -label "Select snap size" -field true -min 1.0 -max 100.0 txTweakToolSnap;
+        setParent ..;
+        setParent ..;
+        setParent ..;
+    }
+    catchQuiet(`setUITemplate -popTemplate`);
+    txTweakUVToolCallback($parent, 0);
+}
+
+proc txTweakUVToolOptions()
+{
+    string $window = "txTweakUVOptionsWindow";
+    if (`window -exists $window`)
+        catchQuiet(`deleteUI -window $window`);
+    window -title "UV Tweak Tool Options" -widthHeight 320 180 $window;
+    columnLayout -adjustableColumn true;
+    txTweakUVToolSetup($window, 0);
+    showWindow $window;
+}
+
+global proc string performTweakUVOptions(int $action)
+{
+    string $command = "";
+    if ($action == 0) {
+        $command = tweakUVCommand();
+        eval($command);
+    } else if ($action == 1) {
+        txTweakUVToolOptions();
+    } else if ($action == 2) {
+        $command = tweakUVCommand();
+    }
+    return $command;
+}

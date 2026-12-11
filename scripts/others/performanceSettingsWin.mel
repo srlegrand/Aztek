@@ -1,0 +1,211 @@
+// performanceSettingsWin: the performance settings window, with the refresh mode and the
+// pass-through/resolution choices for surfaces, meshes and deformers.
+
+global float $performanceSettingsClusterResPresets[] = {0.0, 1.0, 5.0, 10.0};
+global float $performanceSettingsLatticeResPresets[] = {0.0, 0.01, 0.05, 0.1};
+global string $performanceSettingsWinParent = "";
+
+proc performanceUpdateRadio(string $flag, string $widget)
+{
+    if (!`radioButtonGrp -exists $widget`)
+        return;
+    string $state = "";
+    catchQuiet($state = `eval("performanceOptions -query " + $flag)`);
+    int $select = 0;
+    if ($state == "0") $select = 1;
+    else if ($state == "1") $select = 2;
+    else if ($state == "interactive") $select = 3;
+    if ($select)
+        radioButtonGrp -edit -select $select $widget;
+}
+
+global proc performanceSettingsRadioCallback(string $widget, string $flag)
+{
+    global string $performanceSettingsWinParent;
+    setParent $performanceSettingsWinParent;
+    int $state = `radioButtonGrp -query -select $widget`;
+    string $value = "0";
+    if ($state == 1) {
+        eval("performanceOptions " + $flag + " off");
+        $value = "0";
+    } else if ($state == 2) {
+        eval("performanceOptions " + $flag + " on");
+        $value = "1";
+    } else if ($state == 3) {
+        eval("performanceOptions " + $flag + " interactive");
+        $value = "interactive";
+    }
+
+    string $pairs[] = {"-disableStitch|performanceSettingStitchSurfaces",
+        "-disableTrimDisplay|performanceSettingTrimDisplay",
+        "-passThroughLattice|performanceSettingLattices",
+        "-useLatticeResolution|performanceSettingLatticeResolution",
+        "-passThroughBlendShape|performanceSettingBlendShapes",
+        "-passThroughFlexors|performanceSettingFlexors",
+        "-passThroughBindSkinAndFlexors|performanceSettingBindSkinAndFlexors",
+        "-passThroughSculpt|performanceSettingSculpts",
+        "-passThroughWire|performanceSettingWires",
+        "-passThroughDeltaMush|performanceSettingDeltaMushes",
+        "-passThroughCluster|performanceSettingClusters",
+        "-useClusterResolution|performanceSettingClusterResolution",
+        "-regionOfEffect|performanceSettingRegionOfEffect",
+        "-passThroughMeshBoolean|performanceSettingMeshBoolean",
+        "-passThroughPaintEffects|performanceSettingPaintEffects"};
+    for ($pair in $pairs) {
+        string $parts[];
+        tokenize($pair, "|", $parts);
+        if ($parts[0] == $flag)
+            optionVar -stringValue $parts[1] $value;
+    }
+}
+
+global proc performanceSettingsMenuCallback(string $widget, string $flag)
+{
+    global float $performanceSettingsClusterResPresets[];
+    global float $performanceSettingsLatticeResPresets[];
+    int $index = `optionMenuGrp -query -select $widget` - 1;
+    float $setting = ($flag == "-clusterResolution")
+        ? $performanceSettingsClusterResPresets[$index]
+        : $performanceSettingsLatticeResPresets[$index];
+    eval("performanceOptions " + $flag + " " + $setting);
+    if ($flag == "-latticeResolution")
+        optionVar -floatValue performanceSettingGlobalLatticeResolution $setting;
+    else if ($flag == "-clusterResolution")
+        optionVar -floatValue performanceSettingGlobalClusterResolution $setting;
+}
+
+proc int performanceEquiv(float $a, float $b)
+{
+    return abs($a - $b) < 0.001;
+}
+
+global proc performanceSettingsWinUpdate(string $parent)
+{
+    global float $performanceSettingsClusterResPresets[];
+    global float $performanceSettingsLatticeResPresets[];
+    setParent $parent;
+
+    string $flags[] = {"-disableStitch", "-disableTrimDisplay", "-passThroughFlexors",
+        "-passThroughBindSkinAndFlexors", "-passThroughSculpt", "-passThroughLattice",
+        "-passThroughWire", "-passThroughDeltaMush", "-passThroughCluster",
+        "-useClusterResolution", "-useLatticeResolution", "-regionOfEffect",
+        "-passThroughMeshBoolean"};
+    string $widgets[] = {"stitchGroup", "trimGroup", "flexorGroup", "bindSkinGroup",
+        "sculptGroup", "latticeGroup", "wireGroup", "deltaMushGroup", "clusterGroup",
+        "clusterResGroup", "latticeResGroup", "meshGroup", "meshBooleanGroup"};
+    for ($i = 0; $i < size($flags); $i++)
+        performanceUpdateRadio($flags[$i], $widgets[$i]);
+
+    float $cluster = `performanceOptions -query -clusterResolution`;
+    for ($i = 0; $i < 4; $i++)
+        if (performanceEquiv($cluster, $performanceSettingsClusterResPresets[$i]))
+            optionMenuGrp -edit -select ($i + 1) clusterResMenuGrp;
+
+    float $lattice = `performanceOptions -query -latticeResolution`;
+    for ($i = 0; $i < 4; $i++)
+        if (performanceEquiv($lattice, $performanceSettingsLatticeResPresets[$i]))
+            optionMenuGrp -edit -select ($i + 1) latticeResMenuGrp;
+
+    string $clusterState = `performanceOptions -query -useClusterResolution`;
+    string $latticeState = `performanceOptions -query -useLatticeResolution`;
+    optionMenuGrp -edit -enable ($clusterState != "0") clusterResMenuGrp;
+    optionMenuGrp -edit -enable ($latticeState != "0") latticeResMenuGrp;
+}
+
+proc performanceRadioRow(string $label, string $widget, string $flag)
+{
+    radioButtonGrp -label $label -numberOfRadioButtons 3
+        -label1 "On" -label2 "Off" -label3 "Interactive"
+        -onCommand ("performanceSettingsRadioCallback(\"" + $widget + "\",\"" + $flag + "\")")
+        -select 1 $widget;
+}
+
+global proc performanceSettingsWin()
+{
+    global string $performanceSettingsWinParent;
+    global int $gRefreshMode;
+
+    if (!`window -exists performanceSettingsWin`) {
+        window -title "Performance Settings" -menuBar true -iconName "Performance"
+            -resizeToFitChildren true performanceSettingsWin;
+        menu -label "Help" -helpMenu true;
+        menuItem -label "Help on Performance Settings" -command "showHelp PerformanceSettings";
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+        formLayout performForm;
+        $performanceSettingsWinParent = `columnLayout -adjustableColumn true perfCol`;
+
+        frameLayout -label "Dependency Graph Evaluation" -collapsable false
+            -marginWidth 10 -marginHeight 10 globalFrame;
+        columnLayout -adjustableColumn true;
+        int $select = 1;
+        if ($gRefreshMode == 1) $select = 3;
+        else if ($gRefreshMode == 2) $select = 2;
+        radioButtonGrp -numberOfRadioButtons 3 -label "Refresh on"
+            -labelArray3 "Drag" "Demand" "Release"
+            -onCommand1 "{global int $gRefreshMode; $gRefreshMode = 0; manipOptions -refreshMode 0; animDisplay -modelUpdate interactive;}"
+            -onCommand2 "{global int $gRefreshMode; $gRefreshMode = 2; manipOptions -refreshMode 2; animDisplay -modelUpdate none;}"
+            -onCommand3 "{global int $gRefreshMode; $gRefreshMode = 1; manipOptions -refreshMode 1; animDisplay -modelUpdate delayed;}"
+            -select $select refreshRBG;
+        setParent ..;
+        setParent ..;
+
+        frameLayout -label "Surfaces" -collapsable false -marginWidth 10 -marginHeight 10 surfacesFrame;
+        columnLayout -adjustableColumn true;
+        performanceRadioRow("Stitch surfaces", "stitchGroup", "-disableStitch");
+        performanceRadioRow("Trim display", "trimGroup", "-disableTrimDisplay");
+        setParent ..;
+        setParent ..;
+
+        frameLayout -label "Mesh" -collapsable false -marginWidth 10 -marginHeight 10 meshFrame;
+        columnLayout -adjustableColumn true;
+        performanceRadioRow("Region of effect", "meshGroup", "-regionOfEffect");
+        performanceRadioRow("Mesh boolean", "meshBooleanGroup", "-passThroughMeshBoolean");
+        setParent ..;
+        setParent ..;
+
+        frameLayout -label "Deformers" -collapsable false -marginWidth 10 -marginHeight 10 deformerFrame;
+        columnLayout -adjustableColumn true;
+        string $deformerLabels[] = {"Flexors", "Bind skins and flexors", "Sculpts", "Lattices",
+            "Wires", "Blend shapes", "Clusters", "Delta mushes"};
+        string $deformerFlags[] = {"-passThroughFlexors", "-passThroughBindSkinAndFlexors",
+            "-passThroughSculpt", "-passThroughLattice", "-passThroughWire",
+            "-passThroughBlendShape", "-passThroughCluster", "-passThroughDeltaMush"};
+        string $deformerWidgets[] = {"flexorGroup", "bindSkinGroup", "sculptGroup",
+            "latticeGroup", "wireGroup", "blendShapeGroup", "clusterGroup", "deltaMushGroup"};
+        for ($i = 0; $i < size($deformerLabels); $i++)
+            performanceRadioRow($deformerLabels[$i], $deformerWidgets[$i], $deformerFlags[$i]);
+
+        radioButtonGrp -label "Cluster resolution" -numberOfRadioButtons 3
+            -label1 "Per node" -label2 "Global" -label3 "Interactive"
+            -onCommand ("performanceSettingsRadioCallback(\"clusterResGroup\",\"-useClusterResolution\");"
+                + "performanceSettingsWinUpdate(\"" + $performanceSettingsWinParent + "\")")
+            -select 1 clusterResGroup;
+        radioButtonGrp -label "Lattice resolution" -numberOfRadioButtons 3
+            -label1 "Per node" -label2 "Global" -label3 "Interactive"
+            -onCommand ("performanceSettingsRadioCallback(\"latticeResGroup\",\"-useLatticeResolution\");"
+                + "performanceSettingsWinUpdate(\"" + $performanceSettingsWinParent + "\")")
+            -select 1 latticeResGroup;
+
+        string $levels[] = {"Full", "High", "Medium", "Low"};
+        optionMenuGrp -label "Global cluster resolution"
+            -changeCommand "performanceSettingsMenuCallback(\"clusterResMenuGrp\",\"-clusterResolution\")"
+            clusterResMenuGrp;
+        for ($level in $levels) menuItem -label $level;
+        optionMenuGrp -label "Global lattice resolution"
+            -changeCommand "performanceSettingsMenuCallback(\"latticeResMenuGrp\",\"-latticeResolution\")"
+            latticeResMenuGrp;
+        for ($level in $levels) menuItem -label $level;
+        setParent ..;
+        setParent ..;
+        setParent ..;
+
+        button -label "Close" -command "evalDeferred(\"deleteUI -window performanceSettingsWin\")" performCloseButton;
+        formLayout -edit -attachForm perfCol "top" 5 -attachForm perfCol "left" 5
+            -attachForm perfCol "right" 5 -attachControl perfCol "bottom" 5 performCloseButton
+            -attachForm performCloseButton "left" 5 -attachForm performCloseButton "right" 5
+            -attachForm performCloseButton "bottom" 5 performForm;
+        catchQuiet(`setUITemplate -popTemplate`);
+    }
+    performanceSettingsWinUpdate($performanceSettingsWinParent);
+    showWindow performanceSettingsWin;
+}

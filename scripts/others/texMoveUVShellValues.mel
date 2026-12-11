@@ -1,0 +1,53 @@
+// texMoveUVShellValues: fill the Move UV Shell tool sheet and send its mask, spacing and
+// iteration controls back to the context.
+
+global proc texMoveShellMaskButtonCB(string $parent, string $context)
+{
+    setParent $parent;
+    int $mask = `checkBoxGrp -query -value1 textureMoveShellMaskButton`;
+    catchQuiet(`texMoveUVShellContext -edit -mask $mask $context`);
+    if ($mask) {
+        floatSliderGrp -edit -enable true textureMoveShellSpacing;
+        intSliderGrp -edit -enable true textureMoveIteration;
+    } else {
+        floatSliderGrp -edit -enable false textureMoveShellSpacing;
+        intSliderGrp -edit -enable false textureMoveIteration;
+    }
+}
+
+global proc texMoveShellSpacingCB(string $parent, string $context)
+{
+    setParent $parent;
+    float $spacing = `floatSliderGrp -query -value textureMoveShellSpacing`;
+    catchQuiet(`texMoveUVShellContext -edit -shellSpacing $spacing $context`);
+}
+
+global proc texMoveIterationCB(string $parent, string $context)
+{
+    setParent $parent;
+    int $iterations = `intSliderGrp -query -value textureMoveIteration`;
+    catchQuiet(`texMoveUVShellContext -edit -iterations $iterations $context`);
+}
+
+global proc texMoveUVShellValues(string $context)
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    setParent $parent;
+    int $mask = 0;
+    float $spacing = 0.0;
+    int $iterations = 0;
+    catchQuiet($mask = `texMoveUVShellContext -query -mask $context`);
+    catchQuiet($spacing = `texMoveUVShellContext -query -shellSpacing $context`);
+    catchQuiet($iterations = `texMoveUVShellContext -query -iterations $context`);
+
+    checkBoxGrp -edit -changeCommand ("texMoveShellMaskButtonCB \"" + $parent + "\" \"" + $context + "\"")
+        -value1 $mask textureMoveShellMaskButton;
+    floatSliderGrp -edit -changeCommand ("texMoveShellSpacingCB \"" + $parent + "\" \"" + $context + "\"")
+        -enable $mask -value $spacing textureMoveShellSpacing;
+    intSliderGrp -edit -changeCommand ("texMoveIterationCB \"" + $parent + "\" \"" + $context + "\"")
+        -enable $mask -value $iterations textureMoveIteration;
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $context "moveUVShellLarge.png" "texMoveUVShellTool"`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "texMoveUVShell"`);
+}

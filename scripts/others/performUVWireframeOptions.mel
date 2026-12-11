@@ -1,0 +1,96 @@
+// performUVWireframeOptions: read and apply the UV editor's wireframe colours.
+
+proc string uvWireframePanel()
+{
+    string $panels[];
+    catchQuiet($panels = `getPanel -scriptType "polyTexturePlacementPanel"`);
+    if (size($panels) > 0)
+        return $panels[0];
+    return `getPanel -withFocus`;
+}
+
+proc string uvWireframeCommand()
+{
+    float $object[] = {1.0, 1.0, 1.0, 0.8};
+    float $component[] = {0.127, 0.716, 1.0, 0.8};
+    catchQuiet($object = `colorSliderGrp -query -rgb uvWireframeObjectColor`);
+    catchQuiet($component = `colorSliderGrp -query -rgb uvWireframeComponentColor`);
+    float $objectAlpha = 0.8;
+    float $componentAlpha = 0.8;
+    catchQuiet($objectAlpha = `floatSliderGrp -query -value uvWireframeObjectAlpha`);
+    catchQuiet($componentAlpha = `floatSliderGrp -query -value uvWireframeComponentAlpha`);
+    string $panel = uvWireframePanel();
+    string $command = "textureWindow -edit -wireframeObjectColor "
+        + $object[0] + " " + $object[1] + " " + $object[2] + " " + $objectAlpha
+        + " -wireframeComponentColor " + $component[0] + " " + $component[1] + " "
+        + $component[2] + " " + $componentAlpha;
+    if ($panel != "")
+        $command += " " + $panel;
+    return $command;
+}
+
+global proc uvWireframeOptionsCallback(string $parent, int $doIt)
+{
+    if ($doIt)
+        eval(uvWireframeCommand());
+    uvWireframeOptionsRefresh($parent);
+}
+
+global proc uvWireframeOptionsRefresh(string $parent)
+{
+    setParent $parent;
+    string $panel = uvWireframePanel();
+    if ($panel == "")
+        return;
+    float $object[];
+    float $component[];
+    catchQuiet($object = `textureWindow -query -wireframeObjectColor $panel`);
+    catchQuiet($component = `textureWindow -query -wireframeComponentColor $panel`);
+    if (size($object) == 4 && `colorSliderGrp -exists uvWireframeObjectColor`) {
+        colorSliderGrp -edit -rgb $object[0] $object[1] $object[2] uvWireframeObjectColor;
+        floatSliderGrp -edit -value $object[3] uvWireframeObjectAlpha;
+    }
+    if (size($component) == 4 && `colorSliderGrp -exists uvWireframeComponentColor`) {
+        colorSliderGrp -edit -rgb $component[0] $component[1] $component[2] uvWireframeComponentColor;
+        floatSliderGrp -edit -value $component[3] uvWireframeComponentAlpha;
+    }
+}
+
+global proc uvWireframeOptionsSetup(string $parent, int $forceFactorySettings)
+{
+    setParent $parent;
+    string $panel = uvWireframePanel();
+    if ($forceFactorySettings && $panel != "")
+        catchQuiet(`textureWindow -edit -wireframeObjectColor 1.0 1.0 1.0 0.8
+            -wireframeComponentColor 0.127 0.716 1.0 0.8 $panel`);
+    uvWireframeOptionsCallback($parent, 0);
+}
+
+proc uvWireframeOptions()
+{
+    string $window = "uvWireframeOptionsWindow";
+    if (`window -exists $window`)
+        catchQuiet(`deleteUI -window $window`);
+    window -title "UV Wireframe Options" -widthHeight 330 220 $window;
+    columnLayout -adjustableColumn true;
+    colorSliderGrp -label "Object colour" uvWireframeObjectColor;
+    floatSliderGrp -label "Object alpha" uvWireframeObjectAlpha;
+    colorSliderGrp -label "Component colour" uvWireframeComponentColor;
+    floatSliderGrp -label "Component alpha" uvWireframeComponentAlpha;
+    uvWireframeOptionsSetup($window, 0);
+    showWindow $window;
+}
+
+global proc string performUVWireframeOptions(int $action)
+{
+    string $command = "";
+    if ($action == 0) {
+        $command = uvWireframeCommand();
+        eval($command);
+    } else if ($action == 1) {
+        uvWireframeOptions();
+    } else if ($action == 2) {
+        $command = uvWireframeCommand();
+    }
+    return $command;
+}

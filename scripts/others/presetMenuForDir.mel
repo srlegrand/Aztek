@@ -1,0 +1,89 @@
+// presetMenuForDir: apply attribute presets from a folder, directly or to every selected object
+// that has the same node type in its history.
+
+global proc applyPresetToNode(string $node, string $createNodeProc, string $deleteNodeProc,
+        string $presetName, float $blend)
+{
+    if ($createNodeProc != "")
+        $node = eval($createNodeProc);
+    catchQuiet(`applyAttrPreset($node, $presetName, $blend)`);
+    if ($deleteNodeProc != "" && $node != "")
+        eval($deleteNodeProc + " " + $node);
+}
+
+global proc applyPresetToSelectedNodes(string $node, string $createNodeProc, string $deleteNodeProc,
+        string $presetName, float $blend)
+{
+    string $type = `nodeType $node`;
+    int $found = 0;
+    for ($selected in `ls -sl`) {
+        for ($history in `listHistory $selected`) {
+            if (`nodeType $history` != $type)
+                continue;
+            if ($history == $node)
+                $found = 1;
+            applyPresetToNode($history, $createNodeProc, $deleteNodeProc, $presetName, $blend);
+        }
+    }
+    if (!$found)
+        applyPresetToNode($node, $createNodeProc, $deleteNodeProc, $presetName, $blend);
+}
+
+global proc int getPresetFiles(string $fileList[], string $ppath)
+{
+    $fileList = {};
+    if (!`filetest -d $ppath`)
+        return 0;
+    string $files[];
+    if (`whatIs getFileList` != "Unknown")
+        catch($files = `getFileList -folder $ppath`);
+    else
+        catch($files = stringToStringArray(`system ("ls " + $ppath)`, "\n"));
+    int $count = 0;
+    for ($file in $files) {
+        if ($file == "")
+            continue;
+        $fileList[size($fileList)] = $file;
+        $count++;
+    }
+    return $count;
+}
+
+global proc int presetMenuForDir(int $numPresetsInMenu[], string $ppath, string $node,
+        int $callWithFullPath, string $createNodeProc, string $deleteNodeProc)
+{
+    int $limit = 30;
+    int $items = 0;
+    string $files[];
+    int $count = getPresetFiles($files, $ppath);
+    if ($count == 0)
+        return 0;
+
+    for ($file in $files) {
+        if (`match "\\.mel$" $file` == "")
+            continue;
+        string $preset = `substitute ".mel" $file ""`;
+        string $argument = "\"" + $node + "\" \"" + $createNodeProc + "\" \""
+            + $deleteNodeProc + "\" \"" + ($callWithFullPath ? ($ppath + "/" + $file) : $preset) + "\" ";
+        string $replace = "applyPresetToNode " + $argument;
+        string $replaceSelected = "applyPresetToSelectedNodes " + $argument;
+
+        $items++;
+        menuItem -subMenu true -label $preset;
+        menuItem -label "Replace" -command ($replace + "1");
+        menuItem -label "Replace selected" -command ($replaceSelected + "1");
+        menuItem -label "Blend 90%" -command ($replace + ".9");
+        menuItem -label "Blend 70%" -command ($replace + ".7");
+        menuItem -label "Blend 50%" -command ($replace + ".51");
+        menuItem -label "Blend 25%" -command ($replace + ".25");
+        menuItem -label "Blend 10%" -command ($replace + ".1");
+        setParent -menu ..;
+
+        if ($numPresetsInMenu[0] >= $limit) {
+            menuItem -subMenu true -label "More";
+            $numPresetsInMenu[0] = 0;
+        }
+        $numPresetsInMenu[0] = $numPresetsInMenu[0] + 1;
+    }
+    return $items;
+}

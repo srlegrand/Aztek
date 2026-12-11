@@ -1,0 +1,79 @@
+// softModValues: fill the soft modification tool sheet from the stored soft-mod preferences.
+
+global proc setSoftModFalloffMode(string $method)
+{
+    global string $gSoftModFalloffModes[];
+    int $index = size($gSoftModFalloffModes);
+    while ($index > 0 && $gSoftModFalloffModes[$index] != $method)
+        $index--;
+    optionVar -intValue softModFalloffMode $index;
+}
+
+global proc softModColorFeedback(int $enable)
+{
+    string $context = `currentCtx`;
+    if (`contextInfo -c $context` != "softMod")
+        $context = "softModContext";
+    if (`whatIs softModCtx` != "Unknown")
+        catchQuiet(`softModCtx -edit -falseColor $enable $context`);
+}
+
+proc softModSetValues(string $toolName, int $factory)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|softMod";
+    if (!`control -exists $parent`)
+        return;
+    setParent $parent;
+    if (!`exists setSoftModOptionVars`)
+        source "performSoftMod.mel";
+    if (`exists setSoftModOptionVars`)
+        setSoftModOptionVars($factory);
+
+    if (`floatSliderGrp -exists softModCtrlFloatRadius`) {
+        floatSliderGrp -edit -enable true -value (`optionVar -query softModFalloffRadius`)
+            -changeCommand "optionVar -floatValue softModFalloffRadius #1" softModCtrlFloatRadius;
+    }
+    if (`optionMenuGrp -exists softModCtrlFalloffMode`) {
+        global string $gSoftModFalloffModes[];
+        int $index = 0;
+        catchQuiet($index = `optionVar -query softModFalloffMode`);
+        if (size($gSoftModFalloffModes) > $index)
+            optionMenuGrp -edit -value $gSoftModFalloffModes[$index]
+                -changeCommand "setSoftModFalloffMode(\"#1\")" softModCtrlFalloffMode;
+    }
+    if (`checkBoxGrp -exists softModCtrlFalloffIn`)
+        checkBoxGrp -edit -value1 (`optionVar -query softModFalloffInX`)
+            -value2 (`optionVar -query softModFalloffInY`)
+            -value3 (`optionVar -query softModFalloffInZ`) softModCtrlFalloffIn;
+    if (`checkBoxGrp -exists softModColorFeedback`)
+        checkBoxGrp -edit -value1 (`optionVar -query softModColorFeedback`)
+            -changeCommand1 "optionVar -intValue softModColorFeedback #1; softModColorFeedback #1"
+            softModColorFeedback;
+    if (`checkBoxGrp -exists softModCtrlPreserveHistory`)
+        checkBoxGrp -edit -value1 (`optionVar -query softModPreserveHistory`)
+            -changeCommand1 "optionVar -intValue softModPreserveHistory #1" softModCtrlPreserveHistory;
+    if (`checkBoxGrp -exists softModCtrlFalloffMasking`)
+        checkBoxGrp -edit -value1 (`optionVar -query softModFalloffMasking`)
+            -changeCommand1 "optionVar -intValue softModFalloffMasking #1" softModCtrlFalloffMasking;
+    if (`checkBoxGrp -exists softModCtrlFalloffAroundSelection`)
+        checkBoxGrp -edit -value1 (`optionVar -query softModFalloffAroundSelection`)
+            -changeCommand1 "optionVar -intValue softModFalloffAroundSelection #1" softModCtrlFalloffAroundSelection;
+    if (`gradientControlNoAttr -exists softModFalloffRamp`)
+        catchQuiet(`gradientControlNoAttr -edit -optionVar "softModFalloffCurveOptionVar" softModFalloffRamp`);
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "softMod.png" "softModificationTool"`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "softMod"`);
+}
+
+global proc softModValues(string $toolName)
+{
+    softModSetValues($toolName, 0);
+}
+
+global proc softModToolReset()
+{
+    string $context = `currentCtx`;
+    if (`contextInfo -c $context` == "softMod")
+        softModSetValues($context, 1);
+}

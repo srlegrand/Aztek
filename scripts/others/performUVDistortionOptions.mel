@@ -1,0 +1,98 @@
+// performUVDistortionOptions: read and apply the UV distortion display settings.
+
+proc string uvTexturePanel()
+{
+    string $panels[];
+    catchQuiet($panels = `getPanel -scriptType "polyTexturePlacementPanel"`);
+    if (size($panels) > 0)
+        return $panels[0];
+    return `getPanel -withFocus`;
+}
+
+proc string uvDistortionCommand()
+{
+    int $mode = 0;
+    float $alpha = 0.8;
+    int $selectionOnTop = 1;
+    catchQuiet($mode = `radioButtonGrp -query -select uvDistortionModeOption`);
+    catchQuiet($alpha = `floatSliderGrp -query -value uvDistortionAlpha`);
+    catchQuiet($selectionOnTop = `checkBoxGrp -query -value1 uvDistortionActiveSelectionOnTop`);
+    string $panel = uvTexturePanel();
+    string $command = "textureWindow -edit -distortionPerObject " + ($mode - 1)
+        + " -distortionAlpha " + $alpha + " -activeSelectionOnTop " + $selectionOnTop;
+    if ($panel != "")
+        $command += " " + $panel;
+    return $command;
+}
+
+global proc uvDistortionOptionsCallback(string $parent, int $doIt)
+{
+    if ($doIt)
+        eval(uvDistortionCommand());
+    uvDistortionOptionsRefresh($parent);
+}
+
+global proc uvDistortionOptionsRefresh(string $parent)
+{
+    setParent $parent;
+    string $panel = uvTexturePanel();
+    if ($panel == "")
+        return;
+    int $mode = 0;
+    float $alpha = 0.8;
+    int $selectionOnTop = 1;
+    catchQuiet($mode = `textureWindow -query -distortionPerObject $panel`);
+    catchQuiet($alpha = `textureWindow -query -distortionAlpha $panel`);
+    catchQuiet($selectionOnTop = `textureWindow -query -activeSelectionOnTop $panel`);
+    if (`radioButtonGrp -exists uvDistortionModeOption`)
+        radioButtonGrp -edit -select (($mode == 1) ? 2 : 1) uvDistortionModeOption;
+    if (`floatSliderGrp -exists uvDistortionAlpha`)
+        floatSliderGrp -edit -value $alpha uvDistortionAlpha;
+    if (`checkBoxGrp -exists uvDistortionActiveSelectionOnTop`)
+        checkBoxGrp -edit -value1 $selectionOnTop uvDistortionActiveSelectionOnTop;
+}
+
+global proc uvDistortionOptionsSetup(string $parent, int $forceFactorySettings)
+{
+    setParent $parent;
+    string $panel = uvTexturePanel();
+    if ($forceFactorySettings && $panel != "")
+        catchQuiet(`textureWindow -edit -distortionPerObject 0 -distortionAlpha 0.8
+            -activeSelectionOnTop 1 $panel`);
+    uvDistortionOptionsCallback($parent, 0);
+}
+
+proc uvDistortionOptions()
+{
+    string $window = "uvDistortionOptionsWindow";
+    if (`window -exists $window`)
+        catchQuiet(`deleteUI -window $window`);
+    window -title "UV Distortion Options" -widthHeight 330 200 $window;
+    columnLayout -adjustableColumn true;
+    if (!`frameLayout -exists texDistortionSettingFrame`)
+        frameLayout -collapsable true -collapse false -label "Color Settings" texDistortionSettingFrame;
+    columnLayout -adjustableColumn true;
+    radioButtonGrp -numberOfRadioButtons 2 -label "Shading options"
+        -label1 "Per shell" -label2 "Per object" uvDistortionModeOption;
+    floatSliderGrp -label "UV distortion alpha" uvDistortionAlpha;
+    setParent ..;
+    setParent ..;
+    checkBoxGrp -label1 "Active selection on top" -numberOfCheckBoxes 1
+        uvDistortionActiveSelectionOnTop;
+    uvDistortionOptionsSetup($window, 0);
+    showWindow $window;
+}
+
+global proc string performUVDistortionOptions(int $action)
+{
+    string $command = "";
+    if ($action == 0) {
+        $command = uvDistortionCommand();
+        eval($command);
+    } else if ($action == 1) {
+        uvDistortionOptions();
+    } else if ($action == 2) {
+        $command = uvDistortionCommand();
+    }
+    return $command;
+}

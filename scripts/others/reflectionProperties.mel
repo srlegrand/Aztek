@@ -1,0 +1,95 @@
+// reflectionProperties: the reflection symmetry sheet and the menu that switches its mode.
+
+global string $gReflectionPrevMode = "objectx";
+
+global proc reflectionSetMode(string $mode)
+{
+    global string $gReflectionPrevMode;
+    int $symmetrize = 1;
+    if ($mode != "none")
+        $gReflectionPrevMode = $mode;
+
+    if ($mode == "none") {
+        catchQuiet(`symmetricModelling -edit -topoSymmetry 0 -symmetry 0`);
+        $symmetrize = 0;
+    } else if ($mode == "objectx") {
+        symmetricModelling -edit -about object -axis x -symmetry 1;
+    } else if ($mode == "objecty") {
+        symmetricModelling -edit -about object -axis y -symmetry 1;
+    } else if ($mode == "objectz") {
+        symmetricModelling -edit -about object -axis z -symmetry 1;
+    } else if ($mode == "worldx") {
+        symmetricModelling -edit -about world -axis x -symmetry 1;
+    } else if ($mode == "worldy") {
+        symmetricModelling -edit -about world -axis y -symmetry 1;
+    } else if ($mode == "worldz") {
+        symmetricModelling -edit -about world -axis z -symmetry 1;
+    } else if ($mode == "topo") {
+        $symmetrize = 0;
+        int $valid = 0;
+        catchQuiet($valid = dR_validSymmetrySelection());
+        if ($valid)
+            symmetricModelling -edit -about topo -symmetry 1;
+        else if (`whatIs pickTopoSymmetryEdge` != "Unknown")
+            pickTopoSymmetryEdge("", 1);
+    }
+    if ($symmetrize && `whatIs SymmetrizeSelection` != "Unknown")
+        catchQuiet(`SymmetrizeSelection`);
+}
+
+global proc reflectionToggle()
+{
+    global string $gReflectionPrevMode;
+    int $on = `symmetricModelling -query -symmetry`;
+    reflectionSetMode(($on == 0) ? $gReflectionPrevMode : "none");
+}
+
+global proc reflectionBuildMenu(string $menu)
+{
+    menu -edit -deleteAllItems $menu;
+    string $labels[] = {"Symmetry off", "Symmetry about object X", "Symmetry about object Y",
+        "Symmetry about object Z", "Symmetry about world X", "Symmetry about world Y",
+        "Symmetry about world Z", "Topological symmetry"};
+    string $modes[] = {"none", "objectx", "objecty", "objectz", "worldx", "worldy", "worldz", "topo"};
+    for ($i = 0; $i < size($labels); $i++)
+        menuItem -parent $menu -label $labels[$i] -command ("reflectionSetMode " + $modes[$i]);
+}
+
+global proc reflectionProperties(int $collapsed, int $uvTool)
+{
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if (!`frameLayout -exists CommonReflectionOptions_Fr`)
+        frameLayout -collapsable true -collapse $collapsed -label "Reflection Settings" CommonReflectionOptions_Fr;
+    if (!`columnLayout -exists CommonReflectionOptions_CL`)
+        columnLayout CommonReflectionOptions_CL;
+
+    if (!`rowLayout -exists CommonReflectionOptionsRow`)
+        rowLayout -numberOfColumns 4 -columnWidth4 132 20 157 48 CommonReflectionOptionsRow;
+    text -align "right" -label "Reflection" CommonReflectionOptionsLabel;
+    if (!`iconTextButton -exists CommonReflectionOptionsButton`)
+        iconTextButton -width 17 -height 26 -image "popupMenuIcon.png" CommonReflectionOptionsButton;
+    if (!`popupMenu -exists CommonReflectionOptionsMenu`)
+        popupMenu -button 1 -parent CommonReflectionOptionsButton CommonReflectionOptionsMenu;
+    catchQuiet(`menu -edit -postMenuCommand "reflectionBuildMenu \"CommonReflectionOptionsMenu\"" CommonReflectionOptionsMenu`);
+    if (!`textField -exists CommonReflectionOptionsText`)
+        textField -editable false -width 157 -height 25 CommonReflectionOptionsText;
+    if (!`button -exists CommonReflectionOptionsReset`)
+        button -label "Reset" -width 48 CommonReflectionOptionsReset;
+    setParent ..;
+
+    if (!$uvTool) {
+        if (!`floatSliderGrp -exists CommonReflectionOptionsTol_FS`)
+            floatSliderGrp -field true -label "Tolerance" -precision 4 -min 0.0001 -max 0.2 CommonReflectionOptionsTol_FS;
+        if (!`checkBoxGrp -exists CommonReflectionOptionsSeam_CB`)
+            checkBoxGrp -label "Preserve seam" -label1 "" CommonReflectionOptionsSeam_CB;
+        if (!`floatSliderGrp -exists CommonReflectionOptionsTol_ST`)
+            floatSliderGrp -field true -label "Seam tolerance" -precision 4 -min 0.0 -max 0.2 CommonReflectionOptionsTol_ST;
+        if (!`gradientControlNoAttr -exists CommonReflectionOptionsSeam_SF`)
+            gradientControlNoAttr -height 90 CommonReflectionOptionsSeam_SF;
+        if (!`checkBoxGrp -exists CommonReflectionOptionsAllowPartial_CB`)
+            checkBoxGrp -label "Allow partial symmetry" -label1 "" CommonReflectionOptionsAllowPartial_CB;
+    }
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}
