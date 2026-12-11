@@ -1165,6 +1165,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEpointEmitterTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpointEmitterTemplate.mel")),
     ("AETemplates/AEpolyBevel3Template.mel", include_str!("../../../../scripts/AETemplates/AEpolyBevel3Template.mel")),
     ("AETemplates/AEscriptTemplate.mel", include_str!("../../../../scripts/AETemplates/AEscriptTemplate.mel")),
+    ("others/performTextureViewCheckerMapOptions.mel", include_str!("../../../../scripts/others/performTextureViewCheckerMapOptions.mel")),
+    ("others/performTextureViewUVStatisticsHUDOptions.mel", include_str!("../../../../scripts/others/performTextureViewUVStatisticsHUDOptions.mel")),
+    ("others/polyCutUVOptionsPopup.mel", include_str!("../../../../scripts/others/polyCutUVOptionsPopup.mel")),
+    ("others/propModProperties.mel", include_str!("../../../../scripts/others/propModProperties.mel")),
+    ("others/relaxInitialState.mel", include_str!("../../../../scripts/others/relaxInitialState.mel")),
+    ("others/showCurveColorWindow.mel", include_str!("../../../../scripts/others/showCurveColorWindow.mel")),
+    ("others/textureLatticeDeformValues.mel", include_str!("../../../../scripts/others/textureLatticeDeformValues.mel")),
+    ("others/textureSmudgeUVValues.mel", include_str!("../../../../scripts/others/textureSmudgeUVValues.mel")),
+    ("others/typeManipulatorToolScript.mel", include_str!("../../../../scripts/others/typeManipulatorToolScript.mel")),
+    ("startup/webBrowserPanel.mel", include_str!("../../../../scripts/startup/webBrowserPanel.mel")),
+    ("AETemplates/AEHIKProperty2StateTemplate.mel", include_str!("../../../../scripts/AETemplates/AEHIKProperty2StateTemplate.mel")),
+    ("AETemplates/AEairFieldTemplate.mel", include_str!("../../../../scripts/AETemplates/AEairFieldTemplate.mel")),
+    ("AETemplates/AEblendColorSetsTemplate.mel", include_str!("../../../../scripts/AETemplates/AEblendColorSetsTemplate.mel")),
+    ("AETemplates/AEcollectionTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcollectionTemplate.mel")),
+    ("AETemplates/AEdisplayLayerNoScroll.mel", include_str!("../../../../scripts/AETemplates/AEdisplayLayerNoScroll.mel")),
+    ("AETemplates/AEhikFloorContactMarkerTemplate.mel", include_str!("../../../../scripts/AETemplates/AEhikFloorContactMarkerTemplate.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
