@@ -10496,7 +10496,7 @@ objectLayer	string	string $object	objectLayer.mel	done	scripts/others/objectLaye
 objectLightLinkingEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 objectListCommand			filterActionWindow.mel	missing	
 objectMaskSave			SelectMenu.mel	missing	
-objectMaterialDiagnostics			objectMaterialDiagnostics.mel	missing	
+objectMaterialDiagnostics			objectMaterialDiagnostics.mel	done	scripts/others/objectMaterialDiagnostics.mel; crates/aztek_host/tests/procs_issue_1885.rs
 objectMoveCommand			objectMoveCommand.mel	done	scripts/startup/objectMoveCommand.mel; crates/aztek_host/tests/procs_issue_1885.rs
 objectSelectMasks	string[]	string $item	dagMenuProc.mel	done	scripts/others/dagMenuProc.mel; crates/aztek_host/tests/procs_dag_menu.rs
 objectTypeFilterAllCallback			createObjectTypeFilters.mel	done	scripts/others/createObjectTypeFilters.mel

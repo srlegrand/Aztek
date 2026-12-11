@@ -355,3 +355,13 @@ fn the_plugin_string_initializers_load_their_resources() {
         ok(&mut c, &format!("{proc}();"));
     }
 }
+
+#[test]
+fn the_renderable_object_filter_finds_meshes() {
+    let mut c = Core::new();
+    ok(&mut c, "source objectMaterialDiagnostics; polyCube -n shaded;");
+    ok(&mut c, "objectMaterialDiagnostics();");
+    assert_eq!(ok(&mut c, "itemFilter -exists renderableObjectShapeFilter;"), json!(true));
+    let found = strings(&mut c, "lsThroughFilter renderableObjectShapeFilter;");
+    assert!(found.iter().any(|n| n.contains("shaded")), "{found:?}");
+}

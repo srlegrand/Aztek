@@ -1,0 +1,128 @@
+// objectMaterialDiagnostics: checks the renderable shapes for missing materials and
+// for objects that mix per-object and per-face assignments.
+
+global proc ensureRenderableObjectFilter()
+{
+	if (`itemFilter -exists renderableObjectShapeFilter`)
+		return;
+	itemFilter -byType "nurbsSurface" -byType "mesh" -byType "subdiv"
+		-text "Renderable Objects" -category "Render" -classification "builtIn"
+		renderableObjectShapeFilter;
+}
+
+proc string[] expandInstances(string $object)
+{
+	string $parts[];
+	tokenize($object, "|", $parts);
+	string $short = $parts[size($parts) - 1];
+	string $instances[] = `listRelatives -allParents -fullPath $object`;
+	for (int $i = 0; $i < size($instances); $i++)
+		$instances[$i] = $instances[$i] + "|" + $short;
+	return $instances;
+}
+
+proc string surfaceShaderOf(string $shadingGroup)
+{
+	string $shaders[] = `listConnections -source on -destination off ($shadingGroup + ".surfaceShader")`;
+	return (size($shaders) > 0) ? $shaders[0] : "";
+}
+
+proc string[] componentGroupsOf(string $object)
+{
+	return `listConnections -source off -destination on -type shadingEngine ($object + ".instObjGroups[0].objectGroups")`;
+}
+
+proc checkPerObject(string $object, string $shadingGroup)
+{
+	if (surfaceShaderOf($shadingGroup) == "") {
+		string $message = "The object has a shading group with no surface shader.";
+		warning (`format -s $object -s $shadingGroup $message`);
+	}
+	if (size(componentGroupsOf($object)) > 0)
+		warning ("The object has both per-object and per-face material assignments.");
+}
+
+proc int hasComponentList(string $componentPlug, string $groupId)
+{
+	string $list[] = `getAttr ($componentPlug + ".objectGrpCompList")`;
+	if (size($list) > 0 && $list[0] != "")
+		return 1;
+	if ($groupId == "")
+		return 0;
+	string $parts[] = `listConnections -source off -destination on -type groupParts ($groupId + ".groupId")`;
+	if (size($parts) > 0) {
+		$list = `getAttr ($parts[0] + ".inputComponents")`;
+		if (size($list) > 0 && $list[0] != "")
+			return 1;
+	}
+	return 0;
+}
+
+proc string[] objectGroupEntries(string $plug)
+{
+	string $leaves[] = `listAttr -multi -leaf $plug`;
+	string $entries[];
+	for ($leaf in $leaves)
+		if (size($leaf) > 13 && `substring $leaf 1 13` == "objectGroups[")
+			$entries[size($entries)] = $leaf;
+	return $entries;
+}
+
+proc string relevantGroupEntry(string $plugPath)
+{
+	string $leaves[] = `listAttr -multi -leaf $plugPath`;
+	string $parts[];
+	tokenize($plugPath, ".", $parts);
+	string $name = $parts[size($parts) - 1];
+	string $prefix = $name + "[";
+	for ($leaf in $leaves)
+		if (size($leaf) > size($prefix) && `substring $leaf 1 (size($prefix))` == $prefix)
+			return $leaf;
+	return "";
+}
+
+proc checkPerFace(string $groupsPlug, string $entries[])
+{
+	string $groupIds[] = `listConnections -type groupId ($groupsPlug + ".objectGroups")`;
+	if (size($groupIds) == 0) {
+		warning ("The components have no groupId node and cannot be rendered.");
+		return;
+	}
+	for ($entry in $entries) {
+		string $plug = $groupsPlug + "." + $entry;
+		string $groupId = "";
+		string $links[] = `listConnections -source on -destination off -type groupId ($plug + ".objectGroupId")`;
+		if (size($links) > 0)
+			$groupId = $links[0];
+		if ($groupId == "" || !hasComponentList($plug, $groupId))
+			continue;
+		string $groups[] = `listConnections -source off -destination on -type shadingEngine $plug`;
+		if (size($groups) == 0)
+			warning ("A component assignment is not connected to a shading group.");
+		else if (surfaceShaderOf($groups[0]) == "")
+			warning ("A component shading group has no surface shader.");
+	}
+}
+
+global proc objectMaterialDiagnostics()
+{
+	ensureRenderableObjectFilter();
+	string $objects[] = `lsThroughFilter renderableObjectShapeFilter`;
+	print("\n");
+	for ($object in $objects) {
+		string $instances[] = expandInstances($object);
+		for ($instance in $instances) {
+			string $entry = relevantGroupEntry($instance + ".instObjGroups");
+			if ($entry == "")
+				continue;
+			string $plug = $instance + "." + $entry;
+			string $groups[] = `listConnections -source off -destination on -type shadingEngine $plug`;
+			if (size($groups) == 0) {
+				string $entries[] = objectGroupEntries($plug + ".objectGroups");
+				checkPerFace($plug, $entries);
+			} else {
+				checkPerObject($instance, $groups[0]);
+			}
+		}
+	}
+}

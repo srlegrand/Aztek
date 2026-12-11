@@ -1206,6 +1206,7 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/mlDeformerInitStrings.mel", include_str!("../../../../scripts/others/mlDeformerInitStrings.mel")),
     ("others/motionMakerInitStrings.mel", include_str!("../../../../scripts/others/motionMakerInitStrings.mel")),
     ("others/nearestPointOnMeshInitStrings.mel", include_str!("../../../../scripts/others/nearestPointOnMeshInitStrings.mel")),
+    ("others/objectMaterialDiagnostics.mel", include_str!("../../../../scripts/others/objectMaterialDiagnostics.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
