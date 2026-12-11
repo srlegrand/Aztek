@@ -1,0 +1,7 @@
+// roundCRHistoryLink: the Round tool's history link row.
+
+global proc roundCRHistoryLink(string $parent, string $node)
+{
+	if ($parent != "")
+		setParent $parent;
+}

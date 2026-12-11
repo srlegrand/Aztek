@@ -1,0 +1,33 @@
+// selectedChannels: whether the Channel Box has a selected channel on its main, shape, history or output list.
+
+global proc int selectedChannels()
+{
+	if (`optionVar -query channelsLayersSeparate`) {
+		global string $gChannelsForm;
+		if ($gChannelsForm != "")
+			catchQuiet(`setParent $gChannelsForm`);
+	} else {
+		global string $gChannelsLayersForm;
+		if ($gChannelsLayersForm != "")
+			catchQuiet(`setParent $gChannelsLayersForm`);
+	}
+	string $objects[];
+	string $attributes[];
+	catchQuiet($objects = `channelBox -query -mainObjectList mainChannelBox`);
+	catchQuiet($attributes = `channelBox -query -selectedMainAttributes mainChannelBox`);
+	if (size($objects) > 0 && size($attributes) > 0)
+		return 1;
+	catchQuiet($objects = `channelBox -query -shapeObjectList mainChannelBox`);
+	catchQuiet($attributes = `channelBox -query -selectedShapeAttributes mainChannelBox`);
+	if (size($objects) > 0 && size($attributes) > 0)
+		return 1;
+	catchQuiet($objects = `channelBox -query -historyObjectList mainChannelBox`);
+	catchQuiet($attributes = `channelBox -query -selectedHistoryAttributes mainChannelBox`);
+	if (size($objects) > 0 && size($attributes) > 0)
+		return 1;
+	catchQuiet($objects = `channelBox -query -outputObjectList mainChannelBox`);
+	catchQuiet($attributes = `channelBox -query -selectedOutputAttributes mainChannelBox`);
+	if (size($objects) > 0 && size($attributes) > 0)
+		return 1;
+	return 0;
+}

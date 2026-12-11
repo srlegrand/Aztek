@@ -1,0 +1,19 @@
+// setPolyColorKeyframe: keys the colour of the selected components' vertices, then puts the original selection back.
+
+global proc setPolyColorKeyframe()
+{
+	string $selection[] = `ls -selection`;
+	if (size($selection) == 0)
+		return;
+	string $converted[] = `polyListComponentConversion -fv -fe -fuv -tvf`;
+	if (size($converted) > 0) {
+		select -replace $converted;
+		if (`exists performSetKeyframeArgList`)
+			catchQuiet(`performSetKeyframeArgList 1 {"0", "animationList"}`);
+		else {
+			catchQuiet(`setKeyframe -attribute "colorPerVertex"`);
+			optionVar -intValue setPolyColorKeyframeRequest 1;
+		}
+		select -replace $selection;
+	}
+}

@@ -1,0 +1,25 @@
+// retimeKeyValues: fills the Retime Keys sheet from the context, or from the stored snap switch when the context is
+// absent.
+
+global proc retimeKeyValues(string $toolName)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	int $snap = 0;
+	if (`exists retimeKeyCtx`)
+		catchQuiet($snap = `retimeKeyCtx -query -snapOnFrame $toolName`);
+	else if (`optionVar -exists retimeKeySnapOnFrame`)
+		$snap = `optionVar -query retimeKeySnapOnFrame`;
+	if (`checkBoxGrp -exists retimeSnapOnFrame`) {
+		string $command = "optionVar -intValue retimeKeySnapOnFrame #1";
+		if (`exists retimeKeyCtx`)
+			$command = "retimeKeyCtx -edit -snapOnFrame #1 " + $toolName;
+		catchQuiet(`checkBoxGrp -edit -changeCommand $command -value1 $snap retimeSnapOnFrame`);
+	}
+	if (`exists toolPropertySetCommon`)
+		toolPropertySetCommon($toolName, "", "Retime_Tool");
+	if (`exists toolPropertySelect`)
+		toolPropertySelect("retimeKey");
+}

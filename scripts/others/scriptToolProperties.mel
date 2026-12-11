@@ -1,0 +1,25 @@
+// scriptToolProperties: the sheet every scripted tool shares: its title, final command, list behaviour and
+// manipulator switch.
+
+global proc scriptToolProperties()
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	columnLayout scriptTool;
+		frameLayout -collapsable true -collapse true -label "Script Tool Settings" scriptToolFrame;
+			columnLayout;
+				textFieldGrp -label "Title" titleWidget;
+				textFieldGrp -label "Final Command Script" finalCommandScriptWidget;
+				checkBoxGrp -numberOfCheckBoxes 1 -label1 "Keep Active" -value1 1 cumulativeListsWidget;
+				checkBoxGrp -numberOfCheckBoxes 1 -label1 "Expand Selection" -value1 1 expandSelectionListWidget;
+				checkBoxGrp -numberOfCheckBoxes 1 -label1 "Hierarchy Selection" -value1 1 showRootSelectWidget;
+				checkBoxGrp -numberOfCheckBoxes 1 -label1 "Show Manipulators" -value1 1 showManipulatorsWidget;
+				checkBoxGrp -numberOfCheckBoxes 1 -label1 "Exit on Completion" -value1 0 exitUponCompletionWidget;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+	catchQuiet(`setUITemplate -popTemplate`);
+}

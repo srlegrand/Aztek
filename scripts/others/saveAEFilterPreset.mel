@@ -1,0 +1,49 @@
+// saveAEFilterPreset: saves the Attribute Editor's current show-filter choices under a new preset name. The preset
+// list is kept sorted in AEshowPresets, and each preset's types and states in their own option variables.
+
+global proc saveAEFilterPreset()
+{
+	string $answer = `promptDialog -title "Save Preset" -message "Enter a preset name" -text "Preset"
+		-button "OK" -button "Cancel" -defaultButton "OK" -cancelButton "Cancel" -dismissString "Cancel"`;
+	if ($answer != "OK")
+		return;
+	string $name = `promptDialog -query`;
+	if ($name == "") {
+		warning "A preset needs a name.";
+		return;
+	}
+	string $presets[];
+	if (`optionVar -exists AEshowPresets`)
+		catchQuiet($presets = `optionVar -query AEshowPresets`);
+	if (stringArrayContains($name, $presets)) {
+		warning ("The preset " + $name + " already exists.");
+		return;
+	}
+	string $sorted[];
+	int $placed = 0;
+	for ($preset in $presets) {
+		if (!$placed && strcmp($name, $preset) < 0) {
+			$sorted[size($sorted)] = $name;
+			$placed = 1;
+		}
+		$sorted[size($sorted)] = $preset;
+	}
+	if (!$placed)
+		$sorted[size($sorted)] = $name;
+	optionVar -clearArray AEshowPresets;
+	for ($preset in $sorted)
+		optionVar -stringValueAppend AEshowPresets $preset;
+	string $types[];
+	string $states[];
+	if (`optionVar -exists activeAEShowFilterTypes`)
+		catchQuiet($types = `optionVar -query activeAEShowFilterTypes`);
+	if (`optionVar -exists activeAEShowFilterStates`)
+		catchQuiet($states = `optionVar -query activeAEShowFilterStates`);
+	optionVar -clearArray ($name + "AEShowFilterTypes");
+	optionVar -clearArray ($name + "AEShowFilterStates");
+	for ($type in $types)
+		optionVar -stringValueAppend ($name + "AEShowFilterTypes") $type;
+	for ($state in $states)
+		optionVar -stringValueAppend ($name + "AEShowFilterStates") $state;
+	optionVar -stringValue saveAEFilterPresetLast $name;
+}

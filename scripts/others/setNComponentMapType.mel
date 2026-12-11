@@ -1,0 +1,13 @@
+// setNComponentMapType: sets the map type of a paint attribute on the nComponent being edited.
+
+global proc setNComponentMapType(string $attr, int $mapType)
+{
+	string $component = "";
+	if (`exists getNComponentToEdit`)
+		catchQuiet($component = `getNComponentToEdit 0`);
+	if ($component == "") {
+		optionVar -stringValue setNComponentMapTypeRequest ($attr + ":" + $mapType);
+		return;
+	}
+	catchQuiet(`setAttr ($component + "." + $attr + "MapType") $mapType`);
+}

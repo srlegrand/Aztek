@@ -1,0 +1,56 @@
+// selectVisibleIsoparms: adds the isoparms of each surface to the curve list, in U, V or both, optionally with the
+// first and last isoparms. A surface with trims is counted and skipped.
+
+global proc int selectVisibleIsoparms(string $surfaceList[], string $curveList[], int $curveCount,
+	int $UorVorBoth, int $includeFirstAndLast)
+{
+	if ($UorVorBoth < 0 || $UorVorBoth > 2)
+		$UorVorBoth = 2;
+	int $trimmed = 0;
+	for ($surface in $surfaceList) {
+		int $trims = 0;
+		catchQuiet($trims = `getAttr -size ($surface + ".tf")`);
+		if ($trims > 0) {
+			$trimmed++;
+			continue;
+		}
+		int $degU = 3;
+		int $degV = 3;
+		int $divU = 0;
+		int $divV = 0;
+		catchQuiet($degU = `getAttr ($surface + ".du")`);
+		catchQuiet($degV = `getAttr ($surface + ".dv")`);
+		catchQuiet($divU = `getAttr ($surface + ".dvu")`);
+		catchQuiet($divV = `getAttr ($surface + ".dvv")`);
+		int $spansU = 1;
+		int $spansV = 1;
+		catchQuiet($spansU = `getAttr ($surface + ".spansU")`);
+		catchQuiet($spansV = `getAttr ($surface + ".spansV")`);
+		if ($UorVorBoth == 0 || $UorVorBoth == 2) {
+			int $i;
+			for ($i = ($includeFirstAndLast ? 0 : 1); $i <= $spansU; $i++) {
+				$curveList[$curveCount] = $surface + ".u[" + ($i / (float)$spansU) + "]";
+				$curveCount++;
+				int $d;
+				for ($d = 1; $d <= $divU; $d++) {
+					$curveList[$curveCount] = $surface + ".u[" + (($i + $d / (float)($divU + 1)) / (float)$spansU) + "]";
+					$curveCount++;
+				}
+			}
+		}
+		if ($UorVorBoth == 1 || $UorVorBoth == 2) {
+			int $i;
+			for ($i = ($includeFirstAndLast ? 0 : 1); $i <= $spansV; $i++) {
+				$curveList[$curveCount] = $surface + ".v[" + ($i / (float)$spansV) + "]";
+				$curveCount++;
+				int $d;
+				for ($d = 1; $d <= $divV; $d++) {
+					$curveList[$curveCount] = $surface + ".v[" + (($i + $d / (float)($divV + 1)) / (float)$spansV) + "]";
+					$curveCount++;
+				}
+			}
+		}
+	}
+	optionVar -intValue selectVisibleIsoparmsTrimmed $trimmed;
+	return $curveCount;
+}

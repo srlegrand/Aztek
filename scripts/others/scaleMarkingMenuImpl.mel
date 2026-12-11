@@ -1,0 +1,57 @@
+// scaleMarkingMenuImpl: the scale tool's radial menu: world, object and normal-average scale, the axis submenu,
+// snapping, the pivot choice and the shared reflection, selection and constraint menus.
+
+global proc scaleMarkingMenuImpl()
+{
+	int $mode = 0;
+	catchQuiet($mode = `manipScaleContext -query -mode Scale`);
+	menuItem -radialPosition "W" -label "World Scale" -checkBox ($mode == 2)
+		-command "manipScaleContext -edit -mode 2 Scale";
+	menuItem -radialPosition "NW" -label "Object Scale" -checkBox ($mode == 0)
+		-command "manipScaleContext -edit -mode 0 Scale";
+	menuItem -radialPosition "NE" -label "Normal Average Scale" -checkBox ($mode == 10)
+		-command "manipScaleContext -edit -mode 10 Scale";
+	menuItem -label "Axis" -subMenu true -radialPosition "SW";
+		menuItem -radialPosition "W" -label "Local Scale" -checkBox ($mode == 1)
+			-command "manipScaleContext -edit -mode 1 Scale";
+		menuItem -radialPosition "NW" -label "Normal Scale" -checkBox ($mode == 3)
+			-command "manipScaleContext -edit -mode 3 Scale";
+		menuItem -radialPosition "N" -label "Live Object Axis Scale" -checkBox ($mode == 5)
+			-command "manipScaleContext -edit -mode 5 Scale";
+		menuItem -radialPosition "NE" -label "Along Rotation Axis Scale" -checkBox ($mode == 4)
+			-command "manipScaleContext -edit -mode 4 Scale";
+		menuItem -radialPosition "SW" -label "Custom Axis" -subMenu true;
+			menuItem -radialPosition "E" -label "Custom Axis" -checkBox ($mode == 6)
+				-command "manipScaleContext -edit -mode 6 Scale";
+			menuItem -radialPosition "W" -label "Orient Axis to Component" -command "manipScaleOrient 4";
+			menuItem -radialPosition "SW" -label "Orient Axis Towards Point" -command "manipScaleOrient 1";
+			menuItem -radialPosition "S" -label "Align Axis with Edge" -command "manipScaleOrient 2";
+			menuItem -radialPosition "SE" -label "Align Axis with Face" -command "manipScaleOrient 3";
+			menuItem -radialPosition "N" -label "Align Axis with Object" -command "manipScaleOrient 5";
+			menuItem -radialPosition "NW" -label "Orient Axis Reset" -command "manipScaleOrient 0";
+		setParent -menu ..;
+	setParent -menu ..;
+	menuItem -radialPosition "S" -label "Use Object Pivot" -subMenu true;
+		radioMenuItemCollection;
+		int $object = 0;
+		int $manip = 0;
+		catchQuiet($object = `manipScaleContext -query -useObjectPivot Scale`);
+		catchQuiet($manip = `manipScaleContext -query -useManipPivot Scale`);
+		menuItem -label "Default Pivot" -radioButton (!$object && !$manip)
+			-command "manipScaleContext -edit -useManipPivot 0 -useObjectPivot 0 Scale";
+		menuItem -label "Object Pivot" -radioButton ($object != 0)
+			-command "manipScaleContext -edit -useManipPivot 0 -useObjectPivot 1 Scale";
+		menuItem -label "Manipulator Pivot" -radioButton ($manip != 0)
+			-command "manipScaleContext -edit -useManipPivot 1 -useObjectPivot 0 Scale";
+	setParent -menu ..;
+	int $preserve = 0;
+	catchQuiet($preserve = `manipScaleContext -query -preserveUV Scale`);
+	menuItem -label "Preserve UVs" -checkBox ($preserve != 0) -command "setTRSPreserveUVs #1";
+	menuItem -divider true;
+	if (`exists commonReflectionOptionsPopup`)
+		commonReflectionOptionsPopup();
+	if (`exists commonSelectOptionsPopup`)
+		commonSelectOptionsPopup();
+	if (`exists commonSelectionConstraintsOptionsPopup`)
+		commonSelectionConstraintsOptionsPopup();
+}

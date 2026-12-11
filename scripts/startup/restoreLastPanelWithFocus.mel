@@ -1,0 +1,8 @@
+// restoreLastPanelWithFocus: gives the focus back to the last panel that had it.
+
+global proc restoreLastPanelWithFocus()
+{
+	string $panel = `getPanel -withFocus`;
+	if ($panel != "")
+		catchQuiet(`setFocus $panel`);
+}

@@ -1,0 +1,11 @@
+// selectReferenceObject: selects the reference object a selected geometry shape follows.
+
+global proc selectReferenceObject()
+{
+	string $shapes[] = `ls -selection -type geometryShape`;
+	if (size($shapes) == 0)
+		return;
+	string $nodes[] = `listConnections ($shapes[0] + ".referenceObject")`;
+	if (size($nodes) > 0)
+		select $nodes[0];
+}

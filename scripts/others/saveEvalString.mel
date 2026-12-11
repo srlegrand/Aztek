@@ -1,0 +1,8 @@
+// saveEvalString: keeps a command for the shelf or a later pass instead of running it now.
+
+global proc saveEvalString(string $cmd)
+{
+	print (`format -s $cmd "Skipping eval: ^1s\n"`);
+	global string $gSavedEvalString;
+	$gSavedEvalString = $cmd;
+}

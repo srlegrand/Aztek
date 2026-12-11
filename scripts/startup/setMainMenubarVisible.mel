@@ -1,0 +1,11 @@
+// setMainMenubarVisible: shows or hides the main menu bar and remembers the choice.
+
+global proc setMainMenubarVisible(int $state)
+{
+	global string $gMainWindow;
+	optionVar -intValue mainWindowMenubarVis $state;
+	if ($gMainWindow != "")
+		catchQuiet(`window -edit -menuBarVisible ($state != 0) $gMainWindow`);
+	if ($state == 0)
+		catchQuiet(`inViewMessage -annotate "The menu bar is hidden; press Ctrl+Shift+M to show it." -fade -position topCenter`);
+}

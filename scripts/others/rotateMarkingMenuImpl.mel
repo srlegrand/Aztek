@@ -1,0 +1,57 @@
+// rotateMarkingMenuImpl: the rotate tool's radial menu: local, world, gimbal and normal-average modes, the custom
+// axis submenu, snapping, the pivot choice, trackball and the shared reflection, selection and constraint menus.
+
+global proc rotateMarkingMenuImpl()
+{
+	int $mode = 1;
+	catchQuiet($mode = `manipRotateContext -query -mode Rotate`);
+	menuItem -radialPosition "NW" -label "Local" -checkBox ($mode == 0)
+		-command "manipRotateContext -edit -mode 0 Rotate";
+	menuItem -radialPosition "W" -label "World" -checkBox ($mode == 1)
+		-command "manipRotateContext -edit -mode 1 Rotate";
+	menuItem -radialPosition "E" -label "Gimbal" -checkBox ($mode == 2)
+		-command "manipRotateContext -edit -mode 2 Rotate";
+	menuItem -radialPosition "NE" -label "Normal Average" -checkBox ($mode == 10)
+		-command "manipRotateContext -edit -mode 10 Rotate";
+	menuItem -version "2015" -label "Custom Axis" -subMenu true -radialPosition "SW";
+		menuItem -radialPosition "E" -label "Custom Axis" -checkBox ($mode == 3)
+			-command "manipRotateContext -edit -mode 3 Rotate";
+		menuItem -radialPosition "W" -label "Orient Axis to Component" -command "manipRotateOrient 4";
+		menuItem -radialPosition "SW" -label "Orient Axis Towards Point" -command "manipRotateOrient 1";
+		menuItem -radialPosition "S" -label "Align Axis with Edge" -command "manipRotateOrient 2";
+		menuItem -radialPosition "SE" -label "Align Axis with Face" -command "manipRotateOrient 3";
+		menuItem -radialPosition "N" -label "Align Axis with Object" -command "manipRotateOrient 5";
+		menuItem -radialPosition "NW" -label "Orient Axis Reset" -command "manipRotateOrient 0";
+	setParent -menu ..;
+	int $snap = 0;
+	catchQuiet($snap = `manipRotateContext -query -snap Rotate`);
+	menuItem -radialPosition "SE" -label "Discrete Rotate" -checkBox ($snap != 0)
+		-command "manipRotateContext -edit -snap #1 Rotate";
+	menuItem -radialPosition "S" -label "Use Object Pivot" -subMenu true;
+		radioMenuItemCollection;
+		int $object = 0;
+		int $manip = 0;
+		catchQuiet($object = `manipRotateContext -query -useObjectPivot Rotate`);
+		catchQuiet($manip = `manipRotateContext -query -useManipPivot Rotate`);
+		menuItem -label "Default Pivot" -radioButton (!$object && !$manip)
+			-command "manipRotateContext -edit -useManipPivot 0 -useObjectPivot 0 Rotate";
+		menuItem -label "Object Pivot" -radioButton ($object != 0)
+			-command "manipRotateContext -edit -useManipPivot 0 -useObjectPivot 1 Rotate";
+		menuItem -label "Manipulator Pivot" -radioButton ($manip != 0)
+			-command "manipRotateContext -edit -useManipPivot 1 -useObjectPivot 0 Rotate";
+	setParent -menu ..;
+	int $trackball = 0;
+	catchQuiet($trackball = `manipRotateContext -query -centerTrackball Rotate`);
+	menuItem -label "Center Trackball" -checkBox ($trackball != 0)
+		-command "manipRotateContext -edit -centerTrackball #1 Rotate";
+	int $preserve = 0;
+	catchQuiet($preserve = `manipRotateContext -query -preserveUV Rotate`);
+	menuItem -label "Preserve UVs" -checkBox ($preserve != 0) -command "setTRSPreserveUVs #1";
+	menuItem -divider true;
+	if (`exists commonReflectionOptionsPopup`)
+		commonReflectionOptionsPopup();
+	if (`exists commonSelectOptionsPopup`)
+		commonSelectOptionsPopup();
+	if (`exists commonSelectionConstraintsOptionsPopup`)
+		commonSelectionConstraintsOptionsPopup();
+}

@@ -1,0 +1,38 @@
+// rigidBodyInterpenetrate: turns collision or interpenetration on for the selected rigid bodies, which must share a
+// solver. With fewer than two rigid bodies it warns.
+
+global proc rigidBodyInterpenetrate(int $flag)
+{
+	string $selection[] = `ls -selection`;
+	string $bodies[];
+	for ($object in $selection) {
+		string $leaves[] = `ls -selection -dag -leaf -showType $object`;
+		int $i;
+		for ($i = 0; $i + 1 < size($leaves); $i += 2) {
+			if ($leaves[$i + 1] == "rigidBody")
+				$bodies[size($bodies)] = $object;
+		}
+	}
+	if (size($bodies) < 2) {
+		optionVar -intValue rigidBodyInterpenetrateFlag $flag;
+		warning "Select at least two rigid bodies.";
+		return;
+	}
+	string $solver = "";
+	catchQuiet($solver = `rigidBody -query -solver $bodies[0]`);
+	for ($body in $bodies) {
+		string $other = "";
+		catchQuiet($other = `rigidBody -query -solver $body`);
+		if ($other != $solver) {
+			warning "All rigid bodies must use the same solver.";
+			return;
+		}
+	}
+	string $command = "rigidSolver -edit ";
+	$command += ($flag == 0) ? "-collide " : "-interpenetrate ";
+	for ($body in $bodies)
+		$command += $body + " ";
+	$command += $solver;
+	catchQuiet(evalEcho($command));
+	optionVar -intValue rigidBodyInterpenetrateFlag $flag;
+}

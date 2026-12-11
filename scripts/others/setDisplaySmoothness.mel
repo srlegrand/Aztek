@@ -1,0 +1,22 @@
+// setDisplaySmoothness: sets the viewport and subdivision display smoothness of the selection, answering 1 when it
+// did and 0 when nothing is shown.
+
+global proc int setDisplaySmoothness(int $smoothness)
+{
+	string $selection[] = `ls -selection`;
+	if (size($selection) == 0)
+		$selection = `ls -hilite`;
+	if (size($selection) == 0)
+		return 0;
+	if ($smoothness == 1)
+		catchQuiet(`evalEcho("displaySmoothness -divisionsU 0 -divisionsV 0 -pointsWire 4 -pointsShaded 1 -polygonObject 1")`);
+	else if ($smoothness == 2)
+		catchQuiet(`evalEcho("displaySmoothness -divisionsU 1 -divisionsV 1 -pointsWire 8 -pointsShaded 2 -polygonObject 2")`);
+	else if ($smoothness == 3)
+		catchQuiet(`evalEcho("displaySmoothness -divisionsU 3 -divisionsV 3 -pointsWire 16 -pointsShaded 4 -polygonObject 3")`);
+	else if ($smoothness == 0)
+		catchQuiet(`evalEcho("displaySmoothness -polygonObject 0")`);
+	catchQuiet(`subdivDisplaySmoothness -smoothness $smoothness`);
+	optionVar -intValue displaySmoothness $smoothness;
+	return 1;
+}

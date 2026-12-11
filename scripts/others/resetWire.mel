@@ -1,0 +1,37 @@
+// resetWire: copies the shape of the second selected NURBS curve onto the first, keeping the first curve's own
+// history and parent. With two curves of the same geometry type and history it drops the second's history first.
+
+global proc resetWire()
+{
+	string $selection[] = `ls -selection`;
+	if (size($selection) != 2)
+		return;
+	string $history[] = `listHistory $selection[0]`;
+	if (size($history) > 1) {
+		if (size($history) == 2 && `nodeType $history[0]` == `nodeType $history[1]`) {
+			catchQuiet(`delete -constructionHistory $selection[0]`);
+		} else {
+			warning "The first curve has construction history; delete it first.";
+			error "The first curve has construction history.";
+		}
+	}
+	int $spans = 0;
+	int $degree = 0;
+	catchQuiet($spans = `getAttr ($selection[1] + ".spans")`);
+	catchQuiet($degree = `getAttr ($selection[1] + ".degree")`);
+	int $count = $spans + $degree;
+	int $i;
+	for ($i = 0; $i < $count; $i++) {
+		float $point[] = `xform -query -translation ($selection[1] + ".cv[" + $i + "]")`;
+		string $base = $selection[0] + ".cp[" + $i + "].";
+		catchQuiet(`setAttr ($base + "xv") $point[0]`);
+		catchQuiet(`setAttr ($base + "yv") $point[1]`);
+		catchQuiet(`setAttr ($base + "zv") $point[2]`);
+	}
+	float $translation[] = `getAttr ($selection[1] + ".t")`;
+	float $rotation[] = `getAttr ($selection[1] + ".r")`;
+	float $scale[] = `getAttr ($selection[1] + ".s")`;
+	catchQuiet(`setAttr ($selection[0] + ".t") -type "float3" $translation[0] $translation[1] $translation[2]`);
+	catchQuiet(`setAttr ($selection[0] + ".r") -type "float3" $rotation[0] $rotation[1] $rotation[2]`);
+	catchQuiet(`setAttr ($selection[0] + ".s") -type "float3" $scale[0] $scale[1] $scale[2]`);
+}

@@ -1,0 +1,17 @@
+// setNClothMapType: sets the map type of a cloth paint attribute on the mesh being painted.
+
+global proc setNClothMapType(string $attr, string $meshParam, int $mapType)
+{
+	string $objects[];
+	if (`exists getNMeshToPaint`) {
+		string $pair[] = `getNMeshToPaint $meshParam 0`;
+		if (size($pair) > 1)
+			$objects[0] = $pair[1];
+	}
+	if (size($objects) == 0) {
+		optionVar -stringValue setNClothMapTypeRequest ($attr + ":" + $meshParam + ":" + $mapType);
+		return;
+	}
+	for ($object in $objects)
+		catchQuiet(`setAttr ($object + "." + $attr + "MapType") $mapType`);
+}

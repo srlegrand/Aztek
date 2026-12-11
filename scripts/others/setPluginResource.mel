@@ -1,0 +1,12 @@
+// setPluginResource: replaces a plug-in display string, warning when the string was never registered.
+
+global proc setPluginResource(string $pluginId, string $stringId, string $str)
+{
+	string $id = "p_" + $pluginId + "." + $stringId;
+	int $exists = 0;
+	catchQuiet($exists = `displayString -exists $id`);
+	if ($exists)
+		catchQuiet(`displayString -replace -value $str $id`);
+	else
+		warning (`format -s $pluginId -s $stringId "The string ^1s.^2s is not registered."`);
+}

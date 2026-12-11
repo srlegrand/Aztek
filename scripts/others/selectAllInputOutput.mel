@@ -1,0 +1,29 @@
+// selectAllInputOutput: selects the history of the last selected node, optionally including its future.
+
+proc string saioLead()
+{
+	string $nodes[] = `ls -long -selection -tail 1 -type dagNode`;
+	if (size($nodes) > 0)
+		return $nodes[0];
+	$nodes = `ls -selection -tail 1`;
+	return (size($nodes) > 0) ? $nodes[0] : "";
+}
+
+proc string saioHistory(string $lead, int $future)
+{
+	if ($lead == "")
+		return "";
+	string $nodes[];
+	catchQuiet($nodes = `listHistory -pruneDagObjects true -future $future $lead`);
+	string $command = "";
+	for ($node in $nodes)
+		$command += " \"" + $node + "\"";
+	if ($command != "")
+		catchQuiet(`eval ("select -add " + $command)`);
+	return $command;
+}
+
+global proc string selectAllInputOutput(int $future)
+{
+	return saioHistory(saioLead(), $future);
+}

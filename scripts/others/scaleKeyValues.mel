@@ -1,0 +1,29 @@
+// scaleKeyValues: fills the Scale Keys sheet from the context, or from stored choices when it is absent.
+
+global proc scaleKeyValues(string $context)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	string $current = "rect";
+	int $selected = 1;
+	if (`exists scaleKeyCtx`) {
+		catchQuiet($current = `scaleKeyCtx -query -type $context`);
+		catchQuiet($selected = `scaleKeyCtx -query -ssk $context`);
+	} else {
+		if (`optionVar -exists scaleKeyType`) $current = `optionVar -query scaleKeyType`;
+		if (`optionVar -exists scaleKeySelectedKeys`) $selected = `optionVar -query scaleKeySelectedKeys`;
+	}
+	int $option = ($current == "manip") ? 2 : 1;
+	if (`radioButtonGrp -exists scaleKeyOption`)
+		catchQuiet(`radioButtonGrp -edit -select $option
+			-onCommand1 "optionVar -stringValue scaleKeyType rect" -onCommand2 "optionVar -stringValue scaleKeyType manip" scaleKeyOption`);
+	if (`checkBoxGrp -exists scaleKeyScaleSelectedKeysGrp`)
+		catchQuiet(`checkBoxGrp -edit -value1 $selected
+			-onCommand1 "optionVar -intValue scaleKeySelectedKeys 1" -offCommand1 "optionVar -intValue scaleKeySelectedKeys 0" scaleKeyScaleSelectedKeysGrp`);
+	if (`exists toolPropertySetCommon`)
+		toolPropertySetCommon($context, "scale_M.png", "ScaleKeyTool");
+	if (`exists toolPropertySelect`)
+		toolPropertySelect("scaleKey");
+}

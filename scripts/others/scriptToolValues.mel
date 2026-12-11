@@ -1,0 +1,43 @@
+// scriptToolValues: fills the scripted tool sheet from the context.
+
+global proc scriptToolValues(string $toolName)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	string $title = "";
+	string $final = "";
+	int $cumulative = 1;
+	int $expand = 1;
+	int $manipulators = 1;
+	int $exit = 0;
+	int $roots = 1;
+	if (`exists scriptCtx`) {
+		catchQuiet($title = `scriptCtx -query -title $toolName`);
+		catchQuiet($final = `scriptCtx -query -finalCommandScript $toolName`);
+		catchQuiet($cumulative = `scriptCtx -query -cumulativeLists $toolName`);
+		catchQuiet($expand = `scriptCtx -query -expandSelectionList $toolName`);
+		catchQuiet($manipulators = `scriptCtx -query -showManipulators $toolName`);
+		catchQuiet($exit = `scriptCtx -query -exitUponCompletion $toolName`);
+		catchQuiet($roots = `scriptCtx -query -enableRootSelection $toolName`);
+	}
+	if (`textFieldGrp -exists titleWidget`)
+		catchQuiet(`textFieldGrp -edit -text $title titleWidget`);
+	if (`textFieldGrp -exists finalCommandScriptWidget`)
+		catchQuiet(`textFieldGrp -edit -text $final finalCommandScriptWidget`);
+	if (`checkBoxGrp -exists cumulativeListsWidget`)
+		catchQuiet(`checkBoxGrp -edit -value1 $cumulative cumulativeListsWidget`);
+	if (`checkBoxGrp -exists expandSelectionListWidget`)
+		catchQuiet(`checkBoxGrp -edit -value1 $expand expandSelectionListWidget`);
+	if (`checkBoxGrp -exists showManipulatorsWidget`)
+		catchQuiet(`checkBoxGrp -edit -value1 $manipulators showManipulatorsWidget`);
+	if (`checkBoxGrp -exists exitUponCompletionWidget`)
+		catchQuiet(`checkBoxGrp -edit -value1 $exit exitUponCompletionWidget`);
+	if (`checkBoxGrp -exists showRootSelectWidget`)
+		catchQuiet(`checkBoxGrp -edit -value1 $roots showRootSelectWidget`);
+	if (`exists toolPropertySetCommon`)
+		toolPropertySetCommon($toolName, "scriptCtx.png", "");
+	if (`exists toolPropertySelect`)
+		toolPropertySelect("scriptTool");
+}

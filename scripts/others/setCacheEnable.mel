@@ -1,0 +1,31 @@
+// setCacheEnable: turns the existing geometry caches of the given shapes on or off, counting the caches once each.
+
+global proc int setCacheEnable(int $val, int $silent, string $shapes[])
+{
+	int $count = 0;
+	string $targets[] = $shapes;
+	if (size($targets) == 0 && `exists getGeometriesToCache`) {
+		catchQuiet($targets = `getGeometriesToCache`);
+	}
+	if (size($targets) == 0) {
+		if (!$silent)
+			error "There is nothing to cache in the selection.";
+		return 0;
+	}
+	string $done[];
+	for ($shape in $targets) {
+		string $caches[];
+		if (`exists findExistingCaches`)
+			catchQuiet($caches = `findExistingCaches $shape`);
+		for ($cache in $caches) {
+			if (stringArrayContains($cache, $done))
+				continue;
+			$done[size($done)] = $cache;
+			catchQuiet(`setAttr ($cache + ".enable") $val`);
+			$count++;
+		}
+	}
+	if (!$silent)
+		print (`format -s $count (($val != 0) ? "Enabled ^1s cache(s).\n" : "Disabled ^1s cache(s).\n")`);
+	return $count;
+}

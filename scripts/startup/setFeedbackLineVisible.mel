@@ -1,0 +1,7 @@
+// setFeedbackLineVisible: the feedback line is part of the status line here, so the state is kept and the help line
+// carries the messages.
+
+global proc setFeedbackLineVisible(int $visible)
+{
+	optionVar -intValue feedbackLineVisible ($visible != 0);
+}

@@ -1,0 +1,14 @@
+// selectToolOptionsPopup: the select tool's option menu: paint and lasso select, and the shared constraint,
+// reflection and selection menus.
+
+global proc selectToolOptionsPopup()
+{
+	menuItem -radialPosition "W" -label "Paint Select" -command "ArtPaintSelectTool";
+	menuItem -radialPosition "E" -label "Lasso Select" -command "LassoTool";
+	if (`exists commonSelectionConstraintsOptionsPopup`)
+		commonSelectionConstraintsOptionsPopup();
+	if (`exists commonReflectionOptionsPopup`)
+		commonReflectionOptionsPopup();
+	if (`exists commonSelectOptionsPopup`)
+		commonSelectOptionsPopup();
+}

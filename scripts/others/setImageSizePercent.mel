@@ -1,0 +1,21 @@
+// setImageSizePercent: scales the render resolution to a percentage of its current size.
+
+global proc setImageSizePercent(float $percent)
+{
+	if ($percent <= 0)
+		return;
+	int $x = 1920;
+	int $y = 1080;
+	catchQuiet($x = `getAttr defaultResolution.width`);
+	catchQuiet($y = `getAttr defaultResolution.height`);
+	float $factor = $percent / 100.0;
+	$x = (int)($x * $factor);
+	$y = (int)($y * $factor);
+	if (`exists removeRenderLayerAdjustmentAndUnlock`) {
+		catchQuiet(`removeRenderLayerAdjustmentAndUnlock defaultResolution.width`);
+		catchQuiet(`removeRenderLayerAdjustmentAndUnlock defaultResolution.height`);
+	}
+	catchQuiet(`setAttr defaultResolution.width $x`);
+	catchQuiet(`setAttr defaultResolution.height $y`);
+	optionVar -floatValue imageSizePercent $percent;
+}

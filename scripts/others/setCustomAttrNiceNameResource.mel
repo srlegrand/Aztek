@@ -1,0 +1,7 @@
+// setCustomAttrNiceNameResource: registers the nice name of a custom attribute.
+
+global proc setCustomAttrNiceNameResource(string $nodeType, string $attrLongName, string $str)
+{
+	string $id = "n_" + $nodeType + ".a_" + $attrLongName + "_niceName";
+	catchQuiet(`displayString -value $str $id`);
+}

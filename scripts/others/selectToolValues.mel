@@ -1,0 +1,19 @@
+// selectToolValues: fills the select tool sheet from the selection, soft selection and reflection settings.
+
+global proc selectToolValues(string $toolName)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	if (`exists reflectionValues`)
+		catchQuiet(`reflectionValues`);
+	if (`exists softSelectValues`)
+		catchQuiet(`softSelectValues $parent`);
+	if (`exists commonSelectValues`)
+		catchQuiet(`commonSelectValues $parent`);
+	if (`exists toolPropertySetCommon`)
+		toolPropertySetCommon($toolName, "aselect.png", "SelectTool");
+	if (`exists toolPropertySelect`)
+		toolPropertySelect("selectTool");
+}

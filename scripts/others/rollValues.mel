@@ -1,0 +1,24 @@
+// rollValues: fills the Roll sheet from the roll context, or the stored scale when the context is absent.
+
+global proc rollValues(string $toolName)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	float $scale = 1.0;
+	if (`exists rollCtx`)
+		catchQuiet($scale = `rollCtx -query -rs $toolName`);
+	else if (`optionVar -exists rollScale`)
+		$scale = `optionVar -query rollScale`;
+	if (`floatSliderGrp -exists rollScale`) {
+		string $command = "optionVar -floatValue rollScale #1";
+		if (`exists rollCtx`)
+			$command = "rollCtx -edit -rs #1 " + $toolName;
+		catchQuiet(`floatSliderGrp -edit -changeCommand $command -value $scale rollScale`);
+	}
+	if (`exists toolPropertySetCommon`)
+		toolPropertySetCommon($toolName, "roll.png", "RollTool");
+	if (`exists toolPropertySelect`)
+		toolPropertySelect("roll");
+}

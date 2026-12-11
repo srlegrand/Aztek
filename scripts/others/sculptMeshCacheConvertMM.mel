@@ -1,0 +1,19 @@
+// sculptMeshCacheConvertMM: the sculpt tool's radial menu, one entry per brush.
+
+global proc sculptMeshCacheConvertMM()
+{
+	string $brushes[] = { "Grab", "Wax", "Flatten", "Smooth", "Sculpt", "Pinch", "Bulge", "Freeze",
+		"Relax", "Foamy", "Spray", "Repeat", "Imprint", "Scrape", "Fill", "Knife", "Smear", "Amplify" };
+	string $positions[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW", "", "", "", "", "", "", "", "", "", "" };
+	int $i;
+	for ($i = 0; $i < size($brushes); $i++) {
+		string $command = "setMeshSculptTool(\"" + $brushes[$i] + "\");";
+		if ($positions[$i] != "")
+			menuItem -label ("Set " + $brushes[$i]) -radialPosition $positions[$i] -command $command;
+		else
+			menuItem -label ("Set " + $brushes[$i]) -command $command;
+	}
+	menuItem -divider true;
+	menuItem -label "Smooth Target" -command "setMeshSculptTool(\"SmoothTarget\");";
+	menuItem -label "Surface" -command "setMeshSculptTool(\"Surface\");";
+}

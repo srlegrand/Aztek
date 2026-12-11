@@ -1,0 +1,12 @@
+// resolutionFormats_melToUI: the display label for a resolution format key.
+
+global proc string resolutionFormats_melToUI(string $mel)
+{
+	if ($mel == "1k") return "1K Square";
+	if ($mel == "2k") return "2K Square";
+	if ($mel == "4k") return "4K Square";
+	if ($mel == "hd") return "HD 1080";
+	if ($mel == "hd720") return "HD 720";
+	if ($mel == "fullHD") return "Full HD";
+	return $mel;
+}

@@ -1,0 +1,8 @@
+// rotateFilterScript: whether a channel is one of the rotation channels the rotate tool may filter.
+
+global proc int rotateFilterScript(string $nodeName, string $attribute)
+{
+	if ($attribute == "rotate" || $attribute == "rotateX" || $attribute == "rotateY" || $attribute == "rotateZ")
+		return 1;
+	return 0;
+}

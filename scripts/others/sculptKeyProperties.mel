@@ -1,0 +1,33 @@
+// sculptKeyProperties: the Sculpt Keys sheet: brush size, strength and the affects-time switch, plus the falloff
+// curve when the falloff utility is loaded.
+
+global proc sculptKeyProperties()
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	columnLayout sculptKey;
+		frameLayout -collapsable true -collapse false -label "Brush Settings" sculptKeyBrushSettings;
+			columnLayout sculptKeyBrushControlsLayout;
+				separator -style "none";
+				floatSliderGrp -label "Size" -field true -precision 3 -min 0 -max 100 -fieldMaxValue 100000
+					sculptKeyBrushSize;
+				floatSliderGrp -label "Strength" -field true -precision 3 -min 0 -max 100 -fieldMaxValue 100000
+					sculptKeyBrushStrength;
+				checkBoxGrp -numberOfCheckBoxes 1 -label "Sculpt Affects Time" sculptKeyAffectsTime;
+			setParent ..;
+		setParent ..;
+		frameLayout -collapsable true -collapse false -label "Falloff Settings" sculptKeyFalloffSettings;
+			columnLayout sculptKeyFalloffControlsLayout;
+				if (`exists createFalloffCurveControls`) {
+					catchQuiet(`createFalloffCurveControls "sculptKeyContext"`);
+				} else {
+					text -label "The falloff curve editor is not loaded.";
+				}
+			setParent ..;
+		setParent ..;
+	setParent ..;
+	catchQuiet(`setUITemplate -popTemplate`);
+}

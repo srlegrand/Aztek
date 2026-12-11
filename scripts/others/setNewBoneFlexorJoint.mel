@@ -1,0 +1,45 @@
+// setNewBoneFlexorJoint: attaches the selected lattice to the selected joint as a bone flexor.
+
+global proc setNewBoneFlexorJoint()
+{
+	int $joints = 0;
+	int $lattices = 0;
+	string $joint = "";
+	string $lattice = "";
+	string $selection[] = `ls -selection`;
+	for ($object in $selection) {
+		if (`nodeType $object` == "joint") {
+			$joints++;
+			$joint = $object;
+		} else if (`nodeType $object` == "transform") {
+			string $relatives[] = `listRelatives $object`;
+			for ($relative in $relatives) {
+				if (`nodeType $relative` == "lattice") {
+					int $intermediate = 0;
+					catchQuiet($intermediate = `getAttr ($relative + ".intermediateObject")`);
+					if (!$intermediate) {
+						$lattices++;
+						$lattice = $relative;
+					}
+				}
+			}
+		}
+	}
+	if ($joints != 1 || $lattices != 1) {
+		error "Select one joint and one bone lattice.";
+		return;
+	}
+	string $flexor = "";
+	string $connections[] = `listConnections ($lattice + ".latticeInput")`;
+	for ($connection in $connections) {
+		if (`nodeType $connection` == "boneLattice") {
+			$flexor = $connection;
+			break;
+		}
+	}
+	if ($flexor == "") {
+		error "The selected lattice is not driven by a bone flexor.";
+		return;
+	}
+	catchQuiet(`boneLattice -edit -joint $joint $flexor`);
+}

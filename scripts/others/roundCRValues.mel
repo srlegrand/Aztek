@@ -1,0 +1,27 @@
+// roundCRValues: fills the Round sheet from the context or the stored radius and tolerance.
+
+global proc roundCRValues(string $toolName)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	float $radius = 1.0;
+	int $local = 1;
+	float $tolerance = 0.01;
+	if (`exists roundCRCtx`) {
+		catchQuiet($radius = `roundCRCtx -query -radiusToUse $toolName`);
+		catchQuiet($local = `roundCRCtx -query -ugt $toolName`);
+		catchQuiet($tolerance = `roundCRCtx -query -tol $toolName`);
+	}
+	if (`floatSliderGrp -exists radiusSlider`)
+		catchQuiet(`floatSliderGrp -edit -value $radius radiusSlider`);
+	if (`radioButtonGrp -exists commonToleranceOptions`)
+		catchQuiet(`radioButtonGrp -edit -select $local commonToleranceOptions`);
+	if (`floatSliderGrp -exists commonPositionalTolerance`)
+		catchQuiet(`floatSliderGrp -edit -enable ($local == 2) -value $tolerance commonPositionalTolerance`);
+	if (`exists toolPropertySetCommon`)
+		toolPropertySetCommon($toolName, "roundSrf.png", "RoundTool");
+	if (`exists toolPropertySelect`)
+		toolPropertySelect("roundCR");
+}

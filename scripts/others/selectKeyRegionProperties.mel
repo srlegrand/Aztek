@@ -1,0 +1,13 @@
+// selectKeyRegionProperties: the Select Key Region sheet. The tool has no options, so the sheet is empty.
+
+global proc selectKeyRegionProperties()
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	columnLayout selectKeyRegion;
+	setParent ..;
+	catchQuiet(`setUITemplate -popTemplate`);
+}

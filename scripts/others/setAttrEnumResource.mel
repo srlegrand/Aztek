@@ -1,0 +1,7 @@
+// setAttrEnumResource: replaces the display string of one enum value of a node attribute.
+
+global proc setAttrEnumResource(string $nodeType, string $attrShortName, int $enumIndex, string $str)
+{
+	string $id = "n_" + $nodeType + ".a_" + $attrShortName + "_enum_" + $enumIndex;
+	catchQuiet(`displayString -replace -value $str $id`);
+}

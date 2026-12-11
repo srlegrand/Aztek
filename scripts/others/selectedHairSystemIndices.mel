@@ -1,0 +1,49 @@
+// selectedHairSystemIndices: the output hair slots the selected dynamic hair curves belong to. The hair system is
+// given back in the first array element.
+
+global proc int[] selectedHairSystemIndices(string $hsysArray[])
+{
+	int $out[];
+	string $curves[];
+	if (`exists getSelectedHairCurves`)
+		catchQuiet($curves = getSelectedHairCurves());
+	if (size($curves) == 0) {
+		optionVar -intValue selectedHairSystemIndicesRequest 1;
+		return $out;
+	}
+	string $system = "";
+	int $indices[];
+	int $missing = 0;
+	int $multiple = 0;
+	for ($curve in $curves) {
+		int $mode = 0;
+		catchQuiet($mode = `getAttr ($curve + ".simulationMethod")`);
+		if ($mode != 2)
+			continue;
+		string $destinations[] = `connectionInfo -destinationFromSource ($curve + ".outHair")`;
+		if (size($destinations) == 0) {
+			$missing = 1;
+			break;
+		}
+		string $bits[];
+		int $tokens = `tokenize $destinations[0] ".[]" $bits`;
+		if ($tokens == 3) {
+			if ($system == "")
+				$system = $bits[0];
+			else if ($bits[0] != $system) {
+				$multiple = 1;
+				break;
+			}
+			$indices[size($indices)] = (int)$bits[2];
+		}
+	}
+	if ($multiple)
+		warning "The selected curves belong to more than one hair system.";
+	else if ($missing)
+		warning "A selected hair curve has no hair system output.";
+	else {
+		$out = $indices;
+		$hsysArray[0] = $system;
+	}
+	return $out;
+}

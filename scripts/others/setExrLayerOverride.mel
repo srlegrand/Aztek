@@ -1,0 +1,16 @@
+// setExrLayerOverride: the EXR layer the image reader shows. The EXR plug-in is absent, so the choice is kept and
+// the limitation is reported.
+
+global proc setExrLayerOverride(string $layer)
+{
+	global string $gExrLayerOverride;
+	int $loaded = 0;
+	catchQuiet($loaded = `pluginInfo -query -loaded "OpenEXRLoader.so"`);
+	if ($loaded)
+		$gExrLayerOverride = $layer;
+	else {
+		$gExrLayerOverride = $layer;
+		optionVar -stringValue gExrLayerOverride $layer;
+		warning "The EXR reader plug-in is not loaded; the layer choice is kept for when it is.";
+	}
+}

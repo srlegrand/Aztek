@@ -1,0 +1,38 @@
+// roundCRProperties: the Round tool sheet: radius, tolerance type and positional tolerance.
+
+global proc roundCRProperties()
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	string $context = `currentCtx`;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	if ($parent != "")
+		setParent $parent;
+	columnLayout -adjustableColumn true roundCR;
+		frameLayout -label "Round Settings" -borderVisible true -collapse false;
+			columnLayout -adjustableColumn true;
+				separator -style "none";
+				floatSliderGrp -field true -step 0.1 -min 0.0001 -max 5.0 -fieldMinValue 0.00001
+					-fieldMaxValue 100.0 -label "Radius" radiusSlider;
+				radioButtonGrp -numberOfRadioButtons 2 -label "Tolerance Value" -label1 "Use Preferences"
+					-label2 "Override" -select 1 commonToleranceOptions;
+				floatSliderGrp -label "Positional" -min 0.0001 -max 1.0 -fieldMinValue 0.00001
+					-fieldMaxValue 1000.0 commonPositionalTolerance;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+	if (`exists roundCRCtx`) {
+		float $radius = 1.0;
+		catchQuiet($radius = `roundCRCtx -query -radiusToUse $context`);
+		catchQuiet(`floatSliderGrp -edit -value $radius -changeCommand ("roundCRCtx -edit -radiusToUse #1 " + $context) radiusSlider`);
+		int $local = (`roundCRCtx -query -ugt $context` == 1) ? 1 : 2;
+		catchQuiet(`radioButtonGrp -edit -select $local commonToleranceOptions`);
+		catchQuiet(`floatSliderGrp -edit -enable ($local == 2) commonPositionalTolerance`);
+		float $tolerance = 0.01;
+		catchQuiet($tolerance = `roundCRCtx -query -tol $context`);
+		catchQuiet(`floatSliderGrp -edit -value $tolerance commonPositionalTolerance`);
+	} else {
+		optionVar -intValue roundCRPropertiesRequest 1;
+	}
+	catchQuiet(`setUITemplate -popTemplate`);
+}

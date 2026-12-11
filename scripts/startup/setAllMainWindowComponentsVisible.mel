@@ -1,0 +1,29 @@
+// setAllMainWindowComponentsVisible: shows or hides every main-window part at once and saves the choice.
+
+global proc setAllMainWindowComponentsVisible(int $visible)
+{
+	global int $gUIElementsRestored;
+	global int $gShowAllUIElements;
+	global int $gHideAllUIElements;
+	global string $gMainPane;
+	global string $gViewportWorkspaceControl;
+	if ($gMainPane != "")
+		catchQuiet(`paneLayout -edit -manage false $gMainPane`);
+	if (`exists setToolboxVisible`)          catchQuiet(`setToolboxVisible $visible`);
+	if (`exists setStatusLineVisible`)       catchQuiet(`setStatusLineVisible $visible`);
+	if (`exists setShelfVisible`)            catchQuiet(`setShelfVisible $visible`);
+	if (`exists setTimeSliderVisible`)       catchQuiet(`setTimeSliderVisible $visible`);
+	if (`exists setPlaybackRangeVisible`)    catchQuiet(`setPlaybackRangeVisible $visible`);
+	if (`exists setCommandLineVisible`)      catchQuiet(`setCommandLineVisible $visible`);
+	if (`exists setHelpLineVisible`)         catchQuiet(`setHelpLineVisible $visible`);
+	if ($visible && $gViewportWorkspaceControl != "" && `exists setUIComponentVisibility`)
+		catchQuiet(`setUIComponentVisibility $gViewportWorkspaceControl $visible`);
+	if ($gMainPane != "")
+		catchQuiet(`paneLayout -edit -manage true $gMainPane`);
+	restoreLastPanelWithFocus();
+	if (`exists updatePrefsMenu`)
+		catchQuiet(`updatePrefsMenu`);
+	$gUIElementsRestored = 0;
+	$gShowAllUIElements = $visible;
+	$gHideAllUIElements = !$visible;
+}

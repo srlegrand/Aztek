@@ -1,0 +1,9 @@
+// setCutViewVisible: shows or hides the Cut View.
+
+global proc setCutViewVisible(int $visible)
+{
+	int $current = 1;
+	catchQuiet($current = `isUIComponentVisible "Cut View"`);
+	if (($visible && !$current) || (!$visible && $current))
+		catchQuiet(`toggleUIComponentVisibility "Cut View"`);
+}

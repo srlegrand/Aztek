@@ -1,0 +1,35 @@
+// saveCurrentPanelLayout: asks for a name and saves the current pane arrangement as a named panel configuration,
+// answering the name or "" when cancelled or already used.
+
+global proc string saveCurrentPanelLayout()
+{
+	global string $gMainWindow;
+	global string $gMainPane;
+	string $answer = `promptDialog -title "Save Panel Arrangement" -message "Enter a name" -text "New Layout"
+		-button "OK" -button "Cancel" -defaultButton "OK" -cancelButton "Cancel" -dismissString "Cancel"`;
+	if ($answer != "OK")
+		return "";
+	string $name = `promptDialog -query`;
+	if ($name == "")
+		return "";
+	string $configs[] = `getPanel -allConfigs`;
+	for ($config in $configs) {
+		string $label = "";
+		catchQuiet($label = `panelConfiguration -query -label $config`);
+		if ($label == $name) {
+			catchQuiet(`confirmDialog -title "Save Panel Arrangement"
+				-message ("A layout named " + $name + " already exists.") -button "Close"`);
+			return "";
+		}
+	}
+	string $config = "";
+	catchQuiet($config = `panelConfiguration -scene false -userCreated true`);
+	if ($config != "") {
+		catchQuiet(`panelConfiguration -edit -label $name $config`);
+		if (`exists updatePanelLayoutFromCurrent`)
+			catchQuiet(`updatePanelLayoutFromCurrent $name`);
+	} else {
+		optionVar -stringValue saveCurrentPanelLayoutRequest $name;
+	}
+	return $name;
+}

@@ -1,0 +1,45 @@
+// selectUVBorderComponents: selects the UV (or vertex/edge/face) border of the given meshes through the polygonal
+// selection constraint, then puts the old selection back when $doSelect is off.
+
+global proc string suvMask()
+{
+	if (`selectType -query -polymeshUV` == 1) return "polymeshUV";
+	if (`selectType -query -polymeshEdge` == 1) return "edge";
+	if (`selectType -query -polymeshFace` == 1) return "facet";
+	return "vertex";
+}
+
+global proc string[] selectUVBorderComponents(string $polys[], string $type, int $doSelect)
+{
+	if ($type == "")
+		$type = suvMask();
+	int $mask = 0;
+	string $suffix = "";
+	if ($type == "polymeshUV") { $mask = 0x0010; $suffix = ".map[*]"; }
+	else if ($type == "vertex") { $mask = 0x0001; $suffix = ".vtx[*]"; }
+	else if ($type == "edge") { $mask = 0x8000; $suffix = ".e[*]"; }
+	else if ($type == "facet") { $mask = 0x0008; $suffix = ".f[*]"; }
+	else return {};
+	if (size($polys) == 0)
+		$polys = `ls -hilite -dag -shapes -noIntermediate`;
+	string $components = "";
+	for ($poly in $polys) {
+		if (`nodeType $poly` != "mesh")
+			continue;
+		$components += "\"" + $poly + $suffix + "\" ";
+	}
+	if ($components == "")
+		return {};
+	string $old[] = `ls -selection`;
+	catchQuiet(`eval ("select -replace " + $components)`);
+	int $border = 0;
+	catchQuiet($border = `polySelectConstraint -uvComponents true -query -border`);
+	catchQuiet(`polySelectConstraint -uvComponents true -type $mask -border true -mode 2`);
+	catchQuiet(`polySelectConstraint -uvComponents true -type 0 -border false -mode 1`);
+	string $new[] = `ls -selection`;
+	if ($doSelect)
+		select -replace $new;
+	else
+		select -replace $old;
+	return $new;
+}

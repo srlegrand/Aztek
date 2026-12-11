@@ -1,0 +1,17 @@
+// resetModelEditor: puts a model panel back to its default shading, camera, lights and object display.
+
+global proc resetModelEditor(string $camera, string $editorName)
+{
+	catchQuiet(`modelEditor -edit -camera $camera -useInteractiveMode false -displayLights "default"
+		-displayAppearance "smoothShaded" -activeOnly false -wireframeOnShaded false -bufferMode "double"
+		-twoSidedLighting false -backfaceCulling false -xray false -jointXray false -activeComponentsXray false
+		-displayTextures false -allObjects true -shadows false -fogging false -smoothWireframe false
+		-viewSelected false $editorName`);
+	if (`exists pluginDisplayFilter`) {
+		string $filters[] = `pluginDisplayFilter -query -listFilters`;
+		for ($filter in $filters)
+			catchQuiet(`modelEditor -edit -pluginObjects $filter true $editorName`);
+	}
+	catchQuiet(`editor -edit -lockMainConnection true -mainListConnection "activeList" $editorName`);
+	optionVar -intValue resetModelEditorLast 1;
+}

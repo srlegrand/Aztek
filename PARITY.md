@@ -6734,6 +6734,16 @@ scenes: the same picture but for line edges.
   docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_ae_vr_override_flags.rs` and the batch script
   `crates/aztek_host/tests/batch/ae_vr_override_flags.mel`. Unchecked against the reference.
 
+- 11/12/2026: the reset, selection, marking-menu and set batch (100 procedures): the grid, model panel and wire
+  resets, the retime, roll, round, rotate and scale tool sheets and their marking menus, the selection priority
+  window, the lister and tab helpers, the selection and UV component filters, the isoparm and unmapped-face
+  selectors, the save-to-shelf and panel-layout entries, the time warp, the script and sculpt tool sheets, the
+  component and object pick masks, the curve lock and normalization, the display-string setters, the NURBS and cloth
+  rest-shape helpers and the main-window visibility switches. Missing channels keep their state in option variables,
+  and the limitations are in docs/SCRIPT_GAPS.md. Tests are
+  `crates/aztek_host/tests/procs_reset_select_set.rs` and the batch script
+  `crates/aztek_host/tests/batch/mel_reset_select_set.mel`. Unchecked against the reference.
+
 - 11/12/2026: the cleanup, clip, conversion, common-menu, context-menu and create-tool batch (100 procedures): the
   Optimize Scene Size progress and summary helpers, the particle start state, the clip editor time, graph, properties
   and weight entry points, the per-face and spurious-light cleanups, the circular fillet preset and closest-point

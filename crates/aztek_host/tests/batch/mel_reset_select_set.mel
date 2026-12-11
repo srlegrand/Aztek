@@ -1,0 +1,53 @@
+// The reset, selection, marking-menu and set batch through the bundled scripts, with no display: every file loads,
+// the selection priority and image scale are set, the marking menus build and the curve lock is added.
+
+string $files[] = {"resetFontFieldText", "resetGridToDefault", "resetModelEditor", "resetWire", "resolutionFormats", "resolveInterpenetration", "restoreLastContext", "restoreLastPanelWithFocus", "restoreMainWindowComponents", "retargeterNodesInitStrings", "retimeKeyProperties", "retimeKeyValues", "rigidBodyInterpenetrate", "rollProperties", "rollValues", "rotateFilterScript", "rotateHelperInitStrings", "rotateMarkingMenuImpl", "roundCRHistoryAttributes", "roundCRHistoryLink", "roundCRHistoryReset", "roundCRProperties", "roundCRValues", "roundToolScript", "runupTessellation", "saveAEFilterPreset", "saveComponentMaskToShelf", "saveCurrentPanelLayout", "saveEvalString", "saveInitialStateForSelected", "saveObjectMaskToShelf", "scaleFilterScript", "scaleKeyProperties", "scaleKeyValues", "scaleMarkingMenuImpl", "sceneTimeWarp", "scriptToolProperties", "scriptToolValues", "sculptKeyProperties", "sculptMeshCacheConvertMM", "selPriority", "selPriorityUI", "selectAllInputOutput", "selectAllLayer", "selectKeyRegionProperties", "selectKeyRegionValues", "selectMarkingMenuImpl", "selectReferenceObject", "selectToolOptionsPopup", "selectToolProperties", "selectToolValues", "selectUVBorderComponents", "selectUVFaceOrientationComponents", "selectUVOverlappingComponents", "selectUnmappedFaces", "selectVisibleIsoparms", "selectVisibleSurfaceIsoparms", "selectedChannels", "selectedHairSystemIndices", "selectedSurfaceFlows", "selectedSurfaceFlowsAndSurfaces", "selectiveCvsDisplay", "setActiveLister", "setActiveTabLabel", "setAllMainWindowComponentsVisible", "setAttrEnumResource", "setAttrNiceNameResource", "setCacheEnable", "setCommandLineVisible", "setComponentMask", "setComponentPickMask", "setCurveLengthLock", "setCurveNormalization", "setCustomAttrEnumResource", "setCustomAttrNiceNameResource", "setCutViewVisible", "setDefaultManip", "setDisplaySmoothness", "setExrLayerOverride", "setFalloffSphere", "setFeedbackLineVisible", "setFilterScript", "setHelpLineVisible", "setImageSizePercent", "setKeyProperties", "setKeyValues", "setLineModifierFillObject", "setMainMenubarVisible", "setNClothMapType", "setNClothRestShape", "setNClothStartFromMesh", "setNComponentMapType", "setNewBoneFlexorJoint", "setNodeDefaultsForOldPresets", "setNodeNiceNameResource", "setObjectPickMask", "setPlaybackRangeVisible", "setPluginResource", "setPolyColorKeyframe", "setPresetTmpIcon"};
+for ($file in $files)
+    source $file;
+
+if (!`window -exists setBatchWindow`)
+    window setBatchWindow;
+columnLayout setBatchColumn;
+polyCube -n setBatchCube;
+tabLayout setBatchTabs;
+popupMenu setBatchMenu;
+
+selPriority("model");
+if (`optionVar -query gSelectPriorityMode` != "model")
+    error "selPriority did not keep the model mode.";
+int $scaleOk = `scaleFilterScript "node" "scaleY"`;
+if ($scaleOk != 1)
+    error "scaleFilterScript did not accept a scale channel.";
+int $rotateOk = `rotateFilterScript "node" "rotateX"`;
+if ($rotateOk != 1)
+    error "rotateFilterScript did not accept a rotate channel.";
+string $format = `resolutionFormats_melToUI "hd"`;
+if ($format != "HD 1080")
+    error "resolutionFormats_melToUI did not name the HD format.";
+
+setParent -menu setBatchMenu;
+rotateMarkingMenuImpl();
+if (`popupMenu -query -numberOfItems setBatchMenu` < 1)
+    error "rotateMarkingMenuImpl built no items.";
+popupMenu -edit -deleteAllItems setBatchMenu;
+setParent -menu setBatchMenu;
+scaleMarkingMenuImpl();
+if (`popupMenu -query -numberOfItems setBatchMenu` < 1)
+    error "scaleMarkingMenuImpl built no items.";
+popupMenu -edit -deleteAllItems setBatchMenu;
+setParent -menu setBatchMenu;
+selectMarkingMenuImpl();
+if (`popupMenu -query -numberOfItems setBatchMenu` < 1)
+    error "selectMarkingMenuImpl built no items.";
+
+setImageSizePercent(50);
+if (`optionVar -query imageSizePercent` != 50)
+    error "setImageSizePercent did not keep the percentage.";
+select -r setBatchCube;
+setCurveLengthLock(1);
+curve -degree 3 -point 0 0 0 -point 1 0 0 -point 2 0 0 -name setBatchCurve;
+select -r setBatchCurve;
+setCurveLengthLock(1);
+string $curveShapes[] = `listRelatives -shapes setBatchCurve`;
+if (!`attributeExists "lockLength" $curveShapes[0]`)
+    error "setCurveLengthLock did not add the lock channel.";

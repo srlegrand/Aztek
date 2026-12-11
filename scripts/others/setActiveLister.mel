@@ -1,0 +1,39 @@
+// setActiveLister: brings a scripted panel's lister to the front of its multi-lister panes and focuses it.
+
+global proc setActiveLister(string $listerLongName, string $nameRoot)
+{
+	int $exists = 0;
+	catchQuiet($exists = `scriptedPanel -query -exists $nameRoot`);
+	if (!$exists)
+		return;
+	string $top = "";
+	catchQuiet($top = `scriptedPanel -query -control $nameRoot`);
+	$top = $top + "|" + $nameRoot;
+	string $workArea = $nameRoot + "WorkArea";
+	string $multi = $top + "|MultiListerForm|PaneWorkAreaMultiLister";
+	string $other = $multi + "|PaneTabsMultiLister";
+	if ($listerLongName != $workArea) {
+		int $found = 0;
+		string $tabs[] = `tabLayout -query -childArray ($other + "|MultiListerTabs")`;
+		for ($tab in $tabs) {
+			int $children = 0;
+			catchQuiet($children = `formLayout -query -numberOfChildren $tab`);
+			if ($children > 0) {
+				string $kids[] = `formLayout -query -childArray $tab`;
+				if (size($kids) > 0 && $kids[0] == $listerLongName)
+					$found = 1;
+			}
+		}
+		if ($found)
+			catchQuiet(`paneLayout -edit -activePaneIndex 1 $other`);
+		else
+			catchQuiet(`paneLayout -edit -activePaneIndex 2 $other`);
+	} else {
+		catchQuiet(`paneLayout -edit -activePaneIndex 2 $multi`);
+		catchQuiet(`paneLayout -edit -activePaneIndex 4 $other`);
+	}
+	if (`exists multiListerValues`)
+		catchQuiet(`multiListerValues $top $nameRoot`);
+	catchQuiet(`setFocus $top`);
+	optionVar -stringValue setActiveListerLast $listerLongName;
+}

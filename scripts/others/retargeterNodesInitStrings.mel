@@ -1,0 +1,10 @@
+// retargeterNodesInitStrings: asks the retargeter plug-in for its display strings.
+
+global proc retargeterNodesInitStrings()
+{
+	if (`exists loadPluginLanguageResources`) {
+		catchQuiet(`loadPluginLanguageResources "retargeterNodes" "retargeterNodes.pres.mel"`);
+		return;
+	}
+	optionVar -intValue retargeterNodesInitStrings 1;
+}

@@ -1,0 +1,44 @@
+// selectUVOverlappingComponents: selects the UVs that overlap ($overlapping 1) or do not overlap, per object or
+// across the selection.
+
+global proc selectUVOverlappingComponents(int $overlapping, int $perObject)
+{
+	string $meshes[] = `ls -hilite -dag -shapes -noIntermediate`;
+	string $objects[];
+	for ($mesh in $meshes)
+		if (`nodeType $mesh` == "mesh")
+			$objects[size($objects)] = $mesh;
+	if (size($objects) == 0)
+		return;
+	string $mask = suvMask();
+	int $maskIndex = 35;
+	string $attribute = ".map[*]";
+	if ($mask == "vertex") { $maskIndex = 31; $attribute = ".vtx[*]"; }
+	else if ($mask == "edge") { $maskIndex = 32; $attribute = ".e[*]"; }
+	else if ($mask == "facet") { $maskIndex = 34; $attribute = ".f[*]"; }
+	else if ($mask != "polymeshUV") return;
+	string $all[];
+	if ($perObject) {
+		select -clear;
+		for ($object in $objects) {
+			string $components[] = `filterExpand -expand false -selectionMask $maskIndex ($object + $attribute)`;
+			string $result[];
+			if ($overlapping)
+				catchQuiet($result = `polyUVOverlap -overlappingComponents $components`);
+			else
+				catchQuiet($result = `polyUVOverlap -nonOverlappingComponents $components`);
+			$all = stringArrayCatenate($all, $result);
+		}
+	} else {
+		string $command = "filterExpand -expand false -selectionMask " + $maskIndex;
+		for ($object in $objects)
+			$command += " \"" + $object + $attribute + "\" ";
+		string $components[] = `eval $command`;
+		if ($overlapping)
+			catchQuiet($all = `polyUVOverlap -overlappingComponents $components`);
+		else
+			catchQuiet($all = `polyUVOverlap -nonOverlappingComponents $components`);
+	}
+	if (size($all) > 0)
+		select -replace $all;
+}

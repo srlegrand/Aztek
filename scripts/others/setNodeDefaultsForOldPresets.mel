@@ -1,0 +1,20 @@
+// setNodeDefaultsForOldPresets: puts an old fluid preset back to the defaults its version expected.
+
+proc setFluidOldPresetDefaults(string $node)
+{
+	for ($pair in {{"autoResize", "false"}, {"squareVoxels", "false"}, {"lightBrightness", "1.0"},
+		{"ambientBrightness", "0.0"}, {"substeps", "1"}, {"forwardAdvection", "0"}, {"lightType", "1"},
+		{"shadowDiffusion", "0"}, {"velocityNoise", "0.0"}}) {
+		string $attribute = $pair[0];
+		if (`attributeExists $attribute $node`)
+			catchQuiet(eval("setAttr " + $node + "." + $attribute + " " + $pair[1]));
+	}
+	if (`attributeExists "lightColor" $node`)
+		catchQuiet(`setAttr ($node + ".lightColor") 1.0 1.0 1.0`);
+}
+
+global proc setNodeDefaultsForOldPresets(string $node)
+{
+	if (`nodeType $node` == "fluidShape")
+		setFluidOldPresetDefaults($node);
+}

@@ -1,0 +1,14 @@
+// restoreLastContext: returns to the last tool context, or the select tool when that context is gone.
+
+global proc restoreLastContext(string $lastContext)
+{
+	global int $gRestoringLastContext;
+	$gRestoringLastContext = 1;
+	int $there = 0;
+	catchQuiet($there = `contextInfo -exists $lastContext`);
+	if ($there)
+		catchQuiet(`setToolTo $lastContext`);
+	else
+		catchQuiet(`setToolTo selectSuperContext`);
+	$gRestoringLastContext = 0;
+}

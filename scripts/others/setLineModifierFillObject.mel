@@ -1,0 +1,29 @@
+// setLineModifierFillObject: binds one mesh to a line modifier, or breaks the binding when only the modifier is
+// selected.
+
+global proc setLineModifierFillObject()
+{
+	string $meshes[] = `ls -selection -dag -type mesh`;
+	string $modifiers[] = `ls -selection -dag -type lineModifier`;
+	if (size($meshes) == 0 && size($modifiers) == 1) {
+		string $input = $modifiers[0] + ".inputMesh";
+		string $source = "";
+		catchQuiet($source = `connectionInfo -sourceFromDestination $input`);
+		if ($source != "")
+			catchQuiet(`disconnectAttr $source $input`);
+		return;
+	}
+	if (size($meshes) != 1 || size($modifiers) != 1) {
+		warning "Select one mesh and one line modifier.";
+		return;
+	}
+	int $occupy = 0;
+	catchQuiet($occupy = `getAttr ($modifiers[0] + ".occupyAttraction")`);
+	if ($occupy == 0) {
+		catchQuiet(`setAttr ($modifiers[0] + ".occupyAttraction") 20.0`);
+		catchQuiet(`setAttr ($modifiers[0] + ".widthScale") 1.0`);
+		catchQuiet(`setAttr ($modifiers[0] + ".shape") 1`);
+		catchQuiet(`removeMultiInstance -break true ($modifiers[0] + ".dropoff[1]")`);
+	}
+	catchQuiet(`connectAttr -force ($meshes[0] + ".worldMesh[0]") ($modifiers[0] + ".inputMesh")`);
+}

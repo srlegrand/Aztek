@@ -1,0 +1,9 @@
+// selectedSurfaceFlowsAndSurfaces: the surface-flow objects in the selection and the surfaces they follow.
+
+global proc string[] selectedSurfaceFlowsAndSurfaces()
+{
+	string $result[];
+	if (`exists main_selectedSurfaceFlowsAndSurfaces`)
+		catchQuiet($result = main_selectedSurfaceFlowsAndSurfaces());
+	return $result;
+}

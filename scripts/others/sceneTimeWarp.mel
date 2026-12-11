@@ -1,0 +1,94 @@
+// sceneTimeWarp: adds, selects or removes the time warp on time1: add keys the playback range, select picks the
+// driving curve, delete removes it and turns the time warp off.
+
+proc int stwAvailable()
+{
+	int $there = 0;
+	catchQuiet($there = `attributeExists "timewarpIn_Raw" time1`);
+	return $there;
+}
+
+proc string stwAdd()
+{
+	if (!stwAvailable()) {
+		optionVar -intValue sceneTimeWarpRequest 1;
+		warning "This build's time1 has no time-warp input.";
+		return "";
+	}
+	int $driven = 0;
+	catchQuiet($driven = `connectionInfo -isDestination time1.timewarpIn_Raw`);
+	if ($driven) {
+		warning "The scene already has a time warp.";
+		return "";
+	}
+	string $warp = "";
+	catchQuiet($warp = `createNode -name timewarp animCurveTT`);
+	if ($warp == "") {
+		optionVar -intValue sceneTimeWarpRequest 1;
+		return "";
+	}
+	catchQuiet(`connectAttr ($warp + ".a") time1.timewarpIn_Raw`);
+	float $start = 1.0;
+	float $end = 24.0;
+	catchQuiet($start = `playbackOptions -query -minTime`);
+	catchQuiet($end = `playbackOptions -query -maxTime`);
+	catchQuiet(`setKeyframe -time $start -value $start -outTangentType clamped $warp`);
+	catchQuiet(`setKeyframe -time $end -value $end -inTangentType clamped $warp`);
+	catchQuiet(`selectKey $warp`);
+	catchQuiet(`setInfinity -preInfinite linear -postInfinite linear`);
+	catchQuiet(`setAttr time1.enableTimewarp 1`);
+	return $warp;
+}
+
+proc string stwSelect()
+{
+	if (!stwAvailable())
+		return "";
+	select -clear;
+	string $curves[] = `listConnections -source true -destination false -skipConversionNodes true time1.timewarpIn_Raw`;
+	if (size($curves) == 0) {
+		warning "There is no time warp to select.";
+		return "";
+	}
+	for ($curve in $curves)
+		select -add $curve;
+	return $curves[0];
+}
+
+proc string stwDelete()
+{
+	if (!stwAvailable())
+		return "";
+	string $curves[] = `listConnections -source true -destination false time1.timewarpIn_Raw`;
+	if (size($curves) == 0) {
+		warning "There is no time warp to delete.";
+		return "";
+	}
+	int $deleted = 0;
+	if (size($curves) == 1 && `nodeType $curves[0]` == "animCurveTT") {
+		string $inputs[] = `listConnections -source true -destination false $curves[0]`;
+		if (size($inputs) == 0) {
+			catchQuiet(`delete $curves[0]`);
+			$deleted = 1;
+		}
+	}
+	if (!$deleted) {
+		string $plugs[] = `listConnections -source true -destination false -plugs true time1.timewarpIn_Raw`;
+		for ($plug in $plugs)
+			catchQuiet(`disconnectAttr $plug time1.timewarpIn_Raw`);
+	}
+	catchQuiet(`setAttr time1.enableTimewarp 0`);
+	return $curves[0];
+}
+
+global proc string sceneTimeWarp(string $action)
+{
+	string $result = "";
+	if ($action == "add")
+		$result = stwAdd();
+	else if ($action == "select")
+		$result = stwSelect();
+	else if ($action == "delete")
+		$result = stwDelete();
+	return $result;
+}

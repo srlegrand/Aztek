@@ -1,0 +1,30 @@
+// setObjectPickMask: sets one group of object pick masks, and the matching menu buttons.
+
+global proc setObjectPickMask(string $maskType, int $state)
+{
+	int $on = ($state != 0);
+	if ($maskType == "All") {
+		catchQuiet(`selectType -allObjects $on`);
+		for ($button in {"objSelHandleBtn", "objSelJointBtn", "objSelCurveBtn", "objSelSurfaceBtn",
+			"objSelDeformBtn", "objSelDynamicBtn", "objSelRenderBtn"})
+			if (`iconTextCheckBox -exists $button`)
+				catchQuiet(`iconTextCheckBox -edit -value $on $button`);
+		return;
+	}
+	if ($maskType == "Marker")
+		catchQuiet(`selectType -handle $on -ikHandle $on`);
+	else if ($maskType == "Joint")
+		catchQuiet(`selectType -joint $on`);
+	else if ($maskType == "Curve")
+		catchQuiet(`selectType -nurbsCurve $on -curveOnSurface $on`);
+	else if ($maskType == "Surface")
+		catchQuiet(`selectType -nurbsSurface $on -polymesh $on -subdiv $on -plane $on`);
+	else if ($maskType == "Deformer")
+		catchQuiet(`selectType -lattice $on -cluster $on -sculpt $on -nonlinear $on`);
+	else if ($maskType == "Dynamic")
+		catchQuiet(`selectType -particleShape $on -emitter $on -field $on -spring $on -rigidBody $on`);
+	else if ($maskType == "Rendering")
+		catchQuiet(`selectType -light $on -camera $on -texture $on`);
+	else if ($maskType == "Other")
+		catchQuiet(`selectType -locator $on -dimension $on -imagePlane $on`);
+}

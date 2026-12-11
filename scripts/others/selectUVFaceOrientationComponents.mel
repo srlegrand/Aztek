@@ -1,0 +1,38 @@
+// selectUVFaceOrientationComponents: selects the UV faces facing front ($orientation 1) or back ($orientation 2),
+// on faces, edges, vertices or UVs as $type asks.
+
+global proc string[] selectUVFaceOrientationComponents(string $polys[], int $type, int $orientation, int $doSelect)
+{
+	if ($orientation != 1 && $orientation != 2)
+		return {};
+	if ($type == 0) {
+		string $mask = suvMask();
+		if ($mask == "facet") $type = 1;
+		else if ($mask == "edge") $type = 2;
+		else if ($mask == "vertex") $type = 3;
+		else if ($mask == "polymeshUV") $type = 4;
+		else return {};
+	}
+	if (size($polys) == 0)
+		$polys = `ls -hilite -dag -shapes -noIntermediate`;
+	string $components = "";
+	for ($poly in $polys) {
+		if (`nodeType $poly` != "mesh")
+			continue;
+		$components += "\"" + $poly;
+		if ($type == 1) $components += ".f[*]\" ";
+		else if ($type == 2) $components += ".e[*]\" ";
+		else if ($type == 3) $components += ".vtx[*]\" ";
+		else $components += ".map[*]\" ";
+	}
+	if ($components == "")
+		return {};
+	string $old[] = `ls -selection`;
+	catchQuiet(`eval ("select -replace " + $components)`);
+	catchQuiet(`polySelectConstraint -type 0 -border false -uv false -uvEdgeLoop false -uvEdgeRing false
+		-uvShellBorder false -facing $orientation -uvComponents true -mode 2`);
+	catchQuiet(`polySelectConstraint -mode 1 -uvComponents true`);
+	string $new[] = `ls -selection`;
+	if ($doSelect) select -replace $new; else select -replace $old;
+	return $new;
+}

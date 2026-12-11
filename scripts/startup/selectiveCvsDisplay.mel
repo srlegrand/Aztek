@@ -1,0 +1,31 @@
+// selectiveCvsDisplay: turns the selective CV display of the selected NURBS surfaces on ($hide 1) or off.
+
+global proc selectiveCvsDisplay(int $hide)
+{
+	global int $gSelectCVsBit;
+	global int $gSelectNurbsSurfacesBit;
+	string $cvs[];
+	if ($gSelectCVsBit != 0)
+		catchQuiet($cvs = `filterExpand -expand false -selectionMask $gSelectCVsBit`);
+	if (size($cvs) == 0) {
+		warning "No CVs on a NURBS surface are selected.";
+		return;
+	}
+	string $surfaces[] = `ls -selection -o $cvs`;
+	if ($gSelectNurbsSurfacesBit != 0)
+		catchQuiet($surfaces = `filterExpand -expand false -selectionMask $gSelectNurbsSurfacesBit $surfaces`);
+	if (size($surfaces) == 0) {
+		warning "No CVs on a NURBS surface are selected.";
+		return;
+	}
+	for ($surface in $surfaces) {
+		int $current = 0;
+		catchQuiet($current = `getAttr ($surface + ".scvd")`);
+		if ($current == $hide) {
+			warning ($hide ? "Selective CV display is already on for this surface."
+				: "Selective CV display is already off for this surface.");
+			continue;
+		}
+		catchQuiet(`setAttr ($surface + ".scvd") $hide`);
+	}
+}

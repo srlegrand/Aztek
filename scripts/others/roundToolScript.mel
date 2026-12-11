@@ -1,0 +1,17 @@
+// roundToolScript: enters the Round tool, or opens its settings. The answer is the context name.
+
+global proc string roundToolScript(int $setToTool)
+{
+	string $tool = "roundContext";
+	if (`exists roundCRCtx` && !`roundCRCtx -exists $tool`) {
+		if (`exists rememberCtxSettings`)
+			catchQuiet(`rememberCtxSettings `roundCRCtx -image1 "roundSrf.png" $tool``);
+	}
+	catchQuiet(`setToolTo $tool`);
+	if ($setToTool == 3) {
+		catchQuiet(`toolPropertyWindow`);
+	} else if ($setToTool != 4) {
+		warning "The round tool takes action 3 (settings) or 4 (tool).";
+	}
+	return $tool;
+}

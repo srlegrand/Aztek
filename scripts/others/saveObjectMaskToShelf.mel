@@ -1,0 +1,24 @@
+// saveObjectMaskToShelf: puts a shelf button that restores the current object pick mask.
+
+global proc saveObjectMaskToShelf()
+{
+	global string $gShelfTopLevel;
+	if (!`tabLayout -exists $gShelfTopLevel`)
+		return;
+	string $flags[] = { "handle", "ikHandle", "joint", "nurbsCurve", "curveOnSurface", "nurbsSurface",
+		"polymesh", "subdiv", "plane", "lattice", "cluster", "sculpt", "nonlinear", "particleShape", "emitter",
+		"field", "spring", "rigidBody", "light", "camera", "texture", "locator", "dimension", "imagePlane" };
+	string $command = "selectMode -object; selectType";
+	for ($flag in $flags) {
+		int $on = 0;
+		catchQuiet($on = `selectType -query ("-" + $flag)`);
+		$command += " -" + $flag + " " + $on;
+	}
+	string $parent = "";
+	catchQuiet($parent = `tabLayout -query -selectTab $gShelfTopLevel`);
+	if ($parent == "")
+		return;
+	catchQuiet(`shelfButton -parent $parent -label "Object Mask" -imageOverlayLabel "Mask"
+		-image1 "commandButton.png" -command $command`);
+	optionVar -stringValue saveObjectMaskToShelfCommand $command;
+}

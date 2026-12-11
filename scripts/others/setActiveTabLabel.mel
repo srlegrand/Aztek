@@ -1,0 +1,16 @@
+// setActiveTabLabel: asks for a new label for the tab layout's selected tab.
+
+global proc setActiveTabLabel(string $tabLayout)
+{
+	string $tab = "";
+	int $index = 0;
+	catchQuiet($tab = `tabLayout -query -selectTab $tabLayout`);
+	catchQuiet($index = `tabLayout -query -selectTabIndex $tabLayout`);
+	string $answer = `promptDialog -title "Rename Tab" -message "Enter the tab label"
+		-button "OK" -button "Cancel" -defaultButton "OK" -cancelButton "Cancel" -dismissString "Cancel"`;
+	if ($answer != "OK")
+		return;
+	string $label = `promptDialog -query`;
+	if ($label != "")
+		catchQuiet(`tabLayout -edit -tabLabel $tab $label $tabLayout`);
+}

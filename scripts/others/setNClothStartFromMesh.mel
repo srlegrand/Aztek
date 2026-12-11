@@ -1,0 +1,55 @@
+// setNClothStartFromMesh: starts an nCloth from the selected mesh's vertex positions, checking that the vertex
+// counts match.
+
+global proc setNClothStartFromMesh()
+{
+	string $cloths[] = `ls -selection -dag -type nCloth`;
+	string $meshes[] = `ls -selection -dag -noIntermediate -type mesh`;
+	string $cloth = "";
+	string $mesh = "";
+	if (size($cloths) > 0) {
+		if (size($cloths) != 1 || size($meshes) != 1) {
+			warning "Select one nCloth and one mesh.";
+			return;
+		}
+		$cloth = $cloths[0];
+		$mesh = $meshes[0];
+	} else {
+		if (size($meshes) != 2) {
+			warning "Select one nCloth and one mesh.";
+			return;
+		}
+		string $first = "";
+		string $second = "";
+		catchQuiet($first = `findTypeInHistory($meshes[0], "nCloth", 1, 1)`);
+		catchQuiet($second = `findTypeInHistory($meshes[1], "nCloth", 1, 1)`);
+		if (($first == "") == ($second == "")) {
+			warning "Select one nCloth and one mesh.";
+			return;
+		}
+		$cloth = ($first != "") ? $first : $second;
+		$mesh = ($first != "") ? $meshes[1] : $meshes[0];
+	}
+	string $inputs[] = `listConnections -shapes true -type mesh ($cloth + ".inputMesh")`;
+	if (size($inputs) == 0)
+		return;
+	int $own = 0;
+	int $other = 0;
+	catchQuiet($own = `polyEvaluate -vertex $inputs[0]`);
+	catchQuiet($other = `polyEvaluate -vertex $mesh`);
+	if ($own != $other) {
+		warning "The mesh topology does not match the cloth.";
+		return;
+	}
+	optionVar -stringValue nClothStartMesh $mesh;
+	optionVar -stringValue nClothStartCloth $cloth;
+	if (`exists getAttr`) {
+		string $positions = "";
+		int $i;
+		for ($i = 0; $i < $other; $i++) {
+			float $point[] = `xform -query -worldSpace -translation ($mesh + ".vtx[" + $i + "]")`;
+			$positions += $point[0] + " " + $point[1] + " " + $point[2] + " ";
+		}
+		catchQuiet(`setAttr ($cloth + ".startPositions") -type "vectorArray" $positions`);
+	}
+}

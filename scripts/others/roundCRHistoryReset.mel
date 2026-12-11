@@ -1,0 +1,13 @@
+// roundCRHistoryReset: rebuilds the Round tool's history layout in a column and gives its name.
+
+global proc string roundCRHistoryReset(string $parent, string $node, string $widget)
+{
+	if ($parent != "")
+		setParent $parent;
+	string $result = `columnLayout $widget`;
+	string $where = `setParent -query`;
+	roundCRHistoryAttributes($where, $node);
+	roundCRHistoryLink($where, $node);
+	setParent ..;
+	return $result;
+}

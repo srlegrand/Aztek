@@ -1,0 +1,30 @@
+// setComponentPickMask: sets one group of component pick masks, and the matching menu buttons.
+
+global proc setComponentPickMask(string $maskType, int $state)
+{
+	int $on = ($state != 0);
+	if ($maskType == "All") {
+		catchQuiet(`selectType -allComponents $on`);
+		for ($button in {"compSelPointBtn", "compSelParmPointBtn", "compSelLineBtn", "compSelFaceBtn",
+			"compSelHullBtn", "compSelPivotBtn", "compSelHandleBtn"})
+			if (`iconTextCheckBox -exists $button`)
+				catchQuiet(`iconTextCheckBox -edit -value $on $button`);
+		return;
+	}
+	if ($maskType == "Point")
+		catchQuiet(`selectType -cv $on -polymeshVertex $on -subdivMeshPoint $on -latticePoint $on -particle $on`);
+	else if ($maskType == "ParmPoint")
+		catchQuiet(`selectType -editPoint $on -curveParameterPoint $on -surfaceParameterPoint $on -smu $on -puv $on -surfaceUV $on`);
+	else if ($maskType == "Line")
+		catchQuiet(`selectType -isoparm $on -surfaceEdge $on -polymeshEdge $on -subdivMeshEdge $on -springComponent $on`);
+	else if ($maskType == "Facet")
+		catchQuiet(`selectType -surfaceFace $on -subdivMeshFace $on -facet $on`);
+	else if ($maskType == "Hull")
+		catchQuiet(`selectType -hull $on`);
+	else if ($maskType == "Pivot")
+		catchQuiet(`selectType -rotatePivot $on -scalePivot $on -jointPivot $on`);
+	else if ($maskType == "Marker")
+		catchQuiet(`selectType -selectHandle $on`);
+	else if ($maskType == "Other")
+		catchQuiet(`selectType -imagePlane $on -localRotationAxis $on`);
+}

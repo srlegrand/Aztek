@@ -1,0 +1,89 @@
+// resolveInterpenetration: plays a range of steps with collision off and push-out on, so cloth can separate from
+// itself, then restores the saved settings. The cloth and nucleus attributes are used when the scene has them.
+
+proc string ripPrepare(float $pushOut, float $crossoverPush, float $damp, int $ignoreGravity,
+	string $objects[], float $savedPush[], float $savedCross[], float $savedDamp[], int $savedGravity[])
+{
+	string $meshes[] = `ls -selection -dag -noIntermediate -objects -visible -type mesh`;
+	string $nucleus = "";
+	for ($mesh in $meshes) {
+		string $cloth = "";
+		catchQuiet($cloth = `findTypeInHistory($mesh, "nBase", 1, 1)`);
+		if ($cloth == "")
+			continue;
+		string $systems[] = `listConnections -type nucleus ($cloth + ".currentState")`;
+		if (size($systems) == 0)
+			continue;
+		$nucleus = $systems[0];
+		int $i = size($objects);
+		$objects[$i] = $cloth;
+		catchQuiet($savedPush[$i] = `getAttr ($cloth + ".pushOut")`);
+		catchQuiet($savedCross[$i] = `getAttr ($cloth + ".crossoverPush")`);
+		catchQuiet($savedDamp[$i] = `getAttr ($cloth + ".damp")`);
+		catchQuiet($savedGravity[$i] = `getAttr ($cloth + ".ignoreSolverGravity")`);
+		catchQuiet(`setAttr ($cloth + ".pushOut") $pushOut`);
+		catchQuiet(`setAttr ($cloth + ".crossoverPush") $crossoverPush`);
+		catchQuiet(`setAttr ($cloth + ".collide") false`);
+		catchQuiet(`setAttr ($cloth + ".trappedCheck") false`);
+		catchQuiet(`setAttr ($cloth + ".damp") $damp`);
+		catchQuiet(`setAttr ($cloth + ".drag") 0.1`);
+		catchQuiet(`setAttr ($cloth + ".tangentialDrag") 1.0`);
+		catchQuiet(`setAttr ($cloth + ".selfCrossoverPush") $crossoverPush`);
+		if ($ignoreGravity)
+			catchQuiet(`setAttr ($cloth + ".ignoreSolverGravity") 1`);
+		$objects[size($objects)] = $systems[0];
+	}
+	return $nucleus;
+}
+
+global proc resolveInterpenetration(int $numSteps, float $pushOut, float $crossoverPush, float $damp, int $ignoreGravity)
+{
+	global string $gMainProgressBar;
+	float $playTime = 1.0;
+	catchQuiet($playTime = `getAttr "time1.outTime"`);
+	string $objects[];
+	float $savedPush[];
+	float $savedCross[];
+	float $savedDamp[];
+	int $savedGravity[];
+	string $nucleus = ripPrepare($pushOut, $crossoverPush, $damp, $ignoreGravity, $objects, $savedPush, $savedCross, $savedDamp, $savedGravity);
+	float $airDensity = 0.0;
+	if ($nucleus != "") {
+		catchQuiet($airDensity = `getAttr ($nucleus + ".airDensity")`);
+		catchQuiet(`setAttr ($nucleus + ".airDensity") 0.2`);
+	}
+	if (size($objects) < 1) {
+		$numSteps = 0;
+		warning "There are no objects to resolve.";
+	}
+	if ($gMainProgressBar != "")
+		catchQuiet(`progressBar -edit -beginProgress -isInterruptable true
+			-status "Resolving interpenetration" -maxValue (($numSteps < 1) ? 1 : $numSteps) $gMainProgressBar`);
+	int $i;
+	for ($i = 0; $i < $numSteps; $i++) {
+		$playTime += 1.0;
+		for ($object in $objects)
+			catchQuiet(`setAttr ($object + ".currentTime") $playTime`);
+		catchQuiet(`refresh -force`);
+		if ($gMainProgressBar != "" && `progressBar -query -isCancelled $gMainProgressBar`)
+			break;
+		if ($gMainProgressBar != "")
+			catchQuiet(`progressBar -edit -step 1 $gMainProgressBar`);
+	}
+	int $index = 0;
+	for ($object in $objects) {
+		if (`nodeType $object` == "nCloth" || `nodeType $object` == "nRigid") {
+			catchQuiet(`setAttr ($object + ".pushOut") $savedPush[$index]`);
+			catchQuiet(`setAttr ($object + ".crossoverPush") $savedCross[$index]`);
+			catchQuiet(`setAttr ($object + ".damp") $savedDamp[$index]`);
+			catchQuiet(`setAttr ($object + ".ignoreSolverGravity") $savedGravity[$index]`);
+			catchQuiet(`setAttr ($object + ".collide") true`);
+			catchQuiet(`setAttr ($object + ".trappedCheck") true`);
+		}
+		$index++;
+	}
+	if ($nucleus != "")
+		catchQuiet(`setAttr ($nucleus + ".airDensity") $airDensity`);
+	if ($gMainProgressBar != "")
+		catchQuiet(`progressBar -edit -endProgress $gMainProgressBar`);
+}

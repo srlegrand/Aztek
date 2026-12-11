@@ -1,0 +1,25 @@
+// saveComponentMaskToShelf: puts a shelf button that restores the current component pick mask.
+
+global proc saveComponentMaskToShelf()
+{
+	global string $gShelfTopLevel;
+	if (!`tabLayout -exists $gShelfTopLevel`)
+		return;
+	string $flags[] = { "cv", "vertex", "subdivMeshPoint", "latticePoint", "particle", "editPoint",
+		"curveParameterPoint", "surfaceParameterPoint", "puv", "polymeshEdge", "subdivMeshEdge", "isoparm",
+		"surfaceEdge", "surfaceFace", "springComponent", "facet", "subdivMeshFace", "hull", "rotatePivot",
+		"scalePivot", "jointPivot", "selectHandle", "localRotationAxis", "imagePlane" };
+	string $command = "selectMode -component; selectType";
+	for ($flag in $flags) {
+		int $on = 0;
+		catchQuiet($on = `selectType -query ("-" + $flag)`);
+		$command += " -" + $flag + " " + $on;
+	}
+	string $parent = "";
+	catchQuiet($parent = `tabLayout -query -selectTab $gShelfTopLevel`);
+	if ($parent == "")
+		return;
+	catchQuiet(`shelfButton -parent $parent -label "Component Mask" -imageOverlayLabel "Mask"
+		-image1 "commandButton.png" -command $command`);
+	optionVar -stringValue saveComponentMaskToShelfCommand $command;
+}

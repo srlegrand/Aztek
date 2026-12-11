@@ -1,0 +1,10 @@
+// rotateHelperInitStrings: asks the rotate helper plug-in for its display strings.
+
+global proc rotateHelperInitStrings()
+{
+	if (`exists loadPluginLanguageResources`) {
+		catchQuiet(`loadPluginLanguageResources "rotateHelper" "rotateHelper.pres.mel"`);
+		return;
+	}
+	optionVar -intValue rotateHelperInitStrings 1;
+}

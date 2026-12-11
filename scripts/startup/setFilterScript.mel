@@ -1,0 +1,31 @@
+// setFilterScript: whether a node can be a channel-set filter. It accepts plugin object sets and the set types the
+// channel box shows, and refuses shading engines, structural sets and bookmarks.
+
+global proc int setFilterScript(string $name)
+{
+	string $apiType = "";
+	catchQuiet($apiType = `nodeType -api $name`);
+	if ($apiType == "kPluginObjectSet")
+		return 1;
+	string $type = "";
+	catchQuiet($type = `nodeType $name`);
+	if ($type == "")
+		return 0;
+	if ($type == "shadingEngine")
+		return 0;
+	if ($type != "objectSet" && $type != "textureBakeSet" && $type != "vertexBakeSet"
+		&& $type != "creaseSet" && $type != "character")
+		return 0;
+	for ($attribute in {"verticesOnlySet", "edgesOnlySet", "facetsOnlySet", "editPointsOnlySet",
+		"renderableOnlySet", "isLayer"}) {
+		int $on = 0;
+		catchQuiet($on = `getAttr ($name + "." + $attribute)`);
+		if ($on)
+			return 0;
+	}
+	string $annotation = "";
+	catchQuiet($annotation = `getAttr ($name + ".annotation")`);
+	if ($annotation == "bookmarkAnimCurves")
+		return 0;
+	return 1;
+}

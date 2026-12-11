@@ -1,0 +1,12 @@
+// resetFontFieldText: puts the text-curves font field back to a font name, taking the family before the first "|".
+
+global proc resetFontFieldText(string $parent, string $fontName)
+{
+	if ($parent != "")
+		setParent $parent;
+	optionVar -stringValue textCurvesFont $fontName;
+	string $tokens[];
+	tokenize $fontName "|" $tokens;
+	if (`textFieldGrp -exists font`)
+		catchQuiet(`textFieldGrp -edit -text $tokens[0] font`);
+}

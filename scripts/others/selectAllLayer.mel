@@ -1,0 +1,10 @@
+// selectAllLayer: kept for old scripts. The layer editor's Select Objects button does this now.
+
+global proc selectAllLayer()
+{
+	if (`exists obsoleteProc`) {
+		obsoleteProc("selectAllLayer", "selectAllLayer.mel");
+		return;
+	}
+	warning "selectAllLayer is obsolete; use the Layer Editor's Select Objects button.";
+}

@@ -1,0 +1,63 @@
+// setFalloffSphere: fills a fluid's falloff with a sphere around an object, between a soft minimum and maximum.
+
+proc float[] sfsMult(float $point[], float $matrix[])
+{
+	return {
+		$point[0] * $matrix[0] + $point[1] * $matrix[4] + $point[2] * $matrix[8] + $point[3] * $matrix[12],
+		$point[0] * $matrix[1] + $point[1] * $matrix[5] + $point[2] * $matrix[9] + $point[3] * $matrix[13],
+		$point[0] * $matrix[2] + $point[1] * $matrix[6] + $point[2] * $matrix[10] + $point[3] * $matrix[14],
+		$point[0] * $matrix[3] + $point[1] * $matrix[7] + $point[2] * $matrix[11] + $point[3] * $matrix[15]
+	};
+}
+
+proc float[] sfsOrigin(string $object)
+{
+	float $matrix[] = `getAttr ($object + ".worldMatrix")`;
+	float $result[] = sfsMult({0, 0, 0, 1}, $matrix);
+	return { $result[0], $result[1], $result[2] };
+}
+
+proc float[] sfsToLocal(float $point[], string $object)
+{
+	float $matrix[] = `getAttr ($object + ".worldInverseMatrix")`;
+	return sfsMult({ $point[0], $point[1], $point[2], 1.0 }, $matrix);
+}
+
+global proc setFalloffSphere(string $fluid, string $obj, float $min, float $max)
+{
+	float $resolution[];
+	catchQuiet($resolution = `getAttr ($fluid + ".res")`);
+	if (size($resolution) < 3)
+		return;
+	float $center[] = sfsToLocal(sfsOrigin($obj), $fluid);
+	$center[0] /= ($resolution[0] / 4.0);
+	$center[1] /= ($resolution[1] / 4.0);
+	$center[2] /= ($resolution[2] / 4.0);
+	catchQuiet(`setAttr ($fluid + ".falloffMethod") 1`);
+	catchQuiet(`setAttr ($fluid + ".dropoffShape") 12`);
+	catchQuiet(`setAttr ($fluid + ".edgeDropoff") 0.5`);
+	int $i;
+	int $j;
+	int $k;
+	for ($i = 0; $i < $resolution[0]; $i++) {
+		float $x = -1.0 + 2 * ($i + 0.5) / $resolution[0];
+		for ($j = 0; $j < $resolution[1]; $j++) {
+			float $y = -1.0 + 2 * ($j + 0.5) / $resolution[1];
+			for ($k = 0; $k < $resolution[2]; $k++) {
+				float $z = -1.0 + 2 * ($k + 0.5) / $resolution[2];
+				float $dx = $x - $center[0];
+				float $dy = $y - $center[1];
+				float $dz = $z - $center[2];
+				float $distance = sqrt($dx * $dx + $dy * $dy + $dz * $dz);
+				float $value = 0.0;
+				if ($distance < $min)
+					$value = 1.0;
+				else if ($distance > $max)
+					$value = 0.0;
+				else
+					$value = 1.0 - ($distance - $min) / ($max - $min);
+				catchQuiet(`setFluidAttr -attribute falloff -xIndex $i -yIndex $j -zIndex $k -floatValue $value $fluid`);
+			}
+		}
+	}
+}

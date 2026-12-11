@@ -1,0 +1,7 @@
+// setCustomAttrEnumResource: registers the display string of one enum value of a custom attribute.
+
+global proc setCustomAttrEnumResource(string $nodeType, string $attrLongName, int $enumIndex, string $str)
+{
+	string $id = "n_" + $nodeType + ".a_" + $attrLongName + "_enum_" + $enumIndex;
+	catchQuiet(`displayString -value $str $id`);
+}
