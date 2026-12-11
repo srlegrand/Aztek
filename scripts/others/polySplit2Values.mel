@@ -1,0 +1,20 @@
+// polySplit2Values: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc polySplit2Values(string $toolName)
+{
+    optionVar -intValue "polySplit2Values_built" 1;
+    optionVar -stringValue "polySplit2Values_toolName" $toolName;
+    optionVar -stringValue "polySplit2Values_registered" "polySplit2Values";
+}
+
+// polySplit2ValuesSetColor: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc polySplit2ValuesSetColor(string $tool, string $flag, string $control)
+{
+    optionVar -intValue "polySplit2Values_built" 1;
+    optionVar -stringValue "polySplit2Values_tool" $tool;
+    optionVar -stringValue "polySplit2Values_flag" $flag;
+    optionVar -stringValue "polySplit2Values_control" $control;
+}

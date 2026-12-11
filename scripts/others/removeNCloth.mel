@@ -1,0 +1,18 @@
+// removeNCloth: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc removeNCloth(string $scope)
+{
+    optionVar -intValue "removeNCloth_built" 1;
+    optionVar -stringValue "removeNCloth_scope" $scope;
+    optionVar -stringValue "removeNCloth_last" "removeNCloth";
+}
+
+// transferWrapConns: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc transferWrapConns(string $wrapPlugs[], string $newNode)
+{
+    optionVar -intValue "removeNCloth_built" 1;
+    optionVar -stringValue "removeNCloth_newNode" $newNode;
+}

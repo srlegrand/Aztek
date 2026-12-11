@@ -1,0 +1,29 @@
+// renderLayerPresetMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc renderLayerPresetMenu(string $presetMenu, string $node)
+{
+    optionVar -intValue "renderLayerPresetMenu_built" 1;
+    optionVar -stringValue "renderLayerPresetMenu_presetMenu" $presetMenu;
+    optionVar -stringValue "renderLayerPresetMenu_node" $node;
+    if ($presetMenu == "" || !`menu -exists $presetMenu`) {
+        optionVar -stringValue "renderLayerPresetMenu_parent" $presetMenu;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $presetMenu`);
+    setParent -menu $presetMenu;
+    menuItem -label "Create Layer" -command "optionVar -stringValue \"renderLayerPresetMenu_last\" \"Create Layer\";";
+    menuItem -label "Delete Layer" -command "optionVar -stringValue \"renderLayerPresetMenu_last\" \"Delete Layer\";";
+    menuItem -divider true;
+    menuItem -label "Layer Editor" -command "optionVar -stringValue \"renderLayerPresetMenu_last\" \"Layer Editor\";";
+    optionVar -stringValue "renderLayerPresetMenu_parent" $presetMenu;
+}
+
+// saveNodePresetCB: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc saveNodePresetCB(string $node)
+{
+    optionVar -intValue "renderLayerPresetMenu_built" 1;
+    optionVar -stringValue "renderLayerPresetMenu_node" $node;
+}

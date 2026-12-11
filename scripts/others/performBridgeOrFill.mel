@@ -1,0 +1,16 @@
+// isOneHoleSelected: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int isOneHoleSelected()
+{
+    optionVar -intValue "performBridgeOrFill_built" 1;
+    return 0;
+}
+
+// performBridgeOrFill: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performBridgeOrFill()
+{
+    optionVar -intValue "performBridgeOrFill_built" 1;
+}

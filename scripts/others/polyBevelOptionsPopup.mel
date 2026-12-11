@@ -1,0 +1,28 @@
+// polyBevelInvertCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc polyBevelInvertCallback(string $node)
+{
+    optionVar -intValue "polyBevelOptionsPopup_built" 1;
+    optionVar -stringValue "polyBevelOptionsPopup_node" $node;
+}
+
+// polyBevelOptionsPopup: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc polyBevelOptionsPopup(string $node)
+{
+    optionVar -intValue "polyBevelOptionsPopup_built" 1;
+    optionVar -stringValue "polyBevelOptionsPopup_node" $node;
+    if ($node == "" || !`menu -exists $node`) {
+        optionVar -stringValue "polyBevelOptionsPopup_parent" $node;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $node`);
+    setParent -menu $node;
+    menuItem -label "Create" -command "optionVar -stringValue \"polyBevelOptionsPopup_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"polyBevelOptionsPopup_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"polyBevelOptionsPopup_last\" \"Options\";";
+    optionVar -stringValue "polyBevelOptionsPopup_parent" $node;
+}

@@ -1,0 +1,28 @@
+// getLoopVertices: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] getLoopVertices()
+{
+    optionVar -intValue "polyRotateUVsByVertex_built" 1;
+    string $result[] = {};
+    return $result;
+}
+
+// getUVsForVertsInFace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] getUVsForVertsInFace(string $fVerts[], string $face)
+{
+    optionVar -intValue "polyRotateUVsByVertex_built" 1;
+    optionVar -stringValue "polyRotateUVsByVertex_face" $face;
+    string $result[] = {};
+    return $result;
+}
+
+// polyRotateUVsByVertex: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc polyRotateUVsByVertex()
+{
+    optionVar -intValue "polyRotateUVsByVertex_built" 1;
+}

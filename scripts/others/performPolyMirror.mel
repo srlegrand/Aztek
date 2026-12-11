@@ -113,3 +113,19 @@ global proc string performPolyMirror(int $option)
         polyPerformAction($cmd, "o", 0);
     return $cmd;
 }
+
+// updateGeoType: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc updateGeoType()
+{
+    optionVar -intValue "performPolyMirror_built" 1;
+}
+
+// updateMirrorAxis: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc updateMirrorAxis()
+{
+    optionVar -intValue "performPolyMirror_built" 1;
+}

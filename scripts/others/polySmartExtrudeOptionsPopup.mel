@@ -1,0 +1,30 @@
+// polySmartExtrudeOptionsPopup: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc polySmartExtrudeOptionsPopup(string $node)
+{
+    optionVar -intValue "polySmartExtrudeOptionsPopup_built" 1;
+    optionVar -stringValue "polySmartExtrudeOptionsPopup_node" $node;
+    if ($node == "" || !`menu -exists $node`) {
+        optionVar -stringValue "polySmartExtrudeOptionsPopup_parent" $node;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $node`);
+    setParent -menu $node;
+    menuItem -label "Create" -command "optionVar -stringValue \"polySmartExtrudeOptionsPopup_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"polySmartExtrudeOptionsPopup_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"polySmartExtrudeOptionsPopup_last\" \"Options\";";
+    optionVar -stringValue "polySmartExtrudeOptionsPopup_parent" $node;
+}
+
+// setOrientationTo: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setOrientationTo(string $node, int $target)
+{
+    optionVar -intValue "polySmartExtrudeOptionsPopup_built" 1;
+    optionVar -stringValue "polySmartExtrudeOptionsPopup_node" $node;
+    optionVar -intValue "polySmartExtrudeOptionsPopup_target" $target;
+    optionVar -stringValue "polySmartExtrudeOptionsPopup_last" "setOrientationTo";
+}

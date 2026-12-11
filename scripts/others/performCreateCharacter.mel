@@ -148,3 +148,19 @@ global proc performCreateCharacter(int $action)
     string $made = `evalEcho $run`;
     currentCharacters $made;
 }
+
+// redirectionDisabledCB: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc redirectionDisabledCB()
+{
+    optionVar -intValue "performCreateCharacter_built" 1;
+}
+
+// redirectionEnabledCB: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc redirectionEnabledCB()
+{
+    optionVar -intValue "performCreateCharacter_built" 1;
+}

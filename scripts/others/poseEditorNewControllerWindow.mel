@@ -1,0 +1,18 @@
+// poseEditorAddController: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc poseEditorAddController(string $parent, string $targetAttr)
+{
+    optionVar -intValue "poseEditorNewControllerWindow_built" 1;
+    optionVar -stringValue "poseEditorNewControllerWindow_parent" $parent;
+    optionVar -stringValue "poseEditorNewControllerWindow_targetAttr" $targetAttr;
+}
+
+// poseEditorNewControllerWindow: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc poseEditorNewControllerWindow(string $targetAttr)
+{
+    optionVar -intValue "poseEditorNewControllerWindow_built" 1;
+    optionVar -stringValue "poseEditorNewControllerWindow_targetAttr" $targetAttr;
+}

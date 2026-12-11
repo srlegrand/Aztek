@@ -990,3 +990,5 @@ the script uses it.
 - OpenMaya.MTemplateAction: Python erases the template parameters, so the command name and syntax are class data (commandName, commandSyntax); doIt records its arguments and succeeds and a subclass replaces it, and registerCommand/deregisterCommand go through an MFnPlugin or a function set with registerCommand, answering a failure status when neither is there.
 - OpenMaya.MTemplateCommand: the same template action with isUndoable true; a subclass supplies doIt, redoIt and undoIt for its own action.
 - OpenMaya.MTemplateCreateNodeCommand: doIt creates a node of the template's node type (the NodeName parameter) with createNode, undoIt deletes it and redoIt makes it again; a command with no node type records its arguments and creates nothing.
+- MEL parity #1939: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
+

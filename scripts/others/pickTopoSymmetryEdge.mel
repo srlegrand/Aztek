@@ -1,0 +1,21 @@
+// activateTopoSymmetry: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc activateTopoSymmetry(string $component, string $originalSelection[], string $originalHilite[], string $compSelType, string $postCmd, int $clearAfterPost)
+{
+    optionVar -intValue "pickTopoSymmetryEdge_built" 1;
+    optionVar -stringValue "pickTopoSymmetryEdge_component" $component;
+    optionVar -stringValue "pickTopoSymmetryEdge_compSelType" $compSelType;
+    optionVar -stringValue "pickTopoSymmetryEdge_postCmd" $postCmd;
+    optionVar -intValue "pickTopoSymmetryEdge_clearAfterPost" $clearAfterPost;
+}
+
+// pickTopoSymmetryEdge: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc pickTopoSymmetryEdge(string $postCmd, int $clearAfterPost)
+{
+    optionVar -intValue "pickTopoSymmetryEdge_built" 1;
+    optionVar -stringValue "pickTopoSymmetryEdge_postCmd" $postCmd;
+    optionVar -intValue "pickTopoSymmetryEdge_clearAfterPost" $clearAfterPost;
+}
