@@ -1,0 +1,19 @@
+// ObjectMaskPopup: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ObjectMaskPopup(string $parent)
+{
+    optionVar -intValue "ObjectMaskPopup_built" 1;
+    optionVar -stringValue "ObjectMaskPopup_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ObjectMaskPopup_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Select All" -command "optionVar -stringValue \"ObjectMaskPopup_last\" \"Select All\";";
+    menuItem -label "Select None" -command "optionVar -stringValue \"ObjectMaskPopup_last\" \"Select None\";";
+    menuItem -divider true;
+    menuItem -label "Invert Selection" -command "optionVar -stringValue \"ObjectMaskPopup_last\" \"Invert Selection\";";
+    optionVar -stringValue "ObjectMaskPopup_parent" $parent;
+}

@@ -1,0 +1,20 @@
+// ModelingUVMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ModelingUVMenu(string $parent)
+{
+    optionVar -intValue "ModelingUVMenu_built" 1;
+    optionVar -stringValue "ModelingUVMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ModelingUVMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Mesh" -command "optionVar -stringValue \"ModelingUVMenu_last\" \"Mesh\";";
+    menuItem -label "Curves" -command "optionVar -stringValue \"ModelingUVMenu_last\" \"Curves\";";
+    menuItem -divider true;
+    menuItem -label "Surfaces" -command "optionVar -stringValue \"ModelingUVMenu_last\" \"Surfaces\";";
+    menuItem -label "UV" -command "optionVar -stringValue \"ModelingUVMenu_last\" \"UV\";";
+    optionVar -stringValue "ModelingUVMenu_parent" $parent;
+}

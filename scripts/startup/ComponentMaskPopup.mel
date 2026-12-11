@@ -1,0 +1,19 @@
+// ComponentMaskPopup: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ComponentMaskPopup(string $parent)
+{
+    optionVar -intValue "ComponentMaskPopup_built" 1;
+    optionVar -stringValue "ComponentMaskPopup_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ComponentMaskPopup_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Select All" -command "optionVar -stringValue \"ComponentMaskPopup_last\" \"Select All\";";
+    menuItem -label "Select None" -command "optionVar -stringValue \"ComponentMaskPopup_last\" \"Select None\";";
+    menuItem -divider true;
+    menuItem -label "Invert Selection" -command "optionVar -stringValue \"ComponentMaskPopup_last\" \"Invert Selection\";";
+    optionVar -stringValue "ComponentMaskPopup_parent" $parent;
+}

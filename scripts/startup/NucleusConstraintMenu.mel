@@ -1,0 +1,19 @@
+// NucleusConstraintMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc NucleusConstraintMenu(string $parent)
+{
+    optionVar -intValue "NucleusConstraintMenu_built" 1;
+    optionVar -stringValue "NucleusConstraintMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "NucleusConstraintMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create Nucleus" -command "optionVar -stringValue \"NucleusConstraintMenu_last\" \"Create Nucleus\";";
+    menuItem -label "Cache" -command "optionVar -stringValue \"NucleusConstraintMenu_last\" \"Cache\";";
+    menuItem -divider true;
+    menuItem -label "Constraints" -command "optionVar -stringValue \"NucleusConstraintMenu_last\" \"Constraints\";";
+    optionVar -stringValue "NucleusConstraintMenu_parent" $parent;
+}

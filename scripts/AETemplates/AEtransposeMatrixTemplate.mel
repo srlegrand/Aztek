@@ -1,0 +1,80 @@
+// AEtransposeMatrixTemplate: the Attribute Editor page for the transpose matrix node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtransposeMatrixTemplateNode = "";
+
+proc string aEtransposeMatrixTemplateNode(string $nodeName)
+{
+    global string $gAEtransposeMatrixTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtransposeMatrixTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtransposeMatrixTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtransposeMatrixTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtransposeMatrixTemplateKey(string $node, string $attr)
+{
+    return ("AEtransposeMatrixTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtransposeMatrixTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtransposeMatrixTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtransposeMatrixTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtransposeMatrixTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtransposeMatrixTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtransposeMatrixTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtransposeMatrixTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtransposeMatrixTemplate_changed" 1;
+    aEtransposeMatrixTemplateStore($node, $attr, aEtransposeMatrixTemplateValue($node, $attr, ""));
+}
+
+global proc AEtransposeMatrixTemplate(string $nodeName)
+{
+    string $node = aEtransposeMatrixTemplateNode($nodeName);
+    optionVar -intValue "AEtransposeMatrixTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "transpose Matrix" -collapse false;
+    editorTemplate -addControl "inMatrix" "AEtransposeMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEtransposeMatrixTemplateChange";
+    editorTemplate -addControl "inputMatrix" "AEtransposeMatrixTemplateChange";
+    editorTemplate -addControl "weight" "AEtransposeMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "inMatrix" "AEtransposeMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEtransposeMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtransposeMatrixTemplateStore($node, "inMatrix", aEtransposeMatrixTemplateValue($node, "inMatrix", ""));
+}

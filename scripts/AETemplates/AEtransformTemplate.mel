@@ -1,0 +1,80 @@
+// AEtransformTemplate: the Attribute Editor page for the transform node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtransformTemplateNode = "";
+
+proc string aEtransformTemplateNode(string $nodeName)
+{
+    global string $gAEtransformTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtransformTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtransformTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtransformTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtransformTemplateKey(string $node, string $attr)
+{
+    return ("AEtransformTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtransformTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtransformTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtransformTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtransformTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtransformTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtransformTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtransformTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtransformTemplate_changed" 1;
+    aEtransformTemplateStore($node, $attr, aEtransformTemplateValue($node, $attr, ""));
+}
+
+global proc AEtransformTemplate(string $nodeName)
+{
+    string $node = aEtransformTemplateNode($nodeName);
+    optionVar -intValue "AEtransformTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "transform" -collapse false;
+    editorTemplate -addControl "weight" "AEtransformTemplateChange";
+    editorTemplate -addControl "envelope" "AEtransformTemplateChange";
+    editorTemplate -addControl "input" "AEtransformTemplateChange";
+    editorTemplate -addControl "output" "AEtransformTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtransformTemplateChange";
+    editorTemplate -addControl "envelope" "AEtransformTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtransformTemplateStore($node, "weight", aEtransformTemplateValue($node, "weight", ""));
+}

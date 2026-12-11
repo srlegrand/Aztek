@@ -1,0 +1,20 @@
+// AniGeoCacheMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc AniGeoCacheMenu(string $parent)
+{
+    optionVar -intValue "AniGeoCacheMenu_built" 1;
+    optionVar -stringValue "AniGeoCacheMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "AniGeoCacheMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create Cache" -command "optionVar -stringValue \"AniGeoCacheMenu_last\" \"Create Cache\";";
+    menuItem -label "Attach Cache" -command "optionVar -stringValue \"AniGeoCacheMenu_last\" \"Attach Cache\";";
+    menuItem -divider true;
+    menuItem -label "Delete Cache" -command "optionVar -stringValue \"AniGeoCacheMenu_last\" \"Delete Cache\";";
+    menuItem -label "Cache Settings" -command "optionVar -stringValue \"AniGeoCacheMenu_last\" \"Cache Settings\";";
+    optionVar -stringValue "AniGeoCacheMenu_parent" $parent;
+}

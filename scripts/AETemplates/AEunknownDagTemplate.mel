@@ -1,0 +1,80 @@
+// AEunknownDagTemplate: the Attribute Editor page for the unknown dag node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEunknownDagTemplateNode = "";
+
+proc string aEunknownDagTemplateNode(string $nodeName)
+{
+    global string $gAEunknownDagTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEunknownDagTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEunknownDagTemplateNode = $node;
+    return $node;
+}
+
+proc int aEunknownDagTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEunknownDagTemplateKey(string $node, string $attr)
+{
+    return ("AEunknownDagTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEunknownDagTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEunknownDagTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEunknownDagTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEunknownDagTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEunknownDagTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEunknownDagTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEunknownDagTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEunknownDagTemplate_changed" 1;
+    aEunknownDagTemplateStore($node, $attr, aEunknownDagTemplateValue($node, $attr, ""));
+}
+
+global proc AEunknownDagTemplate(string $nodeName)
+{
+    string $node = aEunknownDagTemplateNode($nodeName);
+    optionVar -intValue "AEunknownDagTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "unknown Dag" -collapse false;
+    editorTemplate -addControl "weight" "AEunknownDagTemplateChange";
+    editorTemplate -addControl "envelope" "AEunknownDagTemplateChange";
+    editorTemplate -addControl "input" "AEunknownDagTemplateChange";
+    editorTemplate -addControl "output" "AEunknownDagTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEunknownDagTemplateChange";
+    editorTemplate -addControl "envelope" "AEunknownDagTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEunknownDagTemplateStore($node, "weight", aEunknownDagTemplateValue($node, "weight", ""));
+}

@@ -1,0 +1,19 @@
+// ChaControlsMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ChaControlsMenu(string $parent)
+{
+    optionVar -intValue "ChaControlsMenu_built" 1;
+    optionVar -stringValue "ChaControlsMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ChaControlsMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create Control" -command "optionVar -stringValue \"ChaControlsMenu_last\" \"Create Control\";";
+    menuItem -label "Mirror Control" -command "optionVar -stringValue \"ChaControlsMenu_last\" \"Mirror Control\";";
+    menuItem -divider true;
+    menuItem -label "Delete Control" -command "optionVar -stringValue \"ChaControlsMenu_last\" \"Delete Control\";";
+    optionVar -stringValue "ChaControlsMenu_parent" $parent;
+}

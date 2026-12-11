@@ -1,0 +1,80 @@
+// AEunitToTimeConversionTemplate: the Attribute Editor page for the unit to time conversion node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEunitToTimeConversionTemplateNode = "";
+
+proc string aEunitToTimeConversionTemplateNode(string $nodeName)
+{
+    global string $gAEunitToTimeConversionTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEunitToTimeConversionTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEunitToTimeConversionTemplateNode = $node;
+    return $node;
+}
+
+proc int aEunitToTimeConversionTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEunitToTimeConversionTemplateKey(string $node, string $attr)
+{
+    return ("AEunitToTimeConversionTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEunitToTimeConversionTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEunitToTimeConversionTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEunitToTimeConversionTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEunitToTimeConversionTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEunitToTimeConversionTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEunitToTimeConversionTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEunitToTimeConversionTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEunitToTimeConversionTemplate_changed" 1;
+    aEunitToTimeConversionTemplateStore($node, $attr, aEunitToTimeConversionTemplateValue($node, $attr, ""));
+}
+
+global proc AEunitToTimeConversionTemplate(string $nodeName)
+{
+    string $node = aEunitToTimeConversionTemplateNode($nodeName);
+    optionVar -intValue "AEunitToTimeConversionTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "unit To Time Conversion" -collapse false;
+    editorTemplate -addControl "weight" "AEunitToTimeConversionTemplateChange";
+    editorTemplate -addControl "envelope" "AEunitToTimeConversionTemplateChange";
+    editorTemplate -addControl "input" "AEunitToTimeConversionTemplateChange";
+    editorTemplate -addControl "output" "AEunitToTimeConversionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEunitToTimeConversionTemplateChange";
+    editorTemplate -addControl "envelope" "AEunitToTimeConversionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEunitToTimeConversionTemplateStore($node, "weight", aEunitToTimeConversionTemplateValue($node, "weight", ""));
+}

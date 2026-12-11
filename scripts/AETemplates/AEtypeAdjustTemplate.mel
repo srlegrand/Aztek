@@ -1,0 +1,80 @@
+// AEtypeAdjustTemplate: the Attribute Editor page for the type adjust node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtypeAdjustTemplateNode = "";
+
+proc string aEtypeAdjustTemplateNode(string $nodeName)
+{
+    global string $gAEtypeAdjustTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtypeAdjustTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtypeAdjustTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtypeAdjustTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtypeAdjustTemplateKey(string $node, string $attr)
+{
+    return ("AEtypeAdjustTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtypeAdjustTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtypeAdjustTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtypeAdjustTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtypeAdjustTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtypeAdjustTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtypeAdjustTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtypeAdjustTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtypeAdjustTemplate_changed" 1;
+    aEtypeAdjustTemplateStore($node, $attr, aEtypeAdjustTemplateValue($node, $attr, ""));
+}
+
+global proc AEtypeAdjustTemplate(string $nodeName)
+{
+    string $node = aEtypeAdjustTemplateNode($nodeName);
+    optionVar -intValue "AEtypeAdjustTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "type Adjust" -collapse false;
+    editorTemplate -addControl "weight" "AEtypeAdjustTemplateChange";
+    editorTemplate -addControl "envelope" "AEtypeAdjustTemplateChange";
+    editorTemplate -addControl "input" "AEtypeAdjustTemplateChange";
+    editorTemplate -addControl "output" "AEtypeAdjustTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtypeAdjustTemplateChange";
+    editorTemplate -addControl "envelope" "AEtypeAdjustTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtypeAdjustTemplateStore($node, "weight", aEtypeAdjustTemplateValue($node, "weight", ""));
+}

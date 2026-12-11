@@ -1,0 +1,83 @@
+// AEvolumeAxisFieldTemplate: the Attribute Editor page for the volume axis field node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvolumeAxisFieldTemplateNode = "";
+
+proc string aEvolumeAxisFieldTemplateNode(string $nodeName)
+{
+    global string $gAEvolumeAxisFieldTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvolumeAxisFieldTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvolumeAxisFieldTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvolumeAxisFieldTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvolumeAxisFieldTemplateKey(string $node, string $attr)
+{
+    return ("AEvolumeAxisFieldTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvolumeAxisFieldTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvolumeAxisFieldTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvolumeAxisFieldTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvolumeAxisFieldTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvolumeAxisFieldTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvolumeAxisFieldTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvolumeAxisFieldTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvolumeAxisFieldTemplate_changed" 1;
+    aEvolumeAxisFieldTemplateStore($node, $attr, aEvolumeAxisFieldTemplateValue($node, $attr, ""));
+}
+
+global proc AEvolumeAxisFieldTemplate(string $nodeName)
+{
+    string $node = aEvolumeAxisFieldTemplateNode($nodeName);
+    optionVar -intValue "AEvolumeAxisFieldTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "volume Axis Field" -collapse false;
+    editorTemplate -addControl "magnitude" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "maxDistance" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "applyPerVertex" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "turbulence" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "turbulenceFrequency" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "turbulencePhase" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "magnitude" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEvolumeAxisFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvolumeAxisFieldTemplateStore($node, "magnitude", aEvolumeAxisFieldTemplateValue($node, "magnitude", ""));
+}

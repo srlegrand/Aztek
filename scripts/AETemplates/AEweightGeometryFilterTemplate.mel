@@ -1,0 +1,80 @@
+// AEweightGeometryFilterTemplate: the Attribute Editor page for the weight geometry filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEweightGeometryFilterTemplateNode = "";
+
+proc string aEweightGeometryFilterTemplateNode(string $nodeName)
+{
+    global string $gAEweightGeometryFilterTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEweightGeometryFilterTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEweightGeometryFilterTemplateNode = $node;
+    return $node;
+}
+
+proc int aEweightGeometryFilterTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEweightGeometryFilterTemplateKey(string $node, string $attr)
+{
+    return ("AEweightGeometryFilterTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEweightGeometryFilterTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEweightGeometryFilterTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEweightGeometryFilterTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEweightGeometryFilterTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEweightGeometryFilterTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEweightGeometryFilterTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEweightGeometryFilterTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEweightGeometryFilterTemplate_changed" 1;
+    aEweightGeometryFilterTemplateStore($node, $attr, aEweightGeometryFilterTemplateValue($node, $attr, ""));
+}
+
+global proc AEweightGeometryFilterTemplate(string $nodeName)
+{
+    string $node = aEweightGeometryFilterTemplateNode($nodeName);
+    optionVar -intValue "AEweightGeometryFilterTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "weight Geometry Filter" -collapse false;
+    editorTemplate -addControl "weight" "AEweightGeometryFilterTemplateChange";
+    editorTemplate -addControl "envelope" "AEweightGeometryFilterTemplateChange";
+    editorTemplate -addControl "dropoff" "AEweightGeometryFilterTemplateChange";
+    editorTemplate -addControl "offset" "AEweightGeometryFilterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEweightGeometryFilterTemplateChange";
+    editorTemplate -addControl "envelope" "AEweightGeometryFilterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEweightGeometryFilterTemplateStore($node, "weight", aEweightGeometryFilterTemplateValue($node, "weight", ""));
+}

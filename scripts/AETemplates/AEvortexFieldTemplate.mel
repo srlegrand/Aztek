@@ -1,0 +1,83 @@
+// AEvortexFieldTemplate: the Attribute Editor page for the vortex field node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvortexFieldTemplateNode = "";
+
+proc string aEvortexFieldTemplateNode(string $nodeName)
+{
+    global string $gAEvortexFieldTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvortexFieldTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvortexFieldTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvortexFieldTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvortexFieldTemplateKey(string $node, string $attr)
+{
+    return ("AEvortexFieldTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvortexFieldTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvortexFieldTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvortexFieldTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvortexFieldTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvortexFieldTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvortexFieldTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvortexFieldTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvortexFieldTemplate_changed" 1;
+    aEvortexFieldTemplateStore($node, $attr, aEvortexFieldTemplateValue($node, $attr, ""));
+}
+
+global proc AEvortexFieldTemplate(string $nodeName)
+{
+    string $node = aEvortexFieldTemplateNode($nodeName);
+    optionVar -intValue "AEvortexFieldTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "vortex Field" -collapse false;
+    editorTemplate -addControl "magnitude" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "maxDistance" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "applyPerVertex" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "turbulence" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "turbulenceFrequency" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "turbulencePhase" "AEvortexFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "magnitude" "AEvortexFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEvortexFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvortexFieldTemplateStore($node, "magnitude", aEvortexFieldTemplateValue($node, "magnitude", ""));
+}

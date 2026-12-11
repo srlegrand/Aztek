@@ -1,0 +1,80 @@
+// AEvolumeNoiseTemplate: the Attribute Editor page for the volume noise node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvolumeNoiseTemplateNode = "";
+
+proc string aEvolumeNoiseTemplateNode(string $nodeName)
+{
+    global string $gAEvolumeNoiseTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvolumeNoiseTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvolumeNoiseTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvolumeNoiseTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvolumeNoiseTemplateKey(string $node, string $attr)
+{
+    return ("AEvolumeNoiseTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvolumeNoiseTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvolumeNoiseTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvolumeNoiseTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvolumeNoiseTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvolumeNoiseTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvolumeNoiseTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvolumeNoiseTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvolumeNoiseTemplate_changed" 1;
+    aEvolumeNoiseTemplateStore($node, $attr, aEvolumeNoiseTemplateValue($node, $attr, ""));
+}
+
+global proc AEvolumeNoiseTemplate(string $nodeName)
+{
+    string $node = aEvolumeNoiseTemplateNode($nodeName);
+    optionVar -intValue "AEvolumeNoiseTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "volume Noise" -collapse false;
+    editorTemplate -addControl "weight" "AEvolumeNoiseTemplateChange";
+    editorTemplate -addControl "envelope" "AEvolumeNoiseTemplateChange";
+    editorTemplate -addControl "input" "AEvolumeNoiseTemplateChange";
+    editorTemplate -addControl "output" "AEvolumeNoiseTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEvolumeNoiseTemplateChange";
+    editorTemplate -addControl "envelope" "AEvolumeNoiseTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvolumeNoiseTemplateStore($node, "weight", aEvolumeNoiseTemplateValue($node, "weight", ""));
+}

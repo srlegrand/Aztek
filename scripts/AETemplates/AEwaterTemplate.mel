@@ -1,0 +1,80 @@
+// AEwaterTemplate: the Attribute Editor page for the water node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEwaterTemplateNode = "";
+
+proc string aEwaterTemplateNode(string $nodeName)
+{
+    global string $gAEwaterTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEwaterTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEwaterTemplateNode = $node;
+    return $node;
+}
+
+proc int aEwaterTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEwaterTemplateKey(string $node, string $attr)
+{
+    return ("AEwaterTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEwaterTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEwaterTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEwaterTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEwaterTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEwaterTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEwaterTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEwaterTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEwaterTemplate_changed" 1;
+    aEwaterTemplateStore($node, $attr, aEwaterTemplateValue($node, $attr, ""));
+}
+
+global proc AEwaterTemplate(string $nodeName)
+{
+    string $node = aEwaterTemplateNode($nodeName);
+    optionVar -intValue "AEwaterTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "water" -collapse false;
+    editorTemplate -addControl "weight" "AEwaterTemplateChange";
+    editorTemplate -addControl "envelope" "AEwaterTemplateChange";
+    editorTemplate -addControl "input" "AEwaterTemplateChange";
+    editorTemplate -addControl "output" "AEwaterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEwaterTemplateChange";
+    editorTemplate -addControl "envelope" "AEwaterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEwaterTemplateStore($node, "weight", aEwaterTemplateValue($node, "weight", ""));
+}

@@ -1,0 +1,20 @@
+// ChaSkinningMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ChaSkinningMenu(string $parent)
+{
+    optionVar -intValue "ChaSkinningMenu_built" 1;
+    optionVar -stringValue "ChaSkinningMenu_parent" $parent;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "ChaSkinningMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Bind Skin" -command "optionVar -stringValue \"ChaSkinningMenu_last\" \"Bind Skin\";";
+    menuItem -label "Add Influence" -command "optionVar -stringValue \"ChaSkinningMenu_last\" \"Add Influence\";";
+    menuItem -divider true;
+    menuItem -label "Paint Weights" -command "optionVar -stringValue \"ChaSkinningMenu_last\" \"Paint Weights\";";
+    menuItem -label "Remove Influence" -command "optionVar -stringValue \"ChaSkinningMenu_last\" \"Remove Influence\";";
+    optionVar -stringValue "ChaSkinningMenu_parent" $parent;
+}

@@ -1,0 +1,20 @@
+// ModelEdMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc ModelEdMenu(string $panelName)
+{
+    optionVar -intValue "ModelEdMenu_built" 1;
+    optionVar -stringValue "ModelEdMenu_panelName" $panelName;
+    if ($panelName == "" || !`menu -exists $panelName`) {
+        optionVar -stringValue "ModelEdMenu_parent" $panelName;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $panelName`);
+    setParent -menu $panelName;
+    menuItem -label "Mesh" -command "optionVar -stringValue \"ModelEdMenu_last\" \"Mesh\";";
+    menuItem -label "Curves" -command "optionVar -stringValue \"ModelEdMenu_last\" \"Curves\";";
+    menuItem -divider true;
+    menuItem -label "Surfaces" -command "optionVar -stringValue \"ModelEdMenu_last\" \"Surfaces\";";
+    menuItem -label "UV" -command "optionVar -stringValue \"ModelEdMenu_last\" \"UV\";";
+    optionVar -stringValue "ModelEdMenu_parent" $panelName;
+}

@@ -1,0 +1,84 @@
+// AEtextureEnvTemplate: the Attribute Editor page for the texture env node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtextureEnvTemplateNode = "";
+
+proc string aEtextureEnvTemplateNode(string $nodeName)
+{
+    global string $gAEtextureEnvTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtextureEnvTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtextureEnvTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtextureEnvTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtextureEnvTemplateKey(string $node, string $attr)
+{
+    return ("AEtextureEnvTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtextureEnvTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtextureEnvTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtextureEnvTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtextureEnvTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtextureEnvTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtextureEnvTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtextureEnvTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtextureEnvTemplate_changed" 1;
+    aEtextureEnvTemplateStore($node, $attr, aEtextureEnvTemplateValue($node, $attr, ""));
+}
+
+global proc AEtextureEnvTemplate(string $nodeName)
+{
+    string $node = aEtextureEnvTemplateNode($nodeName);
+    optionVar -intValue "AEtextureEnvTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "texture Env" -collapse false;
+    editorTemplate -addControl "color" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "alpha" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "coverage" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "translateFrame" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "rotateFrame" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "repeatUV" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "offset" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "noiseUV" "AEtextureEnvTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEtextureEnvTemplateChange";
+    editorTemplate -addControl "alpha" "AEtextureEnvTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtextureEnvTemplateStore($node, "color", aEtextureEnvTemplateValue($node, "color", ""));
+}

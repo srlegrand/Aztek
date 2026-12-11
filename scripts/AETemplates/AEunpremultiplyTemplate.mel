@@ -1,0 +1,80 @@
+// AEunpremultiplyTemplate: the Attribute Editor page for the unpremultiply node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEunpremultiplyTemplateNode = "";
+
+proc string aEunpremultiplyTemplateNode(string $nodeName)
+{
+    global string $gAEunpremultiplyTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEunpremultiplyTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEunpremultiplyTemplateNode = $node;
+    return $node;
+}
+
+proc int aEunpremultiplyTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEunpremultiplyTemplateKey(string $node, string $attr)
+{
+    return ("AEunpremultiplyTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEunpremultiplyTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEunpremultiplyTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEunpremultiplyTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEunpremultiplyTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEunpremultiplyTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEunpremultiplyTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEunpremultiplyTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEunpremultiplyTemplate_changed" 1;
+    aEunpremultiplyTemplateStore($node, $attr, aEunpremultiplyTemplateValue($node, $attr, ""));
+}
+
+global proc AEunpremultiplyTemplate(string $nodeName)
+{
+    string $node = aEunpremultiplyTemplateNode($nodeName);
+    optionVar -intValue "AEunpremultiplyTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "unpremultiply" -collapse false;
+    editorTemplate -addControl "weight" "AEunpremultiplyTemplateChange";
+    editorTemplate -addControl "envelope" "AEunpremultiplyTemplateChange";
+    editorTemplate -addControl "input" "AEunpremultiplyTemplateChange";
+    editorTemplate -addControl "output" "AEunpremultiplyTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEunpremultiplyTemplateChange";
+    editorTemplate -addControl "envelope" "AEunpremultiplyTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEunpremultiplyTemplateStore($node, "weight", aEunpremultiplyTemplateValue($node, "weight", ""));
+}

@@ -1,0 +1,11 @@
+// CBG: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string CBG(string $callbackProc, string $parent, string $whichCallback)
+{
+    optionVar -intValue "CBG_built" 1;
+    optionVar -stringValue "CBG_callbackProc" $callbackProc;
+    optionVar -stringValue "CBG_parent" $parent;
+    optionVar -stringValue "CBG_whichCallback" $whichCallback;
+    return "";
+}

@@ -1,0 +1,82 @@
+// AEvolumeShaderTemplate: the Attribute Editor page for the volume shader node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEvolumeShaderTemplateNode = "";
+
+proc string aEvolumeShaderTemplateNode(string $nodeName)
+{
+    global string $gAEvolumeShaderTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEvolumeShaderTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEvolumeShaderTemplateNode = $node;
+    return $node;
+}
+
+proc int aEvolumeShaderTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEvolumeShaderTemplateKey(string $node, string $attr)
+{
+    return ("AEvolumeShaderTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEvolumeShaderTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEvolumeShaderTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEvolumeShaderTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEvolumeShaderTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEvolumeShaderTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEvolumeShaderTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEvolumeShaderTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEvolumeShaderTemplate_changed" 1;
+    aEvolumeShaderTemplateStore($node, $attr, aEvolumeShaderTemplateValue($node, $attr, ""));
+}
+
+global proc AEvolumeShaderTemplate(string $nodeName)
+{
+    string $node = aEvolumeShaderTemplateNode($nodeName);
+    optionVar -intValue "AEvolumeShaderTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "volume Shader" -collapse false;
+    editorTemplate -addControl "color" "AEvolumeShaderTemplateChange";
+    editorTemplate -addControl "transparency" "AEvolumeShaderTemplateChange";
+    editorTemplate -addControl "incandescence" "AEvolumeShaderTemplateChange";
+    editorTemplate -addControl "diffuse" "AEvolumeShaderTemplateChange";
+    editorTemplate -addControl "specularColor" "AEvolumeShaderTemplateChange";
+    editorTemplate -addControl "roughness" "AEvolumeShaderTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEvolumeShaderTemplateChange";
+    editorTemplate -addControl "transparency" "AEvolumeShaderTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEvolumeShaderTemplateStore($node, "color", aEvolumeShaderTemplateValue($node, "color", ""));
+}

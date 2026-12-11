@@ -1,0 +1,83 @@
+// AEuniformFieldTemplate: the Attribute Editor page for the uniform field node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEuniformFieldTemplateNode = "";
+
+proc string aEuniformFieldTemplateNode(string $nodeName)
+{
+    global string $gAEuniformFieldTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEuniformFieldTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEuniformFieldTemplateNode = $node;
+    return $node;
+}
+
+proc int aEuniformFieldTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEuniformFieldTemplateKey(string $node, string $attr)
+{
+    return ("AEuniformFieldTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEuniformFieldTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEuniformFieldTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEuniformFieldTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEuniformFieldTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEuniformFieldTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEuniformFieldTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEuniformFieldTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEuniformFieldTemplate_changed" 1;
+    aEuniformFieldTemplateStore($node, $attr, aEuniformFieldTemplateValue($node, $attr, ""));
+}
+
+global proc AEuniformFieldTemplate(string $nodeName)
+{
+    string $node = aEuniformFieldTemplateNode($nodeName);
+    optionVar -intValue "AEuniformFieldTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "uniform Field" -collapse false;
+    editorTemplate -addControl "magnitude" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "maxDistance" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "applyPerVertex" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "turbulence" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "turbulenceFrequency" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "turbulencePhase" "AEuniformFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "magnitude" "AEuniformFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEuniformFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEuniformFieldTemplateStore($node, "magnitude", aEuniformFieldTemplateValue($node, "magnitude", ""));
+}

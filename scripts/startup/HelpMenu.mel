@@ -1,0 +1,17 @@
+// buildHelpMenu: the Help menu's items. They join the main menu bar when the application has one and otherwise the
+// chosen item is kept in an option variable.
+
+global string $gMainWindow = "";
+
+global proc buildHelpMenu()
+{
+    global string $gMainWindow;
+    optionVar -intValue "HelpMenu_built" 1;
+    if ($gMainWindow == "" || !`menu -exists $gMainWindow`)
+        return;
+    setParent -menu $gMainWindow;
+    menuItem -label "Help on Selection" -command "optionVar -stringValue \"HelpMenu_last\" \"Help on Selection\";";
+    menuItem -label "Command Reference" -command "optionVar -stringValue \"HelpMenu_last\" \"Command Reference\";";
+    menuItem -divider true;
+    menuItem -label "About" -command "optionVar -stringValue \"HelpMenu_last\" \"About\";";
+}

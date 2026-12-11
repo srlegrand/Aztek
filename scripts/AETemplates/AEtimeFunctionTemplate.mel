@@ -1,0 +1,80 @@
+// AEtimeFunctionTemplate: the Attribute Editor page for the time function node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEtimeFunctionTemplateNode = "";
+
+proc string aEtimeFunctionTemplateNode(string $nodeName)
+{
+    global string $gAEtimeFunctionTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEtimeFunctionTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEtimeFunctionTemplateNode = $node;
+    return $node;
+}
+
+proc int aEtimeFunctionTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEtimeFunctionTemplateKey(string $node, string $attr)
+{
+    return ("AEtimeFunctionTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEtimeFunctionTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEtimeFunctionTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEtimeFunctionTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEtimeFunctionTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEtimeFunctionTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEtimeFunctionTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEtimeFunctionTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEtimeFunctionTemplate_changed" 1;
+    aEtimeFunctionTemplateStore($node, $attr, aEtimeFunctionTemplateValue($node, $attr, ""));
+}
+
+global proc AEtimeFunctionTemplate(string $nodeName)
+{
+    string $node = aEtimeFunctionTemplateNode($nodeName);
+    optionVar -intValue "AEtimeFunctionTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "time Function" -collapse false;
+    editorTemplate -addControl "weight" "AEtimeFunctionTemplateChange";
+    editorTemplate -addControl "envelope" "AEtimeFunctionTemplateChange";
+    editorTemplate -addControl "input" "AEtimeFunctionTemplateChange";
+    editorTemplate -addControl "output" "AEtimeFunctionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEtimeFunctionTemplateChange";
+    editorTemplate -addControl "envelope" "AEtimeFunctionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEtimeFunctionTemplateStore($node, "weight", aEtimeFunctionTemplateValue($node, "weight", ""));
+}
