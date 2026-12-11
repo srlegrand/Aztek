@@ -1,0 +1,80 @@
+// AEhsvToRgbTemplate: the Attribute Editor page for the hsv to rgb node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEhsvToRgbTemplateNode = "";
+
+proc string aEhsvToRgbTemplateNode(string $nodeName)
+{
+    global string $gAEhsvToRgbTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEhsvToRgbTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEhsvToRgbTemplateNode = $node;
+    return $node;
+}
+
+proc int aEhsvToRgbTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEhsvToRgbTemplateKey(string $node, string $attr)
+{
+    return ("AEhsvToRgbTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEhsvToRgbTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEhsvToRgbTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEhsvToRgbTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEhsvToRgbTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEhsvToRgbTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEhsvToRgbTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEhsvToRgbTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEhsvToRgbTemplate_changed" 1;
+    aEhsvToRgbTemplateStore($node, $attr, aEhsvToRgbTemplateValue($node, $attr, ""));
+}
+
+global proc AEhsvToRgbTemplate(string $nodeName)
+{
+    string $node = aEhsvToRgbTemplateNode($nodeName);
+    optionVar -intValue "AEhsvToRgbTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "hsv To Rgb" -collapse false;
+    editorTemplate -addControl "weight" "AEhsvToRgbTemplateChange";
+    editorTemplate -addControl "envelope" "AEhsvToRgbTemplateChange";
+    editorTemplate -addControl "input" "AEhsvToRgbTemplateChange";
+    editorTemplate -addControl "output" "AEhsvToRgbTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEhsvToRgbTemplateChange";
+    editorTemplate -addControl "envelope" "AEhsvToRgbTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEhsvToRgbTemplateStore($node, "weight", aEhsvToRgbTemplateValue($node, "weight", ""));
+}

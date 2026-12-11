@@ -1,0 +1,80 @@
+// AEfilterInclude: the Attribute Editor page for the filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfilterIncludeNode = "";
+
+proc string aEfilterIncludeNode(string $nodeName)
+{
+    global string $gAEfilterIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfilterIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfilterIncludeNode = $node;
+    return $node;
+}
+
+proc int aEfilterIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfilterIncludeKey(string $node, string $attr)
+{
+    return ("AEfilterInclude_" + $node + "_" + $attr);
+}
+
+proc string aEfilterIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfilterIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfilterIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfilterIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aEfilterIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfilterIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfilterIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfilterInclude_changed" 1;
+    aEfilterIncludeStore($node, $attr, aEfilterIncludeValue($node, $attr, ""));
+}
+
+global proc AEfilterInclude(string $nodeName)
+{
+    string $node = aEfilterIncludeNode($nodeName);
+    optionVar -intValue "AEfilterInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "filter" -collapse false;
+    editorTemplate -addControl "weight" "AEfilterIncludeChange";
+    editorTemplate -addControl "envelope" "AEfilterIncludeChange";
+    editorTemplate -addControl "input" "AEfilterIncludeChange";
+    editorTemplate -addControl "output" "AEfilterIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfilterIncludeChange";
+    editorTemplate -addControl "envelope" "AEfilterIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfilterIncludeStore($node, "weight", aEfilterIncludeValue($node, "weight", ""));
+}

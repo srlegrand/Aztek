@@ -1,0 +1,80 @@
+// AEgroupPartsTemplate: the Attribute Editor page for the group parts node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgroupPartsTemplateNode = "";
+
+proc string aEgroupPartsTemplateNode(string $nodeName)
+{
+    global string $gAEgroupPartsTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgroupPartsTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgroupPartsTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgroupPartsTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgroupPartsTemplateKey(string $node, string $attr)
+{
+    return ("AEgroupPartsTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgroupPartsTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgroupPartsTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgroupPartsTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgroupPartsTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgroupPartsTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgroupPartsTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgroupPartsTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgroupPartsTemplate_changed" 1;
+    aEgroupPartsTemplateStore($node, $attr, aEgroupPartsTemplateValue($node, $attr, ""));
+}
+
+global proc AEgroupPartsTemplate(string $nodeName)
+{
+    string $node = aEgroupPartsTemplateNode($nodeName);
+    optionVar -intValue "AEgroupPartsTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "group Parts" -collapse false;
+    editorTemplate -addControl "weight" "AEgroupPartsTemplateChange";
+    editorTemplate -addControl "envelope" "AEgroupPartsTemplateChange";
+    editorTemplate -addControl "input" "AEgroupPartsTemplateChange";
+    editorTemplate -addControl "output" "AEgroupPartsTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgroupPartsTemplateChange";
+    editorTemplate -addControl "envelope" "AEgroupPartsTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgroupPartsTemplateStore($node, "weight", aEgroupPartsTemplateValue($node, "weight", ""));
+}

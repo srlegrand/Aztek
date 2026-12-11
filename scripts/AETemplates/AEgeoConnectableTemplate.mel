@@ -1,0 +1,80 @@
+// AEgeoConnectableTemplate: the Attribute Editor page for the geo connectable node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgeoConnectableTemplateNode = "";
+
+proc string aEgeoConnectableTemplateNode(string $nodeName)
+{
+    global string $gAEgeoConnectableTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgeoConnectableTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgeoConnectableTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgeoConnectableTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgeoConnectableTemplateKey(string $node, string $attr)
+{
+    return ("AEgeoConnectableTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgeoConnectableTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgeoConnectableTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgeoConnectableTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgeoConnectableTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgeoConnectableTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgeoConnectableTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgeoConnectableTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgeoConnectableTemplate_changed" 1;
+    aEgeoConnectableTemplateStore($node, $attr, aEgeoConnectableTemplateValue($node, $attr, ""));
+}
+
+global proc AEgeoConnectableTemplate(string $nodeName)
+{
+    string $node = aEgeoConnectableTemplateNode($nodeName);
+    optionVar -intValue "AEgeoConnectableTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "geo Connectable" -collapse false;
+    editorTemplate -addControl "weight" "AEgeoConnectableTemplateChange";
+    editorTemplate -addControl "envelope" "AEgeoConnectableTemplateChange";
+    editorTemplate -addControl "input" "AEgeoConnectableTemplateChange";
+    editorTemplate -addControl "output" "AEgeoConnectableTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgeoConnectableTemplateChange";
+    editorTemplate -addControl "envelope" "AEgeoConnectableTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgeoConnectableTemplateStore($node, "weight", aEgeoConnectableTemplateValue($node, "weight", ""));
+}

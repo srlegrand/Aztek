@@ -1,0 +1,83 @@
+// AEhikEffectorTemplate: the Attribute Editor page for the hik effector node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEhikEffectorTemplateNode = "";
+
+proc string aEhikEffectorTemplateNode(string $nodeName)
+{
+    global string $gAEhikEffectorTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEhikEffectorTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEhikEffectorTemplateNode = $node;
+    return $node;
+}
+
+proc int aEhikEffectorTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEhikEffectorTemplateKey(string $node, string $attr)
+{
+    return ("AEhikEffectorTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEhikEffectorTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEhikEffectorTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEhikEffectorTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEhikEffectorTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEhikEffectorTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEhikEffectorTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEhikEffectorTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEhikEffectorTemplate_changed" 1;
+    aEhikEffectorTemplateStore($node, $attr, aEhikEffectorTemplateValue($node, $attr, ""));
+}
+
+global proc AEhikEffectorTemplate(string $nodeName)
+{
+    string $node = aEhikEffectorTemplateNode($nodeName);
+    optionVar -intValue "AEhikEffectorTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "hik Effector" -collapse false;
+    editorTemplate -addControl "priority" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "weight" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "solverType" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "tangentStrength" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "iterations" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "tolerance" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "maxIterations" "AEhikEffectorTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "priority" "AEhikEffectorTemplateChange";
+    editorTemplate -addControl "weight" "AEhikEffectorTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEhikEffectorTemplateStore($node, "priority", aEhikEffectorTemplateValue($node, "priority", ""));
+}

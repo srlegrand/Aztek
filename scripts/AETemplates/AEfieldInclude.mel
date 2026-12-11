@@ -1,0 +1,83 @@
+// AEfieldInclude: the Attribute Editor page for the field node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfieldIncludeNode = "";
+
+proc string aEfieldIncludeNode(string $nodeName)
+{
+    global string $gAEfieldIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfieldIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfieldIncludeNode = $node;
+    return $node;
+}
+
+proc int aEfieldIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfieldIncludeKey(string $node, string $attr)
+{
+    return ("AEfieldInclude_" + $node + "_" + $attr);
+}
+
+proc string aEfieldIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfieldIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfieldIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfieldIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aEfieldIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfieldIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfieldIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfieldInclude_changed" 1;
+    aEfieldIncludeStore($node, $attr, aEfieldIncludeValue($node, $attr, ""));
+}
+
+global proc AEfieldInclude(string $nodeName)
+{
+    string $node = aEfieldIncludeNode($nodeName);
+    optionVar -intValue "AEfieldInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "field" -collapse false;
+    editorTemplate -addControl "magnitude" "AEfieldIncludeChange";
+    editorTemplate -addControl "attenuation" "AEfieldIncludeChange";
+    editorTemplate -addControl "maxDistance" "AEfieldIncludeChange";
+    editorTemplate -addControl "applyPerVertex" "AEfieldIncludeChange";
+    editorTemplate -addControl "turbulence" "AEfieldIncludeChange";
+    editorTemplate -addControl "turbulenceFrequency" "AEfieldIncludeChange";
+    editorTemplate -addControl "turbulencePhase" "AEfieldIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "magnitude" "AEfieldIncludeChange";
+    editorTemplate -addControl "attenuation" "AEfieldIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfieldIncludeStore($node, "magnitude", aEfieldIncludeValue($node, "magnitude", ""));
+}

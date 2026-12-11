@@ -1,0 +1,80 @@
+// AEfilterResampleTemplate: the Attribute Editor page for the filter resample node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfilterResampleTemplateNode = "";
+
+proc string aEfilterResampleTemplateNode(string $nodeName)
+{
+    global string $gAEfilterResampleTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfilterResampleTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfilterResampleTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfilterResampleTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfilterResampleTemplateKey(string $node, string $attr)
+{
+    return ("AEfilterResampleTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfilterResampleTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfilterResampleTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfilterResampleTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfilterResampleTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfilterResampleTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfilterResampleTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfilterResampleTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfilterResampleTemplate_changed" 1;
+    aEfilterResampleTemplateStore($node, $attr, aEfilterResampleTemplateValue($node, $attr, ""));
+}
+
+global proc AEfilterResampleTemplate(string $nodeName)
+{
+    string $node = aEfilterResampleTemplateNode($nodeName);
+    optionVar -intValue "AEfilterResampleTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "filter Resample" -collapse false;
+    editorTemplate -addControl "weight" "AEfilterResampleTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterResampleTemplateChange";
+    editorTemplate -addControl "input" "AEfilterResampleTemplateChange";
+    editorTemplate -addControl "output" "AEfilterResampleTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfilterResampleTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterResampleTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfilterResampleTemplateStore($node, "weight", aEfilterResampleTemplateValue($node, "weight", ""));
+}

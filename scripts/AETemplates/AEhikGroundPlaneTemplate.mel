@@ -1,0 +1,83 @@
+// AEhikGroundPlaneTemplate: the Attribute Editor page for the hik ground plane node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEhikGroundPlaneTemplateNode = "";
+
+proc string aEhikGroundPlaneTemplateNode(string $nodeName)
+{
+    global string $gAEhikGroundPlaneTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEhikGroundPlaneTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEhikGroundPlaneTemplateNode = $node;
+    return $node;
+}
+
+proc int aEhikGroundPlaneTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEhikGroundPlaneTemplateKey(string $node, string $attr)
+{
+    return ("AEhikGroundPlaneTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEhikGroundPlaneTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEhikGroundPlaneTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEhikGroundPlaneTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEhikGroundPlaneTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEhikGroundPlaneTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEhikGroundPlaneTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEhikGroundPlaneTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEhikGroundPlaneTemplate_changed" 1;
+    aEhikGroundPlaneTemplateStore($node, $attr, aEhikGroundPlaneTemplateValue($node, $attr, ""));
+}
+
+global proc AEhikGroundPlaneTemplate(string $nodeName)
+{
+    string $node = aEhikGroundPlaneTemplateNode($nodeName);
+    optionVar -intValue "AEhikGroundPlaneTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "hik Ground Plane" -collapse false;
+    editorTemplate -addControl "priority" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "weight" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "solverType" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "tangentStrength" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "iterations" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "tolerance" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "maxIterations" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "priority" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -addControl "weight" "AEhikGroundPlaneTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEhikGroundPlaneTemplateStore($node, "priority", aEhikGroundPlaneTemplateValue($node, "priority", ""));
+}

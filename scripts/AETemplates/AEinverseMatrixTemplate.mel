@@ -1,0 +1,80 @@
+// AEinverseMatrixTemplate: the Attribute Editor page for the inverse matrix node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEinverseMatrixTemplateNode = "";
+
+proc string aEinverseMatrixTemplateNode(string $nodeName)
+{
+    global string $gAEinverseMatrixTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEinverseMatrixTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEinverseMatrixTemplateNode = $node;
+    return $node;
+}
+
+proc int aEinverseMatrixTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEinverseMatrixTemplateKey(string $node, string $attr)
+{
+    return ("AEinverseMatrixTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEinverseMatrixTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEinverseMatrixTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEinverseMatrixTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEinverseMatrixTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEinverseMatrixTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEinverseMatrixTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEinverseMatrixTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEinverseMatrixTemplate_changed" 1;
+    aEinverseMatrixTemplateStore($node, $attr, aEinverseMatrixTemplateValue($node, $attr, ""));
+}
+
+global proc AEinverseMatrixTemplate(string $nodeName)
+{
+    string $node = aEinverseMatrixTemplateNode($nodeName);
+    optionVar -intValue "AEinverseMatrixTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "inverse Matrix" -collapse false;
+    editorTemplate -addControl "inMatrix" "AEinverseMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEinverseMatrixTemplateChange";
+    editorTemplate -addControl "inputMatrix" "AEinverseMatrixTemplateChange";
+    editorTemplate -addControl "weight" "AEinverseMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "inMatrix" "AEinverseMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEinverseMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEinverseMatrixTemplateStore($node, "inMatrix", aEinverseMatrixTemplateValue($node, "inMatrix", ""));
+}

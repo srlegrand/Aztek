@@ -1,0 +1,80 @@
+// AEgeometryFilterTemplate: the Attribute Editor page for the geometry filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgeometryFilterTemplateNode = "";
+
+proc string aEgeometryFilterTemplateNode(string $nodeName)
+{
+    global string $gAEgeometryFilterTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgeometryFilterTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgeometryFilterTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgeometryFilterTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgeometryFilterTemplateKey(string $node, string $attr)
+{
+    return ("AEgeometryFilterTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgeometryFilterTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgeometryFilterTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgeometryFilterTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgeometryFilterTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgeometryFilterTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgeometryFilterTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgeometryFilterTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgeometryFilterTemplate_changed" 1;
+    aEgeometryFilterTemplateStore($node, $attr, aEgeometryFilterTemplateValue($node, $attr, ""));
+}
+
+global proc AEgeometryFilterTemplate(string $nodeName)
+{
+    string $node = aEgeometryFilterTemplateNode($nodeName);
+    optionVar -intValue "AEgeometryFilterTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "geometry Filter" -collapse false;
+    editorTemplate -addControl "weight" "AEgeometryFilterTemplateChange";
+    editorTemplate -addControl "envelope" "AEgeometryFilterTemplateChange";
+    editorTemplate -addControl "dropoff" "AEgeometryFilterTemplateChange";
+    editorTemplate -addControl "offset" "AEgeometryFilterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgeometryFilterTemplateChange";
+    editorTemplate -addControl "envelope" "AEgeometryFilterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgeometryFilterTemplateStore($node, "weight", aEgeometryFilterTemplateValue($node, "weight", ""));
+}

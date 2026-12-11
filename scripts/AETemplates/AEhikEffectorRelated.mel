@@ -1,0 +1,16 @@
+// AEhikEffectorRelated: the related attributes the Attribute Editor groups under the node's own page.
+
+global proc string[] AEhikEffectorRelated(string $node)
+{
+    optionVar -intValue "AEhikEffectorRelated_built" 1;
+    string $out[] = {};
+    string $candidates[] = {"priority", "weight", "solverType", "tangentStrength", "iterations", "tolerance", "maxIterations"};
+    for ($attr in $candidates) {
+        int $found = 0;
+        if ($node != "" && `objExists $node`)
+            catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+        if ($found)
+            $out[size($out)] = ($node + "." + $attr);
+    }
+    return $out;
+}

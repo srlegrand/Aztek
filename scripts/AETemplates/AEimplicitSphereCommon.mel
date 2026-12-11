@@ -1,0 +1,83 @@
+// AEimplicitSphereCommon: the Attribute Editor page for the implicit sphere node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitSphereCommonNode = "";
+
+proc string aEimplicitSphereCommonNode(string $nodeName)
+{
+    global string $gAEimplicitSphereCommonNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitSphereCommonNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitSphereCommonNode = $node;
+    return $node;
+}
+
+proc int aEimplicitSphereCommonHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitSphereCommonKey(string $node, string $attr)
+{
+    return ("AEimplicitSphereCommon_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitSphereCommonValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitSphereCommonHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitSphereCommonKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitSphereCommonStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitSphereCommonKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitSphereCommonHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitSphereCommonChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitSphereCommon_changed" 1;
+    aEimplicitSphereCommonStore($node, $attr, aEimplicitSphereCommonValue($node, $attr, ""));
+}
+
+global proc AEimplicitSphereCommon(string $nodeName)
+{
+    string $node = aEimplicitSphereCommonNode($nodeName);
+    optionVar -intValue "AEimplicitSphereCommon_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Sphere" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "height" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "sides" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "spans" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "degree" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "sweep" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitSphereCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitSphereCommonChange";
+    editorTemplate -addControl "height" "AEimplicitSphereCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitSphereCommonStore($node, "radius", aEimplicitSphereCommonValue($node, "radius", ""));
+}

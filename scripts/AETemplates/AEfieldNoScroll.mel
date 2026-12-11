@@ -1,0 +1,83 @@
+// AEfieldNoScroll: the Attribute Editor page for the field no scroll node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfieldNoScrollNode = "";
+
+proc string aEfieldNoScrollNode(string $nodeName)
+{
+    global string $gAEfieldNoScrollNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfieldNoScrollNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfieldNoScrollNode = $node;
+    return $node;
+}
+
+proc int aEfieldNoScrollHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfieldNoScrollKey(string $node, string $attr)
+{
+    return ("AEfieldNoScroll_" + $node + "_" + $attr);
+}
+
+proc string aEfieldNoScrollValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfieldNoScrollHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfieldNoScrollKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfieldNoScrollStore(string $node, string $attr, string $value)
+{
+    string $key = aEfieldNoScrollKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfieldNoScrollHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfieldNoScrollChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfieldNoScroll_changed" 1;
+    aEfieldNoScrollStore($node, $attr, aEfieldNoScrollValue($node, $attr, ""));
+}
+
+global proc AEfieldNoScroll(string $nodeName)
+{
+    string $node = aEfieldNoScrollNode($nodeName);
+    optionVar -intValue "AEfieldNoScroll_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "field No Scroll" -collapse false;
+    editorTemplate -addControl "magnitude" "AEfieldNoScrollChange";
+    editorTemplate -addControl "attenuation" "AEfieldNoScrollChange";
+    editorTemplate -addControl "maxDistance" "AEfieldNoScrollChange";
+    editorTemplate -addControl "applyPerVertex" "AEfieldNoScrollChange";
+    editorTemplate -addControl "turbulence" "AEfieldNoScrollChange";
+    editorTemplate -addControl "turbulenceFrequency" "AEfieldNoScrollChange";
+    editorTemplate -addControl "turbulencePhase" "AEfieldNoScrollChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "magnitude" "AEfieldNoScrollChange";
+    editorTemplate -addControl "attenuation" "AEfieldNoScrollChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfieldNoScrollStore($node, "magnitude", aEfieldNoScrollValue($node, "magnitude", ""));
+}

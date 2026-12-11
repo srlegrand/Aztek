@@ -1,0 +1,80 @@
+// AEfloatCorrectTemplate: the Attribute Editor page for the float correct node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfloatCorrectTemplateNode = "";
+
+proc string aEfloatCorrectTemplateNode(string $nodeName)
+{
+    global string $gAEfloatCorrectTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfloatCorrectTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfloatCorrectTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfloatCorrectTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfloatCorrectTemplateKey(string $node, string $attr)
+{
+    return ("AEfloatCorrectTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfloatCorrectTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfloatCorrectTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfloatCorrectTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfloatCorrectTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfloatCorrectTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfloatCorrectTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfloatCorrectTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfloatCorrectTemplate_changed" 1;
+    aEfloatCorrectTemplateStore($node, $attr, aEfloatCorrectTemplateValue($node, $attr, ""));
+}
+
+global proc AEfloatCorrectTemplate(string $nodeName)
+{
+    string $node = aEfloatCorrectTemplateNode($nodeName);
+    optionVar -intValue "AEfloatCorrectTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "float Correct" -collapse false;
+    editorTemplate -addControl "weight" "AEfloatCorrectTemplateChange";
+    editorTemplate -addControl "envelope" "AEfloatCorrectTemplateChange";
+    editorTemplate -addControl "input" "AEfloatCorrectTemplateChange";
+    editorTemplate -addControl "output" "AEfloatCorrectTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfloatCorrectTemplateChange";
+    editorTemplate -addControl "envelope" "AEfloatCorrectTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfloatCorrectTemplateStore($node, "weight", aEfloatCorrectTemplateValue($node, "weight", ""));
+}

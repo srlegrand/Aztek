@@ -1,0 +1,79 @@
+// AElerpTemplate: the Attribute Editor page for the lerp node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElerpTemplateNode = "";
+
+proc string aElerpTemplateNode(string $nodeName)
+{
+    global string $gAElerpTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElerpTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElerpTemplateNode = $node;
+    return $node;
+}
+
+proc int aElerpTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElerpTemplateKey(string $node, string $attr)
+{
+    return ("AElerpTemplate_" + $node + "_" + $attr);
+}
+
+proc string aElerpTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElerpTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElerpTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElerpTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aElerpTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElerpTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElerpTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AElerpTemplate_changed" 1;
+    aElerpTemplateStore($node, $attr, aElerpTemplateValue($node, $attr, ""));
+}
+
+global proc AElerpTemplate(string $nodeName)
+{
+    string $node = aElerpTemplateNode($nodeName);
+    optionVar -intValue "AElerpTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "lerp" -collapse false;
+    editorTemplate -addControl "input1" "AElerpTemplateChange";
+    editorTemplate -addControl "input2" "AElerpTemplateChange";
+    editorTemplate -addControl "weight" "AElerpTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "input1" "AElerpTemplateChange";
+    editorTemplate -addControl "input2" "AElerpTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElerpTemplateStore($node, "input1", aElerpTemplateValue($node, "input1", ""));
+}

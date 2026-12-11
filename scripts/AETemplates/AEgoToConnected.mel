@@ -1,0 +1,13 @@
+// AEgoToConnected: jumps to the node a connection points at, or selects the connection's own node when it has none.
+
+global proc AEgoToConnected(string $connected)
+{
+    optionVar -intValue "AEgoToConnected_built" 1;
+    if ($connected == "")
+        return;
+    string $parts[];
+    tokenize $connected "." $parts;
+    string $node = size($parts) > 0 ? $parts[0] : $connected;
+    if (`objExists $node`)
+        catchQuiet(`select -r $node`);
+}

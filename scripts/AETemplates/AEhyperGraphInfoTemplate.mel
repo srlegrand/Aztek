@@ -1,0 +1,80 @@
+// AEhyperGraphInfoTemplate: the Attribute Editor page for the hyper graph info node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEhyperGraphInfoTemplateNode = "";
+
+proc string aEhyperGraphInfoTemplateNode(string $nodeName)
+{
+    global string $gAEhyperGraphInfoTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEhyperGraphInfoTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEhyperGraphInfoTemplateNode = $node;
+    return $node;
+}
+
+proc int aEhyperGraphInfoTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEhyperGraphInfoTemplateKey(string $node, string $attr)
+{
+    return ("AEhyperGraphInfoTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEhyperGraphInfoTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEhyperGraphInfoTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEhyperGraphInfoTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEhyperGraphInfoTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEhyperGraphInfoTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEhyperGraphInfoTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEhyperGraphInfoTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEhyperGraphInfoTemplate_changed" 1;
+    aEhyperGraphInfoTemplateStore($node, $attr, aEhyperGraphInfoTemplateValue($node, $attr, ""));
+}
+
+global proc AEhyperGraphInfoTemplate(string $nodeName)
+{
+    string $node = aEhyperGraphInfoTemplateNode($nodeName);
+    optionVar -intValue "AEhyperGraphInfoTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "hyper Graph Info" -collapse false;
+    editorTemplate -addControl "weight" "AEhyperGraphInfoTemplateChange";
+    editorTemplate -addControl "envelope" "AEhyperGraphInfoTemplateChange";
+    editorTemplate -addControl "input" "AEhyperGraphInfoTemplateChange";
+    editorTemplate -addControl "output" "AEhyperGraphInfoTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEhyperGraphInfoTemplateChange";
+    editorTemplate -addControl "envelope" "AEhyperGraphInfoTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEhyperGraphInfoTemplateStore($node, "weight", aEhyperGraphInfoTemplateValue($node, "weight", ""));
+}

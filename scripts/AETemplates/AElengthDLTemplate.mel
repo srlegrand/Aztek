@@ -1,0 +1,80 @@
+// AElengthDLTemplate: the Attribute Editor page for the length node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElengthDLTemplateNode = "";
+
+proc string aElengthDLTemplateNode(string $nodeName)
+{
+    global string $gAElengthDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElengthDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElengthDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aElengthDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElengthDLTemplateKey(string $node, string $attr)
+{
+    return ("AElengthDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aElengthDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElengthDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElengthDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElengthDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aElengthDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElengthDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElengthDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AElengthDLTemplate_changed" 1;
+    aElengthDLTemplateStore($node, $attr, aElengthDLTemplateValue($node, $attr, ""));
+}
+
+global proc AElengthDLTemplate(string $nodeName)
+{
+    string $node = aElengthDLTemplateNode($nodeName);
+    optionVar -intValue "AElengthDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "length" -collapse false;
+    editorTemplate -addControl "weight" "AElengthDLTemplateChange";
+    editorTemplate -addControl "envelope" "AElengthDLTemplateChange";
+    editorTemplate -addControl "input" "AElengthDLTemplateChange";
+    editorTemplate -addControl "output" "AElengthDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AElengthDLTemplateChange";
+    editorTemplate -addControl "envelope" "AElengthDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElengthDLTemplateStore($node, "weight", aElengthDLTemplateValue($node, "weight", ""));
+}

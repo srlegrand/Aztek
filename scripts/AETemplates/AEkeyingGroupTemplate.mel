@@ -1,0 +1,80 @@
+// AEkeyingGroupTemplate: the Attribute Editor page for the keying group node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEkeyingGroupTemplateNode = "";
+
+proc string aEkeyingGroupTemplateNode(string $nodeName)
+{
+    global string $gAEkeyingGroupTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEkeyingGroupTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEkeyingGroupTemplateNode = $node;
+    return $node;
+}
+
+proc int aEkeyingGroupTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEkeyingGroupTemplateKey(string $node, string $attr)
+{
+    return ("AEkeyingGroupTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEkeyingGroupTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEkeyingGroupTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEkeyingGroupTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEkeyingGroupTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEkeyingGroupTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEkeyingGroupTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEkeyingGroupTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEkeyingGroupTemplate_changed" 1;
+    aEkeyingGroupTemplateStore($node, $attr, aEkeyingGroupTemplateValue($node, $attr, ""));
+}
+
+global proc AEkeyingGroupTemplate(string $nodeName)
+{
+    string $node = aEkeyingGroupTemplateNode($nodeName);
+    optionVar -intValue "AEkeyingGroupTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "keying Group" -collapse false;
+    editorTemplate -addControl "weight" "AEkeyingGroupTemplateChange";
+    editorTemplate -addControl "envelope" "AEkeyingGroupTemplateChange";
+    editorTemplate -addControl "input" "AEkeyingGroupTemplateChange";
+    editorTemplate -addControl "output" "AEkeyingGroupTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEkeyingGroupTemplateChange";
+    editorTemplate -addControl "envelope" "AEkeyingGroupTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEkeyingGroupTemplateStore($node, "weight", aEkeyingGroupTemplateValue($node, "weight", ""));
+}

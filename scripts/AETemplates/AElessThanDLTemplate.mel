@@ -1,0 +1,80 @@
+// AElessThanDLTemplate: the Attribute Editor page for the less than node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElessThanDLTemplateNode = "";
+
+proc string aElessThanDLTemplateNode(string $nodeName)
+{
+    global string $gAElessThanDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElessThanDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElessThanDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aElessThanDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElessThanDLTemplateKey(string $node, string $attr)
+{
+    return ("AElessThanDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aElessThanDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElessThanDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElessThanDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElessThanDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aElessThanDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElessThanDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElessThanDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AElessThanDLTemplate_changed" 1;
+    aElessThanDLTemplateStore($node, $attr, aElessThanDLTemplateValue($node, $attr, ""));
+}
+
+global proc AElessThanDLTemplate(string $nodeName)
+{
+    string $node = aElessThanDLTemplateNode($nodeName);
+    optionVar -intValue "AElessThanDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "less Than" -collapse false;
+    editorTemplate -addControl "weight" "AElessThanDLTemplateChange";
+    editorTemplate -addControl "envelope" "AElessThanDLTemplateChange";
+    editorTemplate -addControl "input" "AElessThanDLTemplateChange";
+    editorTemplate -addControl "output" "AElessThanDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AElessThanDLTemplateChange";
+    editorTemplate -addControl "envelope" "AElessThanDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElessThanDLTemplateStore($node, "weight", aElessThanDLTemplateValue($node, "weight", ""));
+}

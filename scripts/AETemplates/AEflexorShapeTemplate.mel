@@ -1,0 +1,80 @@
+// AEflexorShapeTemplate: the Attribute Editor page for the flexor shape node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEflexorShapeTemplateNode = "";
+
+proc string aEflexorShapeTemplateNode(string $nodeName)
+{
+    global string $gAEflexorShapeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEflexorShapeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEflexorShapeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEflexorShapeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEflexorShapeTemplateKey(string $node, string $attr)
+{
+    return ("AEflexorShapeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEflexorShapeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEflexorShapeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEflexorShapeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEflexorShapeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEflexorShapeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEflexorShapeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEflexorShapeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEflexorShapeTemplate_changed" 1;
+    aEflexorShapeTemplateStore($node, $attr, aEflexorShapeTemplateValue($node, $attr, ""));
+}
+
+global proc AEflexorShapeTemplate(string $nodeName)
+{
+    string $node = aEflexorShapeTemplateNode($nodeName);
+    optionVar -intValue "AEflexorShapeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "flexor Shape" -collapse false;
+    editorTemplate -addControl "weight" "AEflexorShapeTemplateChange";
+    editorTemplate -addControl "envelope" "AEflexorShapeTemplateChange";
+    editorTemplate -addControl "input" "AEflexorShapeTemplateChange";
+    editorTemplate -addControl "output" "AEflexorShapeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEflexorShapeTemplateChange";
+    editorTemplate -addControl "envelope" "AEflexorShapeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEflexorShapeTemplateStore($node, "weight", aEflexorShapeTemplateValue($node, "weight", ""));
+}

@@ -1,0 +1,80 @@
+// AEfilterCommon: the Attribute Editor page for the filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfilterCommonNode = "";
+
+proc string aEfilterCommonNode(string $nodeName)
+{
+    global string $gAEfilterCommonNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfilterCommonNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfilterCommonNode = $node;
+    return $node;
+}
+
+proc int aEfilterCommonHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfilterCommonKey(string $node, string $attr)
+{
+    return ("AEfilterCommon_" + $node + "_" + $attr);
+}
+
+proc string aEfilterCommonValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfilterCommonHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfilterCommonKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfilterCommonStore(string $node, string $attr, string $value)
+{
+    string $key = aEfilterCommonKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfilterCommonHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfilterCommonChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfilterCommon_changed" 1;
+    aEfilterCommonStore($node, $attr, aEfilterCommonValue($node, $attr, ""));
+}
+
+global proc AEfilterCommon(string $nodeName)
+{
+    string $node = aEfilterCommonNode($nodeName);
+    optionVar -intValue "AEfilterCommon_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "filter" -collapse false;
+    editorTemplate -addControl "weight" "AEfilterCommonChange";
+    editorTemplate -addControl "envelope" "AEfilterCommonChange";
+    editorTemplate -addControl "input" "AEfilterCommonChange";
+    editorTemplate -addControl "output" "AEfilterCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfilterCommonChange";
+    editorTemplate -addControl "envelope" "AEfilterCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfilterCommonStore($node, "weight", aEfilterCommonValue($node, "weight", ""));
+}

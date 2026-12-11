@@ -1,0 +1,80 @@
+// AEgraniteTemplate: the Attribute Editor page for the granite node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgraniteTemplateNode = "";
+
+proc string aEgraniteTemplateNode(string $nodeName)
+{
+    global string $gAEgraniteTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgraniteTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgraniteTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgraniteTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgraniteTemplateKey(string $node, string $attr)
+{
+    return ("AEgraniteTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgraniteTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgraniteTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgraniteTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgraniteTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgraniteTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgraniteTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgraniteTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgraniteTemplate_changed" 1;
+    aEgraniteTemplateStore($node, $attr, aEgraniteTemplateValue($node, $attr, ""));
+}
+
+global proc AEgraniteTemplate(string $nodeName)
+{
+    string $node = aEgraniteTemplateNode($nodeName);
+    optionVar -intValue "AEgraniteTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "granite" -collapse false;
+    editorTemplate -addControl "weight" "AEgraniteTemplateChange";
+    editorTemplate -addControl "envelope" "AEgraniteTemplateChange";
+    editorTemplate -addControl "input" "AEgraniteTemplateChange";
+    editorTemplate -addControl "output" "AEgraniteTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgraniteTemplateChange";
+    editorTemplate -addControl "envelope" "AEgraniteTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgraniteTemplateStore($node, "weight", aEgraniteTemplateValue($node, "weight", ""));
+}

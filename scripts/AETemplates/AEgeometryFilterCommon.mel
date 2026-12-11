@@ -1,0 +1,80 @@
+// AEgeometryFilterCommon: the Attribute Editor page for the geometry filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgeometryFilterCommonNode = "";
+
+proc string aEgeometryFilterCommonNode(string $nodeName)
+{
+    global string $gAEgeometryFilterCommonNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgeometryFilterCommonNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgeometryFilterCommonNode = $node;
+    return $node;
+}
+
+proc int aEgeometryFilterCommonHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgeometryFilterCommonKey(string $node, string $attr)
+{
+    return ("AEgeometryFilterCommon_" + $node + "_" + $attr);
+}
+
+proc string aEgeometryFilterCommonValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgeometryFilterCommonHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgeometryFilterCommonKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgeometryFilterCommonStore(string $node, string $attr, string $value)
+{
+    string $key = aEgeometryFilterCommonKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgeometryFilterCommonHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgeometryFilterCommonChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgeometryFilterCommon_changed" 1;
+    aEgeometryFilterCommonStore($node, $attr, aEgeometryFilterCommonValue($node, $attr, ""));
+}
+
+global proc AEgeometryFilterCommon(string $nodeName)
+{
+    string $node = aEgeometryFilterCommonNode($nodeName);
+    optionVar -intValue "AEgeometryFilterCommon_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "geometry Filter" -collapse false;
+    editorTemplate -addControl "weight" "AEgeometryFilterCommonChange";
+    editorTemplate -addControl "envelope" "AEgeometryFilterCommonChange";
+    editorTemplate -addControl "dropoff" "AEgeometryFilterCommonChange";
+    editorTemplate -addControl "offset" "AEgeometryFilterCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgeometryFilterCommonChange";
+    editorTemplate -addControl "envelope" "AEgeometryFilterCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgeometryFilterCommonStore($node, "weight", aEgeometryFilterCommonValue($node, "weight", ""));
+}

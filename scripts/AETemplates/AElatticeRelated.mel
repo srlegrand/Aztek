@@ -1,0 +1,16 @@
+// AElatticeRelated: the related attributes the Attribute Editor groups under the node's own page.
+
+global proc string[] AElatticeRelated(string $node)
+{
+    optionVar -intValue "AElatticeRelated_built" 1;
+    string $out[] = {};
+    string $candidates[] = {"weight", "envelope", "input", "output"};
+    for ($attr in $candidates) {
+        int $found = 0;
+        if ($node != "" && `objExists $node`)
+            catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+        if ($found)
+            $out[size($out)] = ($node + "." + $attr);
+    }
+    return $out;
+}

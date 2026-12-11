@@ -1,0 +1,80 @@
+// AEfloatConstantTemplate: the Attribute Editor page for the float constant node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfloatConstantTemplateNode = "";
+
+proc string aEfloatConstantTemplateNode(string $nodeName)
+{
+    global string $gAEfloatConstantTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfloatConstantTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfloatConstantTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfloatConstantTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfloatConstantTemplateKey(string $node, string $attr)
+{
+    return ("AEfloatConstantTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfloatConstantTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfloatConstantTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfloatConstantTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfloatConstantTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfloatConstantTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfloatConstantTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfloatConstantTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfloatConstantTemplate_changed" 1;
+    aEfloatConstantTemplateStore($node, $attr, aEfloatConstantTemplateValue($node, $attr, ""));
+}
+
+global proc AEfloatConstantTemplate(string $nodeName)
+{
+    string $node = aEfloatConstantTemplateNode($nodeName);
+    optionVar -intValue "AEfloatConstantTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "float Constant" -collapse false;
+    editorTemplate -addControl "weight" "AEfloatConstantTemplateChange";
+    editorTemplate -addControl "envelope" "AEfloatConstantTemplateChange";
+    editorTemplate -addControl "input" "AEfloatConstantTemplateChange";
+    editorTemplate -addControl "output" "AEfloatConstantTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfloatConstantTemplateChange";
+    editorTemplate -addControl "envelope" "AEfloatConstantTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfloatConstantTemplateStore($node, "weight", aEfloatConstantTemplateValue($node, "weight", ""));
+}

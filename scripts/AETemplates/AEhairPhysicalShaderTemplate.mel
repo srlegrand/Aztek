@@ -1,0 +1,84 @@
+// AEhairPhysicalShaderTemplate: the Attribute Editor page for the hair physical shader node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEhairPhysicalShaderTemplateNode = "";
+
+proc string aEhairPhysicalShaderTemplateNode(string $nodeName)
+{
+    global string $gAEhairPhysicalShaderTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEhairPhysicalShaderTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEhairPhysicalShaderTemplateNode = $node;
+    return $node;
+}
+
+proc int aEhairPhysicalShaderTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEhairPhysicalShaderTemplateKey(string $node, string $attr)
+{
+    return ("AEhairPhysicalShaderTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEhairPhysicalShaderTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEhairPhysicalShaderTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEhairPhysicalShaderTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEhairPhysicalShaderTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEhairPhysicalShaderTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEhairPhysicalShaderTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEhairPhysicalShaderTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEhairPhysicalShaderTemplate_changed" 1;
+    aEhairPhysicalShaderTemplateStore($node, $attr, aEhairPhysicalShaderTemplateValue($node, $attr, ""));
+}
+
+global proc AEhairPhysicalShaderTemplate(string $nodeName)
+{
+    string $node = aEhairPhysicalShaderTemplateNode($nodeName);
+    optionVar -intValue "AEhairPhysicalShaderTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "hair Physical Shader" -collapse false;
+    editorTemplate -addControl "hairLength" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "hairWidth" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "clumpWidth" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "clumpRoundness" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "startCurveAttract" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "attractionScale" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "collide" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "selfCollide" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "hairLength" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -addControl "hairWidth" "AEhairPhysicalShaderTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEhairPhysicalShaderTemplateStore($node, "hairLength", aEhairPhysicalShaderTemplateValue($node, "hairLength", ""));
+}

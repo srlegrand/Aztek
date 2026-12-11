@@ -1,0 +1,80 @@
+// AEfloorDLTemplate: the Attribute Editor page for the floor node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfloorDLTemplateNode = "";
+
+proc string aEfloorDLTemplateNode(string $nodeName)
+{
+    global string $gAEfloorDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfloorDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfloorDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfloorDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfloorDLTemplateKey(string $node, string $attr)
+{
+    return ("AEfloorDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfloorDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfloorDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfloorDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfloorDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfloorDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfloorDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfloorDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfloorDLTemplate_changed" 1;
+    aEfloorDLTemplateStore($node, $attr, aEfloorDLTemplateValue($node, $attr, ""));
+}
+
+global proc AEfloorDLTemplate(string $nodeName)
+{
+    string $node = aEfloorDLTemplateNode($nodeName);
+    optionVar -intValue "AEfloorDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "floor" -collapse false;
+    editorTemplate -addControl "weight" "AEfloorDLTemplateChange";
+    editorTemplate -addControl "envelope" "AEfloorDLTemplateChange";
+    editorTemplate -addControl "input" "AEfloorDLTemplateChange";
+    editorTemplate -addControl "output" "AEfloorDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfloorDLTemplateChange";
+    editorTemplate -addControl "envelope" "AEfloorDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfloorDLTemplateStore($node, "weight", aEfloorDLTemplateValue($node, "weight", ""));
+}

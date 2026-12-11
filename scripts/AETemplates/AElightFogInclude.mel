@@ -1,0 +1,83 @@
+// AElightFogInclude: the Attribute Editor page for the light fog node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElightFogIncludeNode = "";
+
+proc string aElightFogIncludeNode(string $nodeName)
+{
+    global string $gAElightFogIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElightFogIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElightFogIncludeNode = $node;
+    return $node;
+}
+
+proc int aElightFogIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElightFogIncludeKey(string $node, string $attr)
+{
+    return ("AElightFogInclude_" + $node + "_" + $attr);
+}
+
+proc string aElightFogIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElightFogIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElightFogIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElightFogIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aElightFogIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElightFogIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElightFogIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AElightFogInclude_changed" 1;
+    aElightFogIncludeStore($node, $attr, aElightFogIncludeValue($node, $attr, ""));
+}
+
+global proc AElightFogInclude(string $nodeName)
+{
+    string $node = aElightFogIncludeNode($nodeName);
+    optionVar -intValue "AElightFogInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "light Fog" -collapse false;
+    editorTemplate -addControl "color" "AElightFogIncludeChange";
+    editorTemplate -addControl "density" "AElightFogIncludeChange";
+    editorTemplate -addControl "fastDropOff" "AElightFogIncludeChange";
+    editorTemplate -addControl "fogType" "AElightFogIncludeChange";
+    editorTemplate -addControl "fogRadius" "AElightFogIncludeChange";
+    editorTemplate -addControl "fogIntensity" "AElightFogIncludeChange";
+    editorTemplate -addControl "useDistance" "AElightFogIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AElightFogIncludeChange";
+    editorTemplate -addControl "density" "AElightFogIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElightFogIncludeStore($node, "color", aElightFogIncludeValue($node, "color", ""));
+}

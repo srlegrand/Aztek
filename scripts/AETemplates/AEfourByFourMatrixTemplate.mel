@@ -1,0 +1,80 @@
+// AEfourByFourMatrixTemplate: the Attribute Editor page for the four by four matrix node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfourByFourMatrixTemplateNode = "";
+
+proc string aEfourByFourMatrixTemplateNode(string $nodeName)
+{
+    global string $gAEfourByFourMatrixTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfourByFourMatrixTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfourByFourMatrixTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfourByFourMatrixTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfourByFourMatrixTemplateKey(string $node, string $attr)
+{
+    return ("AEfourByFourMatrixTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfourByFourMatrixTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfourByFourMatrixTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfourByFourMatrixTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfourByFourMatrixTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfourByFourMatrixTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfourByFourMatrixTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfourByFourMatrixTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfourByFourMatrixTemplate_changed" 1;
+    aEfourByFourMatrixTemplateStore($node, $attr, aEfourByFourMatrixTemplateValue($node, $attr, ""));
+}
+
+global proc AEfourByFourMatrixTemplate(string $nodeName)
+{
+    string $node = aEfourByFourMatrixTemplateNode($nodeName);
+    optionVar -intValue "AEfourByFourMatrixTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "four By Four Matrix" -collapse false;
+    editorTemplate -addControl "inMatrix" "AEfourByFourMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEfourByFourMatrixTemplateChange";
+    editorTemplate -addControl "inputMatrix" "AEfourByFourMatrixTemplateChange";
+    editorTemplate -addControl "weight" "AEfourByFourMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "inMatrix" "AEfourByFourMatrixTemplateChange";
+    editorTemplate -addControl "matrixIn" "AEfourByFourMatrixTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfourByFourMatrixTemplateStore($node, "inMatrix", aEfourByFourMatrixTemplateValue($node, "inMatrix", ""));
+}

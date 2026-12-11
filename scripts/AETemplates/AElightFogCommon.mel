@@ -1,0 +1,83 @@
+// AElightFogCommon: the Attribute Editor page for the light fog node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElightFogCommonNode = "";
+
+proc string aElightFogCommonNode(string $nodeName)
+{
+    global string $gAElightFogCommonNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElightFogCommonNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElightFogCommonNode = $node;
+    return $node;
+}
+
+proc int aElightFogCommonHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElightFogCommonKey(string $node, string $attr)
+{
+    return ("AElightFogCommon_" + $node + "_" + $attr);
+}
+
+proc string aElightFogCommonValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElightFogCommonHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElightFogCommonKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElightFogCommonStore(string $node, string $attr, string $value)
+{
+    string $key = aElightFogCommonKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElightFogCommonHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElightFogCommonChange(string $node, string $attr)
+{
+    optionVar -intValue "AElightFogCommon_changed" 1;
+    aElightFogCommonStore($node, $attr, aElightFogCommonValue($node, $attr, ""));
+}
+
+global proc AElightFogCommon(string $nodeName)
+{
+    string $node = aElightFogCommonNode($nodeName);
+    optionVar -intValue "AElightFogCommon_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "light Fog" -collapse false;
+    editorTemplate -addControl "color" "AElightFogCommonChange";
+    editorTemplate -addControl "density" "AElightFogCommonChange";
+    editorTemplate -addControl "fastDropOff" "AElightFogCommonChange";
+    editorTemplate -addControl "fogType" "AElightFogCommonChange";
+    editorTemplate -addControl "fogRadius" "AElightFogCommonChange";
+    editorTemplate -addControl "fogIntensity" "AElightFogCommonChange";
+    editorTemplate -addControl "useDistance" "AElightFogCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AElightFogCommonChange";
+    editorTemplate -addControl "density" "AElightFogCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElightFogCommonStore($node, "color", aElightFogCommonValue($node, "color", ""));
+}
