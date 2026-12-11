@@ -1049,6 +1049,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("AETemplates/AEleastSquaresModifierTemplate.mel", include_str!("../../../../scripts/AETemplates/AEleastSquaresModifierTemplate.mel")),
+    ("AETemplates/AEmandelbrotTemplate.mel", include_str!("../../../../scripts/AETemplates/AEmandelbrotTemplate.mel")),
+    ("AETemplates/AEnParticleTemplate.mel", include_str!("../../../../scripts/AETemplates/AEnParticleTemplate.mel")),
+    ("AETemplates/AEorientConstraintTemplate.mel", include_str!("../../../../scripts/AETemplates/AEorientConstraintTemplate.mel")),
+    ("AETemplates/AEpointLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpointLightTemplate.mel")),
+    ("AETemplates/AEpolyBridgeEdgeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpolyBridgeEdgeTemplate.mel")),
+    ("AETemplates/AEpolyExtrudeEdgeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpolyExtrudeEdgeTemplate.mel")),
+    ("AETemplates/AEpolyExtrudeFaceTemplate.mel", include_str!("../../../../scripts/AETemplates/AEpolyExtrudeFaceTemplate.mel")),
+    ("AETemplates/AEroundConstantRadiusTemplate.mel", include_str!("../../../../scripts/AETemplates/AEroundConstantRadiusTemplate.mel")),
+    ("others/HotboxCenterMenu.mel", include_str!("../../../../scripts/others/HotboxCenterMenu.mel")),
+    ("others/OutlinerEdRepMenu.mel", include_str!("../../../../scripts/others/OutlinerEdRepMenu.mel")),
+    ("others/PScreateKeyableUI.mel", include_str!("../../../../scripts/others/PScreateKeyableUI.mel")),
+    ("others/animExportOptions.mel", include_str!("../../../../scripts/others/animExportOptions.mel")),
+    ("others/artPuttyValues.mel", include_str!("../../../../scripts/others/artPuttyValues.mel")),
+    ("others/buildCreatorMenu.mel", include_str!("../../../../scripts/others/buildCreatorMenu.mel")),
+    ("others/buildReferenceViewMenu.mel", include_str!("../../../../scripts/others/buildReferenceViewMenu.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
