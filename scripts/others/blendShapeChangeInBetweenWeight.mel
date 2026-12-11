@@ -18,3 +18,78 @@ global proc blendShapeChangeInBetweenWeight(string $bs, int $targetIndex, float 
     evalEcho ("blendShape -edit -copyInBetweenDelta 0 " + $targetIndex + " " + $old + " " + $new + " " + $bs);
     blendShapeDeleteInBetweenTarget($bs, $targetIndex, $old);
 }
+
+global proc doBlendShapeAddInBetweenTargetWithSpecifiedBaseAndTarget(
+	string	$bsNodeName, 
+	string	$checkTopo,
+	int 	$heroTargetIndex,
+	float	$inBetweenWeight,
+	int		$inBetweenType, 
+	string	$baseGeoms[],
+	string	$targetGeoms[]
+	)
+{
+	int $baseNum = size($baseGeoms);
+	int $targetNum = size($targetGeoms);
+	if($baseNum != $targetNum)
+	{
+		error( (uiRes("m_blendShapeChangeInBetweenWeight.kBaseNumNoMatchTargetNum")));
+		return;
+	}
+	
+	int $inBetweenIndex = 5000 + $inBetweenWeight * 1000;
+		
+	// Get the target type of the hero target to add In-between.
+	// 0 for object space;
+	// 1 for tangent space;
+	// 2 for transform space;
+	string $heroTargetTypePlug = $bsNodeName + ".inputTarget[0].inputTargetGroup[" + $heroTargetIndex + "].pdm";
+	int $targetType = `getAttr $heroTargetTypePlug`;
+	string $typePara = "";
+	if ($targetType == 1) //tangent space
+		$typePara = " -tangentSpace";
+	if ($targetType == 2) //transform space
+	{
+		//Get the joint the hero target is using if the hero target is transform space type.
+		string $tmxPlug = $bsNodeName + ".inputTarget[0].inputTargetGroup[" + $heroTargetIndex + "].tmx";
+		$cmd = "listConnections " + $tmxPlug;
+		string $connections[] = evalEcho($cmd);
+		string $transformName = $connections[0];
+		
+		$typePara = " -transform " + $transformName;
+	}
+
+	string $inbetweenTypeString = "absolute";
+	if($inBetweenType == 1)
+	{
+		$inbetweenTypeString = "relative";
+	}
+	
+	for($i = 0; $i<$baseNum; ++$i)
+	{
+		int $deleteClonedBaseMesh = 0;
+		
+		string $baseGeom = longNameOf($baseGeoms[$i]);
+		
+		string $targetGeom = $targetGeoms[$i];
+		if(size($targetGeoms[$i]) == 0)
+		{
+			string $copyMesh[] = `duplicate $baseGeom`;
+			$targetGeom = $copyMesh[0];
+			$deleteClonedBaseMesh = 1;
+		}
+	
+		string $cmd =  "blendShape -e -ib -tc " + $checkTopo + " -ibt " + $inbetweenTypeString 
+				+ " -t " + $baseGeom + " " + $heroTargetIndex + " " + $targetGeom + " " + $inBetweenWeight + " "
+				+ $typePara + " " +$bsNodeName;
+		evalEcho $cmd;
+
+		if($deleteClonedBaseMesh)
+		{
+			delete $targetGeom;
+			$cmd = "blendShape -e -rtd " + $i + " " + $heroTargetIndex + " -ibi " + $inBetweenIndex + " " + $bsNodeName; 
+			evalEcho $cmd;
+		}
+	}
+	return;
+ }

@@ -1,0 +1,149 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+global proc missingReferenceDialogDismissCmd( string $baseString )
+{
+	string $dismissString;
+	if ( `optionVar -q missingReferenceDialogRememberSettingVar` )
+	{
+		$dismissString = "Always" + $baseString;
+	}
+	else
+	{
+		$dismissString = $baseString;
+	}
+	optionVar -remove missingReferenceDialogRememberSettingVar;
+	
+	layoutDialog -dismiss $dismissString;
+}
+
+proc string cleanReferenceFilename(string $filename)
+{
+	// Check for UNC prefix
+	int $unc = startsWith($filename, "//");
+
+	// Remove relative path separator (double-slash)
+	$filename = substituteAllString($filename, "//", "/");
+	if ($unc) $filename = ("/" + $filename); // Restore UNC prefix
+
+	// Convert to backslashes on Windows
+	if (`about -win`) $filename = substituteAllString($filename, "/", "\\");
+	return $filename;
+}
+
+global proc copyTextToClipboard(string $text)
+{
+	python("from maya.common.ui import setClipboardData; setClipboardData(r'" + $text + "')");
+}
+
+global proc createMissingReferenceDialog( string $filename)
+{
+	// Get the layoutDialog's formLayout.
+	//
+	string $form = `setParent -q`;
+
+	// Force the formLayout width since the layoutDialog
+	// is not resizable.
+	//
+	formLayout -e -width 500 $form;
+	
+	string $msg = (uiRes("m_missingReferenceDialog.kFileNotFound"));
+	string $osfilename = cleanReferenceFilename($filename);
+	string $text = `format -s $osfilename $msg`;
+	string $abortText = (uiRes("m_missingReferenceDialog.kIgnoreReference"));
+	string $skipText = (uiRes("m_missingReferenceDialog.kSkip"));
+	string $browseText = (uiRes("m_missingReferenceDialog.kBrowse"));
+	string $retryText = (uiRes("m_missingReferenceDialog.kRetry"));
+	string $bakeText = (uiRes("m_missingReferenceDialog.kBakePathChanges"));
+	string $copyText = (uiRes("m_missingReferenceDialog.kCopy"));
+	string $rememberText = (uiRes("m_missingReferenceDialog.kRememberSettings"));
+
+	// Double up backslashes so they are not treated as escape sequences
+	string $copyString = substituteAllString($osfilename, "\\", "\\\\");
+	string $copyCmd = "copyTextToClipboard \"" + $copyString + "\"";
+
+	optionVar -transient -iv missingReferenceDialogRememberSettingVar 0;
+	optionVar -init false -category "File References" -iv missingReferenceDialogBakeChanges 0;
+	int $initialBakeChangesValue = `optionVar -q missingReferenceDialogBakeChanges`;
+	
+	string $textLabel = `text -align left -l $text`;
+	string $abortButton = `button -l $abortText -c "missingReferenceDialogDismissCmd \"Abort\""`;
+	string $bakeButton = `button -l $skipText -c "missingReferenceDialogDismissCmd \"Skip\""`;
+	string $browseButton = `button -l $browseText -c "missingReferenceDialogDismissCmd \"Browse\""`;
+	string $retryButton = `button -l $retryText -c "missingReferenceDialogDismissCmd \"Retry\""`;
+	string $copyButton = `button -l $copyText -h 22 -w 60 -c $copyCmd`;
+	string $bakeCheckBox = `checkBox -l $bakeText -v $initialBakeChangesValue`;
+	string $rememberCheckBox = `checkBox -l $rememberText -v false`;
+	string $separator = `separator -style single -h 1`;
+
+	checkBox -e
+		-onCommand	"optionVar -iv missingReferenceDialogBakeChanges 1"
+		-offCommand	"optionVar -iv missingReferenceDialogBakeChanges 0"
+		$bakeCheckBox;
+
+	checkBox -e
+		-onCommand	"optionVar -iv missingReferenceDialogRememberSettingVar 1"
+		-offCommand	"optionVar -iv missingReferenceDialogRememberSettingVar 0"
+		$rememberCheckBox;
+
+	int $spacer = 5;
+	int $margin = 10;
+
+	formLayout -edit
+		-attachForm		$textLabel			"top"		($margin + $spacer)
+		-attachForm		$textLabel			"left"		$margin
+		-attachNone		$textLabel			"bottom"
+		-attachControl	$textLabel			"right"		$margin $copyButton
+
+		-attachForm		$copyButton			"top"		$margin
+		-attachNone		$copyButton			"left"
+		-attachNone		$copyButton			"bottom"
+		-attachForm		$copyButton			"right"		$margin
+
+		-attachControl	$separator			"top"		$margin $copyButton
+		-attachForm		$separator			"left"		0
+		-attachNone		$separator			"bottom"
+		-attachForm		$separator			"right"		0
+
+		-attachControl	$bakeCheckBox		"top"		$margin $separator
+		-attachForm		$bakeCheckBox		"left"		$margin
+		-attachNone		$bakeCheckBox		"bottom"
+		-attachNone		$bakeCheckBox		"right"
+
+		-attachControl	$rememberCheckBox	"top"		$spacer $bakeCheckBox
+		-attachForm		$rememberCheckBox	"left"		$margin
+		-attachNone		$rememberCheckBox	"bottom"
+		-attachNone		$rememberCheckBox	"right"
+
+		-attachControl	$abortButton		"top"		$margin $rememberCheckBox
+		-attachForm		$abortButton		"left"		$margin 
+		-attachForm		$abortButton		"bottom"	$margin
+		-attachPosition	$abortButton		"right"		$spacer 25
+
+		-attachControl	$bakeButton			"top"		$margin $rememberCheckBox
+		-attachPosition	$bakeButton			"left"		$spacer 25
+		-attachForm		$bakeButton			"bottom"	$margin
+		-attachPosition	$bakeButton			"right"		$spacer 50
+
+		-attachControl	$browseButton		"top"		$margin $rememberCheckBox
+		-attachPosition	$browseButton		"left"		$spacer 50
+		-attachForm		$browseButton		"bottom"	$margin
+		-attachPosition	$browseButton		"right"		$spacer 75
+		
+		-attachControl	$retryButton		"top"		$margin $rememberCheckBox
+		-attachPosition	$retryButton		"left"		$spacer 75
+		-attachForm		$retryButton		"bottom"	$margin
+		-attachForm		$retryButton		"right"		$margin
+	$form;
+}
+
+
+
+global proc string missingReferenceDialog( string $filename )
+{
+	return `layoutDialog -title (uiRes("m_missingReferenceDialog.kRefFileNotFound")) -ui ("createMissingReferenceDialog(\"" + $filename + "\")")`;
+}

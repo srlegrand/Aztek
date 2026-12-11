@@ -29,3 +29,48 @@ global proc int blendShapeDuplicateTarget(string $bs, int $targetIndex)
         blendShapeRenameTargetAlias($bs, $next, blendShapeUniqueWeighName($bs, $name));
     return $next;
 }
+
+global proc int blendShapeDuplicateIBTarget(string $bs, int $targetIndex, int $inbetweenIndex,
+	int $newTargetIndex)
+// 
+// Description:
+//    Copy the in between target item from the source target to the destination target.
+//
+// Return: 0 fail, 1 success. 
+{ 
+	float $inBetweenWeight = (float)($inbetweenIndex - 5000)/(float)1000;
+	$inBetweenWeight = blendShapeWeightRoundoff($inBetweenWeight, 3);
+
+	$tempAttr = $bs + ".inbetweenInfoGroup[" + $targetIndex + "].inbetweenInfo[" + $inbetweenIndex + "].inbetweenTargetType";
+	int $oldInBetweenTargetType = `getAttr $tempAttr`; // return 0 absolute or 1 relative 
+	int $checkTopo = 1;
+	string $targetShapes[];
+	$cmd = "doBlendShapeAddInBetweenTarget(\"" + $bs + "\", " + $checkTopo + ", " 
+		+ $newTargetIndex + ", " + $inBetweenWeight + ", " + $oldInBetweenTargetType + ", {}" + ")";
+	evalEcho($cmd); 
+	
+	$tempAttr = $bs + ".inputTarget";
+	$baseIndices = getAttr("-mi", $tempAttr);
+	for ($baseIndex in $baseIndices)				
+	{			
+		blendShape -edit -rtd $baseIndex $newTargetIndex -ibi $inbetweenIndex $bs;
+		blendShape -edit -copyDelta $baseIndex $targetIndex $newTargetIndex -ibi $inbetweenIndex $bs;	 
+	}		 
+
+	$tempAttr = $bs + ".inbetweenInfoGroup[" + $targetIndex + "].inbetweenInfo[" + $inbetweenIndex + "].interpolation";
+	int $oldInterpolation = `getAttr $tempAttr`;
+	$tempAttr = $bs + ".inbetweenInfoGroup[" + $newTargetIndex + "].inbetweenInfo[" + $inbetweenIndex + "].interpolation";
+	setAttr $tempAttr $oldInterpolation;
+	
+	$tempAttr = $bs + ".inbetweenInfoGroup[" + $targetIndex + "].inbetweenInfo[" + $inbetweenIndex + "].interpolationCurve";
+	int $cIdx[] = `getAttr -mi $tempAttr`; 
+	for ($c in $cIdx)
+	{
+		$tempAttr = $bs + ".inbetweenInfoGroup[" + $targetIndex + "].inbetweenInfo[" + $inbetweenIndex + "].interpolationCurve[" + $c + "]";
+		float $pos[] = `getAttr $tempAttr`;
+		$tempAttr = $bs + ".inbetweenInfoGroup[" + $newTargetIndex + "].inbetweenInfo[" + $inbetweenIndex + "].interpolationCurve[" + $c + "]"; 
+		setAttr $tempAttr -type float2 $pos[0] $pos[1];
+	} 
+	
+	return 1;
+}

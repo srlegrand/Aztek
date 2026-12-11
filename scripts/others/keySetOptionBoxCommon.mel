@@ -1,0 +1,913 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+global string $gTimeRangeWidget;
+global string $gStartTimeWidget;
+global string $gEndTimeWidget;
+global string $gPreviewCheckboxWidget;
+
+proc int
+hasCharacter (string $selectionConnection)
+//
+//	Procedure Name:
+//		hasCharacter
+//
+//	Description:
+//		Examine the member of a selection connection to see if a character
+//	is selected
+//
+//  Input Arguments:
+//		string hasCharacter		The name of the selection connection
+//
+//  Return Value:
+//      int true if the selection connection contains a character
+//
+{
+	if (!`selectionConnection -exists $selectionConnection`) {
+		return (false);
+	}
+	// For now we just need to examine whether or not there are characters
+	// in the highlightList, assuming the option box is listening to
+	// highlightList or animationList
+	//
+	if (($selectionConnection != "animationList") 
+	&& ($selectionConnection != "highlightList")) 
+	{
+		return (false);
+	}
+	if (!`selectionConnection -exists highlightList`) {
+		return (false);
+	}
+	string $objects[] = `selectionConnection -query -object highlightList`;
+	for ($object in $objects) {
+		if (`nodeType $object` == "character") {
+			return (true);
+		}
+	}
+	return (false);
+}
+
+proc int keySetOptionBoxGetTimeRangeData( int $radioIndex )
+//
+//	Description:
+//		The timeRange radioButtonGrp may display different data
+//		depending on the widget configuration. The actual data
+//		for a given slot is encoded into the radioButtonGrp -data#
+//		flag fields.
+//
+//		Given a (1-based) radioButtonGrp selection index, this
+//		method will return the corresponding data field.
+//
+//	Return Values:
+//		1 = All
+//		2 = Time Slider
+//		3 = Start/End
+//		4 = Selection
+//
+//		0 = Invalid index.
+//
+{
+    global string $gTimeRangeWidget;
+	if( !`radioButtonGrp -ex $gTimeRangeWidget` )
+	{
+		return 0;
+	}
+
+	int $nrb = `radioButtonGrp -q -nrb $gTimeRangeWidget`;
+	if( $radioIndex < 1 || $radioIndex > $nrb )
+	{
+		return 0;
+	}
+	string $cmd = "radioButtonGrp -q -data" + $radioIndex + " " + $gTimeRangeWidget;
+	return eval($cmd);
+}
+
+proc int keySetOptionBoxGetTimeRangeIndex( int $radioData )
+//
+//	Description:
+//		The timeRange radioButtonGrp may display different data
+//		depending on the widget configuration. The actual data
+//		for a given slot is encoded into the radioButtonGrp -data#
+//		flag fields.
+//
+//		Given a (1-based) radioButtonGrp data entry:
+//
+//		1 = All
+//		2 = Start/End
+//		3 = Time Slider
+//		4 = Selection
+//
+//		this method will return the corresponding radioButtonGrp
+//		selection index.
+//
+//	Return Values:
+//		The (1-based) radioButtonGrp selection index containing
+//		$radioData, if found. Otherwise, returns 0.
+//
+{
+    global string $gTimeRangeWidget;
+	if( !`radioButtonGrp -ex $gTimeRangeWidget` )
+	{
+		return 0;
+	}
+
+	int $nrb = `radioButtonGrp -q -nrb $gTimeRangeWidget`;
+	int $i;
+	for( $i = 1; $i < $nrb+1; $i++ )
+	{
+		int $data = keySetOptionBoxGetTimeRangeData( $i );
+		if( $data == $radioData )
+		{
+			return $i;
+		}
+	}
+	return 0;
+}
+
+proc keySetOptionBoxUpdateSelectionTimeRange()
+//
+//	Description:
+//		Updates the frameStart/frameEnd UIs to match the
+//		time range of the selected keys.
+//
+{
+    global string $gTimeRangeWidget;
+    global string $gStartTimeWidget;
+    global string $gEndTimeWidget;
+
+	int $timeRangeSelIndex = `radioButtonGrp -q -select $gTimeRangeWidget`;
+	int $timeRangeSelData = keySetOptionBoxGetTimeRangeData($timeRangeSelIndex);
+
+	// If the time range is set to "Selection", update the Start/End
+	// time range according to the selection.
+	int $isSelRange = ($timeRangeSelData == 4);
+	if( $isSelRange )
+	{
+		float $startEnd[] = python( "import maya.app.general.keySetOptionBox as keySetOptionBox; keySetOptionBox.keySetOptionBoxSelectionTimeRange()" );
+		
+		float $start = $startEnd[0];
+		float $end = $startEnd[1];
+		
+		floatFieldGrp -edit -value1 $start $gStartTimeWidget;
+		floatFieldGrp -edit -value1 $end $gEndTimeWidget;
+	}
+}
+
+proc keySetSetOptionVars( string $cmd, 
+						  int $forceFactory,
+						  string $category,
+						  int $allAnimCurves,
+						  int $timeRange ) 
+//
+// Description:
+//	Generic proc shared by most animation command option boxes.
+//	
+// Arguments:
+//	$cmd 			: Name of the prefix for the optionVars.
+//	$forceFactory	: Reset the optionVars to the factory-default settings.
+//	$category		: optionVar category
+//	$allAnimCurves	: 0 / 1 : Can this cmd work on all animCurves?
+//  $timeRange		: time range: 1: all, 2: playbackRange, 3: start/end, 4: selection
+//	
+{
+	// all anim curves as targets
+	//
+	if( $allAnimCurves ) {
+		optionVar -init $forceFactory -category $category
+			-iv ($cmd + "AllAnimCurves") 0;
+	}
+
+	optionVar -init $forceFactory -category $category
+		-iv ($cmd + "WhichRange") $timeRange // 1:all, 2:playbackRange, 3:start/end, 4:selection
+		-sv ($cmd + "Range") "0:10"		// start/end values
+		-sv ($cmd + "Hierarchy") "none"	// -hierarchy
+		-iv ($cmd + "ControlPoints") 0	// -controlPoints
+		-iv ($cmd + "Shapes") 1			// -shape
+		-iv ($cmd + "UseChannelBox") 0	// use channel box attrs
+		-iv ($cmd + "Driven") 0			// use set driven channels
+		;
+}
+
+proc keySetSetup( string $cmd, int $doAllAnimCurves, float $startOverride, float $endOverride )
+//
+// Description:
+//	Setup widgets from optionVars.
+//	
+{
+    global string $gTimeRangeWidget;
+    global string $gStartTimeWidget;
+    global string $gEndTimeWidget;
+    global string $gPreviewCheckboxWidget;
+
+	// all anim curves
+	//
+	if( $doAllAnimCurves ) {
+		int $allCurves = `optionVar -q ( $cmd + "AllAnimCurves" )`;
+		radioButtonGrp -e -select ( $allCurves + 1 ) allAnimCurves;
+	}
+
+	// -hierarchy
+	//
+	string $hierarchy = `optionVar -query ( $cmd + "Hierarchy" )`;
+	if ($hierarchy == "below") {
+		radioButtonGrp
+			-edit
+			-select 2
+			hierarchy;
+	}
+	else {
+		radioButtonGrp
+			-edit
+			-select 1
+			hierarchy;
+	}
+
+	// use channel box attrs
+	//
+	int $boxAttrs = `optionVar -q ( $cmd + "UseChannelBox" )`;
+	radioButtonGrp -e -select ( $boxAttrs + 1 ) channels;
+
+	// use set driven attrs
+	//
+	int $drivenAttrs = `optionVar -q ( $cmd + "Driven" )`;
+	checkBoxGrp -e -value1 $drivenAttrs driven;
+
+	// -controlPoints
+	//
+	int $controlPoints = `optionVar -q ( $cmd + "ControlPoints" )`;
+	checkBoxGrp -e -value1 $controlPoints controlPoints;
+
+	// -shape
+	//
+	int $shapes = `optionVar -q ( $cmd + "Shapes" )`;
+	checkBoxGrp -e -value1 $shapes shapes;
+
+	// time range: optionVar
+	// 1: all, 2: playback range 3: start/end 4: selection
+	//
+	int $dataSelect = `optionVar -query ( $cmd + "WhichRange" )`;
+
+	// Map the timeRange optionVar to the radioButtonGrp -data
+	//
+	int $select = keySetOptionBoxGetTimeRangeIndex( $dataSelect );
+	if( $select == 0 )
+	{
+		// The specified $data field was not found in the radioButtonGrp.
+		// Default to the first entry.
+		$select = 1;
+	}
+	radioButtonGrp -edit -select $select $gTimeRangeWidget;
+
+	// start/end times
+	//
+	float $start = $startOverride;
+	float $end   = $endOverride;
+	if( $startOverride == -1 && $endOverride == -1 ) {
+		string $time = `optionVar -query ( $cmd + "Range" )`;
+		string $range[];
+		tokenize ($time, ":", $range);
+		$start = float ($range[0]);
+		$end   = float ($range[1]);
+	}
+	floatFieldGrp -edit -value1 $start $gStartTimeWidget;
+	floatFieldGrp -edit -value1 $end $gEndTimeWidget;
+
+	// -preview
+	//
+	if( `checkBoxGrp -q -ex $gPreviewCheckboxWidget` )
+	{
+		string $previewActiveCmd = ($cmd + "PreviewToolActive");
+		if( exists($previewActiveCmd) )
+		{
+			int $preview = eval($previewActiveCmd);
+			checkBoxGrp -e -value1 $preview $gPreviewCheckboxWidget;
+		}
+	}
+}
+
+proc keySetCallback( string $cmd )
+//
+// Description:
+//	Set the option vars from the widget settings.
+//	
+{
+    global string $gTimeRangeWidget;
+    global string $gStartTimeWidget;
+    global string $gEndTimeWidget;
+
+	// use all anim curves as targets
+	//
+	if( `radioButtonGrp -q -exists allAnimCurves` ) {
+		int $allAnimCurves = `radioButtonGrp -query -select allAnimCurves`;
+		optionVar -intValue ( $cmd + "AllAnimCurves" ) ($allAnimCurves - 1);
+	}
+
+	// -hierarchy
+	//
+	string $hierarchy;
+	int $selected = `radioButtonGrp -query -select hierarchy`;
+	if ($selected == 2) {
+		$hierarchy = "below";
+	}
+	else {
+		$hierarchy = "none";
+	}
+	optionVar -stringValue ( $cmd + "Hierarchy" ) $hierarchy;
+
+	// use channel box attrs
+	//
+	int $boxAttrs = `radioButtonGrp -query -select channels`;
+	optionVar -intValue ( $cmd + "UseChannelBox" ) ($boxAttrs - 1);
+
+	// use driven attrs
+	//
+	int $drivenAttrs = `checkBoxGrp -query -value1 driven`;
+	optionVar -intValue ( $cmd + "Driven" ) $drivenAttrs;
+
+	// -controlPoints
+	//
+	int $controlPoints = `checkBoxGrp -query -value1 controlPoints`;
+	optionVar -intValue ( $cmd + "ControlPoints" ) $controlPoints;
+
+	// -shapes
+	//
+	int $shapes = `checkBoxGrp -query -value1 shapes`;
+	optionVar -intValue ( $cmd + "Shapes" ) $shapes;
+
+	// which time range: optionVar
+	// 1: All, 2: Time Slider, 3: Start/End, 4: Selection
+	//
+	int $selectIndex = `radioButtonGrp -q -select $gTimeRangeWidget`;
+	int $dataIndex = keySetOptionBoxGetTimeRangeData($selectIndex);
+
+	optionVar -intValue ( $cmd + "WhichRange" ) $dataIndex;
+
+	// -time
+	//
+	string $time = string (`floatFieldGrp -query -value1 $gStartTimeWidget`) + ":" +
+		string (`floatFieldGrp -query -value1 $gEndTimeWidget`);
+	optionVar -stringValue ( $cmd + "Range" ) $time;
+}
+
+
+proc keySetWidgetsEnable(string $selectionConnection)
+//
+// Description:
+//	Update the enable state of the common key set widgets.
+//	
+{
+    global string $gTimeRangeWidget;
+	int $hasCharacter = hasCharacter ($selectionConnection);
+
+	int $enableIt = true;
+	if( `radioButtonGrp -q -exists allAnimCurves` ) {
+		$enableIt = ( `frameLayout -q -collapse allAnimCurvesFrame` ||
+					( `radioButtonGrp -q -select allAnimCurves` == 1 ) &&
+					( `radioButtonGrp -q -enable allAnimCurves` ) );
+		checkBoxGrp -e -enable $enableIt driven;
+		if ($enableIt && $hasCharacter) {
+			$enableIt = false;
+		}
+		// Hierarchy, Channels
+		//
+		radioButtonGrp -e -enable $enableIt hierarchy;
+		radioButtonGrp -e -enable $enableIt channels;
+	}
+	else {
+		radioButtonGrp -edit -enable (!$hasCharacter) hierarchy;
+		radioButtonGrp -edit -enable (!$hasCharacter) channels;
+	}
+
+	// Control points and shapes
+	//
+	$enableIt = (( `radioButtonGrp -q -select channels` == 1 ) &&
+				 ( `radioButtonGrp -q -enable channels` ));
+	checkBoxGrp -edit -enable $enableIt controlPoints;
+	checkBoxGrp -edit -enable $enableIt shapes;
+
+	// Start/End fields
+	//
+	int $timeRangeSelIndex = `radioButtonGrp -q -sl $gTimeRangeWidget`;
+	int $timeRangeSelData = keySetOptionBoxGetTimeRangeData( $timeRangeSelIndex );
+	int $useStartEnd = ( $timeRangeSelData == 3 ) &&
+					   ( `radioButtonGrp -q -enable $gTimeRangeWidget` );
+
+	frameLayout -e -enable $useStartEnd startEndFrame;
+
+	// Update Start/End fields according to selected time range
+	// when using "Selection" time range.
+	int $useSelection = ( $timeRangeSelData == 4 ) &&
+						( `radioButtonGrp -q -enable $gTimeRangeWidget` );
+	if( $useSelection )
+	{
+		keySetOptionBoxUpdateSelectionTimeRange();
+	}
+}
+
+proc keySetWidgets( string $cmd,
+					string $selectionConnection,
+					int $fromGraphEditor, 
+					int $doAllAnimCurves,
+					int $drivenChannels,
+					int $timeRangeAll,
+					int $timeRangeSelected,
+					int $preview )
+//
+// Description:
+//	Create the common key set widgets.
+//	
+{
+    global string $gTimeRangeWidget;
+    global string $gStartTimeWidget;
+    global string $gEndTimeWidget;
+    global string $gPreviewCheckboxWidget;
+
+	int $hasCharacter = hasCharacter ($selectionConnection);
+
+	string $parent = `setParent -q`;
+
+	string $all		 = (uiRes("m_keySetOptionBoxCommon.kAll")); 
+	string $selected = (uiRes("m_keySetOptionBoxCommon.kSelected"));			
+	if( $doAllAnimCurves ) {
+		frameLayout -bv no -lv no -collapsable yes 
+			-collapse $fromGraphEditor 
+			allAnimCurvesFrame;
+		
+			columnLayout -adjustableColumn true;
+				radioButtonGrp -numberOfRadioButtons 2 -label (uiRes("m_keySetOptionBoxCommon.kObjects")) 
+					-label1 $selected  
+					-cc1 ($cmd + "WidgetsEnable " + $selectionConnection)
+					-label2 $all  
+					-cc2 ($cmd + "WidgetsEnable " + $selectionConnection)
+					-enable (!$fromGraphEditor)
+					allAnimCurves;
+				
+				separator;
+
+				setParent ..;
+			setParent ..;
+	}
+
+	frameLayout -bv no -lv no -collapsable yes -collapse $fromGraphEditor
+		hierChanAttrFrame;
+
+		string $below = (uiRes("m_keySetOptionBoxCommon.kBelow"));
+		columnLayout -adjustableColumn true;
+			radioButtonGrp
+				-numberOfRadioButtons 2 -label (uiRes("m_keySetOptionBoxCommon.kHierarchy"))  
+				-label1 $selected  -label2 $below  
+				-enable (!$fromGraphEditor && !$hasCharacter )
+				hierarchy;
+
+			radioButtonGrp
+				-numberOfRadioButtons 2 -label (uiRes("m_keySetOptionBoxCommon.kChannels"))  
+				-label1 (uiRes("m_keySetOptionBoxCommon.kAllKeyable"))  
+				-cc1 ($cmd + "WidgetsEnable " + $selectionConnection)
+				-label2 (uiRes("m_keySetOptionBoxCommon.kFromChannelBox"))  
+				-cc2 ($cmd + "WidgetsEnable " + $selectionConnection)
+				-enable (!$fromGraphEditor && !$hasCharacter)
+				channels;
+
+					frameLayout -bv no -lv no -collapsable yes
+						-collapse (!$drivenChannels) drivenFrame;
+						checkBoxGrp -value1 0  -ncb 1 -label (uiRes("m_keySetOptionBoxCommon.kDrivenChannels")) 
+							-label1 "" 	driven;
+						setParent ..;
+
+					checkBoxGrp -label (uiRes("m_keySetOptionBoxCommon.kControlPoints"))  -ncb 1 
+						-value1 off -label1 "" -enable (!$hasCharacter) controlPoints;
+					checkBoxGrp -label (uiRes("m_keySetOptionBoxCommon.kShapes"))  -ncb 1 
+						-value1 on -label1 "" -enable (!$hasCharacter) shapes;
+					setParent ..;
+				setParent ..;
+
+			separator;
+
+
+	frameLayout -bv no -lv no -collapsable no timeRangeFrame;
+
+		columnLayout -adjustableColumn true timeRangeCol;
+
+			int $nrb = 2;
+			if( $timeRangeAll == 1) {
+				$nrb += 1;
+			}
+			if( $timeRangeSelected ) {
+				$nrb += 1;
+			}
+
+			string $timeRangeParent = `setParent -q`;
+			radioButtonGrp -numberOfRadioButtons $nrb -label (uiRes("m_keySetOptionBoxCommon.kTimeRange"))  
+				-enable true -onc ($cmd + "WidgetsEnable " + 
+								   $selectionConnection) timeRange;
+			$gTimeRangeWidget = $timeRangeParent + "|timeRange";
+			string $startEnd	= (uiRes("m_keySetOptionBoxCommon.kStartEnd"));
+			string $selection	= (uiRes("m_keySetOptionBoxCommon.kSelection"));
+			string $timeSlider	=  (localizedUIComponentLabel("Time Slider"));
+
+			// Encode the actual slot contents into the -data# fields.
+			//
+			//	1 = All
+			//	2 = Time Slider
+			//	3 = Start/End
+			//	4 = Selection
+			//
+			if( $nrb == 2 ) {
+				radioButtonGrp -e 
+					-label1 $timeSlider  
+					-label2 $startEnd  
+					-data1 2
+					-data2 3
+					$gTimeRangeWidget;
+			} else if( $nrb == 3 ) {
+				if( $timeRangeAll ) {
+					radioButtonGrp -e 
+						-label1 $all  
+						-label2 $startEnd  
+						-label3 $timeSlider  
+						-data1 1
+						-data2 3
+						-data3 2
+						$gTimeRangeWidget;
+				} else {
+					radioButtonGrp -e 
+						-label1 $all  
+						-label2 $selection  
+						-label3 $startEnd
+						-data1 1
+						-data2 4
+						-data3 3
+						$gTimeRangeWidget;
+				}
+			} else if( $nrb == 4 ) {
+				radioButtonGrp -e 
+						-label1 $all  
+						-label2 $selection  
+						-label3 $startEnd
+						-label4 $timeSlider
+						-data1 1
+						-data2 4
+						-data3 3
+						-data4 2
+						$gTimeRangeWidget;
+			}
+
+			frameLayout -bv no -lv no -collapsable no startEndFrame;
+				columnLayout -adjustableColumn true;
+					string $startEndFrameParent = `setParent -q`;
+					floatFieldGrp
+						-label (uiRes("m_keySetOptionBoxCommon.kStartTime"))
+						-value1 0.0
+						frameStart;
+					floatFieldGrp
+						-label (uiRes("m_keySetOptionBoxCommon.kEndTime"))
+						-value1 10.0
+						frameEnd;
+					$gStartTimeWidget = $startEndFrameParent + "|frameStart";
+					$gEndTimeWidget = $startEndFrameParent + "|frameEnd";
+
+					setParent ..;
+				setParent ..;
+
+			if( $preview ) {
+				string $previewParent = `setParent -q`;
+				checkBoxGrp
+					-label (uiRes("m_keySetOptionBoxCommon.kPreview"))
+					-value1 0
+					-on1 ($cmd + "PreviewEnable")
+					-of1 ($cmd + "PreviewDisable")
+					keySetOptionPreviewBox;
+				$gPreviewCheckboxWidget = $previewParent + "|keySetOptionPreviewBox";
+				scriptJob
+					-p $gPreviewCheckboxWidget
+					-e "ToolChanged" ("keySetOptionPreviewSync " + $cmd);
+
+			}
+			separator;
+
+			setParent ..;
+		setParent ..;
+	//setParent ..;
+
+	// We should be back to the level from which we were called.
+	// Just in case, set the parent to what it was when we started
+	//
+	setParent $parent;	
+}
+
+proc keySetOptionBoxDoSelectionChanged(string $selectionConnection)
+//
+// Description:
+//	Process selection changed events for the common key set widgets.
+//	
+{
+    global string $gTimeRangeWidget;
+	keySetWidgetsEnable ($selectionConnection);
+	int $timeRangeSelIndex = `radioButtonGrp -q -select $gTimeRangeWidget`;
+	int $timeRangeSelData = keySetOptionBoxGetTimeRangeData($timeRangeSelIndex);
+	int $isStartEnd = ($timeRangeSelData == 3);
+	frameLayout -e -enable $isStartEnd startEndFrame;
+
+	// If the time range is set to "Selection", update the Start/End
+	// time range according to the selection.
+	int $isSelRange = ($timeRangeSelData == 4);
+	if( $isSelRange )
+	{
+		keySetOptionBoxUpdateSelectionTimeRange();
+	}
+}
+
+proc string keySetOptionBoxChannelBoxSyntax()
+//
+// Description:
+//	Append to syntaxString the proper "-at attrName" + objects
+//	syntax for any command working with selected channelBox attrs
+//	
+{
+	string $result;
+	string $attrs[] = `selectedChannelBoxAttributes`;
+
+	for( $attr in $attrs ) {
+		$result = ( $result + " -at \"" + $attr + "\"");
+	}
+
+	// Now add the specific objects from the channel box
+	//
+	string $objList[] = selectedChannelBoxObjects();
+	for( $object in $objList ) {
+		$result = $result + " " + $object;
+	}
+
+	return $result;
+}
+
+global proc keySetOptionPreviewSync( string $cmd )
+{
+    global string $gPreviewCheckboxWidget;
+
+	if( `checkBoxGrp -q -ex $gPreviewCheckboxWidget` ) {
+		int $toolActive = eval($cmd + "PreviewToolActive");
+		int $curVal = `checkBoxGrp -q -v1 $gPreviewCheckboxWidget`;
+		if( $curVal != $toolActive ) {
+			checkBoxGrp -e
+				-v1 $toolActive
+				$gPreviewCheckboxWidget;
+		}
+	}
+}
+
+global proc keySetOptionPreviewInit( string $cmd, int $state )
+//
+//	Description:
+//		Installs/removes preview update callbacks for common
+//		keySetOption widgets.
+//
+{
+    global string $gTimeRangeWidget;
+    global string $gStartTimeWidget;
+    global string $gEndTimeWidget;
+
+	string $cb = "";
+	if( $state )
+	{
+		$cb = ($cmd + "PreviewUpdate");
+	}
+
+	// Check for existence of UI widgets before updating in case this is invoked
+	// during optionBox UI deletion.
+    global string $gTimeRangeWidget;
+	if( `radioButtonGrp -ex $gTimeRangeWidget` )
+	{
+		radioButtonGrp -e
+			-changeCommand $cb
+			$gTimeRangeWidget;
+	}
+	if( `floatFieldGrp -ex $gStartTimeWidget` )
+	{
+		floatFieldGrp -e
+			-dragCommand $cb
+			-changeCommand $cb
+			$gStartTimeWidget;
+	}
+	if( `floatFieldGrp -ex $gEndTimeWidget` )
+	{
+		floatFieldGrp -e
+			-dragCommand $cb
+			-changeCommand $cb
+			$gEndTimeWidget;
+	}
+}
+
+global proc keySetOptionPreviewOnClose( string $cb )
+//
+//	Description:
+//		Installs a callback on the option box's closeCommand
+//		for disabling the interactive preview.
+//
+{
+    global string $gPreviewCheckboxWidget;
+
+	string $pyCmd = "import maya.app.general.keySetOptionBox as keySetOptionBox; keySetOptionBox.keySetOptionBoxPreviewUIDeleted( \"" + $gPreviewCheckboxWidget + "\", \"" + $cb + "\" )";
+	python( $pyCmd );
+}
+
+global proc string[] keySetOptionBoxCommon( string $argList[] )
+//
+// Description:
+//	Multi-purpose proc to handle much of the common 
+//	functionality in animation commands because of their
+//	common cmd-flags and optionBox-widgets.  (The resulting
+//	values in the string array returned by this proc depend
+//	on the "action" specified in $argList[2].)
+//	
+//	The first element of $argList is the name of the command.
+//	Note that this name is not the MEL-name of the command;
+//	it's just a prefix used to uniquely identify option settings. 
+//	
+//	The second element of $argList is the name of the selection
+//	connection that the command is going to operate upon.
+//
+//	The remainder of the elements of $argList are determined by
+//	the second element of the array, the element identifying the "action"
+//	to perform.  What follows is a description of the possible "actions"
+//	and their required arguments.
+// 	
+// 	Arguments marked with a "*" indicate optional arguments.  They 
+// 	will not cause an error in script execution when omitted, and 
+//	will be set to their default values.
+//	
+//	// This action sets up values for the optionVars involved in this
+//	// this option box's default settings.  Can optionally force them 
+//	// to be the factory default settings.
+//	//
+//	$argList[2] == "setOptionVars"
+//		$argList[3] 	: 1/0 		reset options to factory settings 
+//		$argList[4] 	: category 	optionVar category
+//		$argList[5] 	: 1/0 		operate on all animation curves
+//		Returns an empty string array.
+//		
+//	// Sets the initial value of widgets in the option box to their
+//	// saved optionVar (preference) settings.
+//	//
+//	$argList[2] == "setup"
+//	  * $argList[3] 	: 1/0 		operate on all animation curves [Def: 0]
+//		$arglist[4]		: -1/float	a float value to override the start time of the optionBox
+//		$arglist[5]		: -1/float	a float value to override the end time of the optionBox
+//									these 2 values default to -1 in which case they are ignored
+//		Returns an empty string array.
+//		
+//	// Sets the optionVar (preference) settings to the current
+//	// state of the widgets displayed in the optionBox.  Note: this
+//	// action requires no additional arguments.
+//	//
+//	$argList[2] == "callback"
+//		Returns an empty string array.
+//	  
+//	// Various widget states require other widgets to enable or disable
+//	// accordingly.  This action ensures that any widgets created and/or
+//	// managed by keySetOptionBoxCommon are correctly enabled or
+//	// disabled.  Note: this action requires no additional arguments.
+//	//
+//	$argList[2] == "enable"
+//		Returns an empty string array.
+//
+//	// Various widget states require other widgets to enable or disable
+//	// accordingly.  This action ensures that any widgets created and/or
+//	// managed by keySetOptionBoxCommon are correctly enabled or
+//	// disabled.  Note: this action requires no additional arguments.
+//	//
+//	$argList[2] == "widgets"
+//		$argList[3] 	: 2/1/0 	invoked from the DopeSheet or GraphEditor?
+//	  * $argList[4] 	: 1/0 		include all animation curves? [Def: 0]
+//	  * $argList[5] 	: 1/0 		include the "do driven" widget? [Def: 1]
+//	  * $argList[6]		: 1/0		include time range all? [Def: 1]
+//	  * $argList[7]		: 1/0		include selected time range? [Def: 0]
+//    * $argList[8]		: 1/0		include preview option? [Def: 0]
+//		Returns an empty string array.
+//	  
+//	// Various widget states require updates on Selection List changes.
+//	// Most notably, the Time Range widgets in GraphEditor versions of 
+//	// option boxes: they disable when there's an active key.  No additional
+//	// required.
+//	//
+//	$argList[2] == "selectionChanged"
+//		Returns an empty string array.
+//	  
+//	// Many animation option boxes generate a command based on the
+//	// attributes that are currently selected in the channel box.
+//	// The resulting command syntax is returned as the first (and only)
+//	// element of the string[] result.
+//	//
+//	$argList[2] == "channelBoxSyntax"
+//		Returns a one-element array containing the desired syntax.
+//
+{
+	string $result[];
+
+	if( size( $argList ) < 3 ) {
+		error (uiRes("m_keySetOptionBoxCommon.kKeySetOptionError"));
+	}
+
+	string $cmd 				= $argList[0];
+	string $selectionConnection = $argList[1];
+	string $action				= $argList[2];
+
+	if( $action == "setOptionVars" ) {
+		// They at least have to specify $forceFactory.
+		// We'll be more leanient on a missing $allAnim,
+		// since it's less common.
+		//
+		if( size( $argList ) < 4 ) {
+			string $ketSetOptionError = (uiRes("m_keySetOptionBoxCommon.kKeySetArgError"));
+			error(`format -s $cmd $ketSetOptionError`);
+		}
+
+		int $forceFactory 		= $argList[3];
+		string $category		= $argList[4];
+		int $allAnim			= size($argList) > 5 ? $argList[5] : 0;
+		int $timeRange			= size($argList) > 6 ? $argList[6] : 1; // 1=all
+
+		keySetSetOptionVars( $cmd, $forceFactory, $category, $allAnim, $timeRange );
+	}
+	else if( $action == "setup" ) {
+		int $allAnim			= size( $argList ) > 3 ? $argList[3] : 0;
+		float $startOverride = -1;
+		float $endOverride = -1;
+		if( size( $argList ) > 5 ) {
+			$startOverride = $argList[4];
+			$endOverride   = $argList[5];
+		}
+
+		keySetSetup( $cmd, $allAnim, $startOverride, $endOverride );
+	}
+	else if( $action == "callback" ) {
+		keySetCallback( $cmd );
+	}
+	else if( $action == "enable" ) {
+		keySetWidgetsEnable($selectionConnection);
+	}
+	else if( $action == "widgets" ) {
+		// They at least have to specify $fromGraphEditor.
+		//
+		if( size( $argList ) < 4 ) {
+			string $keySetWidgetError = (uiRes("m_keySetOptionBoxCommon.kKeySetWidgetError"));
+			error(`format -s $cmd $keySetWidgetError`);
+		} 
+
+		int $fromGraphEditor 	= $argList[3];
+		int	$doAllAnimCurves    = 0;
+		int	$driven             = 1;
+		int	$timeRangeAll       = 1;
+		int $timeRangeSelected	= 0;
+		int $preview			= 0;
+
+		if( size( $argList ) > 4 ) {
+			$doAllAnimCurves = $argList[4];
+		}
+
+		if( size( $argList ) > 5 ) {
+			$driven = $argList[5];
+		}
+
+		if( size( $argList ) > 6 ) {
+			$timeRangeAll = $argList[6];
+		}
+
+		if( size( $argList ) > 7 ) {
+			$timeRangeSelected = $argList[7];
+		}
+
+		if( size( $argList ) > 8 ) {
+			$preview = $argList[8];
+		}
+
+		keySetWidgets( $cmd, $selectionConnection, $fromGraphEditor, $doAllAnimCurves, $driven,
+					   $timeRangeAll, $timeRangeSelected, $preview );
+	}
+	else if( $action == "selectionChanged" ) {
+		if( size( $argList ) != 3 ) {
+			string $selectionError = (uiRes("m_keySetOptionBoxCommon.kSelectionError"));
+			error(`format -s $cmd $selectionError`);
+		}
+
+		keySetOptionBoxDoSelectionChanged $selectionConnection;
+	}
+	else if( $action == "channelBoxSyntax" ) {
+		if( size( $argList ) != 3 ) {
+			string $channelBoxError = (uiRes("m_keySetOptionBoxCommon.kChannelBoxError"));
+			error(`format -s  $cmd $channelBoxError`);
+		}
+
+		$result[0] = keySetOptionBoxChannelBoxSyntax();
+	}
+	else {
+		string $invalidAction = (uiRes("m_keySetOptionBoxCommon.kInvalidAction"));
+		error(`format -s $action $invalidAction`);
+	}
+
+	return $result;
+}

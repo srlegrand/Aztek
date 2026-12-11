@@ -1,0 +1,141 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+//
+//
+//  Creation Date:  Aug 15 1996
+//
+//  Description:
+//      This script initializes the Command line.  Initialization involves
+//		determining the initial Command line preferences, creating the UI
+//		and setting the initial visibility.
+//
+
+global string $gCommandWindow;
+
+global string $gCommandLineForm;
+
+global string $gCommandLine;
+
+global string $gCommandLineSourceButton;
+
+global int $gPanelHandleOffset;
+
+
+global proc string labelFromCommandSourceType(string $type) 
+//
+// Returns a label for the type of command which $type is.
+// Currently, $type can either be "mel" or "python"
+//
+{
+	string $lowerType = `tolower $type`;
+	string $label;
+
+	switch ($lowerType) {
+		case "mel":
+			$label = "MEL";
+			break;
+		case "python":
+			$label = "Python";
+			break;
+		default:
+			$label = $lowerType;
+			break;
+	}
+
+	return $label;
+}
+
+
+global proc int buttonWidthFromCommandSourceType(string $type) 
+{
+	string $lowerType = `tolower $type`;
+	string $width = 46;
+
+	if ($lowerType == "mel") {
+		$width = 34;
+	}
+
+	return $width;
+}
+
+
+global proc toggleCommandLineInputSourceType()
+//
+// Toggles the command line input source type.
+//
+{
+	global string $gCommandLine;
+	global string $gCommandLineSourceButton;
+
+	int $hasPython = `exists python`;
+	if ($hasPython) {
+		string $curType = `commandLine -q -sourceType $gCommandLine`;
+		$curType = `tolower $curType`;
+		string $newType;
+		string $cmdLineAnnot;
+	
+		// get new type
+		switch ($curType) {
+			case "mel":
+				$newType = "python";
+				$cmdLineAnnot = (uiRes("m_initCommandLine.kCmdLineAnnotPython"));
+				break;
+			case "python":
+			default:
+				$newType = "mel";
+				$cmdLineAnnot = (uiRes("m_initCommandLine.kCmdLineAnnotMEL"));			
+				break;
+		}
+	
+		// set new type and annotation
+		commandLine -e -sourceType $newType -inputAnnotation $cmdLineAnnot $gCommandLine;
+	
+		// update button label
+		iconTextButton -e -label `labelFromCommandSourceType $newType` 
+			-width `buttonWidthFromCommandSourceType $newType`
+			$gCommandLineSourceButton;
+	
+		// update option var
+		optionVar -sv commandLineSourceType $newType;
+	}
+
+	// set focus to command line
+	setFocus $gCommandLine;
+}
+
+
+global proc int commandLineVisibilityStateChange(
+	int    $newState,
+	string $layout)
+//
+//	Description:
+//		This procedure is called whenever the visibility state of the 
+//		Command Line is changed.
+//
+//	Arguments:
+//		newState - The new visibile state of the Command Line.
+//
+//		layout - The parent layout for the Command Line.
+//
+//	Returns:
+//		true - If the change of state is to be allowed.
+//
+//		false - If the state change is rejected.
+//
+{
+	int $result = true;
+
+	//	Defer these commands because this proc is called when the visibility
+	//	state is about to change. This proc must return true to accept 
+	//	the state change. After this proc returns then restore the
+	//	panel focus and update the pref menu.
+	//
+	evalDeferred("restoreLastPanelWithFocus(); updatePrefsMenu();");
+
+	return $result;
+}

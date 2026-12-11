@@ -192,3 +192,32 @@ global proc channelBoxCommand(string $operation)
     }
     undoInfo -closeChunk;
 }
+
+global proc modifyPlugsInLayers(string $plugs[], string $layers[], int $operation)
+{
+	if(size($layers) < 1)
+	{
+		string $errMsg =  (uiRes("m_channelBoxCommand.kAnimLayerChannelBoxNoLayerSelected"));
+		error($errMsg);
+		return;
+	}
+	if(size($plugs) < 1) 
+	{
+		string $errMsg =  (uiRes("m_channelBoxCommand.kAnimLayerChannelBoxNoAttrsToAdd"));
+		error($errMsg);
+		return;
+	}
+	
+	for($layer in $layers)
+	{
+		if(`objectType $layer` != "animLayer")
+			continue;
+		
+		for($plug in $plugs) {
+			if($operation)
+				evalEcho( "animLayer -edit -attribute "+$plug +" "+$layer );
+			else
+				evalEcho( "animLayer -edit -removeAttribute "+$plug +" "+$layer );
+		}
+	}
+}

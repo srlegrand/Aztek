@@ -1,0 +1,82 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+//
+//
+//  Creation Date:  Aug 15 1996
+//
+//  Description:
+//      This script initializes the Help line.  Initialization involves
+//		determining the initial Help line preferences, creating the UI and
+//		setting the initial visibility.
+//
+
+global string $gHelpLineForm;
+
+global string $gMainProgressBar;
+
+global string $gMainAuxButton;
+
+global string $gMainAuxText;
+
+
+global proc helpLineShowAuxWidgets( int $show, string $buttonName, string $buttonCommand, int $textWidth )
+{
+	global string $gMainAuxButton;
+	global string $gMainAuxText;
+
+	button -edit -visible $show -command $buttonCommand -label $buttonName $gMainAuxButton;
+	textField -edit -visible $show -width $textWidth $gMainAuxText;
+}
+
+
+global proc helpLineEnableAuxButton( int $enable )
+{
+	global string $gMainAuxButton;
+
+	button -edit -enable $enable $gMainAuxButton;
+}
+
+
+global proc helpLineSetAuxInfoField( string $text )
+{
+	global string $gMainAuxText;
+
+	textField -edit -text $text $gMainAuxText;
+}
+
+
+global proc int helpLineVisibilityStateChange(
+	int    $newState,
+	string $layout)
+//
+//	Description:
+//		This procedure is called whenever the visibility state of the 
+//		Help Line is changed.
+//
+//	Arguments:
+//		newState - The new visibile state of the Help Line.
+//
+//		layout - The parent layout for the Help Line.
+//
+//	Returns:
+//		true - If the change of state is to be allowed.
+//
+//		false - If the state change is rejected.
+//
+{
+	int $result = true;
+
+	//	Defer these commands because this proc is called when the visibility
+	//	state is about to change. This proc must return true to accept 
+	//	the state change. After this proc returns then restore the
+	//	panel focus and update the pref menu.
+	//
+	evalDeferred("restoreLastPanelWithFocus(); updatePrefsMenu();");
+
+	return $result;
+}
