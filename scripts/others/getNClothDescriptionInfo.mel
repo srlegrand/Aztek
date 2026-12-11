@@ -1,0 +1,108 @@
+// getNClothDescriptionInfo: a readable summary of a cloth, its colliders, constraints and connected nodes.
+
+proc string[] nClothAttrData(string $node)
+{
+	string $result[] = {};
+	if (`objExists ($node + ".nts")`) {
+		string $notes = `getAttr ($node + ".nts")`;
+		if ($notes != "")
+			$result[size($result)] = "Notes (" + $node + "): " + $notes;
+	}
+	string $attrs[] = {};
+	catchQuiet($attrs = `listAttr -scalar -channelBox $node`);
+	for ($attr in $attrs) {
+		float $value = `getAttr ($node + "." + $attr)`;
+		$result[size($result)] = $node + "." + $attr + "=" + $value;
+	}
+	string $keyable[] = {};
+	catchQuiet($keyable = `listAttr -multi -scalar -keyable -hasData $node`);
+	for ($attr in $keyable) {
+		float $value = `getAttr ($node + "." + $attr)`;
+		$result[size($result)] = $node + "." + $attr + "=" + $value;
+	}
+	return $result;
+}
+
+proc string[] nClothAttrDataMany(string $nodes[])
+{
+	string $result[] = {};
+	for ($node in $nodes) {
+		string $info[] = nClothAttrData($node);
+		for ($line in $info)
+			$result[size($result)] = $line;
+	}
+	return $result;
+}
+
+proc string[] nClothConnected(string $node, string $type)
+{
+	string $found[] = {};
+	catchQuiet($found = `listConnections -type $type $node`);
+	string $unique[] = {};
+	for ($item in $found) {
+		int $seen = 0;
+		for ($u in $unique)
+			if ($u == $item) { $seen = 1; break; }
+		if (!$seen)
+			$unique[size($unique)] = $item;
+	}
+	return $unique;
+}
+
+proc string[] nClothInfo(string $cloth)
+{
+	string $result[] = {};
+	string $colliders = "Passive Colliders: ";
+	string $nuclei[] = nClothConnected($cloth, "nucleus");
+	for ($nucleus in $nuclei) {
+		string $rigids[] = nClothConnected($nucleus, "nRigid");
+		if (size($rigids) == 0)
+			$colliders += "none";
+		else {
+			for ($rigid in $rigids) {
+				string $mesh[] = {};
+				catchQuiet($mesh = `listConnections ($rigid + ".inputMesh")`);
+				if (size($mesh) > 0)
+					$colliders += " " + $mesh[0];
+			}
+		}
+	}
+	$result[size($result)] = $colliders;
+	string $constraintInfo = "Constraints: ";
+	string $components[] = nClothConnected($cloth, "nComponent");
+	if (size($components) == 0)
+		$constraintInfo += "none";
+	for ($component in $components) {
+		string $constraints[] = nClothConnected($component, "dynamicConstraint");
+		for ($constraint in $constraints)
+			$constraintInfo += " " + $constraint;
+	}
+	$result[size($result)] = $constraintInfo;
+	string $own[] = nClothAttrData($cloth);
+	for ($line in $own) $result[size($result)] = $line;
+	string $emitters[] = nClothConnected($cloth, "pointEmitter");
+	string $emitterInfo[] = nClothAttrDataMany($emitters);
+	for ($line in $emitterInfo) $result[size($result)] = $line;
+	string $componentInfo[] = nClothAttrDataMany($components);
+	for ($line in $componentInfo) $result[size($result)] = $line;
+	string $nucleusInfo[] = nClothAttrDataMany($nuclei);
+	for ($line in $nucleusInfo) $result[size($result)] = $line;
+	return $result;
+}
+
+global proc string[] getNClothDescriptionInfo(string $obj)
+{
+	string $cloths[] = {};
+	if ($obj == "selected")
+		$cloths = getNclothObjectsToCache(0);
+	else
+		$cloths[0] = $obj;
+	string $result[] = {};
+	for ($cloth in $cloths) {
+		$result[size($result)] = "NCloth Info for " + $cloth + ":";
+		string $info[] = nClothInfo($cloth);
+		for ($line in $info)
+			$result[size($result)] = $line;
+	}
+	return $result;
+}

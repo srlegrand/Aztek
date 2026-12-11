@@ -8079,13 +8079,13 @@ getMultiCameraRenderList	string[]	string $camera	getMultiCameraRenderList.mel	mi
 getMuteOperationChannels	string[]	string $selectionItem, int $makeMute	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 getMuteOperationChannelsFromCurve	string[]	string $curve, int $makeMute	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 getMuteOperationChannelsFromPlug	string[]	string $plug, int $makeMute	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
-getNClothDescriptionInfo	string[]	string $obj	getNClothDescriptionInfo.mel	missing	
-getNComponentToEdit	string	int $componentsOK	getNComponentToEdit.mel	missing	
-getNConstraintToEdit	string	string $action, int $matchComponentType	getNConstraintToEdit.mel	missing	
-getNMeshToPaint	string[]	string $useThisMesh, int $componentsOK	getNMeshToPaint.mel	missing	
+getNClothDescriptionInfo	string[]	string $obj	getNClothDescriptionInfo.mel	done	scripts/others/getNClothDescriptionInfo.mel; crates/aztek_host/tests/procs_issue_1883.rs
+getNComponentToEdit	string	int $componentsOK	getNComponentToEdit.mel	done	scripts/others/getNComponentToEdit.mel; crates/aztek_host/tests/procs_issue_1883.rs
+getNConstraintToEdit	string	string $action, int $matchComponentType	getNConstraintToEdit.mel	done	scripts/others/getNConstraintToEdit.mel; crates/aztek_host/tests/procs_issue_1883.rs
+getNMeshToPaint	string[]	string $useThisMesh, int $componentsOK	getNMeshToPaint.mel	done	scripts/others/getNMeshToPaint.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getNameForCacheSubDir	string	int $unique, string $mainDir, string $subDirName	getNameForCacheSubDir.mel	done	scripts/others/getNameForCacheSubDir.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getNamespacePathToRoot	string[]	string $namespaceName	namespaceEditCmd.mel	done	procs_namespace_edit_cmd
-getNclothObjectsToCache	string[]	int $showError	getNclothObjectsToCache.mel	missing	
+getNclothObjectsToCache	string[]	int $showError	getNclothObjectsToCache.mel	done	scripts/others/getNclothObjectsToCache.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getNextCacheGroup	int	string $list[], int $currIndex	getNextCacheGroup.mel	done	scripts/others/getNextCacheGroup.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getNextFaceToSplit	string	string $startEdge, string $previousFaceSplit	crackShatter.mel	done	scripts/others/crackShatter.mel; crates/aztek_host/tests/procs_crack_shatter.rs
 getNextFreeMultiIndex	int	string $attr, int $start	getNextFreeMultiIndex.mel	done	scripts/others/getNextFreeMultiIndex.mel
@@ -8166,7 +8166,7 @@ getSelectedHairCurves	string[]		getSelectedHairCurves.mel	done	scripts/others/ge
 getSelectedHairSystems	string[]		getSelectedHairSystems.mel	done	scripts/others/getSelectedHairSystems.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getSelectedList	string[]	string $type	includeEffectsGlobals.mel	done	scripts/others/includeEffectsGlobals.mel
 getSelectedMotionTrailKeyInfo	int	string $transform, string $shape, string $info[]	getSelectedMotionTrailKeyInfo.mel	done	scripts/others/getSelectedMotionTrailKeyInfo.mel; crates/aztek_host/tests/procs_issue_1883.rs
-getSelectedNObjs	string[]	string $nType	getSelectedNObjs.mel	missing	
+getSelectedNObjs	string[]	string $nType	getSelectedNObjs.mel	done	scripts/others/getSelectedNObjs.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getSelectedObject	string	int $whichOne	includeEffectsGlobals.mel	done	scripts/others/includeEffectsGlobals.mel
 getSelectedParticle	string		dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 getSelectedRenderItems	string[]	string $toolName, string $specified, int $type	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs

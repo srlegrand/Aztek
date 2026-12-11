@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 67, "ledger rows");
+    assert_eq!(rows.len(), 73, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -390,4 +390,21 @@ fn active_collision_objects_follow_the_per_particle_index() {
     ok(&mut c, "source getCollisionObjects; source getCollisionActiveObjects;");
     ok(&mut c, "createNode transform -n collider; addAttr -ln collisionActiveGeometryIndex -dt doubleArray collider; setAttr collider.collisionActiveGeometryIndex[0] -1; setAttr collider.collisionActiveGeometryIndex[1] -1;");
     assert_eq!(ok(&mut c, "getCollisionActiveObjects(\"collider\");").as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn cloth_queries_follow_the_nbase_family() {
+    let mut c = Core::new();
+    ok(&mut c, "source findTypeInHistory; source itemComponentInfo; source getNMeshToPaint; source getNclothObjectsToCache; source getSelectedNObjs; source getNComponentToEdit; source getNConstraintToEdit; source getNClothDescriptionInfo;");
+    ok(&mut c, "polyCube -n clothSource; createNode transform -n clothMesh; createNode mesh -n clothShape -p clothMesh; createNode cloth -n cloth1; connectAttr clothSourceShape.outMesh cloth1.inputPolymesh; connectAttr cloth1.output clothShape.inMesh;");
+    ok(&mut c, "select -r clothMesh;");
+    let paint = strs(&mut c, "getNMeshToPaint(\"\", 1);");
+    assert_eq!(paint.len(), 2, "paint pair: {paint:?}");
+    let cloth = paint[1].clone();
+    ok(&mut c, &format!("select -r {cloth};"));
+    assert!(strs(&mut c, "getSelectedNObjs(\"nBase\");").contains(&cloth));
+    let caches = strs(&mut c, "getNclothObjectsToCache(0);");
+    assert!(caches.contains(&cloth), "{caches:?}");
+    let info = strs(&mut c, &format!("getNClothDescriptionInfo(\"{cloth}\");"));
+    assert!(info[0].contains(&cloth), "{info:?}");
 }

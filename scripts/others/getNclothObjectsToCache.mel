@@ -1,0 +1,48 @@
+// getNclothObjectsToCache: the cloth and hair objects behind the selected geometry.
+
+global proc string[] getNclothObjectsToCache(int $showError)
+{
+	string $shapes[] = {};
+	if (`exists getGeometriesToCache`)
+		catchQuiet($shapes = getGeometriesToCache());
+	string $objects[] = {};
+	string $transforms[] = {};
+	catchQuiet($transforms = `ls -sl -type transform`);
+	for ($transform in $transforms) {
+		string $hairs[] = {};
+		catchQuiet($hairs = `listRelatives -pa -ni -shapes -type hairSystem -typ pfxHair $transform`);
+		for ($hair in $hairs) {
+			int $seen = 0;
+			for ($s in $shapes)
+				if ($s == $hair) { $seen = 1; break; }
+			if (!$seen)
+				$shapes[size($shapes)] = $hair;
+		}
+	}
+	if (size($shapes) == 0) {
+		catchQuiet($objects = `ls -sl -type nBase`);
+	} else {
+		for ($shape in $shapes) {
+			string $type = `nodeType $shape`;
+			if ($type != "hairSystem" && $type != "pfxHair") {
+				string $cloth = findTypeInHistory($shape, "nBase", 0, 1);
+				if ($cloth != "")
+					$objects[size($objects)] = $cloth;
+			}
+			string $hair = findTypeInHistory($shape, "hairSystem", 0, 1);
+			if ($hair != "")
+				$objects[size($objects)] = $hair;
+		}
+	}
+	string $unique[] = {};
+	for ($object in $objects) {
+		int $seen = 0;
+		for ($u in $unique)
+			if ($u == $object) { $seen = 1; break; }
+		if (!$seen)
+			$unique[size($unique)] = $object;
+	}
+	if ($showError && size($unique) == 0)
+		error "Select an nCloth or hair object to cache.";
+	return $unique;
+}

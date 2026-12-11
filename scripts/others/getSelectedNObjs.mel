@@ -1,0 +1,51 @@
+// getSelectedNObjs: the nucleus objects of the given type behind the selection.
+
+proc int addNObject(string $object, string $list[])
+{
+	if ($object == "")
+		return size($list);
+	for ($item in $list)
+		if ($item == $object)
+			return size($list);
+	$list[size($list)] = $object;
+	return size($list);
+}
+
+global proc string[] getSelectedNObjs(string $nType)
+{
+	string $result[] = {};
+	string $direct[] = {};
+	catchQuiet($direct = `ls -sl -type $nType`);
+	for ($item in $direct)
+		addNObject($item, $result);
+	string $nuclei[] = {};
+	catchQuiet($nuclei = `ls -sl -dag -type nucleus`);
+	for ($nucleus in $nuclei) {
+		string $found[] = {};
+		catchQuiet($found = `listConnections -s false -sh true -d true -type $nType $nucleus`);
+		for ($item in $found)
+			addNObject($item, $result);
+	}
+	string $meshes[] = {};
+	catchQuiet($meshes = `ls -sl -dag -type mesh`);
+	for ($mesh in $meshes) {
+		string $found[] = {};
+		catchQuiet($found = `listConnections -s true -sh true -d true -type $nType $mesh`);
+		if (size($found) == 0) {
+			string $history[] = {};
+			catchQuiet($history = `listHistory -future false $mesh`);
+			catchQuiet($found = `ls -type $nType $history`);
+		}
+		for ($item in $found)
+			addNObject($item, $result);
+	}
+	string $transforms[] = {};
+	catchQuiet($transforms = `ls -sl -dag -type transform`);
+	for ($transform in $transforms) {
+		string $found[] = {};
+		catchQuiet($found = `listRelatives -type $nType $transform`);
+		for ($item in $found)
+			addNObject($item, $result);
+	}
+	return $result;
+}

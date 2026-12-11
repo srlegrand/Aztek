@@ -1219,6 +1219,13 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/getCollisionActiveObjects.mel", include_str!("../../../../scripts/others/getCollisionActiveObjects.mel")),
     ("others/getRebuildCurveCommand.mel", include_str!("../../../../scripts/others/getRebuildCurveCommand.mel")),
     ("others/getZeroLengthEdges.mel", include_str!("../../../../scripts/others/getZeroLengthEdges.mel")),
+    ("others/itemComponentInfo.mel", include_str!("../../../../scripts/others/itemComponentInfo.mel")),
+    ("others/getNMeshToPaint.mel", include_str!("../../../../scripts/others/getNMeshToPaint.mel")),
+    ("others/getNclothObjectsToCache.mel", include_str!("../../../../scripts/others/getNclothObjectsToCache.mel")),
+    ("others/getSelectedNObjs.mel", include_str!("../../../../scripts/others/getSelectedNObjs.mel")),
+    ("others/getNComponentToEdit.mel", include_str!("../../../../scripts/others/getNComponentToEdit.mel")),
+    ("others/getNConstraintToEdit.mel", include_str!("../../../../scripts/others/getNConstraintToEdit.mel")),
+    ("others/getNClothDescriptionInfo.mel", include_str!("../../../../scripts/others/getNClothDescriptionInfo.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
