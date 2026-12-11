@@ -1,16 +1,25 @@
-// AEstuccoTemplate: the attribute page for AEstuccoTemplate.mel.
-
-global proc AEstuccoTemplate(string $nodeName)
+global proc AEstuccoTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEstuccoTemplate.kStuccoAttr") -collapse 0;
-	editorTemplate -addControl "shaker";
-	editorTemplate -addControl "smoothness";
-	editorTemplate -addControl "channel1";
-	editorTemplate -addControl "channel2";
-	editorTemplate -addControl "normalDepth";
-	editorTemplate -addControl "normalMelt";
-	editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Stucco Attr") -collapse 0;
+			editorTemplate -addControl "shaker";
+			editorTemplate -addControl "smoothness";
+			editorTemplate -addControl "channel1";
+			editorTemplate -addControl "channel2";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Normal Options");
+			editorTemplate -addControl "normalDepth";
+			editorTemplate -addControl "normalMelt";
+		editorTemplate -endLayout;
+
+		if (`exists AEtexture3dCommon`)
+
+			AEtexture3dCommon $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

@@ -1,10 +1,5 @@
-// AErotateVectorDLTemplate: the attribute page for AErotateVectorDLTemplate.mel.
-
-global proc AErotateVectorDLTemplate(string $nodeName)
+global proc AErotateVectorDLTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("rotateVectorDL") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("rotate Vector"), {"input", "rotate", "rotateOrder"});
 }

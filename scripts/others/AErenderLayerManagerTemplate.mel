@@ -1,12 +1,9 @@
-// AErenderLayerManagerTemplate: the attribute page for AErenderLayerManagerTemplate.mel.
-
-global proc AErenderLayerManagerTemplate(string $nodeName)
+global proc AErenderLayerManagerTemplate ( string $nodeName ) 
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("renderLayerManager") -collapse 0;
-	editorTemplate -suppress "currentRenderLayer";
-	editorTemplate -suppress "renderLayerId";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	editorTemplate -suppress currentRenderLayer;
+	editorTemplate -suppress renderLayerId;
+
+	if (`exists AEdependNodeTemplate`)
+
+		AEdependNodeTemplate $nodeName;
 }

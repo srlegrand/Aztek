@@ -1,10 +1,17 @@
-// AEreflectTemplate: the attribute page for AEreflectTemplate.mel.
-
-global proc AEreflectTemplate(string $nodeName)
+global proc AEreflectTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEreflectTemplate.kSpecularShading") -collapse 0;
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Specular Shading");
+			if (`exists AEreflectCommon`)
+				AEreflectCommon $nodeName;
+		editorTemplate -endLayout;
+	
+		if (`exists AEreflectCommon`)
+	
+			AEreflectCommon $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

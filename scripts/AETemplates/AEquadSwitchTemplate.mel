@@ -1,11 +1,22 @@
-// AEquadSwitchTemplate: the attribute page for AEquadSwitchTemplate.mel.
-
-global proc AEquadSwitchTemplate(string $nodeName)
+global proc AEquadSwitchTemplate ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEquadSwitchTemplate.kQuadShadingAttr") -collapse 0;
-	editorTemplate -addControl "default";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+    if (`exists AEswatchDisplay`)
+    	AEswatchDisplay $nodeName;
+
+    editorTemplate -beginScrollLayout;
+
+        editorTemplate -beginLayout ("Quad Shading Attr") -collapse 0;
+            if (`exists AEswitchControlTemplate`)
+            	AEswitchControlTemplate $nodeName "input" "inShape" "inQuad";
+
+            editorTemplate -addControl "default";
+        editorTemplate -endLayout;
+
+        if (`exists AEdependNodeTemplate`)
+
+        	AEdependNodeTemplate $nodeName;
+
+        editorTemplate -addExtraControls;
+
+    editorTemplate -endScrollLayout;
 }

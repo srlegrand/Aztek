@@ -1,11 +1,16 @@
-// AEreverseSurfaceTemplate: the attribute page for AEreverseSurfaceTemplate.mel.
-
-global proc AEreverseSurfaceTemplate(string $nodeName)
+global proc AEreverseSurfaceTemplate( string $nodeName )
 {
+	string $inputSurface = ("Input Surface");
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEreverseSurfaceTemplate.kReserveSurfaceHistory") -collapse 0;
-	editorTemplate -addControl "direction";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Reserve Surface History") -collapse 0;
+			editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+					("AEinputReplace \""+$inputSurface+"\"")
+					"inputSurface";
+			editorTemplate -addControl "direction";
+		editorTemplate -endLayout;
+		if (`exists AEabstractBaseCreateTemplate`)
+			AEabstractBaseCreateTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

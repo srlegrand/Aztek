@@ -1,10 +1,5 @@
-// AEroundDLTemplate: the attribute page for AEroundDLTemplate.mel.
-
-global proc AEroundDLTemplate(string $nodeName)
+global proc AEroundDLTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("roundDL") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("round"), {"input"});
 }

@@ -1,14 +1,26 @@
-// AEsmoothCurveTemplate: the attribute page for AEsmoothCurveTemplate.mel.
-
-global proc AEsmoothCurveTemplate(string $nodeName)
+global proc AEsmoothCurveTemplate( string $nodeName )
 {
+	
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsmoothCurveTemplate.kSmoothCurveHistory") -collapse 0;
-	editorTemplate -addControl "smoothness";
-	editorTemplate -suppress "smoothSteps";
-	editorTemplate -suppress "lastStep";
-	editorTemplate -suppress "redo";
-	editorTemplate -endLayout;
+		string $inputCurve = ("Input Curve");
+		editorTemplate -beginLayout ("Smooth Curve History") 
+			-collapse false;
+
+			editorTemplate -callCustom ("AEinputNew \""+$inputCurve+"\"")
+					("AEinputReplace \""+$inputCurve+"\"")
+					"inputCurve";
+
+			editorTemplate -addControl "smoothness";
+		editorTemplate -endLayout;
+	
+		editorTemplate -suppress "smoothSteps";
+		editorTemplate -suppress "lastStep";
+		editorTemplate -suppress "redo";
+
+		if (`exists AEdependNodeTemplate`)
+
+			AEdependNodeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

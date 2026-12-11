@@ -1,13 +1,21 @@
-// AEsubCurveTemplate: the attribute page for AEsubCurveTemplate.mel.
-
-global proc AEsubCurveTemplate(string $nodeName)
+global proc AEsubCurveTemplate( string $nodeName )
 {
+	string $inputCurve = ("Input Curve");
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsubCurveTemplate.kSubcurveHistory") -collapse 0;
-	editorTemplate -addControl "minValue";
-	editorTemplate -addControl "maxValue";
-	editorTemplate -addControl "relative";
+		
+	editorTemplate -beginLayout ("Subcurve History") -collapse false;
+		editorTemplate -callCustom ("AEinputNew \""+$inputCurve+"\"")
+				("AEinputReplace \""+$inputCurve+"\"")
+				"inputCurve";
+		editorTemplate -addControl "minValue";
+		editorTemplate -addControl "maxValue";
+		editorTemplate -addControl "relative";
 	editorTemplate -endLayout;
+
+	if (`exists AEabstractBaseCreateTemplate`)
+
+		AEabstractBaseCreateTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

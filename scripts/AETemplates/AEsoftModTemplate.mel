@@ -1,10 +1,16 @@
-// AEsoftModTemplate: the attribute page for AEsoftModTemplate.mel.
-
-global proc AEsoftModTemplate(string $nodeName)
+global proc AEsoftModTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsoftModTemplate.kSoftModificationAttributes") -collapse 0;
-	editorTemplate -endLayout;
+		
+		editorTemplate -beginLayout ("Soft Modification Attributes")  -collapse false;
+			if (`exists AEsoftModCommon`)
+				AEsoftModCommon $nodeName;
+		editorTemplate -endLayout;
+		
+		if (`exists AEsoftModInclude`)
+		
+			AEsoftModInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

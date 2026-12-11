@@ -1,10 +1,6 @@
-// AEresultCurveInclude: the attribute page for AEresultCurveInclude.mel.
-
-global proc AEresultCurveInclude(string $nodeName)
+global proc AEresultCurveInclude ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("resultCurveInclude") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEanimCurveInclude`)
+		AEanimCurveInclude $nodeName;
+
 }

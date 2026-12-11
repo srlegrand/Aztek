@@ -1,15 +1,20 @@
-// AEsetRangeTemplate: the attribute page for AEsetRangeTemplate.mel.
-
-global proc AEsetRangeTemplate(string $nodeName)
+global proc AEsetRangeTemplate (  string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsetRangeTemplate.kSetRangeAttr") -collapse 0;
-	editorTemplate -addControl "value";
-	editorTemplate -addControl "min";
-	editorTemplate -addControl "max";
-	editorTemplate -addControl "oldMin";
-	editorTemplate -addControl "oldMax";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Set Range Attr") -collapse 0;
+			editorTemplate -addControl "value";
+			editorTemplate -addControl "min";
+			editorTemplate -addControl "max";
+			editorTemplate -addControl "oldMin";
+			editorTemplate -addControl "oldMax";
+		editorTemplate -endLayout;
+
+		if (`exists AEdependNodeTemplate`)
+
+			AEdependNodeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

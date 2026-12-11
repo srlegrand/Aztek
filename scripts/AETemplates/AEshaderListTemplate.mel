@@ -1,10 +1,14 @@
-// AEshaderListTemplate: the attribute page for AEshaderListTemplate.mel.
-
-global proc AEshaderListTemplate(string $nodeName)
+global proc AEshaderListTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("shaderList") -collapse 0;
-	editorTemplate -endLayout;
+		
+		if (`exists AEdependNodeTemplate`)
+		
+			AEdependNodeTemplate $nodeName;
+	
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
+	
 }

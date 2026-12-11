@@ -1,10 +1,5 @@
-// AEstereoRigCameraTemplate: the attribute page for AEstereoRigCameraTemplate.mel.
-
-global proc AEstereoRigCameraTemplate(string $nodeName)
+global proc AEstereoRigCameraTemplate ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("stereoRigCamera") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEcameraTemplateCommon`)
+		AEcameraTemplateCommon($nodeName, true);
 }

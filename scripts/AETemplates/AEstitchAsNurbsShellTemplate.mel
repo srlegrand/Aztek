@@ -1,11 +1,19 @@
-// AEstitchAsNurbsShellTemplate: the attribute page for AEstitchAsNurbsShellTemplate.mel.
-
-global proc AEstitchAsNurbsShellTemplate(string $nodeName)
+global proc AEstitchAsNurbsShellTemplate( string $nodeName )
 {
+	string $inputSurface = ("Input Surface");
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEstitchAsNurbsShellTemplate.kStitchAsNurbsShell") -collapse 0;
-	editorTemplate -addControl "tolerance";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Stitch As Nurbs Shell") -collapse false;
+
+			editorTemplate -callCustom ("AEmultiInputNew \""+$inputSurface+"\"")
+                    ("AEmultiInputReplace \""+$inputSurface+"\"")
+                    "inputSurface";
+
+		editorTemplate -addControl "tolerance";
+		editorTemplate -endLayout;
+
+		if (`exists AEabstractBaseCreateTemplate`)
+
+			AEabstractBaseCreateTemplate $nodeName ;
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

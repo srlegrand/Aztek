@@ -1,10 +1,14 @@
-// AErenderUtilityListTemplate: the attribute page for AErenderUtilityListTemplate.mel.
-
-global proc AErenderUtilityListTemplate(string $nodeName)
+global proc AErenderUtilityListTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("renderUtilityList") -collapse 0;
-	editorTemplate -endLayout;
+		
+		if (`exists AEdependNodeTemplate`)
+		
+			AEdependNodeTemplate $nodeName;
+	
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
+	
 }

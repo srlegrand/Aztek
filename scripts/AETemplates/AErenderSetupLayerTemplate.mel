@@ -1,15 +1,10 @@
-// AErenderSetupLayerTemplate: the attribute page for AErenderSetupLayerTemplate.mel.
-
-global proc AErenderSetupLayerTemplate(string $nodeName)
-{
+global proc AErenderSetupLayerTemplate(string $nodeName) {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("renderSetupLayer") -collapse 0;
-	editorTemplate -suppress "parentList";
-	editorTemplate -suppress "previous";
-	editorTemplate -suppress "containerLowest";
-	editorTemplate -suppress "containerHighest";
-	editorTemplate -suppress "legacyRenderLayer";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
+		editorTemplate -suppress "parentList";
+		editorTemplate -suppress "previous";
+		editorTemplate -suppress "containerLowest";
+		editorTemplate -suppress "containerHighest";
+		editorTemplate -suppress "legacyRenderLayer";
+		editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

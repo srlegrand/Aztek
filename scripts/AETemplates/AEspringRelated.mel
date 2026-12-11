@@ -1,7 +1,17 @@
-// AEspringRelated: the nodes related to this one, from its connections.
-global proc string[] AEspringRelated(string $node)
+global proc string[] AEspringRelated (string $node)
 {
-	string $related[] = {};
-	catchQuiet($related = `listConnections $node`);
-	return $related;
+	string $relatedNodes[];
+	int $numRelated = 0;
+
+	string $dynGlobalsList[] = `ls -type dynGlobals`;
+	if (size($dynGlobalsList) > 0)
+	{
+		string $theGlobal = `dynGlobals -q -active`;
+		$relatedNodes[$numRelated] = $theGlobal;
+		$numRelated++;
+	}
+
+	$relatedNodes[size($relatedNodes)] = $node;
+
+	return $relatedNodes;
 }

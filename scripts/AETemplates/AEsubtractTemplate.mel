@@ -1,10 +1,5 @@
-// AEsubtractTemplate: the attribute page for AEsubtractTemplate.mel.
-
-global proc AEsubtractTemplate(string $nodeName)
+global proc AEsubtractTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("subtract") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("subtract"), {"input1", "input2"});
 }

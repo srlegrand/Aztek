@@ -1,12 +1,24 @@
-// AEsingleShadingSwitchTemplate: the attribute page for AEsingleShadingSwitchTemplate.mel.
-
-global proc AEsingleShadingSwitchTemplate(string $nodeName)
+global proc AEsingleShadingSwitchTemplate ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsingleShadingSwitchTemplate.kSwitchAttr") -collapse 0;
-	editorTemplate -addControl "default";
-	editorTemplate -suppress "input";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+    if (`exists AEswatchDisplay`)
+    	AEswatchDisplay $nodeName;
+
+    editorTemplate -beginScrollLayout;
+
+        editorTemplate -beginLayout ("Switch Attr") -collapse 0;
+            if (`exists AEswitchControlTemplate`)
+            	AEswitchControlTemplate $nodeName "input" "inShape" "inSingle";
+
+            editorTemplate -addControl "default";
+        editorTemplate -endLayout;
+
+        if (`exists AEdependNodeTemplate`)
+
+        	AEdependNodeTemplate $nodeName;
+
+		editorTemplate -suppress "input";
+
+        editorTemplate -addExtraControls;
+
+    editorTemplate -endScrollLayout;
 }

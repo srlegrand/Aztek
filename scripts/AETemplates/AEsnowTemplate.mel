@@ -1,15 +1,21 @@
-// AEsnowTemplate: the attribute page for AEsnowTemplate.mel.
-
-global proc AEsnowTemplate(string $nodeName)
+global proc AEsnowTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsnowTemplate.kSnowAttr") -collapse 0;
-	editorTemplate -addControl "snowColor";
-	editorTemplate -addControl "surfaceColor";
-	editorTemplate -addControl "threshold";
-	editorTemplate -addControl "depthDecay";
-	editorTemplate -addControl "thickness";
-	editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Snow Attr") -collapse 0;
+			editorTemplate -addControl "snowColor";
+			editorTemplate -addControl "surfaceColor";
+			editorTemplate -addControl "threshold";
+			editorTemplate -addControl "depthDecay";
+			editorTemplate -addControl "thickness";
+		editorTemplate -endLayout;
+
+		if (`exists AEtexture3dCommon`)
+
+			AEtexture3dCommon $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

@@ -1,16 +1,30 @@
-// AEremapColorTemplate: the attribute page for AEremapColorTemplate.mel.
-
-global proc AEremapColorTemplate(string $nodeName)
+global proc AEremapColorTemplate( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEremapColorTemplate.kRemapColorAttributes") -collapse 0;
-	editorTemplate -addControl "color";
-	editorTemplate -addControl "renderPassMode";
-	editorTemplate -addControl "inputMin";
-	editorTemplate -addControl "inputMax";
-	editorTemplate -addControl "outputMin";
-	editorTemplate -addControl "outputMax";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Remap Color Attributes") -collapse 0;
+			editorTemplate -addControl "color";
+			if (`exists AEaddRampControl`)
+				AEaddRampControl($nodeName+".red");
+			if (`exists AEaddRampControl`)
+				AEaddRampControl($nodeName+".green");
+			if (`exists AEaddRampControl`)
+				AEaddRampControl($nodeName+".blue");
+            editorTemplate -addControl "renderPassMode";
+		editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Inputand Output Ranges") -collapse 1;
+			editorTemplate -addControl "inputMin";
+			editorTemplate -addControl "inputMax";
+			editorTemplate -addControl "outputMin";
+			editorTemplate -addControl "outputMax";
+		editorTemplate -endLayout;
+	
+		if (`exists AEdependNodeTemplate`)
+	
+			AEdependNodeTemplate $nodeName;
+
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

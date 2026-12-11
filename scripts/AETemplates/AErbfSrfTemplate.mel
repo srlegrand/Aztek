@@ -1,14 +1,27 @@
-// AErbfSrfTemplate: the attribute page for AErbfSrfTemplate.mel.
-
-global proc AErbfSrfTemplate(string $nodeName)
+global proc AErbfSrfTemplate ( string $nodeName )
 {
+	string $primarySurface = ("Primary Surface");
+	string $secondarySurface = ("Secondary Surface");
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AErbfSrfTemplate.kCircularFilletSurface") -collapse 0;
-	editorTemplate -addControl "primaryRadius";
-	editorTemplate -addControl "secondaryRadius";
-	editorTemplate -addControl "positionTolerance";
-	editorTemplate -addControl "tangentTolerance";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Circular Fillet Surface") -collapse 0;
+			editorTemplate -callCustom ("AEinputNew \""+$primarySurface+"\"")
+					("AEinputReplace \""+$primarySurface+"\"")
+					"primarySurface";
+		editorTemplate -callCustom ("AEinputNew \""+$secondarySurface+"\"")
+					("AEinputReplace \""+$secondarySurface+"\"")
+					"secondarySurface";
+
+		editorTemplate -addControl "primaryRadius";
+		editorTemplate -addControl "secondaryRadius";
+
+		editorTemplate -addControl "positionTolerance";
+		editorTemplate -addControl "tangentTolerance";
+		editorTemplate -endLayout;
+
+		if (`exists AEabstractBaseCreateTemplate`)
+
+			AEabstractBaseCreateTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

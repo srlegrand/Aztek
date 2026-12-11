@@ -1,10 +1,15 @@
-// AEsplineSolverTemplate: the attribute page for AEsplineSolverTemplate.mel.
-
-global proc AEsplineSolverTemplate(string $nodeName)
+global proc AEsplineSolverTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("splineSolver") -collapse 0;
-	editorTemplate -endLayout;
+
+		if (`exists AEikSolverCommon`)
+
+			AEikSolverCommon $nodeName;
+
+		if (`exists AEikSolverInclude`)
+
+			AEikSolverInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

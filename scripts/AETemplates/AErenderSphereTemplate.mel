@@ -1,10 +1,17 @@
-// AErenderSphereTemplate: the attribute page for AErenderSphereTemplate.mel.
-
-global proc AErenderSphereTemplate(string $nodeName)
+global proc AErenderSphereTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AErenderSphereTemplate.kRenderSphereAttributes") -collapse 0;
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Render Sphere Attributes")  -collapse 0;
+			if (`exists AEimplicitSphereCommon`)
+				AEimplicitSphereCommon $nodeName;
+		editorTemplate -endLayout;
+
+	if (`exists AEimplicitSphereInclude`)
+
+		AEimplicitSphereInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

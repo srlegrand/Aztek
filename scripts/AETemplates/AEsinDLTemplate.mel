@@ -1,10 +1,5 @@
-// AEsinDLTemplate: the attribute page for AEsinDLTemplate.mel.
-
-global proc AEsinDLTemplate(string $nodeName)
+global proc AEsinDLTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("sinDL") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("sin"), {"input"});
 }

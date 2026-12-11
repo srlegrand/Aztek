@@ -1,11 +1,26 @@
-// AEspBirailSrfTemplate: the attribute page for AEspBirailSrfTemplate.mel.
-
-global proc AEspBirailSrfTemplate(string $nodeName)
+global proc AEspBirailSrfTemplate( string $nodeName )
 {
+	string $inputProfile = ("Input Profile");
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEspBirailSrfTemplate.kSingleProfileBirail") -collapse 0;
-	editorTemplate -addControl "tangentContinuityProfile1";
-	editorTemplate -endLayout;
+		
+		editorTemplate -beginLayout ("Single Profile Birail") -collapse false;
+			
+			editorTemplate -callCustom ("AEinputNew \""+$inputProfile+"\"")
+					("AEinputReplace \""+$inputProfile+"\"")
+					"inputProfile";
+			
+			if (`exists AEbirailSrfCommon`)
+			
+				AEbirailSrfCommon $nodeName;
+
+			editorTemplate -addControl "tangentContinuityProfile1";
+
+		editorTemplate -endLayout;
+
+		if (`exists AEbirailSrfInclude`)
+
+			AEbirailSrfInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

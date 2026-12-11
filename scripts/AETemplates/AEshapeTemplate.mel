@@ -1,10 +1,27 @@
-// AEshapeTemplate: the attribute page for AEshapeTemplate.mel.
-
-global proc AEshapeTemplate(string $nodeName)
+global proc AEshapeTemplate ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEshapeTemplate.kObjectDisplay") -collapse 0;
+	editorTemplate -beginLayout ("Object Display") ;
+		if (`exists AEdagNodeCommon`)
+			AEdagNodeCommon $nodeName;
 	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+
+    int $sct[] = `deformableShape -sct $nodeName`;
+    if (size($sct) == 1 && $sct[0]) {
+        if (`exists AEpythonDefinedTemplate`)
+        	AEpythonDefinedTemplate "componenttags" $nodeName;
+
+        if (materialTemplatesEnabled()) {
+            if (`exists AEpythonDefinedTemplate`)
+            	AEpythonDefinedTemplate "shapematerials" $nodeName;
+        }
+
+        if (`exists AEpythonDefinedTemplate`)
+
+        	AEpythonDefinedTemplate "deformerchain" $nodeName;
+
+    }
+
+	if (`exists AEdagNodeInclude`)
+
+		AEdagNodeInclude $nodeName;
 }

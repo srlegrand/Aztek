@@ -1,7 +1,46 @@
-// AErenderSphereRelated: the nodes related to this one, from its connections.
-global proc string[] AErenderSphereRelated(string $node)
+global proc string[] AErenderSphereRelated (string $node)
 {
-	string $related[] = {};
-	catchQuiet($related = `listConnections $node`);
-	return $related;
+	string $retval[];
+	string $shadingNode;
+
+
+    $retval[0] = $node;
+
+
+    string $relNodes[] = `defaultNavigation -ren -d $node`;
+    string $preferredNode = `defaultNavigation -dwn -d $node`;
+
+    for ($relNode in $relNodes) {
+        $retval[size($retval)] = $relNode;
+    }
+
+
+    string $plugs[] = `listConnections -s false -d true $node`;
+
+
+    for( $plug in $plugs ) {
+        if ( `nodeType $plug` == "shadingEngine" ) {
+
+
+            string $tmp[] = `listConnections ( $plug + ".volumeShader" )`;
+
+
+            if( $tmp[0] == "" ) {
+                $shadingNode = $plug;
+            } else {
+                $shadingNode = $tmp[0];
+            }
+
+            $retval[size($retval)] = $shadingNode;
+            break;
+        }
+    }
+	if ( $preferredNode != "" ) {
+        $retval[size($retval)] = $preferredNode;
+    }
+    if( size( $retval ) == 0 ) {
+        $retval[0] = $node;
+    }
+	
+	return $retval;
 }

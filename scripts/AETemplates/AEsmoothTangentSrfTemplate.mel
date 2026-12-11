@@ -1,14 +1,23 @@
-// AEsmoothTangentSrfTemplate: the attribute page for AEsmoothTangentSrfTemplate.mel.
-
-global proc AEsmoothTangentSrfTemplate(string $nodeName)
+global proc AEsmoothTangentSrfTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsmoothTangentSrfTemplate.kSmoothTangentSurfaceHistory") -collapse 0;
-	editorTemplate -addControl "insertBetween";
-	editorTemplate -addControl "direction";
-	editorTemplate -addControl "smoothness";
-	editorTemplate -addControl "parameter";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+    editorTemplate -beginScrollLayout;
+	string $inputSurface = ("Input Surface");
+    editorTemplate -beginLayout ("Smooth Tangent Surface History")
+		-collapse false;
+        editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+                    ("AEinputReplace \""+$inputSurface+"\"")
+                    "inputSurface";
+        editorTemplate -addControl "insertBetween";
+        editorTemplate -addControl "direction";
+        editorTemplate -addControl "smoothness";
+        editorTemplate -addControl "parameter";
+    editorTemplate -endLayout;
+
+    if (`exists AEabstractBaseCreateTemplate`)
+
+    	AEabstractBaseCreateTemplate $nodeName;
+
+    editorTemplate -addExtraControls;
+
+    editorTemplate -endScrollLayout;
 }

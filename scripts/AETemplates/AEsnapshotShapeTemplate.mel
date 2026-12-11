@@ -1,15 +1,23 @@
-// AEsnapshotShapeTemplate: the attribute page for AEsnapshotShapeTemplate.mel.
-
-global proc AEsnapshotShapeTemplate(string $nodeName)
+global proc AEsnapshotShapeTemplate( string $nodeName )
 {
+	
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsnapshotShapeTemplate.kSnapshotShapeAttributes") -collapse 0;
-	editorTemplate -addControl "showFrames";
-	editorTemplate -suppress "drawStyle";
-	editorTemplate -suppress "frames";
-	editorTemplate -suppress "points";
-	editorTemplate -suppress "inputGeometry";
-	editorTemplate -endLayout;
+	
+		editorTemplate -beginLayout ("Snapshot Shape Attributes")  -collapse 0;
+
+			editorTemplate -addControl "showFrames";
+			editorTemplate -suppress "drawStyle";
+			editorTemplate -suppress "frames";
+			editorTemplate -suppress "points";
+			editorTemplate -suppress "inputGeometry";
+	
+		editorTemplate -endLayout;
+		
+		if (`exists AEcontrolPointTemplate`)
+		
+			AEcontrolPointTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
+
 }

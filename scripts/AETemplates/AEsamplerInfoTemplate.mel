@@ -1,22 +1,28 @@
-// AEsamplerInfoTemplate: the attribute page for AEsamplerInfoTemplate.mel.
-
-global proc AEsamplerInfoTemplate(string $nodeName)
+global proc AEsamplerInfoTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsamplerInfoTemplate.kSamplerInfoAttr") -collapse 0;
-	editorTemplate -addControl "pointWorld";
-	editorTemplate -addControl "pointObj";
-	editorTemplate -addControl "pointCamera";
-	editorTemplate -addControl "normalCamera";
-	editorTemplate -addControl "uvCoord";
-	editorTemplate -addControl "rayDirection";
-	editorTemplate -addControl "tangentUCamera";
-	editorTemplate -addControl "tangentVCamera";
-	editorTemplate -addControl "pixelCenter";
-	editorTemplate -addControl "facingRatio";
-	editorTemplate -addControl "flippedNormal";
-	editorTemplate -suppress "matrixEyeToWorld";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Sampler Info Attr") -collapse 0;
+			editorTemplate -addControl "pointWorld";
+			editorTemplate -addControl "pointObj";
+			editorTemplate -addControl "pointCamera";
+			editorTemplate -addControl "normalCamera";
+			editorTemplate -addControl "uvCoord";
+			editorTemplate -addControl "rayDirection";
+			editorTemplate -addControl "tangentUCamera";
+			editorTemplate -addControl "tangentVCamera";
+			editorTemplate -addControl "pixelCenter";
+			editorTemplate -addControl "facingRatio";
+			editorTemplate -addControl "flippedNormal";
+		editorTemplate -endLayout;
+
+		editorTemplate -suppress "matrixEyeToWorld";
+
+		if (`exists AEdependNodeTemplate`)
+
+			AEdependNodeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

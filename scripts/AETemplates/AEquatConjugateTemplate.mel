@@ -1,10 +1,5 @@
-// AEquatConjugateTemplate: the attribute page for AEquatConjugateTemplate.mel.
+global proc AEquatConjugateTemplate( string $nodeName ) {
+	if( !`exists quatUnaryTemplate`)
 
-global proc AEquatConjugateTemplate(string $nodeName)
-{
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("quatConjugate") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	quatUnaryTemplate();
 }

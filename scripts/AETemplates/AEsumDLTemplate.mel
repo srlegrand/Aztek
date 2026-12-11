@@ -1,10 +1,5 @@
-// AEsumDLTemplate: the attribute page for AEsumDLTemplate.mel.
-
-global proc AEsumDLTemplate(string $nodeName)
+global proc AEsumDLTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("sumDL") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("sum"), {"input"});
 }

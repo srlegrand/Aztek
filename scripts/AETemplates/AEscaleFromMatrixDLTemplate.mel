@@ -1,10 +1,5 @@
-// AEscaleFromMatrixDLTemplate: the attribute page for AEscaleFromMatrixDLTemplate.mel.
-
-global proc AEscaleFromMatrixDLTemplate(string $nodeName)
+global proc AEscaleFromMatrixDLTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("scaleFromMatrixDL") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("Scale From Matrix"), {"input"});
 }

@@ -1,13 +1,28 @@
-// AEstereoRigFrustumTemplate: the attribute page for AEstereoRigFrustumTemplate.mel.
-
-global proc AEstereoRigFrustumTemplate(string $nodeName)
+global proc AEstereoRigFrustumTemplate( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEstereoRigFrustumTemplate.kFrustumAttr") -collapse 0;
-	editorTemplate -addControl "leftCamera";
-	editorTemplate -addControl "rightCamera";
-	editorTemplate -addControl "centerCamera";
+	
+	editorTemplate -beginLayout (uiRes("m_AEstereoRigFrustumTemplate.kFrustumAttr"))
+		-collapse 0;
+
+		editorTemplate -addControl "leftCamera";
+		editorTemplate -addControl "rightCamera";
+		editorTemplate -addControl "centerCamera";
 	editorTemplate -endLayout;
+
+	editorTemplate -beginLayout (uiRes("m_AElocatorTemplate.kLocatorAttributes"))
+		-collapse 0;
+
+		if (`exists AElocatorCommon`)
+
+			AElocatorCommon $nodeName;
+	editorTemplate -endLayout;
+
+	if (`exists AElocatorInclude`)
+
+		AElocatorInclude $nodeName;
+
 	editorTemplate -addExtraControls;
+
 	editorTemplate -endScrollLayout;
 }

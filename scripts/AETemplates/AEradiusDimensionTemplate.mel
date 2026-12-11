@@ -1,10 +1,17 @@
-// AEradiusDimensionTemplate: the attribute page for AEradiusDimensionTemplate.mel.
-
-global proc AEradiusDimensionTemplate(string $nodeName)
+global proc AEradiusDimensionTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("radiusDimension") -collapse 0;
-	editorTemplate -endLayout;
+
+
+
+
+		if (`exists AEnurbsDimShapeTemplate`)
+
+
+
+
+			AEnurbsDimShapeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

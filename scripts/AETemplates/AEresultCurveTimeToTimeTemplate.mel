@@ -1,12 +1,20 @@
-// AEresultCurveTimeToTimeTemplate: the attribute page for AEresultCurveTimeToTimeTemplate.mel.
-
-global proc AEresultCurveTimeToTimeTemplate(string $nodeName)
+global proc AEresultCurveTimeToTimeTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEresultCurveTimeToTimeTemplate.kResultCurveTimeToTimeAttribut") -collapse 0;
-	editorTemplate -addControl "input";
-	editorTemplate -addControl "inputResult";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Result Curve Time To Time Attribut") 
+				-collapse 0;
+			editorTemplate -addControl "input";
+			editorTemplate -addControl "inputResult";
+
+			if (`exists AEresultCurveCommon`)
+
+				AEresultCurveCommon $nodeName;
+		editorTemplate -endLayout;	
+
+	if (`exists AEresultCurveInclude`)
+
+		AEresultCurveInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

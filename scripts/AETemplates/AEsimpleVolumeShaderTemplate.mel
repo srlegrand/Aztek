@@ -1,14 +1,20 @@
-// AEsimpleVolumeShaderTemplate: the attribute page for AEsimpleVolumeShaderTemplate.mel.
-
-global proc AEsimpleVolumeShaderTemplate(string $nodeName)
+global proc AEsimpleVolumeShaderTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsimpleVolumeShaderTemplate.kSimpleVolumeShaderAttr") -collapse 0;
-	editorTemplate -addControl "color";
-	editorTemplate -addControl "parameter1";
-	editorTemplate -addControl "pointWorld";
-	editorTemplate -addControl "farPointWorld";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Simple Volume Shader Attr")
+					-collapse 0;
+			editorTemplate -addControl "color";
+			editorTemplate -addControl "parameter1";
+			editorTemplate -addControl "pointWorld";
+			editorTemplate -addControl "farPointWorld";
+		editorTemplate -endLayout;
+
+		if (`exists AEdependNodeTemplate`)
+
+			AEdependNodeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

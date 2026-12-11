@@ -1,4 +1,4 @@
-// AEshadingEngineRelated: the nodes related to this one, from its connections.
+// AEshadingEngineRelated: the nodes related to a shading engine, from its connections.
 global proc string[] AEshadingEngineRelated(string $node)
 {
 	string $related[] = {};

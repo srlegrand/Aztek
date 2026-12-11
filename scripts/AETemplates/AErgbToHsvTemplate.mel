@@ -1,13 +1,19 @@
-// AErgbToHsvTemplate: the attribute page for AErgbToHsvTemplate.mel.
-
-global proc AErgbToHsvTemplate(string $nodeName)
+global proc AErgbToHsvTemplate( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AErgbToHsvTemplate.kRGBToHSVAttr") -collapse 0;
-	editorTemplate -addControl "inRgb";
-	editorTemplate -addControl "outHsv";
-	editorTemplate -addControl "renderPassMode";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("RGB To HSV Attr") -collapse 0;
+			editorTemplate -addControl "inRgb";
+			editorTemplate -addControl "outHsv";
+            editorTemplate -addControl "renderPassMode";
+		editorTemplate -endLayout;
+
+	if (`exists AEdependNodeTemplate`)
+
+		AEdependNodeTemplate $nodeName;
+
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

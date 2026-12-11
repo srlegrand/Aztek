@@ -1,10 +1,9 @@
-// AErenderLayerTemplate: the attribute page for AErenderLayerTemplate.mel.
-
-global proc AErenderLayerTemplate(string $nodeName)
+global proc AErenderLayerTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("renderLayer") -collapse 0;
-	editorTemplate -endLayout;
+	if (`exists AErenderLayerNoScroll`)
+		AErenderLayerNoScroll $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

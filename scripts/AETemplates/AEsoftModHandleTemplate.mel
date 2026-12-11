@@ -1,12 +1,21 @@
-// AEsoftModHandleTemplate: the attribute page for AEsoftModHandleTemplate.mel.
-
-global proc AEsoftModHandleTemplate(string $nodeName)
+global proc AEsoftModHandleTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsoftModHandleTemplate.kWeightedNode") -collapse 0;
-	editorTemplate -addControl "origin";
-	editorTemplate -suppress "softModTransforms";
-	editorTemplate -endLayout;
+
+		editorTemplate -addControl "origin";
+		editorTemplate -beginLayout ("Weighted Node") ;
+		editorTemplate -callCustom 
+			"AEsoftModHandleWtNodeNew"
+			"AEsoftModHandleWtNodeReplace"
+			"weightedNode";
+		editorTemplate -endLayout;
+
+		editorTemplate -suppress "softModTransforms";
+
+		if (`exists AEshapeTemplate`)
+
+			AEshapeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

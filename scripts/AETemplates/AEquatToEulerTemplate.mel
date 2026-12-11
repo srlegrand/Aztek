@@ -1,13 +1,11 @@
-// AEquatToEulerTemplate: the attribute page for AEquatToEulerTemplate.mel.
-
-global proc AEquatToEulerTemplate(string $nodeName)
-{
+global proc AEquatToEulerTemplate( string $nodeName ) {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEquatToEulerTemplate.kInputOutputProperties") -collapse 0;
-	editorTemplate -addControl "inputQuat";
-	editorTemplate -addControl "inputRotateOrder";
-	editorTemplate -addControl "outputRotate";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
+		editorTemplate -beginLayout ("Input Output Properties") -collapse false;
+			editorTemplate -addControl "inputQuat";
+			editorTemplate -addControl "inputRotateOrder";
+			editorTemplate -addSeparator;
+			editorTemplate -addControl "outputRotate";
+		editorTemplate -endLayout;
+		editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

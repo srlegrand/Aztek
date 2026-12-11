@@ -1,10 +1,19 @@
-// AErenderConeTemplate: the attribute page for AErenderConeTemplate.mel.
-
-global proc AErenderConeTemplate(string $nodeName)
+global proc AErenderConeTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AErenderConeTemplate.kRenderConeAttributes") -collapse 0;
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Render Cone Attributes")  -collapse 0;
+	
+			if (`exists AEimplicitConeCommon`)
+	
+				AEimplicitConeCommon $nodeName;
+		editorTemplate -endLayout;
+
+	if (`exists AEimplicitConeInclude`)
+
+		AEimplicitConeInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

@@ -1,20 +1,23 @@
-// AEskinBindingTemplate: the attribute page for AEskinBindingTemplate.mel.
-
-global proc AEskinBindingTemplate(string $nodeName)
+global proc AEskinBindingTemplate ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("skinBinding") -collapse 0;
-	editorTemplate -suppress "length";
-	editorTemplate -suppress "rightCap";
-	editorTemplate -suppress "leftCap";
-	editorTemplate -suppress "rightRadius";
-	editorTemplate -suppress "leftRadius";
-	editorTemplate -suppress "bindPreMatrix";
-	editorTemplate -suppress "update";
-	editorTemplate -suppress "outWeights";
-	editorTemplate -suppress "inputGeometry";
-	editorTemplate -suppress "currentInfluence";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+        editorTemplate -beginScrollLayout;
+
+			if (`exists AEaddRampControl`)
+
+				AEaddRampControl($nodeName+".falloffCurve");
+
+			editorTemplate -suppress "length" ;
+			editorTemplate -suppress "rightCap";
+			editorTemplate -suppress "leftCap";
+			editorTemplate -suppress "rightRadius";
+			editorTemplate -suppress "leftRadius";
+			
+			editorTemplate -suppress "bindPreMatrix";
+			editorTemplate -suppress "update";
+			editorTemplate -suppress "outWeights";
+			editorTemplate -suppress "inputGeometry";
+			editorTemplate -suppress "currentInfluence";
+			
+        editorTemplate -addExtraControls;
+        editorTemplate -endScrollLayout;
 }

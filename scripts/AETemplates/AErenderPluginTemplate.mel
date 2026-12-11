@@ -1,10 +1,9 @@
-// AErenderPluginTemplate: the attribute page for AErenderPluginTemplate.mel.
-
-global proc AErenderPluginTemplate(string $nodeName)
+global proc AErenderPluginTemplate( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay( $nodeName );
+
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("renderPlugin") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
+	editorTemplate -addExtraControls -extraControlsLabel "";
 	editorTemplate -endScrollLayout;
 }

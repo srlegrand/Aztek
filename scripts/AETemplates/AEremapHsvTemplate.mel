@@ -1,16 +1,30 @@
-// AEremapHsvTemplate: the attribute page for AEremapHsvTemplate.mel.
-
-global proc AEremapHsvTemplate(string $nodeName)
+global proc AEremapHsvTemplate( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEremapHsvTemplate.kRemapHSVAttr") -collapse 0;
-	editorTemplate -addControl "color";
-	editorTemplate -addControl "renderPassMode";
-	editorTemplate -addControl "inputMin";
-	editorTemplate -addControl "inputMax";
-	editorTemplate -addControl "outputMin";
-	editorTemplate -addControl "outputMax";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Remap HSV Attr") -collapse 0;
+			editorTemplate -addControl "color";
+			if (`exists AEaddRampControl`)
+				AEaddRampControl($nodeName+".hue");
+			if (`exists AEaddRampControl`)
+				AEaddRampControl($nodeName+".saturation");
+			if (`exists AEaddRampControl`)
+				AEaddRampControl($nodeName+".value");
+            editorTemplate -addControl "renderPassMode";
+		editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Inputand Output Ranges") -collapse 1;
+			editorTemplate -addControl "inputMin";
+			editorTemplate -addControl "inputMax";
+			editorTemplate -addControl "outputMin";
+			editorTemplate -addControl "outputMax";
+		editorTemplate -endLayout;
+	
+		if (`exists AEdependNodeTemplate`)
+	
+			AEdependNodeTemplate $nodeName;
+
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

@@ -1,13 +1,16 @@
-// AErenderGlobalsListTemplate: the attribute page for AErenderGlobalsListTemplate.mel.
-
-global proc AErenderGlobalsListTemplate(string $nodeName)
+global proc AErenderGlobalsListTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AErenderGlobalsListTemplate.kRenderSettigsListAttr") -collapse 0;
-	editorTemplate -addControl "renderGlobals";
-	editorTemplate -addControl "renderQualities";
-	editorTemplate -addControl "renderResolutions";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Render Settigs List Attr") -collapse 0;
+			editorTemplate -addControl "renderGlobals";
+			editorTemplate -addControl "renderQualities";
+			editorTemplate -addControl "renderResolutions";
+		editorTemplate -endLayout;
+
+		if (`exists AEdependNodeTemplate`)
+
+			AEdependNodeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

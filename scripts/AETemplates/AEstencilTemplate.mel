@@ -1,20 +1,28 @@
-// AEstencilTemplate: the attribute page for AEstencilTemplate.mel.
-
-global proc AEstencilTemplate(string $nodeName)
+global proc AEstencilTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEstencilTemplate.kStencilAttr") -collapse 0;
-	editorTemplate -addControl "image";
-	editorTemplate -addControl "edgeBlend";
-	editorTemplate -addControl "mask";
-	editorTemplate -addControl "keyMasking";
-	editorTemplate -addControl "positiveKey";
-	editorTemplate -addControl "colorKey";
-	editorTemplate -addControl "hueRange";
-	editorTemplate -addControl "saturationRange";
-	editorTemplate -addControl "valueRange";
-	editorTemplate -addControl "threshold";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Stencil Attr") -collapse 0;
+			editorTemplate -addControl "image";
+			editorTemplate -addControl "edgeBlend";
+			editorTemplate -addControl "mask";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("HSV Color Key");
+			editorTemplate -addControl "keyMasking";
+			editorTemplate -addControl "positiveKey";
+			editorTemplate -addControl "colorKey";
+			editorTemplate -addControl "hueRange";
+			editorTemplate -addControl "saturationRange";
+			editorTemplate -addControl "valueRange";
+			editorTemplate -addControl "threshold";
+		editorTemplate -endLayout;
+
+		if (`exists AEtexture2dCommon`)
+
+			AEtexture2dCommon $nodeName;	
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

@@ -1,13 +1,23 @@
-// AEstereoRigTransformTemplate: the attribute page for AEstereoRigTransformTemplate.mel.
-
-global proc AEstereoRigTransformTemplate(string $nodeName)
+global proc AEstereoRigTransformTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEstereoRigTransformTemplate.kRigAttr") -collapse 0;
-	editorTemplate -addControl "leftCam";
-	editorTemplate -addControl "rightCam";
-	editorTemplate -suppress "lockInfluenceWeights";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+
+    editorTemplate -beginScrollLayout;
+
+    editorTemplate -beginLayout (uiRes("m_AEstereoRigTransformTemplate.kRigAttr"))
+        -collapse 0;
+
+    editorTemplate -addControl "leftCam";
+    editorTemplate -addControl "rightCam";
+    editorTemplate -endLayout;
+
+    if (`exists AEtransformMain`)
+
+    	AEtransformMain $nodeName;
+    if (`exists AEtransformNoScroll`)
+    	AEtransformNoScroll $nodeName;
+
+    editorTemplate -suppress "lockInfluenceWeights";
+
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
 }

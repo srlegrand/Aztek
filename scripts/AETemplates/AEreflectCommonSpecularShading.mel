@@ -1,13 +1,6 @@
-// AEreflectCommonSpecularShading: the attribute page for AEreflectCommonSpecularShading.mel.
-
-global proc AEreflectCommonSpecularShading(string $nodeName)
+global proc AEreflectCommonSpecularShading ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("reflectCommonSpecularShading") -collapse 0;
 	editorTemplate -addControl "specularColor";
 	editorTemplate -addControl "reflectivity";
 	editorTemplate -addControl "reflectedColor";
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
 }

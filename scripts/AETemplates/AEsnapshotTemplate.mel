@@ -1,21 +1,40 @@
-// AEsnapshotTemplate: the attribute page for AEsnapshotTemplate.mel.
-
-global proc AEsnapshotTemplate(string $nodeName)
+global proc AEsnapshotTemplate ( string $nodeName )
 {
+	global string $snapshotTemplateName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEsnapshotTemplate.kSnapshotAttributes") -collapse 0;
-	editorTemplate -addControl "startTime";
-	editorTemplate -addControl "endTime";
-	editorTemplate -addControl "increment";
-	editorTemplate -suppress "update";
-	editorTemplate -suppress "animCurveChanged";
-	editorTemplate -suppress "frames";
-	editorTemplate -suppress "points";
-	editorTemplate -suppress "localPosition";
-	editorTemplate -suppress "keyframes";
-	editorTemplate -suppress "keyframeTimes";
-	editorTemplate -suppress "keyframeFlags";
-	editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Snapshot Attributes")  -collapse 0;
+			editorTemplate -addControl "startTime";
+			editorTemplate -addControl "endTime";
+			editorTemplate -addControl "increment";
+			editorTemplate -suppress "update";
+
+			string $obj = ("Motion Obj");
+			string $snapGeom = ("Snap Geom");
+
+			editorTemplate -callCustom 
+				( "AEinputNew \"" + $obj + "\"" )
+				( "AEinputReplace \"" + $obj+ "\"" )
+				"inputMatrix";
+
+			editorTemplate -callCustom 
+				( "AEinputNew \"" + $snapGeom + "\"" )
+				( "AEinputReplace \"" + $snapGeom + "\"" )
+				"inputGeom";
+
+		editorTemplate -endLayout;
+		editorTemplate -suppress "animCurveChanged";
+		editorTemplate -suppress "frames";
+		editorTemplate -suppress "points";
+		editorTemplate -suppress "localPosition";
+		editorTemplate -suppress "keyframes";
+		editorTemplate -suppress "keyframeTimes";
+		editorTemplate -suppress "keyframeFlags";
+
+		if (`exists AEdependNodeTemplate`)
+
+			AEdependNodeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

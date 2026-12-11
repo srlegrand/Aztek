@@ -1,12 +1,16 @@
-// AEreflectCommon: the attribute page for AEreflectCommon.mel.
-
-global proc AEreflectCommon(string $nodeName)
+global proc AEreflectCommon ( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEreflectCommon.kRaytraceOptions") -collapse 0;
-	editorTemplate -addControl "reflectionLimit";
-	editorTemplate -addControl "reflectionSpecularity";
+	if (`exists AElambertCommon2`)
+		AElambertCommon2 $nodeName;
+	editorTemplate -beginLayout ("Raytrace Options");
+
+		if (`exists AElambertCommonRaytraceOptions`)
+
+			AElambertCommonRaytraceOptions $nodeName;
+		editorTemplate -addSeparator;
+		editorTemplate -addControl "reflectionLimit";
+		editorTemplate -addControl "reflectionSpecularity";
 	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AElambertCommonInclude`)
+		AElambertCommonInclude $nodeName;
 }

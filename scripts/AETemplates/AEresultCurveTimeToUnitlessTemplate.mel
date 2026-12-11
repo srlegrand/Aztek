@@ -1,12 +1,20 @@
-// AEresultCurveTimeToUnitlessTemplate: the attribute page for AEresultCurveTimeToUnitlessTemplate.mel.
-
-global proc AEresultCurveTimeToUnitlessTemplate(string $nodeName)
+global proc AEresultCurveTimeToUnitlessTemplate ( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEresultCurveTimeToUnitlessTemplate.kResultCurveTimeToUnitlessAttr") -collapse 0;
-	editorTemplate -addControl "input";
-	editorTemplate -addControl "inputResult";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Result Curve Time To Unitless Attr") 
+			-collapse 0;
+			editorTemplate -addControl "input";
+			editorTemplate -addControl "inputResult";
+	
+			if (`exists AEresultCurveCommon`)
+	
+				AEresultCurveCommon $nodeName;
+		editorTemplate -endLayout;
+
+	if (`exists AEresultCurveInclude`)
+
+		AEresultCurveInclude $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

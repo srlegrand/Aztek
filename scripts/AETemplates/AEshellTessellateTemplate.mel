@@ -1,10 +1,22 @@
-// AEshellTessellateTemplate: the attribute page for AEshellTessellateTemplate.mel.
-
-global proc AEshellTessellateTemplate(string $nodeName)
+global proc AEshellTessellateTemplate ( string $nodeName )
 {
+	string $inputSurface = ("Input Surface");
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEshellTessellateTemplate.kNURBSShellTessellate") -collapse 0;
+		editorTemplate -beginLayout ("NURBS Shell Tessellate") -collapse false;
+
+			editorTemplate -callCustom ("AEmultiInputNew \""+$inputSurface+"\"")
+                    ("AEmultiInputReplace \""+$inputSurface+"\"")
+                    "inputShell";
+
+			if (`exists AEnurbsAdvancedTessControls`)
+
+				AEnurbsAdvancedTessControls($nodeName);
+
 	editorTemplate -endLayout;
+
+	if (`exists AEabstractBaseCreateTemplate`)
+
+		AEabstractBaseCreateTemplate $nodeName ;
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

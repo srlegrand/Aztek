@@ -1,11 +1,16 @@
-// AErenderBoxTemplate: the attribute page for AErenderBoxTemplate.mel.
-
-global proc AErenderBoxTemplate(string $nodeName)
+global proc AErenderBoxTemplate ( string $nodeName )
 {
+	if (`exists AEswatchDisplay`)
+		AEswatchDisplay $nodeName;
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AErenderBoxTemplate.kRenderBoxAttributes") -collapse 0;
-	editorTemplate -addControl "size";
-	editorTemplate -endLayout;
+		editorTemplate -beginLayout ("Render Box Attributes")  -collapse 0;
+			editorTemplate -addControl "size";
+		editorTemplate -endLayout;
+
+	if (`exists AEimplicitShapeTemplate`)
+
+		AEimplicitShapeTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
 	editorTemplate -endScrollLayout;
 }

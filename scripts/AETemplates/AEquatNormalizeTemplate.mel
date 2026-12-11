@@ -1,10 +1,5 @@
-// AEquatNormalizeTemplate: the attribute page for AEquatNormalizeTemplate.mel.
+global proc AEquatNormalizeTemplate( string $nodeName ) {
+	if( !`exists quatUnaryTemplate`)
 
-global proc AEquatNormalizeTemplate(string $nodeName)
-{
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("quatNormalize") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	quatUnaryTemplate();
 }

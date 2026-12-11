@@ -1,10 +1,20 @@
-// AEreverseCurveTemplate: the attribute page for AEreverseCurveTemplate.mel.
-
-global proc AEreverseCurveTemplate(string $nodeName)
+global proc AEreverseCurveTemplate( string $nodeName )
 {
 	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("m AEreverseCurveTemplate.kReserveCurveHistory") -collapse 0;
+	string $inputCurve = ("Input Curve");
+	editorTemplate -beginLayout ("Reserve Curve History") -collapse false;
+
+		editorTemplate -callCustom ("AEinputNew \""+$inputCurve+"\"")
+					("AEinputReplace \""+$inputCurve+"\"")
+					"inputCurve";
+
 	editorTemplate -endLayout;
+
+	if (`exists AEabstractBaseCreateTemplate`)
+
+		AEabstractBaseCreateTemplate $nodeName;
+
 	editorTemplate -addExtraControls;
+
 	editorTemplate -endScrollLayout;
 }

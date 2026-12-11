@@ -1,10 +1,5 @@
-// AEsmoothStepTemplate: the attribute page for AEsmoothStepTemplate.mel.
-
-global proc AEsmoothStepTemplate(string $nodeName)
+global proc AEsmoothStepTemplate( string $nodeName )
 {
-	editorTemplate -beginScrollLayout;
-	editorTemplate -beginLayout ("smoothStep") -collapse 0;
-	editorTemplate -endLayout;
-	editorTemplate -addExtraControls;
-	editorTemplate -endScrollLayout;
+	if (`exists AEmathNodeTemplate`)
+		AEmathNodeTemplate($nodeName, ("smooth Step"), {"input", "leftEdge", "rightEdge"});
 }
