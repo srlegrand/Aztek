@@ -1,0 +1,51 @@
+// AEswatchDisplay: the material, texture or light swatch at the top of a render-node page.
+
+global proc string defineLabel(string $nodeName)
+{
+	string $type = `nodeType $nodeName`;
+	string $classes[] = `getClassification $type`;
+	if (size($classes) == 0)
+		return "Sample";
+	string $parts[];
+	tokenize($classes[0], "/", $parts);
+	switch ($parts[0]) {
+	case "shader": return "Material Sample";
+	case "texture": return "Texture Sample";
+	case "light": return "Intensity Sample";
+	case "utility": return "Utility Sample";
+	case "camera": return "Camera Sample";
+	case "imageplane": return "Image Plane Sample";
+	case "postprocess": return "Post Process Sample";
+	case "shadingEngine": return "Shading Group Sample";
+	}
+	return "Sample";
+}
+
+global proc AEswatchDisplayNew(string $msg)
+{
+	string $parts[];
+	tokenize($msg, ".", $parts);
+	string $form = "swatchDisplayForm_" + `objectType $parts[0]`;
+	formLayout $form;
+	text swatchLabel;
+	swatchDisplayPort -rs 64 -wh 64 64 swatchDisplay;
+	setParent ..;
+	formLayout -e -af swatchLabel top 0 -af swatchLabel bottom 0 -an swatchLabel left
+		-aof swatchLabel right -75 -ac swatchDisplay left 5 swatchLabel
+		-af swatchDisplay top 0 -af swatchDisplay bottom 0 -an swatchDisplay right $form;
+	AEswatchDisplayReplace($msg);
+}
+
+global proc AEswatchDisplayReplace(string $msg)
+{
+	string $parts[];
+	tokenize($msg, ".", $parts);
+	swatchDisplayPort -edit -sn $parts[0] -ann "Refresh the swatch"
+		-pc ("updateFileNodeSwatch(\"" + $parts[0] + "\")") -rp 3 swatchDisplay;
+	text -e -label (`defineLabel $parts[0]`) swatchLabel;
+}
+
+global proc AEswatchDisplay(string $nodeName)
+{
+	editorTemplate -callCustom "AEswatchDisplayNew" "AEswatchDisplayReplace" "";
+}
