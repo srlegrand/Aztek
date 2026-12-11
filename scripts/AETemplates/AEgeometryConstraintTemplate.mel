@@ -1,0 +1,81 @@
+// AEgeometryConstraintTemplate: the Attribute Editor page for the geometry constraint node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgeometryConstraintTemplateNode = "";
+
+proc string aEgeometryConstraintTemplateNode(string $nodeName)
+{
+    global string $gAEgeometryConstraintTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgeometryConstraintTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgeometryConstraintTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgeometryConstraintTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgeometryConstraintTemplateKey(string $node, string $attr)
+{
+    return ("AEgeometryConstraintTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgeometryConstraintTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgeometryConstraintTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgeometryConstraintTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgeometryConstraintTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgeometryConstraintTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgeometryConstraintTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgeometryConstraintTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgeometryConstraintTemplate_changed" 1;
+    aEgeometryConstraintTemplateStore($node, $attr, aEgeometryConstraintTemplateValue($node, $attr, ""));
+}
+
+global proc AEgeometryConstraintTemplate(string $nodeName)
+{
+    string $node = aEgeometryConstraintTemplateNode($nodeName);
+    optionVar -intValue "AEgeometryConstraintTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "geometry Constraint" -collapse false;
+    editorTemplate -addControl "constraintType" "AEgeometryConstraintTemplateChange";
+    editorTemplate -addControl "weight" "AEgeometryConstraintTemplateChange";
+    editorTemplate -addControl "targetWeight" "AEgeometryConstraintTemplateChange";
+    editorTemplate -addControl "enableRestPosition" "AEgeometryConstraintTemplateChange";
+    editorTemplate -addControl "restPosition" "AEgeometryConstraintTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "constraintType" "AEgeometryConstraintTemplateChange";
+    editorTemplate -addControl "weight" "AEgeometryConstraintTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgeometryConstraintTemplateStore($node, "constraintType", aEgeometryConstraintTemplateValue($node, "constraintType", ""));
+}

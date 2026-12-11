@@ -1,0 +1,16 @@
+// AEimplicitSphereRelated: the related attributes the Attribute Editor groups under the node's own page.
+
+global proc string[] AEimplicitSphereRelated(string $node)
+{
+    optionVar -intValue "AEimplicitSphereRelated_built" 1;
+    string $out[] = {};
+    string $candidates[] = {"radius", "height", "sides", "spans", "degree", "sweep", "sectionRadius"};
+    for ($attr in $candidates) {
+        int $found = 0;
+        if ($node != "" && `objExists $node`)
+            catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+        if ($found)
+            $out[size($out)] = ($node + "." + $attr);
+    }
+    return $out;
+}

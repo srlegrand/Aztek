@@ -1,0 +1,83 @@
+// AEikPAsolverTemplate: the Attribute Editor page for the ik p asolver node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEikPAsolverTemplateNode = "";
+
+proc string aEikPAsolverTemplateNode(string $nodeName)
+{
+    global string $gAEikPAsolverTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEikPAsolverTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEikPAsolverTemplateNode = $node;
+    return $node;
+}
+
+proc int aEikPAsolverTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEikPAsolverTemplateKey(string $node, string $attr)
+{
+    return ("AEikPAsolverTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEikPAsolverTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEikPAsolverTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEikPAsolverTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEikPAsolverTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEikPAsolverTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEikPAsolverTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEikPAsolverTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEikPAsolverTemplate_changed" 1;
+    aEikPAsolverTemplateStore($node, $attr, aEikPAsolverTemplateValue($node, $attr, ""));
+}
+
+global proc AEikPAsolverTemplate(string $nodeName)
+{
+    string $node = aEikPAsolverTemplateNode($nodeName);
+    optionVar -intValue "AEikPAsolverTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "ik P Asolver" -collapse false;
+    editorTemplate -addControl "priority" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "weight" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "solverType" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "tangentStrength" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "iterations" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "tolerance" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "maxIterations" "AEikPAsolverTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "priority" "AEikPAsolverTemplateChange";
+    editorTemplate -addControl "weight" "AEikPAsolverTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEikPAsolverTemplateStore($node, "priority", aEikPAsolverTemplateValue($node, "priority", ""));
+}

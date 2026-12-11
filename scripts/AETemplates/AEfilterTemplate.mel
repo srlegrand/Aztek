@@ -1,0 +1,80 @@
+// AEfilterTemplate: the Attribute Editor page for the filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfilterTemplateNode = "";
+
+proc string aEfilterTemplateNode(string $nodeName)
+{
+    global string $gAEfilterTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfilterTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfilterTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfilterTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfilterTemplateKey(string $node, string $attr)
+{
+    return ("AEfilterTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfilterTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfilterTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfilterTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfilterTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfilterTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfilterTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfilterTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfilterTemplate_changed" 1;
+    aEfilterTemplateStore($node, $attr, aEfilterTemplateValue($node, $attr, ""));
+}
+
+global proc AEfilterTemplate(string $nodeName)
+{
+    string $node = aEfilterTemplateNode($nodeName);
+    optionVar -intValue "AEfilterTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "filter" -collapse false;
+    editorTemplate -addControl "weight" "AEfilterTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterTemplateChange";
+    editorTemplate -addControl "input" "AEfilterTemplateChange";
+    editorTemplate -addControl "output" "AEfilterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfilterTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfilterTemplateStore($node, "weight", aEfilterTemplateValue($node, "weight", ""));
+}

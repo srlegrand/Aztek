@@ -1,0 +1,80 @@
+// AEgreaterThanTemplate: the Attribute Editor page for the greater than node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgreaterThanTemplateNode = "";
+
+proc string aEgreaterThanTemplateNode(string $nodeName)
+{
+    global string $gAEgreaterThanTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgreaterThanTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgreaterThanTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgreaterThanTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgreaterThanTemplateKey(string $node, string $attr)
+{
+    return ("AEgreaterThanTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgreaterThanTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgreaterThanTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgreaterThanTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgreaterThanTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgreaterThanTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgreaterThanTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgreaterThanTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgreaterThanTemplate_changed" 1;
+    aEgreaterThanTemplateStore($node, $attr, aEgreaterThanTemplateValue($node, $attr, ""));
+}
+
+global proc AEgreaterThanTemplate(string $nodeName)
+{
+    string $node = aEgreaterThanTemplateNode($nodeName);
+    optionVar -intValue "AEgreaterThanTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "greater Than" -collapse false;
+    editorTemplate -addControl "weight" "AEgreaterThanTemplateChange";
+    editorTemplate -addControl "envelope" "AEgreaterThanTemplateChange";
+    editorTemplate -addControl "input" "AEgreaterThanTemplateChange";
+    editorTemplate -addControl "output" "AEgreaterThanTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgreaterThanTemplateChange";
+    editorTemplate -addControl "envelope" "AEgreaterThanTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgreaterThanTemplateStore($node, "weight", aEgreaterThanTemplateValue($node, "weight", ""));
+}

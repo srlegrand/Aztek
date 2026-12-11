@@ -1,0 +1,83 @@
+// AEimplicitSphereTemplate: the Attribute Editor page for the implicit sphere node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitSphereTemplateNode = "";
+
+proc string aEimplicitSphereTemplateNode(string $nodeName)
+{
+    global string $gAEimplicitSphereTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitSphereTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitSphereTemplateNode = $node;
+    return $node;
+}
+
+proc int aEimplicitSphereTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitSphereTemplateKey(string $node, string $attr)
+{
+    return ("AEimplicitSphereTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitSphereTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitSphereTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitSphereTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitSphereTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitSphereTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitSphereTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitSphereTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitSphereTemplate_changed" 1;
+    aEimplicitSphereTemplateStore($node, $attr, aEimplicitSphereTemplateValue($node, $attr, ""));
+}
+
+global proc AEimplicitSphereTemplate(string $nodeName)
+{
+    string $node = aEimplicitSphereTemplateNode($nodeName);
+    optionVar -intValue "AEimplicitSphereTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Sphere" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "sides" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "spans" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "degree" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "sweep" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitSphereTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitSphereTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitSphereTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitSphereTemplateStore($node, "radius", aEimplicitSphereTemplateValue($node, "radius", ""));
+}

@@ -1,0 +1,80 @@
+// AEgammaCorrectTemplate: the Attribute Editor page for the gamma correct node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgammaCorrectTemplateNode = "";
+
+proc string aEgammaCorrectTemplateNode(string $nodeName)
+{
+    global string $gAEgammaCorrectTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgammaCorrectTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgammaCorrectTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgammaCorrectTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgammaCorrectTemplateKey(string $node, string $attr)
+{
+    return ("AEgammaCorrectTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgammaCorrectTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgammaCorrectTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgammaCorrectTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgammaCorrectTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgammaCorrectTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgammaCorrectTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgammaCorrectTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgammaCorrectTemplate_changed" 1;
+    aEgammaCorrectTemplateStore($node, $attr, aEgammaCorrectTemplateValue($node, $attr, ""));
+}
+
+global proc AEgammaCorrectTemplate(string $nodeName)
+{
+    string $node = aEgammaCorrectTemplateNode($nodeName);
+    optionVar -intValue "AEgammaCorrectTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "gamma Correct" -collapse false;
+    editorTemplate -addControl "weight" "AEgammaCorrectTemplateChange";
+    editorTemplate -addControl "envelope" "AEgammaCorrectTemplateChange";
+    editorTemplate -addControl "input" "AEgammaCorrectTemplateChange";
+    editorTemplate -addControl "output" "AEgammaCorrectTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgammaCorrectTemplateChange";
+    editorTemplate -addControl "envelope" "AEgammaCorrectTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgammaCorrectTemplateStore($node, "weight", aEgammaCorrectTemplateValue($node, "weight", ""));
+}

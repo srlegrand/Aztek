@@ -1,0 +1,82 @@
+// AEjointClusterTemplate: the Attribute Editor page for the joint cluster node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEjointClusterTemplateNode = "";
+
+proc string aEjointClusterTemplateNode(string $nodeName)
+{
+    global string $gAEjointClusterTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEjointClusterTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEjointClusterTemplateNode = $node;
+    return $node;
+}
+
+proc int aEjointClusterTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEjointClusterTemplateKey(string $node, string $attr)
+{
+    return ("AEjointClusterTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEjointClusterTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEjointClusterTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEjointClusterTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEjointClusterTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEjointClusterTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEjointClusterTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEjointClusterTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEjointClusterTemplate_changed" 1;
+    aEjointClusterTemplateStore($node, $attr, aEjointClusterTemplateValue($node, $attr, ""));
+}
+
+global proc AEjointClusterTemplate(string $nodeName)
+{
+    string $node = aEjointClusterTemplateNode($nodeName);
+    optionVar -intValue "AEjointClusterTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "joint Cluster" -collapse false;
+    editorTemplate -addControl "jointOrient" "AEjointClusterTemplateChange";
+    editorTemplate -addControl "rotateOrder" "AEjointClusterTemplateChange";
+    editorTemplate -addControl "segmentScaleCompensate" "AEjointClusterTemplateChange";
+    editorTemplate -addControl "stiffness" "AEjointClusterTemplateChange";
+    editorTemplate -addControl "preferredAngle" "AEjointClusterTemplateChange";
+    editorTemplate -addControl "radius" "AEjointClusterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "jointOrient" "AEjointClusterTemplateChange";
+    editorTemplate -addControl "rotateOrder" "AEjointClusterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEjointClusterTemplateStore($node, "jointOrient", aEjointClusterTemplateValue($node, "jointOrient", ""));
+}

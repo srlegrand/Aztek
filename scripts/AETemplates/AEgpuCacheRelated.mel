@@ -1,0 +1,16 @@
+// AEgpuCacheRelated: the related attributes the Attribute Editor groups under the node's own page.
+
+global proc string[] AEgpuCacheRelated(string $node)
+{
+    optionVar -intValue "AEgpuCacheRelated_built" 1;
+    string $out[] = {};
+    string $candidates[] = {"cacheFile", "cacheTime", "sourceStart", "sourceEnd"};
+    for ($attr in $candidates) {
+        int $found = 0;
+        if ($node != "" && `objExists $node`)
+            catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+        if ($found)
+            $out[size($out)] = ($node + "." + $attr);
+    }
+    return $out;
+}

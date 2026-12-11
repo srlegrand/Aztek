@@ -1,0 +1,83 @@
+// AEimplicitBoxInclude: the Attribute Editor page for the implicit box node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitBoxIncludeNode = "";
+
+proc string aEimplicitBoxIncludeNode(string $nodeName)
+{
+    global string $gAEimplicitBoxIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitBoxIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitBoxIncludeNode = $node;
+    return $node;
+}
+
+proc int aEimplicitBoxIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitBoxIncludeKey(string $node, string $attr)
+{
+    return ("AEimplicitBoxInclude_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitBoxIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitBoxIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitBoxIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitBoxIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitBoxIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitBoxIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitBoxIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitBoxInclude_changed" 1;
+    aEimplicitBoxIncludeStore($node, $attr, aEimplicitBoxIncludeValue($node, $attr, ""));
+}
+
+global proc AEimplicitBoxInclude(string $nodeName)
+{
+    string $node = aEimplicitBoxIncludeNode($nodeName);
+    optionVar -intValue "AEimplicitBoxInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Box" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "height" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "sides" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "spans" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "degree" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "sweep" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitBoxIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitBoxIncludeChange";
+    editorTemplate -addControl "height" "AEimplicitBoxIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitBoxIncludeStore($node, "radius", aEimplicitBoxIncludeValue($node, "radius", ""));
+}

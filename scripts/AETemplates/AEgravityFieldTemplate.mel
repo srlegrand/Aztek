@@ -1,0 +1,83 @@
+// AEgravityFieldTemplate: the Attribute Editor page for the gravity field node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgravityFieldTemplateNode = "";
+
+proc string aEgravityFieldTemplateNode(string $nodeName)
+{
+    global string $gAEgravityFieldTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgravityFieldTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgravityFieldTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgravityFieldTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgravityFieldTemplateKey(string $node, string $attr)
+{
+    return ("AEgravityFieldTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgravityFieldTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgravityFieldTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgravityFieldTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgravityFieldTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgravityFieldTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgravityFieldTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgravityFieldTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgravityFieldTemplate_changed" 1;
+    aEgravityFieldTemplateStore($node, $attr, aEgravityFieldTemplateValue($node, $attr, ""));
+}
+
+global proc AEgravityFieldTemplate(string $nodeName)
+{
+    string $node = aEgravityFieldTemplateNode($nodeName);
+    optionVar -intValue "AEgravityFieldTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "gravity Field" -collapse false;
+    editorTemplate -addControl "magnitude" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "maxDistance" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "applyPerVertex" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "turbulence" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "turbulenceFrequency" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "turbulencePhase" "AEgravityFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "magnitude" "AEgravityFieldTemplateChange";
+    editorTemplate -addControl "attenuation" "AEgravityFieldTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgravityFieldTemplateStore($node, "magnitude", aEgravityFieldTemplateValue($node, "magnitude", ""));
+}

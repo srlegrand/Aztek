@@ -1,0 +1,81 @@
+// AEfloatConditionTemplate: the Attribute Editor page for the float condition node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfloatConditionTemplateNode = "";
+
+proc string aEfloatConditionTemplateNode(string $nodeName)
+{
+    global string $gAEfloatConditionTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfloatConditionTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfloatConditionTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfloatConditionTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfloatConditionTemplateKey(string $node, string $attr)
+{
+    return ("AEfloatConditionTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfloatConditionTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfloatConditionTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfloatConditionTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfloatConditionTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfloatConditionTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfloatConditionTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfloatConditionTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfloatConditionTemplate_changed" 1;
+    aEfloatConditionTemplateStore($node, $attr, aEfloatConditionTemplateValue($node, $attr, ""));
+}
+
+global proc AEfloatConditionTemplate(string $nodeName)
+{
+    string $node = aEfloatConditionTemplateNode($nodeName);
+    optionVar -intValue "AEfloatConditionTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "float Condition" -collapse false;
+    editorTemplate -addControl "input1" "AEfloatConditionTemplateChange";
+    editorTemplate -addControl "input2" "AEfloatConditionTemplateChange";
+    editorTemplate -addControl "colorIfTrue" "AEfloatConditionTemplateChange";
+    editorTemplate -addControl "colorIfFalse" "AEfloatConditionTemplateChange";
+    editorTemplate -addControl "outColor" "AEfloatConditionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "input1" "AEfloatConditionTemplateChange";
+    editorTemplate -addControl "input2" "AEfloatConditionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfloatConditionTemplateStore($node, "input1", aEfloatConditionTemplateValue($node, "input1", ""));
+}

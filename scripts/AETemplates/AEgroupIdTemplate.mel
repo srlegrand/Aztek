@@ -1,0 +1,80 @@
+// AEgroupIdTemplate: the Attribute Editor page for the group id node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgroupIdTemplateNode = "";
+
+proc string aEgroupIdTemplateNode(string $nodeName)
+{
+    global string $gAEgroupIdTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgroupIdTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgroupIdTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgroupIdTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgroupIdTemplateKey(string $node, string $attr)
+{
+    return ("AEgroupIdTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgroupIdTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgroupIdTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgroupIdTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgroupIdTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgroupIdTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgroupIdTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgroupIdTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgroupIdTemplate_changed" 1;
+    aEgroupIdTemplateStore($node, $attr, aEgroupIdTemplateValue($node, $attr, ""));
+}
+
+global proc AEgroupIdTemplate(string $nodeName)
+{
+    string $node = aEgroupIdTemplateNode($nodeName);
+    optionVar -intValue "AEgroupIdTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "group Id" -collapse false;
+    editorTemplate -addControl "weight" "AEgroupIdTemplateChange";
+    editorTemplate -addControl "envelope" "AEgroupIdTemplateChange";
+    editorTemplate -addControl "input" "AEgroupIdTemplateChange";
+    editorTemplate -addControl "output" "AEgroupIdTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgroupIdTemplateChange";
+    editorTemplate -addControl "envelope" "AEgroupIdTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgroupIdTemplateStore($node, "weight", aEgroupIdTemplateValue($node, "weight", ""));
+}

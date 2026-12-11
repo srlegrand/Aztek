@@ -1,0 +1,86 @@
+// AElambertCommonRaytraceOptions: the Attribute Editor page for the lambert common raytrace options node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElambertCommonRaytraceOptionsNode = "";
+
+proc string aElambertCommonRaytraceOptionsNode(string $nodeName)
+{
+    global string $gAElambertCommonRaytraceOptionsNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElambertCommonRaytraceOptionsNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElambertCommonRaytraceOptionsNode = $node;
+    return $node;
+}
+
+proc int aElambertCommonRaytraceOptionsHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElambertCommonRaytraceOptionsKey(string $node, string $attr)
+{
+    return ("AElambertCommonRaytraceOptions_" + $node + "_" + $attr);
+}
+
+proc string aElambertCommonRaytraceOptionsValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElambertCommonRaytraceOptionsHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElambertCommonRaytraceOptionsKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElambertCommonRaytraceOptionsStore(string $node, string $attr, string $value)
+{
+    string $key = aElambertCommonRaytraceOptionsKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElambertCommonRaytraceOptionsHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElambertCommonRaytraceOptionsChange(string $node, string $attr)
+{
+    optionVar -intValue "AElambertCommonRaytraceOptions_changed" 1;
+    aElambertCommonRaytraceOptionsStore($node, $attr, aElambertCommonRaytraceOptionsValue($node, $attr, ""));
+}
+
+global proc AElambertCommonRaytraceOptions(string $nodeName)
+{
+    string $node = aElambertCommonRaytraceOptionsNode($nodeName);
+    optionVar -intValue "AElambertCommonRaytraceOptions_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "lambert Common Raytrace Options" -collapse false;
+    editorTemplate -addControl "color" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "transparency" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "ambientColor" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "incandescence" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "diffuse" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "eccentricity" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "specularColor" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "specularRoughness" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "whiteness" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "refractiveIndex" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -addControl "transparency" "AElambertCommonRaytraceOptionsChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElambertCommonRaytraceOptionsStore($node, "color", aElambertCommonRaytraceOptionsValue($node, "color", ""));
+}

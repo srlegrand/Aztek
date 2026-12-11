@@ -1,0 +1,82 @@
+// AEjointTemplate: the Attribute Editor page for the joint node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEjointTemplateNode = "";
+
+proc string aEjointTemplateNode(string $nodeName)
+{
+    global string $gAEjointTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEjointTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEjointTemplateNode = $node;
+    return $node;
+}
+
+proc int aEjointTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEjointTemplateKey(string $node, string $attr)
+{
+    return ("AEjointTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEjointTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEjointTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEjointTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEjointTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEjointTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEjointTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEjointTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEjointTemplate_changed" 1;
+    aEjointTemplateStore($node, $attr, aEjointTemplateValue($node, $attr, ""));
+}
+
+global proc AEjointTemplate(string $nodeName)
+{
+    string $node = aEjointTemplateNode($nodeName);
+    optionVar -intValue "AEjointTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "joint" -collapse false;
+    editorTemplate -addControl "jointOrient" "AEjointTemplateChange";
+    editorTemplate -addControl "rotateOrder" "AEjointTemplateChange";
+    editorTemplate -addControl "segmentScaleCompensate" "AEjointTemplateChange";
+    editorTemplate -addControl "stiffness" "AEjointTemplateChange";
+    editorTemplate -addControl "preferredAngle" "AEjointTemplateChange";
+    editorTemplate -addControl "radius" "AEjointTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "jointOrient" "AEjointTemplateChange";
+    editorTemplate -addControl "rotateOrder" "AEjointTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEjointTemplateStore($node, "jointOrient", aEjointTemplateValue($node, "jointOrient", ""));
+}

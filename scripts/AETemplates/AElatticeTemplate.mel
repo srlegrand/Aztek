@@ -1,0 +1,80 @@
+// AElatticeTemplate: the Attribute Editor page for the lattice node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElatticeTemplateNode = "";
+
+proc string aElatticeTemplateNode(string $nodeName)
+{
+    global string $gAElatticeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElatticeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElatticeTemplateNode = $node;
+    return $node;
+}
+
+proc int aElatticeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElatticeTemplateKey(string $node, string $attr)
+{
+    return ("AElatticeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aElatticeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElatticeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElatticeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElatticeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aElatticeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElatticeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElatticeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AElatticeTemplate_changed" 1;
+    aElatticeTemplateStore($node, $attr, aElatticeTemplateValue($node, $attr, ""));
+}
+
+global proc AElatticeTemplate(string $nodeName)
+{
+    string $node = aElatticeTemplateNode($nodeName);
+    optionVar -intValue "AElatticeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "lattice" -collapse false;
+    editorTemplate -addControl "weight" "AElatticeTemplateChange";
+    editorTemplate -addControl "envelope" "AElatticeTemplateChange";
+    editorTemplate -addControl "input" "AElatticeTemplateChange";
+    editorTemplate -addControl "output" "AElatticeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AElatticeTemplateChange";
+    editorTemplate -addControl "envelope" "AElatticeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElatticeTemplateStore($node, "weight", aElatticeTemplateValue($node, "weight", ""));
+}

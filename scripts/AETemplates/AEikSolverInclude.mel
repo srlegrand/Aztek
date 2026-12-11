@@ -1,0 +1,83 @@
+// AEikSolverInclude: the Attribute Editor page for the ik solver node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEikSolverIncludeNode = "";
+
+proc string aEikSolverIncludeNode(string $nodeName)
+{
+    global string $gAEikSolverIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEikSolverIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEikSolverIncludeNode = $node;
+    return $node;
+}
+
+proc int aEikSolverIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEikSolverIncludeKey(string $node, string $attr)
+{
+    return ("AEikSolverInclude_" + $node + "_" + $attr);
+}
+
+proc string aEikSolverIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEikSolverIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEikSolverIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEikSolverIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aEikSolverIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEikSolverIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEikSolverIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AEikSolverInclude_changed" 1;
+    aEikSolverIncludeStore($node, $attr, aEikSolverIncludeValue($node, $attr, ""));
+}
+
+global proc AEikSolverInclude(string $nodeName)
+{
+    string $node = aEikSolverIncludeNode($nodeName);
+    optionVar -intValue "AEikSolverInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "ik Solver" -collapse false;
+    editorTemplate -addControl "priority" "AEikSolverIncludeChange";
+    editorTemplate -addControl "weight" "AEikSolverIncludeChange";
+    editorTemplate -addControl "solverType" "AEikSolverIncludeChange";
+    editorTemplate -addControl "tangentStrength" "AEikSolverIncludeChange";
+    editorTemplate -addControl "iterations" "AEikSolverIncludeChange";
+    editorTemplate -addControl "tolerance" "AEikSolverIncludeChange";
+    editorTemplate -addControl "maxIterations" "AEikSolverIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "priority" "AEikSolverIncludeChange";
+    editorTemplate -addControl "weight" "AEikSolverIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEikSolverIncludeStore($node, "priority", aEikSolverIncludeValue($node, "priority", ""));
+}

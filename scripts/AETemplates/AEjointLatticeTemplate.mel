@@ -1,0 +1,82 @@
+// AEjointLatticeTemplate: the Attribute Editor page for the joint lattice node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEjointLatticeTemplateNode = "";
+
+proc string aEjointLatticeTemplateNode(string $nodeName)
+{
+    global string $gAEjointLatticeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEjointLatticeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEjointLatticeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEjointLatticeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEjointLatticeTemplateKey(string $node, string $attr)
+{
+    return ("AEjointLatticeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEjointLatticeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEjointLatticeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEjointLatticeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEjointLatticeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEjointLatticeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEjointLatticeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEjointLatticeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEjointLatticeTemplate_changed" 1;
+    aEjointLatticeTemplateStore($node, $attr, aEjointLatticeTemplateValue($node, $attr, ""));
+}
+
+global proc AEjointLatticeTemplate(string $nodeName)
+{
+    string $node = aEjointLatticeTemplateNode($nodeName);
+    optionVar -intValue "AEjointLatticeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "joint Lattice" -collapse false;
+    editorTemplate -addControl "jointOrient" "AEjointLatticeTemplateChange";
+    editorTemplate -addControl "rotateOrder" "AEjointLatticeTemplateChange";
+    editorTemplate -addControl "segmentScaleCompensate" "AEjointLatticeTemplateChange";
+    editorTemplate -addControl "stiffness" "AEjointLatticeTemplateChange";
+    editorTemplate -addControl "preferredAngle" "AEjointLatticeTemplateChange";
+    editorTemplate -addControl "radius" "AEjointLatticeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "jointOrient" "AEjointLatticeTemplateChange";
+    editorTemplate -addControl "rotateOrder" "AEjointLatticeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEjointLatticeTemplateStore($node, "jointOrient", aEjointLatticeTemplateValue($node, "jointOrient", ""));
+}

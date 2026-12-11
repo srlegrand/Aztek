@@ -1,0 +1,80 @@
+// AEfilterClosestSampleTemplate: the Attribute Editor page for the filter closest sample node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfilterClosestSampleTemplateNode = "";
+
+proc string aEfilterClosestSampleTemplateNode(string $nodeName)
+{
+    global string $gAEfilterClosestSampleTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfilterClosestSampleTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfilterClosestSampleTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfilterClosestSampleTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfilterClosestSampleTemplateKey(string $node, string $attr)
+{
+    return ("AEfilterClosestSampleTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfilterClosestSampleTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfilterClosestSampleTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfilterClosestSampleTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfilterClosestSampleTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfilterClosestSampleTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfilterClosestSampleTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfilterClosestSampleTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfilterClosestSampleTemplate_changed" 1;
+    aEfilterClosestSampleTemplateStore($node, $attr, aEfilterClosestSampleTemplateValue($node, $attr, ""));
+}
+
+global proc AEfilterClosestSampleTemplate(string $nodeName)
+{
+    string $node = aEfilterClosestSampleTemplateNode($nodeName);
+    optionVar -intValue "AEfilterClosestSampleTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "filter Closest Sample" -collapse false;
+    editorTemplate -addControl "weight" "AEfilterClosestSampleTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterClosestSampleTemplateChange";
+    editorTemplate -addControl "input" "AEfilterClosestSampleTemplateChange";
+    editorTemplate -addControl "output" "AEfilterClosestSampleTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfilterClosestSampleTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterClosestSampleTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfilterClosestSampleTemplateStore($node, "weight", aEfilterClosestSampleTemplateValue($node, "weight", ""));
+}

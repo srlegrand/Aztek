@@ -1,0 +1,80 @@
+// AEguideTemplate: the Attribute Editor page for the guide node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEguideTemplateNode = "";
+
+proc string aEguideTemplateNode(string $nodeName)
+{
+    global string $gAEguideTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEguideTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEguideTemplateNode = $node;
+    return $node;
+}
+
+proc int aEguideTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEguideTemplateKey(string $node, string $attr)
+{
+    return ("AEguideTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEguideTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEguideTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEguideTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEguideTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEguideTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEguideTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEguideTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEguideTemplate_changed" 1;
+    aEguideTemplateStore($node, $attr, aEguideTemplateValue($node, $attr, ""));
+}
+
+global proc AEguideTemplate(string $nodeName)
+{
+    string $node = aEguideTemplateNode($nodeName);
+    optionVar -intValue "AEguideTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "guide" -collapse false;
+    editorTemplate -addControl "weight" "AEguideTemplateChange";
+    editorTemplate -addControl "envelope" "AEguideTemplateChange";
+    editorTemplate -addControl "input" "AEguideTemplateChange";
+    editorTemplate -addControl "output" "AEguideTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEguideTemplateChange";
+    editorTemplate -addControl "envelope" "AEguideTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEguideTemplateStore($node, "weight", aEguideTemplateValue($node, "weight", ""));
+}

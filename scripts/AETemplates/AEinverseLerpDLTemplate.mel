@@ -1,0 +1,79 @@
+// AEinverseLerpDLTemplate: the Attribute Editor page for the inverse lerp node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEinverseLerpDLTemplateNode = "";
+
+proc string aEinverseLerpDLTemplateNode(string $nodeName)
+{
+    global string $gAEinverseLerpDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEinverseLerpDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEinverseLerpDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aEinverseLerpDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEinverseLerpDLTemplateKey(string $node, string $attr)
+{
+    return ("AEinverseLerpDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEinverseLerpDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEinverseLerpDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEinverseLerpDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEinverseLerpDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEinverseLerpDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEinverseLerpDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEinverseLerpDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEinverseLerpDLTemplate_changed" 1;
+    aEinverseLerpDLTemplateStore($node, $attr, aEinverseLerpDLTemplateValue($node, $attr, ""));
+}
+
+global proc AEinverseLerpDLTemplate(string $nodeName)
+{
+    string $node = aEinverseLerpDLTemplateNode($nodeName);
+    optionVar -intValue "AEinverseLerpDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "inverse Lerp" -collapse false;
+    editorTemplate -addControl "input1" "AEinverseLerpDLTemplateChange";
+    editorTemplate -addControl "input2" "AEinverseLerpDLTemplateChange";
+    editorTemplate -addControl "weight" "AEinverseLerpDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "input1" "AEinverseLerpDLTemplateChange";
+    editorTemplate -addControl "input2" "AEinverseLerpDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEinverseLerpDLTemplateStore($node, "input1", aEinverseLerpDLTemplateValue($node, "input1", ""));
+}

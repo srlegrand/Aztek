@@ -1,0 +1,80 @@
+// AEflowTemplate: the Attribute Editor page for the flow node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEflowTemplateNode = "";
+
+proc string aEflowTemplateNode(string $nodeName)
+{
+    global string $gAEflowTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEflowTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEflowTemplateNode = $node;
+    return $node;
+}
+
+proc int aEflowTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEflowTemplateKey(string $node, string $attr)
+{
+    return ("AEflowTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEflowTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEflowTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEflowTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEflowTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEflowTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEflowTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEflowTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEflowTemplate_changed" 1;
+    aEflowTemplateStore($node, $attr, aEflowTemplateValue($node, $attr, ""));
+}
+
+global proc AEflowTemplate(string $nodeName)
+{
+    string $node = aEflowTemplateNode($nodeName);
+    optionVar -intValue "AEflowTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "flow" -collapse false;
+    editorTemplate -addControl "weight" "AEflowTemplateChange";
+    editorTemplate -addControl "envelope" "AEflowTemplateChange";
+    editorTemplate -addControl "input" "AEflowTemplateChange";
+    editorTemplate -addControl "output" "AEflowTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEflowTemplateChange";
+    editorTemplate -addControl "envelope" "AEflowTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEflowTemplateStore($node, "weight", aEflowTemplateValue($node, "weight", ""));
+}

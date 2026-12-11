@@ -1,0 +1,86 @@
+// AElambertTemplate: the Attribute Editor page for the lambert node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElambertTemplateNode = "";
+
+proc string aElambertTemplateNode(string $nodeName)
+{
+    global string $gAElambertTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElambertTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElambertTemplateNode = $node;
+    return $node;
+}
+
+proc int aElambertTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElambertTemplateKey(string $node, string $attr)
+{
+    return ("AElambertTemplate_" + $node + "_" + $attr);
+}
+
+proc string aElambertTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElambertTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElambertTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElambertTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aElambertTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElambertTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElambertTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AElambertTemplate_changed" 1;
+    aElambertTemplateStore($node, $attr, aElambertTemplateValue($node, $attr, ""));
+}
+
+global proc AElambertTemplate(string $nodeName)
+{
+    string $node = aElambertTemplateNode($nodeName);
+    optionVar -intValue "AElambertTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "lambert" -collapse false;
+    editorTemplate -addControl "color" "AElambertTemplateChange";
+    editorTemplate -addControl "transparency" "AElambertTemplateChange";
+    editorTemplate -addControl "ambientColor" "AElambertTemplateChange";
+    editorTemplate -addControl "incandescence" "AElambertTemplateChange";
+    editorTemplate -addControl "diffuse" "AElambertTemplateChange";
+    editorTemplate -addControl "eccentricity" "AElambertTemplateChange";
+    editorTemplate -addControl "specularColor" "AElambertTemplateChange";
+    editorTemplate -addControl "specularRoughness" "AElambertTemplateChange";
+    editorTemplate -addControl "whiteness" "AElambertTemplateChange";
+    editorTemplate -addControl "refractiveIndex" "AElambertTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AElambertTemplateChange";
+    editorTemplate -addControl "transparency" "AElambertTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElambertTemplateStore($node, "color", aElambertTemplateValue($node, "color", ""));
+}

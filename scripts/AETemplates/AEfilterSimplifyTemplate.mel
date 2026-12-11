@@ -1,0 +1,80 @@
+// AEfilterSimplifyTemplate: the Attribute Editor page for the filter simplify node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfilterSimplifyTemplateNode = "";
+
+proc string aEfilterSimplifyTemplateNode(string $nodeName)
+{
+    global string $gAEfilterSimplifyTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfilterSimplifyTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfilterSimplifyTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfilterSimplifyTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfilterSimplifyTemplateKey(string $node, string $attr)
+{
+    return ("AEfilterSimplifyTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfilterSimplifyTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfilterSimplifyTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfilterSimplifyTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfilterSimplifyTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfilterSimplifyTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfilterSimplifyTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfilterSimplifyTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfilterSimplifyTemplate_changed" 1;
+    aEfilterSimplifyTemplateStore($node, $attr, aEfilterSimplifyTemplateValue($node, $attr, ""));
+}
+
+global proc AEfilterSimplifyTemplate(string $nodeName)
+{
+    string $node = aEfilterSimplifyTemplateNode($nodeName);
+    optionVar -intValue "AEfilterSimplifyTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "filter Simplify" -collapse false;
+    editorTemplate -addControl "weight" "AEfilterSimplifyTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterSimplifyTemplateChange";
+    editorTemplate -addControl "input" "AEfilterSimplifyTemplateChange";
+    editorTemplate -addControl "output" "AEfilterSimplifyTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfilterSimplifyTemplateChange";
+    editorTemplate -addControl "envelope" "AEfilterSimplifyTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfilterSimplifyTemplateStore($node, "weight", aEfilterSimplifyTemplateValue($node, "weight", ""));
+}

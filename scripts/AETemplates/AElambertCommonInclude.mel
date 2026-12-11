@@ -1,0 +1,86 @@
+// AElambertCommonInclude: the Attribute Editor page for the lambert common node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElambertCommonIncludeNode = "";
+
+proc string aElambertCommonIncludeNode(string $nodeName)
+{
+    global string $gAElambertCommonIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElambertCommonIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElambertCommonIncludeNode = $node;
+    return $node;
+}
+
+proc int aElambertCommonIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElambertCommonIncludeKey(string $node, string $attr)
+{
+    return ("AElambertCommonInclude_" + $node + "_" + $attr);
+}
+
+proc string aElambertCommonIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElambertCommonIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElambertCommonIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElambertCommonIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aElambertCommonIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElambertCommonIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElambertCommonIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AElambertCommonInclude_changed" 1;
+    aElambertCommonIncludeStore($node, $attr, aElambertCommonIncludeValue($node, $attr, ""));
+}
+
+global proc AElambertCommonInclude(string $nodeName)
+{
+    string $node = aElambertCommonIncludeNode($nodeName);
+    optionVar -intValue "AElambertCommonInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "lambert Common" -collapse false;
+    editorTemplate -addControl "color" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "transparency" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "ambientColor" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "incandescence" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "diffuse" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "eccentricity" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "specularColor" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "specularRoughness" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "whiteness" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "refractiveIndex" "AElambertCommonIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AElambertCommonIncludeChange";
+    editorTemplate -addControl "transparency" "AElambertCommonIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElambertCommonIncludeStore($node, "color", aElambertCommonIncludeValue($node, "color", ""));
+}

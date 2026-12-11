@@ -1,0 +1,83 @@
+// AEimplicitConeCommon: the Attribute Editor page for the implicit cone node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitConeCommonNode = "";
+
+proc string aEimplicitConeCommonNode(string $nodeName)
+{
+    global string $gAEimplicitConeCommonNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitConeCommonNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitConeCommonNode = $node;
+    return $node;
+}
+
+proc int aEimplicitConeCommonHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitConeCommonKey(string $node, string $attr)
+{
+    return ("AEimplicitConeCommon_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitConeCommonValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitConeCommonHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitConeCommonKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitConeCommonStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitConeCommonKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitConeCommonHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitConeCommonChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitConeCommon_changed" 1;
+    aEimplicitConeCommonStore($node, $attr, aEimplicitConeCommonValue($node, $attr, ""));
+}
+
+global proc AEimplicitConeCommon(string $nodeName)
+{
+    string $node = aEimplicitConeCommonNode($nodeName);
+    optionVar -intValue "AEimplicitConeCommon_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Cone" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "height" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "sides" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "spans" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "degree" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "sweep" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitConeCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitConeCommonChange";
+    editorTemplate -addControl "height" "AEimplicitConeCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitConeCommonStore($node, "radius", aEimplicitConeCommonValue($node, "radius", ""));
+}

@@ -1,0 +1,79 @@
+// AElerpDLTemplate: the Attribute Editor page for the lerp node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAElerpDLTemplateNode = "";
+
+proc string aElerpDLTemplateNode(string $nodeName)
+{
+    global string $gAElerpDLTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAElerpDLTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAElerpDLTemplateNode = $node;
+    return $node;
+}
+
+proc int aElerpDLTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aElerpDLTemplateKey(string $node, string $attr)
+{
+    return ("AElerpDLTemplate_" + $node + "_" + $attr);
+}
+
+proc string aElerpDLTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aElerpDLTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aElerpDLTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aElerpDLTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aElerpDLTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aElerpDLTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AElerpDLTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AElerpDLTemplate_changed" 1;
+    aElerpDLTemplateStore($node, $attr, aElerpDLTemplateValue($node, $attr, ""));
+}
+
+global proc AElerpDLTemplate(string $nodeName)
+{
+    string $node = aElerpDLTemplateNode($nodeName);
+    optionVar -intValue "AElerpDLTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "lerp" -collapse false;
+    editorTemplate -addControl "input1" "AElerpDLTemplateChange";
+    editorTemplate -addControl "input2" "AElerpDLTemplateChange";
+    editorTemplate -addControl "weight" "AElerpDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "input1" "AElerpDLTemplateChange";
+    editorTemplate -addControl "input2" "AElerpDLTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aElerpDLTemplateStore($node, "input1", aElerpDLTemplateValue($node, "input1", ""));
+}

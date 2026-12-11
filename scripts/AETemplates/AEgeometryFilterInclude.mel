@@ -1,0 +1,80 @@
+// AEgeometryFilterInclude: the Attribute Editor page for the geometry filter node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgeometryFilterIncludeNode = "";
+
+proc string aEgeometryFilterIncludeNode(string $nodeName)
+{
+    global string $gAEgeometryFilterIncludeNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgeometryFilterIncludeNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgeometryFilterIncludeNode = $node;
+    return $node;
+}
+
+proc int aEgeometryFilterIncludeHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgeometryFilterIncludeKey(string $node, string $attr)
+{
+    return ("AEgeometryFilterInclude_" + $node + "_" + $attr);
+}
+
+proc string aEgeometryFilterIncludeValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgeometryFilterIncludeHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgeometryFilterIncludeKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgeometryFilterIncludeStore(string $node, string $attr, string $value)
+{
+    string $key = aEgeometryFilterIncludeKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgeometryFilterIncludeHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgeometryFilterIncludeChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgeometryFilterInclude_changed" 1;
+    aEgeometryFilterIncludeStore($node, $attr, aEgeometryFilterIncludeValue($node, $attr, ""));
+}
+
+global proc AEgeometryFilterInclude(string $nodeName)
+{
+    string $node = aEgeometryFilterIncludeNode($nodeName);
+    optionVar -intValue "AEgeometryFilterInclude_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "geometry Filter" -collapse false;
+    editorTemplate -addControl "weight" "AEgeometryFilterIncludeChange";
+    editorTemplate -addControl "envelope" "AEgeometryFilterIncludeChange";
+    editorTemplate -addControl "dropoff" "AEgeometryFilterIncludeChange";
+    editorTemplate -addControl "offset" "AEgeometryFilterIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEgeometryFilterIncludeChange";
+    editorTemplate -addControl "envelope" "AEgeometryFilterIncludeChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgeometryFilterIncludeStore($node, "weight", aEgeometryFilterIncludeValue($node, "weight", ""));
+}

@@ -1,0 +1,80 @@
+// AEleatherTemplate: the Attribute Editor page for the leather node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEleatherTemplateNode = "";
+
+proc string aEleatherTemplateNode(string $nodeName)
+{
+    global string $gAEleatherTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEleatherTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEleatherTemplateNode = $node;
+    return $node;
+}
+
+proc int aEleatherTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEleatherTemplateKey(string $node, string $attr)
+{
+    return ("AEleatherTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEleatherTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEleatherTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEleatherTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEleatherTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEleatherTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEleatherTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEleatherTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEleatherTemplate_changed" 1;
+    aEleatherTemplateStore($node, $attr, aEleatherTemplateValue($node, $attr, ""));
+}
+
+global proc AEleatherTemplate(string $nodeName)
+{
+    string $node = aEleatherTemplateNode($nodeName);
+    optionVar -intValue "AEleatherTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "leather" -collapse false;
+    editorTemplate -addControl "weight" "AEleatherTemplateChange";
+    editorTemplate -addControl "envelope" "AEleatherTemplateChange";
+    editorTemplate -addControl "input" "AEleatherTemplateChange";
+    editorTemplate -addControl "output" "AEleatherTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEleatherTemplateChange";
+    editorTemplate -addControl "envelope" "AEleatherTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEleatherTemplateStore($node, "weight", aEleatherTemplateValue($node, "weight", ""));
+}

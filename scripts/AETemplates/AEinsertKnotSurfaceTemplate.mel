@@ -1,0 +1,80 @@
+// AEinsertKnotSurfaceTemplate: the Attribute Editor page for the insert knot surface node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEinsertKnotSurfaceTemplateNode = "";
+
+proc string aEinsertKnotSurfaceTemplateNode(string $nodeName)
+{
+    global string $gAEinsertKnotSurfaceTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEinsertKnotSurfaceTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEinsertKnotSurfaceTemplateNode = $node;
+    return $node;
+}
+
+proc int aEinsertKnotSurfaceTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEinsertKnotSurfaceTemplateKey(string $node, string $attr)
+{
+    return ("AEinsertKnotSurfaceTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEinsertKnotSurfaceTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEinsertKnotSurfaceTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEinsertKnotSurfaceTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEinsertKnotSurfaceTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEinsertKnotSurfaceTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEinsertKnotSurfaceTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEinsertKnotSurfaceTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEinsertKnotSurfaceTemplate_changed" 1;
+    aEinsertKnotSurfaceTemplateStore($node, $attr, aEinsertKnotSurfaceTemplateValue($node, $attr, ""));
+}
+
+global proc AEinsertKnotSurfaceTemplate(string $nodeName)
+{
+    string $node = aEinsertKnotSurfaceTemplateNode($nodeName);
+    optionVar -intValue "AEinsertKnotSurfaceTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "insert Knot Surface" -collapse false;
+    editorTemplate -addControl "weight" "AEinsertKnotSurfaceTemplateChange";
+    editorTemplate -addControl "envelope" "AEinsertKnotSurfaceTemplateChange";
+    editorTemplate -addControl "input" "AEinsertKnotSurfaceTemplateChange";
+    editorTemplate -addControl "output" "AEinsertKnotSurfaceTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEinsertKnotSurfaceTemplateChange";
+    editorTemplate -addControl "envelope" "AEinsertKnotSurfaceTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEinsertKnotSurfaceTemplateStore($node, "weight", aEinsertKnotSurfaceTemplateValue($node, "weight", ""));
+}

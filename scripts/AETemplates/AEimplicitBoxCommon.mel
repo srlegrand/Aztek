@@ -1,0 +1,83 @@
+// AEimplicitBoxCommon: the Attribute Editor page for the implicit box node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitBoxCommonNode = "";
+
+proc string aEimplicitBoxCommonNode(string $nodeName)
+{
+    global string $gAEimplicitBoxCommonNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitBoxCommonNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitBoxCommonNode = $node;
+    return $node;
+}
+
+proc int aEimplicitBoxCommonHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitBoxCommonKey(string $node, string $attr)
+{
+    return ("AEimplicitBoxCommon_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitBoxCommonValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitBoxCommonHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitBoxCommonKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitBoxCommonStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitBoxCommonKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitBoxCommonHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitBoxCommonChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitBoxCommon_changed" 1;
+    aEimplicitBoxCommonStore($node, $attr, aEimplicitBoxCommonValue($node, $attr, ""));
+}
+
+global proc AEimplicitBoxCommon(string $nodeName)
+{
+    string $node = aEimplicitBoxCommonNode($nodeName);
+    optionVar -intValue "AEimplicitBoxCommon_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Box" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "height" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "sides" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "spans" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "degree" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "sweep" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitBoxCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitBoxCommonChange";
+    editorTemplate -addControl "height" "AEimplicitBoxCommonChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitBoxCommonStore($node, "radius", aEimplicitBoxCommonValue($node, "radius", ""));
+}

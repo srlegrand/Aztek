@@ -1,0 +1,80 @@
+// AEhardenPointTemplate: the Attribute Editor page for the harden point node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEhardenPointTemplateNode = "";
+
+proc string aEhardenPointTemplateNode(string $nodeName)
+{
+    global string $gAEhardenPointTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEhardenPointTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEhardenPointTemplateNode = $node;
+    return $node;
+}
+
+proc int aEhardenPointTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEhardenPointTemplateKey(string $node, string $attr)
+{
+    return ("AEhardenPointTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEhardenPointTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEhardenPointTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEhardenPointTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEhardenPointTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEhardenPointTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEhardenPointTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEhardenPointTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEhardenPointTemplate_changed" 1;
+    aEhardenPointTemplateStore($node, $attr, aEhardenPointTemplateValue($node, $attr, ""));
+}
+
+global proc AEhardenPointTemplate(string $nodeName)
+{
+    string $node = aEhardenPointTemplateNode($nodeName);
+    optionVar -intValue "AEhardenPointTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "harden Point" -collapse false;
+    editorTemplate -addControl "weight" "AEhardenPointTemplateChange";
+    editorTemplate -addControl "envelope" "AEhardenPointTemplateChange";
+    editorTemplate -addControl "input" "AEhardenPointTemplateChange";
+    editorTemplate -addControl "output" "AEhardenPointTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEhardenPointTemplateChange";
+    editorTemplate -addControl "envelope" "AEhardenPointTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEhardenPointTemplateStore($node, "weight", aEhardenPointTemplateValue($node, "weight", ""));
+}

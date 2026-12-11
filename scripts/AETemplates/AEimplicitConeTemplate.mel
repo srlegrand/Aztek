@@ -1,0 +1,83 @@
+// AEimplicitConeTemplate: the Attribute Editor page for the implicit cone node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitConeTemplateNode = "";
+
+proc string aEimplicitConeTemplateNode(string $nodeName)
+{
+    global string $gAEimplicitConeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitConeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitConeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEimplicitConeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitConeTemplateKey(string $node, string $attr)
+{
+    return ("AEimplicitConeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitConeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitConeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitConeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitConeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitConeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitConeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitConeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitConeTemplate_changed" 1;
+    aEimplicitConeTemplateStore($node, $attr, aEimplicitConeTemplateValue($node, $attr, ""));
+}
+
+global proc AEimplicitConeTemplate(string $nodeName)
+{
+    string $node = aEimplicitConeTemplateNode($nodeName);
+    optionVar -intValue "AEimplicitConeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Cone" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "sides" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "spans" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "degree" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "sweep" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitConeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitConeTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitConeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitConeTemplateStore($node, "radius", aEimplicitConeTemplateValue($node, "radius", ""));
+}

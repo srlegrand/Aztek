@@ -1,0 +1,80 @@
+// AEfitBsplineTemplate: the Attribute Editor page for the fit bspline node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEfitBsplineTemplateNode = "";
+
+proc string aEfitBsplineTemplateNode(string $nodeName)
+{
+    global string $gAEfitBsplineTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEfitBsplineTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEfitBsplineTemplateNode = $node;
+    return $node;
+}
+
+proc int aEfitBsplineTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEfitBsplineTemplateKey(string $node, string $attr)
+{
+    return ("AEfitBsplineTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEfitBsplineTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEfitBsplineTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEfitBsplineTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEfitBsplineTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEfitBsplineTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEfitBsplineTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEfitBsplineTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEfitBsplineTemplate_changed" 1;
+    aEfitBsplineTemplateStore($node, $attr, aEfitBsplineTemplateValue($node, $attr, ""));
+}
+
+global proc AEfitBsplineTemplate(string $nodeName)
+{
+    string $node = aEfitBsplineTemplateNode($nodeName);
+    optionVar -intValue "AEfitBsplineTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "fit Bspline" -collapse false;
+    editorTemplate -addControl "weight" "AEfitBsplineTemplateChange";
+    editorTemplate -addControl "envelope" "AEfitBsplineTemplateChange";
+    editorTemplate -addControl "input" "AEfitBsplineTemplateChange";
+    editorTemplate -addControl "output" "AEfitBsplineTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEfitBsplineTemplateChange";
+    editorTemplate -addControl "envelope" "AEfitBsplineTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEfitBsplineTemplateStore($node, "weight", aEfitBsplineTemplateValue($node, "weight", ""));
+}

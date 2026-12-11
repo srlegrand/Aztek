@@ -1,0 +1,83 @@
+// AEimplicitBoxTemplate: the Attribute Editor page for the implicit box node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitBoxTemplateNode = "";
+
+proc string aEimplicitBoxTemplateNode(string $nodeName)
+{
+    global string $gAEimplicitBoxTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitBoxTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitBoxTemplateNode = $node;
+    return $node;
+}
+
+proc int aEimplicitBoxTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitBoxTemplateKey(string $node, string $attr)
+{
+    return ("AEimplicitBoxTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitBoxTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitBoxTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitBoxTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitBoxTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitBoxTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitBoxTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitBoxTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitBoxTemplate_changed" 1;
+    aEimplicitBoxTemplateStore($node, $attr, aEimplicitBoxTemplateValue($node, $attr, ""));
+}
+
+global proc AEimplicitBoxTemplate(string $nodeName)
+{
+    string $node = aEimplicitBoxTemplateNode($nodeName);
+    optionVar -intValue "AEimplicitBoxTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Box" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "sides" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "spans" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "degree" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "sweep" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitBoxTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitBoxTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitBoxTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitBoxTemplateStore($node, "radius", aEimplicitBoxTemplateValue($node, "radius", ""));
+}

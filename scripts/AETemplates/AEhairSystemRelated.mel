@@ -1,0 +1,16 @@
+// AEhairSystemRelated: the related attributes the Attribute Editor groups under the node's own page.
+
+global proc string[] AEhairSystemRelated(string $node)
+{
+    optionVar -intValue "AEhairSystemRelated_built" 1;
+    string $out[] = {};
+    string $candidates[] = {"hairLength", "hairWidth", "clumpWidth", "clumpRoundness", "startCurveAttract", "attractionScale", "collide", "selfCollide"};
+    for ($attr in $candidates) {
+        int $found = 0;
+        if ($node != "" && `objExists $node`)
+            catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+        if ($found)
+            $out[size($out)] = ($node + "." + $attr);
+    }
+    return $out;
+}
