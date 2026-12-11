@@ -1,0 +1,103 @@
+// performCreateIllustratorCurves: the Adobe Illustrator curve import option box and its import paths.
+
+proc illustratorOptionDefaults(int $force)
+{
+	optionVar -init $force -category "Create.Adobe(R) Illustrator(R) Object" -iv illustratorCurvesType 1;
+	if (`exists bevelPlusSetOptionVars`)
+		catchQuiet(`bevelPlusSetOptionVars $force`);
+}
+
+global proc illustratorCurvesBevel(string $filename)
+{
+	illustratorOptionDefaults(0);
+	if (!`exists makeIllustratorCurves` && `nodeType makeIllustratorCurves` != "makeIllustratorCurves") {
+		warning "The Illustrator bevel network is not available in this build.";
+		return;
+	}
+	string $node = `createNode makeIllustratorCurves -n "illustratorForBevel#"`;
+	setAttr -type "string" ($node + ".illustratorFilename") $filename;
+	string $bevel = `createNode bevelPlus`;
+	connectAttr ($node + ".outputCurves") ($bevel + ".inputCurves");
+}
+
+global proc illustratorFileCB(string $filename, string $fileType)
+{
+	if (`window -exists projectViewerWindow`)
+		window -e -vis false projectViewerWindow;
+	illustratorOptionDefaults(0);
+	int $type = `optionVar -q illustratorCurvesType`;
+	if ($type == 0) {
+		int $history = `constructionHistory -q -tgl`;
+		string $result[] = {};
+		catchQuiet($result = `illustratorCurves -ch 0 -ifn $filename`);
+		if (size($result) == 0)
+			warning "The Illustrator file could not be imported.";
+		else if (!$history)
+			delete $result[0];
+	} else {
+		illustratorCurvesBevel($filename);
+	}
+}
+
+global proc makeIllustratorCurvesCallback(string $parent, int $doIt)
+{
+	setParent $parent;
+	optionVar -intValue illustratorCurvesType (`radioButtonGrp -q -sl illustratorCreateTypeBtn` - 1);
+	if ($doIt)
+		performCreateIllustratorCurves 0;
+}
+
+global proc illustratorCurvesTabBasic(string $parent)
+{
+	setParent $parent;
+	columnLayout -adjustableColumn true;
+	radioButtonGrp -nrb 2 -label "Type" -label1 "Curves" -label2 "Bevel" illustratorCreateTypeBtn;
+	tabLayout -tabsVisible false illustratorCurveOptions;
+	columnLayout illustratorCurveOptionsNo;
+	setParent ..;
+	columnLayout illustratorCurveOptionsBevel;
+	setParent ..;
+	setParent ..;
+}
+
+global proc performCreateIllustratorCurvesOptions()
+{
+	illustratorOptionDefaults(0);
+	string $layout = getOptionBox();
+	setParent $layout;
+	setOptionBoxCommandName("makeIllustratorCurves");
+	catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+	tabLayout -scrollable true -tabsVisible false;
+	string $parent = `columnLayout -adjustableColumn 1`;
+	illustratorCurvesTabBasic($parent);
+	catchQuiet(`setUITemplate -popTemplate`);
+	button -edit -label "Create" -command ("makeIllustratorCurvesCallback " + $parent + " 1") `getOptionBoxApplyBtn`;
+	button -edit -command ("makeIllustratorCurvesCallback " + $parent + " 1; hideOptionBox") `getOptionBoxSaveBtn`;
+	button -edit -command ("makeIllustratorCurvesSetup " + $parent + " 1") `getOptionBoxResetBtn`;
+	setOptionBoxTitle("Adobe Illustrator Object Options");
+	setOptionBoxHelpTag("makeIllustratorCurves");
+	makeIllustratorCurvesSetup($parent, 0);
+	showOptionBox();
+}
+
+global proc makeIllustratorCurvesSetup(string $parent, int $forceFactorySettings)
+{
+	illustratorOptionDefaults($forceFactorySettings);
+	setParent $parent;
+	int $type = `optionVar -q illustratorCurvesType`;
+	if (`radioButtonGrp -exists illustratorCreateTypeBtn`)
+		radioButtonGrp -e -sl ($type + 1) illustratorCreateTypeBtn;
+}
+
+global proc performCreateIllustratorCurves(int $action)
+{
+	if ($action == 1) {
+		performCreateIllustratorCurvesOptions();
+		return;
+	}
+	illustratorOptionDefaults(0);
+	if (`exists fileBrowser`)
+		fileBrowser("illustratorFileCB", "Open", "Adobe(R) Illustrator(R)", 0);
+	else
+		warning "This build has no file browser; use illustratorFileCB with a file name.";
+}

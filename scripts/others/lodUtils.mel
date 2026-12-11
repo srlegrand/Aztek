@@ -1,0 +1,136 @@
+// lodUtils: lodGroup creation, thresholds and the orthographic width link.
+
+proc int lodArrayHas(int $level, int $indices[])
+{
+	for ($i in $indices)
+		if ($i == $level)
+			return 1;
+	return 0;
+}
+
+global proc int needsBaseThreshold(string $lodGroup)
+{
+	int $percentage = `getAttr ($lodGroup + ".useScreenHeightPercentage")`;
+	string $attr = $lodGroup + ($percentage ? ".percentageThreshold" : ".threshold");
+	int $indices[] = {};
+	catchQuiet($indices = `getAttr -multiIndices $attr`);
+	return size($indices) == 0;
+}
+
+global proc setBaseDistanceThreshold(int $maxThreshold, string $lodGroup)
+{
+	float $distance = `getAttr ($lodGroup + ".distance")`;
+	float $nearest = 0.0;
+	if ($maxThreshold == 1)
+		$nearest = 2 * $distance;
+	else {
+		int $m = ($maxThreshold - 2) / 2;
+		$nearest = $distance / ($m * $m + 3 * $m + 2.5);
+	}
+	setAttr ($lodGroup + ".threshold[0]") $nearest;
+}
+
+global proc setDistanceThreshold(int $level, string $lodGroup)
+{
+	string $attr = $lodGroup + ".threshold";
+	if ($level > 0) {
+		int $indices[] = {};
+		catchQuiet($indices = `getAttr -multiIndices $attr`);
+		if (!lodArrayHas($level - 1, $indices))
+			setDistanceThreshold($level - 1, $lodGroup);
+	}
+	float $zero = `getAttr ($attr + "[0]")`;
+	setAttr ($attr + "[" + $level + "]") (($level + 1) * ($level + 1) * $zero);
+}
+
+global proc float setPercentageThreshold(int $level, string $lodGroup, int $needsBase)
+{
+	float $percentage = 64.0;
+	string $attr = $lodGroup + ".percentageThreshold";
+	if ($level > 0) {
+		if ($needsBase)
+			$percentage = setPercentageThreshold($level - 1, $lodGroup, $needsBase);
+		else
+			$percentage = `getAttr ($attr + "[" + ($level - 1) + "]")`;
+		$percentage *= 0.5;
+	}
+	setAttr ($attr + "[" + $level + "]") $percentage;
+	return $percentage;
+}
+
+global proc connectOrthoToLod(string $ortho, string $lodPlug)
+{
+	string $matrix = `createNode fourByFourMatrix`;
+	connectAttr -force ($matrix + ".output") $lodPlug;
+	connectAttr ($ortho + ".orthographicWidth") ($matrix + ".i30");
+}
+
+global proc string lodRoot()
+{
+	return "LOD_";
+}
+
+proc int lodAlreadyConnected(string $transforms[])
+{
+	for ($transform in $transforms)
+		if (`connectionInfo -id ($transform + ".lodVisibility")` > 0)
+			return 1;
+	return 0;
+}
+
+global proc string[] createLodGroup(int $usePercentage, int $mergeTransforms)
+{
+	string $result[] = {};
+	string $selection[] = `ls -sl -tr`;
+	string $shapes[] = `listRelatives -s $selection`;
+	string $camerasShapes[] = `ls -ca $shapes`;
+	if (size($camerasShapes) > 1) {
+		error "Select only one camera.";
+		return $result;
+	}
+	string $camera = "";
+	if (size($camerasShapes) == 0)
+		$camera = `lookThru -q`;
+	else {
+		string $parents[] = `listRelatives -parent $camerasShapes[0]`;
+		$camera = $parents[0];
+	}
+	string $transforms[] = {};
+	for ($item in $selection) {
+		if ($item == $camera)
+			continue;
+		string $parents[] = `listRelatives -parent $item`;
+		if (size($parents) > 0) {
+			error ($item + " already has a parent.");
+			return $result;
+		}
+		$transforms[size($transforms)] = $item;
+	}
+	if (lodAlreadyConnected($transforms)) {
+		error "Some transforms are already in an lodGroup.";
+		return $result;
+	}
+	string $group = `createNode -n "LOD_Group_#" lodGroup`;
+	if ($usePercentage)
+		setAttr ($group + ".useScreenHeightPercentage") 1;
+	int $levels = size($transforms) > 0 ? ($mergeTransforms ? 1 : size($transforms)) : 3;
+	int $ti = 0;
+	for ($i = 0; $i < $levels; $i++) {
+		string $lod = lodRoot() + $i;
+		string $node = `createNode -n $lod transform`;
+		parent ("|" + $node) ("|" + $group);
+		if ($ti < size($transforms)) {
+			parent ("|" + $transforms[$ti]) ("|" + $group + "|" + $lod);
+			$ti++;
+		}
+		if ($mergeTransforms) {
+			while ($ti < size($transforms)) {
+				parent ("|" + $transforms[$ti]) ("|" + $group + "|LOD_0");
+				$ti++;
+			}
+		}
+	}
+	$result[0] = $camera;
+	$result[1] = $group;
+	return $result;
+}

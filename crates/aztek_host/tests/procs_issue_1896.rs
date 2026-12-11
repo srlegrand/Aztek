@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 49, "ledger rows");
+    assert_eq!(rows.len(), 70, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -162,4 +162,42 @@ fn the_channel_control_window_and_names_build() {
     ok(&mut c, "select -r lockCube; lockingKeyableWnd();");
     assert_eq!(ok(&mut c, "window -exists LockingKeyable;").as_bool(), Some(true));
     ok(&mut c, "setParent -m Object; menuItem -label \"Probe\"; buildChannelControlContextHelpItems(\"LockingKeyable\", \"Object\"); autoUpdateCC(); rebuildMenu(\"LKtabs\", \"LockingKeyable\");");
+}
+
+#[test]
+fn lod_groups_are_built_with_thresholds() {
+    let mut c = Core::new();
+    ok(&mut c, "source lodUtils;");
+    ok(&mut c, "polyCube -n lodHigh; polyCube -n lodLow; select -r lodHigh lodLow;");
+    let made = strs(&mut c, "createLodGroup(0, 0);");
+    assert_eq!(made.len(), 2);
+    assert_eq!(ok(&mut c, &format!("objExists {};", made[1])).as_bool(), Some(true));
+    assert_eq!(text(&mut c, &format!("nodeType {};", made[1])), "lodGroup");
+    ok(&mut c, &format!("setBaseDistanceThreshold(1, \"{}\");", made[1]));
+    assert_eq!(ok(&mut c, &format!("getAttr {}.threshold[0];", made[1])).as_f64().is_some(), true);
+    assert_eq!(int(&mut c, &format!("needsBaseThreshold(\"{}\");", made[1]), ), 0);
+    ok(&mut c, &format!("setDistanceThreshold(1, \"{}\"); setPercentageThreshold(1, \"{}\", 0);", made[1], made[1]));
+    assert_eq!(text(&mut c, "lodRoot();"), "LOD_");
+}
+
+#[test]
+fn deformer_tabs_and_common_options_build() {
+    let mut c = Core::new();
+    ok(&mut c, "source deformerOptionsTemplate;");
+    ok(&mut c, "window deformerWin; tabLayout deformerTabs; columnLayout tabAdvanced; setParent ..; tabLayout -e -tt tabAdvanced \"Advanced\" deformerTabs;");
+    ok(&mut c, "deformerSetOptionVars(\"cluster\", 1); deformerCommonUISetup(\"deformerWin\", 0, 2); deformerCommonUICallback(\"deformerWin\");");
+    assert_eq!(int(&mut c, "optionVar -q deformerPositioning;"), 1);
+    ok(&mut c, "tabLayout -e -selectTabIndex 2 deformerTabs; createTabUI(\"cluster\", \"deformerTabs\");");
+    assert_eq!(int(&mut c, "optionVar -q deformerPositioning;"), 1);
+    ok(&mut c, "deformerUICallback(\"cluster\", \"deformerWin\", 0);");
+}
+
+#[test]
+fn the_illustrator_option_box_builds_its_tabs() {
+    let mut c = Core::new();
+    ok(&mut c, "source performCreateIllustratorCurves;");
+    ok(&mut c, "window illWin; columnLayout illCol;");
+    ok(&mut c, "performCreateIllustratorCurvesOptions();");
+    assert_eq!(ok(&mut c, "radioButtonGrp -exists illustratorCreateTypeBtn;").as_bool(), Some(true));
+    ok(&mut c, "makeIllustratorCurvesSetup(\"illCol\", 1); performCreateIllustratorCurves(0);");
 }

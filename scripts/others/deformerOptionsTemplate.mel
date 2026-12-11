@@ -1,0 +1,110 @@
+// deformerOptionsTemplate: the shared basic and advanced tabs of a deformer's option box.
+
+proc deformerOptionDefaults(int $force)
+{
+	optionVar -init $force -category "Deform"
+		-iv deformerPositioning 1 -iv deformerExclusive 0 -sv deformerExclName "deformPartition";
+}
+
+global proc deformerCommonUISetup(string $parent, int $forceFactorySettings, int $tabIndex)
+{
+	setParent $parent;
+	deformerOptionDefaults($forceFactorySettings);
+	if ($tabIndex == 1)
+		return;
+	if (`optionMenuGrp -exists positioningWidget`)
+		optionMenuGrp -edit -select (`optionVar -q deformerPositioning`) positioningWidget;
+	if (`checkBoxGrp -exists exclWidget`)
+		checkBoxGrp -edit -value1 (`optionVar -q deformerExclusive`) exclWidget;
+	if (`textFieldGrp -exists partitionNameWidget`)
+		textFieldGrp -edit -text (`optionVar -q deformerExclName`) -enable (`optionVar -q deformerExclusive`) partitionNameWidget;
+	if (`optionMenuGrp -exists partitionListWidget`)
+		optionMenuGrp -edit -enable (`optionVar -q deformerExclusive`) partitionListWidget;
+}
+
+global proc deformerCommonUICallback(string $parent)
+{
+	setParent $parent;
+	int $positioning = 1;
+	if (`optionMenuGrp -exists positioningWidget`)
+		$positioning = `optionMenuGrp -query -select positioningWidget`;
+	optionVar -intValue deformerPositioning $positioning;
+	if (`checkBoxGrp -exists exclWidget`)
+		optionVar -intValue deformerExclusive (`checkBoxGrp -q -v1 exclWidget`);
+	if (`optionMenuGrp -exists partitionListWidget`) {
+		string $partition = `optionMenuGrp -q -v partitionListWidget`;
+		if (`textFieldGrp -exists partitionNameWidget`)
+			$partition = `textFieldGrp -q -tx partitionNameWidget`;
+		optionVar -stringValue deformerExclName $partition;
+	}
+}
+
+global proc deformerSetOptionVars(string $deformerName, int $forceFactorySettings)
+{
+	deformerOptionDefaults($forceFactorySettings);
+	if (`exists ($deformerName + "SetOptionVars")`)
+		catchQuiet(eval($deformerName + "SetOptionVars(" + $forceFactorySettings + ")"));
+}
+
+global proc deformerUISetup(string $deformerName, string $parent, int $forceFactorySettings, int $tabIndex)
+{
+	deformerSetOptionVars($deformerName, $forceFactorySettings);
+	deformerCommonUISetup($parent, $forceFactorySettings, $tabIndex);
+	if (`exists ($deformerName + "Setup")`)
+		catchQuiet(eval($deformerName + "Setup(\"" + $parent + "\", " + $forceFactorySettings + ", " + $tabIndex + ")"));
+}
+
+global proc deformerUICallback(string $deformerName, string $parent, int $doIt)
+{
+	deformerCommonUICallback($parent);
+	if (`exists ($deformerName + "Callback")`)
+		catchQuiet(eval($deformerName + "Callback(\"" + $parent + "\", " + $doIt + ")"));
+}
+
+global proc createTabUI(string $deformerName, string $tabLayout)
+{
+	string $tabs[] = `tabLayout -query -childArray $tabLayout`;
+	int $index = `tabLayout -query -selectTabIndex $tabLayout`;
+	if ($index < 1 || $index > size($tabs))
+		return;
+	if (`columnLayout -query -numberOfChildren $tabs[$index - 1]` != 0)
+		return;
+	setParent $tabs[$index - 1];
+	setUITemplate -pushTemplate DefaultTemplate;
+	if ($index == 2) {
+		optionMenuGrp -label "Deformation Order" positioningWidget;
+		menuItem -label "Default" positionItem1;
+		menuItem -label "Before" positionItem2;
+		menuItem -label "After" positionItem3;
+		menuItem -label "Split" positionItem4;
+		menuItem -label "Parallel" positionItem5;
+		checkBoxGrp -numberOfCheckBoxes 1 -label1 "Exclusive" -value1 0 exclWidget;
+		optionMenuGrp -label "Partition to Use" -enable 0 partitionListWidget;
+		menuItem -label "Create New Partition";
+		textFieldGrp -label "New Partition Name" -text "deformPartition" partitionNameWidget;
+	}
+	if (`exists ($deformerName + "TabUI")`)
+		catchQuiet(eval($deformerName + "TabUI(\"" + $tabs[$index - 1] + "\", \"" + $index + "\")"));
+	deformerUISetup($deformerName, $tabLayout, 0, $index);
+	setUITemplate -popTemplate;
+}
+
+global proc deformerOptions(string $deformerName)
+{
+	string $layout = getOptionBox();
+	setParent $layout;
+	setOptionBoxCommandName($deformerName);
+	string $tabs = `tabLayout -scrollable 1`;
+	tabLayout -edit -preSelectCommand ("createTabUI(\"" + $deformerName + "\", \"" + $tabs + "\")") $tabs;
+	columnLayout;
+	setParent ..;
+	columnLayout;
+	setParent ..;
+	tabLayout -edit -tabLabelIndex 1 "Basic" -tabLabelIndex 2 "Advanced" $tabs;
+	createTabUI($deformerName, $tabs);
+	button -edit -label "Create" -command ("deformerUICallback(\"" + $deformerName + "\", \"" + $tabs + "\", 1)") `getOptionBoxApplyBtn`;
+	button -edit -command ("deformerUICallback(\"" + $deformerName + "\", \"" + $tabs + "\", 0); hideOptionBox") `getOptionBoxSaveBtn`;
+	button -edit -command ("deformerUISetup(\"" + $deformerName + "\", \"" + $tabs + "\", 1, 0)") `getOptionBoxResetBtn`;
+	setOptionBoxTitle("Deformer Options");
+	showOptionBox();
+}

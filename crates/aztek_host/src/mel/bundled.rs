@@ -1157,6 +1157,9 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/showMinorNodes.mel", include_str!("../../../../scripts/others/showMinorNodes.mel")),
     ("others/minorNodesWindow.mel", include_str!("../../../../scripts/others/minorNodesWindow.mel")),
     ("others/lockingKeyableWnd.mel", include_str!("../../../../scripts/others/lockingKeyableWnd.mel")),
+    ("others/lodUtils.mel", include_str!("../../../../scripts/others/lodUtils.mel")),
+    ("others/deformerOptionsTemplate.mel", include_str!("../../../../scripts/others/deformerOptionsTemplate.mel")),
+    ("others/performCreateIllustratorCurves.mel", include_str!("../../../../scripts/others/performCreateIllustratorCurves.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

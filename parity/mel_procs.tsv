@@ -5622,7 +5622,7 @@ connectJointSetup		string $parent, int $forceFactorySettings	performConnectJoint
 connectNodeToAttrOverride	int	string $srcNode, // ie	connectNodeToAttrOverride.mel	missing	
 connectNodeToNodeOverride	int	string $srcNode, string $dstNode	connectNodeToNodeOverride.mel	missing	
 connectNormalToProjection		string $nodeName, string $normalAttr	cnctBumpProjNormal.mel	missing	
-connectOrthoToLod		string $ortho, string $lodPlug	lodUtils.mel	missing	
+connectOrthoToLod		string $ortho, string $lodPlug	lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 connectToExistingWindow	string		connectToExistingWindow.mel	missing	
 connectToIKFK	int		connectToIKFK.mel	missing	
 connectToShader		string $file, string $plug, string $shaderAttr, string $channel	performSurfaceSampling.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
@@ -5999,7 +5999,7 @@ createLayers		string $parent	initLayers.mel	missing
 createLightningLayout		string $parent	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
 createLineModifier			createLineModifier.mel	missing	
 createLoadContextMenu		string $menu	cutView.mel	done	scripts/others/cutView.mel; crates/aztek_host/tests/procs_cut_view.rs
-createLodGroup	string[]	int $usePercentage, int $mergeTransforms	lodUtils.mel	missing	
+createLodGroup	string[]	int $usePercentage, int $mergeTransforms	lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 createMakeCollideFluidLayout		string $parent	dynCreateFluidLayout.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 createMakeLiveAddRemoveMenu		string $parent	statusLine.mel	done	scripts/others/statusLine.mel; crates/aztek_host/tests/procs_status_line.rs
 createMappingTab		string $tabs	deviceEditorUI.mel	n/a	out of scope (decided 02/12/2026): input devices
@@ -6253,7 +6253,7 @@ createSurfaceFlowLayout		string $parent	dynCreateClipEffectsLayout.mel	done	scri
 createSurfaceSampleBakeSet	string	string $shader, int $index	performSurfaceSampling.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 createSurfaceShatterTabLayout	string	string $parent	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
 createSwitchProxyMenuItems		string $parent, string $item, string $refNode	dagMenuProc.mel	done	scripts/others/dagMenuProc.mel; crates/aztek_host/tests/procs_dag_menu.rs; docs/SCRIPT_GAPS.md
-createTabUI		string $deformerName, string $tabLayout	deformerOptionsTemplate.mel	missing	
+createTabUI		string $deformerName, string $tabLayout	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
 createTearOffNodeEditor	string	int $xPos, int $yPos, int $width, int $height	nodeEditorWindow.mel	done	scripts/others/nodeEditorWindow.mel
 createTearOffNodeEditorFrom	string	string $fromNE, int $xPos, int $yPos	nodeEditorWindow.mel	done	scripts/others/nodeEditorWindow.mel
 createTextureToGeom	string[]	string $inputFile, string $name, string $valueAssign, int $fitToSel	createTextureToGeom.mel	missing	
@@ -6593,14 +6593,14 @@ defineWrapMapAnchors			performPolyAutoUnwrap.mel	done	scripts/others/performPoly
 defineWrapMapEdges			performPolyAutoUnwrap.mel	done	scripts/others/performPolyAutoUnwrap.mel
 defineWrapMapFaces			performPolyAutoUnwrap.mel	done	scripts/others/performPolyAutoUnwrap.mel
 deformerAfterObjectSetMod		string $origShape, string $newShape	deformerAfterObjectSetMod.mel	missing	
-deformerCommonUICallback		string $parent	deformerOptionsTemplate.mel	missing	
-deformerCommonUISetup		string $parent, int $forceFactorySettings, int $tabIndex	deformerOptionsTemplate.mel	missing	
-deformerOptions		string $deformerName	deformerOptionsTemplate.mel	missing	
+deformerCommonUICallback		string $parent	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
+deformerCommonUISetup		string $parent, int $forceFactorySettings, int $tabIndex	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
+deformerOptions		string $deformerName	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
 deformerSetEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
-deformerSetOptionVars		string $deformerName, int $forceFactorySettings	deformerOptionsTemplate.mel	missing	
+deformerSetOptionVars		string $deformerName, int $forceFactorySettings	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
 deformerSetsFilterScript	int	string $name	initDefaultFilters.mel	missing	
-deformerUICallback		string $deformerName, string $parent, int $doIt	deformerOptionsTemplate.mel	missing	
-deformerUISetup		string $deformerName, string $parent, int $forceFactorySettings, int $tabIndex	deformerOptionsTemplate.mel	missing	
+deformerUICallback		string $deformerName, string $parent, int $doIt	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
+deformerUISetup		string $deformerName, string $parent, int $forceFactorySettings, int $tabIndex	deformerOptionsTemplate.mel	done	scripts/others/deformerOptionsTemplate.mel; crates/aztek_host/tests/procs_issue_1896.rs
 delegateCommandToFocusedExecuterWindow		string $cmd, int $deferred	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 delegateCommandToFocusedReporterWindow		string $cmd	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 delegateCommandToFocusedWindow		string $cmd	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
@@ -8970,10 +8970,10 @@ ikfkjdsReset			ikfkjdsWin.mel	missing
 ikfkjdsWin			ikfkjdsWin.mel	missing	
 illegalNameDialog			illegalNameDialog.mel	missing	
 illegalNameDialogDismiss		int $noMore	illegalNameDialog.mel	missing	
-illustratorCurvesBevel		string $filename	performCreateIllustratorCurves.mel	missing	
+illustratorCurvesBevel		string $filename	performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
 illustratorCurvesFileBrowser		string $command	AEmakeIllustratorCurvesTemplate.mel	missing	
-illustratorCurvesTabBasic		string $parent	performCreateIllustratorCurves.mel	missing	
-illustratorFileCB		string $filename, string $fileType	performCreateIllustratorCurves.mel	missing	
+illustratorCurvesTabBasic		string $parent	performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
+illustratorFileCB		string $filename, string $fileType	performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
 illustratorFileOptions	int	string $parent, string $action, string $initialOptions, string $resultCallback	illustratorFileOptions.mel	missing	
 ilrAEChangeFileLayerAttribute		string $layerMenu, string $layerAttribute	ilrAEFileOptions.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 ilrAddEnvelopeSurfaces		string $targetList, string $surfaces[]	ilrUserInterface.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
@@ -9876,7 +9876,7 @@ lockTranslation		string $group	includeEffectsGlobals.mel	done	scripts/others/inc
 lockUnlockReferences		int $lock	OutlinerEdMenu.mel	done	scripts/others/OutlinerEdMenu.mel
 lockingKeyableWnd			lockingKeyableWnd.mel	done	scripts/others/lockingKeyableWnd.mel; crates/aztek_host/tests/procs_issue_1896.rs
 lockingKeyableWnd_uiNames	string[]	string $longNames[], string $selectedItem	lockingKeyableWnd.mel	done	scripts/others/lockingKeyableWnd.mel; crates/aztek_host/tests/procs_issue_1896.rs
-lodRoot	string		lodUtils.mel	missing	
+lodRoot	string		lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 loftCallback		string $parent, int $doIt, string $goToTool	performLoft.mel	done	scripts/others/performLoft.mel
 loftProperties			loftToolScript.mel	done	scripts/others/loftToolScript.mel
 loftSetup		string $parent, int $forceFactorySettings, string $goToTool	performLoft.mel	done	scripts/others/performLoft.mel
@@ -9952,8 +9952,8 @@ makeCurveSplitConnections	int	string $node, string $mesh, string $curves[]	makeC
 makeCurvesDynamic		int $version, string $args[]	makeCurvesDynamic.mel	done	native command
 makeCurvesDynamicHairs		int $surfaceAttach, int $snapToSurface, int $matchPosition	makeCurvesDynamicHairs.mel	missing	
 makeCurvesDynamicOptions			performMakeCurvesDynamic.mel	missing	
-makeIllustratorCurvesCallback		string $parent, int $doIt	performCreateIllustratorCurves.mel	missing	
-makeIllustratorCurvesSetup		string $parent, int $forceFactorySettings	performCreateIllustratorCurves.mel	missing	
+makeIllustratorCurvesCallback		string $parent, int $doIt	performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
+makeIllustratorCurvesSetup		string $parent, int $forceFactorySettings	performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
 makeLargeCurveWidget		string $currCmd, string $currContext, string $falloffName	falloffUtility.mel	missing	
 makeMonochromRampAMW		string $node, string $attr	ArrayMapperWnd.mel	missing	
 makeNewAttrDAA		string $parent	dynAddAttrWin.mel	done	scripts/others/dynAddAttrWin.mel; crates/aztek_host/tests/procs_dyn_add_attr_win.rs
@@ -10287,7 +10287,7 @@ nclothDistributionChanged			performCreateNclothCache.mel	missing
 ncveNewValue			nClothVertexEditor.mel	missing	
 ncveUpdateAttribute			nClothVertexEditor.mel	missing	
 nearestPointOnMeshInitStrings			nearestPointOnMeshInitStrings.mel	missing	
-needsBaseThreshold	int	string $lodGroup	lodUtils.mel	missing	
+needsBaseThreshold	int	string $lodGroup	lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 newBindSkin	string[]	string $args	newBindSkin.mel	done	scripts/others/newBindSkin.mel; crates/aztek_host/tests/procs_04_12_rig_anim_utils.rs
 newCluster	string[]	string $args	newCluster.mel	done	scripts/others/newCluster.mel
 newFileCallback		string $parent, int $doIt	performNewScene.mel	done	scripts/startup/performNewScene.mel
@@ -10912,8 +10912,8 @@ performCreateGeometryCache	string	int $action, string $createMode	performCreateG
 performCreateHair	string	int $action	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
 performCreateHairCallback		string $parent, int $doIt	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
 performCreateHairSetup		string $parent, int $forceFactorySettings	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
-performCreateIllustratorCurves		int $action	performCreateIllustratorCurves.mel	missing	
-performCreateIllustratorCurvesOptions			performCreateIllustratorCurves.mel	missing	
+performCreateIllustratorCurves		int $action	performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
+performCreateIllustratorCurvesOptions			performCreateIllustratorCurves.mel	done	scripts/others/performCreateIllustratorCurves.mel; crates/aztek_host/tests/procs_issue_1896.rs
 performCreateImagePlane	string	int $action	performCreateImagePlane.mel	missing	
 performCreateLambert	string	int $showOptionBox	performCreateLambert.mel	missing	
 performCreateNCloth	string	int $action	performCreateNCloth.mel	missing	
@@ -13235,7 +13235,7 @@ setAttrEnumResource		string $nodeType, string $attrShortName, int $enumIndex, st
 setAttrNiceNameResource		string $nodeType, string $attrShortName, string $str	setAttrNiceNameResource.mel	missing	
 setAttributeDimming		string $nodeName	AEpointEmitterTemplate.mel	missing	
 setAttributeEditorVisible		int $visible	setAttributeEditorVisible.mel	done	scripts/others/setAttributeEditorVisible.mel
-setBaseDistanceThreshold		int $maxThreshold, string $lodGroup	lodUtils.mel	missing	
+setBaseDistanceThreshold		int $maxThreshold, string $lodGroup	lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 setBezierAnchorSmoothness		int $smooth	contextNurbsCurveToolsMM.mel	done	bundled script
 setBezierAnchorWeighting		int $even	contextNurbsCurveToolsMM.mel	done	bundled script
 setBlendKeysDAA		string $attr, string $object	dynAddAttrWin.mel	done	scripts/others/dynAddAttrWin.mel; crates/aztek_host/tests/procs_dyn_add_attr_win.rs
@@ -13316,7 +13316,7 @@ setDisplayColorChannelAttribute		string $attrName	AEmeshTemplate.mel	partial	scr
 setDisplayLayerHideOnPlayback		string $layer, int $layerHideOnPlayback	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
 setDisplayLayerVisibility		string $layer, int $layerVisibility	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
 setDisplaySmoothness	int	int $smoothness	setDisplaySmoothness.mel	missing	
-setDistanceThreshold		int $level, string $lodGroup	lodUtils.mel	missing	
+setDistanceThreshold		int $level, string $lodGroup	lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 setDmapAttrs		string $nodeName, string $layout	AEnonExtendedLightShapeDepthMapAttr.mel	done	scripts/AETemplates/AEnonExtendedLightShapeDepthMapAttr.mel; crates/aztek_host/tests/procs_ae_non_extended_light_depth_map.rs
 setDopeSheetOutlinerPaneSize		string $dopeSheetPaneLayout	dopeSheetPanel.mel	done	scripts/others/dopeSheetPanel.mel; crates/aztek_host/tests/procs_dope_sheet_panel.rs
 setDragControls		string $parent, int $setFactorySettings	dynSetOptionControls.mel	done	scripts/others/dynSetOptionControls.mel; crates/aztek_host/tests/procs_dyn_set_option_controls.rs
@@ -13513,7 +13513,7 @@ setParticleRenderCacheOptionVars		int $setFactorySettings	dynSetOptionVars.mel	p
 setParticlesAttr		int $slot, int $index, float $val	emitterPaint.mel	done	scripts/others/emitterPaint.mel; crates/aztek_host/tests/procs_emitter_paint.rs
 setPassIDAttr		string $menu, string $passIDAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 setPassiveRigidOptionVars		int $setFactorySettings	dynSetOptionVars.mel	done	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs
-setPercentageThreshold	float	int $level, string $lodGroup, int $needsBase	lodUtils.mel	missing	
+setPercentageThreshold	float	int $level, string $lodGroup, int $needsBase	lodUtils.mel	done	scripts/others/lodUtils.mel; crates/aztek_host/tests/procs_issue_1896.rs
 setPfxToPolyCamera		string $camera, int $selectedOnly	setPfxToPolyCamera.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 setPlaybackFieldVisibility		int $vis	playbackRange.mel	done	scripts/others/playbackRange.mel; crates/aztek_host/tests/procs_playback_range.rs
 setPlaybackLoopingButtonState		string $button	playbackRange.mel	done	scripts/others/playbackRange.mel; crates/aztek_host/tests/procs_playback_range.rs
