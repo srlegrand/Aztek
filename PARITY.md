@@ -7200,3 +7200,7 @@ query, presets, query-colour rows and the editor windows. Numeric blind data app
 query-colour canvas have no host feature, so the script keeps their state and text forms, as `docs/SCRIPT_GAPS.md`
 records. The test is `crates/aztek_host/tests/procs_03_12_blind_data_editor.rs` with the batch script
 `crates/aztek_host/tests/batch/blind_data_editor.mel`.
+
+## Modelling utility procedures
+
+11/12/2026. The M–O utility batch (100 ledger procedures): the format and rotate-order tables, the material-template environment switch, the shared action/tool and output-type preferences, the project file rule tables, the pivot orientation command, the obsolete-procedure and birail stubs, character merging, component sets after a cache, the Maya and OBJ option pages, the NURBS menu and view vector, the periodic curve and surface knot readers, and the selected-curve reshape tools. The related tests are `crates/aztek_host/tests/procs_issue_1885.rs`. The procedures whose commands, node types or helpers are absent are listed in `docs/SCRIPT_GAPS.md`. Unchecked against the reference.

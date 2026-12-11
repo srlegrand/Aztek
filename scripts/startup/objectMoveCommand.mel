@@ -1,0 +1,24 @@
+// objectMoveCommand: moves a newly created object to the placement the modelling
+// preferences ask for, without letting soft selection or symmetry deform neighbours.
+
+global proc objectMoveCommand()
+{
+	optionVar -init false -category "Create.Primitives" -sv primitivePlacementRule "AtOrigin";
+	string $rule = `optionVar -q primitivePlacementRule`;
+	int $soft = `softSelect -q -sse`;
+	int $symmetry = `symmetricModelling -q -s`;
+	if ($soft)
+		softSelect -e -sse 0;
+	if ($symmetry)
+		symmetricModelling -e -s 0;
+	if ($rule == "ViewCenter") {
+		float $place[] = `autoPlace`;
+		move $place[0] $place[1] $place[2];
+	} else {
+		move 0 0 0;
+	}
+	if ($soft)
+		softSelect -e -sse 1;
+	if ($symmetry)
+		symmetricModelling -e -s 1;
+}

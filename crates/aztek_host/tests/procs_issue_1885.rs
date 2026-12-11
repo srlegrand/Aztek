@@ -265,3 +265,44 @@ fn component_sets_survive_the_cache_move() {
 }
 
 
+
+#[test]
+fn a_periodic_curve_reports_its_knots() {
+    let mut c = Core::new();
+    ok(&mut c, "source moveNurbsCurveSeam;");
+    ok(&mut c, "circle -r 2 -n ring;");
+    let curve = strings(&mut c, "ls -shapes -dag ring;")[0].clone();
+    let knots = ok(&mut c, &format!("getNurbsCurveKnots(\"{curve}\");"));
+    assert!(knots.as_array().unwrap().len() > 8, "{knots:?}");
+    assert_eq!(int(&mut c, &format!("getAttr {curve}.form;")), 2);
+}
+
+#[test]
+fn newly_created_objects_follow_the_placement_rule() {
+    let mut c = Core::new();
+    ok(&mut c, "optionVar -sv primitivePlacementRule \"AtOrigin\"; polyCube -n placed; move 5 6 7 placed; select -r placed;");
+    ok(&mut c, "objectMoveCommand();");
+    assert_eq!(ok(&mut c, "xform -q -ws -t placed;"), json!([0.0, 0.0, 0.0]));
+    ok(&mut c, "move 5 6 7 placed; select -r placed; optionVar -sv primitivePlacementRule \"ViewCenter\"; objectMoveCommand();");
+    let centre = ok(&mut c, "xform -q -ws -t placed;").as_array().unwrap().clone();
+    assert!(centre.iter().any(|v| v.as_f64().unwrap() != 0.0), "{centre:?}");
+}
+
+#[test]
+fn the_skin_joint_move_context_is_created_and_selected() {
+    let mut c = Core::new();
+    ok(&mut c, "moveJointsToolScript(0);");
+    assert_eq!(strings(&mut c, "currentCtx;"), vec!["moveSkinJointsToolCtx"]);
+    assert_eq!(ok(&mut c, "manipMoveContext -q -exists moveSkinJointsToolCtx;"), json!(true));
+    assert_eq!(ok(&mut c, "manipMoveContext -q -preserveChildPosition moveSkinJointsToolCtx;"), json!(true));
+}
+
+#[test]
+fn a_periodic_surface_reports_its_knots() {
+    let mut c = Core::new();
+    ok(&mut c, "source moveNurbsSurfaceSeam;");
+    ok(&mut c, "cylinder -n tube;");
+    let surface = strings(&mut c, "ls -shapes -dag tube;")[0].clone();
+    let knots = ok(&mut c, &format!("getNurbsSurfaceKnots(\"{surface}\", 0);"));
+    assert!(knots.as_array().unwrap().len() > 4, "{knots:?}");
+}

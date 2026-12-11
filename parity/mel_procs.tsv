@@ -9977,7 +9977,7 @@ makeRoll		string $obj, float $ground, int $isBox, float $diameter	makeRoll.mel	m
 makeStringSingleLine	string	string $src	makeStringSingleLine.mel	missing	
 makeTangent		string $moveCvs[], string $tangentCvs[]	tangentCVWin.mel	missing	
 makeTubeOn			makeTubeOn.mel	missing	
-makeUniformEndKnotsSurface	int		makeUniformEndKnotsSurface.mel	missing	
+makeUniformEndKnotsSurface	int		makeUniformEndKnotsSurface.mel	n/a	out of scope: the plan keeps others/ out of the MEL surface
 manipMoveAlignHandleToComponent		string $component, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipMoveOrient.mel	missing	
 manipMoveAlignHandleToObject		string $object, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipMoveOrient.mel	missing	
 manipMoveAlignHandleWith		string $object, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipMoveOrient.mel	missing	
@@ -10162,7 +10162,7 @@ mirrorDeformerWeightsSelectedDeformer	string		performMirrorDeformerWeights.mel	d
 mirrorDeformerWeightsSetup		string $parent, int $forceFactorySettings	performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
 mirrorJointCallback		string $parent, int $doIt	performMirrorJoint.mel	partial	scripts/others/performMirrorJoint.mel; the option box is not checked in a running window
 mirrorJointSetup		string $parent, int $forceFactorySettings	performMirrorJoint.mel	partial	scripts/others/performMirrorJoint.mel; the option box is not checked in a running window
-mirrorNurbsGeometry	string		mirrorNurbsGeometry.mel	missing	
+mirrorNurbsGeometry	string		mirrorNurbsGeometry.mel	n/a	out of scope: the plan keeps others/ out of the MEL surface
 mirrorSkinWeightsCallback		string $parent, int $doIt	performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
 mirrorSkinWeightsOptions			performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
 mirrorSkinWeightsSetup		string $parent, int $forceFactorySettings	performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
@@ -10217,12 +10217,12 @@ movFileOptionsRemoveSelected			movFileOptions.mel	missing
 moveCacheToInput		int $displayInput	moveCacheToInput.mel	missing	
 moveIKtoFK			moveIKtoFK.mel	done	native command
 moveJointsMode		int $enable	moveJointsMode.mel	done	scripts/others/moveJointsMode.mel; crates/aztek_host/tests/procs_04_12_rig_anim_utils.rs
-moveJointsToolScript		int $showSettings	moveJointsToolScript.mel	missing	
+moveJointsToolScript		int $showSettings	moveJointsToolScript.mel	done	scripts/others/moveJointsToolScript.mel; crates/aztek_host/tests/procs_issue_1885.rs
 moveKeyCtxMoveFunction		string $optMenuGrp, string $context	moveKeyValues.mel	missing	
 moveKeyProperties			moveKeyProperties.mel	missing	
 moveKeyValues		string $context	moveKeyValues.mel	missing	
 moveNurbsCurveSeam			moveNurbsCurveSeam.mel	done	scripts/others/moveNurbsCurveSeam.mel; crates/aztek_host/tests/procs_issue_1885.rs
-moveNurbsSurfaceSeam			moveNurbsSurfaceSeam.mel	missing	
+moveNurbsSurfaceSeam			moveNurbsSurfaceSeam.mel	done	scripts/others/moveNurbsSurfaceSeam.mel; crates/aztek_host/tests/procs_issue_1885.rs
 moveOrientAxesChanged		int $i, float $value	manipMoveProperties.mel	done	scripts/others/manipMoveProperties.mel; crates/aztek_host/tests/procs_manip_move_properties.rs
 moveSetsPostCache		string $shape	moveSetsPostCache.mel	done	scripts/others/moveSetsPostCache.mel; crates/aztek_host/tests/procs_issue_1885.rs
 moveShot		string $shot, int $delta	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
@@ -10452,7 +10452,7 @@ nurbsCubeCallback		string $parent, int $doIt	performNurbsCube.mel	partial	script
 nurbsCubeSetup		string $parent, int $forceFactorySettings	performNurbsCube.mel	partial	scripts/others/performNurbsCube.mel; the option box is not checked in a running window
 nurbsCurveInformation			nurbsCurveInformation.mel	missing	
 nurbsCurveKnots	float[]		nurbsCurveKnots.mel	done	scripts/others/nurbsCurveKnots.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
-nurbsCurveTightBox		int $samplesPerSpan	nurbsCurveTightBox.mel	missing	
+nurbsCurveTightBox		int $samplesPerSpan	nurbsCurveTightBox.mel	n/a	out of scope: the plan keeps others/ out of the MEL surface
 nurbsCylinderCallback		string $parent, int $doIt	performNurbsCylinder.mel	partial	scripts/others/performNurbsCylinder.mel; the option box is not checked in a running window
 nurbsCylinderSetup		string $parent, int $forceFactorySettings	performNurbsCylinder.mel	partial	scripts/others/performNurbsCylinder.mel; the option box is not checked in a running window
 nurbsPlaneCallback		string $parent, int $doIt	performNurbsPlane.mel	partial	scripts/others/performNurbsPlane.mel; the option box is not checked in a running window
@@ -10465,7 +10465,7 @@ nurbsSquareSetup		string $parent, int $forceFactorySettings	performNurbsSquare.m
 nurbsSurfaceInformation			nurbsSurfaceInformation.mel	missing	
 nurbsSurfaceKnotsAlongU	float[]		nurbsSurfaceKnotsAlongU.mel	done	scripts/others/nurbsSurfaceKnotsAlongU.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
 nurbsSurfaceKnotsAlongV	float[]		nurbsSurfaceKnotsAlongV.mel	done	scripts/others/nurbsSurfaceKnotsAlongV.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
-nurbsSurfaceTightBox		int $samplesPerSpan	nurbsSurfaceTightBox.mel	missing	
+nurbsSurfaceTightBox		int $samplesPerSpan	nurbsSurfaceTightBox.mel	n/a	out of scope: the plan keeps others/ out of the MEL surface
 nurbsToPolyAddOptions		string $parent	nurbsToPolyAddOptions.mel	done	scripts/others/nurbsToPolyAddOptions.mel
 nurbsToPolyCallback		string $parent, int $doIt	nurbsToPolyCallback.mel	done	scripts/others/nurbsToPolyCallback.mel
 nurbsToPolyPreset		int $doHistory, int $format, int $merge, int $mrt, int $type, int $count, float $chr, float $ft, float $mel, float $d, int $ut, int $un, int $vt, int $vn, int $uch, int $ucr, float $cht, int $es	nurbsToPolyPreset.mel	done	scripts/others/nurbsToPolyPreset.mel
@@ -10497,7 +10497,7 @@ objectLightLinkingEditor			relationshipEditor.mel	done	scripts/others/relationsh
 objectListCommand			filterActionWindow.mel	missing	
 objectMaskSave			SelectMenu.mel	missing	
 objectMaterialDiagnostics			objectMaterialDiagnostics.mel	missing	
-objectMoveCommand			objectMoveCommand.mel	missing	
+objectMoveCommand			objectMoveCommand.mel	done	scripts/startup/objectMoveCommand.mel; crates/aztek_host/tests/procs_issue_1885.rs
 objectSelectMasks	string[]	string $item	dagMenuProc.mel	done	scripts/others/dagMenuProc.mel; crates/aztek_host/tests/procs_dag_menu.rs
 objectTypeFilterAllCallback			createObjectTypeFilters.mel	done	scripts/others/createObjectTypeFilters.mel
 objectTypeFilterNoneCallback			createObjectTypeFilters.mel	done	scripts/others/createObjectTypeFilters.mel
@@ -10536,7 +10536,7 @@ offsetSurfaceProperties			offsetSurfaceToolScript.mel	done	scripts/others/offset
 offsetSurfaceSetup		string $parent, int $forceFactorySettings, string $goToTool	performOffsetSurface.mel	done	scripts/others/performOffsetSurface.mel
 offsetSurfaceToolScript	string	int $setToTool	offsetSurfaceToolScript.mel	done	scripts/others/offsetSurfaceToolScript.mel
 offsetSurfaceToolSetup		int $forceFactorySettings, string $goToTool	offsetSurfaceToolScript.mel	done	scripts/others/offsetSurfaceToolScript.mel
-offsetSurfaceUsingLoft		float $distance, int $samplesPerSpan	offsetSurfaceUsingLoft.mel	missing	
+offsetSurfaceUsingLoft		float $distance, int $samplesPerSpan	offsetSurfaceUsingLoft.mel	n/a	out of scope: the plan keeps others/ out of the MEL surface
 offsetSurfaceValues		string $toolName	offsetSurfaceToolScript.mel	done	scripts/others/offsetSurfaceToolScript.mel
 okayAMW		string $win, string $rowLyt	ArrayMapperWnd.mel	missing	
 okayDAA			dynAddAttrWin.mel	done	scripts/others/dynAddAttrWin.mel; crates/aztek_host/tests/procs_dyn_add_attr_win.rs

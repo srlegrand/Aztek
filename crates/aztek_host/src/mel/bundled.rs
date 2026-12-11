@@ -1184,7 +1184,7 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/mergeCharacters.mel", include_str!("../../../../scripts/others/mergeCharacters.mel")),
     ("others/modifySelectedCurves.mel", include_str!("../../../../scripts/others/modifySelectedCurves.mel")),
     ("others/moveNurbsCurveSeam.mel", include_str!("../../../../scripts/others/moveNurbsCurveSeam.mel")),
-    ("others/moveSetsPostCache.mel", include_str!("../../../../scripts/others/moveSetsPostCache.mel")),
+    ("others/moveSetsPostCache.mel", include_str!("../../../../scripts/others/moveSetsPostCache.mel")),    ("others/moveJointsToolScript.mel", include_str!("../../../../scripts/others/moveJointsToolScript.mel")),    ("startup/objectMoveCommand.mel", include_str!("../../../../scripts/startup/objectMoveCommand.mel")),    ("others/moveNurbsSurfaceSeam.mel", include_str!("../../../../scripts/others/moveNurbsSurfaceSeam.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

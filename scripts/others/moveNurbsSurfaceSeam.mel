@@ -1,0 +1,126 @@
+// moveNurbsSurfaceSeam: moves a periodic NURBS surface's seam to the selected isoparm.
+
+global proc float[] getNurbsSurfaceKnots(string $surfaceName, int $direction)
+{
+	float $knots[];
+	string $info;
+	if (catch($info = `createNode surfaceInfo`))
+		return $knots;
+	connectAttr ($surfaceName + ".local") ($info + ".is");
+	$knots = `getAttr ($info + (($direction == 0) ? ".knotsU" : ".knotsV"))`;
+	delete $info;
+	return $knots;
+}
+
+global proc doMoveNurbsSurfaceSeam(string $surface, int $rowsU, int $rowsV)
+{
+	int $spansU = `getAttr ($surface + ".spansU")`;
+	int $spansV = `getAttr ($surface + ".spansV")`;
+	int $degreeU = `getAttr ($surface + ".degreeU")`;
+	int $degreeV = `getAttr ($surface + ".degreeV")`;
+	int $formU = `getAttr ($surface + ".formU")`;
+	int $formV = `getAttr ($surface + ".formV")`;
+	if ($rowsU != 0 && $formU != 2) {
+		error ("The surface is not periodic in U.");
+		return;
+	}
+	if ($rowsV != 0 && $formV != 2) {
+		error ("The surface is not periodic in V.");
+		return;
+	}
+	int $cvsU = ($formU == 2) ? $spansU : $spansU + $degreeU;
+	int $cvsV = ($formV == 2) ? $spansV : $spansV + $degreeV;
+	if ($rowsU >= $cvsU || $rowsV >= $cvsV) {
+		error ("The seam move is larger than the surface.");
+		return;
+	}
+	float $cvs[];
+	float $cv[3];
+	for (int $u = 0; $u < $cvsU; $u++) {
+		for (int $v = 0; $v < $cvsV; $v++) {
+			$cv = `xform -q -ws -t ($surface + ".cv[" + $u + "][" + $v + "]")`;
+			int $toU = $u - $rowsU;
+			if ($toU < 0)
+				$toU += $cvsU;
+			int $toV = $v - $rowsV;
+			if ($toV < 0)
+				$toV += $cvsV;
+			for (int $axis = 0; $axis < 3; $axis++)
+				$cvs[3 * ($toU * $cvsV + $toV) + $axis] = $cv[$axis];
+		}
+	}
+	if ($formV == 2) {
+		for (int $u = 0; $u < $cvsU; $u++)
+			for (int $v = 0; $v < $cvsV; $v++) {
+				for (int $axis = 0; $axis < 3; $axis++)
+					$cv[$axis] = $cvs[3 * ($u * $cvsV + $v) + $axis];
+				eval("xform -ws -t " + $cv[0] + " " + $cv[1] + " " + $cv[2] + " " + $surface + ".cv[" + $u + "][" + $v + "]");
+			}
+	} else {
+		for (int $v = 0; $v < $cvsV; $v++)
+			for (int $u = 0; $u < $cvsU; $u++) {
+				for (int $axis = 0; $axis < 3; $axis++)
+					$cv[$axis] = $cvs[3 * ($u * $cvsV + $v) + $axis];
+				eval("xform -ws -t " + $cv[0] + " " + $cv[1] + " " + $cv[2] + " " + $surface + ".cv[" + $u + "][" + $v + "]");
+			}
+	}
+}
+
+global proc moveNurbsSurfaceSeam()
+{
+	string $items[] = `ls -sl`;
+	global int $gSelectIsoparmsBit;
+	string $isoparms[] = `filterExpand -ex true -fullPath true -sm $gSelectIsoparmsBit`;
+	if (size($isoparms) != 1) {
+		error ("Select one surface isoparm.");
+		return;
+	}
+	string $surface[] = `listRelatives -fullPath -parent $items[0]`;
+	if (size($surface) == 0) {
+		error ("The isoparm has no surface.");
+		return;
+	}
+	string $parts[];
+	tokenize($isoparms[0], "[|]", $parts);
+	float $selectedKnot = $parts[size($parts) - 1];
+	string $directionParts[];
+	tokenize($parts[size($parts) - 2], ".", $directionParts);
+	string $direction = $directionParts[1];
+	int $axis;
+	if ($direction == "u")
+		$axis = 0;
+	else if ($direction == "v")
+		$axis = 1;
+	else {
+		error ("The isoparm direction is not U or V.");
+		return;
+	}
+	int $degree = `getAttr ($surface[0] + (($axis == 0) ? ".degreeU" : ".degreeV"))`;
+	int $form = `getAttr ($surface[0] + (($axis == 0) ? ".formU" : ".formV"))`;
+	if ($form != 2) {
+		error ("The surface must be periodic in " + $direction + ".");
+		return;
+	}
+	float $knots[] = getNurbsSurfaceKnots($surface[0], $axis);
+	float $interval = $knots[1] - $knots[0];
+	for (int $i = 2; $i < size($knots); $i++)
+		if (abs(($knots[$i] - $knots[$i - 1]) - $interval) > 0.01 * $interval) {
+			error ("The surface knots must be uniform in " + $direction + ".");
+			return;
+		}
+	int $closest = $degree - 1;
+	float $distance = abs($selectedKnot - $knots[$degree - 1]);
+	for (int $i = $degree; $i <= size($knots) - $degree; $i++) {
+		float $next = abs($knots[$i] - $selectedKnot);
+		if ($next < $distance) {
+			$distance = $next;
+			$closest = $i;
+		}
+	}
+	if ($closest == $degree - 1 || $closest == size($knots) - $degree) {
+		error ("The seam already lies at that isoparm.");
+		return;
+	}
+	int $move = $closest - ($degree - 1);
+	doMoveNurbsSurfaceSeam($surface[0], ($axis == 0) ? $move : 0, ($axis == 1) ? $move : 0);
+}

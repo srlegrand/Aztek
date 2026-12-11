@@ -1,6 +1,6 @@
 // moveNurbsCurveSeam: moves a periodic NURBS curve's seam to the selected isoparm.
 
-proc float[] getNurbsCurveKnots(string $curveName)
+global proc float[] getNurbsCurveKnots(string $curveName)
 {
 	float $knots[];
 	string $info;
@@ -12,7 +12,7 @@ proc float[] getNurbsCurveKnots(string $curveName)
 	return $knots;
 }
 
-proc doMoveCurveSeam(string $curve, int $spansToMove)
+global proc doMoveCurveSeam(string $curve, int $spansToMove)
 {
 	int $spanCount = `getAttr ($curve + ".spans")`;
 	float $cvs[];

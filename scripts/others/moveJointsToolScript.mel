@@ -1,0 +1,14 @@
+// moveJointsToolScript: switches to the skinned-joint move context, creating it with
+// the joint move pre- and post-commands the first time.
+
+global string $gMoveJointsModeToolName = "moveSkinJointsToolCtx";
+
+global proc moveJointsToolScript(int $showSettings)
+{
+	global string $gMoveJointsModeToolName;
+	if (!`manipMoveContext -q -exists $gMoveJointsModeToolName`)
+		rememberCtxSettings `manipMoveContext -i1 "moveSkinnedJoint.png" -preCommand "moveJointsMode 1" -postCommand "moveJointsMode 0" -preserveChildPosition 1 $gMoveJointsModeToolName`;
+	setToolTo $gMoveJointsModeToolName;
+	if ($showSettings)
+		toolPropertyWindow;
+}
