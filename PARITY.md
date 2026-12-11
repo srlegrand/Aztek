@@ -7228,3 +7228,12 @@ the curve and surface attach helpers, the layer, shelf, panel and camera helpers
 host lacks in option variables or a guarded call; the menus carry the reference's rows, and the paint, hair and attach
 limits are in `docs/SCRIPT_GAPS.md`. The tests are `crates/aztek_host/tests/procs_others_batch08.rs` with the batch
 script `crates/aztek_host/tests/batch/others_batch08.mel`.
+### Single-procedure `others` scripts, batch 12 (11/12/2026, #1881)
+
+`scripts/others/` gains the 100 single-procedure scripts of batch 12: the clip, key, cache, hair, dynamics, constraint,
+deformer, character, publishing, playblast, PSD and geometry arg-list entry points, from `doActivateClipArgList` to
+`doResampleArgList`. Each procedure validates the option-box settings and runs the host's command for them; where the
+host has no cache, hair, jiggle, particle, GPU cache, container-binding or clip-source system, the settings and objects
+are kept in option variables and a command is called only when it is registered, as `docs/SCRIPT_GAPS.md` records. The
+tests are `crates/aztek_host/tests/procs_others_batch12.rs` with the batch script
+`crates/aztek_host/tests/batch/others_batch12.mel`.
