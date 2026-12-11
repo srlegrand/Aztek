@@ -1,0 +1,320 @@
+// modifySelectedCurves: reshapes the selected NURBS curves with curvature, curl,
+// smooth, straighten or bend. Each operation rewrites the control points it covers.
+
+proc vector[] rotateFrameTo(vector $direction, vector $frame[])
+{
+	vector $out[3];
+	$out[0] = $direction;
+	vector $axis = $frame[0] ^ $direction;
+	float $amount = mag($axis);
+	if ($amount > 0.0000001) {
+		$axis /= $amount;
+		float $angle = asin(min(1.0, $amount)) / 2.0;
+		float $c = cos($angle);
+		float $s = sin($angle);
+		vector $side = $axis ^ $frame[2];
+		$out[2] = $c * $c * $frame[2] + 2 * $s * $c * $side
+			+ $s * $s * ($frame[2] * $axis) * $axis + $s * $s * ($axis ^ $side);
+		$out[1] = $direction ^ $out[2];
+	} else {
+		$out[2] = ($frame[0] * $direction < 0) ? -$frame[2] : $frame[2];
+		$out[1] = $frame[0] ^ $out[2];
+	}
+	return $out;
+}
+
+proc vector[] startingFrame(vector $direction)
+{
+	vector $out[3];
+	float $length = mag($direction);
+	$direction /= $length;
+	float $angle = atan2($direction.x, $direction.z);
+	vector $twist = <<(-cos($angle)), 0, sin($angle)>>;
+	vector $side = $twist ^ $direction;
+	$side /= mag($side);
+	$out[0] = $direction;
+	$out[1] = $side;
+	$out[2] = $twist;
+	return $out;
+}
+
+proc deflectionsFromCurve(float $points[], vector $deflections[])
+{
+	int $total = size($points) / 3;
+	if ($total < 3)
+		return;
+	vector $previous = <<$points[0], $points[1], $points[2]>>;
+	vector $next = <<$points[3], $points[4], $points[5]>>;
+	vector $frame[] = startingFrame($next - $previous);
+	$deflections[0] = $next - $previous;
+	vector $last = $previous;
+	for (int $i = 1; $i < $total; $i++) {
+		int $base = $i * 3;
+		vector $current = <<$points[$base], $points[$base + 1], $points[$base + 2]>>;
+		vector $delta = $current - $last;
+		$deflections[$i] = <<($delta * $frame[0]), ($delta * $frame[1]), ($delta * $frame[2])>>;
+		float $length = mag($delta);
+		if ($length > 0.0000001)
+			$frame = rotateFrameTo($delta / $length, $frame);
+		$last = $current;
+	}
+}
+
+proc curveFromDeflections(vector $deflections[], float $points[])
+{
+	int $total = size($points) / 3;
+	if ($total > size($deflections)) {
+		print("The curve has more control points than its deflection list.\n");
+		return;
+	}
+	vector $last = <<$points[0], $points[1], $points[2]>>;
+	vector $frame[] = startingFrame($deflections[0]);
+	for (int $i = 1; $i < $total; $i++) {
+		int $base = $i * 3;
+		vector $world = $deflections[$i].x * $frame[0] + $deflections[$i].y * $frame[1] + $deflections[$i].z * $frame[2];
+		vector $point = $last + $world;
+		$points[$base] = $point.x;
+		$points[$base + 1] = $point.y;
+		$points[$base + 2] = $point.z;
+		float $length = mag($world);
+		if ($length > 0.0000001)
+			$frame = rotateFrameTo($world / $length, $frame);
+		$last = $point;
+	}
+}
+
+proc scaleCurvature(float $points[], int $count, float $factor, float $maximum, vector $deflections[])
+{
+	$maximum *= 2;
+	deflectionsFromCurve($points, $deflections);
+	for (int $i = 1; $i < $count; $i++) {
+		vector $delta = $deflections[$i];
+		float $length = mag($delta);
+		float $angle = 1.0 - $delta.x / $length;
+		float $before = sin($angle * 0.5 * 3.141592653589793);
+		$angle = min($maximum, $angle * $factor);
+		float $after = sin($angle * 0.5 * 3.141592653589793);
+		float $ratio = ($before > 0.000001) ? $after / $before : 1.0;
+		vector $reshaped = <<(1.0 - $angle) * $length, $delta.y * $ratio, $delta.z * $ratio>>;
+		float $newLength = mag($reshaped);
+		if ($newLength > 0.000001)
+			$deflections[$i] = $reshaped * ($length / $newLength);
+	}
+	curveFromDeflections($deflections, $points);
+}
+
+proc smoothArray(float $points[], int $count)
+{
+	int $total = size($points) / 3;
+	if ($count < 3 || $total < $count)
+		return;
+	vector $previous = <<$points[0], $points[1], $points[2]>>;
+	vector $current = <<$points[3], $points[4], $points[5]>>;
+	for (int $i = 1; $i < $count - 1; $i++) {
+		int $base = $i * 3;
+		int $nextBase = $base + 3;
+		vector $next = <<$points[$nextBase], $points[$nextBase + 1], $points[$nextBase + 2]>>;
+		vector $moved = $current * 0.4 + ($next + $previous) * 0.3;
+		$points[$base] = $moved.x;
+		$points[$base + 1] = $moved.y;
+		$points[$base + 2] = $moved.z;
+		$previous = $current;
+		$current = $next;
+	}
+}
+
+proc curlLine(float $points[], int $count, float $amount, float $frequency)
+{
+	int $total = size($points) / 3;
+	if ($count < 3 || $total < $count)
+		return;
+	float $smooth[] = $points;
+	for (int $i = 0; $i < 4; $i++)
+		smoothArray($smooth, $total);
+	vector $first = <<$smooth[0], $smooth[1], $smooth[2]>>;
+	vector $second = <<$smooth[3], $smooth[4], $smooth[5]>>;
+	vector $frame[] = startingFrame($second - $first);
+	vector $last = $first;
+	vector $offset = <<0, 0, 0>>;
+	for (int $i = 1; $i < $count; $i++) {
+		int $base = $i * 3;
+		vector $point = <<$points[$base], $points[$base + 1], $points[$base + 2]>>;
+		vector $target = <<$smooth[$base], $smooth[$base + 1], $smooth[$base + 2]>>;
+		vector $delta = $target - $last;
+		float $length = mag($delta);
+		float $phase = $frequency * $i;
+		float $curl = $amount;
+		if ($phase < 2.0)
+			$curl *= $phase * 0.5;
+		$offset = (sin($phase) * $frame[1] + cos($phase) * $frame[2]) * $curl;
+		$point += $offset;
+		$points[$base] = $point.x;
+		$points[$base + 1] = $point.y;
+		$points[$base + 2] = $point.z;
+		if ($length > 0.0000001)
+			$frame = rotateFrameTo($delta / $length, $frame);
+		$last = $target;
+	}
+	for (int $i = $count; $i < $total; $i++) {
+		int $base = $i * 3;
+		vector $point = <<$points[$base], $points[$base + 1], $points[$base + 2]>>;
+		$point += $offset;
+		$points[$base] = $point.x;
+		$points[$base + 1] = $point.y;
+		$points[$base + 2] = $point.z;
+	}
+}
+
+proc bendLine(float $points[], int $count, float $amount, float $rotate, vector $deflections[])
+{
+	deflectionsFromCurve($points, $deflections);
+	float $bendY = $amount * $rotate;
+	float $bendZ = $amount * (1.0 - $rotate);
+	for (int $i = 1; $i < $count; $i++) {
+		vector $delta = $deflections[$i];
+		float $length = mag($delta);
+		float $ramp = ($i < 5) ? $i / 5.0 : 1.0;
+		vector $bent = <<$delta.x, $delta.y + $bendY * $ramp, $delta.z + $bendZ * $ramp>>;
+		float $newLength = mag($bent);
+		if ($newLength > 0.000001)
+			$deflections[$i] = $bent * ($length / $newLength);
+	}
+	curveFromDeflections($deflections, $points);
+}
+
+proc straightenLine(float $points[], int $count, float $straightness, int $preserveLength)
+{
+	int $total = size($points) / 3;
+	if ($count < 3 || $total < $count)
+		return;
+	int $end = ($count - 1) * 3;
+	vector $start = <<$points[0], $points[1], $points[2]>>;
+	vector $lastPoint = <<$points[$end], $points[$end + 1], $points[$end + 2]>>;
+	if ($preserveLength) {
+		vector $direction = $lastPoint - $start;
+		float $length = mag($direction);
+		if ($length > 0.0)
+			$direction /= $length;
+		vector $previous = $start;
+		vector $point = $start;
+		for (int $i = 1; $i < $count; $i++) {
+			int $base = $i * 3;
+			vector $current = <<$points[$base], $points[$base + 1], $points[$base + 2]>>;
+			vector $step = $current - $previous;
+			float $stepLength = mag($step);
+			if ($stepLength > 0.000001 && $straightness != 1.0) {
+				vector $mixed = $direction * $straightness + ($step / $stepLength) * (1.0 - $straightness);
+				$mixed /= mag($mixed);
+				$point = $previous + $mixed * $stepLength;
+			} else {
+				$point = $previous + $direction * $stepLength;
+			}
+			$points[$base] = $point.x;
+			$points[$base + 1] = $point.y;
+			$points[$base + 2] = $point.z;
+			$previous = $point;
+		}
+		vector $offset = $point - $lastPoint;
+		for (int $i = $count; $i < $total; $i++) {
+			int $base = $i * 3;
+			vector $extra = <<$points[$base], $points[$base + 1], $points[$base + 2]>> + $offset;
+			$points[$base] = $extra.x;
+			$points[$base + 1] = $extra.y;
+			$points[$base + 2] = $extra.z;
+		}
+	} else {
+		vector $step = ($lastPoint - $start) / (($count - 1) * 1.0);
+		vector $previous = $start;
+		for (int $i = 1; $i < $count; $i++) {
+			int $base = $i * 3;
+			vector $target = $previous + $step;
+			$points[$base] = $target.x * $straightness + $points[$base] * (1.0 - $straightness);
+			$points[$base + 1] = $target.y * $straightness + $points[$base + 1] * (1.0 - $straightness);
+			$points[$base + 2] = $target.z * $straightness + $points[$base + 2] * (1.0 - $straightness);
+			$previous = $target;
+		}
+	}
+}
+
+proc smoothLine(float $points[], int $count, float $amount, float $unused)
+{
+	for (int $i = 0; $i < $amount + 1.0; $i++)
+		smoothArray($points, $count);
+}
+
+global proc modifySelectedCurves(string $operation, float $arg1, float $arg2)
+{
+	if (`exists warnIfOutputCurvesSelected` && warnIfOutputCurvesSelected(true))
+		return;
+	if (($operation == "curvature" && $arg1 == 1.0) || ($operation == "curl" && $arg1 == 0.0)
+		|| ($operation == "straighten" && $arg1 == 0.0))
+		return;
+	string $selected[] = `ls -sl`;
+	vector $deflections[];
+	for ($object in $selected) {
+		string $shapes[] = `ls -s -dag $object`;
+		int $isCurve = (`nodeType $object` == "nurbsCurve" || `nodeType $object` == "bezierCurve"
+			|| (size($shapes) > 0 && (`nodeType $shapes[0]` == "nurbsCurve" || `nodeType $shapes[0]` == "bezierCurve")));
+		if (!$isCurve)
+			continue;
+		string $buffer[];
+		int $tokens = `tokenize $object ".[:]" $buffer`;
+		string $curve;
+		string $range;
+		int $count = 0;
+		if ($tokens == 1) {
+			string $shape[] = `ls -shapes -dag $object`;
+			if (size($shape) == 0)
+				continue;
+			$curve = $shape[0];
+			float $allPoints[] = `getAttr ($object + ".cv[0:4096]")`;
+			$count = size($allPoints) / 3;
+			$range = $object + ".cv[0:" + ($count - 1) + "]";
+		} else if ($tokens == 4) {
+			string $shape[] = `ls -shapes -dag $buffer[0]`;
+			if (size($shape) == 0)
+				continue;
+			$curve = $shape[0];
+			float $allPoints[] = `getAttr ($buffer[0] + ".cv[0:4096]")`;
+			int $all = size($allPoints) / 3;
+			int $first = $buffer[2];
+			int $last = $buffer[3];
+			$count = $last - $first + 1;
+			$range = $buffer[0] + ".cv[" + $first + ":" + ($all - 1) + "]";
+		} else {
+			continue;
+		}
+		if ($count < 3)
+			continue;
+		int $locked = false;
+		if (`attributeExists "lockLength" $curve` && `getAttr ($curve + ".lockLength")`) {
+			$locked = true;
+			setAttr ($curve + ".lockLength") false;
+		}
+		float $points[] = `getAttr $range`;
+		if ($count > size($points) / 3) {
+			print("The selected control points do not fit the curve.\n");
+			return;
+		}
+		if ($operation == "curvature")
+			scaleCurvature($points, $count, $arg1, $arg2, $deflections);
+		else if ($operation == "curl")
+			curlLine($points, $count, $arg1, $arg2);
+		else if ($operation == "smooth")
+			smoothLine($points, $count, $arg1, $arg2);
+		else if ($operation == "straighten")
+			straightenLine($points, $count, $arg1, (int)$arg2);
+		else if ($operation == "bend")
+			bendLine($points, $count, $arg1, $arg2, $deflections);
+		else {
+			warning ("Unknown curve operation.");
+			continue;
+		}
+		string $command = "setAttr " + $range;
+		for ($value in $points)
+			$command += (" " + $value);
+		eval($command);
+		if ($locked)
+			setAttr ($curve + ".lockLength") true;
+	}
+}

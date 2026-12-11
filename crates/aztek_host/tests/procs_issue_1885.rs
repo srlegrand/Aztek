@@ -186,3 +186,82 @@ fn the_options_popup_name_and_flight_menu() {
     assert_eq!(ok(&mut c, "menu -q -exists $gMainOpenFlightMenu;"), json!(false));
 }
 
+
+#[test]
+fn the_file_and_obj_option_pages_build_and_report() {
+    let mut c = Core::new();
+    ok(&mut c, "global proc issue1885Capture(string $s) { global string $gIssue1885Options; $gIssue1885Options = $s; }");
+    ok(&mut c, "window optWin; columnLayout optCol;");
+    assert_eq!(int(&mut c, "mayaFileOptions(\"optCol\", \"post\", \"v=1;\", \"issue1885Capture\");"), 1);
+    assert_eq!(int(&mut c, "mayaFileOptions(\"optCol\", \"query\", \"\", \"issue1885Capture\");"), 1);
+    assert_eq!(strings(&mut c, "global string $gIssue1885Options; $gIssue1885Options;"), vec!["v=1;"]);
+    assert_eq!(int(&mut c, "mayaFileOptions(\"optCol\", \"other\", \"\", \"issue1885Capture\");"), 0);
+
+    ok(&mut c, "checkBoxGrp -e -v1 0 mayaVerboseGrp; mayaFileOptions(\"optCol\", \"query\", \"\", \"issue1885Capture\");");
+    assert_eq!(strings(&mut c, "global string $gIssue1885Options; $gIssue1885Options;"), vec!["v=0;"]);
+
+    assert_eq!(int(&mut c, "objExportOptions(\"optCol\", \"post\", \"groups=0;ptgroups=1;materials=1;smoothing=0;normals=1;\", \"issue1885Capture\");"), 1);
+    assert_eq!(int(&mut c, "objExportOptions(\"optCol\", \"query\", \"\", \"issue1885Capture\");"), 1);
+    assert_eq!(strings(&mut c, "global string $gIssue1885Options; $gIssue1885Options;"), vec!["groups=0;ptgroups=1;materials=1;smoothing=0;normals=1"]);
+    assert_eq!(int(&mut c, "radioButtonGrp -q -sl objGroups;"), 2);
+
+    assert_eq!(int(&mut c, "objFileOptions(\"optCol\", \"post\", \"mo=1;lo=1;\", \"issue1885Capture\");"), 1);
+    assert_eq!(int(&mut c, "radioButtonGrp -q -select objMultiObjGrp;"), 2);
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 objLegacyVtxOrderGrp;"), json!(true));
+    assert_eq!(int(&mut c, "objFileOptions(\"optCol\", \"query\", \"\", \"issue1885Capture\");"), 1);
+    assert_eq!(strings(&mut c, "global string $gIssue1885Options; $gIssue1885Options;"), vec!["mo=1;lo=1"]);
+    ok(&mut c, "radioButtonGrp -e -select 1 objMultiObjGrp; checkBoxGrp -e -value1 0 objLegacyVtxOrderGrp;");
+    assert_eq!(int(&mut c, "objFileOptions(\"optCol\", \"query\", \"\", \"issue1885Capture\");"), 1);
+    assert_eq!(strings(&mut c, "global string $gIssue1885Options; $gIssue1885Options;"), vec!["mo=0"]);
+    assert_eq!(int(&mut c, "objFileOptions(\"optCol\", \"nope\", \"\", \"issue1885Capture\");"), 0);
+    ok(&mut c, "deleteUI -window optWin;");
+}
+
+#[test]
+fn characters_merge_into_the_last_selected() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n a; polyCube -n b; character -n first a.tx a.ty; character -n second b.tx b.ty;");
+    ok(&mut c, "select -r first second;");
+    assert_eq!(strings(&mut c, "mergeCharacters();"), vec!["second"]);
+    assert_eq!(ok(&mut c, "objExists first;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists second;"), json!(true));
+    let members = strings(&mut c, "character -q second;");
+    assert!(members.contains(&"b.translateX".to_string()), "{members:?}");
+    assert!(members.contains(&"a.translateX".to_string()), "{members:?}");
+    let _ = err(&mut c, "select -cl; mergeCharacters();");
+}
+
+#[test]
+fn a_curve_can_be_straightened() {
+    let mut c = Core::new();
+    ok(&mut c, "curve -d 1 -p 0 0 0 -p 1 1 0 -p 2 0 0 -p 3 1 0 -n wavy;");
+    let flat = ok(&mut c, "getAttr wavy.cv[0:4096];").as_array().unwrap().len();
+    let count = flat / 3;
+    assert!(count >= 4, "{count}");
+    let mut before = Vec::new();
+    for i in 0..count {
+        before.push(ok(&mut c, &format!("xform -q -ws -t wavy.cv[{i}];")).as_array().unwrap().clone());
+    }
+    ok(&mut c, "select -r wavy;");
+    ok(&mut c, "modifySelectedCurves(\"straighten\", 1.0, 0.0);");
+    let mut after = Vec::new();
+    for i in 0..count {
+        after.push(ok(&mut c, &format!("xform -q -ws -t wavy.cv[{i}];")).as_array().unwrap().clone());
+    }
+    assert_ne!(before, after, "the control points moved");
+    for point in &after {
+        assert!(point[2].as_f64().unwrap().abs() < 1e-6, "{after:?}");
+    }
+
+}
+
+#[test]
+fn component_sets_survive_the_cache_move() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n cached; sets -n cacheSet cached.f[0];");
+    ok(&mut c, "moveSetsPostCache(\"cached\");");
+    assert_eq!(strings(&mut c, "sets -q cacheSet;"), vec!["cached.f[0]"]);
+    assert_eq!(ok(&mut c, "objExists cacheSet;"), json!(true));
+}
+
+

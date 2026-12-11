@@ -1,0 +1,47 @@
+// objExportOptions: the OBJ exporter's group, material, smoothing and normal switches.
+
+global proc int objExportOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+	int $result = 0;
+	string $current = "";
+	if ($action == "post") {
+		setParent $parent;
+		columnLayout -adj true objTypeCol;
+		radioButtonGrp -label "Groups" -nrb 2 -cw3 175 75 75 -labelArray2 "On" "Off" objGroups;
+		radioButtonGrp -label "Point Groups" -nrb 2 -cw3 175 75 75 -labelArray2 "On" "Off" objPtGroups;
+		radioButtonGrp -label "Materials" -nrb 2 -cw3 175 75 75 -labelArray2 "On" "Off" objMaterials;
+		radioButtonGrp -label "Smoothing" -nrb 2 -cw3 175 75 75 -labelArray2 "On" "Off" objSmoothing;
+		radioButtonGrp -label "Normals" -nrb 2 -cw3 175 75 75 -labelArray2 "On" "Off" objNormals;
+		if (size($initialSettings) > 0) {
+			string $options[];
+			tokenize($initialSettings, ";", $options);
+			for ($option in $options) {
+				string $pair[];
+				tokenize($option, "=", $pair);
+				string $group = "";
+				if ($pair[0] == "groups") $group = "objGroups";
+				else if ($pair[0] == "ptgroups") $group = "objPtGroups";
+				else if ($pair[0] == "materials") $group = "objMaterials";
+				else if ($pair[0] == "smoothing") $group = "objSmoothing";
+				else if ($pair[0] == "normals") $group = "objNormals";
+				if ($group != "")
+					radioButtonGrp -e -sl (($pair[1] == "0") ? 2 : 1) $group;
+			}
+		}
+		$result = 1;
+	} else if ($action == "query") {
+		int $groups = `radioButtonGrp -q -sl objGroups`;
+		int $ptgroups = `radioButtonGrp -q -sl objPtGroups`;
+		int $materials = `radioButtonGrp -q -sl objMaterials`;
+		int $smoothing = `radioButtonGrp -q -sl objSmoothing`;
+		int $normals = `radioButtonGrp -q -sl objNormals`;
+		$current = (($groups == 1) ? "groups=1" : "groups=0")
+			+ (($ptgroups == 1) ? ";ptgroups=1" : ";ptgroups=0")
+			+ (($materials == 1) ? ";materials=1" : ";materials=0")
+			+ (($smoothing == 1) ? ";smoothing=1" : ";smoothing=0")
+			+ (($normals == 1) ? ";normals=1" : ";normals=0");
+		eval($resultCallback + " \"" + $current + "\"");
+		$result = 1;
+	}
+	return $result;
+}

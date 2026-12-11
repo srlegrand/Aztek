@@ -1178,6 +1178,13 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("startup/matchPivotOrient.mel", include_str!("../../../../scripts/startup/matchPivotOrient.mel")),
     ("startup/materialTemplatesEnabled.mel", include_str!("../../../../scripts/startup/materialTemplatesEnabled.mel")),
     ("startup/obsoleteProc.mel", include_str!("../../../../scripts/startup/obsoleteProc.mel")),
+    ("others/mayaFileOptions.mel", include_str!("../../../../scripts/others/mayaFileOptions.mel")),
+    ("others/objExportOptions.mel", include_str!("../../../../scripts/others/objExportOptions.mel")),
+    ("others/objFileOptions.mel", include_str!("../../../../scripts/others/objFileOptions.mel")),
+    ("others/mergeCharacters.mel", include_str!("../../../../scripts/others/mergeCharacters.mel")),
+    ("others/modifySelectedCurves.mel", include_str!("../../../../scripts/others/modifySelectedCurves.mel")),
+    ("others/moveNurbsCurveSeam.mel", include_str!("../../../../scripts/others/moveNurbsCurveSeam.mel")),
+    ("others/moveSetsPostCache.mel", include_str!("../../../../scripts/others/moveSetsPostCache.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

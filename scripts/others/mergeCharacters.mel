@@ -1,0 +1,45 @@
+// mergeCharacters: folds several selected characters into the highest one in the
+// hierarchy, or into the last selected when none contains another.
+
+proc string[] charactersWithParent(string $characters[])
+{
+	int $count = size($characters);
+	string $parents[];
+	for (int $i = 0; $i < $count; $i++) {
+		string $parent = "";
+		for (int $j = 0; $j < $count; $j++) {
+			if ($i == $j)
+				continue;
+			if (`character -isMember $characters[$j] $characters[$i]`) {
+				$parent = $characters[$j];
+				break;
+			}
+		}
+		if ($parent != "")
+			$parents[size($parents)] = $parent;
+	}
+	if (size($parents) < 2)
+		return $parents;
+	string $higher[] = charactersWithParent($parents);
+	return (size($higher) == 0) ? $parents : $higher;
+}
+
+global proc string mergeCharacters()
+{
+	string $characters[] = `ls -sl -type character`;
+	int $count = size($characters);
+	if ($count < 2)
+		error ("Select at least two characters to merge.");
+	string $merged = $characters[$count - 1];
+	string $parents[] = charactersWithParent($characters);
+	if (size($parents) > 0)
+		$merged = $parents[size($parents) - 1];
+	for ($character in $characters) {
+		if ($character == $merged)
+			continue;
+		string $members[] = `character -q $character`;
+		character -e -fe $merged $members;
+		delete $character;
+	}
+	return $merged;
+}

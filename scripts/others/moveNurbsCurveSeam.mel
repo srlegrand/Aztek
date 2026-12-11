@@ -1,0 +1,80 @@
+// moveNurbsCurveSeam: moves a periodic NURBS curve's seam to the selected isoparm.
+
+proc float[] getNurbsCurveKnots(string $curveName)
+{
+	float $knots[];
+	string $info;
+	if (catch($info = `createNode curveInfo`))
+		return $knots;
+	connectAttr ($curveName + ".local") ($info + ".ic");
+	$knots = `getAttr ($info + ".knots")`;
+	delete $info;
+	return $knots;
+}
+
+proc doMoveCurveSeam(string $curve, int $spansToMove)
+{
+	int $spanCount = `getAttr ($curve + ".spans")`;
+	float $cvs[];
+	float $cv[3];
+	for (int $u = 0; $u < $spanCount; $u++) {
+		$cv = `xform -q -ws -t ($curve + ".cv[" + $u + "]")`;
+		int $target = $u - $spansToMove;
+		if ($target < 0)
+			$target += $spanCount;
+		for (int $axis = 0; $axis < 3; $axis++)
+			$cvs[3 * $target + $axis] = $cv[$axis];
+	}
+	for (int $u = 0; $u < $spanCount; $u++) {
+		for (int $axis = 0; $axis < 3; $axis++)
+			$cv[$axis] = $cvs[3 * $u + $axis];
+		eval("xform -ws -t " + $cv[0] + " " + $cv[1] + " " + $cv[2] + " " + $curve + ".cv[" + $u + "]");
+	}
+}
+
+global proc moveNurbsCurveSeam()
+{
+	string $items[] = `ls -sl`;
+	global int $gSelectCurveParmPointsBit;
+	string $isoparms[] = `filterExpand -ex true -fullPath true -sm $gSelectCurveParmPointsBit`;
+	if (size($isoparms) != 1) {
+		error ("Select one curve parameter point.");
+		return;
+	}
+	string $curve[] = `listRelatives -fullPath -parent $items[0]`;
+	if (size($curve) == 0) {
+		error ("The selected parameter point has no curve.");
+		return;
+	}
+	string $parts[];
+	tokenize($isoparms[0], "[|]", $parts);
+	float $selectedKnot = $parts[size($parts) - 1];
+	int $degree = `getAttr ($curve[0] + ".degree")`;
+	int $form = `getAttr ($curve[0] + ".form")`;
+	if ($form != 2) {
+		error ("The curve must be periodic to move its seam.");
+		return;
+	}
+	float $knots[] = getNurbsCurveKnots($curve[0]);
+	int $knotCount = size($knots);
+	float $interval = $knots[1] - $knots[0];
+	for (int $i = 2; $i < $knotCount; $i++)
+		if (abs(($knots[$i] - $knots[$i - 1]) - $interval) > 0.01 * $interval) {
+			error ("The curve knots must be uniform.");
+			return;
+		}
+	int $closest = $degree - 1;
+	float $distance = abs($selectedKnot - $knots[$degree - 1]);
+	for (int $i = $degree; $i <= $knotCount - $degree; $i++) {
+		float $next = abs($knots[$i] - $selectedKnot);
+		if ($next < $distance) {
+			$distance = $next;
+			$closest = $i;
+		}
+	}
+	if ($closest == $degree - 1 || $closest == $knotCount - $degree) {
+		error ("The seam already lies at that isoparm.");
+		return;
+	}
+	doMoveCurveSeam($curve[0], $closest - ($degree - 1));
+}

@@ -1,0 +1,56 @@
+// moveSetsPostCache: re-applies component sets after a geometry cache so the cached
+// mesh keeps the same memberships.
+
+proc int isTransformNode(string $object)
+{
+	return size(`ls -type transform $object`);
+}
+
+proc int isDeformerSet(string $object)
+{
+	return size(`listConnections -type geometryFilter $object`);
+}
+
+global proc moveSetsPostCache(string $shape)
+{
+	string $allSetsRaw[] = `listConnections -type objectSet $shape`;
+	string $allSets[] = stringArrayRemoveDuplicates($allSetsRaw);
+	string $setNames[];
+	int $setCounts[];
+	string $setMembers[];
+	string $parents[] = `listRelatives -path -parent $shape`;
+	string $shortName[] = `ls $shape`;
+	for ($set in $allSets) {
+		if (isDeformerSet($set))
+			continue;
+		int $count = 0;
+		string $members[] = `sets -q $set`;
+		for ($member in $members) {
+			string $parts[];
+			tokenize($member, ".", $parts);
+			if (size($parts) < 2)
+				continue;
+			string $owner = isTransformNode($parts[0]) ? $parents[0] : $shortName[0];
+			if (`match $owner $member` == $owner) {
+				$setMembers[size($setMembers)] = $member;
+				if ($count == 0)
+					$setNames[size($setNames)] = $set;
+				$count++;
+			}
+		}
+		if ($count > 0)
+			$setCounts[size($setCounts)] = $count;
+	}
+	int $index = 0;
+	for (int $i = 0; $i < size($setNames); $i++) {
+		for (int $j = 0; $j < $setCounts[$i]; $j++, $index++) {
+			string $flat[] = `ls -flatten $setMembers[$index]`;
+			for ($item in $flat)
+				sets -rm $setNames[$i] $item;
+		}
+	}
+	$index = 0;
+	for (int $i = 0; $i < size($setNames); $i++)
+		for (int $j = 0; $j < $setCounts[$i]; $j++, $index++)
+			sets -forceElement $setNames[$i] $setMembers[$index];
+}

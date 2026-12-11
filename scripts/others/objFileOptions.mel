@@ -1,0 +1,41 @@
+// objFileOptions: the OBJ importer's single/multi object and vertex order switches.
+
+global proc int objFileOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+	int $result = 0;
+	string $current = "";
+	if ($action == "post") {
+		setParent $parent;
+		columnLayout -adjustableColumn true objMultiObjCol;
+		radioButtonGrp -numberOfRadioButtons 2 -label "" -label1 "Single Object" -label2 "Multiple Objects" objMultiObjGrp;
+		checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Keep Vertex Order" objLegacyVtxOrderGrp;
+		radioButtonGrp -edit -onCommand2 "checkBoxGrp -edit -enable 1 objLegacyVtxOrderGrp" -offCommand2 "checkBoxGrp -edit -enable 0 objLegacyVtxOrderGrp; checkBoxGrp -edit -value1 0 objLegacyVtxOrderGrp;" objMultiObjGrp;
+		if (size($initialSettings) > 0) {
+			string $options[];
+			tokenize($initialSettings, ";", $options);
+			for ($option in $options) {
+				string $pair[];
+				tokenize($option, "=", $pair);
+				if ($pair[0] == "mo") {
+					radioButtonGrp -e -select (($pair[1] == "0") ? 1 : 2) objMultiObjGrp;
+					checkBoxGrp -e -enable (($pair[1] == "0") ? 0 : 1) objLegacyVtxOrderGrp;
+					if ($pair[1] == "0")
+						checkBoxGrp -e -value1 0 objLegacyVtxOrderGrp;
+				} else if ($pair[0] == "lo") {
+					checkBoxGrp -e -value1 ($pair[1] != "0") objLegacyVtxOrderGrp;
+				}
+			}
+			if (!`checkBoxGrp -q -enable objLegacyVtxOrderGrp`)
+				checkBoxGrp -e -value1 0 objLegacyVtxOrderGrp;
+		}
+		$result = 1;
+	} else if ($action == "query") {
+		if (`radioButtonGrp -q -select objMultiObjGrp` == 2)
+			$current = "mo=1;" + ((`checkBoxGrp -q -value1 objLegacyVtxOrderGrp` == 1) ? "lo=1" : "lo=0");
+		else
+			$current = "mo=0";
+		eval($resultCallback + " \"" + $current + "\"");
+		$result = 1;
+	}
+	return $result;
+}

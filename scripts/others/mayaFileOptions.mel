@@ -1,0 +1,31 @@
+// mayaFileOptions: the Maya ASCII/Binary reader options, a single full-name switch.
+
+global proc int mayaFileOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+	int $result = 0;
+	string $current = "";
+	if ($action == "post") {
+		setParent $parent;
+		columnLayout -adj true mayaVerboseCol;
+		checkBoxGrp -label "" -label1 "Use Full Names For Attributes" -ncb 1 -cw 2 260 mayaVerboseGrp;
+		if (size($initialSettings) > 0) {
+			string $options[];
+			tokenize($initialSettings, ";", $options);
+			for ($option in $options) {
+				string $pair[];
+				tokenize($option, "=", $pair);
+				if ($pair[0] == "v")
+					checkBoxGrp -e -v1 ($pair[1] != "0") mayaVerboseGrp;
+			}
+		}
+		$result = 1;
+	} else if ($action == "query") {
+		int $on = 0;
+		if (`checkBoxGrp -exists mayaVerboseGrp`)
+			$on = `checkBoxGrp -q -value1 mayaVerboseGrp`;
+		$current = $initialSettings + (($on == 1) ? "v=1" : "v=0") + ";";
+		eval($resultCallback + " \"" + $current + "\"");
+		$result = 1;
+	}
+	return $result;
+}
