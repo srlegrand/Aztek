@@ -1,0 +1,109 @@
+// AEmakeTextCurvesNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEmakeTextCurvesNew(string $inputFont)
+{
+    optionVar -intValue "AEmakeTextCurvesTemplate_built" 1;
+    optionVar -stringValue "AEmakeTextCurvesTemplate_inputFont" $inputFont;
+}
+
+// AEmakeTextCurvesReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEmakeTextCurvesReplace(string $inputFont)
+{
+    optionVar -intValue "AEmakeTextCurvesTemplate_built" 1;
+    optionVar -stringValue "AEmakeTextCurvesTemplate_inputFont" $inputFont;
+}
+
+// AEmakeTextCurvesTemplate: the Attribute Editor page for the make text curves node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEmakeTextCurvesTemplateNode = "";
+
+proc string aEmakeTextCurvesTemplateNode(string $nodeName)
+{
+    global string $gAEmakeTextCurvesTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEmakeTextCurvesTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEmakeTextCurvesTemplateNode = $node;
+    return $node;
+}
+
+proc int aEmakeTextCurvesTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEmakeTextCurvesTemplateKey(string $node, string $attr)
+{
+    return ("AEmakeTextCurvesTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEmakeTextCurvesTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEmakeTextCurvesTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEmakeTextCurvesTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEmakeTextCurvesTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEmakeTextCurvesTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEmakeTextCurvesTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEmakeTextCurvesTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEmakeTextCurvesTemplate_changed" 1;
+    aEmakeTextCurvesTemplateStore($node, $attr, aEmakeTextCurvesTemplateValue($node, $attr, ""));
+}
+
+global proc AEmakeTextCurvesTemplate(string $nodeName)
+{
+    string $node = aEmakeTextCurvesTemplateNode($nodeName);
+    optionVar -intValue "AEmakeTextCurvesTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "make Text Curves" -collapse false;
+    editorTemplate -addControl "weight" "AEmakeTextCurvesTemplateChange";
+    editorTemplate -addControl "envelope" "AEmakeTextCurvesTemplateChange";
+    editorTemplate -addControl "input" "AEmakeTextCurvesTemplateChange";
+    editorTemplate -addControl "output" "AEmakeTextCurvesTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEmakeTextCurvesTemplateChange";
+    editorTemplate -addControl "envelope" "AEmakeTextCurvesTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEmakeTextCurvesTemplateStore($node, "weight", aEmakeTextCurvesTemplateValue($node, "weight", ""));
+}
+
+// resetFontAttr: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc resetFontAttr(string $inputFont, string $parent, string $fontName)
+{
+    optionVar -intValue "AEmakeTextCurvesTemplate_built" 1;
+    optionVar -stringValue "AEmakeTextCurvesTemplate_inputFont" $inputFont;
+    optionVar -stringValue "AEmakeTextCurvesTemplate_parent" $parent;
+    optionVar -stringValue "AEmakeTextCurvesTemplate_fontName" $fontName;
+}

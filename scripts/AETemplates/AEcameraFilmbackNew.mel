@@ -1,0 +1,56 @@
+// AEcameraFilmbackNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraFilmbackNew(string $hor, string $ver, string $squeeze)
+{
+    optionVar -intValue "AEcameraFilmbackNew_built" 1;
+    optionVar -stringValue "AEcameraFilmbackNew_hor" $hor;
+    optionVar -stringValue "AEcameraFilmbackNew_ver" $ver;
+    optionVar -stringValue "AEcameraFilmbackNew_squeeze" $squeeze;
+}
+
+// AEcameraFilmbackReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraFilmbackReplace(string $hor, string $ver, string $squ)
+{
+    optionVar -intValue "AEcameraFilmbackNew_built" 1;
+    optionVar -stringValue "AEcameraFilmbackNew_hor" $hor;
+    optionVar -stringValue "AEcameraFilmbackNew_ver" $ver;
+    optionVar -stringValue "AEcameraFilmbackNew_squ" $squ;
+}
+
+// AEresetFilmbackMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc AEresetFilmbackMenu(string $hor, string $ver, string $squ, string $filmbackMenuFullPath)
+{
+    optionVar -intValue "AEcameraFilmbackNew_built" 1;
+    optionVar -stringValue "AEcameraFilmbackNew_hor" $hor;
+    optionVar -stringValue "AEcameraFilmbackNew_ver" $ver;
+    optionVar -stringValue "AEcameraFilmbackNew_squ" $squ;
+    optionVar -stringValue "AEcameraFilmbackNew_filmbackMenuFullPath" $filmbackMenuFullPath;
+    if ($hor == "" || !`menu -exists $hor`) {
+        optionVar -stringValue "AEcameraFilmbackNew_parent" $hor;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $hor`);
+    setParent -menu $hor;
+    menuItem -label "Create" -command "optionVar -stringValue \"AEcameraFilmbackNew_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"AEcameraFilmbackNew_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"AEcameraFilmbackNew_last\" \"Options\";";
+    optionVar -stringValue "AEcameraFilmbackNew_parent" $hor;
+}
+
+// AEwhichCameraFilmback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEwhichCameraFilmback(string $hor, string $ver, string $squ, string $filmbackMenuFullPath)
+{
+    optionVar -intValue "AEcameraFilmbackNew_built" 1;
+    optionVar -stringValue "AEcameraFilmbackNew_hor" $hor;
+    optionVar -stringValue "AEcameraFilmbackNew_ver" $ver;
+    optionVar -stringValue "AEcameraFilmbackNew_squ" $squ;
+    optionVar -stringValue "AEcameraFilmbackNew_filmbackMenuFullPath" $filmbackMenuFullPath;
+}

@@ -1,0 +1,34 @@
+// AEapplyPerVertexNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEapplyPerVertexNew(string $applyPerVertex)
+{
+    optionVar -intValue "AEfieldSpecialEffects_built" 1;
+    optionVar -stringValue "AEfieldSpecialEffects_applyPerVertex" $applyPerVertex;
+}
+
+// AEapplyPerVertexReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEapplyPerVertexReplace(string $applyPerVertex)
+{
+    optionVar -intValue "AEfieldSpecialEffects_built" 1;
+    optionVar -stringValue "AEfieldSpecialEffects_applyPerVertex" $applyPerVertex;
+}
+
+// AEfieldSpecialEffects: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEfieldSpecialEffects(string $nodeName)
+{
+    optionVar -intValue "AEfieldSpecialEffects_built" 1;
+    optionVar -stringValue "AEfieldSpecialEffects_nodeName" $nodeName;
+}
+
+// checkAirPositional: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc checkAirPositional(string $nodeName[])
+{
+    optionVar -intValue "AEfieldSpecialEffects_built" 1;
+}

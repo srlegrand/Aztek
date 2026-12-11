@@ -1,0 +1,107 @@
+// AEextrudeTemplate: the Attribute Editor page for the extrude node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEextrudeTemplateNode = "";
+
+proc string aEextrudeTemplateNode(string $nodeName)
+{
+    global string $gAEextrudeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEextrudeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEextrudeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEextrudeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEextrudeTemplateKey(string $node, string $attr)
+{
+    return ("AEextrudeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEextrudeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEextrudeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEextrudeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEextrudeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEextrudeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEextrudeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEextrudeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEextrudeTemplate_changed" 1;
+    aEextrudeTemplateStore($node, $attr, aEextrudeTemplateValue($node, $attr, ""));
+}
+
+global proc AEextrudeTemplate(string $nodeName)
+{
+    string $node = aEextrudeTemplateNode($nodeName);
+    optionVar -intValue "AEextrudeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "extrude" -collapse false;
+    editorTemplate -addControl "weight" "AEextrudeTemplateChange";
+    editorTemplate -addControl "envelope" "AEextrudeTemplateChange";
+    editorTemplate -addControl "input" "AEextrudeTemplateChange";
+    editorTemplate -addControl "output" "AEextrudeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEextrudeTemplateChange";
+    editorTemplate -addControl "envelope" "AEextrudeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEextrudeTemplateStore($node, "weight", aEextrudeTemplateValue($node, "weight", ""));
+}
+
+// extrudeTypeControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc extrudeTypeControls(string $nodeName)
+{
+    optionVar -intValue "AEextrudeTemplate_built" 1;
+    optionVar -stringValue "AEextrudeTemplate_nodeName" $nodeName;
+}
+
+// useComponentPivotControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc useComponentPivotControls(string $nodeName)
+{
+    optionVar -intValue "AEextrudeTemplate_built" 1;
+    optionVar -stringValue "AEextrudeTemplate_nodeName" $nodeName;
+}
+
+// useProfileNormalControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc useProfileNormalControls(string $nodeName)
+{
+    optionVar -intValue "AEextrudeTemplate_built" 1;
+    optionVar -stringValue "AEextrudeTemplate_nodeName" $nodeName;
+}

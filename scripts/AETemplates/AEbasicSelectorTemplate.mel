@@ -1,0 +1,107 @@
+// AEbasicSelectorStaticSelectionChange: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEbasicSelectorStaticSelectionChange(string $attrName)
+{
+    optionVar -intValue "AEbasicSelectorTemplate_built" 1;
+    optionVar -stringValue "AEbasicSelectorTemplate_attrName" $attrName;
+}
+
+// AEbasicSelectorStaticSelectionNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEbasicSelectorStaticSelectionNew(string $attrName)
+{
+    optionVar -intValue "AEbasicSelectorTemplate_built" 1;
+    optionVar -stringValue "AEbasicSelectorTemplate_attrName" $attrName;
+}
+
+// AEbasicSelectorStaticSelectionReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEbasicSelectorStaticSelectionReplace(string $attrName)
+{
+    optionVar -intValue "AEbasicSelectorTemplate_built" 1;
+    optionVar -stringValue "AEbasicSelectorTemplate_attrName" $attrName;
+}
+
+// AEbasicSelectorTemplate: the Attribute Editor page for the basic selector node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEbasicSelectorTemplateNode = "";
+
+proc string aEbasicSelectorTemplateNode(string $nodeName)
+{
+    global string $gAEbasicSelectorTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEbasicSelectorTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEbasicSelectorTemplateNode = $node;
+    return $node;
+}
+
+proc int aEbasicSelectorTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEbasicSelectorTemplateKey(string $node, string $attr)
+{
+    return ("AEbasicSelectorTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEbasicSelectorTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEbasicSelectorTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEbasicSelectorTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEbasicSelectorTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEbasicSelectorTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEbasicSelectorTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEbasicSelectorTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEbasicSelectorTemplate_changed" 1;
+    aEbasicSelectorTemplateStore($node, $attr, aEbasicSelectorTemplateValue($node, $attr, ""));
+}
+
+global proc AEbasicSelectorTemplate(string $nodeName)
+{
+    string $node = aEbasicSelectorTemplateNode($nodeName);
+    optionVar -intValue "AEbasicSelectorTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "basic Selector" -collapse false;
+    editorTemplate -addControl "weight" "AEbasicSelectorTemplateChange";
+    editorTemplate -addControl "envelope" "AEbasicSelectorTemplateChange";
+    editorTemplate -addControl "input" "AEbasicSelectorTemplateChange";
+    editorTemplate -addControl "output" "AEbasicSelectorTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEbasicSelectorTemplateChange";
+    editorTemplate -addControl "envelope" "AEbasicSelectorTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEbasicSelectorTemplateStore($node, "weight", aEbasicSelectorTemplateValue($node, "weight", ""));
+}

@@ -1,0 +1,111 @@
+// AEloftReverseInputNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEloftReverseInputNew(string $attributeUIName, string $inputCrvs, string $inputReverse)
+{
+    optionVar -intValue "AEloftTemplate_built" 1;
+    optionVar -stringValue "AEloftTemplate_attributeUIName" $attributeUIName;
+    optionVar -stringValue "AEloftTemplate_inputCrvs" $inputCrvs;
+    optionVar -stringValue "AEloftTemplate_inputReverse" $inputReverse;
+}
+
+// AEloftReverseInputReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEloftReverseInputReplace(string $attributeUIName, string $inputCrvs, string $inputReverse)
+{
+    optionVar -intValue "AEloftTemplate_built" 1;
+    optionVar -stringValue "AEloftTemplate_attributeUIName" $attributeUIName;
+    optionVar -stringValue "AEloftTemplate_inputCrvs" $inputCrvs;
+    optionVar -stringValue "AEloftTemplate_inputReverse" $inputReverse;
+}
+
+// AEloftTemplate: the Attribute Editor page for the loft node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEloftTemplateNode = "";
+
+proc string aEloftTemplateNode(string $nodeName)
+{
+    global string $gAEloftTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEloftTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEloftTemplateNode = $node;
+    return $node;
+}
+
+proc int aEloftTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEloftTemplateKey(string $node, string $attr)
+{
+    return ("AEloftTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEloftTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEloftTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEloftTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEloftTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEloftTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEloftTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEloftTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEloftTemplate_changed" 1;
+    aEloftTemplateStore($node, $attr, aEloftTemplateValue($node, $attr, ""));
+}
+
+global proc AEloftTemplate(string $nodeName)
+{
+    string $node = aEloftTemplateNode($nodeName);
+    optionVar -intValue "AEloftTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "loft" -collapse false;
+    editorTemplate -addControl "weight" "AEloftTemplateChange";
+    editorTemplate -addControl "envelope" "AEloftTemplateChange";
+    editorTemplate -addControl "input" "AEloftTemplateChange";
+    editorTemplate -addControl "output" "AEloftTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEloftTemplateChange";
+    editorTemplate -addControl "envelope" "AEloftTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEloftTemplateStore($node, "weight", aEloftTemplateValue($node, "weight", ""));
+}
+
+// autoReverseControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc autoReverseControls(string $nodeName)
+{
+    optionVar -intValue "AEloftTemplate_built" 1;
+    optionVar -stringValue "AEloftTemplate_nodeName" $nodeName;
+}

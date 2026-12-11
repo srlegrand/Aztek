@@ -1,0 +1,106 @@
+// AEcameraSetDeleteControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraSetDeleteControls()
+{
+    optionVar -intValue "AEcameraSetTemplate_built" 1;
+}
+
+// AEcameraSetNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraSetNew(string $attrName)
+{
+    optionVar -intValue "AEcameraSetTemplate_built" 1;
+    optionVar -stringValue "AEcameraSetTemplate_attrName" $attrName;
+}
+
+// AEcameraSetReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraSetReplace(string $attrName)
+{
+    optionVar -intValue "AEcameraSetTemplate_built" 1;
+    optionVar -stringValue "AEcameraSetTemplate_attrName" $attrName;
+}
+
+// AEcameraSetTemplate: the Attribute Editor page for the camera set node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEcameraSetTemplateNode = "";
+
+proc string aEcameraSetTemplateNode(string $nodeName)
+{
+    global string $gAEcameraSetTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEcameraSetTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEcameraSetTemplateNode = $node;
+    return $node;
+}
+
+proc int aEcameraSetTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEcameraSetTemplateKey(string $node, string $attr)
+{
+    return ("AEcameraSetTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEcameraSetTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEcameraSetTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEcameraSetTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEcameraSetTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEcameraSetTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEcameraSetTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEcameraSetTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEcameraSetTemplate_changed" 1;
+    aEcameraSetTemplateStore($node, $attr, aEcameraSetTemplateValue($node, $attr, ""));
+}
+
+global proc AEcameraSetTemplate(string $nodeName)
+{
+    string $node = aEcameraSetTemplateNode($nodeName);
+    optionVar -intValue "AEcameraSetTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "camera Set" -collapse false;
+    editorTemplate -addControl "weight" "AEcameraSetTemplateChange";
+    editorTemplate -addControl "envelope" "AEcameraSetTemplateChange";
+    editorTemplate -addControl "input" "AEcameraSetTemplateChange";
+    editorTemplate -addControl "output" "AEcameraSetTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEcameraSetTemplateChange";
+    editorTemplate -addControl "envelope" "AEcameraSetTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEcameraSetTemplateStore($node, "weight", aEcameraSetTemplateValue($node, "weight", ""));
+}

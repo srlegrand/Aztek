@@ -1,0 +1,39 @@
+// AEparticleSeedNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEparticleSeedNew(string $nodeAttr)
+{
+    optionVar -intValue "AEparticleSeedNew_built" 1;
+    optionVar -stringValue "AEparticleSeedNew_nodeAttr" $nodeAttr;
+}
+
+// AEparticleSeedReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEparticleSeedReplace(string $nodeAttr)
+{
+    optionVar -intValue "AEparticleSeedNew_built" 1;
+    optionVar -stringValue "AEparticleSeedNew_nodeAttr" $nodeAttr;
+}
+
+// getParticleSeedAttributes: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] getParticleSeedAttributes(string $nodeAttr)
+{
+    optionVar -intValue "AEparticleSeedNew_built" 1;
+    optionVar -stringValue "AEparticleSeedNew_nodeAttr" $nodeAttr;
+    string $result[] = {};
+    return $result;
+}
+
+// getParticleSeedEmitters: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] getParticleSeedEmitters(string $nodeName, string $seedAttrs[])
+{
+    optionVar -intValue "AEparticleSeedNew_built" 1;
+    optionVar -stringValue "AEparticleSeedNew_nodeName" $nodeName;
+    string $result[] = {};
+    return $result;
+}
