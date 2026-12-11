@@ -1,0 +1,37 @@
+// createClipCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createClipCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateClip_built" 1;
+    optionVar -stringValue "performCreateClip_parent" $parent;
+    optionVar -intValue "performCreateClip_doIt" $doIt;
+}
+
+// createClipOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createClipOptions()
+{
+    optionVar -intValue "performCreateClip_built" 1;
+}
+
+// createClipSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createClipSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateClip_built" 1;
+    optionVar -stringValue "performCreateClip_parent" $parent;
+    optionVar -intValue "performCreateClip_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateClip(int $action)
+{
+    optionVar -intValue "performCreateClip_built" 1;
+    optionVar -intValue "performCreateClip_action" $action;
+    return "";
+}

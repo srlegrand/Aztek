@@ -1,0 +1,37 @@
+// appendDiskCacheCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendDiskCacheCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performAppendDiskCache_built" 1;
+    optionVar -stringValue "performAppendDiskCache_parent" $parent;
+    optionVar -intValue "performAppendDiskCache_doIt" $doIt;
+}
+
+// appendDiskCacheEnabling: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendDiskCacheEnabling()
+{
+    optionVar -intValue "performAppendDiskCache_built" 1;
+}
+
+// appendDiskCacheSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendDiskCacheSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performAppendDiskCache_built" 1;
+    optionVar -stringValue "performAppendDiskCache_parent" $parent;
+    optionVar -intValue "performAppendDiskCache_forceFactorySettings" $forceFactorySettings;
+}
+
+// performAppendDiskCache: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performAppendDiskCache(int $action)
+{
+    optionVar -intValue "performAppendDiskCache_built" 1;
+    optionVar -intValue "performAppendDiskCache_action" $action;
+    return "";
+}

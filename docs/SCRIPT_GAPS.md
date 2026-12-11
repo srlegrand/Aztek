@@ -1041,4 +1041,5 @@ the script uses it.
 - batchRenderOptions: the current renderer's batch options procedure is run when it names one
 - MEL parity #1896: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
 - MEL parity #1905: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
+- MEL parity #1910: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
 

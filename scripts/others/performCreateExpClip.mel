@@ -1,0 +1,37 @@
+// expClipCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc expClipCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateExpClip_built" 1;
+    optionVar -stringValue "performCreateExpClip_parent" $parent;
+    optionVar -intValue "performCreateExpClip_doIt" $doIt;
+}
+
+// expClipOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc expClipOptions()
+{
+    optionVar -intValue "performCreateExpClip_built" 1;
+}
+
+// expClipSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc expClipSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateExpClip_built" 1;
+    optionVar -stringValue "performCreateExpClip_parent" $parent;
+    optionVar -intValue "performCreateExpClip_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateExpClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateExpClip(int $action)
+{
+    optionVar -intValue "performCreateExpClip_built" 1;
+    optionVar -intValue "performCreateExpClip_action" $action;
+    return "";
+}

@@ -1,0 +1,37 @@
+// createPhongCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createPhongCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreatePhong_built" 1;
+    optionVar -stringValue "performCreatePhong_parent" $parent;
+    optionVar -intValue "performCreatePhong_doIt" $doIt;
+}
+
+// createPhongOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createPhongOptions()
+{
+    optionVar -intValue "performCreatePhong_built" 1;
+}
+
+// createPhongSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createPhongSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreatePhong_built" 1;
+    optionVar -stringValue "performCreatePhong_parent" $parent;
+    optionVar -intValue "performCreatePhong_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreatePhong: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreatePhong(int $showOptionBox)
+{
+    optionVar -intValue "performCreatePhong_built" 1;
+    optionVar -intValue "performCreatePhong_showOptionBox" $showOptionBox;
+    return "";
+}

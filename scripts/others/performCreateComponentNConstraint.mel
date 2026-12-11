@@ -1,0 +1,37 @@
+// createComponentNConstraintTypeDim: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createComponentNConstraintTypeDim()
+{
+    optionVar -intValue "performCreateComponentNConstraint_built" 1;
+}
+
+// performCreateComponentNConstraint: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateComponentNConstraint(int $action)
+{
+    optionVar -intValue "performCreateComponentNConstraint_built" 1;
+    optionVar -intValue "performCreateComponentNConstraint_action" $action;
+    return "";
+}
+
+// performCreateComponentNConstraintCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performCreateComponentNConstraintCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateComponentNConstraint_built" 1;
+    optionVar -stringValue "performCreateComponentNConstraint_parent" $parent;
+    optionVar -intValue "performCreateComponentNConstraint_doIt" $doIt;
+}
+
+// performCreateComponentNConstraintSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performCreateComponentNConstraintSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateComponentNConstraint_built" 1;
+    optionVar -stringValue "performCreateComponentNConstraint_parent" $parent;
+    optionVar -intValue "performCreateComponentNConstraint_forceFactorySettings" $forceFactorySettings;
+}

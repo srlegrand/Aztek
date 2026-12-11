@@ -2154,6 +2154,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEmakeTextCurvesTemplate.mel", include_str!("../../../../scripts/AETemplates/AEmakeTextCurvesTemplate.mel")),
     ("AETemplates/AEmaterialInfoTemplate.mel", include_str!("../../../../scripts/AETemplates/AEmaterialInfoTemplate.mel")),
     ("AETemplates/AEparticleSeedNew.mel", include_str!("../../../../scripts/AETemplates/AEparticleSeedNew.mel")),
+    ("others/performAppendDiskCache.mel", include_str!("../../../../scripts/others/performAppendDiskCache.mel")),
+    ("others/performAppendGeometryCache.mel", include_str!("../../../../scripts/others/performAppendGeometryCache.mel")),
+    ("others/performAppendHairCache.mel", include_str!("../../../../scripts/others/performAppendHairCache.mel")),
+    ("others/performAppendNclothCache.mel", include_str!("../../../../scripts/others/performAppendNclothCache.mel")),
+    ("others/performBakeClip.mel", include_str!("../../../../scripts/others/performBakeClip.mel")),
+    ("others/performBlend.mel", include_str!("../../../../scripts/others/performBlend.mel")),
+    ("others/performBlendClip.mel", include_str!("../../../../scripts/others/performBlendClip.mel")),
+    ("others/performChangeAnimCurveColor.mel", include_str!("../../../../scripts/others/performChangeAnimCurveColor.mel")),
+    ("others/performCreateBlinn.mel", include_str!("../../../../scripts/others/performCreateBlinn.mel")),
+    ("others/performCreateClip.mel", include_str!("../../../../scripts/others/performCreateClip.mel")),
+    ("others/performCreateClipTimeWarp.mel", include_str!("../../../../scripts/others/performCreateClipTimeWarp.mel")),
+    ("others/performCreateComponentNConstraint.mel", include_str!("../../../../scripts/others/performCreateComponentNConstraint.mel")),
+    ("others/performCreateConstraintClip.mel", include_str!("../../../../scripts/others/performCreateConstraintClip.mel")),
+    ("others/performCreateExpClip.mel", include_str!("../../../../scripts/others/performCreateExpClip.mel")),
+    ("others/performCreatePhong.mel", include_str!("../../../../scripts/others/performCreatePhong.mel")),
+    ("others/performCutCurve.mel", include_str!("../../../../scripts/others/performCutCurve.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

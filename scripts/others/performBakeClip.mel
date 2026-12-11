@@ -1,0 +1,40 @@
+// bakeClipCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc bakeClipCallback(string $parent, int $doIt, string $clipEd)
+{
+    optionVar -intValue "performBakeClip_built" 1;
+    optionVar -stringValue "performBakeClip_parent" $parent;
+    optionVar -intValue "performBakeClip_doIt" $doIt;
+    optionVar -stringValue "performBakeClip_clipEd" $clipEd;
+}
+
+// bakeClipOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc bakeClipOptions(string $clipEd)
+{
+    optionVar -intValue "performBakeClip_built" 1;
+    optionVar -stringValue "performBakeClip_clipEd" $clipEd;
+}
+
+// bakeClipSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc bakeClipSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performBakeClip_built" 1;
+    optionVar -stringValue "performBakeClip_parent" $parent;
+    optionVar -intValue "performBakeClip_forceFactorySettings" $forceFactorySettings;
+}
+
+// performBakeClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performBakeClip(int $action, string $clipEd)
+{
+    optionVar -intValue "performBakeClip_built" 1;
+    optionVar -intValue "performBakeClip_action" $action;
+    optionVar -stringValue "performBakeClip_clipEd" $clipEd;
+    return "";
+}

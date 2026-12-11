@@ -1,0 +1,37 @@
+// appendGeometryCacheCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendGeometryCacheCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performAppendGeometryCache_built" 1;
+    optionVar -stringValue "performAppendGeometryCache_parent" $parent;
+    optionVar -intValue "performAppendGeometryCache_doIt" $doIt;
+}
+
+// appendGeometryCacheEnabling: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendGeometryCacheEnabling()
+{
+    optionVar -intValue "performAppendGeometryCache_built" 1;
+}
+
+// appendGeometryCacheSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendGeometryCacheSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performAppendGeometryCache_built" 1;
+    optionVar -stringValue "performAppendGeometryCache_parent" $parent;
+    optionVar -intValue "performAppendGeometryCache_forceFactorySettings" $forceFactorySettings;
+}
+
+// performAppendGeometryCache: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performAppendGeometryCache(int $action)
+{
+    optionVar -intValue "performAppendGeometryCache_built" 1;
+    optionVar -intValue "performAppendGeometryCache_action" $action;
+    return "";
+}

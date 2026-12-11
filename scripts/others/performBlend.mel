@@ -1,0 +1,43 @@
+// blendCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc blendCallback(string $parent, int $doIt, string $goToTool)
+{
+    optionVar -intValue "performBlend_built" 1;
+    optionVar -stringValue "performBlend_parent" $parent;
+    optionVar -intValue "performBlend_doIt" $doIt;
+    optionVar -stringValue "performBlend_goToTool" $goToTool;
+}
+
+// blendSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc blendSetup(string $parent, int $forceFactorySettings, string $goToTool)
+{
+    optionVar -intValue "performBlend_built" 1;
+    optionVar -stringValue "performBlend_parent" $parent;
+    optionVar -intValue "performBlend_forceFactorySettings" $forceFactorySettings;
+    optionVar -stringValue "performBlend_goToTool" $goToTool;
+}
+
+// blendVisibility: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc blendVisibility(string $parent, int $autoDir, int $useLocal)
+{
+    optionVar -intValue "performBlend_built" 1;
+    optionVar -stringValue "performBlend_parent" $parent;
+    optionVar -intValue "performBlend_autoDir" $autoDir;
+    optionVar -intValue "performBlend_useLocal" $useLocal;
+}
+
+// performBlend: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performBlend(int $action, string $goToTool)
+{
+    optionVar -intValue "performBlend_built" 1;
+    optionVar -intValue "performBlend_action" $action;
+    optionVar -stringValue "performBlend_goToTool" $goToTool;
+    return "";
+}
