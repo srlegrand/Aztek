@@ -831,7 +831,7 @@ AEfieldVolume		string $nodeName	AEfieldVolume.mel	missing
 AEfileCameraPrecompTempBrowser		string $cmd	AEcameraTemplateCommon.mel	done	scripts/AETemplates/AEcameraTemplateCommon.mel; crates/aztek_host/tests/procs_ae_camera_template_common.rs
 AEfileTemplate		string $nodeName	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfileTextureBrowser		string $cmd, string $nodeName, string $fileType	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
-AEfileTextureCheckUseUvTilesUI		string $nodeName, string $parent	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+AEfileTextureCheckUseUvTilesUI		string $nodeName, string $parent	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 AEfileTextureEditCmd		string $ftn	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfileTextureEllipticalFilterNew		string $useFilter, string $type	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfileTextureEllipticalFilterReplace		string $useFilter, string $type	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
@@ -845,11 +845,11 @@ AEfileTextureReload		string $ftn	AEfileTemplate.mel	done	scripts/AETemplates/AEf
 AEfileTextureReloadCmd		string $ftn	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfileTextureReloadReplace		string $ftn	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfileTextureUseFrameExtensionChanged		string $parent, string $fileType, string $nodeName	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
-AEfileTextureUvTileAssignTextureCB	int	string $explicitNameAttr, string $fileName, string $fileType	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
-AEfileTextureUvTileBrowser		string $parentLayoutName, string $explicitNameAttr	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
-AEfileTextureUvTilesNew		string $uvTilingMode, string $explicitUvTiles, string $uvTileProxyQuality	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
-AEfileTextureUvTilesReplace		string $uvTilingMode, string $explicitUvTiles, string $uvTileProxyQuality	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
-AEfileTextureUvTilingModeChanged		string $nodeName, string $parent	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+AEfileTextureUvTileAssignTextureCB	int	string $explicitNameAttr, string $fileName, string $fileType	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
+AEfileTextureUvTileBrowser		string $parentLayoutName, string $explicitNameAttr	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
+AEfileTextureUvTilesNew		string $uvTilingMode, string $explicitUvTiles, string $uvTileProxyQuality	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
+AEfileTextureUvTilesReplace		string $uvTilingMode, string $explicitUvTiles, string $uvTileProxyQuality	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
+AEfileTextureUvTilingModeChanged		string $nodeName, string $parent	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 AEfileTextureViewCmd		string $ftn	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 AEfilenameAttrCB	int	string $fileAttribute, string $filename, string $fileType	showEditor.mel	done	scripts/others/showEditor.mel
 AEfilletCurveTemplate		string $nodeName	AEfilletCurveTemplate.mel	missing	
@@ -3052,7 +3052,7 @@ PIeditDynamicMenuItem		string $list[], string $attrName, int $validHeadSize	dynC
 PIparticleOptionChanged		string $parent	dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 PIupdateDynamicAttributeOptionVar		string $name	dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 PIwatchCycleOption			dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
-PPRefreshUvTilesUI		string $node	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+PPRefreshUvTilesUI		string $node	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 PPattrNavigationControlGrp		string $plug, string $label, string $annot	propertyPanel.mel	done	scripts/others/propertyPanel.mel; crates/aztek_host/tests/procs_property_panel.rs
 PPcolorSpaceControl		string $plug, string $label, string $annot	colorSpaceProcedures.mel	done	scripts/startup/colorSpaceProcedures.mel; crates/aztek_host/tests/procs_color_space_procedures.rs; crates/aztek_host/tests/batch/color_space_procedures.mel
 PPignoreColorSpaceControl		string $plug, string $label, string $annot	colorSpaceProcedures.mel	done	scripts/startup/colorSpaceProcedures.mel; crates/aztek_host/tests/procs_color_space_procedures.rs; crates/aztek_host/tests/batch/color_space_procedures.mel
@@ -3063,7 +3063,7 @@ PPmirrorV		string $plug, string $attr, string $label	AEplace2dTextureTemplate.me
 PPpresetButton		string $node, string $parent	propertyPanel.mel	done	scripts/others/propertyPanel.mel; crates/aztek_host/tests/procs_property_panel.rs
 PPstagger		string $plug, string $attr, string $label	AEplace2dTextureTemplate.mel	missing	
 PPtextureName		string $plug, string $attr, string $label	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
-PPtileMode		string $plug, string $annot, string $label	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+PPtileMode		string $plug, string $annot, string $label	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 PPwrapU		string $plug, string $attr, string $label	AEplace2dTextureTemplate.mel	missing	
 PPwrapV		string $plug, string $attr, string $label	AEplace2dTextureTemplate.mel	missing	
 PS_lockAttributes		string $parent, string $selectedItem	PScreateLockingUI.mel	missing	
@@ -5246,7 +5246,7 @@ checkAspectLock2		string $nodeName	AEresolutionTemplate.mel	done	scripts/AETempl
 checkAspectLockHeight2		string $nodeName	AEresolutionTemplate.mel	done	scripts/AETemplates/AEresolutionTemplate.mel; crates/aztek_host/tests/procs_ae_resolution_template.rs
 checkAspectLockWidth2		string $nodeName	AEresolutionTemplate.mel	done	scripts/AETemplates/AEresolutionTemplate.mel; crates/aztek_host/tests/procs_ae_resolution_template.rs
 checkAttachmentParams	int	string $deviceName, string $axisName, string $nodeName, string $attrName	deviceEditorUI.mel	n/a	out of scope (decided 02/12/2026): input devices
-checkAutoConvert		string $nodeName	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+checkAutoConvert		string $nodeName	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 checkBarnDoors		string $nodeName	AEspotLightTemplate.mel	missing	
 checkBranches		string $node	AEbrushTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 checkBrushUseFrameExtension		string $nodeName	AEbrushTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
@@ -5392,7 +5392,7 @@ checkUseDepthMapShadows		string $nodeName	AEnonExtendedLightShapeDepthMapAttr.me
 checkUseDirection		string $nodeName	AEdragFieldTemplate.mel	missing	
 checkUseFrameExtension		string $nodeName	checkUseFrameExtension.mel	missing	
 checkUseFrameExtensionNoConnect		string $nodeName	checkUseFrameExtensionNoConnect.mel	missing	
-checkUseHardwareTextureCycling		string $nodeName	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+checkUseHardwareTextureCycling		string $nodeName	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 checkUseHeight		string $nodeName	AEenvFogTemplate.mel	missing	
 checkUseLayer		string $nodeName	AEenvFogTemplate.mel	missing	
 checkUseRayTraceShadows		string $nodeName	AElightCommon.mel	done	scripts/AETemplates/AElightCommon.mel; crates/aztek_host/tests/procs_ae_light_common.rs
@@ -7330,7 +7330,7 @@ emitterPaint		string $context	emitterPaint.mel	done	scripts/others/emitterPaint.
 enableAddEmitterControls		string $parent	dynCreateFluidLayout.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 enableAdjustUVVector			artPuttyProperties.mel	missing	
 enableAllListed		string $all	historyPopupFill.mel	missing	
-enableAutoConvertForElliptical		string $nodeName	AEfileTemplate.mel	partial	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; the file node has no explicitUvTiles, uvTileProxyQuality, hardwareTextureCycling or autoConvert attributes; state kept in optionVars and uvTilingMode
+enableAutoConvertForElliptical		string $nodeName	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs; docs/SCRIPT_GAPS.md
 enableBtnsDDA			dynDeleteAttrWin.mel	missing	
 enableColorMgtControls		string $cmControls[]	colorManagementUtilities.mel	done	scripts/startup/colorManagementUtilities.mel
 enableColorMgtPrefsWidgets			createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
