@@ -1,0 +1,72 @@
+// saveImageOptBox: the render view's save-image colour management options.
+
+proc saveImageOptionsUI()
+{
+    catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+    string $parent = `columnLayout -adjustableColumn true`;
+
+    int $output = 0;
+    catchQuiet($output = `colorManagementPrefs -query -outputTransformEnabled`);
+    if (!`radioButtonGrp -exists renderViewSaveModeRadio`)
+        radioButtonGrp -numberOfRadioButtons 1 -label "Save mode"
+            -label1 "Save raw" renderViewSaveModeRadio;
+    if (!`radioButtonGrp -exists renderViewSaveModeRadio2`)
+        radioButtonGrp -numberOfRadioButtons 1 -label ""
+            -label1 "Save view color managed"
+            -shareCollection renderViewSaveModeRadio renderViewSaveModeRadio2;
+    if (!`radioButtonGrp -exists renderViewSaveModeRadio3`)
+        radioButtonGrp -numberOfRadioButtons 1 -label ""
+            -label1 "Save output color managed" -shareCollection renderViewSaveModeRadio
+            -enable $output renderViewSaveModeRadio3;
+
+    int $mode = 0;
+    catchQuiet($mode = `optionVar -query renderViewSaveMode`);
+    if ($mode == 2 && !$output) {
+        $mode = 0;
+        optionVar -intValue renderViewSaveMode 0;
+    }
+    if ($mode == 2) radioButtonGrp -edit -select 1 renderViewSaveModeRadio3;
+    else if ($mode == 1) radioButtonGrp -edit -select 1 renderViewSaveModeRadio2;
+    else radioButtonGrp -edit -select 1 renderViewSaveModeRadio;
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc saveImageOptionsCreate(string $parent)
+{
+    setParent $parent;
+    scrollLayout -childResizable true;
+    saveImageOptionsUI();
+}
+
+global proc setRenderViewSaveMode(string $parent)
+{
+    setParent $parent;
+    int $mode = 0;
+    if (`radioButtonGrp -exists renderViewSaveModeRadio3`
+            && `radioButtonGrp -query -select renderViewSaveModeRadio3`)
+        $mode = 2;
+    else if (`radioButtonGrp -exists renderViewSaveModeRadio2`
+            && `radioButtonGrp -query -select renderViewSaveModeRadio2`)
+        $mode = 1;
+    optionVar -intValue renderViewSaveMode $mode;
+}
+
+global proc resetRenderViewSaveMode(string $parent)
+{
+    setParent $parent;
+    optionVar -intValue renderViewSaveMode 0;
+    if (`radioButtonGrp -exists renderViewSaveModeRadio`)
+        radioButtonGrp -edit -select 1 renderViewSaveModeRadio;
+}
+
+global proc saveImageOptBox()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    saveImageOptionsCreate($layout);
+    button -edit -command("setRenderViewSaveMode \"" + $layout + "\"") (getOptionBoxApplyBtn());
+    button -edit -command("setRenderViewSaveMode \"" + $layout + "\"") (getOptionBoxSaveBtn());
+    button -edit -command("resetRenderViewSaveMode \"" + $layout + "\"") (getOptionBoxResetBtn());
+    setOptionBoxTitle("Render View Save Options");
+    showOptionBox();
+}

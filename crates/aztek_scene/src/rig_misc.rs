@@ -845,12 +845,12 @@ fn container_cmd(s: &mut Session, a: &Args) -> CmdResult {
             }
             return Ok(json!(""));
         }
+        if asked(a, "isContainer") {
+            return Ok(json!(target.is_some_and(|x| is_type(g, x, "container"))));
+        }
         let Some(c) = target.filter(|&x| is_type(g, x, "container")) else { fail!("container: name a container") };
         if asked(a, "nodeList") {
             return Ok(Value::Array(container_members(g, c).iter().map(|(_, m)| json!(g.path(*m))).collect()));
-        }
-        if asked(a, "isContainer") {
-            return Ok(json!(true));
         }
         fail!("container: query what?");
     }

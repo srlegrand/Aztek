@@ -1,0 +1,90 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+global proc sculptKeysSizeChange( string $parent, string $context )
+{
+	setParent $parent;
+	float $radius = `floatSliderGrp -query -value sculptKeyBrushSize`;
+	sculptKeyCtx -edit -radius $radius $context;
+}
+
+global proc sculptKeysStrengthChange( string $parent, string $context )
+{
+	setParent $parent;
+	float $strength = `floatSliderGrp -query -value sculptKeyBrushStrength`;
+	sculptKeyCtx -edit -strength $strength $context;
+}
+
+global proc sculptKeyAffectsTimeChanged(string $parent, string $context)
+{
+	setParent $parent;
+	int $checked = `checkBoxGrp -query -value1 sculptKeyAffectsTime`;
+	sculptKeyCtx -edit -affectsTime $checked $context;
+}
+
+proc updateBrushSectionValues(string $parent, string $context)
+{
+	int $mode = `sculptKeyCtx -query -mode $context`;
+	float $radius = `sculptKeyCtx -query -radius $context`;
+	float $strength = `sculptKeyCtx -query -strength $context`;
+	int $affectsTime = `sculptKeyCtx -query -affectsTime $context`;
+
+	float $maxStrength = 100000;
+	if ($mode == 1)
+	{
+		$maxStrength = 1000;
+	}
+
+	floatSliderGrp -edit
+		-changeCommand ("sculptKeysSizeChange " + $parent + " " + $context)
+		-value $radius
+		sculptKeyBrushSize;
+
+	floatSliderGrp -edit
+		-changeCommand ("sculptKeysStrengthChange " + $parent + " " + $context)
+		-value $strength -fmx $maxStrength
+		sculptKeyBrushStrength;
+
+	checkBoxGrp -edit
+		-changeCommand ("sculptKeyAffectsTimeChanged " + $parent + " " + $context)
+		-value1 $affectsTime
+		-vis ($mode == 0 || $mode == 2) // Only used in Grab or Smear mode
+		sculptKeyAffectsTime;
+}
+
+proc updateFalloffSectionValues(string $parent, string $context)
+{
+	int $mode = `sculptKeyCtx -query -mode $context`;
+
+	// Hide falloff controls in reduce mode
+	frameLayout -e -vis ($mode != 3) sculptKeyFalloffSettings;
+
+	catchQuiet(`python("from maya.ge.sculptKeyFalloffCurveControls import updateFalloffCurveControls")`);
+	catchQuiet(`python("updateFalloffCurveControls('" + $context + "')")`);
+}
+
+global proc sculptKeyValues (string $context)
+{
+	string $contextName = "sculptKey";
+
+	if (!`columnLayout -exists $contextName`)
+			return;
+
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	updateBrushSectionValues($parent, $context);
+
+	updateFalloffSectionValues($parent, $context);
+
+	string $helpTag = "SculptKeyTool";
+
+	string $icon = "";
+	catchQuiet($icon = `contextInfo -query -image1 $context`);
+	toolPropertySetCommon $context $icon $helpTag;
+	toolPropertySelect $contextName;
+}

@@ -1,0 +1,60 @@
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
+//
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+
+//
+//  Procedure Name:
+//      defaultVolumeLight
+//
+//  Description:
+//		Create a default volume light
+//
+//  Input Arguments:
+//      None.
+//
+//  Return Value:
+//      None.
+//
+global proc defaultVolumeLight(
+	float $intensity,
+	float $colourR,
+	float $colourG,
+	float $colourB,
+	int $decay,
+	int $useShadows,
+	float $shadowColourR,
+	float $shadowColourG,
+	float $shadowColourB,
+	int $shadowSamples
+)
+{
+	string $cmd = "shadingNode -asLight volumeLight";
+	string $lightName = `eval $cmd`;
+
+	// setOptionVars(false);
+
+	$cmd = ("setAttr " + $lightName + ".intensity " + $intensity);
+	eval $cmd;
+	
+	$cmd = ("setAttr " + $lightName + ".color " + $colourR + " " + $colourG + " " + $colourB);
+	eval $cmd;
+
+	// cant do exclusive, not in volumeLight command!!!!!
+
+	$cmd = ("setAttr " + $lightName	+ ".decayRate " + $decay);
+	eval $cmd;
+
+	$cmd = ("setAttr " + $lightName	+ ".useDepthMapShadows " + $useShadows);
+	eval $cmd;
+
+	$cmd = ("setAttr " + $lightName + ".shadowColor " + $shadowColourR + " " + $shadowColourG + " " + $shadowColourB);
+	eval $cmd;
+
+	select -r $lightName;
+
+	catchQuiet(`objectMoveCommand`);
+}
