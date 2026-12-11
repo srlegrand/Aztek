@@ -1153,6 +1153,7 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEtangentConstraintTemplate.mel", include_str!("../../../../scripts/AETemplates/AEtangentConstraintTemplate.mel")),
     ("AETemplates/AEvolumeLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEvolumeLightTemplate.mel")),
     ("startup/SelectMenu.mel", include_str!("../../../../scripts/startup/SelectMenu.mel")),
+    ("startup/ModCreateMenu.mel", include_str!("../../../../scripts/startup/ModCreateMenu.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

@@ -1,0 +1,185 @@
+// ModCreateMenu: the Create menu's primitives, lights, cameras, text, measure tools,
+// sets, assets and scene assembly entries.
+
+proc addRunTimeItem(string $command)
+{
+	string $label = "";
+	catchQuiet($label = `runTimeCommand -q -l $command`);
+	if ($label == "")
+		$label = `interToUI $command`;
+	string $annotation = "";
+	catchQuiet($annotation = `getRunTimeCommandAnnotation $command`);
+	string $image = "";
+	catchQuiet($image = `runTimeCommand -q -i $command`);
+	string $args = "-label \"" + $label + "\" -command \"" + $command + "\"";
+	if ($annotation != "")
+		$args += " -annotation \"" + $annotation + "\"";
+	if ($image != "")
+		$args += " -image \"" + $image + "\"";
+	eval("menuItem " + $args);
+}
+
+proc ModNurbsPrimitiveMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	menuItem -label "Create NURBS Primitives" -subMenu true -tearOff true;
+	for ($command in {"CreateNURBSSphere", "CreateNURBSCube", "CreateNURBSCylinder", "CreateNURBSCone", "CreateNURBSPlane", "CreateNURBSTorus", "CreateNURBSCircle", "CreateNURBSSquare"})
+		addRunTimeItem($command);
+	setParent -menu ..;
+	setParent -menu ..;
+}
+
+proc ModPolyPrimitiveMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	menuItem -label "Create Polygon Primitives" -subMenu true -tearOff true;
+	for ($command in {"CreatePolygonSphere", "CreatePolygonCube", "CreatePolygonCylinder", "CreatePolygonCone", "CreatePolygonTorus", "CreatePolygonPlane", "CreatePolygonDisc", "CreatePolygonPlatonic", "CreatePolygonPyramid"})
+		addRunTimeItem($command);
+	setParent -menu ..;
+	setParent -menu ..;
+}
+
+proc ModLightsMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	menuItem -label "Create Lights" -subMenu true -tearOff true;
+	for ($command in {"CreateAmbientLight", "CreateDirectionalLight", "CreatePointLight", "CreateSpotLight", "CreateAreaLight", "CreateVolumeLight"})
+		addRunTimeItem($command);
+	setParent -menu ..;
+	setParent -menu ..;
+	refreshLightsItem();
+}
+
+proc ModSetsMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	menuItem -label "Create Sets" -subMenu true -tearOff true;
+	addRunTimeItem("CreateEmptyGroup");
+	addRunTimeItem("CreateSet");
+	addRunTimeItem("CreatePartition");
+	addRunTimeItem("CreateQuickSelectSet");
+	setParent -menu ..;
+	setParent -menu ..;
+}
+
+proc ModMeasureToolsMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	menuItem -label "Measure Tools" -subMenu true -tearOff true;
+	for ($command in {"DistanceTool", "ParameterTool", "ArcLengthTool"})
+		addRunTimeItem($command);
+	setParent -menu ..;
+	setParent -menu ..;
+}
+
+global proc refreshLightsItem()
+{
+	callbacks -executeCallbacks -hook "addItemToCreateLightMenu";
+}
+
+global proc ModCameraSubMenuItem(string $parent)
+{
+	popupMenu -e -deleteAllItems $parent;
+	setParent -m $parent;
+	for ($command in {"CreateCameraOnly", "CreateCameraAim", "CreateCameraAimUp"})
+		addRunTimeItem($command);
+	menuItem -divider true;
+}
+
+proc ModCameraMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	string $menu = `menuItem -label "Create Cameras" -subMenu true -tearOff true`;
+	menuItem -edit -postMenuCommand ("ModCameraSubMenuItem " + $menu) $menu;
+	setParent -menu ..;
+	setParent -menu ..;
+}
+
+proc ModAssetMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	menuItem -label "Asset" -subMenu true -tearOff true;
+	addRunTimeItem("CreateContainer");
+	addRunTimeItem("CreateDagContainer");
+	setParent -menu ..;
+	setParent -menu ..;
+}
+
+global proc ModSceneAssemblySubMenuItems(string $parent)
+{
+	setParent -menu $parent;
+	menu -edit -deleteAllItems $parent;
+	if (!`exists assembly`) {
+		setParent -menu ..;
+		return;
+	}
+	string $types[] = `assembly -q -listTypes`;
+	for ($type in $types) {
+		string $label = `assembly -q -type $type -label`;
+		menuItem -label ("Create " + $label) -command ("assemblyCreate " + $type);
+		string $optionBox = `assembly -q -createOptionBoxProc -type $type`;
+		if (size($optionBox) > 0)
+			menuItem -optionBox true -command $optionBox;
+	}
+	setParent -menu ..;
+}
+
+proc ModSceneAssemblyMenuItem(string $parent)
+{
+	setParent -menu $parent;
+	string $menu = `menuItem -label "Scene Assembly" -subMenu true`;
+	menuItem -edit -postMenuCommand ("ModSceneAssemblySubMenuItems " + $menu) $menu;
+	setParent -menu ..;
+}
+
+global proc createTypeCallback()
+{
+	if (`pluginInfo -q -loaded "Type"`)
+		CreatePolygonType();
+}
+
+global proc createSVGCallback()
+{
+	if (`pluginInfo -q -loaded "Type"`)
+		CreatePolygonSVG();
+}
+
+global proc defineCharacter()
+{
+	string $ok = "OK";
+	string $cancel = "Cancel";
+	string $toShelf = "Add To Shelf";
+	string $result = `promptDialog -title "Create Quick Select Set" -message "Enter a quick select set name" -text "Set" -button $ok -button $cancel -button $toShelf -defaultButton $ok -cancelButton $cancel -dismissString $cancel`;
+	if ($result == $ok) {
+		string $name = `promptDialog -q`;
+		string $created = `sets -text "gCharacterSet" -name $name`;
+		print ("Created quick select set " + $created + "\n");
+	} else if ($result == $toShelf) {
+		string $name = `promptDialog -q`;
+		sets -text "gCharacterSet" -name $name;
+		evalEcho("textToShelf " + $name + " \"select -replace " + $name + "\"");
+	}
+}
+
+global proc ModCreateMenu(string $parent)
+{
+	if (`menu -q -ni $parent` != 0) {
+		ModSceneAssemblyMenuItem($parent);
+		int $loaded = `pluginInfo -q -loaded "Type"`;
+		if (`menuItem -exists TypeCreateTextMenuItem`)
+			menuItem -edit -enable $loaded TypeCreateTextMenuItem;
+		if (`menuItem -exists TypeCreateSVGMenuItem`)
+			menuItem -edit -enable $loaded TypeCreateSVGMenuItem;
+		return;
+	}
+	ModNurbsPrimitiveMenuItem($parent);
+	ModPolyPrimitiveMenuItem($parent);
+	ModLightsMenuItem($parent);
+	ModCameraMenuItem($parent);
+	menuItem -divider true -dividerLabel "Create Aids";
+	ModMeasureToolsMenuItem($parent);
+	menuItem -divider true -dividerLabel "Create Scene Management";
+	ModSceneAssemblyMenuItem($parent);
+	ModSetsMenuItem($parent);
+	ModAssetMenuItem($parent);
+}

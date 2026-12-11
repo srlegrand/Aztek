@@ -43,7 +43,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_done_row_has_a_procedure() {
     let rows = rows();
-    assert_eq!(rows.len(), 32, "the batch ledger rows");
+    assert_eq!(rows.len(), 39, "the batch ledger rows");
     let mut c = Core::new();
     for row in &rows {
         assert_eq!(row[4], "done", "{}: status", row[0]);
@@ -163,4 +163,18 @@ fn the_selector_menu_procedures_are_obsolete() {
         let msg = c.mel_checked(call).unwrap_err();
         assert!(msg.to_lowercase().contains("obsolete"), "{call}: {msg}");
     }
+}
+
+#[test]
+fn the_create_menu_builds_its_categories() {
+    let mut c = Core::new();
+    ok(&mut c, "source ModCreateMenu; window createWin; menu createMenuBar;");
+    ok(&mut c, "ModCreateMenu(\"createMenuBar\");");
+    assert!(int(&mut c, "menu -q -ni createMenuBar;") >= 8);
+    ok(&mut c, "popupMenu createCameraMenu; ModCameraSubMenuItem(\"createCameraMenu\");");
+    assert_eq!(int(&mut c, "popupMenu -q -numberOfItems createCameraMenu;"), 4);
+    ok(&mut c, "ModSceneAssemblySubMenuItems(\"createCameraMenu\");");
+    ok(&mut c, "createTypeCallback(); createSVGCallback();");
+    ok(&mut c, "refreshLightsItem();");
+    ok(&mut c, "deleteUI -window createWin;");
 }
