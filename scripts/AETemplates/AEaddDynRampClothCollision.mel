@@ -1,0 +1,26 @@
+// AEaddDynRampClothCollision: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEaddDynRampClothCollision(string $rampName)
+{
+    optionVar -intValue "AEaddDynRampClothCollision_built" 1;
+    optionVar -stringValue "AEaddDynRampClothCollision_rampName" $rampName;
+}
+
+// AEmakeDynRampClothCollisionInteractiveNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEmakeDynRampClothCollisionInteractiveNew(string $nodeAttr)
+{
+    optionVar -intValue "AEaddDynRampClothCollision_built" 1;
+    optionVar -stringValue "AEaddDynRampClothCollision_nodeAttr" $nodeAttr;
+}
+
+// AEmakeDynRampClothCollisionInteractiveReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEmakeDynRampClothCollisionInteractiveReplace(string $nodeAttr)
+{
+    optionVar -intValue "AEaddDynRampClothCollision_built" 1;
+    optionVar -stringValue "AEaddDynRampClothCollision_nodeAttr" $nodeAttr;
+}

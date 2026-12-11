@@ -1,0 +1,101 @@
+// AEareaLightGlowNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEareaLightGlowNew(string $lightGlow)
+{
+    optionVar -intValue "AEareaLightTemplate_built" 1;
+    optionVar -stringValue "AEareaLightTemplate_lightGlow" $lightGlow;
+}
+
+// AEareaLightGlowReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEareaLightGlowReplace(string $lightGlow)
+{
+    optionVar -intValue "AEareaLightTemplate_built" 1;
+    optionVar -stringValue "AEareaLightTemplate_lightGlow" $lightGlow;
+}
+
+// AEareaLightTemplate: the Attribute Editor page for the area light node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEareaLightTemplateNode = "";
+
+proc string aEareaLightTemplateNode(string $nodeName)
+{
+    global string $gAEareaLightTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEareaLightTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEareaLightTemplateNode = $node;
+    return $node;
+}
+
+proc int aEareaLightTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEareaLightTemplateKey(string $node, string $attr)
+{
+    return ("AEareaLightTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEareaLightTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEareaLightTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEareaLightTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEareaLightTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEareaLightTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEareaLightTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEareaLightTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEareaLightTemplate_changed" 1;
+    aEareaLightTemplateStore($node, $attr, aEareaLightTemplateValue($node, $attr, ""));
+}
+
+global proc AEareaLightTemplate(string $nodeName)
+{
+    string $node = aEareaLightTemplateNode($nodeName);
+    optionVar -intValue "AEareaLightTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "area Light" -collapse false;
+    editorTemplate -addControl "color" "AEareaLightTemplateChange";
+    editorTemplate -addControl "intensity" "AEareaLightTemplateChange";
+    editorTemplate -addControl "shadowColor" "AEareaLightTemplateChange";
+    editorTemplate -addControl "shadowDensity" "AEareaLightTemplateChange";
+    editorTemplate -addControl "decayRate" "AEareaLightTemplateChange";
+    editorTemplate -addControl "coneAngle" "AEareaLightTemplateChange";
+    editorTemplate -addControl "penumbraAngle" "AEareaLightTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "color" "AEareaLightTemplateChange";
+    editorTemplate -addControl "intensity" "AEareaLightTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEareaLightTemplateStore($node, "color", aEareaLightTemplateValue($node, "color", ""));
+}

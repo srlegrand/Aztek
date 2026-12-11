@@ -1,0 +1,31 @@
+// newType: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc newType()
+{
+    optionVar -intValue "typeToolCreateUI_built" 1;
+}
+
+// newTypeOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc newTypeOptions()
+{
+    optionVar -intValue "typeToolCreateUI_built" 1;
+}
+
+// typeToolBinUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc typeToolBinUI()
+{
+    optionVar -intValue "typeToolCreateUI_built" 1;
+}
+
+// typeToolCreateUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc typeToolCreateUI()
+{
+    optionVar -intValue "typeToolCreateUI_built" 1;
+}

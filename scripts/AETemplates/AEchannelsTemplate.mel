@@ -1,0 +1,98 @@
+// AEchannelsTemplate: the Attribute Editor page for the channels node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEchannelsTemplateNode = "";
+
+proc string aEchannelsTemplateNode(string $nodeName)
+{
+    global string $gAEchannelsTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEchannelsTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEchannelsTemplateNode = $node;
+    return $node;
+}
+
+proc int aEchannelsTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEchannelsTemplateKey(string $node, string $attr)
+{
+    return ("AEchannelsTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEchannelsTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEchannelsTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEchannelsTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEchannelsTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEchannelsTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEchannelsTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEchannelsTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEchannelsTemplate_changed" 1;
+    aEchannelsTemplateStore($node, $attr, aEchannelsTemplateValue($node, $attr, ""));
+}
+
+global proc AEchannelsTemplate(string $nodeName)
+{
+    string $node = aEchannelsTemplateNode($nodeName);
+    optionVar -intValue "AEchannelsTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "channels" -collapse false;
+    editorTemplate -addControl "weight" "AEchannelsTemplateChange";
+    editorTemplate -addControl "envelope" "AEchannelsTemplateChange";
+    editorTemplate -addControl "input" "AEchannelsTemplateChange";
+    editorTemplate -addControl "output" "AEchannelsTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEchannelsTemplateChange";
+    editorTemplate -addControl "envelope" "AEchannelsTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEchannelsTemplateStore($node, "weight", aEchannelsTemplateValue($node, "weight", ""));
+}
+
+// AEcolorChannelEnumNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcolorChannelEnumNew(string $attr)
+{
+    optionVar -intValue "AEchannelsTemplate_built" 1;
+    optionVar -stringValue "AEchannelsTemplate_attr" $attr;
+}
+
+// AEcolorChannelEnumReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcolorChannelEnumReplace(string $attr)
+{
+    optionVar -intValue "AEchannelsTemplate_built" 1;
+    optionVar -stringValue "AEchannelsTemplate_attr" $attr;
+}

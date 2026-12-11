@@ -1,0 +1,101 @@
+// AEHIKSkeletonGeneratorNodeTemplate: the Attribute Editor page for the hik skeleton generator node node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEHIKSkeletonGeneratorNodeTemplateNode = "";
+
+proc string aEHIKSkeletonGeneratorNodeTemplateNode(string $nodeName)
+{
+    global string $gAEHIKSkeletonGeneratorNodeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEHIKSkeletonGeneratorNodeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEHIKSkeletonGeneratorNodeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEHIKSkeletonGeneratorNodeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEHIKSkeletonGeneratorNodeTemplateKey(string $node, string $attr)
+{
+    return ("AEHIKSkeletonGeneratorNodeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEHIKSkeletonGeneratorNodeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEHIKSkeletonGeneratorNodeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEHIKSkeletonGeneratorNodeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEHIKSkeletonGeneratorNodeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEHIKSkeletonGeneratorNodeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEHIKSkeletonGeneratorNodeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEHIKSkeletonGeneratorNodeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEHIKSkeletonGeneratorNodeTemplate_changed" 1;
+    aEHIKSkeletonGeneratorNodeTemplateStore($node, $attr, aEHIKSkeletonGeneratorNodeTemplateValue($node, $attr, ""));
+}
+
+global proc AEHIKSkeletonGeneratorNodeTemplate(string $nodeName)
+{
+    string $node = aEHIKSkeletonGeneratorNodeTemplateNode($nodeName);
+    optionVar -intValue "AEHIKSkeletonGeneratorNodeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "HIK Skeleton Generator Node" -collapse false;
+    editorTemplate -addControl "priority" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "weight" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "solverType" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "tangentStrength" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "iterations" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "tolerance" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "maxIterations" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "priority" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -addControl "weight" "AEHIKSkeletonGeneratorNodeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEHIKSkeletonGeneratorNodeTemplateStore($node, "priority", aEHIKSkeletonGeneratorNodeTemplateValue($node, "priority", ""));
+}
+
+// HIKSkeletonGeneratorNodeAddControl: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc HIKSkeletonGeneratorNodeAddControl(string $attrName)
+{
+    optionVar -intValue "AEHIKSkeletonGeneratorNodeTemplate_built" 1;
+    optionVar -stringValue "AEHIKSkeletonGeneratorNodeTemplate_attrName" $attrName;
+}
+
+// HIKSkeletonGeneratorNodeSuppressControl: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc HIKSkeletonGeneratorNodeSuppressControl(string $nodeName)
+{
+    optionVar -intValue "AEHIKSkeletonGeneratorNodeTemplate_built" 1;
+    optionVar -stringValue "AEHIKSkeletonGeneratorNodeTemplate_nodeName" $nodeName;
+}

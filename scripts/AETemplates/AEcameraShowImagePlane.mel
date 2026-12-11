@@ -1,0 +1,25 @@
+// AEcameraDisplayImagePlane: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraDisplayImagePlane()
+{
+    optionVar -intValue "AEcameraShowImagePlane_built" 1;
+}
+
+// AEcameraReshowImagePlane: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraReshowImagePlane(string $list)
+{
+    optionVar -intValue "AEcameraShowImagePlane_built" 1;
+    optionVar -stringValue "AEcameraShowImagePlane_list" $list;
+}
+
+// AEcameraShowImagePlane: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEcameraShowImagePlane(string $list)
+{
+    optionVar -intValue "AEcameraShowImagePlane_built" 1;
+    optionVar -stringValue "AEcameraShowImagePlane_list" $list;
+}

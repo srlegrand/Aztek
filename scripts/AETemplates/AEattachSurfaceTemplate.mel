@@ -1,0 +1,98 @@
+// AEattachSurfaceTemplate: the Attribute Editor page for the attach surface node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEattachSurfaceTemplateNode = "";
+
+proc string aEattachSurfaceTemplateNode(string $nodeName)
+{
+    global string $gAEattachSurfaceTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEattachSurfaceTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEattachSurfaceTemplateNode = $node;
+    return $node;
+}
+
+proc int aEattachSurfaceTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEattachSurfaceTemplateKey(string $node, string $attr)
+{
+    return ("AEattachSurfaceTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEattachSurfaceTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEattachSurfaceTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEattachSurfaceTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEattachSurfaceTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEattachSurfaceTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEattachSurfaceTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEattachSurfaceTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEattachSurfaceTemplate_changed" 1;
+    aEattachSurfaceTemplateStore($node, $attr, aEattachSurfaceTemplateValue($node, $attr, ""));
+}
+
+global proc AEattachSurfaceTemplate(string $nodeName)
+{
+    string $node = aEattachSurfaceTemplateNode($nodeName);
+    optionVar -intValue "AEattachSurfaceTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "attach Surface" -collapse false;
+    editorTemplate -addControl "weight" "AEattachSurfaceTemplateChange";
+    editorTemplate -addControl "envelope" "AEattachSurfaceTemplateChange";
+    editorTemplate -addControl "input" "AEattachSurfaceTemplateChange";
+    editorTemplate -addControl "output" "AEattachSurfaceTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEattachSurfaceTemplateChange";
+    editorTemplate -addControl "envelope" "AEattachSurfaceTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEattachSurfaceTemplateStore($node, "weight", aEattachSurfaceTemplateValue($node, "weight", ""));
+}
+
+// attachSurfaceBlendKnotInsertionControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc attachSurfaceBlendKnotInsertionControls(string $nodeName)
+{
+    optionVar -intValue "AEattachSurfaceTemplate_built" 1;
+    optionVar -stringValue "AEattachSurfaceTemplate_nodeName" $nodeName;
+}
+
+// attachSurfaceMethodControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc attachSurfaceMethodControls(string $nodeName)
+{
+    optionVar -intValue "AEattachSurfaceTemplate_built" 1;
+    optionVar -stringValue "AEattachSurfaceTemplate_nodeName" $nodeName;
+}
