@@ -1,0 +1,75 @@
+// menuEditorSetup: names, registration and hotbox lookup for marking menu files.
+
+global proc string generateMarkingMenuEditorFilenameFromAnnotation(string $annotation)
+{
+	return "menu_" + $annotation;
+}
+
+global proc int isMenuRegisteredWithMenuEditor(string $annotation)
+{
+	if (!`optionVar -exists markingMenuEditorAnnotations`)
+		return 0;
+	string $known[] = `optionVar -q markingMenuEditorAnnotations`;
+	for ($name in $known)
+		if ($name == $annotation)
+			return 1;
+	return 0;
+}
+
+global proc int registerMenuWithMenuEditor(string $fileName, string $annotation)
+{
+	string $dir = `internalVar -userMarkingMenuDir`;
+	string $full = $dir + $fileName;
+	if ($fileName != generateMarkingMenuEditorFilenameFromAnnotation($annotation))
+		return 0;
+	if (!`exists $full` && !`exists $fileName`)
+		return 0;
+	if (isMenuRegisteredWithMenuEditor($annotation))
+		return 0;
+	optionVar -category "Marking Menus"
+		-sva markingMenuEditorFilenames $fileName
+		-sva markingMenuEditorAnnotations $annotation
+		-iva markingMenuEditorDisplayAsMMFlags 1
+		-iva markingMenuEditorIsNamedCommandFlags 0;
+	return 1;
+}
+
+global proc string generateNameOfHotBoxOptionVar(string $region, int $button)
+{
+	return "nameOfHotBox" + $region + $button + "MarkingMenu";
+}
+
+global proc string getScriptNameForHotBoxMenu(string $region, int $button)
+{
+	string $option = generateNameOfHotBoxOptionVar($region, $button);
+	if (!`optionVar -exists $option`)
+		return "";
+	string $annotation = `optionVar -q $option`;
+	if ($annotation == "")
+		return "";
+	string $name = generateMarkingMenuEditorFilenameFromAnnotation($annotation);
+	string $user = `internalVar -userMarkingMenuDir` + $name;
+	if (`exists $user`)
+		return $user;
+	if (`exists $name`)
+		return $name;
+	return "";
+}
+
+global proc int isHotBoxMenuDefined(string $region, int $button)
+{
+	return getScriptNameForHotBoxMenu($region, $button) != "";
+}
+
+global proc registerHotBoxMenuWithMenuEditor(string $fileName, string $annotation, string $region,
+	int $isLeft, int $isMiddle, int $isRight)
+{
+	if (!registerMenuWithMenuEditor($fileName, $annotation))
+		return;
+	if ($isLeft)
+		optionVar -category "Hotbox" -sv (generateNameOfHotBoxOptionVar($region, 1)) $annotation;
+	if ($isMiddle)
+		optionVar -category "Hotbox" -sv (generateNameOfHotBoxOptionVar($region, 2)) $annotation;
+	if ($isRight)
+		optionVar -category "Hotbox" -sv (generateNameOfHotBoxOptionVar($region, 3)) $annotation;
+}

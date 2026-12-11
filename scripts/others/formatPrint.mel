@@ -1,0 +1,103 @@
+// formatPrint: indented console output with comment and highlight markers.
+
+global int $gFpIndentLevel = 0;
+global int $gFpDanglingLine = 0;
+global int $gFpComment = 0;
+global int $gFpHighlight = 0;
+
+global proc string FP_expandMultipleNewLines(string $text)
+{
+	string $out = $text;
+	if (size($out) > 0 && `substring $out 1 1` == "\n")
+		$out = " " + $out;
+	string $before = "";
+	while ($before != $out) {
+		$before = $out;
+		$out = substitute("\n\n", $out, "\n \n");
+	}
+	return $out;
+}
+
+global proc formatPrint(string $text)
+{
+	global int $gFpIndentLevel;
+	global int $gFpDanglingLine;
+	global int $gFpComment;
+	global int $gFpHighlight;
+	string $lines[];
+	string $expanded = FP_expandMultipleNewLines($text);
+	int $finalNewline = size($expanded) > 0 && `substring $expanded (size($expanded)) (size($expanded))` == "\n";
+	int $count = `tokenize $expanded "\n" $lines`;
+	for ($l = 0; $l < $count; $l++) {
+		if ($l > 0 || !$gFpDanglingLine) {
+			if ($gFpComment > 0)
+				print ($gFpHighlight ? "## " : "# ");
+			for ($i = 0; $i < $gFpIndentLevel; $i++)
+				print ($gFpHighlight ? ($i == $gFpIndentLevel - 1 ? "##> " : "####") : "    ");
+		}
+		print $lines[$l];
+		if ($l != $count - 1) {
+			print "\n";
+		} else if ($finalNewline) {
+			print "\n";
+			$gFpDanglingLine = 0;
+		} else {
+			$gFpDanglingLine = 1;
+		}
+	}
+}
+
+global proc int FP_startLevel()
+{
+	global int $gFpIndentLevel;
+	global int $gFpDanglingLine;
+	$gFpIndentLevel++;
+	if ($gFpDanglingLine)
+		print "\n";
+	$gFpDanglingLine = 0;
+	return $gFpIndentLevel;
+}
+
+global proc int FP_endLevel()
+{
+	global int $gFpIndentLevel;
+	global int $gFpDanglingLine;
+	$gFpIndentLevel--;
+	if ($gFpIndentLevel < 0)
+		$gFpIndentLevel = 0;
+	if ($gFpDanglingLine)
+		print "\n";
+	$gFpDanglingLine = 0;
+	return $gFpIndentLevel;
+}
+
+global proc int FP_reset()
+{
+	global int $gFpIndentLevel;
+	global int $gFpDanglingLine;
+	global int $gFpComment;
+	global int $gFpHighlight;
+	$gFpIndentLevel = 0;
+	$gFpDanglingLine = 0;
+	$gFpComment = 0;
+	$gFpHighlight = 0;
+	return $gFpIndentLevel;
+}
+
+global proc FP_setComment(int $comment)
+{
+	global int $gFpComment;
+	if ($comment)
+		$gFpComment++;
+	else if (--$gFpComment < 0)
+		$gFpComment = 0;
+}
+
+global proc FP_setHighlight(int $highlight)
+{
+	global int $gFpHighlight;
+	if ($highlight)
+		$gFpHighlight++;
+	else if (--$gFpHighlight < 0)
+		$gFpHighlight = 0;
+}

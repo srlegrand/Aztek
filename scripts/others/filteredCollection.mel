@@ -1,0 +1,92 @@
+// filteredCollection: the hypershade tab names, their internal names and their implicit filters.
+
+global string $gHyperShadeTabTypes[] = {
+	"Materials", "Materials", "DefaultMaterialsFilter",
+	"Materials and Shader Glow", "MaterialsAndShaderGlow", "DefaultMaterialsAndShaderGlowFilter",
+	"Textures", "Textures", "DefaultTexturesFilter",
+	"Cameras", "Cameras", "DefaultCameraShapesImagePlanesFilter",
+	"Utilities", "Utilities", "DefaultRenderUtilitiesFilter",
+	"Rendering", "Rendering", "DefaultRenderingFilter",
+	"Lights", "Lights", "DefaultAllLightsFilter",
+	"Lights and Optical FX", "LightsAndOpticalFX", "DefaultLightsAndOpticalFXFilter",
+	"Shading Groups", "ShadingGroups", "DefaultShadingGroupsFilter",
+	"Post Process", "PostProcess", "DefaultPostProcFilter",
+	"Bake Sets", "BakeSets", "DefaultBakeSetsFilter",
+	"Asset Nodes", "ContainerNodes", "DefaultContainerNodeFilter",
+	"All Nodes", "AllNodes", "0",
+	"All Shading Nodes", "AllShadingNodes", "DefaultAllShadingNodesFilter"
+};
+
+global proc initializeHyperShadeTabFilterTypes()
+{
+	global string $gHyperShadeTabTypes[];
+	if (size($gHyperShadeTabTypes) == 0)
+		$gHyperShadeTabTypes = {"All Nodes", "AllNodes", "0"};
+}
+
+global proc string[] filteredCollection_ListTypes()
+{
+	initializeHyperShadeTabFilterTypes();
+	global string $gHyperShadeTabTypes[];
+	string $names[] = {};
+	for ($i = 0; $i < size($gHyperShadeTabTypes); $i += 3)
+		$names[size($names)] = $gHyperShadeTabTypes[$i];
+	return $names;
+}
+
+proc int fcFindRow(string $column, string $value)
+{
+	global string $gHyperShadeTabTypes[];
+	int $columnIndex = $column == "uiName" ? 0 : ($column == "internalName" ? 1 : 2);
+	for ($i = 0; $i < size($gHyperShadeTabTypes); $i += 3)
+		if ($gHyperShadeTabTypes[$i + $columnIndex] == $value)
+			return $i;
+	return -1;
+}
+
+global proc string filteredCollection_InternalName(string $uiName)
+{
+	initializeHyperShadeTabFilterTypes();
+	global string $gHyperShadeTabTypes[];
+	int $row = fcFindRow("uiName", $uiName);
+	return $row < 0 ? "" : $gHyperShadeTabTypes[$row + 1];
+}
+
+global proc string filteredCollection_RealFilterName(string $internalName)
+{
+	initializeHyperShadeTabFilterTypes();
+	global string $gHyperShadeTabTypes[];
+	int $row = fcFindRow("internalName", $internalName);
+	return $row < 0 ? "" : $gHyperShadeTabTypes[$row + 2];
+}
+
+global proc string filteredCollection_InternalFromFilter(string $filter)
+{
+	initializeHyperShadeTabFilterTypes();
+	global string $gHyperShadeTabTypes[];
+	int $row = fcFindRow("implicitFilterName", $filter);
+	return $row < 0 ? "" : $gHyperShadeTabTypes[$row + 1];
+}
+
+global proc string[] filteredCollection_RelatedFilters(string $internalFilterName)
+{
+	string $result[] = {""};
+	if ($internalFilterName == "AllNodes")
+		return {"ALL"};
+	if ($internalFilterName == "Lights" || $internalFilterName == "LightsAndOpticalFX")
+		return {"Lighting", ""};
+	if ($internalFilterName == "Textures") return {"Texture", ""};
+	if ($internalFilterName == "Cameras") return {"Camera", ""};
+	if ($internalFilterName == "Materials" || $internalFilterName == "MaterialsAndShaderGlow")
+		return {"Material", ""};
+	if ($internalFilterName == "Utilities") return {"Utility", ""};
+	if ($internalFilterName == "ShadingGroups") return {"ShadingGroup", ""};
+	if ($internalFilterName == "PostProcess") return {"PostProcess", ""};
+	if ($internalFilterName == "BakeSets") return {"BakeSets", ""};
+	return $result;
+}
+
+global proc filteredCollection()
+{
+	initializeHyperShadeTabFilterTypes();
+}

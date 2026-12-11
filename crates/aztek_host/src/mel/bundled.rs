@@ -1149,6 +1149,9 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/filteredCollection.mel", include_str!("../../../../scripts/others/filteredCollection.mel")),
+    ("others/formatPrint.mel", include_str!("../../../../scripts/others/formatPrint.mel")),
+    ("others/menuEditorSetup.mel", include_str!("../../../../scripts/others/menuEditorSetup.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
