@@ -1,0 +1,68 @@
+// createRampFromSurface: sample a NURBS surface on a grid and drive nested ramps with the points,
+// leaving a tiny resolution plane whose vertices follow the samples.
+
+includeEffectsGlobals();
+
+global proc string createRampFromSurface(string $surface, int $width, int $height, int $hideRamps)
+{
+    string $shapes[] = `listRelatives -shapes $surface`;
+    string $surfaceShape = (size($shapes) > 0) ? $shapes[0] : $surface;
+    if (`nodeType $surfaceShape` != "nurbsSurface")
+        return "";
+
+    float $minU = `getAttr ($surfaceShape + ".minValueU")`;
+    float $maxU = `getAttr ($surfaceShape + ".maxValueU")`;
+    float $minV = `getAttr ($surfaceShape + ".minValueV")`;
+    float $maxV = `getAttr ($surfaceShape + ".maxValueV")`;
+    $width = `max 2 $width`;
+    $height = `max 2 $height`;
+
+    string $ramp = "";
+    if ($hideRamps)
+        $ramp = `createNode ramp`;
+    else
+        $ramp = `shadingNode -asTexture ramp`;
+    $ramp = `rename $ramp "SurfaceRamp#"`;
+    setAttr ($ramp + ".type") 1;
+    setAttr ($ramp + ".interpolation") 4;
+
+    string $center = `createNode plusMinusAverage`;
+    $center = `rename $center "SurfaceRampCenter#"`;
+    setAttr ($center + ".operation") 3;
+    addAttr -attributeType message -longName "rampCenter" $ramp;
+    connectAttr ($center + ".message") ($ramp + ".rampCenter");
+
+    string $plane = `polyPlane -width 0.00001 -height 0.00001 -subdivisionsX ($width - 1)
+        -subdivisionsY ($height - 1) -constructionHistory false`;
+    $plane = `rename $plane "rampResolutionPlane#"`;
+    string $planeShapes[] = `listRelatives -shapes $plane`;
+    string $planeShape = (size($planeShapes) > 0) ? $planeShapes[0] : $plane;
+
+    for ($u = 0; $u < $width; $u++) {
+        float $ratioU = $u / ($width - 1.0);
+        setAttr ($ramp + ".colorEntryList[" + $u + "].position") $ratioU;
+        string $subRamp = "";
+        if ($hideRamps)
+            $subRamp = `createNode ramp`;
+        else
+            $subRamp = `shadingNode -asTexture ramp`;
+        $subRamp = `rename $subRamp "SubSurfaceRamp#"`;
+        setAttr ($subRamp + ".interpolation") 4;
+        for ($v = 0; $v < $height; $v++) {
+            float $ratioV = $v / ($height - 1.0);
+            int $centerIndex = $u * $height + $v;
+            setAttr ($subRamp + ".colorEntryList[" + $v + "].position") $ratioV;
+            string $point = `createNode pointOnSurfaceInfo`;
+            connectAttr ($surfaceShape + ".worldSpace[0]") ($point + ".inputSurface");
+            setAttr ($point + ".turnOnPercentage") 1;
+            setAttr ($point + ".parameterU") $ratioU;
+            setAttr ($point + ".parameterV") $ratioV;
+            connectAttr ($point + ".result.position") ($subRamp + ".colorEntryList[" + $v + "].color");
+            connectAttr ($point + ".result.position") ($center + ".input3D[" + $centerIndex + "]");
+            catchQuiet(`connectAttr ($point + ".result.position") ($planeShape + ".vtx[" + ($v * $width + $u) + "]")`);
+        }
+        connectAttr ($subRamp + ".outColor") ($ramp + ".colorEntryList[" + $u + "].color");
+    }
+    select -replace $ramp $plane;
+    return $ramp;
+}

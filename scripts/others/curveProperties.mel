@@ -1,0 +1,87 @@
+// curveProperties: the shared curve tool sheet for CV, EP, sketch and draw-extrude tools.
+
+proc curveSetCallbacks(string $parent, string $type, string $ctxCmd)
+{
+    setParent $parent;
+    if ($type == "curveCV" || $type == "curveEP") {
+        if (`radioButtonGrp -exists curveDegreeRadio1`)
+            radioButtonGrp -edit
+                -onCommand1($ctxCmd + " -edit -degree 1 -bezier false `currentCtx`")
+                -onCommand2($ctxCmd + " -edit -degree 2 -bezier false `currentCtx`")
+                curveDegreeRadio1;
+        if (`radioButtonGrp -exists curveDegreeRadio2`)
+            radioButtonGrp -edit
+                -onCommand1($ctxCmd + " -edit -degree 3 -bezier false `currentCtx`")
+                -onCommand2($ctxCmd + " -edit -degree 3 -bezier true `currentCtx`")
+                curveDegreeRadio2;
+        if (`radioButtonGrp -exists curveDegreeRadio3`)
+            radioButtonGrp -edit
+                -onCommand1($ctxCmd + " -edit -degree 5 -bezier false `currentCtx`")
+                -onCommand2($ctxCmd + " -edit -degree 7 -bezier false `currentCtx`")
+                curveDegreeRadio3;
+    } else if (`radioButtonGrp -exists curveDegreeRadio1`) {
+        radioButtonGrp -edit
+            -onCommand1($ctxCmd + " -edit -degree 1 `currentCtx`")
+            -onCommand2($ctxCmd + " -edit -degree 3 `currentCtx`")
+            curveDegreeRadio1;
+    }
+    if ($type == "curveCV" && `checkBoxGrp -exists curveCVMEKBox`)
+        checkBoxGrp -edit -changeCommand1($ctxCmd + " -edit -multipleEndKnots #1 `currentCtx`") curveCVMEKBox;
+    if (($type == "curveCV" || $type == "curveEP") && `radioButtonGrp -exists curveKnotTypeRadio1`)
+        radioButtonGrp -edit
+            -onCommand1($ctxCmd + " -edit -uniform true `currentCtx`")
+            -onCommand2($ctxCmd + " -edit -uniform false `currentCtx`")
+            curveKnotTypeRadio1;
+    if ($type == "drawExtrudeFacet") {
+        if (`intFieldGrp -exists drawExtDivsField`)
+            intFieldGrp -edit -changeCommand($ctxCmd + " -edit -divisions `intFieldGrp -query -value1 drawExtDivsField` `currentCtx`") drawExtDivsField;
+        if (`checkBoxGrp -exists drawExtFacesTogetherBox`)
+            checkBoxGrp -edit -changeCommand($ctxCmd + " -edit -facesTogether `checkBoxGrp -query -value1 drawExtFacesTogetherBox` `currentCtx`") drawExtFacesTogetherBox;
+    }
+}
+
+global proc curveProperties(string $type, string $ctxCmd)
+{
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    if (!`columnLayout -exists $type`)
+        columnLayout -adjustableColumn true $type;
+    if (!`frameLayout -exists geometryOptions_F`)
+        frameLayout -borderVisible true -collapsable true -collapse false -label "Curve Settings" geometryOptions_F;
+    if (!`columnLayout -exists geometryOptions_L`)
+        columnLayout geometryOptions_L;
+
+    if ($type == "curveCV" || $type == "curveEP") {
+        if (!`radioButtonGrp -exists curveDegreeRadio1`)
+            radioButtonGrp -numberOfRadioButtons 2 -label "Curve degree"
+                -label1 "Linear" -label2 "2" curveDegreeRadio1;
+        if (!`radioButtonGrp -exists curveDegreeRadio2`)
+            radioButtonGrp -numberOfRadioButtons 2 -label ""
+                -label1 "Cubic" -label2 "Bezier" curveDegreeRadio2;
+        if (!`radioButtonGrp -exists curveDegreeRadio3`)
+            radioButtonGrp -numberOfRadioButtons 2 -label ""
+                -label1 "5" -label2 "7" curveDegreeRadio3;
+        if (!`radioButtonGrp -exists curveKnotTypeRadio1`)
+            radioButtonGrp -numberOfRadioButtons 2 -label "Knot spacing"
+                -label1 "Uniform" -label2 "Chord length" curveKnotTypeRadio1;
+    } else {
+        if (!`radioButtonGrp -exists curveDegreeRadio1`)
+            radioButtonGrp -numberOfRadioButtons 2 -label "Curve degree"
+                -label1 "Linear" -label2 "Cubic" curveDegreeRadio1;
+    }
+    if ($type == "curveCV" && !`checkBoxGrp -exists curveCVMEKBox`)
+        checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Multiple end knots" curveCVMEKBox;
+    if ($type == "drawExtrudeFacet") {
+        if (!`intFieldGrp -exists drawExtDivsField`)
+            intFieldGrp -label "Divisions" drawExtDivsField;
+        if (!`checkBoxGrp -exists drawExtFacesTogetherBox`)
+            checkBoxGrp -numberOfCheckBoxes 1 -label "Keep faces together" -label1 "" drawExtFacesTogetherBox;
+    }
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    curveSetCallbacks($parent, $type, $ctxCmd);
+    catchQuiet(`setUITemplate -popTemplate`);
+}

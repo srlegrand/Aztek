@@ -1,0 +1,26 @@
+// destroySTRSMarkingMenu: reset the transform handle when the marking menu is dismissed.
+
+global proc destroySTRSMarkingMenu(string $toolCmd)
+{
+    global int $gSTRSMarkingMenuStatus;
+    if ($gSTRSMarkingMenuStatus == 0) {
+        if ($toolCmd == "MoveTool" && `manipMoveContext -exists Move`) {
+            if (`manipMoveContext -query -editPivotMode Move`)
+                catchQuiet(`ctxEditMode`);
+            else
+                manipMoveContext -edit -currentActiveHandle 3 Move;
+        } else if ($toolCmd == "RotateTool" && `manipRotateContext -exists Rotate`) {
+            if (`manipRotateContext -query -editPivotMode Rotate`)
+                catchQuiet(`ctxEditMode`);
+            else
+                manipRotateContext -edit -currentActiveHandle 3 Rotate;
+        } else if ($toolCmd == "ScaleTool" && `manipScaleContext -exists Scale`) {
+            if (`manipScaleContext -query -editPivotMode Scale`)
+                catchQuiet(`ctxEditMode`);
+            else
+                manipScaleContext -edit -currentActiveHandle 3 Scale;
+        }
+    }
+    if (`whatIs MarkingMenuPopDown` != "Unknown")
+        catchQuiet(`MarkingMenuPopDown`);
+}

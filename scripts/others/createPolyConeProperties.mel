@@ -1,0 +1,34 @@
+// createPolyConeProperties: the tool property sheet for the PolyCone tool.
+
+global proc createPolyConeProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createPolyCone`)
+        formLayout createPolyCone;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createPolyConeRadiusSlider`)
+        floatSliderGrp -field true -label "Radius" -min 0.01 -max 10.0 -value 1.0 createPolyConeRadiusSlider;
+    if (!`floatSliderGrp -exists createPolyConeHeightSlider`)
+        floatSliderGrp -field true -label "Height" -min 0.01 -max 10.0 -value 2.0 createPolyConeHeightSlider;
+    if (!`intSliderGrp -exists createPolyConeSubdivisionsAxisSlider`)
+        intSliderGrp -field true -label "Subdivisions Axis" -min 3 -max 60 -value 20 createPolyConeSubdivisionsAxisSlider;
+    if (!`intSliderGrp -exists createPolyConeSubdivisionsHeightSlider`)
+        intSliderGrp -field true -label "Subdivisions Height" -min 1 -max 60 -value 1 createPolyConeSubdivisionsHeightSlider;
+    if (!`intSliderGrp -exists createPolyConeSubdivisionsCapSlider`)
+        intSliderGrp -field true -label "Subdivisions Cap" -min 0 -max 60 -value 0 createPolyConeSubdivisionsCapSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

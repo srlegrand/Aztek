@@ -1,0 +1,28 @@
+// createOffsetControls: the rotate and translate handle transforms for a manipulator.
+
+global proc string[] createOffsetControls(float $pos[], float $scale,
+        int $createRotateControl, int $createTranslateControl)
+{
+    string $names[2] = {"", ""};
+    string $rotate = "";
+    string $translate = "";
+    if ($createRotateControl) {
+        $rotate = `createNode transform -name "OffsetRotateControl#"`;
+        catchQuiet(`circle -radius 0.9 -normal 0 1 0 -name "OffsetRotateControlShape#" -parent $rotate`);
+    }
+    if ($createTranslateControl) {
+        $translate = `createNode transform -name "OffsetTranslateControl#"`;
+        catchQuiet(`circle -radius 0.9 -normal 0 1 0 -name "OffsetTranslateControlShape#" -parent $translate`);
+        if ($createRotateControl)
+            parent -absolute $translate $rotate;
+    }
+    string $handle = ($createRotateControl) ? $rotate : $translate;
+    if ($handle != "") {
+        move -absolute $pos[0] $pos[1] $pos[2] $handle;
+        scale -absolute $scale $scale $scale $handle;
+        catchQuiet(`makeIdentity -apply true -translate true -rotate true -scale true $handle`);
+    }
+    $names[0] = $rotate;
+    $names[1] = $translate;
+    return $names;
+}

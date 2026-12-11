@@ -1,0 +1,29 @@
+// displayNClothMesh: show the input or the simulated mesh of selected nCloth objects.
+
+global proc displayNClothMesh(string $mType)
+{
+    string $cloths[];
+    catchQuiet($cloths = `ls -selection -type nCloth`);
+    if (size($cloths) == 0)
+        catchQuiet($cloths = `ls -type nCloth`);
+    int $valid = 0;
+    for ($cloth in $cloths) {
+        string $outputs[] = `listHistory -future true $cloth`;
+        string $outputMesh[] = `ls -dag -type mesh $outputs`;
+        string $inputMesh[] = `listConnections -shapes true -type mesh ($cloth + ".inputMesh")`;
+        if (size($outputMesh) == 0 || size($inputMesh) == 0)
+            continue;
+        $valid = 1;
+        if ($mType == "input") {
+            setAttr ($inputMesh[0] + ".visibility") true;
+            setAttr ($inputMesh[0] + ".intermediateObject") false;
+            setAttr ($outputMesh[0] + ".intermediateObject") true;
+        } else {
+            setAttr ($inputMesh[0] + ".intermediateObject") true;
+            setAttr ($outputMesh[0] + ".intermediateObject") false;
+            setAttr ($outputMesh[0] + ".visibility") true;
+        }
+    }
+    if (!$valid)
+        warning "No selected nCloth has both an input and an output mesh.\n";
+}

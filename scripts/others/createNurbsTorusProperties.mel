@@ -1,0 +1,36 @@
+// createNurbsTorusProperties: the tool property sheet for the NurbsTorus tool.
+
+global proc createNurbsTorusProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createNurbsTorus`)
+        formLayout createNurbsTorus;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createNurbsTorusStartSweepSlider`)
+        floatSliderGrp -field true -label "Start Sweep" -min 0.0 -max 360.0 -value 0.0 createNurbsTorusStartSweepSlider;
+    if (!`floatSliderGrp -exists createNurbsTorusEndSweepSlider`)
+        floatSliderGrp -field true -label "End Sweep" -min 0.0 -max 360.0 -value 360.0 createNurbsTorusEndSweepSlider;
+    if (!`intSliderGrp -exists createNurbsTorusSectionsSlider`)
+        intSliderGrp -field true -label "Sections" -min 4 -max 50 -value 8 createNurbsTorusSectionsSlider;
+    if (!`intSliderGrp -exists createNurbsTorusSpansSlider`)
+        intSliderGrp -field true -label "Spans" -min 2 -max 50 -value 4 createNurbsTorusSpansSlider;
+    if (!`floatSliderGrp -exists createNurbsTorusMinorRadiusSlider`)
+        floatSliderGrp -field true -label "Minor Radius" -min 0.01 -max 10.0 -value 0.5 createNurbsTorusMinorRadiusSlider;
+    if (!`floatSliderGrp -exists createNurbsTorusMajorRadiusSlider`)
+        floatSliderGrp -field true -label "Major Radius" -min 0.01 -max 10.0 -value 1.0 createNurbsTorusMajorRadiusSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

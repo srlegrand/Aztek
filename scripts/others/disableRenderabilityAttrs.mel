@@ -1,0 +1,8 @@
+// disableRenderabilityAttrs: turn off every render visibility attribute on a shape.
+
+global proc disableRenderabilityAttrs(string $shapeName)
+{
+    for ($attr in {"primaryVisibility", "castsShadows", "motionBlur",
+            "visibleInReflections", "visibleInRefractions", "receiveShadows"})
+        catchQuiet(`setAttr ($shapeName + "." + $attr) 0`);
+}

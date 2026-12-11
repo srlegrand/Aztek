@@ -1,0 +1,43 @@
+// destroyLayout: remove a layout and all its menus and controls, children first.
+
+proc string destroyMenuItem(string $menu)
+{
+    string $commands = "";
+    for ($item in `menu -query -itemArray $menu`) {
+        string $path = $menu + "|" + $item;
+        if (`menuItem -query -subMenu $path`)
+            $commands += destroyMenuItem($path);
+        else
+            $commands += "deleteUI -menuItem \"" + $path + "\";";
+    }
+    return $commands + "deleteUI -menu \"" + $menu + "\";";
+}
+
+proc string destroyMenuControls(string $control)
+{
+    string $commands = "";
+    for ($child in `control -query -popupMenuArray $control`)
+        $commands += destroyMenuItem($control + "|" + $child);
+    return $commands + "deleteUI -control \"" + $control + "\";";
+}
+
+proc string destroyLayoutTree(string $layout)
+{
+    string $commands = "";
+    if (`layout -exists $layout`) {
+        for ($child in `layout -query -childArray $layout`)
+            $commands += destroyLayoutTree($child);
+        return $commands + "deleteUI -layout \"" + $layout + "\";";
+    } else if (`control -exists $layout`) {
+        return destroyMenuControls($layout);
+    }
+    return $commands;
+}
+
+global proc destroyLayout(string $layoutName)
+{
+    if (`layout -exists $layoutName`)
+        catchQuiet(`deleteUI -layout $layoutName`);
+    else if (`control -exists $layoutName`)
+        catchQuiet(`deleteUI -control $layoutName`);
+}

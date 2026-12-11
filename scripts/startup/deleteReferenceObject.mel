@@ -1,0 +1,22 @@
+// deleteReferenceObject: remove the reference object under the first selected geometry.
+
+global proc deleteReferenceObject()
+{
+    string $selected[] = `ls -sl -type transform -type geometryShape`;
+    if (size($selected) == 0)
+        return;
+    string $shapes[] = `ls -sl -dagObjects -type geometryShape $selected[0]`;
+    for ($shape in $shapes) {
+        string $reference[] = `listConnections -shapes true ($shape + ".referenceObject")`;
+        if (size($reference) != 1)
+            continue;
+        int $intermediate = 0;
+        catchQuiet($intermediate = `getAttr ($reference[0] + ".intermediateObject")`);
+        if ($intermediate) {
+            warning ("The reference object " + $reference[0] + " is intermediate; its connection is broken, not deleted.\\n");
+            disconnectAttr ($reference[0] + ".message") ($shape + ".referenceObject");
+        } else {
+            delete $reference[0];
+        }
+    }
+}

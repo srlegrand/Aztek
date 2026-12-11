@@ -1,0 +1,6 @@
+// dgaInitStrings: load the point attributes plug-in's localized strings.
+
+global proc dgaInitStrings()
+{
+    loadPluginLanguageResources("pointAttributes", "pointAttributes.pres.mel");
+}

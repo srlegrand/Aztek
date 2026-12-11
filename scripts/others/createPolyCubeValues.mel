@@ -1,0 +1,41 @@
+// createPolyCubeValues: fill the poly cube tool sheet from its context.
+
+global proc createPolyCubeValues(string $toolName)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|createPolyCube";
+    if (`control -exists $parent`)
+        setParent $parent;
+
+    float $width = 1.0;
+    float $height = 1.0;
+    float $depth = 1.0;
+    int $sx = 1;
+    int $sy = 1;
+    int $sz = 1;
+    int $axisType = 2;
+    catchQuiet($width = `createPolyCubeCtx -query -width $toolName`);
+    catchQuiet($height = `createPolyCubeCtx -query -height $toolName`);
+    catchQuiet($depth = `createPolyCubeCtx -query -depth $toolName`);
+    catchQuiet($sx = `createPolyCubeCtx -query -subdivisionsX $toolName`);
+    catchQuiet($sy = `createPolyCubeCtx -query -subdivisionsY $toolName`);
+    catchQuiet($sz = `createPolyCubeCtx -query -subdivisionsZ $toolName`);
+    catchQuiet($axisType = `createPolyCubeCtx -query -axisType $toolName`);
+
+    if (`floatSliderGrp -exists createPolyCubeWidthSlider`)
+        floatSliderGrp -edit -value $width -changeCommand("createPolyCubeCtx -edit -width #1 " + $toolName) createPolyCubeWidthSlider;
+    if (`floatSliderGrp -exists createPolyCubeHeightSlider`)
+        floatSliderGrp -edit -value $height -changeCommand("createPolyCubeCtx -edit -height #1 " + $toolName) createPolyCubeHeightSlider;
+    if (`floatSliderGrp -exists createPolyCubeDepthSlider`)
+        floatSliderGrp -edit -value $depth -changeCommand("createPolyCubeCtx -edit -depth #1 " + $toolName) createPolyCubeDepthSlider;
+    if (`intSliderGrp -exists createPolyCubeSubdivisionsWidthSlider`)
+        intSliderGrp -edit -value $sx -changeCommand("createPolyCubeCtx -edit -subdivisionsX #1 " + $toolName) createPolyCubeSubdivisionsWidthSlider;
+    if (`intSliderGrp -exists createPolyCubeSubdivisionsHeightSlider`)
+        intSliderGrp -edit -value $sy -changeCommand("createPolyCubeCtx -edit -subdivisionsY #1 " + $toolName) createPolyCubeSubdivisionsHeightSlider;
+    if (`intSliderGrp -exists createPolyCubeSubdivisionsDepthSlider`)
+        intSliderGrp -edit -value $sz -changeCommand("createPolyCubeCtx -edit -subdivisionsZ #1 " + $toolName) createPolyCubeSubdivisionsDepthSlider;
+
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "polyCube.png" "CreatePolyCubeTool"`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "createPolyCube"`);
+}

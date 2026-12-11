@@ -1,0 +1,27 @@
+// defaultCiScript: check an asset in, copying it and its icon back and removing the local copy.
+
+global proc int defaultCiScript(string $fileName, string $srcPath, string $destPath)
+{
+    string $sourceDir = `endsWith $srcPath "/"` ? $srcPath : ($srcPath + "/");
+    string $destDir = `endsWith $destPath "/"` ? $destPath : ($destPath + "/");
+    string $source = $sourceDir + $fileName;
+    string $dest = $destDir + $fileName;
+
+    int $failed = 0;
+    catchQuiet($failed = `sysFile -copy $dest $source`);
+    if ($failed) {
+        print ("Could not check in " + $dest + "\n");
+        return 0;
+    }
+
+    string $sourceIcon = $source + ".ICON";
+    string $destIcon = $dest + ".ICON";
+    if (`filetest -r $sourceIcon`) {
+        catchQuiet(`sysFile -copy $destIcon $sourceIcon`);
+        catchQuiet(`sysFile -delete $sourceIcon`);
+        catchQuiet(`system ("chmod 444 " + $destIcon)`);
+    }
+    catchQuiet(`system ("chmod 444 " + $dest)`);
+    catchQuiet(`sysFile -delete $source`);
+    return 1;
+}

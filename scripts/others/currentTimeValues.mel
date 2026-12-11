@@ -1,0 +1,18 @@
+// currentTimeValues: show the current time tool's icon and page.
+
+global proc currentTimeValues(string $toolName)
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    string $tool = `currentCtx`;
+    string $icon = "";
+    int $exists = 0;
+    catchQuiet($exists = `contextInfo -query -exists $tool`);
+    if ($exists)
+        catchQuiet($icon = `contextInfo -query -image1 $tool`);
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName $icon ""`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "currentTime"`);
+}

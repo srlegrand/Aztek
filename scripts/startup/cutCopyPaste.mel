@@ -1,0 +1,92 @@
+// cutCopyPaste: the Edit menu's cut, copy and paste, for channels, keys or nodes.
+
+global proc preCutCopyScene(string $operation)
+{
+    string $dir = `internalVar -userTmpDir`;
+    for ($file in {"maya_sceneClipBoard.ma", "maya_sceneClipBoard.mb"})
+        if (`filetest -r ($dir + "/" + $file)`)
+            catchQuiet(`sysFile -delete ($dir + "/" + $file)`);
+    catchQuiet(`callPython "maya.app.general.ufeCutCopyPaste" "ufePreCutCopy" {$operation}`);
+}
+
+proc cutCopyKeyBranch(string $operation, int $mode, string $editor)
+{
+    if ($operation == "cut")
+        performCutKeyArgList(1, {"" + $mode, $editor, "1"});
+    else if ($operation == "copy")
+        performCopyKeyArgList(1, {"" + $mode, $editor, "1"});
+    else
+        performPasteKeyArgList(1, {"" + $mode, $editor, "2"});
+}
+
+proc cutCopyNodeBranch(string $operation, string $selection[])
+{
+    string $types[] = `file -query -type`;
+    string $extension = "mb";
+    string $type = "mayaBinary";
+    if (size($types) > 0 && $types[0] == "mayaAscii") {
+        $extension = "ma";
+        $type = "mayaAscii";
+    }
+    string $path = `internalVar -userTmpDir` + "/maya_sceneClipBoard." + $extension;
+
+    if ($operation == "cut" || $operation == "copy") {
+        putenv("MAYA_CUT_COPY_EXPORT", "1");
+        catchQuiet(`file -force -exportSelected -type $type $path`);
+        putenv("MAYA_CUT_COPY_EXPORT", "");
+        if ($operation == "cut" && size($selection) > 0)
+            delete $selection;
+    } else {
+        string $made[] = `file -force -import -renameAll true -renamingPrefix "pasted_"
+            -groupReference -returnNewNodes $path`;
+        if (size($made) > 0)
+            select -replace `ls -dag -head 1 $made`;
+    }
+}
+
+global proc cutCopyPaste(string $operation)
+{
+    string $selection[] = `ls -sl`;
+    string $option = "none";
+
+    string $panel = `getPanel -underPointer`;
+    if ($panel == "")
+        $panel = `getPanel -withFocus`;
+    string $panelType = `getPanel -typeOf $panel`;
+    if ($panelType == "scriptedPanel")
+        catchQuiet($panelType = `scriptedPanel -query -type $panel`);
+
+    if ($panelType == "graphEditor" || $panelType == "dopeSheetPanel") {
+        $option = "keys";
+    } else if (size($selection) > 0) {
+        $option = "nodes";
+        string $attrs[];
+        string $history[];
+        catchQuiet($attrs = `channelBox -query -selectedMainAttributes mainChannelBox`);
+        catchQuiet($history = `channelBox -query -selectedHistoryAttributes mainChannelBox`);
+        if (size($attrs) > 0 || size($history) > 0)
+            $option = "channels";
+    } else if ($operation == "paste") {
+        $option = "nodes";
+    }
+
+    if ($option == "channels") {
+        if ($operation == "cut") channelBoxCommand -cut;
+        else if ($operation == "copy") channelBoxCommand -copy;
+        else channelBoxCommand -paste;
+    } else if ($option == "keys") {
+        if ($panelType == "dopeSheetPanel")
+            cutCopyKeyBranch($operation, 6, $panel + "OutlinerSelection");
+        else {
+            string $editor = "";
+            catchQuiet($editor = `editorNameFromPanel($panel)`);
+            cutCopyKeyBranch($operation, 3, $editor);
+        }
+    } else if ($option == "nodes") {
+        if ($operation == "cut" || $operation == "copy")
+            preCutCopyScene(($operation == "cut") ? "preCut" : "preCopy");
+        cutCopyNodeBranch($operation, $selection);
+    } else {
+        warning "Select something to cut or copy.\\n";
+    }
+}

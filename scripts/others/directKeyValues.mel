@@ -1,0 +1,19 @@
+// directKeyValues: fill the direct key sheet from its context.
+
+global proc directKeyValues(string $context)
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    if (`exists updateMoveKeysRadioOptions`)
+        updateMoveKeysRadioOptions("directKeyCtx", $context);
+    int $selected = 1;
+    catchQuiet($selected = `directKeyCtx -query -selectedOnly $context`);
+    if (`checkBoxGrp -exists selectedOnlyOption`)
+        checkBoxGrp -edit -changeCommand1("directKeyCtx -edit -selectedOnly #1 " + $context)
+            -value1 $selected selectedOnlyOption;
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $context "directKeySmall.png" "MoveKey"`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "directKey"`);
+}

@@ -1,0 +1,28 @@
+// createOneClickSelectionDialog: ask whether to send the previous selection or the whole scene.
+
+global proc createOneClickSelectionDialog(int $hasPreviousSelection)
+{
+    string $form = `setParent -query`;
+    if (`formLayout -exists $form`)
+        formLayout -edit -width 250 $form;
+    string $message = ($hasPreviousSelection)
+        ? "Send the previous selection?" : "Send the entire scene?";
+    string $textControl = `text -label $message`;
+    string $check = `checkBox -label "Do not ask again"`;
+    if ($hasPreviousSelection)
+        checkBox -edit -changeCommand "global int $gOneClickDefaultSendPreviousSelection; $gOneClickDefaultSendPreviousSelection = #1;" $check;
+    else
+        checkBox -edit -changeCommand "global int $gOneClickDefaultSendEntireScene; $gOneClickDefaultSendEntireScene = #1;" $check;
+    string $yes = `button -label "Yes" -command "layoutDialog -dismiss \"Yes\""`;
+    string $no = `button -label "No" -command "layoutDialog -dismiss \"No\""`;
+    formLayout -edit
+        -attachForm $textControl "top" 10 -attachForm $textControl "left" 15
+        -attachNone $textControl "bottom" -attachNone $textControl "right"
+        -attachControl $check "top" 10 $textControl -attachForm $check "left" 15
+        -attachNone $check "bottom" -attachNone $check "right"
+        -attachControl $yes "top" 10 $check -attachForm $yes "left" 15
+        -attachNone $yes "bottom" -attachPosition $yes "right" 10 50
+        -attachControl $no "top" 10 $check -attachPosition $no "left" 10 50
+        -attachNone $no "bottom" -attachForm $no "right" 15
+        $form;
+}

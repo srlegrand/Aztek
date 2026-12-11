@@ -1,0 +1,47 @@
+// directKeyProperties: the direct key tool's move-pivot options and selected-only switch.
+
+proc createMoveKeysRadioOptions()
+{
+    global string $gMoveKeyMode;
+    if (!`radioButtonGrp -exists directKeyModeRadio`)
+        radioButtonGrp -numberOfRadioButtons 3 -label "Move key mode"
+            -label1 "Move" -label2 "Scale" -label3 "Rotate" directKeyModeRadio;
+}
+
+proc updateMoveKeysRadioOptions(string $ctxCmd, string $context)
+{
+    global string $gMoveKeyMode;
+    string $mode = "";
+    catchQuiet($mode = `eval($ctxCmd + " -query -option " + $context)`);
+    int $select = 1;
+    if ($mode == "scale") $select = 2;
+    else if ($mode == "rotate") $select = 3;
+    if (`radioButtonGrp -exists directKeyModeRadio`)
+        radioButtonGrp -edit -select $select
+            -onCommand1($ctxCmd + " -edit -option move `currentCtx`")
+            -onCommand2($ctxCmd + " -edit -option scale `currentCtx`")
+            -onCommand3($ctxCmd + " -edit -option rotate `currentCtx`")
+            directKeyModeRadio;
+}
+
+global proc directKeyProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if (!`columnLayout -exists directKey`)
+        columnLayout -adjustableColumn true directKey;
+    if (!`frameLayout -exists directKeyFrame`)
+        frameLayout -collapsable true -collapse false -label "Direct Key Settings" directKeyFrame;
+    if (!`columnLayout -exists directKeyOptions`)
+        columnLayout directKeyOptions;
+    separator -style "none";
+    createMoveKeysRadioOptions();
+    if (!`checkBoxGrp -exists selectedOnlyOption`)
+        checkBoxGrp -label "Selected only" -value1 true selectedOnlyOption;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

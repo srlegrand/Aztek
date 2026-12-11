@@ -1,0 +1,36 @@
+// createPolyHelixProperties: the tool property sheet for the PolyHelix tool.
+
+global proc createPolyHelixProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createPolyHelix`)
+        formLayout createPolyHelix;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createPolyHelixCoilsSlider`)
+        floatSliderGrp -field true -label "Coils" -min 0.1 -max 20.0 -value 3.0 createPolyHelixCoilsSlider;
+    if (!`floatSliderGrp -exists createPolyHelixHeightSlider`)
+        floatSliderGrp -field true -label "Height" -min 0.01 -max 20.0 -value 2.0 createPolyHelixHeightSlider;
+    if (!`floatSliderGrp -exists createPolyHelixWidthSlider`)
+        floatSliderGrp -field true -label "Width" -min 0.01 -max 20.0 -value 1.0 createPolyHelixWidthSlider;
+    if (!`floatSliderGrp -exists createPolyHelixRadiusSlider`)
+        floatSliderGrp -field true -label "Radius" -min 0.01 -max 20.0 -value 0.25 createPolyHelixRadiusSlider;
+    if (!`intSliderGrp -exists createPolyHelixSubdivisionsAxisSlider`)
+        intSliderGrp -field true -label "Subdivisions Axis" -min 3 -max 60 -value 8 createPolyHelixSubdivisionsAxisSlider;
+    if (!`intSliderGrp -exists createPolyHelixSubdivisionsCoilSlider`)
+        intSliderGrp -field true -label "Subdivisions Coil" -min 3 -max 60 -value 8 createPolyHelixSubdivisionsCoilSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

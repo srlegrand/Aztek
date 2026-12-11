@@ -1,0 +1,59 @@
+// dgHistoryPopupFill: fill a menu with the history or future nodes of an item.
+
+proc dgFillChain(string $chain[], string $made[], int $limit)
+{
+    int $line = size($made);
+    int $more = 0;
+    for ($item in $chain) {
+        if ($line >= $limit) {
+            $more++;
+            menuItem -label "More" -subMenu true -tearOff true -allowOptionBoxes true
+                ("SESMM" + $more);
+            $line = 0;
+        }
+        string $parts[];
+        int $count = tokenize($item, "|", $parts);
+        if ($count == 1) {
+            string $menu = `menuItem -subMenu true -allowOptionBoxes true -label $item`;
+            menu -edit -postMenuCommand ("createTraversalMenuItems \"" + $menu + "\" " + $item) $menu;
+            setParent -menu ..;
+            $made[size($made)] = $menu;
+        } else if ($count > 0) {
+            string $selectCommand = "select -add";
+            for ($part in $parts)
+                $selectCommand += " " + $part;
+            menuItem -label ($item + "...") -command $selectCommand;
+            menuItem -optionBox true -command ("showEditor " + $parts[0] + ";");
+        }
+        $line++;
+    }
+    for ($i = 0; $i < $more; $i++)
+        setParent -menu ..;
+}
+
+global proc dgHistoryPopupFill(string $nameItem, int $future)
+{
+    int $limit = 25;
+    if ($nameItem == "") {
+        menuItem -label "No selection";
+        return;
+    }
+    string $chain[];
+    if (size(`ls -type transform $nameItem`) > 0)
+        catchQuiet($chain = `listHistory -leaf false -bf -level 1 -future $future -allFutures $nameItem`);
+    string $all[];
+    catchQuiet($all = `listHistory -leaf true -bf -level 1 -future $future -allFutures $nameItem`);
+    for ($node in $chain)
+        $all[size($all)] = $node;
+    string $unique[] = stringArrayRemove({$nameItem}, stringArrayRemoveDuplicates($all));
+    if (size($unique) == 0)
+        return;
+    $unique[size($unique)] = "";
+    string $filtered[] = filterBlackBoxNodes($unique, 0);
+    if (size($filtered) > 0) {
+        menuItem -divider true;
+        menuItem -label ($future ? "Future nodes" : "History nodes");
+        string $made[];
+        dgFillChain($filtered, $made, $limit);
+    }
+}

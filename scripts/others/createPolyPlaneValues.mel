@@ -1,0 +1,31 @@
+// createPolyPlaneValues: fill the poly plane tool sheet from its context.
+
+global proc createPolyPlaneValues(string $toolName)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|createPolyPlane";
+    if (`control -exists $parent`)
+        setParent $parent;
+
+    float $width = 1.0;
+    float $height = 1.0;
+    int $sx = 1;
+    int $sy = 1;
+    catchQuiet($width = `createPolyPlaneCtx -query -width $toolName`);
+    catchQuiet($height = `createPolyPlaneCtx -query -height $toolName`);
+    catchQuiet($sx = `createPolyPlaneCtx -query -subdivisionsX $toolName`);
+    catchQuiet($sy = `createPolyPlaneCtx -query -subdivisionsY $toolName`);
+
+    if (`floatSliderGrp -exists createPolyPlaneWidthSlider`)
+        floatSliderGrp -edit -value $width -changeCommand("createPolyPlaneCtx -edit -width #1 " + $toolName) createPolyPlaneWidthSlider;
+    if (`floatSliderGrp -exists createPolyPlaneHeightSlider`)
+        floatSliderGrp -edit -value $height -changeCommand("createPolyPlaneCtx -edit -height #1 " + $toolName) createPolyPlaneHeightSlider;
+    if (`intSliderGrp -exists createPolyPlaneSubdivisionsWidthSlider`)
+        intSliderGrp -edit -value $sx -changeCommand("createPolyPlaneCtx -edit -subdivisionsX #1 " + $toolName) createPolyPlaneSubdivisionsWidthSlider;
+    if (`intSliderGrp -exists createPolyPlaneSubdivisionsHeightSlider`)
+        intSliderGrp -edit -value $sy -changeCommand("createPolyPlaneCtx -edit -subdivisionsY #1 " + $toolName) createPolyPlaneSubdivisionsHeightSlider;
+
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "polyPlane.png" "CreatePolyPlaneTool"`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "createPolyPlane"`);
+}

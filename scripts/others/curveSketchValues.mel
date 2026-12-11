@@ -1,0 +1,6 @@
+// curveSketchValues: fill the pencil curve tool sheet.
+
+global proc curveSketchValues(string $toolName)
+{
+    curveValues($toolName, "curveSketch", "curveSketchCtx");
+}

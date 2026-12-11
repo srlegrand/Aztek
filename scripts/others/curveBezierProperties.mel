@@ -1,0 +1,83 @@
+// curveBezierProperties: the Bezier curve tool's manipulator, select-mode and hotkey sheet.
+
+proc bezierHotkeyHeader(string $header)
+{
+    rowColumnLayout -numberOfColumns 1 -columnWidth 1 200;
+    text -align "left" -label $header -font "boldLabelFont";
+    setParent ..;
+}
+
+proc bezierHotkeyEntry(string $hotkey, string $description)
+{
+    rowColumnLayout -numberOfColumns 2 -columnWidth 1 200 -columnWidth 2 200;
+    text -align "right" -label $hotkey;
+    text -align "left" -label $description;
+    setParent ..;
+}
+
+proc bezierHotkeySpacer()
+{
+    rowColumnLayout -numberOfColumns 1 -columnWidth 1 50;
+    text -label "";
+    setParent ..;
+}
+
+global proc curveBezierProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists curveBezier`)
+        formLayout curveBezier;
+
+    if (!`frameLayout -exists bezierManipFrame`)
+        frameLayout -width 410 -label "Bezier Manipulator Settings" bezierManipFrame;
+    rowColumnLayout -numberOfColumns 4 -columnWidth 1 100 -columnWidth 2 35
+        -columnWidth 3 35 -columnWidth 4 35;
+    text -align "right" -label "Manip mode";
+    if (!`symbolCheckBox -exists curveBezierTranslateIcon`)
+        symbolCheckBox -height 36 -image "move_M.png" -annotation "Translate" curveBezierTranslateIcon;
+    if (!`symbolCheckBox -exists curveBezierScaleIcon`)
+        symbolCheckBox -height 36 -image "scale_M.png" -annotation "Scale" curveBezierScaleIcon;
+    setParent ..;
+    setParent ..;
+
+    if (!`frameLayout -exists bezierTangentFrame`)
+        frameLayout -width 410 -label "Bezier Tangent Settings" bezierTangentFrame;
+    rowColumnLayout -numberOfColumns 4 -columnWidth 1 100 -columnWidth 2 35
+        -columnWidth 3 35 -columnWidth 4 35;
+    text -align "right" -label "Select mode";
+    if (!`symbolCheckBox -exists curveBezierNormalSelectIcon`)
+        symbolCheckBox -height 36 -image "bezNormalSelect.png" -annotation "Normal select" curveBezierNormalSelectIcon;
+    if (!`symbolCheckBox -exists curveBezierWeightedSelectIcon`)
+        symbolCheckBox -height 36 -image "bezWeightedSelect.png" -annotation "Weighted select" curveBezierWeightedSelectIcon;
+    if (!`symbolCheckBox -exists curveBezierTangentSelectIcon`)
+        symbolCheckBox -height 36 -image "bezTangentSelect.png" -annotation "Tangent select" curveBezierTangentSelectIcon;
+    setParent ..;
+    setParent ..;
+
+    if (!`frameLayout -exists bezierHotkeyFrame`)
+        frameLayout -width 410 -label "Bezier Hotkey Legend" bezierHotkeyFrame;
+    bezierHotkeySpacer();
+    bezierHotkeyHeader("Bezier anchor hotkeys");
+    bezierHotkeySpacer();
+    bezierHotkeyEntry("Ctrl", "Insert an anchor");
+    bezierHotkeyEntry("Ctrl+Shift", "Insert an anchor on the curve");
+    bezierHotkeyEntry("Delete", "Delete the anchor");
+    bezierHotkeySpacer();
+    bezierHotkeyHeader("Bezier tangent hotkeys");
+    bezierHotkeySpacer();
+    bezierHotkeyEntry("Ctrl", "Break or join tangents");
+    bezierHotkeyEntry("Shift", "Move a tangent independently");
+    bezierHotkeySpacer();
+    bezierHotkeyHeader("Other hotkeys");
+    bezierHotkeySpacer();
+    bezierHotkeyEntry("Middle mouse", "Insert or move an anchor");
+    bezierHotkeyEntry("Shift+Right mouse", "Open the tool marking menu");
+    bezierHotkeyEntry("Ctrl+Shift+Right mouse", "Open the context menu");
+    bezierHotkeySpacer();
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

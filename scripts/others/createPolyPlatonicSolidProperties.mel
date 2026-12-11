@@ -1,0 +1,28 @@
+// createPolyPlatonicSolidProperties: the tool property sheet for the PolyPlatonicSolid tool.
+
+global proc createPolyPlatonicSolidProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createPolyPlatonicSolid`)
+        formLayout createPolyPlatonicSolid;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createPolyPlatonicSolidRadiusSlider`)
+        floatSliderGrp -field true -label "Radius" -min 0.01 -max 10.0 -value 1.0 createPolyPlatonicSolidRadiusSlider;
+    if (!`intSliderGrp -exists createPolyPlatonicSolidSubdivisionsSlider`)
+        intSliderGrp -field true -label "Subdivisions" -min 1 -max 10 -value 1 createPolyPlatonicSolidSubdivisionsSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

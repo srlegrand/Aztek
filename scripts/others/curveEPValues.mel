@@ -1,0 +1,6 @@
+// curveEPValues: fill the EP curve tool sheet.
+
+global proc curveEPValues(string $toolName)
+{
+    curveValues($toolName, "curveEP", "curveEPCtx");
+}

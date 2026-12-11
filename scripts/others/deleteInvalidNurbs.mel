@@ -1,0 +1,60 @@
+// deleteInvalidNurbs: delete NURBS surfaces and curves whose degree is less than one.
+
+proc string deleteInvalidParent(string $shape)
+{
+    string $result = $shape;
+    int $done = 0;
+    while (!$done) {
+        string $parents[] = `listRelatives -fullPath -parent $shape`;
+        if (size($parents) == 0) {
+            $done = 1;
+            break;
+        }
+        string $type = `nodeType $parents[0]`;
+        if ($type != "transform" && $type != "curveVarGroup" && $type != "surfaceVarGroup") {
+            $done = 1;
+            break;
+        }
+        string $children[] = `listRelatives -fullPath -children $parents[0]`;
+        if (size($children) == 1 && $children[0] == $shape) {
+            $result = $parents[0];
+            $shape = $result;
+        } else {
+            $done = 1;
+        }
+    }
+    return $result;
+}
+
+global proc int deleteInvalidNurbs(int $activeOnly)
+{
+    int $deleted = 0;
+    string $surfaces[];
+    if ($activeOnly) {
+        global int $gSelectNurbsSurfacesBit;
+        catchQuiet($surfaces = `filterExpand -ex true -sm $gSelectNurbsSurfacesBit`);
+    } else {
+        catchQuiet($surfaces = `ls -long -type "nurbsSurface"`);
+    }
+    for ($surface in $surfaces) {
+        float $degree = 0.0;
+        catchQuiet($degree = `getAttr ($surface + ".degreeU")`);
+        if ($degree < 1.0 && `deleteIfNotReferenced(deleteInvalidParent($surface))`)
+            $deleted++;
+    }
+
+    string $curves[];
+    if ($activeOnly) {
+        global int $gSelectNurbsCurvesBit;
+        catchQuiet($curves = `filterExpand -ex true -sm $gSelectNurbsCurvesBit`);
+    } else {
+        catchQuiet($curves = `ls -long -type "nurbsCurve"`);
+    }
+    for ($curve in $curves) {
+        float $degree = 0.0;
+        catchQuiet($degree = `getAttr ($curve + ".degree")`);
+        if ($degree < 1.0 && `deleteIfNotReferenced(deleteInvalidParent($curve))`)
+            $deleted++;
+    }
+    return $deleted;
+}

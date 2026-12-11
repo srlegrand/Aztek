@@ -1,0 +1,24 @@
+// createResamplerList: the resampler names and the commands that create them, for the device
+// editor. The array alternates a name and a creation command.
+
+global proc string[] createResamplerList(int $active)
+{
+    string $state = " -deviceEditorActive " + $active + ";";
+    string $names[] = {"Simplify", "Closest sample", "Linear", "Box", "Tent",
+        "Gaussian sqrt", "Gaussian"};
+    string $commands[] = {
+        "filter -type filterSimplify -name \"simplify\"" + $state,
+        "filter -type filterResample -name \"closest\" -kernel 200" + $state,
+        "filter -type filterResample -name \"linearInterpolation\" -kernel 300" + $state,
+        "filter -type filterResample -name \"box\" -kernel 400" + $state,
+        "filter -type filterResample -name \"tent\" -kernel 500" + $state,
+        "filter -type filterResample -name \"gaussianSqrt\" -kernel 600" + $state,
+        "filter -type filterResample -name \"gaussianHalf\" -kernel 700" + $state
+    };
+    string $result[];
+    for ($i = 0; $i < size($names); $i++) {
+        $result[size($result)] = $names[$i];
+        $result[size($result)] = $commands[$i];
+    }
+    return $result;
+}

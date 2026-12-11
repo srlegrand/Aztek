@@ -1,0 +1,47 @@
+// deleteShelfTab: remove a shelf tab and its stored preference.
+
+global proc int deleteShelfTab(string $shelfName)
+{
+    global string $gShelfTopLevel;
+    if ($gShelfTopLevel == "" || !`tabLayout -exists $gShelfTopLevel`)
+        return 0;
+    string $shelves[] = `tabLayout -query -childArray $gShelfTopLevel`;
+    int $count = size($shelves);
+    if ($count <= 1)
+        return 0;
+    if (!stringArrayContains($shelfName, $shelves))
+        return 0;
+
+    string $ok = "OK";
+    string $cancel = "Cancel";
+    string $answer = `confirmDialog -title "Delete Shelf" -message ("Delete the shelf " + $shelfName + "?")
+        -button $ok -button $cancel -defaultButton $ok -cancelButton $cancel -dismissString $cancel`;
+    if ($answer == $cancel)
+        return 0;
+
+    int $shelfNumber = 0;
+    for ($i = 1; $i <= $count; $i++)
+        if (`optionVar -exists ("shelfName" + $i)` && `optionVar -query ("shelfName" + $i)` == $shelfName) {
+            $shelfNumber = $i;
+            break;
+        }
+    if ($shelfNumber > 0) {
+        for ($i = $shelfNumber; $i < $count; $i++) {
+            optionVar -intValue ("shelfLoad" + $i) (`optionVar -query ("shelfLoad" + ($i + 1))`)
+                -stringValue ("shelfName" + $i) (`optionVar -query ("shelfName" + ($i + 1))`)
+                -stringValue ("shelfFile" + $i) (`optionVar -query ("shelfFile" + ($i + 1))`);
+        }
+        optionVar -remove ("shelfLoad" + $count) -remove ("shelfName" + $count)
+            -remove ("shelfFile" + $count);
+    }
+    catchQuiet(`deleteUI -layout ($gShelfTopLevel + "|" + $shelfName)`);
+    string $dirs[] = `internalVar -userShelfDir`;
+    for ($dir in $dirs) {
+        string $file = ($dir + "/shelf_" + $shelfName + ".mel");
+        if (`filetest -r $file`)
+            catchQuiet(`sysFile -rename ($file + ".deleted") $file`);
+    }
+    if (`exists shelfTabChange`)
+        catchQuiet(`shelfTabChange`);
+    return 1;
+}

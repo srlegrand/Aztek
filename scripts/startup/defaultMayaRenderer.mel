@@ -1,0 +1,6 @@
+// defaultMayaRenderer: the renderer a new scene starts with.
+
+global proc string defaultMayaRenderer()
+{
+    return "arnold";
+}

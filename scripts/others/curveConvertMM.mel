@@ -1,0 +1,19 @@
+// curveConvertMM: the marking menu that turns a curve into CVs or clusters.
+
+global proc curveConvertMM(string $parent, int $isBezier)
+{
+    if (!`popupMenu -query -exists $parent`)
+        return;
+    popupMenu -edit -deleteAllItems $parent;
+    setParent -menu $parent;
+    string $prefix = "string $selection[] = `ls -sl`; ";
+    menuItem -label "Convert to CVs" -radialPosition "W"
+        -command($prefix + "SelectCurveCVsAll; hilite $selection; selectType -ocm -alc false; selectType -ocm -cv on;");
+    menuItem -label "Convert first CV" -radialPosition "N"
+        -command($prefix + "SelectCurveCVsFirst; hilite $selection; selectType -ocm -alc false; selectType -ocm -cv on;");
+    menuItem -label "Convert last CV" -radialPosition "S"
+        -command($prefix + "SelectCurveCVsLast; hilite $selection; selectType -ocm -alc false; selectType -ocm -cv on;");
+    if (!$isBezier)
+        menuItem -label "Convert to cluster" -radialPosition "E" -command "ClusterCurve";
+    setParent -menu ..;
+}

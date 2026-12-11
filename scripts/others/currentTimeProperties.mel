@@ -1,0 +1,16 @@
+// currentTimeProperties: the current-time tool has no settings of its own.
+
+global proc currentTimeProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if (!`columnLayout -exists currentTime`)
+        columnLayout -adjustableColumn true currentTime;
+    separator -style "none";
+    if (!`text -exists currentTimeNoSettingsText`)
+        text -label "This tool has no settings." -align "left" currentTimeNoSettingsText;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

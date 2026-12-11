@@ -1,0 +1,14 @@
+// createPrimitive: make one of the modelling primitives from the menu.
+
+global proc createPrimitive(string $operation)
+{
+    if ($operation == "nurbSphere") sphere -constructionHistory true -object true -axis 0 1 0;
+    else if ($operation == "nurbCircle") circle -constructionHistory true -object true;
+    else if ($operation == "nurbCylinder") cylinder -constructionHistory true -object true -axis 0 1 0;
+    else if ($operation == "nurbCone") cone -constructionHistory true -object true -axis 0 1 0;
+    else if ($operation == "nurbCube") nurbsCube -constructionHistory true -object true -axis 0 1 0;
+    else if ($operation == "nurbPlane") nurbsPlane -constructionHistory true -object true -axis 0 1 0;
+    else if ($operation == "nullObject") evalEcho("spaceLocator -position 0 0 0");
+    else if ($operation == "constrPlane") plane -rotate 0 90 0;
+    else if ($operation == "text") performtextCurves 0;
+}

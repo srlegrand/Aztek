@@ -1,0 +1,8 @@
+// createSharedOutlinerEditor: the master outliner of a shared pair.
+
+global proc string createSharedOutlinerEditor(string $outliner)
+{
+    if (!`outlinerEditor -exists $outliner`)
+        return "";
+    return $outliner;
+}

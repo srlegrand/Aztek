@@ -1,0 +1,72 @@
+// cycleIntermediateObjectSibling: make the next shape under a lead transform the visible one.
+
+proc string cycleLeadTransform(string $item)
+{
+    string $result = $item;
+    string $transforms[] = `ls -transforms $result`;
+    if (size($transforms) == 0) {
+        string $parents[] = `listRelatives -parent $result`;
+        if (size($parents) > 0)
+            $result = $parents[0];
+    }
+    return $result;
+}
+
+proc string cycleSelectedTransform()
+{
+    string $lead = "";
+    string $tail[] = `ls -long -sl -tail 1 -type dagNode`;
+    if (size($tail) > 0)
+        $lead = cycleLeadTransform($tail[0]);
+    else {
+        $tail = `ls -long -sl -tail 1`;
+        if (size($tail) > 0) {
+            string $parents[] = `listRelatives -parent $tail[0]`;
+            if (size($parents) > 0)
+                $lead = cycleLeadTransform($parents[0]);
+        }
+    }
+    return $lead;
+}
+
+proc cycleReplaceSelection(string $oldShape, string $newShape)
+{
+    string $selected[] = `ls -sl`;
+    string $replaced[];
+    for ($item in $selected) {
+        string $value = `substitute ($oldShape + "$") $item $newShape`;
+        $value = `substitute ($oldShape + ".") $value ($newShape + ".")`;
+        $replaced[size($replaced)] = $value;
+    }
+    select -clear;
+    for ($item in $replaced)
+        select -add $item;
+}
+
+global proc cycleIntermediateObjectSibling(int $modifySelection)
+{
+    string $parent = cycleSelectedTransform();
+    if ($parent == "")
+        return;
+    string $shapes[] = `listRelatives -shapes $parent`;
+    int $count = size($shapes);
+    if ($count <= 1)
+        return;
+    int $visible = -1;
+    int $seen = 0;
+    for ($i = 0; $i < $count; $i++) {
+        int $intermediate = 1;
+        catchQuiet($intermediate = `getAttr ($shapes[$i] + ".intermediateObject")`);
+        if (!$intermediate) {
+            $visible = $i;
+            $seen++;
+        }
+    }
+    if ($seen != 1)
+        return;
+    int $next = ($visible + 1) % $count;
+    setAttr ($shapes[$visible] + ".intermediateObject") true;
+    setAttr ($shapes[$next] + ".intermediateObject") false;
+    if ($modifySelection)
+        cycleReplaceSelection($shapes[$visible], $shapes[$next]);
+}

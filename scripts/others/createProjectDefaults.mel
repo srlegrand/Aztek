@@ -1,0 +1,31 @@
+// createProjectDefaults: make the file/project preferences and the critical file rules exist.
+
+global proc checkDefaultFileRules()
+{
+    string $rules[] = `workspace -query -fileRuleList`;
+    string $wanted[] = {"mayaAscii", "mayaBinary", "templates", "movie", "offlineEdit"};
+    string $folders[] = {"scenes", "scenes", "assets", "data", "scenes/edits"};
+    string $current = `workspace -query -dir`;
+    int $changed = 0;
+    for ($i = 0; $i < size($wanted); $i++) {
+        if (stringArrayContains($wanted[$i], $rules))
+            continue;
+        workspace -fileRule $wanted[$i] $folders[$i];
+        workspace -directory `workspace -query -rootDirectory`;
+        catchQuiet(`workspace -create $folders[$i]`);
+        $changed = 1;
+    }
+    if ($changed) {
+        workspace -directory $current;
+        catchQuiet(`workspace -save`);
+    }
+}
+
+{
+    optionVar -init false -category "Files/Projects"
+        -intValue useDefaultFileExtensions true
+        -stringValue defaultTextureSaveAsType "unlessRef"
+        -stringValue defaultDiskCacheSaveAsType "always";
+    optionVar -init false -category "UI Elements"
+        -intValue useSaveScenePanelConfig true;
+}

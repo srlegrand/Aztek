@@ -1,0 +1,6 @@
+// curveCVProperties: the CV curve tool sheet.
+
+global proc curveCVProperties()
+{
+    curveProperties("curveCV", "curveCVCtx");
+}

@@ -1,0 +1,14 @@
+// defaultCoScript: check an asset out to a folder, with its .ICON beside it.
+
+global proc int defaultCoScript(string $fileName, string $srcPath, string $destPath)
+{
+    string $path = $srcPath;
+    if (!`endsWith $path "/"` && !`startsWith $fileName "/"`)
+        $path += "/";
+    string $source = $path + $fileName;
+    string $icon = $source + ".ICON";
+    if (`filetest -r $icon`)
+        catchQuiet(`sysFile -copy ($destPath + "/" + $fileName + ".ICON") $icon`);
+    catchQuiet(`sysFile -copy ($destPath + "/" + $fileName) $source`);
+    return 1;
+}

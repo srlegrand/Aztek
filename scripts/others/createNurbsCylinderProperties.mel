@@ -1,0 +1,38 @@
+// createNurbsCylinderProperties: the tool property sheet for the NurbsCylinder tool.
+
+global proc createNurbsCylinderProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createNurbsCylinder`)
+        formLayout createNurbsCylinder;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createNurbsCylinderStartSweepSlider`)
+        floatSliderGrp -field true -label "Start Sweep" -min 0.0 -max 360.0 -value 0.0 createNurbsCylinderStartSweepSlider;
+    if (!`floatSliderGrp -exists createNurbsCylinderEndSweepSlider`)
+        floatSliderGrp -field true -label "End Sweep" -min 0.0 -max 360.0 -value 360.0 createNurbsCylinderEndSweepSlider;
+    if (!`intSliderGrp -exists createNurbsCylinderSectionsSlider`)
+        intSliderGrp -field true -label "Sections" -min 1 -max 50 -value 8 createNurbsCylinderSectionsSlider;
+    if (!`intSliderGrp -exists createNurbsCylinderSpansSlider`)
+        intSliderGrp -field true -label "Spans" -min 1 -max 50 -value 4 createNurbsCylinderSpansSlider;
+    if (!`floatSliderGrp -exists createNurbsCylinderToleranceSlider`)
+        floatSliderGrp -field true -label "Tolerance" -min 0.001 -max 1.0 -value 0.01 createNurbsCylinderToleranceSlider;
+    if (!`floatSliderGrp -exists createNurbsCylinderRadiusSlider`)
+        floatSliderGrp -field true -label "Radius" -min 0.01 -max 10.0 -value 1.0 createNurbsCylinderRadiusSlider;
+    if (!`floatSliderGrp -exists createNurbsCylinderHeightSlider`)
+        floatSliderGrp -field true -label "Height" -min 0.01 -max 10.0 -value 2.0 createNurbsCylinderHeightSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

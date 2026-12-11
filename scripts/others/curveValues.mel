@@ -1,0 +1,75 @@
+// curveValues: fill the shared curve sheet from its context.
+
+global proc curveValues(string $toolName, string $type, string $ctxCmd)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|" + $type;
+    if (`control -exists $parent`)
+        setParent $parent;
+    string $icon = "";
+    string $help = "";
+    if ($type == "curveCV") {
+        if (`frameLayout -exists geometryOptions_F`)
+            frameLayout -edit -label "CV Curve Settings" geometryOptions_F;
+        $icon = "curveCV.png"; $help = "CVCurveTool";
+        int $multiple = 1;
+        catchQuiet($multiple = `eval($ctxCmd + " -query -multipleEndKnots " + $toolName)`);
+        if (`checkBoxGrp -exists curveCVMEKBox`)
+            checkBoxGrp -edit -value1 $multiple curveCVMEKBox;
+    } else if ($type == "curveEP") {
+        if (`frameLayout -exists geometryOptions_F`)
+            frameLayout -edit -label "EP Curve Settings" geometryOptions_F;
+        $icon = "curveEP.png"; $help = "EPCurveTool";
+    } else if ($type == "curveSketch") {
+        if (`frameLayout -exists geometryOptions_F`)
+            frameLayout -edit -label "Pencil Curve Settings" geometryOptions_F;
+        $icon = "pencil.png"; $help = "PencilCurveTool";
+    } else if ($type == "drawExtrudeFacet") {
+        if (`frameLayout -exists geometryOptions_F`)
+            frameLayout -edit -label "Draw Extrude Settings" geometryOptions_F;
+        $icon = "pencil.png"; $help = "DrawExtrudeFacetTool";
+    }
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName $icon $help`);
+
+    int $degree = 3;
+    catchQuiet($degree = `eval($ctxCmd + " -query -degree " + $toolName)`);
+    int $bezier = 0;
+    if ($type == "curveCV" || $type == "curveEP")
+        catchQuiet($bezier = `eval($ctxCmd + " -query -bezier " + $toolName)`);
+
+    if ($type == "curveSketch" || $type == "drawExtrudeFacet") {
+        if (`radioButtonGrp -exists curveDegreeRadio1`)
+            radioButtonGrp -edit -select (($degree == 1) ? 1 : 2) curveDegreeRadio1;
+    } else if ($bezier) {
+        if (`radioButtonGrp -exists curveDegreeRadio2`)
+            radioButtonGrp -edit -select 2 curveDegreeRadio2;
+    } else if ($degree <= 2) {
+        if (`radioButtonGrp -exists curveDegreeRadio1`)
+            radioButtonGrp -edit -select $degree curveDegreeRadio1;
+    } else if ($degree == 3) {
+        if (`radioButtonGrp -exists curveDegreeRadio2`)
+            radioButtonGrp -edit -select 1 curveDegreeRadio2;
+    } else if ($degree == 5) {
+        if (`radioButtonGrp -exists curveDegreeRadio3`)
+            radioButtonGrp -edit -select 1 curveDegreeRadio3;
+    } else if ($degree == 7) {
+        if (`radioButtonGrp -exists curveDegreeRadio3`)
+            radioButtonGrp -edit -select 2 curveDegreeRadio3;
+    }
+
+    if (($type == "curveCV" || $type == "curveEP") && `radioButtonGrp -exists curveKnotTypeRadio1`) {
+        int $uniform = 1;
+        catchQuiet($uniform = `eval($ctxCmd + " -query -uniform " + $toolName)`);
+        radioButtonGrp -edit -select ($uniform ? 1 : 2) curveKnotTypeRadio1;
+    }
+    if ($type == "drawExtrudeFacet") {
+        int $divisions = 1;
+        int $faces = 1;
+        catchQuiet($divisions = `eval($ctxCmd + " -query -divisions " + $toolName)`);
+        catchQuiet($faces = `eval($ctxCmd + " -query -facesTogether " + $toolName)`);
+        if (`intFieldGrp -exists drawExtDivsField`) intFieldGrp -edit -value1 $divisions drawExtDivsField;
+        if (`checkBoxGrp -exists drawExtFacesTogetherBox`) checkBoxGrp -edit -value1 $faces drawExtFacesTogetherBox;
+    }
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect $type`);
+}

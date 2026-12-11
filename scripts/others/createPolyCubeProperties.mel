@@ -1,0 +1,36 @@
+// createPolyCubeProperties: the tool property sheet for the PolyCube tool.
+
+global proc createPolyCubeProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createPolyCube`)
+        formLayout createPolyCube;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createPolyCubeWidthSlider`)
+        floatSliderGrp -field true -label "Width" -min 0.01 -max 10.0 -value 1.0 createPolyCubeWidthSlider;
+    if (!`floatSliderGrp -exists createPolyCubeHeightSlider`)
+        floatSliderGrp -field true -label "Height" -min 0.01 -max 10.0 -value 1.0 createPolyCubeHeightSlider;
+    if (!`floatSliderGrp -exists createPolyCubeDepthSlider`)
+        floatSliderGrp -field true -label "Depth" -min 0.01 -max 10.0 -value 1.0 createPolyCubeDepthSlider;
+    if (!`intSliderGrp -exists createPolyCubeSubdivisionsWidthSlider`)
+        intSliderGrp -field true -label "Subdivisions Width" -min 1 -max 60 -value 1 createPolyCubeSubdivisionsWidthSlider;
+    if (!`intSliderGrp -exists createPolyCubeSubdivisionsHeightSlider`)
+        intSliderGrp -field true -label "Subdivisions Height" -min 1 -max 60 -value 1 createPolyCubeSubdivisionsHeightSlider;
+    if (!`intSliderGrp -exists createPolyCubeSubdivisionsDepthSlider`)
+        intSliderGrp -field true -label "Subdivisions Depth" -min 1 -max 60 -value 1 createPolyCubeSubdivisionsDepthSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

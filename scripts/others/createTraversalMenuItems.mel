@@ -1,0 +1,16 @@
+// createTraversalMenuItems: a menu for one node, its container and its graph neighbours.
+
+global proc createTraversalMenuItems(string $parent, string $item)
+{
+    popupMenu -edit -deleteAllItems $parent;
+    setParent -menu $parent;
+    menuItem -command ("select -replace " + $item) -label ("Select " + $item);
+    string $container = "";
+    catchQuiet($container = `container -query -findContainer $item`);
+    if ($container != "")
+        menuItem -command ("select -replace " + $container) -label ("Select " + $container);
+    if (`exists dgHistoryPopupFill`) {
+        dgHistoryPopupFill($item, 0);
+        dgHistoryPopupFill($item, 1);
+    }
+}

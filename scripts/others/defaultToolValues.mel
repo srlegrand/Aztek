@@ -1,0 +1,29 @@
+// defaultToolValues: show the current tool's icon on the fallback sheet.
+
+global proc defaultToolValues(string $toolName)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|defaultTool";
+    if (`control -exists $parent`)
+        setParent $parent;
+    string $tool = `currentCtx`;
+    string $icon = "";
+    int $group = 0;
+    catchQuiet($group = `superCtx -exists $tool`);
+    if ($group) {
+        if (`toolCollection -exists toolCluster`) {
+            string $button = "";
+            catchQuiet($button = `toolCollection -query -select toolCluster`);
+            if ($button != "" && `toolButton -exists $button`)
+                catchQuiet($icon = `toolButton -query -image1 $button`);
+        }
+    } else {
+        int $exists = 0;
+        catchQuiet($exists = `contextInfo -query -exists $tool`);
+        if ($exists)
+            catchQuiet($icon = `contextInfo -query -image1 $tool`);
+    }
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName $icon ""`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "defaultTool"`);
+}

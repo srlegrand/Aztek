@@ -1,0 +1,8 @@
+// deleteSurfaceFlow: remove one surface flow, and optionally its particles.
+
+includeSurfaceFlowGlobals();
+
+global proc deleteSurfaceFlow(string $flow, int $deleteParticle)
+{
+    main_deleteSurfaceFlow($flow, $deleteParticle);
+}

@@ -1,0 +1,14 @@
+// defaultRocketTrailColors: warm trail colours for a firework rocket.
+
+global proc vector[] defaultRocketTrailColors(int $numColors)
+{
+    vector $colors[];
+    if ($numColors <= 0)
+        return $colors;
+    float $last = ($numColors > 1) ? ($numColors - 1) : 1;
+    for ($i = 0; $i < $numColors; $i++) {
+        float $ratio = $i / $last;
+        $colors[$i] = <<1.0, 0.6 * (1.0 - $ratio) + 0.15, 0.1 * (1.0 - $ratio)>>;
+    }
+    return $colors;
+}

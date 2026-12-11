@@ -1,0 +1,42 @@
+// deleteUnusedTrax: delete animation clips or poses that no character or connection uses.
+
+global proc int deleteUnusedTrax(string $typeToDelete)
+{
+    if ($typeToDelete != "clips" && $typeToDelete != "poses")
+        error "deleteUnusedTrax expects \"clips\" or \"poses\".\n";
+
+    string $items[];
+    string $allClips[];
+    if ($typeToDelete == "clips") {
+        catchQuiet($items = `clip -query -allSourceClips`);
+        catchQuiet($allClips = `clip -query -allClips`);
+    } else {
+        catchQuiet($items = `pose -query -allPoses`);
+    }
+
+    string $doomed[];
+    for ($item in $items) {
+        int $used = 0;
+        if ($typeToDelete == "clips") {
+            for ($character in `clip -query -character $item`) {
+                string $scheduler = `character -query -clipScheduler $character`;
+                int $indices[] = `clipSchedule -name $item -query -clipIndex $scheduler`;
+                if (size($indices) > 0)
+                    $used = 1;
+            }
+        } else {
+            string $connections[] = `listConnections $item`;
+            if (size($connections) > 0)
+                $used = 1;
+        }
+        if (!$used)
+            $doomed[size($doomed)] = $item;
+    }
+    for ($clip in $allClips)
+        if (size(`listConnections $clip`) == 0)
+            $doomed[size($doomed)] = $clip;
+
+    if (size($doomed) > 0)
+        evalEcho("delete " + stringArrayToString($doomed, " "));
+    return size($doomed);
+}

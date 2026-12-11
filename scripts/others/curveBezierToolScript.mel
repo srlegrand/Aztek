@@ -1,0 +1,20 @@
+// curveBezierToolScript: create and enter the Bezier curve tool context.
+
+proc createBezierCurveContext(string $tool)
+{
+    if (!`curveBezierCtx -exists $tool`) {
+        string $context = `curveBezierCtx -image1 "curveBezier.png" $tool`;
+        catchQuiet(`rememberCtxSettings $context`);
+    }
+}
+
+global proc string curveBezierToolScript(int $setToTool)
+{
+    global string $gBezierCurveTool;
+    $gBezierCurveTool = "curveContextBezier";
+    createBezierCurveContext($gBezierCurveTool);
+    setToolTo $gBezierCurveTool;
+    if ($setToTool == 3)
+        catchQuiet(`toolPropertyWindow`);
+    return $gBezierCurveTool;
+}

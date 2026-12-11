@@ -1,0 +1,51 @@
+// displayStyle: change the active model view's display style.
+
+global proc displayStyle(string $flag)
+{
+    if (`about -batch`)
+        return;
+    string $style = "";
+    string $buffer = "";
+    int $wireOnShaded = 0;
+    int $smooth = 0;
+    int $textured = 0;
+    if ($flag == "-ss" || $flag == "-smoothShaded") {
+        $style = "smoothShaded";
+        $smooth = 1;
+    } else if ($flag == "-tx" || $flag == "-textured") {
+        $style = "smoothShaded";
+        $textured = 1;
+    } else if ($flag == "-w" || $flag == "-wireframe") {
+        $style = "wireframe";
+    } else if ($flag == "-wos" || $flag == "-wireframeOnShaded") {
+        $style = "wireframeOnShaded";
+        $wireOnShaded = 1;
+    } else if ($flag == "-nowos" || $flag == "-noWireframeOnShaded") {
+        $style = "wireframeOnShaded";
+        $wireOnShaded = 0;
+    } else if ($flag == "-sb" || $flag == "-singleBuffer") {
+        $buffer = "single";
+    } else if ($flag == "-db" || $flag == "-doubleBuffer") {
+        $buffer = "double";
+    } else if ($flag == "-h" || $flag == "-help") {
+        print "displayStyle -textured|-smoothShaded|-wireframe|-wireframeOnShaded|-noWireframeOnShaded\n";
+        return;
+    } else {
+        error ("Unknown display style " + $flag + ".\n");
+    }
+
+    string $panel = `getPanel -withFocus`;
+    if (`getPanel -typeOf $panel` != "modelPanel")
+        return;
+    if ($style == "wireframeOnShaded")
+        modelEditor -edit -wireframeOnShaded $wireOnShaded $panel;
+    else if ($style != "")
+        modelEditor -edit -displayAppearance $style $panel;
+
+    if ($textured)
+        modelEditor -edit -displayTextures true -displayLights "default" $panel;
+    else if ($smooth)
+        modelEditor -edit -displayTextures false $panel;
+    if ($buffer != "")
+        catchQuiet(`modelEditor -edit -bufferMode $buffer $panel`);
+}

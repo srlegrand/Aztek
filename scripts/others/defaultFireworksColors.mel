@@ -1,0 +1,14 @@
+// defaultFireworksColors: evenly spaced spectrum colours for a firework burst.
+
+global proc vector[] defaultFireworksColors(int $numColors)
+{
+    vector $colors[];
+    if ($numColors <= 0)
+        return $colors;
+    float $last = ($numColors > 1) ? ($numColors - 1) : 1;
+    for ($i = 0; $i < $numColors; $i++) {
+        float $hue = $i / $last;
+        $colors[$i] = hsv_to_rgb(<<$hue, 1, 1>>);
+    }
+    return $colors;
+}

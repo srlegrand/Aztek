@@ -1,0 +1,30 @@
+// createPolyPyramidProperties: the tool property sheet for the PolyPyramid tool.
+
+global proc createPolyPyramidProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createPolyPyramid`)
+        formLayout createPolyPyramid;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`floatSliderGrp -exists createPolyPyramidSideLengthSlider`)
+        floatSliderGrp -field true -label "Side Length" -min 0.01 -max 20.0 -value 2.0 createPolyPyramidSideLengthSlider;
+    if (!`floatSliderGrp -exists createPolyPyramidHeightSlider`)
+        floatSliderGrp -field true -label "Height" -min 0.01 -max 20.0 -value 2.0 createPolyPyramidHeightSlider;
+    if (!`intSliderGrp -exists createPolyPyramidNumberOfSidesSlider`)
+        intSliderGrp -field true -label "Number of Sides" -min 3 -max 60 -value 4 createPolyPyramidNumberOfSidesSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

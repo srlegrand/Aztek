@@ -1,0 +1,6 @@
+// curveEPProperties: the EP curve tool sheet.
+
+global proc curveEPProperties()
+{
+    curveProperties("curveEP", "curveEPCtx");
+}

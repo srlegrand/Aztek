@@ -1,0 +1,28 @@
+// deleteByTypeSubMenu: the Delete by Type submenu of the Edit menu.
+
+proc addDeleteByTypeItems()
+{
+    string $items[] = {"Delete History", "Bake Non-def History", "Delete Channels",
+        "Delete Static Channels", "Delete Constraints", "Delete Motion Paths",
+        "Delete Expressions", "Delete Selected Containers", "Delete Rigid Bodies"};
+    string $commands[] = {"DeleteHistory", "BakeNonDefHistory", "DeleteChannels",
+        "DeleteStaticChannels", "DeleteConstraints", "DeleteMotionPaths",
+        "DeleteExpressions", "DeleteSelectedContainers", "DeleteRigidBodies"};
+    for ($i = 0; $i < size($items); $i++) {
+        if ($i == 2 || $i == 3 || $i == 6 || $i == 7 || $i == 8)
+            menuItem -divider true;
+        menuItem -label $items[$i] -command $commands[$i];
+    }
+    string $sounds = `menuItem -label "Delete Sounds" -subMenu true`;
+    menuItem -edit -postMenuCommand ("updateSoundMenu {\"" + $sounds + "\", \"delete %s\"}" ) $sounds;
+    setParent -menu ..;
+}
+
+global proc deleteByTypeSubMenu(string $version)
+{
+    string $label = "Delete by Type";
+    string $item = `menuItem -label $label -subMenu true -allowOptionBoxes true -tearOff true`;
+    setParent -menu $item;
+    addDeleteByTypeItems();
+    setParent -menu ..;
+}

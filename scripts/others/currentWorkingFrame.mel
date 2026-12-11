@@ -1,0 +1,12 @@
+// currentWorkingFrame: remember or return to the user's working frame.
+
+global float $gCurrentWorkingFrame = 0.0;
+
+global proc currentWorkingFrame(string $mode)
+{
+    global float $gCurrentWorkingFrame;
+    if ($mode == "store")
+        $gCurrentWorkingFrame = `currentTime -query`;
+    else if ($mode == "goto")
+        currentTime -edit $gCurrentWorkingFrame;
+}

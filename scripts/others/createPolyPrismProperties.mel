@@ -1,0 +1,30 @@
+// createPolyPrismProperties: the tool property sheet for the PolyPrism tool.
+
+global proc createPolyPrismProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createPolyPrism`)
+        formLayout createPolyPrism;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`intSliderGrp -exists createPolyPrismSideLengthSlider`)
+        intSliderGrp -field true -label "Side Length" -min 3 -max 60 -value 3 createPolyPrismSideLengthSlider;
+    if (!`floatSliderGrp -exists createPolyPrismLengthSlider`)
+        floatSliderGrp -field true -label "Length" -min 0.01 -max 20.0 -value 1.0 createPolyPrismLengthSlider;
+    if (!`intSliderGrp -exists createPolyPrismNumberOfSidesSlider`)
+        intSliderGrp -field true -label "Number of Sides" -min 3 -max 60 -value 3 createPolyPrismNumberOfSidesSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

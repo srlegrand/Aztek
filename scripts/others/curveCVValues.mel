@@ -1,0 +1,6 @@
+// curveCVValues: fill the CV curve tool sheet.
+
+global proc curveCVValues(string $toolName)
+{
+    curveValues($toolName, "curveCV", "curveCVCtx");
+}

@@ -1,0 +1,6 @@
+// dgProfilerInitStrings: load the dependency graph profiler plug-in's localized strings.
+
+global proc dgProfilerInitStrings()
+{
+    loadPluginLanguageResources("dgProfiler", "dgProfiler.pres.mel");
+}

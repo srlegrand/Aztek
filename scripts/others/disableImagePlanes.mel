@@ -1,0 +1,10 @@
+// disableImagePlanes: turn off every image plane in the scene.
+
+global proc disableImagePlanes()
+{
+    for ($plane in `ls -type imagePlane`) {
+        if (`whatIs removeRenderLayerAdjustmentAndUnlock` != "Unknown")
+            catchQuiet(`removeRenderLayerAdjustmentAndUnlock ($plane + ".displayMode")`);
+        catchQuiet(`setAttr ($plane + ".displayMode") 0`);
+    }
+}

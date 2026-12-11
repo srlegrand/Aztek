@@ -1,0 +1,26 @@
+// curveBezierOptionsPopup: the marking menu items for the Bezier curve tool.
+
+global proc curveBezierOptionsPopup()
+{
+    menuItem -label "Bezier Curve Tool Settings" -command "toolPropertyWindow" -radialPosition "N";
+    string $context = `currentCtx`;
+    string $select = "";
+    string $manip = "";
+    catchQuiet($select = `curveBezierCtx -query -selectionMode $context`);
+    catchQuiet($manip = `curveBezierCtx -query -manipMode $context`);
+    int $isNormal = ($select == "normal");
+    int $isWeighted = ($select == "weighted");
+    int $isTangent = ($select == "tangent");
+    menuItem -label "Normal select" -command("curveBezierCtx -edit -selectionMode \"normal\" " + $context)
+        -checkBox $isNormal -radialPosition "NE";
+    menuItem -label "Weighted select" -command("curveBezierCtx -edit -selectionMode \"weighted\" " + $context)
+        -checkBox $isWeighted -radialPosition "E";
+    menuItem -label "Tangent select" -command("curveBezierCtx -edit -selectionMode \"tangent\" " + $context)
+        -checkBox $isTangent -radialPosition "SE";
+    int $isTranslate = ($manip == "translate");
+    int $isScale = ($manip == "scale");
+    menuItem -label "Translate manipulator" -command("curveBezierCtx -edit -manipMode \"translate\" " + $context)
+        -checkBox $isTranslate -radialPosition "NW";
+    menuItem -label "Scale manipulator" -command("curveBezierCtx -edit -manipMode \"scale\" " + $context)
+        -checkBox $isScale -radialPosition "W";
+}

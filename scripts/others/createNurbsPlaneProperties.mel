@@ -1,0 +1,32 @@
+// createNurbsPlaneProperties: the tool property sheet for the NurbsPlane tool.
+
+global proc createNurbsPlaneProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if (!`formLayout -exists createNurbsPlane`)
+        formLayout createNurbsPlane;
+    if (!`frameLayout -exists descriptionFrame`)
+        frameLayout -label "Description" descriptionFrame;
+    if (!`text -exists toolDescription`)
+        text -label "Create a primitive with the current settings." toolDescription;
+    setParent ..;
+    if (!`frameLayout -exists settingsFrame`)
+        frameLayout -label "Create Settings" settingsFrame;
+    if (!`columnLayout -exists settingsColumn`)
+        columnLayout -adjustableColumn true settingsColumn;
+    if (!`intSliderGrp -exists createNurbsPlaneUPatchesSlider`)
+        intSliderGrp -field true -label "U Patches" -min 1 -max 100 -value 1 createNurbsPlaneUPatchesSlider;
+    if (!`intSliderGrp -exists createNurbsPlaneVPatchesSlider`)
+        intSliderGrp -field true -label "V Patches" -min 1 -max 100 -value 1 createNurbsPlaneVPatchesSlider;
+    if (!`floatSliderGrp -exists createNurbsPlaneWidthSlider`)
+        floatSliderGrp -field true -label "Width" -min 0.01 -max 10.0 -value 1.0 createNurbsPlaneWidthSlider;
+    if (!`floatSliderGrp -exists createNurbsPlaneHeightSlider`)
+        floatSliderGrp -field true -label "Height" -min 0.01 -max 10.0 -value 1.0 createNurbsPlaneHeightSlider;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

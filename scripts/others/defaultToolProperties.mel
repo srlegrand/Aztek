@@ -1,0 +1,16 @@
+// defaultToolProperties: the fallback sheet for tools with no sheet of their own.
+
+global proc defaultToolProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if (!`columnLayout -exists defaultTool`)
+        columnLayout -adjustableColumn true defaultTool;
+    separator -style "none";
+    if (!`text -exists defaultToolNoSettingsText`)
+        text -label "No settings are defined for this tool." -align "left" defaultToolNoSettingsText;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

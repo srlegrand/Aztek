@@ -1,0 +1,46 @@
+// deleteSelectTypeItem: drop one select type from a toolbar mask group.
+
+proc deleteSelectTypeFromArrays(string $name, string $types[], string $labels[])
+{
+    int $index = -1;
+    for ($i = 0; $i < size($types); $i++)
+        if ($types[$i] == $name) {
+            $index = $i;
+            break;
+        }
+    if ($index < 0)
+        return;
+    string $keptTypes[];
+    string $keptLabels[];
+    for ($i = 0; $i < size($types); $i++) {
+        if ($i == $index)
+            continue;
+        $keptTypes[size($keptTypes)] = $types[$i];
+        if ($i < size($labels))
+            $keptLabels[size($keptLabels)] = $labels[$i];
+    }
+    $types = $keptTypes;
+    $labels = $keptLabels;
+}
+
+global proc deleteSelectTypeItem(string $maskGroup, string $selTypeName)
+{
+    global string $gSelMarkerMenuLabelList[], $gSelMarkerFilterTypeList[];
+    global string $gSelJointMenuLabelList[], $gSelJointFilterTypeList[];
+    global string $gSelCurveMenuLabelList[], $gSelCurveFilterTypeList[];
+    global string $gSelSurfaceMenuLabelList[], $gSelSurfaceFilterTypeList[];
+    global string $gSelDeformerMenuLabelList[], $gSelDeformerFilterTypeList[];
+    global string $gSelDynamicMenuLabelList[], $gSelDynamicFilterTypeList[];
+    global string $gSelRenderingMenuLabelList[], $gSelRenderingFilterTypeList[];
+    global string $gSelOtherMenuLabelList[], $gSelOtherFilterTypeList[];
+    if ($maskGroup == "Marker") deleteSelectTypeFromArrays($selTypeName, $gSelMarkerFilterTypeList, $gSelMarkerMenuLabelList);
+    else if ($maskGroup == "Joint") deleteSelectTypeFromArrays($selTypeName, $gSelJointFilterTypeList, $gSelJointMenuLabelList);
+    else if ($maskGroup == "Curve") deleteSelectTypeFromArrays($selTypeName, $gSelCurveFilterTypeList, $gSelCurveMenuLabelList);
+    else if ($maskGroup == "Surface") deleteSelectTypeFromArrays($selTypeName, $gSelSurfaceFilterTypeList, $gSelSurfaceMenuLabelList);
+    else if ($maskGroup == "Deformer") deleteSelectTypeFromArrays($selTypeName, $gSelDeformerFilterTypeList, $gSelDeformerMenuLabelList);
+    else if ($maskGroup == "Dynamic") deleteSelectTypeFromArrays($selTypeName, $gSelDynamicFilterTypeList, $gSelDynamicMenuLabelList);
+    else if ($maskGroup == "Rendering") deleteSelectTypeFromArrays($selTypeName, $gSelRenderingFilterTypeList, $gSelRenderingMenuLabelList);
+    else if ($maskGroup == "Other") deleteSelectTypeFromArrays($selTypeName, $gSelOtherFilterTypeList, $gSelOtherMenuLabelList);
+    if (`exists updateObjectSelectionMasks`)
+        catchQuiet(`updateObjectSelectionMasks`);
+}

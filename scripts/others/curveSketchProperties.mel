@@ -1,0 +1,6 @@
+// curveSketchProperties: the pencil curve tool sheet.
+
+global proc curveSketchProperties()
+{
+    curveProperties("curveSketch", "curveSketchCtx");
+}

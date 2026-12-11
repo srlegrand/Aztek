@@ -1,0 +1,14 @@
+// disableStackedCurves: turn stacked curves off in a graph editor.
+
+global proc disableStackedCurves(string $graphEd)
+{
+    if (`animCurveEditor -exists $graphEd`)
+        animCurveEditor -edit -stackedCurves false $graphEd;
+    optionVar -intValue graphEditorStackedCurves 0;
+    int $normalized = 0;
+    catchQuiet($normalized = `optionVar -query stackedCurvesDisableNormalized`);
+    if ($normalized && `animCurveEditor -exists $graphEd`) {
+        animCurveEditor -edit -displayNormalized false $graphEd;
+        optionVar -intValue graphEditorDisplayNormalized 0;
+    }
+}

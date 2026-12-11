@@ -1,0 +1,8 @@
+// deleteSurfaceFlows: remove the selected surface flows.
+
+includeSurfaceFlowGlobals();
+
+global proc deleteSurfaceFlows(int $deleteFlow, int $deleteParticle)
+{
+    main_deleteSurfaceFlows($deleteFlow, $deleteParticle);
+}
