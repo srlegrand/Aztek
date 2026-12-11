@@ -1,0 +1,13 @@
+// modelCurrentTimeProperties: the current-time tool has no settings of its own.
+
+global proc modelCurrentTimeProperties()
+{
+	string $parent = `toolPropertyWindow -q -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	columnLayout -adj true modelCurrentTime;
+	separator -style "none";
+	text -label "This tool has no settings." -align left text1;
+	setParent ..;
+}

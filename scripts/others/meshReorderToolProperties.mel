@@ -1,0 +1,13 @@
+// meshReorderToolProperties: the reorder tool has no settings to show.
+
+global proc meshReorderToolProperties()
+{
+	string $parent = `toolPropertyWindow -q -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	columnLayout -adj true meshReorderTool;
+	separator -style "none";
+	text -label "No settings are defined for this tool." -align left bestPlaneTexturingText;
+	setParent ..;
+}

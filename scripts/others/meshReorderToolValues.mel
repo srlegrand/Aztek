@@ -1,0 +1,12 @@
+// meshReorderToolValues: sets the reorder tool's icon and selects its sheet.
+
+global proc meshReorderToolValues(string $toolName)
+{
+	string $parent = `toolPropertyWindow -q -location`;
+	$parent = ($parent == "") ? `setParent -q` : ($parent + "|meshReorderTool");
+	setParent $parent;
+	string $icon = "";
+	catchQuiet($icon = `contextInfo -image1 $toolName`);
+	toolPropertySetCommon $toolName $icon "meshReorderTool";
+	toolPropertySelect meshReorderTool;
+}

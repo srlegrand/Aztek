@@ -1,0 +1,15 @@
+// modelCurrentTimeValues: shows the current-time tool's icon and name.
+
+global proc modelCurrentTimeValues(string $toolName)
+{
+	string $parent = `toolPropertyWindow -q -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	string $current = `currentCtx`;
+	string $icon = "";
+	if (`contextInfo -exists $current`)
+		catchQuiet($icon = `contextInfo -q -i1 $current`);
+	toolPropertySetCommon $toolName $icon "";
+	toolPropertySelect "modelCurrentTime";
+}

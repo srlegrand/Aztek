@@ -306,3 +306,40 @@ fn a_periodic_surface_reports_its_knots() {
     let knots = ok(&mut c, &format!("getNurbsSurfaceKnots(\"{surface}\", 0);"));
     assert!(knots.as_array().unwrap().len() > 4, "{knots:?}");
 }
+
+#[test]
+fn the_tool_property_sheets_build_headless() {
+    let mut c = Core::new();
+    ok(&mut c, "window sheetWin; columnLayout sheetCol;");
+    for proc in ["orbitProperties()", "modelCurrentTimeProperties()", "meshRemapToolProperties()", "meshReorderToolProperties()"] {
+        ok(&mut c, &format!("{proc};"));
+    }
+    assert_eq!(ok(&mut c, "floatSliderGrp -exists orbitScale;"), json!(true));
+    assert_eq!(ok(&mut c, "radioButtonGrp -exists localOrbit;"), json!(true));
+    assert_eq!(ok(&mut c, "text -exists text1;"), json!(true));
+    assert_eq!(ok(&mut c, "columnLayout -exists meshRemapTool;"), json!(true));
+    assert_eq!(ok(&mut c, "columnLayout -exists meshReorderTool;"), json!(true));
+    ok(&mut c, "source toolPropertyWindow1; orbitCtx -lo false orbit; orbitValues(\"orbit\");");
+    assert_eq!(ok(&mut c, "floatSliderGrp -exists orbitScale;"), json!(true));
+    ok(&mut c, "modelCurrentTimeValues(\"modelCurrentTime\"); meshRemapToolValues(\"meshRemap\"); meshReorderToolValues(\"meshReorder\");");
+    ok(&mut c, "deleteUI -window sheetWin;");
+}
+
+#[test]
+fn the_modelling_values_follow_a_context() {
+    let mut c = Core::new();
+    ok(&mut c, "source toolPropertyWindow1; source modellingValues; window modelWin; columnLayout modelCol;");
+    ok(&mut c, "radioButtonGrp -nrb 2 baseModellingOutputOptions; checkBoxGrp baseModellingReplaceOptions; radioButtonGrp -nrb 2 baseModellingCurveRangeOptions;");
+    ok(&mut c, "global proc fakeModellingCtx(string $flag, string $option, string $tool) { return 1; }");
+    ok(&mut c, "modellingValues(\"fakeTool\", \"fakeModellingCtx\", \"job\", \"icon.png\", \"help\", 1, 1, 1, 1);");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 baseModellingReplaceOptions;"), json!(true));
+    ok(&mut c, "deleteUI -window modelWin;");
+}
+
+#[test]
+fn the_nurbs_boolean_preset_joins_two_surfaces() {
+    let mut c = Core::new();
+    ok(&mut c, "source nurbsBooleanPreset; sphere -n a; sphere -n b; select -r a b;");
+    ok(&mut c, "nurbsBooleanPreset(\"2\", {\"1\",\"1\",\"1\",\"0\"});");
+    assert!(ok(&mut c, "ls -sl;").as_array().unwrap().len() >= 1);
+}

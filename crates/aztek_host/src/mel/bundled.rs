@@ -1184,7 +1184,20 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/mergeCharacters.mel", include_str!("../../../../scripts/others/mergeCharacters.mel")),
     ("others/modifySelectedCurves.mel", include_str!("../../../../scripts/others/modifySelectedCurves.mel")),
     ("others/moveNurbsCurveSeam.mel", include_str!("../../../../scripts/others/moveNurbsCurveSeam.mel")),
-    ("others/moveSetsPostCache.mel", include_str!("../../../../scripts/others/moveSetsPostCache.mel")),    ("others/moveJointsToolScript.mel", include_str!("../../../../scripts/others/moveJointsToolScript.mel")),    ("startup/objectMoveCommand.mel", include_str!("../../../../scripts/startup/objectMoveCommand.mel")),    ("others/moveNurbsSurfaceSeam.mel", include_str!("../../../../scripts/others/moveNurbsSurfaceSeam.mel")),
+    ("others/moveSetsPostCache.mel", include_str!("../../../../scripts/others/moveSetsPostCache.mel")),
+    ("others/moveJointsToolScript.mel", include_str!("../../../../scripts/others/moveJointsToolScript.mel")),
+    ("startup/objectMoveCommand.mel", include_str!("../../../../scripts/startup/objectMoveCommand.mel")),
+    ("others/moveNurbsSurfaceSeam.mel", include_str!("../../../../scripts/others/moveNurbsSurfaceSeam.mel")),
+    ("others/meshRemapToolProperties.mel", include_str!("../../../../scripts/others/meshRemapToolProperties.mel")),
+    ("others/meshRemapToolValues.mel", include_str!("../../../../scripts/others/meshRemapToolValues.mel")),
+    ("others/meshReorderToolProperties.mel", include_str!("../../../../scripts/others/meshReorderToolProperties.mel")),
+    ("others/meshReorderToolValues.mel", include_str!("../../../../scripts/others/meshReorderToolValues.mel")),
+    ("others/modelCurrentTimeProperties.mel", include_str!("../../../../scripts/others/modelCurrentTimeProperties.mel")),
+    ("others/modelCurrentTimeValues.mel", include_str!("../../../../scripts/others/modelCurrentTimeValues.mel")),
+    ("others/modellingValues.mel", include_str!("../../../../scripts/others/modellingValues.mel")),
+    ("others/nurbsBooleanPreset.mel", include_str!("../../../../scripts/others/nurbsBooleanPreset.mel")),
+    ("others/orbitProperties.mel", include_str!("../../../../scripts/others/orbitProperties.mel")),
+    ("others/orbitValues.mel", include_str!("../../../../scripts/others/orbitValues.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

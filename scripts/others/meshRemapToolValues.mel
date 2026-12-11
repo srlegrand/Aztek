@@ -1,0 +1,12 @@
+// meshRemapToolValues: sets the remap tool's icon and selects its sheet.
+
+global proc meshRemapToolValues(string $toolName)
+{
+	string $parent = `toolPropertyWindow -q -location`;
+	$parent = ($parent == "") ? `setParent -q` : ($parent + "|meshRemapTool");
+	setParent $parent;
+	string $icon = "";
+	catchQuiet($icon = `contextInfo -image1 $toolName`);
+	toolPropertySetCommon $toolName $icon "meshRemapTool";
+	toolPropertySelect meshRemapTool;
+}

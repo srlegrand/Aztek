@@ -1,0 +1,25 @@
+// orbitValues: fills the orbit sheet from its context.
+
+global proc orbitValues(string $toolName)
+{
+	string $icon;
+	string $helpTag;
+	int $local = 0;
+	catchQuiet($local = `orbitCtx -q -lo $toolName`);
+	if ($local) {
+		$icon = "azimuthElevation.png";
+		$helpTag = "AzimuthElevationTool";
+	} else {
+		$icon = "yawPitch.png";
+		$helpTag = "YawPitchTool";
+	}
+	toolPropertySetCommon $toolName $icon $helpTag;
+	string $parent = `toolPropertyWindow -q -location`;
+	$parent = ($parent == "") ? `setParent -q` : ($parent + "|orbit");
+	setParent $parent;
+	float $scale = 1.0;
+	catchQuiet($scale = `orbitCtx -q -orbitScale $toolName`);
+	floatSliderGrp -e -cc ("orbitCtx -e -orbitScale #1 " + $toolName) -v $scale orbitScale;
+	radioButtonGrp -e -on1 ("orbitCtx -e -localOrbit false " + $toolName) -on2 ("orbitCtx -e -localOrbit true " + $toolName) -select ($local + 1) localOrbit;
+	toolPropertySelect orbit;
+}

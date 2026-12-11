@@ -1,0 +1,102 @@
+// nurbsBooleanPreset: runs a NURBS boolean on the selected surfaces, compacting the
+// shells that share a surface variable group and deleting the inputs when asked.
+
+global int $gSelectNurbsSurfacesBit;
+if ($gSelectNurbsSurfacesBit == 0)
+	$gSelectNurbsSurfacesBit = 10;
+
+proc string booleanCommand(string $surfaces[], string $version, string $args[])
+{
+	if (size($args) < 2)
+		error ("The boolean preset needs at least two arguments.");
+	string $command = "nurbsBoolean ";
+	if (size($args) >= 3) {
+		$command += "-ch " + $args[0] + " -nsf " + $args[1] + " -op " + $args[2] + " ";
+	}
+	for ($surface in $surfaces)
+		$command += $surface + " ";
+	return $command;
+}
+
+proc string sharedSurfaceGroup(string $items[])
+{
+	string $group = "";
+	for ($item in $items) {
+		string $history[] = `listHistory -lv 1 $item`;
+		if (size($history) < 2)
+			return "";
+		string $node = $history[1];
+		if (`nodeType $node` != "surfaceVarGroup")
+			return "";
+		if ($group == "")
+			$group = $node;
+		else if ($group != $node)
+			return "";
+	}
+	return $group;
+}
+
+proc string deleteCommand(string $items[], int $start, int $end)
+{
+	string $command = "delete ";
+	int $any = false;
+	for (int $i = $start; $i < $end; $i++) {
+		string $parents[] = `listRelatives -p $items[$i]`;
+		if (size($parents) > 0) {
+			$command += $parents[0] + " ";
+			$any = true;
+		}
+	}
+	return $any ? ($command + ";") : " ";
+}
+
+global proc nurbsBooleanPreset(string $version, string $args[])
+{
+	int $split = $args[1];
+	global int $gSelectNurbsSurfacesBit;
+	string $all[] = `filterExpand -ex true -sm $gSelectNurbsSurfacesBit`;
+	int $count = size($all);
+	if ($split >= $count) {
+		error ("The first selection must leave at least one surface in the second.");
+		return;
+	}
+	string $first[];
+	string $second[];
+	for (int $i = 0; $i < $split; $i++)
+		$first[$i] = $all[$i];
+	for (int $i = $split; $i < $count; $i++)
+		$second[$i - $split] = $all[$i];
+	string $final[];
+	string $group = sharedSurfaceGroup($first);
+	if ($group != "") {
+		$final[0] = $group;
+		$args[1] = "1";
+	} else {
+		for (int $i = 0; $i < $split; $i++)
+			$final[$i] = $all[$i];
+	}
+	$group = sharedSurfaceGroup($second);
+	if ($group != "")
+		$final[size($final)] = $group;
+	else {
+		int $base = size($final);
+		for (int $i = $split; $i < $count; $i++)
+			$final[$base + $i - $split] = $all[$i];
+	}
+	if (size($final) < 2) {
+		error ("Select at least two NURBS surfaces.");
+		return;
+	}
+	string $results[];
+	if (!catch($results = evalEcho(booleanCommand($final, $version, $args)))) {
+		int $history = ($args[0] != "0");
+		int $deleteInputs = ($args[3] != "0");
+		if (!$history && $deleteInputs) {
+			evalEcho(deleteCommand($final, 0, (int)$args[1]));
+			evalEcho(deleteCommand($final, (int)$args[1], size($final)));
+		} else if ($deleteInputs) {
+			warning ("The boolean has history, so its input surfaces were kept.");
+		}
+	}
+	select -r $results;
+}

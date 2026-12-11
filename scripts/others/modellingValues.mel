@@ -1,0 +1,32 @@
+// modellingValues: fills the shared modelling options from a tool's context.
+
+global proc baseModellingValues(string $toolName, string $context, int $showOutputStyle, int $showKeepOriginals, int $showCurveRange, int $showRebuild)
+{
+	int $value;
+	if ($showOutputStyle && `control -exists baseModellingOutputOptions`) {
+		$value = eval($context + " -q -po " + $toolName);
+		radioButtonGrp -e -sl ($value + 1) baseModellingOutputOptions;
+	}
+	if ($showKeepOriginals && `control -exists baseModellingReplaceOptions`) {
+		$value = eval($context + " -q -rpo " + $toolName);
+		checkBoxGrp -e -v1 (!$value) baseModellingReplaceOptions;
+	}
+	if ($showCurveRange && `control -exists baseModellingCurveRangeOptions`) {
+		$value = eval($context + " -q -rn " + $toolName);
+		radioButtonGrp -e -sl ($value + 1) baseModellingCurveRangeOptions;
+	}
+	if ($showRebuild && `control -exists baseModellingReplaceOptions`) {
+		$value = eval($context + " -q -rb " + $toolName);
+		checkBoxGrp -e -v1 $value baseModellingReplaceOptions;
+	}
+}
+
+global proc modellingValues(string $toolName, string $ctxcmd, string $name, string $icon, string $helpTag, int $showOutputStyle, int $showKeepOriginals, int $showCurveRange, int $showRebuild)
+{
+	string $parent = `toolPropertyWindow -q -location`;
+	$parent = ($parent == "") ? `setParent -q` : ($parent + "|" + $name);
+	setParent $parent;
+	toolPropertySetCommon $toolName $icon $helpTag;
+	baseModellingValues($toolName, $ctxcmd, $showOutputStyle, $showKeepOriginals, $showCurveRange, $showRebuild);
+	toolPropertySelect $name;
+}
