@@ -14066,8 +14066,8 @@ springUseStiffnessPSCB		int $isOn	dynCreateLayout.mel	done	scripts/others/dynCre
 spriteSmokeSetEmissionAttributes		string $emitterName, float $rate, float $spread, float $speed, float $directionX, float $directionY, float $directionZ	spriteSmoke.mel	missing	
 spriteSmokeSetTurbulenceAttributes		string $turbulenceName, float $magnitude, float $frequency, float $attenuation	spriteSmoke.mel	missing	
 spriteWizard		string $object, string $image	spriteWizard.mel	done	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs
-spriteWizardMenu			spriteWizard.mel	partial	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs; docs/SCRIPT_GAPS.md
-spriteWizardVisor		string $image	spriteWizard.mel	partial	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs; docs/SCRIPT_GAPS.md
+spriteWizardMenu			spriteWizard.mel	done	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs
+spriteWizardVisor		string $image	spriteWizard.mel	done	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs
 squareSrf4curves		int $ncurves, string $goToTool	squareSrfToolScript.mel	done	scripts/others/squareSrfToolScript.mel
 squareSrfAutoComplete		int $val, string $goToTool	squareSrfToolScript.mel	done	scripts/others/squareSrfToolScript.mel
 squareSrfPreset		int $doHistory, int $contType, int $numChecks, int $polys, int $rebuild1, int $rebuild2, int $rebuild3, int $rebuild4, int $useGlobal, float $globalTol, float $localTol	squareSrfPreset.mel	done	scripts/others/squareSrfPreset.mel
@@ -15286,7 +15286,7 @@ updateIkWorldUpObject		string $nodeName, string $plug, string $worldUpObjectCont
 updateImageWindow		int $reason	imageWindowPanel.mel	done	scripts/others/imageWindowPanel.mel; crates/aztek_host/tests/procs_image_window_panel.rs
 updateImageWindowControls		string $editor	HyperGraphEdMenu.mel	done	scripts/others/HyperGraphEdMenu.mel; crates/aztek_host/tests/procs_hypergraph_ed_menu.rs
 updateInteractiveShadingOptions		string $procArgs[]	interactiveShadingOptions.mel	missing	
-updateInvertRampCheckbox			spriteWizard.mel	partial	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs; docs/SCRIPT_GAPS.md
+updateInvertRampCheckbox			spriteWizard.mel	done	scripts/others/spriteWizard.mel; crates/aztek_host/tests/procs_sprite_wizard.rs
 updateInvertViewNameStrMenu		string $viewNameStrAttr, string $menu	colorSpaceProcedures.mel	done	scripts/startup/colorSpaceProcedures.mel; crates/aztek_host/tests/procs_color_space_procedures.rs; crates/aztek_host/tests/batch/color_space_procedures.mel
 updateIsolateMenu		string $parentMenu, string $editor, string $panel	createModelPanelMenu.mel	missing	
 updateIsolateSelectAutoAddScriptJob			createModelPanelMenu.mel	partial	scripts/others/createModelPanelMenu.mel; crates/aztek_host/tests/procs_model_panel_menu.rs; removing the job without a live isolated view is exercised, creating it with one is not
