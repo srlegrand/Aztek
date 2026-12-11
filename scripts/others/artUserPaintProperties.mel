@@ -1,0 +1,40 @@
+// artUserPaintProperties: the Script Paint tool sheet's setup frame and value rows.
+
+global proc artUserPaintCreateSetupFrame(string $parent, string $currTool)
+{
+    string $form = `formLayout -parent $parent`;
+    if (!`columnLayout -exists artUserPaintSetupColumn`)
+        columnLayout -adjustableColumn true artUserPaintSetupColumn;
+    string $labels[] = {"Tool setup", "Tool cleanup", "Get surface", "Initialize",
+        "Finalize", "Set value", "Get value", "Get array attribute"};
+    string $fields[] = {"toolSetupTextField", "toolCleanupTextField", "getSrfTextField",
+        "initTextField", "finalizeTextField", "setValueTextField", "getValueTextField",
+        "getArrayAttrTextField"};
+    for ($i = 0; $i < size($labels); $i++)
+        if (!`textFieldGrp -exists $fields[$i]`)
+            textFieldGrp -label $labels[$i] $fields[$i];
+    if (!`checkBoxGrp -exists fullPathsChkBox`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label "Full paths" -label1 "" fullPathsChkBox;
+    setParent ..;
+    formLayout -edit -attachForm artUserPaintSetupColumn "top" 0
+        -attachForm artUserPaintSetupColumn "left" 0
+        -attachForm artUserPaintSetupColumn "right" 0
+        -attachForm artUserPaintSetupColumn "bottom" 0 $form;
+    return $form;
+}
+
+global proc artUserPaintProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if (!`columnLayout -exists artUserPaint`)
+        columnLayout -adjustableColumn true artUserPaint;
+    if (!`frameLayout -exists artUserPaintFrame`)
+        frameLayout -collapsable true -collapse false -label "Script Paint Settings" artUserPaintFrame;
+    artUserPaintCreateSetupFrame("artUserPaintFrame", `currentCtx`);
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

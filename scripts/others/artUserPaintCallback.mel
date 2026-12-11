@@ -1,0 +1,35 @@
+// artUserPaintCallback: bind the Script Paint tool's setup and attribute controls to its context.
+
+global proc artUserPaintSetupCallback(string $jasperCommand)
+{
+    string $fields[] = {"toolSetupTextField", "toolCleanupTextField", "getSrfTextField",
+        "initTextField", "finalizeTextField", "setValueTextField", "getValueTextField",
+        "getArrayAttrTextField"};
+    string $flags[] = {"tsc", "tcc", "gsc", "ic", "fc", "svc", "gvc", "gac"};
+    for ($i = 0; $i < size($fields); $i++)
+        if (`textFieldGrp -exists $fields[$i]`)
+            textFieldGrp -edit -changeCommand($jasperCommand + " -e -" + $flags[$i]
+                + " \"#1\" `currentCtx`") $fields[$i];
+    if (`checkBoxGrp -exists fullPathsChkBox`)
+        checkBoxGrp -edit -changeCommand1($jasperCommand + " -e -fp #1 `currentCtx`") fullPathsChkBox;
+}
+
+global proc artUserPaintCallback(string $artCommand)
+{
+    catchQuiet(`source "artisanCallback.mel"`);
+    catchQuiet(`source "artAttrCallback.mel"`);
+    string $context = `currentCtx`;
+    string $tool = "";
+    catchQuiet($tool = `contextInfo -c $context`);
+    if (`exists artisanBrushCallback`)
+        catchQuiet(`artisanBrushCallback($artCommand, $tool)`);
+    if (`exists artAttrCommonCallback`)
+        catchQuiet(`artAttrCommonCallback($artCommand, $tool)`);
+    if (`exists artisanStrokeCallback`)
+        catchQuiet(`artisanStrokeCallback($artCommand, $tool)`);
+    if (`exists artisanPressureCallback`)
+        catchQuiet(`artisanPressureCallback($artCommand, $tool)`);
+    if (`exists artisanAttrMapCallback`)
+        catchQuiet(`artisanAttrMapCallback($artCommand, $tool)`);
+    artUserPaintSetupCallback($artCommand);
+}

@@ -1,0 +1,97 @@
+// buildCameraToggleMenu: the camera toggles for a model panel, with their current states.
+
+global proc buildCameraToggleMenu(string $parent, string $panel)
+{
+    setParent -menu $parent;
+    if (`menu -query -numberOfItems $parent` == 0) {
+        menuItem -label "Perspective" -command "CameraModeToggle" -checkBox true cameraPerspItem;
+        menuItem -label "Undoable movement" -checkBox true cameraJournalItem;
+        menuItem -label "Ignore 2D pan/zoom" -checkBox true cameraIgnorePZItem;
+        menuItem -divider true;
+        radioMenuItemCollection;
+        menuItem -label "No gate" -radioButton true cameraNoGateItem;
+        menuItem -label "Film gate" -radioButton false cameraFileGateItem;
+        menuItem -label "Resolution gate" -radioButton false cameraResGateItem;
+        menuItem -divider true;
+        menuItem -label "Gate mask" -checkBox false cameraGateMaskItem;
+        menuItem -divider true;
+        menuItem -label "Field chart" -checkBox true cameraFieldChartItem;
+        menuItem -label "Safe action" -checkBox true cameraSafeActionItem;
+        menuItem -label "Safe title" -checkBox true cameraSafeTitleItem;
+        menuItem -divider true;
+        menuItem -label "Film origin" -checkBox true cameraOriginItem;
+        menuItem -label "Film pivot" -checkBox true cameraPivotItem;
+        menuItem -divider true;
+        radioMenuItemCollection;
+        menuItem -label "Fill" -radioButton true cameraFillItem;
+        menuItem -label "Horizontal" -radioButton false cameraHorzItem;
+        menuItem -label "Vertical" -radioButton false cameraVertItem;
+        menuItem -label "Overscan" -radioButton false cameraOverscanItem;
+    }
+    updateCameraToggleMenu($parent, $panel);
+}
+
+global proc updateCameraToggleMenu(string $parent, string $panel)
+{
+    string $current = "";
+    string $editor = "";
+    if (`whatIs getCustomViewEditorFromPanel` != "Unknown")
+        catchQuiet($editor = `getCustomViewEditorFromPanel($panel)`);
+    if ($editor != "") {
+        catchQuiet($current = `modelEditor -query -camera $editor`);
+    } else {
+        catchQuiet($current = `modelPanel -query -camera $panel`);
+        catchQuiet($editor = `modelPanel -query -modelEditor $panel`);
+    }
+    if ($current == "")
+        return;
+
+    int $journal = 0;
+    catchQuiet($journal = `camera -query -journalCommand $current`);
+    if (`menuItem -exists cameraJournalItem`)
+        menuItem -edit -checkBox $journal -command("camera -edit -journalCommand #1 " + $current) cameraJournalItem;
+
+    int $ignore = 0;
+    catchQuiet($ignore = `modelEditor -query -ignorePanZoom $editor`);
+    if (`menuItem -exists cameraIgnorePZItem`)
+        menuItem -edit -checkBox $ignore
+            -command("modelEditor -edit -ignorePanZoom " + ($ignore ? "off " : "on ") + $editor)
+            cameraIgnorePZItem;
+
+    int $filmGate = 0;
+    int $resolution = 0;
+    catchQuiet($filmGate = `camera -query -displayFilmGate $current`);
+    catchQuiet($resolution = `camera -query -displayResolution $current`);
+    menuItem -edit -radioButton (!$filmGate && !$resolution)
+        -command("camera -edit -displayFilmGate off -displayResolution off -overscan 1.0 " + $current)
+        cameraNoGateItem;
+    menuItem -edit -radioButton $filmGate
+        -command("camera -edit -displayFilmGate on -displayResolution off -overscan 1.3 " + $current)
+        cameraFileGateItem;
+    menuItem -edit -radioButton $resolution
+        -command("camera -edit -displayFilmGate off -displayResolution on -overscan 1.3 " + $current)
+        cameraResGateItem;
+
+    string $checkItems[] = {"cameraGateMaskItem", "cameraFieldChartItem", "cameraSafeActionItem",
+        "cameraSafeTitleItem", "cameraOriginItem", "cameraPivotItem"};
+    string $flags[] = {"displayGateMask", "displayFieldChart", "displaySafeAction",
+        "displaySafeTitle", "displayFilmOrigin", "displayFilmPivot"};
+    for ($i = 0; $i < size($checkItems); $i++) {
+        int $value = 0;
+        catchQuiet($value = `camera -query ("-" + $flags[$i]) $current`);
+        if (`menuItem -exists $checkItems[$i]`)
+            menuItem -edit -checkBox $value
+                -command("camera -edit -" + $flags[$i] + " " + ($value ? "off " : "on ")
+                    + $current + "; updateCameraToggleMenu(\"" + $parent + "\", \"" + $panel + "\")")
+                $checkItems[$i];
+    }
+
+    string $fit = "";
+    catchQuiet($fit = `camera -query -filmFit $current`);
+    string $fitItems[] = {"cameraFillItem", "cameraHorzItem", "cameraVertItem", "cameraOverscanItem"};
+    string $fits[] = {"fill", "horizontal", "vertical", "overscan"};
+    for ($i = 0; $i < size($fits); $i++)
+        if (`menuItem -exists $fitItems[$i]`)
+            menuItem -edit -radioButton ($fit == $fits[$i])
+                -command("camera -edit -filmFit " + $fits[$i] + " " + $current) $fitItems[$i];
+}

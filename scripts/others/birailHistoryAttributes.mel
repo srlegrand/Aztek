@@ -1,0 +1,40 @@
+// birailHistoryAttributes: the birail history sheet's transform control and per-profile edge
+// blending.
+
+global proc birailProfileBlendHistoryAttributes(string $parent, string $numberProfiles,
+        string $firstName, string $secondName)
+{
+    setParent $parent;
+    string $widget = "birailBlendingProfiles_CheckBoxGrp";
+    if (!`checkBoxGrp -exists $widget`) {
+        if ($numberProfiles == "singleProfile")
+            checkBoxGrp -numberOfCheckBoxes 1 -label "Edge blending" -label1 $firstName $widget;
+        else
+            checkBoxGrp -numberOfCheckBoxes 2 -label "Edge blending" -label1 $firstName
+                -label2 $secondName $widget;
+    }
+}
+
+global proc birailHistoryAttributes(string $parent, string $node, string $numberProfiles)
+{
+    setParent $parent;
+    if (!`frameLayout -exists birailHistory_Frame`)
+        frameLayout -collapsable true -collapse false -label "Birail History" birailHistory_Frame;
+    if (!`columnLayout -exists birailHistory_Column`)
+        columnLayout birailHistory_Column;
+    if (!`radioButtonGrp -exists transformControl`)
+        radioButtonGrp -numberOfRadioButtons 2 -select 1 -label "Transform control"
+            -label1 "Non-proportional" -label2 "Proportional" transformControl;
+    if ($numberProfiles == "twoProfiles" && !`floatSliderGrp -exists dpBirailBlend`)
+        floatSliderGrp -field true -label "Surface Blend" dpBirailBlend;
+    if (!`frameLayout -exists birailProfileCurves_Frame`)
+        frameLayout -label "Profile Curves" -borderVisible true -collapse false
+            -labelIndent 20 birailProfileCurves_Frame;
+    if (!`columnLayout -exists birailProfileCurves_Column`)
+        columnLayout birailProfileCurves_Column;
+    birailProfileBlendHistoryAttributes(`setParent -query`, $numberProfiles, "First Edge", "Second Edge");
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+}

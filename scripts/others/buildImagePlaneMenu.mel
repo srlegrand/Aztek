@@ -1,0 +1,71 @@
+// buildImagePlaneMenu: the image planes of a panel's cameras, as a menu.
+
+proc string[] getImagePlaneList(string $cameraShape)
+{
+    string $result[];
+    if ($cameraShape == "")
+        return $result;
+    $result = `listConnections -shapes true ($cameraShape + ".imagePlane")`;
+    if (size($result) > 0)
+        return $result;
+
+    string $transforms[] = `listRelatives -type "transform" -parent $cameraShape`;
+    if (size($transforms) != 1)
+        return $result;
+    for ($constraint in `listConnections -source false -destination true -type "orientConstraint" ($transforms[0] + ".rotate")`) {
+        for ($planeTransform in `listConnections -source false -destination true -type "transform" ($constraint + ".constraintRotateX")`) {
+            string $planes[] = `listRelatives -type "imagePlane" $planeTransform`;
+            if (size($planes) == 1)
+                $result[size($result)] = $planes[0];
+        }
+    }
+    return $result;
+}
+
+global proc buildImagePlaneList(string $parent, string $cameraList[])
+{
+    setParent -menu $parent;
+    menu -edit -deleteAllItems $parent;
+    string $planes[];
+    for ($camera in $cameraList) {
+        string $found[] = `getImagePlaneList $camera`;
+        for ($plane in $found)
+            $planes[size($planes)] = $plane;
+    }
+    $planes = stringArrayRemoveDuplicates($planes);
+    for ($plane in $planes)
+        menuItem -tearOff false -label $plane
+            -command("select " + $plane + "; showEditor " + $plane);
+}
+
+proc string[] imagePlanesForPanel(string $modelPanel)
+{
+    string $cameras[];
+    catchQuiet($cameras = `modelPanel -query -camera $modelPanel`);
+    if (size($cameras) == 0)
+        catchQuiet($cameras = `lookThru -query`);
+    return $cameras;
+}
+
+global proc buildImagePlaneMenu(string $parent, string $modelPanel)
+{
+    string $cameras[] = imagePlanesForPanel($modelPanel);
+    int $hasPlanes = 0;
+    for ($camera in $cameras) {
+        string $planes[] = `getImagePlaneList $camera`;
+        if (size($planes) > 0) {
+            $hasPlanes = 1;
+            break;
+        }
+    }
+
+    setParent -menu $parent;
+    menu -edit -deleteAllItems $parent;
+    string $cameraList = "{\"" + stringArrayToString($cameras, "\",\"") + "\"}";
+    menuItem -label "Import image" -command("importImagePlane " + $cameraList) importImageMenuItem;
+    menuItem -label "Import movie" -command("importMovieImagePlane " + $cameraList) importMovieMenuItem;
+    string $subMenu = `menuItem -label "Image plane attributes" -enable $hasPlanes
+        -subMenu true -tearOff false imagePlaneEditSubMenu`;
+    menuItem -edit -postMenuCommand("buildImagePlaneList " + $subMenu + " " + $cameraList) $subMenu;
+    setParent -menu ..;
+}

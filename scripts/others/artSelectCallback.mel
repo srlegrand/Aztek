@@ -1,0 +1,48 @@
+// artSelectCallback: bind the Paint Selection tool's option controls to its context.
+
+global proc artSelectPaintOperation(string $artCommand, string $operation)
+{
+    string $mode = `tolower $operation`;
+    if ($mode == "select" || $mode == "unselect" || $mode == "toggle")
+        catchQuiet(`eval($artCommand + " -edit -selectop \"" + $mode + "\" `currentCtx`")`);
+}
+
+proc artSelectOperCallback(string $artCommand, string $currTool)
+{
+    if (`radioButtonGrp -exists artSelectOperRadioButton0`)
+        radioButtonGrp -edit -onCommand1("artSelectPaintOperation " + $artCommand + " Select")
+            -onCommand2("artSelectPaintOperation " + $artCommand + " Unselect")
+            artSelectOperRadioButton0;
+    if (`radioButtonGrp -exists artSelectOperRadioButton1`)
+        radioButtonGrp -edit -onCommand1("artSelectPaintOperation " + $artCommand + " Toggle")
+            artSelectOperRadioButton1;
+    if (`checkBoxGrp -exists artSelectAddToCurrentChk`)
+        checkBoxGrp -edit -changeCommand1($artCommand + " -edit -addselection #1 `currentCtx`")
+            artSelectAddToCurrentChk;
+    if (`button -exists artSelectAllButton`)
+        button -edit -command($artCommand + " -edit -selectall `currentCtx`") artSelectAllButton;
+    if (`button -exists artUnSelectAllButton`)
+        button -edit -command($artCommand + " -edit -unselectall `currentCtx`") artUnSelectAllButton;
+    if (`button -exists artToggleAllButton`)
+        button -edit -command($artCommand + " -edit -toggleall `currentCtx`") artToggleAllButton;
+}
+
+global proc artSelectCallback(string $artCommand)
+{
+    if (`exists artisanBrushCallback`)
+        catchQuiet(`source "artisanCallback.mel"`);
+    string $context = `currentCtx`;
+    string $tool = "";
+    catchQuiet($tool = `contextInfo -c $context`);
+    artSelectOperCallback($artCommand, $tool);
+    if (`exists artisanBrushCallback`)
+        catchQuiet(`artisanBrushCallback($artCommand, $tool)`);
+    if (`exists artisanStrokeCallback`)
+        catchQuiet(`artisanStrokeCallback($artCommand, $tool)`);
+    if (`exists artisanPressureCallback`)
+        catchQuiet(`artisanPressureCallback($artCommand, $tool)`);
+    if (`exists artisanAttrMapCallback`)
+        catchQuiet(`artisanAttrMapCallback($artCommand, $tool)`);
+    if (`exists artisanDisplayCallback`)
+        catchQuiet(`artisanDisplayCallback($artCommand, $tool)`);
+}

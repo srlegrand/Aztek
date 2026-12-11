@@ -1,0 +1,87 @@
+// artPuttyCallback: bind the Sculpt Geometry Tool's option controls to its brush context.
+
+global int $gArtPuttySelChangedJob = -1;
+
+proc artPuttyOperationCallBack(string $artCommand)
+{
+    string $icons[] = {"artPuttyPushIcon", "artPuttyPullIcon", "artPuttySmoothIcon",
+        "artPuttyEraseIcon", "artPuttyRelaxIcon", "artPuttyPinchIcon", "artPuttySlideIcon"};
+    string $operations[] = {"push", "pull", "smooth", "erase", "relax", "pinch", "slide"};
+    for ($i = 0; $i < size($icons); $i++)
+        if (`symbolCheckBox -exists $icons[$i]`)
+            catchQuiet(`symbolCheckBox -edit -onCommand("artUpdatePuttyOperation " + $artCommand + " " + $operations[$i]) $icons[$i]`);
+
+    if (`floatSliderGrp -exists artPuttyBrushStrength`)
+        floatSliderGrp -edit -changeCommand($artCommand + " -edit -brushStrength #1 `currentCtx`") artPuttyBrushStrength;
+    if (`checkBoxGrp -exists autoSmooth`)
+        checkBoxGrp -edit -changeCommand1($artCommand + " -edit -autosmooth #1 `currentCtx`; artUpdateAutoSmoothSlider " + $artCommand) autoSmooth;
+    if (`intSliderGrp -exists smoothStrength`)
+        intSliderGrp -edit -changeCommand($artCommand + " -edit -smoothiters #1 `currentCtx`") smoothStrength;
+    if (`radioButtonGrp -exists rv0Radio`)
+        radioButtonGrp -edit -onCommand1($artCommand + " -e -refvector \"normal\" `currentCtx`")
+            -onCommand2($artCommand + " -e -refvector \"firstnormal\" `currentCtx`")
+            -onCommand3($artCommand + " -e -refvector \"view\" `currentCtx`") rv0Radio;
+    if (`radioButtonGrp -exists rv1Radio`)
+        radioButtonGrp -edit -onCommand1($artCommand + " -e -refvector \"xaxis\" `currentCtx`")
+            -onCommand2($artCommand + " -e -refvector \"yaxis\" `currentCtx`")
+            -onCommand3($artCommand + " -e -refvector \"zaxis\" `currentCtx`") rv1Radio;
+    if (`radioButtonGrp -exists rv2Radio`)
+        radioButtonGrp -edit -onCommand1($artCommand + " -e -refvector \"uisoparm\" `currentCtx`")
+            -onCommand2($artCommand + " -e -refvector \"visoparm\" `currentCtx`")
+            -onCommand3($artCommand + " -e -refvector \"uvvector\" `currentCtx`") rv2Radio;
+    if (`exists updateUandVSculptDirection`)
+        catchQuiet(`updateUandVSculptDirection($artCommand)`);
+    if (`floatSliderGrp -exists maxDisp`)
+        floatSliderGrp -edit -changeCommand($artCommand + " -e -maxdisp #1 `currentCtx`") maxDisp;
+    if (`floatSliderGrp -exists collapseCVTol`)
+        floatSliderGrp -edit -changeCommand($artCommand + " -e -collapsecvtol #1 `currentCtx`") collapseCVTol;
+    if (`checkBox -exists refSurfaceChk`)
+        checkBox -edit -changeCommand($artCommand + " -e -refsurface #1 `currentCtx`") refSurfaceChk;
+    if (`button -exists updateButton`)
+        button -edit -command($artCommand + " -e -updaterefsrf `currentCtx`") updateButton;
+    if (`checkBox -exists eraseSurfaceChk`)
+        checkBox -edit -changeCommand($artCommand + " -e -erasesrfupd #1 `currentCtx`") eraseSurfaceChk;
+    if (`button -exists eraseSurfaceButton`)
+        button -edit -command($artCommand + " -e -updateerasesrf `currentCtx`") eraseSurfaceButton;
+    if (`button -exists artPuttyFloodButton`)
+        button -edit -command($artCommand + " -e -clear `currentCtx`") artPuttyFloodButton;
+}
+
+global proc artPuttyCallback(string $artCommand)
+{
+    catchQuiet(`source "artisanCallback.mel"`);
+    catchQuiet(`source "artAttrCallback.mel"`);
+    string $context = `currentCtx`;
+    string $tool = "";
+    catchQuiet($tool = `contextInfo -c $context`);
+    if (`exists artisanBrushCallback`)
+        catchQuiet(`artisanBrushCallback($artCommand, $tool)`);
+    if (`exists artisanStrokeCallback`)
+        catchQuiet(`artisanStrokeCallback($artCommand, $tool)`);
+    if (`exists artisanPressureCallback`)
+        catchQuiet(`artisanPressureCallback($artCommand, $tool)`);
+    artPuttyOperationCallBack($artCommand);
+    if (`exists artisanAttrMapCallback`)
+        catchQuiet(`artisanAttrMapCallback($artCommand, $tool)`);
+    if (`exists artisanDisplayCallback`)
+        catchQuiet(`artisanDisplayCallback($artCommand, $tool)`);
+
+    global int $gArtPuttySelChangedJob;
+    int $alive = 0;
+    catchQuiet($alive = `scriptJob -exists $gArtPuttySelChangedJob`);
+    if (!$alive)
+        catchQuiet($gArtPuttySelChangedJob = `scriptJob -event SelectionChanged artPuttySelChanged`);
+}
+
+global proc artPuttySelChanged()
+{
+    string $context = `currentCtx`;
+    if ($context != "artPuttyContext")
+        return;
+    int $exists = 0;
+    catchQuiet($exists = `contextInfo -exists $context`);
+    if ($exists)
+        catchQuiet(`setToolTo $context`);
+    if (`exists disableAdjustUVVector`)
+        catchQuiet(`disableAdjustUVVector`);
+}

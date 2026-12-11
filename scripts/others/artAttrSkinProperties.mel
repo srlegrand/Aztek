@@ -1,0 +1,29 @@
+// artAttrSkinProperties: the Paint Skin Weights sheet's operation, value and clamp rows.
+
+proc artSkinEmptyItem()
+{
+}
+
+global proc artAttrCreateSkinPaintWeightsProperties()
+{
+    columnLayout;
+    if (!`radioButtonGrp -exists artAttrSkinPaintModeRadioButton`)
+        radioButtonGrp -numberOfRadioButtons 3 -columnWidth 2 65 -columnWidth 3 65
+            -label "Skin paint mode" -label1 "Paint" -label2 "Select" -label3 "Paint select"
+            artAttrSkinPaintModeRadioButton;
+    if (!`radioButtonGrp -exists artAttrSkinPaintSelectModeRadioButton`)
+        radioButtonGrp -numberOfRadioButtons 3 -columnWidth 2 65 -columnWidth 3 65
+            -label "Paint select mode" -label1 "Add" -label2 "Remove" -label3 "Toggle"
+            artAttrSkinPaintSelectModeRadioButton;
+    rowColumnLayout -numberOfColumns 3 -columnWidth 1 130 -columnWidth 2 180 -columnWidth 3 30;
+    artSkinEmptyItem();
+    if (!`button -exists artSkinSelectGeometry`)
+        button -label "Select geometry" artSkinSelectGeometry;
+    artSkinEmptyItem();
+    setParent ..;
+    if (!`radioButtonGrp -exists artAttrOperRadioButton0`)
+        radioButtonGrp -numberOfRadioButtons 2 -columnWidth 2 132
+            -label "Paint operation" -label1 "Replace" -label2 "Add"
+            artAttrOperRadioButton0;
+    setParent ..;
+}
