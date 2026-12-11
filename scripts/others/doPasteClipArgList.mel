@@ -1,0 +1,27 @@
+// doPasteClipArgList: pastes the clips on the clipboard onto the characters the option box names, with the paste method
+// and character mapping settings.
+global proc doPasteClipArgList(string $version, string $args[])
+{
+    string $method = (size($args) > 0) ? $args[0] : "byAttrName";
+    string $targets[];
+    if (size($args) > 1 && $args[1] != "")
+        $targets[0] = $args[1];
+    else
+        catchQuiet($targets = `ls -selection -type "character"`);
+    if (size($targets) == 0) {
+        warning "There is no character to paste the clips onto.";
+        return;
+    }
+    string $keys = "";
+    string $clipboard[];
+    catchQuiet($clipboard = `clip -query -copy`);
+    if (size($clipboard) == 0) {
+        error "The clip clipboard is empty.";
+        return;
+    }
+    for ($target in $targets) {
+        string $command = "clip -paste -pasteMethod " + $method + " " + $target;
+        catchQuiet(`eval $command`);
+    }
+    optionVar -stringValue clipPasteMethod $method;
+}
