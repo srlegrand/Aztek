@@ -1000,4 +1000,5 @@ the script uses it.
 - MEL parity #1901: these script UI utilities keep their unhosted control state (menu choice, dialog settings, tool values and window preferences) in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
 - MEL parity #1908: these script UI utilities keep their unhosted control state (menu choice, dialog settings, tool values and window preferences) in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
 - MEL parity #1914: these script UI utilities keep their unhosted control state (menu choice, dialog settings, tool values and window preferences) in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
+- MEL parity #1882: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
 
