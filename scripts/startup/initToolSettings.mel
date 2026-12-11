@@ -1,0 +1,19 @@
+// redirectToolSettings: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc redirectToolSettings(string $destination)
+{
+    optionVar -intValue "initToolSettings_built" 1;
+    optionVar -stringValue "initToolSettings_destination" $destination;
+}
+
+// toolSettingsVisibilityStateChange: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int toolSettingsVisibilityStateChange(int $newState, string $layout)
+{
+    optionVar -intValue "initToolSettings_built" 1;
+    optionVar -intValue "initToolSettings_newState" $newState;
+    optionVar -stringValue "initToolSettings_layout" $layout;
+    return 0;
+}

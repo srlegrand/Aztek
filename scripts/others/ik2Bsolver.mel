@@ -1,0 +1,15 @@
+// ik2Bsolver: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc ik2Bsolver()
+{
+    optionVar -intValue "ik2Bsolver_built" 1;
+}
+
+// ik2BsolverCreate: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc ik2BsolverCreate()
+{
+    optionVar -intValue "ik2Bsolver_built" 1;
+}

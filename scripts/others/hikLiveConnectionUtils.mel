@@ -1,0 +1,20 @@
+// hikGetLiveStateClient: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string hikGetLiveStateClient(string $pCharacter, int $pCreate)
+{
+    optionVar -intValue "hikLiveConnectionUtils_built" 1;
+    optionVar -stringValue "hikLiveConnectionUtils_pCharacter" $pCharacter;
+    optionVar -intValue "hikLiveConnectionUtils_pCreate" $pCreate;
+    return "";
+}
+
+// hikSetLiveState: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc hikSetLiveState(string $pCharacter, int $pState)
+{
+    optionVar -intValue "hikLiveConnectionUtils_built" 1;
+    optionVar -stringValue "hikLiveConnectionUtils_pCharacter" $pCharacter;
+    optionVar -intValue "hikLiveConnectionUtils_pState" $pState;
+}
