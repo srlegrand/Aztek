@@ -8755,7 +8755,7 @@ historyPlug	string	string $node, string $plug	displayInterObjects.mel	done	scrip
 historyPopupFill	string	string $nameItem, int $future, int $doTheMenu	historyPopupFill.mel	missing	
 historyTableDropRectCB	int[]	string $dropControl, int $x, int $y	detachHistoryTable.mel	missing	
 hookShaderOverride		string $layer, string $type, string $shader	layerEditor.mel	partial	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs; render layer and contribution-map commands are missing; state kept in optionVars/renderLayer attrs
-horizontalScrollCB		string $sequenceEditor, string $scrollbar	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; Aztek has no scrollbar command, so the scroll field is read only when one exists
+horizontalScrollCB		string $sequenceEditor, string $scrollbar	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel; crates/aztek_host/tests/procs_03_12_sequence_editor.rs
 hotkeyCurrentCamera	string	string $panelName	hotkeyCurrentCamera.mel	missing	
 hotkeyEditorWindow			hotkeyEditorWindow.mel	done	scripts/startup/hotkeyEditorWindow.mel
 hotkeyEditor_createMarkingMenu	int	string $markingMenuName, string $pressCommandString, string $releaseCommandString	menuEditorWnd.mel	done	scripts/others/menuEditorWnd.mel; crates/aztek_host/tests/procs_menu_editor_wnd.rs
@@ -13815,12 +13815,12 @@ shellWnd			shellWnd.mel	missing
 shortNameOf	string	string $object	shortNameOf.mel	done	native command
 shortNameProxy	string	string $proxyName	proxyUtils.mel	done	scripts/others/proxyUtils.mel
 shortObjectName	string	string $longObjectName	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
-shotCompress		int $mode, int $track	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; the shot records are rounded, not trimmed against a real sequencer timeline
+shotCompress		int $mode, int $track	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel; crates/aztek_host/tests/procs_03_12_sequence_editor.rs
 shotCustomizations		int $state	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
 shotDurationValueChangedCB			performCreateShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 shotEndValueChangedCB			performCreateShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-shotExpand		int $mode, int $track	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; close gaps in the session shot records are filled, not against a real sequencer timeline
-shotExpandAndCompress		int $mode, int $track	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; the session shot records are expanded and rounded, not against a real sequencer timeline
+shotExpand		int $mode, int $track	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel; crates/aztek_host/tests/procs_03_12_sequence_editor.rs
+shotExpandAndCompress		int $mode, int $track	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel; crates/aztek_host/tests/procs_03_12_sequence_editor.rs
 shotImagePlane		string $shot	SequenceEdMenu.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 shotImagePlaneCB	int	string $shot, string $filename, string $fileType	SequenceEdMenu.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 shotModeChangedCB			performCreateShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -15190,7 +15190,7 @@ updateCapsLockHUD			initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
 updateChannels		string $list, string $channelListLong, string $channelListUI	setDrivenKeyWindow.mel	done	scripts/others/setDrivenKeyWindow.mel; crates/aztek_host/tests/procs_04_12_sdk_look_through.rs
 updateChannelsLayers			initChannelsLayers.mel	missing	
 updateCharWidgetsCB			performCreateCharacter.mel	done	scripts/others/performCreateCharacter.mel
-updateClipEditorAndScrollbar		float $clipEditorRangeStart, float $clipEditorRangeEnd, float $scrollMin, float $scrollMax, float $scrollVal, int $largeStep, string $scrollbar, string $sequenceEditor	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; no scrollbar command; the range is kept in optionVars and a scroll field when one exists
+updateClipEditorAndScrollbar		float $clipEditorRangeStart, float $clipEditorRangeEnd, float $scrollMin, float $scrollMax, float $scrollVal, int $largeStep, string $scrollbar, string $sequenceEditor	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel; crates/aztek_host/tests/procs_03_12_sequence_editor.rs
 updateColorIndexColor		string $colorName	colorPrefWnd.mel	done	scripts/others/colorPrefWnd.mel; crates/aztek_host/tests/procs_color_pref.rs
 updateColorMgtPrefsOptionMenus			colorManagementUtilities.mel	done	scripts/startup/colorManagementUtilities.mel
 updateColorPerVertexAlphaValueControls			artAttrColorPerVertexCallback.mel	missing	
@@ -15478,7 +15478,7 @@ updateSSAO			createMayaHardware2GlobalsTab.mel	n/a	out of scope (CLAUDE.md): the
 updateSaveAttrPresetWin			saveAttrPresetWin.mel	missing	
 updateSceneAssemblyMenu			OutlinerEdMenu.mel	done	scripts/others/OutlinerEdMenu.mel
 updateSceneRepresentationAEProc		string $parent	assemblyDefinitionUtil.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
-updateScrollbarRange		string $scrollbar, string $sequenceEditor	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; no scrollbar command; a scroll field is updated when one exists
+updateScrollbarRange		string $scrollbar, string $sequenceEditor	sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel; crates/aztek_host/tests/procs_03_12_sequence_editor.rs
 updateSculptTexture		string $sculpt	AEsculptTemplate.mel	done	scripts/AETemplates/AEsculptTemplate.mel; crates/aztek_host/tests/procs_ae_sculpt_template.rs; docs/SCRIPT_GAPS.md
 updateSearchOptions		string $executer	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 updateSelConstField			commonSelectProperties.mel	missing	
