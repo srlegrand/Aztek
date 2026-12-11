@@ -12444,7 +12444,7 @@ reflectionValues			reflectionValues.mel	missing
 refreshAE			refreshAE.mel	missing	
 refreshAllCharacterLists			fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
 refreshAssetEditor		string $assetInfo	assetWindow.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
-refreshAssetWindows		string $triggerInfo, string $container	assetWindow.mel	partial	scripts/others/assetWindow.mel; crates/aztek_host/tests/procs_asset_window.rs; drops dead editors, the rebuild of a matching editor waits on rebuildRightWin
+refreshAssetWindows		string $triggerInfo, string $container	assetWindow.mel	done	scripts/others/assetWindow.mel; crates/aztek_host/tests/procs_asset_window.rs; docs/SCRIPT_GAPS.md
 refreshAssignNewMaterialTreeLister		string $item	buildShaderMenus.mel	done	scripts/startup/buildShaderMenus.mel; crates/aztek_host/tests/procs_build_shader_menus.rs
 refreshCaptureOptionsFromFileType		string $type	fileOptions.mel	done	scripts/others/fileOptions.mel
 refreshChannelsSDK			setDrivenKeyWindow.mel	done	scripts/others/setDrivenKeyWindow.mel; crates/aztek_host/tests/procs_04_12_sdk_look_through.rs
