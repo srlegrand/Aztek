@@ -13506,10 +13506,10 @@ setParentToSoftwareTab			createMayaSoftwareGlobalsTab.mel	n/a	out of scope (CLAU
 setParticleCountVisibility		int $visibility	initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
 setParticleInstancerCmdString	string		performDynamics.mel	done	scripts/others/performDynamics.mel
 setParticleInstancerControls		string $parent, int $setFactorySettings	dynSetOptionControls.mel	done	scripts/others/dynSetOptionControls.mel; crates/aztek_host/tests/procs_dyn_set_option_controls.rs
-setParticleInstancerOptionVars		int $setFactorySettings	dynSetOptionVars.mel	partial	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs; docs/SCRIPT_GAPS.md: the host has no particle instancer command; the menu values and optionVars stand in
+setParticleInstancerOptionVars		int $setFactorySettings	dynSetOptionVars.mel	done	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs
 setParticleRenderCacheCmdString	string	int $flag	performDynamics.mel	done	scripts/others/performDynamics.mel
 setParticleRenderCacheControls		string $parent, int $setFactorySettings	dynSetOptionControls.mel	done	scripts/others/dynSetOptionControls.mel; crates/aztek_host/tests/procs_dyn_set_option_controls.rs
-setParticleRenderCacheOptionVars		int $setFactorySettings	dynSetOptionVars.mel	partial	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs; docs/SCRIPT_GAPS.md: the host has no particle render cache command; the cache directory and switches are kept in optionVars
+setParticleRenderCacheOptionVars		int $setFactorySettings	dynSetOptionVars.mel	done	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs
 setParticlesAttr		int $slot, int $index, float $val	emitterPaint.mel	done	scripts/others/emitterPaint.mel; crates/aztek_host/tests/procs_emitter_paint.rs
 setPassIDAttr		string $menu, string $passIDAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 setPassiveRigidOptionVars		int $setFactorySettings	dynSetOptionVars.mel	done	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs
