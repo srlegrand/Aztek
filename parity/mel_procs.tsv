@@ -794,8 +794,8 @@ AEentityTemplate		string $nodeName	AEentityTemplate.mel	missing
 AEenvBallTemplate		string $nodeName	AEenvBallTemplate.mel	missing	
 AEenvChromeTemplate		string $nodeName	AEenvChromeTemplate.mel	missing	
 AEenvCubeTemplate		string $nodeName	AEenvCubeTemplate.mel	missing	
-AEenvFogNew		string $fog	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no environment fog node/attribute; the fog state is kept in optionVars
-AEenvFogReplace		string $fog	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no environment fog node/attribute; the fog state is kept in optionVars
+AEenvFogNew		string $fog	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
+AEenvFogReplace		string $fog	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AEenvFogTemplate		string $nodeName	AEenvFogTemplate.mel	missing	
 AEenvSkyTemplate		string $nodeName	AEenvSkyTemplate.mel	missing	
 AEenvSphereTemplate		string $nodeName	AEenvSphereTemplate.mel	missing	
@@ -1966,7 +1966,7 @@ AErenderBoxTemplate		string $nodeName	AErenderBoxTemplate.mel	missing
 AErenderConeRelated	string[]	string $node	AErenderConeRelated.mel	missing	
 AErenderConeTemplate		string $nodeName	AErenderConeTemplate.mel	missing	
 AErenderGlobalsListTemplate		string $nodeName	AErenderGlobalsListTemplate.mel	missing	
-AErenderGlobalsTemplate		string $nodeName	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: native Attribute Editor builds its own render settings page; the script template is recorded through editorTemplate but not drawn by the host
+AErenderGlobalsTemplate		string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderLayerManagerTemplate		string $nodeName	AErenderLayerManagerTemplate.mel	missing	
 AErenderLayerNewGroup		string $shadingGroupOverridePlug	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerNoScroll		string $nodeName	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
@@ -1978,9 +1978,9 @@ AErenderLayerOverrideReplace		string $shadingGroupOverridePlug, string $attribut
 AErenderLayerPreset		string $messagePlug	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerReplaceGroup		string $shadingGroupOverridePlug, string $dashSource, string $node	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerTemplate		string $nodeName	AErenderLayerTemplate.mel	missing	
-AErenderObjNew		string $renderAll	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
-AErenderObjReplace		string $renderAll	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
-AErenderObjSet		string $renderAll, string $AErenderObjMenu	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
+AErenderObjNew		string $renderAll	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
+AErenderObjReplace		string $renderAll	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
+AErenderObjSet		string $renderAll, string $AErenderObjMenu	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderPassSetOptionNew		string $messageAttr	AErenderPassSetTemplate.mel	missing	
 AErenderPassSetOptionReplace		string $messageAttr	AErenderPassSetTemplate.mel	missing	
 AErenderPassSetTemplate		string $node	AErenderPassSetTemplate.mel	missing	
@@ -5272,7 +5272,7 @@ checkFLTDisplayMode		string $nodeName	AEfltLightPointShapeTemplate.mel	missing
 checkFLTFadingMode		string $nodeName	AEfltLightPointShapeTemplate.mel	missing	
 checkFLTFogPunchMode		string $nodeName	AEfltLightPointShapeTemplate.mel	missing	
 checkFakeShadow		string $node	AEbrushTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-checkFieldExtControl		string $nodeName	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no field extension control attribute; the state is kept in optionVars
+checkFieldExtControl		string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 checkFieldUseMaxDistance		string $nodeName	AEfieldDistance.mel	missing	
 checkFilterEulerEnableInitialRotation		string $nodeName	AEfilterEulerTemplate.mel	missing	
 checkFilterEulerSmooth		string $nodeName	AEfilterEulerTemplate.mel	missing	
@@ -5362,10 +5362,10 @@ checkProjectTangentCurvature		string $nodeName	AEprojectTangentTemplate.mel	miss
 checkProjectTangentTangentDirection		string $nodeName	AEprojectTangentTemplate.mel	missing	
 checkPtexFilterType		string $nodeName	AEfileTemplate.mel	done	scripts/AETemplates/AEfileTemplate.mel; crates/aztek_host/tests/procs_ae_file_template.rs
 checkPuppetPartOther		string $nodeName	jointTemplateUtils.mel	done	scripts/others/jointTemplateUtils.mel; crates/aztek_host/tests/procs_joint_template_utils.rs
-checkRenderAllMenu		string $renderAll, string $AErenderObjMenu	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
+checkRenderAllMenu		string $renderAll, string $AErenderObjMenu	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 checkRenderGlobalsAnimation		string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 checkRenderGlobalsMotionBlur		string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
-checkRenderGlobalsMotionBlurType		string $nodeName	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no motionBlurType attribute; the type is kept in optionVars
+checkRenderGlobalsMotionBlurType		string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 checkRevolveUseTolerance		string $nodeName	AErevolveTemplate.mel	missing	
 checkRigidSolverIsDataCached		string $nodeName	AErigidSolverTemplate.mel	missing	
 checkScreenspaceWidth		string $node	AEbrushTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
