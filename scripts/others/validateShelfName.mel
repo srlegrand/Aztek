@@ -1,0 +1,39 @@
+// validateShelfName: whether a shelf name is a legal, unused file name. It answers 1 when it may be used.
+global proc int validateShelfName(string $newName)
+{
+    if ($newName == "") {
+        catchQuiet(`confirmDialog -title "Alert" -button "OK" -defaultButton "OK" -message "The shelf name is empty."`);
+        return 0;
+    }
+    if (`match "[^0-9a-zA-Z_]" $newName` != "") {
+        catchQuiet(`confirmDialog -title "Alert" -button "OK" -defaultButton "OK"
+            -message "A shelf name may use only letters, digits and underscores."`);
+        return 0;
+    }
+    string $first = `substring $newName 1 1`;
+    if (`match "[0-9]" $first` != "") {
+        catchQuiet(`confirmDialog -title "Alert" -button "OK" -defaultButton "OK"
+            -message "A shelf name may not start with a digit."`);
+        return 0;
+    }
+    string $directories = "";
+    catchQuiet($directories = `internalVar -userShelfDir`);
+    string $separator = ":";
+    int $windows = 0;
+    catchQuiet($windows = `about -windows`);
+    if ($windows)
+        $separator = ";";
+    string $paths[];
+    tokenize $directories $separator $paths;
+    for ($path in $paths) {
+        string $file = $path + "shelf_" + $newName + ".mel";
+        int $there = 0;
+        catchQuiet($there = `file -query -exists $file`);
+        if ($there) {
+            catchQuiet(`confirmDialog -title "Alert" -button "OK" -defaultButton "OK"
+                -message "A shelf with this name already exists."`);
+            return 0;
+        }
+    }
+    return 1;
+}

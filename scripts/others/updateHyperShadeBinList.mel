@@ -1,0 +1,25 @@
+// updateHyperShadeBinList: adds the bins the scene's nodes are in to the render globals' bin list.
+proc string[] _uhblBins()
+{
+    string $nodes[];
+    int $shadingOnly = 0;
+    catchQuiet($shadingOnly = `optionVar -query hsBinsSortShadingNodesOnly`);
+    if ($shadingOnly && `exists getAllShadingNodes`)
+        catchQuiet(getAllShadingNodes($nodes));
+    if (size($nodes) == 0)
+        $nodes = `ls`;
+    string $bins[];
+    catchQuiet($bins = `binMembership -query -listBins $nodes`);
+    return $bins;
+}
+
+global proc updateHyperShadeBinList()
+{
+    int $batch = 0;
+    catchQuiet($batch = `about -batch`);
+    if ($batch)
+        return;
+    string $bins[] = _uhblBins();
+    if (size($bins) > 0 && `exists addBinsToHyperShadeBinList`)
+        addBinsToHyperShadeBinList($bins);
+}

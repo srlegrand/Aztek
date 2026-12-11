@@ -1,0 +1,6 @@
+// twoPointArcProperties: the two-point arc tool's property section.
+global proc twoPointArcProperties()
+{
+    if (`exists arcProperties`)
+        arcProperties("twoPointArc", "twoPointArcCtx");
+}

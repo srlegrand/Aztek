@@ -1,0 +1,27 @@
+// updatePanelLayoutFromCurrent: saves the current pane arrangement under a named panel layout.
+global proc updatePanelLayoutFromCurrent(string $whichNamedLayout)
+{
+    global string $gMainPane;
+    string $config = "";
+    catchQuiet($config = `getPanel -currentWithLabel $whichNamedLayout`);
+    if ($config == "") {
+        warning ("The panel layout " + $whichNamedLayout + " was not found.");
+        return;
+    }
+    string $panels[] = `getPanel -all`;
+    string $saved = "";
+    for ($panel in $panels) {
+        string $kind = "";
+        catchQuiet($kind = `getPanel -typeOf $panel`);
+        if ($kind == "modelPanel") {
+            string $camera = "";
+            catchQuiet($camera = `modelPanel -query -camera $panel`);
+            string $savedName = "";
+            catchQuiet($savedName = `modelPanel -query -savedPresentation $panel`);
+            $saved += $panel + ":" + $camera + ":" + $savedName + ";";
+        }
+    }
+    optionVar -stringValue ("panelLayout_" + $whichNamedLayout) $saved;
+    if (`exists panelConfiguration` && $config != "")
+        catchQuiet(`panelConfiguration -edit -save $config`);
+}

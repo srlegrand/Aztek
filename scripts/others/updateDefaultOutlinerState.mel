@@ -1,0 +1,8 @@
+// updateDefaultOutlinerState: remembers whether the Outliner is shown.
+global proc updateDefaultOutlinerState()
+{
+    int $visible = 0;
+    if (`exists isUIComponentVisible`)
+        catchQuiet($visible = `isUIComponentVisible("Outliner")`);
+    optionVar -intValue LastStateOutlinerVisibility $visible;
+}

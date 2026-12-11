@@ -1,0 +1,19 @@
+// trackProperties: the track tool's property page: whether it tracks geometry and the track scale.
+global proc trackProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout track;
+    frameLayout -collapsable true -collapse false -label "Track Settings" trackFrame;
+    columnLayout trackOptions;
+    separator -style "none";
+    checkBoxGrp -label "" -label1 "Track Geometry" -numberOfCheckBoxes 1 trackGeometry;
+    floatSliderGrp -field true -label "Track Scale" -minValue 0 -maxValue 100 trackScale;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

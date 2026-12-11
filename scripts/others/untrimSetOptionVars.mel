@@ -1,0 +1,8 @@
+// untrimSetOptionVars: puts the untrim option box settings back to their defaults, or sets them on first use.
+global proc untrimSetOptionVars(int $forceFactorySettings)
+{
+    optionVar -init $forceFactorySettings -category "Modeling.Surfaces.Untrim"
+        -intValue untrimHistory 1
+        -intValue untrimOriginal 0
+        -intValue untrimChanges 1;
+}

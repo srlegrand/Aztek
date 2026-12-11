@@ -1,0 +1,5 @@
+// uiPrefWnd: the old UI preferences window; the Preferences window holds those pages now.
+global proc uiPrefWnd()
+{
+    warning "The UI preferences window is obsolete; use the Preferences window.";
+}

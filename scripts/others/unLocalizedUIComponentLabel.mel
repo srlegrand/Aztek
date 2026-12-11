@@ -1,0 +1,12 @@
+// unLocalizedUIComponentLabel: the untranslated label behind a localised component label.
+global proc string unLocalizedUIComponentLabel(string $localizedLabel)
+{
+    string $labels[];
+    if (`exists localizedUIComponentLabels`)
+        catchQuiet($labels = localizedUIComponentLabels());
+    for ($i = 1; $i < size($labels); $i += 2) {
+        if ($labels[$i] == $localizedLabel)
+            return $labels[$i - 1];
+    }
+    return $localizedLabel;
+}

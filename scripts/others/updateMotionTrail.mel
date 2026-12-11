@@ -1,0 +1,32 @@
+// updateMotionTrail: forces the motion trails and snapshots in the selection's history to redraw.
+proc int _umtUpdateList(string $historyNodes[])
+{
+    int $count = 0;
+    for ($node in $historyNodes) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $node`);
+        if ($kind != "snapshot" && $kind != "motionTrail")
+            continue;
+        int $state = 0;
+        catchQuiet($state = `getAttr ($node + ".nodeState")`);
+        catchQuiet(`setAttr ($node + ".nodeState") (($state == 2) ? 0 : 2)`);
+        catchQuiet(`refresh`);
+        catchQuiet(`setAttr ($node + ".nodeState") $state`);
+        $count++;
+    }
+    return $count;
+}
+
+global proc updateMotionTrail()
+{
+    string $selection[] = `ls -selection`;
+    if (size($selection) == 0) {
+        error "Select the objects whose motion trails should be updated.";
+        return;
+    }
+    int $count = 0;
+    $count += _umtUpdateList(`listHistory -future true -pruneDagObjects true`);
+    $count += _umtUpdateList(`listHistory -future false -pruneDagObjects true`);
+    if ($count == 0)
+        warning "The selection has no motion trail to update.";
+}

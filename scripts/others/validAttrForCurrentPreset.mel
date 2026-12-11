@@ -1,0 +1,9 @@
+// validAttrForCurrentPreset: whether an attribute may be stored in a preset for the current attribute editor target.
+global proc int validAttrForCurrentPreset(string $attr)
+{
+    global string $gAEAttrPresetCurrentTarget;
+    string $type = "";
+    if ($gAEAttrPresetCurrentTarget != "")
+        catchQuiet($type = `nodeType $gAEAttrPresetCurrentTarget`);
+    return validNodeTypeAttrForCurrentPreset($type, $attr);
+}

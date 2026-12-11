@@ -1,0 +1,10 @@
+// typeUninitPlugin: removes the Type plug-in's file path type and its Python registration.
+global proc typeUninitPlugin()
+{
+    if (`exists filePathEditor`) {
+        string $labels[] = `filePathEditor -query -typeLabel "svgToPoly.svgFilepath"`;
+        if (size($labels) != 0)
+            catchQuiet(`filePathEditor -deregisterType "svgToPoly.svgFilepath" -typeLabel "SVG"`);
+    }
+    catchQuiet(`python("import maya.app.type.plugin; maya.app.type.plugin.deregister()")`);
+}

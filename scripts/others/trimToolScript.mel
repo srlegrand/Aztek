@@ -1,0 +1,26 @@
+// trimToolScript: the trim tool. It makes the trim context when it is not there and puts the tool up. It answers the
+// context name.
+proc createTrimContext(string $tool)
+{
+    int $there = 0;
+    catchQuiet($there = `trimCtx -exists $tool`);
+    if ($there)
+        return;
+    string $current = "";
+    catchQuiet($current = `currentCtx`);
+    if ($current != "" && `exists rememberCtxSettings`)
+        catchQuiet(`rememberCtxSettings $current`);
+    catchQuiet(`trimCtx -replaceOriginal true -image1 "trim.png" $tool`);
+}
+
+global proc string trimToolScript(int $setToTool)
+{
+    string $tool = "trimContext";
+    createTrimContext($tool);
+    catchQuiet(`setToolTo $tool`);
+    if ($setToTool == 3)
+        catchQuiet(`toolPropertyWindow`);
+    else if ($setToTool != 4)
+        warning "trimToolScript: the argument must be 3 (show the property window) or 4 (just select the tool).";
+    return $tool;
+}

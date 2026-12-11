@@ -1,0 +1,18 @@
+// uniqueCacheName: a hidden cache file name for an object's extra file, numbered so it does not clash with one already
+// on disk.
+global proc string uniqueCacheName(string $objectName, string $ext)
+{
+    string $directory = "";
+    catchQuiet($directory = `diskCache -query -tmp`);
+    string $prefix = "hidden";
+    string $suffix = "_" + $objectName + $ext;
+    int $index = 1;
+    string $name = $prefix + $index + $suffix;
+    while (`file -query -exists (($directory != "") ? ($directory + "/" + $name) : $name)`) {
+        $index++;
+        $name = $prefix + $index + $suffix;
+    }
+    $name = `substitute "|" $name "_"`;
+    $name = `substitute ":" $name "_"`;
+    return $name;
+}

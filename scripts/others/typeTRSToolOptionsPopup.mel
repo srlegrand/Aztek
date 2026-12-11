@@ -1,0 +1,29 @@
+// typeTRSToolOptionsPopup: the Type tool's marking menu: character, word, line and paragraph manipulator modes.
+global proc typeTRSToolOptionsPopup()
+{
+    string $tool = "";
+    catchQuiet($tool = `currentCtx`);
+    string $selection[] = `ls -selection`;
+    if (size($selection) == 0 || !`objExists $selection[0]`)
+        return;
+    string $connections[] = `listConnections ($selection[0] + ".message")`;
+    string $typeNode = "";
+    for ($node in $connections) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $node`);
+        if ($kind == "type") {
+            $typeNode = $node;
+            break;
+        }
+    }
+    if ($typeNode == "")
+        return;
+    int $mode = 0;
+    catchQuiet($mode = `getAttr ($typeNode + ".manipulatorMode")`);
+    string $labels[] = {"Character", "Word", "Line", "Paragraph"};
+    string $positions[] = {"W", "N", "E", "S"};
+    for ($i = 0; $i < 4; $i++) {
+        menuItem -label $labels[$i] -radialPosition $positions[$i] -checkBox ($mode == $i)
+            -radioButton true -command ("setAttr " + $typeNode + ".manipulatorMode " + $i);
+    }
+}

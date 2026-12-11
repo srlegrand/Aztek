@@ -1,0 +1,8 @@
+// transferToLayer: the old transfer-to-layer command; the layer editor moves objects itself now.
+global proc transferToLayer()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("transferToLayer", "transferToLayer.mel")`);
+    else
+        warning "transferToLayer is obsolete; use the layer editor.";
+}

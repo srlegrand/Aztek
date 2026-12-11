@@ -1,0 +1,25 @@
+// useBookmark: uses, or stops using, a bookmark set as the main list of an editor.
+global proc useBookmark(string $editor, string $bookmark, int $use)
+{
+    if (!`editor -exists $editor`) {
+        error "The editor was not found.";
+        return;
+    }
+    if (!`objExists $bookmark`) {
+        error "The bookmark was not found.";
+        return;
+    }
+    string $main = "";
+    catchQuiet($main = `editor -query -mainListConnection $editor`);
+    if ($use) {
+        string $connection = "";
+        catchQuiet($connection = `selectionConnection -object $bookmark -parent $editor`);
+        if ($connection == "")
+            return;
+        catchQuiet(`editor -edit -mainListConnection $connection $editor`);
+        optionVar -stringValue ("bookmarkOf_" + $editor) $bookmark;
+    } else if ($main != "") {
+        catchQuiet(`editor -edit -mainListConnection $main $editor`);
+        optionVar -remove ("bookmarkOf_" + $editor);
+    }
+}

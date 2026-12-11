@@ -1,0 +1,12 @@
+// Batch 22 of the single-procedure others scripts: the scripts load and their procedures run.
+source turnOnAllRayTracing;
+source translateFilterScript;
+source updateDefaultOutlinerState;
+window batch22Win;
+columnLayout batch22Col;
+polyCube -n batch22Cube;
+select -r batch22Cube;
+turnOnAllRayTracing(1);
+string $ok = translateFilterScript("batch22Cube", "translateX");
+updateDefaultOutlinerState();
+deleteUI -window batch22Win;

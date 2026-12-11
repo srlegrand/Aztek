@@ -1,0 +1,7 @@
+// translateFilterScript: the translate attributes the track tool can follow. It answers 1 for them.
+global proc int translateFilterScript(string $nodeName, string $attribute)
+{
+    if ($attribute == "translate" || $attribute == "translateX" || $attribute == "translateY" || $attribute == "translateZ")
+        return 1;
+    return 0;
+}

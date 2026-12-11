@@ -1,0 +1,19 @@
+// updatePrefsMenu: puts the main window's component toggles in step with what is visible.
+global proc updatePrefsMenu()
+{
+    global string $gMainOptionsMenu;
+    if ($gMainOptionsMenu == "" || !`menu -exists $gMainOptionsMenu`)
+        return;
+    if (`menu -query -numberOfItems $gMainOptionsMenu` == 0)
+        return;
+    setParent -menu $gMainOptionsMenu;
+    string $components[] = {"Shelf", "Status Line", "Time Slider", "Range Slider", "Command Line", "Help Line", "Tool Box"};
+    string $items[] = {"shelfItem", "statusLineItem", "timelineItem", "playbackRangeItem", "commandLineItem", "helpLineItem", "toolBoxItem"};
+    for ($i = 0; $i < size($components); $i++) {
+        int $visible = 0;
+        if (`exists isUIComponentVisible`)
+            catchQuiet($visible = `isUIComponentVisible($components[$i])`);
+        if (`menuItem -exists $items[$i]`)
+            catchQuiet(`menuItem -edit -checkBox $visible $items[$i]`);
+    }
+}

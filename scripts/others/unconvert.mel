@@ -1,0 +1,9 @@
+// unconvert: turns a script path into the form the host's file commands take.
+global proc string unconvert(string $path)
+{
+    string $native = $path;
+    catchQuiet($native = `python("import maya.cmds as cmds; cmds.unconvertPath(\"" + $path + "\")")`);
+    if ($native == "")
+        $native = $path;
+    return $native;
+}

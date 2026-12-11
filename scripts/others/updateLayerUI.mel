@@ -1,0 +1,6 @@
+// updateLayerUI: the old layer UI update; the layer editor redraws itself now.
+global proc updateLayerUI()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("updateLayerUI", "updateLayerUI.mel")`);
+}

@@ -1,0 +1,8 @@
+// uvSetMakeSelectCmd: the objects in the selection and the highlight, without duplicates.
+global proc string[] uvSetMakeSelectCmd()
+{
+    string $selected[] = `ls -selection`;
+    string $highlighted[] = `ls -hl`;
+    string $all[] = stringArrayCatenate($selected, $highlighted);
+    return stringArrayRemoveDuplicates($all);
+}

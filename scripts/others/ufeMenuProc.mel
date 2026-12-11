@@ -1,0 +1,15 @@
+// ufeMenuProc: builds the menu for a UFE object from its runtime's menu procedure. It answers 1 when it built one.
+global proc int ufeMenuProc(string $parent, string $object, string $runtime)
+{
+    if ($object == "" && $runtime == "")
+        return 0;
+    if ($runtime == "" && `exists nodeType`)
+        catchQuiet($runtime = `nodeType -ufeRuntimeName $object`);
+    if ($runtime == "")
+        return 0;
+    string $procedure = $runtime + "MenuProc";
+    if (!`exists $procedure`)
+        return 0;
+    catchQuiet(`eval($procedure + "(\"" + $parent + "\", \"" + $object + "\");")`);
+    return 1;
+}

@@ -1,0 +1,21 @@
+// toggleMenuBarsInAllPanels: shows or hides the menu bar of every panel but the shader ball.
+global proc toggleMenuBarsInAllPanels(int $state)
+{
+    optionVar -intValue allowMenusInPanels $state;
+    global int $gUseMenusInPanels;
+    $gUseMenusInPanels = $state;
+    string $panels[] = `getPanel -allPanels`;
+    for ($panel in $panels) {
+        string $kind = "";
+        catchQuiet($kind = `getPanel -typeOf $panel`);
+        if ($kind == "scriptedPanel") {
+            string $scripted = "";
+            catchQuiet($scripted = `scriptedPanel -query -type $panel`);
+            if ($scripted == "shaderBallPanel")
+                continue;
+        }
+        catchQuiet(`panel -edit -menuBarVisible $state $panel`);
+    }
+    if ($state == 0 && `exists inViewMessage`)
+        catchQuiet(`inViewMessage -annotate "Panel menus are hidden." -fade -position "topCenter"`);
+}

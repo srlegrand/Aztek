@@ -1,0 +1,32 @@
+// toggleHikFKskeleton: shows or hides the Humanoid IK skeleton's FK joints for the selected joints and effectors.
+global proc toggleHikFKskeleton()
+{
+    string $joints[] = `ls -selection -type "joint"`;
+    string $effectors[] = `ls -selection -type "hikEffector"`;
+    if (size($joints) == 0 && size($effectors) == 0) {
+        error "Select a Humanoid IK joint or effector first.";
+        return;
+    }
+    if (`exists loadFullBodyIKFunctions`)
+        catchQuiet(`loadFullBodyIKFunctions`);
+    string $moreEffectors[];
+    if (`exists getEffectorsForJoints`)
+        catchQuiet($moreEffectors = getEffectorsForJoints($joints));
+    for ($effector in $moreEffectors)
+        $effectors[size($effectors)] = $effector;
+    string $fk[] = $effectors;
+    if (`exists getFKJointsForEffectors`)
+        catchQuiet($fk = getFKJointsForEffectors($effectors));
+    string $parents[];
+    if (`exists getParentsForFKJoints`)
+        catchQuiet($parents = getParentsForFKJoints($fk));
+    for ($parent in $parents) {
+        string $all[] = `ls -dag -type "joint" $parent`;
+        if (size($all) == 0)
+            continue;
+        int $visible = 1;
+        catchQuiet($visible = `getAttr ($all[0] + ".visibility")`);
+        for ($joint in $all)
+            catchQuiet(`setAttr ($joint + ".visibility") (!$visible)`);
+    }
+}

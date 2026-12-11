@@ -1,0 +1,7 @@
+// trimHistoryReset: the old trim history reset row; nothing to reset now.
+global proc string trimHistoryReset(string $parent, string $node, string $widget)
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("trimHistoryReset", "trimHistoryReset.mel")`);
+    return "";
+}

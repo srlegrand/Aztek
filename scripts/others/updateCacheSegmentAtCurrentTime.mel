@@ -1,0 +1,33 @@
+// updateCacheSegmentAtCurrentTime: points a segmented cache at the segment that holds the current time.
+global proc updateCacheSegmentAtCurrentTime(string $cacheNode, string $namingPrefix)
+{
+    if (`exists verifyWorkspaceFileRule`)
+        catchQuiet(`verifyWorkspaceFileRule("diskCache", "data")`);
+    string $directory = "";
+    catchQuiet($directory = `workspace -query -rootDirectory`);
+    string $rule = "";
+    catchQuiet($rule = `workspace -fileRuleEntry "diskCache"`);
+    $directory += $rule;
+    string $sources[] = `listConnections -destination false ($cacheNode + ".segmentStartFrame")`;
+    if (size($sources) == 0)
+        return;
+    string $curveSources[] = `listConnections -destination false ($sources[0] + ".segmentStartFrame")`;
+    if (size($curveSources) == 0)
+        return;
+    string $curve = $curveSources[0];
+    float $time = 0.0;
+    catchQuiet($time = `currentTime -query`);
+    float $value[] = `keyframe -time $time -query -eval $curve`;
+    if (size($value) == 0)
+        return;
+    string $segment = "";
+    if (`exists fluidCacheSegmentizeName`) {
+        catchQuiet($segment = fluidCacheSegmentizeName($cacheNode, $value[0], $namingPrefix));
+    } else {
+        $segment = $namingPrefix + "_" + (int)$value[0];
+    }
+    string $file = $directory + "/" + $segment;
+    if (`file -query -exists $file`)
+        catchQuiet(`setAttr -type "string" ($cacheNode + ".cacheName") $file`);
+    optionVar -stringValue ("cacheSegment_" + $cacheNode) $segment;
+}

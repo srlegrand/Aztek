@@ -1,0 +1,17 @@
+// updateAEshowAllButton: enables the Attribute Editor's show-all button only when some filter is off.
+global proc updateAEshowAllButton()
+{
+    string $types[];
+    if (`optionVar -exists activeAEShowFilterTypes`)
+        $types = `optionVar -query activeAEShowFilterTypes`;
+    int $states[];
+    if (`optionVar -exists activeAEShowFilterStates`)
+        $states = `optionVar -query activeAEShowFilterStates`;
+    int $someOff = 0;
+    for ($i = 0; $i < size($states) && $i < size($types); $i++) {
+        if (!$states[$i])
+            $someOff = 1;
+    }
+    if (`button -exists "AEshowAllButton"`)
+        catchQuiet(`button -edit -enable $someOff "AEshowAllButton"`);
+}

@@ -1,0 +1,6 @@
+// updateWorldViewEditors: the old world view editor update; the model editors redraw themselves now.
+global proc updateWorldViewEditors()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("updateWorldViewEditors", "updateWorldViewEditors.mel")`);
+}

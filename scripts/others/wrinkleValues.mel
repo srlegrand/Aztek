@@ -1,0 +1,43 @@
+// wrinkleValues: fills the wrinkle tool's controls from its context.
+global proc wrinkleValues(string $toolName)
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|wrinkle";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "wrinkle.png", "WrinkleTool");
+    int $count = 1;
+    float $random = 0.0;
+    float $thickness = 0.0;
+    float $wrinkle = 1.0;
+    int $branch = 1;
+    int $depth = 1;
+    catchQuiet($count = `wrinkleContext -query -wrinkleCount $toolName`);
+    catchQuiet($random = `wrinkleContext -query -randomness $toolName`);
+    catchQuiet($thickness = `wrinkleContext -query -thickness $toolName`);
+    catchQuiet($wrinkle = `wrinkleContext -query -wrinkleIntensity $toolName`);
+    catchQuiet($branch = `wrinkleContext -query -branchCount $toolName`);
+    catchQuiet($depth = `wrinkleContext -query -branchDepth $toolName`);
+    if (`intSliderGrp -exists wrcntSlider`)
+        catchQuiet(`intSliderGrp -edit -value $count wrcntSlider`);
+    if (`floatSliderGrp -exists randomSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $random randomSlider`);
+    if (`floatSliderGrp -exists thickSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $thickness thickSlider`);
+    if (`floatSliderGrp -exists wrinkleSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $wrinkle wrinkleSlider`);
+    if (`intSliderGrp -exists branchSlider`)
+        catchQuiet(`intSliderGrp -edit -value $branch branchSlider`);
+    if (`intSliderGrp -exists depthSlider`)
+        catchQuiet(`intSliderGrp -edit -value $depth depthSlider`);
+    string $uniform = "";
+    catchQuiet($uniform = `wrinkleContext -query -wrinkleType $toolName`);
+    if (`radioButtonGrp -exists wrinkleTypeRadio1`) {
+        int $select = ($uniform == "lines") ? 1 : (($uniform == "custom") ? 3 : 2);
+        catchQuiet(`radioButtonGrp -edit -select $select wrinkleTypeRadio1`);
+    }
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("wrinkle");
+}

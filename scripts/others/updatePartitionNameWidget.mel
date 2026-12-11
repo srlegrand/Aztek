@@ -1,0 +1,17 @@
+// updatePartitionNameWidget: enables the partition name field only while a new partition is chosen.
+global proc updatePartitionNameWidget()
+{
+    if (!`optionMenuGrp -exists partitionListWidget`)
+        return;
+    string $value = "";
+    catchQuiet($value = `optionMenuGrp -query -value partitionListWidget`);
+    int $newPartition = (`match "*New*" $value` != "");
+    int $enabled = 0;
+    if ($newPartition) {
+        catchQuiet($enabled = `checkBoxGrp -query -value1 exclWidget`);
+        if (`textFieldGrp -exists partitionNameWidget`)
+            catchQuiet(`textFieldGrp -edit -enable $enabled partitionNameWidget`);
+    } else if (`textFieldGrp -exists partitionNameWidget`) {
+        catchQuiet(`textFieldGrp -edit -enable false partitionNameWidget`);
+    }
+}

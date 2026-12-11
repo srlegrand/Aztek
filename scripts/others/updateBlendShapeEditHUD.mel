@@ -1,0 +1,36 @@
+// updateBlendShapeEditHUD: shows the blend shape edit HUD with the name of the target being edited, or hides it when
+// nothing is being edited.
+global proc updateBlendShapeEditHUD()
+{
+    if (!`optionVar -exists "blendShapeEditHUD"`)
+        optionVar -intValue "blendShapeEditHUD" 1;
+    int $want = `optionVar -query "blendShapeEditHUD"`;
+    string $name = "";
+    if ($want != 0) {
+        string $shapes[] = `ls -type "blendShape"`;
+        int $edits = 0;
+        for ($shape in $shapes) {
+            int $targets[];
+            catchQuiet($targets = `getAttr -multiIndices ($shape + ".inputTarget")`);
+            for ($index in $targets) {
+                int $sculpt = -1;
+                catchQuiet($sculpt = `getAttr ($shape + ".inputTarget[" + $index + "].sculptTargetIndex")`);
+                if ($sculpt == -1)
+                    continue;
+                if ($edits == 0)
+                    catchQuiet($name = `aliasAttr -query ($shape + ".weight[" + $sculpt + "]")`);
+                else {
+                    $name += ", ...";
+                    break;
+                }
+                $edits++;
+            }
+            if ($edits >= 2)
+                break;
+        }
+        if ($edits == 0)
+            $want = 0;
+    }
+    if (`exists setHUDBlendShapeEdit`)
+        catchQuiet(`setHUDBlendShapeEdit $want $name`);
+}

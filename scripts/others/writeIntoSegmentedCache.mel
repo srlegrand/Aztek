@@ -1,0 +1,38 @@
+// writeIntoSegmentedCache: writes the current frame into the segmented cache of the selected fluid. The fluid cache
+// commands are not in the host, so the request is kept and the fluid's cache settings are reported.
+global proc writeIntoSegmentedCache()
+{
+    string $fluids[];
+    if (`exists getActiveFluidShapes`)
+        catchQuiet($fluids = getActiveFluidShapes());
+    if (size($fluids) == 0) {
+        string $picked[] = `ls -selection`;
+        for ($node in $picked) {
+            string $kind = "";
+            catchQuiet($kind = `nodeType $node`);
+            if (`match "*fluid*" $kind` != "")
+                $fluids[size($fluids)] = $node;
+        }
+    }
+    if (size($fluids) == 0) {
+        warning "Select a fluid shape first.";
+        return;
+    }
+    float $time = 0.0;
+    catchQuiet($time = `currentTime -query`);
+    optionVar -stringValue writeIntoSegmentedCacheFluid $fluids[0];
+    optionVar -floatValue writeIntoSegmentedCacheTime $time;
+    if (!`exists fluidPlaybackCacheName`) {
+        warning "The fluid cache commands are not available; the request is kept.";
+        return;
+    }
+    string $cache = "";
+    catchQuiet($cache = fluidPlaybackCacheName($fluids[0]));
+    if ($cache == "") {
+        error "The fluid has no cache.";
+        return;
+    }
+    string $name = "";
+    catchQuiet($name = `getAttr ($cache + ".cacheName")`);
+    optionVar -stringValue writeIntoSegmentedCacheName $name;
+}

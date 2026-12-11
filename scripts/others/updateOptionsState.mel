@@ -1,0 +1,36 @@
+// updateOptionsState: puts the Hypergraph's show options into the menu items that carry them.
+global proc updateOptionsState(string $editor)
+{
+    if (!`exists hyperGraph`)
+        return;
+    if (!`hyperGraph -exists $editor`)
+        return;
+    string $items[] = {"PopupShapeNodesItem", "MenuShapeNodesItem"};
+    int $shapes = 0;
+    catchQuiet($shapes = `hyperGraph -query -showShapes $editor`);
+    for ($item in $items) {
+        if (`menuItem -exists $item`)
+            catchQuiet(`menuItem -edit -checkBox $shapes $item`);
+    }
+    string $invisibleItems[] = {"PopupInvisibleNodesItem", "MenuInvisibleNodesItem"};
+    int $invisible = 0;
+    catchQuiet($invisible = `hyperGraph -query -showInvisible $editor`);
+    for ($item in $invisibleItems) {
+        if (`menuItem -exists $item`)
+            catchQuiet(`menuItem -edit -checkBox $invisible $item`);
+    }
+    string $expressionItems[] = {"PopupExpressionsItem", "MenuExpressionsItem"};
+    int $expressions = 0;
+    catchQuiet($expressions = `hyperGraph -query -showExpressions $editor`);
+    for ($item in $expressionItems) {
+        if (`menuItem -exists $item`)
+            catchQuiet(`menuItem -edit -checkBox $expressions $item`);
+    }
+    string $constraintItems[] = {"PopupConstraintsItem", "MenuConstraintsItem"};
+    int $constraints = 0;
+    catchQuiet($constraints = `hyperGraph -query -showConstraints $editor`);
+    for ($item in $constraintItems) {
+        if (`menuItem -exists $item`)
+            catchQuiet(`menuItem -edit -checkBox $constraints $item`);
+    }
+}

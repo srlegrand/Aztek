@@ -1,0 +1,6 @@
+// twoPointArcValues: fills the two-point arc tool's controls from its context.
+global proc twoPointArcValues(string $toolName)
+{
+    if (`exists arcValues`)
+        arcValues($toolName, "twoPointArc", "twoPointArcCtx");
+}

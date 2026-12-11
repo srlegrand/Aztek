@@ -1,0 +1,29 @@
+// tumbleValues: fills the tumble tool's controls from its context.
+global proc tumbleValues(string $toolName)
+{
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "tumble.png", "TumbleTool");
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|tumble";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    float $scale = 1.0;
+    int $object = 0;
+    int $local = 0;
+    int $auto = 0;
+    catchQuiet($scale = `tumbleCtx -query -tumbleScale $toolName`);
+    catchQuiet($object = `tumbleCtx -query -objectTumble $toolName`);
+    catchQuiet($local = `tumbleCtx -query -localTumble $toolName`);
+    catchQuiet($auto = `tumbleCtx -query -autoSetPivot $toolName`);
+    if (`floatSliderGrp -exists tumbleScale`)
+        catchQuiet(`floatSliderGrp -edit -value $scale tumbleScale`);
+    if (`checkBoxGrp -exists objectTumbleCheckBoxItem`)
+        catchQuiet(`checkBoxGrp -edit -value1 $object objectTumbleCheckBoxItem`);
+    if (`radioButtonGrp -exists localTumble`)
+        catchQuiet(`radioButtonGrp -edit -select (($local == 1) ? 1 : (($local == 0) ? 2 : 3)) localTumble`);
+    if (`checkBoxGrp -exists autoSetPivot_CB`)
+        catchQuiet(`checkBoxGrp -edit -value1 $auto -enable ($local == 0) autoSetPivot_CB`);
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("tumble");
+}
