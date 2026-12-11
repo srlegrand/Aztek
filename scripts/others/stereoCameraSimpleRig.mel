@@ -1,0 +1,12 @@
+// stereoCameraSimpleRig: a stereo rig of a root camera and a left eye offset from it.
+
+global proc string[] stereoCameraSimpleRig()
+{
+    string $base = "stereoCameraSimple";
+    string $root[] = `camera -name $base`;
+    string $left[] = `camera -name ($base + "Left")`;
+    setAttr ($left[0] + ".translateX") -6.32;
+    parent $left[0] $root[0];
+    select -replace $root[0];
+    return {$root[0], $left[1], $root[1]};
+}

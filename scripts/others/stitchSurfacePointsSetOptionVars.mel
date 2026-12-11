@@ -1,0 +1,10 @@
+// stitchSurfacePointsSetOptionVars: make sure the stitch-surface-points option box has its
+// keep-original, equal-weight and cascade settings.
+
+global proc stitchSurfacePointsSetOptionVars(int $forceFactorySettings)
+{
+    optionVar -init $forceFactorySettings -category "Modeling.Surfaces.Stitch.Stitch Surface Points"
+        -intValue stitchSurfacePointsKeepOriginal 0
+        -intValue stitchSurfacePointsEqualWts 1
+        -intValue stitchSurfacePointsCascade 0;
+}

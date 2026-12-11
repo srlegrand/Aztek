@@ -1,0 +1,6 @@
+// spBirailHistoryAttributes: the old single-profile birail history panel is retired.
+
+global proc spBirailHistoryAttributes(string $parent, string $node)
+{
+    warning("The single-profile birail history panel is obsolete; edit the birail node instead.\n");
+}

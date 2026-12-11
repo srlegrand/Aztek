@@ -1,0 +1,31 @@
+// stitchSrfHistoryLink: connect the stitch node's edge and sample attributes to the control names
+// the history sheet built.
+
+global proc stitchSrfHistoryLink(string $parent, string $node)
+{
+    setParent $parent;
+    if (!`objExists $node`)
+        return;
+
+    int $positions = `getAttr -size ($node + ".pc")`;
+    int $samples = `getAttr -size ($node + ".sc")`;
+    if ($positions != $samples || $positions < 1)
+        return;
+
+    if (`checkBoxGrp -exists blendPtsPosition`)
+        connectControl -index 2 blendPtsPosition ($node + ".tpp");
+    if (`checkBoxGrp -exists blendPtsTangent`)
+        connectControl -index 2 blendPtsTangent ($node + ".tpn");
+
+    for ($i = 0; $i < $positions; $i++) {
+        string $positionBox = "PositionalContinuity" + $i;
+        string $tangentBox = "TangentContinuity" + $i;
+        string $sampleRow = "samples" + $i;
+        if (`intSliderGrp -exists $sampleRow`)
+            connectControl $sampleRow ($node + ".sc[" + $i + "]");
+        if (`checkBoxGrp -exists $positionBox`)
+            connectControl -index 2 $positionBox ($node + ".pc[" + $i + "]");
+        if (`checkBoxGrp -exists $tangentBox`)
+            connectControl -index 2 $tangentBox ($node + ".tc[" + $i + "]");
+    }
+}

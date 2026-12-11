@@ -1,0 +1,51 @@
+// softModProperties: the soft modification tool sheet with its radius, falloff, colour feedback,
+// history and masking options.
+
+global proc softModProperties()
+{
+    string $blank = (`about -linux`) ? " " : "";
+    if (!`exists setSoftModOptionVars`)
+        source "performSoftMod.mel";
+    if (`exists setSoftModOptionVars`)
+        setSoftModOptionVars(0);
+
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+
+    if (!`columnLayout -exists softMod`)
+        columnLayout -adjustableColumn true softMod;
+    if (!`frameLayout -exists softModFrame`)
+        frameLayout -collapsable true -collapse false -label "Soft Modification Settings" softModFrame;
+    if (!`columnLayout -exists softModCtrlOptions`)
+        columnLayout softModCtrlOptions;
+
+    if (!`floatSliderGrp -exists softModCtrlFloatRadius`)
+        floatSliderGrp -field true -precision 2 -min 0 -max 100 -label "Falloff radius"
+            -value 5.0 softModCtrlFloatRadius;
+    if (!`gradientControlNoAttr -exists softModFalloffRamp`)
+        gradientControlNoAttr -height 90 softModFalloffRamp;
+    if (!`optionMenuGrp -exists softModCtrlFalloffMode`) {
+        optionMenuGrp -label "Falloff mode" softModCtrlFalloffMode;
+        global string $gSoftModFalloffModes[];
+        for ($mode in $gSoftModFalloffModes)
+            menuItem -label $mode;
+    }
+    if (!`checkBoxGrp -exists softModColorFeedback`)
+        checkBoxGrp -label "Color feedback" -label1 $blank -numberOfCheckBoxes 1 softModColorFeedback;
+    if (!`checkBoxGrp -exists softModCtrlPreserveHistory`)
+        checkBoxGrp -label "Preserve history" -label1 $blank -numberOfCheckBoxes 1 softModCtrlPreserveHistory;
+    if (!`checkBoxGrp -exists softModCtrlFalloffMasking`)
+        checkBoxGrp -label "Mask unselected" -label1 $blank -numberOfCheckBoxes 1 softModCtrlFalloffMasking;
+    if (!`checkBoxGrp -exists softModCtrlFalloffAroundSelection`)
+        checkBoxGrp -label "Around selection" -label1 $blank -numberOfCheckBoxes 1 softModCtrlFalloffAroundSelection;
+    if (!`checkBoxGrp -exists softModCtrlFalloffIn`)
+        checkBoxGrp -label "Falloff based on" -label1 "X" -label2 "Y" -label3 "Z"
+            -numberOfCheckBoxes 3 softModCtrlFalloffIn;
+
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

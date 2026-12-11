@@ -1,0 +1,55 @@
+// studioTransOptions: the Studio packet translator options: up axis, raytracing, cameras and lights.
+
+global proc int studioTransOptions(string $parent, string $action, string $initialOptions, string $resultCallback)
+{
+    int $ok = 1;
+    string $options = $initialOptions;
+
+    if ($action == "post") {
+        catchQuiet(`setUITemplate -pushTemplate DefaultTemplate`);
+        setParent $parent;
+        if (!`radioButtonGrp -exists spfAxisGrpBox`)
+            radioButtonGrp -label "Up axis" -numberOfRadioButtons 3
+                -labelArray3 "Y" "Z" "From file" -select 1 spfAxisGrpBox;
+        if (!`checkBoxGrp -exists spfRaytraceChkBox`)
+            checkBoxGrp -label "Raytrace" -numberOfCheckBoxes 1 spfRaytraceChkBox;
+        if (!`checkBoxGrp -exists spfUseCamerasChkBox`)
+            checkBoxGrp -label "Include cameras" -numberOfCheckBoxes 1 spfUseCamerasChkBox;
+        if (!`checkBoxGrp -exists spfUseLightsChkBox`)
+            checkBoxGrp -label "Include lights" -numberOfCheckBoxes 1 spfUseLightsChkBox;
+
+        string $list[];
+        tokenize($options, ";", $list);
+        for ($entry in $list) {
+            string $pair[];
+            if (tokenize($entry, "=", $pair) < 2)
+                continue;
+            int $value = (int)$pair[1];
+            if ($pair[0] == "Axis")
+                radioButtonGrp -edit -select (($value == 0) ? 1 : (($value == 1) ? 2 : 3)) spfAxisGrpBox;
+            else if ($pair[0] == "Raytrace")
+                checkBoxGrp -edit -value1 $value spfRaytraceChkBox;
+            else if ($pair[0] == "useCameras")
+                checkBoxGrp -edit -value1 $value spfUseCamerasChkBox;
+            else if ($pair[0] == "useLights")
+                checkBoxGrp -edit -value1 $value spfUseLightsChkBox;
+        }
+        catchQuiet(`setUITemplate -popTemplate`);
+    } else if ($action == "query") {
+        int $axis = 0;
+        int $raytrace = 0;
+        int $cameras = 0;
+        int $lights = 0;
+        catchQuiet($axis = `radioButtonGrp -query -select spfAxisGrpBox`);
+        $axis--;
+        catchQuiet($raytrace = `checkBoxGrp -query -value1 spfRaytraceChkBox`);
+        catchQuiet($cameras = `checkBoxGrp -query -value1 spfUseCamerasChkBox`);
+        catchQuiet($lights = `checkBoxGrp -query -value1 spfUseLightsChkBox`);
+        $options += "Axis=" + $axis + ";Raytrace=" + $raytrace
+            + ";useCameras=" + $cameras + ";useLights=" + $lights;
+        eval($resultCallback + " \"" + $options + "\"");
+    } else {
+        $ok = 0;
+    }
+    return $ok;
+}

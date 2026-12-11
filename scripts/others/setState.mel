@@ -1,0 +1,136 @@
+// setState: switch a class of scene nodes between normal and blocked evaluation. "all" covers
+// the dynamics, constraint, expression and snapshot classes.
+
+proc setNodeStates(string $types[], int $state, string $attribute, int $normal, int $blocked, int $startValue)
+{
+    for ($type in $types) {
+        string $nodes[];
+        if (catch($nodes = `ls -type $type`))
+            continue;
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + $attribute)`);
+            if (!$settable)
+                continue;
+            if ($state) {
+                if ($startValue != $normal)
+                    setAttr ($node + $attribute) $startValue;
+                setAttr ($node + $attribute) $normal;
+            } else {
+                setAttr ($node + $attribute) $blocked;
+            }
+        }
+    }
+}
+
+global proc setState(string $type, int $state)
+{
+    if ($type == "all") {
+        for ($kind in {"constraint", "expression", "fluid", "nCloth", "nParticle", "nRigid",
+                "dynamicConstraint", "nucleus", "globalstitch", "iksolver", "particle",
+                "rigidbody", "snapshot"})
+            setState($kind, $state);
+        return;
+    }
+
+    string $nodes[];
+    if ($type == "iksolver") {
+        catchQuiet(`ikSystem -edit -solver $state`);
+        if (`menuItem -exists globalSolveEnableItem`)
+            catchQuiet(`menuItem -edit -checkBox $state globalSolveEnableItem`);
+    } else if ($type == "constraint") {
+        setNodeStates({"pointConstraint", "pointOnPolyConstraint", "aimConstraint",
+            "orientConstraint", "parentConstraint", "scaleConstraint", "normalConstraint",
+            "tangentConstraint", "THconstraint"}, $state, ".nodeState", 0, 2, 2);
+        setNodeStates({"geometryConstraint"}, $state, ".nodeState", 0, 1, 1);
+    } else if ($type == "expression") {
+        catch($nodes = `ls -type expression`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".nodeState")`);
+            if (!$settable) continue;
+            if ($state) {
+                setAttr ($node + ".nodeState") 1;
+                setAttr ($node + ".nodeState") 0;
+            } else {
+                setAttr ($node + ".nodeState") 2;
+            }
+            string $units[] = `listConnections -skipConversionNodes false -source false
+                -destination true ($node + ".output")`;
+            for ($unit in $units) {
+                if (`nodeType $unit` != "unitConversion" && `nodeType $unit` != "timeToUnitConversion"
+                        && `nodeType $unit` != "unitToTimeConversion")
+                    continue;
+                if ($state) {
+                    setAttr ($unit + ".nodeState") 1;
+                    setAttr ($unit + ".nodeState") 0;
+                } else {
+                    setAttr ($unit + ".nodeState") 2;
+                }
+            }
+        }
+    } else if ($type == "fluid") {
+        catch($nodes = `ls -type fluidShape`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".disableInteractiveEval")`);
+            if ($settable)
+                setAttr ($node + ".disableInteractiveEval") ($state ? 0 : 1);
+        }
+    } else if ($type == "globalstitch") {
+        performanceOptions -disableStitch ($state ? "off" : "on");
+    } else if ($type == "nCloth" || $type == "nParticle" || $type == "nRigid") {
+        catch($nodes = `ls -type $type`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".isDynamic")`);
+            if ($settable)
+                setAttr ($node + ".isDynamic") $state;
+        }
+    } else if ($type == "nucleus") {
+        catch($nodes = `ls -type nucleus`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".enable")`);
+            if ($settable)
+                setAttr ($node + ".enable") $state;
+        }
+    } else if ($type == "dynamicConstraint") {
+        catch($nodes = `ls -type dynamicConstraint`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".enable")`);
+            if ($settable)
+                setAttr ($node + ".enable") $state;
+        }
+    } else if ($type == "particle") {
+        catch($nodes = `ls -exactType particle`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".isDynamic")`);
+            if ($settable)
+                setAttr ($node + ".isDynamic") $state;
+        }
+    } else if ($type == "rigidbody") {
+        catch($nodes = `ls -type rigidSolver`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".state")`);
+            if ($settable)
+                setAttr ($node + ".state") $state;
+        }
+    } else if ($type == "snapshot") {
+        catch($nodes = `ls -type snapshot`);
+        for ($node in $nodes) {
+            int $settable = 0;
+            catchQuiet($settable = `getAttr -settable ($node + ".nodeState")`);
+            if (!$settable) continue;
+            if ($state) {
+                setAttr ($node + ".nodeState") 1;
+                setAttr ($node + ".nodeState") 0;
+            } else {
+                setAttr ($node + ".nodeState") 2;
+            }
+        }
+    }
+}

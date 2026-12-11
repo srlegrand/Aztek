@@ -1,0 +1,6 @@
+// spBirailProperties: the old single-profile birail property sheet is retired.
+
+global proc spBirailProperties()
+{
+    warning("The single-profile birail property sheet is obsolete; use the Attribute Editor.\n");
+}

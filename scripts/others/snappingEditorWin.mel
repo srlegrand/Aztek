@@ -1,0 +1,17 @@
+// snappingEditorWin: the snapping editor with the snap tolerance and span division controls.
+
+global proc snappingEditorWin()
+{
+    string $window = "snappingEditorWin";
+    if (!`window -exists $window`) {
+        window -title "Snapping Editor" -retain -minimizeButton false -maximizeButton false
+            -topLeftCorner 120 740 $window;
+        columnLayout -adjustableColumn true -rowSpacing 6 snappingEditorCL;
+        intSliderGrp -field true -label "Snap Tolerance" -min 0 -max 100 -step 1
+            -columnWidth3 170 40 140 -changeCommand "snapMode -tolerance #1" snapTol_ISG;
+        intSliderGrp -field true -label "Span Divisions" -min 0 -max 100 -step 1
+            -columnWidth3 170 40 140 -changeCommand "snapMode -spanDivisions #1" spanDiv_ISG;
+    }
+    snappingEditorUpdate();
+    showWindow $window;
+}

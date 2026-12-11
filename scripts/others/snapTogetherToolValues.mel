@@ -1,0 +1,40 @@
+// snapTogetherToolValues: fill the Snap Together sheet from its context.
+
+global proc snapTogetherToolValues(string $toolName)
+{
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "snapTogetherTool.png" "snapTogetherTool"`);
+    string $parent = `toolPropertyWindow -query -location` + "|snapTogetherTool";
+    if (!`control -exists $parent`) {
+        snapTogetherToolProperties();
+        $parent = `toolPropertyWindow -query -location` + "|snapTogetherTool";
+    }
+    if (`control -exists $parent`)
+        setParent $parent;
+
+    if (`radioButton -exists moveAndRotateBtn`)
+        radioButton -edit -onCommand ("snapTogetherCtx -edit -setOrientation true " + $toolName) moveAndRotateBtn;
+    if (`radioButton -exists moveOnlyBtn`)
+        radioButton -edit -onCommand ("snapTogetherCtx -edit -setOrientation false " + $toolName) moveOnlyBtn;
+    if (`checkBoxGrp -exists snapTogetherToolSnapPolygonFace`) {
+        checkBoxGrp -edit
+            -onCommand ("snapTogetherCtx -edit -snapPolygonFace on " + $toolName)
+            -offCommand ("snapTogetherCtx -edit -snapPolygonFace off " + $toolName)
+            snapTogetherToolSnapPolygonFace;
+    }
+
+    int $orientation = 1;
+    int $face = 0;
+    catchQuiet($orientation = `snapTogetherCtx -query -setOrientation $toolName`);
+    catchQuiet($face = `snapTogetherCtx -query -snapPolygonFace $toolName`);
+    if ($orientation) {
+        if (`radioButton -exists moveAndRotateBtn`)
+            radioButton -edit -select moveAndRotateBtn;
+    } else if (`radioButton -exists moveOnlyBtn`) {
+        radioButton -edit -select moveOnlyBtn;
+    }
+    if (`checkBoxGrp -exists snapTogetherToolSnapPolygonFace`)
+        checkBoxGrp -edit -value1 $face snapTogetherToolSnapPolygonFace;
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "snapTogetherTool"`);
+}

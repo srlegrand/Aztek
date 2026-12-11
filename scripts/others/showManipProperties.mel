@@ -1,0 +1,39 @@
+// showManipProperties: the Show Manipulator tool's property sheet with the discrete move, rotate
+// and scale switches, their relative modes and step sizes.
+
+global proc showManipProperties()
+{
+    string $blank = (`about -linux`) ? " " : "";
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+
+    if (!`columnLayout -exists showManip`)
+        columnLayout showManip;
+
+    string $frames[] = {"showManipMoveFrame", "showManipRotateFrame", "showManipScaleFrame"};
+    string $labels[] = {"Move settings", "Rotate settings", "Scale settings"};
+    string $checks[] = {"showManipMoveSnapCheck", "showManipRotateSnapCheck", "showManipScaleSnapCheck"};
+    string $relatives[] = {"showManipMoveSnapRelative", "showManipRotateSnapRelative", "showManipScaleSnapRelative"};
+    string $values[] = {"showManipMoveSnapValue", "showManipRotateSnapValue", "showManipScaleSnapValue"};
+    float $defaults[] = {1.0, 10.0, 1.0};
+
+    for ($i = 0; $i < 3; $i++) {
+        if (!`frameLayout -exists $frames[$i]`)
+            frameLayout -collapsable true -collapse false -label $labels[$i] $frames[$i];
+        string $options = $frames[$i] + "Options";
+        if (!`columnLayout -exists $options`)
+            columnLayout $options;
+        if (!`checkBoxGrp -exists $checks[$i]`)
+            checkBoxGrp -numberOfCheckBoxes 1 -label "Discrete" -label1 $blank $checks[$i];
+        if (!`checkBoxGrp -exists $relatives[$i]`)
+            checkBoxGrp -numberOfCheckBoxes 1 -label "Relative" -label1 $blank $relatives[$i];
+        if (!`floatFieldGrp -exists $values[$i]`)
+            floatFieldGrp -numberOfFields 1 -precision 2 -label "Step size" -value1 $defaults[$i] $values[$i];
+        setParent ..;
+        setParent ..;
+    }
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

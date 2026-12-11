@@ -1,0 +1,23 @@
+// shouldAppearInNodeCreateUI: whether a node type belongs in the create-node menus. Facade types
+// stay hidden unless the environment asks for them, and hidden classifications stay out.
+
+global int $gExposeFacadeNodes = (`getenv("MAYA_EXPOSE_FACADE_NODES")` != "");
+
+global proc int shouldAppearInNodeCreateUI(string $type)
+{
+    string $early[];
+    catchQuiet($early = `callbacks -executeCallbacks -hook "shouldEarlyReturnFromShouldAppearInNodeCreateUI"`);
+    if (size($early) > 0 && $early[0] == "true")
+        return 0;
+
+    global int $gExposeFacadeNodes;
+    if (!$gExposeFacadeNodes) {
+        if ($type == "materialFacade" || $type == "AISEnvFacade"
+                || $type == "adskMaterial" || $type == "renderedImageSource"
+                || $type == "envFacade")
+            return 0;
+    }
+    int $hidden = 0;
+    catchQuiet($hidden = `getClassification -satisfies "hidden" $type`);
+    return !$hidden;
+}

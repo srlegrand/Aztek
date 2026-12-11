@@ -1,0 +1,7 @@
+// storeLastAction: remember the last action a menu or tool performed.
+
+global proc storeLastAction(string $input)
+{
+    global string $gLastAction;
+    $gLastAction = $input;
+}

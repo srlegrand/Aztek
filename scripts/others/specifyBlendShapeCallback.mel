@@ -1,0 +1,17 @@
+// specifyBlendShapeCallback: enable or disable the blend-shape pickers, and fill the name field
+// from the chosen blend shape when the switch is turned on.
+
+global proc specifyBlendShapeCallback(int $val)
+{
+    if (`optionMenuGrp -exists bsList`)
+        optionMenuGrp -edit -enable $val bsList;
+    if (`textFieldGrp -exists bsNode`)
+        textFieldGrp -edit -enable $val bsNode;
+
+    if ($val == 1 && `optionMenuGrp -exists bsList`
+            && `optionMenuGrp -query -numberOfItems bsList` == 1) {
+        string $name = `optionMenuGrp -query -value bsList`;
+        if ($name != "No Blend Shape Selected" && `textFieldGrp -exists bsNode`)
+            textFieldGrp -edit -text $name bsNode;
+    }
+}

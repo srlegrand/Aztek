@@ -1,0 +1,6 @@
+// showSoftSelectEnabledMsg: tell the user, in the view, that soft selection is on.
+
+global proc showSoftSelectEnabledMsg()
+{
+    inViewMessage -message "Soft selection is enabled." -position "topCenter" -dragKill -fade;
+}

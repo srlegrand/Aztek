@@ -1,0 +1,35 @@
+// shelfStyle: set one shelf tab's item style, item size and cell size.
+
+global proc shelfStyle(string $style, string $size, string $shelfLayout)
+{
+    if ($style == "nochange")
+        $style = `optionVar -query shelfItemStyle`;
+    if ($size == "nochange")
+        $size = `optionVar -query shelfItemSize`;
+
+    if ($size == "small") $size = "Small";
+    else if ($size == "medium") $size = "Medium";
+    else if ($size == "large") $size = "Large";
+    else if ($size != "Small" && $size != "Medium" && $size != "Large") $size = "Small";
+
+    int $width = 34;
+    int $height = 34;
+    int $rowHeight = 40;
+
+    if ($style == "textOnly") {
+        $width = 120; $height = 20; $rowHeight = 26;
+    } else if ($style == "iconAndTextHorizontal") {
+        if ($size == "Small") { $width = 150; $height = 34; $rowHeight = 40; }
+        else if ($size == "Medium") { $width = 128; $height = 48; $rowHeight = 54; }
+        else { $width = 144; $height = 64; $rowHeight = 70; }
+    } else if ($style == "iconAndTextVertical") {
+        if ($size == "Small") { $width = 122; $height = 54; $rowHeight = 60; }
+        else if ($size == "Medium") { $width = 80; $height = 68; $rowHeight = 74; }
+        else { $width = 80; $height = 84; $rowHeight = 90; }
+    } else {
+        $style = "iconOnly";
+        if ($size == "Medium") { $width = 48; $height = 48; $rowHeight = 54; }
+        else if ($size == "Large") { $width = 64; $height = 64; $rowHeight = 70; }
+    }
+    shelfLayout -edit -st $style -cellWidthHeight $width $height -height $rowHeight $shelfLayout;
+}

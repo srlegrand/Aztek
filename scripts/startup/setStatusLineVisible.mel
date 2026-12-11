@@ -1,0 +1,8 @@
+// setStatusLineVisible: show or hide the status line.
+
+global proc setStatusLineVisible(int $visible)
+{
+    int $shown = isUIComponentVisible("Status Line");
+    if (($visible && !$shown) || (!$visible && $shown))
+        toggleUIComponentVisibility "Status Line";
+}

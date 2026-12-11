@@ -1,0 +1,53 @@
+// stlExportOptions: the STL export options: binary or text, and the output units.
+
+global proc int stlExportOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+    int $ok = 1;
+    string $options = $initialSettings;
+
+    if ($action == "post") {
+        setParent $parent;
+        columnLayout -adjustableColumn true objTypeCol;
+        if (!`radioButtonGrp -exists StlBinary`)
+            radioButtonGrp -label "Binary" -numberOfRadioButtons 2 -columnWidth3 175 75 75
+                -labelArray2 "On" "Off" StlBinary;
+        if (`radioButtonGrp -exists StlBinary`)
+            radioButtonGrp -edit -select 1 StlBinary;
+        separator;
+
+        string $currentUnits = `currentUnit -query -linear`;
+        if (!`optionMenuGrp -exists unitOpts`) {
+            optionMenuGrp -label "Units" unitOpts;
+            menuItem -label "Use the STL default";
+            menuItem -label ("Use the current units (" + $currentUnits + ")");
+            menuItem -label "Millimeter";
+            menuItem -label "Centimeter";
+            menuItem -label "Meter";
+            menuItem -label "Inch";
+            menuItem -label "Foot";
+            menuItem -label "Yard";
+        }
+
+        string $list[];
+        tokenize($options, ";", $list);
+        for ($entry in $list) {
+            string $pair[];
+            if (tokenize($entry, "=", $pair) < 2)
+                continue;
+            if ($pair[0] == "Binary" && `radioButtonGrp -exists StlBinary`)
+                radioButtonGrp -edit -select (($pair[1] == "0") ? 2 : 1) StlBinary;
+            else if ($pair[0] == "linearUnits" && `optionMenuGrp -exists unitOpts`)
+                optionMenuGrp -edit -select ((int)$pair[1]) unitOpts;
+        }
+    } else if ($action == "query") {
+        int $binary = 1;
+        int $units = 0;
+        catchQuiet($binary = `radioButtonGrp -query -select StlBinary`);
+        catchQuiet($units = `optionMenuGrp -query -select unitOpts`);
+        $options = "Binary=" + (($binary == 1) ? 1 : 0) + ";linearUnits=" + $units;
+        eval($resultCallback + " \"" + $options + "\"");
+    } else {
+        $ok = 0;
+    }
+    return $ok;
+}

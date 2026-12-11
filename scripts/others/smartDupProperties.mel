@@ -1,0 +1,23 @@
+// smartDupProperties: the smart duplicate and smart extrude switches and the geometry type menu.
+
+global proc smartDupProperties(int $collapsed)
+{
+    if (!`frameLayout -exists manipMoveSmartDuplicateFrame`)
+        frameLayout -collapsable true -collapse $collapsed -label "Smart Duplicate Settings" manipMoveSmartDuplicateFrame;
+    if (!`columnLayout -exists smartDupColumn`)
+        columnLayout smartDupColumn;
+    if (!`checkBoxGrp -exists manipEnableSmartExtrude_CBG`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label1 "Enable smart extrude"
+            -annotation "Turn smart extrude on or off" manipEnableSmartExtrude_CBG;
+    if (!`checkBoxGrp -exists manipEnableSmartDuplicate_CBG`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label1 "Enable smart duplicate"
+            -annotation "Turn smart duplicate on or off" manipEnableSmartDuplicate_CBG;
+    if (!`optionMenuGrp -exists smartDupGeoType`) {
+        optionMenuGrp -label "Geometry type" smartDupGeoType;
+        menuItem -label "Copy";
+        menuItem -label "Instance";
+    }
+    setParent -menu ..;
+    setParent ..;
+    setParent ..;
+}

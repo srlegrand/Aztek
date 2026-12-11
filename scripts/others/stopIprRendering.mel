@@ -1,0 +1,37 @@
+// stopIprRendering: stop the IPR rendering of every renderer that is running one, then refresh
+// the render view. Batch rendering has no IPR, so nothing is done there.
+
+global proc stopIprRendering(string $editor)
+{
+    if (`about -batch`)
+        return;
+
+    string $renderers[] = `renderer -query -namesOfAvailableRenderers`;
+    for ($renderer in $renderers) {
+        string $running = `renderer -query -isRunningIprProcedure $renderer`;
+        if ($running == "" || !eval($running))
+            continue;
+        string $stop = `renderer -query -stopIprRenderProcedure $renderer`;
+        if ($stop != "") {
+            catch(eval($stop));
+            global int $gIprTuningPaused;
+            $gIprTuningPaused = 0;
+            if ($editor == "") {
+                string $panels[] = `getPanel -scriptType "renderWindowPanel"`;
+                if (size($panels) > 0)
+                    $editor = $panels[0];
+            }
+            if (`layout -exists $editor`) {
+                catchQuiet(`refreshIprRelatedUI $editor`);
+                catchQuiet(`renderWindowEditor -edit -resetRegion -caption "" $editor`);
+                catchQuiet(`renderWindowRefreshLayout $editor`);
+            }
+        }
+    }
+
+    global int $gMaterialViewSuspendedByIpr;
+    if ($gMaterialViewSuspendedByIpr > 0) {
+        $gMaterialViewSuspendedByIpr--;
+        catchQuiet(`renderer -materialViewRendererSuspend false`);
+    }
+}

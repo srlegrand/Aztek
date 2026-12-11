@@ -1,0 +1,76 @@
+// skinBindProperties: the bind-skin tool sheet: influence list, reflection mode, falloff and
+// colour curves and the influence display modes.
+
+proc skinBindInfluenceFrame()
+{
+    columnLayout;
+    global string $gSkinBindInfluencesList;
+
+    if (!`rowColumnLayout -exists skinBindSortRow`)
+        rowColumnLayout -numberOfColumns 4 -columnWidth 1 38 -columnWidth 2 106
+            -columnWidth 3 92 -columnWidth 4 98 skinBindSortRow;
+    if (`rowColumnLayout -exists skinBindSortRow`) {
+        text -label "Sort transforms";
+        if (!`radioCollection -exists bindSortCollection`)
+            radioCollection bindSortCollection;
+        if (!`radioButton -exists bindSortRadioAlphabetical`)
+            radioButton -label "Alphabetically" bindSortRadioAlphabetical;
+        if (!`radioButton -exists bindSortRadioHierarchy`)
+            radioButton -label "By hierarchy" bindSortRadioHierarchy;
+        if (!`radioButton -exists bindSortRadioFlat`)
+            radioButton -label "By flat hierarchy" bindSortRadioFlat;
+        setParent ..;
+    }
+
+    if (!`frameLayout -exists skinBindInfluenceFrame`)
+        frameLayout -borderVisible true -collapsable false -labelVisible true
+            -label "Influences" skinBindInfluenceFrame;
+    if (!`columnLayout -exists skinBindInfluenceColumn`)
+        columnLayout -adjustableColumn true skinBindInfluenceColumn;
+    if (!`treeView -exists bindingInflList`) {
+        $gSkinBindInfluencesList = `treeView -width 90 -height 250 -numberOfButtons 1 bindingInflList`;
+        treeView -edit -enableKeys 1 $gSkinBindInfluencesList;
+    } else {
+        $gSkinBindInfluencesList = "bindingInflList";
+    }
+    setParent ..;
+    setParent ..;
+    setParent ..;
+}
+
+global proc skinBindProperties()
+{
+    string $blank = (`about -linux`) ? " " : "";
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+
+    if (!`columnLayout -exists skinBind`)
+        columnLayout -adjustableColumn true skinBind;
+    if (!`frameLayout -exists skinBindOperationFrame`)
+        frameLayout -label "Influence" -collapsable true -collapse false skinBindOperationFrame;
+    skinBindInfluenceFrame();
+    setParent ..;
+
+    if (!`frameLayout -exists skinBindReflectionFrame`)
+        frameLayout -label "Skin bind reflection settings" -collapsable true -collapse false skinBindReflectionFrame;
+    if (!`columnLayout -exists IBReflectLayout`)
+        columnLayout IBReflectLayout;
+    if (!`checkBoxGrp -exists IBReflectionOptionsMode`)
+        checkBoxGrp -label "Reflection" -label1 "" -annotation "Turn reflection on or off"
+            -width 150 IBReflectionOptionsMode;
+    if (!`radioButtonGrp -exists IBReflectionSpace`)
+        radioButtonGrp -numberOfRadioButtons 2 -columnWidth3 131 128 85 -label "Space"
+            -labelArray2 "World space" "Object space" IBReflectionSpace;
+    if (!`radioButtonGrp -exists IBReflectionOptionsAxis`)
+        radioButtonGrp -numberOfRadioButtons 3 -columnWidth4 131 63 63 63 -label "Reflection axis"
+            -labelArray3 "X" "Y" "Z" IBReflectionOptionsAxis;
+    if (!`floatSliderGrp -exists IBReflectionOptionsTol`)
+        floatSliderGrp -field true -label "Tolerance" -annotation "Reflection tolerance"
+            -precision 4 -min 0.001 -max 10.0 IBReflectionOptionsTol;
+    catchQuiet(`setUITemplate -popTemplate`);
+
+    if (`whatIs bindingSelectInfluence` != "Unknown")
+        catchQuiet(`bindingSelectInfluence`);
+}

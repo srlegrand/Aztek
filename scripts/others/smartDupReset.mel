@@ -1,0 +1,7 @@
+// smartDupReset: return the smart duplicate and extrude options to their defaults.
+
+global proc smartDupReset()
+{
+    manipOptions -enableSmartExtrude 1;
+    manipOptions -enableSmartDuplicate 1 -smartDuplicateType 1;
+}

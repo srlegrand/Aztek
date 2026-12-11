@@ -1,0 +1,7 @@
+// spBirailHistoryReset: the old single-profile birail history reset is retired.
+
+global proc string spBirailHistoryReset(string $parent, string $node, string $widget)
+{
+    warning("The single-profile birail history reset is obsolete; rebuild the birail node instead.\n");
+    return "";
+}

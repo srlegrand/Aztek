@@ -1,0 +1,15 @@
+// showPreloadReferenceEditor: open the preload reference editor window.
+
+source "preloadReferenceEditorPanel.mel";
+
+global proc showPreloadReferenceEditor()
+{
+    string $title = "Preload Reference Editor";
+    string $window = "PreLoadRefEditor";
+    if (`window -exists $window`)
+        catchQuiet(`deleteUI -window $window`);
+    window -menuBar true -titleBar true -title $title $window;
+    if (`whatIs createPreloadRefEdPanel` != "Unknown")
+        createPreloadRefEdPanel($window);
+    showWindow $window;
+}

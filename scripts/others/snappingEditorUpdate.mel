@@ -1,0 +1,13 @@
+// snappingEditorUpdate: refresh the snapping editor from the snapping options.
+
+global proc snappingEditorUpdate()
+{
+    if (!`window -exists "snappingEditorWin"`)
+        return;
+    if (`intSliderGrp -exists snapTol_ISG`)
+        intSliderGrp -edit -value (`snapMode -query -tolerance`) snapTol_ISG;
+    int $divisions = 0;
+    catchQuiet($divisions = `snapMode -query -spanDivisions`);
+    if (`intSliderGrp -exists spanDiv_ISG`)
+        intSliderGrp -edit -value $divisions spanDiv_ISG;
+}

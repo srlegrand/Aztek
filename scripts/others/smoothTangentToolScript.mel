@@ -1,0 +1,7 @@
+// smoothTangentToolScript: the tool entry point for the smooth tangent command.
+
+global proc string smoothTangentToolScript(int $setToTool)
+{
+    smoothTangent;
+    return "";
+}

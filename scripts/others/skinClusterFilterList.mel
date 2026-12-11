@@ -1,0 +1,32 @@
+// skinClusterFilterList: narrow a skin cluster chain to the clusters the option box marked
+// selected, or the nearest cluster when nothing was marked.
+
+global proc string[] skinClusterFilterList(string $clusters[], string $filter)
+{
+    string $kept[];
+    if (size($clusters) == 0)
+        return $kept;
+
+    int $marked = 0;
+    if ($filter != "") {
+        string $prefix = "skinCluster" + `capitalizeString $filter`;
+        string $selectedText = "";
+        string $unselectedText = "";
+        catchQuiet($selectedText = `optionVar -query ($prefix + "Selected")`);
+        catchQuiet($unselectedText = `optionVar -query ($prefix + "Unselected")`);
+        string $selected[] = stringToStringArray($selectedText, " ");
+        string $unselected[] = stringToStringArray($unselectedText, " ");
+
+        for ($cluster in $clusters) {
+            if (stringArrayContains($cluster, $selected)) {
+                $kept[size($kept)] = $cluster;
+                $marked = 1;
+            } else if (stringArrayContains($cluster, $unselected)) {
+                $marked = 1;
+            }
+        }
+    }
+    if (!$marked)
+        $kept[size($kept)] = $clusters[0];
+    return $kept;
+}

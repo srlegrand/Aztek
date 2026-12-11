@@ -1,0 +1,7 @@
+// shouldHiliteAfterCompute: whether component selection and after-compute highlighting are both
+// on, so an operation should hilite its result.
+
+global proc int shouldHiliteAfterCompute()
+{
+    return (`selectPref -query -ahs` && `selectMode -query -component`);
+}

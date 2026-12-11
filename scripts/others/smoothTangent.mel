@@ -1,0 +1,58 @@
+// smoothTangent: smooth the tangents along the selected isoparms of NURBS surfaces.
+
+global proc smoothTangent()
+{
+    int $history = `constructionHistory -query -toggle`;
+    global int $gSelectIsoparmsBit;
+    global int $gSelectSurfaceParmPointsBit;
+    string $isoparms[];
+    catch($isoparms = `filterExpand -ex true -sm $gSelectIsoparmsBit -sm $gSelectSurfaceParmPointsBit`);
+    if (size($isoparms) == 0)
+        error "Select the isoparms to smooth.\n";
+
+    int $direction = 0;
+    string $context = `currentCtx`;
+    if (`curveEditorCtx -exists $context`)
+        catchQuiet($direction = `curveEditorCtx -query -direction $context`);
+
+    string $results[];
+    for ($iso in $isoparms) {
+        string $parts[];
+        int $count = tokenize($iso, ".", $parts);
+        if ($count < 2)
+            continue;
+        string $surface = $parts[0];
+        string $suffix = $parts[1];
+        string $parameterValues[];
+        string $axis = "";
+        if (`match "\\.u\\[" $iso` != "") {
+            $axis = "u";
+            tokenize(`match "\\[.*\\]" $suffix`, "[]", $parameterValues);
+        } else if (`match "\\.v\\[" $iso` != "") {
+            $axis = "v";
+            tokenize(`match "\\[.*\\]" $suffix`, "[]", $parameterValues);
+        }
+        if ($axis == "")
+            continue;
+        if (($direction == 1 && $axis != "u") || ($direction == 2 && $axis != "v"))
+            continue;
+        string $command = "smoothTangentSurface -ch " + $history
+            + " -direction " + (($axis == "u") ? 1 : 0);
+        for ($value in $parameterValues)
+            if ($value != "")
+                $command += " -parameter " + $value;
+        $command += " " + $surface;
+        string $made[];
+        if (!catch($made = evalEcho($command)))
+            for ($one in $made)
+                $results[size($results)] = $one;
+    }
+    if (size($results) == 0)
+        error "The tangents could not be smoothed.\n";
+
+    select -clear;
+    for ($item in $isoparms)
+        select -add $item;
+    if (`shouldHiliteAfterCompute`)
+        catchQuiet(`hilite`);
+}

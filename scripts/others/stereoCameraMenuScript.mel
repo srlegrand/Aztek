@@ -1,0 +1,6 @@
+// stereoCameraMenuScript: reserved for the stereo camera menu hook; the package has no extra
+// menu items to add for a panel.
+
+global proc stereoCameraMenuScript(string $panelName)
+{
+}

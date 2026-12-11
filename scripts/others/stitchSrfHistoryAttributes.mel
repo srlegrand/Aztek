@@ -1,0 +1,38 @@
+// stitchSrfHistoryAttributes: build the per-edge continuity and sample rows for a stitch node.
+
+global proc stitchSrfHistoryAttributes(string $parent, string $node, string $hasNodes)
+{
+    if ($hasNodes != "none")
+        return;
+    setParent $parent;
+    if (!`objExists $node`)
+        return;
+
+    string $positionAttribute = $node + ".pc";
+    string $tangentAttribute = $node + ".tc";
+    string $sampleAttribute = $node + ".sc";
+    int $positions = `getAttr -size $positionAttribute`;
+    int $samples = `getAttr -size $sampleAttribute`;
+    if ($positions != $samples || $positions < 1)
+        return;
+
+    float $positionValues[] = `getAttr $positionAttribute`;
+    float $tangentValues[] = `getAttr $tangentAttribute`;
+    float $sampleValues[] = `getAttr $sampleAttribute`;
+    for ($i = 0; $i < $positions; $i++) {
+        string $positionBox = "PositionalContinuity" + $i;
+        string $tangentBox = "TangentContinuity" + $i;
+        string $sampleRow = "samples" + $i;
+        int $positionOn = $positionValues[$i];
+        int $tangentOn = $tangentValues[$i];
+        if (!`checkBoxGrp -exists $positionBox`)
+            checkBoxGrp -numberOfCheckBoxes 1 -label "Blend edge" -label1 "Position"
+                -value1 $positionOn $positionBox;
+        if (!`checkBoxGrp -exists $tangentBox`)
+            checkBoxGrp -numberOfCheckBoxes 1 -label1 "Tangent"
+                -value1 $tangentOn $tangentBox;
+        if (!`intSliderGrp -exists $sampleRow`)
+            intSliderGrp -field true -min 6 -max 500 -step 1 -value $sampleValues[$i]
+                -label "Sample count" $sampleRow;
+    }
+}

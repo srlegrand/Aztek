@@ -1,0 +1,6 @@
+// spBirailValues: the old single-profile birail tool sheet is retired.
+
+global proc spBirailValues(string $toolName)
+{
+    warning("The single-profile birail tool sheet is obsolete; use the tool settings window.\n");
+}

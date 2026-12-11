@@ -1,0 +1,33 @@
+// snapTogetherToolProperties: the Snap Together tool sheet: orientation mode and polygon-face
+// snapping.
+
+global proc snapTogetherToolProperties()
+{
+    string $parent = `toolPropertyWindow -query -location`;
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+
+    if (!`columnLayout -exists snapTogetherTool`)
+        columnLayout snapTogetherTool;
+    if (!`frameLayout -exists snapTogetherToolFrame`)
+        frameLayout -width 400 -collapsable true -collapse false
+            -label "Snap Together Tool" snapTogetherToolFrame;
+    if (!`columnLayout -exists snapTogetherToolOptions`)
+        columnLayout snapTogetherToolOptions;
+
+    if (!`radioCollection -exists moveRadioCollection`)
+        radioCollection moveRadioCollection;
+    if (!`radioButton -exists moveAndRotateBtn`)
+        radioButton -label "Move and rotate objects" -collection moveRadioCollection moveAndRotateBtn;
+    if (!`radioButton -exists moveOnlyBtn`)
+        radioButton -label "Move objects only" -collection moveRadioCollection moveOnlyBtn;
+    if (!`checkBoxGrp -exists snapTogetherToolSnapPolygonFace`)
+        checkBoxGrp -numberOfCheckBoxes 1 -label "" -label1 "Snap to polygon face"
+            snapTogetherToolSnapPolygonFace;
+
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

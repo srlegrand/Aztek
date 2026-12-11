@@ -1,0 +1,37 @@
+// setRampAttributeFromOptionVar: fill a ramp attribute with the entries stored in an optionVar,
+// dropping extra ramp instances first. Each entry is value,position,interpolation.
+
+global proc setRampAttributeFromOptionVar(string $node, string $rampAttr, string $optionVar)
+{
+    string $entries[] = `optionVar -query $optionVar`;
+    int $points = size($entries);
+    string $rampPath = $node + "." + $rampAttr;
+    int $existing = `getAttr -size $rampPath`;
+
+    for ($i = $points; $i < $existing; $i++)
+        catchQuiet(`removeMultiInstance ($rampPath + "[" + $i + "]")`);
+
+    for ($i = 0; $i < $points; $i++) {
+        string $fields[];
+        if (tokenize($entries[$i], ",", $fields) < 3)
+            continue;
+        string $entry = $rampPath + "[" + $i + "]";
+        float $value = $fields[0];
+        float $position = $fields[1];
+        int $interpolation = $fields[2];
+        string $positionAttribute = $rampAttr + "_Position";
+        if (!`attributeExists $positionAttribute $node`)
+            $positionAttribute = "position";
+        string $valueAttribute = $rampAttr + "_FloatValue";
+        if (!`attributeExists $valueAttribute $node`)
+            $valueAttribute = "color";
+        setAttr ($entry + "." + $positionAttribute) $position;
+        if ($valueAttribute == "color")
+            setAttr -type "double3" ($entry + "." + $valueAttribute) $value $value $value;
+        else
+            setAttr ($entry + "." + $valueAttribute) $value;
+        string $interpolationAttribute = $rampAttr + "_Interp";
+        if (`attributeExists $interpolationAttribute $node`)
+            setAttr ($entry + "." + $interpolationAttribute) $interpolation;
+    }
+}

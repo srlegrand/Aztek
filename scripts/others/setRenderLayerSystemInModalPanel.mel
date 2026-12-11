@@ -1,0 +1,21 @@
+// setRenderLayerSystemInModalPanel: switch between the render layer systems, warning first when
+// the value changes, and record it.
+
+global proc setRenderLayerSystemInModalPanel(int $newRenderLayerSystem)
+{
+    int $old = 0;
+    catchQuiet($old = `optionVar -query "renderSetupEnable"`);
+    if ($newRenderLayerSystem != $old) {
+        confirmDialog -title "Render layer system change" -messageAlign "left"
+            -message "The render layer system will change. Existing layers may be converted."
+            -button "OK";
+    }
+
+    if (`optionMenuGrp -query -exists preferredRenderLayerSystemMenu`) {
+        string $label = (string)$newRenderLayerSystem;
+        catchQuiet($label = `renderLayerSystem_LabelFromPreference($newRenderLayerSystem)`);
+        optionMenuGrp -edit -value $label preferredRenderLayerSystemMenu;
+    }
+    catchQuiet(`mayaHasRenderSetup`);
+    optionVar -intValue "renderSetupEnable" $newRenderLayerSystem;
+}

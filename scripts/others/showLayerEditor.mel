@@ -1,0 +1,6 @@
+// showLayerEditor: the old layer editor tab opener is retired; the editor opens its own tabs.
+
+global proc showLayerEditor(string $tab)
+{
+    warning("Opening the layer editor from this menu is obsolete.\n");
+}

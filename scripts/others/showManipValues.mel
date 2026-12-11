@@ -1,0 +1,51 @@
+// showManipValues: fill the Show Manipulator sheet from its context and wire the switches back.
+
+global proc showManipValues(string $toolName)
+{
+    string $parent = `toolPropertyWindow -query -location` + "|showManip";
+    if (!`control -exists $parent`) {
+        showManipProperties();
+        $parent = `toolPropertyWindow -query -location` + "|showManip";
+    }
+    if (`control -exists $parent`)
+        setParent $parent;
+
+    int $modes[] = {0, 0, 0};
+    int $snaps[] = {0, 0, 0};
+    int $relatives[] = {0, 0, 0};
+    float $steps[] = {1.0, 10.0, 1.0};
+    catchQuiet($modes = `showManipCtx -query -incSnapUI showManip3D`);
+    catchQuiet($snaps = `showManipCtx -query -incSnap showManip3D`);
+    catchQuiet($relatives = `showManipCtx -query -incSnapRelative showManip3D`);
+    catchQuiet($steps = `showManipCtx -query -incSnapValue showManip3D`);
+
+    string $frames[] = {"showManipMoveFrame", "showManipRotateFrame", "showManipScaleFrame"};
+    string $checks[] = {"showManipMoveSnapCheck", "showManipRotateSnapCheck", "showManipScaleSnapCheck"};
+    string $relBoxes[] = {"showManipMoveSnapRelative", "showManipRotateSnapRelative", "showManipScaleSnapRelative"};
+    string $fields[] = {"showManipMoveSnapValue", "showManipRotateSnapValue", "showManipScaleSnapValue"};
+
+    for ($i = 0; $i < 3; $i++) {
+        int $shown = (size($modes) > $i) ? ($modes[$i] != 0) : 1;
+        if (`frameLayout -exists $frames[$i]`)
+            frameLayout -edit -visible $shown $frames[$i];
+        int $snap = (size($snaps) > $i) ? ($snaps[$i] != 0) : 0;
+        int $relative = (size($relatives) > $i) ? ($relatives[$i] != 0) : 0;
+        float $step = (size($steps) > $i) ? $steps[$i] : 1.0;
+        if (`checkBoxGrp -exists $checks[$i]`) {
+            checkBoxGrp -edit -value1 $snap $checks[$i];
+            checkBoxGrp -edit -changeCommand1 ("showManipCtx -e -incSnap " + ($i + 1) + " #1 showManip3D") $checks[$i];
+        }
+        if (`checkBoxGrp -exists $relBoxes[$i]`) {
+            checkBoxGrp -edit -enable $snap -value1 $relative $relBoxes[$i];
+            checkBoxGrp -edit -changeCommand1 ("showManipCtx -e -incSnapRelative " + ($i + 1) + " #1 showManip3D") $relBoxes[$i];
+        }
+        if (`floatFieldGrp -exists $fields[$i]`) {
+            floatFieldGrp -edit -enable $snap -value1 $step $fields[$i];
+            floatFieldGrp -edit -changeCommand ("showManipCtx -e -incSnapValue " + ($i + 1) + " #1 showManip3D") $fields[$i];
+        }
+    }
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "showManip.png" "showManipTool"`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "showManip"`);
+}

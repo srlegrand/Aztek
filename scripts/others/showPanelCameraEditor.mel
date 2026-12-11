@@ -1,0 +1,37 @@
+// showPanelCameraEditor: show the camera of a model panel in the Attribute Editor.
+
+proc int isUfePath(string $path)
+{
+    if (`objExists $path`)
+        return 0;
+    return 0;
+}
+
+global proc showPanelCameraEditor(string $panel)
+{
+    string $camera = "";
+    if ($panel == "") {
+        catchQuiet($camera = `lookThru -query`);
+    } else {
+        string $custom = "";
+        if (`whatIs getCustomViewEditorFromPanel` != "Unknown")
+            catchQuiet($custom = `getCustomViewEditorFromPanel($panel)`);
+        if ($custom != "")
+            catchQuiet($camera = `modelEditor -query -camera $custom`);
+        else
+            catchQuiet($camera = `modelPanel -query -camera $panel`);
+    }
+
+    if ($camera == "")
+        return;
+    if (`objectType -isAType "camera" $camera`) {
+        showEditor $camera;
+        return;
+    }
+    for ($shape in `listRelatives -shapes -path $camera`) {
+        if (`objectType -isAType "camera" $shape`) {
+            showEditor $shape;
+            break;
+        }
+    }
+}

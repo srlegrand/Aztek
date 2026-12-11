@@ -1,0 +1,29 @@
+// shuffleManipHandleIndex: move the active handle of the current move, rotate or scale tool on
+// by one, wrapping at the ends.
+
+global proc shuffleManipHandleIndex(string $shuffle)
+{
+    global string $gMove, $gRotate, $gScale;
+    string $context = `currentCtx`;
+    int $step = ($shuffle == "-next") ? 1 : -1;
+
+    if ($context == $gMove) {
+        if (`superCtx -query $gMove` != "Move")
+            return;
+        int $handle = `manipMoveContext -query -activeHandle Move`;
+        $handle = ($handle + $step + 4) % 4;
+        eval("manipMoveContext -edit -activeHandle " + $handle + " Move");
+    } else if ($context == $gRotate) {
+        if (`superCtx -query $gRotate` != "Rotate")
+            return;
+        int $handle = `manipRotateContext -query -activeHandle $context`;
+        $handle = ($handle + $step + 3) % 3;
+        eval("manipRotateContext -edit -activeHandle " + $handle + " " + $context);
+    } else if ($context == $gScale) {
+        if (`superCtx -query $gScale` != "Scale")
+            return;
+        int $handle = `manipScaleContext -query -activeHandle Scale`;
+        $handle = ($handle + $step + 4) % 4;
+        eval("manipScaleContext -edit -activeHandle " + $handle + " Scale");
+    }
+}

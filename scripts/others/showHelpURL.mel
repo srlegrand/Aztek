@@ -1,0 +1,6 @@
+// showHelpURL: the old help URL opener is retired; the help system opens pages itself.
+
+global proc showHelpURL(string $URL)
+{
+    warning("Opening a help URL from this menu is obsolete.\n");
+}

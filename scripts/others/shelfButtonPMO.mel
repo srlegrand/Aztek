@@ -1,0 +1,31 @@
+// shelfButtonPMO: add the default shelf button menu items (open, edit, edit popup and delete) to
+// a shelf button's popup menu on its first use.
+
+global proc shelfButtonPMO(string $popupMenu, int $wantPython, string $shelfButton, string $shelfMagicString)
+{
+    if (`shelfLayout -exists textureCustomShelf`) {
+        string $parent = `shelfLayout -query -fullPathName textureCustomShelf`;
+        if (`shelfButton -query -parent $shelfButton` == $parent
+                && `whatIs textureWindowShelfButtonPMO` != "Unknown") {
+            eval("textureWindowShelfButtonPMO \"" + $popupMenu + "\" \"" + $shelfButton + "\" \"" + $shelfMagicString + "\"");
+            return;
+        }
+    }
+
+    setParent -menu $popupMenu;
+
+    string $labels[] = {"Open", "Edit", "Edit popup", "Delete"};
+    string $commands[] = {
+        $shelfMagicString + "shelfButtonEdit \"" + $shelfButton + "\" 1",
+        $shelfMagicString + "shelfButtonEdit \"" + $shelfButton + "\" 0",
+        $shelfMagicString + "shelfButtonEdit \"" + $shelfButton + "\" 4",
+        $shelfMagicString + "evalDeferred(\"deleteUI -control " + $shelfButton + "\")"
+    };
+
+    int $first = $wantPython ? 0 : size($labels);
+    if (`popupMenu -query -numberOfItems $popupMenu` > 0 && $first < size($labels))
+        menuItem -divider true;
+
+    for ($i = $first; $i < size($labels); $i++)
+        menuItem -label $labels[$i] -command $commands[$i];
+}

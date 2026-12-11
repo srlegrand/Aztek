@@ -1,0 +1,64 @@
+// stlImportOptions: the STL import options: merge vertices with a tolerance, and the input units.
+
+global proc int stlImportOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+    int $ok = 1;
+    string $options = $initialSettings;
+
+    if ($action == "post") {
+        setParent $parent;
+        rowColumnLayout -numberOfColumns 2 -columnWidth 1 200 -columnWidth 2 500 mergeRow;
+        if (!`checkBox -exists mergeVertices`)
+            checkBox -label "Merge vertices with tolerance"
+                -onCommand "floatSliderGrp -e -enable true vertexTolerance"
+                -offCommand "floatSliderGrp -e -enable false vertexTolerance" mergeVertices;
+        if (!`floatSliderGrp -exists vertexTolerance`)
+            floatSliderGrp -enable false -precision 6 -field true -min 0 -max 1 vertexTolerance;
+        floatSliderGrp -edit -value 0.005 vertexTolerance;
+        setParent ..;
+        separator;
+
+        string $currentUnits = `currentUnit -query -linear`;
+        if (!`optionMenuGrp -exists unitOpts`) {
+            optionMenuGrp -label "Units" unitOpts;
+            menuItem -label "Use the STL default";
+            menuItem -label ("Use the current units (" + $currentUnits + ")");
+            menuItem -label "Millimeter";
+            menuItem -label "Centimeter";
+            menuItem -label "Meter";
+            menuItem -label "Inch";
+            menuItem -label "Foot";
+            menuItem -label "Yard";
+        }
+
+        string $list[];
+        tokenize($options, ";", $list);
+        for ($entry in $list) {
+            string $pair[];
+            if (tokenize($entry, "=", $pair) < 2)
+                continue;
+            if ($pair[0] == "mergeVertices") {
+                int $merge = (int)$pair[1];
+                checkBox -edit -value $merge mergeVertices;
+                floatSliderGrp -edit -enable $merge vertexTolerance;
+            } else if ($pair[0] == "vertexTolerance") {
+                floatSliderGrp -edit -value ((float)$pair[1]) vertexTolerance;
+            } else if ($pair[0] == "linearUnits") {
+                optionMenuGrp -edit -select ((int)$pair[1]) unitOpts;
+            }
+        }
+    } else if ($action == "query") {
+        int $merge = 0;
+        float $tolerance = 0.005;
+        int $units = 0;
+        catchQuiet($merge = `checkBox -query -value mergeVertices`);
+        catchQuiet($tolerance = `floatSliderGrp -query -value vertexTolerance`);
+        catchQuiet($units = `optionMenuGrp -query -select unitOpts`);
+        $options += ";mergeVertices=" + $merge + ";vertexTolerance=" + $tolerance
+            + ";linearUnits=" + $units;
+        eval($resultCallback + " \"" + $options + "\"");
+    } else {
+        $ok = 0;
+    }
+    return $ok;
+}

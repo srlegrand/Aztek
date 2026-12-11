@@ -1,0 +1,11 @@
+// setShelfStyle: apply a style and size to every shelf tab.
+
+global proc setShelfStyle(string $style, string $size)
+{
+    global string $gShelfTopLevel;
+    if ($gShelfTopLevel == "" || !`tabLayout -exists $gShelfTopLevel`)
+        return;
+    string $tabs[] = `tabLayout -query -childArray $gShelfTopLevel`;
+    for ($tab in $tabs)
+        shelfStyle $style $size $tab;
+}

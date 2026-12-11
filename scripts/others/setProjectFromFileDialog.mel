@@ -1,0 +1,10 @@
+// setProjectFromFileDialog: pick a project with the project browser while keeping the file
+// operation mode the browser was set to.
+
+global proc setProjectFromFileDialog()
+{
+    global string $gOperationMode;
+    string $savedMode = $gOperationMode;
+    setProject "";
+    $gOperationMode = $savedMode;
+}

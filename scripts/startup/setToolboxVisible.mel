@@ -1,0 +1,8 @@
+// setToolboxVisible: show or hide the tool box.
+
+global proc setToolboxVisible(int $visible)
+{
+    int $shown = isUIComponentVisible("Tool Box");
+    if (($visible && !$shown) || (!$visible && $shown))
+        toggleUIComponentVisibility "Tool Box";
+}

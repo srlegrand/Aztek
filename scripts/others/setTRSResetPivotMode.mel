@@ -1,0 +1,7 @@
+// setTRSResetPivotMode: choose which pivots the show manipulators reset.
+
+global proc setTRSResetPivotMode(int $mode)
+{
+    optionVar -intValue trsManipsResetPivotMode $mode;
+    catchQuiet(`manipPivot -resetMode $mode`);
+}

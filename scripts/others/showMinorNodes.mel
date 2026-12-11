@@ -1,0 +1,9 @@
+// showMinorNodes: show or hide the auxiliary node types listed by the preference.
+
+global proc showMinorNodes(int $show)
+{
+    optionVar -intValue "minorNodeTypesDisplay" $show;
+    int $types[] = `optionVar -query "minorNodeTypes"`;
+    for ($type in $types)
+        catchQuiet(`setNodeTypeFlag -display $show $type`);
+}

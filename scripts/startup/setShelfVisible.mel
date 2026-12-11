@@ -1,0 +1,9 @@
+// setShelfVisible: show or hide the shelf.
+
+global proc setShelfVisible(int $visible)
+{
+    global int $gShelfCreated = 0;
+    int $shown = isUIComponentVisible("Shelf");
+    if (($visible && !$shown) || (!$visible && $shown))
+        toggleUIComponentVisibility "Shelf";
+}

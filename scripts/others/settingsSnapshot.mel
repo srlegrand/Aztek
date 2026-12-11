@@ -1,0 +1,35 @@
+// settingsSnapshot: write the machine, graphics, version and plug-in details to a diagnostics
+// file in the user's application directory.
+
+global proc settingsSnapshot()
+{
+    string $appDir = `getenv MAYA_APP_DIR`;
+    if ($appDir == "")
+        $appDir = `internalVar -userAppDir`;
+    string $path = $appDir + "/mayaSettingsSnapshot_" + `about -cutIdentifier` + ".txt";
+
+    catchQuiet(`sysFile -delete $path`);
+
+    string $os = `about -operatingSystem`;
+    string $envCommand = ($os == "win64") ? "set > " : "env > ";
+    catchQuiet(`system ($envCommand + "\"" + $path + "\"")`);
+
+    string $graphics[];
+    catchQuiet($graphics = `ogs -deviceInformation`);
+
+    int $file = `fopen $path "a"`;
+    fprint $file "\n--- Operating system ---\n";
+    fprint $file ($os + "\n");
+    fprint $file "\n--- Graphics card, driver and Viewport 2.0 ---\n";
+    for ($line in $graphics)
+        fprint $file ($line + "\n");
+    fprint $file "\n--- Application ---\n";
+    fprint $file (`about -product` + " " + `about -version` + " " + `about -cutIdentifier` + "\n");
+    fprint $file "\n--- Plug-ins loaded ---\n";
+    for ($plugin in `pluginInfo -query -listPlugins`)
+        fprint $file ($plugin + "\n");
+    fprint $file ("\n" + `about -currentDate` + " " + `about -currentTime`);
+    fclose $file;
+
+    print ("// Diagnostic information written to " + $path + "\n");
+}

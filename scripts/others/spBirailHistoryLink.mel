@@ -1,0 +1,6 @@
+// spBirailHistoryLink: the old single-profile birail history link is retired.
+
+global proc spBirailHistoryLink(string $parent, string $node)
+{
+    warning("The single-profile birail history link is obsolete; edit the birail node instead.\n");
+}

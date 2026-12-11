@@ -1,0 +1,7 @@
+// stitchSrfHistoryReset: the old stitch history reset callback is retired.
+
+global proc string stitchSrfHistoryReset(string $parent, string $node, string $widget)
+{
+    warning("Resetting stitch history from this callback is obsolete.\n");
+    return "";
+}
