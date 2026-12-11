@@ -6925,7 +6925,7 @@ doDeleteNClothHistory		string $version, string $args[]	doDeleteNClothHistory.mel
 doDeleteNclothCacheFrames		int $timeMode, float $startTime, float $endTime, string $rename, int $noBackups	doDeleteNclothCacheFrames.mel	missing	
 doDetachSkin	int	int $version, string $args[]	doDetachSkin.mel	done	scripts/others/doDetachSkin.mel
 doDisconnectJoint			doDisconnectJoint.mel	done	scripts/others/doDisconnectJoint.mel; crates/aztek_host/tests/procs_04_12_joint_uv_simplify.rs
-doDuplicateClipArgList	string	string $version, string $args[]	doDuplicateClipArgList.mel	partial	scripts/others/doDuplicateClipArgList.mel; crates/aztek_host/tests/procs_04_12_playblast_clip_dup.rs; no time warps or input connections to duplicate, and no clip selection: the clip must be named
+doDuplicateClipArgList	string	string $version, string $args[]	doDuplicateClipArgList.mel	done	scripts/others/doDuplicateClipArgList.mel; crates/aztek_host/tests/procs_issue_1848.rs
 doDynEmitCallback		string $parent, int $executeCmd, int $createNParticle	dynApplyCallback.mel	done	scripts/others/dynApplyCallback.mel; crates/aztek_host/tests/procs_03_12_dyn_apply_callback.rs
 doEditCharacterArgList		string $version, string $args[]	doEditCharacterArgList.mel	missing	
 doEditDefaultTangent		int $outTangent, string $tanType	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
