@@ -1,0 +1,132 @@
+// performExportAnim: the ATOM animation export option box and the export command.
+
+global string $gAnimExportCurrentProject = "CurrentProject";
+global int $gAnimExportSetFileWithBrowser = 0;
+
+global proc string animExportGetCurrentDir()
+{
+	global string $gAnimExportCurrentProject;
+	string $dir = `workspace -q -rd` + "data/";
+	if (`optionVar -exists animExportDirName`) {
+		string $saved = `optionVar -q animExportDirName`;
+		if ($saved != $gAnimExportCurrentProject)
+			$dir = $saved;
+	}
+	$dir = fromNativePath($dir);
+	if (`substring $dir (size($dir)) (size($dir))` != "/")
+		$dir += "/";
+	return $dir;
+}
+
+global proc animExportSetDirOptionVar()
+{
+	global string $gAnimExportCurrentProject;
+	int $enabled = 0;
+	catchQuiet($enabled = `textFieldGrp -q -en exportFileWidget`);
+	if (!$enabled)
+		return;
+	string $value = `textFieldGrp -q -tx exportFileWidget`;
+	string $file = "";
+	string $dir = $gAnimExportCurrentProject;
+	if ($value != "") {
+		$file = `basename $value ""`;
+		$dir = `dirname $value`;
+		if ((`workspace -q -rd` + "data/") == $dir)
+			$dir = $gAnimExportCurrentProject;
+	}
+	optionVar -sv animExportFileName $file;
+	optionVar -sv animExportDirName $dir;
+}
+
+global proc int animExportSetFile(string $file, string $type)
+{
+	textFieldGrp -e -tx $file exportFileWidget;
+	animExportSetDirOptionVar();
+	optionVar -stringValue animExportFileName (`basename $file ""`);
+	return 1;
+}
+
+global proc animExportBrowseForFile()
+{
+	string $start = `textFieldGrp -q -tx exportFileWidget`;
+	if ($start == "")
+		$start = `internalVar -uwd`;
+	else
+		$start = `dirname $start`;
+	if (`file -q -ex $start`)
+		workspace -dir $start;
+	global int $gAnimExportSetFileWithBrowser;
+	$gAnimExportSetFileWithBrowser = 1;
+	if (`exists fileBrowser`)
+		fileBrowser("animExportSetFile ", "Set Directory", "atomExport", 1);
+	else
+		error "There is no file browser in this build.";
+}
+
+proc exportAnimDefaults(int $force)
+{
+	optionVar -init $force -category "File.ATOM.Export Animation"
+		-sv animExportDirName "CurrentProject" -sv animExportFileName "";
+}
+
+global proc atomExportSetup(string $parent, int $forceFactorySettings)
+{
+	exportAnimDefaults($forceFactorySettings);
+	setParent $parent;
+	if (!`pluginInfo -q -loaded atomImportExport` && `exists loadPlugin`)
+		catchQuiet(`loadPlugin atomImportExport`);
+	string $file = `optionVar -q animExportFileName`;
+	textFieldGrp -e -tx (animExportGetCurrentDir() + $file) exportFileWidget;
+}
+
+global proc atomExportCallback(string $parent, int $doIt)
+{
+	setParent $parent;
+	animExportSetDirOptionVar();
+	if ($doIt)
+		performExportAnim 0;
+}
+
+proc string assembleExportAnimCmd()
+{
+	global int $gAnimExportSetFileWithBrowser;
+	if (`textFieldGrp -q -exists exportFileWidget`)
+		animExportSetDirOptionVar();
+	$gAnimExportSetFileWithBrowser = 0;
+	string $file = `optionVar -query animExportFileName`;
+	if ($file == "")
+		error "There is no animation export file name.";
+	return "doExportAtom(1,{ \"" + animExportGetCurrentDir() + $file + "\" })";
+}
+
+global proc string performExportAnim(int $action)
+{
+	if ($action == 1) {
+		string $layout = getOptionBox();
+		setParent $layout;
+		setOptionBoxCommandName("atomExport");
+		setUITemplate -pushTemplate DefaultTemplate;
+		tabLayout -scrollable true -tabsVisible false;
+		string $parent = `columnLayout -adjustableColumn 1`;
+		rowLayout -numberOfColumns 3 -columnWidth3 400 5 50 -adjustableColumn 1;
+		string $dir = animExportGetCurrentDir();
+		textFieldGrp -label "Animation File" -tx ($dir + "export.atom") -adjustableColumn 2 exportFileWidget;
+		separator -width 5 -style "none";
+		symbolButton -image "navButtonBrowse.png" -c "animExportBrowseForFile" exportFileWidgetBrowser;
+		setParent ..;
+		setUITemplate -popTemplate;
+		button -edit -label "Apply" -command ("atomExportCallback " + $parent + " 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("atomExportCallback " + $parent + " 0; hideOptionBox") `getOptionBoxSaveBtn`;
+		button -edit -command ("atomExportSetup " + $parent + " 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle("Maya Animation Exporter Options");
+		setOptionBoxHelpTag("Atom_Exporter_Options");
+		atomExportSetup($parent, 0);
+		showOptionBox();
+		return "";
+	}
+	exportAnimDefaults(0);
+	string $cmd = assembleExportAnimCmd();
+	if ($action == 0)
+		eval($cmd);
+	return $cmd;
+}

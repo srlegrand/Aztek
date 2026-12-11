@@ -3502,14 +3502,14 @@ ambientLightCallback		string $parent, int $doIt	performAmbientLight.mel	done	scr
 ambientLightSetup		string $parent, int $forceFactorySettings	performAmbientLight.mel	done	scripts/others/performAmbientLight.mel
 anchorNamePrompt		string $container, int $asParent	AEcontainerTemplate.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 animCurveExpand_CB		string $nodeType	AEanimCurveCommon.mel	missing	
-animExportBrowseForFile			performExportAnim.mel	missing	
+animExportBrowseForFile			performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
 animExportGetCommand	string		exportAnimSharedOptions.mel	done	scripts/others/exportAnimSharedOptions.mel; crates/aztek_host/tests/procs_export_anim_shared_options.rs
-animExportGetCurrentDir	string		performExportAnim.mel	missing	
+animExportGetCurrentDir	string		performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
 animExportGetOpts	string		animExportOptions.mel	missing	
 animExportHelpPictures			animExportOptions.mel	missing	
 animExportOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	animExportOptions.mel	missing	
-animExportSetDirOptionVar			performExportAnim.mel	missing	
-animExportSetFile	int	string $file, string $type	performExportAnim.mel	missing	
+animExportSetDirOptionVar			performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
+animExportSetFile	int	string $file, string $type	performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
 animExportSetup		string $nextOptions[]	animExportOptions.mel	missing	
 animExportWidgetsEnable			animExportOptions.mel	missing	
 animImportAtomFileCallBack			performImportAnim.mel	missing	
@@ -4036,8 +4036,8 @@ assignTemplateToAssetInfoCB		string $container, int $autobind, string $fileName,
 assignTextureCB	int	string $filename, string $fileType	dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 assignToonShader		string $shaderName	assignToonShader.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 assumeRetargetRestPose			assumeRetargetRestPose.mel	missing	
-atomExportCallback		string $parent, int $doIt	performExportAnim.mel	missing	
-atomExportSetup		string $parent, int $forceFactorySettings	performExportAnim.mel	missing	
+atomExportCallback		string $parent, int $doIt	performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
+atomExportSetup		string $parent, int $forceFactorySettings	performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
 atomExportTemplateBrowseForFile			exportAnimSharedOptions.mel	done	scripts/others/exportAnimSharedOptions.mel; crates/aztek_host/tests/procs_export_anim_shared_options.rs
 atomExportTemplateGetCurrentDir	string		exportAnimSharedOptions.mel	done	scripts/others/exportAnimSharedOptions.mel; crates/aztek_host/tests/procs_export_anim_shared_options.rs
 atomExportTemplateSetDirOptionVar			exportAnimSharedOptions.mel	done	scripts/others/exportAnimSharedOptions.mel; crates/aztek_host/tests/procs_export_anim_shared_options.rs
@@ -5965,8 +5965,8 @@ createHIKKeyingGroups		string $pCharacter, string $keyingGroups[]	fbxWrapper.mel
 createHair		int $uCount, int $vCount, int $numCvs, int $restCurves, int $passiveFill, int $edgeBounded, int $equalize, float $length, float $randomization, int $outputMode, int $simulationType, int $hairCreateType	createHair.mel	missing	
 createHairConstraint		int $mode	createHairConstraint.mel	missing	
 createHairCurveNode	string	string $hsys, string $surface, float $u, float $v, int $numCvs, int $doOut, int $doStart, int $doRest, int $isPassive, string $startCurve, float $length, int $endHairSystemIndex[], string $hsysGroup, string $hsysOutHairGroup, int $simulationType	createHairCurveNode.mel	missing	
-createHairOptionsDimControl			performCreateHair.mel	missing	
-createHairOutputDimControl			performCreateHair.mel	missing	
+createHairOptionsDimControl			performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
+createHairOutputDimControl			performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
 createHardwareQualityPresetMenu			createMayaHardwareGlobalsTab.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 createHardwareRenderQuality		string $parent	createMayaHardwareGlobalsTab.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 createHeadsUpDisplayColorsUI		string $parent	colorPrefWnd.mel	done	scripts/others/colorPrefWnd.mel; crates/aztek_host/tests/procs_color_pref.rs
@@ -10909,9 +10909,9 @@ performCreateDynamicConstraintSetup		string $parent, int $forceFactorySettings	p
 performCreateExpClip	string	int $action	performCreateExpClip.mel	missing	
 performCreateFluidCache	string	int $action, string $createMode	performCreateFluidCache.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performCreateGeometryCache	string	int $action, string $createMode	performCreateGeometryCache.mel	done	scripts/others/performCreateGeometryCache.mel
-performCreateHair	string	int $action	performCreateHair.mel	missing	
-performCreateHairCallback		string $parent, int $doIt	performCreateHair.mel	missing	
-performCreateHairSetup		string $parent, int $forceFactorySettings	performCreateHair.mel	missing	
+performCreateHair	string	int $action	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
+performCreateHairCallback		string $parent, int $doIt	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
+performCreateHairSetup		string $parent, int $forceFactorySettings	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
 performCreateIllustratorCurves		int $action	performCreateIllustratorCurves.mel	missing	
 performCreateIllustratorCurvesOptions			performCreateIllustratorCurves.mel	missing	
 performCreateImagePlane	string	int $action	performCreateImagePlane.mel	missing	
@@ -10986,7 +10986,7 @@ performDynamicsClipEffects	string	string $clipEffect, int $flag	performDynamicsC
 performDynamicsConnect		int $whichConnection	performDynamicsConnect.mel	missing	
 performEulerFilter		string $selectionConnection	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 performExportAllChannelSets			customChannelSets.mel	done	scripts/others/customChannelSets.mel
-performExportAnim	string	int $action	performExportAnim.mel	missing	
+performExportAnim	string	int $action	performExportAnim.mel	done	scripts/others/performExportAnim.mel; crates/aztek_host/tests/procs_issue_1896.rs
 performExportChannelSets		string $sets[]	customChannelSets.mel	done	scripts/others/customChannelSets.mel
 performExportCharacterMap	string	int $action	performExportCharacterMap.mel	missing	
 performExportContainerProxy	string	int $action	performExportContainerProxy.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
@@ -13922,7 +13922,7 @@ simplifyDoSelectionChanged		string $selectionConnection	performSimplify.mel	done
 simplifySetup		string $parent, string $selectionConnection, int $forceFactorySettings	performSimplify.mel	done	scripts/others/performSimplify.mel
 simplifyStrokes		float $skip	simplifyStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 simplifyWidgetsEnable		string $selectionConnection	performSimplify.mel	done	scripts/others/performSimplify.mel
-simulationTypeDimControl			performCreateHair.mel	missing	
+simulationTypeDimControl			performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
 skinBindColorRampKeyChanged			skinBindValues.mel	done	scripts/others/skinBindValues.mel; crates/aztek_host/tests/procs_skin_bind_values.rs
 skinBindInflMenuColorCallBack		string $treeView, string $item, int $buttonState	skinBindValues.mel	done	scripts/others/skinBindValues.mel; crates/aztek_host/tests/procs_skin_bind_values.rs
 skinBindInflMenuColorPostCallBack		string $treeView, string $infl	skinBindValues.mel	done	scripts/others/skinBindValues.mel; crates/aztek_host/tests/procs_skin_bind_values.rs
@@ -15255,7 +15255,7 @@ updateGeoType			performPolyMirror.mel	missing
 updateGoalWeight		string $node, int $goalIndex, string $weightSlider, string $ppWeightButton	AEdynObjectGoalWeightNew.mel	missing	
 updateGraphEdSelectMenu		string $graphEd, string $parent	graphEditorPanel.mel	done	scripts/others/graphEditorPanel.mel; crates/aztek_host/tests/procs_graph_editor.rs
 updateHIKCharacterToolCharacterList			fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
-updateHSPlaceMenu		int $check	performCreateHair.mel	missing	
+updateHSPlaceMenu		int $check	performCreateHair.mel	done	scripts/others/performCreateHair.mel; crates/aztek_host/tests/procs_issue_1896.rs
 updateHSTPlaceMenu			performTransplantHair.mel	missing	
 updateHW2Gamma			createMayaHardware2GlobalsTab.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 updateHWInstancing		string $controlName, string $callBackName	createMayaHardware2GlobalsTab.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold

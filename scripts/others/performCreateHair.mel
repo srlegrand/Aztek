@@ -1,0 +1,170 @@
+// performCreateHair: the nHair creation option box and the command its settings build.
+
+proc createHairDefaults(int $force)
+{
+	optionVar -init $force -category "Dynamics.nHair.Create Hair"
+		-iv createHairMaxDensity 100 -iv createHairUCount 8 -iv createHairVCount 8
+		-iv createHairPointsPerHair 10 -iv createHairCreateRestCurves 0 -iv createHairEdgeBounded 0
+		-iv createHairCreateEqualize 1 -iv createHairPassiveFill 0 -iv createHairSimulationType 1
+		-iv createHairGridPoints 1
+		-fv createHairLength 5.0 -fv createHairRandomization 0.0
+		-iv createHairHairsPerClump 10 -iv createHairOutput 1 -iv createHairCollideWithMesh 0;
+}
+
+global proc createHairOutputDimControl()
+{
+	int $output = `optionMenuGrp -query -sl createHairOutput`;
+	intSliderGrp -edit -enable ($output != 2) createHairHairsPerClump;
+}
+
+global proc simulationTypeDimControl()
+{
+	int $grid = `radioButtonGrp -q -sl createHairGridPoints`;
+	int $type = `radioButtonGrp -q -sl createHairSimulationType`;
+	if ($grid == 2) {
+		intSliderGrp -edit -enable false createHairPassiveFill;
+	} else if ($type == 2) {
+		intSliderGrp -edit -value 0 -enable false createHairPassiveFill;
+	} else {
+		intSliderGrp -edit -enable true createHairPassiveFill;
+	}
+}
+
+global proc createHairOptionsDimControl()
+{
+	int $selectedPoints = `radioButtonGrp -q -sl createHairGridPoints` == 2;
+	intSliderGrp -edit -enable (!$selectedPoints) createHairUCount;
+	intSliderGrp -edit -enable (!$selectedPoints) createHairVCount;
+	intSliderGrp -edit -enable (!$selectedPoints) createHairPassiveFill;
+	floatSliderGrp -edit -enable (!$selectedPoints) createHairRandomization;
+	checkBoxGrp -edit -enable (!$selectedPoints) createHairEdgeBounded;
+	checkBoxGrp -edit -enable (!$selectedPoints) createHairEqualize;
+	simulationTypeDimControl();
+}
+
+global proc updateHSPlaceMenu(int $check)
+{
+	int $items = `optionMenuGrp -q -ni hsPlaceMenu`;
+	int $selected = `optionMenuGrp -q -sl hsPlaceMenu`;
+	int $i;
+	for ($i = 1; $i < $items; $i++)
+		if (`menuItem -exists ("placeMenuItem" + $i)`)
+			deleteUI ("placeMenuItem" + $i);
+	string $systems[] = {};
+	catchQuiet($systems = `ls -dag -ni -type hairSystem`);
+	if (size($systems) == 0)
+		return;
+	string $saved = `setParent -q`;
+	string $menu = `setParent hsPlaceMenu`;
+	setParent -menu ($menu + "|OptionMenu");
+	int $index = 1;
+	for ($system in $systems) {
+		menuItem -label $system ("placeMenuItem" + $index);
+		$index++;
+	}
+	setParent $saved;
+	if ($check && size($systems) == 1)
+		optionMenuGrp -edit -select 2 hsPlaceMenu;
+	else if ($selected <= size($systems))
+		optionMenuGrp -edit -select $selected hsPlaceMenu;
+}
+
+global proc performCreateHairSetup(string $parent, int $forceFactorySettings)
+{
+	createHairDefaults($forceFactorySettings);
+	setParent $parent;
+	intSliderGrp -edit -v `optionVar -q createHairUCount` createHairUCount;
+	intSliderGrp -edit -v `optionVar -q createHairVCount` createHairVCount;
+	intSliderGrp -edit -v `optionVar -q createHairPointsPerHair` createHairPointsPerHair;
+	checkBoxGrp -edit -value1 `optionVar -q createHairCreateRestCurves` createHairCreateRestCurves;
+	checkBoxGrp -edit -value1 `optionVar -q createHairEdgeBounded` createHairEdgeBounded;
+	checkBoxGrp -edit -value1 `optionVar -q createHairCreateEqualize` createHairEqualize;
+	intSliderGrp -edit -v `optionVar -q createHairPassiveFill` createHairPassiveFill;
+	radioButtonGrp -edit -sl `optionVar -q createHairSimulationType` createHairSimulationType;
+	radioButtonGrp -edit -sl `optionVar -q createHairGridPoints` createHairGridPoints;
+	floatSliderGrp -edit -v `optionVar -q createHairLength` createHairLength;
+	floatSliderGrp -edit -v `optionVar -q createHairRandomization` createHairRandomization;
+	intSliderGrp -edit -v `optionVar -q createHairHairsPerClump` createHairHairsPerClump;
+	optionMenuGrp -edit -sl `optionVar -q createHairOutput` createHairOutput;
+	checkBoxGrp -edit -value1 `optionVar -q createHairCollideWithMesh` createHairCollideWithMesh;
+	createHairOptionsDimControl();
+}
+
+global proc performCreateHairCallback(string $parent, int $doIt)
+{
+	setParent $parent;
+	optionVar -iv createHairUCount `intSliderGrp -q -v createHairUCount`;
+	optionVar -iv createHairVCount `intSliderGrp -q -v createHairVCount`;
+	optionVar -iv createHairPointsPerHair `intSliderGrp -q -v createHairPointsPerHair`;
+	optionVar -iv createHairCreateRestCurves `checkBoxGrp -q -v1 createHairCreateRestCurves`;
+	optionVar -iv createHairEdgeBounded `checkBoxGrp -q -v1 createHairEdgeBounded`;
+	optionVar -iv createHairCreateEqualize `checkBoxGrp -q -v1 createHairEqualize`;
+	optionVar -iv createHairPassiveFill `intSliderGrp -q -v createHairPassiveFill`;
+	optionVar -iv createHairSimulationType `radioButtonGrp -q -sl createHairSimulationType`;
+	optionVar -iv createHairGridPoints `radioButtonGrp -q -sl createHairGridPoints`;
+	optionVar -fv createHairLength `floatSliderGrp -q -v createHairLength`;
+	optionVar -fv createHairRandomization `floatSliderGrp -q -v createHairRandomization`;
+	optionVar -iv createHairHairsPerClump `intSliderGrp -q -v createHairHairsPerClump`;
+	optionVar -iv createHairOutput `optionMenuGrp -q -sl createHairOutput`;
+	optionVar -iv createHairCollideWithMesh `checkBoxGrp -q -v1 createHairCollideWithMesh`;
+	if ($doIt)
+		performCreateHair 0;
+	createHairOptionsDimControl();
+}
+
+proc string assembleCreateHairCmd()
+{
+	createHairDefaults(0);
+	return "doCreateHair " + `optionVar -q createHairUCount` + " " + `optionVar -q createHairVCount`
+		+ " " + `optionVar -q createHairPointsPerHair` + " " + `optionVar -q createHairCreateRestCurves`
+		+ " " + `optionVar -q createHairPassiveFill` + " " + `optionVar -q createHairEdgeBounded`
+		+ " " + `optionVar -q createHairCreateEqualize` + " " + `optionVar -q createHairLength`
+		+ " " + `optionVar -q createHairRandomization` + " " + `optionVar -q createHairOutput`
+		+ " " + `optionVar -q createHairSimulationType` + " " + `optionVar -q createHairGridPoints`;
+}
+
+global proc string performCreateHair(int $action)
+{
+	if ($action == 1) {
+		string $layout = getOptionBox();
+		setParent $layout;
+		setOptionBoxCommandName("createHair");
+		setUITemplate -pushTemplate DefaultTemplate;
+		tabLayout -scrollable true -tabsVisible false;
+		string $parent = `columnLayout -adjustableColumn 1`;
+		optionMenuGrp -label "Output" createHairOutput;
+		menuItem -label "Paint Effects";
+		menuItem -label "NURBS Curves";
+		menuItem -label "Paint and NURBS";
+		optionMenuGrp -edit -cc "createHairOutputDimControl" createHairOutput;
+		checkBoxGrp -label1 "Create Rest Curves" createHairCreateRestCurves;
+		checkBoxGrp -label1 "Collide With Mesh" createHairCollideWithMesh;
+		radioButtonGrp -numberOfRadioButtons 2 -labelArray2 "Grid" "Selected Points/Faces" createHairGridPoints;
+		intSliderGrp -label "U Count" -field 1 -min 1 -max 100 createHairUCount;
+		intSliderGrp -label "V Count" -field 1 -min 1 -max 100 createHairVCount;
+		intSliderGrp -label "Passive Fill" -field 1 -min 0 -max 20 createHairPassiveFill;
+		floatSliderGrp -label "Randomization" -min 0 -max 1 createHairRandomization;
+		intSliderGrp -label "Hairs Per Clump" -min 1 -max 50 createHairHairsPerClump;
+		checkBoxGrp -label1 "Edge Bounded" createHairEdgeBounded;
+		checkBoxGrp -label1 "Equalize" createHairEqualize;
+		radioButtonGrp -numberOfRadioButtons 2 -labelArray2 "Dynamic" "Static" createHairSimulationType;
+		intSliderGrp -label "Points Per Hair" -field 1 -min 2 -max 100 createHairPointsPerHair;
+		floatSliderGrp -label "Length" -min 0 -max 20 createHairLength;
+		optionMenuGrp -label "Place Hairs Into" hsPlaceMenu;
+		menuItem -label "New Hair System";
+		setUITemplate -popTemplate;
+		button -edit -label "Create Hairs" -command ("performCreateHairCallback " + $parent + " 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("performCreateHairCallback " + $parent + " 0; hideOptionBox") `getOptionBoxSaveBtn`;
+		button -edit -command ("performCreateHairSetup " + $parent + " 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle("Create Hair Options");
+		setOptionBoxHelpTag("CreateHair");
+		performCreateHairSetup($parent, 0);
+		updateHSPlaceMenu(1);
+		showOptionBox();
+		return "";
+	}
+	string $cmd = assembleCreateHairCmd();
+	if ($action == 0)
+		eval($cmd);
+	return $cmd;
+}

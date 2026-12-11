@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 21, "ledger rows");
+    assert_eq!(rows.len(), 35, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -110,4 +110,32 @@ fn hotbox_option_variable_names_and_lookups() {
     assert_eq!(int(&mut c, "isHotBoxMenuDefined(\"North\", 1);"), 0);
     ok(&mut c, "registerHotBoxMenuWithMenuEditor(\"menu_Fancy\", \"Fancy\", \"North\", 1, 0, 0);");
     assert_eq!(text(&mut c, "optionVar -q nameOfHotBoxNorth1MarkingMenu;"), "Fancy");
+}
+
+#[test]
+fn the_hair_option_box_and_command_are_built() {
+    let mut c = Core::new();
+    ok(&mut c, "source performCreateHair;");
+    let cmd = text(&mut c, "performCreateHair(2);");
+    assert!(cmd.starts_with("doCreateHair "), "{cmd}");
+    ok(&mut c, "window hairWin; columnLayout hairCol; intSliderGrp createHairUCount; intSliderGrp createHairVCount; intSliderGrp createHairPointsPerHair; checkBoxGrp createHairCreateRestCurves; checkBoxGrp createHairEdgeBounded; checkBoxGrp createHairEqualize; intSliderGrp createHairPassiveFill; radioButtonGrp -nrb 2 createHairSimulationType; radioButtonGrp -nrb 2 createHairGridPoints; floatSliderGrp createHairLength; floatSliderGrp createHairRandomization; intSliderGrp createHairHairsPerClump; optionMenuGrp createHairOutput; checkBoxGrp createHairCollideWithMesh; optionMenuGrp hsPlaceMenu;");
+    ok(&mut c, "performCreateHairSetup(\"hairCol\", 0);");
+    assert_eq!(int(&mut c, "optionVar -q createHairUCount;"), 8);
+    ok(&mut c, "intSliderGrp -e -v 12 createHairUCount; performCreateHairCallback(\"hairCol\", 0);");
+    assert_eq!(int(&mut c, "optionVar -q createHairUCount;"), 12);
+    ok(&mut c, "createHairOutputDimControl(); createHairOptionsDimControl(); simulationTypeDimControl(); updateHSPlaceMenu(0);");
+}
+
+#[test]
+fn the_animation_export_option_box_builds_its_command() {
+    let mut c = Core::new();
+    ok(&mut c, "source performExportAnim;");
+    ok(&mut c, "window animWin; columnLayout animCol; textFieldGrp -tx \"/tmp/hero.atom\" exportFileWidget;");
+    ok(&mut c, "animExportSetFile(\"/tmp/hero.atom\", \"atom\");");
+    assert_eq!(text(&mut c, "optionVar -q animExportFileName;"), "hero.atom");
+    assert!(text(&mut c, "animExportGetCurrentDir();").ends_with("/"));
+    let cmd = text(&mut c, "performExportAnim(2);");
+    assert!(cmd.starts_with("doExportAtom(1,"), "{cmd}");
+    assert!(cmd.contains("hero.atom"), "{cmd}");
+    ok(&mut c, "atomExportCallback(\"animCol\", 0);");
 }
