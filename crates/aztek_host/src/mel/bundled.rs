@@ -1049,6 +1049,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/performDeleteGeometryCacheFrames.mel", include_str!("../../../../scripts/others/performDeleteGeometryCacheFrames.mel")),
+    ("others/performDeleteNclothCacheFrames.mel", include_str!("../../../../scripts/others/performDeleteNclothCacheFrames.mel")),
+    ("others/performExportCharacterMap.mel", include_str!("../../../../scripts/others/performExportCharacterMap.mel")),
+    ("others/performExportSelectedToMudbox.mel", include_str!("../../../../scripts/others/performExportSelectedToMudbox.mel")),
+    ("others/performExtendCosCurve.mel", include_str!("../../../../scripts/others/performExtendCosCurve.mel")),
+    ("others/performFileAction.mel", include_str!("../../../../scripts/others/performFileAction.mel")),
+    ("others/performGridOptions.mel", include_str!("../../../../scripts/others/performGridOptions.mel")),
+    ("others/performImportClipToChar.mel", include_str!("../../../../scripts/others/performImportClipToChar.mel")),
+    ("others/performImportSkinMap.mel", include_str!("../../../../scripts/others/performImportSkinMap.mel")),
+    ("others/performInterpolatorAdd.mel", include_str!("../../../../scripts/others/performInterpolatorAdd.mel")),
+    ("others/performInterpolatorCreateGroup.mel", include_str!("../../../../scripts/others/performInterpolatorCreateGroup.mel")),
+    ("others/performLayer.mel", include_str!("../../../../scripts/others/performLayer.mel")),
+    ("others/performLightPoints.mel", include_str!("../../../../scripts/others/performLightPoints.mel")),
+    ("others/performPasteClip.mel", include_str!("../../../../scripts/others/performPasteClip.mel")),
+    ("others/performPixelSnapOptions.mel", include_str!("../../../../scripts/others/performPixelSnapOptions.mel")),
+    ("others/performPolyDistributeUVs.mel", include_str!("../../../../scripts/others/performPolyDistributeUVs.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
