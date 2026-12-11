@@ -4291,11 +4291,11 @@ binNameExistsInHyperShadeBinList	int	string $binName	binNameExistsInHyperShadeBi
 bindCurvesToStrokes			bindCurvesToStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 bindEffectors2PropState		string $pControlSet, string $pPropState	fbxWrapper.mel	partial	scripts/others/fbxWrapper.mel; connects matching attributes when they exist, otherwise keeps the connection in a session map
 bindSkinCallback		string $parent, int $doIt	performBindSkin.mel	partial	scripts/others/performBindSkin.mel; the option box is not checked in a running window
-bindSkinInflPopulate		string $skinCluster, string $currentTreeView	bindingSelectInfluence.mel	missing	
+bindSkinInflPopulate		string $skinCluster, string $currentTreeView	bindingSelectInfluence.mel	done	scripts/others/bindingSelectInfluence.mel; crates/aztek_host/tests/procs_issue_1933.rs
 bindSkinOptions			performBindSkin.mel	partial	scripts/others/performBindSkin.mel; the option box is not checked in a running window
 bindSkinSetup		string $parent, int $forceFactorySettings	performBindSkin.mel	partial	scripts/others/performBindSkin.mel; the option box is not checked in a running window
 bindUnbindCmd		string $assetInfo, int $mode, int $isSelected, int $isFromTemplate, string $row	assetWindow.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
-bindingSelectInfluence			bindingSelectInfluence.mel	missing	
+bindingSelectInfluence			bindingSelectInfluence.mel	done	scripts/others/bindingSelectInfluence.mel; crates/aztek_host/tests/procs_issue_1933.rs
 birail1Properties			birail1Properties.mel	done	scripts/others/birail1Properties.mel
 birail1Values		string $toolName	birail1Values.mel	done	scripts/others/birail1Values.mel
 birail2Properties			birail2Properties.mel	done	scripts/others/birail2Properties.mel

@@ -94,3 +94,13 @@ fn the_image_plane_menu_lists_the_camera_planes() {
     assert_eq!(ok(&mut c, "menuItem -exists imagePlaneEditSubMenu;"), json!(true));
     ok(&mut c, "buildImagePlaneList(\"imagePlaneMenu\", {\"perspShape\"});");
 }
+
+#[test]
+fn the_binding_influence_tree_lists_the_skin_cluster_joints() {
+    let mut c = Core::new();
+    ok(&mut c, "source filterUI; source skinClusterInflMenu; source skinBindValues; source bindingSelectInfluence;");
+    ok(&mut c, "joint -n bindJoint1; joint -n bindJoint2; polyCube -n bindSkinMesh; skinCluster -n bindSkin1 bindJoint1 bindJoint2 bindSkinMesh;");
+    ok(&mut c, "window bindWin; treeView gSkinBindInfluencesList; $gSkinBindInfluencesList = \"gSkinBindInfluencesList\"; select bindSkinMesh; bindingSelectInfluence();");
+    assert_eq!(ok(&mut c, "treeView -q -itemExists bindJoint1 gSkinBindInfluencesList;"), json!(true));
+    assert_eq!(ok(&mut c, "treeView -q -itemExists bindJoint2 gSkinBindInfluencesList;"), json!(true));
+}

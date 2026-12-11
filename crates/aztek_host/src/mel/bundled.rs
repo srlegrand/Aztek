@@ -350,6 +350,7 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/getNextFreeMultiIndex.mel", include_str!("../../../../scripts/others/getNextFreeMultiIndex.mel")),
     ("others/getNextFreeMultiIndexForSource.mel", include_str!("../../../../scripts/others/getNextFreeMultiIndexForSource.mel")),
     ("others/getOptionBox.mel", include_str!("../../../../scripts/others/getOptionBox.mel")),
+    ("others/bindingSelectInfluence.mel", include_str!("../../../../scripts/others/bindingSelectInfluence.mel")),
     ("others/getRelatedReference.mel", include_str!("../../../../scripts/others/getRelatedReference.mel")),
     ("others/getRenderableCameras.mel", include_str!("../../../../scripts/others/getRenderableCameras.mel")),
     ("others/getSceneName.mel", include_str!("../../../../scripts/others/getSceneName.mel")),
