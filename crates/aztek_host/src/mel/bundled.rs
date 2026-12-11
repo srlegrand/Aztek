@@ -2123,6 +2123,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/batchRenderOptions.mel", include_str!("../../../../scripts/others/batchRenderOptions.mel")),
     ("others/bestPlaneTexturingProperties.mel", include_str!("../../../../scripts/others/bestPlaneTexturingProperties.mel")),
     ("others/bestPlaneTexturingValues.mel", include_str!("../../../../scripts/others/bestPlaneTexturingValues.mel")),
+    ("others/deformerOptionsTemplate.mel", include_str!("../../../../scripts/others/deformerOptionsTemplate.mel")),
+    ("others/filteredCollection.mel", include_str!("../../../../scripts/others/filteredCollection.mel")),
+    ("others/formatPrint.mel", include_str!("../../../../scripts/others/formatPrint.mel")),
+    ("others/hikCallbackOperations.mel", include_str!("../../../../scripts/others/hikCallbackOperations.mel")),
+    ("others/hikDefinitionUtils.mel", include_str!("../../../../scripts/others/hikDefinitionUtils.mel")),
+    ("others/hikSkeletonUI.mel", include_str!("../../../../scripts/others/hikSkeletonUI.mel")),
+    ("others/lockingKeyableWnd.mel", include_str!("../../../../scripts/others/lockingKeyableWnd.mel")),
+    ("others/lodUtils.mel", include_str!("../../../../scripts/others/lodUtils.mel")),
+    ("others/menuEditorSetup.mel", include_str!("../../../../scripts/others/menuEditorSetup.mel")),
+    ("others/minorNodesWindow.mel", include_str!("../../../../scripts/others/minorNodesWindow.mel")),
+    ("others/motionMakerEditorPanel.mel", include_str!("../../../../scripts/others/motionMakerEditorPanel.mel")),
+    ("others/performCreateHair.mel", include_str!("../../../../scripts/others/performCreateHair.mel")),
+    ("others/performCreateIllustratorCurves.mel", include_str!("../../../../scripts/others/performCreateIllustratorCurves.mel")),
+    ("others/performExportAnim.mel", include_str!("../../../../scripts/others/performExportAnim.mel")),
+    ("others/performExportToPrecompFile.mel", include_str!("../../../../scripts/others/performExportToPrecompFile.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

@@ -1039,3 +1039,5 @@ the script uses it.
 - autoCreateCharacter: a character is made from the selected animated channels and joined when the objects already belong to one; the reference's redirect, parallel-blender and clip-type scans are reduced to the animated-channel test
 - bakeCustomOrient: the rotation is applied in world space with the child and geometry pivots kept; the reference's forced rotate order is not available
 - batchRenderOptions: the current renderer's batch options procedure is run when it names one
+- MEL parity #1896: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
+
