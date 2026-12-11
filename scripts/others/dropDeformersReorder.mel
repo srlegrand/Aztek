@@ -1,0 +1,49 @@
+// dropDeformersReorder: the drop side of the history window's deformer reorder. The dragged and
+// dropped labels carry the object and deformer path in their annotations.
+
+global proc dropDeformersReorder(string $dragged, string $drop, string $msgs[], int $x, int $y, int $type)
+{
+    if ($dragged == $drop)
+        return;
+    if (size($msgs) < 1 || $msgs[0] != "deformersReorder")
+        return;
+
+    global string $gHistoryWindowNode;
+
+    string $draggedAnn = "";
+    string $droppedAnn = "";
+    if (`objectTypeUI $dragged` == "staticText")
+        $draggedAnn = `text -query -annotation $dragged`;
+    if (`objectTypeUI $drop` == "staticText")
+        $droppedAnn = `text -query -annotation $drop`;
+
+    if ($draggedAnn == "" || $droppedAnn == "")
+        return;
+
+    string $dropParts[];
+    int $dropCount = tokenize($droppedAnn, "|", $dropParts);
+    if ($dropCount <= 2)
+        error "The dropped deformer label has no object path.\n";
+
+    string $object = $dropParts[0];
+    for ($i = 1; $i < $dropCount - 2; $i++)
+        $object += "|" + $dropParts[$i];
+    int $future = ($dropParts[$dropCount - 2] == "future");
+    string $dropped = $dropParts[$dropCount - 1];
+
+    string $dragParts[];
+    int $dragCount = tokenize($draggedAnn, "|", $dragParts);
+    if ($dragCount <= 2)
+        error "The dragged deformer label has no object path.\n";
+
+    string $dragObject = $dragParts[0];
+    for ($i = 1; $i < $dragCount - 2; $i++)
+        $dragObject += "|" + $dragParts[$i];
+    string $draggedName = $dragParts[$dragCount - 1];
+    if ($dragObject != $object)
+        warning "The dragged and dropped deformers belong to different objects.\n";
+
+    $gHistoryWindowNode = "";
+    evalEcho("reorderDeformers \"" + $dropped + "\" \"" + $draggedName + "\" \"" + $object + "\"");
+    evalDeferred("historyPopupFill \"" + $object + "\" " + $future + " 2");
+}

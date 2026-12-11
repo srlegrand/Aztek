@@ -1,0 +1,108 @@
+// doScaleKeyArgList: the Edit > Keys > Scale Keys option box. The arguments choose the time range,
+// the scaling method and the objects, and the result is the number of curves scaleKey reported.
+
+global proc int doScaleKeyArgList(string $version, string $args[])
+{
+    int $versionNo = $version;
+    int $whichRange = $args[0];
+    string $timeRange = $args[1];
+    int $whichMethod = $args[2];
+    float $newStart = $args[3];
+    float $newEnd = $args[4];
+    float $timeScale = $args[5];
+    float $timePivot = $args[6];
+    float $valueScale = $args[7];
+    float $valuePivot = $args[8];
+    string $hierarchy = $args[9];
+    int $controlPoints = $args[10];
+    int $shapes = $args[11];
+    int $channelBox = $args[12];
+    int $allCurves = $args[13];
+    string $connection = $args[14];
+    int $specified = $args[15];
+    string $options = ($versionNo >= 2) ? $args[16] : "noOptions";
+    int $fromEditor = ($versionNo >= 3) ? $args[17] : 1;
+    int $driven = ($versionNo >= 3) ? $args[18] : 1;
+    int $autoSnap = ($versionNo >= 3) ? $args[19] : 0;
+    int $useSelection = ($versionNo >= 4) ? $args[20] : 1;
+
+    string $command = "scaleKey -scaleSpecifiedKeys " + $specified + " -autoSnap " + $autoSnap;
+
+    string $realConnection = $connection;
+    if (match("bufferCurve", $options) == "bufferCurve") {
+        if (`editor -exists $connection`) {
+            $realConnection = `editor -query -mainListConnection $connection`;
+            if (`animCurveEditor -query -showBufferCurves $connection` == "on")
+                $command = "bufferCurve -animation \"keys\" -overwrite false; " + $command;
+        }
+    }
+
+    string $members = expandSelectionConnection($realConnection);
+    if (($members == "" || $members == "{}") && size(`ls -sl`) > 0)
+        $members = "{\"" + stringArrayToString(`ls -sl`, "\", \"") + "\"}";
+    if ($members == "")
+        $members = "{}";
+
+    if ($whichRange == 1) {
+        $timeRange = ":";
+    } else if ($whichRange == 2) {
+        $timeRange = (`playbackOptions -query -min` + ":" + `playbackOptions -query -max`);
+    }
+
+    int $activeKeys = 0;
+    if ($useSelection)
+        catch($activeKeys = `keyframe -query -sl -kc`);
+
+    if (!$fromEditor || $activeKeys == 0) {
+        $command += " -time \"" + $timeRange + "\"";
+        if ($fromEditor || $driven)
+            $command += " -float \"" + $timeRange + "\"";
+    }
+
+    if ($whichMethod == 1) {
+        $command += " -timeScale " + $timeScale
+            + " -timePivot " + $timePivot
+            + " -floatScale " + $timeScale
+            + " -floatPivot " + $timePivot
+            + " -valueScale " + $valueScale
+            + " -valuePivot " + $valuePivot;
+    } else {
+        $command += " -newStartTime " + $newStart
+            + " -newStartFloat " + $newStart
+            + " -newEndTime " + $newEnd
+            + " -newEndFloat " + $newEnd;
+    }
+
+    if ($allCurves) {
+        for ($type in {"animCurveTL", "animCurveTU", "animCurveTA", "animCurveTT"}) {
+            for ($curve in `ls -type $type`)
+                $command += " " + $curve;
+        }
+    } else if (!$fromEditor && $channelBox) {
+        // The channel box path needs the channel-box syntax helper, which this build does not have.
+        // Fall back to the selected objects instead of silently scaling everything.
+        $members = "{\"" + stringArrayToString(`ls -sl`, "\", \"") + "\"}";
+        if ($members == "{}" || $members == "{\"\"}") {
+            warning("Select the channels to scale.\n");
+            return 0;
+        }
+        $command += " -hierarchy " + $hierarchy + " " + $members;
+    } else if ($members != "") {
+        if ($activeKeys == 0 || !$fromEditor) {
+            if ($members == "{}") {
+                warning("Select the objects whose keys should be scaled.\n");
+                return 0;
+            }
+            $command += " -hierarchy " + $hierarchy
+                + " -controlPoints " + $controlPoints
+                + " -shape " + $shapes
+                + " " + $members;
+        }
+    } else {
+        $command += " -animation objects -hierarchy " + $hierarchy
+            + " -controlPoints " + $controlPoints
+            + " -shape " + $shapes;
+    }
+
+    return evalEcho($command);
+}

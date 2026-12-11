@@ -1,0 +1,16 @@
+// dynRunupForBatchRender: before batch rendering, run the dynamics from the start of the scene to
+// the first frame to render (or to the current frame when the render globals are not animated).
+
+global proc dynRunupForBatchRender()
+{
+    string $globals = "defaultRenderGlobals";
+    int $animated = 0;
+    catchQuiet($animated = `getAttr ($globals + ".animation")`);
+    if ($animated) {
+        float $start = 1;
+        catchQuiet($start = `getAttr ($globals + ".startFrame")`);
+        runup -mxf $start -fromStartFrame -cache;
+    } else {
+        runup -mxf `currentTime -query` -fromStartFrame -cache;
+    }
+}

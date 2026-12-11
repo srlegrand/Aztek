@@ -1,0 +1,59 @@
+// doResetToDefaultArgList: reset the skin weights of the selected components (or whole shapes) to
+// their default values, honouring the option box's selection filter.
+
+global proc doResetToDefaultArgList(int $version, string $args[])
+{
+    int $filterSelected = 0;
+    if (size($args) > 0)
+        $filterSelected = $args[0];
+
+    string $selected[] = `ls -sl`;
+    string $shapes[] = `ls -sl -long -dag -objects`;
+    string $filter = ($filterSelected ? "source" : "");
+    int $done = 0;
+
+    for ($shape in $shapes) {
+        int $intermediate = 0;
+        catchQuiet($intermediate = `getAttr ($shape + ".io")`);
+        if ($intermediate)
+            continue;
+
+        string $parent = "";
+        string $parents[] = `listRelatives -parent $shape`;
+        if (size($parents) > 0)
+            $parent = $parents[0];
+        if ($parent == "")
+            continue;
+
+        string $clusters[] = findRelatedSkinClusters($shape, $filter, "");
+        if (size($clusters) == 0)
+            continue;
+
+        select -clear;
+        int $wholeShape = 0;
+        for ($item in $selected) {
+            string $parts[];
+            int $count = tokenize($item, ".", $parts);
+            if ($count == 2 && $parts[0] == $parent) {
+                select -add $item;
+            } else if ($count == 1 && $parts[0] == $parent) {
+                select -replace $parent;
+                $wholeShape = 1;
+                break;
+            }
+        }
+        if (!$wholeShape && size(`ls -sl`) == 0)
+            select -replace $parent;
+
+        for ($cluster in $clusters) {
+            catch(evalEcho("skinPercent -resetToDefault " + $cluster));
+            $done++;
+        }
+    }
+
+    if (size($selected) > 0)
+        select -replace $selected;
+
+    if ($done == 0)
+        error "No skinned components were found to reset.\n";
+}

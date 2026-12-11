@@ -1,0 +1,8 @@
+// doToggleAutoActivateBodyPart: the timeline and graph editor already understand FBIK character
+// sets, so the old body-part auto-load script job is no longer needed. The menu entry still calls
+// this name, and it intentionally leaves the scene and selection alone.
+
+global proc doToggleAutoActivateBodyPart()
+{
+    // Nothing to start or stop: character sets are handled natively.
+}

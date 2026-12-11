@@ -1,0 +1,50 @@
+// doTogglePinFBIKEffectors: pin or unpin the selected FBIK effectors. The first pass finds the
+// current majority state, then every effector is set to the opposite of it.
+
+global proc doTogglePinFBIKEffectors(string $version, string $args[])
+{
+    int $pinWhich = (size($args) > 0) ? $args[0] : 2;
+
+    source loadFullBodyIKFunctions;
+
+    string $selected[] = `ls -sl`;
+    int $total = 0;
+    int $translatePinned = 0;
+    int $rotatePinned = 0;
+
+    string $effectors[];
+    for ($item in $selected) {
+        if (`objectType $item` == "hikEffector") {
+            $total++;
+            $effectors[size($effectors)] = $item;
+            if (getEffectorTranslatePinState($item))
+                $translatePinned++;
+            if (getEffectorRotatePinState($item))
+                $rotatePinned++;
+        }
+    }
+
+    int $translateUnpinned = $total - $translatePinned;
+    int $rotateUnpinned = $total - $rotatePinned;
+    int $pinTranslate = ($translatePinned < $translateUnpinned);
+    int $pinRotate = ($rotatePinned < $rotateUnpinned);
+    int $pinBoth = !(($translateUnpinned == 0) && ($rotateUnpinned == 0));
+
+    for ($item in $effectors) {
+        switch ($pinWhich) {
+            case 0:
+                setEffectorTranslatePinState($item, $pinTranslate);
+                break;
+            case 1:
+                setEffectorRotatePinState($item, $pinRotate);
+                break;
+            case 2:
+                setEffectorTranslatePinState($item, $pinBoth);
+                setEffectorRotatePinState($item, $pinBoth);
+                break;
+            default:
+                print ("Unsupported pin mode: " + $pinWhich + "\n");
+                break;
+        }
+    }
+}

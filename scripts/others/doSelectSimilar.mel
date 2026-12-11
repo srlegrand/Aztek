@@ -1,0 +1,18 @@
+// doSelectSimilar: select objects that resemble the current selection. The similarity search is
+// provided by the modeling toolkit plug-in; without it the selection is left as it is.
+
+global proc doSelectSimilar(int $version, string $args[])
+{
+    if ($version > 1 || size($args) > 1)
+        error "The select-similar option box received unexpected arguments.\n";
+
+    if (`pluginInfo -query -loaded "modelingToolkit"`) {
+        float $wanted = 0.0;
+        if (size($args) > 0)
+            $wanted = $args[0];
+        float $previous = `nexOpt -query selSimTolerance`;
+        nexOpt -edit selSimTolerance $wanted;
+        dR_selectSimilar;
+        nexOpt -edit selSimTolerance $previous;
+    }
+}

@@ -1,0 +1,7 @@
+// dpBirailHistoryAttributes: the old Dented Panel birail history editor has been retired. Menu
+// entries that still point here get a warning instead of an editor.
+
+global proc dpBirailHistoryAttributes(string $parent, string $node)
+{
+    warning("The birail history panel is obsolete; edit the birail node in the Attribute Editor.\n");
+}

@@ -1,0 +1,15 @@
+// doShowBufferCurvesArgList: turn on the graph editor's buffer curves and remember the choice.
+
+global proc doShowBufferCurvesArgList(string $version, string $args[])
+{
+    string $editor = "";
+    if (size($args) > 1)
+        $editor = $args[1];
+
+    string $command = "animCurveEditor -edit -showBufferCurves true";
+    if ($editor != "")
+        $command += " " + $editor;
+    evalEcho($command);
+
+    optionVar -intValue graphEditorShowBufferCurves 1;
+}

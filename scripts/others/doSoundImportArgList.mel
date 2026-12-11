@@ -1,0 +1,26 @@
+// doSoundImportArgList: import a sound file and show it on the time slider. Returns the new audio
+// node's name, or "" when the import did not produce one.
+
+global string $gPlayBackSlider = "";
+
+global proc string doSoundImportArgList(string $version, string $args[])
+{
+    global string $gPlayBackSlider;
+
+    string $file = "";
+    float $offset = 0.0;
+    if (size($args) > 0) $file = $args[0];
+    if (size($args) > 1) $offset = $args[1];
+
+    string $node = "";
+    catch($node = `sound -file $file -offset $offset`);
+    if ($node == "")
+        return "";
+
+    if ($gPlayBackSlider != "" && `timeControl -exists $gPlayBackSlider`) {
+        string $sounds[] = `ls -type audio`;
+        string $which = (size($sounds) > 1) ? "" : $node;
+        timeControl -edit -displaySound true -sound $which $gPlayBackSlider;
+    }
+    return $node;
+}

@@ -1,0 +1,7 @@
+// dpBirailValues: the old Dented Panel birail tool sheet is retired. The tool property window now
+// owns these values, so this entry only reports that it is no longer used.
+
+global proc dpBirailValues(string $toolName)
+{
+    warning("The birail tool sheet is obsolete; use the tool settings window.\n");
+}

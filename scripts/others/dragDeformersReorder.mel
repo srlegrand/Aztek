@@ -1,0 +1,7 @@
+// dragDeformersReorder: the drag side of the history window's deformer reordering. The payload is
+// the callback tag the drop handler looks for.
+
+global proc string[] dragDeformersReorder(string $dragged, int $x, int $y, int $mods)
+{
+    return {"deformersReorder"};
+}

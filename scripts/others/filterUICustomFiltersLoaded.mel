@@ -1,0 +1,10 @@
+// filterUICustomFiltersLoaded: remembers whether the custom item filters have already been read
+// from the user's preferences in this session.
+
+global int $gFilterUICustomFiltersLoaded = 0;
+
+global proc int filterUICustomFiltersLoaded()
+{
+    global int $gFilterUICustomFiltersLoaded;
+    return $gFilterUICustomFiltersLoaded;
+}

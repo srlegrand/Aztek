@@ -1,0 +1,10 @@
+// dynMaxDistance: enable or dim the max-distance slider when the matching switch changes.
+
+global proc dynMaxDistance(string $parent, string $sliderName, int $useMaxDistance)
+{
+    if (`control -exists $parent`)
+        setParent $parent;
+    if (!`floatSliderGrp -exists $sliderName`)
+        return;
+    floatSliderGrp -edit -enable ($useMaxDistance != 0) $sliderName;
+}

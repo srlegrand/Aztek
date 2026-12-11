@@ -1,0 +1,8 @@
+// dynRunupAndCache: the old combined run-up and cache command is gone. The menu still calls it, so
+// it warns and reports success to keep the caller from stopping the rest of its work.
+
+global proc int dynRunupAndCache()
+{
+    warning("Running up and caching in one step is obsolete; use the run-up and cache commands.\n");
+    return 1;
+}

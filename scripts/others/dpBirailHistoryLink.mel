@@ -1,0 +1,7 @@
+// dpBirailHistoryLink: the old Dented Panel birail history link is retired, so the callback warns
+// and leaves the scene untouched.
+
+global proc dpBirailHistoryLink(string $parent, string $node)
+{
+    warning("The birail history link is obsolete; edit the birail node directly.\n");
+}

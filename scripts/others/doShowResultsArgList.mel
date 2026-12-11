@@ -1,0 +1,25 @@
+// doShowResultsArgList: configure the graph editor's result sampling and turn the results on.
+
+global proc doShowResultsArgList(string $version, string $args[])
+{
+    int $screenBased = 0;
+    float $sampleRate = 1.0;
+    string $updates = "interactive";
+    string $editor = "";
+    if (size($args) > 0) $screenBased = $args[0];
+    if (size($args) > 1) $sampleRate = $args[1];
+    if (size($args) > 2) $updates = $args[2];
+    if (size($args) > 3) $editor = $args[3];
+
+    float $screenSamples = $screenBased ? $sampleRate : 0.0;
+    string $command = "animCurveEditor -edit"
+        + " -resultScreenSamples " + $screenSamples
+        + " -resultSamples " + $sampleRate
+        + " -resultUpdate " + $updates
+        + " -showResults true";
+    if ($editor != "")
+        $command += " " + $editor;
+    evalEcho($command);
+
+    optionVar -intValue graphEditorShowResult 1;
+}

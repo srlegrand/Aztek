@@ -1,0 +1,112 @@
+// doSnapKeyArgList: the Edit > Keys > Snap Keys option box. It builds a snapKey command from the
+// option values and returns the number of curves that were changed.
+
+global proc int doSnapKeyArgList(string $version, string $args[])
+{
+    int $versionNo = $version;
+    int $allCurves = $args[0];
+    string $hierarchy = $args[1];
+    int $channelBox = $args[2];
+    int $driven = $args[3];
+    int $controlPoints = $args[4];
+    int $shapes = $args[5];
+    int $whichRange = $args[6];
+    string $timeRange = $args[7];
+    int $snapTime = $args[8];
+    int $snapValue = $args[9];
+    float $timeMultiple = $args[10];
+    float $valueMultiple = $args[11];
+    int $selectNotSnapped = $args[12];
+    string $connection = $args[13];
+    string $options = $args[14];
+    int $fromEditor = $args[15];
+    int $channelSets = ($versionNo >= 2) ? $args[16] : 0;
+    int $useSelection = ($versionNo >= 3) ? $args[17] : 1;
+
+    int $bufferCurve = (match("bufferCurve", $options) != "");
+    int $dopeSheet = ($fromEditor && !$bufferCurve);
+
+    string $command = "snapKey";
+    string $realConnection = $connection;
+
+    if ($bufferCurve && `editor -exists $connection`) {
+        $realConnection = `editor -query -mainListConnection $connection`;
+        if (`animCurveEditor -query -showBufferCurves $connection` == "on")
+            $command = "bufferCurve -animation \"keys\" -overwrite false; " + $command;
+    }
+
+    string $members = expandSelectionConnection($realConnection);
+    if (($members == "" || $members == "{}") && size(`ls -sl`) > 0)
+        $members = "{\"" + stringArrayToString(`ls -sl`, "\", \"") + "\"}";
+    if ($members == "")
+        $members = "{}";
+    string $targets = "";
+
+    if ($whichRange == 1) {
+        $timeRange = ":";
+    } else if ($whichRange == 2) {
+        $timeRange = (`playbackOptions -query -min` + ":" + `playbackOptions -query -max`);
+    }
+
+    int $activeKeys = 0;
+    if ($useSelection)
+        catch($activeKeys = `keyframe -query -sl -kc`);
+    if ($useSelection)
+        catch($activeKeys = `keyframe -query -sl -keyCount`);
+
+    if (!$fromEditor || $activeKeys == 0) {
+        if ($activeKeys == 0 || $members == "") {
+            $targets += " -time \"" + $timeRange + "\"";
+            if ($fromEditor || $driven)
+                $targets += " -float \"" + $timeRange + "\"";
+        }
+    }
+
+    if ($dopeSheet && $members == "{}" && $activeKeys == 0 && $channelSets) {
+        // The channel-set listing is not exposed here; selected objects remain the target.
+        $members = "{\"" + stringArrayToString(`ls -sl`, "\", \"") + "\"}";
+    }
+
+    if ($snapTime)
+        $command += " -timeMultiple " + $timeMultiple;
+    if ($snapValue)
+        $command += " -valueMultiple " + $valueMultiple;
+
+    if ($selectNotSnapped)
+        $command = "selectKey -unsnappedKeys " + $timeMultiple;
+
+    if (!$fromEditor && $allCurves) {
+        for ($type in {"animCurveTL", "animCurveTU", "animCurveTA", "animCurveTT"}) {
+            for ($curve in `ls -type $type`)
+                $targets += " " + $curve;
+        }
+    } else if (!$fromEditor && $channelBox) {
+        $members = "{\"" + stringArrayToString(`ls -sl`, "\", \"") + "\"}";
+        if ($members == "{}" || $members == "{\"\"}") {
+            warning("Select the channels to snap.\n");
+            return 0;
+        }
+        $targets += " -hierarchy " + $hierarchy + " " + $members;
+    } else if ($members != "") {
+        if ($activeKeys == 0 || !$fromEditor) {
+            if ($members == "{}") {
+                warning("Select the objects whose keys should be snapped.\n");
+                return 0;
+            }
+            $targets += " -hierarchy " + $hierarchy
+                + " -controlPoints " + $controlPoints
+                + " -shape " + $shapes
+                + " " + $members;
+        }
+    } else {
+        $targets += " -animation objects -hierarchy " + $hierarchy
+            + " -controlPoints " + $controlPoints
+            + " -shape " + $shapes;
+    }
+
+    if ($targets == "" && $activeKeys == 0)
+        return 0;
+
+    $command += $targets + ";";
+    return evalEcho($command);
+}

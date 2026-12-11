@@ -1,0 +1,8 @@
+// dpBirailHistoryReset: the old Dented Panel birail history reset is retired. It warns and returns
+// an empty widget name so callers that still check the result keep working.
+
+global proc string dpBirailHistoryReset(string $parent, string $node, string $widget)
+{
+    warning("The birail history reset is obsolete; rebuild the birail node instead.\n");
+    return "";
+}

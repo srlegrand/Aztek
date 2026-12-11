@@ -1,0 +1,9 @@
+// dynRunup: advance the dynamics to the requested frame while the pointer shows a busy state.
+
+global proc int dynRunup(int $runupTime)
+{
+    waitCursor -state on;
+    runup -mxf $runupTime;
+    waitCursor -state off;
+    return 1;
+}

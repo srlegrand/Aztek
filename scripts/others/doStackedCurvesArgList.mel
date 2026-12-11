@@ -1,0 +1,22 @@
+// doStackedCurvesArgList: switch the graph editor to stacked curves with the requested range.
+
+global proc doStackedCurvesArgList(string $version, string $args[])
+{
+    float $minimum = 0.0;
+    float $maximum = 0.0;
+    float $spacing = 0.0;
+    string $editor = "";
+    if (size($args) > 0) $minimum = $args[0];
+    if (size($args) > 1) $maximum = $args[1];
+    if (size($args) > 2) $spacing = $args[2];
+    if (size($args) > 3) $editor = $args[3];
+
+    string $command = "animCurveEditor -edit"
+        + " -stackedCurvesMin " + $minimum
+        + " -stackedCurvesMax " + $maximum
+        + " -stackedCurvesSpace " + $spacing
+        + " -stackedCurves true";
+    if ($editor != "")
+        $command += " " + $editor;
+    evalEcho($command);
+}

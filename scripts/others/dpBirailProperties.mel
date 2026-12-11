@@ -1,0 +1,7 @@
+// dpBirailProperties: the old Dented Panel birail property sheet is retired. The callback warns
+// rather than building a window.
+
+global proc dpBirailProperties()
+{
+    warning("The birail property sheet is obsolete; use the Attribute Editor.\n");
+}

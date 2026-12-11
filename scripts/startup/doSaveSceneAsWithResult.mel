@@ -1,0 +1,15 @@
+// doSaveSceneAsWithResult: run the Save As browser and, when a scene was written, tell the user
+// where it went before the host exits. The result is 1 when the scene was saved and 0 otherwise.
+
+global proc int doSaveSceneAsWithResult(string $product)
+{
+    int $saved = projectViewer("SaveAs");
+    if ($saved == 0)
+        return 0;
+
+    string $scene = "";
+    catchQuiet($scene = `file -query -sceneName`);
+    string $text = "The scene was saved as:\n\n" + $scene + "\n\nYou can now close " + $product + ".";
+    confirmDialog -title $product -icon "information" -button "OK" -message $text;
+    return 1;
+}
