@@ -1215,6 +1215,10 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("startup/getMayaPanelTypes.mel", include_str!("../../../../scripts/startup/getMayaPanelTypes.mel")),
     ("startup/getShelfStyle.mel", include_str!("../../../../scripts/startup/getShelfStyle.mel")),
     ("startup/getUnLocalizedWsComponentLabel.mel", include_str!("../../../../scripts/startup/getUnLocalizedWsComponentLabel.mel")),
+    ("others/getCollisionObjects.mel", include_str!("../../../../scripts/others/getCollisionObjects.mel")),
+    ("others/getCollisionActiveObjects.mel", include_str!("../../../../scripts/others/getCollisionActiveObjects.mel")),
+    ("others/getRebuildCurveCommand.mel", include_str!("../../../../scripts/others/getRebuildCurveCommand.mel")),
+    ("others/getZeroLengthEdges.mel", include_str!("../../../../scripts/others/getZeroLengthEdges.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

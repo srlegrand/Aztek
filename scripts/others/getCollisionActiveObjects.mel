@@ -1,0 +1,20 @@
+// getCollisionActiveObjects: the active collision object each particle hit last frame.
+
+global proc string[] getCollisionActiveObjects(string $particle)
+{
+	if (!`attributeQuery -ex -n $particle "collisionActiveGeometryIndex"`)
+		error ("The particle " + $particle + " has no collisionActiveGeometryIndex attribute.");
+	float $indices[] = `getAttr ($particle + ".collisionActiveGeometryIndex")`;
+	string $objects[] = {}, $known[] = {};
+	for ($i = 0; $i < size($indices); $i++) {
+		int $index = $indices[$i];
+		if ($index < 0) {
+			$objects[$i] = "";
+			continue;
+		}
+		if ($index >= size($known) || $known[$index] == "")
+			$known[$index] = getCollisionObjectPath($particle, $index, true);
+		$objects[$i] = $known[$index];
+	}
+	return $objects;
+}

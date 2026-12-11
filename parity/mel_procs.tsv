@@ -7934,7 +7934,7 @@ getClipIndex	int	string $clip, string $scheduler	getClipIndex.mel	done	scripts/o
 getClipScheduler	string	string $clip	getClipScheduler.mel	done	scripts/others/getClipScheduler.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getClipToGhostForScheduler	string	string $scheduler	getClipToGhostForScheduler.mel	done	scripts/others/getClipToGhostForScheduler.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getClipsShot	string	string $imagePlane	sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
-getCollisionActiveObjects	string[]	string $particle	getCollisionActiveObjects.mel	missing	
+getCollisionActiveObjects	string[]	string $particle	getCollisionActiveObjects.mel	done	scripts/others/getCollisionActiveObjects.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getCollisionObjectPath	string	string $particle, int $objectIndex, int $activeCollision	getCollisionObjects.mel	missing	
 getCollisionObjects	string[]	string $particle	getCollisionObjects.mel	missing	
 getComponentMask	string		getComponentMask.mel	done	scripts/others/getComponentMask.mel; crates/aztek_host/tests/procs_issue_1883.rs
@@ -8138,7 +8138,7 @@ getProperty2StateFromCharacter	string	string $pCharacter	fbxWrapper.mel	partial	
 getPublishedEffectNode	string	string $container, string $name	getEffectsAssets.mel	missing	
 getPublishedNodes	string[]	string $container	getPublishedNodes.mel	done	scripts/others/getPublishedNodes.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getRampFromNormalSurfaceManip	string	string $manip	createNormalSurfaceManip.mel	done	scripts/others/createNormalSurfaceManip.mel; crates/aztek_host/tests/procs_create_normal_surface_manip.rs
-getRebuildCurveCommand	string	int $noObject	getRebuildCurveCommand.mel	missing	
+getRebuildCurveCommand	string	int $noObject	getRebuildCurveCommand.mel	done	scripts/others/getRebuildCurveCommand.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getRelatedProxies	string[]	string $refNode	getRelatedProxies.mel	missing	
 getRelatedReference	string	string $relNode	getRelatedReference.mel	done	scripts/others/getRelatedReference.mel
 getRelationshipEdPopups	string[]		WindowMenu.mel	done	scripts/startup/WindowMenu.mel
@@ -8244,7 +8244,7 @@ getVerts	string[]		getVerts.mel	done	scripts/others/getVerts.mel
 getViewportRenderer	string	string $modelEditor	getViewportRenderer.mel	done	scripts/others/getViewportRenderer.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getWorkspaceLayoutOption	string	string $checkBoxName, string $optionMenuName	workspaceHelperProcs.mel	done	scripts/others/workspaceHelperProcs.mel
 getWorldCoordinatesForVertex	vector	string $object, int $index	includeShatterEffectsGlobals.mel	done	scripts/others/includeShatterEffectsGlobals.mel; crates/aztek_host/tests/procs_include_shatter_effects_globals.rs
-getZeroLengthEdges	string[]	string $obj	getZeroLengthEdges.mel	missing	
+getZeroLengthEdges	string[]	string $obj	getZeroLengthEdges.mel	done	scripts/others/getZeroLengthEdges.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getlFullNamespaceFromTreeView	string		fileOptions.mel	done	scripts/others/fileOptions.mel
 ghostAppendedClip		string $scheduler, string $newClips[], int $option	ghostAppendedClip.mel	missing	
 ghostReorderConnections		string $scheduler	ghostReorderConnections.mel	missing	

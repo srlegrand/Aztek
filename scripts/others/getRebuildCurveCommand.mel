@@ -1,0 +1,27 @@
+// getRebuildCurveCommand: the rebuildCurve command line for the saved rebuild options.
+
+global proc string getRebuildCurveCommand(int $noObject)
+{
+	rebuildCurveSetOptionVars(false);
+	int $history = `constructionHistory -q -tgl`;
+	int $type = `optionVar -q rebuildCurveType`;
+	int $replace = !`optionVar -q rebuildCurveKeepOriginal`;
+	float $globalTol = `optionVar -q positionalTolerance`;
+	string $cmd = "rebuildCurve -ch " + $history + " -rt " + $type
+		+ " -end " + `optionVar -q rebuildCurveEndKnots`
+		+ " -kr " + `optionVar -q rebuildCurveKeepRange`
+		+ " -kcp " + `optionVar -q rebuildCurveKeepControlPoints`
+		+ " -kep " + `optionVar -q rebuildCurveKeepEndPoints`
+		+ " -kt " + `optionVar -q rebuildCurveKeepEndTangents`;
+	if ($noObject)
+		$cmd += " -rpo 0 -o 0";
+	else
+		$cmd += " -rpo " + $replace + " -o 1";
+	if ($type == 0)
+		$cmd += " -s " + `optionVar -q rebuildCurveTypeUniformNumSpans` + " -d " + `optionVar -q rebuildCurveTypeUniformDegree`;
+	if (`optionVar -q rebuildCurveUseGlobalTolerance`)
+		$cmd += " -tol " + $globalTol;
+	else
+		$cmd += " -tol " + `optionVar -q rebuildCurveLocalTolerance`;
+	return $cmd + " ";
+}

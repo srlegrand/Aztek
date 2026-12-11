@@ -1,7 +1,9 @@
-// getEdges: the selected polygon edges, one per entry.
+// getEdges: converts the selection to edges and flattens them.
 
 global proc string[] getEdges()
 {
-    string $edges[] = `filterExpand -expand true -selectionMask 32`;
-    return $edges;
+	select -r `polyListComponentConversion -te`;
+	string $edges[] = {};
+	catchQuiet($edges = `filterExpand -ex true -sm 32`);
+	return $edges;
 }

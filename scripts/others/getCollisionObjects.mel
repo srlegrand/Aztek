@@ -1,0 +1,20 @@
+// getCollisionObjects: the geometry a particle's collision slot refers to.
+
+global proc string getCollisionObjectPath(string $particle, int $objectIndex, int $activeCollision)
+{
+	string $type = `objectType $particle`;
+	if ($type == "particle" && $activeCollision)
+		return "";
+	string $slot = $particle + ".collisionGeometry[" + $objectIndex + "]";
+	string $connectors[] = {};
+	catchQuiet($connectors = `listConnections $slot`);
+	if (size($connectors) == 0)
+		return "";
+	string $geometry[] = {};
+	catchQuiet($geometry = `listConnections -sh true ($connectors[0] + ".worldMatrix")`);
+	if (size($geometry) > 0)
+		return $geometry[0];
+	string $shapes[] = {};
+	catchQuiet($shapes = `listConnections -sh true $connectors[0]`);
+	return size($shapes) ? $shapes[0] : "";
+}

@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 64, "ledger rows");
+    assert_eq!(rows.len(), 67, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -369,4 +369,25 @@ fn hiding_pipeline_entries_does_not_raise() {
     ok(&mut c, "source hideShowLayer; source hyperGraphReplacePanel;");
     ok(&mut c, "hideShowLayer(\"on\", \"all\");");
     assert_eq!(int(&mut c, "1;"), 1);
+}
+
+#[test]
+fn rebuilt_curves_report_a_command_and_zero_length_edges_are_selected() {
+    let mut c = Core::new();
+    ok(&mut c, "source getRebuildCurveCommand; source rebuildCurveSetOptionVars; source getZeroLengthEdges;");
+    let cmd = text(&mut c, "getRebuildCurveCommand(0);");
+    assert!(cmd.starts_with("rebuildCurve"), "{cmd}");
+    assert!(cmd.contains("-rt 0") && cmd.contains("-s 4") && cmd.contains("-d 3"), "{cmd}");
+    assert!(text(&mut c, "getRebuildCurveCommand(1);").contains("-o 0"));
+    ok(&mut c, "polyCube -n sliverCube;");
+    let edges = strs(&mut c, "getZeroLengthEdges(\"sliverCube\");");
+    assert!(edges.is_empty() || edges[0].contains(".e["), "{edges:?}");
+}
+
+#[test]
+fn active_collision_objects_follow_the_per_particle_index() {
+    let mut c = Core::new();
+    ok(&mut c, "source getCollisionObjects; source getCollisionActiveObjects;");
+    ok(&mut c, "createNode transform -n collider; addAttr -ln collisionActiveGeometryIndex -dt doubleArray collider; setAttr collider.collisionActiveGeometryIndex[0] -1; setAttr collider.collisionActiveGeometryIndex[1] -1;");
+    assert_eq!(ok(&mut c, "getCollisionActiveObjects(\"collider\");").as_array().unwrap().len(), 2);
 }

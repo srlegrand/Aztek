@@ -1,0 +1,19 @@
+// getZeroLengthEdges: selects and returns the edges shorter than the sliver tolerance.
+
+global proc string[] getZeroLengthEdges(string $obj)
+{
+	select -r $obj;
+	getEdges();
+	int $mode[] = `polySelectConstraint -q -m`;
+	int $lengthOn[] = `polySelectConstraint -q -l`;
+	float $length[] = `polySelectConstraint -q -lb`;
+	polySelectConstraint -t 0x8000 -m 2 -l on -lb 0 0.00001;
+	polySelectConstraint -t 0x8000 -m $mode[0];
+	string $raw[] = `ls -sl`;
+	string $edges[] = {};
+	for ($item in $raw)
+		if (`match ".e\\[[0-9]+\\]" $item` != "")
+			$edges[size($edges)] = $item;
+	polySelectConstraint -m $mode[0] -t 0x8000 -l $lengthOn[0] -lb $length[0] $length[1];
+	return $edges;
+}
