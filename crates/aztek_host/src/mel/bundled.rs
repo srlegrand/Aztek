@@ -2170,6 +2170,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/performCreateExpClip.mel", include_str!("../../../../scripts/others/performCreateExpClip.mel")),
     ("others/performCreatePhong.mel", include_str!("../../../../scripts/others/performCreatePhong.mel")),
     ("others/performCutCurve.mel", include_str!("../../../../scripts/others/performCutCurve.mel")),
+    ("others/artAttrSkinProperties.mel", include_str!("../../../../scripts/others/artAttrSkinProperties.mel")),
+    ("others/artAttrSkinValues.mel", include_str!("../../../../scripts/others/artAttrSkinValues.mel")),
+    ("others/artPuttyCallback.mel", include_str!("../../../../scripts/others/artPuttyCallback.mel")),
+    ("others/artSelectCallback.mel", include_str!("../../../../scripts/others/artSelectCallback.mel")),
+    ("others/artSetPaintValues.mel", include_str!("../../../../scripts/others/artSetPaintValues.mel")),
+    ("others/artUserPaintCallback.mel", include_str!("../../../../scripts/others/artUserPaintCallback.mel")),
+    ("others/artUserPaintProperties.mel", include_str!("../../../../scripts/others/artUserPaintProperties.mel")),
+    ("others/artUserPaintValues.mel", include_str!("../../../../scripts/others/artUserPaintValues.mel")),
+    ("others/batchRenderSession.mel", include_str!("../../../../scripts/others/batchRenderSession.mel")),
+    ("others/bindingSelectInfluence.mel", include_str!("../../../../scripts/others/bindingSelectInfluence.mel")),
+    ("others/birailHistoryAttributes.mel", include_str!("../../../../scripts/others/birailHistoryAttributes.mel")),
+    ("others/blendShapeInterpolationCurve.mel", include_str!("../../../../scripts/others/blendShapeInterpolationCurve.mel")),
+    ("others/blendShapeTurnOnParentsVisibility.mel", include_str!("../../../../scripts/others/blendShapeTurnOnParentsVisibility.mel")),
+    ("others/buildCameraToggleMenu.mel", include_str!("../../../../scripts/others/buildCameraToggleMenu.mel")),
+    ("others/buildImagePlaneMenu.mel", include_str!("../../../../scripts/others/buildImagePlaneMenu.mel")),
+    ("others/buildPanelHypergraphSubMenu.mel", include_str!("../../../../scripts/others/buildPanelHypergraphSubMenu.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

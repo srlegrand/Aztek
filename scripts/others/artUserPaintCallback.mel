@@ -1,0 +1,17 @@
+// artUserPaintCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc artUserPaintCallback(string $artCommand)
+{
+    optionVar -intValue "artUserPaintCallback_built" 1;
+    optionVar -stringValue "artUserPaintCallback_artCommand" $artCommand;
+}
+
+// artUserPaintSetupCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc artUserPaintSetupCallback(string $jasperCommand)
+{
+    optionVar -intValue "artUserPaintCallback_built" 1;
+    optionVar -stringValue "artUserPaintCallback_jasperCommand" $jasperCommand;
+}

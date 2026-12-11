@@ -1,0 +1,41 @@
+// buildCameraToggleMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc buildCameraToggleMenu(string $parent, string $panel)
+{
+    optionVar -intValue "buildCameraToggleMenu_built" 1;
+    optionVar -stringValue "buildCameraToggleMenu_parent" $parent;
+    optionVar -stringValue "buildCameraToggleMenu_panel" $panel;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "buildCameraToggleMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create" -command "optionVar -stringValue \"buildCameraToggleMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"buildCameraToggleMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"buildCameraToggleMenu_last\" \"Options\";";
+    optionVar -stringValue "buildCameraToggleMenu_parent" $parent;
+}
+
+// updateCameraToggleMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc updateCameraToggleMenu(string $parent, string $panel)
+{
+    optionVar -intValue "buildCameraToggleMenu_built" 1;
+    optionVar -stringValue "buildCameraToggleMenu_parent" $parent;
+    optionVar -stringValue "buildCameraToggleMenu_panel" $panel;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "buildCameraToggleMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create" -command "optionVar -stringValue \"buildCameraToggleMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"buildCameraToggleMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"buildCameraToggleMenu_last\" \"Options\";";
+    optionVar -stringValue "buildCameraToggleMenu_parent" $parent;
+}

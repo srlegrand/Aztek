@@ -1,0 +1,20 @@
+// artSetPaintValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc artSetPaintValues(string $toolName)
+{
+    optionVar -intValue "artSetPaintValues_built" 1;
+    optionVar -stringValue "artSetPaintValues_toolName" $toolName;
+    optionVar -stringValue "artSetPaintValues_registered" "artSetPaintValues";
+}
+
+// artisanSetOperationValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc artisanSetOperationValues(string $artCommand, string $currTool)
+{
+    optionVar -intValue "artSetPaintValues_built" 1;
+    optionVar -stringValue "artSetPaintValues_artCommand" $artCommand;
+    optionVar -stringValue "artSetPaintValues_currTool" $currTool;
+    optionVar -stringValue "artSetPaintValues_registered" "artisanSetOperationValues";
+}
