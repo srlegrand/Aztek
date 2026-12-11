@@ -1,0 +1,9 @@
+global proc AEalignSurfaceTemplate( string $nodeName )
+{
+
+	AEalignCommon $nodeName surface;
+
+	editorTemplate -suppress "inputSurface1";
+	editorTemplate -suppress "inputSurface2";
+
+}

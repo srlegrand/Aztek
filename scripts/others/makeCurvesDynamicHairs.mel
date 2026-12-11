@@ -1,0 +1,7 @@
+global proc makeCurvesDynamicHairs(int $surfaceAttach, int $snapToSurface, int $matchPosition)
+{
+	string $s1 = $surfaceAttach;
+	string $s2 = $snapToSurface;
+	string $s3 = $matchPosition;
+	makeCurvesDynamic 1 { $s1, $s2, $s3 };
+}

@@ -1,0 +1,19 @@
+global proc loadPluginLanguageResources( string $pluginId, string $pluginResFile )
+{
+
+    int $isLocalized = `about -uiLanguageIsLocalized`;
+	if( !$isLocalized ) 
+    {
+		return;
+    }
+    
+
+	string $languagePath = pluginLanguageResourcePath( $pluginResFile );
+	if(( $languagePath != "" )) {
+		eval( "source \"" + $languagePath + "\"" );
+        return;
+	}
+    else
+    {
+    }    
+}

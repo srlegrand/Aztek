@@ -1,0 +1,54 @@
+global proc jasperSelectInfluence(string $jasperCommand, string $influence)
+{
+	global string $CurrentSkinPaintInfluence;
+
+
+	if (`treeView -q -exists skinClusterInflList`) {
+			string $ann = `treeView -q -ann skinClusterInflList`;
+		if ($ann == "shortNames") {
+			$influence = influenceNameFromShortName($influence);
+	    }
+	}
+	string $connections[];
+	string $connection;
+
+	string $buffer[];
+	string $cmd = ($jasperCommand + " -q -dns `currentCtx`");
+	int $size = `eval $cmd`;
+	if ($size != 0)
+	{
+		$cmd = ($jasperCommand + " -q -dnn `currentCtx`");
+		string $name = `eval $cmd`;
+		tokenize( $name, "|", $buffer);
+	}
+			
+	$CurrentSkinPaintInfluence = $influence;
+
+	for( $i = 0; $i < $size; $i++ )
+	{
+		string $skinClusterName;
+		$skinClusterName = $buffer[$i];
+		if (size($skinClusterName) == 0)
+			continue;
+
+		string $influences = `skinCluster -q -inf $skinClusterName`;
+		int $foundConnection = stringArrayContains($influence, $influences);
+		
+		$connections = `listConnections $skinClusterName`;
+		for( $connection in $connections ) 
+			if ($connection != "")
+			{
+				if (isConnected(($connection+".message"),($skinClusterName+".ptt")))
+				{
+					disconnectAttr(($connection+".message"), ($skinClusterName+".ptt"));
+					hilite -u $connection;
+				}
+			}
+
+		if ($foundConnection && size($influence) != 0)
+		{
+			connectAttr ($influence+".message") ($skinClusterName+".ptt");
+			hilite $influence;
+		}
+	}
+}	

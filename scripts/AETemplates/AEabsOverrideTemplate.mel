@@ -1,0 +1,16 @@
+global proc AEabsOverrideTemplate(string $nodeName) {
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Override Properties") -collapse false;
+			editorTemplate -label ("Enabled") -addControl "enabled";
+			editorTemplate -label ("Attr Value") -addControl "attrValue";
+			editorTemplate -suppress "attribute";
+		editorTemplate -endLayout;
+		editorTemplate -suppress "parentList";
+		editorTemplate -suppress "previous";
+		editorTemplate -suppress "selfEnabled";
+		editorTemplate -suppress "parentEnabled";
+		editorTemplate -suppress "parentNumIsolatedChildren";
+		editorTemplate -suppress "localRender";
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

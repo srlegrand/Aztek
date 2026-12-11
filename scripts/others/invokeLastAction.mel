@@ -1,0 +1,6 @@
+global proc invokeLastAction( ) {
+
+	global string $gLastAction;
+	eval $gLastAction;
+
+}

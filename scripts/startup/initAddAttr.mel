@@ -1,0 +1,1074 @@
+global proc initAddAttr() {
+    string $t;
+
+    setCustomAttrNiceNameResource( "sculpt", "enableAdvanced", ("Enable Advanced") );
+    setCustomAttrNiceNameResource( "sculpt", "texture", ("Texture") );
+    setCustomAttrNiceNameResource( "sculpt", "textureR", ("Texture R") );
+    setCustomAttrNiceNameResource( "sculpt", "textureG", ("Texture G") );
+    setCustomAttrNiceNameResource( "sculpt", "textureB", ("Texture B") );
+    setCustomAttrNiceNameResource( "sculpt", "textureMultiplier", ("Texture Multiplier") );
+    setCustomAttrNiceNameResource( "sculpt", "nonUniform", ("Non Uniform") );
+    setCustomAttrNiceNameResource( "sculpt", "visSphere", ("Vis Sphere") );
+
+    setCustomAttrNiceNameResource( "dagContainer", "attributeAliasList", ("Attribute Alias List") );
+
+    setCustomAttrNiceNameResource( "dagPose", "currentRestPose", ("Current Rest Pose") );
+    setCustomAttrNiceNameResource( "dagPose", "hikPose", ("Hik Pose") );
+
+    for( $t in { "transform", "joint" } ) {
+        setCustomAttrNiceNameResource( $t, "ikBlend", ("IK Blend") );
+    }
+
+    setCustomAttrNiceNameResource( "transform", "startRotX", ("Transform Start Rot X") );
+    setCustomAttrNiceNameResource( "transform", "startRotY", ("Transform Start Rot Y") );
+    setCustomAttrNiceNameResource( "transform", "startRotZ", ("Transform Start Rot Z") );
+    setCustomAttrNiceNameResource( "transform", "lastX", ("Last X") );
+    setCustomAttrNiceNameResource( "transform", "lastZ", ("Last Z") );
+    setCustomAttrNiceNameResource( "transform", "dummy", ("Dummy") );
+
+    setCustomAttrNiceNameResource( "transform", "dropoff", ("Dropoff") );
+    setCustomAttrNiceNameResource( "transform", "smoothness", ("Smoothness") );
+    setCustomAttrNiceNameResource( "transform", "inflType", ("Influence Type") );
+    setCustomAttrNiceNameResource( "transform", "wrapSamples", ("Wrap Samples") );
+
+    for( $t in { "particle", "nParticle" } ) {
+		setCustomAttrNiceNameResource( $t, "angularVelocityPP", ("Angular Velocity PP") );
+		setCustomAttrNiceNameResource( $t, "angularVelocityPP0", ("Angular Velocity PP0") );
+        setCustomAttrNiceNameResource( $t, "attributeName", ("Attribute Name") );
+        setCustomAttrNiceNameResource( $t, "betterIllumination", ("Better Illumination") );
+        setCustomAttrNiceNameResource( $t, "birthPosition", ("Birth Position") );
+        setCustomAttrNiceNameResource( $t, "birthWorldPosition", ("Birth World Position") );
+        setCustomAttrNiceNameResource( $t, "bounceScalePP", ("Nparticle Bounce Scale PP") );
+        setCustomAttrNiceNameResource( $t, "collideStrengthPP", ("Nparticle Collide Strength PP") );
+        setCustomAttrNiceNameResource( $t, "collisionActiveGeometryIndex", ("Collision Active Geometry Index") );
+        setCustomAttrNiceNameResource( $t, "collisionComponentId", ("Collision Component ID") );
+        setCustomAttrNiceNameResource( $t, "collisionForce", ("Collision Force") );
+        setCustomAttrNiceNameResource( $t, "collisionGeometryIndex", ("Collision Geometry Index") );
+        setCustomAttrNiceNameResource( $t, "collisionIncomingVelocity", ("Collision Incoming Velocity") );
+        setCustomAttrNiceNameResource( $t, "collisionNormal", ("Collision Normal") );
+        setCustomAttrNiceNameResource( $t, "collisionOutgoingVelocity", ("Collision Outgoing Velocity") );
+        setCustomAttrNiceNameResource( $t, "collisionPosition", ("Collision Position") );
+        setCustomAttrNiceNameResource( $t, "collisionSelfComponentId", ("Collision Self Component ID") );
+        setCustomAttrNiceNameResource( $t, "collisionTime", ("Collision Time") );
+        setCustomAttrNiceNameResource( $t, "collisionU", ("Collision U") );
+        setCustomAttrNiceNameResource( $t, "collisionV", ("Collision V") );
+        setCustomAttrNiceNameResource( $t, "collisionWorldForce", ("Collision World Force") );
+        setCustomAttrNiceNameResource( $t, "collisionWorldIncomingVelocity", ("Collision World Incoming Velocity") );
+        setCustomAttrNiceNameResource( $t, "collisionWorldNormal", ("Collision World Normal") );
+        setCustomAttrNiceNameResource( $t, "collisionWorldOutgoingVelocity", ("Collision World Outgoing Velocity") );
+        setCustomAttrNiceNameResource( $t, "collisionWorldPosition", ("Collision World Position") );
+        setCustomAttrNiceNameResource( $t, "colorAccum", ("Color Accum") );
+        setCustomAttrNiceNameResource( $t, "frictionScalePP", ("Nparticle Friction Scale PP") );
+        setCustomAttrNiceNameResource( $t, "goalOffset", ("Goal Offset") );
+        setCustomAttrNiceNameResource( $t, "goalU", ("Goal U") );
+        setCustomAttrNiceNameResource( $t, "goalV", ("Goal V") );
+        setCustomAttrNiceNameResource( $t, "goalWeight#PP", ("Goal Weight Num PP") );
+        setCustomAttrNiceNameResource( $t, "incandescence", ("Incandescence") );
+        setCustomAttrNiceNameResource( $t, "incandescencePP", ("Incandescence PP") );
+        setCustomAttrNiceNameResource( $t, "lineWidth", ("Line Width") );
+        setCustomAttrNiceNameResource( $t, "multiCount", ("Multi Count") );
+        setCustomAttrNiceNameResource( $t, "multiRadius", ("Multi Radius") );
+        setCustomAttrNiceNameResource( $t, "normalDir", ("Normal Dir") );
+        setCustomAttrNiceNameResource( $t, "parentId", ("Parent ID") );
+        setCustomAttrNiceNameResource( $t, "parentU", ("Parent U") );
+        setCustomAttrNiceNameResource( $t, "parentV", ("Parent V") );
+        setCustomAttrNiceNameResource( $t, "pointFieldScalePP", ("Nparticle Point Field Scale PP") );
+        setCustomAttrNiceNameResource( $t, "pointSize", ("Point Size") );
+        setCustomAttrNiceNameResource( $t, "radius", ("Radius") );
+        setCustomAttrNiceNameResource( $t, "radius#", ("Radius Num") );
+        setCustomAttrNiceNameResource( $t, "radiusPP", ("Radius PP") );
+        setCustomAttrNiceNameResource( $t, "restDensityPP", ("Nparticle Rest Density PP") );
+        setCustomAttrNiceNameResource( $t, "rotationPP", ("Nparticle Rotation PP") );
+        setCustomAttrNiceNameResource( $t, "rotationPP0", ("Nparticle Rotation PP0") );
+        setCustomAttrNiceNameResource( $t, "rotationDampPP", ("Nparticle Rotation Damp PP") );
+        setCustomAttrNiceNameResource( $t, "rotationFrictionPP", ("Nparticle Rotation Friction PP") );
+        setCustomAttrNiceNameResource( $t, "selectedOnly", ("Selected Only") );
+        setCustomAttrNiceNameResource( $t, "spriteNum", ("Sprite Num") );
+        setCustomAttrNiceNameResource( $t, "spriteNumPP", ("Sprite Num PP") );
+	setCustomAttrNiceNameResource( $t, "spriteNumPP0", ("Sprite Num PP0") );
+        setCustomAttrNiceNameResource( $t, "spriteNumRamp", ("Sprite Num Ramp") );
+        setCustomAttrNiceNameResource( $t, "spriteNumRamp0", ("Sprite Num Ramp0") );
+        setCustomAttrNiceNameResource( $t, "spriteNumRampU", ("Sprite Num Ramp U") );
+        setCustomAttrNiceNameResource( $t, "spriteNumRampU0", ("Sprite Num Ramp U0") );
+        setCustomAttrNiceNameResource( $t, "spriteScaleX", ("Sprite Scale X") );
+        setCustomAttrNiceNameResource( $t, "spriteScaleXPP", ("Sprite Scale XPP") );
+        setCustomAttrNiceNameResource( $t, "spriteScaleY", ("Sprite Scale Y") );
+        setCustomAttrNiceNameResource( $t, "spriteScaleYPP", ("Sprite Scale YPP") );
+        setCustomAttrNiceNameResource( $t, "spriteTwist", ("Sprite Twist") );
+        setCustomAttrNiceNameResource( $t, "spriteTwistPP", ("Sprite Twist PP") );
+
+	setCustomAttrNiceNameResource( $t, "SpriteAnimation", ("Sprite Animation") );
+	setCustomAttrEnumResource( $t, "SpriteAnimation", 0, ("Off") );
+	setCustomAttrEnumResource( $t, "SpriteAnimation", 1, ("On") );
+	setCustomAttrNiceNameResource( $t, "SpriteCycleLength", ("Sprite Cycle Length") );
+
+	setCustomAttrNiceNameResource( $t, "SpriteCyclePattern", ("Sprite Cycle Pattern") );
+	setCustomAttrEnumResource( $t, "SpriteCyclePattern", 0, ("Linear Up") );
+ 	setCustomAttrEnumResource( $t, "SpriteCyclePattern", 1, ("Ease Up") );
+	setCustomAttrEnumResource( $t, "SpriteCyclePattern", 2, ("Linear Up Down") );
+	setCustomAttrEnumResource( $t, "SpriteCyclePattern", 3, ("Ease Up Down") );
+	setCustomAttrEnumResource( $t, "SpriteCyclePattern", 4, ("Sprite Pattern Custom") );
+	setCustomAttrEnumResource( $t, "SpriteCyclePattern", 5, ("Sprite Pattern Ramp") );
+	setCustomAttrNiceNameResource( $t, "SpriteInvertCycle", ("Sprite Invert Cycle") );
+
+	setCustomAttrNiceNameResource( $t, "SpriteStartOption", ("Sprite Start Option") );
+	setCustomAttrEnumResource( $t, "SpriteStartOption", 0, ("First") );
+	setCustomAttrEnumResource( $t, "SpriteStartOption", 1, ("Particle ID") );
+	setCustomAttrEnumResource( $t, "SpriteStartOption", 2, ("Random") );
+	setCustomAttrEnumResource( $t, "SpriteStartOption", 3, ("Sprite Option Custom") );
+	setCustomAttrEnumResource( $t, "SpriteStartOption", 4, ("Sprite Option Ramp") );
+
+        setCustomAttrNiceNameResource( $t, "startIndexPP", ("Start Index PP") );
+        setCustomAttrNiceNameResource( $t, "startIndexPP0", ("Start Index PP0") );
+        setCustomAttrNiceNameResource( $t, "stickinessScalePP", ("Nparticle Stickiness Scale PP") );
+        setCustomAttrNiceNameResource( $t, "surfaceShading", ("Surface Shading") );
+        setCustomAttrNiceNameResource( $t, "surfaceTensionScalePP", ("Nparticle Surface Tension Scale PP") );
+        setCustomAttrNiceNameResource( $t, "tailFade", ("Tail Fade") );
+        setCustomAttrNiceNameResource( $t, "tailSize", ("Tail Size") );
+        setCustomAttrNiceNameResource( $t, "threshold", ("Threshold") );
+        setCustomAttrNiceNameResource( $t, "traceDepthPP", ("Trace Depth PP") );
+        setCustomAttrNiceNameResource( $t, "useLighting", ("Use Lighting") );
+        setCustomAttrNiceNameResource( $t, "userScalar#PP", ("User Scalar Num PP") );
+        setCustomAttrNiceNameResource( $t, "userVector#PP", ("User Vector Num PP") );
+        setCustomAttrNiceNameResource( $t, "viscosityScalePP", ("Nparticle Viscosity Scale PP") );
+        setCustomAttrNiceNameResource( $t, "flatShaded", ("Flat Shaded") );
+    }
+
+    for( $t in { "particle", "nParticle" } ) {
+		setCustomAttrNiceNameResource( $t, "bounceScaleUPP", ("Bounce Scale UPP") );
+		setCustomAttrNiceNameResource( $t, "bounceScaleVPP", ("Bounce Scale VPP") );
+		setCustomAttrNiceNameResource( $t, "collideStrengthUPP", ("Collide Strength UPP") );
+		setCustomAttrNiceNameResource( $t, "collideStrengthVPP", ("Collide Strength VPP") );
+		setCustomAttrNiceNameResource( $t, "frictionScaleUPP", ("Friction Scale UPP") );
+		setCustomAttrNiceNameResource( $t, "frictionScaleVPP", ("Friction Scale VPP") );
+        setCustomAttrNiceNameResource( $t, "lifespan", ("Lifespan") );
+        setCustomAttrNiceNameResource( $t, "lifespanPP", ("Lifespan PP") );
+        setCustomAttrNiceNameResource( $t, "lifespanPP#", ("Lifespan PP Num") );
+        setCustomAttrNiceNameResource( $t, "massU", ("Mass U") );
+        setCustomAttrNiceNameResource( $t, "massV", ("Mass V") );
+        setCustomAttrNiceNameResource( $t, "opacity", ("Opacity") );
+        setCustomAttrNiceNameResource( $t, "opacityPP", ("Opacity PP") );
+        setCustomAttrNiceNameResource( $t, "opacityPP0", ("Opacity PP0") );
+        setCustomAttrNiceNameResource( $t, "opacityUPP", ("Opacity UPP") );
+        setCustomAttrNiceNameResource( $t, "opacityVPP", ("Opacity VPP") );
+        setCustomAttrNiceNameResource( $t, "radiusUPP", ("Nparticle Radius UPP") );
+        setCustomAttrNiceNameResource( $t, "radiusVPP", ("Nparticle Radius VPP") );
+        setCustomAttrNiceNameResource( $t, "rampAccelerationU", ("Ramp Acceleration U") );
+        setCustomAttrNiceNameResource( $t, "rampAccelerationV", ("Ramp Acceleration V") );
+        setCustomAttrNiceNameResource( $t, "rampPositionU", ("Ramp Position U") );
+        setCustomAttrNiceNameResource( $t, "rampPositionV", ("Ramp Position V") );
+        setCustomAttrNiceNameResource( $t, "rampVelocityU", ("Ramp Velocity U") );
+        setCustomAttrNiceNameResource( $t, "rampVelocityV", ("Ramp Velocity V") );
+        setCustomAttrNiceNameResource( $t, "rgbPP", ("Nparticle RGBPP") );
+        setCustomAttrNiceNameResource( $t, "rgbPP0", ("RGBPP0") );
+        setCustomAttrNiceNameResource( $t, "rgbUPP", ("Nparticle RGBUPP") );
+        setCustomAttrNiceNameResource( $t, "rgbVPP", ("Nparticle RGBVPP") );
+		setCustomAttrNiceNameResource( $t, "stickinessScaleUPP", ("Stickiness Scale UPP") );
+		setCustomAttrNiceNameResource( $t, "stickinessScaleVPP", ("Stickiness Scale VPP") );
+        setCustomAttrNiceNameResource( $t, "worldVelocityInObjectSpaceU", ("World Velocityin Object Space U") );
+        setCustomAttrNiceNameResource( $t, "worldVelocityInObjectSpaceV", ("World Velocityin Object Space V") );
+    }
+
+    setCustomAttrNiceNameResource( "particle", "__ApplySprite__", ("Apply Sprite") );
+    setCustomAttrNiceNameResource( "particle", "__spriteHelpNode__", ("Sprite Node Help") );
+    setCustomAttrNiceNameResource( "particle", "_fireworksRocket", ("Fireworks Rocket") );
+    setCustomAttrNiceNameResource( "particle", "FireworksRocketsEmitterRatePP", ("Fireworks Rockets Emitter Rate PP") );
+    setCustomAttrNiceNameResource( "particle", "FireworksRocketsEmitterRatePP0", ("Fireworks Rockets Emitter Rate PP0") );
+    setCustomAttrNiceNameResource( "particle", "FireworksRocketsEmitterRemainderPP", ("Fireworks Rockets Emitter Remainder PP") );
+    setCustomAttrNiceNameResource( "particle", "FireworksRocketsEmitterRemainderPP0", ("Fireworks Rockets Emitter Remainder PP0") );
+    setCustomAttrNiceNameResource( "particle", "adjustedAgeNormalized#", ("Adjusted Age Normalized Num") );
+    setCustomAttrNiceNameResource( "particle", "ageNormalized", ("Age Normalized") );
+    setCustomAttrNiceNameResource( "particle", "ageNormalized0", ("Age Normalized0") );
+    setCustomAttrNiceNameResource( "particle", "burstColorIndex", ("Burst Color Index") );
+    setCustomAttrNiceNameResource( "particle", "burstColorIndex0", ("Burst Color Index0") );
+    setCustomAttrNiceNameResource( "particle", "burstFramePP", ("Burst Frame PP")  );
+    setCustomAttrNiceNameResource( "particle", "burstFramePP0", ("Burst Frame PP0") );
+    setCustomAttrNiceNameResource( "particle", "burstPositionManipMessage", ("Burst Position Manip Message") );
+    setCustomAttrNiceNameResource( "particle", "burstPositionPP", ("Burst Position PP") );
+    setCustomAttrNiceNameResource( "particle", "burstPositionPP0", ("Burst Position PP0") );
+    setCustomAttrNiceNameResource( "particle", "colorBlue", ("Color Blue") );
+    setCustomAttrNiceNameResource( "particle", "colorGreen", ("Color Green") );
+    setCustomAttrNiceNameResource( "particle", "colorPaletteProc", ("Color Palette Proc") );
+    setCustomAttrNiceNameResource( "particle", "colorRed", ("Color Red") );
+    setCustomAttrNiceNameResource( "particle", "curveOffset", ("Curve Offset") );
+    setCustomAttrNiceNameResource( "particle", "curveOffset0", ("Curve Offset0") );
+    setCustomAttrNiceNameResource( "particle", "cycleEnabled", ("Cycle Enabled") );
+    setCustomAttrNiceNameResource( "particle", "displayGeometry", ("Display Particle Geometry") );
+    setCustomAttrNiceNameResource( "particle", "effectStrength#", ("Effect Strength Num") );
+    setCustomAttrNiceNameResource( "particle", "event", ("Event") );
+    setCustomAttrNiceNameResource( "particle", "event#", ("Event Num") ); 
+    setCustomAttrNiceNameResource( "particle", "eventCountCache", ("Event Count Cache") );
+    setCustomAttrNiceNameResource( "particle", "fireDensity", ("Fire Density") );
+    setCustomAttrNiceNameResource( "particle", "fireDirectionX", ("Fire Direction X") );
+    setCustomAttrNiceNameResource( "particle", "fireDirectionY", ("Fire Direction Y") );
+    setCustomAttrNiceNameResource( "particle", "fireDirectionZ", ("Fire Direction Z") );
+    setCustomAttrNiceNameResource( "particle", "fireIntensity", ("Fire Intensity") );
+    setCustomAttrNiceNameResource( "particle", "fireLifespan", ("Fire Lifespan") );
+    setCustomAttrNiceNameResource( "particle", "fireScale", ("Fire Scale") );
+    setCustomAttrNiceNameResource( "particle", "fireSpeed", ("Fire Speed") );
+    setCustomAttrNiceNameResource( "particle", "fireSpread", ("Fire Spread") );
+    setCustomAttrNiceNameResource( "particle", "fireTurbulence", ("Fire Turbulence") );
+    setCustomAttrNiceNameResource( "particle", "fireworksColors", ("Fireworks Colors") );
+    setCustomAttrNiceNameResource( "particle", "fireworksShaders", ("Fireworks Shaders") );
+    setCustomAttrNiceNameResource( "particle", "flameEndRadius", ("Flame End Radius") );
+    setCustomAttrNiceNameResource( "particle", "flameStartRadius", ("Flame Start Radius") );
+    setCustomAttrNiceNameResource( "particle", "goalOffset0", ("Goal Offset0") );
+    setCustomAttrNiceNameResource( "particle", "goalPP", ("Goal PP") );
+    setCustomAttrNiceNameResource( "particle", "goalPPCache", ("Goal PP Cache") );
+    setCustomAttrNiceNameResource( "particle", "goalPP0", ("Goal PP0") );
+    setCustomAttrNiceNameResource( "particle", "goalWorldNormal#PP", ("Goal World Normal Num PP") );
+    setCustomAttrNiceNameResource( "particle", "goalWorldPosition#PP", ("Goal World Position Num PP") );
+    setCustomAttrNiceNameResource( "particle", "goalWorldTangentU#PP", ("Goal World Tangent U Num PP") );
+    setCustomAttrNiceNameResource( "particle", "goalWorldTangentV#PP", ("Goal World Tangent V Num PP") );
+    setCustomAttrNiceNameResource( "particle", "hasBurst", ("Has Burst") );
+    setCustomAttrNiceNameResource( "particle", "initialVelocity", ("Initial Velocity") );
+    setCustomAttrNiceNameResource( "particle", "launchFramePP", ("Launch Frame PP") );
+    setCustomAttrNiceNameResource( "particle", "launchFramePP0", ("Launch Frame PP0") );
+    setCustomAttrNiceNameResource( "particle", "launchPositionManipMessage", ("Launch Position Manip Message") );
+    setCustomAttrNiceNameResource( "particle", "launchPositionPP", ("Launch Position PP") );
+    setCustomAttrNiceNameResource( "particle", "launchPositionPP0", ("Launch Position PP0") );
+    setCustomAttrNiceNameResource( "particle", "launched", ("Launched") );
+    setCustomAttrNiceNameResource( "particle", "localGravX", ("Local Grav X") );
+    setCustomAttrNiceNameResource( "particle", "localGravY", ("Local Grav Y") );
+    setCustomAttrNiceNameResource( "particle", "localGravZ", ("Local Grav Z") );
+    setCustomAttrNiceNameResource( "particle", "manip_#_Position", ("Manip Num Position") );
+    setCustomAttrNiceNameResource( "particle", "maxBurstSpeed", ("Max Burst Speed")  );
+    setCustomAttrNiceNameResource( "particle", "maxDistance", ("Max Distance") );
+    setCustomAttrNiceNameResource( "particle", "maxDistance0", ("Max Distance0") );
+    setCustomAttrNiceNameResource( "particle", "maxSparksCount", ("Max Sparks Count")  );
+    setCustomAttrNiceNameResource( "particle", "maxTailSize", ("Max Tail Size") );
+    setCustomAttrNiceNameResource( "particle", "minSparksCount", ("Min Sparks Count")  );
+    setCustomAttrNiceNameResource( "particle", "minTailSize", ("Min Tail Size") );
+    setCustomAttrNiceNameResource( "particle", "parentU0", ("Parent U0") );
+    setCustomAttrNiceNameResource( "particle", "parentV0", ("Parent V0") );
+    setCustomAttrNiceNameResource( "particle", "radiusPP0", ("Radius PP0") );
+    setCustomAttrNiceNameResource( "particle", "radiusPPCache", ("Radius PP Cache") );
+    setCustomAttrNiceNameResource( "particle", "rampValues", ("Ramp Values") );
+    setCustomAttrNiceNameResource( "particle", "rampValues0", ("Ramp Values0") );
+    setCustomAttrNiceNameResource( "particle", "randomIndex", ("Random Index") );
+    setCustomAttrNiceNameResource( "particle", "randomMotionSpeed", ("Random Motion Speed") );
+    setCustomAttrNiceNameResource( "particle", "randomPosition", ("Random Position") );
+    setCustomAttrNiceNameResource( "particle", "randomPosition0", ("Random Position0") );
+    setCustomAttrNiceNameResource( "particle", "rocketGravity", ("Rocket Gravity") );
+    setCustomAttrNiceNameResource( "particle", "rocketTrailColors", ("Rocket Trail Colors") );
+    setCustomAttrNiceNameResource( "particle", "rocketTrailShaders", ("Rocket Trail Shaders") );
+    setCustomAttrNiceNameResource( "particle", "rocketsMessage", ("Rockets Message") );
+    setCustomAttrNiceNameResource( "particle", "showAllBurstPositions", ("Show All Burst Positions") );
+    setCustomAttrNiceNameResource( "particle", "showAllLaunchPositions", ("Show All Launch Positions") );
+    setCustomAttrNiceNameResource( "particle", "smokeOpacity", ("Smoke Opacity") );
+    setCustomAttrNiceNameResource( "particle", "smokeThreshold", ("Smoke Threshold") );
+    setCustomAttrNiceNameResource( "particle", "sparkColorIndex", ("Spark Color Index") );
+    setCustomAttrNiceNameResource( "particle", "sparkColorIndex0", ("Spark Color Index0") );
+    setCustomAttrNiceNameResource( "particle", "sparkScale", ("Spark Scale") );
+    setCustomAttrNiceNameResource( "particle", "sparkScale0", ("Spark Scale0") );
+    setCustomAttrNiceNameResource( "particle", "sparksColorSpread", ("Sparks Color Spread")  );
+    setCustomAttrNiceNameResource( "particle", "spinSpeed", ("Spin Speed") );
+    setCustomAttrNiceNameResource( "particle", "spinSpread", ("Spin Spread") );
+    setCustomAttrNiceNameResource( "particle", "trailSparkScale", ("Trail Spark Scale") );
+    setCustomAttrNiceNameResource( "particle", "trailSparkScale0", ("Trail Spark Scale0") );
+
+    setCustomAttrNiceNameResource( "uniformField", "pushIntensity", ("Push Intensity") );
+
+    setCustomAttrNiceNameResource( "transform", "_lightningGroupObject", ("Lightning Group Object") );
+    setCustomAttrNiceNameResource( "transform", "_normalSurfaceManip_", ("Normal Surface Manip") );
+    setCustomAttrNiceNameResource( "transform", "_surfaceFlowObject", ("Surface Flow Object") );
+    setCustomAttrNiceNameResource( "transform", "actualFlowSurface", ("Actual Flow Surface") );
+    setCustomAttrNiceNameResource( "transform", "adjustedAgeNormalizedAttribute", ("Adjusted Age Normalized Attribute") );
+    setCustomAttrNiceNameResource( "transform", "colorB", ("Color B") );
+    setCustomAttrNiceNameResource( "transform", "colorG", ("Color G") );
+    setCustomAttrNiceNameResource( "transform", "colorR", ("Color R") );
+    setCustomAttrNiceNameResource( "transform", "curveMax", ("Curve Max") );
+    setCustomAttrNiceNameResource( "transform", "curveMin", ("Curve Min") );
+    setCustomAttrNiceNameResource( "transform", "displayAllCircles", ("Display All Circles") );
+    setCustomAttrNiceNameResource( "transform", "displayEdgeLoft", ("Display Edge Loft") );
+    setCustomAttrNiceNameResource( "transform", "displayGeometry", ("Display Transform Geometry") );
+    setCustomAttrNiceNameResource( "transform", "displayMaxLoft", ("Display Max Loft") );
+    setCustomAttrNiceNameResource( "transform", "displayMinLoft", ("Display Min Loft") );
+    setCustomAttrNiceNameResource( "transform", "displaySubManips", ("Display Sub Manips") );
+    setCustomAttrNiceNameResource( "transform", "displaySubsegments", ("Display Subsegments") );
+    setCustomAttrNiceNameResource( "transform", "displayThickness", ("Display Thickness") );
+    setCustomAttrNiceNameResource( "transform", "effectStrengthArrayMapper", ("Effect Strength Array Mapper") );
+    setCustomAttrNiceNameResource( "transform", "effectStrengthAttribute", ("Effect Strength Attribute") );
+    setCustomAttrNiceNameResource( "transform", "effectStrengthRamp", ("Effect Strength Ramp") );
+    setCustomAttrNiceNameResource( "transform", "emissionRate", ("Emission Rate") );
+    setCustomAttrNiceNameResource( "transform", "emitterRate", ("Emitter Rate") );
+    setCustomAttrNiceNameResource( "transform", "flowingParticles", ("Flowing Particles") );
+    setCustomAttrNiceNameResource( "transform", "glowIntensity", ("Glow Intensity") );
+    setCustomAttrNiceNameResource( "transform", "goalWeight", ("Goal Weight") );
+    setCustomAttrNiceNameResource( "transform", "goalWeight#", ("Goal Weight Num") );
+    setCustomAttrNiceNameResource( "transform", "goalWeightAttribute", ("Goal Weight Attribute") );
+    setCustomAttrNiceNameResource( "transform", "goalWeight_#", ("Goal Weight Und Num") );
+    setCustomAttrNiceNameResource( "transform", "lifespan", ("Transform Lifespan") );
+    setCustomAttrNiceNameResource( "transform", "lightIntensity", ("Light Intensity") );
+    setCustomAttrNiceNameResource( "transform", "lightningEnd", ("Lightning End") );
+    setCustomAttrNiceNameResource( "transform", "lightningFromObject", ("Lightning From Object") );
+    setCustomAttrNiceNameResource( "transform", "lightningFromPosition", ("Lightning From Position") );
+    setCustomAttrNiceNameResource( "transform", "lightningFromDirection", ("Lightning From Direction") );
+    setCustomAttrNiceNameResource( "transform", "lightningToObject", ("Lightning To Object") );
+    setCustomAttrNiceNameResource( "transform", "lightningToPosition", ("Lightning To Position") );
+    setCustomAttrNiceNameResource( "transform", "lightningToDirection", ("Lightning To Direction") );
+    setCustomAttrNiceNameResource( "transform", "lightningParticleObject", ("Lightning Particle Object") );
+    setCustomAttrNiceNameResource( "transform", "lightningSurface", ("Lightning Surface") );
+    setCustomAttrNiceNameResource( "transform", "lightningShader", ("Lightning Shader") );
+    setCustomAttrNiceNameResource( "transform", "lightningStart", ("Lightning Start") );
+    setCustomAttrNiceNameResource( "transform", "locator_#_pos", ("Locator Num Position") );
+    setCustomAttrNiceNameResource( "transform", "manipPositionArrayMapper", ("Manip Position Array Mapper") );
+    setCustomAttrNiceNameResource( "transform", "manipPositionAttribute", ("Manip Position Attribute") );
+    setCustomAttrNiceNameResource( "transform", "maxAgeRatio_#", ("Max Age Ratio Num") );
+    setCustomAttrNiceNameResource( "transform", "maxBurstSpeed", ("Transform Max Burst Speed") );
+    setCustomAttrNiceNameResource( "transform", "maxDistance#", ("Max Distance Num") );
+    setCustomAttrNiceNameResource( "transform", "maxSparksCount", ("Transform Max Sparks Count") );
+    setCustomAttrNiceNameResource( "transform", "maxSpread", ("Max Spread") );
+    setCustomAttrNiceNameResource( "transform", "maxV#", ("Max V Num") );
+    setCustomAttrNiceNameResource( "transform", "minAgeRatio_#", ("Min Age Ratio Num") );
+    setCustomAttrNiceNameResource( "transform", "minDistance#", ("Min Distance Num") );
+    setCustomAttrNiceNameResource( "transform", "minSparksCount", ("Transform Min Sparks Count") );
+    setCustomAttrNiceNameResource( "transform", "minV#", ("Min V Num") );
+    setCustomAttrNiceNameResource( "transform", "nodesToDelete", ("Nodes To Delete") );
+    setCustomAttrNiceNameResource( "transform", "rampCount", ("Ramp Count") );
+    setCustomAttrNiceNameResource( "transform", "randomMotionSpeed", ("Transform Random Motion Speed") );
+    setCustomAttrNiceNameResource( "transform", "randomRadius", ("Random Radius") );
+    setCustomAttrNiceNameResource( "transform", "randomSpeed", ("Random Speed") );
+    setCustomAttrNiceNameResource( "transform", "referenceFlowSurface", ("Reference Flow Surface") );
+    setCustomAttrNiceNameResource( "transform", "rocketGravity", ("Transform Rocket Gravity") );
+    setCustomAttrNiceNameResource( "transform", "shatter", ("Shatter") );
+    setCustomAttrNiceNameResource( "transform", "showAllBurstPositions", ("Transform Show All Burst Positions") );
+    setCustomAttrNiceNameResource( "transform", "showAllLaunchPositions", ("Transform Show All Launch Positions") );
+    setCustomAttrNiceNameResource( "transform", "showTrueManipShape", ("Show True Manip Shape") );
+    setCustomAttrNiceNameResource( "transform", "smoothSubManips", ("Smooth Sub Manips") );
+    setCustomAttrNiceNameResource( "transform", "sparksColorSpread" ,("Transform Sparks Color Spread")  );
+    setCustomAttrNiceNameResource( "transform", "sparksGlow", ("Sparks Glow") );
+    setCustomAttrNiceNameResource( "transform", "sparksIncandescence", ("Sparks Incandescence") );
+    setCustomAttrNiceNameResource( "transform", "sparksMaxTailSize", ("Sparks Max Tail Size") );
+    setCustomAttrNiceNameResource( "transform", "sparksMinTailSize", ("Sparks Min Tail Size") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowEmitter", ("Surface Flow Emitter") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowGoal", ("Surface Flow Goal") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainEdgeCurves", ("Surface Flow Main Edge Curves") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainLofts", ("Surface Flow Main Lofts") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainManips", ("Surface Flow Main Manips") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainMaxCurves", ("Surface Flow Main Max Curves") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainMinCurves", ("Surface Flow Main Min Curves") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainRamps", ("Surface Flow Main Ramps") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowMainResolutionPlanes", ("Surface Flow Main Resolution Planes") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubEdgeCurves", ("Surface Flow Sub Edge Curves") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubLofts", ("Surface Flow Sub Lofts") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubManips", ("Surface Flow Sub Manips") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubMaxCurves", ("Surface Flow Sub Max Curves") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubMinCurves", ("Surface Flow Sub Min Curves") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubRamps", ("Surface Flow Sub Ramps") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowSubResolutionPlanes", ("Surface Flow Sub Resolution Planes") );
+    setCustomAttrNiceNameResource( "transform", "surfaceFlowTag", ("Surface Flow Tag") );
+    setCustomAttrNiceNameResource( "transform", "thickness", ("Thickness") );
+    setCustomAttrNiceNameResource( "transform", "trailEmitRate", ("Trail Emit Rate") );
+    setCustomAttrNiceNameResource( "transform", "trailEmitSpeed", ("Trail Emit Speed") );
+    setCustomAttrNiceNameResource( "transform", "trailEmitSpread", ("Trail Emit Spread") );
+    setCustomAttrNiceNameResource( "transform", "trailGlow", ("Trail Glow") );
+    setCustomAttrNiceNameResource( "transform", "trailIncandescence", ("Trail Incandescence") );
+    setCustomAttrNiceNameResource( "transform", "trailMaxTailSize", ("Trail Max Tail Size") );
+    setCustomAttrNiceNameResource( "transform", "trailMinTailSize", ("Trail Min Tail Size") );
+    setCustomAttrNiceNameResource( "transform", "uLocation#", ("U Location Num") );
+
+    setCustomAttrNiceNameResource( "transform", "tangentLength", ("Tangent Length") );
+    setCustomAttrNiceNameResource( "transform", "jiggle", ("Jiggle") );
+    setCustomAttrNiceNameResource( "transform", "jiggleX", ("Jiggle X") );
+    setCustomAttrNiceNameResource( "transform", "jiggleY", ("Jiggle Y") );
+    setCustomAttrNiceNameResource( "transform", "jiggleZ", ("Jiggle Z") );
+    setCustomAttrNiceNameResource( "transform", "jiggleImpact", ("Jiggle Impact") );
+    setCustomAttrNiceNameResource( "transform", "jiggleImpactStart", ("Jiggle Impact Start") );
+    setCustomAttrNiceNameResource( "transform", "jiggleImpactStop", ("Jiggle Impact Stop") );
+    setCustomAttrNiceNameResource( "transform", "cycle", ("Cycle") );
+    setCustomAttrNiceNameResource( "transform", "rest", ("Rest") );
+
+    for( $t in { "mesh", "nurbsSurface" } ) {
+        setCustomAttrNiceNameResource( $t, "emitter#RatePP", ("Emitter Num Rate PP"));
+    }
+
+    setCustomAttrNiceNameResource( "diskCache", "segmentStartFrame", ("Cache Segment Start Frame") );
+    setCustomAttrNiceNameResource( "expression", "segmentStartFrame", ("Exp Segment Start Frame") );
+
+
+    setCustomAttrNiceNameResource( "ramp", "rampCenter", ("Ramp Center") );
+
+    setCustomAttrNiceNameResource( "locator", "airDamping", ("Air Damping") );
+    setCustomAttrNiceNameResource( "locator", "boatLength", ("Boat Length") );
+    setCustomAttrNiceNameResource( "locator", "boatWidth", ("Boat Width") );
+    setCustomAttrNiceNameResource( "locator", "buoyancy", ("Buoyancy") );
+    setCustomAttrNiceNameResource( "locator", "gravity", ("Gravity") );
+    setCustomAttrNiceNameResource( "locator", "lastFrame", ("Last Frame") );
+    setCustomAttrNiceNameResource( "locator", "objectHeight", ("Object Height") );
+    setCustomAttrNiceNameResource( "locator", "pitch", ("Pitch") );
+    setCustomAttrNiceNameResource( "locator", "rudder", ("Rudder") );
+    setCustomAttrNiceNameResource( "locator", "roll", ("Roll") );
+    setCustomAttrNiceNameResource( "locator", "rotVelX", ("Rot Vel X") );
+    setCustomAttrNiceNameResource( "locator", "rotVelY", ("Rot Vel Y") );
+    setCustomAttrNiceNameResource( "locator", "rotVelZ", ("Rot Vel Z") );
+    setCustomAttrNiceNameResource( "locator", "sceneScale", ("Scene Scale") );
+    setCustomAttrNiceNameResource( "locator", "startFrame", ("Start Frame") );
+    setCustomAttrNiceNameResource( "locator", "startRotX", ("Start Rot X") );
+    setCustomAttrNiceNameResource( "locator", "startRotY", ("Start Rot Y") );
+    setCustomAttrNiceNameResource( "locator", "startRotZ", ("Start Rot Z") );
+    setCustomAttrNiceNameResource( "locator", "startX", ("Start X") );
+    setCustomAttrNiceNameResource( "locator", "startY", ("Start Y") );
+    setCustomAttrNiceNameResource( "locator", "startZ", ("Start Z") );
+    setCustomAttrNiceNameResource( "locator", "throttle", ("Throttle") );
+    setCustomAttrNiceNameResource( "locator", "throttlePitch", ("Throttle Pitch") );
+    setCustomAttrNiceNameResource( "locator", "turnRoll", ("Turn Roll") );
+    setCustomAttrNiceNameResource( "locator", "velocity", ("Velocity") );
+    setCustomAttrNiceNameResource( "locator", "velocityX", ("Velocity X") );
+    setCustomAttrNiceNameResource( "locator", "velocityZ", ("Velocity Z") );
+    setCustomAttrNiceNameResource( "locator", "waterDamping", ("Water Damping") );
+    setCustomAttrNiceNameResource( "locator", "waterLevel", ("Water Level") );
+
+    setCustomAttrNiceNameResource( "nurbsCurve", "lockLength", ("Lock Length") );
+
+    string $types[] = { "ambientLight", 
+        "directionalLight", 
+        "pointLight", 
+        "spotLight", 
+        "areaLight" };
+
+    for( $t in $types ) {
+        setCustomAttrNiceNameResource( $t, "furSelfShade", ("Self Shade") );
+        setCustomAttrNiceNameResource( $t, "furSelfShadeDarkness", ("Self Shade Darkness") );
+        setCustomAttrNiceNameResource( $t, "furBackShadeFactor", ("Back Shade Factor") );
+        setCustomAttrNiceNameResource( $t, "furBackShadeDarkness", ("Back Shade Darkness") );
+        setCustomAttrNiceNameResource( $t, "furShadowThreshold", ("Fur Threshold") );
+        setCustomAttrNiceNameResource( $t, "furAreaLightDensity", ("Sublight Density") );
+        setCustomAttrNiceNameResource( $t, "furShadingType", ("Fur Shading Type") );
+        setCustomAttrNiceNameResource( $t, "furLightMultiplier", ("Fur Light Multiplier") );
+    }
+
+    setCustomAttrNiceNameResource( "FurGlobals", "referencedFurGlobals", ("Referenced Fur Globals") );
+    setCustomAttrNiceNameResource( "FurGlobals", "projectLocation", ("Project Location") );
+    setCustomAttrNiceNameResource( "FurGlobals", "copyAttrMaps", ("Copy Attr Maps") );
+    setCustomAttrNiceNameResource( "FurGlobals", "furGlobalReference", ("Fur Global Reference") );
+    setCustomAttrNiceNameResource( "FurGlobals", "createEqualMap", ("Create Equal Map") );
+    setCustomAttrNiceNameResource( "FurGlobals", "callback", ("Callback") );
+    setCustomAttrNiceNameResource( "FurGlobals", "wt", ("Wt") ); // mentalrayFurAddAttrs.mel
+
+    setCustomAttrNiceNameResource( "FurDescription", "furReference", ("Fur Reference") );
+
+    for( $t in { "mesh", "nurbsSurface", "subdiv" } ) {
+        setCustomAttrNiceNameResource( $t, "equalizerMap", ("Equalizer Map") );
+        setCustomAttrNiceNameResource( $t, "flipFurNormals", ("Flip Fur Normals") );
+        setCustomAttrNiceNameResource( $t, "surfaceReference", ("Surface Reference") );
+        setCustomAttrNiceNameResource( $t, "referenceFile", ("Reference File") ); 
+        setCustomAttrNiceNameResource( $t, "furNameSpace", ("Fur Name Space") );
+        setCustomAttrNiceNameResource( $t, "furMeshArea", ("Fur Mesh Area") );
+        setCustomAttrNiceNameResource( $t, "furDirectionOffset", ("Fur Direction Offset") );
+    }
+    setCustomAttrNiceNameResource( "joint", "attractorGroup", ("Attractor Group") );
+    setCustomAttrNiceNameResource( "joint", "jointRotationDelay", ("Joint Rotation Delay") );
+    setCustomAttrNiceNameResource( "transform", "attractorEnd", ("Attractor End") );
+    setCustomAttrNiceNameResource( "transform", "Character", ("Character") );
+    setCustomAttrNiceNameResource( "hairSystem", "furAttrSystem", ("Fur Attr System") );
+    setCustomAttrNiceNameResource( "expression", "furAnimTexture", ("Fur Anim Texture") );
+
+    string $miLabel = ("MI Label");
+    for( $t in { "mesh", "nurbsSurface", "subdiv" } ) {
+        setCustomAttrNiceNameResource( $t, "surfaceSamplingEnvelope", ("Surface Sampling Envelope") );
+        setCustomAttrNiceNameResource( $t, "miLabel", $miLabel );
+    }
+    setCustomAttrNiceNameResource( "transform", "miLabel", $miLabel );
+
+    setCustomAttrNiceNameResource( "mesh", "converterNode", ("Converter Node") );
+    setCustomAttrNiceNameResource( "textureToGeom", "shaderAssignment", ("Shader Assignment") );
+    setCustomAttrNiceNameResource( "textureToGeom", "shaderTemplate", ("Shader Template") );
+
+    setCustomAttrNiceNameResource( "vertexBakeSet", "filterSize", ("Filter Size") );
+    setCustomAttrNiceNameResource( "vertexBakeSet", "filterNormalTolerance", ("Filter Normal Tolerance") );
+
+
+    setCustomAttrNiceNameResource( "samplerInfo", "cameraNearClipPlane", ("Camera Near Clip Plane") );
+    setCustomAttrNiceNameResource( "samplerInfo", "cameraFarClipPlane", ("Camera Far Clip Plane") );
+
+    for( $t in { "mesh", "nurbsSurface", "subdiv", "fluidShape" } ) {
+        setCustomAttrNiceNameResource( $t, "vrOverwriteDefaults", ("VR Overwrite Defaults") );
+
+        setCustomAttrNiceNameResource( $t, "vrFillObject", ("VR Fill Object") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 0, ("Default Fill") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 1, ("Single Color") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 2, ("Two Color") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 3, ("Four Color") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 4, ("Full Color") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 5, ("Average Color") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 6, ("Area Gradient") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 7, ("Mesh Gradient") );
+        setCustomAttrEnumResource( $t, "vrFillObject", 8, ("No Fill") );
+
+        setCustomAttrNiceNameResource( $t, "vrEdgeWeight", ("VR Edge Weight") );
+        setCustomAttrNiceNameResource( $t, "vrEdgeStyle", ("VR Edge Style") );
+        setCustomAttrNiceNameResource( $t, "vrEdgeColor", ("VR Edge Color") );
+        setCustomAttrNiceNameResource( $t, "vrEdgeColorR", ("VR Edge Color R") );
+        setCustomAttrNiceNameResource( $t, "vrEdgeColorG", ("VR Edge Color G") );
+        setCustomAttrNiceNameResource( $t, "vrEdgeColorB", ("VR Edge Color B") );
+        setCustomAttrNiceNameResource( $t, "vrHiddenEdges", ("VR Hidden Edges") );
+        setCustomAttrNiceNameResource( $t, "vrHiddenEdgesOnTransparent", ("VR Hidden Edges On Transparent") );
+        setCustomAttrNiceNameResource( $t, "vrOutlinesAtIntersections", ("VR Outlines At Intersections") );
+        setCustomAttrNiceNameResource( $t, "vrEdgePriority", ("VR Edge Priority") );
+    }
+
+    setCustomAttrNiceNameResource( "objectSet", "tabName", ("Tab Name") );
+    setCustomAttrNiceNameResource( "objectSet", "baseName", ("Base Name") );
+
+    setCustomAttrNiceNameResource( "mesh", "lineWidthScale", ("Line Width Scale") );
+    setCustomAttrNiceNameResource( "stroke", "lastWX", ("Last WX") );
+    setCustomAttrNiceNameResource( "stroke", "lastWY", ("Last WY") );
+    setCustomAttrNiceNameResource( "stroke", "lastWZ", ("Last WZ") );
+    setCustomAttrNiceNameResource( "stroke", "lastVX", ("Last VX") );
+    setCustomAttrNiceNameResource( "stroke", "lastVY", ("Last VY") );
+    setCustomAttrNiceNameResource( "stroke", "lastVZ", ("Last VZ") );
+    setCustomAttrNiceNameResource( "brush", "springStiffness", ("Spring Stiffness") );
+    setCustomAttrNiceNameResource( "brush", "springDamp", ("Spring Damp") );
+    setCustomAttrNiceNameResource( "brush", "springTravel", ("Spring Travel") );
+
+    for( $t in { "anisotropic", 
+        "blinn", 
+        "lambert", 
+        "oceanShader", 
+        "hairTubeShader", 
+        "phong", 
+        "phongE", 
+        "rampShader", 
+        "useBackground", 
+        "layeredShader", 
+        "shadingMap", 
+        "surfaceShader", 
+        "FurDescription", 
+        "hairSystem" } )
+    {
+        setCustomAttrNiceNameResource( $t, "miFrameBufferWriteOperation", ("MI Write Operation") );
+        setCustomAttrEnumResource( $t, "miFrameBufferWriteOperation", 0, ("No Op") );
+        setCustomAttrEnumResource( $t, "miFrameBufferWriteOperation", 1, ("Add") );
+        setCustomAttrEnumResource( $t, "miFrameBufferWriteOperation", 2, ("Multiply") );
+        setCustomAttrEnumResource( $t, "miFrameBufferWriteOperation", 3, ("Overwrite") );
+        
+        if( $t != "lambert" ) {
+            setCustomAttrNiceNameResource( $t, "miReflectionBlurLimit", ("MI Reflection Blur Limit") );
+        }
+        if( $t != "useBackground" ) {
+            setCustomAttrNiceNameResource( $t, "miRefractionBlurLimit", ("MI Refraction Blur Limit") );
+        }
+        if(( $t != "hairTubeShader" ) 
+            && ( $t != "rampShader" ) 
+            && ( $t != "useBackground" )) 
+        {
+            setCustomAttrNiceNameResource( $t, "miScatterRadius", ("MI Scatter Radius") );
+            setCustomAttrNiceNameResource( $t, "miScatterColor", ("MI Scatter Color") );
+            setCustomAttrNiceNameResource( $t, "miScatterColorR", ("MI Scatter Color R") );
+            setCustomAttrNiceNameResource( $t, "miScatterColorG", ("MI Scatter Color G") );
+            setCustomAttrNiceNameResource( $t, "miScatterColorB", ("MI Scatter Color B") );
+            setCustomAttrNiceNameResource( $t, "miScatterAccuracy", ("MI Scatter Accuracy") );
+
+            setCustomAttrNiceNameResource( $t, "miScatterFalloff", ("MI Scatter Falloff") );
+            setCustomAttrEnumResource( $t, "miScatterFalloff", 0, ("None") );
+            setCustomAttrEnumResource( $t, "miScatterFalloff", 1, ("Linear") );
+            setCustomAttrEnumResource( $t, "miScatterFalloff", 2, ("Quadratic") );
+            setCustomAttrEnumResource( $t, "miScatterFalloff", 3, ("Exponential") );
+
+            setCustomAttrNiceNameResource( $t, "miScatterLimit", ("MI Scatter Limit") ); 
+            setCustomAttrNiceNameResource( $t, "miScatterCache", ("MI Scatter Cache") ); 
+        }
+    }
+
+    setCustomAttrNiceNameResource( "areaLight", "mentalrayControls", ("Mentalray Controls") );
+    setCustomAttrNiceNameResource( "areaLight", "miExportMrLight", ("Export MR Light") );
+    setCustomAttrNiceNameResource( "areaLight", "miLightShader", ("Light Shader") );
+    setCustomAttrNiceNameResource( "areaLight", "miPhotonEmitter", ("Photon Emitter") );
+    setCustomAttrNiceNameResource( "areaLight", "emitPhotons", ("Emit Photons") );
+    setCustomAttrNiceNameResource( "areaLight", "energy", ("Energy") );
+    setCustomAttrNiceNameResource( "areaLight", "energyR", ("Energy R") );
+    setCustomAttrNiceNameResource( "areaLight", "energyG", ("Energy G") );
+    setCustomAttrNiceNameResource( "areaLight", "energyB", ("Energy B") );
+    setCustomAttrNiceNameResource( "areaLight", "photonIntensity", ("Photon Intensity") );
+    setCustomAttrNiceNameResource( "areaLight", "exponent", ("Exponent") );
+    setCustomAttrNiceNameResource( "areaLight", "causticPhotons", ("Caustic Photons") );
+    setCustomAttrNiceNameResource( "areaLight", "causticPhotonsEmit", ("Caustic Photons Emit") );
+    setCustomAttrNiceNameResource( "areaLight", "globIllPhotons", ("Glob Ill Photons") );
+    setCustomAttrNiceNameResource( "areaLight", "globIllPhotonsEmit", ("Glob Ill Photons Emit") );
+    setCustomAttrNiceNameResource( "areaLight", "shadowMap", ("Shadow Map") );
+    setCustomAttrNiceNameResource( "areaLight", "smapResolution", ("Shadow Map Resolution") );
+    setCustomAttrNiceNameResource( "areaLight", "smapSamples", ("Shadow Map Samples") );
+    setCustomAttrNiceNameResource( "areaLight", "smapSoftness", ("Shadow Map Softness") );
+    setCustomAttrNiceNameResource( "areaLight", "smapBias", ("Shadow Map Bias") );
+    setCustomAttrNiceNameResource( "areaLight", "smapCamera", ("Shadow Map Camera") );
+    setCustomAttrNiceNameResource( "areaLight", "smapFilename", ("Shadow Map Filename") );
+    setCustomAttrNiceNameResource( "areaLight", "smapLightName", ("Shadow Map Light Name") );
+    setCustomAttrNiceNameResource( "areaLight", "smapSceneName", ("Shadow Map Scene Name") );
+    setCustomAttrNiceNameResource( "areaLight", "smapFrameExt", ("Shadow Map Frame Ext") );
+    setCustomAttrNiceNameResource( "areaLight", "smapDetail", ("Shadow Map Detail") );
+    setCustomAttrNiceNameResource( "areaLight", "smapDetailSamples", ("Shadow Map Detail Samples") );
+    setCustomAttrNiceNameResource( "areaLight", "smapDetailAccuracy", ("Shadow Map Detail Accuracy") );
+    setCustomAttrNiceNameResource( "areaLight", "smapDetailAlpha", ("Shadow Map Detail Alpha") );
+    setCustomAttrNiceNameResource( "areaLight", "smapWindow", ("Shadow Map Window") );
+    setCustomAttrNiceNameResource( "areaLight", "smapWindowXMin", ("Shadow Map Window X Min") );
+    setCustomAttrNiceNameResource( "areaLight", "smapWindowYMin", ("Shadow Map Window Y Min") );
+    setCustomAttrNiceNameResource( "areaLight", "smapWindowXMax", ("Shadow Map Window X Max") );
+    setCustomAttrNiceNameResource( "areaLight", "smapWindowYMax", ("Shadow Map Window Y Max") );
+    setCustomAttrNiceNameResource( "areaLight", "smapMerge", ("Shadow Map Merge") );
+    setCustomAttrNiceNameResource( "areaLight", "smapTrace", ("Shadow Map Trace") );
+    setCustomAttrNiceNameResource( "areaLight", "areaLight", ("Area Light") );
+    setCustomAttrNiceNameResource( "areaLight", "areaShapeIntensity", ("Area Shape Intensity") );
+    setCustomAttrNiceNameResource( "areaLight", "areaHiSamples", ("Area Hi Samples") );
+    setCustomAttrNiceNameResource( "areaLight", "areaHiSampleLimit", ("Area Hi Sample Limit") );
+    setCustomAttrNiceNameResource( "areaLight", "areaLoSamples", ("Area Lo Samples") );
+    setCustomAttrNiceNameResource( "areaLight", "areaVisible", ("Area Visible") );
+    setCustomAttrNiceNameResource( "areaLight", "areaObject", ("Area Object") );
+
+    for( $t in { "areaLight", "spotLight" } ) {
+	    setCustomAttrNiceNameResource( $t, "areaType", ("Area Type") );
+	    setCustomAttrEnumResource( $t, "areaType", 0, ("Rectangle") );
+	    setCustomAttrEnumResource( $t, "areaType", 1, ("Disc") );
+	    setCustomAttrEnumResource( $t, "areaType", 2, ("Sphere") );
+	    setCustomAttrEnumResource( $t, "areaType", 3, ("Cylinder") );
+	    setCustomAttrEnumResource( $t, "areaType", 4, ("Custom") );
+	}
+
+    setCustomAttrNiceNameResource( "transform", "miProxyRenderable", ("MI Proxy Renderable") );
+
+
+    for( $t in { "mesh", "subdiv", "nurbsSurface", "FurFeedback", "hairSystem", "greasePlaneRenderShape" } ) {
+        setCustomAttrNiceNameResource( $t, "miShadingSamplesOverride", ("MI Shading Samples Override") );
+        setCustomAttrNiceNameResource( $t, "miShadingSamples", ("MI Shading Samples") );
+        setCustomAttrNiceNameResource( $t, "miMaxDisplaceOverride", ("MI Max Displace Override") );
+        setCustomAttrNiceNameResource( $t, "miMaxDisplace", ("MI Max Displace") );
+        setCustomAttrNiceNameResource( $t, "miProxyFile", ("MI Proxy File") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBox", ("MI Proxy Bounding Box") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMin", ("MI Proxy Bounding Box Min") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMinX", ("MI Proxy Bounding Box Min X") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMinY", ("MI Proxy Bounding Box Min Y") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMinZ", ("MI Proxy Bounding Box Min Z") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMax", ("MI Proxy Bounding Box Max") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMaxX", ("MI Proxy Bounding Box Max X") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMaxY", ("MI Proxy Bounding Box Max Y") );
+        setCustomAttrNiceNameResource( $t, "miProxyBoundingBoxMaxZ", ("MI Proxy Bounding Box Max Z") );
+        
+        setCustomAttrNiceNameResource( $t, "miUpdateProxyBoundingBoxMode", ("Update Bounding Box") );
+  		setCustomAttrEnumResource( $t, "miUpdateProxyBoundingBoxMode", 0, ("Proxy And Geometry") );
+		setCustomAttrEnumResource( $t, "miUpdateProxyBoundingBoxMode", 1, ("Proxy Bounding Box") );
+		setCustomAttrEnumResource( $t, "miUpdateProxyBoundingBoxMode", 2, ("Geometry Bounding Box") );
+		setCustomAttrEnumResource( $t, "miUpdateProxyBoundingBoxMode", 3, ("Update Bounding Box None") );
+    }
+
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "miLabelGenerator", ("MI Label Generator") );
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "sunAndSkyShader", ("Sunand Sky Shader") );
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "mrFactoryAutoload", ("MR Factory Autoload") );
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "regionRectX", ("Region Rect X") );
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "regionRectY", ("Region Rect Y") );
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "regionRectWidth", ("Region Rect Width") );
+    setCustomAttrNiceNameResource( "mentalrayGlobals", "regionRectHeight", ("Region Rect Height") );
+
+    setCustomAttrNiceNameResource( "mia_physicalsky", "miSkyExposure", ("MI Sky Exposure") );
+
+    for( $t in { "subdiv", "mesh", "nurbsSurface" } ) {
+        setCustomAttrNiceNameResource( $t, "miDisplaceApprox", ("MI Displace Approx") );
+        setCustomAttrNiceNameResource( $t, "miSurfaceApprox", ("MI Surface Approx") );
+        setCustomAttrNiceNameResource( $t, "miCurveApprox", ("MI Curve Approx") );
+        setCustomAttrNiceNameResource( $t, "miSubdivApprox", ("MI Subdiv Approx") );
+    }
+
+    for( $t in { "nurbsSurface", 
+        "mesh", 
+        "ambientLight", 
+        "directionalLight", 
+        "pointLight", 
+        "spotLight", 
+        "camera" } ) 
+    {
+        setCustomAttrNiceNameResource( $t, "miText", ("MI Text") );
+    }
+
+
+		setCustomAttrNiceNameResource( "xformManip", "miVisible", ("Mi Visible") );
+		setCustomAttrEnumResource( "xformManip", "miVisible", 0, ("Visible No") );
+		setCustomAttrEnumResource( "xformManip", "miVisible", 1, ("Visible Yes") );
+		setCustomAttrEnumResource( "xformManip", "miVisible", 2, ("Visible Use Inherited") );
+
+		setCustomAttrNiceNameResource( "xformManip", "miTrace", ("Mi Trace") );
+		setCustomAttrEnumResource( "xformManip", "miTrace", 0, ("Trace No") );
+		setCustomAttrEnumResource( "xformManip", "miTrace", 1, ("Trace Yes") );
+		setCustomAttrEnumResource( "xformManip", "miTrace", 2, ("Trace Use Inherited") );
+
+		setCustomAttrNiceNameResource( "xformManip", "miShadow", ("Mi Shadow") );
+		setCustomAttrEnumResource( "xformManip", "miShadow", 0, ("Shadow No") );
+		setCustomAttrEnumResource( "xformManip", "miShadow", 1, ("Shadow Yes") );
+		setCustomAttrEnumResource( "xformManip", "miShadow", 2, ("Shadow Use Inherited") );
+
+		setCustomAttrNiceNameResource( "xformManip", "miCaustic", ("Mi Caustic") );
+		setCustomAttrEnumResource( "xformManip", "miCaustic", 0, ("Caustic Hidden") );
+		setCustomAttrEnumResource( "xformManip", "miCaustic", 1, ("Caustic Disabled") );
+		setCustomAttrEnumResource( "xformManip", "miCaustic", 2, ("Caustic Cast Only") );
+		setCustomAttrEnumResource( "xformManip", "miCaustic", 3, ("Caustic Receive Only") );
+		setCustomAttrEnumResource( "xformManip", "miCaustic", 4, ("Caustic Cast Receive") );
+		setCustomAttrEnumResource( "xformManip", "miCaustic", 5, ("Caustic Use Inherited") );
+
+		setCustomAttrNiceNameResource( "xformManip", "miGlobillum", ("Mi Globillum") );
+		setCustomAttrEnumResource( "xformManip", "miGlobillum", 0, ("Globillum Hidden") );
+		setCustomAttrEnumResource( "xformManip", "miGlobillum", 1, ("Globillum Disabled") );
+		setCustomAttrEnumResource( "xformManip", "miGlobillum", 2, ("Globillum Cast Only") );
+		setCustomAttrEnumResource( "xformManip", "miGlobillum", 3, ("Globillum Receive Only") );
+		setCustomAttrEnumResource( "xformManip", "miGlobillum", 4, ("Globillum Cast Receive") );
+		setCustomAttrEnumResource( "xformManip", "miGlobillum", 5, ("Globillum Use Inherited") );
+
+
+    setCustomAttrNiceNameResource( "nonLinear", "curvature", ("Curvature") );
+    setCustomAttrNiceNameResource( "nonLinear", "lowBound", ("Low Bound") );
+    setCustomAttrNiceNameResource( "nonLinear", "highBound", ("High Bound") );
+    setCustomAttrNiceNameResource( "nonLinear", "startFlareX", ("Start Flare X") );
+    setCustomAttrNiceNameResource( "nonLinear", "startFlareZ", ("Start Flare Z") );
+    setCustomAttrNiceNameResource( "nonLinear", "endFlareX", ("End Flare X") );
+    setCustomAttrNiceNameResource( "nonLinear", "endFlareZ", ("End Flare Z") );
+    setCustomAttrNiceNameResource( "nonLinear", "curve", ("Curve") );
+    setCustomAttrNiceNameResource( "nonLinear", "amplitude", ("Amplitude") );
+    setCustomAttrNiceNameResource( "nonLinear", "wavelength", ("Wavelength") );
+    setCustomAttrNiceNameResource( "nonLinear", "offset", ("Offset") );
+    setCustomAttrNiceNameResource( "nonLinear", "dropoff", ("Nonlinear Dropoff") );
+    setCustomAttrNiceNameResource( "nonLinear", "factor", ("Factor") );
+    setCustomAttrNiceNameResource( "nonLinear", "expand", ("Expand") );
+    setCustomAttrNiceNameResource( "nonLinear", "maxExpandPos", ("Max Expand Pos") );
+    setCustomAttrNiceNameResource( "nonLinear", "startSmoothness", ("Start Smoothness") );
+    setCustomAttrNiceNameResource( "nonLinear", "endSmoothness", ("End Smoothness") );
+    setCustomAttrNiceNameResource( "nonLinear", "startAngle", ("Start Angle") );
+    setCustomAttrNiceNameResource( "nonLinear", "endAngle", ("End Angle") );
+    setCustomAttrNiceNameResource( "nonLinear", "minRadius", ("Min Radius") );
+    setCustomAttrNiceNameResource( "nonLinear", "maxRadius", ("Max Radius") );
+    setCustomAttrNiceNameResource( "nonLinear", "dropoffPosition", ("Dropoff Position") );
+
+    setCustomAttrNiceNameResource( "joint", "lockInfluenceWeights", ("Lock Influence Weights") ); 
+
+
+    setCustomAttrNiceNameResource( "cMuscleStretch", "lengthOut", ("Length Out") ); 
+
+    setCustomAttrNiceNameResource( "cMuscleSpline", "curLen", ("Cur Len") ); 
+    setCustomAttrNiceNameResource( "cMuscleSpline", "pctSquash", ("Percent Squash") ); 
+    setCustomAttrNiceNameResource( "cMuscleSpline", "pctStretch", ("Percent Stretch") );
+
+    setCustomAttrNiceNameResource( "cMuscleSmartConstraint", "trigger", ("Trigger") );  
+
+
+    for( $t in { "anisotropic", 
+        "blinn", 
+        "lambert", 
+        "oceanShader", 
+        "hairTubeShader", 
+        "phong", 
+        "phongE", 
+        "rampShader", 
+        "useBackground", 
+        "surfaceShader" } )
+    {
+        setCustomAttrNiceNameResource( $t, "resolution", ("Resolution") );
+	}
+        
+    setCustomAttrNiceNameResource( "stereoRigTransform", "leftCam", ("Left Cam") );
+    setCustomAttrNiceNameResource( "stereoRigTransform", "rightCam", ("Right Cam") );
+    setCustomAttrNiceNameResource( "stereoRigTransform", "centerCam", ("Center Cam") );
+    setCustomAttrNiceNameResource( "stereoRigTransform", "stereoRigType", ("Stereo Rig Type") );
+
+    setCustomAttrNiceNameResource( "ikHandle", "springRestPose", ("Spring Rest Pose") );
+    setCustomAttrNiceNameResource( "ikHandle", "springRestPoleVector", ("Spring Rest Pole Vector") );
+    setCustomAttrNiceNameResource( "ikHandle", "springAngleBias", ("Spring Angle Bias") );
+    setCustomAttrNiceNameResource( "ikHandle", "springAngleBias_FloatValue", ("Spring Angle Bias Float Value") );
+    setCustomAttrNiceNameResource( "ikHandle", "springAngleBias_Position", ("Spring Angle Bias Position") );
+    setCustomAttrNiceNameResource( "ikHandle", "springAngleBias_Interp", ("Spring Angle Bias Interp") );
+    setCustomAttrEnumResource( "ikHandle", "springAngleBias_Interp", 0, ("Spring None") );
+    setCustomAttrEnumResource( "ikHandle", "springAngleBias_Interp", 1, ("Spring Linear") );
+    setCustomAttrEnumResource( "ikHandle", "springAngleBias_Interp", 2, ("Spring Smooth") );
+    setCustomAttrEnumResource( "ikHandle", "springAngleBias_Interp", 3, ("Spring Spline") );
+
+    setCustomAttrNiceNameResource( "hikIKEffector", "pull", ("Hik Eff Pull") );
+    setCustomAttrNiceNameResource( "hikIKEffector", "stiffness", ("Hik Eff Resist") );
+    setCustomAttrNiceNameResource( "hikIKEffector", "PullOverride", ("Hik Eff Pull Override") );
+    setCustomAttrNiceNameResource( "hikIKEffector", "ResistOverride", ("Hik Eff Resist Override") );
+	
+    for( $t in { "fluidShape", "fluidEmitter", "nCloth", "nParticle", "nurbsSurface", "heightField", "noise", "diskCache", "annotationShape", "locator", "transform", "FurDescription", "hairSystem" } ) {
+        setCustomAttrNiceNameResource( $t, "notes", ("Notes") );	 
+    } 
+
+	setCustomAttrNiceNameResource( "transform", "ManifestFile", ("Manifest File") );
+	setCustomAttrNiceNameResource( "transform", "FBXFile", ("Exported Fbx File") );
+	setCustomAttrNiceNameResource( "transform", "Version", ("Initiator Version") );
+	setCustomAttrNiceNameResource( "transform", "Initiator", ("Initiator Name") );
+	setCustomAttrNiceNameResource( "transform", "Language",	("Preferred Delegate Language") );
+	setCustomAttrNiceNameResource( "transform", "GeometryCacheSet", ("Geometry Cache Set For Export") );
+	setCustomAttrNiceNameResource( "transform", "Selection", ("Previous Selection For Delegate") );
+	setCustomAttrNiceNameResource( "transform", "ICEFlowGeometryCached", ("Preserve Object In Delegate") );
+
+    setCustomAttrNiceNameResource( "mesh", "noNormals", ("No Normals") );
+
+	for( $t in { "dagNode", "objectSet" } ) {
+		setCustomAttrNiceNameResource( $t, "hiddenInOutliner", ("Hidden In Outliner") );
+	}
+
+	setCustomAttrNiceNameResource( "dagNode", "useOutlinerColor", ("Use Outliner Color") );
+	setCustomAttrNiceNameResource( "dagNode", "outlinerColor", ("Outliner Color") );
+
+	string $solidName = ("Solid");
+	string $shellName = ("Shell");
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "Liquid", ("Liquid") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "Pic", ("Pic") );
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "masterVoxelSize", ("Master Voxel Size") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "masterVoxelSizeRenderFactor", ("Master Voxel Size Render Factor") );
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "density", ("Min Density") );
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "gravityMagnitude", ("Gravity Magnitude") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "gravityDirection", ("Gravity Direction") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "gravityDirectionX", ("Gravity Direction X") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "gravityDirectionY", ("Gravity Direction Y") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "gravityDirectionZ", ("Gravity Direction Z") ); 
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "emitEveryFrame", ("Constant Emission") );
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "transportStepAdaptivity", ("Transport Step Adaptivity") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "minSteps",  ("Min Transport Steps") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "maxSteps",  ("Max Transport Steps") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "transportTimeScale",  ("Transport Time Scale") );
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "dropletThreshold", ("Droplet Threshold") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "dropletMergeBackDepth", ("Droplet Merge Back Depth") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "surfaceBandWidth", ("Surface Bandwidth") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "interiorParticleDensity", ("Interior Particle Density") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "surfaceParticleDensity", ("Surface Particle Density") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "solidVoxelScale", ("Solid Voxel Scale") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "forceVoxelScale", ("Force Voxel Scale") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "foamMaskVoxelScale", ("Foam Mask Voxel Scale") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "vorticityEnable", ("Enable") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "vorticityDecay", ("Decay") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "vorticityMult", ("Multiplier") ); 
+	setCustomAttrNiceNameResource( "bifrostContainer", "vorticityMax", ("Maximum") ); 
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "Emitters", ("Emitters"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "Colliders", ("Colliders"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "Accelerators", ("Accelerators"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "killplanes", ("Killplanes"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "Solid", $solidName);
+
+	setCustomAttrNiceNameResource( "bifrostContainer", "AeroObject", ("Aero Object") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "SolidObject", ("Solid Object") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "AdaptiveMeshes", ("Adaptive Meshes") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "airDensity", ("Air Density") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "airTemperature", ("Air Temperature") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "smokeThreshold", ("Bifrost Container Smoke Threshold") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "smokeDissipationRate", ("Bifrost Container Smoke Dissipation Rate") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "randomizeVelocity", ("Bifrost Container Randomize Velocity") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroWindMagnitude", ("Bifrost Container Aero Wind Magnitude") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroWindX", ("Bifrost Container Aero Wind X") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroWindY", ("Bifrost Container Aero Wind Y") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroWindZ", ("Bifrost Container Aero Wind Z") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "flipParticleDensity", ("Flip Particle Density") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "renderParticleDensity", ("Render Particle Density") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "surfaceTension", ("Surface Tension") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "surfaceTensionEnable", ("Surface Tension Enable") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "viscosityScale", ("Viscosity Scale") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "adaptive", ("Adaptive") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMax", ("Clip B Box Max") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMin", ("Clip B Box Min") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMaxX", ("Clip B Box Max X") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMaxY", ("Clip B Box Max Y") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMaxZ", ("Clip B Box Max Z") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMinX", ("Clip B Box Min X") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMinY", ("Clip B Box Min Y") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxMinZ", ("Clip B Box Min Z") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipBBoxTransform", ("Clip B Box Transform") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "maxDepth", ("Max Depth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "minDepth", ("Min Depth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "transform", ("Bifrost Container Transform") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableFoam",  ("Enable Foam") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableLiquidCache",  ("Enable Liquid Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "liquidCacheControl",  ("Liquid Cache Control") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "liquidCompressionQuality",  ("Liquid Compression Quality") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableSolidCache",  ("Enable Solid Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "solidCacheControl",  ("Solid Cache Control") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "solidCompressionQuality",  ("Solid Compression Quality") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableGuideCache",  ("Enable Guide Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "guideCacheControl",  ("Guide Cache Control") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "guideCompressionQuality",  ("Guide Compression Quality") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "deleteExceedingParticles",  ("Delete Exceeding Particles") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "viscosity",  ("Viscosity") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "curvatureEnable",  ("Curvature Enable") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "churnEnable",  ("Churn Enable") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "guideCacheFileName",  ("Guide Cache Filename") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "guideCachePath",  ("Guide Cache Path") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "liquidCacheFileName",  ("Liquid Cache Filename") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "liquidCachePath",  ("Liquid Cache Path") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "solidCacheFileName",  ("Solid Cache Filename") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "solidCachePath",  ("Solid Cache Path") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "GuideCache",  ("Guide Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "LiquidCache",  ("Liquid Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "SolidCache",  ("Solid Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableGuiding", ("Enable Guiding") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "EmissionRegions", ("Emission Regions") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "FoamMasks", ("Foam Masks") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "cameraMatrixList", ("Camera Matrix List") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "guideCacheProperties", ("Guide Cache Properties") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroCacheProperties", ("Aero Cache Properties") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroProperties", ("Aero Properties") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableAeroCache", ("Enable Aero Cache"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroCacheControl", ("Aero Cache Control"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroCompressionQuality", ("Aero Compression Quality"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "reduceFlowNoise", ("Reduce Flow Noise"));
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroCacheFileName", ("Aero Cache Filename") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "aeroCachePath", ("Aero Cache Path") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "Aero", ("Aero") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "AeroCache", ("Aero Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "airDrag", ("Air Drag") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "buoyancy", ("Buoyancy2") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "cameraAOV", ("Camera Aov") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "cameraAdaptivity", ("Camera Adaptivity") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "cameraAspect", ("Camera Aspect") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "cameraBuffer", ("Camera Buffer") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "clipToCameraFrustum", ("Clip To Camera Frustum") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "collideKillDepth", ("Collider Kill Depth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "compressionModel", ("Compression Model") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "dissipationRate", ("Dissipation Rate") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "emissionRate", ("Emission Rate2") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "emitFlatnessToSurface", ("Emit Flatness To Surface") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "enableFoamCache", ("Enable Foam Cache") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "evaluateNeighborTile", ("Evaluate Neighbor Tile") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "foamCacheControl", ("Foam Cache Control") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "foamCacheFileName", ("Foam Cache File Name") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "foamCachePath", ("Foam Cache Path") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "foamCompressionQuality", ("Foam Compression Quality") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "foamSurfaceTension", ("Foam Surface Tension") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "gravityMult", ("Gravity Mult") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "inheritLiquidVelocity", ("Inherit Liquid Velocity") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "killDensityThreshold", ("Kill Density Threshold") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "maskFalloffDistance", ("Mask Falloff Distance") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "maxLiquidDepth", ("Max Liquid Depth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "maxSolidDepth", ("Max Solid Depth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "minLiquidChurn", ("Min Liquid Churn") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "minLiquidCurvature", ("Min Liquid Curvature") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "minLiquidDepth", ("Min Liquid Depth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "minLiquidSpeed", ("Min Liquid Speed") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "overlapPruning", ("Overlap Pruning") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "pointRadius", ("Point Radius") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "preserveVolume", ("Preserve Volume") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "snapToSurface", ("Snap To Surface") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "surfaceOffset", ("Surface Offset") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "targetDensity", ("Target Density") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "tensionRadius", ("Tension Radius") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "windX", ("Wind X") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "windZ", ("Wind Z") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "Foam", ("Foam") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "FoamCache", ("Foam Cacche") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "Meshes", ("Meshes") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "proxyObjectName", ("Proxy Object Name") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "voxelScale", ("Voxel Scale") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "outMeshes", ("Out Meshes") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostContinuousEmission", ("Bifrost Cont Emission") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostEnable", ("Bifrost Enable") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostExtrude", ("Bifrost Extrude") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostThickness", ("Bifrost Thickness") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostMode", ("Bifrost Mode") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostDensity", ("Bifrost Density") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "BifrostRefineNearbyFluids", ("Bifrost Refine Nearby Fluids") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostExpansionRate", ("Bifrost Expansion Rate") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostStictionStrength", ("Bifrost Stiction Strength") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostStictionBandwidth", ("Bifrost Stiction Bandwidth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostUVProjCon", ("Bifrost UV Proj Con2") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostInfluence", ("Bifrostinfluence") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostInheritVelocity", ("Bifrostinheritvelocity") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostFalloffBandwidth", ("Bifrostfalloffbandwidth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostDirectionMagnitude", ("Bifrostdirectionmagnitude") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostDirection", ("Bifrostdirection") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostBoundaryLayerStrength", ("Bifrostboundarylayerstrength") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostBoundaryLayerBandwidth", ("Bifrostboundarylayerbandwidth") );
+	setCustomAttrNiceNameResource( "bifrostContainer", "bifrostTemperature", ("Bifrost Temperature") );
+
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorEnable", ("Bifrost Accelerator Enable") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorMode", ("Bifrost Accelerator Mode") );
+	setCustomAttrEnumResource( "mesh", "bifrostAcceleratorMode", 0, $solidName );
+	setCustomAttrEnumResource( "mesh", "bifrostAcceleratorMode", 1, $shellName );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorInfluence", ("Bifrost Accelerator Influence") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorInheritVelocity", ("Bifrost Accelerator Inherit Velocity") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorFalloffBandwidth", ("Bifrost Accelerator Falloff Bandwidth") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorDirectionMagnitude", ("Bifrost Accelerator Direction Magnitude") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorDirection", ("Bifrost Accelerator Direction") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorDirectionX", ("Bifrost Accelerator Direction X") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorDirectionY", ("Bifrost Accelerator Direction Y") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorDirectionZ", ("Bifrost Accelerator Direction Z") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorBoundaryLayerStrength", ("Bifrost Accelerator Boundary Layer Strength") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostAcceleratorBoundaryLayerBandwidth", ("Bifrost Accelerator Boundary Layer Bandwidth") );
+
+	setCustomAttrNiceNameResource( "mesh", "bifrostColliderEnable", ("Bifrost Collider Enable") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostColliderThickness", ("Bifrost Collider Thickness") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostColliderMode", ("Bifrost Collider Mode") );
+	setCustomAttrEnumResource( "mesh", "bifrostColliderMode", 0, $solidName );
+	setCustomAttrEnumResource( "mesh", "bifrostColliderMode", 1, $shellName );
+	setCustomAttrNiceNameResource( "mesh", "bifrostColliderRefineNearbyFluids", ("Bifrost Collider Refine Nearby Fluids") );
+
+	setCustomAttrNiceNameResource( "mesh", "bifrostFoamMaskEnable", ("Bifrost Foam Mask Enable") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostFoamMaskThickness", ("Bifrost Foam Mask Thickness") );
+	setCustomAttrNiceNameResource( "mesh", "bifrostFoamMaskMode", ("Bifrost Foam Mask Mode") );
+
+	string $label;
+	$label = ("Bifrost Liquid Enable") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidEnable", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidEnable", $label );
+	$label = ("Bifrost Liquid Continuous Emission") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidContinuousEmission", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidContinuousEmission", $label );
+	$label = ("Bifrost Liquid Thickness") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidThickness", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidThickness", $label );
+	$label = ("Bifrost Liquid Mode") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidMode", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidMode", $label );
+	setCustomAttrEnumResource( "mesh", "bifrostLiquidMode", 0, $solidName );
+	setCustomAttrEnumResource( "mesh", "bifrostLiquidMode", 1, $shellName );
+	$label = ("Bifrost Liquid Density") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidDensity", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidDensity", $label );
+	$label = ("Bifrost Liquid Expansion Rate") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidExpansionRate", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidExpansionRate", $label );
+	$label = ("Bifrost Liquid Stiction Strength") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidStictionStrength", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidStictionStrength", $label );
+	$label = ("Bifrost Liquid Stiction Bandwidth") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostLiquidStictionBandwidth", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostLiquidStictionBandwidth", $label );
+
+	$label = ("Bifrost Aero Enable") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroEnable", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroEnable", $label );
+	$label = ("Bifrost Aero Continuous Emission") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroContinuousEmission", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroContinuousEmission", $label );
+	$label = ("Bifrost Aero Thickness") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroThickness", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroThickness", $label );
+	$label = ("Bifrost Aero Mode") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroMode", $label );
+	setCustomAttrEnumResource( "mesh", "bifrostAeroMode", 0, $solidName );
+	setCustomAttrEnumResource( "mesh", "bifrostAeroMode", 1, $shellName );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroMode", $label );
+	setCustomAttrEnumResource( "bifrostAttrNotifier", "bifrostAeroMode", 0, $solidName );
+	setCustomAttrEnumResource( "bifrostAttrNotifier", "bifrostAeroMode", 1, $shellName );
+	$label = ("Bifrost Aero Stiction Strength") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroStictionStrength", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroStictionStrength", $label );
+	$label = ("Bifrost Aero Stiction Bandwidth") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroStictionBandwidth", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroStictionBandwidth", $label );
+	$label = ("Bifrost Aero Density") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroDensity", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroDensity", $label );
+	$label = ("Bifrost Aero Temperature") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostAeroTemperature", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostAeroTemperature", $label );
+	$label = ("Bifrost UV Proj Con") ;
+	setCustomAttrNiceNameResource( "mesh", "bifrostUVProjCon", $label );
+	setCustomAttrNiceNameResource( "bifrostAttrNotifier", "bifrostUVProjCon", $label );
+
+    setCustomAttrEnumResource( "xgmSplineDescription", "miApproxDegree", 1, ("Xgm Spline Description Mi Approx Linear") );
+    setCustomAttrEnumResource( "xgmSplineDescription", "miApproxDegree", 3, ("Xgm Spline Description Mi Approx Cubic") );
+
+    setCustomAttrEnumResource( "xgmSplineDescription", "miApproxMode", 0, ("Xgm Spline Description Mi Approx None") );
+    setCustomAttrEnumResource( "xgmSplineDescription", "miApproxMode", 1, ("Xgm Spline Description Mi Approx Parametric") );
+    setCustomAttrEnumResource( "xgmSplineDescription", "miApproxMode", 2, ("Xgm Spline Description Mi Approx Fine") );
+
+}

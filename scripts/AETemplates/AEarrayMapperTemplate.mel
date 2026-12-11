@@ -1,0 +1,21 @@
+global proc AEarrayMapperTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("Array Mapper Attributes")  -collapse 0;
+
+		editorTemplate -addControl "minValue";
+		editorTemplate -addControl "maxValue";
+		editorTemplate -addControl "computeNode";
+
+	editorTemplate -endLayout;
+	
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -suppress "uCoordPP";
+	editorTemplate -suppress "vCoordPP";
+	editorTemplate -suppress "doTime";
+
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

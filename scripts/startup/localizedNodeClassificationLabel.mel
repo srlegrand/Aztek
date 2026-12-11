@@ -1,0 +1,38 @@
+global proc string localizedNodeClassificationLabel(string $name)
+{
+	string $displayName = $name;
+	
+	if ($name == "Surface"){
+		$displayName = ("Surface");
+	}else if ($name == "Rendering"){
+		$displayName = ("Rendering");
+	}else if ($name == "Volumetric"){
+		$displayName = ("Volumetric");
+	}else if ($name == "Displacement"){
+		$displayName = ("Displacement");
+	}else if ($name == "2D Textures"){
+		$displayName = ("Textures2 D");
+	}else if ($name == "3D Textures"){
+		$displayName = ("Textures3 D");
+	}else if ($name == "Env Textures"){
+		$displayName = ("Env Textures");
+	}else if ($name == "Other Textures"){
+		$displayName = ("Other Textures");
+	}else if ($name == "Lights"){
+		$displayName = ("Lights");
+	}else if ($name == "Math"){
+		$displayName = ("Math");
+	}else if ($name == "Math Linear"){
+		$displayName = ("Math Linear");
+	}else if ($name == "Utilities"){
+		$displayName = ("Utilities");
+	}else if ($name == "Image Planes" ){
+		$displayName = ("Image Planes");
+	}else if ($name == "Glow" ){
+		$displayName = ("Glow");
+	}else{
+		uiToMelMsg( "UIComponents_melToUI", $name, 0 );
+	}
+	
+	return $displayName;
+}

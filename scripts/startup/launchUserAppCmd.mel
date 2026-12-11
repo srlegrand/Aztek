@@ -1,0 +1,67 @@
+global proc launchUserAppCmd( string $fileName, int $sequence )
+{
+	string $fileNameSyntax = "%f" ;
+	string $cmd, $newCmd ;
+	
+	if ( $sequence  ) {	// View Sequence
+		string $filePathBuffer[];					//array to store file path into pieces
+		string $fileNameBuffer[];					//array to store  the file name into pieces
+		int $numFilePathComponents, $numFileNameComponents;		//number of pieces to the path / file name																
+		$numFilePathComponents = `tokenize $fileName "//" $filePathBuffer`;
+		$numFileNameComponents = `tokenize $filePathBuffer[$numFilePathComponents-1] "." $fileNameBuffer`;
+		
+		string $upper, $lower;
+		int $startFrame, $endFrame;
+		int $frameNumberPosition, $frameNumberPositionCounter = 0 ;
+		for ($fileNameComponent in $fileNameBuffer){
+		   $lower = tolower($fileNameComponent);
+		   $upper = toupper($fileNameComponent);
+		   if ($lower == $upper){  // Will be true only for a number.
+				$startFrame = $fileNameComponent;
+				$endFrame = $startFrame ;
+				$frameNumberPosition = $frameNumberPositionCounter ;
+		   }
+		   $frameNumberPositionCounter ++ ;
+		}
+		
+		string $fileFormatForSearch = `substitute $fileNameBuffer[$frameNumberPosition] $filePathBuffer[$numFilePathComponents-1] "*"`;
+		
+		string $filePath = `substitute $filePathBuffer[$numFilePathComponents-1] $fileName ""`;
+		string $arrayOfFileNames[]= `getFileList -folder $filePath -filespec $fileFormatForSearch`;
+		string $tmpFileNameBuffer[], $tmpFileName ;
+		int $frameNumber, $tmpNumFileNameComponents ;
+		for ($tmpFileName in $arrayOfFileNames)
+		{
+			$tmpNumFileNameComponents = `tokenize $tmpFileName "." $tmpFileNameBuffer`;
+			if ($tmpNumFileNameComponents == $numFileNameComponents)
+			{
+				$frameNumber = $tmpFileNameBuffer[$frameNumberPosition] ;
+				if ($frameNumber > $startFrame) 
+					$endFrame = $frameNumber ;
+			}
+		}
+		
+		string $start = $startFrame ; //Convert the numeric to string
+		string $end = $endFrame ;   //Convert the numeric to string
+		string $cmdFormat = `optionVar -query "ViewSequenceCmdFormat"` ;
+		string $tmpCmdFormat1 = `substitute "%s" $cmdFormat $start` ;
+		string $tmpCmdFormat2 = `substitute "%e" $tmpCmdFormat1 $end` ;
+	
+		$cmd = `optionVar -query "ViewSequenceDir"` +" "+ $tmpCmdFormat2;
+		
+	} else {		// View Single Image
+		$cmd = `optionVar -query "ViewImageDir"` +" "+`optionVar -query "ViewImageCmdFormat"`;
+	}
+	
+	$fileName = "\"" + $fileName + "\"";
+        if (`about -linux`) {
+                 $newCmd = `substitute $fileNameSyntax $cmd $fileName` ;
+                 $newCmd += " >/dev/null 2>&1";
+        }else{
+	$newCmd = "start " ;
+	$newCmd += `substitute $fileNameSyntax $cmd $fileName` ;
+        }
+
+	system( $newCmd ) ;	
+
+}

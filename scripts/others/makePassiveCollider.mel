@@ -1,0 +1,5 @@
+global proc string[] makePassiveCollider()
+{
+	return( makeCollideNCloth() );
+
+}

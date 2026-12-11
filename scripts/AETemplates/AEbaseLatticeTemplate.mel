@@ -1,0 +1,8 @@
+global proc AEbaseLatticeTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		AEshapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

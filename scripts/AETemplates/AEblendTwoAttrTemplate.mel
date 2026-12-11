@@ -1,0 +1,15 @@
+global proc AEblendTwoAttrTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Blend Two Attr Attributes")  -collapse 0;
+			editorTemplate -addControl "attributesBlender";
+
+			AEblendCommon $nodeName;
+		editorTemplate -endLayout;
+
+
+		AEblendInclude $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

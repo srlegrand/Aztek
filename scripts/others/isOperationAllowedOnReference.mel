@@ -1,0 +1,21 @@
+global proc string isOperationAllowedOnReference(string $op, string $refNode)
+{
+	string $warningMsg = "";
+	
+	python("import maya.app.general.assemblyUtils as assemblyUtils");
+	string $command = "assemblyUtils.isReferenceInAssembly(\"" + $refNode + "\")";
+	int $isReferenceInAssembly = python($command);
+	if($isReferenceInAssembly)
+	{
+		if("addProxy" == $op)
+		{
+			$warningMsg = ("Cannot Add Proxy In Assembly");
+		}
+		else if("removeProxy" == $op)
+		{
+			$warningMsg = ("Cannot Remove Proxy In Assembly");
+		}
+	}
+	
+	return $warningMsg;
+}

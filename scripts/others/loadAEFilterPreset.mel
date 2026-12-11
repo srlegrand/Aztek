@@ -1,0 +1,33 @@
+global proc loadAEFilterPreset( string $presetName )
+{
+	string $filterTypesVar = ($presetName + "AEShowFilterTypes");
+	string $filterStatesVar = ($presetName + "AEShowFilterStates");
+
+	if( !`optionVar -exists $filterTypesVar` ){
+		warning(("Non Existing Preset"));
+		return;
+	}
+	string $filterTypes[] = `optionVar -query $filterTypesVar`;
+	int $filterStates[] = `optionVar -query $filterStatesVar`;
+
+	optionVar -sa activeAEShowFilterTypes;
+	optionVar -ia activeAEShowFilterStates;
+
+	int $numFilterTypes = size($filterTypes);
+	int $numFilterStates = size($filterStates);
+	int $filterIndex = 0;
+	while( $filterIndex < $numFilterTypes ){
+		optionVar -sva activeAEShowFilterTypes $filterTypes[$filterIndex];
+		int $show = 1;	// Default value is (i.e., on)
+		if( $filterIndex < $numFilterStates ){
+			$show = $filterStates[$filterIndex];
+		}
+		optionVar -iva activeAEShowFilterStates $show;
+		$filterIndex++;
+	}
+	updateAEshowAllButton();
+	global string $gAEFocusNode;
+	if( $gAEFocusNode != "" ){
+		updateAE $gAEFocusNode;
+	}
+}

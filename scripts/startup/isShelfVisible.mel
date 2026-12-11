@@ -1,0 +1,4 @@
+global proc int isShelfVisible() {
+
+	return isUIComponentVisible("Shelf");
+}

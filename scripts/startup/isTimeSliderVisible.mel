@@ -1,0 +1,4 @@
+global proc int isTimeSliderVisible() {
+
+	return isUIComponentVisible("Time Slider");
+}

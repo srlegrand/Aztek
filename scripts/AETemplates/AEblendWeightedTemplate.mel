@@ -1,0 +1,14 @@
+global proc AEblendWeightedTemplate (string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Blend Weighted Attributes")  -collapse 0;
+			editorTemplate -addControl "weight";
+
+			AEblendCommon $nodeName;
+		editorTemplate -endLayout;
+
+		AEblendInclude $nodeName;
+		
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,4 @@
+global proc int isStatusLineVisible() {
+
+	return isUIComponentVisible("Status Line");
+}

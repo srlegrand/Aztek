@@ -1,0 +1,16 @@
+global proc AEangleBetweenTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Angle Between Attributes")  -collapse 0;
+
+			editorTemplate -addControl "vector1";
+			editorTemplate -addControl "vector2";
+		editorTemplate -endLayout;
+
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

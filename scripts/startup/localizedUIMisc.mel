@@ -1,0 +1,12 @@
+global proc string localizedUIMisc(string $name)
+{
+	string $displayName = $name;
+	
+	if ($name == "Render Settings"){
+		$displayName = ("Render Settings");
+	}else{
+		uiToMelMsg( "localizedUIMisc", $name, 0 );
+	}
+	
+	return $displayName;
+}

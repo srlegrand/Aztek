@@ -1,0 +1,14 @@
+global proc invokeDynGlobalsEditor()
+{
+
+	string $theGlobal;
+	
+	if (catch ($theGlobal = `dynGlobals -q -active`))
+	{
+		warning ("Unable To Create Warn");
+		return;
+	}
+
+	string $cmd = "showEditor " + $theGlobal;
+	evalEcho $cmd;
+}

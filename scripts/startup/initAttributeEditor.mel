@@ -1,0 +1,67 @@
+global proc showAttributeEditor(int $show)
+{
+	warning -showLineNumber true
+		("The procedure \"showAttributeEditor()\" is now obsolete. "
+		+ "Use the command \"ToggleAttributeEditor\" instead.");
+}
+global proc int attributeEditorVisibilityStateChange(
+	int    $newState,
+	string $layout)
+{
+	global string $gAttributeEditorForm;
+	global int    $gAutoUpdateAttrEdFlag;
+	global int    $gIgnoreAEUpdate;
+
+	string $children[], $attributeEditorForm;
+	int    $count = `layout -query -numberOfChildren $gAttributeEditorForm`;
+	int    $result = true;
+
+	changeAEVisibility($newState);
+
+	if ($newState) {
+		if (`window -exists AEWindow`) {
+			deleteUI -window AEWindow;
+		}
+
+		if (0 == $count) {
+			$attributeEditorForm = `formLayout 
+				-parent $gAttributeEditorForm
+				`;
+			createAEWindowContents $attributeEditorForm "" auto;
+
+			$children = `formLayout -query -childArray 
+				$attributeEditorForm`;
+
+			formLayout -edit
+				-attachForm $children[0] "top"    0
+				-attachForm $children[0] "left"   0
+				-attachForm $children[0] "bottom" 0
+				-attachForm $children[0] "right"  0
+				$attributeEditorForm;
+
+			formLayout -edit
+				-attachForm $attributeEditorForm "top"    0
+				-attachForm $attributeEditorForm "left"   0
+				-attachForm $attributeEditorForm "bottom" 0
+				-attachForm $attributeEditorForm "right"  0
+				$gAttributeEditorForm;
+
+			string $selected[] = `ls -selection -tail 1 -long -ufe`;
+			updateAE $selected[0];
+		}
+
+		if ($gAutoUpdateAttrEdFlag && !$gIgnoreAEUpdate) {
+			evalDeferred("autoUpdateAttrEd");
+		}
+		$result = true;
+
+	} else {
+		$result = true;
+	}
+
+
+	evalDeferred("restoreLastPanelWithFocus();updateEditorToggleCheckboxes();");
+
+	return $result;
+}
+	global string $gAttributeEditorForm;

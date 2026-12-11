@@ -1,0 +1,9 @@
+global proc string makeStringSingleLine( string $src ) 
+{
+	string $result = $src;
+	string $specialCharsExpr = "[\t\n\r]";
+	while ( size( match( $specialCharsExpr, $result ) ) > 0 ) {
+		$result = substitute( $specialCharsExpr, $result, " " );
+	}
+	return $result;
+}

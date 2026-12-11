@@ -1,0 +1,4 @@
+global proc int isPlaybackRangeVisible() {
+
+	return isUIComponentVisible("Range Slider");
+}

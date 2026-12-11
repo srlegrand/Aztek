@@ -1,0 +1,27 @@
+global proc AEbevelTemplate( string $nodeName )
+{
+	
+	editorTemplate -beginScrollLayout;
+		string $inputCurve = ("Input Curve");
+		editorTemplate -beginLayout ("Bevel History") -collapse false;
+			editorTemplate -callCustom ("AEinputNew \""+$inputCurve+"\"")
+						("AEinputReplace \""+$inputCurve+"\"")
+						"inputCurve";
+			editorTemplate -addControl "width";
+			editorTemplate -addControl "depth";
+			editorTemplate -addControl "extrudeDepth";
+			editorTemplate -addControl "tolerance";
+			editorTemplate -addControl "cornerType";
+			editorTemplate -addControl "bevelShapeType";
+
+		editorTemplate -endLayout;
+	
+		editorTemplate -suppress "useDirectionCurve";
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+
+}

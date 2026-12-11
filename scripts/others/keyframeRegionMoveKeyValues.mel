@@ -1,0 +1,11 @@
+global proc keyframeRegionMoveKeyValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	updateMoveKeysRadioOptions("keyframeRegionMoveKeyCtx", $context);
+
+	string $helpTag = "MoveKeyTool";
+	toolPropertySetCommon $context "move_M.png" $helpTag;
+	toolPropertySelect "keyframeRegionMoveKey";
+}

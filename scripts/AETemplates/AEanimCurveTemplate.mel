@@ -1,0 +1,9 @@
+global proc AEanimCurveTemplate( string $nodeName )
+{
+	editorTemplate -beginLayout ("Anim Curve Attributes")  -collapse 0;
+		AEanimCurveCommon $nodeName;
+	editorTemplate -endLayout;
+	
+	AEanimCurveInclude $nodeName;
+
+}

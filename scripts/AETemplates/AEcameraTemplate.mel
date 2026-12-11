@@ -1,0 +1,4 @@
+global proc AEcameraTemplate ( string $nodeName )
+{
+	AEcameraTemplateCommon($nodeName, false);
+}

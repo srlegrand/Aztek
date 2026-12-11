@@ -1,0 +1,9 @@
+global proc AEalignCurveTemplate( string $nodeName )
+{
+
+	AEalignCommon $nodeName curve;
+
+	editorTemplate -suppress "inputCurve1";
+	editorTemplate -suppress "inputCurve2";
+
+}

@@ -1,0 +1,29 @@
+global proc int itemComponentInfo( string $item, string $info[] )
+{
+	string $buffer[];	
+	int $numTokens = `tokenize $item ".[]" $buffer`;		
+	$info[0] = $buffer[0];
+	if( $numTokens == 1 ){
+		return( 6 ); // surface
+	} else if( $numTokens == 3 ){
+		$info[1] = $buffer[2];
+		string $t = $buffer[1];
+		if( $t == "vtx" ){
+			return( 2 ); // point
+		}else if( $t == "e" ){
+			return( 3 ); // edge
+		}else if( $t == "f" ){
+			return( 4 ); // face
+		}else if( $t == "pt" ){
+			return( 7 ); // particle
+		}else{
+			string $fmt = ("Unknown Token");
+			warning( `format -s $t $fmt` );
+			return( 0 ); 
+		}
+	} else {
+		string $fmt = ("Bad Num Tokens");
+		warning( `format -s $numTokens $fmt` );
+		return( 0 );
+	}
+}

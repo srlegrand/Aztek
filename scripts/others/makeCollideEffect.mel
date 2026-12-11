@@ -1,0 +1,109 @@
+global proc string[] makeCollideEffect(string $effect)
+{
+	
+	string $meshes[] =	`ls -ni -sl -dag -type "mesh"`;
+	int $numMeshes = size($meshes);
+
+	if( $numMeshes == 0 ){
+		warning(("No Mesh Selected"));
+		return {};
+	}
+
+
+	string $nucleus = getPublishedEffectNode( $effect, "nucleusSolver");
+	if (size($nucleus) == 0) {
+		warning(("No Solver In Effect"));
+		return {};
+	}
+
+
+	string $nBase;
+	string $mesh;
+	string $inputMeshes[];
+	
+	for( $mesh in $meshes ){
+		$nBase = findTypeInHistory( $mesh, "nCloth", 0, 1 );
+		if( $nBase == "" ) {
+			$inputMeshes[size($inputMeshes)] = $mesh;
+		}
+	}
+
+	if( size($inputMeshes) == 0 ){
+		warning(("Nothing To Make Passive"));
+		return {};
+	}
+
+	string $nRigid;
+	string $newRigidNodes[] = {};
+	for( $mesh in $inputMeshes ){
+
+		$nBase = findTypeInHistory( $mesh, "nRigid", 1, 0 );
+		int $createNRigid = true;
+		if( $nBase != "" ){
+			string $acN[] = `listConnections ($nBase + ".currentState" )`;
+			if( size($acN) > 0 && $acN[0] == $nucleus ){
+				$nRigid = $nBase;
+				int $collide = getAttr( $nRigid + ".collide" );
+				if( $collide == true ){
+					string $fmt = ("Already In Solver");
+					warning( `format -s $mesh -s $nucleus $fmt`);
+					continue;
+				} else {
+					setAttr( $nRigid + ".collide" ) true;
+					$createNRigid = false;
+				}
+			} else {
+				select -r $nBase;
+				assignNSolver($nucleus);
+			}
+		} 
+
+		string $meshTforms[] = `listTransforms $mesh`;
+		string $tform = $meshTforms[0]; // TODO - handle instances
+		if( $createNRigid ){
+			$nRigid = `createNode nRigid`;
+			$newRigidNodes[size($newRigidNodes)] = $nRigid;
+			hideParticleAttrs( $nRigid );
+			setAttr ($nRigid + ".selfCollide") false;
+			connectAttr time1.outTime  ($nRigid + ".currentTime");
+			connectAttr ($mesh + ".worldMesh") ($nRigid + ".inputMesh");
+			addPassiveToNSystem($nRigid, $nucleus);
+			connectAttr ($nucleus + ".startFrame") ($nRigid +".startFrame");
+		}
+		setAttr ($mesh + ".quadSplit") 0;
+		
+		string $rigidTforms[] = `listTransforms $nRigid`;
+		setAttr -l true ($rigidTforms[0] + ".translate");
+		setAttr -l true ($rigidTforms[0] + ".rotate");
+		setAttr -l true ($rigidTforms[0] + ".scale");
+		
+		float $bbox[] = `exactWorldBoundingBox $mesh`;
+		float $x = ( $bbox[3] - $bbox[0] );
+		float $y = ( $bbox[4] - $bbox[1] );
+		float $z = ( $bbox[5] - $bbox[2] );
+		float $bboxSurfaceArea =  2 * (($x*$y) + ($x*$z) + ($y*$z));
+		int $numFaces[] = `polyEvaluate -face $mesh`;
+		float $maxRatio = 0.003; // ratio of width to bounding box size;
+		float $minWidth = 0.0001;// min width for precision issues
+		float $objSize = sqrt( $bboxSurfaceArea );	
+		float $newWidth = $objSize * $maxRatio;
+		if( $numFaces[0] > 0 ) {
+			float $estimatedEdgeLength = sqrt($bboxSurfaceArea / $numFaces[0]);
+			float $thickness = 0.13 * $estimatedEdgeLength;
+			if( $thickness < $newWidth ){
+				$newWidth = $thickness;
+			}
+		}
+		if(  $newWidth < $minWidth ){
+			$newWidth = $minWidth;
+		}
+		setAttr ($nRigid + ".thickness") $newWidth;
+		setAttr ($nRigid + ".pushOutRadius") ($newWidth * 4.0);
+		setAttr ($nRigid + ".trappedCheck") true;
+	}
+
+	getAttr ($nucleus + ".forceDynamics" );
+
+	select $newRigidNodes;
+	return $newRigidNodes;
+}

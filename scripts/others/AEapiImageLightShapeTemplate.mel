@@ -1,0 +1,16 @@
+global proc AEapiImageLightShapeTemplate( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -beginLayout ("General Lighting Attr") -collapse 0;
+		editorTemplate -addControl "color";
+		editorTemplate -addControl "intensity";
+		editorTemplate -addControl "exposure";
+	editorTemplate -endLayout;
+
+	AEshapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

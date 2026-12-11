@@ -1,0 +1,55 @@
+global proc makeRoll( string $obj, float $ground, int $isBox, float $diameter )
+{
+	float $pos[3] = `getAttr ($obj + ".t")`;
+	float $rot[3] = `getAttr ($obj + ".r")`;
+
+	addAttr -s 1 -sn strx -ln startRotX -dv $rot[0]  $obj;
+	addAttr -s 1 -sn stry -ln startRotY -dv $rot[1]  $obj;
+	addAttr -s 1 -sn strz -ln startRotZ -dv $rot[2]  $obj;
+
+	addAttr -h true -s 1 -sn ltx -ln lastX -dv $pos[0]  $obj;
+	addAttr -h true -s 1 -sn ltz -ln lastZ -dv $pos[2]  $obj;
+	addAttr -h true -s 1 -sn dmy -ln dummy -dv 0 $obj;
+
+	string $exp; 
+	if( $isBox ){
+		$exp +=		("float $bmy = `getAttr "+$obj+".boundingBoxMinY`;\n"
+				    +"float $bxy = `getAttr "+$obj+".boundingBoxMaxY`;\n"
+				    +"float $diameter = ($bxy - $bmy) * "+$diameter+";\n");
+	} else {
+		$exp +=     ("float $diameter = " +$diameter+";\n");
+	}
+	$exp +=  		($obj+".ty = $diameter * 0.5 + " + $ground + ";\n"
+					+"float $tx = "+$obj+".tx;\n"
+					+"float $tz = "+$obj+".tz;\n"
+					+"if( frame <= 1 ){\n"
+					+"    float $rx = "+$obj+".strx;\n"
+					+"    float $ry = "+$obj+".stry;\n"
+					+"    float $rz = "+$obj+".strz;\n"
+					+"    setAttr "+$obj+".rx $rx;\n"
+					+"    setAttr "+$obj+".ry $ry;\n"
+					+"    setAttr "+$obj+".rz $rz;\n"
+					+"   "+$obj+".ltx = $tx;\n"
+					+"   "+$obj+".ltz = $tz;\n"
+					+"} else {\n"
+					+"    float $lx = `getAttr \""+$obj+".ltx\"`;\n"
+					+"    float $lz = `getAttr \""+$obj+".ltz\"`;\n"
+					+"    float $x = $tx-$lx;\n"
+					+"    float $z = $tz-$lz;\n"
+					+"    float $d = sqrt($x * $x + $z*$z);\n"
+					+"    if( $d > 0.00001 ){\n"
+					+"        $x /= $d;\n"
+					+"        $z /= $d;\n"
+					+"        float $piD = 3.14 * $diameter;\n"
+					+"        float $xrot = 360.0 * $d/$piD;\n"
+					+"        float $yrot =  rad_to_deg( atan2( $x, $z ));\n"
+					+"		  rotate -ws -r 0 (-$yrot) 0 "+$obj+";\n"
+					+"		  rotate -ws -r ($xrot) 0 0 "+$obj+";\n"
+					+"		  rotate -ws -r 0 ($yrot) 0 "+$obj+";\n"
+					+"       "+$obj+".ltx = $tx;\n"
+					+"       "+$obj+".ltz = $tz;\n"
+					+"    }\n"
+					+"}\n");
+
+	expression -s $exp;
+}

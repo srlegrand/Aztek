@@ -1,0 +1,4 @@
+global proc AEceilTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("ceil"), {"input"});
+}

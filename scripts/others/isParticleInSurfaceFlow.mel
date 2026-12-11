@@ -1,0 +1,4 @@
+global proc int isParticleInSurfaceFlow( string $object, string $particle )
+{
+	return main_isParticleInSurfaceFlow( $object, $particle );
+}

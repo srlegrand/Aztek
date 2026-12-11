@@ -1,0 +1,26 @@
+global proc keyframeRegionSetKeyProperties ()
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	columnLayout keyframeRegionSetKey;
+		frameLayout
+			-collapsable true
+			-collapse false
+			-label ("Add Key Settings")
+			keyframeRegionSetKeyFrame;
+			columnLayout keyframeRegionSetKeyOptions;
+				separator -style "none";
+				checkBoxGrp -label ("Add Breakdowns")
+					-numberOfCheckBoxes 1
+					-value1 off
+					-label1 ""
+					keyframeRegionSetKeyBreakdown;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

@@ -1,0 +1,19 @@
+global proc AEbump3dTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Three D Bump Attributes") -collapse 0;
+			editorTemplate -addControl "bumpValue";
+			editorTemplate -addControl "bumpDepth";
+		editorTemplate -endLayout;
+
+        editorTemplate -beginLayout ("Effects");
+            editorTemplate -addControl "bumpFilter";
+            editorTemplate -addControl "bumpFilterOffset";
+        editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+	
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

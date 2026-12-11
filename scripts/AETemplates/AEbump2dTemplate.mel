@@ -1,0 +1,24 @@
+global proc AEbump2dTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Two D Attr") -collapse 0;
+			editorTemplate -addControl "bumpValue";
+			editorTemplate -addControl "bumpDepth";
+			editorTemplate -label ("Use As") -addControl "bumpInterp";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Effects");
+			editorTemplate -addControl "bumpFilter";
+			editorTemplate -addControl "bumpFilterOffset";
+			editorTemplate -beginNoOptimize;
+			editorTemplate -addControl "adjustEdges";
+			editorTemplate -addControl "provide3dInfo";
+			editorTemplate -endNoOptimize;
+		editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+	
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

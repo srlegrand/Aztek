@@ -1,0 +1,4 @@
+global proc AEatanDLTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("Arc Tan DL Attrs"), {"input"});
+}

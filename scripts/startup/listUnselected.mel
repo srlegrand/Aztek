@@ -1,0 +1,78 @@
+global proc string[] listUnselected ()
+{
+	string $selected[] = `ls -sl -type dagNode`;
+	int    $selectedCount = size($selected);
+	string $assemblies[]  = `ls -as -v`;
+
+	if ($selectedCount == 0) {
+		return $assemblies;
+	} else {
+		string	$item;
+		string	$result[];
+		string  $selectedAbove[];
+	
+		$selectedAbove = $selected;
+		$parents = `listRelatives -p -pa $selected`;
+		while (size($parents) > 0) {
+			for ($item in $parents) {
+				$selectedAbove[size($selectedAbove)] = $item;
+			}
+			$parents = `listRelatives -p -pa $parents`;
+		}
+		$selected = sort($selected);
+		$selectedAbove = sort($selectedAbove);
+		int $selectedCount = size($selected);
+		int $selectedAboveCount = size($selectedAbove);
+
+		int		$i, $j, $cmp;
+		string	$leftOvers[];
+		int		$leftOverCount;
+		int		$assemblyCount = size($assemblies);
+
+		do {
+			$assemblies = sort($assemblies);
+
+			$i = 0; $j = 0;
+			while ($i < $assemblyCount && $j < $selectedAboveCount) {
+				$cmp = strcmp($assemblies[$i], $selectedAbove[$j]);
+				if ($cmp < 0) {
+					$result[size($result)] = $assemblies[$i];
+					++$i;
+				} else if ($cmp > 0) {
+					++$j;
+				} else {
+					$leftOvers[size($leftOvers)] = $assemblies[$i];
+					++$i; ++$j;
+				}
+			}
+			while ($i < $assemblyCount) {
+				$result[size($result)] = $assemblies[$i];
+				++$i;
+			}
+
+			$i = 0; $j = 0;
+			clear($assemblies);
+			$leftOverCount = size($leftOvers);
+			while ($i < $leftOverCount && $j < $selectedCount) {
+				$cmp = strcmp($leftOvers[$i], $selected[$j]);
+				if ($cmp < 0) {
+					$assemblies[size($assemblies)] = $leftOvers[$i];
+					++$i;
+				} else if ($cmp > 0) {
+					++$j;
+				} else {
+					++$i; ++$j;
+				}
+			}
+			while ($i < $leftOverCount) {
+				$assemblies[size($assemblies)] = $leftOvers[$i];
+				++$i;
+			}
+			clear($leftOvers);
+
+			$assemblies = `listRelatives -c -pa $assemblies`;
+			$assemblyCount = size($assemblies);
+		} while ($assemblyCount > 0);
+		return $result;
+	}
+}

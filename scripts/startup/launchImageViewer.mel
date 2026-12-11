@@ -1,0 +1,43 @@
+global proc launchImageViewer( int $sequence )
+{
+    string $optionVarName = "browserLocation";
+    if($sequence)
+    {
+        $optionVarName += "ForSequence";
+    }
+    else
+    {
+        $optionVarName += "ForImage";
+    }
+
+	if (!`optionVar -exists $optionVarName`) {
+		string $fileRuleValue = `workspace -q -fre images`;	
+		string $fileRulePath = `workspace -expandName $fileRuleValue`;  //get directory of "images" file rule	    
+		$fileRulePath += "/*.*";		
+		optionVar -category "Files/Projects" -sv $optionVarName $fileRulePath;
+	}
+
+	string $filePath = `optionVar -query $optionVarName`;
+	
+	string $fileName = `fileDialog -directoryMask $filePath`;
+	
+	if ($fileName != ""){
+        launchImageApp($fileName, $sequence, 0);
+		
+		int $numPathComponents;//number of pieces to the file path
+		string $filePathBuffer[];//break the file path into pieces
+		$numPathComponents = `tokenize $fileName "/" $filePathBuffer`;
+		string $newFilePath;
+		
+		int $i;
+		if (`substring $fileName 1 1` == "/") $newFilePath += "/";
+		for ($i = 0; $i < ($numPathComponents - 1); $i++){
+			$newFilePath += $filePathBuffer[$i];
+			$newFilePath += "/";
+		}
+		
+		$newFilePath += "*.*";
+
+		optionVar -stringValue $optionVarName $newFilePath;
+	}
+}

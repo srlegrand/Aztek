@@ -1,0 +1,14 @@
+global proc string[] AEcacheFileRelated( string $node )
+{
+	string $relatedNodes[];
+	string $conns[] = `listConnections ($node+".outCacheData")`;
+	for ($conn in $conns) {
+		$relatedNodes[size($relatedNodes)] = $conn;
+	}
+	$relatedNodes[size($relatedNodes)] = $node;	
+	if( !`exists setTabMarker` ){
+		eval("source \"showEditor.mel\"");
+	}
+	setTabMarker( "cacheFile", "" );
+	return $relatedNodes;
+}

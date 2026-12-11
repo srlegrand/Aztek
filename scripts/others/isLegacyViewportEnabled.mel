@@ -1,0 +1,5 @@
+global proc int isLegacyViewportEnabled()
+{
+	int $legacyEnabled = `ogs -lve`;
+	return ( $legacyEnabled == 1 );
+}

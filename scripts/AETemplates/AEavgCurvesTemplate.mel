@@ -1,0 +1,29 @@
+global proc AEavgCurvesTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+	
+	editorTemplate -beginLayout ("Average Curves History")  -collapse false;
+		string $input1 = ("Input1");
+		string $input2 = ("Input2");
+
+		editorTemplate -callCustom ("AEinputNew \"" + $input1 + "\"")
+			("AEinputReplace \"" + $input1 + "\"")
+			 "inputCurve1";
+		editorTemplate -callCustom ("AEinputNew \"" + $input2 + "\"")
+			("AEinputReplace \"" + $input2 + "\"")
+			 "inputCurve2";
+
+		editorTemplate -addControl "weight1";
+		editorTemplate -addControl "weight2";
+		editorTemplate -beginNoOptimize;
+		editorTemplate -addControl "automaticWeight";
+		editorTemplate -addControl "normalizeWeights";
+		editorTemplate -endNoOptimize;
+
+	editorTemplate -endLayout;
+
+	AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

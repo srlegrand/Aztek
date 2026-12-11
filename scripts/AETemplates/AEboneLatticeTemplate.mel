@@ -1,0 +1,21 @@
+global proc AEboneLatticeTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Bone Lattice Attributes")  -collapse 0;
+			editorTemplate -addControl "bicep";
+			editorTemplate -addControl "tricep";
+			editorTemplate -addControl "lengthIn";
+			editorTemplate -addControl "lengthOut";
+			editorTemplate -addControl "widthLeft";
+			editorTemplate -addControl "widthRight";
+			editorTemplate -addControl "bendVector";
+			editorTemplate -addControl "bendMagnitude";
+		editorTemplate -endLayout;	
+
+
+		AEgeometryFilterCommon $nodeName;
+		AEgeometryFilterInclude $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

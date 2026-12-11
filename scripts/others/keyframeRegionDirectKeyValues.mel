@@ -1,0 +1,11 @@
+global proc keyframeRegionDirectKeyValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	updateMoveKeysRadioOptions("keyframeRegionDirectKeyCtx", $context);
+
+	string $helpTag = "MoveKey";
+	toolPropertySetCommon $context "directKeySmall.png" $helpTag;
+	toolPropertySelect "keyframeRegionDirectKey";
+}

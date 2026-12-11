@@ -1,0 +1,56 @@
+global proc layoutForm(string $layoutName, int $style, int $space)
+{
+    if (!`formLayout -exists $layoutName`) return;
+
+    string $children[] = `formLayout -query -childArray $layoutName`;
+
+    int $numberOfChildren = size($children);
+    if ($numberOfChildren < 2) return;
+
+    int $spacing = 0;
+
+    if (0 == $style) {
+
+        string $child = $children[0];
+        formLayout -edit
+            -attachForm $child top    0
+            -attachForm $child left   0
+            -attachForm $child bottom 0
+            -attachNone $child right
+            $layoutName;
+
+        string $previousChild = $child;
+        for ($index = 1; $index < $numberOfChildren; $index++) {
+            $child = $children[$index];
+            formLayout -edit
+                -attachForm    $child top    0
+                -attachControl $child left   $space $previousChild
+                -attachForm    $child bottom 0
+                -attachNone    $child right
+                $layoutName;
+            $previousChild = $child;
+        }
+
+    } else {
+
+        string $child = $children[0];
+        formLayout -edit
+            -attachForm $child top    0
+            -attachForm $child left   0
+            -attachNone $child bottom
+            -attachForm $child right  0
+            $layoutName;
+
+        string $previousChild = $child;
+        for ($index = 1; $index < $numberOfChildren; $index++) {
+            $child = $children[$index];
+            formLayout -edit
+                -attachControl $child top    $space $previousChild
+                -attachForm    $child left   0
+                -attachNone    $child bottom
+                -attachForm    $child right  0
+                $layoutName;
+            $previousChild = $child;
+        }
+    }
+}

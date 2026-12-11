@@ -1,0 +1,4 @@
+global proc AEanimCurveInclude( string $nodeName )
+{
+	AEdependNodeTemplate $nodeName;
+}

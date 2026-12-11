@@ -1,0 +1,19 @@
+global proc insertKeyValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	checkBoxGrp -edit
+		-changeCommand1 ("insertKeyCtx -edit -breakdown #1 " + $context)
+		-value1 `insertKeyCtx -query -breakdown $context`
+		insertKeyBreakdown;
+    
+    checkBoxGrp -edit
+        -changeCommand1 ("insertKeyCtx -edit -pt #1 " + $context)
+		-value1 `insertKeyCtx -query -pt $context`
+		insertKeyPreserveTangent;
+
+	string $helpTag = "InsertKeys";
+	toolPropertySetCommon $context "setKeySmall.png" $helpTag;
+	toolPropertySelect "insertKey";
+}

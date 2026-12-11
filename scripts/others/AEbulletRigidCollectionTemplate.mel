@@ -1,0 +1,18 @@
+global proc AEbulletRigidCollectionTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		
+		AEsurfaceShapeTemplate $nodeName;
+
+		editorTemplate -suppress "solver";
+		editorTemplate -suppress "initialState";
+		editorTemplate -suppress "outMesh";
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+    editorTemplate -suppress "collisionOffsetVelocityIncrement";
+    editorTemplate -suppress "collisionDepthVelocityIncrement";
+    editorTemplate -suppress "collisionOffsetVelocityMultiplier";
+    editorTemplate -suppress "collisionDepthVelocityMultiplier";
+}

@@ -1,0 +1,16 @@
+global proc AEaddDLTemplate( string $nodeName )
+{
+
+	editorTemplate -beginScrollLayout;
+	
+		editorTemplate -beginLayout ("Add Double Linear Attributes")  -collapse 0;
+			editorTemplate -addControl "input1";
+			editorTemplate -addControl "input2";
+	
+		editorTemplate -endLayout;
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

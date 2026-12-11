@@ -1,0 +1,59 @@
+global proc launchImageApp(string $fileName, int $sequence, int $editImage) {
+
+	int $isImageEditorSpecified = 0;
+	string $imageEditor = "";
+	if (`gmatch $fileName "*.[pP][sS][dD]"`) {
+		$isImageEditorSpecified = size(`optionVar -q "PhotoshopDir"`);
+		$imageEditor = `optionVar -q PhotoshopDir`;
+	} else {
+		$isImageEditorSpecified = size(`optionVar -q "EditImageDir"`);
+		$imageEditor = `optionVar -q EditImageDir`;
+	}
+
+	int $isImageViewerSpecified = size(`optionVar -q "ViewImageDir"`);
+    string $imageViewer = `optionVar -q ViewImageDir`;
+    
+    string $winSystemCmd = "start ";
+    string $macSystemCmd = "open -a";
+    string $bashAmpOperator = " &";
+
+    if ($editImage && ($isImageEditorSpecified > 0)) {
+        if (`about -os` == "nt" || `about -os` == "win64") {
+            $fileName = substituteAllString($fileName, "/", "\\");
+            string $imageEditCmd = ($winSystemCmd + "\"" + $imageEditor + "\" \"" + $fileName + "\"");
+            system($imageEditCmd);
+        }
+        else if (`about -os` == "mac") {
+            string $imageEditCmd = ($macSystemCmd + "\"" + $imageEditor + "\" \"" + $fileName + "\"" + $bashAmpOperator);
+            system($imageEditCmd);
+        }
+        else if (`about -os` == "linux" || `about -os` == "linux64") {
+            string $imageEditCmd = ("\"" + $imageEditor + "\" \"" + $fileName + "\"" + $bashAmpOperator);
+            system($imageEditCmd);
+        }
+    }
+
+    else if (!$editImage && ($isImageViewerSpecified > 0)) {
+        if (`about -os` == "nt" || `about -os` == "win64"){
+            $fileName = substituteAllString($fileName, "/", "\\");
+            string $imageViewCmd = ($winSystemCmd + "\"" + $imageViewer + "\" \"" + $fileName + "\"");
+            system($imageViewCmd);
+        }
+        else if (`about -os` == "mac") {
+            string $imageViewCmd = ($macSystemCmd + "\"" + $imageViewer + "\" \"" + $fileName + "\"" + $bashAmpOperator);
+            system($imageViewCmd);
+        }
+        else if (`about -os` == "linux" || `about -os` == "linux64") {
+            string $imageViewCmd = ("\"" + $imageViewer + "\" \"" + $fileName + "\"" + $bashAmpOperator);
+            system($imageViewCmd);
+        }
+    }
+
+    else {
+        if (`about -os` == "mac") {
+            warning (("Fcheck Not Supported"));
+        } else {
+            launchFcheckCmd $fileName $sequence;
+        }
+    }
+}

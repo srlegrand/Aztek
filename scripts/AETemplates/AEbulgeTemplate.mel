@@ -1,0 +1,15 @@
+global proc AEbulgeTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Bulge Attr") -collapse 0;
+			editorTemplate -addControl "uWidth";
+			editorTemplate -addControl "vWidth";
+		editorTemplate -endLayout;
+   		
+		AEtexture2dCommon $nodeName;
+	
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

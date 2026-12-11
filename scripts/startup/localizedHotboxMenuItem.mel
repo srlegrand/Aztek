@@ -1,0 +1,58 @@
+global proc string localizedHotboxMenuItem(string $menuItemEN)
+{
+	string $menuItem = "";
+	switch($menuItemEN)
+	{
+		case "Hotbox Style":
+			 $menuItem = ("Hotbox Style");
+			 break;	 
+		case "Zones and Menu Rows":
+			 $menuItem = ("Zones And Menu Rows");
+			 break;
+		case "Zones Only":
+			 $menuItem = ("Zones Only");
+			 break;
+		case "Center Zone Only":
+			 $menuItem = ("Center Zone Only");
+			 break;		
+		case "NURBS Mask":
+			 $menuItem = ("NURBS Mask");
+			 break;
+		case "Hierarchy":
+			 $menuItem = ("Hierarchy");
+			 break;
+		case "Animation Mask":
+			 $menuItem = ("Animation Mask");	 
+			 break;
+		case "Deformations Mask":
+			 $menuItem = ("Deformations Mask");
+			 break;
+		case "Dynamics Mask":
+			 $menuItem = ("Dynamics Mask");	 
+			 break;
+		case "Polygons Mask":
+			 $menuItem = ("Polygons Mask");	 
+			 break;
+		case "Rendering Mask":
+			 $menuItem = ("Rendering Mask");	 
+			 break;
+		case "Object/Components":
+			 $menuItem = ("Object Components");
+			 break;		
+		case "Set Editor":
+			 $menuItem = ("Sets");			 
+			 break;				
+		case "Dynamic Relationships":
+			 $menuItem = ("Dynamic Relationships");			 
+			 break;				
+		case "Attributes":
+			 $menuItem = ("Attributes");
+			 break;				
+			 
+		default:
+			 string $invalid = ("No Menu Item");
+			 error (`format -s $menuItemEN $invalid`);
+			 break;			 
+	}
+	return $menuItem;			 				
+}

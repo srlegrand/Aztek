@@ -1,0 +1,14 @@
+global proc keyframeRegionSetKeyValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	checkBoxGrp -edit
+		-changeCommand1 ("keyframeRegionSetKeyCtx -edit -breakdown #1 " + $context)
+		-value1 `keyframeRegionSetKeyCtx -query -breakdown $context`
+		keyframeRegionSetKeyBreakdown;
+
+	string $helpTag = "AddKeys";
+	toolPropertySetCommon $context "setKeySmall.png" $helpTag;
+	toolPropertySelect "keyframeRegionSetKey";
+}

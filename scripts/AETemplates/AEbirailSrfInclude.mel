@@ -1,0 +1,4 @@
+global proc AEbirailSrfInclude( string $nodeName )
+{
+	AEabstractBaseCreateTemplate $nodeName;
+}

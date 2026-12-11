@@ -1,0 +1,26 @@
+global proc int initOpenWorkspace(string $workspaceRoot, int $requireWorkspaceExists)
+{
+
+	if ( !(`filetest -d $workspaceRoot`))
+       return false;
+
+	if ( !(`filetest -r $workspaceRoot`))
+       return false;
+
+	if (( `about -linux` || `about -mac`) && (!`filetest -x $workspaceRoot`))
+       return false;
+
+    if ($requireWorkspaceExists) 
+    {
+        string $wsFile = $workspaceRoot + "/" + "workspace.mel";
+        if (!`filetest -e $wsFile` ) 
+            return false;
+    }
+
+	if (catch(`workspace -o $workspaceRoot`)) 
+    {
+        return false;
+    }
+
+    return true;
+}

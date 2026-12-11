@@ -1,0 +1,14 @@
+global proc string[] listRenderSettingNodes() 
+{
+	string $res[];
+
+	string $renderer;
+	string $renderers[] = `renderer -q -namesOfAvailableRenderers`;
+	for ($renderer in $renderers) {
+		string $globalsNodes[] =
+			`renderer -q -globalsNodes $renderer`;
+		appendStringArray($res, $globalsNodes, size($globalsNodes));
+	}
+
+	return $res;
+}

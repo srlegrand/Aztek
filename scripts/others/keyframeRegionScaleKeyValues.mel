@@ -1,0 +1,27 @@
+global proc keyframeRegionScaleKeyValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	string $currentOption = `keyframeRegionScaleKeyCtx -query -type $context`;
+	int $option = 1;
+	if ($currentOption == "manip") $option = 2;
+
+	int $scaleSelectedKeys = `keyframeRegionScaleKeyCtx -query -ssk $context`;
+
+	radioButtonGrp -edit
+		-onCommand1 ("keyframeRegionScaleKeyCtx -edit -type rect " + $context)
+		-onCommand2 ("keyframeRegionScaleKeyCtx -edit -type manip " + $context)
+		-select $option
+		keyframeRegionScaleKeyOption;
+
+	checkBoxGrp -edit
+		-onCommand1 ("keyframeRegionScaleKeyCtx -edit -ssk on " + $context)
+		-offCommand1 ("keyframeRegionScaleKeyCtx -edit -ssk off " + $context)
+		-value1 $scaleSelectedKeys
+		keyframeRegionScaleSelectedKeysGrp;
+
+	string $helpTag = "ScaleKeyTool";
+	toolPropertySetCommon $context "scale_M.png" $helpTag;
+	toolPropertySelect "keyframeRegionScaleKey";
+}

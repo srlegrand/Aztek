@@ -1,0 +1,13 @@
+global proc AEangleDimensionTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Angle Dimension Attributes") -collapse 0;
+			editorTemplate -addControl "startPoint";
+			editorTemplate -addControl "middlePoint";
+			editorTemplate -addControl "endPoint";
+		editorTemplate -endLayout;
+		AEdimensionShapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,31 @@
+global proc AEblinnTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName; 
+	editorTemplate -beginScrollLayout;
+		AElambertCommon $nodeName;
+
+		editorTemplate -beginLayout ("Specular Shading") -collapse 0;
+			editorTemplate -addControl "eccentricity";
+			editorTemplate -addControl "specularRollOff";
+
+			AEreflectCommonSpecularShading $nodeName;		
+
+			editorTemplate -addControl "reflectedAlpha";
+		editorTemplate -endLayout;
+
+		AEreflectCommon $nodeName;
+
+       if(isLegacyViewportEnabled())
+       {
+            editorTemplate -beginLayout ("Hardware Texturing") -collapse true;
+                AEhardwareTextureTemplate $nodeName
+                    ("color transparency ambientColor incandescence "+
+                     "normalCamera diffuse translucence eccentricity "+
+                     "specularRollOff specularColor reflectivity "+
+                     "reflectedColor");
+            editorTemplate -endLayout;
+        }
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

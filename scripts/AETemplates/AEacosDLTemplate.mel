@@ -1,0 +1,4 @@
+global proc AEacosDLTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("Arc Cosine DL Attrs"), {"input"});
+}

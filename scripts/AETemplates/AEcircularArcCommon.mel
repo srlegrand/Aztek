@@ -1,0 +1,5 @@
+global proc AEcircularArcCommon(string $nodeName)
+{
+    editorTemplate -addControl "degree";
+    editorTemplate -addControl "sections";
+}

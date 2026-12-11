@@ -1,0 +1,12 @@
+global proc AEanimCurveULTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		AEanimCurveTemplate($nodeName);
+
+
+	editorTemplate -suppress "input";
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,4 @@
+global proc AEasinTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("Arc Sine Attrs"), {"input"});
+}

@@ -1,0 +1,8 @@
+global proc AEbaseGeometryVarGroupTemplate ( string $nodeName )
+{
+	AEtransformMain $nodeName;
+	
+	AEtransformNoScroll $nodeName;
+
+	editorTemplate -suppress "maxCreated";
+}

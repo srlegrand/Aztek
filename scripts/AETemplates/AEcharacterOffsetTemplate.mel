@@ -1,0 +1,37 @@
+global proc AEcharacterOffsetTemplate( string $nodeName )
+{
+
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -beginLayout ("Character Offset Attributes")  -collapse true;
+
+    editorTemplate -addControl "enable";
+    
+    editorTemplate -addSeparator;
+
+    editorTemplate -addControl "offsetRootTranslate";
+    editorTemplate -addControl "offsetRootRotate";
+    editorTemplate -addControl "offsetRootRotateOrder";
+    editorTemplate -addControl "offsetRootRotatePivot";
+    editorTemplate -addControl "applyControlParentTransform";
+
+	editorTemplate -endLayout;
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+    
+    editorTemplate -suppress "rootParentMatrix";
+    editorTemplate -suppress "rootParentInverseMatrix";
+    editorTemplate -suppress "initialOffsetRootTranslate";
+    editorTemplate -suppress "rotateControlScale";
+    editorTemplate -suppress "rotateControlParentMatrix";
+    editorTemplate -suppress "inRootTranslate";
+    editorTemplate -suppress "inRootRotate";
+    editorTemplate -suppress "rootRotateOrder";
+    editorTemplate -suppress "rootJointOrient";
+    editorTemplate -suppress "outRootTranslate";
+    editorTemplate -suppress "outRootRotate";
+}

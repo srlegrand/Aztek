@@ -1,0 +1,16 @@
+global proc initResources( string $file ) 
+{
+	global string $gResourceFileList[] = {};
+
+	if( stringArrayCount( $file, $gResourceFileList ) == 0 ) {
+		
+		eval( "source \"" + $file + "\"" );
+		
+		$gResourceFileList[ size($gResourceFileList) ] = $file;
+
+		string $languagePath = languageResourcePath( $file );
+		if(( $languagePath != $file ) && ( $languagePath != "" )) {
+			eval( "source \"" + $languagePath + "\"" );
+		}
+	}
+}

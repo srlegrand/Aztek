@@ -1,0 +1,4 @@
+global proc int isSurfaceFlow( string $object )
+{
+	return main_isSurfaceFlow( $object );
+}

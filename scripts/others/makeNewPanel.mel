@@ -1,0 +1,32 @@
+global proc string makeNewPanel(string $panelType, string $scriptedType, 
+								string $destPanel) 
+{
+
+	int $nPanels;
+	string $newPanel;
+
+	if ("scriptedPanel" == $panelType) {
+		$newPanel = `eval ($panelType +" -p $gMainPane -type "+ $scriptedType)`;
+	} else {
+		$newPanel = `eval ($panelType + " -p $gMainPane;")`;
+	}
+	eval ($panelType + 
+		  " -e -rp " + $destPanel + 
+		  " -label \"" + (localizedPanelLabel(interToUI($newPanel))) + "\" " +
+		  $newPanel);
+
+	$nPanels = `optionVar -q numPanels`;
+	string $cat = "View Panels";
+	optionVar -category $cat
+		-sv ("panelType" + $nPanels) $panelType 
+		-sv ("panel" + $nPanels) $newPanel
+		-sv ("panelLabel" + $nPanels) `interToUI $newPanel`
+		-sv ("panelCreate" + $nPanels) ($panelType + " -unParent " + $newPanel)
+		-sv ("panelPreCond" + $nPanels) ("exists " + $panelType)
+		-iv ("panelLoad" + $nPanels) true;
+	$nPanels++;
+
+	optionVar -category $cat -iv numPanels $nPanels;
+
+	return $newPanel;
+}

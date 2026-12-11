@@ -1,0 +1,6 @@
+global proc lookdevKitInitStrings()
+{
+
+    loadPluginLanguageResources( "lookdevKit", "lookdevKit.pres.mel");
+
+}

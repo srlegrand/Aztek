@@ -1,0 +1,26 @@
+global proc string iprSampleMismatchWithNeeds() 
+{
+	string $closeFile = ("Close IPR Fileand Stop Tuning");
+	string $undoAndContinue = ("Undoand Continue");
+	string $userChoice = 
+		`confirmDialog 
+			-message ("IPR File Msg")
+			-button $closeFile
+			-button $undoAndContinue`;
+		
+	if ($userChoice == $closeFile) 
+	{
+		return "abort";
+	}
+	else if ($userChoice == $undoAndContinue) 
+	{
+		undo;
+		return "undo";
+	}
+	else
+	{
+		undo;
+		warning ("Undone Msg");
+		return "undo";
+	}
+}

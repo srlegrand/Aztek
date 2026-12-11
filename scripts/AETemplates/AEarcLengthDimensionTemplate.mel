@@ -1,0 +1,10 @@
+global proc AEarcLengthDimensionTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		
+		AEnurbsDimShapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

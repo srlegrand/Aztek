@@ -1,0 +1,4 @@
+global proc AEatan2Template( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("atan2"), {"input1", "input2"});
+}

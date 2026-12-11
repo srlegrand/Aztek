@@ -1,0 +1,4 @@
+global proc AEabstractBaseCreateTemplate ( string $nodeName )
+{
+	AEdependNodeTemplate $nodeName;
+}

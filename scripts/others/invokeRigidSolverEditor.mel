@@ -1,0 +1,23 @@
+global proc invokeRigidSolverEditor()
+{
+	string $solverList[] = `ls -type rigidSolver`;
+	int $i;
+	int $solverCount = size($solverList);
+
+	if ($solverCount == 0)
+	{
+		warning ("No Rigid Body Solvers Warn");
+		return;
+	}
+
+	for ($i = 0; $i < $solverCount; $i++)
+	{
+		string $cmdString = "getAttr " + $solverList[$i] + ".current";
+		if (eval($cmdString))
+		{
+			string $cmd = "showEditor " + $solverList[$i];
+			evalEcho($cmd);
+			return;
+		}
+	}
+}

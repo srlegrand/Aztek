@@ -1,0 +1,39 @@
+global proc lassoProperties ()
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	columnLayout lasso;
+		frameLayout
+			-collapsable true
+			-collapse false
+			-label ("Lasso Settings") 
+			lassoFrame;
+			columnLayout lassoOptions;
+				separator -style "none";
+				radioButtonGrp
+					-numberOfRadioButtons 2
+					-label ("Draw Style") 
+					-label1 ("Open") 
+					-label2 ("Closed") 
+					lassoOption;
+
+				radioButtonGrp
+					-numberOfRadioButtons 2
+					-label ("Component Selection") 
+					-label1 ("Accurate") 
+					-label2 ("Fast") 
+					lassoSpeed;
+			setParent ..;
+		setParent ..;
+
+
+		softSelectProperties(true, false);
+		reflectionProperties(true, false);
+
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

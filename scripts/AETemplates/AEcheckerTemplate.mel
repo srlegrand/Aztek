@@ -1,0 +1,16 @@
+global proc AEcheckerTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Checker Attributes") -collapse 0;
+			editorTemplate -addControl "color1";
+			editorTemplate -addControl "color2";
+			editorTemplate -addControl "contrast";
+		editorTemplate -endLayout;
+
+		AEtexture2dCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

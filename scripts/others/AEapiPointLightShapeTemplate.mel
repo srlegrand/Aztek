@@ -1,0 +1,26 @@
+global proc AEapiPointLightShapeTemplate( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -beginLayout ("General Lighting Attr") -collapse 0;
+		editorTemplate -addControl "color";
+		editorTemplate -addControl "intensity";
+		editorTemplate -addControl "exposure";
+		editorTemplate -addControl "emitDiffuse";
+		editorTemplate -addControl "emitSpecular";
+		editorTemplate -addControl "decayRate";
+	editorTemplate -endLayout;
+	
+	editorTemplate -beginLayout ("Shadow Attr") -collapse 0;
+		editorTemplate -addControl "useDepthMapShadows";
+		editorTemplate -addControl "useRayTraceShadows";
+		editorTemplate -addControl "shadowColor";
+		editorTemplate -addControl "dmapResolution";
+	editorTemplate -endLayout;
+	
+	AEshapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

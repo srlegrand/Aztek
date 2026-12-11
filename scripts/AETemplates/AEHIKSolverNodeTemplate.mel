@@ -1,0 +1,23 @@
+global proc AEHIKSolverNodeTemplate (string $nodeName )
+{	
+	editorTemplate -beginScrollLayout;
+		
+	editorTemplate -beginLayout ("Hik Solver Attr") -collapse 0;
+
+	editorTemplate -suppress "InputActive";
+	editorTemplate -suppress "SNS";	
+	editorTemplate -suppress "LowLOD";
+	editorTemplate -suppress "InputRelaxStance";
+	editorTemplate -suppress "InputStance";
+	editorTemplate -suppress "InputCharacterDefinition";
+	editorTemplate -suppress "InputCharacterState";
+	editorTemplate -suppress "OutputCharacterState";	
+	editorTemplate -suppress "InputEffectorState";
+	editorTemplate -suppress "InputPropertySetState";
+	editorTemplate -suppress "SolverMode"; // only for internal use
+	
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

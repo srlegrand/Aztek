@@ -1,0 +1,23 @@
+global proc AEUnfold3DUnfoldTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		
+		editorTemplate -suppress "iterations";
+		
+		editorTemplate -suppress "packing";
+		editorTemplate -suppress "borderIntersection";
+		editorTemplate -suppress "triangleFlip";
+		
+		editorTemplate -suppress "mapSize";
+		editorTemplate -suppress "roomSpace";
+		
+		editorTemplate -suppress "uvListSelected";
+		editorTemplate -suppress "inMesh";
+		
+		editorTemplate -suppress "meshDagPath";
+
+		AEpolyModifierInclude $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

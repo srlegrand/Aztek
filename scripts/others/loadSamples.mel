@@ -1,0 +1,29 @@
+global proc loadSamples(string $editor)
+{
+    string  $sampleType;
+
+    if (`renderWindowEditor -query -snapshotMode $editor`) {
+        renderWindowMenuCommand("grabSwatch", $editor);
+    }
+
+
+    renderWindowEditor
+        -edit
+        -caption "Loading IPR Pixels..."
+        $editor;
+
+    int $startedTuning = catch(
+        `iprEngine
+            -edit
+            -startTuning
+        defaultIprEngine`
+        );
+
+
+    renderWindowEditor
+        -edit
+        -caption ""
+        $editor;
+
+    updateIPRMemoryEstimate();
+}

@@ -1,0 +1,59 @@
+global proc loadNewShelf (string $file)
+{
+	global string $gShelvesDirectoryName = "";
+
+	if ($gShelvesDirectoryName == "") {
+		$gShelvesDirectoryName = ( getenv("MAYA_LOCATION") + "/scripts/shelves/" );
+	}
+
+	string $fileName = $file;
+	if ($fileName == "") {
+		string $fileFilter = ("Shelf Files") + " (*.mel) (*.mel)";
+		string $userChoice[] = `fileDialog2 -fileMode 1 -startingDirectory $gShelvesDirectoryName
+											-fileFilter $fileFilter
+											-caption ("Load Shelf")`;
+		if ( (size($userChoice) > 0) && ($userChoice[0] != "") )
+		{
+			$fileName = fromNativePath($userChoice[0]);
+		}
+		if ($fileName == "") {
+			return;
+		}
+	}
+
+	string $buffer[];
+	int $numTokens = `tokenize $fileName "/" $buffer`;
+	string $shortFileName = $buffer[$numTokens - 1];
+
+	string $proc = `substitute "\\.mel" $shortFileName ""`;
+
+	$gShelvesDirectoryName = `substitute $shortFileName $fileName ""`;
+	
+	string $name = `substitute "shelf_" $proc ""`;
+
+	if ($proc == "" || $name == "") {
+		error ("Not Shelf File");
+		return;
+	} 
+	
+	global string $gShelfTopLevel;
+	setParent $gShelfTopLevel;
+	
+	if (`shelfLayout -exists $name`) {
+		error ("Shelf Already Exist");
+		return;
+	}
+	
+	if (exists($fileName)) {
+		string $shelfScriptCmd = "source \""+$fileName+"\";";
+		eval ($shelfScriptCmd);
+	} else {
+		error ("File Not Found");
+		return;
+	}
+	
+	string $shelfName = `addNewShelfTab $name`;
+	if ($shelfName == "") {
+		error ("Could Not Create Tab");
+	}
+}

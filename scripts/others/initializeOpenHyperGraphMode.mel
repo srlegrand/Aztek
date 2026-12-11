@@ -1,0 +1,11 @@
+global proc initializeOpenHyperGraphMode(string $type)
+{
+    if ($type == "DAG")
+    {
+    	optionVar -default -category "Hypergraph" -iv ($type+"OpenHyperGraphMode") 0;
+    }
+    else if ($type == "DG")
+    {
+        optionVar -default -category "Hypergraph" -iv ($type+"OpenHyperGraphMode") 1;
+    }
+}

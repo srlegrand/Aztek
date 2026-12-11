@@ -1,0 +1,17 @@
+proc string getPluginName( string $fileName )
+{
+    string $pluginName = match( "^[^.]*", $fileName );
+    return $pluginName;
+}
+global proc int isPluginDisabled(string $fileName)
+{
+    string $disabledPluginsList[];
+    
+
+    string $pluginName = getPluginName( $fileName );
+    if ( stringArrayContains($pluginName, $disabledPluginsList) )
+    {
+        return 1;
+    }
+    return 0;
+}

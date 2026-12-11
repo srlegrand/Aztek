@@ -1,0 +1,17 @@
+global proc influenceRemoveSiblings(string $under, string $except)
+{
+	string $exceptType = nodeType($except);
+	string $rels[] = `listRelatives -path $under`;
+	
+	string $rel;
+	for($rel in $rels)
+	{
+		int $io = `getAttr ($rel+".intermediateObject")`;
+		if ($io == 0) {
+			if (nodeType($rel) == $exceptType) {
+				continue;
+			}
+		}
+		delete $rel;
+	}
+}

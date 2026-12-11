@@ -1,0 +1,23 @@
+global proc AEavgSurfacePointsTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Average Surface Points History")  -collapse 0;
+			string $input = ("Input");
+			editorTemplate -callCustom ("AEmultiInputNew \"" + $input + "\"")
+				("AEmultiInputReplace \"" + $input + "\"")
+				"inputSurfaces";
+			editorTemplate -addControl "turnOnPercentage";
+			editorTemplate -addControl "parameterU";
+			editorTemplate -addControl "parameterV";
+			editorTemplate -addControl "weight";
+		editorTemplate -endLayout;
+
+		editorTemplate -suppress "parameterU";
+		editorTemplate -suppress "parameterV";
+		editorTemplate -suppress "weight";
+
+		AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

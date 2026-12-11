@@ -1,0 +1,18 @@
+global proc AEbrownianTemplate( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Brownian Attr") -collapse 0;
+			editorTemplate -addControl "lacunarity";
+			editorTemplate -addControl "increment";
+			editorTemplate -addControl "octaves";
+			editorTemplate -addControl "weight3d";
+		editorTemplate -endLayout;
+
+		AEtexture3dCommon  $nodeName ;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

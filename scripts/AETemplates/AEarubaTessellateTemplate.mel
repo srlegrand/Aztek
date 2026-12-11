@@ -1,0 +1,25 @@
+global proc AEarubaTessellateTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Aruba Tessellate History") -collapse false;
+
+			string $inputSurface = ("Input Surface");
+			editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+						("AEinputReplace \""+$inputSurface+"\"")
+						"inputSurface";
+
+			editorTemplate -addControl "chordalDeviation";
+			editorTemplate -addControl "minChordLength";
+			editorTemplate -addControl "maxChordLength";
+			editorTemplate -addControl "sampleType";
+			editorTemplate -addControl "adaptive";
+			editorTemplate -addControl "samples";
+			editorTemplate -addControl "normalTolerance";
+		editorTemplate -endLayout;
+
+	AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

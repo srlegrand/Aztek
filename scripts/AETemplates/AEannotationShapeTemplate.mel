@@ -1,0 +1,17 @@
+global proc AEannotationShapeTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Annotation Shape Attributes") -collapse 0;
+			editorTemplate -addControl "text";
+			editorTemplate -addControl "displayArrow";
+		editorTemplate -endLayout;
+
+		editorTemplate -suppress "dagObjectMatrix";
+		editorTemplate -suppress "position";
+		
+		AEdimensionShapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

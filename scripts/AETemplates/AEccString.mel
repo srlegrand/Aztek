@@ -1,0 +1,14 @@
+global proc AEccString( string $plugName,
+						string $control,
+						string $changedCommand)
+{
+	string $value = `textFieldGrp -q -tx $control`;
+
+	evalEcho("setAttr -type \"string\" \""+$plugName+"\" \""+$value + "\";");
+
+    if ($changedCommand != "") {
+        string $buffer[];
+        tokenize($plugName,".",$buffer);
+		eval($changedCommand+" \""+$buffer[0]+"\"");
+	}
+}

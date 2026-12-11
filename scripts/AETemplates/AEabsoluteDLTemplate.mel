@@ -1,0 +1,4 @@
+global proc AEabsoluteDLTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("absolute"), {"input"});
+}

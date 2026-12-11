@@ -1,0 +1,17 @@
+global proc keyframeRegionCurrentTimeValues ( string $toolName ) {
+
+	string $parent = `toolPropertyWindow -q -location`;
+	setParent $parent;
+
+	string $currentTool = `currentCtx`;
+
+	string $xpmName = "";
+
+	if ( `contextInfo -q -exists $currentTool` )
+		$xpmName =`contextInfo -q -i1 $currentTool`;
+
+	string $helpTag = "";
+	toolPropertySetCommon $toolName $xpmName $helpTag;
+
+	toolPropertySelect "keyframeRegionCurrentTime";
+}

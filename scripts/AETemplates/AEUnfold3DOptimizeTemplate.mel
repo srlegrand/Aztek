@@ -1,0 +1,25 @@
+global proc AEUnfold3DOptimizeTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -suppress "iterations";
+		editorTemplate -suppress "surfangle";
+		editorTemplate -suppress "power";
+		
+		editorTemplate -suppress "borderIntersection";
+		editorTemplate -suppress "triangleFlip";
+		
+		editorTemplate -suppress "mapSize";
+		editorTemplate -suppress "roomSpace";
+
+		editorTemplate -suppress "uvListSelected";
+		editorTemplate -suppress "inMesh";
+		
+		editorTemplate -suppress "meshDagPath";
+		
+
+		AEpolyModifierInclude $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

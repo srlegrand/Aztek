@@ -1,0 +1,12 @@
+global proc int isIprFileLoaded()
+{
+    if (`iprEngine -query -exists defaultIprEngine`) {
+
+        string $iprImageName[] = `iprEngine -q -iprImage defaultIprEngine`;
+
+        if (size($iprImageName) > 0)
+            if ($iprImageName[0] != "")
+                return true;
+    }
+    return false;
+}

@@ -1,0 +1,14 @@
+global proc iprOptions()
+{
+    string $curRenderer = currentRenderer();
+	string $cmd = `renderer -q -iprOptionsProcedure $curRenderer`;
+
+    if ($cmd == "")
+    {
+        string $warningMessage = ("Warning Message");  
+        $warningMessage = `format -stringArg $curRenderer $warningMessage`;  
+        warning ($warningMessage); 
+        return;
+    }
+    eval($cmd);
+}

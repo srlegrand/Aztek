@@ -1,0 +1,4 @@
+global proc int isValidBinName(string $binName)
+{
+    return `binMembership -isValidBinName $binName`; 
+}

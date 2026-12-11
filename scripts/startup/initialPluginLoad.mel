@@ -1,0 +1,451 @@
+global proc initialPluginLoad()
+{
+	string $mayaPlugInPath = `getenv MAYA_PLUG_IN_PATH`;
+	string $pluginAutoloadList[] = { };
+	string $category = "Plugins";
+	if (`getenv "MAYA_NO_INITIAL_AUTOLOAD_MT"` == "") {
+		appendStringArray( $pluginAutoloadList, { "modelingToolkit" }, 1 );
+	}
+
+	if ( ! `optionVar -exists oneTimeUnlimitedPluginLoad30` ) {
+		optionVar -category $category -iv oneTimeUnlimitedPluginLoad30 1;
+
+		string $licenseType = `about -p`;
+
+		if (! `optionVar -exists oneTimeUnlimitedPluginLoad` ) 
+		{
+			string $defaultPlugins[] = {
+				"rotateHelper"
+				, "ik2Bsolver"
+			};
+			$pluginAutoloadList = AWAppendStringsToStringArray (
+									$defaultPlugins,
+									$pluginAutoloadList);
+
+			$licenseType = match("Unlimited", $licenseType);
+			if ( $licenseType == "Unlimited" ) {
+				string $UnlimitedPlugins[] = {
+					"Fur"
+				};
+				$pluginAutoloadList = AWAppendStringsToStringArray (
+					$UnlimitedPlugins, $pluginAutoloadList);
+			}
+		}
+
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad50` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad50 1;
+	
+		string $defaultPlugins[] = {};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad65` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad65 1;
+	
+		string $defaultPlugins[] = {
+			"fbxmaya"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins, 
+			$pluginAutoloadList);
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad70` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad70 1;
+	
+		string $defaultPlugins[] = {
+			"ikSpringSolver"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList);
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad2008Ext2` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2008Ext2 1;
+	
+		string $defaultPlugins[] = {
+			"MayaMuscle"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList);
+	}
+	
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad2011` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2011 1;
+	
+		string $defaultPlugins[] = {
+			"mayaHIK"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList);
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad2012` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2012 1;
+	
+		string $defaultPlugins[] = {
+			"mayaHIK", 
+			"mayaCharacterization", // Depends on mayaHIK
+			"OpenEXRLoader",
+			"tiffFloatReader",
+			"OneClick"
+		};
+
+			$pluginAutoloadList = AWAppendStringsToStringArray (
+				$defaultPlugins,
+				$pluginAutoloadList); 
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad2013` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2013 1;
+	
+		string $defaultPlugins[] = {
+			"AbcExport",
+			"AbcImport",
+			"gpuCache" ,
+			"quatNodes",
+			"matrixNodes"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad2013Update` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2013Update 1;
+	
+		string $defaultPlugins[] = {		
+			"sceneAssembly",
+			"ArubaTessellator" 
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2014`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2014 1;
+		
+		string $defaultPlugins[] = {};
+		
+		string $autoLoaderPlugins [] = { "autoLoader" };
+		if ( !`about -batch` ) {
+			appendStringArray( $defaultPlugins, $autoLoaderPlugins, size($autoLoaderPlugins) );
+		}
+		
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList );
+	}
+
+	if ( ! `optionVar -exists oneTimeDefaultPluginLoad2014Update` ) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2014Update 1;
+
+		string $defaultPlugins[] = {};
+
+		string $xgenPlugin[] = { 
+			"xgenToolkit",
+			"xgenMR"
+		};
+
+		if (`getenv "MAYA_NO_INITIAL_AUTOLOAD_MT"` == "") {
+			appendStringArray( $defaultPlugins, $xgenPlugin, size($xgenPlugin) );
+		}
+
+	
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+
+		string $defaultPluginsNT[] = {};
+
+		if (`about -nt`) {
+			$pluginAutoloadList = AWAppendStringsToStringArray (
+				$defaultPluginsNT,
+				$pluginAutoloadList );
+		}
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2015`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2015 1;
+		
+		string $defaultPlugins[] = {};
+
+
+			string $unfold3DPlugin [] = { "Unfold3D" };
+			appendStringArray( $defaultPlugins, $unfold3DPlugin, size($unfold3DPlugin) );
+		
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList );
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2015Ext1`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2015Ext1 1;
+
+		string $defaultPlugins[] = {};
+
+		if (!`about -linux`)
+		{
+
+		}
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList );
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2016Ext1`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2016Ext1 1;
+
+		string $defaultPlugins[] = { "lookdevKit" };
+
+		string $typePlugin [] = { "Type" };
+		appendStringArray(
+			$defaultPlugins,
+			$typePlugin,
+			size($typePlugin)
+		);
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+			$defaultPlugins,
+			$pluginAutoloadList );
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2016`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2016 1;
+
+		string $defaultPlugins[] = {		
+			"objExport"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2016Ext1`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2016Ext1 1;
+
+		string $defaultPlugins[] = {		
+			"lookdevKit"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2016Ext2`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2016Ext2 1;
+
+		string $defaultPlugins[] = {
+			"invertShape"
+		};
+		
+		string $poseInterpolatorPlugin [] = { "poseInterpolator" };
+		appendStringArray(
+			$defaultPlugins,
+			$poseInterpolatorPlugin,
+			size($poseInterpolatorPlugin)
+		);
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+		
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2017`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2017 1;
+
+		string $defaultPlugins[] = {
+			"curveWarp",
+			"MASH",
+			"mtoa",
+			"hairPhysicalShader",
+			"meshReorder"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+
+		if (!`about -linux`)
+		{
+			string $defaultPlugins[] = {
+				"ATFPlugin"
+			};
+
+			$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+		}
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2018`){
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2018 1;
+		
+		if (`about -linux`)
+		{
+			string $defaultPlugins[] = {
+				"pxrUsd"
+			};
+
+			$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+		}
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2020Update1`){
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2020Update1 1;
+		
+		string $defaultPlugins[] = {
+			"ufeSupport"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2021`){
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2021 1;
+		
+		string $defaultPlugins[] = {
+			"sweep"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2022`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2022 1;
+		
+		string $defaultPlugins[] = {
+			"mayaUsdPlugin"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2023`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2023 1;
+		
+		string $defaultPlugins[] = {
+			"polyBoolean"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2024`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2024 1;
+		
+		string $defaultPlugins[] = {
+			"drawUfe",
+			"LookdevXMaya"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if (! `optionVar -exists oneTimeDefaultPluginLoad2026Update3`) {
+		optionVar -category $category -iv oneTimeDefaultPluginLoad2026Update3 1;
+
+		string $defaultPlugins[] = {
+			"dynamicGeometryAttributes"
+		};
+
+		$pluginAutoloadList = AWAppendStringsToStringArray (
+							$defaultPlugins,
+							$pluginAutoloadList);
+	}
+
+	if ( size($pluginAutoloadList)>0 ) {
+
+		string $pluginPaths[];
+		string $ext;
+		string $extensions[];
+		string $fileName;
+
+		print($pluginAutoloadList);
+
+		if (`about -nt`) {
+			$extensions[0] = ".mll";
+			$extensions[1] = ".nll.dll";
+			tokenize $mayaPlugInPath ";" $pluginPaths;
+		} else if (`about -mac`) {
+			$extensions[0] = ".bundle";
+			tokenize $mayaPlugInPath ":" $pluginPaths;
+		} else
+		{
+			$extensions[0] = ".so";
+			tokenize $mayaPlugInPath ":" $pluginPaths;
+		}
+
+		$extensions[size($extensions)] = ".py";
+
+		for ( $pluginName in $pluginAutoloadList ) {
+			if ( ! `pluginInfo -query -loaded $pluginName` ) {
+				int $foundIt = false;
+
+				for ( $pluginDirectory in $pluginPaths ) {
+					$fileName =   $pluginDirectory
+								+ "/"
+								+ $pluginName;
+
+					for ($ext in $extensions) {
+
+						if ( `filetest -r ($fileName + $ext)` ) {
+							string $cmdAutoLoad = "autoLoadPlugin(\"\", \"" 
+										+ $pluginName
+										+ "\", \""
+										+ $pluginName
+										+ "\")";
+							evalDeferred($cmdAutoLoad);
+						
+							$foundIt = true;
+							break;
+						}
+					}
+
+					if ($foundIt) {
+						break;
+					}
+				}
+			} else {
+				pluginInfo -edit -autoload true $pluginName;
+			}
+		}
+	}
+}

@@ -1,0 +1,46 @@
+global proc AEbezierCurveTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -addDynamicControl "lockLength";
+		editorTemplate -beginLayout ("NURBS Curve History") -collapse false;
+			editorTemplate -addControl "minMaxValue";
+			editorTemplate -addControl "spans";
+			editorTemplate -addControl "form";
+			editorTemplate -addControl "degree";
+
+		editorTemplate -addComponents;
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Component Display");
+			editorTemplate -beginNoOptimize;
+			editorTemplate -addControl "dispCV";
+			editorTemplate -addControl "dispHull";
+			editorTemplate -addControl "dispGeometry";
+			editorTemplate -endNoOptimize;
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Bezier Anchors");
+			editorTemplate -addControl "anchorSmoothness";
+			editorTemplate -addControl "anchorWeighting";
+		editorTemplate -endLayout;
+	
+		AEcontrolPointTemplate  $nodeName;
+	
+		editorTemplate -suppress "dispEP";
+
+		editorTemplate -suppress "inPlace";
+		editorTemplate -suppress "header";
+		editorTemplate -suppress "create";
+		editorTemplate -suppress "cached";
+		editorTemplate -suppress "controlPoints";
+		editorTemplate -suppress "weights";
+
+		editorTemplate -suppress "tweakSize";
+		editorTemplate -suppress "minValue";
+		editorTemplate -suppress "maxValue";
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+}

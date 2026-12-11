@@ -1,0 +1,27 @@
+global proc lassoValues (string $context)
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	int $option = `lassoContext -query -drawClosed $context`;
+
+	radioButtonGrp -edit
+		-onCommand1 ("lassoContext -edit -drawClosed false " + $context)
+		-onCommand2 ("lassoContext -edit -drawClosed true " + $context)
+		-select ($option+1)
+		lassoOption;
+
+	int $fast = `lassoContext -query -fastComponents $context`;
+	radioButtonGrp -edit
+		-onCommand1 ("lassoContext -edit -fastComponents false " + $context)
+		-onCommand2 ("lassoContext -edit -fastComponents true " + $context)
+		-select ($fast+1)
+		lassoSpeed;
+
+	reflectionValues( );
+	softSelectValues( $parent );
+
+	string $helpTag = "LassoTool";
+	toolPropertySetCommon $context "lassoSelect.png" $helpTag;
+	toolPropertySelect "lasso";
+}

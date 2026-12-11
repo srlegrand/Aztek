@@ -1,0 +1,10 @@
+global proc AEapplyRel3FloatsOverrideTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -suppress "enabled";
+		editorTemplate -suppress "original";
+		editorTemplate -suppress "multiply";
+		editorTemplate -suppress "offset";
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

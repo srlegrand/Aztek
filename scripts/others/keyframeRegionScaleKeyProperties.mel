@@ -1,0 +1,32 @@
+global proc keyframeRegionScaleKeyProperties ()
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	columnLayout keyframeRegionScaleKey;
+		frameLayout
+			-collapsable true
+			-collapse false
+			-label ("Scale Key Settings")
+			keyframeRegionScaleKeyFrame;
+			columnLayout keyframeRegionScaleKeyOptions;
+				separator -style "none";
+				radioButtonGrp
+					-numberOfRadioButtons 2
+					-label  ("Type")
+					-label1 ("Manipulator")
+					-label2 ("Gestural")
+					keyframeRegionScaleKeyOption;
+				checkBoxGrp
+					-numberOfCheckBoxes 1
+					-label ""
+					-label1 ("Only Scale Selected Keys")
+					keyframeRegionScaleSelectedKeysGrp;
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

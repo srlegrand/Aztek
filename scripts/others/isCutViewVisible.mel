@@ -1,0 +1,4 @@
+global proc int isCutViewVisible() {
+
+	return isUIComponentVisible("Cut View");
+}

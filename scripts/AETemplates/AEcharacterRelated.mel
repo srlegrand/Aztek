@@ -1,0 +1,26 @@
+proc string[] getAllCharacters( string $character, int $includeSelf )
+{
+	string $retval[];
+
+	if ( $includeSelf ) {
+		$retval[size($retval)] = $character;
+	}
+
+	string $setMembers[] = `sets -query $character`;
+	for ( $item in $setMembers ) {
+		if ( `nodeType $item` == "character" ) {
+			$result = getAllCharacters( $item, true );
+			for ( $subCharacter in $result ) {
+				$retval[size($retval)] = $subCharacter;
+			}
+		}
+	}
+
+	return $retval;
+}
+global proc string[] AEcharacterRelated( string $node )
+{
+	string $relatedNodes[] = getAllCharacters( $node, false );
+	$relatedNodes[size($relatedNodes)] = $node;
+	return $relatedNodes;
+}

@@ -1,0 +1,12 @@
+global proc AEaxisAngleToQuatTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Input Output Properties") -collapse false;
+            editorTemplate -addControl "inputAxis";
+            editorTemplate -addControl "inputAngle";
+			editorTemplate -addSeparator;
+			editorTemplate -addControl "outputQuat";
+		editorTemplate -endLayout;
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

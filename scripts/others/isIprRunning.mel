@@ -1,0 +1,15 @@
+global proc int isIprRunning()
+{
+    if (`about -batch`)
+    {
+        return false;
+    } 
+
+    string $renderer = currentRenderer();
+    string $isRunningIprProc = `renderer -q -isRunningIprProcedure $renderer`;
+    if ($isRunningIprProc !="" && eval($isRunningIprProc) )
+    {
+        return 1;
+    }
+    return 0;
+}

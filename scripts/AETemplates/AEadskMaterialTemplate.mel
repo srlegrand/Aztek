@@ -1,0 +1,19 @@
+global proc AEadskMaterialTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+	    	
+	    editorTemplate -addAdskAssetControls;
+	    
+   	    editorTemplate -beginLayout ("Maya Material") -collapse 0;
+	        editorTemplate -addControl "glowIntensity";
+	        editorTemplate -addControl "matteOpacityMode";
+	        editorTemplate -addControl "matteOpacity";
+	    editorTemplate -endLayout;
+
+        AEdependNodeTemplate ( $nodeName );
+        
+	    editorTemplate -addExtraControls;
+	    
+	editorTemplate -endScrollLayout;
+}

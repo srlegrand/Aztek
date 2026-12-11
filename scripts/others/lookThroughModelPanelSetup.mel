@@ -1,0 +1,28 @@
+global proc string lookThroughModelPanelSetup( string $panelName )
+{
+	string $ret = $panelName;
+
+    if (`getPanel -typeOf $panelName` != "modelPanel") {
+        string $invisibles[] = `getPanel -invisiblePanels`;
+
+		int $success = 0;
+ 
+        for ($item in $invisibles) {
+            if (`getPanel -typeOf $item` == "modelPanel") {
+                modelPanel -e -replacePanel $panelName $item;
+				$ret = $item;
+				$success = 1;
+                break;
+            }
+        }
+
+		if ( $success == 0 ){
+			int $showMenubar = `optionVar -q allowMenusInPanels`;
+			string $pname = `modelPanel -unParent -mbv $showMenubar`;
+			modelPanel -e -replacePanel $panelName -label `interToUI $pname` $pname;
+			$ret = $pname;
+		}
+    }
+		
+	return $ret;
+}

@@ -1,0 +1,32 @@
+global proc AEambientLightTemplate ( string $nodeName )
+{
+	AEswatchDisplay  $nodeName;
+
+editorTemplate -beginScrollLayout;
+	
+	editorTemplate -beginLayout ("Ambient Light Attr") -collapse 0;
+		AElightCommon $nodeName;
+		editorTemplate -addControl "ambientShade";
+	editorTemplate -endLayout;
+
+	editorTemplate -beginLayout ("Shadows");
+		editorTemplate -addControl "shadowColor";
+
+		AElightCommonShadow1 $nodeName;
+
+		editorTemplate -addControl "shadowRadius";
+
+		AEnonExtendedLightShapeShadowAttr $nodeName;
+	
+		AElightCommonShadow2 $nodeName;
+	editorTemplate -endLayout;
+
+	AEshapeTemplate  $nodeName;
+
+	editorTemplate -suppress "normalCamera";
+	editorTemplate -suppress "objectType";
+	editorTemplate -suppress "receiveShadows";
+
+editorTemplate -addExtraControls;
+editorTemplate -endScrollLayout;
+}

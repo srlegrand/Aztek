@@ -1,0 +1,16 @@
+global proc AEchooserTemplate( string $nodeName )
+{
+	
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Chooser History")  -collapse false;
+			editorTemplate -collapse false -addControl "displayLevel";
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+	editorTemplate -suppress "inLevel";
+}

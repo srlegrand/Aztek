@@ -1,0 +1,10 @@
+global proc jointInsertValues ( string $toolName ) {
+
+	string $parent = `toolPropertyWindow -q -location`;
+
+	string $icon = "kinInsert.png";
+	string $helpTag = "";
+	toolPropertySetCommon $toolName $icon $helpTag;
+
+	toolPropertySelect jointInsert;
+}

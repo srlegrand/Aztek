@@ -1,0 +1,7 @@
+global proc AEblendCommon (string $nodeName )
+{
+	
+	editorTemplate -addControl "current";
+	editorTemplate -addControl "input";
+
+}

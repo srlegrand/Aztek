@@ -1,0 +1,4 @@
+global proc int isCommandLineVisible() {
+
+	return isUIComponentVisible("Command Line");
+}

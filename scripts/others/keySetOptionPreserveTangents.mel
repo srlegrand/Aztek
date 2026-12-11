@@ -1,0 +1,144 @@
+proc int[] keySetOptionPreserveTangentsQuery( string $cmd )
+{
+	int $preserveTangents[];
+	$preserveTangents[0] = `optionVar -query ($cmd + "PreserveTangentFixed")`;
+	$preserveTangents[1] = `optionVar -query ($cmd + "PreserveTangentLinear")`;
+	$preserveTangents[2] = `optionVar -query ($cmd + "PreserveTangentFlat")`;
+	$preserveTangents[3] = `optionVar -query ($cmd + "PreserveTangentSmooth")`;
+	$preserveTangents[4] = `optionVar -query ($cmd + "PreserveTangentStep")`;
+	$preserveTangents[5] = `optionVar -query ($cmd + "PreserveTangentClamped")`;
+	$preserveTangents[6] = `optionVar -query ($cmd + "PreserveTangentPlateau")`;
+	$preserveTangents[7] = `optionVar -query ($cmd + "PreserveTangentStepNext")`;
+	$preserveTangents[8] = `optionVar -query ($cmd + "PreserveTangentAuto")`;
+	return $preserveTangents;
+}
+proc keySetOptionPreserveTangentsSetOptionVars( string $cmd, int $forceFactorySettings, string $category )
+{
+	optionVar -init $forceFactorySettings -category $category
+		-iv ($cmd + "PreserveTangentFixed") 0
+		-iv ($cmd + "PreserveTangentLinear") 0
+		-iv ($cmd + "PreserveTangentFlat") 0
+		-iv ($cmd + "PreserveTangentSmooth") 0
+		-iv ($cmd + "PreserveTangentStep") 0
+		-iv ($cmd + "PreserveTangentClamped") 0
+		-iv ($cmd + "PreserveTangentPlateau") 0
+		-iv ($cmd + "PreserveTangentStepNext") 0
+		-iv ($cmd + "PreserveTangentAuto") 0
+		;
+}
+proc keySetOptionPreserveTangentsSetup( string $cmd )
+{
+	int $preserveTangents[] = keySetOptionPreserveTangentsQuery( $cmd );
+	checkBoxGrp -edit -v1 $preserveTangents[0] ($cmd + "PreserveTangent1");	// fixed
+	checkBoxGrp -edit -v2 $preserveTangents[1] ($cmd + "PreserveTangent1");	// linear
+	checkBoxGrp -edit -v3 $preserveTangents[2] ($cmd + "PreserveTangent1");	// flat
+	checkBoxGrp -edit -v4 $preserveTangents[3] ($cmd + "PreserveTangent1");	// smooth
+	checkBoxGrp -edit -v1 $preserveTangents[4] ($cmd + "PreserveTangent2");	// step
+	checkBoxGrp -edit -v2 $preserveTangents[5] ($cmd + "PreserveTangent2");	// clamped
+	checkBoxGrp -edit -v3 $preserveTangents[6] ($cmd + "PreserveTangent2");	// plateau
+	checkBoxGrp -edit -v4 $preserveTangents[7] ($cmd + "PreserveTangent2");	// stepnext
+	checkBoxGrp -edit -v1 $preserveTangents[8] ($cmd + "PreserveTangent3");	// auto
+}
+proc keySetOptionPreserveTangentsCallback( string $cmd )
+{
+	optionVar -intValue ($cmd + "PreserveTangentFixed") `checkBoxGrp -q -v1 ($cmd + "PreserveTangent1")`;
+	optionVar -intValue ($cmd + "PreserveTangentLinear") `checkBoxGrp -q -v2 ($cmd + "PreserveTangent1")`;
+	optionVar -intValue ($cmd + "PreserveTangentFlat") `checkBoxGrp -q -v3 ($cmd + "PreserveTangent1")`;
+	optionVar -intValue ($cmd + "PreserveTangentSmooth") `checkBoxGrp -q -v4 ($cmd + "PreserveTangent1")`;
+	optionVar -intValue ($cmd + "PreserveTangentStep") `checkBoxGrp -q -v1 ($cmd + "PreserveTangent2")`;
+	optionVar -intValue ($cmd + "PreserveTangentClamped") `checkBoxGrp -q -v2 ($cmd + "PreserveTangent2")`;
+	optionVar -intValue ($cmd + "PreserveTangentPlateau") `checkBoxGrp -q -v3 ($cmd + "PreserveTangent2")`;
+	optionVar -intValue ($cmd + "PreserveTangentStepNext") `checkBoxGrp -q -v4 ($cmd + "PreserveTangent2")`;
+	optionVar -intValue ($cmd + "PreserveTangentAuto") `checkBoxGrp -q -v1 ($cmd + "PreserveTangent3")`;
+}
+proc keySetOptionPreserveTangentsWidgets( string $cmd )
+{
+	checkBoxGrp -label ("Preserve Key Tangent")
+				-label1 ("Fixed")
+				-label2 ("Linear")
+				-label3 ("Flat")
+				-label4 ("Smooth")
+				-ncb 4
+				-ann ("Preserve Tangent Annotation")
+				-valueArray4 0 0 0 0
+				($cmd + "PreserveTangent1");
+	checkBoxGrp -label1 ("Step")
+				-label2 ("Clamped")
+				-label3 ("Plateau")
+				-label4 ("Step Next")
+				-valueArray4 0 0 0 0
+				-ncb 4
+				-ann ("Preserve Tangent Annotation")
+				($cmd + "PreserveTangent2");
+	checkBoxGrp -label1 ("Auto")
+				-value1 0
+				-ncb 1
+				-ann ("Preserve Tangent Annotation")
+				($cmd + "PreserveTangent3");
+}
+proc keySetOptionPreserveTangentsPreviewInit( string $cmd, string $cb )
+{
+	string $baseName = ($cmd + "PreserveTangent");
+	int $i;
+	for( $i = 1; $i < 4; $i++ )
+	{
+		string $uiName = $baseName + $i;
+		if( `checkBoxGrp -ex $uiName` )
+		{
+			checkBoxGrp -e
+						-cc $cb
+						$uiName;
+		}
+	}
+}
+global proc int[] keySetOptionPreserveTangents( string $argList[] )
+{
+	string $cmd = $argList[0];
+	string $action = $argList[1];
+
+	int $result[];
+
+	if( $action == "setOptionVars" )
+	{
+		if( size( $argList ) != 4 )
+		{
+			string $setOptVarsError = ("Preserve Tangent Set Option Vars Error");
+			error(`format -s $cmd $setOptVarsError`);
+		}
+		int $forceFactorySettings = $argList[2];
+		string $category = $argList[3];
+		keySetOptionPreserveTangentsSetOptionVars( $cmd, $forceFactorySettings, $category );
+	}
+	else if( $action == "setup" )
+	{
+		keySetOptionPreserveTangentsSetup( $cmd );
+	}
+	else if( $action == "widgets" )
+	{
+		keySetOptionPreserveTangentsWidgets( $cmd );
+	}
+	else if( $action == "callback" )
+	{
+		keySetOptionPreserveTangentsCallback( $cmd );
+	}
+	else if( $action == "previewInit" )
+	{
+		if( size($argList) != 3 )
+		{
+			string $previewInitError = ("Preserve Tangent Preview Init Error");
+			error(`format -s  $cmd $previewInitError`);
+		}
+		string $cb = $argList[2];
+		keySetOptionPreserveTangentsPreviewInit( $cmd, $cb );
+	}
+	else if( $action == "queryOptionVars" )
+	{
+		$result = keySetOptionPreserveTangentsQuery( $cmd );
+	}
+	else
+	{
+		string $invalidAction = ("Invalid Action");
+		error(`format -s $action $invalidAction`);
+	}
+	return $result;
+}

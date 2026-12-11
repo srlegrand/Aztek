@@ -1,0 +1,43 @@
+global proc AEanimLayerTemplate (string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -beginLayout ("Anim Layer Attributes")  -collapse 0;
+	editorTemplate -beginNoOptimize;
+
+		editorTemplate -addControl "mute";
+		editorTemplate -addControl "solo";
+		editorTemplate -addControl "lock";
+		editorTemplate -addControl "override";
+		editorTemplate -addControl "passthrough";
+		editorTemplate -addControl "weight";
+		editorTemplate -addControl "rotationAccumulationMode";
+		editorTemplate -addControl "scaleAccumulationMode";
+
+	editorTemplate -endNoOptimize;
+	editorTemplate -endLayout;		
+
+	editorTemplate -beginLayout ("Anim Layer System Attributes")  -collapse 1;
+	editorTemplate -beginNoOptimize;
+
+		editorTemplate -addControl "parentLayer";
+		editorTemplate -addControl "parentMute";
+		editorTemplate -addControl "childsoloed";
+		editorTemplate -addControl "siblingSolo";
+		editorTemplate -addControl "outMute";
+		editorTemplate -addControl "preferred";
+		editorTemplate -addControl "selected";
+		editorTemplate -addControl "collapse";
+		editorTemplate -addControl "parentWeight";
+		editorTemplate -addControl "foregroundWeight";
+		editorTemplate -addControl "backgroundWeight";
+
+	editorTemplate -endNoOptimize;
+	editorTemplate -endLayout; 
+	AEobjectSetNoScroll($nodeName);
+
+	editorTemplate -suppress "childrenSolo";
+		
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

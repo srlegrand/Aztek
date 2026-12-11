@@ -1,0 +1,343 @@
+proc string checkFirstAndLastKnot( string $crvPts )
+{
+	string $newStr = "";
+	string $reg = ".";
+	string $curveName[];
+	int $num = tokenize( $crvPts, $reg, $curveName);
+	if( (`getAttr ($curveName[0] + ".form")`) != 2 ) {
+		return $newStr;
+	}
+
+	string $firstEP = ($curveName[0] + "\\.ep\\[0\\]");
+	int $numSpans = `getAttr ($curveName[0] + ".spans")` - 1;
+	if( $numSpans < 3 ) return $newStr;
+
+	string $lastEP = ($curveName[0] + "\\.ep\\[" + $numSpans + "\\]");
+
+	int $foundFirst = 0;
+	int $foundLast = 0;
+	string $matchFirstStr = match( $firstEP, $crvPts );
+	if( size($matchFirstStr) > 0 ) {
+		$foundFirst = 1;
+	}
+	if( $foundFirst==1 ) {
+		string $matchLastStr = match( $lastEP, $crvPts );
+		if(size($matchLastStr) > 0 ) {
+			$foundLast = 1;
+		}
+	}
+
+	if( $foundFirst==1 && $foundLast==1 ) {
+		float $maxParm = `getAttr ($curveName[0] + ".maxValue")`;
+		string $crvResults[];
+		int $numCrvPts = tokenize($crvPts, " ", $crvResults);
+		if( $numCrvPts > 2 ) {
+			float $maxParm = `getAttr ($curveName[0] + ".maxValue")`;
+			$newStr = $crvPts +
+					(" " + $curveName[0] + ".u[" + $maxParm + "]");
+		} else {
+			string $replaced;
+			$newStr = substitute( $firstEP, $crvPts, 
+				($curveName[0] + ".u[" + $maxParm + "]"));
+		}
+	}
+	return $newStr;
+}
+proc performInsertPresetCurves( int $history,
+								int $rpo,
+								int $numKnots,
+								int $addOrComplement,
+								int $multi,
+								string $curves[],
+								string $results[] )
+{
+	string $cmd = "insertKnotCurve" + " -ch " + $history + " -cos on" +
+		" -nk " + $numKnots + " -add " + $addOrComplement + 
+		" -ib " + $multi +
+		" -rpo " + $rpo + " ";
+
+	string $insertResults[];
+
+	string $groupStrings[];
+	$groupStrings = groupObjectsByName( $curves, "\\." );
+	int $numStrings = size( $groupStrings );
+	string $execCmd;
+	string $changeStr;
+
+	for( $i = 0; $i < $numStrings; $i ++ ) {
+
+		$execCmd = $cmd + " ";
+		$changeStr = "";
+		$changeStr = checkFirstAndLastKnot( $groupStrings[$i] );
+		if( size($changeStr) > 0 ) {
+			 $execCmd += $changeStr;
+		} else {
+			$execCmd += $groupStrings[$i];
+		}
+
+		if( catch( $insertResults = evalEcho( $execCmd))) {
+			string $tmpWarning = ("Warning Problem Eval Insert Knot");
+			warning( `format -s $cmd -s	$groupStrings[$i] $tmpWarning` );
+		}
+		else {
+			int $j;
+			int $numResults = size( $results );
+			int $numDetachResults = size( $insertResults );
+			for( $j = 0; $j < $numDetachResults; $j ++, $numResults ++ ) {
+				$results[$numResults] = $insertResults[$j];
+			}
+		}
+	}
+
+	if( 0 == size($results) ) {
+        error ("Insert Failed On Curves");
+	}
+}
+proc performInsertPresetSurfaces( int $history,
+								  int $rpo,
+								  int $numKnots,
+								  int $addOrComplement,
+								  int $multi,
+								  string $surfaces[],
+								  string $results[] )
+{
+	string $cmd = "insertKnotSurface" + " -ch " + $history + 
+		" -nk " + $numKnots + " -add " + $addOrComplement + 
+		" -ib " + $multi;
+
+	string $insertResults[];
+
+	string $groupStrings[];
+	$groupStrings = groupObjectsByName( $surfaces, "\\." );
+	int $numStrings = size( $groupStrings );
+	string $execCmd;
+
+	for( $i = 0; $i < $numStrings; $i ++ ) {
+
+		$execCmd = $cmd + " -rpo " + $rpo + " ";
+
+		string $parms[];
+		$numParms = `tokenize $groupStrings[$i] $parms`;
+		string $foundUStr = `match "\\.u\\[" $groupStrings[$i]`;
+		string $foundVStr = `match "\\.v\\[" $groupStrings[$i]`;
+		string $foundUVStr = `match "\\.uv\\[" $groupStrings[$i]`;
+		int $foundU = (size($foundUStr) > 0);
+		int $foundV = (size($foundVStr) > 0);
+		int $foundUV = (size($foundUVStr) > 0);
+
+		if( $numParms > 1 || $foundUV ) {
+
+			string $surfaceName[];
+			tokenize $groupStrings[$i] "\\." $surfaceName;
+
+			if( $foundU > 0 || $foundUV > 0 ) {
+				$execCmd += " -d 1 ";
+
+				int $p;
+				for( $p = 0; $p < $numParms; $p ++ ) {
+					string $regularExpr = "\\.u\\[.*\\]";
+					string $parm = match($regularExpr, $parms[$p]);
+					$strLen = size($parm);
+					if( $strLen > 0 ) {
+
+                        string $ucomp[] ;
+                        int $nc ;
+                        $nc = `tokenize $parm "]" $ucomp` ;
+                        if( size($ucomp) > 0 )  {
+	                        $parm = substring( $ucomp[0], 4, $strLen-1 );
+                        	$execCmd += " -p ";
+                        	$execCmd += $parm;
+                        }
+
+					} else {
+						string $regularExpr = "\\.uv\\[.*\\]\\[.*\\]";
+						string $parm = match($regularExpr, $parms[$p]);
+						$strLen = size($parm);
+						if( $strLen > 0 ) {
+
+							$parm = substitute( "\\]\\[.*\\]", $parm, "" );
+
+							$strLen = size($parm);
+							$parm = substring( $parm, 5, $strLen );
+							$execCmd += " -p ";
+							$execCmd += $parm;
+						}
+					}
+				}
+
+				$execCmd += " ";
+				$execCmd += $surfaceName[0];
+
+				if( ($history > 0) && ($foundV > 0 || $foundUV > 0) ) {
+
+					string $tempResults[];
+					$tempResults = evalEcho( $execCmd );
+					int $numTempResults = size( $tempResults );
+					if( $numTempResults == 2) {
+						$surfaceName[0] = $tempResults[0];
+						int $numResults = size( $results );
+						for( $j = 0; $j < $numTempResults; $j ++, 
+							$numResults ++ ) {
+							$results[$numResults] = $tempResults[$j];
+						}
+					}
+				}
+			}
+
+			if( $foundV > 0 || $foundUV > 0 ) {
+
+				if( ($history > 0) && 
+					($foundU > 0 || $foundUV > 0) ) {
+					$execCmd = $cmd + " -rpo 1 -d 0";
+				} else {
+					$execCmd = $cmd + " -d 0 ";
+					$execCmd += " -rpo " ;
+					$execCmd += $rpo;
+					$execCmd += " ";
+				}
+					
+				int $p;
+				for( $p = 0; $p < $numParms; $p ++ ) {
+					string $regularExpr = "\\.v\\[.*\\]";
+					string $parm = match($regularExpr, $parms[$p]);
+					$strLen = size($parm);
+					if( $strLen > 0 ) {
+
+                        string $vcomp[] ;
+                        int $nc ;
+                        $nc = `tokenize $parm "]" $vcomp` ;
+                        if( size($vcomp) > 0 ) {
+                            $parm = substring( $vcomp[0], 4, $strLen-1 );
+                            $execCmd += " -p ";
+                            $execCmd += $parm;
+						}
+
+					} else {
+						string $regularExpr = "\\.uv\\[.*\\]\\[.*\\]";
+						string $parm = match($regularExpr, $parms[$p]);
+						$strLen = size($parm);
+						if( $strLen > 0 ) {
+
+							$parm = substitute( "\\.uv\\[.*\\]\\[",$parm,"");
+
+							$strLen = size($parm);
+							$parm = substring( $parm, 1, $strLen-1 );
+							$execCmd += " -p ";
+							$execCmd += $parm;
+						}
+					}
+				}
+				$execCmd += " ";
+				$execCmd += $surfaceName[0];
+			}
+
+		}
+		else {
+			$execCmd += $groupStrings[$i];
+		}
+
+		if( catch( $insertResults = evalEcho( $execCmd))) {
+			warning(`format -s $cmd -s	$groupStrings[$i] ("Warning Problem Eval Insert Knot")` );
+		}
+		else {
+			int $j;
+			int $numResults = size( $results );
+			int $numInsertResults = size( $insertResults );
+			for( $j = 0; $j < $numInsertResults; $j ++, $numResults ++ ) {
+				$results[$numResults] = $insertResults[$j];
+			}
+		}
+	}
+
+	if( 0 == size($results) ) {
+        error ("Insert Failed On Surfaces");
+	}
+}
+global proc insertKnotPreset( int $doHistory, int $replaceOriginal,
+							  int $addOrComplement, int $numKnots,
+							  int $multi, int $UorV )
+{
+	int $doHilite = false;
+
+	if( $multi ) {
+		$addOrComplement = false;
+	}
+
+	if( $UorV > 1 ) $UorV = 1;
+	if( $UorV < 0 ) $UorV = 0;
+
+	global int $gSelectSurfaceParmPointsBit;
+	global int $gSelectCurveParmPointsBit;
+	global int $gSelectNurbsSurfacesBit;
+	global int $gSelectNurbsCurvesBit;
+	global int $gSelectEditPointsBit;
+	global int $gSelectIsoparmsBit;
+
+	string $surfaceIsoparmList[] = `filterExpand -ex true -sm $gSelectIsoparmsBit -sm $gSelectSurfaceParmPointsBit`;
+
+	string $curvePointList[] = `filterExpand -ex true -sm $gSelectCurveParmPointsBit -sm $gSelectEditPointsBit`;
+	string $surfaceList[] = `filterExpand -ex true -sm $gSelectNurbsSurfacesBit`;
+	string $curveList[] = `filterExpand -ex true -sm $gSelectNurbsCurvesBit`;
+
+	if( $multi && size($surfaceList) > 0 ) {
+		int $ignoredTrims = selectVisibleSurfaceIsoparms( $surfaceList,
+														  $surfaceIsoparmList,
+													  size($surfaceIsoparmList),
+														  $UorV );
+		if( $ignoredTrims > 0 ) {
+			string $warningMsg = ("Warning Ignored Trim Info");
+			warning( `format -s $ignoredTrims $warningMsg` );
+		}
+	}
+
+	if( $multi && size($curveList) > 0 ) {
+		selectAllCurveKnots($curveList,0,$curvePointList,size($curvePointList));
+	}
+
+	if( (0 == size($curvePointList)) && (0 == size($surfaceIsoparmList)) ) {
+		error ("Insert Invalid Selection");
+		return;
+	}
+
+	string $surfaceResults[]; // 
+	if( size($surfaceIsoparmList) > 0 ) {
+		if( !$doHilite ) $doHilite = `shouldHiliteAfterCompute`;
+		performInsertPresetSurfaces( $doHistory, $replaceOriginal, $numKnots,
+									 $addOrComplement, $multi,
+									 $surfaceIsoparmList, $surfaceResults );
+	}
+
+	string $curveResults[];
+	if( size($curvePointList) > 0 ) {
+		if( !$doHilite ) $doHilite = `shouldHiliteAfterCompute`;
+		performInsertPresetCurves( $doHistory, $replaceOriginal, $numKnots,
+								   $addOrComplement, $multi,
+								   $curvePointList, $curveResults );
+	}
+
+	if( (size($surfaceResults)+size($curveResults)) == 0 ) {
+		error ("Insert Failed On Selection");
+	}
+	else {
+		string $selectString;
+		$selectString = "select ";
+		int $i;
+
+		int $numSurfaces = size($surfaceResults);
+		for( $i = 0; $i < $numSurfaces; $i ++ ) {
+			$selectString += $surfaceResults[$i];
+			$selectString += " ";
+		}
+
+		int $numCurves = size($curveResults);
+		for( $i = 0; $i < $numCurves; $i ++ ) {
+			$selectString += $curveResults[$i];
+			$selectString += " ";
+		}
+		$selectString += ";";
+		if( $doHilite ) $selectString += "hilite;";
+
+		select -cl;
+		eval($selectString);
+	}
+}

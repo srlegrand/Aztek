@@ -1,0 +1,70 @@
+proc string getSubFolderForResourceType(string $resourceFile)
+{
+    string $subFolder = "";
+    if( size( match( "pres.mel$", $resourceFile ) ) ) {
+        $subFolder = "/plug-ins";
+    } else if( size( match( "mel$", $resourceFile ) ) ) {
+        $subFolder = "/scripts";
+    } else if( size( match( "py$", $resourceFile ) ) ) {
+        $subFolder = "/scripts";
+    } else if( size( match( "xpm$", $resourceFile ) ) ) {
+        $subFolder = "/icons";
+    } else if( size( match( "png$", $resourceFile ) ) ) {
+        $subFolder = "/icons";
+    }
+    return $subFolder;
+}
+proc string getEnvironmentVariableSeparator()
+{
+    string $pathSep = ":";
+    if (`about -win`)
+    {
+       $pathSep = ";";
+    }
+    return $pathSep;
+}
+global proc string languageResourcePath( string $file ) 
+{
+    string $path = $file;
+    
+    int $isLocalized = `about -uiLanguageIsLocalized`;
+    if( $isLocalized ) {
+        $scriptPath = `about -localizedResourceLocation`;
+        string $resourceSubfolder = getSubFolderForResourceType($file);
+        if ( $scriptPath != "") {
+            $path = ($scriptPath + $resourceSubfolder + "/" + $file);
+        }
+        
+        if( `filetest -r $path` )
+        {
+            return $path;
+        }
+
+        string $searchPath = `getenv("MAYA_PLUG_IN_RESOURCE_PATH")`;
+        if (size($searchPath) > 0)
+        {
+            string $pathSep = getEnvironmentVariableSeparator(); 
+            string $searchArray[] = stringToStringArray($searchPath, $pathSep);
+
+            for ( $dir in $searchArray ) {
+                $pluginResPath = ($dir + $resourceSubfolder + "/" + $file); 
+                
+                if( `filetest -r $pluginResPath` )
+                {
+                    return $pluginResPath;
+                }
+                else
+                {
+                    if (`about -macOS`) {
+                        $pluginResPath = ($dir + ".lproj" + $resourceSubfolder + "/" + $file); 
+                        if( `filetest -r $pluginResPath` ) {
+                            return $pluginResPath;
+                        }
+                    }
+                }
+            }
+        }            
+    }
+    
+    return $path;
+}

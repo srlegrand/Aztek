@@ -1,0 +1,23 @@
+global proc AEbooleanTemplate( string $nodeName )
+{
+	string $inputShellA = ("Input Shell A");
+	string $inputShellB = ("Input Shell B");
+    string $inputShellAReplace = ("Input Shell A Replace");
+    string $inputShellBReplace = ("Input Shell B Replace");
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Nurbs Boolean History") -collapse false;
+			editorTemplate -callCustom ("AEinputNew \""+$inputShellA+"\"")
+                    ("AEinputReplace \""+$inputShellAReplace+"\"")
+                    "inputShellA";
+			editorTemplate -callCustom ("AEinputNew \""+$inputShellB+"\"")
+                    ("AEinputReplace \""+$inputShellBReplace+"\"")
+                    "inputShellB";
+			editorTemplate -addControl "operation" ;
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName ;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+	editorTemplate -suppress "operation";
+}

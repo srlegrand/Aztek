@@ -1,0 +1,22 @@
+global proc AEbulletSoftConstraintShapeTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+	string $softBody = ("Soft Body");
+	string $rigidBody = ("Rigid Body");
+
+    editorTemplate -callCustom ("AEinputNew \"" + $softBody + "\"")
+                               ("AEinputReplace \"" + $softBody + "\"")
+                                "softBody";        
+    editorTemplate -callCustom ("AEinputNew \"" + $rigidBody + "\"")
+                               ("AEinputReplace \"" + $rigidBody + "\"")
+                                "rigidBody";        
+	editorTemplate -addControl iconSize;
+
+	AEshapeTemplate( $nodeName );
+
+	
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,7 @@
+global proc AEblendInclude (string $nodeName )
+{
+	
+	AEdependNodeTemplate $nodeName;
+
+
+}

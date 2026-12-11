@@ -1,0 +1,17 @@
+global proc AEblendColorsTemplate( string $nodeName )
+{
+	AEswatchDisplay  $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Blend Color Attr") -collapse 0;
+			editorTemplate -addControl "blender";
+			editorTemplate -addControl "color1";
+			editorTemplate -addControl "color2";
+            editorTemplate -addControl "renderPassMode";
+		editorTemplate -endLayout;
+	
+		AEdependNodeTemplate $nodeName;
+
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

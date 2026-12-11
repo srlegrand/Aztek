@@ -1,0 +1,4 @@
+global proc int isLayerBarVisible() {
+
+	return isUIComponentVisible("Layer Editor");
+}

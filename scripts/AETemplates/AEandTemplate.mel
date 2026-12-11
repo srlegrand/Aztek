@@ -1,0 +1,4 @@
+global proc AEandTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("and"), {"input1", "input2"});
+}

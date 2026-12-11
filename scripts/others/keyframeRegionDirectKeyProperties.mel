@@ -1,0 +1,22 @@
+global proc keyframeRegionDirectKeyProperties ()
+{
+	string $parent = `toolPropertyWindow -query -location`;
+	setParent $parent;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	columnLayout keyframeRegionDirectKey;
+		frameLayout
+			-collapsable true
+			-collapse false
+			-label ("Direct Key Settings")
+			keyframeRegionDirectKeyFrame;
+			columnLayout keyframeRegionDirectKeyOptions;
+				separator -style "none";
+				createMoveKeysRadioOptions();
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

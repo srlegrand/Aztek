@@ -1,0 +1,18 @@
+global proc AEbuttonManipTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		AEtransformMain $nodeName;
+		editorTemplate -beginLayout ("Button Manip Attributes") -collapse 0;
+
+			editorTemplate -addControl "script";
+			editorTemplate -addControl "iconFile";
+			editorTemplate -addControl "connectedNodes";
+	
+		editorTemplate -endLayout;
+	
+		AEtransformNoScroll $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

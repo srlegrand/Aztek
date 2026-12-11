@@ -1,0 +1,5 @@
+global proc AEbirailSrfTemplate( string $nodeName )
+{
+	AEbirailSrfCommon $nodeName;
+	AEbirailSrfInclude $nodeName;
+}

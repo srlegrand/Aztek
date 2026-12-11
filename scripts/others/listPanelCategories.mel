@@ -1,0 +1,33 @@
+global proc string[] listPanelCategories()
+{
+    global string $gCategoryName[];
+    global string $gCategoryInsertAfter[];
+
+	string $items[];
+	int $i = 0; 
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kPerspective" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kOrthographic" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kLookThroughSelected");
+	if ( `getenv ENABLE_DEFAULT_VIEWPORT_CAMERA_SETS` == 1 ) { 
+		$items[$i++] = uiRes( "m_buildPanelPopupMenu.kCameraSet" );
+	}
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kPanel" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kLayouts" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kSavedLayouts" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kTearOff" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kTearOffCopy" );
+	$items[$i++] = uiRes( "m_buildPanelPopupMenu.kPanelEditor" );
+
+	int $j;
+	int $nc = size( $gCategoryName );
+	for ( $i = 0; $i < $nc; $i++ ) {
+		int $ni = size( $items );
+		for ( $j = 0; $j < $ni; $j++ ) {
+			if ( $items[$j] == $gCategoryInsertAfter[$i] ) {
+				stringArrayInsertAtIndex( $j + 1, $items, $gCategoryName[$i] );
+			}
+		}
+	}
+
+	return( $items );
+}

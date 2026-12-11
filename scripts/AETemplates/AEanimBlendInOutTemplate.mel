@@ -1,0 +1,15 @@
+global proc AEanimBlendInOutTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Blend Attributes")  -collapse 0;
+			editorTemplate -addControl "weight";
+			editorTemplate -addControl "rotateInterp";
+
+		editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

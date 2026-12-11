@@ -1,0 +1,9 @@
+global proc AEapplyAbs2FloatsOverrideTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -suppress "enabled";
+		editorTemplate -suppress "original";
+		editorTemplate -suppress "value";
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

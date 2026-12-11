@@ -1,0 +1,28 @@
+global proc jointToolOptionsPopup()
+{    
+        string $ctx = `currentCtx`;
+        
+        string $currentaxis = `jointCtx -q -sa $ctx`;  
+
+			menuItem
+				-label ("Edit Joints")
+				-radialPosition "N" 		
+				-subMenu 1;
+
+					menuItem
+    					-label ("Create Joint")
+    					-command "select -cl" //clearing the selection just make the CurrentJoint tool to start a new chain 
+    					-radialPosition "N";  
+					menuItem
+    					-label ("Insert Joint")
+    					-command "InsertJointTool" 
+    					-radialPosition "W" ;
+					menuItem
+    					-label ("Remove Joint")
+    					-command "RemoveJoint" 
+    					-radialPosition "E";
+
+					setParent -menu ..;	
+
+        axisOfSymmetryOptionsPopup("");
+}

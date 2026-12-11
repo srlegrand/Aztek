@@ -1,0 +1,4 @@
+global proc AEaverageTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("average"), {"input"});
+}

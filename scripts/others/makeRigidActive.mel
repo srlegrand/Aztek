@@ -1,0 +1,51 @@
+global proc int makeRigidActive( int $cmdType )
+{
+	string  $cmdString;
+	string  $selObj[] = `ls -sl`;
+	int		$isRigid  = 0;
+
+
+	if ( $cmdType )
+	{
+	    $cmdString = "-active"; 
+	}
+	else
+	{
+	    $cmdString = "-passive"; 
+	}
+
+	for ($i = 0; $i < size( $selObj ); $i++)
+	{
+	    string	$leaves[] = `ls -dag -leaf -showType $selObj[$i]`;
+
+		$isRigid = 0;
+
+	    for ($j = 0; $j < size( $leaves ); $j += 2)
+	    {
+		    if ($leaves[$j+1] == "rigidBody")
+		    {
+		        rigidBody -e $cmdString $selObj[$i];
+			    string $fmt = ("Rigid Body Edit Info");
+			    print( `format -s $cmdString -s $selObj[$i] $fmt` );
+				$isRigid = 1;
+				break;
+		    }
+		}
+
+		if ( !$isRigid )
+		{
+			string  $rigidName;
+
+			string $fmt = ("Rigid Body Info");
+			print( `format -s $cmdString -s $selObj[$i] $fmt` );
+		    $rigidName = `rigidBody $cmdString $selObj[$i]`;
+
+			if ( $rigidName != "" )
+			{
+			    $isRigid = 1;
+			}
+		}
+	}
+
+	return $isRigid;
+}
