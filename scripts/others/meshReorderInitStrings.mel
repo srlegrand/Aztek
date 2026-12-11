@@ -1,0 +1,6 @@
+// meshReorderInitStrings: loads the localized strings for the meshReorder plug-in.
+
+global proc meshReorderInitStrings()
+{
+	loadPluginLanguageResources("meshReorder", "meshReoder.pres.mel");
+}

@@ -343,3 +343,15 @@ fn the_nurbs_boolean_preset_joins_two_surfaces() {
     ok(&mut c, "nurbsBooleanPreset(\"2\", {\"1\",\"1\",\"1\",\"0\"});");
     assert!(ok(&mut c, "ls -sl;").as_array().unwrap().len() >= 1);
 }
+
+#[test]
+fn the_plugin_string_initializers_load_their_resources() {
+    let mut c = Core::new();
+    for proc in ["matrixNodesInitStrings", "mayaHIKInitStrings", "melProfilerInitStrings",
+        "meshCompareInitStrings", "meshReorderInitStrings", "mlDeformerInitStrings",
+        "motionMakerInitStrings", "nearestPointOnMeshInitStrings"] {
+        ok(&mut c, &format!("source {proc};"));
+        assert_eq!(int(&mut c, &format!("exists {proc};")), 1, "{proc}");
+        ok(&mut c, &format!("{proc}();"));
+    }
+}

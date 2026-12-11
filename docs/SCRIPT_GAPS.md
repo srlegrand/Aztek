@@ -1003,3 +1003,4 @@ the script uses it.
 - manipPivotReset: manipPivot has no -resetMode query, so the centre versus zero pivot choice cannot be read.
 - nurbsPrimitiveCap: the host's makeNurbCylinder maker has no .bcc/.tcc boundary curves to revolve into caps.
 - orbitProperties/orbitValues, modelCurrentTimeProperties/modelCurrentTimeValues, meshRemapToolProperties/meshRemapToolValues, meshReorderToolProperties/meshReorderToolValues, modellingValues: toolPropertyWindow -query -location has no location to parent the sheet to, so the sheets are skipped.
+- The plugin string initializers now call loadPluginLanguageResources, which is provided by the host; modelingToolkitPluginInitStrings still needs registerPluginResource.

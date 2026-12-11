@@ -10064,7 +10064,7 @@ materialTemplateOverrideAssignNew		string $node, string $overridePlug	connection
 materialTemplateOverrideNewNode		string $overridePlug	connectionOverrideUI.mel	done	scripts/others/connectionOverrideUI.mel; crates/aztek_host/tests/procs_connection_override.rs
 materialTemplateOverrideReplaceNode		string $overridePlug, string $dashSource, string $node	connectionOverrideUI.mel	done	scripts/others/connectionOverrideUI.mel; crates/aztek_host/tests/procs_connection_override.rs
 materialTemplatesEnabled	int		materialTemplatesEnabled.mel	done	scripts/startup/materialTemplatesEnabled.mel; crates/aztek_host/tests/procs_issue_1885.rs
-matrixNodesInitStrings			matrixNodesInitStrings.mel	missing	
+matrixNodesInitStrings			matrixNodesInitStrings.mel	done	scripts/others/matrixNodesInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 maxInfluencesCallback		string $parent, int $doIt	performMaxInfluences.mel	done	scripts/others/performMaxInfluences.mel
 maxInfluencesOptions			performMaxInfluences.mel	done	scripts/others/performMaxInfluences.mel
 maxInfluencesSetup		string $parent, int $forceFactorySettings	performMaxInfluences.mel	done	scripts/others/performMaxInfluences.mel
@@ -10075,7 +10075,7 @@ mayaClockDemo	string		mayaClockDemo.mel	missing
 mayaClockRemove			defineMayaClock.mel	missing	
 mayaFileOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	mayaFileOptions.mel	done	scripts/others/mayaFileOptions.mel; crates/aztek_host/tests/procs_issue_1885.rs
 mayaGetNodeCategory	string[]	int $whichCat	renderCreateBarUI.mel	done	scripts/others/renderCreateBarUI.mel; crates/aztek_host/tests/procs_render_create_bar_ui.rs
-mayaHIKInitStrings			mayaHIKInitStrings.mel	missing	
+mayaHIKInitStrings			mayaHIKInitStrings.mel	done	scripts/others/mayaHIKInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 mayaHIKcharacterLock		string $pCharacter, int $pLock, int $pValidateAndSaveStance	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
 mayaHIKenableCharacter		string $pCharacter, int $activateAndDirtyFlags	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
 mayaHIKgetCharacterInput	string	string $pCharacter	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
@@ -10118,7 +10118,7 @@ melCallbackAddRecentFile		string $theFile	melCallbackAddRecentFile.mel	done	scri
 melFileToOpen	string		melFileToOpen.mel	missing	
 melFileToSave	string		melFileToSave.mel	missing	
 melFileToSource	string		melFileToSource.mel	missing	
-melProfilerInitStrings			melProfilerInitStrings.mel	missing	
+melProfilerInitStrings			melProfilerInitStrings.mel	done	scripts/others/melProfilerInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 melProfilerWindow			melProfilerWindow.mel	done	scripts/others/melProfilerWindow.mel; crates/aztek_host/tests/procs_mel_profiler_window.rs
 menuEditorCreateMenuItemEditDialog		string $theMenuEditor, string $radialPosition, int $overflowRow, string $menuTitle	menuEditorWnd.mel	done	scripts/others/menuEditorWnd.mel; crates/aztek_host/tests/procs_menu_editor_wnd.rs
 menuEditorCreateSubMenu		string $theMenuEditor, string $radialPosition, int $overflowRow	menuEditorWnd.mel	done	scripts/others/menuEditorWnd.mel; crates/aztek_host/tests/procs_menu_editor_wnd.rs
@@ -10139,11 +10139,11 @@ mergeCacheSetDirectory	int	string $dir, string $type	performMergeCacheClip.mel	m
 mergeCharacters	string		mergeCharacters.mel	done	scripts/others/mergeCharacters.mel; crates/aztek_host/tests/procs_issue_1885.rs
 mergeConnectionsDisplayCallback		string $editor, string $parent	HyperGraphEdMenu.mel	done	scripts/others/HyperGraphEdMenu.mel; crates/aztek_host/tests/procs_hypergraph_ed_menu.rs
 mergeMeshesOptionChanged		string $parent	nurbsToPolyAddOptions.mel	done	scripts/others/nurbsToPolyAddOptions.mel
-meshCompareInitStrings			meshCompareInitStrings.mel	missing	
+meshCompareInitStrings			meshCompareInitStrings.mel	done	scripts/others/meshCompareInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 meshHeight	float	string $mesh, float $x, float $z	meshHeight.mel	missing	
 meshRemapToolProperties			meshRemapToolProperties.mel	done	scripts/others/meshRemapToolProperties.mel; crates/aztek_host/tests/procs_issue_1885.rs
 meshRemapToolValues		string $toolName	meshRemapToolValues.mel	done	scripts/others/meshRemapToolValues.mel; crates/aztek_host/tests/procs_issue_1885.rs
-meshReorderInitStrings			meshReorderInitStrings.mel	missing	
+meshReorderInitStrings			meshReorderInitStrings.mel	done	scripts/others/meshReorderInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 meshReorderToolProperties			meshReorderToolProperties.mel	done	scripts/others/meshReorderToolProperties.mel; crates/aztek_host/tests/procs_issue_1885.rs
 meshReorderToolValues		string $toolName	meshReorderToolValues.mel	done	scripts/others/meshReorderToolValues.mel; crates/aztek_host/tests/procs_issue_1885.rs
 meshSculptBrushInfo		string $mode, string $brushInfo[]	sculptMeshCacheValues.mel	missing	
@@ -10169,7 +10169,7 @@ mirrorSkinWeightsSetup		string $parent, int $forceFactorySettings	performMirrorS
 missingPlaceHolderNamespaceDialog	string	string $rootPlaceHolderNS, string $ns	missingPlaceHolderNamespaceDialog.mel	missing	
 missingReferenceDialog	string	string $filename	missingReferenceDialog.mel	missing	
 missingReferenceDialogDismissCmd		string $baseString	missingReferenceDialog.mel	missing	
-mlDeformerInitStrings			mlDeformerInitStrings.mel	missing	
+mlDeformerInitStrings			mlDeformerInitStrings.mel	done	scripts/others/mlDeformerInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 modalNodeOutlinerDeleteWindow		string $win	connectWindow.mel	done	scripts/others/connectWindow.mel; crates/aztek_host/tests/procs_connect_window.rs
 modalNodeOutlinerInputsCmd		string $inWin	connectWindow.mel	done	scripts/others/connectWindow.mel; crates/aztek_host/tests/procs_connect_window.rs
 modalNodeOutlinerOutputsCmd		string $outWin	connectWindow.mel	done	scripts/others/connectWindow.mel; crates/aztek_host/tests/procs_connect_window.rs
@@ -10204,7 +10204,7 @@ modellingValues		string $toolName, string $ctxcmd, string $name, string $icon, s
 modifyPatternSearch			pluginWin.mel	done	scripts/others/pluginWin.mel
 modifyPlugsInLayers		string $plugs[], string $layers[], int $operation	channelBoxCommand.mel	missing	
 modifySelectedCurves		string $operation, float $arg1, float $arg2	modifySelectedCurves.mel	done	scripts/others/modifySelectedCurves.mel; crates/aztek_host/tests/procs_issue_1885.rs
-motionMakerInitStrings			motionMakerInitStrings.mel	missing	
+motionMakerInitStrings			motionMakerInitStrings.mel	done	scripts/others/motionMakerInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 motionTrailCallback		string $parent, int $doIt	performMotionTrail.mel	done	scripts/others/performMotionTrail.mel
 motionTrailEnabling		string $parent, int $state	performMotionTrail.mel	done	scripts/others/performMotionTrail.mel
 motionTrailLockTangents		string $object, float $time, int $lock	dagMenuProc.mel	done	scripts/others/dagMenuProc.mel; crates/aztek_host/tests/procs_dag_menu.rs
@@ -10286,7 +10286,7 @@ nclothCacheSetup		string $parent, int $forceFactorySettings	performCreateNclothC
 nclothDistributionChanged			performCreateNclothCache.mel	missing	
 ncveNewValue			nClothVertexEditor.mel	missing	
 ncveUpdateAttribute			nClothVertexEditor.mel	missing	
-nearestPointOnMeshInitStrings			nearestPointOnMeshInitStrings.mel	missing	
+nearestPointOnMeshInitStrings			nearestPointOnMeshInitStrings.mel	done	scripts/others/nearestPointOnMeshInitStrings.mel; crates/aztek_host/tests/procs_issue_1885.rs
 needsBaseThreshold	int	string $lodGroup	lodUtils.mel	missing	
 newBindSkin	string[]	string $args	newBindSkin.mel	done	scripts/others/newBindSkin.mel; crates/aztek_host/tests/procs_04_12_rig_anim_utils.rs
 newCluster	string[]	string $args	newCluster.mel	done	scripts/others/newCluster.mel

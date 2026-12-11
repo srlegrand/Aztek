@@ -1,0 +1,6 @@
+// mlDeformerInitStrings: loads the localized strings for the mlDeformer plug-in.
+
+global proc mlDeformerInitStrings()
+{
+	loadPluginLanguageResources("mlDeformer", "mlDeformer.pres.mel");
+}

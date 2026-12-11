@@ -1,0 +1,6 @@
+// melProfilerInitStrings: loads the localized strings for the melProfiler plug-in.
+
+global proc melProfilerInitStrings()
+{
+	loadPluginLanguageResources("melProfiler", "melProfiler.pres.mel");
+}

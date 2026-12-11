@@ -1,0 +1,6 @@
+// mayaHIKInitStrings: loads the localized strings for the mayaHIK plug-in.
+
+global proc mayaHIKInitStrings()
+{
+	loadPluginLanguageResources("mayaHIK", "mayaHIK.pres.mel");
+}

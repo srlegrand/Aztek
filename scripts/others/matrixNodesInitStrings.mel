@@ -1,0 +1,6 @@
+// matrixNodesInitStrings: loads the localized strings for the matrixNodes plug-in.
+
+global proc matrixNodesInitStrings()
+{
+	loadPluginLanguageResources("matrixNodes", "matrixNodes.pres.mel");
+}

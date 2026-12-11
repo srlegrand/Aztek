@@ -1,0 +1,6 @@
+// nearestPointOnMeshInitStrings: loads the localized strings for the nearestPointOnMesh plug-in.
+
+global proc nearestPointOnMeshInitStrings()
+{
+	loadPluginLanguageResources("nearestPointOnMesh", "nearestPointOnMesh.pres.mel");
+}

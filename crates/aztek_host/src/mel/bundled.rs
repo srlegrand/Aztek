@@ -1198,6 +1198,14 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/nurbsBooleanPreset.mel", include_str!("../../../../scripts/others/nurbsBooleanPreset.mel")),
     ("others/orbitProperties.mel", include_str!("../../../../scripts/others/orbitProperties.mel")),
     ("others/orbitValues.mel", include_str!("../../../../scripts/others/orbitValues.mel")),
+    ("others/matrixNodesInitStrings.mel", include_str!("../../../../scripts/others/matrixNodesInitStrings.mel")),
+    ("others/mayaHIKInitStrings.mel", include_str!("../../../../scripts/others/mayaHIKInitStrings.mel")),
+    ("others/melProfilerInitStrings.mel", include_str!("../../../../scripts/others/melProfilerInitStrings.mel")),
+    ("others/meshCompareInitStrings.mel", include_str!("../../../../scripts/others/meshCompareInitStrings.mel")),
+    ("others/meshReorderInitStrings.mel", include_str!("../../../../scripts/others/meshReorderInitStrings.mel")),
+    ("others/mlDeformerInitStrings.mel", include_str!("../../../../scripts/others/mlDeformerInitStrings.mel")),
+    ("others/motionMakerInitStrings.mel", include_str!("../../../../scripts/others/motionMakerInitStrings.mel")),
+    ("others/nearestPointOnMeshInitStrings.mel", include_str!("../../../../scripts/others/nearestPointOnMeshInitStrings.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
