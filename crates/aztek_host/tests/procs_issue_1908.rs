@@ -109,5 +109,7 @@ fn the_history_table_lists_the_input_nodes() {
     ok(&mut c, "window historyMenuWin; menu historyMenu;");
     ok(&mut c, "buildHistoryContextHelpItems(\"root\", \"historyMenu\");");
     assert!(int(&mut c, "menu -q -ni historyMenu;") >= 1);
+    ok(&mut c, "text -w 100 dropText; int $rect[] = historyTableDropRectCB(\"dropText\", 3, 4);");
+    assert_eq!(ok(&mut c, "size(historyTableDropRectCB(\"dropText\", 3, 4));"), json!(4));
     ok(&mut c, "deleteUI -window historyMenuWin;");
 }
