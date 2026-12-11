@@ -298,3 +298,15 @@ fn both_default_firework_colour_helpers_return_colours() {
     ok(&mut c, "source defaultRocketTrailColors;");
     assert_eq!(int(&mut c, "size(`defaultRocketTrailColors(4)`);"), 4);
 }
+
+#[test]
+fn the_remaining_small_helpers_run() {
+    let mut c = Core::new();
+    ok(&mut c, "source dgaInitStrings; source dgProfilerInitStrings; source disableStackedCurves; source destroySTRSMarkingMenu; source curveConvertMM;");
+    ok(&mut c, "dgaInitStrings(); dgProfilerInitStrings();");
+    ok(&mut c, "window graphWindow; animCurveEditor stackedEditor; disableStackedCurves(\"stackedEditor\");");
+    assert_eq!(int(&mut c, "optionVar -q graphEditorStackedCurves;"), 0);
+    ok(&mut c, "global int $gSTRSMarkingMenuStatus = 0; destroySTRSMarkingMenu(\"MoveTool\");");
+    ok(&mut c, "window curveMenuWindow; popupMenu curveConvertMenu; curveConvertMM(\"curveConvertMenu\", 0);");
+    assert_eq!(int(&mut c, "popupMenu -q -numberOfItems curveConvertMenu;"), 4);
+}
