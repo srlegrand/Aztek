@@ -1151,6 +1151,7 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
     ("others/getMultiCameraRenderList.mel", include_str!("../../../../scripts/others/getMultiCameraRenderList.mel")),
     ("others/getShapeEditorTreeviewSelection.mel", include_str!("../../../../scripts/others/getShapeEditorTreeviewSelection.mel")),
+    ("others/createBlendShapePanelMenu.mel", include_str!("../../../../scripts/others/createBlendShapePanelMenu.mel")),    ("others/buildPanelPopupMenu.mel", include_str!("../../../../scripts/others/buildPanelPopupMenu.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

@@ -73,3 +73,20 @@ fn the_shape_editor_scopes_read_the_stored_selection() {
     assert_eq!(strings(&mut c, "getShapeEditorTreeviewSelection(0);"), Vec::<String>::new());
 }
 
+
+#[test]
+fn the_blend_shape_panel_menu_and_context_help() {
+    let mut c = Core::new();
+    ok(&mut c, "source ContextHelp; source createBlendShapePanelMenu; source buildPanelPopupMenu;");
+    ok(&mut c, "window blendWin; blendShapePanel blendPanel;");
+    ok(&mut c, "createBlendShapePanelMenu(\"blendPanel\");");
+    assert_eq!(ok(&mut c, "menu -q -exists blendPanelEditMenu;"), json!(true));
+    assert!(int(&mut c, "menu -q -ni blendPanelEditMenu;") >= 3);
+    assert_eq!(ok(&mut c, "menu -q -exists blendPanelOptionsMenu;"), json!(true));
+    assert_eq!(ok(&mut c, "hasContextHelpProc(\"blendPanel\");"), json!(1));
+    ok(&mut c, "optionVar -iv blendShapeEditHUD 0; toggleBlendShapeEditHUD();");
+    assert_eq!(ok(&mut c, "optionVar -q blendShapeEditHUD;"), json!(1));
+    ok(&mut c, "string $menuBlend = `menu -p blendWin`; menuItem -label \"One\";");
+    ok(&mut c, "buildOtherPanelSubItemsNow($menuBlend, \"blendPanel\");");
+    ok(&mut c, "deleteUI -window blendWin;");
+}

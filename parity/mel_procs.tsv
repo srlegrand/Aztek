@@ -4357,7 +4357,7 @@ blendShapeImportShapes			blendShapeImportShapes.mel	missing
 blendShapeInterpolationCurve		string $bsName, int $targetIndex, float $ibWeight	blendShapeInterpolationCurve.mel	missing	
 blendShapeIsVisible	int	string $bsdName	blendShapeIsVisible.mel	missing	
 blendShapeListWidgetCallback			performPoseAdd.mel	done	scripts/others/performPoseAdd.mel; crates/aztek_host/tests/procs_perform_pose_add.rs
-blendShapeMenuCmd		string $editorName, string $itemName	createBlendShapePanelMenu.mel	missing	
+blendShapeMenuCmd		string $editorName, string $itemName	createBlendShapePanelMenu.mel	done	scripts/others/createBlendShapePanelMenu.mel; crates/aztek_host/tests/procs_issue_1908.rs
 blendShapePickTopoSymmetryEdges		string $postCmd, string $objects[], string $bsNodes[]	blendShapePickTopoSymmetryEdges.mel	missing	
 blendShapeRemoveCallback		string $parent, int $doIt	performBlendShapeRemove.mel	done	scripts/others/performBlendShapeRemove.mel
 blendShapeRemoveSetup		string $parent, int $forceFactorySettings	performBlendShapeRemove.mel	done	scripts/others/performBlendShapeRemove.mel
@@ -4476,7 +4476,7 @@ buildAssetsMenu		string $assetInfo, string $parent	buildAssetsMenu.mel	n/a	out o
 buildAssignFavouriteMenu		string $parent, string $item	buildShaderMenus.mel	done	scripts/startup/buildShaderMenus.mel; crates/aztek_host/tests/procs_build_shader_menus.rs
 buildAssignShaderMenu		string $parent, string $item, string $RMBItem	buildShaderMenus.mel	done	scripts/startup/buildShaderMenus.mel; crates/aztek_host/tests/procs_build_shader_menus.rs
 buildAssignTemplateMenu		string $parent, string $item	buildShaderMenus.mel	done	scripts/startup/buildShaderMenus.mel; crates/aztek_host/tests/procs_build_shader_menus.rs
-buildBlendShapeContextHelpItems		string $nameRoot, string $menuParent	createBlendShapePanelMenu.mel	missing	
+buildBlendShapeContextHelpItems		string $nameRoot, string $menuParent	createBlendShapePanelMenu.mel	done	scripts/others/createBlendShapePanelMenu.mel; crates/aztek_host/tests/procs_issue_1908.rs
 buildBlindDataEditorContextHelpItems		string $nameRoot, string $menuParent	blindDataEditor.mel	done	scripts/others/blindDataEditor.mel
 buildCWConfigureMenu		string $menu, string $outLinerName, string $idString	connectWindow.mel	done	scripts/others/connectWindow.mel; crates/aztek_host/tests/procs_connect_window.rs
 buildCacheClipMenuItems		string $editor, string $menu, string $clip	ClipEdMenu.mel	partial	scripts/others/ClipEdMenu.mel; cache clips and cacheFileTrack are not in Aztek, so the cache items warn
@@ -5814,7 +5814,7 @@ createBatchRenderOptionsLayout			createBatchRenderOptionsLayout.mel	missing
 createBevelBasicOptions			performBevelPlus.mel	done	scripts/others/performBevelPlus.mel
 createBevelOutputOptions	string	string $parent, int $inTheTool, string $goToTool	performBevelPlus.mel	done	scripts/others/performBevelPlus.mel
 createBinFromSelectedObject		string $gridLayout	hyperShadeMultiBinOperationMenu.mel	missing	
-createBlendShapePanelMenu		string $panel	createBlendShapePanelMenu.mel	missing	
+createBlendShapePanelMenu		string $panel	createBlendShapePanelMenu.mel	done	scripts/others/createBlendShapePanelMenu.mel; crates/aztek_host/tests/procs_issue_1908.rs
 createBlendShapeTabUI		string $tabLayout	performBlendShape.mel	done	scripts/others/performBlendShape.mel
 createBlinnCallback		string $parent, int $doIt	performCreateBlinn.mel	missing	
 createBlinnOptions			performCreateBlinn.mel	missing	
@@ -14858,7 +14858,7 @@ toggleAllMainWindowComponentsVisible			toggleAllMainWindowComponentsVisible.mel	
 toggleAutoLoad		string $editor, int $toggle	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 toggleAutoSave		string $editor	dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 toggleAutoShowColorPerVertex			initPolygonsUI.mel	done	scripts/startup/initPolygonsUI.mel
-toggleBlendShapeEditHUD			createBlendShapePanelMenu.mel	missing	
+toggleBlendShapeEditHUD			createBlendShapePanelMenu.mel	done	scripts/others/createBlendShapePanelMenu.mel; crates/aztek_host/tests/procs_issue_1908.rs
 toggleBoundingBoxDisplay		string $parent	dagMenuProc.mel	done	scripts/others/dagMenuProc.mel; crates/aztek_host/tests/procs_dag_menu.rs
 toggleChannelBoxGraphEdSync		int $enable	generateChannelMenu.mel	missing	
 toggleChannelBoxTimelineSync		int $enable	generateChannelMenu.mel	missing	

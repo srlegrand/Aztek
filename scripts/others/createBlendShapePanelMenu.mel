@@ -1,0 +1,60 @@
+// createBlendShapePanelMenu: the blend shape panel's Edit and Options menus.
+
+global proc blendShapeMenuCmd(string $editorName, string $itemName)
+{
+	int $current = `blendShapeEditor -query -verticalSliders $editorName`;
+	int $wanted = $current;
+	if ($itemName == "bseMIHoriz")
+		$wanted = 0;
+	else if ($itemName == "bseMIVertical")
+		$wanted = 1;
+	if ($wanted != $current)
+		evalEcho("blendShapeEditor -edit -verticalSliders " + $wanted + " " + $editorName);
+}
+
+global proc buildBlendShapeContextHelpItems(string $nameRoot, string $menuParent)
+{
+	menuItem -label "Blend Shape Help" -annotation "Open the blend shape editor help" -enableCommandRepeat false -command "showHelp EditBlendShape";
+}
+
+global proc toggleBlendShapeEditHUD()
+{
+	int $on = `optionVar -q "blendShapeEditHUD"`;
+	optionVar -iv "blendShapeEditHUD" (!$on);
+	if (`exists updateBlendShapeEditHUD`)
+		updateBlendShapeEditHUD();
+}
+
+global proc createBlendShapePanelMenu(string $panel)
+{
+	string $panelControl = `panel -query -control $panel`;
+	if (`menuBarLayout -exists $panelControl`) {
+		string $menus[] = `menuBarLayout -query -menuArray $panelControl`;
+		for ($name in $menus)
+			if ($name == "Panels" || $name == ($panel + "EditMenu"))
+				return;
+		setParent $panelControl;
+	}
+	addContextHelpProc $panel "buildBlendShapeContextHelpItems";
+	string $editor = `blendShapePanel -query -blendShapeEditor $panel`;
+	string $edit = `menu -tearOff true -label "Edit" ($panel + "EditMenu")`;
+	string $command = "blendShapeMenuCmd " + $editor;
+	menuItem -label "Create Blend Shape" -image "blendShape.png" -command "CreateBlendShape" bseMINew;
+	menuItem -optionBox true -annotation `getRunTimeCommandAnnotation "CreateBlendShapeOptions"` -image "blendShape.png" -command "CreateBlendShapeOptions" bseMINewDialog;
+	menuItem -label "Add Target" -annotation "Add the selected targets to the blend shape" -command "performBlendShapeAdd 0" bseMIAddTarget;
+	menuItem -optionBox true -command "performBlendShapeAdd 1" bseMIAddTargetOptionDialog;
+	menuItem -label "Deselect All" -command "select -clear" bseMIDeselect;
+	string $options = `menu -tearOff true -label "Options" ($panel + "OptionsMenu")`;
+	menuItem -label "Orientation" -subMenu true;
+	radioMenuItemCollection ($panel + "_BlendShapeSliderTypes_");
+	menuItem -radioButton 1 -label "Vertical" -command ($command + " bseMIVertical") bseMIVertical;
+	menuItem -radioButton 1 -label "Horizontal" -command ($command + " bseMIHoriz") bseMIHoriz;
+	int $vertical = `blendShapeEditor -query -verticalSliders $editor`;
+	if ($vertical)
+		menuItem -edit -radioButton 1 bseMIVertical;
+	else
+		menuItem -edit -radioButton 1 bseMIHoriz;
+	setParent -menu ..;
+	menuItem -label "Show Edit HUD" -annotation "Show the blend shape target editing HUD" -command "toggleBlendShapeEditHUD" -checkBox `optionVar -q "blendShapeEditHUD"` bseMIHUD;
+	buildPanelPopupMenu($panel);
+}

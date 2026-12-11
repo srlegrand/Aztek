@@ -1,0 +1,121 @@
+// buildPanelPopupMenu: the panel's right-click menu, its panel, camera and layout
+// submenus, tear-off items and named arrangements.
+
+global proc replaceCurrentPanelWithOutliner(string $targetPanel)
+{
+	OutlinerWindow;
+	string $panels[] = `getPanel -type outlinerPanel`;
+	if (size($panels) < 2)
+		return;
+	string $outliner = $panels[size($panels) - 1];
+	if ($outliner != "")
+		outlinerPanel -e -rp $targetPanel $outliner;
+}
+
+global proc buildOtherPanelSubItemsNow(string $subMenuName, string $panelName)
+{
+	string $panels[] = `getPanel -allPanels`;
+	string $labels[];
+	for ($panel in $panels)
+		$labels[size($labels)] = `panel -q -label $panel`;
+	for (int $i = 0; $i < size($panels); $i++)
+		if ($labels[$i] == "")
+			$labels[$i] = $panels[$i];
+	setParent -m $subMenuName;
+	popupMenu -e -deleteAllItems $subMenuName;
+	int $count = 0;
+	int $outlinerAdded = false;
+	for (int $i = 0; $i < size($panels); $i++) {
+		string $panel = $panels[$i];
+		if ($panel == $panelName)
+			continue;
+		string $type = `getPanel -typeOf $panel`;
+		if ($type == "outlinerPanel") {
+			if ($outlinerAdded)
+				continue;
+			menuItem -label $labels[$i] -command ("replaceCurrentPanelWithOutliner " + $panelName);
+			$outlinerAdded = true;
+		} else {
+			menuItem -label $labels[$i] -command ($type + " -e -rp " + $panelName + " " + $panel);
+		}
+		$count++;
+	}
+}
+
+global proc buildNamedArrangementsNow(string $menuName)
+{
+	menu -e -deleteAllItems $menuName;
+	setParent -m $menuName;
+	string $layouts[] = `getPanel -allConfigs`;
+	for ($layout in $layouts) {
+		string $label = `panelConfiguration -q -label $layout`;
+		if ($label == "Current Layout")
+			continue;
+		menuItem -label $label -command ("setNamedPanelLayout \"" + $label + "\"");
+	}
+	menuItem -divider true;
+	menuItem -label "Edit Layouts..." -command "panelEditor(\"Layouts\")";
+}
+
+global proc tearOffCopyItemCmd(string $panelType, string $srcPanel)
+{
+	string $type = $panelType;
+	if ($panelType == "scriptedPanel")
+		$type = `scriptedPanel -q -type $srcPanel`;
+	string $newName = `eval($panelType + " -toc " + $srcPanel)`;
+	panel -e -label (`interToUI $newName`) $newName;
+}
+
+global proc panelTearOff(string $paneType, string $panelName)
+{
+	if ($paneType == "scriptedPanel" && `scriptedPanel -query -type $panelName` == "hyperGraphPanel") {
+		if (`exists hyperGraphWindow`)
+			hyperGraphWindow($panelName, "");
+		return;
+	}
+	eval($paneType + " -e -to " + $panelName);
+}
+
+global proc buildPanelItemsNow(string $panelName, string $menuName)
+{
+	string $panelControl = `panel -q -control $panelName`;
+	string $menu = $menuName;
+	if ($menu == "")
+		$menu = $panelControl + "|" + $panelName + "Pop1";
+	string $type = `getPanel -typeOf $panelName`;
+	setParent -m $menu;
+	setFocus $panelName;
+	if (`menu -q -numberOfItems $menu` != 0)
+		menu -e -deleteAllItems $menu;
+	if ($menuName == "") {
+		if ($type == "modelPanel")
+			menuItem -label `modelEditor -q -camera $panelName` menuTitle;
+		else
+			menuItem -label `panel -q -label $panelName` menuTitle;
+		menuItem -divider true;
+	}
+	string $cameraMenu = `menuItem -label "Perspective" -subMenu true`;
+	setParent -m ..;
+	$cameraMenu = `menuItem -label "Orthographic" -subMenu true`;
+	setParent -m ..;
+	menuItem -label "Look Through Selected" -command ("lookThroughSelected 0 " + $panelName);
+	menuItem -divider true;
+	string $panelMenu = `menuItem -label "Panel" -subMenu true`;
+	menuItem -e -postMenuCommand ("buildOtherPanelSubItemsNow " + $panelMenu + " " + $panelName) $panelMenu;
+	setParent -m ..;
+	menuItem -label "Layouts" -subMenu true -tearOff true;
+	for ($pair in {{"Single Pane", "SingleViewArrangement"}, {"Two Panes Side by Side", "TwoSideBySideViewArrangement"},
+		{"Two Panes Stacked", "TwoStackedViewArrangement"}, {"Four Panes", "FourViewArrangement"}})
+		menuItem -label $pair[0] -command $pair[1];
+	setParent -m ..;
+	menuItem -label "Tear Off Copy" -command ("tearOffCopyItemCmd " + $type + " " + $panelName);
+}
+
+global proc buildPanelPopupMenu(string $panelName)
+{
+	string $panelControl = `panel -q -control $panelName`;
+	string $menu = $panelControl + "|" + $panelName + "Pop1";
+	if (!`popupMenu -q -exists $menu`)
+		return;
+	buildPanelItemsNow($panelName, $menu);
+}
