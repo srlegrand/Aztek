@@ -642,3 +642,10 @@ fn control_flags_kept_and_queried() {
     assert_eq!(ok(&mut c, "componentEditor -q -showNamespaces ce;"), json!(true));
     ok(&mut c, "deleteUI w12d;");
 }
+
+#[test]
+fn pref_wnd_keeps_the_requested_tab() {
+    let mut c = Core::new();
+    ok(&mut c, "source prefWnd; prefWnd \"display\";");
+    assert_eq!(ok(&mut c, "optionVar -query prefWndLastTab;"), json!("display"));
+}
