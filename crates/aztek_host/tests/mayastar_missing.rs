@@ -30,6 +30,8 @@ fn the_scripts_the_set_calls_are_available_at_start() {
         "BakeNonDefHistory",
         "WeightHammer",
         "refreshAE",
+        "ConvertSelectionToVertices",
+        "ConvertSelectionToUVs",
     ] {
         assert_eq!(ok(&mut c, &format!("exists {p};")), json!(1), "{p}");
     }
@@ -96,4 +98,14 @@ fn pasting_clips_checks_its_method_and_character() {
 fn the_remaining_runtime_wrappers_are_harmless_without_a_selection() {
     let mut c = Core::new();
     ok(&mut c, "BakeNonDefHistory(); WeightHammer(); refreshAE();");
+}
+
+#[test]
+fn the_selection_conversion_commands_switch_modes() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n convCube; select -r convCube;");
+    ok(&mut c, "ConvertSelectionToVertices();");
+    assert_eq!(ok(&mut c, "selectType -query -polymeshVertex;"), json!(true));
+    ok(&mut c, "select -r convCube; ConvertSelectionToUVs();");
+    assert_eq!(ok(&mut c, "selectType -query -polymeshUV;"), json!(true));
 }
