@@ -1,0 +1,6 @@
+// updateLayerStates: the old layer state update; the layer editor updates its own rows now.
+global proc updateLayerStates(string $mode, int $state)
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("updateLayerStates", "updateLayerStates.mel")`);
+}

@@ -1,0 +1,22 @@
+// tumbleProperties: the tumble tool's property page: the tumble scale, tumbling on the object, the tumble point and its
+// pivot.
+global proc tumbleProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout tumble;
+    frameLayout -collapsable true -collapse false -label "Tumble Settings" TumbleFrame;
+    columnLayout TumbleOptions;
+    separator -style "none";
+    floatSliderGrp -field true -label "Tumble Scale" -minValue 0.01 -maxValue 10 tumbleScale;
+    checkBoxGrp -numberOfCheckBoxes 1 -label1 "Tumble on Object" objectTumbleCheckBoxItem;
+    radioButtonGrp -numberOfRadioButtons 2 -label "Tumble About" -label1 "Center of Interest" -label2 "Tumble Pivot" localTumble;
+    checkBoxGrp -numberOfCheckBoxes 1 -label1 "Auto Set Pivot" autoSetPivot_CB;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

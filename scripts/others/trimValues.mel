@@ -1,0 +1,17 @@
+// trimValues: fills the trim tool's rows from its context and brings its page forward.
+global proc trimValues(string $toolName)
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|trim";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    if (`exists commonModellingValues`)
+        catchQuiet(`commonModellingValues $toolName "trimCtx"`);
+    if (`exists optionalCommonModellingValues`)
+        catchQuiet(`optionalCommonModellingValues $toolName "trimCtx" "noOutputPolygons" "originals"`);
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "trim.png", "TrimTool");
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("trim");
+}

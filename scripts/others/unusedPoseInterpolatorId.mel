@@ -1,0 +1,13 @@
+// unusedPoseInterpolatorId: the first pose interpolator index that is not in use.
+global proc int unusedPoseInterpolatorId()
+{
+    int $indices[];
+    catchQuiet($indices = `getAttr -multiIndices "poseInterpolatorManager.poseInterpolatorParent"`);
+    int $result = 0;
+    for ($index in $indices) {
+        if ($index > $result)
+            return $result;
+        $result = $index + 1;
+    }
+    return $result;
+}

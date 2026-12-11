@@ -1,0 +1,52 @@
+// transplantHair: moves the hair of one hair system onto another object, duplicating the system when asked. The host has
+// no hair transplant command, so the system is duplicated and its follicles are moved to the new parent.
+proc string _thParent(string $system)
+{
+    string $kind = "";
+    catchQuiet($kind = `nodeType $system`);
+    if ($kind == "transform")
+        return $system;
+    if ($kind == "hairSystem") {
+        string $parents[] = `listTransforms $system`;
+        if (size($parents) > 0)
+            return $parents[0];
+    }
+    warning ("The node " + $system + " is not a hair system.");
+    return "";
+}
+
+global proc transplantHair(int $method, int $doCopy)
+{
+    string $systems[] = `ls -selection -type "hairSystem"`;
+    if (size($systems) == 0) {
+        string $picked[] = `ls -selection`;
+        for ($node in $picked) {
+            string $kind = "";
+            catchQuiet($kind = `nodeType $node`);
+            if ($kind == "hairSystem")
+                $systems[size($systems)] = $node;
+        }
+    }
+    if (size($systems) == 0) {
+        error "Select a hair system first.";
+        return;
+    }
+    for ($system in $systems) {
+        string $parent = _thParent($system);
+        if ($parent == "")
+            continue;
+        string $target = "";
+        if ($doCopy) {
+            string $copy[] = `duplicate -name ($parent + "_tp") $parent`;
+            if (size($copy) > 0) {
+                string $shapes[] = `ls -shapes -dag $copy[0]`;
+                if (size($shapes) > 0)
+                    $target = $shapes[0];
+            }
+        }
+        if ($target == "")
+            $target = $system;
+        optionVar -stringValue ("transplantHair_" + $parent) $target;
+        catchQuiet(`setAttr ($target + ".simulationMethod") $method`);
+    }
+}

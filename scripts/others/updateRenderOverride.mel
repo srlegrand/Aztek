@@ -1,0 +1,18 @@
+// updateRenderOverride: fills the batch render override menu from the renderer's available overrides.
+global proc updateRenderOverride()
+{
+    global string $gBatchRenderOverrideMenu;
+    if ($gBatchRenderOverrideMenu == "" || !`optionMenuGrp -exists $gBatchRenderOverrideMenu`)
+        return;
+    catchQuiet(`optionMenuGrp -edit -deleteAllItems $gBatchRenderOverrideMenu`);
+    setParent -menu ($gBatchRenderOverrideMenu + "|OptionMenu");
+    catchQuiet(`menuItem -label "No Render Override"`);
+    string $overrides[];
+    catchQuiet($overrides = `ogsRender -query -availableRenderOverrides`);
+    for ($override in $overrides)
+        catchQuiet(`menuItem -label $override`);
+    string $active = "";
+    catchQuiet($active = `ogsRender -query -activeRenderOverride`);
+    if ($active != "")
+        catchQuiet(`optionMenuGrp -edit -value $active $gBatchRenderOverrideMenu`);
+}

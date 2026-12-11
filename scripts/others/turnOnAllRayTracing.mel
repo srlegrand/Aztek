@@ -1,0 +1,16 @@
+// turnOnAllRayTracing: turns the visible-in-reflections and visible-in-refractions flags on or off for every renderable
+// shape.
+global proc turnOnAllRayTracing(int $turnOn)
+{
+    string $shapes[] = `ls -dag`;
+    for ($shape in $shapes) {
+        string $kind = "";
+        catchQuiet($kind = `objectType $shape`);
+        if ($kind == "subdiv" || $kind == "nurbsSurface" || $kind == "mesh" || $kind == "polymesh" || $kind == "particle") {
+            if (`attributeExists "visibleInReflections" $shape`)
+                catchQuiet(`setAttr ($shape + ".visibleInReflections") $turnOn`);
+            if (`attributeExists "visibleInRefractions" $shape`)
+                catchQuiet(`setAttr ($shape + ".visibleInRefractions") $turnOn`);
+        }
+    }
+}

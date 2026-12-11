@@ -1,0 +1,22 @@
+// unlocalizedPanelLabel: the untranslated label and suffix behind a localised panel label.
+global proc string unlocalizedPanelLabel(string $localized)
+{
+    string $labels[];
+    if (`exists localizedPanelLabels`)
+        catchQuiet($labels = localizedPanelLabels());
+    string $base = $localized;
+    string $suffix = "";
+    if (`exists labelBaseAndSuffix`) {
+        string $parts[] = `labelBaseAndSuffix $localized`;
+        if (size($parts) > 0) {
+            $base = $parts[0];
+            if (size($parts) > 1)
+                $suffix = $parts[1];
+        }
+    }
+    for ($i = 1; $i < size($labels); $i += 2) {
+        if ($labels[$i] == $base)
+            return $labels[$i - 1] + $suffix;
+    }
+    return $localized;
+}

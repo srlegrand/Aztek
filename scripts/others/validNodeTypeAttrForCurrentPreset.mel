@@ -1,0 +1,18 @@
+// validNodeTypeAttrForCurrentPreset: whether an attribute of a node type may be stored in a preset: the multi index is
+// removed and the shared and per-node exclusion lists are checked.
+global proc int validNodeTypeAttrForCurrentPreset(string $type, string $attr)
+{
+    global string $gAEAttrPresetExcludeAttrs[];
+    global string $gAEAttrPresetExcludeNodeAttrs[];
+    string $previous = "";
+    for ($i = 0; $previous != $attr && $i < 10; $i++) {
+        $previous = $attr;
+        $attr = substitute("\\[[0-9]+\\]", $attr, "");
+    }
+    if (stringArrayCount($attr, $gAEAttrPresetExcludeAttrs) > 0)
+        return 0;
+    string $nodeAttr = $type + "." + $attr;
+    if (stringArrayCount($nodeAttr, $gAEAttrPresetExcludeNodeAttrs) > 0)
+        return 0;
+    return 1;
+}

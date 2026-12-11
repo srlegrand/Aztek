@@ -1,0 +1,6 @@
+// unfold3DPluginInitStrings: loads the Unfold3D plug-in's display strings.
+global proc unfold3DPluginInitStrings()
+{
+    if (`exists loadPluginLanguageResources`)
+        catchQuiet(`loadPluginLanguageResources("Unfold3D", "Unfold3D.pres.ml")`);
+}

@@ -1,0 +1,6 @@
+// updateLayerManagerPopup: the old layer manager popup; the layer editor owns its menus now.
+global proc updateLayerManagerPopup()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("updateLayerManagerPopup", "updateLayerManagerPopup.mel")`);
+}

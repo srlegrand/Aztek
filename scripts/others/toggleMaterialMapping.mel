@@ -1,0 +1,23 @@
+// toggleMaterialMapping: turns the file-texture mapping of the selected objects' shaders on or off.
+global proc toggleMaterialMapping(int $state)
+{
+    string $selected[] = `ls -selection -dagObjects`;
+    for ($object in $selected) {
+        string $groups[] = `listSets -type 1 -extendToShape -object $object`;
+        for ($group in $groups) {
+            string $shaders[] = `listConnections -destination false ($group + ".surfaceShader")`;
+            if (size($shaders) == 0)
+                continue;
+            string $shader = $shaders[0];
+            string $kind = "";
+            catchQuiet($kind = `nodeType $shader`);
+            if ($kind == "layeredShader") {
+                string $inputs[] = `listConnections -destination false ($shader + ".inputs")`;
+                for ($i = 0; $i < size($inputs); $i++)
+                    catchQuiet(`shadingConnection -edit -connectionState $state ($shader + ".inputs[" + $i + "].color")`);
+            } else {
+                catchQuiet(`shadingConnection -edit -connectionState $state ($shader + ".color")`);
+            }
+        }
+    }
+}

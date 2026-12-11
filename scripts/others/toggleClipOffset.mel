@@ -1,0 +1,41 @@
+// toggleClipOffset: makes the selected clips relative or absolute, or toggles them, in their scheduler.
+global proc toggleClipOffset(string $version, string $args[])
+{
+    int $operation = 0;
+    int $workOnSelection = 1;
+    string $clip = "";
+    if ($version == 1)
+        $operation = $args[1];
+    else {
+        $operation = $args[0];
+        $workOnSelection = $args[1];
+        if (size($args) > 2)
+            $clip = $args[2];
+    }
+    string $clips[];
+    if ($workOnSelection)
+        catchQuiet($clips = `ls -type "clip" -selection`);
+    if ($clip != "" && !stringArrayContains($clip, $clips))
+        $clips[size($clips)] = $clip;
+    if (size($clips) == 0) {
+        error "Select a clip first.";
+        return;
+    }
+    for ($one in $clips) {
+        string $scheduler = "";
+        catchQuiet($scheduler = `listConnections -type "clipScheduler" $one`);
+        string $index = "";
+        catchQuiet($index = `getAttr ($one + ".clipIndex")`);
+        if ($scheduler == "" || $index == "")
+            continue;
+        string $command = "clipSchedule -clipIndex " + $index + " ";
+        if ($operation == 0)
+            $command += "-allRelative ";
+        else if ($operation == 1)
+            $command += "-allAbsolute ";
+        else
+            $command += "-toggleAbsolute ";
+        $command += $scheduler;
+        catchQuiet(`eval $command`);
+    }
+}

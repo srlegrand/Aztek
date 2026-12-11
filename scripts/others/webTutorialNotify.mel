@@ -1,0 +1,22 @@
+// webTutorialNotify: a small window that points at a web tutorial and its notes.
+global proc webTutorialNotify(string $tutorialUrl, string $notesNode, string $extraInfo)
+{
+    int $hasUrl = ($tutorialUrl != "");
+    int $hasNotes = ($notesNode != "");
+    int $hasExtra = ($extraInfo != "");
+    int $width = ($hasNotes || $hasExtra) ? 420 : 280;
+    string $window = `window -title "Tutorial Information" -widthHeight $width 240 webTutorialNotifyWindow`;
+    columnLayout -columnOffset 20 -columnWidth 800;
+    if ($hasUrl) {
+        text -width ($width - 20) -align "left" -label "Web tutorial";
+        button -width 200 -label "Open Tutorial" -command ("showHelp -argument \"" + $tutorialUrl + "\"");
+    }
+    if ($hasNotes) {
+        text -width ($width - 20) -align "left" -label ("Notes: " + $notesNode);
+        button -width 200 -label "Show Notes" -command ("showHelp -argument \"" + $notesNode + "\"");
+    }
+    if ($hasExtra)
+        text -width ($width - 20) -align "left" -label $extraInfo;
+    button -label "Close" -command ("deleteUI " + $window);
+    showWindow $window;
+}

@@ -1,0 +1,54 @@
+// xyzRotation: the XYZ Euler angles of a rotation given as an axis and an angle, choosing the smaller of the two
+// solutions.
+global proc xyzRotation(float $theta, float $axis[], float $rotation[])
+{
+    $theta *= 0.5;
+    float $w = cos($theta);
+    float $factor = sin($theta);
+    float $length = sqrt($axis[0] * $axis[0] + $axis[1] * $axis[1] + $axis[2] * $axis[2]);
+    if ($length != 1.0 && $length != 0.0)
+        $factor /= $length;
+    float $x = $factor * $axis[0];
+    float $y = $factor * $axis[1];
+    float $z = $factor * $axis[2];
+    float $ww = $w * $w;
+    float $xx = $x * $x;
+    float $yy = $y * $y;
+    float $zz = $z * $z;
+    float $s = 2.0 / ($ww + $xx + $yy + $zz);
+    float $xy = $x * $y;
+    float $xz = $x * $z;
+    float $yz = $y * $z;
+    float $wx = $w * $x;
+    float $wy = $w * $y;
+    float $wz = $w * $z;
+    float $matrix[];
+    $matrix[0] = 1.0 - $s * ($yy + $zz);
+    $matrix[1] = $s * ($xy + $wz);
+    $matrix[2] = $s * ($xz - $wy);
+    $matrix[5] = 1.0 - $s * ($xx + $zz);
+    $matrix[6] = $s * ($yz + $wx);
+    $matrix[9] = $s * ($yz - $wx);
+    $matrix[10] = 1.0 - $s * ($xx + $yy);
+    float $cosB = sqrt($matrix[0] * $matrix[0] + $matrix[1] * $matrix[1]);
+    float $pi = 3.14159265;
+    if ($cosB > 1.0e-10) {
+        float $first[];
+        float $second[];
+        $first[0] = atan2($matrix[6], $matrix[10]);
+        $first[1] = atan2(-$matrix[2], $cosB);
+        $first[2] = atan2($matrix[1], $matrix[0]);
+        $second[0] = $first[0] + (($first[0] < $pi) ? $pi : -$pi);
+        $second[1] = (($first[1] > -$pi) ? $pi : -$pi) - $first[1];
+        $second[2] = $first[2] + (($first[2] < $pi) ? $pi : -$pi);
+        if (abs($second[0]) + abs($second[1]) + abs($second[2]) <
+            abs($first[0]) + abs($first[1]) + abs($first[2]))
+            $rotation = $second;
+        else
+            $rotation = $first;
+    } else {
+        $rotation[0] = atan2(-$matrix[9], $matrix[5]);
+        $rotation[1] = atan2(-$matrix[2], $cosB);
+        $rotation[2] = 0.0;
+    }
+}

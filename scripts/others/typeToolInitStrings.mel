@@ -1,0 +1,20 @@
+// typeToolInitStrings: registers the Type plug-in's display strings.
+proc _ttiRegister(string $key, string $value)
+{
+    if (`exists registerPluginResource`)
+        catchQuiet(`registerPluginResource("Type", $key, $value)`);
+}
+
+global proc typeToolInitStrings()
+{
+    string $keys[] = {"kSetSelectionLbl", "kTransformLbl", "kStepLbl", "kPivotsLbl", "kExtrudeLbl", "kBevelLbl",
+                      "kSelectTypeError", "kSnapToGrid", "kOpenCurveEditorAnn", "kResetCurveAnn", "kProfilesLbl",
+                      "kCustomProfilesLbl", "kSaveCurveAnn", "kNoSaveSlotError", "kCurveEditorLbl", "kSelectTypeOrSVGError"};
+    string $values[] = {"Set Selection", "Transform", "Step", "Pivots", "Extrude", "Bevel",
+                        "Please select a Type node.", "Snap to grid", "Open the curve editor in a separate window",
+                        "Reset the curve in the curve editor", "Profiles", "Custom Profiles",
+                        "Save the curve as a custom profile", "There is no free save slot", "Curve Editor",
+                        "Please select a Type or SVG node"};
+    for ($i = 0; $i < size($keys); $i++)
+        _ttiRegister($keys[$i], $values[$i]);
+}

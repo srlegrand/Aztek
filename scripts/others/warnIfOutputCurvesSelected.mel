@@ -1,0 +1,21 @@
+// warnIfOutputCurvesSelected: reports when a hair output curve is selected, as the curves cannot be edited. It answers
+// 1 when one was found.
+global proc int warnIfOutputCurvesSelected(int $isError)
+{
+    string $curves[] = `ls -selection -objectsOnly -dag -type "nurbsCurve"`;
+    for ($curve in $curves) {
+        string $created[] = `listConnections -shapes true ($curve + ".create")`;
+        for ($node in $created) {
+            string $kind = "";
+            catchQuiet($kind = `nodeType $node`);
+            if ($kind != "follicle")
+                continue;
+            if ($isError)
+                error "The selected curve is a hair output curve and cannot be edited.";
+            else
+                warning "The selected curve is a hair output curve and cannot be edited.";
+            return 1;
+        }
+    }
+    return 0;
+}

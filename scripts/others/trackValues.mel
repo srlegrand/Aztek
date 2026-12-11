@@ -1,0 +1,21 @@
+// trackValues: fills the track tool's controls from its context.
+global proc trackValues(string $toolName)
+{
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "track.png", "TrackTool");
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|track";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    int $geometry = 0;
+    float $scale = 1.0;
+    catchQuiet($geometry = `trackCtx -query -trackGeometry $toolName`);
+    catchQuiet($scale = `trackCtx -query -trackScale $toolName`);
+    if (`checkBoxGrp -exists trackGeometry`)
+        catchQuiet(`checkBoxGrp -edit -value1 $geometry trackGeometry`);
+    if (`floatSliderGrp -exists trackScale`)
+        catchQuiet(`floatSliderGrp -edit -value $scale trackScale`);
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("track");
+}

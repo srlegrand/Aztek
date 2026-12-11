@@ -1,0 +1,39 @@
+// toggleVisibilityAndKeepSelection: hides or shows the selected components or shapes without changing the selection.
+proc toggleComponentVisibilityAndKeepSelection(string $components[], int $behaviour)
+{
+    int $visibility = 0;
+    catchQuiet($visibility = `hide -testVisibility $components`);
+    if ($visibility == 1)
+        catchQuiet(`showHidden $components`);
+    else if ($visibility == 2)
+        catchQuiet(`hide -clearLastHidden $components`);
+    else if ($visibility == 3)
+        catchQuiet(`showHidden -all`);
+}
+
+proc toggleShapeVisibilityAndKeepSelection(string $shapes[], int $behaviour)
+{
+    global string $gLastHiddenSelection[];
+    global int $gUFEFirstSelectedVisibility;
+    int $counter = 0;
+    for ($shape in $shapes) {
+        int $visible = 1;
+        catchQuiet($visible = `getAttr ($shape + ".visibility")`);
+        int $new = ($behaviour == 2) ? (!$gUFEFirstSelectedVisibility) : (!$visible);
+        catchQuiet(`setAttr ($shape + ".visibility") $new`);
+        if (!$new)
+            $gLastHiddenSelection[$counter++] = $shape;
+    }
+}
+
+global proc toggleVisibilityAndKeepSelection(int $behaviour)
+{
+    string $components[] = `filterExpand -ex true -sm 1 -sm 31 -sm 32 -sm 34`;
+    if (size($components) > 0) {
+        toggleComponentVisibilityAndKeepSelection($components, $behaviour);
+        return;
+    }
+    string $shapes[] = `ls -selection -dag -shapes`;
+    if (size($shapes) > 0)
+        toggleShapeVisibilityAndKeepSelection($shapes, $behaviour);
+}

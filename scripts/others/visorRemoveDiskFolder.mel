@@ -1,0 +1,20 @@
+// visorRemoveDiskFolder: deletes a disk folder from the Visor and forgets it as a custom folder.
+global proc visorRemoveDiskFolder(string $visor, string $folder)
+{
+    if (!`exists visor`)
+        return;
+    if (!`visor -exists $visor`)
+        return;
+    int $failed = catch(`visor -deleteFolder $folder $visor`);
+    catchQuiet(`visor -rebuild $visor`);
+    if ($failed)
+        return;
+    string $folders[];
+    catchQuiet($folders = `optionVar -query visorCustomDiskFolders`);
+    for ($i = 0; $i < size($folders); $i++) {
+        if ($folders[$i] == $folder) {
+            catchQuiet(`optionVar -removeFromArray visorCustomDiskFolders $i`);
+            break;
+        }
+    }
+}

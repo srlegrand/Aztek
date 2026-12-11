@@ -1,0 +1,6 @@
+// trimHistoryAttributes: the old trim history attribute editor page; the trim tool has its own page now.
+global proc trimHistoryAttributes(string $parent, string $node)
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("trimHistoryAttributes", "trimHistoryAttributes.mel")`);
+}

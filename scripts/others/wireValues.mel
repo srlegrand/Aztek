@@ -1,0 +1,45 @@
+// wireValues: fills the wire tool's controls from its context.
+global proc wireValues(string $toolName)
+{
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "wire.png", "WireTool");
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|wire";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    int $hold = 0;
+    float $envelope = 1.0;
+    float $crossing = 0.0;
+    float $local = 0.0;
+    float $dropoff = 0.0;
+    int $group = 0;
+    string $positioning = "";
+    catchQuiet($hold = `wireContext -query -holder $toolName`);
+    catchQuiet($envelope = `wireContext -query -envelope $toolName`);
+    catchQuiet($crossing = `wireContext -query -crossingEffect $toolName`);
+    catchQuiet($local = `wireContext -query -localInfluence $toolName`);
+    catchQuiet($dropoff = `wireContext -query -dropoffDistance $toolName`);
+    catchQuiet($group = `wireContext -query -groupWire $toolName`);
+    catchQuiet($positioning = `wireContext -query -dropoffPosition $toolName`);
+    if (`checkBoxGrp -exists holderBox`)
+        catchQuiet(`checkBoxGrp -edit -value1 $hold holderBox`);
+    if (`floatSliderGrp -exists envelopeSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $envelope envelopeSlider`);
+    if (`floatSliderGrp -exists conSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $crossing conSlider`);
+    if (`floatSliderGrp -exists locSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $local locSlider`);
+    if (`floatSliderGrp -exists ddSlider`)
+        catchQuiet(`floatSliderGrp -edit -value $dropoff ddSlider`);
+    if (`checkBoxGrp -exists groupWireBox`)
+        catchQuiet(`checkBoxGrp -edit -value1 $group groupWireBox`);
+    if (`optionMenuGrp -exists wirePositioningWidget`) {
+        int $select = 1;
+        if ($positioning == "Before") $select = 2;
+        else if ($positioning == "After") $select = 3;
+        catchQuiet(`optionMenuGrp -edit -select $select wirePositioningWidget`);
+    }
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("wire");
+}

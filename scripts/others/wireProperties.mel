@@ -1,0 +1,30 @@
+// wireProperties: the wire tool's property page: holder, envelope, crossing, local, dropoff, group wire, positioning
+// and the partition rows.
+global proc wireProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout wire;
+    frameLayout -collapsable true -collapse false -label "Wire Settings" wireFrame;
+    columnLayout wireOptions;
+    separator -style "none";
+    checkBoxGrp -numberOfCheckBoxes 1 -label1 "Hold Wire" holderBox;
+    floatSliderGrp -field true -label "Envelope" -minValue 0 -maxValue 1 envelopeSlider;
+    floatSliderGrp -field true -label "Crossing Effect" -minValue 0 -maxValue 1 conSlider;
+    floatSliderGrp -field true -label "Local Influence" -minValue 0 -maxValue 1 locSlider;
+    floatSliderGrp -field true -label "Dropoff Distance" -minValue 0 -maxValue 10 ddSlider;
+    checkBoxGrp -numberOfCheckBoxes 1 -label1 "Group Wire" groupWireBox;
+    optionMenuGrp -label "Wire Positioning" wirePositioningWidget;
+    menuItem -label "Default";
+    menuItem -label "Before";
+    menuItem -label "After";
+    checkBoxGrp -numberOfCheckBoxes 1 -label1 "Exclusive Partition" exclWidget;
+    textFieldGrp -label "Partition Name" partitionNameWidget;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

@@ -1,0 +1,38 @@
+// untrimPreset: removes the trims from the selected surfaces, with history, original-replacement, change and script
+// settings.
+proc int _utpVisibleTrims(string $object)
+{
+    string $shapes[] = `listRelatives -shapes $object`;
+    string $shape = (size($shapes) > 0) ? $shapes[0] : $object;
+    string $children[] = `listRelatives -children $shape`;
+    int $madeVisible = 1;
+    for ($child in $children) {
+        string $grandChildren[] = `listRelatives -children $child`;
+        for ($grandChild in $grandChildren) {
+            int $visible = 0;
+            catchQuiet($visible = `getAttr ($grandChild + ".visibility")`);
+            if (!$visible) {
+                $madeVisible = 0;
+                catchQuiet(`setAttr ($grandChild + ".visibility") true`);
+            }
+        }
+    }
+    return $madeVisible;
+}
+
+global proc untrimPreset(int $doHistory, int $replaceOriginal, int $doChanges, int $doAsScript)
+{
+    optionVar -intValue untrimHistory $doHistory;
+    optionVar -intValue untrimOriginal $replaceOriginal;
+    optionVar -intValue untrimChanges $doChanges;
+    string $selection[] = `ls -selection`;
+    if (size($selection) == 0) {
+        warning "Select a trimmed surface first.";
+        return;
+    }
+    for ($object in $selection) {
+        if (!_utpVisibleTrims($object))
+            warning ("The trims on " + $object + " were hidden and are shown so they can be removed.");
+        catchQuiet(`eval("untrim -constructionHistory " + $doHistory + " -replaceOriginal " + $replaceOriginal + " " + $object)`);
+    }
+}

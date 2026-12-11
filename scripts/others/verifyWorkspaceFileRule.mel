@@ -1,0 +1,10 @@
+// verifyWorkspaceFileRule: makes sure the project has a file rule, adding the location when it has none.
+global proc verifyWorkspaceFileRule(string $fileRule, string $location)
+{
+    string $entry = "";
+    catchQuiet($entry = `workspace -fileRuleEntry $fileRule`);
+    if ($entry != "")
+        return;
+    catchQuiet(`workspace -fileRule $fileRule $location`);
+    catchQuiet(`workspace -saveWorkspace`);
+}

@@ -1,34 +1,59 @@
-// getIKFKJointRotations and setIKFKJointRotations: the rotations of the joints an IK handle moves, from its start joint
-// down to its end effector's joint, three to a joint; and setting them back from such a list, for switching between IK
-// and FK without the chain jumping.
-
-proc string[] updateIKFKState_chain(string $handle)
-{
-    string $chain[];
-    string $joints[] = `ikHandle -query -jointList $handle`;
-    string $effector = `ikHandle -query -endEffector $handle`;
-    string $endJoint[] = `listConnections -source true -destination false ($effector + ".translateX")`;
-    $chain = $joints;
-    if (size($endJoint) && !stringArrayContains($endJoint[0], $chain))
-        $chain[size($chain)] = $endJoint[0];
-    return $chain;
-}
-
+// updateIKFKState: switches the selected IK handles, or the handles driving the selected objects, between IK and FK, and
+// keeps the menu item in step.
 global proc float[] getIKFKJointRotations(string $handle)
 {
-    float $rot[];
-    for ($j in updateIKFKState_chain($handle)) {
-        float $r[] = `getAttr ($j + ".rotate")`;
-        $rot[size($rot)] = $r[0];
-        $rot[size($rot)] = $r[1];
-        $rot[size($rot)] = $r[2];
+    float $rotations[];
+    string $joints[] = `ikHandle -query -jointList $handle`;
+    for ($joint in $joints) {
+        float $rotation[] = `getAttr ($joint + ".rotate")`;
+        $rotations[size($rotations)] = $rotation[0];
+        $rotations[size($rotations)] = $rotation[1];
+        $rotations[size($rotations)] = $rotation[2];
     }
-    return $rot;
+    return $rotations;
 }
 
-global proc setIKFKJointRotations(string $handle, float $rot[])
+global proc setIKFKJointRotations(string $handle, float $rotations[])
 {
-    string $chain[] = updateIKFKState_chain($handle);
-    for ($i = 0; $i < size($chain) && $i * 3 + 2 < size($rot); $i++)
-        setAttr ($chain[$i] + ".rotate") $rot[$i * 3] $rot[$i * 3 + 1] $rot[$i * 3 + 2];
+    string $joints[] = `ikHandle -query -jointList $handle`;
+    int $at = 0;
+    for ($joint in $joints) {
+        if ($at + 2 >= size($rotations))
+            break;
+        catchQuiet(`setAttr ($joint + ".rotate") $rotations[$at] $rotations[$at + 1] $rotations[$at + 2]`);
+        $at += 3;
+    }
+}
+
+global proc updateIKFKState()
+{
+    int $oldMode = 0;
+    catchQuiet($oldMode = `optionVar -query ikFKSwitchState`);
+    int $setting = (!$oldMode);
+    optionVar -intValue ikFKSwitchState $setting;
+    if (`menuItem -exists ikFKStateItem`)
+        catchQuiet(`menuItem -edit -checkBox $setting ikFKStateItem`);
+
+    string $selection[] = `ls -selection`;
+    string $handles[] = `ls -selection -type "ikHandle"`;
+    for ($object in $selection) {
+        string $plugs[] = `ls ($object + ".ikBlend")`;
+        if (size($plugs) == 0)
+            $plugs = `ls ($object + ".solverEnable")`;
+        if (size($plugs) == 0)
+            continue;
+        string $sources[] = `listConnections -source true ($object + ".ikBlend")`;
+        if (size($sources) == 0)
+            $sources = `listConnections -source true ($object + ".solverEnable")`;
+        if (size($sources) > 0) {
+            string $kind = "";
+            catchQuiet($kind = `nodeType $sources[0]`);
+            if ($kind == "ikHandle")
+                $handles[size($handles)] = $sources[0];
+        }
+    }
+    for ($handle in $handles) {
+        if (`objExists ($handle + ".ikBlend")`)
+            catchQuiet(`setAttr ($handle + ".ikBlend") $setting`);
+    }
 }

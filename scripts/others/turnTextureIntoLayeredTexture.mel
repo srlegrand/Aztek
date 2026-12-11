@@ -1,0 +1,29 @@
+// turnTextureIntoLayeredTexture: wraps a texture in a layered texture, one layer for each place its colour or alpha was
+// connected.
+global proc turnTextureIntoLayeredTexture(string $texture)
+{
+    if (!`objExists $texture`) {
+        warning "There is no texture named " + $texture + ".";
+        return;
+    }
+    string $colourTargets[] = `listConnections -destination true -plugs true ($texture + ".outColor")`;
+    for ($target in $colourTargets) {
+        catchQuiet(`disconnectAttr ($texture + ".outColor") $target`);
+        string $layered = "";
+        catchQuiet($layered = `shadingNode -asTexture layeredTexture`);
+        if ($layered == "")
+            continue;
+        catchQuiet(`connectAttr ($texture + ".outColor") ($layered + ".inputs[0].color")`);
+        catchQuiet(`connectAttr ($layered + ".outColor") $target`);
+    }
+    string $alphaTargets[] = `listConnections -destination true -plugs true ($texture + ".outAlpha")`;
+    for ($target in $alphaTargets) {
+        catchQuiet(`disconnectAttr ($texture + ".outAlpha") $target`);
+        string $layered = "";
+        catchQuiet($layered = `shadingNode -asTexture layeredTexture`);
+        if ($layered == "")
+            continue;
+        catchQuiet(`connectAttr ($texture + ".outAlpha") ($layered + ".inputs[0].alpha")`);
+        catchQuiet(`connectAttr ($layered + ".outAlpha") $target`);
+    }
+}

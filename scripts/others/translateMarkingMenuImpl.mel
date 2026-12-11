@@ -1,0 +1,20 @@
+// translateMarkingMenuImpl: the move tool's marking menu: the move modes, snapping and the shared reflection rows.
+global proc translateMarkingMenuImpl()
+{
+    int $mode = 0;
+    catchQuiet($mode = `manipMoveContext -query -mode Move`);
+    menuItem -label "Normal Average" -command "manipMoveContext -edit -mode 10 Move"
+        -checkBox ($mode == 10) -radialPosition "NE";
+    menuItem -label "World" -command "manipMoveContext -edit -mode 2 Move"
+        -checkBox ($mode == 2) -radialPosition "W";
+    menuItem -label "Object" -command "manipMoveContext -edit -mode 0 Move"
+        -checkBox ($mode == 0) -radialPosition "NW";
+    int $snap = 0;
+    catchQuiet($snap = `manipMoveContext -query -snapComponentsRelative Move`);
+    menuItem -label "Keep Spacing" -command "manipMoveContext -edit -snapComponentsRelative 1 Move"
+        -checkBox $snap -radialPosition "E";
+    menuItem -label "Snap" -command "manipMoveContext -edit -snapComponentsRelative 0 Move"
+        -checkBox (!$snap) -radialPosition "SE";
+    if (`exists artisanReflectionMenu`)
+        artisanReflectionMenu();
+}

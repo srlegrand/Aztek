@@ -1,0 +1,6 @@
+// writeAnimationScriptNode: the old animation script node writer; the Script Nodes window edits those nodes now.
+global proc writeAnimationScriptNode()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("writeAnimationScriptNode", "writeAnimationScriptNode.mel")`);
+}
