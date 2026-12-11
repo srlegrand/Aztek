@@ -1,0 +1,146 @@
+// minorNodesWindow: the list of node types hidden from the outliner and other editors.
+
+global proc int minorNodeWinNeedRevert()
+{
+	global int $gMinorNodes[];
+	int $current[] = {};
+	if (`optionVar -exists "minorNodeTypes"`) {
+		catchQuiet($current = `optionVar -q "minorNodeTypes"`);
+		}
+	if (size($current) != size($gMinorNodes))
+		return 1;
+	for ($type in $gMinorNodes) {
+		int $found = 0;
+		for ($c in $current)
+			if ($c == $type) { $found = 1; break; }
+		if (!$found)
+			return 1;
+	}
+	return 0;
+}
+
+global proc minorNodesWindowEnable(int $val)
+{
+	if (`control -q -exists addForm`) formLayout -e -enable (!$val) addForm;
+	if (`control -q -exists removeForm`) formLayout -e -enable (!$val) removeForm;
+	if (`control -q -exists revertButton`) button -e -enable ((!$val) && minorNodeWinNeedRevert()) revertButton;
+	showMinorNodes $val;
+}
+
+global proc minorNodesWinPopulate()
+{
+	if (!`control -q -exists nodeTypeList`)
+		return;
+	string $types[] = {};
+	catchQuiet($types = `ls -nodeTypes`);
+	textScrollList -e -removeAll nodeTypeList;
+	for ($type in $types)
+		if ($type != "")
+			textScrollList -e -append $type nodeTypeList;
+	if (`textScrollList -q -numberOfItems nodeTypeList` > 0)
+		textScrollList -e -selectIndexedItem 1 nodeTypeList;
+	int $minor[] = {};
+	if (`optionVar -exists "minorNodeTypes"`) {
+		catchQuiet($minor = `optionVar -q "minorNodeTypes"`);
+		}
+	textScrollList -e -removeAll auxNodesList;
+	for ($type in $minor) {
+		string $name = `objectType -tpt $type`;
+		if ($name != "")
+			textScrollList -e -append $name auxNodesList;
+	}
+	if (`textScrollList -q -numberOfItems auxNodesList` > 0)
+		textScrollList -e -selectIndexedItem 1 auxNodesList;
+	if (`control -q -exists removeFromListButton`)
+		button -e -enable (`textScrollList -q -numberOfItems auxNodesList` > 0) removeFromListButton;
+}
+
+global proc minorNodesWindowAdd()
+{
+	string $selected[] = {};
+	catchQuiet($selected = `textScrollList -q -selectItem nodeTypeList`);
+	int $known[] = {};
+	if (`optionVar -exists "minorNodeTypes"`) {
+		catchQuiet($known = `optionVar -q "minorNodeTypes"`);
+		}
+	for ($name in $selected) {
+		int $tag = `objectType -tagFromType $name`;
+		int $seen = 0;
+		for ($k in $known)
+			if ($k == $tag) { $seen = 1; break; }
+		if ($seen) {
+			confirmDialog -title "Auxiliary Nodes" -message ($name + " is already on the list.");
+			continue;
+		}
+		optionVar -iva "minorNodeTypes" $tag;
+		setNodeTypeFlag -display off $tag;
+	}
+	minorNodesWinPopulate();
+}
+
+global proc minorNodesWindowRemove()
+{
+	string $selected[] = {};
+	catchQuiet($selected = `textScrollList -q -selectItem auxNodesList`);
+	int $known[] = {};
+	if (`optionVar -exists "minorNodeTypes"`) {
+		catchQuiet($known = `optionVar -q "minorNodeTypes"`);
+		}
+	for ($name in $selected) {
+		int $tag = `objectType -tagFromType $name`;
+		setNodeTypeFlag -display on $tag;
+		for ($i = 0; $i < size($known); $i++)
+			if ($known[$i] == $tag) { optionVar -removeFromArray "minorNodeTypes" $i; break; }
+	}
+	minorNodesWinPopulate();
+}
+
+global proc minorNodeWindowRevert()
+{
+	global int $gMinorNodes[];
+	showMinorNodes true;
+	optionVar -clearArray "minorNodeTypes";
+	for ($type in $gMinorNodes) {
+		optionVar -iva "minorNodeTypes" $type;
+		setNodeTypeFlag -display off $type;
+	}
+	minorNodesWinPopulate();
+	if (`control -q -exists revertButton`) button -e -enable false revertButton;
+}
+
+global proc minorNodesWindow()
+{
+	global int $gMinorNodes[];
+	if (`window -exists AuxiliaryNodeWindow`) {
+		showWindow AuxiliaryNodeWindow;
+		return;
+	}
+	window -title "Auxiliary Nodes" -iconName "Auxiliary" AuxiliaryNodeWindow;
+	string $form = `formLayout`;
+	string $body = `paneLayout -configuration "horizontal2"`;
+	formLayout removeForm;
+	text -label "Node Types Hidden in Editors";
+	textScrollList -numberOfRows 10 -allowMultiSelection true auxNodesList;
+	button -label "Remove From List" -command "minorNodesWindowRemove" removeFromListButton;
+	setParent ..;
+	setParent removeForm;
+	formLayout addForm;
+	text -label "Available Node Types";
+	textScrollList -numberOfRows 10 -allowMultiSelection true nodeTypeList;
+	button -label "Add To Hide List" -command "minorNodesWindowAdd" addToHideButton;
+	setParent ..;
+	setParent addForm;
+	setParent $form;
+	separator sectionSeparator2;
+	button -label "Revert" -command "minorNodeWindowRevert" -enable false revertButton;
+	button -label "Close" -command "deleteUI AuxiliaryNodeWindow" closeButton;
+	minorNodesWinPopulate();
+	if (`optionVar -exists "minorNodeTypes"`) {
+		$gMinorNodes = `optionVar -q "minorNodeTypes"`;
+	} else {
+		clear $gMinorNodes;
+	}
+	if (`optionVar -q minorNodeTypesDisplay`)
+		minorNodesWindowEnable(true);
+	showWindow AuxiliaryNodeWindow;
+}

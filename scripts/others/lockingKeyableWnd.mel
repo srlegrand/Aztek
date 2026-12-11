@@ -1,0 +1,129 @@
+// lockingKeyableWnd: the Channel Control window's keyable and locked attribute columns.
+
+proc int channelNameStyle()
+{
+	optionVar -init false -category "Channel Control" -iv CCchannelNames 2;
+	return `optionVar -q CCchannelNames`;
+}
+
+global proc string[] lockingKeyableWnd_uiNames(string $longNames[], string $selectedItem)
+{
+	string $parts[];
+	tokenize $selectedItem "." $parts;
+	string $node = $parts[0];
+	int $style = channelNameStyle();
+	string $names[] = {};
+	for ($name in $longNames) {
+		string $plug = $node + "." + $name;
+		if ($style == 0)
+			$names[size($names)] = `attributeName -leaf false -short $plug`;
+		else if ($style == 2)
+			$names[size($names)] = `attributeName -leaf false -nice $plug`;
+		else
+			$names[size($names)] = $name;
+	}
+	return $names;
+}
+
+global proc rebuildMenu(string $tabs, string $window)
+{
+	setParent LockingKeyable;
+	if (`menu -exists Object`) menu -e -deleteAllItems Object;
+	setParent -m Object;
+	string $selected[] = {};
+	catchQuiet($selected = `ls -sl -tail 20`);
+	if (size($selected) == 0) {
+		menuItem -label "Nothing selected";
+		return;
+	}
+	for ($item in $selected) {
+		string $tab = `tabLayout -q -st $tabs`;
+		menuItem -label $item -command ("MenuSelect " + $tab + " " + $item + " " + $tab + " " + $window);
+	}
+	if (size($selected) == 20)
+		menuItem -label "...";
+}
+
+global proc MenuSelect(string $commandStr, string $selection, string $parent, string $window)
+{
+	setParent LockingKeyable;
+	if (!`frameLayout -exists $parent` || !`objExists $selection`)
+		return;
+	tabLayout -e -preSelectCommand ("UpdateTab " + $selection + " LKtabs " + $window) LKtabs;
+	window -e -title ("Channel Control - " + $selection) $window;
+}
+
+global proc UpdateTab(string $selection, string $parent, string $window)
+{
+	string $tab = `tabLayout -q -st $parent`;
+	MenuSelect $tab $selection $tab $window;
+}
+
+global proc autoUpdateCC()
+{
+	if (`window -q -iconify LockingKeyable`)
+		return;
+	string $selected[] = {};
+	catchQuiet($selected = `ls -sl -tail 20`);
+	setParent LockingKeyable;
+	if (size($selected) > 0) {
+		if (`tabLayout -exists warnTab`) deleteUI warnTab;
+		tabLayout -e -tv true LKtabs;
+		MenuSelect (`tabLayout -q -st LKtabs`) $selected[size($selected) - 1] (`tabLayout -q -st LKtabs`) LockingKeyable;
+	} else if (!`tabLayout -exists warnTab`) {
+		setParent LKtabs;
+		tabLayout warnTab;
+		frameLayout -borderVisible false -labelVisible false warnFrame;
+		text -label "Nothing is selected";
+		tabLayout -e -tv false warnTab;
+		tabLayout -e -tv false LKtabs;
+		tabLayout -e -st warnTab LKtabs;
+	}
+}
+
+global proc buildChannelControlContextHelpItems(string $nameRoot, string $menuParent)
+{
+	menuItem -label "Channel Control Help" -enableCommandRepeat false -command "showHelp ChannelControl";
+}
+
+global proc lockingKeyableWnd()
+{
+	string $selected[] = {};
+	catchQuiet($selected = `ls -sl -tail 20`);
+	if (`window -exists LockingKeyable`) {
+		showWindow LockingKeyable;
+		return;
+	}
+	window -menuBar true -width 500 -height 400 -title "Channel Control" -iconName "Channels" LockingKeyable;
+	addContextHelpProc "LockingKeyable" "buildChannelControlContextHelpItems";
+	doHelpMenu "LockingKeyable" "LockingKeyable";
+	setUITemplate -pushTemplate NONE;
+	scriptJob -parent LockingKeyable -event "SelectionChanged" "autoUpdateCC";
+	tabLayout LKtabs;
+	frameLayout -labelVisible false Keyable;
+	setParent ..;
+	frameLayout -labelVisible false Locking;
+	setParent ..;
+	tabLayout -e -tabLabel Keyable "Keyable" -tabLabel Locking "Locked" -tabsVisible false LKtabs;
+	menu -parent LockingKeyable -label "Object" -pmc "rebuildMenu LKtabs LockingKeyable" Object;
+	menu -parent LockingKeyable -label "Channel Names" ChannelNames;
+	string $collection = `radioMenuItemCollection lockKeyChannelNamesCollection`;
+	menuItem -label "Nice" -collection $collection -radioButton (channelNameStyle() == 2)
+		-command "optionVar -intValue CCchannelNames 2; evalDeferred autoUpdateCC";
+	menuItem -label "Long" -collection $collection -radioButton (channelNameStyle() == 1)
+		-command "optionVar -intValue CCchannelNames 1; evalDeferred autoUpdateCC";
+	menuItem -label "Short" -collection $collection -radioButton (channelNameStyle() == 0)
+		-command "optionVar -intValue CCchannelNames 0; evalDeferred autoUpdateCC";
+	if (size($selected) > 0)
+		autoUpdateCC();
+	else {
+		setParent LKtabs;
+		tabLayout warnTab;
+		frameLayout -borderVisible false warnFrame;
+		tabLayout -e -tv false warnTab;
+		tabLayout -e -st warnTab LKtabs;
+		text -label "Nothing is selected";
+	}
+	setUITemplate -popTemplate;
+	showWindow LockingKeyable;
+}

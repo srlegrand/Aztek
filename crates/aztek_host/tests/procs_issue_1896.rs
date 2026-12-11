@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 35, "ledger rows");
+    assert_eq!(rows.len(), 49, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -138,4 +138,28 @@ fn the_animation_export_option_box_builds_its_command() {
     assert!(cmd.starts_with("doExportAtom(1,"), "{cmd}");
     assert!(cmd.contains("hero.atom"), "{cmd}");
     ok(&mut c, "atomExportCallback(\"animCol\", 0);");
+}
+
+#[test]
+fn auxiliary_nodes_show_and_hide() {
+    let mut c = Core::new();
+    ok(&mut c, "source showMinorNodes; source minorNodesWindow;");
+    ok(&mut c, "showMinorNodes(1);");
+    assert_eq!(int(&mut c, "optionVar -q minorNodeTypesDisplay;"), 1);
+    ok(&mut c, "minorNodesWindow();");
+    assert_eq!(ok(&mut c, "window -exists AuxiliaryNodeWindow;").as_bool(), Some(true));
+    assert_eq!(int(&mut c, "minorNodeWinNeedRevert();"), 0);
+    ok(&mut c, "minorNodesWindowEnable(0); minorNodesWinPopulate();");
+}
+
+#[test]
+fn the_channel_control_window_and_names_build() {
+    let mut c = Core::new();
+    ok(&mut c, "source lockingKeyableWnd;");
+    ok(&mut c, "polyCube -n lockCube;");
+    let names = strs(&mut c, "lockingKeyableWnd_uiNames({\"translateX\", \"translateY\"}, \"lockCube\");");
+    assert_eq!(names.len(), 2);
+    ok(&mut c, "select -r lockCube; lockingKeyableWnd();");
+    assert_eq!(ok(&mut c, "window -exists LockingKeyable;").as_bool(), Some(true));
+    ok(&mut c, "setParent -m Object; menuItem -label \"Probe\"; buildChannelControlContextHelpItems(\"LockingKeyable\", \"Object\"); autoUpdateCC(); rebuildMenu(\"LKtabs\", \"LockingKeyable\");");
 }
