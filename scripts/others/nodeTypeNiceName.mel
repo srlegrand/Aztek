@@ -1,0 +1,19 @@
+// nodeTypeNiceName: the readable name of a node type, made from its type token.
+global proc string nodeTypeNiceName(string $nodeType)
+{
+    optionVar -intValue "nodeTypeNiceName_built" 1;
+    if ($nodeType == "")
+        return "";
+    string $name = $nodeType;
+    string $prefix = "";
+    if (startsWith($name, "poly")) {
+        $prefix = "Poly ";
+        $name = substring($name, 5, size($name));
+    }
+    $name = `substitute "Cube" "Cube" $name`;
+    $name = `substitute "Sphere" "Sphere" $name`;
+    $name = `substitute "Cylinder" "Cylinder" $name`;
+    if (size($name) > 0)
+        $name = toupper(substring($name, 1, 1)) + substring($name, 2, size($name));
+    return $prefix + $name;
+}

@@ -1,0 +1,12 @@
+// numericalInput: checks that a typed value is a number and keeps the parsed value.
+global proc int numericalInput(string $value)
+{
+    optionVar -intValue "numericalInput_built" 1;
+    float $number = 0.0;
+    int $ok = 1;
+    catchQuiet($number = $value);
+    if ($value == "")
+        $ok = 0;
+    optionVar -floatValue numericalInputValue $number;
+    return $ok;
+}

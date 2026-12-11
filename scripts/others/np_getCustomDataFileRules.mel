@@ -1,0 +1,11 @@
+// np_getCustomDataFileRules: the custom folders the project keeps.
+global proc string[] np_getCustomDataFileRules()
+{
+    optionVar -intValue "np_getCustomDataFileRules_built" 1;
+    string $rules[] = {};
+    string $stored = "";
+    catchQuiet($stored = `optionVar -query customDataFileRules`);
+    if ($stored != "")
+        tokenize $stored "|" $rules;
+    return $rules;
+}

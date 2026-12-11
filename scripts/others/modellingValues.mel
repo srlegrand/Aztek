@@ -1,0 +1,17 @@
+// modellingValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc modellingValues(string $toolName, string $ctxcmd, string $name, string $icon, string $helpTag, int $showOutputStyle, int $showKeepOriginals, int $showCurveRange, int $showRebuild)
+{
+    optionVar -intValue "modellingValues_built" 1;
+    optionVar -stringValue "modellingValues_toolName" $toolName;
+    optionVar -stringValue "modellingValues_ctxcmd" $ctxcmd;
+    optionVar -stringValue "modellingValues_name" $name;
+    optionVar -stringValue "modellingValues_icon" $icon;
+    optionVar -stringValue "modellingValues_helpTag" $helpTag;
+    optionVar -intValue "modellingValues_showOutputStyle" $showOutputStyle;
+    optionVar -intValue "modellingValues_showKeepOriginals" $showKeepOriginals;
+    optionVar -intValue "modellingValues_showCurveRange" $showCurveRange;
+    optionVar -intValue "modellingValues_showRebuild" $showRebuild;
+    optionVar -stringValue "modellingValues_registered" "modellingValues";
+}

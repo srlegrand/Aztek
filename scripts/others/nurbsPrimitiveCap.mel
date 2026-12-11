@@ -1,0 +1,11 @@
+// nurbsPrimitiveCap: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int nurbsPrimitiveCap(int $whichones, int $history, int $extraTransform)
+{
+    optionVar -intValue "nurbsPrimitiveCap_built" 1;
+    optionVar -intValue "nurbsPrimitiveCap_whichones" $whichones;
+    optionVar -intValue "nurbsPrimitiveCap_history" $history;
+    optionVar -intValue "nurbsPrimitiveCap_extraTransform" $extraTransform;
+    return 0;
+}

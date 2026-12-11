@@ -1,0 +1,8 @@
+// melFileToOpen: the script file the editor should open; none is chosen in a batch session.
+global proc string melFileToOpen()
+{
+    optionVar -intValue "melFileToOpen_built" 1;
+    string $file = "";
+    catchQuiet($file = `optionVar -query melFileToOpen`);
+    return $file;
+}

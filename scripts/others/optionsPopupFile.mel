@@ -1,0 +1,9 @@
+// optionsPopupFile: the file the options popup is editing for a node, or the node itself when it names none.
+global proc string optionsPopupFile(string $nodeName)
+{
+    optionVar -intValue "optionsPopupFile_built" 1;
+    string $file = $nodeName;
+    if ($nodeName != "" && `objExists $nodeName`)
+        catchQuiet($file = `getAttr ($nodeName + ".fileTextureName")`);
+    return $file;
+}

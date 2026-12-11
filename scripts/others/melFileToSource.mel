@@ -1,0 +1,8 @@
+// melFileToSource: the script file the editor should source; none is chosen in a batch session.
+global proc string melFileToSource()
+{
+    optionVar -intValue "melFileToSource_built" 1;
+    string $file = "";
+    catchQuiet($file = `optionVar -query melFileToSource`);
+    return $file;
+}

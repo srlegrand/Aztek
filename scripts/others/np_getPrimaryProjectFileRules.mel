@@ -1,0 +1,7 @@
+// np_getPrimaryProjectFileRules: the project folders a new project starts with.
+global proc string[] np_getPrimaryProjectFileRules(int $bUseDefaults)
+{
+    optionVar -intValue "np_getPrimaryProjectFileRules_built" 1;
+    string $rules[] = {"scene", "images", "sourceImages", "movies", "sound", "data"};
+    return $rules;
+}

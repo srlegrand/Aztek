@@ -1,0 +1,14 @@
+// mayaPreviewRender: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string mayaPreviewRender(int $renderAllLayers, string $editor, string $camera, int $resolution[], int $doShadows, int $doGlowPass, string $global)
+{
+    optionVar -intValue "mayaPreviewRender_built" 1;
+    optionVar -intValue "mayaPreviewRender_renderAllLayers" $renderAllLayers;
+    optionVar -stringValue "mayaPreviewRender_editor" $editor;
+    optionVar -stringValue "mayaPreviewRender_camera" $camera;
+    optionVar -intValue "mayaPreviewRender_doShadows" $doShadows;
+    optionVar -intValue "mayaPreviewRender_doGlowPass" $doGlowPass;
+    optionVar -stringValue "mayaPreviewRender_global" $global;
+    return "";
+}

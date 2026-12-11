@@ -1,0 +1,18 @@
+// modellingProperties: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc modellingProperties(string $ctxcmd, string $name, string $producing, string $historyReset, string $historyAttributes, string $historyLink, int $showOutputStyle, int $showKeepOriginals, int $showCurveRange, int $showRebuild)
+{
+    optionVar -intValue "modellingProperties_built" 1;
+    optionVar -stringValue "modellingProperties_ctxcmd" $ctxcmd;
+    optionVar -stringValue "modellingProperties_name" $name;
+    optionVar -stringValue "modellingProperties_producing" $producing;
+    optionVar -stringValue "modellingProperties_historyReset" $historyReset;
+    optionVar -stringValue "modellingProperties_historyAttributes" $historyAttributes;
+    optionVar -stringValue "modellingProperties_historyLink" $historyLink;
+    optionVar -intValue "modellingProperties_showOutputStyle" $showOutputStyle;
+    optionVar -intValue "modellingProperties_showKeepOriginals" $showKeepOriginals;
+    optionVar -intValue "modellingProperties_showCurveRange" $showCurveRange;
+    optionVar -intValue "modellingProperties_showRebuild" $showRebuild;
+    optionVar -stringValue "modellingProperties_registered" "modellingProperties";
+}

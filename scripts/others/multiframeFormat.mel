@@ -1,0 +1,8 @@
+// multiframeFormat: records whether the chosen output format can hold more than one frame.
+global proc int multiframeFormat(string $format)
+{
+    optionVar -intValue "multiframeFormat_built" 1;
+    optionVar -stringValue multiframeFormat $format;
+    string $multi[] = {"gif", "iff", "tif", "tiff", "psd", "exr", "hdr"};
+    return stringArrayContains(tolower($format), $multi);
+}

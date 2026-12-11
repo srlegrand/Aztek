@@ -1,0 +1,9 @@
+// newToOldRotateOrder: maps a rotate-order name index back to the old order index.
+global proc int newToOldRotateOrder(int $input)
+{
+    optionVar -intValue "newToOldRotateOrder_built" 1;
+    int $map[] = {0, 3, 1, 4, 2, 5};
+    if ($input < 0 || $input > 5)
+        return 0;
+    return $map[$input];
+}
