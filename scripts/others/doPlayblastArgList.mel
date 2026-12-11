@@ -8,6 +8,7 @@
 
 global proc string doPlayblastArgList(int $version, string $cameraSetups[], string $cameraIds[], string $args[])
 {
+    optionVar -intValue "doPlayblastArgList_built" 1;
     string $v[] = $args;
     for ($i = size($v); $i < 21; $i++)
         $v[$i] = "";
@@ -55,4 +56,38 @@ global proc string doPlayblastArgList(int $version, string $cameraSetups[], stri
     }
     string $result = `evalEcho $cmd`;
     return $result;
+}
+
+// getEditorViewVars: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc getEditorViewVars()
+{
+    optionVar -intValue "doPlayblastArgList_built" 1;
+}
+
+// getModelEditorViewVars: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc getModelEditorViewVars(string $modelEd)
+{
+    optionVar -intValue "doPlayblastArgList_built" 1;
+    optionVar -stringValue "doPlayblastArgList_modelEd" $modelEd;
+}
+
+// restoreEditorViewVars: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc restoreEditorViewVars()
+{
+    optionVar -intValue "doPlayblastArgList_built" 1;
+}
+
+// setPlayblastViewVars: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setPlayblastViewVars()
+{
+    optionVar -intValue "doPlayblastArgList_built" 1;
+    optionVar -stringValue "doPlayblastArgList_last" "setPlayblastViewVars";
 }

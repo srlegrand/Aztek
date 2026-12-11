@@ -1679,6 +1679,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/artPuttyValues.mel", include_str!("../../../../scripts/others/artPuttyValues.mel")),
     ("others/buildCreatorMenu.mel", include_str!("../../../../scripts/others/buildCreatorMenu.mel")),
     ("others/buildReferenceViewMenu.mel", include_str!("../../../../scripts/others/buildReferenceViewMenu.mel")),
+    ("others/createBlendShapePanelMenu.mel", include_str!("../../../../scripts/others/createBlendShapePanelMenu.mel")),
+    ("others/createFlexorWin.mel", include_str!("../../../../scripts/others/createFlexorWin.mel")),
+    ("others/cutAttachCurvesToolScript.mel", include_str!("../../../../scripts/others/cutAttachCurvesToolScript.mel")),
+    ("others/cutCurveToolScript.mel", include_str!("../../../../scripts/others/cutCurveToolScript.mel")),
+    ("others/detachHistoryTable.mel", include_str!("../../../../scripts/others/detachHistoryTable.mel")),
+    ("others/doWireEdit.mel", include_str!("../../../../scripts/others/doWireEdit.mel")),
+    ("others/editRampAttribute.mel", include_str!("../../../../scripts/others/editRampAttribute.mel")),
+    ("others/extendCosCurveToolScript.mel", include_str!("../../../../scripts/others/extendCosCurveToolScript.mel")),
+    ("others/fireworks.mel", include_str!("../../../../scripts/others/fireworks.mel")),
+    ("others/fixRenderLayerOutAdjustmentErrors.mel", include_str!("../../../../scripts/others/fixRenderLayerOutAdjustmentErrors.mel")),
+    ("others/fltLightPointColorEditor.mel", include_str!("../../../../scripts/others/fltLightPointColorEditor.mel")),
+    ("others/fltLightPointNormalEditor.mel", include_str!("../../../../scripts/others/fltLightPointNormalEditor.mel")),
+    ("others/generateChannelShowMenu.mel", include_str!("../../../../scripts/others/generateChannelShowMenu.mel")),
+    ("others/getMultiCameraRenderList.mel", include_str!("../../../../scripts/others/getMultiCameraRenderList.mel")),
+    ("others/getShapeEditorTreeviewSelection.mel", include_str!("../../../../scripts/others/getShapeEditorTreeviewSelection.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
