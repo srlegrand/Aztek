@@ -1,0 +1,20 @@
+// manipPivotReset: resets the selected transforms' pivot position and orientation.
+
+global proc manipPivotReset(int $resetPosition, int $resetOrientation)
+{
+	if ($resetPosition) {
+		string $transforms[] = `ls -selection -type transform`;
+		if (size($transforms) > 0) {
+			if (`manipPivot -q -resetMode` == 0)
+				xform -cp;
+			else
+				xform -ztp;
+		}
+	}
+	if ($resetPosition && $resetOrientation)
+		manipPivot -resetPos -resetOri;
+	else if ($resetOrientation)
+		manipPivot -resetOri;
+	else if ($resetPosition)
+		manipPivot -resetPos;
+}

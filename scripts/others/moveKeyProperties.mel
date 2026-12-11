@@ -1,0 +1,24 @@
+// moveKeyProperties: the move-key tool's settings sheet.
+
+global proc moveKeyProperties()
+{
+	if (!`exists createMoveKeysRadioOptions`)
+		source "createMoveKeysRadioOptions";
+	string $parent = `toolPropertyWindow -query -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	columnLayout moveKey;
+	frameLayout -collapsable true -collapse false -label "Move Key Settings" moveKeyFrame;
+	columnLayout -rs 5 moveKeyOptions;
+	separator -style "none";
+	createMoveKeysRadioOptions();
+	checkBoxGrp -label1 "Replace Keys" -annotation "Replace the keys the moved ones pass" moveReplaceKeys;
+	optionMenuGrp -label "Falloff" moveKeyFunction;
+	menuItem -label "Constant" -annotation "Move the keys without a falloff" moveKeyFuncConstant;
+	menuItem -label "Linear" -annotation "Fall off from the moved keys" moveKeyFuncLinear;
+	menuItem -label "Exponential" -annotation "Fall off faster toward the neighbours" moveKeyFuncPower;
+	setParent ..;
+	setParent ..;
+	setParent ..;
+}

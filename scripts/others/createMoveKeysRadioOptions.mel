@@ -1,0 +1,21 @@
+// createMoveKeysRadioOptions: the move/over/ripple choice shared by the move-key tools.
+
+global proc createMoveKeysRadioOptions()
+{
+	radioButtonGrp -numberOfRadioButtons 3 -label "Move" -label1 "Move Only" -annotation1 "Move only the selected keys"
+		-label2 "Move Over" -annotation2 "Move the keys and push the following ones"
+		-label3 "Move Ripple" -annotation3 "Move the keys and ripple the whole curve"
+		moveKeyOption;
+}
+
+global proc updateMoveKeysRadioOptions(string $ctxCmd, string $context)
+{
+	string $current = eval($ctxCmd + " -query -option " + $context);
+	int $option = 1;
+	if ($current == "over") $option = 2;
+	else if ($current == "ripple") $option = 3;
+	radioButtonGrp -e -onCommand1 ($ctxCmd + " -edit -option move " + $context)
+		-onCommand2 ($ctxCmd + " -edit -option over " + $context)
+		-onCommand3 ($ctxCmd + " -edit -option ripple " + $context)
+		-select $option moveKeyOption;
+}

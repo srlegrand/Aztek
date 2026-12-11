@@ -1053,6 +1053,7 @@ pub fn register(s: &mut Session) {
                 return with_ctx(|c| {
                     let ori = c.settings.get("manipPivot").and_then(|x| x.get("orientation").cloned());
                     Ok(match q.as_str() {
+                        "resetMode" => json!(c.settings.get("manipPivot").and_then(|x| x.get("resetMode")).and_then(Value::as_i64).unwrap_or(0)),
                         "position" | "pos" => json!(c.manip_pivot.unwrap_or([0.0; 3])),
                         "orientation" | "ori" => ori.unwrap_or(json!([0.0, 0.0, 0.0])),
                         "valid" | "posValid" => json!(c.manip_pivot.is_some()),
@@ -1082,6 +1083,9 @@ pub fn register(s: &mut Session) {
                 c.last_selection = selected;
                 if a.bool("reset") || a.bool("resetPosition") || a.bool("resetPos") {
                     c.manip_pivot = None;
+                }
+                if let Some(mode) = a.get("resetMode").and_then(Value::as_i64) {
+                    c.settings.entry("manipPivot".into()).or_default().insert("resetMode".into(), json!(mode));
                 }
                 if a.has("pinPivot") {
                     c.pivot_pinned = a.bool("pinPivot");
@@ -1113,7 +1117,7 @@ pub fn register(s: &mut Session) {
         .undoable(false),
         "position:p:a orientation:o:a pinPivot:pin:b reset:r:b resetOrientation:ro:b resetPosition:rp:b valid:v:b query:q:b edit:e:b queried::a \
          pos::a ori::a resetPos::b resetOri::b posValid:pv:b oriValid:ov:b moveToolOri:mto:a rotateToolOri:rto:a scaleToolOri:sto:a \
-         snapPos:sp:b snapOri:so:b",
+         snapPos:sp:b snapOri:so:b resetMode:rm:a",
     ));
     s.register(add_ctx_flags(
         Cmd::new("manipOptions", "How manipulators look and work: -scale, -handleSize and so on.", |s, a| {

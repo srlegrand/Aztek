@@ -1,0 +1,56 @@
+// manipMoveValues: fills the move tool's Tool Settings sheet from the move context.
+
+global proc manipMoveValues(string $toolName)
+{
+	if (!`exists manipMoveGetSnapMode`)
+		source "manipMoveProperties";
+	string $parent = `toolPropertyWindow -q -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	string $labels[] = {"Object", "Local", "World", "Normal", "Along Rotation Axis", "Along Live Object Axis", "Custom Axis Orientation", "Auto Align", "Auto Align"};
+	int $mode = `manipMoveContext -q -mode $toolName`;
+	string $label = ($mode >= 0 && $mode < size($labels)) ? $labels[$mode] : "";
+	textField -e -tx $label axisOrientField;
+	float $axes[] = `manipMoveContext -q -orientAxes $toolName`;
+	floatField -e -v (rad_to_deg($axes[0])) manipMoveOrientFieldX;
+	floatField -e -v (rad_to_deg($axes[1])) manipMoveOrientFieldY;
+	floatField -e -v (rad_to_deg($axes[2])) manipMoveOrientFieldZ;
+	int $edit = `manipMoveContext -q -editPivotMode $toolName`;
+	iconTextButton -e -bgc (($edit) ? {0.322, 0.52, 0.65} : {0.37, 0.37, 0.37}) -c "ctxEditMode" editPivotButton;
+	iconTextButton -e -c "manipPivotReset true true" resetPivotButton;
+	checkBoxGrp -e -v1 `manipMoveContext -q -preserveChildPosition $toolName` -cc1 "setTRSPreserveChildPosition #1" preserveChildCheckBx;
+	checkBoxGrp -e -v1 `manipMoveContext -q -preserveUV $toolName` -cc1 "setTRSPreserveUVs #1" preserveUVCheckBx;
+	checkBoxGrp -e -v1 `manipMoveContext -q -pinPivot $toolName` pinComponentPivotCheckBx;
+	int $reset = (`optionVar -q trsManipsResetPivotMode` == 0) ? 1 : 2;
+	radioButtonGrp -e -sl $reset pivotResetRadioGrp;
+	checkBoxGrp -e -v1 `manipMoveContext -q -snapPivotPos $toolName` snapPivotPosCheckBx;
+	checkBoxGrp -e -v1 `manipMoveContext -q -snapPivotOri $toolName` snapPivotOriCheckBx;
+	checkBoxGrp -e -v1 `manipMoveContext -q -bakePivotOri $toolName` bakePivotOriCheckBx;
+	string $constraint = `xformConstraint -q -type -live`;
+	string $constraintLabel = "None";
+	if ($constraint == "live") $constraintLabel = "Live";
+	else if ($constraint == "edge") $constraintLabel = "Edge";
+	else if ($constraint == "surface") $constraintLabel = "Surface";
+	textField -e -en ($constraint != "live") -tx $constraintLabel manipMoveXformConstraintModeLabel;
+	iconTextButton -e -en ($constraint != "live") manipMoveXformConstraintButton;
+	radioButtonGrp -e -sl ((`xformConstraint -q -alongNormal`) ? 1 : 2) manipMoveXformConstraintAlongNormalRadioBtn;
+	int $snap = manipMoveGetSnapMode();
+	string $snapLabel = ($snap == 1) ? "Relative" : (($snap == 2) ? "Absolute" : "Off");
+	textField -e -tx $snapLabel manipMoveSnapModeLabel;
+	floatField -e -en ($snap != 0) -v `manipMoveContext -q -snapValue Move` manipMoveSnapValue;
+	checkBoxGrp -e -v1 `manipMoveContext -q -snapComponentsRelative $toolName` manipSnapCompRelative;
+	checkBoxGrp -e -v1 `manipMoveContext -q -snapLiveFaceCenter $toolName` -v2 `manipMoveContext -q -snapLivePoint $toolName` manipSnapFaceVertex;
+	checkBoxGrp -e -v1 `manipMoveContext -q -interactiveUpdate $toolName` UVNtriadUpdateCheckBox;
+	checkBoxGrp -e -v1 `manipMoveContext -q -tweakMode $toolName` TweakModeCheckBox;
+	checkBoxGrp -e -visible ($mode == 3) UVNtriadUpdateCheckBox;
+	if (`exists reflectionValues`) reflectionValues();
+	if (`exists softSelectValues`) softSelectValues($parent);
+	if (`exists commonSelectValues`) commonSelectValues($parent);
+	if (`exists smartDupValues`) smartDupValues($parent);
+	toolPropertySetCommon $toolName (($mode == 3) ? "moveNormal.png" : "move_M.png") (($mode == 3) ? "MoveNormalTool" : "MoveTool");
+	toolPropertySelect "manipMove";
+	string $resetButton = `toolPropertyWindow -query -resetButton`;
+	if ($resetButton != "")
+		button -edit -command ((`button -q -command $resetButton`) + ";smartDupReset;") $resetButton;
+}

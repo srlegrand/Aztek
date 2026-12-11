@@ -1,0 +1,43 @@
+// nurbsToggleEditUVMode: switches the selected NURBS surfaces between implicit and
+// explicit UVs, keeping one final state for the whole selection.
+
+proc string[] selectedNurbsShapes()
+{
+	string $shapes[];
+	string $selected[] = `ls -sl`;
+	for ($item in $selected) {
+		if (`nodeType $item` == "nurbsSurface") {
+			$shapes[size($shapes)] = $item;
+			continue;
+		}
+		string $children[] = `listRelatives -shapes $item`;
+		for ($child in $children)
+			if (`nodeType $child` == "nurbsSurface")
+				$shapes[size($shapes)] = $child;
+	}
+	return stringArrayRemoveDuplicates($shapes);
+}
+
+proc int anyExplicitUV(string $shapes[])
+{
+	for ($shape in $shapes) {
+		int $explicit[] = `nurbsUVSet -q -c $shape`;
+		if (size($explicit) > 0 && $explicit[0])
+			return 1;
+	}
+	return 0;
+}
+
+global proc nurbsToggleEditUVMode()
+{
+	string $shapes[] = selectedNurbsShapes();
+	int $final = !anyExplicitUV($shapes);
+	for ($shape in $shapes) {
+		int $explicit[] = `nurbsUVSet -q -c $shape`;
+		if (size($explicit) == 0 || !$explicit[0])
+			catch(`nurbsUVSet -c $shape`);
+		$explicit = `nurbsUVSet -q -c $shape`;
+		if (size($explicit) > 0 && $explicit[0])
+			nurbsUVSet -ue $final $shape;
+	}
+}

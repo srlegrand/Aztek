@@ -1207,6 +1207,12 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/motionMakerInitStrings.mel", include_str!("../../../../scripts/others/motionMakerInitStrings.mel")),
     ("others/nearestPointOnMeshInitStrings.mel", include_str!("../../../../scripts/others/nearestPointOnMeshInitStrings.mel")),
     ("others/objectMaterialDiagnostics.mel", include_str!("../../../../scripts/others/objectMaterialDiagnostics.mel")),
+    ("others/manipMoveValues.mel", include_str!("../../../../scripts/others/manipMoveValues.mel")),
+    ("others/manipRotateValues.mel", include_str!("../../../../scripts/others/manipRotateValues.mel")),
+    ("others/manipScaleValues.mel", include_str!("../../../../scripts/others/manipScaleValues.mel")),
+    ("others/manipPivotReset.mel", include_str!("../../../../scripts/others/manipPivotReset.mel")),
+    ("others/moveKeyProperties.mel", include_str!("../../../../scripts/others/moveKeyProperties.mel")),
+    ("others/nurbsToggleEditUVMode.mel", include_str!("../../../../scripts/others/nurbsToggleEditUVMode.mel")),    ("others/createMoveKeysRadioOptions.mel", include_str!("../../../../scripts/others/createMoveKeysRadioOptions.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

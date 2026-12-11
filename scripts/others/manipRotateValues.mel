@@ -1,0 +1,60 @@
+// manipRotateValues: fills the rotate tool's Tool Settings sheet.
+
+global int $showRotateManipPivotWarning = 1;
+
+global proc manipRotateValues(string $toolName)
+{
+	global int $showRotateManipPivotWarning;
+	if (!`exists manipRotateGetSnapMode`)
+		source "manipRotateProperties";
+	string $parent = `toolPropertyWindow -q -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	string $labels[] = {"Object", "World", "Gimbal", "Custom Axis Orientation", "Auto Align", "Auto Align"};
+	int $mode = `manipRotateContext -q -mode $toolName`;
+	textField -e -tx (($mode >= 0 && $mode < size($labels)) ? $labels[$mode] : "") axisOrientField;
+	float $axes[] = `manipRotateContext -q -orientAxes $toolName`;
+	floatField -e -v (rad_to_deg($axes[0])) manipRotateOrientFieldX;
+	floatField -e -v (rad_to_deg($axes[1])) manipRotateOrientFieldY;
+	floatField -e -v (rad_to_deg($axes[2])) manipRotateOrientFieldZ;
+	int $edit = `manipRotateContext -q -editPivotMode $toolName`;
+	iconTextButton -e -bgc (($edit) ? {0.322, 0.52, 0.65} : {0.37, 0.37, 0.37}) -c "ctxEditMode" editPivotButton;
+	iconTextButton -e -c "manipPivotReset true true" resetPivotButton;
+	int $pivot = 1;
+	if (`manipRotateContext -q -useCenterPivot $toolName`) $pivot = 4;
+	else if (`manipRotateContext -q -useManipPivot $toolName`) {
+		$pivot = 3;
+		if ($showRotateManipPivotWarning) {
+			warning "The manipulator pivot is not available for animation.";
+			$showRotateManipPivotWarning = 0;
+		}
+	} else if (`manipRotateContext -q -useObjectPivot $toolName`) $pivot = 2;
+	radioButtonGrp -e -nrb 4 -select $pivot manipPivotRadio;
+	checkBoxGrp -e -v1 `manipRotateContext -q -ctb $toolName` -cc1 ("manipRotateContext -e -centerTrackball #1 " + $toolName) manipCenterTrackball;
+	int $snap = manipRotateGetSnapMode();
+	textField -e -tx (($snap == 1) ? "Relative" : (($snap == 2) ? "Absolute" : "Off")) manipRotateSnapModeLabel;
+	floatField -e -en ($snap != 0) -v `manipRotateContext -q -snapValue Rotate` manipRotateSnapValue;
+	checkBoxGrp -e -v1 `manipRotateContext -q -preserveChildPosition $toolName` rotatePreserveChildCheckBx;
+	checkBoxGrp -e -v1 `manipRotateContext -q -preserveUV $toolName` rotatePreserveUVCheckBx;
+	checkBoxGrp -e -v1 `manipRotateContext -q -modifyTranslation $toolName` rotateModifyTranslationCheckBx;
+	checkBoxGrp -e -v1 `manipRotateContext -q -pinPivot $toolName` pinComponentPivotCheckBx;
+	radioButtonGrp -e -sl ((`optionVar -q trsManipsResetPivotMode` == 0) ? 1 : 2) pivotResetRadioGrp;
+	checkBoxGrp -e -v1 `manipRotateContext -q -snapPivotPos $toolName` snapPivotPosCheckBx;
+	checkBoxGrp -e -v1 `manipRotateContext -q -snapPivotOri $toolName` snapPivotOriCheckBx;
+	checkBoxGrp -e -v1 `manipRotateContext -q -bakePivotOri $toolName` bakePivotOriCheckBx;
+	checkBoxGrp -e -v1 `manipRotateContext -q -tweakMode $toolName` tweakModeCheckBox;
+	string $constraint = `xformConstraint -q -type -live`;
+	textField -e -en ($constraint != "live") -tx (($constraint == "live") ? "Live" : (($constraint == "edge") ? "Edge" : (($constraint == "surface") ? "Surface" : "None"))) manipRotateXformConstraintModeLabel;
+	iconTextButton -e -en ($constraint != "live") manipRotateXformConstraintButton;
+	radioButtonGrp -e -sl ((`xformConstraint -q -alongNormal`) ? 1 : 2) manipRotateXformConstraintAlongNormalRadioBtn;
+	if (`exists reflectionValues`) reflectionValues();
+	if (`exists softSelectValues`) softSelectValues($parent);
+	if (`exists commonSelectValues`) commonSelectValues($parent);
+	if (`exists smartDupValues`) smartDupValues($parent);
+	toolPropertySetCommon $toolName "rotate_M.png" "RotateTool";
+	toolPropertySelect "manipRotate";
+	string $resetButton = `toolPropertyWindow -query -resetButton`;
+	if ($resetButton != "")
+		button -edit -command ((`button -q -command $resetButton`) + ";smartDupReset;") $resetButton;
+}

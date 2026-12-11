@@ -1,0 +1,58 @@
+// manipScaleValues: fills the scale tool's Tool Settings sheet.
+
+global int $showScaleManipPivotWarning = 1;
+
+global proc manipScaleValues(string $toolName)
+{
+	global int $showScaleManipPivotWarning;
+	if (!`exists manipScaleGetSnapMode`)
+		source "manipScaleProperties";
+	string $parent = `toolPropertyWindow -q -location`;
+	if ($parent == "")
+		$parent = `setParent -q`;
+	setParent $parent;
+	string $labels[] = {"Object", "Local", "World", "Normal", "Along Rotation Axis", "Along Live Object Axis", "Custom Axis Orientation", "Auto Align", "Auto Align"};
+	int $mode = `manipScaleContext -q -mode $toolName`;
+	textField -e -tx (($mode >= 0 && $mode < size($labels)) ? $labels[$mode] : "") axisOrientField;
+	float $axes[] = `manipScaleContext -q -orientAxes $toolName`;
+	floatField -e -v (rad_to_deg($axes[0])) manipScaleOrientFieldX;
+	floatField -e -v (rad_to_deg($axes[1])) manipScaleOrientFieldY;
+	floatField -e -v (rad_to_deg($axes[2])) manipScaleOrientFieldZ;
+	int $edit = `manipScaleContext -q -editPivotMode $toolName`;
+	iconTextButton -e -bgc (($edit) ? {0.322, 0.52, 0.65} : {0.37, 0.37, 0.37}) -c "ctxEditMode" editPivotButton;
+	iconTextButton -e -c "manipPivotReset true true" resetPivotButton;
+	int $pivot = 1;
+	if (`manipScaleContext -q -useManipPivot $toolName`) {
+		if ($showScaleManipPivotWarning) {
+			warning "The manipulator pivot is not available for animation.";
+			$showScaleManipPivotWarning = 0;
+		}
+		$pivot = 3;
+	} else if (`manipScaleContext -q -useObjectPivot $toolName`) $pivot = 2;
+	radioButtonGrp -e -nrb 3 -select $pivot manipPivotRadio;
+	int $snap = manipScaleGetSnapMode();
+	textField -e -tx (($snap == 1) ? "Relative" : (($snap == 2) ? "Absolute" : "Off")) manipScaleSnapModeLabel;
+	floatField -e -en ($snap != 0) -v `manipScaleContext -q -snapValue Scale` manipScaleSnapValue;
+	checkBoxGrp -e -v1 `manipScaleContext -q -preserveChildPosition $toolName` scalePreserveChildCheckBx;
+	checkBoxGrp -e -v1 `manipScaleContext -q -preserveUV $toolName` scalePreserveUVCheckBx;
+	checkBoxGrp -e -v1 `manipScaleContext -q -pinPivot $toolName` pinComponentPivotCheckBx;
+	radioButtonGrp -e -sl ((`optionVar -q trsManipsResetPivotMode` == 0) ? 1 : 2) pivotResetRadioGrp;
+	checkBoxGrp -e -v1 `manipScaleContext -q -snapPivotPos $toolName` snapPivotPosCheckBx;
+	checkBoxGrp -e -v1 `manipScaleContext -q -snapPivotOri $toolName` snapPivotOriCheckBx;
+	checkBoxGrp -e -v1 `manipScaleContext -q -bakePivotOri $toolName` bakePivotOriCheckBx;
+	checkBoxGrp -e -v1 `manipScaleContext -q -tweakMode $toolName` tweakModeCheckBox;
+	checkBoxGrp -e -v1 `manipScaleContext -q -preventNegativeScale $toolName` preventNegativeScale;
+	string $constraint = `xformConstraint -q -type -live`;
+	textField -e -en ($constraint != "live") -tx (($constraint == "live") ? "Live" : (($constraint == "edge") ? "Edge" : (($constraint == "surface") ? "Surface" : "None"))) manipScaleXformConstraintModeLabel;
+	iconTextButton -e -en ($constraint != "live") manipScaleXformConstraintButton;
+	radioButtonGrp -e -sl ((`xformConstraint -q -alongNormal`) ? 1 : 2) manipScaleXformConstraintAlongNormalRadioBtn;
+	if (`exists reflectionValues`) reflectionValues();
+	if (`exists softSelectValues`) softSelectValues($parent);
+	if (`exists commonSelectValues`) commonSelectValues($parent);
+	if (`exists smartDupValues`) smartDupValues($parent);
+	toolPropertySetCommon $toolName "scale_M.png" "ScaleTool";
+	toolPropertySelect "manipScale";
+	string $resetButton = `toolPropertyWindow -query -resetButton`;
+	if ($resetButton != "")
+		button -edit -command ((`button -q -command $resetButton`) + ";smartDupReset;") $resetButton;
+}

@@ -9995,8 +9995,8 @@ manipMoveSetSnapMode		int $mode	manipMoveProperties.mel	done	scripts/others/mani
 manipMoveSetXformConstraint		string $mode	manipMoveProperties.mel	done	scripts/others/manipMoveProperties.mel; crates/aztek_host/tests/procs_manip_move_properties.rs
 manipMoveToggleSnapMode			manipMoveProperties.mel	done	scripts/others/manipMoveProperties.mel; crates/aztek_host/tests/procs_manip_move_properties.rs
 manipMoveToggleXformConstraint			manipMoveProperties.mel	done	scripts/others/manipMoveProperties.mel; crates/aztek_host/tests/procs_manip_move_properties.rs
-manipMoveValues		string $toolName	manipMoveValues.mel	missing	
-manipPivotReset		int $resetPosition, int $resetOrientation	manipPivotReset.mel	missing	
+manipMoveValues		string $toolName	manipMoveValues.mel	done	scripts/others/manipMoveValues.mel; crates/aztek_host/tests/procs_issue_1885.rs
+manipPivotReset		int $resetPosition, int $resetOrientation	manipPivotReset.mel	done	scripts/others/manipPivotReset.mel; crates/aztek_host/tests/procs_issue_1885.rs
 manipRotateAlignHandleToComponent		string $component, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipRotateOrient.mel	missing	
 manipRotateAlignHandleToObject		string $object, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipRotateOrient.mel	missing	
 manipRotateAlignHandleWith		string $object, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipRotateOrient.mel	missing	
@@ -10013,7 +10013,7 @@ manipRotateSetSnapMode		int $mode	manipRotateProperties.mel	done	scripts/others/
 manipRotateSetXformConstraint		string $mode	manipRotateProperties.mel	done	scripts/others/manipRotateProperties.mel; crates/aztek_host/tests/procs_manip_rotate_properties.rs
 manipRotateToggleSnapMode			manipRotateProperties.mel	done	scripts/others/manipRotateProperties.mel; crates/aztek_host/tests/procs_manip_rotate_properties.rs
 manipRotateToggleXformConstraint			manipRotateProperties.mel	done	scripts/others/manipRotateProperties.mel; crates/aztek_host/tests/procs_manip_rotate_properties.rs
-manipRotateValues		string $toolName	manipRotateValues.mel	missing	
+manipRotateValues		string $toolName	manipRotateValues.mel	done	scripts/others/manipRotateValues.mel; crates/aztek_host/tests/procs_issue_1885.rs
 manipScaleAlignHandleToComponent		string $component, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipScaleOrient.mel	missing	
 manipScaleAlignHandleToObject		string $object, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipScaleOrient.mel	missing	
 manipScaleAlignHandleWith		string $object, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipScaleOrient.mel	missing	
@@ -10030,7 +10030,7 @@ manipScaleSetSnapMode		int $mode	manipScaleProperties.mel	done	scripts/others/ma
 manipScaleSetXformConstraint		string $mode	manipScaleProperties.mel	done	scripts/others/manipScaleProperties.mel; crates/aztek_host/tests/procs_manip_scale_properties.rs
 manipScaleToggleSnapMode			manipScaleProperties.mel	done	scripts/others/manipScaleProperties.mel; crates/aztek_host/tests/procs_manip_scale_properties.rs
 manipScaleToggleXformConstraint			manipScaleProperties.mel	done	scripts/others/manipScaleProperties.mel; crates/aztek_host/tests/procs_manip_scale_properties.rs
-manipScaleValues		string $toolName	manipScaleValues.mel	missing	
+manipScaleValues		string $toolName	manipScaleValues.mel	done	scripts/others/manipScaleValues.mel; crates/aztek_host/tests/procs_issue_1885.rs
 mapCharAutomap		string $type	mapcharWindow.mel	done	scripts/others/mapcharWindow.mel; crates/aztek_host/tests/procs_mapchar_window.rs
 mapCharLoad		string $side	mapcharWindow.mel	done	scripts/others/mapcharWindow.mel; crates/aztek_host/tests/procs_mapchar_window.rs
 mapCharLoadText		string $side	mapcharWindow.mel	done	scripts/others/mapcharWindow.mel; crates/aztek_host/tests/procs_mapchar_window.rs
@@ -10219,7 +10219,7 @@ moveIKtoFK			moveIKtoFK.mel	done	native command
 moveJointsMode		int $enable	moveJointsMode.mel	done	scripts/others/moveJointsMode.mel; crates/aztek_host/tests/procs_04_12_rig_anim_utils.rs
 moveJointsToolScript		int $showSettings	moveJointsToolScript.mel	done	scripts/others/moveJointsToolScript.mel; crates/aztek_host/tests/procs_issue_1885.rs
 moveKeyCtxMoveFunction		string $optMenuGrp, string $context	moveKeyValues.mel	missing	
-moveKeyProperties			moveKeyProperties.mel	missing	
+moveKeyProperties			moveKeyProperties.mel	done	scripts/others/moveKeyProperties.mel; crates/aztek_host/tests/procs_issue_1885.rs
 moveKeyValues		string $context	moveKeyValues.mel	missing	
 moveNurbsCurveSeam			moveNurbsCurveSeam.mel	done	scripts/others/moveNurbsCurveSeam.mel; crates/aztek_host/tests/procs_issue_1885.rs
 moveNurbsSurfaceSeam			moveNurbsSurfaceSeam.mel	done	scripts/others/moveNurbsSurfaceSeam.mel; crates/aztek_host/tests/procs_issue_1885.rs
@@ -10474,7 +10474,7 @@ nurbsToPolyVisibility		string $parent, int $format	nurbsToPolyVisibility.mel	don
 nurbsToSubdivCallback		string $parent, int $doIt	nurbsToSubdivCallback.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 nurbsToSubdivSetup		string $parent, int $forceFactorySettings	nurbsToSubdivSetup.mel	done	scripts/others/nurbsToSubdivSetup.mel
 nurbsToSubdivVisibility		string $parent	nurbsToSubdivVisibility.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
-nurbsToggleEditUVMode			nurbsToggleEditUVMode.mel	missing	
+nurbsToggleEditUVMode			nurbsToggleEditUVMode.mel	done	scripts/others/nurbsToggleEditUVMode.mel; crates/aztek_host/tests/procs_issue_1885.rs
 nurbsTorusCallback		string $parent, int $doIt	performNurbsTorus.mel	partial	scripts/others/performNurbsTorus.mel; the option box is not checked in a running window
 nurbsTorusSetup		string $parent, int $forceFactorySettings	performNurbsTorus.mel	partial	scripts/others/performNurbsTorus.mel; the option box is not checked in a running window
 nurbsViewDirectionVector	float[]	int $onlyOrtho	nurbsViewDirectionVector.mel	done	scripts/others/nurbsViewDirectionVector.mel; crates/aztek_host/tests/procs_issue_1885.rs

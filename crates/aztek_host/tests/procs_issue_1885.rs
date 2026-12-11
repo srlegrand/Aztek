@@ -365,3 +365,51 @@ fn the_renderable_object_filter_finds_meshes() {
     let found = strings(&mut c, "lsThroughFilter renderableObjectShapeFilter;");
     assert!(found.iter().any(|n| n.contains("shaded")), "{found:?}");
 }
+
+#[test]
+fn the_manipulator_value_sheets_follow_their_contexts() {
+    let mut c = Core::new();
+    ok(&mut c, "source toolPropertyWindow1; source manipMoveValues; source manipRotateValues; source manipScaleValues; window valuesWin; columnLayout valuesCol;");
+    ok(&mut c, "textField axisOrientField; textField manipMoveSnapModeLabel; textField manipRotateSnapModeLabel; textField manipScaleSnapModeLabel; textField manipMoveXformConstraintModeLabel; textField manipRotateXformConstraintModeLabel; textField manipScaleXformConstraintModeLabel;");
+    ok(&mut c, "floatField manipMoveOrientFieldX; floatField manipMoveOrientFieldY; floatField manipMoveOrientFieldZ; floatField manipRotateOrientFieldX; floatField manipRotateOrientFieldY; floatField manipRotateOrientFieldZ; floatField manipScaleOrientFieldX; floatField manipScaleOrientFieldY; floatField manipScaleOrientFieldZ; floatField manipMoveSnapValue; floatField manipRotateSnapValue; floatField manipScaleSnapValue;");
+    ok(&mut c, "iconTextButton editPivotButton; iconTextButton resetPivotButton; iconTextButton manipMoveXformConstraintButton; iconTextButton manipRotateXformConstraintButton; iconTextButton manipScaleXformConstraintButton;");
+    ok(&mut c, "checkBoxGrp preserveChildCheckBx; checkBoxGrp preserveUVCheckBx; checkBoxGrp pinComponentPivotCheckBx; checkBoxGrp snapPivotPosCheckBx; checkBoxGrp snapPivotOriCheckBx; checkBoxGrp bakePivotOriCheckBx; checkBoxGrp manipSnapCompRelative; checkBoxGrp manipSnapFaceVertex; checkBoxGrp UVNtriadUpdateCheckBox; checkBoxGrp TweakModeCheckBox; checkBoxGrp manipCenterTrackball; checkBoxGrp rotatePreserveChildCheckBx; checkBoxGrp rotatePreserveUVCheckBx; checkBoxGrp rotateModifyTranslationCheckBx; checkBoxGrp tweakModeCheckBox; checkBoxGrp scalePreserveChildCheckBx; checkBoxGrp scalePreserveUVCheckBx; checkBoxGrp preventNegativeScale;");
+    ok(&mut c, "radioButtonGrp -nrb 2 pivotResetRadioGrp; radioButtonGrp -nrb 2 manipMoveXformConstraintAlongNormalRadioBtn; radioButtonGrp -nrb 2 manipRotateXformConstraintAlongNormalRadioBtn; radioButtonGrp -nrb 2 manipScaleXformConstraintAlongNormalRadioBtn; radioButtonGrp -nrb 4 manipPivotRadio;");
+    ok(&mut c, "manipMoveValues(\"Move\");");
+    assert_eq!(ok(&mut c, "textField -q -tx manipMoveSnapModeLabel;"), json!("Off"));
+    ok(&mut c, "manipRotateValues(\"Rotate\");");
+    assert_eq!(ok(&mut c, "textField -q -tx manipRotateSnapModeLabel;"), json!("Off"));
+    ok(&mut c, "manipScaleValues(\"Scale\");");
+    assert_eq!(ok(&mut c, "textField -q -tx manipScaleSnapModeLabel;"), json!("Off"));
+    ok(&mut c, "deleteUI -window valuesWin;");
+}
+
+#[test]
+fn the_pivot_reset_uses_the_manipulator_reset_mode() {
+    let mut c = Core::new();
+    ok(&mut c, "source manipPivotReset; polyCube -n pivotCube; move 2 3 4 pivotCube; select -r pivotCube;");
+    ok(&mut c, "manipPivot -e -resetMode 0; manipPivotReset(1, 0);");
+    let pivot = ok(&mut c, "xform -q -piv pivotCube;");
+    assert!(pivot.as_array().unwrap().iter().all(|v| v.as_f64().unwrap() == 0.0), "{pivot:?}");
+    ok(&mut c, "xform -piv 2 3 4 pivotCube; manipPivot -e -resetMode 1; manipPivotReset(1, 0);");
+    let pivot = ok(&mut c, "xform -q -piv pivotCube;");
+    assert!(pivot.as_array().unwrap().iter().all(|v| v.as_f64().unwrap() == 0.0), "{pivot:?}");
+}
+
+#[test]
+fn the_move_key_and_nurbs_uv_pages_work() {
+    let mut c = Core::new();
+    ok(&mut c, "source toolPropertyWindow1; source moveKeyProperties; window moveKeyWin; columnLayout moveKeyCol;");
+    ok(&mut c, "moveKeyProperties();");
+    assert_eq!(ok(&mut c, "radioButtonGrp -q -numberOfRadioButtons moveKeyOption;"), json!(3));
+    assert_eq!(ok(&mut c, "optionMenuGrp -q -numberOfItems moveKeyFunction;"), json!(3));
+    ok(&mut c, "createMoveKeysRadioOptions();");
+    ok(&mut c, "deleteUI -window moveKeyWin;");
+
+    ok(&mut c, "source nurbsToggleEditUVMode; nurbsPlane -n uvPlane; select -r uvPlane;");
+    ok(&mut c, "nurbsToggleEditUVMode();");
+    let shape = strings(&mut c, "listRelatives -shapes uvPlane;")[0].clone();
+    assert_eq!(ok(&mut c, &format!("nurbsUVSet -q -ue {shape};")), json!(true));
+    ok(&mut c, "nurbsToggleEditUVMode();");
+    assert_eq!(ok(&mut c, &format!("nurbsUVSet -q -ue {shape};")), json!(false));
+}
