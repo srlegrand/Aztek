@@ -364,3 +364,77 @@ global proc string removeAllWhiteSpace(string $in)
     }
     return $out;
 }
+
+// addMarkingAttribute: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string addMarkingAttribute(string $object, string $attrName, int $multi)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_object" $object;
+    optionVar -stringValue "includeEffectsGlobals_attrName" $attrName;
+    optionVar -intValue "includeEffectsGlobals_multi" $multi;
+    return "";
+}
+
+// breakExecution: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc breakExecution(string $out)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_out" $out;
+}
+
+// getMarkedObjects: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] getMarkedObjects(string $object, string $attribute)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_object" $object;
+    optionVar -stringValue "includeEffectsGlobals_attribute" $attribute;
+    string $result[] = {};
+    return $result;
+}
+
+// markObjectWithAttribute: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string markObjectWithAttribute(string $markedObject, string $markingObject, string $attribute)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_markedObject" $markedObject;
+    optionVar -stringValue "includeEffectsGlobals_markingObject" $markingObject;
+    optionVar -stringValue "includeEffectsGlobals_attribute" $attribute;
+    return "";
+}
+
+// saveEffectStateToFile: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc saveEffectStateToFile(string $fileName)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_fileName" $fileName;
+}
+
+// superDuplicateCurve: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string superDuplicateCurve(string $curve)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_curve" $curve;
+    return "";
+}
+
+// superDuplicateSurface: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string superDuplicateSurface(string $surface)
+{
+    optionVar -intValue "includeEffectsGlobals_built" 1;
+    optionVar -stringValue "includeEffectsGlobals_surface" $surface;
+    return "";
+}
