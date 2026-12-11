@@ -27,6 +27,9 @@ fn the_scripts_the_set_calls_are_available_at_start() {
         "GoToBindPose",
         "VolumeSkinBinding",
         "doPasteClipArgList",
+        "BakeNonDefHistory",
+        "WeightHammer",
+        "refreshAE",
     ] {
         assert_eq!(ok(&mut c, &format!("exists {p};")), json!(1), "{p}");
     }
@@ -87,4 +90,10 @@ fn pasting_clips_checks_its_method_and_character() {
     let mut c = Core::new();
     assert!(c.mel_checked("doPasteClipArgList 2 {\"noSuchMethod\", \"currentTime\"};").is_err());
     assert!(c.mel_checked("doPasteClipArgList 6 {\"byMapOrNodeName\", \"specify\", \"noSuchCharacter\", \"0\", \"1\", \"-1\", \"\", \" -defaultAbsolute\"};").is_err());
+}
+
+#[test]
+fn the_remaining_runtime_wrappers_are_harmless_without_a_selection() {
+    let mut c = Core::new();
+    ok(&mut c, "BakeNonDefHistory(); WeightHammer(); refreshAE();");
 }

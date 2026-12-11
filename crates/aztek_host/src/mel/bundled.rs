@@ -1171,7 +1171,7 @@ fn shown_root() -> PathBuf {
 /// its polygon UI sources MTprocs at start, Render View and file options procedures are run from its runtime commands,
 /// the Humanoid IK plug-in, loaded at start here, sources hikGlobalUtils, the views source createModelPanelMenu and the
 /// Channel Box layerEditor.
-const SOURCED_AT_START: &[&str] = &["others/MTprocs.mel", "others/renderWindowPanel.mel", "others/fileOptions.mel", "others/hikGlobalUtils.mel", "others/createModelPanelMenu.mel", "others/layerEditor.mel", "others/channelBoxCommand.mel", "others/art3dPaintCallback.mel", "others/hyperShadePanel.mel", "others/hikInputSourceUtils.mel"];
+const SOURCED_AT_START: &[&str] = &["others/MTprocs.mel", "others/renderWindowPanel.mel", "others/fileOptions.mel", "others/hikGlobalUtils.mel", "others/createModelPanelMenu.mel", "others/layerEditor.mel", "others/channelBoxCommand.mel", "others/art3dPaintCallback.mel", "others/hyperShadePanel.mel", "others/hikInputSourceUtils.mel", "others/showEditor.mel"];
 
 /// The global procedures each script sourced at start defines, by name: the reference has them all from the start,
 /// whatever file they sit in, so calling one finds its file.

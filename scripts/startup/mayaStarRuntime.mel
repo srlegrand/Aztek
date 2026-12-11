@@ -43,3 +43,29 @@ global proc VolumeSkinBinding()
     if (`exists skinBindCtx` && `exists setToolTo`)
         setToolTo skinBindCtx;
 }
+
+// Bake the modelling history before and after the deformers, as Edit > Delete by Type > Non-Deformer History does.
+global proc BakeNonDefHistory()
+{
+    if (size(`ls -sl`) && `exists bakePartialHistory`)
+        bakePartialHistory -prePostDeformers;
+}
+
+// Hammer the selected skin weights: each point takes the average of its neighbours.
+global proc WeightHammer()
+{
+    if (size(`ls -sl`) && `exists weightHammerVerts`)
+        weightHammerVerts;
+}
+
+// Refresh the Attribute Editor for the node it is showing.
+global proc refreshAE()
+{
+    global string $gAEFocusNode;
+    global string $gAECurrentNode;
+    string $node = $gAEFocusNode;
+    if ($node == "")
+        $node = $gAECurrentNode;
+    if ($node != "" && `objExists $node` && `exists AEbuildAllTabs`)
+        catchQuiet(`AEbuildAllTabs($node)`);
+}
