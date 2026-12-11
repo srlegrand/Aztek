@@ -1,0 +1,92 @@
+// getShapeEditorTreeviewSelection: the shape editor's stored tree selection, asked for
+// one of its documented scopes.
+
+global proc string[] filterSingleBSD(string $items[])
+{
+	string $result[];
+	string $one = "";
+	for ($item in $items) {
+		string $parts[] = stringToStringArray($item, ".");
+		if ($one == "")
+			$one = $parts[0];
+		if ($one != $parts[0])
+			return {};
+		$result = stringArrayCatenate($result, {$item});
+	}
+	return $result;
+}
+
+global proc int isShapeEditorRefItemSelected()
+{
+	string $result[] = getShapeEditorTreeviewSelection(30);
+	return (size($result) == 1 && $result[0] == "1");
+}
+
+global proc int blendShapeEditorSelectedAncestor(string $bsdName, int $targetIndex, string $selectedTargets[])
+{
+	int $highest = 0;
+	int $parent = -1;
+	if ($targetIndex >= 0) {
+		$parent = `getAttr ($bsdName + ".parentDirectory[" + $targetIndex + "]")`;
+		if ($parent <= -1 || $parent == 0)
+			return 0;
+	} else {
+		$parent = `getAttr ($bsdName + ".targetDirectory[" + (-$targetIndex) + "].parentIndex")`;
+	}
+	while ($parent > 0) {
+		string $encoded = $bsdName + "." + (-$parent);
+		if (stringArrayFind($encoded, 0, $selectedTargets) != -1)
+			$highest = $parent;
+		$parent = `getAttr ($bsdName + ".targetDirectory[" + $parent + "].parentIndex")`;
+	}
+	return $highest;
+}
+
+global proc string[] getShapeEditorTreeviewSelection(int $scope)
+{
+	int $typeRoof = 6;
+	if (!`optionVar -exists blendShapeEditorTreeViewSelection`)
+		return {};
+	string $stored[] = `optionVar -q blendShapeEditorTreeViewSelection`;
+	if ($scope > -1 && $scope < $typeRoof + 3)
+		return stringToStringArray($stored[$scope], "/");
+	if ($scope == 9)
+		return filterSingleBSD(stringToStringArray($stored[8], "/"));
+	if ($scope > 9 && $scope < $typeRoof + 11) {
+		string $selection[] = stringToStringArray($stored[$scope - 10], "/");
+		if (size($selection) == 0)
+			return {};
+		int $all[];
+		for (int $i = 0; $i < $typeRoof; $i++)
+			$all[$i] = $i;
+		int $checked[] = intArrayRemove({$scope - 10, 2, 5}, $all);
+		if ($scope == 12 || $scope == 15)
+			$checked = intArrayRemove({$scope - 12}, $checked);
+		for ($i in $checked)
+			if (size(stringToStringArray($stored[$i], "/")) != 0)
+				return {};
+		return $selection;
+	}
+	if ($scope == 20)
+		return stringToStringArray($stored[9], "/");
+	if ($scope == 21 || $scope == 24) {
+		string $outside[] = stringToStringArray($stored[$scope - 20], "/");
+		string $inside[] = stringToStringArray($stored[$scope - 19], "/");
+		string $selection[] = stringArrayRemoveDuplicates(stringArrayCatenate($outside, $inside));
+		if (size($selection) == 0)
+			return {};
+		int $all[];
+		for (int $i = 0; $i < $typeRoof; $i++)
+			$all[$i] = $i;
+		int $checked[] = intArrayRemove({$scope - 20, $scope - 19, $scope - 21}, $all);
+		for ($i in $checked)
+			if (size(stringToStringArray($stored[$i], "/")) != 0)
+				return {};
+		return $selection;
+	}
+	if ($scope == 30)
+		return stringToStringArray($stored[10], "/");
+	if ($scope == 31)
+		return stringToStringArray($stored[11], "/");
+	return {};
+}

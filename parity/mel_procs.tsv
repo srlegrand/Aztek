@@ -4348,7 +4348,7 @@ blendShapeDuplicateIBTarget	int	string $bs, int $targetIndex, int $inbetweenInde
 blendShapeDuplicateTarget	int	string $bs, int $targetIndex	blendShapeDuplicateTarget.mel	done	scripts/others/blendShapeDuplicateTarget.mel; crates/aztek_host/tests/procs_04_12_blend_items.rs
 blendShapeEditorDuplicateTargets			blendShapeEditorDuplicateTargets.mel	missing	
 blendShapeEditorMergeTarget			blendShapeEditorMergeTarget.mel	missing	
-blendShapeEditorSelectedAncestor	int	string $bsdName, int $tgtIndex, string $selectedTargets[]	getShapeEditorTreeviewSelection.mel	missing	
+blendShapeEditorSelectedAncestor	int	string $bsdName, int $tgtIndex, string $selectedTargets[]	getShapeEditorTreeviewSelection.mel	done	scripts/others/getShapeEditorTreeviewSelection.mel; crates/aztek_host/tests/procs_issue_1908.rs
 blendShapeExportShapes			blendShapeExportShapes.mel	missing	
 blendShapeExportTargets		string $filePath, string $bs, string $tgts[]	blendShapeExportTargets.mel	done	scripts/others/blendShapeExportTargets.mel; crates/aztek_host/tests/procs_04_12_blend_export.rs
 blendShapeGetNodeNameById	string	string $manager, string $id	blendShapeGetNodeNameById.mel	missing	
@@ -7528,7 +7528,7 @@ filterKeyReducerTool	string		filterKeyReducerTool.mel	done	scripts/others/filter
 filterNucleusNodes	string[]	string $prefNode, // Node flagged as preferred, if // any. string $nNodes[], // List of nodes string $alwaysTypes[], // Types always displayed int $optional	filterNucleusNodes.mel	missing	
 filterPeakRemoverTool	string		filterPeakRemoverTool.mel	missing	
 filterSelectedAttributesAndCustomSets	string[]	string $selection[]	customChannelSets.mel	done	scripts/others/customChannelSets.mel
-filterSingleBSD	string[]	string $items[]	getShapeEditorTreeviewSelection.mel	missing	
+filterSingleBSD	string[]	string $items[]	getShapeEditorTreeviewSelection.mel	done	scripts/others/getShapeEditorTreeviewSelection.mel; crates/aztek_host/tests/procs_issue_1908.rs
 filterUIAddDefaultAttributeFilters	int	string $filters[]	filterUIUpdateDefaultFilters.mel	done	scripts/others/filterUIUpdateDefaultFilters.mel; crates/aztek_host/tests/procs_filter_ui_default_filters.rs
 filterUIAddDefaultObjectFilters	int	string $filters[]	filterUIUpdateDefaultFilters.mel	done	scripts/others/filterUIUpdateDefaultFilters.mel; crates/aztek_host/tests/procs_filter_ui_default_filters.rs
 filterUIAttachField	int	string $view, string $textField	filterUI.mel	done	scripts/others/filterUI.mel; crates/aztek_host/tests/procs_filter_ui.rs
@@ -8074,8 +8074,8 @@ getMenuSetPrefix	string	string $menu	findMenuItem.mel	missing
 getMergeElementsType	int		performPolyMerge.mel	done	scripts/others/performPolyMerge.mel
 getMinCurveFromNormalSurfaceManip	string	string $manip	createNormalSurfaceManip.mel	done	scripts/others/createNormalSurfaceManip.mel; crates/aztek_host/tests/procs_create_normal_surface_manip.rs
 getModelEditorViewVars		string $modelEd	doPlayblastArgList.mel	missing	
-getMultiCameraChildren	string[]	string $camera	getMultiCameraRenderList.mel	missing	
-getMultiCameraRenderList	string[]	string $camera	getMultiCameraRenderList.mel	missing	
+getMultiCameraChildren	string[]	string $camera	getMultiCameraRenderList.mel	done	scripts/others/getMultiCameraRenderList.mel; crates/aztek_host/tests/procs_issue_1908.rs
+getMultiCameraRenderList	string[]	string $camera	getMultiCameraRenderList.mel	done	scripts/others/getMultiCameraRenderList.mel; crates/aztek_host/tests/procs_issue_1908.rs
 getMuteOperationChannels	string[]	string $selectionItem, int $makeMute	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 getMuteOperationChannelsFromCurve	string[]	string $curve, int $makeMute	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 getMuteOperationChannelsFromPlug	string[]	string $plug, int $makeMute	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
@@ -8113,7 +8113,7 @@ getOtherVisibleAttrs	string[]	string $bsdName, string $id, string $ibIndex, int 
 getOverrideAttrValuePlug	string	string $layerName, string $plug	performExportToPrecompFile.mel	missing	
 getPanelCamera	string[]	string $modelPanel	getPanelCamera.mel	missing	
 getPanelCurrentCamera	string	string $panel	createModelPanelMenu.mel	done	scripts/others/createModelPanelMenu.mel
-getParentCameraRig	string	string $camera	getMultiCameraRenderList.mel	missing	
+getParentCameraRig	string	string $camera	getMultiCameraRenderList.mel	done	scripts/others/getMultiCameraRenderList.mel; crates/aztek_host/tests/procs_issue_1908.rs
 getParentDir	string	string $directory	currentProjectParentDir.mel	done	scripts/others/currentProjectParentDir.mel
 getParentsForFKJoints	string[]	string $fkJoints[]	loadFullBodyIKFunctions.mel	done	scripts/others/loadFullBodyIKFunctions.mel; crates/aztek_host/tests/procs_load_full_body_ik_functions.rs
 getParticleCount	string		initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
@@ -8179,7 +8179,7 @@ getSequenceManager	string		sequencerUtils.mel	done	scripts/others/sequencerUtils
 getSequenceTime	float		sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 getSequencerNode	string		sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
 getSequencerViewCamera	string		sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
-getShapeEditorTreeviewSelection	string[]	int $scope	getShapeEditorTreeviewSelection.mel	missing	
+getShapeEditorTreeviewSelection	string[]	int $scope	getShapeEditorTreeviewSelection.mel	done	scripts/others/getShapeEditorTreeviewSelection.mel; crates/aztek_host/tests/procs_issue_1908.rs
 getShapeFromObject	string	string $object, int $whichShape, int $includeIntermediates	includeEffectsGlobals.mel	done	scripts/others/includeEffectsGlobals.mel
 getShapesFromObject	string[]	string $object, int $includeIntermediates	includeEffectsGlobals.mel	done	scripts/others/includeEffectsGlobals.mel
 getShapesFromObjects	string[]	string $objects[], int $includeIntermediates	includeEffectsGlobals.mel	done	scripts/others/includeEffectsGlobals.mel
@@ -9555,7 +9555,7 @@ isSameObject	int	string $objectA, string $objectB	isSameObject.mel	done	scripts/
 isSculptBeingPainted	int	string $node	AEsculptTemplate.mel	done	scripts/AETemplates/AEsculptTemplate.mel; crates/aztek_host/tests/procs_ae_sculpt_template.rs; docs/SCRIPT_GAPS.md
 isSelectMeshEnabled	int		shapeEditorUtil.mel	done	scripts/others/shapeEditorUtil.mel
 isSequencerControllingPlayback	int		sequenceEditorPanel.mel	done	scripts/others/sequenceEditorPanel.mel
-isShapeEditorRefItemSelected	int		getShapeEditorTreeviewSelection.mel	missing	
+isShapeEditorRefItemSelected	int		getShapeEditorTreeviewSelection.mel	done	scripts/others/getShapeEditorTreeviewSelection.mel; crates/aztek_host/tests/procs_issue_1908.rs
 isShelfVisible	int		isShelfVisible.mel	missing	
 isShotActive	int	string $shot	sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 isShotInactive	int	string $shot	sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
@@ -10239,7 +10239,7 @@ mtk_initToolOptions		int $forceFactorySettings, string $tool	mtk_initToolOptions
 mtk_saveToolOptions			mtk_saveToolOptions.mel	missing	
 multiCamCustomTokenChanged			createMayaSoftwareCommonGlobalsTab.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 multiframeFormat	int	string $format	multiframeFormat.mel	missing	
-multipleCamerasSupported	int		getMultiCameraRenderList.mel	missing	
+multipleCamerasSupported	int		getMultiCameraRenderList.mel	done	scripts/others/getMultiCameraRenderList.mel; crates/aztek_host/tests/procs_issue_1908.rs
 muteSelectedShots			sequencerUtils.mel	done	scripts/others/sequencerUtils.mel; crates/aztek_host/tests/procs_sequencer_utils.rs
 mvShellOptionCB			performTextureMoveShellOptions.mel	missing	
 mvShellOptionsCallback		string $parent, int $doIt	performTextureMoveShellOptions.mel	missing	

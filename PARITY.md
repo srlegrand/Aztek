@@ -7200,3 +7200,7 @@ query, presets, query-colour rows and the editor windows. Numeric blind data app
 query-colour canvas have no host feature, so the script keeps their state and text forms, as `docs/SCRIPT_GAPS.md`
 records. The test is `crates/aztek_host/tests/procs_03_12_blind_data_editor.rs` with the batch script
 `crates/aztek_host/tests/batch/blind_data_editor.mel`.
+
+## Camera, shape editor and wire utilities
+
+11/12/2026. The camera and shape-editor utility batch: the multi-camera list, the shape-editor tree selection scopes, and the wire and ramp helpers. The camera list follows the stereo plug-in when it is loaded, the tree selection maps every documented scope from the stored optionVar, and the single-deformer filter drops references from other blend shapes. Tests are `crates/aztek_host/tests/procs_issue_1908.rs`. The wire edit and ramp editor are blocked on the host's wire and ramp representations, and the rest of the batch is recorded in `docs/SCRIPT_GAPS.md`. Unchecked against the reference.

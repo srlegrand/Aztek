@@ -1,0 +1,63 @@
+// getMultiCameraRenderList: the cameras a render list should use, which is the one
+// named camera plus, when the stereo camera plug-in is loaded, its rig cameras.
+
+global proc string[] getMultiCameraRenderList(string $camera)
+{
+	string $cameras[];
+	if (!`objExists $camera`)
+		return $cameras;
+	$cameras[0] = $camera;
+	if (!`pluginInfo -query -loaded "stereoCamera"`)
+		return $cameras;
+	string $parents[] = `listRelatives -path -parent $camera`;
+	if (size($parents) == 0)
+		return $cameras;
+	python("import maya.app.stereo.stereoCameraRig as stereoCameraRig");
+	if (!python("stereoCameraRig.isRigRoot('" + $parents[0] + "')"))
+		return $cameras;
+	int $count = 0;
+	for ($side in {"leftCam", "centerCam", "rightCam"}) {
+		string $found = python("str(stereoCameraRig." + $side + "('" + $parents[0] + "'))");
+		if ($found != "None") {
+			$cameras[$count] = $found;
+			$count++;
+		}
+	}
+	return $cameras;
+}
+
+global proc string[] getMultiCameraChildren(string $camera)
+{
+	string $cameras[0] = {$camera};
+	if (!`pluginInfo -query -loaded "stereoCamera"`)
+		return $cameras;
+	python("import maya.app.stereo.stereoCameraRig as stereoCameraRig");
+	if (!python("stereoCameraRig.isRigRoot('" + $camera + "')"))
+		return $cameras;
+	string $left = python("str(stereoCameraRig.leftCam('" + $camera + "'))");
+	if ($left != "None") {
+		$cameras[0] = $left;
+		string $right = python("str(stereoCameraRig.rightCam('" + $camera + "'))");
+		if ($right != "None")
+			$cameras[1] = $right;
+	}
+	return $cameras;
+}
+
+global proc string getParentCameraRig(string $camera)
+{
+	if (!`objExists $camera`)
+		return "";
+	if (!`pluginInfo -query -loaded "stereoCamera"`)
+		return "";
+	string $parents[] = `listRelatives -path -parent $camera`;
+	if (size($parents) == 0)
+		return "";
+	python("import maya.app.stereo.stereoCameraRig as stereoCameraRig");
+	return python("stereoCameraRig.isRigRoot('" + $parents[0] + "')") ? $parents[0] : "";
+}
+
+global proc int multipleCamerasSupported()
+{
+	return `pluginInfo -query -loaded "stereoCamera"` ? 1 : 0;
+}
