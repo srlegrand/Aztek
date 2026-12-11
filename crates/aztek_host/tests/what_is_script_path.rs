@@ -31,6 +31,9 @@ fn scripts_and_procedures_are_found_on_the_script_path() {
 
     assert_eq!(ok(&mut c, "whatIs noSuchScript.mel;"), json!("Unknown"));
     assert_eq!(ok(&mut c, "whatIs polyCube;"), json!("Command"));
+    // A path built from whatIs with `substitute "Script found in:" ...` keeps a leading space;
+    // dirname drops it so the file command can open the result.
+    assert_eq!(ok(&mut c, "dirname \" /home/user/tool.mel\";"), json!("/home/user"));
 
     match old {
         Some(v) => unsafe { std::env::set_var("MAYA_SCRIPT_PATH", v) },

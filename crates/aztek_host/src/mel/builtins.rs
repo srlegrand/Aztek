@@ -653,7 +653,11 @@ fn run(it: &mut Interp, name: &str, a: &mut Vec<Value>) -> R<Value> {
         }
         "dirname" => {
             need(1)?;
+            // The reference's scripts build paths from whatIs' answer with `substitute "Script found
+            // in:" ...`, which leaves a space before the path; a directory made from it must not keep
+            // that space, or the file command cannot open the result.
             let t = s(&a[0]);
+            let t = t.trim();
             Ok(Value::Str(match t.rfind(['/', '\\']) {
                 Some(p) => t[..p].to_string(),
                 None => String::new(),
