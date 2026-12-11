@@ -10459,9 +10459,9 @@ nurbsPlaneCallback		string $parent, int $doIt	performNurbsPlane.mel	partial	scri
 nurbsPlaneSetup		string $parent, int $forceFactorySettings	performNurbsPlane.mel	partial	scripts/others/performNurbsPlane.mel; the option box is not checked in a running window
 nurbsPrimitiveCap	int	int $whichones, int $history, int $extraTransform	nurbsPrimitiveCap.mel	missing	
 nurbsRatioConvert	float	float $baseValue, float $ratioArg, int $isCalcRatio	nurbsRatioConvert.mel	done	scripts/others/nurbsRatioConvert.mel
-nurbsSquareCallback		string $parent, int $doIt	performNurbsSquare.mel	partial	scripts/others/performNurbsSquare.mel; the option box is not checked in a running window
+nurbsSquareCallback		string $parent, int $doIt	performNurbsSquare.mel	done	scripts/others/performNurbsSquare.mel; crates/aztek_host/tests/procs_02_12e.rs
 nurbsSquarePreset		float $cx, float $cy, float $cz, int $normalType, float $nx, float $ny, float $nz, float $side1Length, float $side2Length, int $spans, int $degree, int $history	nurbsSquarePreset.mel	done	scripts/others/nurbsSquarePreset.mel
-nurbsSquareSetup		string $parent, int $forceFactorySettings	performNurbsSquare.mel	partial	scripts/others/performNurbsSquare.mel; the option box is not checked in a running window
+nurbsSquareSetup		string $parent, int $forceFactorySettings	performNurbsSquare.mel	done	scripts/others/performNurbsSquare.mel; crates/aztek_host/tests/procs_02_12e.rs
 nurbsSurfaceInformation			nurbsSurfaceInformation.mel	missing	
 nurbsSurfaceKnotsAlongU	float[]		nurbsSurfaceKnotsAlongU.mel	done	scripts/others/nurbsSurfaceKnotsAlongU.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
 nurbsSurfaceKnotsAlongV	float[]		nurbsSurfaceKnotsAlongV.mel	done	scripts/others/nurbsSurfaceKnotsAlongV.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
