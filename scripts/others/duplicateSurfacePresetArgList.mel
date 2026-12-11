@@ -1,0 +1,36 @@
+// duplicateSurfacePresetArgList: duplicate the selected NURBS surfaces, keeping the tool's history
+// and local-space settings, then select the copies.
+
+global proc duplicateSurfacePresetArgList(string $version, string $args[])
+{
+    int $history = $args[0];
+    int $local = $args[1];
+
+    string $surfaces[];
+    global int $gSelectNurbsFaces;
+    if ($gSelectNurbsFaces != 0)
+        catch($surfaces = `filterExpand -ex false -sm $gSelectNurbsFaces`);
+    if (size($surfaces) == 0) {
+        for ($item in `ls -sl`) {
+            for ($shape in `listRelatives -shapes $item`) {
+                if (`nodeType $shape` == "nurbsSurface")
+                    $surfaces[size($surfaces)] = $shape;
+            }
+        }
+    }
+    if (size($surfaces) < 1)
+        error "Select NURBS surfaces to duplicate.\n";
+
+    string $command = "duplicateSurface -ch " + $history + " -local " + $local + " %0";
+    string $made[];
+    for ($surface in $surfaces) {
+        string $one[] = executeCmdOnItems($command, {$surface});
+        for ($result in $one)
+            $made[size($made)] = $result;
+    }
+    if (size($made) > 0) {
+        select -clear;
+        for ($result in $made)
+            select -add $result;
+    }
+}

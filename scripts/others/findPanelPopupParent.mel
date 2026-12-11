@@ -1,0 +1,26 @@
+// findPanelPopupParent: the pane layout or workspace control under the pointer, or the main view
+// panes when the pointer is not over a panel.
+
+global proc string findPanelPopupParent()
+{
+    string $control = "";
+    catchQuiet($control = `getPanel -underPointer`);
+    int $exists = 0;
+    if ($control != "")
+        catchQuiet($exists = `panel -query -exists $control`);
+    if ($exists) {
+        catchQuiet($control = `layout -query -parent $control`);
+        string $seen[];
+        while ($control != "" && !stringArrayContains($control, $seen)) {
+            $seen[size($seen)] = $control;
+            int $layout = 0;
+            int $workspace = 0;
+            catchQuiet($layout = `paneLayout -query -exists $control`);
+            catchQuiet($workspace = `workspaceControl -query -exists $control`);
+            if ($layout || $workspace)
+                return $control;
+            catchQuiet($control = `control -query -parent $control`);
+        }
+    }
+    return "viewPanes";
+}

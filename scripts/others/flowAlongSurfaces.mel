@@ -1,0 +1,15 @@
+// flowAlongSurfaces: make a surface flow for each selected surface, sharing one particle object
+// when the options ask for that.
+
+includeSurfaceFlowGlobals();
+
+global proc string[] flowAlongSurfaces(string $name, int $createParticle, float $lifespan,
+        int $createParticleForEachFlow, string $type, int $controlResolution,
+        int $subControlResolution, int $manipResolution, float $goalWeight, float $emitterRate,
+        float $minAgeRatio, float $maxAgeRatio)
+{
+    string $empty[];
+    return main_flowAlongSurfaces($name, $createParticle, $lifespan, $createParticleForEachFlow,
+        $type, $controlResolution, $subControlResolution, $manipResolution, $goalWeight,
+        $emitterRate, $minAgeRatio, $maxAgeRatio);
+}

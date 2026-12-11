@@ -1,0 +1,26 @@
+// genericEffectorLayout: lay out an FBIK effector callback over the whole body, with the fingers
+// and toes folded into collapsible hand and foot sections.
+
+global proc genericEffectorLayout(string $func)
+{
+    string $main[] = {"HipsEffector", "LeftAnkleEffector", "RightAnkleEffector",
+        "LeftWristEffector", "RightWristEffector", "LeftKneeEffector", "RightKneeEffector",
+        "LeftElbowEffector", "RightElbowEffector", "ChestOriginEffector", "ChestEndEffector",
+        "HeadEffector", "LeftShoulderEffector", "RightShoulderEffector",
+        "LeftHipEffector", "RightHipEffector"};
+    for ($effector in $main)
+        eval($func + " " + $effector);
+
+    string $groupNames[] = {"Left hand", "Right hand", "Left foot", "Right foot"};
+    string $sides[] = {"Left", "Right", "Left", "Right"};
+    string $fingerNames[] = {"Hand", "HandThumb", "HandIndex", "HandMiddle", "HandRing", "HandPinky", "HandExtraFinger"};
+    string $toeNames[] = {"Foot", "FootThumb", "FootIndex", "FootMiddle", "FootRing", "FootPinky", "FootExtraFinger"};
+
+    for ($g = 0; $g < 4; $g++) {
+        editorTemplate -beginLayout $groupNames[$g] -collapse 1;
+        string $parts[] = ($g < 2) ? $fingerNames : $toeNames;
+        for ($p = 0; $p < 7; $p++)
+            eval($func + " " + $sides[$g] + $parts[$p] + "Effector");
+        editorTemplate -endLayout;
+    }
+}

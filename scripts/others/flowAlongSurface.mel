@@ -1,0 +1,13 @@
+// flowAlongSurface: make a surface flow from one surface with the tool's settings.
+
+includeSurfaceFlowGlobals();
+
+global proc string flowAlongSurface(string $name, string $flowObject, string $existingParticleObject,
+        int $createParticleObject, float $lifespan, string $type, int $controlResolution,
+        int $subControlResolution, int $manipResolution, float $goalWeight, float $emitterRate,
+        float $minAgeRatio, float $maxAgeRatio)
+{
+    return main_flowAlongSurface($name, $flowObject, $existingParticleObject, $createParticleObject,
+        $lifespan, $type, $controlResolution, $subControlResolution, $manipResolution,
+        $goalWeight, $emitterRate, $minAgeRatio, $maxAgeRatio);
+}

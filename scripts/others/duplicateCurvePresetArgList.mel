@@ -1,0 +1,46 @@
+// duplicateCurvePresetArgList: duplicate the selected curves (or curve-on-surface items) with the
+// duplicate-curve tool's history, range and local-space settings, then select the copies.
+
+proc string[] duplicateCurveSources(int $whichIso)
+{
+    string $curves[];
+    global int $gSelectCurvesOnSurfacesBit;
+    global int $gSelectSurfaceEdgeBit;
+    global int $gSelectIsoparmsBit;
+    catch($curves = `filterExpand -ex true -sm $gSelectCurvesOnSurfacesBit
+        -sm $gSelectSurfaceEdgeBit -sm $gSelectIsoparmsBit`);
+    if (size($curves) == 0) {
+        for ($item in `ls -sl`) {
+            for ($ready in `listRelatives -shapes $item`) {
+                if (`nodeType $ready` == "nurbsCurve")
+                    $curves[size($curves)] = $ready;
+            }
+        }
+    }
+    return $curves;
+}
+
+global proc duplicateCurvePresetArgList(string $version, string $args[])
+{
+    int $history = $args[0];
+    int $range = $args[1];
+    int $local = $args[2];
+    int $whichIso = ($version == "1") ? 0 : $args[3];
+
+    string $command = "duplicateCurve -ch " + $history + " -rn " + $range + " -local " + $local + " %0";
+    string $curves[] = duplicateCurveSources($whichIso);
+    if (size($curves) < 1)
+        error "Select curves, curve-on-surface items or isoparms to duplicate.\n";
+
+    string $made[];
+    for ($curve in $curves) {
+        string $one[] = executeCmdOnItems($command, {$curve});
+        for ($result in $one)
+            $made[size($made)] = $result;
+    }
+    if (size($made) > 0) {
+        select -clear;
+        for ($result in $made)
+            select -add $result;
+    }
+}

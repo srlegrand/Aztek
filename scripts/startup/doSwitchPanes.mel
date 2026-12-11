@@ -1,0 +1,40 @@
+// doSwitchPanes: switch the main pane layout to a named configuration, keeping a chosen panel
+// visible when the new configuration has fewer panes. "@goBack" returns to the four-view layout.
+
+global proc doSwitchPanes(int $version, string $args[])
+{
+    global string $gMainPane;
+
+    if ($version != 1)
+        return;
+    if ($gMainPane == "" || !`paneLayout -exists $gMainPane`)
+        return;
+
+    string $configuration = $args[0];
+    string $keep = (size($args) > 1) ? $args[1] : "";
+
+    if ($configuration == "@goBack") {
+        catchQuiet(`setNamedPanelLayout "Four View"`);
+        catchQuiet(`paneLayout -edit -configuration "quad" $gMainPane`);
+        return;
+    }
+
+    if ($keep == "@focus") {
+        $keep = `getPanel -withFocus`;
+    } else if ($keep == "@pointer") {
+        $keep = `paneLayout -query -panelUnderPointer $gMainPane`;
+    }
+
+    paneLayout -edit -manage false $gMainPane;
+    if ($configuration == "single" && $keep != "") {
+        string $children[] = `paneLayout -query -childArray $gMainPane`;
+        if (stringArrayContains($keep, $children))
+            catchQuiet(`paneLayout -edit -setPane $keep 1 $gMainPane`);
+    }
+    paneLayout -edit -configuration $configuration $gMainPane;
+    paneLayout -edit -manage true $gMainPane;
+
+    string $first = `paneLayout -query -p1 $gMainPane`;
+    if ($first != "")
+        catchQuiet(`setFocus $first`);
+}

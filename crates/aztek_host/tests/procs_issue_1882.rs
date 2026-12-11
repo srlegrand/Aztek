@@ -415,3 +415,87 @@ fn the_character_and_render_globals_entries_report_missing_targets() {
     assert!(int(&mut c, "size(`ls -type hwRenderGlobals`);") >= 1);
     ok(&mut c, "editLayerName();");
 }
+
+#[test]
+fn duplicate_curve_and_surface_presets_copy_the_selection() {
+    let mut c = Core::new();
+    ok(&mut c, "source duplicateCurvePresetArgList; source duplicateSurfacePresetArgList;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 1 0 0 -p 2 0 0 -n copyMe; select -r copyMe;");
+    ok(&mut c, "duplicateCurvePresetArgList(\"2\", {\"1\",\"1\",\"0\",\"0\"});");
+    let copies = strs(&mut c, "`ls -sl`;");
+    assert!(!copies.is_empty(), "no copied curve selected");
+    assert_eq!(int(&mut c, "size(`ls -type nurbsCurve`);"), 2);
+    ok(&mut c, "nurbsPlane -n sourcePlane; select -r sourcePlane;");
+    ok(&mut c, "duplicateSurfacePresetArgList(\"2\", {\"1\",\"0\"});");
+    assert_eq!(int(&mut c, "size(`ls -type nurbsSurface`);"), 2);
+    assert!(!strs(&mut c, "`ls -sl`;").is_empty());
+}
+
+#[test]
+fn the_particle_tool_sheet_builds_its_controls() {
+    let mut c = Core::new();
+    ok(&mut c, "source dynParticleProperties; window particleToolWindow; toolPropertyWindow -e -location particleToolWindow;");
+    ok(&mut c, "dynParticleProperties();");
+    assert_eq!(ok(&mut c, "textFieldGrp -exists particleName;"), json!(true));
+    assert_eq!(ok(&mut c, "floatSliderGrp -exists particleConserve;"), json!(true));
+    assert_eq!(ok(&mut c, "intSliderGrp -exists pNumJitters;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -exists particleSketch;"), json!(true));
+    assert_eq!(ok(&mut c, "radioButtonGrp -exists pGridPlacement2;"), json!(true));
+    assert_eq!(ok(&mut c, "floatSliderGrp -exists pGridURZ;"), json!(true));
+}
+
+#[test]
+fn the_popup_parent_falls_back_to_the_view_panes() {
+    let mut c = Core::new();
+    ok(&mut c, "source findPanelPopupParent;");
+    assert_eq!(ok(&mut c, "findPanelPopupParent();"), json!("viewPanes"));
+}
+
+#[test]
+fn the_flight_options_post_and_report_their_settings() {
+    let mut c = Core::new();
+    ok(&mut c, "source fltOptions; window flightWindow; formLayout optionsBoxForm; columnLayout flightColumn;");
+    assert_eq!(int(&mut c, "fltOptions(\"flightColumn\", \"post\", \"\", \"\");"), 1);
+    assert_eq!(ok(&mut c, "checkBox -exists fltConvertToMesh;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBox -exists fltImpReadStructReport;"), json!(true));
+    ok(&mut c, "global string $gFlightOptions = \"\"; proc setFlightOptions(string $s) { global string $gFlightOptions; $gFlightOptions = $s; }");
+    ok(&mut c, "checkBox -e -value true fltImpPostProcReport; checkBox -e -value false fltImpReadStructReport;");
+    assert_eq!(int(&mut c, "fltOptions(\"flightColumn\", \"query\", \"prefix=\", \"setFlightOptions\");"), 1);
+    let options = ok(&mut c, "eval(\"$gFlightOptions\")");
+    assert!(options.as_str().unwrap_or("").contains("ImpProcRpt=1"), "{options}");
+    assert!(options.as_str().unwrap_or("").starts_with("prefix="), "{options}");
+}
+
+#[test]
+fn the_generic_effector_layout_reaches_every_effector() {
+    let mut c = Core::new();
+    ok(&mut c, "global int $gEffectorVisits = 0; proc visitEffector(string $name) { global int $gEffectorVisits; $gEffectorVisits++; }");
+    ok(&mut c, "source genericEffectorLayout;");
+    ok(&mut c, "genericEffectorLayout(\"visitEffector\");");
+    assert_eq!(int(&mut c, "eval(\"$gEffectorVisits\");"), 44);
+}
+
+#[test]
+fn a_surface_flow_is_created_from_a_nurbs_plane() {
+    let mut c = Core::new();
+    ok(&mut c, "source flowAlongSurface; source flowAlongSurfaces;");
+    ok(&mut c, "nurbsPlane -n flowPlane;");
+    let flow = ok(&mut c, "flowAlongSurface(\"flowOne\", \"flowPlane\", \"\", 1, 1.0, \"surface\", 2, 1, 1, 0.5, 10.0, 0.1, 0.9);");
+    assert_eq!(flow, json!("flowOne"));
+    assert_eq!(ok(&mut c, "objExists flowOne;"), json!(true));
+    assert!(truth(ok(&mut c, "attributeExists \"particleList\" flowOne;")));
+    ok(&mut c, "nurbsPlane -n flowPlane2; select -r flowPlane flowPlane2;");
+    let flows = strs(&mut c, "`flowAlongSurfaces(\"multiFlow\", 1, 1.0, 0, \"surface\", 2, 1, 1, 0.5, 10.0, 0.1, 0.9)`;");
+    assert_eq!(flows.len(), 2, "{flows:?}");
+    assert_eq!(ok(&mut c, "objExists multiFlow;"), json!(true));
+}
+
+#[test]
+fn switching_panes_applies_the_named_configuration() {
+    let mut c = Core::new();
+    ok(&mut c, "source doSwitchPanes; window paneSwitchWindow; paneLayout -cn quad mainPane; global string $gMainPane; $gMainPane = \"mainPane\";");
+    ok(&mut c, "doSwitchPanes(1, {\"single\", \"\"});");
+    assert_eq!(ok(&mut c, "paneLayout -q -cn mainPane;"), json!("single"));
+    ok(&mut c, "doSwitchPanes(1, {\"quad\", \"\"});");
+    assert_eq!(ok(&mut c, "paneLayout -q -cn mainPane;"), json!("quad"));
+}

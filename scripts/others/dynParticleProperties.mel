@@ -1,0 +1,73 @@
+// dynParticleProperties: the Create Particle tool's property sheet: naming, solver, conservation,
+// particle count, sketch and grid creation, and the grid corners.
+
+global proc dynParticleProperties()
+{
+    global float $gDynMaxFloatField;
+    global float $gDynMinFloatField;
+    float $high = 100000.0;
+    float $low = -100000.0;
+    catchQuiet($high = $gDynMaxFloatField);
+    catchQuiet($low = $gDynMinFloatField);
+
+    string $parent = `toolPropertyWindow -query -location`;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+
+    if (!`columnLayout -exists dynParticle`)
+        columnLayout dynParticle;
+    if (!`frameLayout -exists dynParticleFrame`)
+        frameLayout -collapsable true -collapse false -label "Particle Settings" dynParticleFrame;
+    if (!`columnLayout -exists dynParticleOptions`)
+        columnLayout dynParticleOptions;
+
+    if (!`textFieldGrp -exists particleName`)
+        textFieldGrp -label "Particle name" particleName;
+    if (`exists nucleusSolverButton`)
+        nucleusSolverButton("particleToolNucleusMenu");
+    if (!`floatSliderGrp -exists particleConserve`)
+        floatSliderGrp -field true -label "Conserve" -min 0 -max 1 -precision 3
+            -step 0.1 particleConserve;
+    if (!`intSliderGrp -exists pNumJitters`)
+        intSliderGrp -field true -label "Number of particles" -min 0 -max 100
+            -step 1 pNumJitters;
+    if (!`floatSliderGrp -exists pJitterRadius`)
+        floatSliderGrp -field true -label "Maximum radius" -min 0 -max 30
+            -precision 3 -step 0.1 pJitterRadius;
+
+    if (!`checkBoxGrp -exists particleSketch`)
+        checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Sketch particles" particleSketch;
+    if (!`intSliderGrp -exists sketchInterval`)
+        intSliderGrp -field true -label "Sketch interval" -enable false -min 0 -max 100
+            -step 1 sketchInterval;
+    if (!`checkBoxGrp -exists particleGrid`)
+        checkBoxGrp -label "" -numberOfCheckBoxes 1 -label1 "Create particle grid" particleGrid;
+    if (!`floatSliderGrp -exists pGridSpacing`)
+        floatSliderGrp -field true -label "Particle spacing" -enable false -min 0 -max 10
+            -precision 3 -step 0.5 pGridSpacing;
+    if (!`radioButtonGrp -exists pGridPlacement1`)
+        radioButtonGrp -label "Placement" -numberOfRadioButtons 1 -label1 "With cursor"
+            -onCommand1 "dynParticleCtx -e -tpD `window -q -label toolProperties`; dynEnableGridPositions(false)"
+            pGridPlacement1;
+    if (!`radioButtonGrp -exists pGridPlacement2`)
+        radioButtonGrp -label "" -numberOfRadioButtons 1
+            -label1 "With text fields"
+            -onCommand1 "dynParticleCtx -e -tpD `window -q -label toolProperties`; dynEnableGridPositions(true)"
+            pGridPlacement2;
+
+    if (!`floatSliderGrp -exists pGridLLX`)
+        floatSliderGrp -field true -label "X" -min -100 -max 100 -precision 3 -step 5 pGridLLX;
+    if (!`floatSliderGrp -exists pGridLLY`)
+        floatSliderGrp -field true -label "Y" -min -100 -max 100 -precision 3 -step 5 pGridLLY;
+    if (!`floatSliderGrp -exists pGridLLZ`)
+        floatSliderGrp -field true -label "Z" -min -100 -max 100 -precision 3 -step 5 pGridLLZ;
+    if (!`floatSliderGrp -exists pGridURX`)
+        floatSliderGrp -field true -label "X" -min -100 -max 100 -precision 3 -step 5 pGridURX;
+    if (!`floatSliderGrp -exists pGridURY`)
+        floatSliderGrp -field true -label "Y" -min -100 -max 100 -precision 3 -step 5 pGridURY;
+    if (!`floatSliderGrp -exists pGridURZ`)
+        floatSliderGrp -field true -label "Z" -min -100 -max 100 -precision 3 -step 5 pGridURZ;
+
+    catchQuiet(`setUITemplate -popTemplate`);
+}

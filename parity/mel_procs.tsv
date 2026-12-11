@@ -7092,7 +7092,7 @@ doSubdivCreate	int	string $version, string $args[]	doSubdivCreate.mel	n/a	out of
 doSubdivMirrorArgList	int	string $version, string $args[]	doSubdivMirrorArgList.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 doSubdivTessArgList	int	string $version, string $args[]	doSubdivTessArgList.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 doSubdivToNurbs	int	string $args[]	doSubdivToNurbs.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
-doSwitchPanes		int $version, string $args[]	doSwitchPanes.mel	missing	
+doSwitchPanes		int $version, string $args[]	doSwitchPanes.mel	done	scripts/startup/doSwitchPanes.mel; crates/aztek_host/tests/procs_issue_1882.rs
 doTemplateAttributes	int	string $channel, int $newState	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 doTemplateChannel		string $selectionConnection, int $newState	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 doTemplateSingleChannel	int	string $channel, int $newState	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
@@ -7142,7 +7142,7 @@ duplicateClipOptions			performDuplicateClip.mel	done	scripts/others/performDupli
 duplicateClipSetup		string $parent, int $forceFactorySettings	performDuplicateClip.mel	done	scripts/others/performDuplicateClip.mel
 duplicateCurveCallback		string $parent, int $doIt, string $goToTool	performDuplicateCurve.mel	done	scripts/others/performDuplicateCurve.mel
 duplicateCurvePreset		int $doHistory, int $curvePartial, int $local	duplicateCurvePreset.mel	done	scripts/others/duplicateCurvePreset.mel
-duplicateCurvePresetArgList		string $version, string $args[]	duplicateCurvePresetArgList.mel	missing	
+duplicateCurvePresetArgList		string $version, string $args[]	duplicateCurvePresetArgList.mel	done	scripts/others/duplicateCurvePresetArgList.mel; crates/aztek_host/tests/procs_issue_1882.rs
 duplicateCurveProperties			duplicateCurveToolScript.mel	done	scripts/others/duplicateCurveToolScript.mel
 duplicateCurveSetup		string $parent, int $forceFactorySettings, string $goToTool	performDuplicateCurve.mel	done	scripts/others/performDuplicateCurve.mel
 duplicateCurveToolScript	string	int $setToTool	duplicateCurveToolScript.mel	done	scripts/others/duplicateCurveToolScript.mel
@@ -7156,7 +7156,7 @@ duplicateSpecialCallback		string $parent, int $doIt	performDuplicateSpecial.mel	
 duplicateSpecialOptionsUpdateEnableState		string $parent	performDuplicateSpecial.mel	done	scripts/others/performDuplicateSpecial.mel
 duplicateSpecialSetup		string $parent, int $forceFactorySettings	performDuplicateSpecial.mel	done	scripts/others/performDuplicateSpecial.mel
 duplicateSurfaceCallback		string $parent, int $doIt, string $goToTool	performDuplicateSurface.mel	done	scripts/others/performDuplicateSurface.mel
-duplicateSurfacePresetArgList		string $version, string $args[]	duplicateSurfacePresetArgList.mel	missing	
+duplicateSurfacePresetArgList		string $version, string $args[]	duplicateSurfacePresetArgList.mel	done	scripts/others/duplicateSurfacePresetArgList.mel; crates/aztek_host/tests/procs_issue_1882.rs
 duplicateSurfaceProperties			duplicateSurfaceToolScript.mel	done	scripts/others/duplicateSurfaceToolScript.mel
 duplicateSurfaceSetup		string $parent, int $forceFactorySettings, string $goToTool	performDuplicateSurface.mel	done	scripts/others/performDuplicateSurface.mel
 duplicateSurfaceToolScript	string	int $setToTool	duplicateSurfaceToolScript.mel	done	scripts/others/duplicateSurfaceToolScript.mel
@@ -7251,7 +7251,7 @@ dynPaintToolbar	string	string $editor	dynPaintToolbar.mel	n/a	out of scope (CLAU
 dynPaintToolbarConnectControls		string $tubes, string $color1, string $transparency1, string $tubesPerStep, string $color2, string $transparency2, string $leafColor1, string $leafColor2, string $petalColor1, string $petalColor2, string $budColor	dynPaintToolbar.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 dynParticleGridMaxCB		string $toolName, string $minControl, string $maxControl, string $minFlag, string $maxFlag	dynParticleValues.mel	missing	
 dynParticleGridMinCB		string $toolName, string $minControl, string $maxControl, string $minFlag, string $maxFlag	dynParticleValues.mel	missing	
-dynParticleProperties			dynParticleProperties.mel	missing	
+dynParticleProperties			dynParticleProperties.mel	done	scripts/others/dynParticleProperties.mel; crates/aztek_host/tests/procs_issue_1882.rs
 dynParticleValues		string $toolName	dynParticleValues.mel	missing	
 dynPrefSetRunup		int $state	createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 dynRelEditorPane		string $panelName	dynRelEditorPane.mel	done	scripts/others/dynRelEditorPane.mel; crates/aztek_host/tests/procs_dyn_rel_editor_pane.rs; #906
@@ -7625,7 +7625,7 @@ findNewCurrentModelView	int		findNewCurrentModelView.mel	done	scripts/others/fin
 findNumberPart	string	string $str	launchFcheckCmd.mel	missing	
 findOneBinUI	string	string $binName, string $gridLayout	hyperShadeBinsUI.mel	done	scripts/others/hyperShadeBinsUI.mel; crates/aztek_host/tests/procs_hyper_shade_bins_ui.rs
 findPanelInConfiguration	int	string $panelConfiguration, string $panelType	findPanelInConfiguration.mel	done	scripts/others/findPanelInConfiguration.mel; crates/aztek_host/tests/procs_issue_1882.rs
-findPanelPopupParent	string		findPanelPopupParent.mel	missing	
+findPanelPopupParent	string		findPanelPopupParent.mel	done	scripts/others/findPanelPopupParent.mel; crates/aztek_host/tests/procs_issue_1882.rs
 findPoseInterpolatorDrivers	string[]	string $poseInterpolator	shapeEditorUtil.mel	done	scripts/others/shapeEditorUtil.mel
 findRefNodeForExpEdits	string		performFileAction.mel	missing	
 findRelatedDeformer	string[]	string $obj	findRelatedDeformer.mel	done	native command
@@ -7698,8 +7698,8 @@ floatEq	int	float $vLhs, float $vRhs	floatEq.mel	done	native command
 floatingPointRenderTargetFormatChanged			createMayaHardware2GlobalsTab.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 floatingPointRenderTargetFormatChangedCM			createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 flowAlongCurves	string[]	string $setName, int $controlSegmentCount, int $subSegmentCount, int $attachEmitterToCurve, float $emitterRate, float $randomMotionSpeed, float $lifespan, float $goalWeight	flowAlongCurves.mel	missing	
-flowAlongSurface	string	string $name, string $flowObject, string $existingParticleObject, int $createParticleObject, float $lifespan, string $type, int $controlResolution, int $subControlResolution, int $manipResolution, float $goalWeight, float $emitterRate, float $minAgeRatio, float $maxAgeRatio	flowAlongSurface.mel	missing	
-flowAlongSurfaces	string[]	string $name, int $createParticle, float $lifespan, int $createParticleForEachFlow, string $type, int $controlResolution, int $subControlResolution, int $manipResolution, float $goalWeight, float $emitterRate, float $minAgeRatio, float $maxAgeRatio	flowAlongSurfaces.mel	missing	
+flowAlongSurface	string	string $name, string $flowObject, string $existingParticleObject, int $createParticleObject, float $lifespan, string $type, int $controlResolution, int $subControlResolution, int $manipResolution, float $goalWeight, float $emitterRate, float $minAgeRatio, float $maxAgeRatio	flowAlongSurface.mel	done	scripts/others/flowAlongSurface.mel; crates/aztek_host/tests/procs_issue_1882.rs
+flowAlongSurfaces	string[]	string $name, int $createParticle, float $lifespan, int $createParticleForEachFlow, string $type, int $controlResolution, int $subControlResolution, int $manipResolution, float $goalWeight, float $emitterRate, float $minAgeRatio, float $maxAgeRatio	flowAlongSurfaces.mel	done	scripts/others/flowAlongSurfaces.mel; crates/aztek_host/tests/procs_issue_1882.rs
 flowCallback		string $parent, int $doIt	performFlow.mel	done	scripts/others/performFlow.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
 flowEnabling		string $parent, int $state	performFlow.mel	done	scripts/others/performFlow.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
 flowObject	int	string $object, int $front, int $up, int $side, int $aroundObject, int $localEffect, int $localFront, int $localUp, int $localSide	flowObjects.mel	missing	
@@ -7717,7 +7717,7 @@ fltLightsOnCurve		int $numLights, float $red, float $green, float $blue	fltLight
 fltLightsOnCurveCallback		string $parent, int $doIt	performLightsOnCurve.mel	missing	
 fltLightsOnCurveSetup		string $parent, int $forceFactorySettings	performLightsOnCurve.mel	missing	
 fltNormalJobCleanup			fltLightPointNormalEditor.mel	missing	
-fltOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	fltOptions.mel	missing	
+fltOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	fltOptions.mel	done	scripts/others/fltOptions.mel; crates/aztek_host/tests/procs_issue_1882.rs
 fltSelectInOrder			fltSelectInOrder.mel	missing	
 fltTranslatorInitStrings			fltTranslatorInitStrings.mel	missing	
 fltUpdateColor			fltLightPointColorEditor.mel	missing	
@@ -7861,7 +7861,7 @@ generateNameOfHotBoxOptionVar	string	string $region, int $button	menuEditorSetup
 generateSetDrivenCommand			setDrivenKeyWindow.mel	done	scripts/others/setDrivenKeyWindow.mel; crates/aztek_host/tests/procs_04_12_sdk_look_through.rs
 generateUvTilePreview		string $fileNode	generateUvTilePreview.mel	missing	
 generateUvTilePreviewsPostSceneReadCB			generateUvTilePreview.mel	missing	
-genericEffectorLayout		string $func	genericEffectorLayout.mel	missing	
+genericEffectorLayout		string $func	genericEffectorLayout.mel	done	scripts/others/genericEffectorLayout.mel; crates/aztek_host/tests/procs_issue_1882.rs
 genericHIKLayout		string $func	genericHIKLayout.mel	missing	
 geomCacheCallback		string $parent, int $doIt, string $action	performCreateGeometryCache.mel	done	scripts/others/performCreateGeometryCache.mel
 geomCacheNameChanged			performCreateGeometryCache.mel	done	scripts/others/performCreateGeometryCache.mel

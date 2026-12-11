@@ -1,0 +1,52 @@
+// fltOptions: the OpenFlight translator's option sheet. Post builds the controls; query collects
+// the choices and hands them back through the caller's callback.
+
+global proc int fltOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+    int $result = 1;
+    string $options = $initialSettings;
+
+    if ($action == "post") {
+        setParent $parent;
+        if (`formLayout -exists optionsBoxForm`)
+            catchQuiet(`formLayout -edit -visible false optionsBoxForm`);
+
+        columnLayout -adjustableColumn true -rowSpacing 10;
+        columnLayout -adjustableColumn true;
+        checkBox -label "Convert grouped faces to mesh objects" fltConvertToMesh;
+        checkBox -label "Import unused records" fltImportAllRecords;
+        setParent ..;
+
+        frameLayout -label "Selective loading" -collapsable false -marginHeight 10
+            -marginWidth 5 -font "smallPlainLabelFont" fltSelectiveLoading;
+        columnLayout -adjustableColumn true;
+        checkBoxGrp -numberOfCheckBoxes 2 -label1 "Polygon meshes" -label2 "Materials" fltSelectiveLoadOpts1;
+        checkBoxGrp -numberOfCheckBoxes 2 -label1 "Textures" -label2 "Lights" fltSelectiveLoadOpts2;
+        setParent ..;
+        setParent ..;
+
+        frameLayout -label "File I/O reporting" -collapsable false -marginHeight 10
+            -marginWidth 5 -font "smallPlainLabelFont" fltFileIOReporting;
+        columnLayout -adjustableColumn true;
+        text -label "Import reports" -align "left" -font "smallPlainLabelFont" fltImportReportLabel;
+        separator -height 5 -style "none";
+        checkBox -label "Post process report" fltImpPostProcReport;
+        checkBox -label "File structure report" fltImpFileStructReport;
+        checkBox -label "Read structure report" fltImpReadStructReport;
+        setParent ..;
+        setParent ..;
+        setParent ..;
+
+        if (`formLayout -exists optionsBoxForm`)
+            catchQuiet(`formLayout -edit -visible true optionsBoxForm`);
+    } else if ($action == "query") {
+        if (`checkBox -exists fltImpPostProcReport`)
+            $options += "ImpProcRpt=" + `checkBox -query -value fltImpPostProcReport` + ";";
+        if (`checkBox -exists fltImpFileStructReport`)
+            $options += "ImpFileRpt=" + `checkBox -query -value fltImpFileStructReport` + ";";
+        if (`checkBox -exists fltImpReadStructReport`)
+            $options += "ImpReadRpt=" + `checkBox -query -value fltImpReadStructReport` + ";";
+        eval($resultCallback + " \"" + $options + "\"");
+    }
+    return $result;
+}
