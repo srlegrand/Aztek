@@ -1,0 +1,4 @@
+global proc AEdeterminantTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("determinant"), {"input"});
+}

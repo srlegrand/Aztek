@@ -1,0 +1,42 @@
+global proc int performPoseDelete()
+{
+	string $poseSelected[] = getPoseEditorTreeviewSelection(2);
+	if (size($poseSelected) == 0)
+	{
+		error ("No Pose Selected");
+		return 0;
+	}
+
+	string $yes = ("Yes");
+	string $no = ("No");
+	string $result = `confirmDialog 
+						-message ("Delete Pose")
+						-button $yes
+						-button $no
+						-defaultButton $yes`;
+
+	if ($result == $yes)
+	{
+		string $poseToDelete[];
+		for ($pose in $poseSelected)
+		{
+			string $buffer[];
+			tokenize($pose, ".", $buffer);
+			string $tpl = $buffer[0];
+			int $psIdx = $buffer[1];
+			string $psName = poseInterpolatorPoseName($tpl, $psIdx);
+			$poseToDelete[size($poseToDelete)] = $tpl + "." + $psName;
+		}
+		for ($pose in $poseToDelete)
+		{
+			string $buffer[];
+			tokenize($pose, ".", $buffer);
+			string $tpl = $buffer[0];
+			string $psName = $buffer[1];	
+			poseInterpolatorDeletePose($tpl, $psName);
+		}
+		return 1;
+	}
+	
+	return 0;
+}

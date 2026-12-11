@@ -1,0 +1,16 @@
+global proc AEclampColorTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Clamp Color Attributes") -collapse 0;
+			editorTemplate -addControl "min";
+			editorTemplate -addControl "max";
+			editorTemplate -addControl "input";
+            editorTemplate -addControl "renderPassMode";
+		editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

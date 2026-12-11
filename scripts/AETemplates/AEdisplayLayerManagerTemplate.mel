@@ -1,0 +1,10 @@
+global proc AEdisplayLayerManagerTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		AEdisplayLayerManagerNoScroll $nodeName;
+
+	editorTemplate -suppress "displayLayerId";	// Already done in 'current'
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,12 @@
+global proc AEcollisionModelTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -addControl "resilience";
+		editorTemplate -addControl "friction";
+
+
+		AEdynBaseTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

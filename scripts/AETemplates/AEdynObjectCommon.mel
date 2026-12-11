@@ -1,0 +1,19 @@
+global proc AEdynObjectCommon ( string $nodeName )
+{	
+	if (`objectType $nodeName` != "particle" ) 
+	{
+		editorTemplate -suppress "dynamicsWeight";
+	} else {
+		editorTemplate -addControl "dynamicsWeight";
+
+		editorTemplate -beginLayout ("Goal Weightsand Objects")  -collapse 1;
+			editorTemplate -callCustom
+				"AEdynObjectGoalWeightNew"
+				"AEdynObjectGoalWeightReplace"
+				"goalWeight";
+
+		editorTemplate -endLayout;
+	}
+
+	editorTemplate -suppress "goalGeometry";
+}

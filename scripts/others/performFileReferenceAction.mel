@@ -1,0 +1,12 @@
+global proc int
+performFileReferenceAction (string $theFile)
+{
+global string $gOperationMode;
+
+	string $save_gv_operationMode = $gOperationMode;
+	$gOperationMode = "Reference";
+	int $result = performFileAction ($theFile, 1, "");
+	$gOperationMode = $save_gv_operationMode;
+
+	return ($result);
+}

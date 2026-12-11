@@ -1,0 +1,33 @@
+global proc polyBoolOpOptionsPopup( string $node )
+{
+	string $unionLabel = ("Union");
+	string $differenceLabel = ("Differenece");
+	string $intersectionLabel = ("Intersection");
+
+	string $unionCommand = ("setAttr " + $node + ".operation 1");
+	string $differenceCommand = ("setAttr " + $node + ".operation 2");
+	string $intersectionCommand  = ("setAttr " + $node + ".operation 3");
+
+	int $value = `getAttr ($node + ".operation")`;
+
+	menuItem
+		-label $unionLabel
+		-command $unionCommand
+		-checkBox (1 == $value)
+		-radialPosition "W" 
+		;
+
+	menuItem
+		-label $differenceLabel
+		-command $differenceCommand
+		-checkBox (2 == $value)
+		-radialPosition "N" 
+		;
+
+	menuItem
+		-label $intersectionLabel
+		-command $intersectionCommand
+		-checkBox (3 == $value)
+		-radialPosition "E" 
+		;
+}

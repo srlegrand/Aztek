@@ -1,0 +1,21 @@
+global proc panZoomValues(string $toolName)
+{
+	string $icon = "camPanZoom.png";
+	string $helpTag = "PanZoomTool";
+	toolPropertySetCommon $toolName $icon $helpTag;
+
+	string $parent = (`toolPropertyWindow -q -location` + "|panZoom");
+	setParent $parent;
+
+	floatSliderGrp -e
+		-cc ("panZoomCtx -e -zoomScale #1 " + $toolName)
+		-v `panZoomCtx -q -zoomScale $toolName`
+		zoomScale;
+    radioButtonGrp -e
+       	-on1 ("panZoomCtx -e -panMode "+$toolName)
+       	-on2 ("panZoomCtx -e -zoomMode "+$toolName)
+     	-select ((`panZoomCtx -q -zoomMode $toolName`) + 1)
+     	panZoomMode;
+
+	toolPropertySelect panZoom;
+}

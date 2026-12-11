@@ -1,0 +1,8 @@
+global proc string performRemoveDynamicConstraint( int $flag, string $scope )
+{	
+	$cmd = ("removeDynamicConstraint \"" + $scope + "\"");
+	if ($flag == 0){
+		evalEcho( $cmd );
+	}
+	return $cmd;
+}

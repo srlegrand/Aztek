@@ -1,0 +1,16 @@
+proc string assembleCmd()
+{
+	string $cmd = "";
+	$cmd = "setKeyframeBlendshapeTargetWts ";
+
+	return $cmd;
+}
+global proc string
+performSetBlendshapeTargetWtKeys()
+{
+	string $cmd = "";
+	$cmd = assembleCmd();
+	eval($cmd);
+	return $cmd;	
+	
+}

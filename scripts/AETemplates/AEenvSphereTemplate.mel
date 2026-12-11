@@ -1,0 +1,16 @@
+global proc AEenvSphereTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+	
+		editorTemplate -beginLayout ("Environment Sphere Attributes") -collapse 0;
+			editorTemplate -addControl "image";
+			editorTemplate -addControl "shearUV";
+			editorTemplate -addControl "flip";
+		editorTemplate -endLayout;
+
+		AEtextureEnvTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

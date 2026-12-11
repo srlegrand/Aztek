@@ -1,0 +1,5 @@
+global proc AEdynObjectTemplate ( string $nodeName )
+{	
+	AEdynObjectCommon $nodeName;
+	AEdynObjectInclude $nodeName;
+}

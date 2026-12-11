@@ -1,0 +1,45 @@
+global proc polyExtrudeEdgeOptionsPopup( string $node )
+{
+	int $kftValue = `getAttr ($node + ".keepFacesTogether")`;
+	string $kftLabel = ("Keep Faces Together Label");
+	string $kftCommand = ("setAttr " + $node + ".keepFacesTogether " + !($kftValue));
+
+	string $shEdgeLabel = ("Soften Harden Label");
+
+	string $sEdgeLabel = ("Soften Label");
+	string $sEdgeCommand = ("setAttr " + $node + ".smoothingAngle 180");
+
+	string $hEdgeLabel = ("Harden Label");
+	string $hEdgeCommand = ("setAttr " + $node + ".smoothingAngle 0");
+
+	int $showSlidersOptVar[] = `manipOptions -q -showExtrudeSliders`;
+	string $showSlidersCommand = (" manipOptions -showExtrudeSliders " + (!$showSlidersOptVar[0]) + ";");
+
+	menuItem 
+		-label $kftLabel	
+		-radialPosition	"S"
+		-command $kftCommand
+		;
+		
+	menuItem 
+		-label $shEdgeLabel
+		-radialPosition	"SE"
+		-subMenu 1
+		;
+
+		menuItem
+			-label $sEdgeLabel
+			-command $sEdgeCommand
+			-radialPosition "SE" 
+			-enableCommandRepeat 1
+			;
+
+		menuItem
+			-label $hEdgeLabel
+			-command $hEdgeCommand
+			-radialPosition "NE" 
+			-enableCommandRepeat 1
+			;
+
+	setParent -m ..;
+}

@@ -1,0 +1,15 @@
+global proc AEexplodeNurbsShellTemplate( string $nodeName )
+{
+	string $inputShell = ("Input Shell");
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Explode Nurbs Shell") -collapse false;
+
+			editorTemplate -callCustom ("AEmultiInputNew \""+$inputShell+"\"")
+                    ("AEmultiInputReplace \""+$inputShell+"\"")
+                    "inputShell";
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName ;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

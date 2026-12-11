@@ -1,0 +1,66 @@
+global proc string[] performSetupLodDistance()
+{
+	if( !`exists createLodGroup` ){
+		eval("source \"lodUtils.mel\"");
+	}
+	$result = createLodGroup( false, false );
+	if( size($result) < 2 ){
+		return $result;
+	}
+	string $camera = $result[0];
+	string $lodGroup = $result[1];
+	int $isOrtho = `getAttr ($camera + ".orthographic")`;
+	float $viewVector[] = nurbsViewDirectionVector( 1 );
+	int $numTransforms = size(`listRelatives -children $lodGroup`);
+
+	if( $isOrtho ) {
+
+		string $matrixNode = `createNode fourByFourMatrix`; 
+		string $multNode = `createNode multDL`;
+		connectAttr ($matrixNode + ".output") ($lodGroup + ".cameraMatrix");
+		setAttr ($multNode + ".input2") 3.3333;
+
+		if( ($viewVector[2] > $viewVector[0]) &&
+			($viewVector[2] > $viewVector[1])) {
+			connectAttr ($multNode + ".output") ($matrixNode + ".i32");
+			connectAttr ($camera + ".orthographicWidth") 
+				($multNode + ".input1");
+
+		} else if( ($viewVector[1] > $viewVector[0]) &&
+				  ($viewVector[1] > $viewVector[2])) {
+			connectAttr ($multNode + ".output") ($matrixNode + ".i31");
+			connectAttr ($camera + ".orthographicWidth") 
+				($multNode + ".input1");
+		} else {
+			connectAttr ($multNode + ".output") ($matrixNode + ".i30");
+			connectAttr ($camera + ".orthographicWidth") 
+				($multNode + ".input1");
+		}
+
+	} else {
+		string $cameraSh[] = `listRelatives -children $camera`;
+		connectAttr ($cameraSh[0] + ".worldMatrix") 
+			($lodGroup + ".cameraMatrix");
+	}
+
+	if ( $numTransforms > 1 ) {
+		int $maxThreshold = $numTransforms - 1;
+		setBaseDistanceThreshold( $maxThreshold, $lodGroup );
+
+		for( $i = 1; $i < $maxThreshold; $i++ ) {
+			setDistanceThreshold( $i, $lodGroup );
+		}
+	}
+
+	for( $i = 0; $i < $numTransforms; $i ++ ) {
+		setAttr ($lodGroup + ".displayLevel[" + $i + "]") 0;
+	}
+
+	setAttr ($lodGroup + ".worldSpace") 1;
+
+	select -r $lodGroup;
+
+	string $retval[];
+	$retval[0] = $lodGroup;
+	return $retval;
+}

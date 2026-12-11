@@ -1,0 +1,38 @@
+global proc polyBevel3OptionsPopup( string $node )
+{
+	string $segmentsLabel = ("Segments Label");
+	string $segmentsCommand = ("showManipCtx -e -setAttrActive segments showManip3D;");
+
+	string $chamferLabel = ("Chamfer Label");
+	string $chamferCommand = ("showManipCtx -e -setAttrActive chamfer showManip3D;");
+
+	string $fractionLabel = ("Fraction Label");
+	string $fractionCommand = ("showManipCtx -e -setAttrActive fraction showManip3D;");
+
+	string $depthLabel = ("Depth Label");
+	string $depthCommand = ("showManipCtx -e -setAttrActive depth showManip3D;");
+
+	menuItem
+		-label $segmentsLabel
+		-command $segmentsCommand
+		-radialPosition "N" 
+		;
+
+	menuItem
+		-label $chamferLabel
+		-command $chamferCommand
+		-radialPosition "S" 
+		;
+
+	menuItem
+		-label $fractionLabel
+		-command $fractionCommand
+		-radialPosition "E" 
+		;
+
+	menuItem
+		-label $depthLabel
+		-command $depthCommand
+		-radialPosition "W" 
+		;				
+}

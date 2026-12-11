@@ -1,0 +1,23 @@
+global proc string[] AEclusterHandleRelated (string $node)
+{
+	string $retval[];
+
+	int $ii, $jj;
+	string $conns[] = `listConnections -s false ($node+".clusterTransforms")`;
+
+	int $len = size($conns);
+	for ($ii = 0; $ii < $len; $ii++) {
+		if ("cluster" == nodeType($conns[$ii])) {
+			$clusterNode = $conns[$ii];
+			$retval[0] = $clusterNode;
+			$retval[1] = $clusterNode;
+			break;
+		}
+	}
+
+	if (0 == size($retval)) {
+		$retval[0] = $node;
+	}
+	
+	return $retval;
+}

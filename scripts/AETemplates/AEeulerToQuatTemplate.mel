@@ -1,0 +1,12 @@
+global proc AEeulerToQuatTemplate( string $nodeName ) 
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Input Output Properties") -collapse false;
+			editorTemplate -addControl "inputRotate";
+			editorTemplate -addControl "inputRotateOrder";
+			editorTemplate -addSeparator;
+			editorTemplate -addControl "outputQuat";
+		editorTemplate -endLayout;
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

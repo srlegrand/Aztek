@@ -1,0 +1,48 @@
+global proc string[] performSetupLodPercentage( int $mergeTransforms )
+{
+	string $result[];
+	if( !`exists createLodGroup` ){
+		eval("source \"lodUtils.mel\"");
+	}
+	$result = createLodGroup( true, $mergeTransforms );
+	if( size($result) < 2 ){
+		return $result;
+	}
+	string $camera = $result[0];
+	string $lodGroup = $result[1];
+	int $isOrtho = `getAttr ($camera + ".orthographic")`;
+	int $numTransforms = size(`listRelatives -children $lodGroup`);
+
+	if( $isOrtho ) {
+		connectOrthoToLod( $camera, ($lodGroup + ".cameraMatrix") );
+
+	} else {
+		string $cameraSh[] = `listRelatives -children $camera`;
+		connectAttr ($cameraSh[0] + ".worldMatrix") 
+			($lodGroup + ".cameraMatrix");
+		connectAttr ($cameraSh[0] + ".focalLength") 
+			($lodGroup + ".focalLength");
+	}
+
+	float $cameraDistance = getAttr ($lodGroup + ".distance");
+
+	if ( $numTransforms > 1 ) {
+
+		int $maxThreshold = $numTransforms - 1;
+		for( $i = 0; $i < $maxThreshold; $i++ ) {
+			setPercentageThreshold( $i, $lodGroup, false );
+		}
+	}
+
+	for( $i = 0; $i < $numTransforms; $i ++ ) {
+		setAttr ($lodGroup + ".displayLevel[" + $i + "]") 0;
+	}
+
+	setAttr ($lodGroup + ".worldSpace") 1;
+
+	select -r $lodGroup;
+
+	string $retval[];
+	$retval[0] = $lodGroup;
+	return $retval;
+}

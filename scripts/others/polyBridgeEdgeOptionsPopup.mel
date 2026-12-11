@@ -1,0 +1,66 @@
+global proc polyBridgeEdgeOptionsPopup( string $node )
+{
+	string $shEdgeLabel = ("Soften Harden Label");
+	string $sEdgeLabel = ("Soften Label");
+	string $hEdgeLabel = ("Harden Label");
+
+	string $sEdgeCommand = ("setAttr " + $node + ".smoothingAngle 180");
+	string $hEdgeCommand = ("setAttr " + $node + ".smoothingAngle 0");
+
+	string $curveTypeLabel = ("Curve Type");
+	string $linearLabel = ("Linear");
+	string $smoothLabel = ("Smooth");
+	string $curveLabel = ("Curve");
+
+	string $linearCommand = ("setAttr " + $node + ".curveType 0");
+	string $smoothCommand = ("setAttr " + $node + ".curveType 1");
+	string $curveCommand  = ("setAttr " + $node + ".curveType 2");
+
+	int $curveTypeValue = `getAttr ($node + ".curveType")`;
+
+	menuItem 
+		-label $shEdgeLabel
+		-radialPosition	"SE"
+		-subMenu 1
+		;
+
+		menuItem
+			-label $sEdgeLabel
+			-command $sEdgeCommand
+			-radialPosition "SE" 
+			;
+
+		menuItem
+			-label $hEdgeLabel
+			-command $hEdgeCommand
+			-radialPosition "NE" 
+			;
+
+		setParent -m ..;
+
+	menuItem 
+		-label $curveTypeLabel
+		-radialPosition	"N"
+		-subMenu 1
+		;
+
+		menuItem
+			-label $linearLabel
+			-command $linearCommand
+			-radialPosition "W" 
+			;
+
+		menuItem
+			-label $smoothLabel
+			-command $smoothCommand
+			-radialPosition "N"
+			;
+
+		menuItem
+			-label $curveLabel
+			-command $curveCommand
+			-radialPosition "E"
+			;
+
+		setParent -m ..;
+}

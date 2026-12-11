@@ -1,0 +1,11 @@
+global proc performExportSelection()
+{ 
+	string $tplPoses[] = getPoseEditorTreeviewSelection(2);
+	if (size($tplPoses))
+	{
+		poseInterpolatorExportSelectedPoses();
+		return;
+	}
+	
+	poseInterpolatorExportSelectedNodes();
+}

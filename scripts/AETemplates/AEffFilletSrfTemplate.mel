@@ -1,0 +1,27 @@
+global proc AEffFilletSrfTemplate( string $nodeName )
+{
+	string $leftCurve = ("Left Curve");
+	string $rightCurve = ("Right Curve");
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Freeform Fillet Surface") -collapse 0;
+
+			editorTemplate -callCustom ("AEinputNew \""+$leftCurve+"\"")
+					("AEinputReplace \""+$leftCurve+"\"")
+					"leftCurve";
+			editorTemplate -callCustom ("AEinputNew \""+$rightCurve+"\"")
+					("AEinputReplace \""+$rightCurve+"\"")
+					"rightCurve";
+		
+			editorTemplate -addControl "bias";
+			editorTemplate -addControl "depth";
+			editorTemplate -addControl "positionTolerance";
+			editorTemplate -addControl "tangentTolerance";
+
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName;
+
+		editorTemplate -addExtraControls;
+
+	editorTemplate -endScrollLayout;
+}

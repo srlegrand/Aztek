@@ -1,0 +1,25 @@
+global proc AEcolorMaskTemplate(string $node)
+{
+    AEswatchDisplay $node;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginNoOptimize;
+
+    editorTemplate -beginLayout ("Input Layers") -collapse 0;
+    editorTemplate -label ("Color") -addControl "inColor";
+    editorTemplate -label ("Alpha") -addControl "inAlpha";
+    editorTemplate -label ("Perserve Color") -addControl "preserveColor";
+    editorTemplate -addSeparator;
+    editorTemplate -label ("Mask") -addControl "mask";
+    editorTemplate -label ("Mask Alpha") -addControl "maskAlpha";
+    editorTemplate -label ("Mask Alpha Is Luminance") -addControl "maskAlphaIsLuminance";
+    editorTemplate -endLayout;
+
+    editorTemplate -addExtraControls;
+
+    editorTemplate -suppress "operation";
+    editorTemplate -suppress "caching";
+    editorTemplate -suppress "nodeState";
+
+    editorTemplate -endNoOptimize;
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,104 @@
+proc connectIfNotConnected( string $src, string $dst )
+{
+	if ( `isConnected $src $dst` == false )
+		connectAttr $src $dst;
+}
+proc toggleAttr( string $node, string $attr )
+{
+	string $name = ( $node + "." + $attr );
+	setAttr $name ( `getAttr $name` == 0 );
+}
+proc setAttrState( string $attr, string $flag, int $val )
+{
+	string $v = $val;
+	eval( `format -s $flag -s $v -s $attr "setAttr -^1s ^2s ^3s"` );
+	if ( `getAttr -type $attr` != "double3" )
+		return;
+
+	string $node     = plugNode( $attr );
+	string $compound = plugAttr( $attr );
+	string $children[] = `attributeQuery -node $node -listChildren $compound`;
+	for ( $c in $children )
+		eval( `format -s $flag -s $v -s $attr -s $c "setAttr -^1s ^2s ^3s.^4s"` );
+}
+global proc performCreateClipGhost( string $clips[] )
+{
+	if ( size( $clips ) == 0 )
+		return;
+
+	string $scheduler = getClipScheduler( $clips[0] );
+	if ( size( $scheduler ) == 0 )
+		return;
+
+	string $character = getClipCharacter( $clips[0] );
+	if ( size( $character ) == 0 )
+		return;
+
+	string $sel[] = `ls -sl`;
+	string $add[];
+	string $remove[];
+
+	connectIfNotConnected(
+		( $scheduler + ".clipStatePercentEval" ),
+		( $character + ".clipStatePercentEval_Raw" ) );
+
+	string $clip2ghostNodes[] = `listConnections -type clipToGhostData -d 1 -s 0 $clips[0]`;
+	if ( size( $clip2ghostNodes ) == 0 )
+		return;
+
+	string $clip2ghostNode = $clip2ghostNodes[0];
+
+	string $all_clips[] = `clipSchedule -q -name $scheduler`;
+
+	for ( $clip in $clips )
+	{
+		int $idx = stringArrayFind( $clip, 0, $all_clips );
+		if ( $idx < 0 )
+		{
+			string $msg = ("Clip Not Connected"); 
+			error( `format -s $clip -s $scheduler $msg` );
+		}
+
+		string $suffix = ( "[" + $idx + "]" );
+
+		string $ghost, $ghosts[] = `listConnections -type clipGhostShape -d 1 -s 0 ( $clip2ghostNode + ".clipGhostData" + $suffix )`;
+		if ( size($ghosts) > 0 )
+		{
+			$ghost = $ghosts[0];
+			if ( `getAttr ( $ghost + ".visibility" )` )
+				$add[ size( $add ) ] = $ghost;
+			else
+				$remove[ size( $remove ) ] = $ghost;
+		}
+		else
+		{
+			$ghost = `createNode -n ( $clip + "ClipGhost" ) clipGhostShape`;
+
+			connectIfNotConnected ( $clip2ghostNode + ".clipGhostData" + $suffix ) ( $ghost + ".clipGhostData" );
+
+			connectIfNotConnected ( $ghost + ".clipData" ) ( $clip + ".clipData" );
+
+			connectIfNotConnected ( $ghost + ".intermediatePoses" ) ( $clip2ghostNode + ".clipIntermediatePoses" + $suffix );
+
+			setAttr ( $ghost + ".visibility" ) true;
+
+			$add[ size( $add ) ] = $ghost;
+		}
+
+		setAttrState ( $ghost + ".translate" )  "keyable" false;
+		setAttrState ( $ghost + ".rotate" )     "keyable" false;
+		setAttrState ( $ghost + ".visibility" ) "keyable" false;
+
+		setAttrState ( $ghost + ".translate" )  "channelBox" true;
+		setAttrState ( $ghost + ".rotate" )     "channelBox" true;
+		setAttrState ( $ghost + ".visibility" ) "channelBox" true;
+
+		setAttrState ( $ghost + ".scale" )      "lock"    true;
+		setAttrState ( $ghost + ".shear" )      "lock"    true;
+		setAttrState ( $ghost + ".rotateAxis" ) "lock"    true;
+	}
+
+	$sel = stringArrayRemove( $remove, stringArrayCatenate( $add, $sel ) );
+	if ( size( $sel ) )
+		select -r $sel;
+}

@@ -1,0 +1,34 @@
+global proc int polyColorSelectSharedInstances()
+{
+	int $rtn = 0;
+	string $sel[] = `ls -sl`;
+	if (size($sel) == 1) {
+		select -r $sel[0];
+		string $currSet[] = `polyColorSet -q -currentPerInstanceSet $sel[0]`;
+		string $baseName[] = `polyColorSet -pi 1 -q -currentColorSet $sel[0]`;
+		if (size($currSet) > 0) {
+			if ($baseName[0] == $currSet[0]) {
+				string $rel[] = `listRelatives -pa -type mesh -ni`;
+				select -add $rel;
+			} else {
+				string $members[] = `polyColorSet -colorSet $currSet[0] -q -shareInstances`;
+				select -add $members;
+			}
+			$sel = `ls -sl`;
+			string $resultFmt = ("Result");
+			string $sizeStr = size($sel);
+			string $resultString = `format -s $sizeStr $resultFmt`;
+			print($resultString);
+		} else {
+			warning( ("No Per Instance"));
+			select -d;
+		}
+	} else {
+		if (size($sel) == 0) {
+			error( ("Select One Instance"));
+		} else {
+			error( ("Too Many Instances"));
+		}
+	}
+	return $rtn;
+}

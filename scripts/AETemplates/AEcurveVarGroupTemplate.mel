@@ -1,0 +1,12 @@
+global proc AEcurveVarGroupTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+
+		editorTemplate -suppress "create";
+		
+		AEbaseGeometryVarGroupTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

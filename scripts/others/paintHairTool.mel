@@ -1,0 +1,39 @@
+proc rememberCtxSettings( string $ctxName )
+{
+	if ( `optionVar -exists $ctxName` ){
+		string $cmd = `optionVar -q $ctxName`;
+		catch( `eval($cmd)` );
+	} else {
+		optionVar -sv $ctxName "";
+	}
+}
+global string $gPaintHairAttrToolCtx = "";
+global proc paintHairTool(
+	int		$showToolProperties
+)
+{
+	global string $gPaintHairAttrToolCtx;
+	if ( $gPaintHairAttrToolCtx == "" ) {
+		$gPaintHairAttrToolCtx=`eval "artUserPaintCtx -i1 \"hairPaint.png\" -cf false -whichTool \"userPaint\" -dl true -fp true hairPaintContext"`;
+		rememberCtxSettings $gPaintHairAttrToolCtx;			
+	}
+
+	string	$cmd;
+
+	$cmd  = "artUserPaintCtx -e";
+	$cmd += " -tsc \"hairCurvePaint\"";
+	$cmd += " -tcc \"cleanupHairPaint\"";
+	$cmd += " -i1 \"hairPaint.png\"";
+	$cmd += " -ic \"initHairPaint\"";
+	$cmd += " -fc \"finishHairPaint\"";
+	$cmd += " -svc \"setHairPaintValue\"";
+	$cmd += " -gvc \"getHairPaintValue\"";
+	$cmd += " -gac \"\" -cc \"\" -gsc \"\"";
+	$cmd +=	$gPaintHairAttrToolCtx;
+	eval $cmd;
+
+	setToolTo $gPaintHairAttrToolCtx;
+	if ( $showToolProperties ) {
+		toolPropertyWindow;
+	}
+}

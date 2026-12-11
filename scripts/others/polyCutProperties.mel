@@ -1,0 +1,14 @@
+global proc polyCutProperties () 
+{
+   	string $parent = `toolPropertyWindow -q -location`;
+   	setParent $parent;
+   
+   	setUITemplate -pushTemplate OptionsTemplate;
+   
+   	columnLayout -adj true polyCut;
+  		separator -style "none";
+  		text -l ("No Settings Defined For Tool") -align left text1;
+   	setParent ..;
+   
+   	setUITemplate -popTemplate;
+}

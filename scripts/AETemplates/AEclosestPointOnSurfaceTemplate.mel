@@ -1,0 +1,25 @@
+global proc AEclosestPointOnSurfaceTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		
+		editorTemplate -beginLayout ("Closest Point On Surface Attr")
+			-collapse 0;
+            string $inputSurface = ("Input Surface");
+            editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+                    ("AEinputReplace \""+$inputSurface+"\"")
+                    "inputSurface";
+			editorTemplate -addControl "inPosition";
+
+			editorTemplate -beginLayout ("Result");
+				editorTemplate -addControl "position";
+				editorTemplate -addControl "parameterU";
+				editorTemplate -addControl "parameterV";
+			editorTemplate -endLayout;
+
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

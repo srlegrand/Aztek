@@ -1,0 +1,24 @@
+global proc int performInterpolatorSelectDrivers()
+{
+	string $tplSelected[] = getPoseEditorTreeviewSelection(1);
+	if (size($tplSelected) == 0)
+	{
+		error ("No Tpl Selected");
+		return 0;
+	}
+	string $tpl = $tplSelected[0];
+	
+	string $drivers[] = poseInterpolatorDrivers($tpl);
+	if (size($drivers) == 0)
+		return 0;
+		
+	string $cmd = "select -r";
+	for($driver in $drivers)
+	{
+		$cmd += " ";
+		$cmd += $driver;
+	}
+	eval($cmd);
+	
+	return 1;
+}

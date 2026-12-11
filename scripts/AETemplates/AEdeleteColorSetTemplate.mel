@@ -1,0 +1,14 @@
+global proc AEdeleteColorSetTemplate ( string $nodeName )
+{
+    editorTemplate -beginScrollLayout;
+
+    AEpolyBaseTemplate $nodeName;
+
+	editorTemplate -suppress "inputGeometry";
+	editorTemplate -suppress "outputGeometry";
+	editorTemplate -suppress "colorSetName";
+	
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+
+}

@@ -1,0 +1,40 @@
+global proc AEcolorRemap( string $targetname)
+{
+    string $tmp;
+	string $connection;
+
+    string $compoundConnection[] = `listConnections -source false -destination true -plugs true $targetname`;
+    int $numConnects = size($compoundConnection);
+
+    if ($numConnects > 0) {
+	    $connection = $compoundConnection[0];
+        $tmp = `nodeType $connection`;
+        if ($tmp == "rgbToHsv") {
+			string $cancel = ("Cancel");
+			$tmp = `confirmDialog -title ("Out Color Remapped")
+						  -message ("Out Color Message")
+						  -button ("Continue") -button $cancel -defaultButton $cancel
+						  -cancelButton $cancel -dismissString $cancel`;
+			if ($tmp == $cancel) {
+				return;
+        	}
+        }
+    }
+
+        
+    $tmp = `shadingNode -asUtility rgbToHsv`;
+    string $nameB = "RemapRgbToHsv#";
+    $nameB = `rename $tmp $nameB`;
+
+    $tmp = `shadingNode -asTexture ramp`;
+    string $nameC = "RemapRamp#";
+    $nameC = `rename $tmp $nameC`;
+
+    connectAttr -force ($targetname) ($nameB + ".inRgb");
+    connectAttr -force ($nameB + ".outHsvH")  ($nameC + ".uCoord");
+    connectAttr -force ($nameB + ".outHsvV")  ($nameC + ".vCoord");
+
+    for ( $connection in $compoundConnection ) {
+		catch ( `connectAttr -force ($nameC + ".outColor") $connection` ) ;
+    }
+}

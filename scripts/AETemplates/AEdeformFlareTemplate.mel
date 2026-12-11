@@ -1,0 +1,18 @@
+global proc AEdeformFlareTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -suppress "lowBound";
+		editorTemplate -suppress "highBound";
+		editorTemplate -suppress "startAngle";
+		editorTemplate -suppress "startFlareX";
+		editorTemplate -suppress "startFlareZ";
+		editorTemplate -suppress "endFlareX";
+		editorTemplate -suppress "endFlareZ";
+		editorTemplate -suppress "curve";
+
+	AEdeformFuncCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

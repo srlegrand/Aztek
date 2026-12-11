@@ -1,0 +1,6 @@
+global proc string performBlendGiven( string $leftEdge[], string $rightEdge[] )
+{
+	optionVar -intValue blendCurvesInFirst `size($leftEdge)`;
+	string $res = `performBlend 0 ""`;
+	return $res;
+}

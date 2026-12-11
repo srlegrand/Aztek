@@ -1,0 +1,21 @@
+global proc string performReplaceCacheFrames(int $action)
+{
+	string $fluObjs[] = getFluidObjectsToCache(0); // Don't show error
+	string $nClothObjs[] = getNclothObjectsToCache(0); // Don't show error
+
+	if ((size($fluObjs) > 0) && (size($nClothObjs) == 0)){
+		return performReplaceFluidCacheFrames($action);
+	}
+
+	if ((size($nClothObjs) > 0) && (size($fluObjs) == 0)){
+		return performReplaceNclothCacheFrames($action);
+	}
+
+	if ($action == 1) {
+		error(("Need Object Type For Replace Cache Frames Option Error"));
+	}
+	else{
+		error(("Select Object To Cache Error"));
+	}
+	return "";
+}

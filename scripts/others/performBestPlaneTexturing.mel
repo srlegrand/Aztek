@@ -1,0 +1,38 @@
+global proc performBestPlaneTexturing(string $map[], string $plane[])
+{
+	select -r $map;
+	ConvertSelectionToContainedEdges;
+	string $inEdges[] = `filterExpand -selectionMask 32`;
+
+	string $finalCmd = "";
+	while (size($map) > 0)
+	{
+		int $i = size($map) - 1;
+		string $mesh = `match "^[^\.]*" $map[$i]`;
+		string $cmd = $map[$i] + " ";
+		int $sep = 1;
+		stringArrayRemoveAtIndex($i, $map);
+		while ($i > 0) {
+			$i = $i - 1;
+			if (`match "^[^\.]*" $map[$i]` == $mesh) {
+				$cmd += ($map[$i] + " ");
+				$sep++;
+				stringArrayRemoveAtIndex($i, $map);
+			}
+		}
+		$cmd = "polyForceUV -ni " + $sep + " " + $cmd;
+		$i = size($plane);
+		while ($i > 0) {
+			$i = $i - 1;
+			$cmd += ($plane[$i] + " ");
+		}
+		$cmd += "; ";
+		$finalCmd += $cmd;
+	}
+	evalEcho($finalCmd);
+
+	if (0 < size($inEdges)) {
+		select $inEdges;
+		polyPerformAction polyMapSew e 0;
+	}
+}

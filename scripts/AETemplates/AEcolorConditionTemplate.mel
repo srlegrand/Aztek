@@ -1,0 +1,24 @@
+global proc AEcolorConditionTemplate(string $node)
+{
+    AEswatchDisplay $node;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginNoOptimize;
+
+    editorTemplate -beginLayout ("Inputs") -collapse 0;
+    editorTemplate -label ("Color A") -addControl "colorA";
+    editorTemplate -label ("Alpha A") -addControl "alphaA";
+    editorTemplate -addSeparator;
+    editorTemplate -label ("Color B") -addControl "colorB";
+    editorTemplate -label ("Alpha B") -addControl "alphaB";
+    editorTemplate -addSeparator;
+    editorTemplate -label ("Condition") -addControl "condition";
+    editorTemplate -endLayout;
+
+    editorTemplate -addExtraControls;
+
+    editorTemplate -suppress "caching";
+    editorTemplate -suppress "nodeState";
+
+    editorTemplate -endNoOptimize;
+    editorTemplate -endScrollLayout;
+}

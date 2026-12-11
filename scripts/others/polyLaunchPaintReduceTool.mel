@@ -1,0 +1,48 @@
+global proc polyLaunchPaintReduceTool() 
+{
+
+	if (`whatIs artSetToolAndSelectAttr` == "Unknown" ) 
+	{ 
+	} 
+
+	string $selectWarn = ("Reduce Paint No Node Warning");
+
+	string $sel[] = `ls -sl`;
+	if ( size( $sel ) == 0 ) {
+		warning $selectWarn;
+		return;
+	}
+
+	if ( size( $sel ) > 1 ) {
+		warning(("Reduce Paint Too Many Warning"));
+	}
+
+	string $nodes[] = `listHistory -future true $sel[0]`;
+	string $node = "";
+	string $target = "";
+	for ($node in $nodes) {
+		if ( "polyReduce" == `nodeType $node` ) {
+			$target = $node;
+			break;
+		}
+	}
+
+	if ( "" == $target ) {
+		$nodes = `listHistory -future false $sel[0]`;
+		for ($node in $nodes) {
+			if ( "polyReduce" == `nodeType $node` ) {
+				$target = $node;
+				break;
+			}
+		}
+	}
+	
+
+	if ( "" == $target ) {
+		warning $selectWarn;
+		return;
+	}	
+
+	artSetToolAndSelectAttr( "artAttrCtx", "polyReduce." + $target + ".vertexWeights" );
+
+}

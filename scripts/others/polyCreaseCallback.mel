@@ -1,0 +1,16 @@
+global proc polyCreaseCallback(string $tool, string $action)
+{
+	global string $savePolySelectConstraintState;
+
+	if($action == "press") {
+		$savePolySelectConstraintState = `polySelectConstraint -q -stateString`;
+		int $extendCrease = `polyCreaseCtx -q -extendSelection $tool`;
+		polySelectConstraint -shell off -border off -crease $extendCrease;
+		
+	} else if($action == "release") {
+		eval $savePolySelectConstraintState;
+	
+	} else {
+		error(("Invalid Action Param"));
+	}
+}

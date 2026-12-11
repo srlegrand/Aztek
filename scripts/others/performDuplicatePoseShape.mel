@@ -1,0 +1,23 @@
+global proc performDuplicatePoseShape(string $tpl, string $poseName, string $blendShape)
+{
+	poseInterpolatorGoToPose($tpl, $poseName);
+	
+	string $baseMeshes[]=`blendShape -q -g $blendShape`;
+	
+	string $dupMeshes[];
+	for ($i = 0; $i < size($baseMeshes); ++$i)
+	{
+		string $longName = longNameOf($baseMeshes[$i]);
+		string $shortName = shortNameOf($baseMeshes[$i]);
+		string $name;
+		if (size($baseMeshes) == 1)
+			$name = $poseName;
+		else
+			$name = $baseMeshes[$i] + "_" + $poseName;
+		string $copyMesh[] = `duplicate -name $name $longName`;
+		
+		$dupMeshes[size($dupMeshes)] = $copyMesh[0];
+	}
+	
+	select $dupMeshes;
+} 

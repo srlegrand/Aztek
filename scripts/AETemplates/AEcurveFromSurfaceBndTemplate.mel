@@ -1,0 +1,19 @@
+global proc AEcurveFromSurfaceBndTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		string $inputSurface = ("Input Surface");
+        editorTemplate -beginLayout ("Curve From Trim Boundary") -collapse 0;
+			editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+					("AEinputReplace \""+$inputSurface+"\"")
+					"inputSurface";
+
+			editorTemplate -addControl "face";
+			editorTemplate -addControl "boundary";
+			editorTemplate -addControl "edge";
+        editorTemplate -endLayout;
+
+		AEcurveFromSurfaceTemplate($nodeName);
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

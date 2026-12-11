@@ -1,0 +1,10 @@
+global proc AEdirectedDiscTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+	
+	AEgeometryShapeTemplate $nodeName;
+	
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+
+}

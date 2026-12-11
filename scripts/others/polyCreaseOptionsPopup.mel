@@ -1,0 +1,47 @@
+global proc polyCreaseOptionsPopup()
+{
+	string $toolName = `currentCtx`;
+
+	int $relativeMode = `polyCreaseCtx -q -relative $toolName`;
+	int $extendSelection = `polyCreaseCtx -q -extendSelection $toolName`;
+	
+	menuItem 
+		-label ("Relative Mode LBL")
+		-rp	"W"
+		-cb	$relativeMode
+		-c	("polyCreaseCtx -e -relative " + !$relativeMode + " " + $toolName);
+
+	menuItem 
+		-label ("Extend Selection LBL")
+		-rp	"E"
+		-cb	$extendSelection
+		-c	("polyCreaseCtx -e -extendSelection " + !$extendSelection + " " + $toolName);
+
+	menuItem
+		-label ("Create Set Top Menu LBL")
+		-subMenu 1
+		-radialPosition "N" ;
+
+		menuItem 
+			-label ("Create Set LBL")
+			-rp	"N"
+			-command "CreateCreaseSet";
+
+		menuItem 
+			-label ("Create Set Provide Name LBL")
+			-rp	"E"
+			-command "CreateCreaseSetOptions";
+
+		setParent -m ..;
+
+	if (`objExists defaultCreaseDataSet`)
+	{
+		string $sets[] = `sets -query defaultCreaseDataSet`;
+		$sets = `sort $sets`;
+		for ($set in $sets)
+		{
+			string $cmd = ("select \"" + $set + "\"");
+			menuItem -label $set -command $cmd;
+		}
+	}
+}

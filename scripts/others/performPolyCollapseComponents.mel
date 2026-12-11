@@ -1,0 +1,14 @@
+global proc string performPolyCollapseComponents (int $ret, string $comp)
+{
+	string $lbl;
+	if ($ret)
+		return ("performPolyCollapseComponents 0 \"" + $comp + "\"");
+	
+	if ($comp == "f") $lbl="polyCollapseFacet";
+	else if ($comp == "e") $lbl="polyCollapseEdge";
+	else if ($ret == 0) {
+		warning (("Select Edges Or Faces"));
+		return "";
+	}
+	return `polyPerformAction $lbl $comp 0`;
+}

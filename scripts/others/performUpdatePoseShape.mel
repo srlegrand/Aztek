@@ -1,0 +1,139 @@
+global proc performUpdatePoseShape(string $tpl, string $poseName, string $blendShape)
+{
+	poseInterpolatorGoToPose($tpl, $poseName);
+	string $regularizationAttr = $tpl + ".regularization";
+	string $interpolationAttr = $tpl + ".interpolation";
+	float $regularization = `getAttr $regularizationAttr`;
+	int $interpolation = `getAttr $interpolationAttr`;
+	if( $regularization != 0.0 || $interpolation != 0 )
+	{
+		setAttr $regularizationAttr 0.0;
+		setAttr $interpolationAttr 0;
+	}
+	
+	int $targetIndex = -1;
+	int $index = poseInterpolatorPoseIndex($tpl, $poseName);
+	if ($index < 0)
+		return;
+		
+	string $sPlug = $tpl + ".output[" + $index + "]";
+	string $connectedTargets[] = `listConnections -plugs on -source off -type "blendShape" $sPlug`;
+	for ($target in $connectedTargets)
+	{
+		string $buffer[];
+		tokenize($target, ".", $buffer);
+		string $node = $buffer[0];
+		if( $node == $blendShape )
+		{
+			string $attr = $buffer[1];
+			string $parentAttr = $node + ".weight";
+			int $indices[] = `getAttr -multiIndices $parentAttr`;
+			for ($i in $indices)
+			{
+				string $childAttr = $node + ".weight[" + $i + "]";
+				string $alias = `aliasAttr -q $childAttr`;
+				if ($attr == $alias)
+					$targetIndex = $i;
+			}
+		}
+	}
+	
+	string $sel[] = `ls -dag -g -sl`;
+	string $selectedMeshes[];
+	for ($i = 0; $i < size($sel); ++ $i)
+	{
+		if (blendShapeCanAddAsTarget($sel[$i]))
+			 $selectedMeshes = stringArrayCatenate($selectedMeshes, {$sel[$i]});
+	}
+	if(size($selectedMeshes) == 0)
+	{
+		error(("No Mesh Selected"));
+		return;
+	}
+	
+	string $baseMeshes[]=`blendShape -q -g $blendShape`;
+	int $baseIndices[]=`blendShape -q -gi $blendShape`;
+	
+	if( size($baseMeshes) == 0 )
+		return;
+	
+	string $matchedMeshes[];
+	int $matchedIndices[];
+
+	if( size($baseMeshes) == 1 )
+	{
+		$matchedIndices[size($matchedIndices)] = 0;
+		$matchedMeshes[size($matchedMeshes)] = $selectedMeshes[0];
+	}
+	else
+	{
+		for($i = 0; $i < size($selectedMeshes); $i++)
+		{
+			string $shortName = shortNameOf($selectedMeshes[$i]);
+			for($j = 0; $j < size($baseMeshes); $j++)
+			{
+				string $shortBaseName = shortNameOf($baseMeshes[$j]);
+				if (startsWith($shortName, $shortBaseName))
+				{
+					$matchedIndices[size($matchedIndices)] = $j;
+					$matchedMeshes[size($matchedMeshes)] = $selectedMeshes[$i];
+					break;
+				}
+			}
+		}
+	}
+	
+	string $weightAttr = $blendShape + ".weight[" + $targetIndex + "]";
+	disconnectAttr $sPlug $weightAttr;
+	setAttr $weightAttr 0.0;
+	
+	string $toUpdateMeshes[];
+	
+	string $invertedMeshes[];
+	int $invertShapeLoaded = `pluginInfo -q -loaded invertShape`;
+	string $attrOrderString = $blendShape + ".deformationOrder";
+	
+	int $invert = 0;
+	if(`getAttr $attrOrderString` == 0 && $invertShapeLoaded)
+		$invert = 1;
+	
+	if($invert)
+	{
+		for ($i = 0; $i < size($matchedMeshes); $i++)
+		{
+			string $invertedMesh = invertShape($baseMeshes[$matchedIndices[$i]], $matchedMeshes[$i]);
+			$invertedMeshes[size($invertedMeshes)] = $invertedMesh;
+			$toUpdateMeshes[size($toUpdateMeshes)] = $invertedMesh;
+		}
+	}
+	else
+	{
+		for ($i = 0; $i < size($matchedMeshes); $i++)
+		{
+			$toUpdateMeshes[size($toUpdateMeshes)] = $matchedMeshes[$i];
+		}
+	}
+		
+	for ($i = 0; $i < size($toUpdateMeshes); $i++)
+	{
+		int $baseIndex = $baseIndices[$matchedIndices[$i]];
+		string $srcAttr = $toUpdateMeshes[$i] + ".outMesh";
+		string $destAttr = $blendShape + ".inputTarget[" + $baseIndex + "].inputTargetGroup[" + $targetIndex + "].inputTargetItem[6000].inputGeomTarget";
+		catch(`connectAttr -f $srcAttr $destAttr`);
+		catch(`disconnectAttr $srcAttr $destAttr`);
+	}
+	
+	connectAttr $sPlug $weightAttr;
+	
+	if($invert)
+	{
+		for($invertedMesh in $invertedMeshes)
+			delete $invertedMesh;
+	}
+	
+	if( $regularization != 0.0 || $interpolation != 0 )
+	{
+		setAttr $regularizationAttr $regularization;
+		setAttr $interpolationAttr $interpolation;
+	}
+} 

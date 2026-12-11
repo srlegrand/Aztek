@@ -1,0 +1,49 @@
+proc makeCollideNClothOptions()
+{
+	string $commandName = "performMakeCollideNCloth";
+
+
+	string $layout = getOptionBox();
+	setParent $layout;
+	
+	setUITemplate -pushTemplate DefaultTemplate;
+
+	tabLayout -tv false -scr true;
+	
+	string $parent = `columnLayout -adjustableColumn 1`;
+	string $nucleusButton = nucleusSolverButton("");
+	optionMenuGrp -e -cw 1 50 $nucleusButton;
+
+	string $applyBtn = getOptionBoxApplyBtn();
+	button -edit
+		-label ("Make Collide Cloth")
+		-command ("performMakeCollideNCloth 0" )
+		$applyBtn;
+
+	setOptionBoxTitle(("Make Collide Options"));
+	setOptionBoxCommandName($commandName);
+	setOptionBoxHelpTag( "MakeCollideNCloth" );
+
+	setUITemplate -popTemplate;
+
+	
+	showOptionBox();
+}
+global proc string performMakeCollideNCloth( int $flag)
+{	
+	string $cmd = "makeCollideNCloth";
+	switch ($flag) {
+
+		case 0:
+			evalEcho($cmd);
+			break;
+
+		case 1:
+			makeCollideNClothOptions();
+			break;
+
+		case 2:
+			break;
+	}
+	return $cmd;
+}

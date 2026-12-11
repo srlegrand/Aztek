@@ -1,0 +1,18 @@
+global proc AEclipLibraryTemplate( string $nodeName )
+{
+
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Clip Library Attributes")  -collapse 0;
+			editorTemplate -addControl "start";
+			editorTemplate -addControl "duration";
+		editorTemplate -endLayout;
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -suppress "clipEval";
+	editorTemplate -suppress "activeClip";	
+	editorTemplate -suppress "clipName";
+	
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

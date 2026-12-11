@@ -1,0 +1,23 @@
+global proc AEdetachSurfaceTemplate( string $nodeName )
+{
+	string $inputSurface = ("Input Surface");
+	editorTemplate -beginScrollLayout;
+	
+	editorTemplate -beginLayout ("Detach Surface History") -collapse false;
+
+		editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+				("AEinputReplace \""+$inputSurface+"\"")
+				"inputSurface";
+		
+		editorTemplate -addControl "direction";
+		editorTemplate -addControl "parameter";
+		editorTemplate -addControl "keep";
+
+	editorTemplate -endLayout;
+
+	AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+
+	editorTemplate -endScrollLayout;
+}

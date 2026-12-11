@@ -1,0 +1,7 @@
+global proc AEcontrolTemplate ( string $nodeName )
+{
+	editorTemplate -addControl "currentDriver";
+	
+	AEsuperTemplate $nodeName;
+
+}

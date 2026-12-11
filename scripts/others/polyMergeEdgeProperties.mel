@@ -1,0 +1,4 @@
+global proc polyMergeEdgeProperties ()
+{
+	polyMergeProperties("polyMergeEdge", "polyMergeEdgeCtx");
+}

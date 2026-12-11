@@ -1,0 +1,4 @@
+global proc AEequalDLTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("equal"), {"input1", "input2", "epsilon"});
+}

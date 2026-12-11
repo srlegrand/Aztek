@@ -1,0 +1,8 @@
+global proc AEdisplayLayerTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		AEdisplayLayerNoScroll $nodeName;
+
+		editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

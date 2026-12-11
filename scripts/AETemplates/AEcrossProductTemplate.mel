@@ -1,0 +1,4 @@
+global proc AEcrossProductTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("cross Product"), {"input1", "input2", "crossProduct"});
+}

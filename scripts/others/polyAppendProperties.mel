@@ -1,0 +1,4 @@
+global proc polyAppendProperties ()
+{
+	polyEditFacetProperties("polyAppend", "polyAppendCtx");
+}

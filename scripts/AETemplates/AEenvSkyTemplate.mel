@@ -1,0 +1,55 @@
+global proc AEenvSkyTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+	
+		editorTemplate -beginLayout ("Environment Sky Attributes") -collapse 0;	
+			editorTemplate -addControl "totalBrightness";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Sun Attributes") -collapse 0;
+			editorTemplate -addControl "sunBrightness";
+			editorTemplate -addControl "haloBrightness";
+			editorTemplate -addControl "elevation";
+			editorTemplate -addControl "azimuth";
+			editorTemplate -addControl "size";
+			editorTemplate -addControl "blur";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Atmospheric Settings");
+			editorTemplate -addControl "skyBrightness";
+			editorTemplate -addControl "airDensity";
+			editorTemplate -addControl "dustDensity";
+			editorTemplate -addControl "skyThickness";
+			editorTemplate -addControl "skyRadius";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Floor Attributes");
+			editorTemplate -addControl "hasFloor";
+			editorTemplate -addControl "floorColor";
+			editorTemplate -addControl "floorAltitude";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Cloud Attributes");
+			editorTemplate -addControl "useTexture";
+			editorTemplate -addControl "cloudTexture";
+			editorTemplate -addControl "cloudBrightness";
+			editorTemplate -addControl "sunsetBrightness";
+			editorTemplate -addControl "density";
+			editorTemplate -addControl "threshold";
+			editorTemplate -addControl "power";
+			editorTemplate -addControl "altitude";
+			editorTemplate -addControl "haloSize";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Calculation Quality");
+			editorTemplate -addControl "skySamples";
+			editorTemplate -addControl "floorSamples";
+			editorTemplate -addControl "cloudSamples";
+		editorTemplate -endLayout;
+
+		AEtextureEnvTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

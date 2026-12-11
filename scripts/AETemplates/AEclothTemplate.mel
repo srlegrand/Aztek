@@ -1,0 +1,22 @@
+global proc AEclothTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Cloth Attributes") -collapse 0;
+			editorTemplate -addControl "gapColor";
+			editorTemplate -addControl "uColor";
+			editorTemplate -addControl "vColor";
+			editorTemplate -addControl "uWidth";
+			editorTemplate -addControl "vWidth";
+			editorTemplate -addControl "uWave";
+			editorTemplate -addControl "vWave";
+			editorTemplate -addControl "randomness";
+			editorTemplate -addControl "widthSpread";
+			editorTemplate -addControl "brightSpread";
+		editorTemplate -endLayout;
+   
+   		AEtexture2dCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

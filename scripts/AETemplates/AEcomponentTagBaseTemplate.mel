@@ -1,0 +1,11 @@
+global proc AEcomponentTagBaseTemplate ( string $nodeName )
+{
+    editorTemplate -suppress "componentTags";
+    editorTemplate -suppress "componentTagName";
+    editorTemplate -suppress "componentTagContents";
+    editorTemplate -suppress "inputGeometry";
+
+    AEpythonDefinedTemplate "componenttags" $nodeName;
+
+	AEdagNodeInclude $nodeName;
+}

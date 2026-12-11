@@ -1,0 +1,77 @@
+proc findAllJoints( string $node, string $all[] )
+{
+	if ( `objectType -isAType "joint" $node` == false )
+		return;
+
+	$all[ size( $all ) ] = $node;
+
+	string $children[] = `listRelatives -children $node`;
+	for ( $child in $children )
+		findAllJoints( ($node+"|"+$child), $all );
+}
+proc disconnectClipFromGhost( string $clip )
+{
+	if ( size($clip) == 0 )
+		return;
+
+	string $ghost = getGhostShapeForClip( $clip );
+	if ( size($ghost) == 0 )
+		return;
+
+	disconnectAttr ( $ghost + ".clipData" ) ( $clip  + ".clipData" );
+	delete $ghost;
+}
+global proc performSetHierarchyRoot()
+{
+	string $characters[] = getCharactersForAction();
+	if ( size( $characters ) > 1 )
+		error( ("Too Many Active Characters") );
+
+	if ( size( $characters ) == 0  )
+		error( ("No Active Characters") );
+
+	string $sel[] = `ls -sl`;
+	if ( size( $sel ) == 0 )
+		error( ("Nothing Selected") );
+
+	if ( `objectType -isAType "transform" $sel[0]` == false )
+	{
+		string $msg = ("Node Not A Transform");
+		error( `format -s $sel[0] $msg` );
+	}
+
+	string $clips[];
+
+	string $scheduler = `character -q -sc $characters[0]`;
+	if ( size( $scheduler ) )
+		$clips = `clipSchedule -q -name $scheduler`;
+
+	string $clipToGhostNodes[] = `listConnections -type clipToGhostData -d 1 -s 0 ( $characters[0] + ".message" )`;
+	string $ghostedClips[];
+
+	if ( size( $clipToGhostNodes ) )
+	{
+		$ghostedClips = getGhostedClips( $clipToGhostNodes[0] );
+
+		delete $clipToGhostNodes[0];
+
+		for ( $clip in $ghostedClips )
+			disconnectClipFromGhost( $clip );
+	}
+
+	string $clipToGhost = `createNode clipToGhostData` ;
+
+	string $members[] = {};
+	findAllJoints( $sel[0], $members );
+	for ( $i=0; $i<size($members); $i++ )
+		connectAttr ( $members[$i] + ".message" ) ( $clipToGhost + ".members[" + $i + "]" );
+
+	connectAttr ( $characters[0] + ".message" ) ( $clipToGhost + ".character" );
+
+	for ( $clip in $clips )
+		connectClipAndClipToGhost( $clip, $clipToGhost, $scheduler );
+
+	performCreateClipGhost($ghostedClips);
+
+	select -r $sel;
+}

@@ -1,0 +1,18 @@
+global proc AEconditionTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Condition Attr") -collapse 0;
+			editorTemplate -addControl "firstTerm";
+			editorTemplate -addControl "secondTerm";
+			editorTemplate -addControl "operation";
+			editorTemplate -addControl "colorIfTrue";
+			editorTemplate -addControl "colorIfFalse";
+		editorTemplate -endLayout;
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

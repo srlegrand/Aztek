@@ -1,0 +1,19 @@
+global proc AEcurveFromSurfaceIsoTemplate( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		string $inputSurface = ("Input Surface");
+        editorTemplate -beginLayout ("Curve From Surface Isoparm") -collapse 0;
+			editorTemplate -callCustom ("AEinputNew \""+$inputSurface+"\"")
+					("AEinputReplace \""+$inputSurface+"\"")
+					"inputSurface";
+
+			editorTemplate -addControl "isoparmValue";
+			editorTemplate -addControl "isoparmDirection";
+			editorTemplate -addControl "relativeValue";
+		editorTemplate -endLayout;
+
+		AEcurveFromSurfaceTemplate($nodeName);
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

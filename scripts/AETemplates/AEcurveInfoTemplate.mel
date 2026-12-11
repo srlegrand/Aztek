@@ -1,0 +1,21 @@
+global proc AEcurveInfoTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Curve Info Attributes")  -collapse 0;
+			string $input = ("Input") ;
+            editorTemplate -callCustom ("AEinputNew \"" + $input + "\"")
+				("AEinputReplace \"" + $input + "\"")
+				"inputCurve";
+			
+			editorTemplate -addControl "arcLength";
+			editorTemplate -addControl "controlPoints";
+			editorTemplate -addControl "weights";
+			editorTemplate -addControl "knots";
+		editorTemplate -endLayout;
+
+		AEabstractBaseCreateTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

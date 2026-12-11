@@ -1,0 +1,12 @@
+global proc AEdeformBendTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -suppress "lowBound";
+		editorTemplate -suppress "highBound";
+		editorTemplate -suppress "curvature";
+
+	AEdeformFuncCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

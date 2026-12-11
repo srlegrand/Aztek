@@ -1,0 +1,6 @@
+global proc string[] AEdynamicConstraintRelated( string $dcNode )
+{
+	string $nTypes[] = { "dynamicConstraint", "nCloth", "nRigid", "nucleus" };
+	string $retval[] = getNucleusRelated( $dcNode, $nTypes, $dcNode, 1 );
+	return $retval;
+}

@@ -1,134 +1,569 @@
-// performPolyAutoProj: UV > Automatic: polyAutoProjection projects the selected faces (or meshes) from several planes
-// at once, as many as the option box says, then lays the pieces out. The settings are kept in optionVars.
-
-proc performPolyAutoProj_options(int $force)
+proc setOptionVars (
+	string		$prefix, 
+	int			$forceFactorySettings,
+	string		$vars[]
+)
 {
-    optionVar -init $force -category "Modeling.UV.Automatic"
-        -iv polyAutoProjPlanes 6
-        -iv polyAutoProjOptimize 1
-        -iv polyAutoProjInsertBeforeDeformers 1
-        -iv polyAutoProjBothDirections 0
-        -iv polyAutoProjLayout 2
-        -iv polyAutoProjScaleMode 1
-        -fv polyAutoProjPercentageSpace 0.2
-        -iv polyAutoProjCreateNewMap 0
-        -sv polyAutoProjUVSetName "uvSet1";
-}
+	string $varName;
+	string $category = "UV Editor.Automatic";
 
-proc string performPolyAutoProj_command()
-{
-    performPolyAutoProj_options(0);
-    string $cmd = "polyAutoProjection -planes " + `optionVar -query polyAutoProjPlanes`
-        + " -optimize " + `optionVar -query polyAutoProjOptimize`
-        + " -insertBeforeDeformers " + `optionVar -query polyAutoProjInsertBeforeDeformers`
-        + " -projectBothDirections " + `optionVar -query polyAutoProjBothDirections`
-        + " -layout " + `optionVar -query polyAutoProjLayout`
-        + " -scaleMode " + `optionVar -query polyAutoProjScaleMode`
-        + " -percentageSpace " + `optionVar -query polyAutoProjPercentageSpace`
-        + " -createNewMap " + `optionVar -query polyAutoProjCreateNewMap`;
-    if (`optionVar -query polyAutoProjCreateNewMap`)
-        $cmd += " -uvSetName \"" + `optionVar -query polyAutoProjUVSetName` + "\"";
-    return $cmd;
-}
+	int    $intValues[]= { 4, 1, 1, 2, 0, 1, 0 };
 
+	for ( $i = size($vars) ; $i-- ; )
+	{
+		$varName = ($prefix + $vars[$i]);
+		optionVar -init $forceFactorySettings -category $category
+			-iv $varName $intValues[$i];
+	}
+
+	optionVar -init $forceFactorySettings -category $category
+		-fv ($prefix + "eg") .2
+		-sv ($prefix + "uvSetName") "uvSet1"
+		-sv ($prefix + "polyGeomObject") ""
+		;
+}
 global proc performPolyAutoProjSetup(string $parent, int $forceFactorySettings)
 {
-    performPolyAutoProj_options($forceFactorySettings);
-    setParent $parent;
-    // The planes menu lists 3, 4, 5, 6, 8 and 12.
-    int $planes[] = { 3, 4, 5, 6, 8, 12 };
-    int $count = `optionVar -query polyAutoProjPlanes`;
-    int $item = 4;
-    for ($i = 0; $i < size($planes); $i++) {
-        if ($planes[$i] == $count)
-            $item = $i + 1;
-    }
-    optionMenuGrp -edit -select $item polyAutoProjPlanesMenu;
-    radioButtonGrp -edit -select (`optionVar -query polyAutoProjOptimize` ? 2 : 1) polyAutoProjOptimizeButtons;
-    checkBoxGrp -edit
-        -value1 `optionVar -query polyAutoProjInsertBeforeDeformers`
-        -value2 `optionVar -query polyAutoProjBothDirections`
-        polyAutoProjInputBoxes;
-    optionMenuGrp -edit -select (`optionVar -query polyAutoProjLayout` + 1) polyAutoProjLayoutMenu;
-    radioButtonGrp -edit -select (`optionVar -query polyAutoProjScaleMode` + 1) polyAutoProjScaleButtons;
-    floatSliderGrp -edit -value `optionVar -query polyAutoProjPercentageSpace` polyAutoProjSpacingSlider;
-    int $newMap = `optionVar -query polyAutoProjCreateNewMap`;
-    checkBoxGrp -edit -value1 $newMap polyAutoProjNewMapBox;
-    textFieldGrp -edit -text `optionVar -query polyAutoProjUVSetName` -enable $newMap polyAutoProjUVSetField;
+	string $prefix = "polyAutoProj";
+	string $intVars[] ={"p", "o", "sc", "l", "cm", "ibd", "pb", "lm"};
+	string $varName;
+	float  $presets[] = {.1, .2, .4, .8, 1.6, 3.2};
+	int    $i;
+
+	setOptionVars($prefix, $forceFactorySettings, $intVars);
+	setParent $parent;
+	
+	$varName = ($prefix + $intVars[0]);
+	optionMenuGrp -e -sl `optionVar -query $varName` $varName;
+
+	$varName = ($prefix + $intVars[1]);
+	radioButtonGrp -e -sl (`optionVar -query $varName`+1) $varName;
+
+	$varName = ($prefix + $intVars[2]);
+	radioButtonGrp -e -sl (`optionVar -query $varName`+1) $varName;
+
+	$varName = ($prefix + $intVars[3]);
+	optionMenuGrp -e -sl (`optionVar -query $varName`+1) $varName;
+
+	$varName = ($prefix + "eg");
+	float $fval = `optionVar -q $varName`;
+	floatSliderGrp -e -v $fval $varName;
+
+	$varName = ($prefix + "egPresets");
+	optionMenuGrp -e -sl 1 $varName;
+	for ($i = size($presets) ; $i-- ; )
+	{
+		if ($fval == $presets[$i])
+		{
+			optionMenuGrp -e -sl ($i+2) $varName;
+			break;
+		}
+	}
+
+	$varName = ($prefix + $intVars[4]);
+	int $val = `optionVar -query $varName`;
+	checkBoxGrp -e -value1 $val $varName;
+	$varName = ($prefix + "uvSetName");
+	textFieldGrp -e -en $val -tx `optionVar -q $varName` $varName; 
+
+	string $blank = "";
+	$varName = ($prefix + "polyGeomObject");
+	textFieldGrp -e -en $val -tx $blank $varName; 
+
+	$varName = ($prefix + $intVars[5]);
+	checkBoxGrp -e -v1 `optionVar -query $varName` $varName;
+
+	$varName = ($prefix + $intVars[6]);
+	checkBoxGrp -e -v1 `optionVar -query $varName` $varName;
+
+	$varName = ($prefix + $intVars[7]);
+	radioButtonGrp -e -sl (`optionVar -query $varName`+1) $varName;	
 }
-
-global proc performPolyAutoProjCallback(string $parent, int $doIt)
+global proc performPolyAutoProjCallback (string $parent, int $doIt)
 {
-    setParent $parent;
-    int $planes[] = { 3, 4, 5, 6, 8, 12 };
-    optionVar -intValue polyAutoProjPlanes $planes[`optionMenuGrp -query -select polyAutoProjPlanesMenu` - 1];
-    optionVar -intValue polyAutoProjOptimize (`radioButtonGrp -query -select polyAutoProjOptimizeButtons` == 2);
-    optionVar -intValue polyAutoProjInsertBeforeDeformers `checkBoxGrp -query -value1 polyAutoProjInputBoxes`;
-    optionVar -intValue polyAutoProjBothDirections `checkBoxGrp -query -value2 polyAutoProjInputBoxes`;
-    optionVar -intValue polyAutoProjLayout (`optionMenuGrp -query -select polyAutoProjLayoutMenu` - 1);
-    optionVar -intValue polyAutoProjScaleMode (`radioButtonGrp -query -select polyAutoProjScaleButtons` - 1);
-    optionVar -floatValue polyAutoProjPercentageSpace `floatSliderGrp -query -value polyAutoProjSpacingSlider`;
-    optionVar -intValue polyAutoProjCreateNewMap `checkBoxGrp -query -value1 polyAutoProjNewMapBox`;
-    optionVar -stringValue polyAutoProjUVSetName `textFieldGrp -query -text polyAutoProjUVSetField`;
-    if ($doIt) {
-        performPolyAutoProj 0;
-        addToRecentCommandQueue "performPolyAutoProj 0" "AutomaticMapping";
-    }
+	string $prefix = "polyAutoProj";
+	string $intVars[] ={"p", "o", "sc", "l", "cm", "ibd", "pb", "lm"};
+	string $varName;
+
+	setParent $parent;
+	
+	$varName = ($prefix + $intVars[0]);
+	optionVar -intValue $varName `optionMenuGrp -q -sl $varName`;
+
+	$varName = ($prefix + $intVars[1]);
+	optionVar -intValue $varName (`radioButtonGrp -q -sl $varName`-1);
+	
+	$varName = ($prefix + $intVars[2]);
+	optionVar -intValue $varName (`radioButtonGrp -q -sl $varName`-1);
+	
+	$varName = ($prefix + $intVars[3]);
+	optionVar -intValue $varName (`optionMenuGrp -q -sl $varName`-1);
+	
+	$varName = ($prefix + $intVars[4]);
+	optionVar -intValue $varName `checkBoxGrp -q -v1 $varName`;
+
+	$varName = ($prefix + $intVars[5]);
+	optionVar -intValue $varName `checkBoxGrp -q -v1 $varName`;
+
+	$varName = ($prefix + $intVars[6]);
+	optionVar -intValue $varName `checkBoxGrp -q -v1 $varName`;
+	
+	$varName = ($prefix + $intVars[7]);
+	optionVar  -intValue $varName (`radioButtonGrp -q -sl $varName`-1);
+
+	$varName = ($prefix + "uvSetName");
+	optionVar -stringValue $varName `textFieldGrp -q -tx $varName`; 
+
+	$varName = ($prefix + "eg");
+	optionVar -floatValue $varName `floatSliderGrp -q -v $varName`;
+
+	$varName = ($prefix + "polyGeomObject");
+	optionVar -stringValue $varName `textFieldGrp -q -tx $varName`; 
+
+
+	if ($doIt) 
+	{
+		performPolyAutoProj 0;
+		addToRecentCommandQueue "performPolyAutoProj 0" "PolyAutoProj";
+	}
 }
-
-proc performPolyAutoProj_optionBox()
+global proc polyAutoSpacingPresets()
 {
-    string $box = getOptionBox();
-    setParent $box;
-    int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
-    if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
-    string $parent = `columnLayout -adjustableColumn true polyAutoProjOptions`;
-    optionMenuGrp -label "Planes:" polyAutoProjPlanesMenu;
-        menuItem -label "3";
-        menuItem -label "4";
-        menuItem -label "5";
-        menuItem -label "6";
-        menuItem -label "8";
-        menuItem -label "12";
-    radioButtonGrp -label "Optimize for:" -numberOfRadioButtons 2 -labelArray2 "Less distortion" "Fewer pieces"
-        polyAutoProjOptimizeButtons;
-    checkBoxGrp -numberOfCheckBoxes 2 -labelArray2 "Insert projection before deformers" "Project both directions"
-        polyAutoProjInputBoxes;
-    optionMenuGrp -label "Layout:" polyAutoProjLayoutMenu;
-        menuItem -label "Overlap";
-        menuItem -label "Along U";
-        menuItem -label "Into square";
-        menuItem -label "Tile";
-    radioButtonGrp -label "Scale mode:" -numberOfRadioButtons 3 -labelArray3 "None" "Uniform" "Stretch to square"
-        polyAutoProjScaleButtons;
-    floatSliderGrp -label "Percentage space:" -field true -minValue 0 -maxValue 5 -fieldMaxValue 100
-        polyAutoProjSpacingSlider;
-    checkBoxGrp -numberOfCheckBoxes 1 -label1 "Create new UV set"
-        -changeCommand "textFieldGrp -edit -enable `checkBoxGrp -query -value1 polyAutoProjNewMapBox` polyAutoProjUVSetField"
-        polyAutoProjNewMapBox;
-    textFieldGrp -label "UV set name:" polyAutoProjUVSetField;
-    if ($useTemplate)
-        setUITemplate -popTemplate;
+	int $item = `optionMenuGrp -q -sl "polyAutoProjegPresets"`-2;
+	float  $presets[] = {.1, .2, .4, .8, 1.6, 3.2};
 
-    button -edit -label "Project" -command ("performPolyAutoProjCallback " + $parent + " 1") (getOptionBoxApplyBtn());
-    button -edit -command ("performPolyAutoProjCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
-    button -edit -command ("performPolyAutoProjSetup " + $parent + " 1") (getOptionBoxResetBtn());
-    setOptionBoxTitle("Automatic Mapping Options");
-    setOptionBoxHelpTag("AutomaticMapping");
-    performPolyAutoProjSetup($parent, 0);
-    showOptionBox();
+	if ($item>=0 && $item<6)
+		floatSliderGrp -e -v $presets[$item] "polyAutoProjeg";
 }
+proc polyAutoSetupLoadButtonTemplate() {
+	if (!`uiTemplate -exists LoadButtonTemplate`) {
+			uiTemplate LoadButtonTemplate;
+		}
 
-// $option: 0 projects the selection and returns the command, 1 opens the option box, 2 only returns the command.
-global proc string performPolyAutoProj(int $option)
+	int $kOffsetText = (`about -mac` ? 8 : 5);
+	int $kSingleWidgetWidthIndex = 62;
+	rowLayout
+		-defineTemplate LoadButtonTemplate 
+		-columnAlign2  "left" "center"
+		-columnAttach2 "both" "both"
+		-columnOffset2 $kOffsetText 0
+		-columnWidth2  170 (3 * $kSingleWidgetWidthIndex);
+}
+proc polyAutoProjOptions (string $prefix, string $intVars[])
 {
-    if ($option == 1) {
-        performPolyAutoProj_optionBox();
-        return "";
-    }
-    string $cmd = performPolyAutoProj_command();
-    if ($option == 0)
-        polyPerformAction($cmd, "f", 0);
-    return $cmd;
+	global int $gOptionBoxTemplateFrameSpacing;
+	global int $gOptionBoxTemplateInnerFrameMarginHeight; 
+	global int $gOptionBoxTemplateInnerFrameMarginWidth;
+	
+	polyAutoSetupLoadButtonTemplate();
+
+	string $commandName = "performPolyAutoProj";
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+	string $varName;
+
+	string $layout = getOptionBox();
+	setParent $layout;
+	setUITemplate -pushTemplate OptionBoxTemplate;
+	waitCursor -state 1;
+
+	scrollLayout;
+	string $parent = `formLayout polyAutoProjectOptions`;
+			
+		string $mappingFrame = 
+		`frameLayout -label ("Mapping Frame")`;
+
+			columnLayout;
+
+			$numProj = ($prefix + $intVars[0]);
+
+			optionMenuGrp -label ("Palnes") $numProj;
+			menuItem -label ("Three");
+			menuItem -label ("Four");
+			menuItem -label ("Five");
+			menuItem -label ("Six");
+			menuItem -label ("Eight");
+			menuItem -label ("Twelve");
+			setParent -m ..;
+
+			$varName = ($prefix + $intVars[1]);
+			radioButtonGrp -label ("Optimize") -nrb 2
+				-label1 ("Less Distortion")
+				-label2 ("Fewer Pieces") -vr $varName;
+
+			$varName = ($prefix + $intVars[5]);
+			checkBoxGrp -label1 ("Insert Before Deformers") $varName;
+
+			string $projectionFrameSpacing = `formLayout polyAutoProjectOptionsProjectionSpacing`;
+				string $projectionFrame =
+				`frameLayout -label ("Projection Frame")`;
+
+					columnLayout;
+
+					$buttonCheckBox = ($prefix + "buttonCheckBox");
+					$projButtonName = ($prefix + "loadProjButton");
+					$textName = ($prefix + "polyGeomObject");
+					$varName = ($prefix + $intVars[6]);
+					string $grayCmd = 
+						"{ int $tmp = `checkBoxGrp -q -v1 "+ $buttonCheckBox + "`;" +
+						"  if ($tmp == 0) textFieldGrp -e -text \"\" "+$textName+";" +
+						"  optionMenuGrp -e -en (!$tmp) "+$numProj+";" +
+						"  textFieldGrp -e -en $tmp "+$textName+";" +
+						"  checkBoxGrp -e -en $tmp "+$varName+";" +
+						"  button -e -en $tmp "+$projButtonName+";}";
+					checkBoxGrp -label1 ("Load Projection") -cc $grayCmd $buttonCheckBox;
+					textFieldGrp -label ("Projection Object") $textName;
+					checkBoxGrp -label1 ("Project Both Directions") $varName;
+
+					checkBoxGrp -e -v1 0 $buttonCheckBox;
+
+					string $getPolyGeomObject = 
+						"{ string $totalSel[] = `ls -sl`; " +
+						"  textFieldGrp -e -text $totalSel[0] "+$textName+";}";
+
+					setUITemplate -pushTemplate LoadButtonTemplate;
+					rowLayout -numberOfColumns 2;
+						text -label "";
+						button -label ("Load Selected") -command $getPolyGeomObject $projButtonName;
+					setParent ..;
+					setUITemplate -popTemplate;
+
+					eval $grayCmd;
+
+				setParent $projectionFrameSpacing;
+			setParent ..;
+			
+			formLayout -e
+				-af $projectionFrame "top" $gOptionBoxTemplateFrameSpacing
+				-af $projectionFrame "left" $gOptionBoxTemplateInnerFrameMarginWidth
+				-af $projectionFrame "right" $gOptionBoxTemplateInnerFrameMarginWidth
+				-af $projectionFrame "bottom" $gOptionBoxTemplateInnerFrameMarginHeight
+			$projectionFrameSpacing;
+
+		setParent $parent;
+		
+		string $layoutFrame = 
+		`frameLayout -label ("Layout Frame")`;
+
+			columnLayout;
+
+			$varName = ($prefix + $intVars[3]);
+			$gapName = ($prefix + "eg");
+			$menuName = ($prefix + "egPresets");
+			$grayCmd = 
+				"{ int $tmp = `optionMenuGrp -q -sl "+$varName + "` == 3;" +
+				"  floatSliderGrp -e -en $tmp "+$gapName+";" +
+				"  optionMenuGrp -e -en $tmp "+$menuName+";}";
+
+			optionMenuGrp -label ("Layout") -cc $grayCmd $varName;
+			menuItem -label ("Overlap");
+			menuItem -label ("Along U");
+			menuItem -label ("Into Square");
+			menuItem -label ("Tile");
+			setParent -m ..;
+
+			$varName = ($prefix + $intVars[2]);
+			radioButtonGrp -label ("Scale Mode") -nrb 3
+				-label1 ("None")
+				-label2 ("Uniform")
+				-label3 ("Stretch To Square") -vr $varName;
+
+			$varName = ($prefix + $intVars[7]);
+			radioButtonGrp -label ("Shell Stacking") -nrb 2
+				-label1 ("Bounding Box")
+				-label2 ("Shape") -vr $varName;
+
+			string $shellFrameSpacing = `formLayout polyAutoProjectOptionsShellSpacing`;
+				string $shellFrame =
+				`frameLayout -label ("Shell Spacing Frame")`;
+			
+					columnLayout;
+
+					optionMenuGrp -label ("Spacing Presets") -cc polyAutoSpacingPresets $menuName;
+					menuItem -label ("Custom");
+					menuItem -label ("Map1024");
+					menuItem -label ("Map512");
+					menuItem -label ("Map256");
+					menuItem -label ("Map128");
+					menuItem -label ("Map64");
+					menuItem -label ("Map32");
+					setParent -m ..;
+
+					string $cmd = ("optionMenuGrp -e -sl 1 " + $menuName);
+					floatSliderGrp -label ("Percentage Space") -min 0 -max 5 -cc $cmd $gapName;
+
+				setParent $shellFrameSpacing;
+			setParent ..;
+			
+			formLayout -e
+				-af $shellFrame "top" $gOptionBoxTemplateFrameSpacing
+				-af $shellFrame "left" $gOptionBoxTemplateInnerFrameMarginWidth
+				-af $shellFrame "right" $gOptionBoxTemplateInnerFrameMarginWidth
+				-af $shellFrame "bottom" $gOptionBoxTemplateInnerFrameMarginHeight
+			$shellFrameSpacing;
+
+		setParent $parent;
+
+		string $uvSetFrame = 
+		`frameLayout -label ("UV Set Frame")`;
+
+			columnLayout;
+
+			$varName = ($prefix + $intVars[4]);
+			$textName = ($prefix + "uvSetName");
+			$grayCmd = 
+				"{ int $tmp = `checkBoxGrp -q -v1 "+$varName + "`;" +
+				"  textFieldGrp -e -en $tmp "+$textName+";}";
+			checkBoxGrp -label1 ("Create New UV Set") -cc $grayCmd $varName;
+			textFieldGrp -label ("UV Set Name") $textName;
+
+		setParent $parent;
+
+	setParent ..;
+
+	formLayout -e
+		-af $mappingFrame "top" $gOptionBoxTemplateFrameSpacing
+		-af $mappingFrame "left" $gOptionBoxTemplateFrameSpacing
+		-af $mappingFrame "right" $gOptionBoxTemplateFrameSpacing
+		-an $mappingFrame "bottom"
+
+		-ac $layoutFrame "top" $gOptionBoxTemplateFrameSpacing $mappingFrame
+		-af $layoutFrame "left" $gOptionBoxTemplateFrameSpacing
+		-af $layoutFrame "right" $gOptionBoxTemplateFrameSpacing
+		-an $layoutFrame "bottom" 
+
+		-ac $uvSetFrame "top" $gOptionBoxTemplateFrameSpacing $layoutFrame
+		-af $uvSetFrame "left" $gOptionBoxTemplateFrameSpacing
+		-af $uvSetFrame "right" $gOptionBoxTemplateFrameSpacing
+		-an $uvSetFrame "bottom" 
+
+	$parent;
+
+	waitCursor -state 0;
+	setUITemplate -popTemplate;
+
+	string $applyBtn = getOptionBoxApplyBtn();
+	button -edit -label ("Project")
+	       -command ($callback + " " + $parent + " " + 1) $applyBtn;
+	string $saveBtn = getOptionBoxSaveBtn();
+	button -edit 
+		-command ($callback + " " + $parent + " " + 0 + "; hideOptionBox")
+		$saveBtn;
+	string $resetBtn = getOptionBoxResetBtn();
+	button -edit 
+		-command ($setup + " " + $parent + " " + 1) $resetBtn;
+
+	setOptionBoxTitle ("Automatic Mapping Options") ;
+
+	setOptionBoxHelpTag( "AutomaticMapping" );
+
+	eval (($setup + " " + $parent + " " + 0));
+
+	showOptionBox();
+}
+proc string createCurrentShader ()
+{
+	global string $gPolyTextureColorShader;
+	string $shaderType="lambert";
+	string $textureName="checker";
+	if (`optionVar -q polyCreateShaderWithMapping` == 0) 
+		return "";
+	string $shader=`evalEcho "sets -n texturedFacets -em -r true -nss true"`;
+	if ($shader != "") {
+		evalEcho ("partition -e -addSet renderPartition " + $shader);
+		string $shad[];
+		if ($gPolyTextureColorShader != "")
+			$shad=`ls -showType $gPolyTextureColorShader`;
+		if ($gPolyTextureColorShader == "" || size($shad) == 0) {
+			string $texture[]=`ls -showType defaultPolygonTexture`;
+			if (size($texture) == 0)
+				$texture[0]=`evalEcho ("shadingNode -asTexture " 
+						+ $textureName + " -n defaultPolygonTexture")`;
+			$gPolyTextureColorShader=`evalEcho ("shadingNode -asShader " 
+						+ $shaderType + " -n defaultPolygonShader")`;
+			evalEcho ("connectAttr " + $texture[0] + ".outColor " 
+					+ $gPolyTextureColorShader + ".color");
+			select -d $texture[0] $gPolyTextureColorShader;
+		}
+		$shad=`ls -showType $gPolyTextureColorShader`;
+		if ($gPolyTextureColorShader != "" && size($shad) != 0)
+			evalEcho("connectAttr -f " + $gPolyTextureColorShader + ".outColor "
+					 + $shader + ".surfaceShader");
+		else warning ("Default Polygons Shader Warn");
+	} else warning ("Create New Set Warn");
+	return $shader;
+}
+global proc string performPolyAutoProj (int $option)
+{
+	string $prefix = "polyAutoProj";
+	string $intVars[] ={"p", "o", "sc", "l", "cm", "ibd", "pb", "lm"};
+	string $cmd="";
+
+	switch ($option) 
+	{
+		case 0:
+		string $varName;
+		int $ival;
+		setOptionVars($prefix, false, $intVars);
+		
+		string $objectsSelected[] = `ls -sl`;
+		string $totalSelected[] = `ls -sl`;
+		string $selectList[] = `filterExpand -ex false -sm 34`;
+
+		if(size($selectList) == 0)
+		{
+			string $expSel[] = polyCheckSelection("polyAutoProjection","f",0);
+			$totalSelected = `filterExpand -ex false -sm 34`;
+		}
+
+		string $shader=`createCurrentShader`;
+		if( $shader != "") {
+			evalEcho `select -r $objectsSelected`;
+			string $filteredSel[];
+				$filteredSel=`filterExpand -ex false -sm 34 $totalSelected`;
+			string $cmd=("sets -e -fe " + $shader);
+			int $i;
+			for($i=0; $i < size($filteredSel); $i++)
+				$cmd=($cmd + " " + $filteredSel[$i]);
+			evalEcho $cmd;
+		}
+		evalEcho `select -r $totalSelected`;
+		
+		$cmd = "polyAutoProjection -constructionHistory `constructionHistory -q -toggle` ";
+		$cmd += (" -caching 1");
+		for ( $i = size($intVars) ; $i-- > 1; )
+		{
+			$varName = ($prefix + $intVars[$i]);
+			$ival = `optionVar -query $varName`;
+			$cmd = $cmd + " -" + $intVars[$i] + " " + $ival;
+		}
+
+		$varName = ($prefix + $intVars[0]);
+		$ival = `optionVar -query $varName`;
+		int $numVal[] = {3, 4, 5, 6, 8, 12};
+		$cmd = $cmd + " -" + $intVars[0] + " " + $numVal[$ival-1];
+
+		$varName = ($prefix + $intVars[4]);
+		int $createNewUVSet = `optionVar -query $varName`;
+		if ($createNewUVSet)
+		{
+			$varName = ($prefix + "uvSetName");
+			string $sval = `optionVar -query $varName`;
+			if ($sval != "")
+				$cmd = $cmd + " -uvSetName " + $sval;
+		}
+
+		$varName = ($prefix + "eg");
+		float $fval = `optionVar -query $varName`;
+		$cmd = $cmd + " -ps " + $fval;
+
+		int $worldSpace = false;
+		if ($worldSpace) {
+			$cmd = $cmd + " -ws 1";
+		}
+		else {
+			$cmd = $cmd + " -ws 0";
+		}
+
+		string $resultantSelection[] = rearrangeSelection($totalSelected);		
+
+		string $resultingProjObject[];
+		string $oldCmd = $cmd;
+
+		for( $i = 0; $i < size($resultantSelection); $i++ )
+		{
+			$cmd = $oldCmd;
+			$cmd = $cmd + " " + $resultantSelection[$i];
+			string $resultingProjObjectArray[];
+			$resultingProjObjectArray = `evalEcho $cmd`;
+			
+			$resultingProjObject[size($resultingProjObject)] = $resultingProjObjectArray[0];
+		}
+
+		string $totalSel[] = `ls -sl`;
+        
+        if($createNewUVSet) {
+        	string $filteredSel[];
+        	$filteredSel=`filterExpand -ex false -sm 34 $totalSel`;
+        	string $setCurrent = "polyUVSet -luv";
+        	int $i;
+        	for($i = 0; $i < size($filteredSel); $i++) {
+        		$setCurrent += (" " + $filteredSel[$i]);
+        	}
+        	evalEcho $setCurrent;
+        }
+
+		$varName = ($prefix + "polyGeomObject");
+		string $geomObject = `optionVar -query $varName`;
+		
+
+		if ($geomObject != "") {
+			string $allRelatives[] = `listRelatives -s $geomObject`;
+			string $geomObjectShape = $allRelatives[0];
+
+			string $attrOutMesh = $geomObjectShape + ".outMesh";
+
+			for($i = 0; $i < size($resultantSelection); $i ++)
+			{
+				string $attrPolyGeomObject = $resultingProjObject[$i] + ".polyGeomObject";
+				connectAttr -f $attrOutMesh $attrPolyGeomObject;
+			}
+		}
+
+		$varName = ($prefix + "polyGeomObject");
+		optionVar -stringValue $varName "";
+
+
+		float $boundingBox[] = `exactWorldBoundingBox $totalSelected`;
+		float $manipX = ($boundingBox[0] + $boundingBox[3])/2.0;
+		float $manipY = ($boundingBox[1] + $boundingBox[4])/2.0;
+		float $manipZ = ($boundingBox[2] + $boundingBox[5])/2.0;
+	
+
+		float $xDist = abs($boundingBox[3] - $boundingBox[0]);
+		float $yDist = abs($boundingBox[4] - $boundingBox[1]);
+		float $zDist = abs($boundingBox[5] - $boundingBox[2]);
+
+		float $scale = max(max($xDist, $yDist), $zDist);    
+
+		for($i = 0; $i < size($resultantSelection); $i ++)
+		{
+			if ($worldSpace) {
+				setAttr ($resultingProjObject[$i] + ".pivotX") $manipX;
+				setAttr ($resultingProjObject[$i] + ".pivotY") $manipY;
+				setAttr ($resultingProjObject[$i] + ".pivotZ") $manipZ;
+
+				setAttr ($resultingProjObject[$i] + ".translateX") $manipX;
+				setAttr ($resultingProjObject[$i] + ".translateY") $manipY;
+				setAttr ($resultingProjObject[$i] + ".translateZ") $manipZ;
+				}
+			else {
+				setAttr ($resultingProjObject[$i] + ".pivotX") 0.0;
+				setAttr ($resultingProjObject[$i] + ".pivotY") 0.0;
+				setAttr ($resultingProjObject[$i] + ".pivotZ") 0.0;
+
+				setAttr ($resultingProjObject[$i] + ".translateX") 0.0;
+				setAttr ($resultingProjObject[$i] + ".translateY") 0.0;
+				setAttr ($resultingProjObject[$i] + ".translateZ") 0.0;
+			}
+			
+			setAttr ($resultingProjObject[$i] + ".scaleX") $scale;
+			setAttr ($resultingProjObject[$i] + ".scaleY") $scale;
+			setAttr ($resultingProjObject[$i] + ".scaleZ") $scale;
+
+		
+			evalEcho `select -add $resultingProjObject[$i]`;
+			setToolTo ShowManips;
+		}
+
+		break;
+
+		case 1:
+			polyAutoProjOptions($prefix, $intVars);
+			break;
+		case 2:
+			$cmd="performPolyAutoProj 0";
+			break;
+	}
+	return $cmd;
 }

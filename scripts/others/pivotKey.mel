@@ -1,0 +1,32 @@
+global proc pivotKey( float $px, float $py, float $pz )
+{
+	string $sl[] = `ls -sl -transforms`;
+	if( size($sl) == 0 )
+	{
+		error( ("Pivot Key Err") );
+	}
+	string $o = $sl[0];
+
+	move -ls $px $py $pz ($o + ".rotatePivot");
+
+	setAttr -k 1 ($o + ".rotatePivotX");
+	setAttr -k 1 ($o + ".rotatePivotY");
+	setAttr -k 1 ($o + ".rotatePivotZ");
+	setAttr -k 1 ($o + ".rotatePivotTranslateX");
+	setAttr -k 1 ($o + ".rotatePivotTranslateY");
+	setAttr -k 1 ($o + ".rotatePivotTranslateZ");
+
+	setKeyframe ($o + ".rotatePivotX");
+	setKeyframe ($o + ".rotatePivotY");
+	setKeyframe ($o + ".rotatePivotZ");
+	setKeyframe ($o + ".rotatePivotTranslateX");
+	setKeyframe ($o + ".rotatePivotTranslateY");
+	setKeyframe ($o + ".rotatePivotTranslateZ");
+
+	keyTangent -e -ott step -attribute rotatePivotX $o;
+	keyTangent -e -ott step -attribute rotatePivotY $o;
+	keyTangent -e -ott step -attribute rotatePivotZ $o;
+	keyTangent -e -ott step -attribute rotatePivotTranslateX $o;
+	keyTangent -e -ott step -attribute rotatePivotTranslateY $o;
+	keyTangent -e -ott step -attribute rotatePivotTranslateZ $o;
+}

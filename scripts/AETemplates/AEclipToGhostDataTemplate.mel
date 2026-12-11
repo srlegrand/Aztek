@@ -1,0 +1,15 @@
+global proc AEclipToGhostDataTemplate( string $nodeName )
+{
+
+	editorTemplate -beginScrollLayout;
+
+
+	AEdependNodeTemplate $nodeName;
+
+	editorTemplate -suppress "clipSourceStart";
+	editorTemplate -suppress "clipSourceEnd";
+	editorTemplate -suppress "clipData";
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

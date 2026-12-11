@@ -1,0 +1,42 @@
+global proc AEenvChromeTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Environment Chrome Attributes") -collapse 0;
+			editorTemplate -addControl "lightWidth";
+			editorTemplate -addControl "lightWidthGain";
+			editorTemplate -addControl "lightWidthOffset";
+			editorTemplate -addControl "lightDepth";
+			editorTemplate -addControl "lightDepthGain";
+			editorTemplate -addControl "lightDepthOffset"; 
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Sky Attributes");
+			editorTemplate -addControl "skyColor";
+			editorTemplate -addControl "zenithColor";
+			editorTemplate -addControl "lightColor";
+		editorTemplate -endLayout;
+   
+		editorTemplate -beginLayout ("Floor Attributes");
+			editorTemplate -addControl "floorColor";
+			editorTemplate -addControl "horizonColor";
+			editorTemplate -addControl "gridColor";
+			editorTemplate -addControl "realFloor";
+			editorTemplate -addControl "floorAltitude";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Grid Placement");
+			editorTemplate -addControl "gridWidth";
+			editorTemplate -addControl "gridWidthGain";
+			editorTemplate -addControl "gridWidthOffset";
+			editorTemplate -addControl "gridDepth";
+			editorTemplate -addControl "gridDepthGain";
+			editorTemplate -addControl "gridDepthOffset";
+		editorTemplate -endLayout;
+
+		AEtextureEnvTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

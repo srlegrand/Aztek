@@ -1,0 +1,9 @@
+global proc string performDisplacementToPoly()
+{
+    string $cmd="displacementToPoly";
+	evalEcho($cmd);
+	
+	setupNewMesh();
+	
+    return $cmd;
+}

@@ -1,0 +1,7 @@
+global proc AEfieldCommon ( string $nodeName )
+{
+	editorTemplate -addControl "magnitude";
+	editorTemplate -addControl "attenuation";
+	editorTemplate -suppress "mentalRayControls";
+	editorTemplate -suppress "renderLayerInfo";
+}

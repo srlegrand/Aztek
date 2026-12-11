@@ -1,0 +1,11 @@
+global proc AEdagNodeTemplate ( string $nodeName ) 
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Display") ;
+			AEdagNodeCommon $nodeName;
+		editorTemplate -endLayout;
+	
+		AEdagNodeInclude $nodeName;
+	editorTemplate -endScrollLayout;
+
+}

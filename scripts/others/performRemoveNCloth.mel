@@ -1,0 +1,8 @@
+global proc string performRemoveNCloth( int $flag, string $scope )
+{	
+	$cmd = ("removeNCloth \"" + $scope + "\"");
+	if ($flag == 0){
+		evalEcho( $cmd );
+	}
+	return $cmd;
+}

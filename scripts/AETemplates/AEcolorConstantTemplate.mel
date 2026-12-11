@@ -1,0 +1,19 @@
+global proc AEcolorConstantTemplate(string $node)
+{
+    AEswatchDisplay $node;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginNoOptimize;
+
+    editorTemplate -beginLayout ("Inputs") -collapse 0;
+    editorTemplate -label ("Color") -addControl "inColor";
+    editorTemplate -label ("Alpha") -addControl "inAlpha";
+    editorTemplate -endLayout;
+
+    editorTemplate -addExtraControls;
+
+    editorTemplate -suppress "caching";
+    editorTemplate -suppress "nodeState";
+
+    editorTemplate -endNoOptimize;
+    editorTemplate -endScrollLayout;
+}

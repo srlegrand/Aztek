@@ -1,0 +1,44 @@
+global proc string[] performWrap(int $operation)
+{
+	performCreateWrap 2;
+	
+	string $cmd;
+
+	float $exclusive = `optionVar -query exclusiveBind`;
+
+	float $autoWeightThreshold = `optionVar -query autoWeightThreshold`;
+
+	float $thresh = `optionVar -query weightThreshold`;
+
+	float $maxDist = 0.0;
+	int $limitInfl = `optionVar -q limitWrapInfluence`;
+	if ($limitInfl == 1) {
+		$maxDist = `optionVar -query maxDistance`;
+	}
+	
+	int $inflType = 2;
+	if (`optionVar -exists wrapInflType`) {
+		$inflType = `optionVar -q wrapInflType`;
+		if ($inflType < 1) {
+			$inflType = 2;
+		}
+	}
+
+	int $renderInfl = `optionVar -query renderInfl`;
+
+	string $falloffMode = `optionVar -q falloffMode`;
+	int $falloff = 0;
+	if($falloffMode == "surface") $falloff = 1;
+
+	$cmd = ("doWrapArgList \"7\" { \"" + $operation + "\"" +
+			", \""+$thresh+"\"" +
+			", \""+$maxDist+"\"" +
+			", \""+$inflType+"\" " +
+			", \""+$exclusive+"\"" +
+			", \""+$autoWeightThreshold+"\"" +
+			", \""+$renderInfl+"\"" +
+			", \""+$falloff+"\"" +
+			" }");
+	
+	return eval($cmd);
+}

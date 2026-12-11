@@ -1,0 +1,14 @@
+global proc AEdeformTwistTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -suppress "lowBound";
+		editorTemplate -suppress "highBound";
+		editorTemplate -suppress "startAngle";
+		editorTemplate -suppress "endAngle";
+
+	AEdeformFuncCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

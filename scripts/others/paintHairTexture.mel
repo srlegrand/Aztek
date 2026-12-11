@@ -1,0 +1,47 @@
+global proc paintHairTexture( string $attr, string $attrName )
+{
+	global string $g3dPaintAttrName ;
+	
+	string $sel[] = `ls -sl`;
+	convertHairSelection( "hairSystems" );
+	string $hsys[] = getSelectedHairSystems();
+	if( size($hsys) < 1 ){
+		global string $gPaintAttrOnObjCleanupCmd;
+		if( $gPaintAttrOnObjCleanupCmd != "" ){
+			string $args[];
+			tokenize $gPaintAttrOnObjCleanupCmd " " $args;
+			if( size($args) > 4 ){
+				string $hairSys = findTypeInHistory( $args[4], "hairSystem", 1,1 );	
+				if( $hairSys != "" ){
+					$hsys[0] = $hairSys;
+				}
+			}
+		}
+	}
+	if( size($hsys) < 1 ){
+		warning(("No Hair Selected"));
+		return;
+	}
+	string $follicles[] = hairCurvesFromSystem( $hsys[0] );
+	if( size($follicles) < 1 ){
+		warning(("No Follicles"));
+		select -r $sel;
+		return;
+	} 
+	string $follicle = $follicles[0];
+	string $cons[] = `listConnections -d 1 ($follicle + ".inputSurface")`;
+	if( size( $cons ) < 1 ){
+		$cons = `listConnections -d 1 ($follicle + ".inputMesh")`;
+		if( size( $cons ) < 1 ){
+			string $fmt = ("No Input Object");
+			warning( `format -s $follicle $fmt`);
+			select -r $sel;
+			return;
+		}
+	}
+	select -r $sel;
+	
+	$g3dPaintAttrName = $attrName ;
+	
+	paintAttributeOnObject ($hsys[0] + "." + $attr) $cons[0] 0.6;
+}

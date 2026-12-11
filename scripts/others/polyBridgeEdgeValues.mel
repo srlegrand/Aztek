@@ -1,0 +1,15 @@
+global proc polyBridgeEdgeValues ( string $toolName )
+{
+	string $name = "polyBridgeEdge";
+	string $parent = (`toolPropertyWindow -q -location` + "|" + $name);
+	setParent $parent;
+	
+	int $divs = `polyBridgeEdgeCtx -q -divisions $toolName`;
+
+	intSliderGrp -e
+		-v $divs
+		-cc ("polyBridgeEdgeCtx -e -divisions #1 " + $toolName)
+		polyBridgeEdgeToolDivisions;
+
+	toolPropertySelect $name;
+}

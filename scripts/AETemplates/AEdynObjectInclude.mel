@@ -1,0 +1,4 @@
+global proc AEdynObjectInclude ( string $nodeName )
+{	
+	AEshapeTemplate $nodeName;
+}

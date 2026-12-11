@@ -1,0 +1,16 @@
+global proc AEcontrastTemplate ( string $nodeName )
+{	
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Contrast Attr") -collapse 0;
+			editorTemplate -addControl "value";
+			editorTemplate -addControl "contrast";
+			editorTemplate -addControl "bias";
+            editorTemplate -addControl "renderPassMode";
+		editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

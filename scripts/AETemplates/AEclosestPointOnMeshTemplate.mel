@@ -1,0 +1,36 @@
+global proc AEclosestPointOnMeshTemplate(string $nodeName)
+
+{
+   string $inputMesh = ("Input Mesh");
+   editorTemplate -beginScrollLayout;
+
+      editorTemplate -beginLayout ("Closest Point On Mesh Attr") -collapse 0;
+
+         editorTemplate -callCustom ("AEinputNew \""+$inputMesh+"\"") 
+			("AEinputReplace \""+$inputMesh+"\"") 
+			"inMesh";
+
+         editorTemplate -addControl "inPosition";
+
+         editorTemplate -beginLayout ("Result");
+
+            editorTemplate -addControl "position";
+            editorTemplate -addControl "normal";
+            editorTemplate -addControl "parameterU";
+            editorTemplate -addControl "parameterV";
+            editorTemplate -addControl "closestFaceIndex";
+            editorTemplate -addControl "closestVertexIndex";
+
+         editorTemplate -endLayout;
+
+	  editorTemplate -suppress "inputMatrix";
+
+      editorTemplate -endLayout;
+
+      AEabstractBaseCreateTemplate $nodeName;
+
+      editorTemplate -addExtraControls;
+
+   editorTemplate -endScrollLayout;
+
+}

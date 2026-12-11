@@ -1,0 +1,17 @@
+global proc pivotKeyCur()
+{
+	string $sl[] = `ls -sl -transforms`;
+	if( size($sl) == 0 )
+	{
+		error( ("Pivot Key Cur Err") );
+	}
+	string $o = $sl[0];
+
+	float $px = `getAttr ($o + ".rotatePivotX")`;
+	float $py = `getAttr ($o + ".rotatePivotY")`;
+	float $pz = `getAttr ($o + ".rotatePivotZ")`;
+	float $sx = `getAttr ($o + ".scaleX")`;
+	float $sy = `getAttr ($o + ".scaleY")`;
+	float $sz = `getAttr ($o + ".scaleZ")`;
+	pivotKey( $px/$sx, $py/$sy, $pz/$sz );
+}

@@ -1,0 +1,17 @@
+global proc AEdeformSquashTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -suppress "lowBound";
+		editorTemplate -suppress "highBound";
+		editorTemplate -suppress "startSmoothness";
+		editorTemplate -suppress "endSmoothness";
+		editorTemplate -suppress "maxExpandPos";
+		editorTemplate -suppress "expand";
+		editorTemplate -suppress "factor";
+
+	AEdeformFuncCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

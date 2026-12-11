@@ -1,0 +1,5 @@
+global proc string performCameraAim(int $action)
+{
+	optionVar -intValue cameraNodeCount 2;
+	return performCamera( $action );
+}

@@ -1,0 +1,13 @@
+global proc int performNeutralPosesAdd()
+{
+	string $tplSelected[] = getPoseEditorTreeviewSelection(1);
+	if (size($tplSelected) == 0)
+	{
+		error ("No Tpl Selected");
+		return 0;
+	}
+	
+	string $tpl = $tplSelected[0];
+
+	return createNeutralPoses( $tpl );
+}

@@ -1,0 +1,59 @@
+global proc polyCreaseProperties()
+{
+	global int $gToolOptionBoxTemplateDescriptionMarginWidth;
+	global int $gToolOptionBoxTemplateFrameSpacing;
+	
+	string $parent = `toolPropertyWindow -q -location`;
+
+	setUITemplate -pushTemplate ToolOptionBoxTemplate;
+
+	setParent $parent;
+
+
+	$parent = `formLayout polyCrease`;
+	
+		string $descriptionFrame = 
+		`frameLayout -label ("Description Frame") -mw $gToolOptionBoxTemplateDescriptionMarginWidth`;	
+
+			columnLayout;
+			text -label ("Poly Crease Tool Desc App1") polyCreaseToolLabel1;
+			text -label ("Poly Crease Tool Desc App2") polyCreaseToolLabel2;
+			
+		setParent $parent;
+
+		string $settingsFrame = 
+		`frameLayout -label ("Settings Frame")`;
+
+				columnLayout polyCreaseOptions;
+				
+				radioButtonGrp -nrb 2 
+					-label ("Mode")
+					-label1 ("Absolute")
+					-label2 ("Relative")
+					-vr polyCreaseModeGrp;
+
+				checkBoxGrp -ncb 1 
+					-label ("Selection")
+					-label1 ("Extend")
+					polyCreaseSelectionGrp;
+
+		setParent $parent;	
+		
+	setParent ..;
+
+	formLayout -e
+		-af $descriptionFrame "top" $gToolOptionBoxTemplateFrameSpacing
+		-af $descriptionFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-af $descriptionFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-an $descriptionFrame "bottom"
+
+		-ac $settingsFrame "top" $gToolOptionBoxTemplateFrameSpacing $descriptionFrame
+		-af $settingsFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-af $settingsFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-an $settingsFrame "bottom" 
+
+	$parent;
+
+	setUITemplate -popTemplate;
+
+}

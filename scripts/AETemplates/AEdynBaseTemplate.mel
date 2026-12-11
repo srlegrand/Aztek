@@ -1,0 +1,61 @@
+global proc AEdynBaseTemplate ( string $nodeName )
+{
+ 	editorTemplate -suppress "owner";
+    editorTemplate -suppress "fromWhere";
+    editorTemplate -suppress "subsetId";
+	editorTemplate -suppress "ownerCentroid";
+	editorTemplate -suppress "ownerPosData";
+	editorTemplate -suppress "ownerVelData";
+	editorTemplate -suppress "inputData";
+	editorTemplate -suppress "inputForce";
+	editorTemplate -suppress "outputForce";
+
+	editorTemplate -suppress "useObjectColor";
+	editorTemplate -suppress "objectColor";
+	editorTemplate -suppress "objectColorRGB";
+	editorTemplate -suppress "rotatePivot";
+	editorTemplate -suppress "rotatePivotTranslate";
+	editorTemplate -suppress "scalePivot";
+	editorTemplate -suppress "scalePivotTranslate";
+	editorTemplate -suppress "minTransLimit";
+	editorTemplate -suppress "maxTransLimit";
+	editorTemplate -suppress "minRotLimit"; 
+	editorTemplate -suppress "maxRotLimit";
+	editorTemplate -suppress "minScaleLimit"; 
+	editorTemplate -suppress "maxScaleLimit";
+	editorTemplate -suppress "displayHandle";
+	editorTemplate -suppress "displayRotatePivot";
+	editorTemplate -suppress "displayScalePivot";
+	editorTemplate -suppress "displayLocalAxis";
+	editorTemplate -suppress "dynamics";
+	editorTemplate -suppress "showManipDefault";
+	editorTemplate -suppress "geometry";
+	editorTemplate -suppress "instObjGroups";
+	editorTemplate -suppress "selectHandle";
+	editorTemplate -suppress "minTransLimitEnable";
+	editorTemplate -suppress "minRotLimitEnable";
+	editorTemplate -suppress "minScaleLimitEnable";
+	editorTemplate -suppress "maxTransLimitEnable";
+	editorTemplate -suppress "maxRotLimitEnable";
+	editorTemplate -suppress "maxScaleLimitEnable";
+	editorTemplate -suppress "renderInfo";
+
+	editorTemplate -suppress "currentTime";
+	editorTemplate -suppress "nodeState";
+	editorTemplate -suppress "caching";
+	editorTemplate -suppress "template";
+	editorTemplate -suppress "visibility";
+	editorTemplate -suppress "lodVisibility";	
+	editorTemplate -suppress "intermediateObject";
+	editorTemplate -suppress "drawOverride";
+	editorTemplate -suppress "ghosting";
+    editorTemplate -suppress "ghostingMode";
+    editorTemplate -suppress "ghostCustomSteps";
+    editorTemplate -suppress "ghostFrames";
+    editorTemplate -suppress "ghostColorPre";
+    editorTemplate -suppress "ghostColorPost";
+    editorTemplate -suppress "ghostAlphaRange";
+    editorTemplate -suppress "ghostDriver";
+
+	AEcontainerNodeSuppress $nodeName;
+}

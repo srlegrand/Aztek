@@ -1,0 +1,5 @@
+global proc AEentityTemplate ( string $nodeName )
+{
+	AEdependNodeTemplate $nodeName;
+
+}

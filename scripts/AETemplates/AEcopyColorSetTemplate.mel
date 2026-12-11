@@ -1,0 +1,16 @@
+global proc AEcopyColorSetTemplate ( string $nodeName )
+{
+    editorTemplate -beginScrollLayout;
+
+    AEpolyBaseTemplate $nodeName;
+
+	editorTemplate -suppress "inputGeometry";
+	editorTemplate -suppress "outputGeometry";
+	editorTemplate -suppress "srcColorSetName";
+	editorTemplate -suppress "dstColorSetName";
+	
+    editorTemplate -addExtraControls;
+
+    editorTemplate -endScrollLayout;
+
+}

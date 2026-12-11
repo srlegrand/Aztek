@@ -1,0 +1,96 @@
+global proc polyMirrorCut( int $axis,
+						   int $combine,
+						   float $mergeVertexTolerance){
+
+	string $selectedMeshes[] = `ls -sl`;
+
+	if (size($selectedMeshes) == 0) {
+		error ("Invalid Selection");
+	} else if (size($selectedMeshes) > 1) {
+		warning ("Too Many Selected");
+	}
+
+	float $pivotPoint[6] = `xform -query -worldSpace -pivots $selectedMeshes[0]`;
+	xform -worldSpace -pivots 0.0 0.0 0.0 $selectedMeshes[0];
+
+	makeIdentity -apply true -t 1 -r 1 -s 1 $selectedMeshes[0];
+
+	float $bbox[] = `xform -q -ws -bb $selectedMeshes[0]`;
+
+	float $size[3];
+	$size[0] = abs($bbox[0] - $bbox[3]);
+	$size[1] = abs($bbox[1] - $bbox[4]);
+	$size[2] = abs($bbox[2] - $bbox[5]);
+	$size = `sort $size`;
+
+	string $cutPlane[] = `polyCut -ws 1 -cd "Z" -eo 0 0 0 -df 1 -ch 1 $selectedMeshes[0]`;
+	
+	float $xPos = `getAttr ($cutPlane[0] + ".cutPlaneCenterX") $cutPlane[0]`;
+	float $yPos = `getAttr ($cutPlane[0] + ".cutPlaneCenterY") $cutPlane[0]`;
+	float $zPos = `getAttr ($cutPlane[0] + ".cutPlaneCenterZ") $cutPlane[0]`;
+
+	string $constructionPlane = `plane -w ($size[2] + 1) -l ($size[2] + 1) -n "mirrorCutPlane#"`;
+
+	setAttr ($constructionPlane + ".translateX") $xPos;
+	setAttr ($constructionPlane + ".translateY") $yPos;
+	setAttr ($constructionPlane + ".translateZ") $zPos;
+	setAttr ($constructionPlane + ".showManipDefault") 4;//transform manip
+
+	connectAttr -f ($constructionPlane + ".translate") 
+		($cutPlane[0] + ".cutPlaneCenter");
+	connectAttr -f ($constructionPlane + ".rotate") 
+		($cutPlane[0] + ".cutPlaneRotate");
+
+	string $duplicate[] = `duplicate -n "mirroredCutMesh#" -rr $selectedMeshes[0]`;
+
+	setAttr ($duplicate[0] + ".allowTopologyMod") 0;
+
+	scale -relative 1 1 -1 $duplicate[0];
+
+	connectAttr -f ($constructionPlane + ".translate")
+		($duplicate[0] + ".translate");
+	connectAttr -f ($constructionPlane + ".rotate")
+		($duplicate[0] + ".rotate") ;		
+
+	string $multiplyDivide = `createNode multiplyDivide -name "polyMirrorCutMultiplyDivide#"`;
+	connectAttr -f ($constructionPlane + ".scale")
+		($multiplyDivide + ".input1") ;
+	setAttr ($multiplyDivide + ".input2Z") -1;
+	connectAttr -f ($multiplyDivide + ".output")
+		($duplicate[0] + ".scale") ;
+	
+	string $transformGeometry = `createNode transformGeometry`;
+	connectAttr -f ($constructionPlane + ".inverseMatrix")
+		($transformGeometry + ".transform");
+	string $sourceShape[] = `listRelatives -fullPath -shapes $selectedMeshes[0]`;
+	connectAttr -f ($sourceShape[0] + ".outMesh")
+		($transformGeometry + ".inputGeometry");
+	string $targetShape[] = `listRelatives -fullPath -shapes $duplicate[0]`;
+	connectAttr -f ($transformGeometry + ".outputGeometry")
+		($targetShape[0] + ".inMesh");
+
+	if ($axis == 1){//X
+		setAttr ($constructionPlane + ".ry") 90;
+	} else if ($axis == 2){//Y
+		setAttr ($constructionPlane + ".rx") -90;
+	}
+
+	if ($combine){
+		string $combined[] = `polyUnite -constructionHistory 1 $selectedMeshes[0] $duplicate[0]`;
+		polyMergeVertex -distance $mergeVertexTolerance -constructionHistory 1 $combined[0];
+
+		xform -worldSpace 
+			-scalePivot $pivotPoint[0] $pivotPoint[1] $pivotPoint[2]
+			-rotatePivot $pivotPoint[3] $pivotPoint[4] $pivotPoint[5]
+			$combined[0];
+	} else {
+		xform -worldSpace 
+			-scalePivot $pivotPoint[0] $pivotPoint[1] $pivotPoint[2]
+			-rotatePivot $pivotPoint[3] $pivotPoint[4] $pivotPoint[5]
+			$selectedMeshes[0];
+	}
+
+	select -replace $constructionPlane;
+	ShowManipulators;
+	
+}

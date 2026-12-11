@@ -1,0 +1,307 @@
+proc printToFile(string $outStr)
+{
+    global int $gPluginResUtilFileId;
+    if ($gPluginResUtilFileId > 0)
+    {
+       fprint $gPluginResUtilFileId $outStr;
+    }
+    else
+    {
+       print $outStr;
+    }
+}
+proc debugMsg(string $msg)
+{
+    global int $gPluginResUtilDebugMode;
+    if ($gPluginResUtilDebugMode)
+    {
+       print ("DEBUG: " + $msg);
+    }
+}
+proc printComment(string $comment)
+{
+    string $output = "// " + $comment + "\n";
+    printToFile ($output);
+}
+proc printPluginStringCall(string $pluginName, string $id, string $value)
+{
+    string $fmt = "setPluginResource( \"^1s\", \"^2s\", \"^3s\");\n";
+    string $output = `format -stringArg $pluginName -stringArg $id -stringArg $value $fmt`;
+    printToFile ($output);
+}
+proc printNodeNiceNameCall(string $nodeType, string $value)
+{
+    string $fmt = "setNodeNiceNameResource( \"^1s\", \"^2s\" );\n";
+    string $output = `format -stringArg $nodeType -stringArg $value $fmt`;
+    printToFile ($output);
+}
+proc printAttrNiceNameCall(string $nodeType, string $attrShortName, string $value)
+{
+    string $fmt = "setAttrNiceNameResource( \"^1s\", \"^2s\", \"^3s\" );\n";
+    string $output = `format -stringArg $nodeType -stringArg $attrShortName 
+                      -stringArg $value $fmt`;
+    printToFile ($output);
+}
+proc printAttrEnumCall(string $nodeType, string $attrShortName, string $enumIndex, string $value)
+{
+    string $fmt = "setAttrEnumResource( \"^1s\", \"^2s\", ^3s, \"^4s\" );\n";
+    string $output = `format -stringArg $nodeType -stringArg $attrShortName 
+                      -stringArg $enumIndex -stringArg $value $fmt`;
+    printToFile ($output);
+}
+proc string[] getAttrsForNodeType(string $nodeType)
+{
+    string $attrs[]; 
+    if (catch($attrs = `attributeInfo -all -type $nodeType`))
+    {
+       debugMsg("skipping " + $nodeType + "\n");
+    }
+    return $attrs;
+}
+proc genNodeRes(string $nodeType)
+{
+    if (catch ($nodeInstance = `createNode -skipSelect $nodeType`))
+    { 
+	string $fmt = ("Cant Make Node");
+        string $msg = `format -stringArg $nodeType $fmt`;
+       	warning $msg;
+      	return;
+    }
+
+    printComment ( "" );
+	printComment ("Node: " + $nodeType);
+    printComment ( "" );
+
+    $resValue = `nodeTypeNiceName $nodeType`;
+    printNodeNiceNameCall($nodeType, $resValue);
+
+    if (!`objExists $nodeInstance`)
+    {
+        string $fmt = ("Skipping Attributes For Node Of Type");
+        string $msg = `format -stringArg $nodeType $fmt`;
+        warning $msg;
+        return;
+    }
+
+    
+    string $nAttrs[] = getAttrsForNodeType($nodeType);
+
+    string $eAttrs[] = `attributeInfo -enumerated on $nodeInstance`;
+
+
+    string $pruneAttrs[] = { "message", 
+                             "caching", 
+                             "isHistoricallyInteresting", 
+                             "nodeState", 
+                             "binMembership" };
+    
+
+    string $pNodeTypes[] = `nodeType -inherited $nodeInstance`;
+    for ($pNodeType in $pNodeTypes)
+    {
+        if ($pNodeType == $nodeType)
+        {
+           continue;
+        }
+        else if (`gmatch $pNodeType "TH*"`)
+        {
+           continue;
+        } 
+        else
+        { 
+           string $pAttrs[];
+           $pAttrs = getAttrsForNodeType($pNodeType);
+           $pruneAttrs = stringArrayCatenate($pruneAttrs, $pAttrs);
+        }
+
+    }
+
+    $nAttrs = stringArrayRemove($pruneAttrs, $nAttrs);
+    $eAttrs = stringArrayRemove($pruneAttrs, $eAttrs);
+
+    $nAttrs = stringArrayRemoveDuplicates($nAttrs);
+    $eAttrs = stringArrayRemoveDuplicates($eAttrs);
+
+
+    for ($nAttr in $nAttrs)
+    {
+        $sName = `attributeQuery -shortName -n $nodeInstance $nAttr`;
+        $resValue = `attributeQuery -niceName -n $nodeInstance $nAttr`;
+        printAttrNiceNameCall($nodeType, $sName, $resValue);
+    }
+
+    for ($eAttr in $eAttrs)
+    {
+        $sName = `attributeQuery -shortName -n $nodeInstance $eAttr`;
+
+        string $eValueStr[] = `attributeQuery -node $nodeInstance -listEnum $eAttr`;
+        string $eValueArray[] = stringToStringArray($eValueStr[0], ":");
+
+        int $numEnums = size($eValueArray);
+        int $i;
+        int $currentBaseIndex = 0;
+        int $currentBiasToTheBaseIndex = 0;
+        for ($i=0; $i < $numEnums; $i++)
+        {
+           string $tokens[];
+           string $str1 = $eValueArray[$i];
+           int $numTokens = tokenize($str1, "=", $tokens);
+           string $enumStr = $tokens[0];
+           if ($numTokens > 1)
+           {
+               $currentBaseIndex = $tokens[1];
+               $currentBiasToTheBaseIndex = 0;
+           }
+           string $enumIndex = $currentBaseIndex + $currentBiasToTheBaseIndex;
+
+           printAttrEnumCall($nodeType, $sName, $enumIndex, $enumStr);
+
+           $currentBiasToTheBaseIndex += 1;
+        }
+    }
+
+    if (catch (`delete $nodeInstance`))
+    { 
+        string $fmt = ("Cant Delete Node");
+        string $msg = `format -stringArg $nodeType $fmt`;
+        warning $msg;
+    }
+}
+proc int checkEnvironment()
+{
+
+
+    if (`about -uiLanguageIsLocalized`)
+    {
+        string $msg = ("Lang Not Default");
+        error $msg;
+        return 1; 
+    }
+
+  
+    string $psMode = `getenv("MAYA_PSEUDOTRANS_MODE")`;
+    if (size($psMode) > 0)
+    {
+       int $psModeInt = $psMode;
+       if ($psModeInt > 0)
+       {
+         string $msg = "Cannot run with pseudo translation enabled - utility will produce incorrect results";
+         error $msg; 
+         return 1; 
+       }
+    }
+
+    return 0; 
+}
+proc genPluginStringRes(string $pluginName)
+{
+
+
+    string $matchPattern = "p_" + $pluginName + ".";
+    string $matches[] = `displayString -query -keys $matchPattern`;
+    string $key;
+ 
+    printComment ("----------------------------");
+    printComment ("Registered string resources:");
+    printComment ("----------------------------");
+
+    if (size($matches) <= 0)
+    {
+        printComment ( "" );
+        printComment ( " (Plugin has no registered string resources)" );
+        printComment ( "" );
+    }
+
+    for ($key in $matches)
+    {
+        $resValue = `displayString -query -value $key`;
+        $idPart = stringRemovePrefix($key, $matchPattern);
+        string $resValueEncoded = `encodeString $resValue`;
+        printPluginStringCall($pluginName, $idPart, $resValueEncoded);
+    }
+}
+global proc pluginResourceUtil( string $pluginName, string $outputFile )
+{
+
+    global int $gPluginResUtilFileId;
+
+
+    if (checkEnvironment() != 0)
+    {
+        return;
+    }
+
+    int $isLoaded = `pluginInfo -query -loaded $pluginName`;
+    if ($isLoaded == 0)
+    {
+        if (catch (`loadPlugin $pluginName`))
+        {
+            $fmt =  ("Plugin Invalid");
+            $msg = `format -stringArg $pluginName $fmt`;
+            error $msg; 
+            return;
+        }
+        $isLoaded = `pluginInfo -query -loaded $pluginName`;
+        if ($isLoaded == 0)
+        {
+            $fmt =  ("Plugin Load Error");
+            $msg = `format -stringArg $pluginName $fmt`;
+            error $msg; 
+            return;
+        }
+    }
+
+
+    string $ppath;
+    if ( catch ($ppath = `pluginInfo -query -path $pluginName`) )
+    {
+        $fmt =  ("Plugin Not Found");
+        $msg = `format -stringArg $pluginName $fmt`;
+        error $msg;
+        return;
+    }
+
+
+    $gPluginResUtilFileId = 0;
+    if (size($outputFile) > 0)
+    {
+        $gPluginResUtilFileId = `fopen $outputFile "w"`;
+        if ($gPluginResUtilFileId == 0)
+        {
+           $msg =  ("Cant Write File");
+           error $msg;
+           return;
+        }
+    }
+
+    printComment ( "Resources for Plug-in: " + $pluginName );
+    printComment ( "" );
+
+
+    genPluginStringRes($pluginName);
+
+    printComment ( "" );
+    printComment ("--------------------------");
+    printComment ("Registered node resources:");
+    printComment ("--------------------------");
+
+	string $pnodes[] = `pluginInfo -query -dependNode $ppath`;
+	if ( size( $pnodes ) > 0 ) 
+    { 
+		for ( $node in $pnodes ) 
+        {
+            genNodeRes($node);
+		}
+	}
+    else 
+    {
+        printComment ( "" );
+        printComment ( " (Plugin has no registered nodes)" );
+        printComment ( "" );
+    } 
+
+    if ($gPluginResUtilFileId > 0)
+    {
+        fclose $gPluginResUtilFileId;
+    }
+}

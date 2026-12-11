@@ -1,0 +1,15 @@
+global proc polyMergeFacetValues ( string $toolName )
+{
+	string $name = "polyMergeFacet";
+	string $parent = (`toolPropertyWindow -q -location` + "|" + $name);
+	setParent $parent;
+
+	int $mode = `polyMergeFacetCtx -q -mm $toolName`+1;
+	optionMenuGrp -e -sl $mode
+		-cc ("polyMergeFacetCtx -e -mm (`optionMenuGrp -q -sl mergeFacetMode`-1) " + $toolName)
+		mergeFacetMode;
+
+	string $helpTag= "MakeHoleTool";
+	toolPropertySetCommon $toolName ($name + ".xpm") $helpTag;
+	toolPropertySelect $name;
+}

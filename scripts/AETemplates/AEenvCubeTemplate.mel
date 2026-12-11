@@ -1,0 +1,21 @@
+global proc AEenvCubeTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -beginLayout ("Environment Cube Attributes") -collapse 0;
+			editorTemplate -addControl "lookupType";
+			editorTemplate -addControl "infiniteSize";
+			editorTemplate -addControl "right";
+			editorTemplate -addControl "left";
+			editorTemplate -addControl "top";
+			editorTemplate -addControl "bottom";
+			editorTemplate -addControl "front";
+			editorTemplate -addControl "back";
+		editorTemplate -endLayout;
+	
+		AEtextureEnvTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

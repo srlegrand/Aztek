@@ -1,0 +1,20 @@
+global proc AEdoubleShadingSwitchTemplate ( string $nodeName )
+{
+    AEswatchDisplay $nodeName;
+
+    editorTemplate -beginScrollLayout;
+
+        editorTemplate -beginLayout ("Switch Attributes") -collapse 0;
+            AEswitchControlTemplate $nodeName "input" "inShape" "inDouble";
+
+            editorTemplate -addControl "default";
+        editorTemplate -endLayout;
+
+        AEdependNodeTemplate $nodeName;
+
+		editorTemplate -suppress "input";
+
+        editorTemplate -addExtraControls;
+
+    editorTemplate -endScrollLayout;
+}

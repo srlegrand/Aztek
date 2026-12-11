@@ -1,0 +1,4 @@
+global proc AEclampRangeDLTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("clamp Range"), {"input", "minimum", "maximum"});
+}

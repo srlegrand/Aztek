@@ -1,0 +1,4 @@
+global proc AEcosTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("cos"), {"input"});
+}

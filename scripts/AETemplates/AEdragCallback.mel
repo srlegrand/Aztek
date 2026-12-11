@@ -1,0 +1,11 @@
+global proc string[] AEdragCallback( string $dragControl, int $x, int $y, int $mods )
+{
+	string $objectTypeUI = `objectTypeUI $dragControl`;
+	if ($objectTypeUI == "rowGroupLayout" || $objectTypeUI == "checkBox") {
+		string $attribute = `attrControlGrp -q -attribute $dragControl`;
+		return { $attribute };
+	} else {
+	    error("AEdragCallback - Unsupported UI object type");
+	    return {};
+    }	
+}

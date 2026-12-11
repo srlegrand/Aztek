@@ -1,0 +1,4 @@
+global proc AEdotProductTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("dot Product"), {"input1", "input2", "dotProduct"});
+}

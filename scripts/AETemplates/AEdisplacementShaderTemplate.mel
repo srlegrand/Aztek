@@ -1,0 +1,19 @@
+global proc AEdisplacementShaderTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Displacement Attr") -collapse 0;
+			editorTemplate -addControl "displacement";
+			editorTemplate -addControl "vectorDisplacement";
+			editorTemplate -addControl "scale";
+			editorTemplate -addControl "vectorEncoding";
+			editorTemplate -addControl "vectorSpace";
+			editorTemplate -s "yIsUp";
+			editorTemplate -addControl "tangent";
+		editorTemplate -endLayout;
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

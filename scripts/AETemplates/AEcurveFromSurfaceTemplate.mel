@@ -1,0 +1,15 @@
+global proc AEcurveFromSurfaceTemplate( string $nodeName )
+{
+	
+	editorTemplate -beginLayout ("Curve From Surface History") -collapse false;
+		
+		editorTemplate -addControl "minValue";
+		editorTemplate -addControl "maxValue";
+		editorTemplate -addControl "relative";
+
+	editorTemplate -endLayout;
+	
+	editorTemplate -suppress "inputSurface";
+
+	AEabstractBaseCreateTemplate $nodeName;
+}

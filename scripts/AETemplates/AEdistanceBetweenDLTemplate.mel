@@ -1,0 +1,16 @@
+global proc AEdistanceBetweenDLTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Distance Between Attributes")  -collapse 0;
+			editorTemplate -addControl "point1";
+			editorTemplate -addControl "point2";
+		editorTemplate -endLayout;    
+
+		editorTemplate -suppress "inMatrix1";
+		editorTemplate -suppress "inMatrix2";	
+
+		AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

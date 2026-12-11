@@ -1,0 +1,30 @@
+global proc particleToPoly()
+{
+	string $sel[] =	`ls -sl -dag -type nParticle`;
+	if( size( $sel ) < 1 ){
+		warning( ("No N Particle Selected") );
+		return;
+	}
+	string $np;
+	string $meshes[];
+	int $numMeshes = 0;
+	for ( $np in $sel ){
+		if( (size( $sel ) > 1) && getAttr ($np + ".io"))
+			continue;
+		string $mNode = `createMeshNode`;
+		connectAttr ($np + ".outMesh") ($mNode + ".inMesh");
+		setAttr -type "string" ($mNode+".motionVectorColorSet") "velocityPV";
+		setAttr ($np + ".intermediateObject") true;
+		string $par[] = `listRelatives -parent $mNode`;
+		if( size($par) > 0 ){
+			select -r $par[0];
+			$mNode = $par[0];
+			sets -e -forceElement initialShadingGroup;
+		}
+		$meshes[$numMeshes] = $mNode;
+		$numMeshes++;
+	}
+	if( $numMeshes > 0 ){
+		select -r $meshes;
+	}
+}

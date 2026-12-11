@@ -1,0 +1,4 @@
+global proc string performClose (int $action)
+{
+	return performCloseCurve( $action, "" );
+}

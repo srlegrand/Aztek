@@ -1,0 +1,45 @@
+global proc polyReFormSetTool()
+{
+	if ( `currentCtx` == "polyReFormCtx1" )
+		return;
+
+	string $selectedTransforms[] = `ls -sl`;
+	if ( size($selectedTransforms) == 0 )
+	{
+		error( ("No Selection") );
+		return;
+	}
+
+	string $selectedShapes[] = `listRelatives -c $selectedTransforms[0]`;
+
+	if ( size($selectedShapes) == 0 )
+	{
+		error( ("No Shape Selected") );
+		return;
+	}
+
+	string $selectedShape = $selectedShapes[0];
+	string $reformNodes[] = `listConnections -d false ($selectedShape+".inMesh")`;
+
+	if ( size($reformNodes) == 0 || `nodeType $reformNodes[0]` != "polyReForm" )
+	{
+		error( ("No Re Form Node") );
+		return;
+	}
+
+	string $reformNode = $reformNodes[0];
+	string $reformSourceAttrs[] = `listConnections -d false -p true $reformNode.inMesh`;
+	string $reformOrigin = `createNode  "mesh" -name "reFormOrigin" -parent $selectedTransforms[0]`;
+	assignSG initialShadingGroup $reformOrigin;
+	connectAttr $reformSourceAttrs[0] ($reformOrigin+".inMesh");
+
+	select $selectedTransforms;
+
+	string $tool = "polyReFormCtx1";
+	if( ! `polyReFormCtx -exists $tool` ) 
+		polyReFormCtx;
+
+	setToolTo $tool;
+
+	scriptJob -runOnce true -event "ToolChanged" "delete reFormOrigin";
+}

@@ -1,0 +1,145 @@
+global proc polyCutUVProperties()
+{
+    setUITemplate -pushTemplate OptionsTemplate;
+ 	string $parent = `toolPropertyWindow -query -location`;
+ 	setParent $parent;
+	int $rowSpace = 7;
+ 	columnLayout -rs $rowSpace polyCutUV;
+  		frameLayout 
+ 			-collapsable true
+ 			-collapse false
+ 			-label ("Bruch")
+ 			polyCutUVToolSetBrushFrame;
+ 			columnLayout -rs $rowSpace polyCutUVToolSetBrushColumn;
+				checkBoxGrp
+					-label1 ("Steady Stroke") -en false
+					-value1 false
+					polyCutUVToolSetSteadyStroke;
+				floatSliderGrp
+					-label ("Distance") -en false
+					-field true
+					-minValue 0.0 -maxValue 100.0
+                    -fieldMinValue 0.0 -fieldMaxValue 500.0
+					polyCutUVToolSetSteadyStrokeDistance;
+				optionMenuGrp
+				    -label ("Symmetry") -en false
+				    polyCutUVToolSetSymmetry_OMG;
+				    menuItem -label ("Off");
+				    menuItem -label ("Object X");
+				    menuItem -label ("Object Y");
+				    menuItem -label ("Object Z");
+				    menuItem -label ("World X");
+				    menuItem -label ("World Y");
+				    menuItem -label ("World Z");
+					menuItem -label ("Topo"); 
+				intSliderGrp
+					-label ("Loop Speed") -en true 
+					-field true 
+					-minValue 1 -maxValue 4
+					polyCutUVToolLoopSpeed;
+ 			setParent ..;
+		setParent ..;
+		
+		scriptJob -parent polyCutUVToolSetSteadyStroke 
+			-event "polyCutUVSteadyStrokeChanged" ("polyCutUVSteadyStrokeChangedFromObjectToUI");
+		scriptJob -parent polyCutUVToolSetSymmetry_OMG 
+			-event "symmetricModellingOptionsChanged" ("polyCutUVMirrorValue");
+
+		frameLayout 
+ 			-collapsable true
+ 			-collapse true
+ 			-label ("Display")
+ 			polyCutUVToolSetDisplayFrame;
+ 			columnLayout -rs $rowSpace polyCutUVToolSetDisplayColumn;
+ 			     checkBoxGrp
+					-label1 ("Show Checker Map") -en false
+					-value1 false
+					polyCutUVToolSetShowCheckerMap;
+				 checkBoxGrp
+					-label1 ("Show Texture Borders") -en false
+					-value1 true
+					polyCutUVToolSetShowTextureBorders;
+					columnLayout -columnAlign "right" -cat "left" 15;
+					colorSliderGrp -label "" -rgb 1 1 1 -en false polyCutUVToolTextureBordersColorValue;
+					setParent ..;
+				 checkBoxGrp
+					-label1 ("Show UV Shell Coloring") -en false
+					-value1 true
+					polyCutUVToolSetShowUVShellColoring;
+ 			setParent ..;
+		setParent ..;
+		
+		scriptJob -parent polyCutUVToolSetShowCheckerMap
+			-event "polyCutUVEventTexEditorCheckerDisplayChanged" 
+			("polyCutUVCheckerDisplayChangedFromObjectToUI");
+		scriptJob -parent polyCutUVToolSetShowTextureBorders
+			-event "polyCutUVShowTextureBordersChanged" 
+			("polyCutUVShowTextureBordersChangedFromObjectToUI");
+		scriptJob -parent polyCutUVToolSetShowUVShellColoring
+			-event "polyCutUVShowUVShellColoringChanged"
+			("polyCutUVShowUVShellColoringChangedFromObjectToUI");
+			
+		frameLayout 
+ 			-collapsable true
+ 			-collapse true
+ 			-label ("Shortcuts")
+ 			polyCutUVToolSetShortcutsFrame;
+ 			columnLayout polyCutUVToolSetShortcutsColumn;
+ 			    string $lmb   = ("LMB");
+ 			    string $lmbx2 = ("LMBX2");
+ 			    string $rmb   = ("RMB");
+ 			    string $shift = ("Key Shift");
+ 			    string $ctrl  = ("Key Ctrl");
+ 			    string $drag  = ("Drag");
+ 			    string $hold  = ("Hold");
+ 			    string $tab   = ("Key Tab");
+				string $x     = "X";
+ 			    string $s     = "S";
+ 			    string $d     = "D";
+ 			    rowColumnLayout -numberOfColumns 2 -cw 1 170 -cw 2 250 -cs 2 10;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($lmb+":");
+ 			        text -align "left" -label ("Single Cut") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($lmb+" + "+$drag+":");
+ 			        text -align "left" -label ("Multi Cut") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($shift+" + "+$lmb+" + "+$drag+":");
+ 			        text -align "left" -label ("Cut Constrain Loop") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($lmbx2+":");
+ 			        text -align "left" -label ("Cut On Loop") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($hold+" "+$tab+":");
+ 			        text -align "left" -label ("Activate UV Edge Loop Const") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($ctrl+" + "+$lmb+":");
+ 			        text -align "left" -label ("Single Sew") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($ctrl+" + "+$lmb+" + "+$drag+":");
+ 			        text -align "left" -label ("Multi Sew") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($ctrl+" + "+$shift+" + "+$lmb+" + "+$drag+":");
+ 			        text -align "left" -label ("Sew Constrain Loop") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($ctrl+" + "+$lmbx2+":");
+ 			        text -align "left" -label ("Sew On Loop") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($x+":");
+ 			        text -align "left" -label ("Cut Hotkey") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($s+":");
+ 			        text -align "left" -label ("Sew Hotkey") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($d+":");
+ 			        text -align "left" -label ("Unfold And Layout Hotkey") -ww true;
+ 			        separator;separator;
+ 			        text -align "right" -font boldLabelFont -height 25 -label ($shift+" + "+$d+":");
+ 			        text -align "left" -label ("Unfold Hotkey Annot") -ww true;
+ 			        separator;separator;
+ 			    setParent ..;
+ 			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+}

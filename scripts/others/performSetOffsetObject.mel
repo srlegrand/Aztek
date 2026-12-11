@@ -1,0 +1,164 @@
+proc string[] getAllParents( string $obj )
+{
+	string $parents[] = {};
+	while(true)
+	{
+		string $p[] = `pickWalk -d up $obj`;
+		if ( size($p) == 0 || $p[0] == $obj )
+			break;
+		$parents[size($parents)]=$p[0];
+		$obj = $p[0];
+	} 
+	return $parents;
+}
+proc string[] findRequiredTRChannels( string $character, string $node )
+{
+	string $channelNames[] = {
+		".translateX",
+		".translateY",
+		".translateZ",
+		".rotateX",
+		".rotateY",
+		".rotateZ"
+	};
+
+	string $required[] = {};
+	for ( $cn in $channelNames )
+	{
+		string $channel = ( $node + $cn );
+		if (`character -im $character $channel`)
+			continue;
+
+		$required[ size( $required ) ] = $channel;
+	}
+
+	return $required;
+}
+proc int showAddMissingChannelConfirmDialog( string $character, string $missingChannels[] )
+{
+	int $num = size($missingChannels);
+
+	string $continue = ("Continue");
+	string $cancel   = ("Cancel");
+	string $msg      = ("Missing Channels Msg");
+
+	$msg = `format -s $num -s $character $msg`;
+
+	int $n = min($num, 20);
+	for ($i=0; $i<$n; $i++)
+		$msg += ( "\n    " + $missingChannels[$i] );
+
+	if ($num > 20)
+	{
+		int $diff = $num - 20;
+		$msg += `format -s $diff "\n    (and ^1s other channels)"`;
+	}
+
+	string $summary = 
+		("Click Continue Msg");
+
+	$msg += ( "\n\n" + `format -s $num -s $continue $summary` );
+
+	string $dialog = `confirmDialog
+		-title         ("Warning")
+		-message       $msg
+		-messageAlign  "left"
+		-button        $continue
+		-button        $cancel
+		-defaultButton $continue
+		-cancelButton  $cancel
+		-dismissString $cancel`;
+
+	return ( $dialog == $continue );
+}
+global proc performSetOffsetObject()
+{
+	string $sel[] = `ls -sl`;
+
+	string $characters[] = getCharactersForAction();
+
+	if ( size( $characters ) == 0 )
+		error( ("No Active Characters") );
+	if ( size( $characters ) != 1 )
+		error( ("Too Many Active Characters") );
+
+
+	string $offsets[] = {};
+	{
+		string $members[] = `character -q -no $characters[0]`;
+	
+		for ( $m in $members )
+		{
+			int $add = true;
+
+			string $parents[] = getAllParents( $m );
+			for ( $p in $parents )
+				if (stringArrayContains($p,$members))
+				{
+					$add = false;
+					break;
+				}
+
+			if ($add)
+				$offsets[ size( $offsets ) ] = $m;
+		}
+	}
+
+	string $missingChannels[];
+	for ( $oo in $offsets )
+	{
+		string $tmp[] = findRequiredTRChannels( $characters[0], $oo );
+		int    $count = size( $tmp );
+		if ( $count > 0 )
+			appendStringArray( $missingChannels, $tmp, $count );
+	}
+
+	if ( size( $missingChannels ) > 0 )
+	{
+		if ( !showAddMissingChannelConfirmDialog( $characters[0], $missingChannels ) )
+			return;
+
+		character -forceElement $characters[0] $missingChannels;
+	}
+
+	int $show[];
+	string $clips[], $clipToGhost = getClipToGhostForScheduler( `character -q -scheduler $characters[0]` );
+	if ( size( $clipToGhost ) )
+	{
+		$clips = getGhostedClips( $clipToGhost );
+		for ( $c in $clips )
+		{
+			string $ghost = getGhostShapeForClip( $c );
+			$show[ size($show) ] = `getAttr ( $ghost + ".visibility" )`;
+			delete `getGhostShapeForClip( $c )`;
+		}
+	}
+
+	int $frame = `currentTime -q`;
+
+	int $proceed = true;
+	for ( $offset in $offsets )
+		$proceed = ( $proceed && verifyClipsAreValid( $characters[0], $offset ) );
+
+	string $old_offsets[] = `character -q -aoo $characters[0]`;
+	if (size( $old_offsets ))
+		character -e -roo $characters[0] $old_offsets;
+
+	currentTime $frame;
+
+	if ( $proceed == false )
+		return;
+
+	if ( size( $offsets ) )
+		character -e -aoo $characters[0] $offsets;
+
+	if ( size( $clipToGhost ) )
+	{
+		performCreateClipGhost($clips);
+		for ( $i=0; $i<size($clips); $i++ )
+			setAttr ( `getGhostShapeForClip( $clips[$i] )` + ".visibility" ) $show[$i];
+	}
+
+	if (size($sel))
+		select -r $sel;
+}

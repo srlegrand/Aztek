@@ -1,0 +1,12 @@
+global proc paintAttrOnObjectCleanup()
+{
+	global string $gPaintAttrOnObjCleanupCmd;
+
+	if(!exists("paintAttrOnObjCleanupCallback"))
+		return;
+
+	if(size($gPaintAttrOnObjCleanupCmd) > 0)
+		eval $gPaintAttrOnObjCleanupCmd;
+
+	$gPaintAttrOnObjCleanupCmd = "";
+}

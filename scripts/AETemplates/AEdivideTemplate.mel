@@ -1,0 +1,4 @@
+global proc AEdivideTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("divide"), {"input1", "input2"});
+}

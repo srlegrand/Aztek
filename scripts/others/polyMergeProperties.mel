@@ -1,0 +1,80 @@
+global proc polyMergeProperties (string $type, string $ctxCmd)
+{
+	global int $gToolOptionBoxTemplateDescriptionMarginWidth;
+	global int $gToolOptionBoxTemplateFrameSpacing;
+	
+	string $parent = `toolPropertyWindow -q -location`;
+
+	setUITemplate -pushTemplate ToolOptionBoxTemplate;
+	setParent $parent;
+
+	string $title;
+	if ($type == "polyMergeFacet") {
+		$title = ("Merge Hole Settings");
+	} else {
+		$title = ("Merge Edge Settings");
+	}
+
+	$parent = `formLayout $type`;
+	
+		string $descriptionFrame = 
+		`frameLayout -label ("Description Frame") -mw $gToolOptionBoxTemplateDescriptionMarginWidth`;	
+
+			if ($type == "polyMergeFacet")
+			{
+				text -label ("Poly Merge Face Tool Desc App") polyMergeToolLabel;
+			}
+			else
+			{
+				text -label ("Poly Merge Edge Tool Desc App") polyMergeToolLabel;
+			}
+			
+		setParent $parent;
+
+		string $settingsFrame = 
+		`frameLayout -label ("Settings Frame")`;
+
+			columnLayout;
+			
+				if ($type == "polyMergeFacet")
+				{
+					optionMenuGrp  -label ("Merge Mode") mergeFacetMode;
+						menuItem -label ("Poly Merge Face Mode Fir");
+						menuItem -label ("Poly Merge Face Mode Mid");
+						menuItem -label ("Poly Merge Face Mode Sec");
+						menuItem -label ("Poly Merge Face Modep Fir");
+						menuItem -label ("Poly Merge Face Modep Mid");
+						menuItem -label ("Poly Merge Face Modep Sec");
+						menuItem -label ("Poly Merge Face Mode None");
+					setParent -m ..;
+				}
+				else
+				{
+					radioButtonGrp -label ("Poly Merge Edge Mode L") -numberOfRadioButtons 3
+						-label1 ("Poly Merge Edge Mode L1")
+						-label2 ("Poly Merge Edge Mode L2")
+						-label3 ("Poly Merge Edge Mode L3")
+						-vr mergeModeRadio;
+				}
+
+			setParent ..; // columnLayout
+
+		setParent $parent; // frameLayout
+		
+	setParent ..; // formLayout
+
+	formLayout -e
+		-af $descriptionFrame "top" $gToolOptionBoxTemplateFrameSpacing
+		-af $descriptionFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-af $descriptionFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-an $descriptionFrame "bottom"
+
+		-ac $settingsFrame "top" $gToolOptionBoxTemplateFrameSpacing $descriptionFrame
+		-af $settingsFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-af $settingsFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-an $settingsFrame "bottom" 
+
+	$parent;
+	
+	setUITemplate -popTemplate;
+}

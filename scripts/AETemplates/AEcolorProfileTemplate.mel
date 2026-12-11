@@ -1,0 +1,9 @@
+global proc AEcolorProfileTemplate (string $nodeName){
+	editorTemplate -beginScrollLayout;
+    editorTemplate -addControl "colorProfileType";
+
+    AEdependNodeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

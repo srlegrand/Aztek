@@ -1,0 +1,59 @@
+global proc polyCutOptionsPopup( string $node )
+{
+	int $deleteFaces = `getAttr ($node + ".deleteFaces")`;
+	int $extractFaces = `getAttr ($node + ".extractFaces")`;
+
+	string $simpleLabel = ("Simple Label");
+	string $deleteFacesLabel = ("Delete Label");
+	string $extractFacesLabel = ("Extract Label");
+	string $YZLabel = ("YZ Label");
+	string $ZXLabel = ("ZX Label");
+	string $XYLabel = ("XY Label");
+
+	string $simpleCmd  = ("setAttr " + $node + ".deleteFaces 0; setAttr " + $node + ".extractFaces 0;");
+	string $deleteCmd  = ("setAttr " + $node + ".deleteFaces #1;");
+	string $extractCmd = ("setAttr " + $node + ".extractFaces #1;");
+	string $YZPlaneCmd = ("setAttr " + $node + ".cutPlaneRotate 0.0  90.0  0.0;");
+	string $ZXPlaneCmd = ("setAttr " + $node + ".cutPlaneRotate -90.0 0.0 0.0;");
+	string $XYPlaneCmd = ("setAttr " + $node + ".cutPlaneRotate 0.0 0.0 0.0;");
+
+	menuItem 
+		-label $simpleLabel	
+		-radialPosition	"SE"
+		-checkBox (!$deleteFaces && !$extractFaces)
+		-command $simpleCmd
+		;
+
+	menuItem 
+		-label $deleteFacesLabel	
+		-radialPosition	"S"
+		-checkBox ($deleteFaces)
+		-command $deleteCmd
+		;
+
+	menuItem 
+		-label $extractFacesLabel	
+		-radialPosition	"SW"
+		-checkBox ($extractFaces)
+		-command $extractCmd
+		;
+
+
+	menuItem 
+		-label $YZLabel	
+		-radialPosition	"NE"
+		-command $YZPlaneCmd
+		;
+
+	menuItem 
+		-label $ZXLabel	
+		-radialPosition	"N"
+		-command $ZXPlaneCmd
+		;
+
+	menuItem 
+		-label $XYLabel	
+		-radialPosition	"NW"
+		-command $XYPlaneCmd
+		;
+}

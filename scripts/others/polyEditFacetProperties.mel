@@ -1,0 +1,148 @@
+global proc polyEditFacetProperties (string $type, string $ctxCmd)
+{
+	global int $gToolOptionBoxTemplateDescriptionMarginWidth;
+	global int $gToolOptionBoxTemplateFrameSpacing;
+	
+	global int $gToolOptionBoxTemplateLabelWidth;
+	global int $gToolOptionBoxTemplateControlAreaWidth;
+	
+	string $parent = `toolPropertyWindow -q -location`;
+	
+	setUITemplate -pushTemplate ToolOptionBoxTemplate;
+	setParent $parent;
+
+	string $title;
+	if ($type == "polyAppend") {
+		$title = ("Append Settings");
+	} else if ($type == "polySplit") {
+		$title = ("Split Settings");
+	} else if ($type == "polyCreateFacet") {
+		$title = ("Create Settings");
+	}
+
+	$parent = `formLayout $type`;
+	
+		string $descriptionFrame = 
+		`frameLayout -label ("Description Frame") -mw $gToolOptionBoxTemplateDescriptionMarginWidth`;	
+			
+			if ($type == "polyAppend")
+			{
+				text -label ("Poly Create Poly Tool Desc App") polyCreatePolyToolLabel;
+			}
+			else if($type == "polyCreateFacet")
+			{
+				text -label ("Poly Create Poly Tool Desc Create") polyCreatePolyToolLabel;
+			}
+			else
+			{
+				text -label ("Poly Create Poly Tool Desc Split") polyCreatePolyToolLabel;
+			}
+			
+		setParent $parent;
+		
+		string $settingsFrame = 
+		`frameLayout -label ("Settings Frame")`;
+
+			columnLayout;
+
+				intFieldGrp 
+					-label ("Poly Create Poly Tool Divisions") 
+					-v1 1 
+					-extraLabel ("Poly Create Poly Tool Subd Extra") 
+					-columnWidth3  $gToolOptionBoxTemplateLabelWidth
+								   ($gToolOptionBoxTemplateControlAreaWidth / 3)
+								   150
+					subdSld;
+
+				if ($type == "polyAppend") {
+					floatSliderGrp 
+						-field true 
+						-label ("Poly Create Poly Tool Rot Angle") 
+						-min 0.0 
+						-max 360.0 
+						-v 0.0 
+						angSld;
+				}
+				else if($type == "polySplit")
+				{
+					floatSliderGrp 
+						-field true 
+						-label ("Poly Create Poly Tool Smoo Angle") 
+						-min 0.0 
+						-max 180.0 
+						-v 0.0 
+						smoothingAngleSld;
+
+					checkBoxGrp 
+						-label "" 
+						-label1 ("Split Only From Edges") 
+						snapEdgeBox;
+
+					checkBoxGrp 
+						-label "" 
+						-label1 ("Use Snapping Points Along Edge") 
+						-columnWidth 2 ($gToolOptionBoxTemplateControlAreaWidth / 3 + 150)
+						snapMagnetBox;
+						
+					intFieldGrp 
+						-label ("Number Of Points") 
+						-extraLabel ("Snap To Midpoint") 
+						-columnWidth3  $gToolOptionBoxTemplateLabelWidth
+									   ($gToolOptionBoxTemplateControlAreaWidth / 3)
+									   150
+						magnetSld;
+						
+					floatSliderGrp  
+						-field true 
+						-label ("Poly Create Poly Tool Snap Tol") 
+						-min 0. 
+						-max 100 snapSld;
+
+				}
+
+				if($type != "polySplit")
+				{
+					checkBoxGrp -label1 ("Poly Create Poly Tool Planar") planarBox;
+
+					checkBoxGrp -label1 ("Poly Create Poly Tool Limit") limitPoints;
+
+					intSliderGrp 
+						-field true 
+						-label ("Poly Create Poly Tool Limit To") 
+						-min 3 
+						-max 100 
+						-enable (`checkBoxGrp -q -value1 limitPoints`) 
+						maxPointsSlider;
+
+					radioButtonGrp 
+						-numberOfRadioButtons 3
+						-label ("Texture Space")
+						-label1 ("Texture Space Normalize")
+						-label2 ("Texture Space Unitize")
+						-label3 ("Texture Space None")
+						-select 1 
+						-vr 
+						textureBox;
+				}
+				
+			setParent ..; // columnLayout
+	
+		setParent $parent; // frameLayout
+		
+	setParent ..; // formLayout
+
+	formLayout -e
+		-af $descriptionFrame "top" $gToolOptionBoxTemplateFrameSpacing
+		-af $descriptionFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-af $descriptionFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-an $descriptionFrame "bottom"
+
+		-ac $settingsFrame "top" $gToolOptionBoxTemplateFrameSpacing $descriptionFrame
+		-af $settingsFrame "left" $gToolOptionBoxTemplateFrameSpacing
+		-af $settingsFrame "right" $gToolOptionBoxTemplateFrameSpacing
+		-an $settingsFrame "bottom" 
+
+	$parent;
+
+	setUITemplate -popTemplate;
+}

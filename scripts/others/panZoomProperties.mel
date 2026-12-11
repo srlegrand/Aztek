@@ -1,0 +1,32 @@
+global proc panZoomProperties()
+{
+	string $parent = `toolPropertyWindow -q -location`;
+
+	setUITemplate -pushTemplate OptionsTemplate;
+
+	setParent $parent;
+
+
+	columnLayout panZoom;
+		frameLayout -collapsable true -collapse false
+			-label ("Pan Zoom Settings") panZoomFrame;
+			columnLayout panZoomOptions;
+
+				floatSliderGrp -field true
+					-label ("Zoom Scale")
+					-min 0.01 -max 100
+					-cc "panZoomCtx -e -zs #1 `window -q -label toolProperties`"
+					zoomScale;
+    			radioButtonGrp -nrb 2
+                    -label ("Mode")
+       		 		-label1 ("Pan")
+		        	-label2 ("Zoom")
+					panZoomMode;
+
+			setParent ..;
+		setParent ..;
+	setParent ..;
+
+	setUITemplate -popTemplate;
+
+}

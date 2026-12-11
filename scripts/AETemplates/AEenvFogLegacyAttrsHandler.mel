@@ -1,0 +1,22 @@
+global proc AEremoveLegacyPhotonFogAttrs()
+{
+	editorTemplate -suppress "mentalRayControls" ;
+	editorTemplate -suppress "miScatterPhotons" ;
+	editorTemplate -suppress "miColor" ;
+	editorTemplate -suppress "miColorR" ;
+	editorTemplate -suppress "miColorG" ;
+	editorTemplate -suppress "miColorB" ;
+	editorTemplate -suppress "miColorBasedTransparency" ;
+	editorTemplate -suppress "miSaturationDistance" ;
+	editorTemplate -suppress "miUseLayer" ;
+	editorTemplate -suppress "miLayer" ;
+	editorTemplate -suppress "miForwardScatter" ;
+	editorTemplate -suppress "miBackwardScatter" ;
+	editorTemplate -suppress "miScatterDirection" ;
+	editorTemplate -suppress "miMinimumReflections";
+	editorTemplate -suppress "miMinimumRefractions";
+	editorTemplate -suppress "miCausticPhotonsOnly";
+	editorTemplate -suppress "miExitingPhotonsOnly";
+	editorTemplate -suppress "miVolumeSamples";
+	editorTemplate -suppress "miDepthJitter";
+}

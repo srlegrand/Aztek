@@ -1,0 +1,81 @@
+global proc polyExtrudeFaceOptionsPopup( string $node )
+{
+	int $kftValue = `getAttr ($node + ".keepFacesTogether")`;
+	string $kftLabel = ("Keep Faces Together Label");
+	string $kftCommand = ("setAttr " + $node + ".keepFacesTogether " + !($kftValue));
+
+	string $shEdgeLabel = ("Soften Harden Label");
+
+	string $sEdgeLabel = ("Soften Label");
+	string $sEdgeCommand = ("setAttr " + $node + ".smoothingAngle 180");
+
+	string $hEdgeLabel = ("Harden Label");
+	string $hEdgeCommand = ("setAttr " + $node + ".smoothingAngle 0");
+
+    string $ofstLabel = ("Offset Label");	
+	string $ofstCommand = ("showManipCtx -e -setAttrActive offset showManip3D;");
+
+	string $dvsLabel =  ("Divisions Label");
+	string $dvsCommand = ("showManipCtx -e -setAttrActive divisions showManip3D;");
+
+	string $thksLabel =  ("Thickness Label");
+	string $thksCommand = ("showManipCtx -e -setAttrActive thickness showManip3D;");
+
+	string $lTrnsltZLabel =  ("Later Translation Z Label");
+	string $lTrnsltZCommand = ("showManipCtx -e -setAttrActive localTranslateZ showManip3D;");
+
+	int $showSlidersOptVar[] = `manipOptions -q -showExtrudeSliders`;
+	string $showSlidersCommand = (" manipOptions -showExtrudeSliders " + (!$showSlidersOptVar[0]) + ";");
+
+	menuItem 
+		-label $ofstLabel	
+		-radialPosition	"W"
+		-command $ofstCommand
+		;
+
+	menuItem 
+		-label $dvsLabel	
+		-radialPosition	"N"
+		-command $dvsCommand
+		;
+
+	menuItem 
+		-label $thksLabel	
+		-radialPosition	"E"
+		-command $thksCommand
+		;
+
+	menuItem 
+		-label $lTrnsltZLabel	
+		-radialPosition	"SW"
+		-command $lTrnsltZCommand
+		;
+
+	menuItem 
+		-label $kftLabel	
+		-radialPosition	"S"
+		-command $kftCommand
+		;
+		
+	menuItem 
+		-label $shEdgeLabel
+		-radialPosition	"SE"
+		-subMenu 1
+		;
+
+		menuItem
+			-label $sEdgeLabel
+			-command $sEdgeCommand
+			-radialPosition "SE" 
+			-enableCommandRepeat 1
+			;
+
+		menuItem
+			-label $hEdgeLabel
+			-command $hEdgeCommand
+			-radialPosition "NE" 
+			-enableCommandRepeat 1
+			;
+
+	setParent -m ..;
+}

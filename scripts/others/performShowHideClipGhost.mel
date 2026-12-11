@@ -1,0 +1,5 @@
+global proc performShowHideClipGhost( string $clips[], int $show )
+{
+	for ( $i=0; $i<size($clips); $i++ )
+		setAttr ( `getGhostShapeForClip( $clips[$i] )` + ".visibility" ) $show;
+}

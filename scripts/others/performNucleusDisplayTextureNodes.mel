@@ -1,0 +1,15 @@
+global proc performNucleusDisplayTextureNodes()
+{
+	optionVar -intValue nucleusShowTextureNodes (!`optionVar -query nucleusShowTextureNodes`);
+	global string $gAEFocusNode;
+	if( $gAEFocusNode != "" ){
+		updateAE $gAEFocusNode;
+	}
+	global string $gNClothDisplayMenu;
+	if( $gNClothDisplayMenu != "" && `menu -exists $gNClothDisplayMenu` ){
+		string $oldParent = `setParent -menu -query`;
+		setParent -menu $gNClothDisplayMenu;
+		menuItem -edit -checkBox `optionVar -query nucleusShowTextureNodes` textureNodesItem;
+		setParent -menu $oldParent;
+	}
+}

@@ -1,0 +1,26 @@
+global proc AEcraterTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Carter Attr") -collapse 0;
+			editorTemplate -addControl "shaker";
+			editorTemplate -addControl "channel1";
+			editorTemplate -addControl "channel2";
+			editorTemplate -addControl "channel3";
+			editorTemplate -addControl "melt";
+			editorTemplate -addControl "balance";
+			editorTemplate -addControl "frequency";
+		editorTemplate -endLayout;
+		
+		editorTemplate -beginLayout ("Normal Options");
+			editorTemplate -addControl "normDepth";
+			editorTemplate -addControl "normMelt";
+			editorTemplate -addControl "normBalance";
+			editorTemplate -addControl "normFrequency";
+		editorTemplate -endLayout;
+
+		AEtexture3dCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

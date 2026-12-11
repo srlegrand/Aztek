@@ -1,0 +1,11 @@
+global proc AEcreaseSetTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+	editorTemplate -addControl creaseLevel;
+
+	AEobjectSetNoScroll $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

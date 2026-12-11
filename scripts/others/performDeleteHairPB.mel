@@ -1,0 +1,8 @@
+global proc string performDeleteHairPB(int $action)
+{
+	string $cmd = "doDeleteHairPB";
+	if( $action == 0 ){
+		eval($cmd );
+	}
+	return $cmd;
+}

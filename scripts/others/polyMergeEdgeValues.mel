@@ -1,0 +1,23 @@
+global proc polyMergeEdgeValues ( string $toolName )
+{
+	string $name = "polyMergeEdge";
+	string $parent = (`toolPropertyWindow -q -location` + "|" + $name);
+	setParent $parent;
+
+	int $mode = `polyMergeEdgeCtx -q -mm $toolName`;
+	
+	if($mode == 0)
+		$mode = 2;
+	else if($mode == 2)
+		$mode = 3;
+
+	radioButtonGrp -e -sl $mode
+		-on1 ("polyMergeEdgeCtx -e -mm 1 " + $toolName)
+		-on2 ("polyMergeEdgeCtx -e -mm 0 " + $toolName)
+		-on3 ("polyMergeEdgeCtx -e -mm 2 " + $toolName)
+		mergeModeRadio;
+
+	string $helpTag= "MergeEdgeTool";
+	toolPropertySetCommon $toolName ($name + ".png") $helpTag;
+	toolPropertySelect $name;
+}

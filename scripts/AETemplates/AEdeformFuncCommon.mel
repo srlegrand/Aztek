@@ -1,0 +1,28 @@
+global proc AEdeformFuncCommon (string $nodeName )
+{
+	editorTemplate -endLayout;
+
+
+	editorTemplate -beginLayout ("Handle Display") ;
+
+	if ( `objectType $nodeName` == "deformTwist" || 
+		 `objectType $nodeName` == "deformSquash" ||
+		 `objectType $nodeName` == "deformFlare") {
+		editorTemplate -addControl "handleWidth";
+	}
+	else {
+		editorTemplate -suppress "handleWidth";
+	}
+
+	editorTemplate -suppress "deformerData";
+	editorTemplate -suppress "matrix";		
+	editorTemplate -suppress "renderInfo";
+
+		AEdagNodeCommon $nodeName;
+
+	editorTemplate -endLayout;
+
+	AEdependNodeTemplate $nodeName;
+
+
+}

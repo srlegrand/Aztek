@@ -1,0 +1,15 @@
+global proc AEcopyUVSetTemplate ( string $nodeName )
+{
+    editorTemplate -beginScrollLayout;
+
+    AEpolyBaseTemplate $nodeName;
+
+	editorTemplate -suppress "inputGeometry";
+	editorTemplate -suppress "outputGeometry";
+	editorTemplate -suppress "uvSetName";
+	editorTemplate -suppress "uvSetName2";
+	
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+
+}

@@ -1,0 +1,4 @@
+global proc AEdistanceTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("distance"), {"input1", "input2"});
+}

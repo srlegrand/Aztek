@@ -1,0 +1,303 @@
+global proc polyConvertMM(string $parent){
+	
+	string $toEdges = ("To Edges");
+	if (`popupMenu -query -exists $parent`){
+		popupMenu -edit -deleteAllItems $parent;
+		
+		setParent -menu $parent;
+		
+		string $currentContext = `currentCtx`; 
+		if (`contextInfo -exists $currentContext`)
+		{
+            string $ctx = `contextInfo -c $currentContext`; 
+			if ($ctx == "sculptMeshCache")
+			{
+				sculptMeshCacheConvertMM();
+				return;
+			}
+		}
+		menuItem
+			-label $toEdges
+			-subMenu 1
+			-radialPosition "N" 
+			;
+
+			menuItem
+				-label $toEdges 
+				-command ("ConvertSelectionToEdges;" +
+				"selectType -ocm -alc false;" +
+				"selectType -ocm -polymeshEdge true;")
+				-radialPosition "N" 
+				-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToEdges"))
+				;
+
+			menuItem
+				-label ("To Contained Edges")
+				-annotation (getRunTimeCommandAnnotation("ConvertSelectionToContainedEdges"))
+				-radialPosition "S" 
+				-command "ConvertSelectionToContainedEdges"
+				;
+
+			menuItem
+				-label ("To Contiguous Edges")
+				-annotation (getRunTimeCommandAnnotation("ConvertSelectionToContainedEdges"))
+				-radialPosition "NW" 
+				-command "SelectContiguousEdges"
+				;
+				menuItem -optionBox true
+					-annotation (getRunTimeCommandAnnotation("SelectContiguousEdgesOptions"))
+					-image "polyLoopEdge.png"
+					-command "SelectContiguousEdgesOptions"
+					;
+	
+			menuItem
+				-version "2015"
+				-label ("To Edge Perimeter")
+				-annotation (getRunTimeCommandAnnotation("ConvertSelectionToEdgePerimeter"))
+				-radialPosition "NE" 
+				-command "ConvertSelectionToEdgePerimeter"
+				;
+
+			setParent -m ..;
+		
+
+		menuItem
+			-label ("Shrink Selection")
+			-subMenu 1
+			-radialPosition "NW" 
+			;
+
+			menuItem
+				-label ("Shrink") 
+				-command "ShrinkPolygonSelectionRegion" 
+				-radialPosition "NW" 
+				-annotation (getRunTimeCommandAnnotation ("ShrinkPolygonSelectionRegion"))
+				;
+			menuItem
+				-version "2018"
+				-label ("Shrink Loop") 
+				-command "ShrinkLoopPolygonSelectionRegion" 
+				-radialPosition "N" 
+				-annotation (getRunTimeCommandAnnotation ("ShrinkLoopPolygonSelectionRegion"))
+				;
+			setParent -m ..;
+		
+		menuItem
+			-label ("To U Vs")
+			-subMenu 1
+			-radialPosition "E" 
+			;
+
+		menuItem
+			-label ("To U Vs")
+			-command ("ConvertSelectionToUVs;" +
+				"selectType -ocm -alc false;" +
+				"selectType -ocm -polymeshUV true;")
+			-radialPosition "E" 
+			-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToUVs"))
+			;
+
+			menuItem
+				-version "2015"
+				-label ("To UV Perimeter")
+				-annotation (getRunTimeCommandAnnotation("ConvertSelectionToUVPerimeter"))
+				-radialPosition "NE" 
+				-command "ConvertSelectionToUVPerimeter"
+				;
+
+			setParent -m ..;
+		
+		menuItem
+			-label ("Edge Loop Utilities")
+			-subMenu 1
+			-radialPosition "SE" 
+			;
+
+			menuItem
+				-label ("To Edge Loop") 
+				-command "SelectEdgeLoopSp" 
+				-radialPosition "SE" 
+				-annotation (getRunTimeCommandAnnotation ("SelectEdgeLoop"))
+				;
+
+			menuItem
+				-label ("To Edge Loop And Delete") 
+				-command "PolyConvertToLoopAndDelete;" 
+				-annotation (getRunTimeCommandAnnotation ("PolyConvertToLoopAndDelete"))
+				-radialPosition "NE" 
+				-enableCommandRepeat 1
+				;
+
+			menuItem
+				-label ("To Edge Loop And Duplicate") 
+				-command "PolyConvertToLoopAndDuplicate"
+				-annotation (getRunTimeCommandAnnotation ("PolyConvertToLoopAndDuplicate"))
+				-radialPosition "SW" 
+				-enableCommandRepeat 1
+				;
+
+			setParent -m ..;
+
+		menuItem
+			-label ("Edge Ring Utilities") 
+			-subMenu 1
+			-radialPosition "SW" 
+			;
+
+			menuItem
+				-label ("To Edge Ring") 
+				-command "SelectEdgeRingSp" 
+				-radialPosition "SW" 
+				-annotation (getRunTimeCommandAnnotation ("SelectEdgeLoop"))
+				;
+
+			menuItem
+				-label ("To Edge Ring And Split") 
+				-command "PolyConvertToRingAndSplit" 
+				-annotation (getRunTimeCommandAnnotation ("PolyConvertToRingAndSplit"))
+				-radialPosition "SE" 
+				-enableCommandRepeat 1
+				;
+
+			menuItem
+				-label ("To Edge Ring And Collapse") 
+				-command "PolyConvertToRingAndCollapse;" 
+				-annotation (getRunTimeCommandAnnotation ("PolyConvertToRingAndCollapse"))
+				-radialPosition "NW" 
+				-enableCommandRepeat 1
+				;
+
+
+			setParent -m ..;
+			
+			string $toFaces = ("To Faces");
+			menuItem
+				-label $toFaces 
+				-subMenu 1
+				-radialPosition "S" 
+				;
+
+				menuItem
+					-label $toFaces 
+					-command ("ConvertSelectionToFaces;" +
+					"selectType -ocm -alc false;" +
+					"selectType -ocm -polymeshFace true;")
+					-radialPosition "S" 
+					-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToFaces"))
+					;
+
+				menuItem
+					-label ("To Contained Faces")
+					-annotation (getRunTimeCommandAnnotation("ConvertSelectionToContainedFaces"))
+					-radialPosition "N" 
+					-command "ConvertSelectionToContainedFaces"
+					;
+
+				menuItem
+					-label ("To Face Perimeter")
+					-annotation (getRunTimeCommandAnnotation("ConvertSelectionToFacePerimeter"))
+					-radialPosition "SE" 
+					-command "ConvertSelectionToFacePerimeter"
+					;
+					
+				setParent -m ..;
+		
+		menuItem
+			-label ("To Vertices")
+			-subMenu 1
+			-radialPosition "W" 
+			;
+
+			menuItem
+				-label ("To Vertices")  
+				-command ("ConvertSelectionToVertices;" +
+					"selectType -ocm -alc false;" +
+					"selectType -ocm -polymeshVertex true;") 
+				-radialPosition "W" 
+				-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToVertices"))
+				;
+
+			menuItem
+				-version "2015"
+				-label ("To Vertex Perimeter")
+				-annotation (getRunTimeCommandAnnotation("ConvertSelectionToVertexPerimeter"))
+				-radialPosition "NW" 
+				-command "ConvertSelectionToVertexPerimeter"
+				;
+
+			setParent -m ..;
+		
+		menuItem
+			-label ("Grow Selection")
+			-subMenu 1
+			-radialPosition "NE" 
+			;
+
+			menuItem
+				-label ("Grow")
+				-command "GrowPolygonSelectionRegion" 
+				-radialPosition "NE" 
+				-annotation (getRunTimeCommandAnnotation ("GrowPolygonSelectionRegion"))
+				;
+			menuItem
+				-version "2018"
+				-label ("Grow Loop")
+				-command "GrowLoopPolygonSelectionRegion" 
+				-radialPosition "N" 
+				-annotation (getRunTimeCommandAnnotation ("GrowLoopPolygonSelectionRegion"))
+				;
+
+			setParent -m ..;
+
+		menuItem
+			-label ("To Face Path") 
+			-command "SelectFacePath" 
+			-annotation (getRunTimeCommandAnnotation ("SelectFacePath"))
+			;
+
+		menuItem
+			-label ("To UV Shell") 
+			-command "ConvertSelectionToUVShell" 
+			-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToUVShell"))
+			;
+
+		menuItem
+			-label ("To Shell") 
+			-command "ConvertSelectionToShell" 
+			-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToShell"))
+			;
+		
+		menuItem
+			-label ("To Shell Border") 
+			-command "ConvertSelectionToShellBorder" 
+			-annotation (getRunTimeCommandAnnotation ("ConvertSelectionToShellBorder"))
+			;
+		
+		menuItem -divider true;
+
+		menuItem 
+			-label ("Select Border Edge Tool")
+			-annotation (getRunTimeCommandAnnotation ("SelectBorderEdgeTool"))
+			-command ("SelectBorderEdgeTool")
+			;
+
+		menuItem -divider true;
+
+		menuItem
+			-label ("Selection Boundary") 
+			-command "SelectPolygonSelectionBoundary" 
+			-annotation (getRunTimeCommandAnnotation ("SelectPolygonSelectionBoundary"))
+			;
+
+		menuItem
+			-label ("Selection Constraints") 
+			-command "PolygonSelectionConstraints" 
+			-annotation (getRunTimeCommandAnnotation ("PolygonSelectionConstraints"))
+			;
+		
+		setParent -menu ..;
+
+		if (`exists polyConvertUserMM`)
+			polyConvertUserMM $parent;
+	}
+}

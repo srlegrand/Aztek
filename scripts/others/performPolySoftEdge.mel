@@ -1,66 +1,137 @@
-// performPolySoftEdge: Mesh Display > Soften/Harden Edges: polySoftEdge on the selected edges (or every edge of the
-// selected meshes). Edges whose faces meet at less than the option box's angle come out soft, the rest hard.
-
-proc performPolySoftEdge_options(int $force)
-{
-    optionVar -init $force -category "Modeling.Mesh Display.Soften/Harden Edges"
-        -fv polySoftEdgeAngle 30.0;
+proc setOptionVars (int $forceFactorySettings)
+{			   
+	optionVar -init $forceFactorySettings -category "Modeling.Mesh Display.Soften/Harden Edges"
+		-iv polySoftEdgeMethod 1
+		-fv polySoftEdge 30.0
+		;
 }
-
-proc string performPolySoftEdge_command()
+global proc performPolySoftEdgeSetup (string $parent, int $forceFactorySettings)
 {
-    performPolySoftEdge_options(0);
-    return "polySoftEdge -a " + `optionVar -query polySoftEdgeAngle`;
+	setOptionVars($forceFactorySettings);
+	setParent $parent;
+    float $fval = `optionVar -query polySoftEdge`;
+    floatSliderGrp -edit -value $fval polySoftEdge;
+	
+	int $method = `optionVar -query polySoftEdgeMethod`;
+	if($method == 1)
+		radioButtonGrp -e -select 1 polySoftEdgeAngleRadio;
+	else
+		radioButtonGrp -e -select 1 polySoftEdgeTextureRadio;
+	
+	performPolySoftEdgeMethodToggle();
 }
-
-global proc performPolySoftEdgeSetup(string $parent, int $forceFactorySettings)
+global proc performPolySoftEdgeCallback (string $parent, int $doIt)
 {
-    performPolySoftEdge_options($forceFactorySettings);
-    setParent $parent;
-    floatSliderGrp -edit -value `optionVar -query polySoftEdgeAngle` polySoftEdgeAngleSlider;
+	setParent $parent;
+	optionVar -floatValue polySoftEdge `floatSliderGrp -query -value polySoftEdge`;
+	
+	int $angleRadio	= `radioButtonGrp -q -select polySoftEdgeAngleRadio`;
+	int $textureRadio = `radioButtonGrp -q -select polySoftEdgeTextureRadio`;
+	optionVar -intValue polySoftEdgeMethod ($angleRadio?1:2);
+	
+	if ($doIt) {
+		performPolySoftEdge 0;
+		addToRecentCommandQueue "performPolySoftEdge 0" "PolySoftEdge";
+	}
 }
-
-global proc performPolySoftEdgeCallback(string $parent, int $doIt)
+proc polySoftEdgeOptions ()
 {
-    setParent $parent;
-    optionVar -floatValue polySoftEdgeAngle `floatSliderGrp -query -value polySoftEdgeAngleSlider`;
-    if ($doIt) {
-        performPolySoftEdge 0;
-        addToRecentCommandQueue "performPolySoftEdge 0" "SoftenHardenEdges";
-    }
+	string $commandName = "performPolySoftEdge";
+	string $callback = ($commandName + "Callback");
+	string $setup = ($commandName + "Setup");
+	   
+	string $layout = getOptionBox();
+	setParent $layout;
+	setUITemplate -pushTemplate DefaultTemplate;
+	waitCursor -state 1;
+	tabLayout -scr true -tv false;
+	
+	string $parent = `columnLayout -adj 1`;
+	
+	radioButtonGrp 
+		-nrb 1 
+		-label ("Method") 
+		-label1 ("Angle") 
+		-cc performPolySoftEdgeMethodToggle 
+		polySoftEdgeAngleRadio;
+		
+	floatSliderGrp
+	    -cw 1 185	
+		-min 0.0 
+		-max 180.0 
+		-fmn 0.0 
+		-fmx 180.0 
+		polySoftEdge;
+	
+	radioButtonGrp 
+		-nrb 1 
+		-label1 ("Texture Borders") 
+		-scl polySoftEdgeAngleRadio 
+		polySoftEdgeTextureRadio;
+	
+	setParent ..;
+
+	waitCursor -state 0;
+	setUITemplate -popTemplate;
+	   
+	string $applyBtn = getOptionBoxApplyBtn();
+	button -edit -label ("Soft Hard")
+	       -command ($callback + " " + $parent + " " + 1)
+		$applyBtn;
+	string $saveBtn = getOptionBoxSaveBtn();
+	button -edit 
+		-command ($callback + " " + $parent + " " + 0 + "; hideOptionBox")
+		$saveBtn;
+	string $resetBtn = getOptionBoxResetBtn();
+	button -edit 
+		-command ($setup + " " + $parent + " " + 1)
+		$resetBtn;
+	
+
+	setOptionBoxTitle( ("Option Box Title") );
+
+	setOptionBoxHelpTag( "NormalsSoftenHarden" );
+
+	eval (($setup + " " + $parent + " " + 0));      
+	showOptionBox();
 }
-
-proc performPolySoftEdge_optionBox()
+global proc performPolySoftEdgeMethodToggle()
 {
-    string $box = getOptionBox();
-    setParent $box;
-    int $useTemplate = `uiTemplate -exists OptionBoxTemplate`;
-    if ($useTemplate)
-        setUITemplate -pushTemplate OptionBoxTemplate;
-    string $parent = `columnLayout -adjustableColumn true polySoftEdgeOptions`;
-    floatSliderGrp -label "Angle:" -field true -minValue 0 -maxValue 180 polySoftEdgeAngleSlider;
-    if ($useTemplate)
-        setUITemplate -popTemplate;
-
-    button -edit -label "Soften/Harden" -command ("performPolySoftEdgeCallback " + $parent + " 1")
-        (getOptionBoxApplyBtn());
-    button -edit -command ("performPolySoftEdgeCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
-    button -edit -command ("performPolySoftEdgeSetup " + $parent + " 1") (getOptionBoxResetBtn());
-    setOptionBoxTitle("Soften/Harden Edges Options");
-    setOptionBoxHelpTag("SoftenHardenEdges");
-    performPolySoftEdgeSetup($parent, 0);
-    showOptionBox();
+	$enable = `radioButtonGrp -q -select polySoftEdgeAngleRadio` == 1;
+	if(`floatSliderGrp -q -ex polySoftEdge`)
+		floatSliderGrp -e -en $enable polySoftEdge;
 }
-
-// $option: 0 sets the selected edges and returns the command, 1 opens the option box, 2 only returns the command.
-global proc string performPolySoftEdge(int $option)
+proc string assembleCmd()
 {
-    if ($option == 1) {
-        performPolySoftEdge_optionBox();
-        return "";
-    }
-    string $cmd = performPolySoftEdge_command();
-    if ($option == 0)
-        polyPerformAction($cmd, "e", 0);
-    return $cmd;
+	setOptionVars(false);
+	$method = `optionVar -query polySoftEdgeMethod`;
+	if($method == 1)
+	{
+		$fval = `optionVar -query polySoftEdge`;
+		$cmd = "polySoftEdge -a " + $fval;
+		return ("polyPerformAction \"" + $cmd + "\" e 0");
+	}
+	else
+	{
+		return "expandPolyGroupSelection; polyUVBorderHard";
+	}
+	
+}
+global proc string performPolySoftEdge (int $option)
+{
+	string $cmd="";
+	switch ($option) {
+	case 0:
+		$cmd = `assembleCmd`;
+		evalEcho($cmd);
+		break;
+	case 1:
+		polySoftEdgeOptions;
+		break;
+	case 2:
+	default:
+		$cmd = `assembleCmd`;
+		break;
+	}
+	return $cmd;
 }

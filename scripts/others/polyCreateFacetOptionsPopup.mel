@@ -1,0 +1,5 @@
+global proc polyCreateFacetOptionsPopup()
+{
+	string $toolName = `currentCtx`;
+	polyCreateAppendOptionsPopup("polyCreateFacetCtx", $toolName);
+}

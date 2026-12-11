@@ -1,0 +1,14 @@
+global proc AEdropoffLocatorTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Dropoff Locator Attributes")  -collapse 0;
+			editorTemplate -addControl "percent";
+			editorTemplate -addControl "param";
+		editorTemplate -endLayout;
+
+		AElocatorCommon $nodeName;
+		AElocatorInclude $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

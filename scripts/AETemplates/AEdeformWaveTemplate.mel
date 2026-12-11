@@ -1,0 +1,17 @@
+global proc AEdeformWaveTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -suppress "minRadius";
+		editorTemplate -suppress "maxRadius";		
+		editorTemplate -suppress "amplitude";
+		editorTemplate -suppress "wavelength";
+		editorTemplate -suppress "dropoff";
+		editorTemplate -suppress "dropoffPosition";		
+		editorTemplate -suppress "offset";
+
+	AEdeformFuncCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

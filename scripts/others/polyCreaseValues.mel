@@ -1,0 +1,25 @@
+global proc polyCreaseValues(string $toolName)
+{
+	string $icon = "polyCrease.png";
+	string $helpTag = "polyCreaseTool";
+	toolPropertySetCommon $toolName $icon $helpTag;
+
+	string $parent = (`toolPropertyWindow -q -location` + "|polyCrease");
+	setParent $parent;
+
+	int $relativeMode = `polyCreaseCtx -q -r $toolName`;
+	int $expandSelection = `polyCreaseCtx -q -es $toolName`;
+	
+	radioButtonGrp -e
+		-on1 ("polyCreaseCtx -e -r off " + $toolName)
+		-on2 ("polyCreaseCtx -e -r on " + $toolName)
+		-select ($relativeMode + 1)
+		polyCreaseModeGrp;
+
+	checkBoxGrp -e
+		-cc1 ("polyCreaseCtx -e -es #1 " + $toolName)
+		-v1 $expandSelection
+		polyCreaseSelectionGrp;
+
+	toolPropertySelect polyCrease;
+}

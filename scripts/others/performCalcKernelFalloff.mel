@@ -1,0 +1,19 @@
+global proc int performCalcKernelFalloff()
+{
+	string $poseSelected[] = getPoseEditorTreeviewSelection(2);
+	if (size($poseSelected) == 0)
+	{
+		error ("No Pose Selected");
+		return 0;
+	}
+
+	string $buffer[];
+	tokenize($poseSelected[0], ".", $buffer);
+	string $tpl = $buffer[0];
+	int $psIdx = $buffer[1];
+	string $psName = poseInterpolatorPoseName($tpl, $psIdx);
+	
+	poseInterpolatorCalcKernelFalloff($tpl, $psName);
+	
+	return 1;
+}

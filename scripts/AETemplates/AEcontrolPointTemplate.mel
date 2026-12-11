@@ -1,0 +1,17 @@
+global proc AEcontrolPointTemplate ( string $nodeName )
+{
+
+	editorTemplate -suppress "controlPoints";
+	editorTemplate -suppress "weights";
+	editorTemplate -suppress "tweak";
+	editorTemplate -suppress "relativeTweak";
+	editorTemplate -suppress "currentUVSet";
+	editorTemplate -suppress "currentColorSet";
+	editorTemplate -suppress "uvSet";
+	editorTemplate -suppress "displayColors";
+	editorTemplate -suppress "displayColorChannel";
+	editorTemplate -suppress "displayImmediate";
+	editorTemplate -suppress "colorSet";
+
+	AEgeometryShapeTemplate $nodeName;
+}

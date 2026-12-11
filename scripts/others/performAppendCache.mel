@@ -1,0 +1,21 @@
+global proc string performAppendCache(int $action)
+{
+	string $fluObjs[] = getFluidObjectsToCache(0); // Don't show error
+	string $nClothObjs[] = getNclothObjectsToCache(0); // Don't show error
+
+	if ((size($fluObjs) > 0) && (size($nClothObjs) == 0)){
+		return performAppendFluidCache($action);
+	}
+
+	if ((size($nClothObjs) > 0) && (size($fluObjs) == 0)){
+		return performAppendNclothCache($action);
+	}
+
+	if ($action == 1) {
+		error(("Need Object Type For Append Cache Option Error"));
+	}
+	else{
+		error(("Select Object To Cache Error"));
+	}
+	return "";
+}

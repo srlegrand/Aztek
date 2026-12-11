@@ -1,0 +1,118 @@
+global proc polyCreateAppendOptionsPopup(string $cmdName, string $toolName)
+{
+	string $DivisionsLabel = ("Divisions");
+	string $PlanarFacesLabel = ("Planar Faces");
+	string $LimitNumPointsLabel = ("Limit Points");
+	string $TextureSpaceLabel = ("Texture Space");
+	string $NormalizeLabel = ("Normalize");
+	string $UnitizeLabel = ("Unitize");
+	string $NoneLabel = ("None");
+	
+	string $NoLimitLabel = ("No Limit");
+	string $OneLabel = ("One");
+	string $TwoLabel = ("Two");
+	string $ThreeLabel = ("Three");
+	string $FourLabel = ("Four");
+	string $FiveLabel = ("Five");
+	string $SixLabel = ("Six");
+
+	int $PlanarFacesVal = eval($cmdName + " -q -planarConstraint " + $toolName);
+	int $TextureVal = eval($cmdName + " -q -texture " + $toolName);
+
+	menuItem
+		-label $DivisionsLabel
+		-radialPosition "W"
+		-subMenu 1;
+
+		menuItem
+			-label $OneLabel
+			-command ($cmdName + " -edit -subdivision 1 " + $toolName)
+			-radialPosition "W";
+
+		menuItem
+			-label $TwoLabel
+			-command ($cmdName + " -edit -subdivision 2 " + $toolName)
+			-radialPosition "N";
+
+		menuItem
+			-label $ThreeLabel
+			-command ($cmdName + " -edit -subdivision 3 " + $toolName)
+			-radialPosition "E";
+
+		menuItem
+			-label $FourLabel
+			-command ($cmdName + " -edit -subdivision 4 " + $toolName)
+			-radialPosition "S";
+
+
+	setParent -m ..;
+
+
+	menuItem
+		-label $LimitNumPointsLabel
+		-radialPosition "E"
+		-subMenu 1;
+
+		menuItem
+			-label $NoLimitLabel
+			-command ($cmdName + " -e -maximumNumberOfPoints -1 " + $toolName)
+			-radialPosition "E";
+
+		menuItem
+			-label $ThreeLabel
+			-command ($cmdName + " -e -maximumNumberOfPoints 3 " + $toolName)
+			-radialPosition "W";
+
+		menuItem
+			-label $FourLabel
+			-command ($cmdName + " -e -maximumNumberOfPoints 4 " + $toolName)
+			-radialPosition "NW";
+
+		menuItem
+			-label $FiveLabel
+			-command ($cmdName + " -e -maximumNumberOfPoints 5 " + $toolName)
+			-radialPosition "N";
+
+		menuItem
+			-label $SixLabel
+			-command ($cmdName + " -e -maximumNumberOfPoints 6 " + $toolName)
+			-radialPosition "NE";
+
+
+	setParent -m ..;
+
+
+	menuItem
+		-checkBox $PlanarFacesVal
+		-label $PlanarFacesLabel
+		-command ("togglePolyPlanarConstraints")
+		-radialPosition "S";
+
+
+	menuItem
+		-label $TextureSpaceLabel
+		-radialPosition "N"
+		-subMenu 1;
+
+		menuItem
+			-label $NormalizeLabel
+			-checkBox (1 == $TextureVal)
+			-command ($cmdName + " -e -texture 1 " + $toolName)
+			-radialPosition "N";
+
+		menuItem
+			-label $UnitizeLabel
+			-checkBox (2 == $TextureVal)
+			-command ($cmdName + " -e -texture 2 " + $toolName)
+			-radialPosition "W";
+
+		menuItem
+			-label $NoneLabel
+			-checkBox (0 == $TextureVal)
+			-command ($cmdName + " -e -texture 0 " + $toolName)
+			-radialPosition "E";
+
+
+	setParent -m ..;
+
+}

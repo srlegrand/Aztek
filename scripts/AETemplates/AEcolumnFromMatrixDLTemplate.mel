@@ -1,0 +1,4 @@
+global proc AEcolumnFromMatrixDLTemplate( string $nodeName )
+{
+	AEmathNodeTemplate($nodeName, ("Column From Matrix"), {"input", "matrix"});
+}

@@ -1,0 +1,9 @@
+global proc polyCutValues ( string $toolName ) {
+
+	string $parent = (`toolPropertyWindow -q -location` + "|polyCut");
+	setParent $parent;
+
+	string $helpTag = "";
+	toolPropertySetCommon $toolName "polyCut.png" $helpTag;
+	toolPropertySelect "polyCut";
+}

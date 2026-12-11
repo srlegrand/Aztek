@@ -1,0 +1,64 @@
+global proc paintNClothTexture( string $attr, string $attrName,
+								int $attrType, int $optionBox,
+								string $useThisMesh )
+{
+	global string $g3dPaintAttrName ;
+	global string $gPaintAttrOnObjCleanupCmd;
+
+	string $mesh;
+	string $cloth;
+	string $meshAndCloth[] = getNMeshToPaint( $useThisMesh, 0 );
+	if( size($meshAndCloth) > 1 ){
+		$mesh = $meshAndCloth[0];
+		$cloth = $meshAndCloth[1];
+	}
+
+	if( $gPaintAttrOnObjCleanupCmd != "" ){
+		string $args[];
+		tokenize $gPaintAttrOnObjCleanupCmd " " $args;
+		if( size($args) > 4 ){
+			if( $mesh == "" ){
+				$mesh = $args[4];
+				$cloth = findTypeInHistory( $mesh, "nBase", 1,1 );	
+			} else {
+				string $tmpMesh = `substituteAllString $args[3] "\"" ""`;
+				string $tmpMeshes[] = `ls -dag -type mesh -visible -noIntermediate $tmpMesh`;
+				if( size($tmpMeshes) == 1 ){
+					if( $tmpMeshes[0] == $mesh ){
+						$mesh = $args[4];
+					}
+				}
+			}
+		}
+	}
+	if( $mesh == "" ){
+		warning( ("N Cloth Paint No Mesh Warn"));
+		return;
+	} else if( $cloth == "" ){
+		warning( ("N Cloth Paint No N Part Warn"));
+		return;
+	}
+	if( ($attrType != 1) && (nodeType($cloth ) == "nRigid") ){
+		warning( ("N Cloth Paint Bad Attr Warn"));
+		return;
+	}
+
+	if ($attrType == 2) {
+		string $comp = getNComponentToEdit(0);
+		if ("" != $comp) {
+			paintAttributeOnObject ($comp + "." + $attr) $mesh 0.6;
+		} else {
+			error( ("N Cloth No Component"));
+		}
+	} else {
+		paintAttributeOnObject ($cloth + "." + $attr) $mesh 0.6;
+	}
+
+	$g3dPaintAttrName = $attrName ;
+	
+	if( $optionBox ){
+		if(!isUIComponentVisible("Tool Settings") ){
+			toolPropertyWindow -inMainWindow true;
+		}
+	}
+}

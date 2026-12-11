@@ -1,0 +1,28 @@
+global proc AEenvBallTemplate ( string $nodeName )
+{
+	AEswatchDisplay $nodeName;
+	editorTemplate -beginScrollLayout;
+	
+		editorTemplate -beginLayout ("Environment Ball Attr") -collapse 0;
+			editorTemplate -addControl "image";
+			editorTemplate -addControl "inclination";
+			editorTemplate -addControl "elevation";
+			editorTemplate -addControl "eyeSpace";
+			editorTemplate -addControl "reflect";
+		editorTemplate -endLayout;
+
+		editorTemplate -beginLayout ("Projection Geometry");
+			editorTemplate -addControl "skyRadius";
+			editorTemplate -addControl "bottom";
+			editorTemplate -addControl "top";
+			editorTemplate -addControl "left";
+			editorTemplate -addControl "right";
+			editorTemplate -addControl "front";
+			editorTemplate -addControl "back";
+		editorTemplate -endLayout;
+		
+		AEtextureEnvTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

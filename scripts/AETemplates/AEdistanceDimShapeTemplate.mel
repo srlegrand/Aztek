@@ -1,0 +1,15 @@
+global proc AEdistanceDimShapeTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+		editorTemplate -beginLayout ("Distance Dimension Shape Attribu") 
+				-collapse 0;
+			editorTemplate -addControl "startPoint";
+			editorTemplate -addControl "endPoint";
+			editorTemplate -addControl "distance";
+		editorTemplate -endLayout;
+
+		AEdimensionShapeTemplate $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

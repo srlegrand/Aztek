@@ -1,0 +1,120 @@
+proc setOptionVars (int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "UV Editor.Nudge UVs"
+		-fv polyNudgeUVFactor 0.1
+		-iv polyNudgeUVAbsolute 0 // Default to relative
+		;
+}
+global proc performPolyNudgeUVs( string $dir )
+{
+	setOptionVars(false);
+	
+	float $nudgeFactor = `optionVar -q polyNudgeUVFactor`;
+	int $nudgeUVAbsolute = `optionVar -q polyNudgeUVAbsolute`;
+	int $snapRelative = `texMoveContext -q -snapComponentsRelative texMoveContext`;
+	
+	float $uValue = 0.0;
+	float $vValue = 0.0;
+
+	if( $dir == "upLeft" || $dir == "left" || $dir == "downLeft" )
+	{
+		$uValue = $nudgeFactor * -1.0;
+	}
+	else if ( $dir == "upRight" || $dir == "right" || $dir == "downRight" )
+	{
+		$uValue = $nudgeFactor;
+	}
+
+	if( $dir == "upLeft" || $dir == "up" || $dir == "upRight" )
+	{
+		$vValue = $nudgeFactor;
+	}
+	else if ( $dir == "downLeft" || $dir == "down" || $dir == "downRight" )
+	{
+		$vValue = $nudgeFactor * -1.0;
+	}
+	
+	float $centerU = 0.0;
+	float $centerV = 0.0;
+	string $bbCheck = `polyEvaluate -boundingBoxComponent2d -fmt`;
+	int $bbValid = (size(match("boundingBoxComponent2d", $bbCheck)) > 0);
+
+	if( $bbValid )
+	{
+		float $bbox[] = `polyEvaluate -boundingBoxComponent2d`;
+		
+		$centerU = ($bbox[1] + $bbox[0]) * 0.5;
+		$centerV = ($bbox[3] + $bbox[2]) * 0.5;
+	}
+
+	if ( $nudgeUVAbsolute && $snapRelative && $bbValid )
+	{
+		$uValue = $nudgeFactor - $centerU;
+		$vValue = $nudgeFactor - $centerV;
+	
+		if( $dir == "up" || $dir == "down" )
+			$uValue = 0.0;
+		else if( $dir == "left" || $dir == "right" )
+			$vValue = 0.0;
+	}
+
+	string $cmd = ("polyEditUV -u " + $uValue + " -v " + $vValue + " -r " + $snapRelative);
+
+	if ( !$snapRelative && $bbValid )
+	{
+		if( !$nudgeUVAbsolute )
+		{
+			$uValue += $centerU;
+			$vValue += $centerV;
+		}
+
+		if( $dir == "up" || $dir == "down" )
+		{
+			$uValue = $centerU;
+			$cmd = ("polyEditUV -v " + $vValue + " -r " + $snapRelative);
+		}
+		else if( $dir == "left" || $dir == "right" )
+		{
+			$vValue = $centerV;
+			$cmd = ("polyEditUV -u " + $uValue + " -r " + $snapRelative);
+		}
+		else
+			$cmd = ("polyEditUV -u " + $uValue + " -v " + $vValue + " -r " + $snapRelative);
+	}
+	
+	string $selectObj[] = `ls -dag -objectsOnly -selection`;
+	for ( $obj in $selectObj )
+	{
+		float $uvPivot[] = `getAttr ($obj+".uvPivot")`;
+		if ( $dir == "upLeft" ||
+			 $dir == "left" ||
+			 $dir == "downLeft" ||
+			 $dir == "upRight" ||
+			 $dir == "right" ||
+			 $dir == "downRight" )
+		{
+			if( $snapRelative )
+				$uvPivot[0] += $uValue;
+			else
+				$uvPivot[0] = $uValue;
+		}
+		
+		if ( $dir == "upLeft" ||
+			 $dir == "up" ||
+			 $dir == "upRight" ||
+			 $dir == "downLeft" ||
+			 $dir == "down" ||
+			 $dir == "downRight" )
+		{
+			if( $snapRelative )
+				$uvPivot[1] += $vValue;
+			else
+				$uvPivot[1] = $vValue;
+		}
+		
+		string $setAttrCmd = ("setAttr " + $obj+".uvPivot -type double2 " + $uvPivot[0] + " " + $uvPivot[1]);
+		evalEcho ($setAttrCmd); 
+	}
+
+	evalEcho ($cmd);
+}

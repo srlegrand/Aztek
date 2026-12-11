@@ -1,0 +1,22 @@
+global proc polyColorShareInstances()
+{
+	string $sel[] = `ls -sl`;
+	if (size($sel) == 0) {
+		error( ("Color Share Nothing Selected"));
+	} else {
+		int $foundIt = 0;
+		for ($ii = 0; $ii < size($sel); $ii++) {
+			string $currSet[] = `polyColorSet -q -currentPerInstanceSet $sel[$ii]`;
+			if (size($currSet) > 0) {
+				polyColorSet -colorSet $currSet[0] -shareInstances;
+				
+				select -r $sel;
+				$foundIt = true;
+				break;
+			}
+		}
+		if (! $foundIt) {
+			warning( ("No Per Instance"));
+		}
+	}
+}

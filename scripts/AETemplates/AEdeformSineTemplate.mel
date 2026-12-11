@@ -1,0 +1,16 @@
+global proc AEdeformSineTemplate ( string $nodeName )
+{
+	editorTemplate -beginScrollLayout;
+
+		editorTemplate -suppress "lowBound";
+		editorTemplate -suppress "highBound";
+		editorTemplate -suppress "amplitude";
+		editorTemplate -suppress "wavelength";
+		editorTemplate -suppress "dropoff";
+		editorTemplate -suppress "offset";
+
+	AEdeformFuncCommon $nodeName;
+
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

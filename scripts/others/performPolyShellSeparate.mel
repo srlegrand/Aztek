@@ -1,0 +1,31 @@
+global proc performPolyShellSeparate(){
+	string $selection[] = `filterExpand -sm 12 -sm 34`;
+	if (size($selection)==0){
+		error(("Separate Selection Error"));
+		return;
+	}
+	
+	string $faceSelection[] = `filterExpand -sm 34`;
+
+	int $activeShells[] = `polyEvaluate -activeShells`;
+	string $selectedObj[] = `ls -sl -o`;
+	if (size($faceSelection) != 0 && size($selectedObj) != 1){
+		error(("Separate Selection Error2"));
+		return;
+	}
+
+	if (size($faceSelection) != 0){
+		select -r $selectedObj[0];
+	}
+	
+	string $cmd = "polyPerformAction(\" polySeparate";
+	int $numShells = size($activeShells);
+	int $i = 0;
+	for ($i = 0; $i<$numShells;$i++){
+		$cmd += " -sss " + $activeShells[$i];
+	}
+	
+	$cmd += "\", \"o\", 0)";
+	
+	eval($cmd);
+}

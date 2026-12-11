@@ -1,0 +1,42 @@
+global proc string pluginLanguageResourcePath( string $file ) 
+{
+	string $path = "";
+    int $isLocalized = `about -uiLanguageIsLocalized`;
+
+	if( !$isLocalized ) {
+		return $path;
+    }
+
+
+    string $searchPath = `getenv("MAYA_PLUG_IN_RESOURCE_PATH")`;
+    if (size($searchPath) > 0)
+    {
+        string $pathSep; 
+        if (`about -win`)
+        {
+           $pathSep = ";";
+        }
+        else
+        {
+           $pathSep = ":";
+        }
+
+        string $searchArray[] = stringToStringArray($searchPath, $pathSep);
+
+		for ( $dir in $searchArray ) {
+			$path = ($dir + "/" + $file); 
+			
+			if( `filetest -r $path` ) {
+				return $path;
+			}
+			else if (`about -macOS`) {
+				$path = ($dir + ".lproj/" + $file); 
+				if( `filetest -r $path` ) {
+					return $path;
+				}
+			}
+		}
+    }
+
+	return "";
+}

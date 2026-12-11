@@ -1,0 +1,16 @@
+global proc panePop ()
+{
+	global string $gMainPane;
+
+	string $pupPanel = `getPanel -underPointer`;
+	string $paneConfiguration = `paneLayout -q -configuration $gMainPane`;
+
+	if ("" != $pupPanel && !`panel -q -to $pupPanel`) {
+		if ($paneConfiguration == "single") {
+			switchPanes "goBack" 1;
+		} else {
+			switchPanes "single" 1;
+		}
+		updateToolbox();
+	}
+}
