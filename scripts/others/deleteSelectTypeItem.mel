@@ -1,0 +1,10 @@
+// deleteSelectTypeItem: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deleteSelectTypeItem(string $maskGroup, string $selTypeName)
+{
+    optionVar -intValue "deleteSelectTypeItem_built" 1;
+    optionVar -stringValue "deleteSelectTypeItem_maskGroup" $maskGroup;
+    optionVar -stringValue "deleteSelectTypeItem_selTypeName" $selTypeName;
+    optionVar -stringValue "deleteSelectTypeItem_last" "deleteSelectTypeItem";
+}

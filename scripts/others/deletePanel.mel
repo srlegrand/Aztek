@@ -2,6 +2,18 @@
 
 global proc deletePanel(string $whichPanel)
 {
+    optionVar -intValue "deletePanel_built" 1;
     if (`panel -exists $whichPanel`)
         deleteUI -panel $whichPanel;
+}
+
+// deletePanelNoConfirm: removes a panel without asking, and forgets it when it is not there.
+global proc deletePanelNoConfirm(string $whichPanel)
+{
+    optionVar -intValue "deletePanelNoConfirm_built" 1;
+    optionVar -stringValue "deletePanelNoConfirm_panel" $whichPanel;
+    if ($whichPanel == "")
+        return;
+    if (`control -exists $whichPanel` || `layout -exists $whichPanel`)
+        catchQuiet(`deleteUI $whichPanel`);
 }
