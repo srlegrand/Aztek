@@ -1,0 +1,26 @@
+// np_getTranslatorDataFileRules: rule name and location for every loaded translator
+// that is not one of the built-in rules.
+
+global proc string[] np_getTranslatorDataFileRules(int $bUseDefaults)
+{
+	string $results[];
+	string $skip[] = np_getTranslatorIgnoreList();
+	string $primary[] = np_getPrimaryProjectFileRules(true);
+	string $secondary[] = np_getSecondaryProjectFileRules(true);
+	for (int $i = 0; $i < size($primary); $i += 3)
+		$skip[size($skip)] = $primary[$i + 1];
+	for (int $i = 0; $i < size($secondary); $i += 3)
+		$skip[size($skip)] = $secondary[$i + 1];
+	string $translators[] = `translator -q -list`;
+	for ($name in $translators) {
+		if (stringArrayContains($name, $skip))
+			continue;
+		if (!`translator -q -ld $name`)
+			continue;
+		$results[size($results)] = $name;
+		$results[size($results)] = ($bUseDefaults
+			? `translator -q -dfr $name`
+			: `workspace -q -fre $name`);
+	}
+	return $results;
+}

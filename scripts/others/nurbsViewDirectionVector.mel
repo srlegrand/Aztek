@@ -1,0 +1,43 @@
+// nurbsViewDirectionVector: the active camera's view direction, normalised. With
+// $onlyOrtho a perspective view returns the up axis instead.
+
+global proc float[] nurbsViewDirectionVector(int $onlyOrtho)
+{
+	float $result[];
+	if (`upAxis -q -ax` == "y") {
+		$result = {0.0, 1.0, 0.0};
+	} else {
+		$result = {0.0, 0.0, 1.0};
+	}
+	string $camera;
+	if (catch($camera = `lookThru -q`))
+		return $result;
+	if ($onlyOrtho && !`camera -q -o $camera`)
+		return $result;
+	float $coi = 0.0;
+	if (catch($coi = `camera -q -coi $camera`))
+		return $result;
+	string $selection[] = `ls -sl`;
+	string $mult;
+	if (catch($mult = `createNode pointMatrixMultDL`)) {
+		select -r $selection;
+		return $result;
+	}
+	select -r $selection;
+	setAttr ($mult + ".inPoint") -type double3 0.0 0.0 (-$coi);
+	setAttr ($mult + ".vectorMultiply") true;
+	connectAttr ($camera + ".worldMatrix[0]") ($mult + ".inMatrix");
+	float $vector[] = `getAttr ($mult + ".output")`;
+	delete $mult;
+	float $sum = 0.0;
+	for (int $i = 0; $i < 3; $i++) {
+		$result[$i] = $vector[$i];
+		$sum += $vector[$i] * $vector[$i];
+	}
+	if ($sum > 0.0) {
+		float $scale = -1.0 / sqrt($sum);
+		for (int $i = 0; $i < 3; $i++)
+			$result[$i] *= $scale;
+	}
+	return $result;
+}

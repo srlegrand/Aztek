@@ -1,0 +1,7 @@
+// materialTemplatesEnabled: whether the environment asks for material templates.
+
+global proc int materialTemplatesEnabled()
+{
+	string $setting = `getenv "MAYA_MTL_ASSIGN_ENABLE"`;
+	return ($setting != "" && $setting != "0");
+}

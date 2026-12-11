@@ -1,0 +1,9 @@
+// np_resetBrowserPrefs: forgets where each file browser was last left.
+
+global proc np_resetBrowserPrefs()
+{
+	string $names[] = `optionVar -list`;
+	for ($name in $names)
+		if (`gmatch $name "browserLocation*"`)
+			optionVar -rm $name;
+}

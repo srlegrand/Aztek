@@ -1,0 +1,10 @@
+// np_getTranslatorIgnoreList: the translators that are part of the application and
+// so do not get their own project file rule.
+
+global proc string[] np_getTranslatorIgnoreList()
+{
+	return {
+		"mentalRay", "fluidCache", "image", "directory", "plug-in", "editMA", "editMB",
+		"mayaAscii", "mayaBinary", "mel", "OBJ", "Adobe(R) Illustrator(R)", "audio", "move", "EPS"
+	};
+}

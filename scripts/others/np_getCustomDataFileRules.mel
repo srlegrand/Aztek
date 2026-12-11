@@ -1,0 +1,24 @@
+// np_getCustomDataFileRules: every workspace file rule that is not one of the
+// primary, secondary or translator rules, with its current location.
+
+global proc string[] np_getCustomDataFileRules()
+{
+	string $results[];
+	string $all[] = `workspace -q -fileRuleList`;
+	string $primary[] = np_getPrimaryProjectFileRules(true);
+	string $secondary[] = np_getSecondaryProjectFileRules(true);
+	string $translators[] = np_getTranslatorDataFileRules(true);
+	string $used[];
+	for (int $i = 0; $i < size($primary); $i += 3)
+		$used[size($used)] = $primary[$i + 1];
+	for (int $i = 0; $i < size($secondary); $i += 3)
+		$used[size($used)] = $secondary[$i + 1];
+	for (int $i = 0; $i < size($translators); $i += 2)
+		$used[size($used)] = $translators[$i];
+	string $custom[] = stringArrayRemove($used, $all);
+	for ($rule in $custom) {
+		$results[size($results)] = $rule;
+		$results[size($results)] = `workspace -q -fre $rule`;
+	}
+	return $results;
+}

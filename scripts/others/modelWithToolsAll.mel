@@ -1,0 +1,39 @@
+// modelWithToolsAll: the shared action/tool preference for the modelling tools.
+
+global string $gModelWithToolsVars[] = {
+	"modelWithToolAlignCurve", "modelWithToolAlignSurface", "modelWithToolAttachCurve",
+	"modelWithToolAttachSurface", "modelWithToolBevel", "modelWithToolBoundary",
+	"modelWithToolCircFillet", "modelWithToolCloseCurve", "modelWithToolCloseSurface",
+	"modelWithToolCutCurve", "modelWithToolCvHardness", "modelWithToolDetachCurve",
+	"modelWithToolDetachSurface", "modelWithToolDuplCurve", "modelWithToolExtendCurve",
+	"modelWithToolExtendCosCurve", "modelWithToolExtendSurface", "modelWithToolExtrude",
+	"modelWithToolFilletCurve", "modelWithToolFitBspline", "modelWithToolFreeFillet",
+	"modelWithToolGlobalStitch", "modelWithToolInsertCurve", "modelWithToolInsertSurface",
+	"modelWithToolIntersect", "modelWithToolIntersectCurve", "modelWithToolLoft",
+	"modelWithToolOffsetCurve", "modelWithToolOffsetCoS", "modelWithToolOffsetSurface",
+	"modelWithToolPlanar", "modelWithToolProject", "modelWithToolProjectTangent",
+	"modelWithToolRebuildCurve", "modelWithToolRebuildSurface", "modelWithToolReverseCurve",
+	"modelWithToolReverseSurface", "modelWithToolRevolve", "modelWithToolSmoothCurve",
+	"modelWithToolSquareSrf", "modelWithToolUntrim", "modelWithToolDuplicateSurface"
+};
+
+global proc int modelWithToolsAll(int $onOrOff)
+{
+	global string $gModelWithToolsVars[];
+	string $var;
+	if ($onOrOff == -1) {
+		int $value = `optionVar -q $gModelWithToolsVars[0]`;
+		for ($var in $gModelWithToolsVars)
+			if (`optionVar -q $var` != $value)
+				return -1;
+		return $value;
+	}
+	if (!`optionVar -exists $gModelWithToolsVars[0]`) {
+		for ($var in $gModelWithToolsVars)
+			optionVar -default -category "Modeling.NURBS Tool Interaction" -iv $var $onOrOff;
+	} else {
+		for ($var in $gModelWithToolsVars)
+			optionVar -iv $var $onOrOff;
+	}
+	return $onOrOff;
+}

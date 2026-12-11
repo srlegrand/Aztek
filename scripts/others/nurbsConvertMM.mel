@@ -1,0 +1,15 @@
+// nurbsConvertMM: the radial menu for NURBS component conversion.
+
+global proc nurbsConvertMM(string $parent)
+{
+	if (!`popupMenu -q -exists $parent`)
+		return;
+	popupMenu -edit -deleteAllItems $parent;
+	setParent -menu $parent;
+	menuItem -label "Shrink CV Selection" -command "nurbsSelect -ss 1" -radialPosition "NW" -annotation "Shrink the selected CVs toward their centre";
+	menuItem -label "Selected Surface Border" -command "performSelectNurbsBorder 0" -radialPosition "SE" -annotation "Select the border CVs of the surface";
+	menuItem -label "CV Selection Boundary" -command "nurbsSelect -bs" -radialPosition "SW" -annotation "Select the boundary of the CV selection";
+	menuItem -label "Grow CV Selection" -command "nurbsSelect -gs 1" -radialPosition "NE" -annotation "Grow the CV selection by one";
+	menuItem -label "Surface Border Options" -command "performSelectNurbsBorder 1" -annotation "Open the surface border selection options";
+	setParent -menu ..;
+}

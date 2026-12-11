@@ -1,0 +1,6 @@
+// mpBirailValues: the old poly/quad birail tool page, replaced by the current tool.
+
+global proc mpBirailValues(string $toolName)
+{
+	obsoleteProc("mpBirailValues", "mpBirailValues.mel");
+}

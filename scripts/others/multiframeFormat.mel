@@ -1,0 +1,6 @@
+// multiframeFormat: whether a render format writes a movie rather than a frame sequence.
+
+global proc int multiframeFormat(string $format)
+{
+	return ($format == "qt" || $format == "avi" || $format == "mv" || $format == "swf" || $format == "svg" || $format == "swft");
+}

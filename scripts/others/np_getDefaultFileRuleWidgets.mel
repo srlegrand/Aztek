@@ -1,0 +1,20 @@
+// np_getDefaultFileRuleWidgets: rule name and default location pairs for every
+// built-in project rule.
+
+global proc string[] np_getDefaultFileRuleWidgets()
+{
+	string $widgets[];
+	string $primary[] = np_getPrimaryProjectFileRules(true);
+	string $secondary[] = np_getSecondaryProjectFileRules(true);
+	for (int $i = 0; $i < size($primary); $i += 3) {
+		$widgets[size($widgets)] = $primary[$i + 1];
+		$widgets[size($widgets)] = $primary[$i + 2];
+	}
+	for (int $i = 0; $i < size($secondary); $i += 3) {
+		$widgets[size($widgets)] = $secondary[$i + 1];
+		$widgets[size($widgets)] = $secondary[$i + 2];
+	}
+	string $translators[] = np_getTranslatorDataFileRules(true);
+	appendStringArray($widgets, $translators, size($translators));
+	return $widgets;
+}

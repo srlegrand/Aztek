@@ -1,0 +1,6 @@
+// mpBirailProperties: the old poly/quad birail tool page, replaced by the current tool.
+
+global proc mpBirailProperties()
+{
+	obsoleteProc("mpBirailProperties", "mpBirailProperties.mel");
+}

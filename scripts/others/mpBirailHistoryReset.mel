@@ -1,0 +1,7 @@
+// mpBirailHistoryReset: the old history reset control, replaced by the current tool.
+
+global proc string mpBirailHistoryReset(string $parent, string $node, string $widget)
+{
+	obsoleteProc("mpBirailHistoryReset", "mpBirailHistoryReset.mel");
+	return "";
+}

@@ -1,0 +1,26 @@
+// np_getPrimaryProjectFileRules: label, rule name and location for the primary
+// project folders. With $bUseDefaults false the current workspace value is read.
+
+global proc string[] np_getPrimaryProjectFileRules(int $bUseDefaults)
+{
+	string $rules[] = {
+		"Scenes", "scene", "scenes",
+		"Templates", "templates", "assets",
+		"Images", "images", "images",
+		"Source Images", "sourceImages", "sourceimages",
+		"Render Data", "renderData", "renderData",
+		"Clips", "clips", "clips",
+		"Sound", "sound", "sound",
+		"Scripts", "scripts", "scripts",
+		"Disk Cache", "diskCache", "data",
+		"Movies", "movie", "movies",
+		"Translator Data", "translatorData", "data",
+		"Time Editor", "timeEditor", "Time Editor",
+		"Auto Save", "autoSave", "autosave",
+		"Scene Assembly", "sceneAssembly", "sceneAssembly"
+	};
+	if (!$bUseDefaults)
+		for (int $i = 0; $i < size($rules); $i += 3)
+			$rules[$i + 2] = `workspace -q -fre $rules[$i + 1]`;
+	return $rules;
+}

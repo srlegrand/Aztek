@@ -1,0 +1,14 @@
+// matchPivotOrient: gives every selected object the last selected object's world
+// rotation around the shared pivot.
+
+global proc matchPivotOrient()
+{
+	string $selected[] = `ls -sl`;
+	int $count = size($selected);
+	if ($count < 2)
+		error ("Select at least two objects, with the target last.");
+	string $target = $selected[$count - 1];
+	string $sources[] = stringArrayRemove({$target}, $selected);
+	float $orientation[] = `xform -q -ws -ro $target`;
+	rotate -a -pcp -pgp -ws -fo $orientation[0] $orientation[1] $orientation[2] $sources;
+}

@@ -1,0 +1,4 @@
+// Helpers for the issue-1885 procedures: a node type with an options popup.
+global proc polyCubeOptionsPopup()
+{
+}

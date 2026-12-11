@@ -1,0 +1,7 @@
+// obsoleteProc: tells the user that a procedure is no longer supported, then stops.
+
+global proc obsoleteProc(string $procName, string $fileName)
+{
+	print ("The procedure " + $procName + " in " + $fileName + " is obsolete.\n");
+	error ("The procedure " + $procName + " is obsolete.");
+}

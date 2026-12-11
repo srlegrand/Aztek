@@ -1,0 +1,34 @@
+// np_getSecondaryProjectFileRules: label, rule name and location for the secondary
+// project folders and the built-in translators.
+
+global proc string[] np_getSecondaryProjectFileRules(int $bUseDefaults)
+{
+	string $rules[] = {
+		"Offline Edits", "offlineEdit", "scenes/edits",
+		"Paint Textures", "3dPaintTextures", "sourceimages/3dPaintTextures",
+		"Depth", "depth", "renderData/depth",
+		"IPR Images", "iprImages", "renderData/iprImages",
+		"Shaders", "shaders", "renderData/shaders",
+		"Fur Files", "furFiles", "renderData/fur/furFiles",
+		"Fur Images", "furImages", "renderData/fur/furImages",
+		"Fur Equalizer Map", "furEqualMap", "renderData/fur/furEqualMap",
+		"Fur Attribute Map", "furAttrMap", "renderData/fur/furAttrMap",
+		"Fur Shadow Map", "furShadowMap", "renderData/fur/furShadowMap",
+		"Particle Cache", "particles", "cache/particles",
+		"Fluid Cache", "fluidCache", "cache/nCache/fluid",
+		"File Cache", "fileCache", "cache/nCache",
+		"Time Editor Clips", "teClipExports", "Time Editor/Clip Exports",
+		"Maya ASCII", "mayaAscii", "scenes",
+		"Maya Binary", "mayaBinary", "scenes",
+		"MEL", "mel", "scripts",
+		"OBJ", "OBJ", "data",
+		"Audio", "audio", "sound",
+		"Move", "move", "data",
+		"EPS", "eps", "data",
+		"Illustrator", "illustrator", "data"
+	};
+	if (!$bUseDefaults)
+		for (int $i = 0; $i < size($rules); $i += 3)
+			$rules[$i + 2] = `workspace -q -fre $rules[$i + 1]`;
+	return $rules;
+}

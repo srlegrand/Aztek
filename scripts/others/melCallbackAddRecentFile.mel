@@ -1,0 +1,6 @@
+// melCallbackAddRecentFile: the reference callback has no work of its own; the
+// recent-file list is maintained by the application.
+
+global proc melCallbackAddRecentFile(string $theFile)
+{
+}

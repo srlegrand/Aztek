@@ -1,0 +1,9 @@
+// newToOldRotateOrder: the numeric rotate order the older scene files stored.
+
+global proc int newToOldRotateOrder(int $input)
+{
+	int $old[] = {7895418, 7961208, 8026233, 7895673, 7960698, 8026488};
+	if ($input < 0 || $input >= size($old))
+		return $old[0];
+	return $old[$input];
+}

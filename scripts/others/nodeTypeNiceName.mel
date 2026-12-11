@@ -1,0 +1,10 @@
+// nodeTypeNiceName: the display name for a node type, from the string table when
+// there is one and interCaps otherwise.
+
+global proc string nodeTypeNiceName(string $nodeType)
+{
+	string $id = "n_" + $nodeType + ".niceName";
+	if (`displayString -exists $id`)
+		return `uiRes $id`;
+	return `interToUI $nodeType`;
+}

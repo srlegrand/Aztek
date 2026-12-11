@@ -1,0 +1,7 @@
+// modelNodeNameScheme: kept only so old shelves still find it.
+
+global proc int modelNodeNameScheme(int $type)
+{
+	obsoleteProc("modelNodeNameScheme", "modelNodeNameScheme.mel");
+	return 1;
+}

@@ -1,0 +1,10 @@
+// oldToNewRotateOrder: the rotate order index from an older file's number.
+
+global proc int oldToNewRotateOrder(int $input)
+{
+	int $old[] = {7895418, 7961208, 8026233, 7895673, 7960698, 8026488};
+	for (int $i = 0; $i < size($old); $i++)
+		if ($old[$i] == $input)
+			return $i;
+	return 0;
+}

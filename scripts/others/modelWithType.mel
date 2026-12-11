@@ -1,0 +1,29 @@
+// modelWithType: the shared output geometry type for the NURBS modelling tools.
+
+global string $gModelWithTypeVars[] = {
+	"bevelOutputPolygons", "birail1OutputPoly", "birail2OutputPoly", "birail3OutputPoly",
+	"blendOutputPoly", "boundaryPolys", "circularFilletOutputPolygons", "extrudeOutputPolygons",
+	"freeFormFilletOutputPolygons", "loftPolys", "planarTrimPolys", "rebuildSurfacePolys",
+	"revolveOutputPolygons", "squareSrfPolys", "sweepOutputPolygons"
+};
+
+global proc int modelWithType(int $type)
+{
+	global string $gModelWithTypeVars[];
+	string $var;
+	if ($type == -1) {
+		int $value = `optionVar -q $gModelWithTypeVars[0]`;
+		for ($var in $gModelWithTypeVars)
+			if (`optionVar -q $var` != $value)
+				return -1;
+		return $value;
+	}
+	if (!`optionVar -exists $gModelWithTypeVars[0]`) {
+		for ($var in $gModelWithTypeVars)
+			optionVar -default -category "Modeling.NURBS Output Geometry" -iv $var $type;
+	} else {
+		for ($var in $gModelWithTypeVars)
+			optionVar -iv $var $type;
+	}
+	return $type;
+}

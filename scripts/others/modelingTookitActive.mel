@@ -1,0 +1,12 @@
+// modelingTookitActive: whether one of the modelling toolkit contexts is current.
+
+global proc int modelingTookitActive()
+{
+	global string $gMTSuperContext;
+	global string $gQDContext;
+	global string $gMultiCutContext;
+	global string $gConnectContext;
+	string $current = `currentCtx`;
+	return ($current == $gMTSuperContext || $current == $gQDContext
+		|| $current == $gMultiCutContext || $current == $gConnectContext);
+}

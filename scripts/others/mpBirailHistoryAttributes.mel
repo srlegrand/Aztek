@@ -1,0 +1,6 @@
+// mpBirailHistoryAttributes: the old poly/quad birail tool page, replaced by the current tool.
+
+global proc mpBirailHistoryAttributes(string $parent, string $node)
+{
+	obsoleteProc("mpBirailHistoryAttributes", "mpBirailHistoryAttributes.mel");
+}
