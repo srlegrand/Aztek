@@ -4290,10 +4290,10 @@ bezierPatches		int $rebuild, int $mesh	bezierPatches.mel	missing
 binNameExistsInHyperShadeBinList	int	string $binName	binNameExistsInHyperShadeBinList.mel	missing	
 bindCurvesToStrokes			bindCurvesToStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 bindEffectors2PropState		string $pControlSet, string $pPropState	fbxWrapper.mel	partial	scripts/others/fbxWrapper.mel; connects matching attributes when they exist, otherwise keeps the connection in a session map
-bindSkinCallback		string $parent, int $doIt	performBindSkin.mel	partial	scripts/others/performBindSkin.mel; the option box is not checked in a running window
+bindSkinCallback		string $parent, int $doIt	performBindSkin.mel	done	scripts/others/performBindSkin.mel; crates/aztek_host/tests/procs_issue_1841.rs
 bindSkinInflPopulate		string $skinCluster, string $currentTreeView	bindingSelectInfluence.mel	missing	
-bindSkinOptions			performBindSkin.mel	partial	scripts/others/performBindSkin.mel; the option box is not checked in a running window
-bindSkinSetup		string $parent, int $forceFactorySettings	performBindSkin.mel	partial	scripts/others/performBindSkin.mel; the option box is not checked in a running window
+bindSkinOptions			performBindSkin.mel	done	scripts/others/performBindSkin.mel; crates/aztek_host/tests/procs_issue_1841.rs
+bindSkinSetup		string $parent, int $forceFactorySettings	performBindSkin.mel	done	scripts/others/performBindSkin.mel; crates/aztek_host/tests/procs_issue_1841.rs
 bindUnbindCmd		string $assetInfo, int $mode, int $isSelected, int $isFromTemplate, string $row	assetWindow.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 bindingSelectInfluence			bindingSelectInfluence.mel	missing	
 birail1Properties			birail1Properties.mel	done	scripts/others/birail1Properties.mel
@@ -7505,7 +7505,7 @@ fileTexturePlacementConnect		string $node, string $place2d	fileTexturePlacementC
 fileTexturePlacementConnectNoEcho		string $node, string $place2d	fileTexturePlacementConnect.mel	missing	
 fileTypeToFilterDescription	string	string $type	fileDialogFilterTypes.mel	done	scripts/others/fileDialogFilterTypes.mel
 fillEmptyPanes			fillEmptyPanes.mel	missing	
-fillPartitionList			performBindSkin.mel	missing	
+fillPartitionList			performBindSkin.mel	done	scripts/others/performBindSkin.mel; crates/aztek_host/tests/procs_issue_1841.rs
 fillSelectedTabForCurrentRenderer			unifiedRenderGlobalsWindow.mel	done	scripts/others/unifiedRenderGlobalsWindow.mel
 fillSelectedTabForMasterLayerTabLayout			unifiedRenderGlobalsWindow.mel	done	scripts/others/unifiedRenderGlobalsWindow.mel
 fillSelectedTabForTabLayout		string $tabLayoutName	unifiedRenderGlobalsWindow.mel	done	scripts/others/unifiedRenderGlobalsWindow.mel
@@ -15391,7 +15391,7 @@ updatePaintEffectsSetSizeWin		string $editor	dynPaintMenus.mel	n/a	out of scope 
 updatePanelLayoutFromCurrent		string $whichNamedLayout	updatePanelLayoutFromCurrent.mel	missing	
 updateParticleAttr		string $name, string $context	emitterPaint.mel	done	scripts/others/emitterPaint.mel; crates/aztek_host/tests/procs_emitter_paint.rs
 updateParticleHUD			initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
-updatePartitionCallback			performBindSkin.mel	missing	
+updatePartitionCallback			performBindSkin.mel	done	scripts/others/performBindSkin.mel; crates/aztek_host/tests/procs_issue_1841.rs
 updatePartitionNameWidget			updatePartitionNameWidget.mel	missing	
 updatePassTabScriptJobs			createMayaRenderPassTab.mel	done	scripts/others/createMayaRenderPassTab.mel; crates/aztek_host/tests/procs_create_maya_render_pass_tab.rs
 updatePasteOptionsEnable			performPasteKeyArgList.mel	done	scripts/others/performPasteKeyArgList.mel
