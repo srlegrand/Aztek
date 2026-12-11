@@ -1,0 +1,30 @@
+// prepareForLightLinkerCleanup: makes sure the scene has one light list and connects every light linker to it, so the
+// cleanup that follows has one place to look.
+global proc prepareForLightLinkerCleanup()
+{
+    string $lists[] = `ls -type "lightList"`;
+    string $list = "";
+    if (size($lists) == 0) {
+        warning "The scene has no light list; one is made.";
+        catchQuiet($list = `createNode -type "lightList"`);
+    } else {
+        $list = $lists[0];
+        if (size($lists) > 1)
+            warning ("There is more than one light list; " + $list + " is used.");
+    }
+    if ($list == "")
+        return;
+    string $linkers[] = `ls -type "lightLinker"`;
+    for ($linker in $linkers) {
+        string $destinations[] = `connectionInfo -destinationFromSource ($linker + ".message")`;
+        int $connected = 0;
+        for ($plug in $destinations) {
+            string $node = "";
+            catchQuiet($node = `plugNode $plug`);
+            if ($node == $list)
+                $connected = 1;
+        }
+        if (!$connected)
+            catchQuiet(`connectAttr -nextAvailable ($linker + ".message") ($list + ".link")`);
+    }
+}

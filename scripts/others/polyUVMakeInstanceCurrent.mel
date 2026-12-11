@@ -1,0 +1,15 @@
+// polyUVMakeInstanceCurrent: makes the UV set instance of the selected object the current UV set.
+global proc polyUVMakeInstanceCurrent()
+{
+    string $selection[] = `ls -selection`;
+    if (size($selection) == 0) {
+        error "Select a UV set instance first.";
+        return;
+    }
+    string $family[] = `polyUVSet -perInstance true -query -currentUVSet $selection[0]`;
+    if (size($family) == 0) {
+        warning "The object has no per-instance UV set.";
+        return;
+    }
+    catchQuiet(`polyUVSet -currentUVSet -uvSet $family[0] $selection[0]`);
+}

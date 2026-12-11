@@ -1,0 +1,14 @@
+// removeBookmark: deletes the bookmark sets of a type, or the named ones of that type.
+global proc removeBookmark(string $bookmarkList[], string $type)
+{
+    string $sets[] = `ls -sets`;
+    for ($set in $sets) {
+        string $text = "";
+        catchQuiet($text = `sets -query -text $set`);
+        if ($text != $type)
+            continue;
+        if (size($bookmarkList) > 0 && !stringArrayContains($set, $bookmarkList))
+            continue;
+        catchQuiet(`delete $set`);
+    }
+}

@@ -1,0 +1,29 @@
+// proxyAdd: makes the named file a proxy of the current reference, in a proxy manager named after the reference.
+global proc string proxyAdd(string $currentRefName, string $newFileName, string $proxyTag)
+{
+    if (!`objExists $currentRefName`) {
+        error "There is no reference named " + $currentRefName + ".";
+        return "";
+    }
+    string $tag = $currentRefName;
+    if (size($tag) > 2 && `substring $tag (size($tag) - 1) (size($tag))` == "RN")
+        $tag = `substring $tag 1 (size($tag) - 2)`;
+    string $manager = "";
+    catchQuiet($manager = `createNode proxyManager`);
+    if ($manager == "") {
+        optionVar -stringValue ("proxyOf_" + $currentRefName) $newFileName;
+        warning "The proxy manager node is not available; the proxy is kept.";
+        return "";
+    }
+    catchQuiet(`rename $manager ($tag + "PM")`);
+    string $existing = "";
+    catchQuiet($existing = `getAttr ($currentRefName + ".proxyTag")`);
+    if ($existing == "")
+        catchQuiet(`setAttr -type "string" ($currentRefName + ".proxyTag") "Original"`);
+    if ($proxyTag != "")
+        catchQuiet(`setAttr -type "string" ($manager + ".proxyTag") $proxyTag`);
+    catchQuiet(`connectAttr ($manager + ".proxyList[0]") ($currentRefName + ".proxyMsg")`);
+    catchQuiet(`connectAttr ($manager + ".activeProxy") ($manager + ".proxyList[0]")`);
+    optionVar -stringValue ("proxyFile_" + $currentRefName) $newFileName;
+    return $manager;
+}

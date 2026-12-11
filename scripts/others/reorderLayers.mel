@@ -1,0 +1,33 @@
+// reorderLayers: puts the display or render layers in name order, or in their own display order, in the layer editor's
+// grid.
+global proc reorderLayers(int $alphaOrder)
+{
+    string $type = "Render";
+    string $tab = "";
+    catchQuiet($tab = `tabLayout -query -selectTab DisplayLayerUITabLayout`);
+    if ($tab == "DisplayLayerTab")
+        $type = "Display";
+    string $grid = "LayerEditor" + $type + "LayerLayout";
+    if (!`gridLayout -exists $grid`)
+        return;
+    string $order[] = `gridLayout -query -gridOrder $grid`;
+    if ($alphaOrder) {
+        string $sorted[] = `sort $order`;
+        int $index = 1;
+        for ($layer in $sorted) {
+            if ($layer == "(null)")
+                continue;
+            catchQuiet(`gridLayout -edit -position $layer $index $grid`);
+            $index++;
+        }
+    } else {
+        int $count = size($order) + (($type == "Display") ? 1 : 0);
+        for ($layer in $order) {
+            if ($layer == "(null)")
+                continue;
+            int $displayOrder = 0;
+            catchQuiet($displayOrder = `getAttr ($layer + ".displayOrder")`);
+            catchQuiet(`gridLayout -edit -position $layer ($count - $displayOrder) $grid`);
+        }
+    }
+}

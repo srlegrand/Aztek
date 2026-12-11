@@ -1,0 +1,20 @@
+// polyUVBorderHard: softens every edge but the UV border and hardens the border edges, so the UV seam shows a hard edge.
+global proc polyUVBorderHard()
+{
+    if (size(`ls -selection`) == 0 && size(`ls -highlight`) == 0)
+        return;
+    catchQuiet(`ConvertSelectionToEdges`);
+    string $edges[] = `ls -selection`;
+    catchQuiet(`SelectUVBorderComponents`);
+    string $border[] = `ls -selection`;
+    catchQuiet(`select -replace $edges`);
+    if (size($border) > 0)
+        catchQuiet(`select -deselect $border`);
+    string $nonBorder[] = `ls -selection`;
+    catchQuiet(`select -toggle $edges`);
+    string $borderEdges[] = `ls -selection`;
+    if (size($nonBorder) > 0)
+        catchQuiet(`polySoftEdge -angle 180 -constructionHistory true $nonBorder`);
+    if (size($borderEdges) > 0)
+        catchQuiet(`polySoftEdge -angle 0 -constructionHistory true $borderEdges`);
+}

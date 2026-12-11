@@ -1,0 +1,5 @@
+// proxySwitch: makes a proxy reference the active one, with the file IO a switch needs.
+global proc proxySwitch(string $newRefNode)
+{
+    proxyActivate($newRefNode, 1);
+}

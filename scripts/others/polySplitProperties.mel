@@ -1,0 +1,23 @@
+// polySplitProperties: the split polygon tool's property page, built from the facet page.
+global proc polySplitProperties()
+{
+    if (`exists polyEditFacetProperties`) {
+        catchQuiet(`polyEditFacetProperties("polySplit", "polySplitCtx")`);
+        return;
+    }
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout -adjustableColumn true polySplit;
+    separator -style "none";
+    intFieldGrp -label "Points" -value1 1 subdSld;
+    floatSliderGrp -field true -label "Smoothing Angle" -minValue 0 -maxValue 180 -value 30 smoothingAngleSld;
+    checkBoxGrp -label1 "Snap to Edge" snapEdgeBox;
+    intFieldGrp -label "Magnets" -value1 1 magnetSld;
+    floatSliderGrp -field true -label "Snap" -minValue 0 -maxValue 1 -value 0.1 snapSld;
+    checkBoxGrp -label1 "Snap Magnet" snapMagnetBox;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

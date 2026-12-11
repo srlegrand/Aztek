@@ -1,0 +1,37 @@
+// polySplitValues: fills the split polygon tool's rows from its context and brings its page forward.
+global proc polySplitValues(string $toolName)
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|polySplit";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    int $points = 1;
+    float $angle = 30.0;
+    int $snapEdge = 0;
+    int $magnets = 1;
+    float $snap = 0.1;
+    int $snapMagnet = 0;
+    catchQuiet($points = `polySplitCtx -query -subdivisions $toolName`);
+    catchQuiet($angle = `polySplitCtx -query -smoothingAngle $toolName`);
+    catchQuiet($snapEdge = `polySplitCtx -query -snapToEdge $toolName`);
+    catchQuiet($magnets = `polySplitCtx -query -magnets $toolName`);
+    catchQuiet($snap = `polySplitCtx -query -snapTolerance $toolName`);
+    catchQuiet($snapMagnet = `polySplitCtx -query -snapMagnet $toolName`);
+    if (`intFieldGrp -exists subdSld`)
+        catchQuiet(`intFieldGrp -edit -value1 $points subdSld`);
+    if (`floatSliderGrp -exists smoothingAngleSld`)
+        catchQuiet(`floatSliderGrp -edit -value $angle smoothingAngleSld`);
+    if (`checkBoxGrp -exists snapEdgeBox`)
+        catchQuiet(`checkBoxGrp -edit -value1 $snapEdge snapEdgeBox`);
+    if (`intFieldGrp -exists magnetSld`)
+        catchQuiet(`intFieldGrp -edit -value1 $magnets magnetSld`);
+    if (`floatSliderGrp -exists snapSld`)
+        catchQuiet(`floatSliderGrp -edit -value $snap snapSld`);
+    if (`checkBoxGrp -exists snapMagnetBox`)
+        catchQuiet(`checkBoxGrp -edit -value1 $snapMagnet snapMagnetBox`);
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "polySplitFacet.png", "SplitPolygonTool");
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("polySplit");
+}

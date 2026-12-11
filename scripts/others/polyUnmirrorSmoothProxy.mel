@@ -1,0 +1,41 @@
+// polyUnmirrorSmoothProxy: removes the mirror from a smooth proxy mesh: the smooth node's low-resolution mesh is mirrored
+// back into one side and the history is removed.
+global proc polyUnmirrorSmoothProxy(int $x, int $y, int $z, int $stitch)
+{
+    string $objects[] = `listRelatives -children -type "mesh"`;
+    if (size($objects) == 0)
+        $objects = `listRelatives -parent -type "mesh"`;
+    if (size($objects) == 0)
+        $objects = `ls -selection -type "mesh"`;
+    if (size($objects) == 0) {
+        string $highlight[] = `ls -highlight`;
+        $objects = `listRelatives -children -type "mesh" $highlight`;
+    }
+    if (size($objects) == 0) {
+        error "Select a smooth proxy mesh first.";
+        return;
+    }
+    string $smoothNodes[] = `listConnections -type "polySmoothProxy" $objects[0]`;
+    if (size($smoothNodes) == 0) {
+        error "The selection is not a smooth proxy.";
+        return;
+    }
+    string $low[] = `listConnections -source true -destination false -shapes true -type "mesh" $smoothNodes[0]`;
+    string $high[] = `listConnections -source false -destination true -shapes false $smoothNodes[0]`;
+    if (size($high) > 0) {
+        catchQuiet(`delete -constructionHistory $high`);
+        catchQuiet(`delete $high`);
+    }
+    if (size($low) == 0)
+        return;
+    catchQuiet(`select -replace $low[0]`);
+    catchQuiet(`polyMirror $x $y $z $stitch`);
+    catchQuiet(`delete -constructionHistory $low[0]`);
+    string $parents[] = `listRelatives -allParents $low[0]`;
+    if (size($parents) > 1) {
+        catchQuiet(`select -replace $parents`);
+        catchQuiet(`select -toggle $parents[0]`);
+        catchQuiet(`delete`);
+        catchQuiet(`select -replace $parents[0]`);
+    }
+}

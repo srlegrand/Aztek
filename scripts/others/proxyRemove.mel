@@ -1,0 +1,30 @@
+// proxyRemove: removes a proxy reference after confirmation. The active proxy and a reference that is not a proxy stop
+// the removal.
+global proc proxyRemove(string $currentProxyName)
+{
+    if (!`objExists $currentProxyName`) {
+        error "There is no reference named " + $currentProxyName + ".";
+        return;
+    }
+    string $managerPlug = "";
+    catchQuiet($managerPlug = `connectionInfo -sourceFromDestination ($currentProxyName + ".proxyMsg")`);
+    if ($managerPlug == "") {
+        error ("The reference " + $currentProxyName + " is not a proxy.");
+        return;
+    }
+    string $manager = "";
+    catchQuiet($manager = `plugNode $managerPlug`);
+    string $active = "";
+    catchQuiet($active = `connectionInfo -destinationFromSource ($manager + ".activeProxy")`);
+    if (`match ("*" + $currentProxyName + "*") $active` != "") {
+        error ("The proxy " + $currentProxyName + " is active and cannot be removed.");
+        return;
+    }
+    string $answer = `confirmDialog -title "Remove Proxy"
+        -message ("Remove the proxy " + $currentProxyName + "?") -button "Remove" -button "Cancel"
+        -defaultButton "Cancel" -cancelButton "Cancel" -dismissString "Cancel"`;
+    if ($answer != "Remove")
+        return;
+    catchQuiet(`disconnectAttr ($currentProxyName + ".proxyMsg")`);
+    catchQuiet(`reference -remove $currentProxyName`);
+}

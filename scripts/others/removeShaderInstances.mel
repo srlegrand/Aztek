@@ -1,0 +1,24 @@
+// removeShaderInstances: removes the shader from every place it is assigned, one object at a time, and leaves the
+// default shading group alone.
+global proc removeShaderInstances(string $shader)
+{
+    if ($shader == "initialShadingGroup") {
+        warning "The default shading group cannot be removed.";
+        return;
+    }
+    string $members[] = `sets -query $shader`;
+    string $objects[];
+    for ($member in $members) {
+        string $parts[];
+        tokenize $member "." $parts;
+        if (!stringArrayContains($parts[0], $objects))
+            $objects[size($objects)] = $parts[0];
+    }
+    for ($object in $objects) {
+        string $shapes[] = `listRelatives -shapes $object`;
+        if (size($shapes) == 0)
+            $shapes[0] = $object;
+        for ($shape in $shapes)
+            catchQuiet(`sets -edit -remove $shader $shape`);
+    }
+}

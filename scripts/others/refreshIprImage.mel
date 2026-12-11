@@ -1,0 +1,14 @@
+// refreshIprImage: asks the current renderer to refresh its interactive render preview.
+global proc refreshIprImage()
+{
+    string $renderer = "";
+    catchQuiet($renderer = currentRenderer());
+    string $procedure = "";
+    if ($renderer != "")
+        catchQuiet($procedure = `renderer -query -refreshIprRenderProcedure $renderer`);
+    if ($procedure == "") {
+        warning "The renderer has no interactive render preview to refresh.";
+        return;
+    }
+    catchQuiet(`eval $procedure`);
+}

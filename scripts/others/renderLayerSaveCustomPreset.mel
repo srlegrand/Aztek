@@ -1,0 +1,27 @@
+// renderLayerSaveCustomPreset: saves the layer's shading group override and its adjustments as a named preset file in
+// the user presets directory.
+global proc renderLayerSaveCustomPreset(string $layerName, string $presetName)
+{
+    if (!`objExists $layerName`) {
+        error "There is no render layer named " + $layerName + ".";
+        return;
+    }
+    string $presets = "";
+    catchQuiet($presets = `internalVar -userPresetsDir`);
+    if ($presets == "") {
+        warning "The user presets directory is not known; the preset is kept in an option variable.";
+        optionVar -stringValue ("renderLayerPreset_" + $presetName) $layerName;
+        return;
+    }
+    string $shadingGroups[] = `listConnections -type "shadingEngine" -destination false ($layerName + ".shadingGroupOverride")`;
+    string $selection[] = `ls -selection`;
+    string $file = $presets + "/renderLayerPreset_" + $presetName + ".ma";
+    if (size($shadingGroups) > 0) {
+        catchQuiet(`select -noExpand $shadingGroups[0]`);
+        catchQuiet(`file -force -type "mayaAscii" -exportSelected -shader "bestGuess" $file`);
+    } else {
+        catchQuiet(`file -force -type "mayaAscii" -exportSelected $file`);
+    }
+    catchQuiet(`select -replace $selection`);
+    optionVar -stringValue ("renderLayerPreset_" + $presetName) $file;
+}

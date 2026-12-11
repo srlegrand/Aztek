@@ -1,0 +1,53 @@
+// renderCreateNode: creates a texture or shader node for the create-render-node menu, with the projection, stencil,
+// placement and shading-group steps the menu asks for.
+global proc string renderCreateNode(string $as, string $flag, string $type, string $command, int $projection, int $stencil,
+                                    int $placement, int $shadingGroup, int $createAndDrop, string $editor)
+{
+    string $node = "";
+    if ($type == "fluidTexture3D")
+        $placement = 0;
+    if ($as == "-asTexture") {
+        catchQuiet($node = `evalEcho("shadingNode -asTexture " + $type)`);
+    } else if ($as == "-as2DTexture") {
+        if ($projection) {
+            catchQuiet($node = `evalEcho("shadingNode -asTexture projection")`);
+            string $texture = "";
+            catchQuiet($texture = `evalEcho("shadingNode -asTexture " + $type)`);
+            catchQuiet(`connectAttr ($texture + ".outColor") ($node + ".image")`);
+        } else {
+            catchQuiet($node = `evalEcho("shadingNode -as2DTexture " + $type)`);
+        }
+    } else if ($as == "-asShader") {
+        catchQuiet($node = `evalEcho("shadingNode -asShader " + $type)`);
+    } else {
+        catchQuiet($node = `evalEcho("shadingNode " + $type)`);
+    }
+    if ($node == "") {
+        warning ("The node type " + $type + " could not be made.");
+        return "";
+    }
+    if ($placement) {
+        string $place = "";
+        catchQuiet($place = `evalEcho("shadingNode -asUtility place2dTexture")`);
+        if ($place != "") {
+            catchQuiet(`connectAttr ($place + ".outUV") ($node + ".uv")`);
+            catchQuiet(`connectAttr ($place + ".outUvFilterSize") ($node + ".uvFilterSize")`);
+        }
+    }
+    if ($stencil) {
+        string $stencilNode = "";
+        catchQuiet($stencilNode = `evalEcho("shadingNode -asTexture stencil")`);
+        if ($stencilNode != "")
+            catchQuiet(`connectAttr ($node + ".outColor") ($stencilNode + ".image")`);
+    }
+    if ($shadingGroup) {
+        string $engine = "";
+        catchQuiet($engine = `evalEcho("sets -renderable true -noSurfaceShader true -empty")`);
+        if ($engine != "")
+            catchQuiet(`connectAttr -force ($node + ".outColor") ($engine + ".surfaceShader")`);
+    }
+    if ($command != "")
+        catchQuiet(`eval $command`);
+    optionVar -stringValue renderCreateNodeLast $node;
+    return $node;
+}

@@ -1,0 +1,13 @@
+// polySelectEdgesPattern: grows the selection between the first two selected edges with the named pattern.
+global proc polySelectEdgesPattern(string $method)
+{
+    string $edges[] = `getEdges`;
+    if (size($edges) < 2)
+        return;
+    string $first[];
+    tokenize $edges[0] "[]" $first;
+    string $second[];
+    tokenize $edges[1] "[]" $second;
+    string $command = "polySelect -" + $method + " " + $first[1] + " " + $second[1];
+    catchQuiet(`eval $command`);
+}

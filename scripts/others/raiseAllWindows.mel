@@ -1,0 +1,12 @@
+// raiseAllWindows: raises every visible window but the main one.
+global proc raiseAllWindows()
+{
+    global string $gMainWindow;
+    string $windows[] = `lsUI -windows`;
+    for ($window in $windows) {
+        int $visible = 0;
+        catchQuiet($visible = `window -query -visible $window`);
+        if ($window != $gMainWindow && $visible)
+            catchQuiet(`showWindow $window`);
+    }
+}

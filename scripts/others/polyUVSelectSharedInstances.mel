@@ -1,0 +1,28 @@
+// polyUVSelectSharedInstances: selects the meshes that share the selected mesh's UV set instance. It answers 0.
+global proc int polyUVSelectSharedInstances()
+{
+    string $selection[] = `ls -selection`;
+    if (size($selection) != 1) {
+        if (size($selection) == 0)
+            error "Select one UV set instance first.";
+        else
+            error "Select only one UV set instance.";
+        return 0;
+    }
+    string $current[] = `polyUVSet -query -currentPerInstanceUVSet $selection[0]`;
+    string $base[] = `polyUVSet -perInstance true -query -currentUVSet $selection[0]`;
+    if (size($current) == 0 || size($base) == 0) {
+        warning "The object has no per-instance UV set.";
+        catchQuiet(`select -deselect`);
+        return 0;
+    }
+    if ($base[0] == $current[0]) {
+        string $related[] = `listRelatives -allParents -type "mesh" -noIntermediate`;
+        catchQuiet(`select -add $related`);
+    } else {
+        string $members[] = `polyUVSet -uvSet $current[0] -query -shareInstances`;
+        catchQuiet(`select -add $members`);
+    }
+    print (" " + size(`ls -selection`) + " UV set instances are selected.\n");
+    return 0;
+}

@@ -1,0 +1,8 @@
+// removeToolIcon: the old tool icon removal; the tool settings window removes its icons itself now.
+global proc removeToolIcon(string $toolContext)
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("removeToolIcon", "removeToolIcon.mel")`);
+    else
+        warning "removeToolIcon is obsolete; the tool settings window removes its own icons.";
+}

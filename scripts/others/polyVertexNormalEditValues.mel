@@ -1,0 +1,17 @@
+// polyVertexNormalEditValues: fills the vertex normal edit tool's rotate axis and brings its page forward.
+global proc polyVertexNormalEditValues(string $toolName)
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|polyVertexNormalEdit";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    int $mode = 0;
+    catchQuiet($mode = `polyVertexNormalCtx -query -rotateMode $toolName`);
+    if (`radioButtonGrp -exists polyVertexNormalRotateMode`)
+        catchQuiet(`radioButtonGrp -edit -select ($mode + 1) polyVertexNormalRotateMode`);
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "vertexNormalEdit.png", "polyVertexNormalEdit");
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("polyVertexNormalEdit");
+}

@@ -1,0 +1,29 @@
+// precisionPrompt: asks for a decimal-place count between 1 and the maximum, and answers it; an empty or cancelled
+// answer leaves 0.
+global proc int precisionPrompt(string $parent, int $oldPrecision, int $max)
+{
+    int $newPrecision = 0;
+    int $attempts = 0;
+    while ($attempts < 8) {
+        $attempts++;
+        string $answer = "";
+        if ($parent == "") {
+            catchQuiet($answer = `promptDialog -title "Change Precision" -message "Decimal places:"
+                -text $oldPrecision -button "OK" -button "Cancel" -defaultButton "OK"`);
+        } else {
+            catchQuiet($answer = `promptDialog -title "Change Precision" -message "Decimal places:"
+                -text $oldPrecision -button "OK" -button "Cancel" -defaultButton "OK" -parent $parent`);
+        }
+        if ($answer != "OK")
+            break;
+        string $text = "";
+        catchQuiet($text = `promptDialog -query`);
+        int $value = (int)$text;
+        if ($text == (string)$value && $value >= 1 && $value <= $max) {
+            $newPrecision = $value;
+            break;
+        }
+        warning ("\"" + $text + "\" is not a whole number from 1 to " + $max + ".");
+    }
+    return $newPrecision;
+}

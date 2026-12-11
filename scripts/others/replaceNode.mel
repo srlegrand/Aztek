@@ -1,0 +1,55 @@
+// replaceNode: copies the visible values of one node onto another of the same kind, then moves the incoming connections
+// from the old node to the new one.
+global proc replaceNode(string $originalNode, string $replaceNode)
+{
+    if (!`objExists $originalNode` || !`objExists $replaceNode`) {
+        error "Both nodes must exist.";
+        return;
+    }
+    string $originalAttrs[] = `listAttr -scalar -multi -read -visible $originalNode`;
+    string $replaceAttrs[] = `listAttr -scalar -multi -write -visible $replaceNode`;
+    for ($attribute in $originalAttrs) {
+        if (!stringArrayContains($attribute, $replaceAttrs))
+            continue;
+        float $value = 0.0;
+        catchQuiet($value = `getAttr ($originalNode + "." + $attribute)`);
+        string $plug = $replaceNode + "." + $attribute;
+        int $destination = 0;
+        int $locked = 0;
+        catchQuiet($destination = `connectionInfo -isDestination $plug`);
+        catchQuiet($locked = `connectionInfo -isLocked $plug`);
+        if (!$destination && !$locked)
+            catchQuiet(`setAttr $plug $value`);
+    }
+    string $membership = "";
+    catchQuiet($membership = `getAttr ($originalNode + ".binMembership")`);
+    if ($membership != "")
+        catchQuiet(`setAttr -type "string" ($replaceNode + ".binMembership") $membership`);
+
+    string $sources[] = `listConnections -source true -destination false -plugs true $originalNode`;
+    for ($source in $sources) {
+        string $parts[];
+        tokenize $source "." $parts;
+        if (size($parts) < 2)
+            continue;
+        string $target = $replaceNode + "." + $parts[size($parts) - 1];
+        int $there = 0;
+        catchQuiet($there = `attributeExists $parts[size($parts) - 1] $replaceNode`);
+        if (!$there)
+            continue;
+        catchQuiet(`connectAttr -force $source $target`);
+    }
+    string $destinations[] = `listConnections -source false -destination true -plugs true $originalNode`;
+    for ($destination in $destinations) {
+        string $parts[];
+        tokenize $destination "." $parts;
+        if (size($parts) < 2)
+            continue;
+        catchQuiet(`disconnectAttr ($originalNode + "." + $parts[size($parts) - 1]) $destination`);
+        int $there = 0;
+        catchQuiet($there = `attributeExists $parts[size($parts) - 1] $replaceNode`);
+        if ($there)
+            catchQuiet(`connectAttr -force ($replaceNode + "." + $parts[size($parts) - 1]) $destination`);
+    }
+    catchQuiet(`delete $originalNode`);
+}

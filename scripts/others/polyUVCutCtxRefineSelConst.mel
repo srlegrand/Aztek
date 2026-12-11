@@ -1,0 +1,27 @@
+// polyUVCutCtxRefineSelConst: narrows the component selection constraint to one kind of boundary while the UV cut tool
+// refines, and puts the previous constraint back afterwards.
+global int $polySelectConstraintState[];
+
+global proc polyUVCutCtxRefineSelConst(int $actionType, string $refineType)
+{
+    if ($actionType == 1) {
+        $polySelectConstraintState[0] = `polySelectConstraint -query -applyTo`;
+        $polySelectConstraintState[1] = `polySelectConstraint -query -boundary`;
+        $polySelectConstraintState[2] = `polySelectConstraint -query -border`;
+        $polySelectConstraintState[3] = `polySelectConstraint -query -shared`;
+        $polySelectConstraintState[4] = `polySelectConstraint -query -loop`;
+        $polySelectConstraintState[5] = `polySelectConstraint -query -ring`;
+        $polySelectConstraintState[6] = `polySelectConstraint -query -unselectedLoop`;
+        int $border = ($refineType == "bo") ? 1 : 0;
+        int $borderPoints = ($refineType == "bp") ? 1 : 0;
+        int $shared = ($refineType == "sh") ? 1 : 0;
+        int $loop = ($refineType == "lp") ? 1 : 0;
+        int $ring = ($refineType == "rp") ? 1 : 0;
+        int $unselected = ($refineType == "ulp") ? 1 : 0;
+        catchQuiet(`polySelectConstraint -border $border -borderPoints $borderPoints -shared $shared -loop $loop -ring $ring -unselectedLoop $unselected`);
+    } else if (size($polySelectConstraintState) == 7) {
+        catchQuiet(`polySelectConstraint -applyTo $polySelectConstraintState[0] -boundary $polySelectConstraintState[1]
+            -border $polySelectConstraintState[2] -shared $polySelectConstraintState[3] -loop $polySelectConstraintState[4]
+            -ring $polySelectConstraintState[5] -unselectedLoop $polySelectConstraintState[6]`);
+    }
+}

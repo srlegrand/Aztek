@@ -1,0 +1,33 @@
+// replaceEditor: replaces the editor in the panel under the pointer with another editor, keeping the panel's size and tab
+// position.
+global proc replaceEditor(string $replacementEditor, string $windowCommand)
+{
+    string $panel = "";
+    catchQuiet($panel = `getPanel -underPointer`);
+    if ($panel == "") {
+        catchQuiet(`eval $windowCommand`);
+        return;
+    }
+    string $window = $panel + "Window";
+    int $exists = 0;
+    catchQuiet($exists = `workspaceControl -query -exists $window`);
+    if ($exists) {
+        string $newWindow = $replacementEditor + "Window";
+        int $stateExists = 0;
+        catchQuiet($stateExists = `workspaceControlState -exists $newWindow`);
+        if ($stateExists) {
+            int $height = 0;
+            int $width = 0;
+            catchQuiet($height = `workspaceControl -query -height $window`);
+            catchQuiet($width = `workspaceControl -query -width $window`);
+            catchQuiet(`workspaceControlState -edit -widthHeight $width $height $newWindow`);
+        }
+        catchQuiet(`eval $windowCommand`);
+        string $tabPosition = "";
+        catchQuiet($tabPosition = `workspaceControl -query -tabPosition $window`);
+        catchQuiet(`workspaceControl -edit -tabToControl $window -1 -tabPosition $tabPosition false -restore $newWindow`);
+        catchQuiet(`workspaceControl -edit -close $window`);
+    } else {
+        catchQuiet(`eval $windowCommand`);
+    }
+}

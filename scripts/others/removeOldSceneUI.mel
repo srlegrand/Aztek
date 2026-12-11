@@ -1,0 +1,17 @@
+// removeOldSceneUI: removes the panels and layouts a previous scene left behind.
+global proc removeOldSceneUI()
+{
+    string $configs[] = `getPanel -allConfigs`;
+    for ($config in $configs) {
+        int $scene = 0;
+        catchQuiet($scene = `panelConfiguration -query -sceneConfig $config`);
+        if ($scene)
+            catchQuiet(`deleteUI -panelConfig $config`);
+    }
+    string $panels[] = `getPanel -all`;
+    for ($panel in $panels)
+        catchQuiet(`panel -edit -manage false $panel`);
+    catchQuiet(`polySelectConstraint -disable`);
+    if (`window -exists "Viewport20OptionsWindow"`)
+        catchQuiet(`deleteUI "Viewport20OptionsWindow"`);
+}

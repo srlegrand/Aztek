@@ -1,0 +1,15 @@
+// polySplitTextureUV: cuts the UVs along the selected edges and returns the selection to the edges.
+global proc polySplitTextureUV()
+{
+    string $selection[] = `ls -selection`;
+    if (size($selection) == 0) {
+        warning "Select the edges to split in UVs.";
+        return;
+    }
+    if (`exists PolySelectConvert`)
+        catchQuiet(`PolySelectConvert 2`);
+    catchQuiet(`polyPerformAction polyMapCut edit 0`);
+    if (`exists PolySelectConvert`)
+        catchQuiet(`PolySelectConvert 4`);
+    catchQuiet(`select -replace $selection`);
+}

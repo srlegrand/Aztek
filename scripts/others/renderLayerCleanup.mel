@@ -1,0 +1,43 @@
+// renderLayerCleanup: removes the render layer adjustments that no longer belong to more than one layer, from the
+// default layer's multi attributes.
+proc _rlcRemoveInvalid(string $adjustment, string $plug)
+{
+    string $node = "defaultRenderLayer";
+    string $elements[] = `listAttr -multi -shortNames ($node + "." + $adjustment)`;
+    for ($element in $elements) {
+        string $attribute = $node + "." + $element;
+        string $full = $attribute + "." + $plug;
+        string $connections[] = `listConnections -plugs true $full`;
+        int $remove = 1;
+        if (size($connections) > 0) {
+            string $layers[] = `listConnections -type "renderLayer" $connections[0]`;
+            if (size($layers) > 1)
+                $remove = 0;
+        }
+        if ($remove)
+            catchQuiet(`removeMultiInstance -break true $attribute`);
+    }
+}
+
+global proc renderLayerCleanup()
+{
+    string $attributes[] = `listAttr -multi renderLayerManager.renderLayerId`;
+    for ($attribute in $attributes) {
+        string $plug = "renderLayerManager." + $attribute;
+        string $layers[] = `listConnections $plug`;
+        int $kept = 0;
+        for ($layer in $layers) {
+            string $kind = "";
+            catchQuiet($kind = `nodeType $layer`);
+            if ($kind == "renderLayer")
+                $kept++;
+        }
+        if ($kept <= 1)
+            catchQuiet(`removeMultiInstance -break true $plug`);
+    }
+    string $adjustments[] = {"displayLayer", "renderLayer", "currentRenderLayer", "visibility"};
+    for ($adjustment in $adjustments) {
+        if (`attributeExists $adjustment "defaultRenderLayer"`)
+            catchQuiet(`_rlcRemoveInvalid $adjustment "layer"`);
+    }
+}

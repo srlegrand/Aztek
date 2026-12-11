@@ -1,0 +1,14 @@
+// polyShortestPathProperties: the shortest edge path tool has no settings, so its page says so.
+global proc polyShortestPathProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout -adjustableColumn true polyShortestPath;
+    separator -style "none";
+    text -label "This tool has no settings." -align "left" polyShortestPathText;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

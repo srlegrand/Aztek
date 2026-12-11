@@ -1,0 +1,9 @@
+// removeParticlesFromSurfaceFlow: removes every particle of a surface flow.
+global proc removeParticlesFromSurfaceFlow(string $flow)
+{
+    if (`exists main_removeParticlesFromSurfaceFlow`) {
+        catchQuiet(`main_removeParticlesFromSurfaceFlow $flow`);
+        return;
+    }
+    optionVar -stringValue ("surfaceFlowCleared_" + $flow) "1";
+}

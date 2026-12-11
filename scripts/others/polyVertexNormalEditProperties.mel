@@ -1,0 +1,23 @@
+// polyVertexNormalEditProperties: the vertex normal edit tool's property page: the description and the rotate axis.
+global proc polyVertexNormalEditProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate ToolOptionBoxTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    formLayout polyVertexNormalEdit;
+    frameLayout -label "Description" -marginWidth 5;
+    columnLayout;
+    text -label "Rotate the selected vertex normals." -align "left" polyVtxNormalToolLabel1;
+    text -label "Drag on the mesh to turn them." -align "left" polyVtxNormalToolLabel2;
+    setParent ..;
+    setParent ..;
+    frameLayout -label "Settings";
+    columnLayout;
+    radioButtonGrp -numberOfRadioButtons 2 -label "Rotate Axis" -label1 "Local" -label2 "Global" polyVertexNormalRotateMode;
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

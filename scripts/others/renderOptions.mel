@@ -1,0 +1,14 @@
+// renderOptions: opens the current renderer's render options. A renderer without the procedure warns.
+global proc renderOptions()
+{
+    string $renderer = "";
+    catchQuiet($renderer = currentRenderer());
+    string $command = "";
+    if ($renderer != "")
+        catchQuiet($command = `renderer -query -renderOptionsProcedure $renderer`);
+    if ($command == "") {
+        warning ("The renderer \"" + $renderer + "\" has no render options.");
+        return;
+    }
+    catchQuiet(`eval $command`);
+}

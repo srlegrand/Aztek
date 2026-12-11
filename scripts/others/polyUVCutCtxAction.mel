@@ -1,0 +1,24 @@
+// polyUVCutCtxAction: the UV cut context's menu action. Action 3 unfolds the selected UV shells and lays them out; the
+// other actions have no work of their own here.
+global proc polyUVCutCtxAction(int $actionType)
+{
+    string $selected[] = `ls -preSelectHilite`;
+    if (size($selected) == 0)
+        $selected = `ls -selection`;
+    if (size($selected) == 0)
+        return;
+    if ($actionType == 3 || $actionType == 4) {
+        string $uvs[] = `polyListComponentConversion -ff -fv -fe -fuv -fvf -toUV -uvSet $selected`;
+        if (size($uvs) == 0)
+            $uvs = $selected;
+        if (`exists performUnfold`) {
+            string $command = `performUnfold 2`;
+            $command += " " + stringArrayToString($uvs, " ");
+            catchQuiet(`eval $command`);
+        } else {
+            catchQuiet(`unfold -uvSet $uvs`);
+        }
+        if ($actionType == 3 && `exists performPolyLayoutUV`)
+            catchQuiet(`performPolyLayoutUV 0`);
+    }
+}

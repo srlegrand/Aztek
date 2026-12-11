@@ -1,0 +1,7 @@
+// proxyRefreshUI: refreshes the reference editor after a proxy change.
+global proc proxyRefreshUI()
+{
+    global string $gReferenceEditorPanel;
+    if ($gReferenceEditorPanel != "" && `sceneEditor -exists $gReferenceEditorPanel`)
+        catchQuiet(`sceneEditor -edit -refreshReferences $gReferenceEditorPanel`);
+}

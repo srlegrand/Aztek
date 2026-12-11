@@ -1,0 +1,11 @@
+// registerRepresentations: gives the container representation types their labels and Attribute Editor update procedures.
+global proc registerRepresentations()
+{
+    string $types[] = {"Cache", "Scene", "Locator"};
+    string $labels[] = {"Cache", "Scene", "Locator"};
+    string $procedures[] = {"updateCacheRepresentationAEProc", "updateSceneRepresentationAEProc", "updateLocatorRepresentationAEProc"};
+    for ($i = 0; $i < size($types); $i++) {
+        catchQuiet(`adskRepresentation -edit -typeLabel $labels[$i] $types[$i]`);
+        catchQuiet(`adskRepresentation -edit -updateAERepresentationProc $procedures[$i] $types[$i]`);
+    }
+}

@@ -1,0 +1,19 @@
+// pruneSearch: walks the history of an object and returns the nodes that lead to a node of one of the prune types,
+// stopping at the prune nodes themselves.
+global proc string[] pruneSearch(string $object, int $doFuture, string $pruneTypes[])
+{
+    string $allNodes[];
+    if ($object == "" || !`objExists $object`)
+        return $allNodes;
+    string $history[] = `listHistory -future $doFuture -pruneDagObjects true $object`;
+    for ($node in $history) {
+        if (stringArrayContains($node, $allNodes))
+            continue;
+        $allNodes[size($allNodes)] = $node;
+        string $kind = "";
+        catchQuiet($kind = `nodeType $node`);
+        if (stringArrayContains($kind, $pruneTypes))
+            break;
+    }
+    return $allNodes;
+}

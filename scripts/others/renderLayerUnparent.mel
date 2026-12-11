@@ -1,0 +1,17 @@
+// renderLayerUnparent: takes the child render layer out from under its parent, with the current layer moved aside while
+// the connection changes.
+global proc int renderLayerUnparent(string $parent, string $child)
+{
+    int $status = 1;
+    string $current = "";
+    catchQuiet($current = `editRenderLayerGlobals -query -currentRenderLayer`);
+    int $failed = catch(`eval("editRenderLayerGlobals -currentRenderLayer \"defaultRenderLayer\"")`);
+    if ($failed)
+        $status = 0;
+    $failed = catch(`eval("disconnectAttr " + $child + ".renderLayerParent " + $parent + ".renderLayerChildren")`);
+    if ($failed)
+        $status = 0;
+    if ($current != "")
+        catchQuiet(`eval("editRenderLayerGlobals -currentRenderLayer \"" + $current + "\"")`);
+    return $status;
+}

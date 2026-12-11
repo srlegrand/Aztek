@@ -1,0 +1,18 @@
+// proxyMultiSwitch: makes the proxy with the given tag active on every reference in the multi-switch list.
+global proc proxyMultiSwitch(string $tag)
+{
+    global string $gProxyMultiSwitchRefNodes[];
+    for ($reference in $gProxyMultiSwitchRefNodes) {
+        if (!`objExists $reference`)
+            continue;
+        string $proxies[] = `ls -type "reference"`;
+        for ($proxy in $proxies) {
+            string $proxyTag = "";
+            catchQuiet($proxyTag = `getAttr ($proxy + ".proxyTag")`);
+            if ($proxyTag == $tag) {
+                catchQuiet(`proxySwitch $proxy`);
+                break;
+            }
+        }
+    }
+}

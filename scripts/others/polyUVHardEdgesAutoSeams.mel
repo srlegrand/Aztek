@@ -1,0 +1,37 @@
+// polyUVHardEdgesAutoSeams: selects the hard edges of the picked meshes as UV seams, and cuts them when asked. It answers
+// the edges it found.
+global proc string[] polyUVHardEdgesAutoSeams(int $cut)
+{
+    string $result[];
+    if (size(`ls -selection`) == 0 && size(`ls -selection`) == 0)
+        return $result;
+    catchQuiet(`changeSelectMode -component`);
+    catchQuiet(`setComponentMask "edge"`);
+    catchQuiet(`select -clear`);
+    string $meshes[] = `ls -selection -dag -shapes`;
+    string $components = "";
+    for ($mesh in $meshes) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $mesh`);
+        if ($kind != "mesh")
+            continue;
+        $components += "\"" + $mesh + ".e[*]\" ";
+    }
+    if ($components == "")
+        return $result;
+    catchQuiet(`eval("select -replace " + $components)`);
+    int $types[] = `polySelectConstraint -query -type`;
+    catchQuiet(`polySelectConstraint -type 0x8000`);
+    int $modes[] = `polySelectConstraint -query -mode`;
+    int $boundary = `polySelectConstraint -query -boundary`;
+    catchQuiet(`polySelectConstraint -mode 2 -boundary 0 -where 2`);
+    $result = `ls -selection`;
+    catchQuiet(`polySelectConstraint -mode $modes[0] -boundary $boundary -where 1`);
+    catchQuiet(`polySelectConstraint -type $types[0]`);
+    if ($cut && `exists rearrangeSelection`) {
+        string $grouped[] = rearrangeSelection($result);
+        for ($group in $grouped)
+            catchQuiet(`eval("polyMapCut " + $group)`);
+    }
+    return $result;
+}

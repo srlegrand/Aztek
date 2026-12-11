@@ -1,0 +1,34 @@
+// popFix: fixes the paint-effects strokes on the selected brushes: it raises a too-small minimum pressure and sets the
+// sample density the brushes need.
+global proc popFix()
+{
+    string $brushes[];
+    if (`exists getSelectedBrushes`)
+        catchQuiet($brushes = getSelectedBrushes());
+    for ($brush in $brushes) {
+        if (`attributeExists "tubes" $brush`) {
+            int $tubes = 0;
+            catchQuiet($tubes = `getAttr ($brush + ".tubes")`);
+            if ($tubes != 0) {
+                warning "The brushes still have tubes on; turn them off first.";
+                return;
+            }
+        }
+    }
+    string $strokes[] = `ls -selection -dag -type "stroke"`;
+    if (size($strokes) == 0) {
+        warning "Select a paint-effects stroke first.";
+        return;
+    }
+    for ($stroke in $strokes) {
+        if (`attributeExists "pressureMap1" $stroke`) {
+            int $map = 0;
+            float $min = 1.0;
+            catchQuiet($map = `getAttr ($stroke + ".pressureMap1")`);
+            catchQuiet($min = `getAttr ($stroke + ".pressureMin1")`);
+            if ($map == 2 && $min < 0.1)
+                catchQuiet(`setAttr ($stroke + ".pressureMin1") 0.1`);
+        }
+        catchQuiet(`setAttr ($stroke + ".sampleDensity") 10`);
+    }
+}

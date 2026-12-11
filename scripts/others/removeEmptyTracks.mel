@@ -1,0 +1,47 @@
+// removeEmptyTracks: removes the empty tracks of the characters and objects in a clip editor.
+global proc removeEmptyTracks(string $clipEditor)
+{
+    if (!`clipEditor -exists $clipEditor`)
+        return;
+    string $connection = "";
+    catchQuiet($connection = `clipEditor -query -highlightConnection $clipEditor`);
+    string $objects[];
+    if ($connection != "")
+        catchQuiet($objects = `selectionConnection -query -object $connection`);
+    if (size($objects) == 0) {
+        catchQuiet($connection = `clipEditor -query -mainListConnection $clipEditor`);
+        if ($connection != "")
+            catchQuiet($objects = `selectionConnection -query -object $connection`);
+    }
+    if (size($objects) == 0) {
+        warning "There are no objects to remove empty tracks from.";
+        return;
+    }
+    string $characters[];
+    for ($object in $objects) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $object`);
+        if ($kind == "character")
+            $characters[size($characters)] = $object;
+    }
+    int $removed = 0;
+    for ($character in $characters) {
+        string $nodes[] = `character -query -nodes $character`;
+        string $scheduler = "";
+        catchQuiet($scheduler = `listConnections -type "clipScheduler" $character`);
+        if ($scheduler == "")
+            continue;
+        int $tracks = 0;
+        catchQuiet($tracks = `getAttr -size ($scheduler + ".track")`);
+        for ($i = 0; $i < $tracks; $i++) {
+            string $name = "";
+            catchQuiet($name = `clipSchedule -trackIndex $i -query -name $scheduler`);
+            if ($name == "")
+                continue;
+            catchQuiet(`clipSchedule -remove -trackIndex $i $scheduler`);
+            $removed++;
+        }
+    }
+    if ($removed == 0)
+        warning "There were no empty tracks to remove.";
+}

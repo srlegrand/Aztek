@@ -1,0 +1,18 @@
+// polySplit2OptionsPopup: the multi-cut tool's marking menu: snap to edges, detach edges and insert with edge flow.
+global proc polySplit2OptionsPopup()
+{
+    string $tool = "";
+    catchQuiet($tool = `currentCtx`);
+    int $snap = 0;
+    int $detach = 0;
+    int $flow = 0;
+    catchQuiet($snap = `polySplitCtx2 -query -constrainToEdges $tool`);
+    catchQuiet($detach = `polySplitCtx2 -query -detachEdges $tool`);
+    catchQuiet($flow = `polySplitCtx2 -query -insertWithEdgeFlow $tool`);
+    menuItem -label "Snap to Edges" -radialPosition "E" -checkBox $snap
+        -command ("polySplitCtx2 -edit -constrainToEdges " + !$snap + " " + $tool);
+    menuItem -label "Detach Edges" -radialPosition "W" -checkBox $detach
+        -command ("polySplitCtx2 -edit -detachEdges " + !$detach + " " + $tool);
+    menuItem -label "Edge Flow" -radialPosition "NE" -checkBox $flow
+        -command ("polySplitCtx2 -edit -insertWithEdgeFlow " + !$flow + " " + $tool);
+}

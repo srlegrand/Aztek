@@ -1,0 +1,47 @@
+// removeDuplicateShadingNetworks: removes the shading engines that run the same shader, keeping the first. The two
+// default engines are never removed.
+global proc int removeDuplicateShadingNetworks(int $selected)
+{
+    string $readOnly[] = {"initialParticleSE", "initialShadingGroup"};
+    string $engines[] = `ls -type "shadingEngine"`;
+    if ($selected) {
+        string $picked[] = `ls -selection -type "shadingEngine"`;
+        if (size($picked) == 0) {
+            string $selection[] = `ls -selection`;
+            if (size($selection) == 0) {
+                error "Select the shading groups or their objects first.";
+                return 0;
+            }
+            string $connections[] = `listConnections $selection`;
+            $picked = stringArrayRemoveDuplicates(`ls -type "shadingEngine" $connections`);
+        }
+        if (size($picked) == 0) {
+            error "The selection has no shading group.";
+            return 0;
+        }
+        $engines = $picked;
+    }
+    int $removed = 0;
+    string $kept[];
+    for ($engine in $engines) {
+        if (stringArrayContains($engine, $readOnly))
+            continue;
+        string $shader = "";
+        catchQuiet($shader = `listConnections -source true -destination false -type "shadingDependNode" $engine`);
+        if ($shader == "")
+            catchQuiet($shader = `listConnections -source true -destination false ($engine + ".surfaceShader")`);
+        if ($shader == "") {
+            $kept[size($kept)] = $engine;
+            continue;
+        }
+        string $members[];
+        catchQuiet($members = `sets -query $engine`);
+        string $signature = $shader + ":" + stringArrayToString($members, ",");
+        if (stringArrayContains($signature, $kept)) {
+            catchQuiet(`delete $engine`);
+            $removed++;
+        } else
+            $kept[size($kept)] = $signature;
+    }
+    return $removed;
+}

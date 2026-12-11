@@ -1,0 +1,31 @@
+// renderWithCurrentRenderer: renders the camera with the current renderer's render procedure, running the before and
+// after frame render callbacks around it and answering the image.
+global proc string renderWithCurrentRenderer(string $editor, string $camera, int $resolution[], int $doShadows, int $doGlowPass, string $option)
+{
+    global string $gBeforeFrameRenderCallbacks[];
+    global string $gAfterFrameRenderCallbacks[];
+    string $renderer = "";
+    catchQuiet($renderer = currentRenderer());
+    string $procedure = "";
+    if ($renderer != "")
+        catchQuiet($procedure = `renderer -query -renderProcedure $renderer`);
+    if ($procedure == "") {
+        warning ("The renderer \"" + $renderer + "\" has no render procedure.");
+        return "";
+    }
+    catchQuiet(`renderer -materialViewRendererSuspend true`);
+    for ($command in $gBeforeFrameRenderCallbacks)
+        catchQuiet(`eval $command`);
+    float $start = `timerX`;
+    string $result = "";
+    catchQuiet($result = `eval($procedure + " " + $resolution[0] + " " + $resolution[1] + " " + $doShadows
+        + " " + $doGlowPass + " " + $camera + " " + $option)`);
+    float $renderTime = `timerX -startTime $start`;
+    for ($command in $gAfterFrameRenderCallbacks)
+        catchQuiet(`eval $command`);
+    catchQuiet(`renderer -materialViewRendererSuspend false`);
+    optionVar -floatValue renderViewLastRenderTime $renderTime;
+    if ($editor != "" && `exists renderWindowRefreshMenu`)
+        catchQuiet(`renderWindowRefreshMenu("file", $editor)`);
+    return $result;
+}

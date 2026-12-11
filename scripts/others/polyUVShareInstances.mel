@@ -1,0 +1,18 @@
+// polyUVShareInstances: makes the UV set instance of the first selected object shared by the meshes that use it.
+global proc polyUVShareInstances()
+{
+    string $selection[] = `ls -selection`;
+    if (size($selection) == 0) {
+        error "Select the objects whose UV set instances should be shared.";
+        return;
+    }
+    for ($object in $selection) {
+        string $current[] = `polyUVSet -query -currentPerInstanceUVSet $object`;
+        if (size($current) == 0)
+            continue;
+        catchQuiet(`polyUVSet -uvSet $current[0] -shareInstances`);
+        catchQuiet(`select -replace $selection`);
+        return;
+    }
+    warning "None of the selected objects has a per-instance UV set.";
+}
