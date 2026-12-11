@@ -1,0 +1,24 @@
+// getImfImageExt: the file extension of the current image format.
+
+global proc string getImfImageExt()
+{
+	if (!`exists imageFormatExtension`)
+		source imageFormats;
+	int $format = 0;
+	catchQuiet($format = `getAttr "defaultRenderGlobals.imageFormat"`);
+	if ($format == 60) return "swf";
+	if ($format == 61) return "ai";
+	if ($format == 62) return "svg";
+	if ($format == 63) return "swft";
+	if ($format == 50 || $format == 51) {
+		string $key = "";
+		catchQuiet($key = `getAttr "defaultRenderGlobals.imfkey"`);
+		if ($format == 51 && $key != "") return $key;
+	}
+	string $extensions[] = {"iff", "tif", "tga", "gif", "jpg", "rgb", "sgi", "als", "bmp", "png"};
+	string $ext = "";
+	catchQuiet($ext = imageFormatExtension($format));
+	if ($ext == "" && $format >= 0 && $format < size($extensions))
+		$ext = $extensions[$format];
+	return $ext == "" ? "iff" : $ext;
+}

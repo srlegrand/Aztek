@@ -1,0 +1,24 @@
+// gpuCacheListModelEditorPanels: the model editors that are showing and have a live control.
+
+global proc string[] gpuCacheListModelEditorPanels()
+{
+	string $editors[] = {};
+	catchQuiet($editors = `lsUI -editors -long`);
+	string $result[] = {};
+	for ($editor in $editors) {
+		int $isEditor = 0;
+		catchQuiet($isEditor = `objectTypeUI -isType "modelEditor" $editor`);
+		if (!$isEditor)
+			continue;
+		int $shown = 0;
+		catchQuiet($shown = `modelEditor -q -ex $editor`);
+		if (!$shown)
+			continue;
+		string $control = `modelEditor -q -control $editor`;
+		int $controlExists = 0;
+		catchQuiet($controlExists = `control -q -ex $control`);
+		if ($control != "" && $control != "NONE" && $controlExists)
+			$result[size($result)] = $editor;
+	}
+	return $result;
+}

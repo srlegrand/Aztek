@@ -1,0 +1,43 @@
+// getClipToGhostForScheduler: the clipToGhost node driven by a scheduler's clips or character.
+
+proc string ghostFromCharacter(string $scheduler)
+{
+	string $characters[] = {};
+	catchQuiet($characters = `clipSchedule -q -ch $scheduler`);
+	if (size($characters) == 0)
+		return "";
+	string $conns[] = {};
+	catchQuiet($conns = `listConnections -type clipToGhostData -d 1 -s 0 $characters[0]`);
+	return size($conns) ? $conns[0] : "";
+}
+
+global proc string getClipToGhostForScheduler(string $scheduler)
+{
+	if ($scheduler == "")
+		return "";
+	string $clips[] = {};
+	catchQuiet($clips = `clipSchedule -q -name $scheduler`);
+	string $nodes[] = {};
+	for ($clip in $clips) {
+		string $conns[] = {};
+		catchQuiet($conns = `listConnections -type clipToGhostData -d 1 -s 0 $clip`);
+		for ($c in $conns) {
+			int $seen = 0;
+			for ($n in $nodes)
+				if ($n == $c) { $seen = 1; break; }
+			if (!$seen)
+				$nodes[size($nodes)] = $c;
+		}
+	}
+	string $fromCharacter = ghostFromCharacter($scheduler);
+	if ($fromCharacter != "") {
+		int $seen = 0;
+		for ($n in $nodes)
+			if ($n == $fromCharacter) { $seen = 1; break; }
+		if (!$seen)
+			$nodes[size($nodes)] = $fromCharacter;
+	}
+	if (size($nodes) > 1)
+		error "More than one clipToGhost node is connected to this scheduler.";
+	return size($nodes) ? $nodes[0] : "";
+}

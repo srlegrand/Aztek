@@ -1,0 +1,24 @@
+// getImfImageType: the name of the current image format.
+
+global proc string getImfImageType()
+{
+	if (!`exists imageFormatName`)
+		source imageFormats;
+	int $format = 0;
+	catchQuiet($format = `getAttr "defaultRenderGlobals.imageFormat"`);
+	if ($format == 60) return "swf";
+	if ($format == 61) return "ai";
+	if ($format == 62) return "svg";
+	if ($format == 63) return "swft";
+	if ($format == 50 || $format == 51) {
+		string $key = "";
+		catchQuiet($key = `getAttr "defaultRenderGlobals.imfkey"`);
+		if ($key != "") return $key;
+	}
+	string $types[] = {"iff", "tiff", "targa", "gif", "jpeg", "sgi", "pic", "als", "bmp", "png"};
+	string $name = "";
+	catchQuiet($name = imageFormatName($format));
+	if ($name == "" && $format >= 0 && $format < size($types))
+		$name = $types[$format];
+	return $name == "" ? "iff" : $name;
+}

@@ -1,0 +1,13 @@
+// getLocalizedWsComponentLabel: the interface text for a component or panel label.
+
+global proc string getLocalizedWsComponentLabel(string $nameEN)
+{
+	if (!`exists localizedPanelLabel`)
+		source localizedPanelLabel;
+	if (!`exists localizedUIComponentLabel`)
+		source localizedUIComponentLabel;
+	string $label = localizedPanelLabel($nameEN);
+	if ($label == $nameEN)
+		$label = localizedUIComponentLabel($nameEN);
+	return $label;
+}

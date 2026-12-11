@@ -1,0 +1,12 @@
+// getFileSequenceFormats: the image sequence name patterns, unpadded first and padded after.
+
+global proc string[] getFileSequenceFormats()
+{
+	return {
+		"name#", "name.#.ext", "name.ext.#", "name#.ext", "name.#",
+		"name###", "name###.ext", "name##.ext", "name.###.ext", "name.ext.####",
+		"name.####.ext", "name####.ext", "name.####", "name####",
+		"name#####.ext", "name######.ext", "name.#####.ext", "name.ext.#####",
+		"name.######.ext", "name#######.ext", "name.#####"
+	};
+}

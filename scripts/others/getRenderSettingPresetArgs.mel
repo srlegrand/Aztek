@@ -1,0 +1,25 @@
+// getRenderSettingPresetArgs: the attribute lists a renderer's preset saves from its globals nodes.
+
+global proc string[] getRenderSettingPresetArgs(string $renderer)
+{
+	string $nodes[] = {};
+	catchQuiet($nodes = `renderer -q -globalsNodes $renderer`);
+	string $common = "renderAll imageFilePrefix imageFormat imfPluginKey animation extensionPadding outFormatControl outFormatExt useMayaFileName useFrameExt putFrameBeforeExt periodInExt renderVersion animationRange startFrame endFrame byFrameStep modifyExtension startExtension byExtension enableDefaultLight preMel postMel preRenderLayerMel postRenderLayerMel preRenderMel postRenderMel renderLayerEnable multiCamNamingMode bufferName";
+	string $resolution = "aspectLock lockDeviceAspectRatio width height imageSizeUnits dotsPerInch pixelDensityUnits deviceAspectRatio pixelAspect";
+	string $args[] = {};
+	for ($node in $nodes) {
+		if ($renderer == "mayaSoftware") {
+			$args[size($args)] = "";
+			continue;
+		}
+		string $type = "";
+		catchQuiet($type = `nodeType $node`);
+		if ($type == "renderGlobals")
+			$args[size($args)] = "-attributes \"" + $common + "\"";
+		else if ($type == "resolution")
+			$args[size($args)] = "-attributes \"" + $resolution + "\"";
+		else
+			$args[size($args)] = "";
+	}
+	return $args;
+}

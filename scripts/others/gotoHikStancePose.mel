@@ -1,0 +1,71 @@
+// gotoHikStancePose: puts the selected HumanIK joints into the character's stance pose.
+
+proc string stanceReference(string $object)
+{
+	string $handles[] = {};
+	catchQuiet($handles = `listConnections -type hikHandle $object`);
+	if (size($handles) == 0)
+		return "";
+	string $effectors[] = {};
+	catchQuiet($effectors = `listConnections -type hikEffector $handles[0]`);
+	for ($effector in $effectors) {
+		string $parents[] = {};
+		catchQuiet($parents = `listRelatives -p $effector`);
+		if (size($parents))
+			return $parents[0];
+	}
+	return "";
+}
+
+proc int applyStance(string $object)
+{
+	string $pose = "";
+	catchQuiet($pose = `characterize -q -stancePose $object`);
+	if ($pose == "")
+		return 0;
+	string $reference = stanceReference($object);
+	int $hasReference = $reference != "";
+	float $translate[] = {}, $rotate[] = {}, $scale[] = {};
+	if ($hasReference) {
+		$translate = `getAttr ($reference + ".t")`;
+		$rotate = `getAttr ($reference + ".r")`;
+		$scale = `getAttr ($reference + ".s")`;
+		setAttr -type "double3" ($reference + ".t") 0 0 0;
+		setAttr -type "double3" ($reference + ".r") 0 0 0;
+		setAttr -type "double3" ($reference + ".s") 1 1 1;
+	}
+	dagPose -restore -global -name $pose;
+	if ($hasReference) {
+		setAttr -type "double3" ($reference + ".t") $translate[0] $translate[1] $translate[2];
+		setAttr -type "double3" ($reference + ".r") $rotate[0] $rotate[1] $rotate[2];
+		setAttr -type "double3" ($reference + ".s") $scale[0] $scale[1] $scale[2];
+	}
+	return 1;
+}
+
+global proc gotoHikStancePose()
+{
+	string $selected[] = `ls -sl -type joint -type hikEffector`;
+	if (size($selected) == 0)
+		error "Select a joint of the HumanIK character first.";
+	int $applied = 0;
+	for ($object in $selected) {
+		string $handles[] = {};
+		catchQuiet($handles = `listConnections -type hikHandle $object`);
+		if (size($handles) == 0)
+			continue;
+		string $activate = $handles[0] + ".activate";
+		setAttr $activate 0;
+		if (`nodeType $object` == "hikEffector") {
+			string $joints[] = {};
+			catchQuiet($joints = `listConnections -type joint ($object + ".joint")`);
+			if (size($joints))
+				$applied += applyStance($joints[0]);
+		} else {
+			$applied += applyStance($object);
+		}
+		setAttr $activate 1;
+	}
+	if ($applied == 0)
+		error "The selected joints do not have a stance pose.";
+}

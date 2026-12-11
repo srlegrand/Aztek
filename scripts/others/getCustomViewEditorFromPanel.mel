@@ -1,0 +1,13 @@
+// getCustomViewEditorFromPanel: the editor of a scripted panel when its type is a custom view.
+
+global proc string getCustomViewEditorFromPanel(string $panel)
+{
+	int $exists = 0;
+	catchQuiet($exists = `scriptedPanel -q -exists $panel`);
+	if (!$exists)
+		return "";
+	string $type = `scriptedPanel -q -type $panel`;
+	int $custom = 0;
+	catchQuiet($custom = `scriptedPanelType -q -customView $type`);
+	return $custom ? ($panel + "Editor") : "";
+}

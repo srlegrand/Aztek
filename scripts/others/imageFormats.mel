@@ -1,0 +1,66 @@
+// imageFormats: the image size list and the interface name of a size entry.
+
+global float $gDefaultDpi = 72.0;
+global int $gImageFormatDividerPosition = 19;
+global string $gImageFormatData[] = {
+	"320x240            320  240 1.333 72.000",
+	"640x480            640  480 1.333 72.000",
+	"1k_Square         1024 1024 1.000 72.000",
+	"2k_Square         2048 2048 1.000 72.000",
+	"3k_Square         3072 3072 1.000 72.000",
+	"4k_Square         4096 4096 1.000 72.000",
+	"CCIR_PAL/Quantel_PAL 720  576 1.333 72.000",
+	"CCIR_601/Quantel_NTSC 720  486 1.333 72.000",
+	"Full_1024         1024  768 1.333 72.000",
+	"Full_1280/Screen  1280 1024 1.333 72.000",
+	"HD_540             960  540 1.777 72.000",
+	"HD_720            1280  720 1.777 72.000",
+	"HD_1080           1920 1080 1.777 72.000",
+	"NTSC_4d            646  485 1.333 72.000",
+	"PAL_768            768  576 1.333 72.000",
+	"PAL_780            780  576 1.333 72.000",
+	"Targa_486_(tga)    512  486 1.333 72.000",
+	"Targa_NTSC_(tga)   512  482 1.333 72.000",
+	"Targa_PAL_(tga)    512  576 1.333 72.000",
+	"Targa_PAL_(tga)    512  576 1.333 72.000",
+	"Letter            2550 3300 0.773 300.000",
+	"Legal             2550 4200 0.607 300.000",
+	"Tabloid           5100 3300 1.545 300.000",
+	"A4                2480 3508 0.707 300.000",
+	"A3                3507 4962 0.707 300.000",
+	"B5                2079 2952 0.704 300.000",
+	"B4                2952 4170 0.708 300.000",
+	"B3                4170 5907 0.706 300.000",
+	"2\"x3\"            600  900 0.667 300.000",
+	"4\"x6\"           1200 1800 0.667 300.000",
+	"5\"x7\"           1500 2100 0.714 300.000",
+	"8\"x10\"          2400 3000 0.800 300.000"
+};
+
+proc string imageFormatName(int $index)
+{
+	if ($index < 0 || $index >= size($gImageFormatData))
+		return "";
+	string $parts[];
+	tokenize $gImageFormatData[$index] " " $parts;
+	return size($parts) ? $parts[0] : "";
+}
+
+proc string imageFormatExtension(int $index)
+{
+	string $exts[] = {"iff", "tif", "tga", "gif", "jpg", "rgb", "sgi", "als", "bmp", "png"};
+	return ($index >= 0 && $index < size($exts)) ? $exts[$index] : "";
+}
+
+global proc string imageFormats_melToUI(string $mel)
+{
+	string $names[] = {"320x240", "640x480", "1k Square", "2k Square", "3k Square", "4k Square",
+		"CCIR PAL/Quantel PAL", "CCIR 601/Quantel NTSC", "Full 1024", "Full 1280/Screen",
+		"HD 540", "HD 720", "HD 1080", "NTSC 4d", "PAL 768", "PAL 780",
+		"Targa 486 (tga)", "Targa NTSC (tga)", "Targa PAL (tga)", "Letter", "Legal",
+		"Tabloid", "A4", "A3", "B5", "B4", "B3", "2\"x3\"", "4\"x6\"", "5\"x7\"", "8\"x10\""};
+	for ($i = 0; $i < size($names); $i++)
+		if ($mel == $names[$i])
+			return $names[$i];
+	return $mel;
+}

@@ -1,0 +1,28 @@
+// groupReference: groups the reference's associated node, or the selection when no reference is named.
+
+global proc string groupReference(string $refNode, string $grpName)
+{
+	string $name = $grpName;
+	if ($name == "")
+		$name = $refNode + "group";
+	if ($refNode != "") {
+		string $group = `createNode transform -n $name`;
+		connectAttr -f ($group + ".message") ($refNode + ".associatedNode[0]");
+		select -r $group;
+		return $group;
+	}
+	if (size(`ls -sl`) == 0)
+		return "";
+	string $statusVar = "inViewMessageStatusEnable";
+	int $enabled = `optionVar -q $statusVar`;
+	if ($enabled)
+		optionVar -iv $statusVar 0;
+	string $group = "";
+	catchQuiet($group = `group -w -n $name`);
+	if ($enabled)
+		optionVar -iv $statusVar 1;
+	if ($group != "")
+		xform -cp $group;
+	select -r $group;
+	return $group;
+}

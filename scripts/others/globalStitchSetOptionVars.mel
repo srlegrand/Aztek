@@ -1,0 +1,14 @@
+// globalStitchSetOptionVars: the Global Stitch defaults, forced back to the factory values on request.
+
+global proc globalStitchSetOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Modeling.Surfaces.Stitch.Global Stitch"
+		-iv globalStitchKeepOriginal 0
+		-iv globalStitchCorners 1
+		-iv globalStitchEdges 1
+		-iv globalStitchSmoothness 0
+		-iv globalStitchCheckInteriors 0
+		-fv globalStitchMaxSeparation 0.1
+		-fv globalStitchModificationResistance 0.01
+		-iv globalStitchSampling 1;
+}

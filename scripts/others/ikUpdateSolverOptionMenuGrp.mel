@@ -1,0 +1,31 @@
+// ikUpdateSolverOptionMenuGrp: adds any IK solver the system knows that the menu does not show yet.
+
+global proc ikUpdateSolverOptionMenuGrp(string $optMenuGrp)
+{
+	int $exists = 0;
+	catchQuiet($exists = `optionMenuGrp -q -ex $optMenuGrp`);
+	if (!$exists)
+		return;
+	string $nodes[] = {}, $items[] = {};
+	catchQuiet($nodes = `ikSystem -q -ls`);
+	catchQuiet($items = `optionMenuGrp -q -ils $optMenuGrp`);
+	string $parent = `setParent -q`;
+	string $menuParent = `setParent -q -m`;
+	setParent $optMenuGrp;
+	string $path = `setParent -q`;
+	setParent -m ($path + "|OptionMenu");
+	int $number = size($items);
+	for ($node in $nodes) {
+		if ($node == "ikSplineSolver")
+			continue;
+		int $found = 0;
+		for ($item in $items)
+			if (ikSolverUnlocalize($item) == $node) { $found = 1; break; }
+		if (!$found) {
+			menuItem -label (ikSolverLocalize($node)) ($node + $number);
+			$number++;
+		}
+	}
+	setParent $parent;
+	setParent -m $menuParent;
+}

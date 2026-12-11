@@ -1,0 +1,16 @@
+// groupLocatorReference: a locator under a new group, both attached to a reference's associated nodes.
+
+global proc string groupLocatorReference(string $refNode, string $grpName)
+{
+	string $name = $grpName;
+	if ($name == "")
+		$name = $refNode + "group";
+	string $group = `createNode transform -n $name`;
+	string $locator = `createNode locator -n ($refNode + "locatorShape")`;
+	string $parents[] = `listRelatives -parent $locator`;
+	parent $group $parents[0];
+	connectAttr -f ($group + ".message") ($refNode + ".associatedNode[0]");
+	connectAttr -f ($parents[0] + ".message") ($refNode + ".associatedNode[1]");
+	select -r $parents[0];
+	return $locator;
+}

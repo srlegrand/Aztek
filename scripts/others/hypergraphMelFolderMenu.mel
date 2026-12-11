@@ -1,0 +1,8 @@
+// hypergraphMelFolderMenu: the add disk folder entry of a MEL folder.
+
+global proc hypergraphMelFolderMenu(string $editor, string $menu, string $node)
+{
+	setParent -m $menu;
+	menuItem -label "Add new disk folder" MelAddNewDiskFolderItem;
+	menuItem -edit -command ("visorAddNewDiskFolder " + $editor) MelAddNewDiskFolderItem;
+}

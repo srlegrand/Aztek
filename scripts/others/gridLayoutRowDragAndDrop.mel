@@ -1,0 +1,42 @@
+// gridLayoutRowDragAndDrop: moves a grid row so it lands where another row was dropped.
+
+proc string gridShortName(string $name)
+{
+	string $parts[];
+	int $count = `tokenize $name "|" $parts`;
+	return $count ? $parts[$count - 1] : "";
+}
+
+proc string gridChildName(string $name, string $grid)
+{
+	string $gridShort = gridShortName($grid);
+	string $parts[];
+	int $count = `tokenize $name "|" $parts`;
+	for ($i = 0; $i < $count - 1; $i++)
+		if ($parts[$i] == $gridShort)
+			return $parts[$i + 1];
+	return "";
+}
+
+global proc gridLayoutRowDragAndDrop(string $gridLayout, string $dragControl, string $dropControl)
+{
+	string $order[] = {};
+	catchQuiet($order = `gridLayout -query -gridOrder $gridLayout`);
+	string $drag = gridChildName($dragControl, $gridLayout);
+	string $drop = gridChildName($dropControl, $gridLayout);
+	int $dragAt = 0, $dropAt = 0;
+	for ($i = 0; $i < size($order); $i++) {
+		if ($order[$i] == $drag) $dragAt = $i + 1;
+		if ($order[$i] == $drop) $dropAt = $i + 1;
+	}
+	if ($dragAt == 0 || $dropAt == 0 || $dragAt == $dropAt)
+		return;
+	gridLayout -edit -position $drag $dropAt $gridLayout;
+	if ($dragAt < $dropAt) {
+		for ($i = $dragAt + 1; $i <= $dropAt; $i++)
+			gridLayout -edit -position $order[$i - 1] ($i - 1) $gridLayout;
+	} else {
+		for ($i = $dragAt - 1; $i >= $dropAt; $i--)
+			gridLayout -edit -position $order[$i - 1] ($i + 1) $gridLayout;
+	}
+}

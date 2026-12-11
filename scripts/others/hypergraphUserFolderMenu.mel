@@ -1,0 +1,10 @@
+// hypergraphUserFolderMenu: the rename entry of a user folder.
+
+global proc hypergraphUserFolderMenu(string $editor, string $menu, string $node)
+{
+	setParent -m $menu;
+	menuItem -label "User Folder" DirectoryMenuTitleItem;
+	menuItem -divider true;
+	menuItem -label "Rename" DirectoryRenameItem;
+	menuItem -edit -command ("hyperGraph -e -rename -useFeedbackList " + $editor) DirectoryRenameItem;
+}

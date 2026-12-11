@@ -1,0 +1,35 @@
+// getSelectedHairSystems: the hair systems of selected systems, pfxHair nodes and follicles.
+
+proc int appendUnique(string $name, string $list[])
+{
+	if ($name == "")
+		return size($list);
+	for ($item in $list)
+		if ($item == $name)
+			return size($list);
+	$list[size($list)] = $name;
+	return size($list);
+}
+
+global proc string[] getSelectedHairSystems()
+{
+	string $out[] = {};
+	catchQuiet($out = `ls -sl -dag -type hairSystem`);
+	string $pfx[] = {};
+	catchQuiet($pfx = `ls -sl -dag -type pfxHair`);
+	for ($p in $pfx) {
+		string $systems[] = {};
+		catchQuiet($systems = `listConnections ($p + ".renderHairs")`);
+		for ($system in $systems)
+			appendUnique($system, $out);
+	}
+	string $curves[] = getSelectedHairCurves();
+	for ($curve in $curves) {
+		string $connections[] = {};
+		catchQuiet($connections = `listConnections ($curve + ".outHair")`);
+		for ($c in $connections)
+			if (`nodeType $c` == "hairSystem")
+				appendUnique($c, $out);
+	}
+	return $out;
+}

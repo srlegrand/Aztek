@@ -1,0 +1,9 @@
+// hairCurvesFromSystem: the follicles feeding a hair system's input hair curves.
+
+global proc string[] hairCurvesFromSystem(string $hsys)
+{
+	string $out[] = {};
+	if (`objExists $hsys`)
+		catchQuiet($out = `listConnections -t follicle ($hsys + ".inputHair")`);
+	return $out;
+}

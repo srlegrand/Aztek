@@ -1,0 +1,14 @@
+// getComponentMask: the component type the selection mask currently picks.
+
+global proc string getComponentMask()
+{
+	int $objectMode = `selectMode -q -o`;
+	string $suffix = $objectMode ? "-ocm " : "";
+	for ($mask in {"vertex", "edge", "facet", "polymeshUV", "meshUVShell"}) {
+		int $on = 0;
+		catchQuiet($on = eval("selectType -q " + $suffix + "-" + $mask));
+		if ($on)
+			return $mask;
+	}
+	return "none";
+}

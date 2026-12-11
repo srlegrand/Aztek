@@ -1,0 +1,8 @@
+// getGhostShapeForClip: the clip ghost shape reading a clip.
+
+global proc string getGhostShapeForClip(string $clip)
+{
+	string $nodes[] = {};
+	catchQuiet($nodes = `listConnections -type clipGhostShape -d 0 -s 1 $clip`);
+	return size($nodes) ? $nodes[0] : "";
+}

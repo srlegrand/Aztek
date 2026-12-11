@@ -1,0 +1,15 @@
+// getUnLocalizedWsComponentLabel: the English name behind an interface component label.
+
+global proc string getUnLocalizedWsComponentLabel(string $localizedLabel)
+{
+	string $name = $localizedLabel;
+	if (`exists unlocalizedPanelLabel`) {
+		catchQuiet($name = unlocalizedPanelLabel($localizedLabel));
+		if ($name != $localizedLabel)
+			return $name;
+	}
+	if (`exists unLocalizedUIComponentLabel`) {
+		catchQuiet($name = unLocalizedUIComponentLabel($localizedLabel));
+	}
+	return $name;
+}

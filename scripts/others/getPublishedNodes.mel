@@ -1,0 +1,19 @@
+// getPublishedNodes: the container's published root and anchor nodes.
+
+global proc string[] getPublishedNodes(string $container)
+{
+	string $root = "";
+	catchQuiet($root = `container -q -publishAsRoot $container`);
+	string $anchors[] = {};
+	string $parents[] = {}, $children[] = {};
+	catchQuiet($parents = `container -q -pap -ba $container`);
+	catchQuiet($children = `container -q -pac -ba $container`);
+	for ($n in $parents) $anchors[size($anchors)] = $n;
+	for ($n in $children) $anchors[size($anchors)] = $n;
+	string $result[] = {};
+	if ($root != "")
+		$result[0] = $root;
+	for ($n in $anchors)
+		$result[size($result)] = $n;
+	return $result;
+}

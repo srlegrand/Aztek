@@ -1,0 +1,31 @@
+// getMayaPanelTypes: the panel types the interface offers, scripted types or built-in ones.
+
+global proc string[] getMayaPanelTypes(int $isScripted)
+{
+	string $types[] = {};
+	if ($isScripted) {
+		catchQuiet($types = `getPanel -ast`);
+	} else {
+		string $all[] = {};
+		catchQuiet($all = `getPanel -at`);
+		for ($type in $all) {
+			if ($type == "hyperPanel" || $type == "dynRelEdPanel" || $type == "hardwareRenderPanel"
+				|| $type == "devicePanel" || $type == "blendShapePanel")
+				continue;
+			$types[size($types)] = $type;
+		}
+	}
+	string $result[] = {};
+	for ($type in $types) {
+		if (`scriptedPanelType -q -exists $type`) {
+			int $obsolete = 0;
+			catchQuiet($obsolete = `scriptedPanelType -q -obsolete $type`);
+			if ($obsolete)
+				continue;
+		}
+		if ($type == "lightListPanel" || $type == "rendRelPanel")
+			continue;
+		$result[size($result)] = $type;
+	}
+	return $result;
+}

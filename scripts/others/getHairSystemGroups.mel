@@ -1,0 +1,33 @@
+// getHairSystemGroups: the follicle and output curve groups under a hair system, made on request.
+
+proc string hairGroup(string $name, int $create)
+{
+	if (`objExists $name`)
+		return $name;
+	if (!$create)
+		return "";
+	return `group -em -name $name`;
+}
+
+global proc string[] getHairSystemGroups(string $hsys, int $create)
+{
+	string $groups[2] = {"", ""};
+	if (!`objExists $hsys`)
+		return $groups;
+	string $parents[] = {};
+	if (`exists listTransforms`)
+		catchQuiet($parents = `listTransforms $hsys`);
+	if (size($parents) == 0) {
+		string $shapes[] = {};
+		catchQuiet($shapes = `listRelatives -shapes $hsys`);
+		if (size($shapes) > 0)
+			$parents[0] = $shapes[0];
+		else if (`objectType -isa "transform" $hsys`)
+			$parents[0] = $hsys;
+	}
+	if (size($parents) == 0)
+		return $groups;
+	$groups[0] = hairGroup($parents[0] + "Follicles", $create);
+	$groups[1] = hairGroup($parents[0] + "OutputCurves", $create);
+	return $groups;
+}

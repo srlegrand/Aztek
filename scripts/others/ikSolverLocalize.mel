@@ -1,0 +1,12 @@
+// ikSolverLocalize: the interface name of an IK solver.
+
+global proc string ikSolverLocalize(string $solver)
+{
+	if ($solver == "ikSCsolver") return "Single Chain Solver";
+	if ($solver == "ikRPsolver") return "Rotate Plane Solver";
+	if ($solver == "ikSplineSolver") return "Spline Solver";
+	if ($solver == "hikSolver") return "HumanIK Solver";
+	if ($solver == "ik2Bsolver") return "2-Bone Solver";
+	if ($solver == "ikSpringSolver") return "Spring Solver";
+	return $solver;
+}

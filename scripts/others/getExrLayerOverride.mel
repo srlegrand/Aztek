@@ -1,0 +1,7 @@
+// getExrLayerOverride: the EXR layer override kept in the global.
+
+global proc string getExrLayerOverride()
+{
+	global string $gExrLayerOverride;
+	return $gExrLayerOverride;
+}

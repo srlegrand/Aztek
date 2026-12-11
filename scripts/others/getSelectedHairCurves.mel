@@ -1,0 +1,30 @@
+// getSelectedHairCurves: the follicles of selected curves, plus selected follicles.
+
+global proc string[] getSelectedHairCurves()
+{
+	string $out[] = {};
+	catchQuiet($out = `ls -sl -dag -type follicle`);
+	string $curves[] = {};
+	catchQuiet($curves = `ls -sl -o -dag -type nurbsCurve`);
+	for ($curve in $curves) {
+		string $follicle = "";
+		string $plugs[] = {".create", ".worldSpace[0]", ".local"};
+		for ($plug in $plugs) {
+			string $connections[] = {};
+			catchQuiet($connections = `listConnections -sh 1 ($curve + $plug)`);
+			for ($c in $connections) {
+				if (`nodeType $c` == "follicle") { $follicle = $c; break; }
+			}
+			if ($follicle != "")
+				break;
+		}
+		if ($follicle == "")
+			continue;
+		int $seen = 0;
+		for ($f in $out)
+			if ($f == $follicle) { $seen = 1; break; }
+		if (!$seen)
+			$out[size($out)] = $follicle;
+	}
+	return $out;
+}

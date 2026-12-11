@@ -1,0 +1,31 @@
+// getPanelCamera: the camera shape a model panel or a custom view editor looks through.
+
+proc string[] cameraShape(string $camera)
+{
+	string $shapes[] = {};
+	if (`objectType -isa "camera" $camera`)
+		$shapes[0] = $camera;
+	else {
+		catchQuiet($shapes = `listRelatives -shapes $camera`);
+	}
+	return $shapes;
+}
+
+global proc string[] getPanelCamera(string $modelPanel)
+{
+	if (`modelPanel -exists $modelPanel`) {
+		string $camera = `modelPanel -q -camera $modelPanel`;
+		return cameraShape($camera);
+	}
+	if (`exists getCustomViewEditorFromPanel`) {
+		string $editor = getCustomViewEditorFromPanel($modelPanel);
+		if ($editor != "") {
+			string $camera = "";
+			catchQuiet($camera = `modelEditor -q -camera $editor`);
+			if ($camera != "")
+				return cameraShape($camera);
+		}
+	}
+	warning "The panel does not look through a camera.";
+	return {};
+}

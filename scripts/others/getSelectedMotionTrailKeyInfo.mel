@@ -1,0 +1,27 @@
+// getSelectedMotionTrailKeyInfo: the object, time, breakdown and lock state of a selected trail key.
+
+global proc int getSelectedMotionTrailKeyInfo(string $transform, string $shape, string $info[])
+{
+	string $selected[] = `ls -sl -flatten`;
+	if (size($selected) != 1)
+		return 0;
+	string $item = $selected[0];
+	if (`match ($transform + ".point\\[[0-9]*\\]") $item` == "")
+		return 0;
+	string $indexText = `match "\\[[0-9]*\\]" $item`;
+	int $index = int(`substring $indexText 2 (size($indexText) - 1)`);
+	float $times[] = `getAttr ($transform + ".keyframeTimes")`;
+	float $time = $times[$index];
+	string $objects[] = `listConnections -source true -destination false ($transform + ".transformToMove")`;
+	if (size($objects) == 0)
+		return 0;
+	$info[size($info)] = $objects[0];
+	$info[size($info)] = $time;
+	float $breakdown[] = {};
+	catchQuiet($breakdown = `keyframe -at tx -at ty -at tz -t $time -q -breakdown $objects[0]`);
+	$info[size($info)] = size($breakdown) > 0;
+	int $locked[] = {};
+	catchQuiet($locked = `keyTangent -at tx -at ty -at tz -t $time -q -lock $objects[0]`);
+	$info[size($info)] = size($locked) > 0 && $locked[0];
+	return 1;
+}

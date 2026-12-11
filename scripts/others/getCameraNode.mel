@@ -1,0 +1,57 @@
+// getCameraNode: the look-at, view or up node a camera is aimed by.
+
+proc string cameraLookAt(string $camera)
+{
+	string $found[] = {};
+	catchQuiet($found = `listConnections ($camera + ".rotateX")`);
+	if (size($found) == 0 || `objectType $found[0]` != "lookAt") {
+		catchQuiet($found = `listConnections ($camera + ".rotateY")`);
+		if (size($found) == 0 || `objectType $found[0]` != "lookAt")
+			catchQuiet($found = `listConnections ($camera + ".rotateZ")`);
+	}
+	if (size($found) == 0 || `objectType $found[0]` != "lookAt")
+		return "";
+	return $found[0];
+}
+
+proc string cameraView(string $camera)
+{
+	string $lookAt = cameraLookAt($camera);
+	if ($lookAt == "")
+		return "";
+	string $views[] = {};
+	catchQuiet($views = `listConnections ($lookAt + ".target[0].targetTranslateX")`);
+	if (size($views) == 0 || `objectType $views[0]` != "transform")
+		catchQuiet($views = `listConnections ($lookAt + ".target[0].targetTranslateY")`);
+	if (size($views) == 0 || `objectType $views[0]` != "transform")
+		catchQuiet($views = `listConnections ($lookAt + ".target[0].targetTranslateZ")`);
+	if (size($views) == 0 || `objectType $views[0]` != "transform")
+		return "";
+	return $views[0];
+}
+
+proc string cameraUp(string $camera)
+{
+	string $lookAt = cameraLookAt($camera);
+	if ($lookAt == "")
+		return "";
+	string $ups[] = {};
+	catchQuiet($ups = `listConnections ($lookAt + ".worldUpMatrix")`);
+	return size($ups) ? $ups[0] : "";
+}
+
+global proc string getCameraNode(string $node, string $camera)
+{
+	if (`objectType -isa "camera" $camera`) {
+		string $parents[] = `listRelatives -parent -path $camera`;
+		if (size($parents))
+			$camera = $parents[0];
+	}
+	if ($node == "lookAt")
+		return cameraLookAt($camera);
+	if ($node == "view")
+		return cameraView($camera);
+	if ($node == "up")
+		return cameraUp($camera);
+	return "";
+}

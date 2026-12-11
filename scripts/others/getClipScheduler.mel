@@ -1,0 +1,25 @@
+// getClipScheduler: the scheduler a clip's character owns.
+
+global proc string getClipScheduler(string $clip)
+{
+	string $schedulers[] = {};
+	catchQuiet($schedulers = `ls -type clipScheduler`);
+	for ($scheduler in $schedulers) {
+		string $data[] = {};
+		catchQuiet($data = `clipSchedule -query -clipIndex $scheduler`);
+		for ($line in $data) {
+			string $fields[];
+			tokenize $line "," $fields;
+			if (size($fields) > 0 && $fields[0] == $clip)
+				return $scheduler;
+		}
+	}
+	string $characters[] = {};
+	catchQuiet($characters = `clip -query -character $clip`);
+	if (size($characters) == 1) {
+		string $scheduler = "";
+		catchQuiet($scheduler = `character -query -scheduler $characters[0]`);
+		return $scheduler;
+	}
+	return "";
+}

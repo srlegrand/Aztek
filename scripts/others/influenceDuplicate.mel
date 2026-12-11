@@ -1,0 +1,15 @@
+// influenceDuplicate: duplicates an influence shape without its sibling influences.
+
+global proc string[] influenceDuplicate(string $shape)
+{
+	string $result[] = `duplicate -rc $shape`;
+	if (size($result) == 0)
+		return $result;
+	string $relatives[] = `listRelatives $result[0]`;
+	if (size($relatives) > 1 && `exists influenceRemoveSiblings`)
+		influenceRemoveSiblings($result[0], $shape);
+	string $locked[] = `listAttr -l ($result[0] + ".visibility")`;
+	if (size($locked))
+		setAttr -l false ($result[0] + ".visibility");
+	return $result;
+}

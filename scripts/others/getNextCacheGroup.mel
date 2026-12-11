@@ -1,0 +1,14 @@
+// getNextCacheGroup: the first cache group marker at or after an index.
+
+global proc int getNextCacheGroup(string $list[], int $currIndex)
+{
+	global string $gCacheGroupSeparator;
+	int $found = -1;
+	for ($i = $currIndex; $i < size($list); $i++) {
+		if ($list[$i] != $gCacheGroupSeparator)
+			$found = $i;
+		else if ($found >= 0)
+			break;
+	}
+	return $found + 1;
+}

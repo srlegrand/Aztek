@@ -1,0 +1,15 @@
+// hyperGraphReplacePanel: swaps a panel for a hypergraph panel, closing a torn-off window first.
+
+global proc hyperGraphReplacePanel(string $panelName, string $newPanel)
+{
+	int $torn = 0;
+	catchQuiet($torn = `panel -query -tearOff $newPanel`);
+	if ($torn) {
+		string $control = `panel -query -control $newPanel`;
+		string $window = `match "^[^|]*" $control`;
+		global int $gKeepHyperGraphWhileClosingWindow;
+		$gKeepHyperGraphWhileClosingWindow = true;
+		deleteUI $window;
+	}
+	scriptedPanel -edit -replacePanel $newPanel $panelName;
+}

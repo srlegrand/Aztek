@@ -1,0 +1,30 @@
+// hypergraphAnimClipMenu: the copy, instance, duplicate, export, pose and rename entries of a clip.
+
+proc hypergraphClipItems(string $menu)
+{
+	setParent -m $menu;
+	menuItem ClipMenuTitleItem;
+	menuItem -divider true;
+	menuItem -label "Copy Clip" ClipCopyItem;
+	menuItem -label "Instance Clip" ClipInstanceItem;
+	menuItem -label "Duplicate Clip" ClipDuplicateItem;
+	menuItem -label "Export Clip" ClipExportItem;
+	menuItem -divider true;
+	menuItem -label "Apply Pose" ClipApplyPoseItem;
+	menuItem -divider true;
+	menuItem -label "Attribute Editor" ClipAttrEditorItem;
+	menuItem -label "Rename Clip" ClipRenameItem;
+}
+
+global proc hypergraphAnimClipMenu(string $editor, string $menu, string $node)
+{
+	hypergraphClipItems($menu);
+	menuItem -edit -label ("Clip: " + $node) ClipMenuTitleItem;
+	menuItem -edit -command ("clipCopyMenuCommand " + $node) ClipCopyItem;
+	menuItem -edit -command ("clipInstanceMenuCommand " + $node) ClipInstanceItem;
+	menuItem -edit -command ("clipDuplicateMenuCommand " + $node) ClipDuplicateItem;
+	menuItem -edit -command ("doExportClipArgList 2 { \"\", \"" + $node + "\"}") ClipExportItem;
+	menuItem -edit -command ("clipApplyPoseMenuCommand " + $node) ClipApplyPoseItem;
+	menuItem -edit -command ("hyperGraph -e -rename -useFeedbackList " + $editor) ClipRenameItem;
+	menuItem -edit -command ("hyperGraph -e -attributeEditor single -useFeedbackList " + $editor) ClipAttrEditorItem;
+}

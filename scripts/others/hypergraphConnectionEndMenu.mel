@@ -1,0 +1,53 @@
+// hypergraphConnectionEndMenu: the attributes a dragged connection can end on, and the made connection.
+
+global proc int hypergraphConnectionEndMenu(string $editor, string $menu, string $node, string $plugName,
+	string $direction, string $type, string $disconnectPlug)
+{
+	string $title = $direction == "from" ? "Inputs" : "Outputs";
+	string $attrs[] = {};
+	if ($direction == "from")
+		catchQuiet($attrs = `attributeMenu -inputs $node -attrType $type`);
+	else
+		catchQuiet($attrs = `attributeMenu -outputs $node -attrType $type`);
+	if (size($attrs) == 2) {
+		string $from = "", $to = "";
+		if ($direction == "from") {
+			$from = $plugName;
+			$to = $node + "." + $attrs[0];
+		} else {
+			$from = $node + "." + $attrs[0];
+			$to = $plugName;
+		}
+		string $existing = `connectionInfo -sfd $to`;
+		if ($existing != "")
+			disconnectAttr $existing $to;
+		if (!`isConnected $from $to`)
+			connectAttr $from $to;
+		return 0;
+	}
+	if (size($attrs) == 0)
+		return 0;
+	setParent -m $menu;
+	popupMenu -e -deleteAllItems $menu;
+	menuItem -label $title;
+	menuItem -divider true;
+	for ($i = 0; $i < size($attrs); $i += 2) {
+		string $from = "", $to = "";
+		if ($direction == "from") {
+			$from = $plugName;
+			$to = $node + "." + $attrs[$i];
+		} else {
+			$from = $node + "." + $attrs[$i];
+			$to = $plugName;
+		}
+		string $command = "";
+		string $existing = `connectionInfo -sfd $to`;
+		if ($existing != "")
+			$command += "disconnectAttr " + $existing + " " + $to + ";";
+		if ($disconnectPlug != "")
+			$command += "disconnectAttr " + $from + " " + $disconnectPlug + ";";
+		$command += "connectAttr " + $from + " " + $to + ";";
+		menuItem -label $attrs[$i] -command $command;
+	}
+	return 1;
+}

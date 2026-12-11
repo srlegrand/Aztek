@@ -1,0 +1,30 @@
+// hairGetUVSetOfHairSystem: the mesh UV set attribute the follicles of a hair system use.
+
+proc string hairUVSetAttribute(string $mesh, string $uvSet)
+{
+	string $attributes[] = {};
+	catchQuiet($attributes = `listAttr -m -st uvSetName $mesh`);
+	for ($attribute in $attributes) {
+		string $plug = $mesh + "." + $attribute;
+		string $value = `getAttr $plug`;
+		if ($value == $uvSet)
+			return $plug;
+	}
+	return "";
+}
+
+global proc string hairGetUVSetOfHairSystem(string $hairSys, string $shapeObj)
+{
+	string $follicles[] = {};
+	catchQuiet($follicles = `listConnections -sh 1 -t follicle ($shapeObj + ".outMesh")`);
+	if (size($follicles) > 0) {
+		string $map = `getAttr ($follicles[0] + ".mapSetName")`;
+		string $plug = hairUVSetAttribute($shapeObj, $map);
+		if ($plug != "")
+			return $plug;
+	}
+	for ($follicle in $follicles)
+		if (`attributeExists "mapSetName" $follicle`)
+			setAttr ($follicle + ".mapSetName") -type "string" "map1";
+	return $shapeObj + ".uvSet[0].uvSetName";
+}

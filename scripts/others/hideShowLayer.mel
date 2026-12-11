@@ -1,0 +1,9 @@
+// hideShowLayer: the old layer visibility menu. It has been retired.
+
+global proc hideShowLayer(string $state, string $hideShow)
+{
+	if (`exists obsoleteProc`)
+		obsoleteProc("hideShowLayer", "hideShowLayer.mel");
+	else
+		warning "hideShowLayer has been retired.";
+}

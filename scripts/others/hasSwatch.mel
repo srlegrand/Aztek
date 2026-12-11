@@ -1,0 +1,27 @@
+// hasSwatch: whether a node type has a material swatch in the interface.
+
+global string $gTypesWithSwatch[] = {
+	"blinn", "lambert", "phong", "phongE", "anisotropic", "surfaceShader", "useBackground",
+	"layeredShader", "shadingMap", "hairTubeShader", "volumeShader", "displacementShader",
+	"file", "movie", "ramp", "checker", "cloth", "bulge", "water", "stencil", "projection",
+	"place2dTexture", "place3dTexture", "bump2d", "bump3d", "envBall", "envChrome", "envCube",
+	"envSphere", "envSky", "envFog", "volumeNoise", "marble", "wood", "granite", "leather",
+	"snow", "cloud", "fractal", "noise", "solidNoise", "brownian", "rock", "crater", "stucco",
+	"grid", "grid2DTexture", "gridTexture3D", "dotTexture", "dotTexture3D", "layeredTexture",
+	"psdFileTex", "imagePlane", "shadingEngine", "materialInfo", "particleCloud",
+	"blendColors", "clamp", "condition", "contrast", "gammaCorrect", "hsvToRgb", "luminance",
+	"multiplyDivide", "plusMinusAverage", "reverse", "rgbToHsv", "setRange", "vectorProduct",
+	"samplerInfo", "lightInfo", "singleShadingSwitch", "doubleShadingSwitch",
+	"tripleShadingSwitch", "quadShadingSwitch", "ambientLight", "pointLight", "spotLight",
+	"directionalLight", "areaLight", "volumeLight", "opticalFX", "shaderGlow"
+};
+
+global proc int hasSwatch(string $node)
+{
+	global string $gTypesWithSwatch[];
+	string $type = `nodeType $node`;
+	for ($known in $gTypesWithSwatch)
+		if ($known == $type)
+			return 1;
+	return 0;
+}

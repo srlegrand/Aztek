@@ -1,0 +1,15 @@
+// hotkeyCurrentCamera: the camera the panel or custom view is looking through.
+
+global proc string hotkeyCurrentCamera(string $panelName)
+{
+	if ($panelName != "" && `getPanel -typeOf $panelName` == "modelPanel")
+		return `modelEditor -q -camera $panelName`;
+	if ($panelName != "" && `getPanel -typeOf $panelName` == "scriptedPanel") {
+		string $type = `scriptedPanel -query -type $panelName`;
+		int $custom = 0;
+		catchQuiet($custom = `scriptedPanelType -q -customView $type`);
+		if ($custom)
+			return `stereoCameraView -q -camera ($panelName + "Editor")`;
+	}
+	return `lookThru -q`;
+}

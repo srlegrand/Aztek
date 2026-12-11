@@ -1,0 +1,6 @@
+// hypergraphInputsMenu: the input attributes menu of a hypergraph node.
+
+global proc hypergraphInputsMenu(string $editor, string $menu, string $node)
+{
+	attributeMenu -inputs 1 -beginMenu -editor $editor $node;
+}

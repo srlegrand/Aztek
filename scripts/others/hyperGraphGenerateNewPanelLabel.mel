@@ -1,0 +1,17 @@
+// hyperGraphGenerateNewPanelLabel: a unique label for a new hypergraph panel.
+
+global proc string hyperGraphGenerateNewPanelLabel(string $type)
+{
+	string $base = `localizedPanelLabel "Hypergraph Hierarchy"`;
+	if ($type == "DG")
+		$base = `localizedPanelLabel "Hypergraph InputOutput"`;
+	int $i = 1;
+	while (true) {
+		string $label = $base + $i;
+		string $panel = "";
+		catchQuiet($panel = `getPanel -withLabel $label`);
+		if ($panel == "")
+			return $label;
+		$i++;
+	}
+}

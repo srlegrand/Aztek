@@ -1,0 +1,23 @@
+// groupObjectsByName: splits object names at a token and groups the names that share a stem.
+
+global proc string[] groupObjectsByName(string $objectList[], string $token)
+{
+	string $stems[] = {}, $groups[] = {};
+	for ($object in $objectList) {
+		string $parts[];
+		int $count = `tokenize $object $token $parts`;
+		if ($count == 0)
+			continue;
+		int $at = -1;
+		for ($i = 0; $i < size($stems); $i++)
+			if ($stems[$i] == $parts[0]) { $at = $i; break; }
+		if ($at < 0) {
+			$at = size($stems);
+			$stems[$at] = $parts[0];
+			$groups[$at] = $object;
+		} else {
+			$groups[$at] += " " + $object;
+		}
+	}
+	return $groups;
+}

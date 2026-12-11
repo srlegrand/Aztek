@@ -1,0 +1,7 @@
+// ikUpdateSolverUI: refreshes both IK solver menus of the handle tool.
+
+global proc ikUpdateSolverUI()
+{
+	ikUpdateSolverOptionMenuGrp("ikHandleOptionMenu");
+	ikUpdateSolverOptionMenuGrp("ikHandleHOptionMenu");
+}

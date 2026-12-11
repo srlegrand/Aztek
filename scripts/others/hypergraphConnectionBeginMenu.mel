@@ -1,0 +1,22 @@
+// hypergraphConnectionBeginMenu: the input or output attribute list a new connection starts from.
+
+global proc hypergraphConnectionBeginMenu(string $editor, string $menu, string $node, string $inputs)
+{
+	setParent -m $menu;
+	popupMenu -e -deleteAllItems $menu;
+	menuItem -label $inputs;
+	menuItem -divider true;
+	string $cmd = "";
+	if ($inputs == "Inputs")
+		$cmd = "hyperGraph -e -newInputConnection " + $node;
+	else
+		$cmd = "hyperGraph -e -newOutputConnection " + $node;
+	string $attrs[] = {};
+	if ($inputs == "Inputs")
+		catchQuiet($attrs = `attributeMenu -inputs $node`);
+	else
+		catchQuiet($attrs = `attributeMenu -outputs $node`);
+	for ($i = 0; $i < size($attrs); $i += 2) {
+		menuItem -label $attrs[$i] -command ($cmd + "." + $attrs[$i] + " " + $editor);
+	}
+}

@@ -1,0 +1,17 @@
+// getClipAbsState: whether a clip's channels are relative, absolute or mixed.
+
+global proc int getClipAbsState(string $clipName)
+{
+	string $scheduler = getClipScheduler($clipName);
+	int $index = getClipIndex($clipName, $scheduler);
+	if ($index < 0 || $scheduler == "")
+		return 2;
+	int $relative = 0, $absolute = 0;
+	catchQuiet($relative = `clipSchedule -clipIndex $index -query -allRelative $scheduler`);
+	if ($relative == 1)
+		return 0;
+	catchQuiet($absolute = `clipSchedule -clipIndex $index -query -allAbsolute $scheduler`);
+	if ($absolute == 1)
+		return 1;
+	return 2;
+}

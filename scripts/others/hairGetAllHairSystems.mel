@@ -1,0 +1,20 @@
+// hairGetAllHairSystems: every hair system whose follicles read a polygon mesh.
+
+global proc string[] hairGetAllHairSystems(string $polyObj)
+{
+	string $systems[] = {};
+	string $follicles[] = {};
+	catchQuiet($follicles = `listConnections -t follicle ($polyObj + ".outMesh")`);
+	for ($follicle in $follicles) {
+		string $found[] = {};
+		catchQuiet($found = `listConnections -sh 1 ($follicle + ".outHair")`);
+		for ($system in $found) {
+			int $seen = 0;
+			for ($s in $systems)
+				if ($s == $system) { $seen = 1; break; }
+			if (!$seen)
+				$systems[size($systems)] = $system;
+		}
+	}
+	return $systems;
+}

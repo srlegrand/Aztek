@@ -1,0 +1,39 @@
+// getCopyAnimCurveCommands: the MEL that recreates an animation curve with its keys and tangents.
+
+global proc string[] getCopyAnimCurveCommands(string $animCurve)
+{
+	string $commands[] = {};
+	if (!`exists isAnimCurve` || !`isAnimCurve $animCurve`)
+		return $commands;
+	string $angle = `currentUnit -query -angle`;
+	string $linear = `currentUnit -query -linear`;
+	string $timeUnit = `currentUnit -query -time`;
+	$commands[size($commands)] = "string $angleUnits = `currentUnit -query -angle`;";
+	$commands[size($commands)] = "string $linearUnits = `currentUnit -query -linear`;";
+	$commands[size($commands)] = "string $timeUnits = `currentUnit -query -time`;";
+	$commands[size($commands)] = "currentUnit -angle " + $angle + " -linear " + $linear + " -time " + $timeUnit + ";";
+	$commands[size($commands)] = "string $animCurve = `createNode " + `nodeType $animCurve` + "`;";
+	int $weighted[] = `keyTangent -query -weightedTangents $animCurve`;
+	$commands[size($commands)] = "keyTangent -edit -weightedTangents " + $weighted[0] + ";";
+	int $infinity = `getAttr ($animCurve + ".preInfinity")`;
+	$commands[size($commands)] = "setAttr ($animCurve + \".preInfinity\") " + $infinity + ";";
+	$infinity = `getAttr ($animCurve + ".postInfinity")`;
+	$commands[size($commands)] = "setAttr ($animCurve + \".postInfinity\") " + $infinity + ";";
+	int $count = `keyframe -query -keyframeCount $animCurve`;
+	float $times[] = `keyframe -query -timeChange $animCurve`;
+	float $values[] = `keyframe -query -valueChange $animCurve`;
+	int $breakdown[] = `keyframe -query -breakdown $animCurve`;
+	string $inType[] = `keyTangent -query -inTangentType $animCurve`;
+	string $outType[] = `keyTangent -query -outTangentType $animCurve`;
+	int $lock[] = `keyTangent -query -lock $animCurve`;
+	for ($key = 0; $key < $count; $key++) {
+		$commands[size($commands)] = "setKeyframe -time " + $times[$key] + " -value " + $values[$key]
+			+ " -breakdown " + $breakdown[$key]
+			+ ($inType[$key] == "fixed" ? "" : " -inTangentType " + $inType[$key])
+			+ ($outType[$key] == "fixed" ? "" : " -outTangentType " + $outType[$key])
+			+ " $animCurve;";
+		$commands[size($commands)] = "keyTangent -edit -index " + $key + " -lock " + $lock[$key] + " $animCurve;";
+	}
+	$commands[size($commands)] = "currentUnit -angle $angleUnits -linear $linearUnits -time $timeUnits;";
+	return $commands;
+}

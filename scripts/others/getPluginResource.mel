@@ -1,0 +1,11 @@
+// getPluginResource: the display string a plug-in registered, by plug-in and resource id.
+
+global proc string getPluginResource(string $pluginId, string $stringId)
+{
+	string $id = "p_" + $pluginId + "." + $stringId;
+	int $there = 0;
+	catchQuiet($there = `displayString -exists $id`);
+	if (!$there)
+		error ("The plug-in resource " + $id + " is not registered.");
+	return `displayString -query -value $id`;
+}

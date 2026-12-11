@@ -1,0 +1,6 @@
+// hypergraphOutputsMenu: the output attributes menu of a hypergraph node.
+
+global proc hypergraphOutputsMenu(string $editor, string $menu, string $node)
+{
+	attributeMenu -inputs 0 -beginMenu -editor $editor $node;
+}
