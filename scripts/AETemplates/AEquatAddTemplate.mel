@@ -1,0 +1,10 @@
+// AEquatAddTemplate: the attribute page for AEquatAddTemplate.mel.
+
+global proc AEquatAddTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("quatAdd") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

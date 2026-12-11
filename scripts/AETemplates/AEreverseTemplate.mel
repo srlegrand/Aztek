@@ -1,0 +1,11 @@
+// AEreverseTemplate: the attribute page for AEreverseTemplate.mel.
+
+global proc AEreverseTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEreverseTemplate.kReverseAttr") -collapse 0;
+	editorTemplate -addControl "input";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

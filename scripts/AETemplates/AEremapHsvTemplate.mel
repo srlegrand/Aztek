@@ -1,0 +1,16 @@
+// AEremapHsvTemplate: the attribute page for AEremapHsvTemplate.mel.
+
+global proc AEremapHsvTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEremapHsvTemplate.kRemapHSVAttr") -collapse 0;
+	editorTemplate -addControl "color";
+	editorTemplate -addControl "renderPassMode";
+	editorTemplate -addControl "inputMin";
+	editorTemplate -addControl "inputMax";
+	editorTemplate -addControl "outputMin";
+	editorTemplate -addControl "outputMax";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

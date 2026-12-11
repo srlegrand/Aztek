@@ -1,0 +1,15 @@
+// AEsetRangeTemplate: the attribute page for AEsetRangeTemplate.mel.
+
+global proc AEsetRangeTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsetRangeTemplate.kSetRangeAttr") -collapse 0;
+	editorTemplate -addControl "value";
+	editorTemplate -addControl "min";
+	editorTemplate -addControl "max";
+	editorTemplate -addControl "oldMin";
+	editorTemplate -addControl "oldMax";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

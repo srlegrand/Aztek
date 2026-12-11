@@ -1,0 +1,19 @@
+// AEsoftModCommon: the attribute page for AEsoftModCommon.mel.
+
+global proc AEsoftModCommon(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsoftModCommon.kFalloffAttributes") -collapse 0;
+	editorTemplate -addControl "falloffCenter";
+	editorTemplate -addControl "falloffRadius";
+	editorTemplate -addControl "falloffMode";
+	editorTemplate -addControl "falloffInX";
+	editorTemplate -addControl "falloffInY";
+	editorTemplate -addControl "falloffInZ";
+	editorTemplate -suppress "angleInterpolation";
+	editorTemplate -suppress "softModXforms";
+	editorTemplate -suppress "influenceMatrix";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

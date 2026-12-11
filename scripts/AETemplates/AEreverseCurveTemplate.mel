@@ -1,0 +1,10 @@
+// AEreverseCurveTemplate: the attribute page for AEreverseCurveTemplate.mel.
+
+global proc AEreverseCurveTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEreverseCurveTemplate.kReserveCurveHistory") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

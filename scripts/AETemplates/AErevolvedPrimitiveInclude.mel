@@ -1,0 +1,10 @@
+// AErevolvedPrimitiveInclude: the attribute page for AErevolvedPrimitiveInclude.mel.
+
+global proc AErevolvedPrimitiveInclude(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("revolvedPrimitiveInclude") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,10 @@
+// AEresultCurveTemplate: the attribute page for AEresultCurveTemplate.mel.
+
+global proc AEresultCurveTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEresultCurveTemplate.kResultCurveAttributes") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

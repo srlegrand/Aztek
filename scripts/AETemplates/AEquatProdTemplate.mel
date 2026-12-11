@@ -1,0 +1,10 @@
+// AEquatProdTemplate: the attribute page for AEquatProdTemplate.mel.
+
+global proc AEquatProdTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("quatProd") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

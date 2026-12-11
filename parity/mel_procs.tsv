@@ -1915,19 +1915,19 @@ AEpsdLinkLayerSetToTexture		string $layerSetAttr, string $linkLayerTree	AEpsdFil
 AEpsdTreeViewDblClick		string $label	AEpsdFileTexTemplate.mel	done	scripts/AETemplates/AEpsdFileTexTemplate.mel; crates/aztek_host/tests/procs_ae_psd_file_tex_template.rs
 AEpythonDefinedTemplate	int	string $nodeType, string $nodeName	AEpythonDefinedTemplate.mel	done	scripts/others/AEpythonDefinedTemplate.mel; crates/aztek_host/tests/procs_ae_poly_templates.rs
 AEquadShadingSwitchTemplate		string $nodeName	AEquadShadingSwitchTemplate.mel	done	scripts/AETemplates/AEquadShadingSwitchTemplate.mel; crates/aztek_host/tests/procs_ae_poly_templates.rs
-AEquadSwitchTemplate		string $nodeName	AEquadSwitchTemplate.mel	missing	
-AEquatAddTemplate		string $nodeName	AEquatAddTemplate.mel	missing	
-AEquatConjugateTemplate		string $nodeName	AEquatConjugateTemplate.mel	missing	
-AEquatInvertTemplate		string $nodeName	AEquatInvertTemplate.mel	missing	
-AEquatNegateTemplate		string $nodeName	AEquatNegateTemplate.mel	missing	
-AEquatNormalizeTemplate		string $nodeName	AEquatNormalizeTemplate.mel	missing	
-AEquatProdTemplate		string $nodeName	AEquatProdTemplate.mel	missing	
-AEquatSlerpTemplate		string $nodeName	AEquatSlerpTemplate.mel	missing	
-AEquatSubTemplate		string $nodeName	AEquatSubTemplate.mel	missing	
-AEquatToAxisAngleTemplate		string $nodeName	AEquatToAxisAngleTemplate.mel	missing	
-AEquatToEulerTemplate		string $nodeName	AEquatToEulerTemplate.mel	missing	
-AEradialFieldTemplate		string $nodeName	AEradialFieldTemplate.mel	missing	
-AEradiusDimensionTemplate		string $nodeName	AEradiusDimensionTemplate.mel	missing	
+AEquadSwitchTemplate		string $nodeName	AEquadSwitchTemplate.mel	done	scripts/AETemplates/AEquadSwitchTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatAddTemplate		string $nodeName	AEquatAddTemplate.mel	done	scripts/AETemplates/AEquatAddTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatConjugateTemplate		string $nodeName	AEquatConjugateTemplate.mel	done	scripts/AETemplates/AEquatConjugateTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatInvertTemplate		string $nodeName	AEquatInvertTemplate.mel	done	scripts/AETemplates/AEquatInvertTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatNegateTemplate		string $nodeName	AEquatNegateTemplate.mel	done	scripts/AETemplates/AEquatNegateTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatNormalizeTemplate		string $nodeName	AEquatNormalizeTemplate.mel	done	scripts/AETemplates/AEquatNormalizeTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatProdTemplate		string $nodeName	AEquatProdTemplate.mel	done	scripts/AETemplates/AEquatProdTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatSlerpTemplate		string $nodeName	AEquatSlerpTemplate.mel	done	scripts/AETemplates/AEquatSlerpTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatSubTemplate		string $nodeName	AEquatSubTemplate.mel	done	scripts/AETemplates/AEquatSubTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatToAxisAngleTemplate		string $nodeName	AEquatToAxisAngleTemplate.mel	done	scripts/AETemplates/AEquatToAxisAngleTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEquatToEulerTemplate		string $nodeName	AEquatToEulerTemplate.mel	done	scripts/AETemplates/AEquatToEulerTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEradialFieldTemplate		string $nodeName	AEradialFieldTemplate.mel	done	scripts/AETemplates/AEradialFieldTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEradiusDimensionTemplate		string $nodeName	AEradiusDimensionTemplate.mel	done	scripts/AETemplates/AEradiusDimensionTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEradiusNew		string $plug	AEroundConstantRadiusTemplate.mel	missing	
 AEradiusReplace		string $plug	AEroundConstantRadiusTemplate.mel	missing	
 AErampShaderBumpNew		string $attrName	AErampShaderTemplate.mel	missing	
@@ -1937,10 +1937,10 @@ AErampShaderTemplate		string $nodeName	AErampShaderTemplate.mel	missing
 AErampTemplate		string $nodeName	AErampTemplate.mel	missing	
 AEraytraceAllNew			AErenderQualityTemplate.mel	done	scripts/AETemplates/AErenderQualityTemplate.mel; crates/aztek_host/tests/procs_ae_render_quality_template.rs
 AEraytraceAllReplace			AErenderQualityTemplate.mel	done	scripts/AETemplates/AErenderQualityTemplate.mel; crates/aztek_host/tests/procs_ae_render_quality_template.rs
-AErbfSrfTemplate		string $nodeName	AErbfSrfTemplate.mel	missing	
+AErbfSrfTemplate		string $nodeName	AErbfSrfTemplate.mel	done	scripts/AETemplates/AErbfSrfTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErebuildCurveTemplate		string $nodeName	AErebuildCurveTemplate.mel	missing	
 AErebuildSurfaceTemplate		string $nodeName	AErebuildSurfaceTemplate.mel	missing	
-AErecordTemplate		string $nodeName	AErecordTemplate.mel	missing	
+AErecordTemplate		string $nodeName	AErecordTemplate.mel	done	scripts/AETemplates/AErecordTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErefConnectListNew		string $nodeAttr	AEreferenceTemplate.mel	done	scripts/AETemplates/AEreferenceTemplate.mel; crates/aztek_host/tests/procs_ae_reference_template.rs
 AErefConnectListReplace		string $nodeAttr	AEreferenceTemplate.mel	done	scripts/AETemplates/AEreferenceTemplate.mel; crates/aztek_host/tests/procs_ae_reference_template.rs
 AErefFileNew		string $nodeAttr	AEreferenceTemplate.mel	done	scripts/AETemplates/AEreferenceTemplate.mel; crates/aztek_host/tests/procs_ae_reference_template.rs
@@ -1951,23 +1951,23 @@ AErefMultiStrReplace		string $nodeAttr	AEreferenceTemplate.mel	done	scripts/AETe
 AEreferenceTemplate		string $nodeName	AEreferenceTemplate.mel	done	scripts/AETemplates/AEreferenceTemplate.mel; crates/aztek_host/tests/procs_ae_reference_template.rs
 AErefitButtonNew		string $nodeNameExtra	AEbulletRigidBodyShapeTemplate.mel	missing	
 AErefitButtonReplace		string $nodeNameExtra	AEbulletRigidBodyShapeTemplate.mel	missing	
-AEreflectCommon		string $nodeName	AEreflectCommon.mel	missing	
-AEreflectCommonSpecularShading		string $nodeName	AEreflectCommonSpecularShading.mel	missing	
-AEreflectTemplate		string $nodeName	AEreflectTemplate.mel	missing	
-AErelOverrideTemplate		string $nodeName	AErelOverrideTemplate.mel	missing	
+AEreflectCommon		string $nodeName	AEreflectCommon.mel	done	scripts/AETemplates/AEreflectCommon.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEreflectCommonSpecularShading		string $nodeName	AEreflectCommonSpecularShading.mel	done	scripts/AETemplates/AEreflectCommonSpecularShading.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEreflectTemplate		string $nodeName	AEreflectTemplate.mel	done	scripts/AETemplates/AEreflectTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErelOverrideTemplate		string $nodeName	AErelOverrideTemplate.mel	done	scripts/AETemplates/AErelOverrideTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEreloadTemplateCB		string $attrEdInfo, string $plug	AEcontainerMain.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
-AEremapColorTemplate		string $nodeName	AEremapColorTemplate.mel	missing	
-AEremapHsvTemplate		string $nodeName	AEremapHsvTemplate.mel	missing	
-AEremapValueTemplate		string $nodeName	AEremapValueTemplate.mel	missing	
+AEremapColorTemplate		string $nodeName	AEremapColorTemplate.mel	done	scripts/AETemplates/AEremapColorTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEremapHsvTemplate		string $nodeName	AEremapHsvTemplate.mel	done	scripts/AETemplates/AEremapHsvTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEremapValueTemplate		string $nodeName	AEremapValueTemplate.mel	done	scripts/AETemplates/AEremapValueTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEremoveLegacyPhotonFogAttrs			AEenvFogLegacyAttrsHandler.mel	missing	
 AErenameChangedCommand		int $nameFieldIndex	showEditor.mel	done	scripts/others/showEditor.mel
-AErenderBoxRelated	string[]	string $node	AErenderBoxRelated.mel	missing	
-AErenderBoxTemplate		string $nodeName	AErenderBoxTemplate.mel	missing	
-AErenderConeRelated	string[]	string $node	AErenderConeRelated.mel	missing	
-AErenderConeTemplate		string $nodeName	AErenderConeTemplate.mel	missing	
-AErenderGlobalsListTemplate		string $nodeName	AErenderGlobalsListTemplate.mel	missing	
+AErenderBoxRelated	string[]	string $node	AErenderBoxRelated.mel	done	scripts/AETemplates/AErenderBoxRelated.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderBoxTemplate		string $nodeName	AErenderBoxTemplate.mel	done	scripts/AETemplates/AErenderBoxTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderConeRelated	string[]	string $node	AErenderConeRelated.mel	done	scripts/AETemplates/AErenderConeRelated.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderConeTemplate		string $nodeName	AErenderConeTemplate.mel	done	scripts/AETemplates/AErenderConeTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderGlobalsListTemplate		string $nodeName	AErenderGlobalsListTemplate.mel	done	scripts/AETemplates/AErenderGlobalsListTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErenderGlobalsTemplate		string $nodeName	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: native Attribute Editor builds its own render settings page; the script template is recorded through editorTemplate but not drawn by the host
-AErenderLayerManagerTemplate		string $nodeName	AErenderLayerManagerTemplate.mel	missing	
+AErenderLayerManagerTemplate		string $nodeName	AErenderLayerManagerTemplate.mel	done	scripts/others/AErenderLayerManagerTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErenderLayerNewGroup		string $shadingGroupOverridePlug	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerNoScroll		string $nodeName	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerNumberNew		string $identificationPlug	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
@@ -1977,7 +1977,7 @@ AErenderLayerOverrideNew		string $shadingGroupOverridePlug, string $attributeOve
 AErenderLayerOverrideReplace		string $shadingGroupOverridePlug, string $attributeOverrideScriptPlug	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerPreset		string $messagePlug	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
 AErenderLayerReplaceGroup		string $shadingGroupOverridePlug, string $dashSource, string $node	AErenderLayerNoScroll.mel	done	scripts/AETemplates/AErenderLayerNoScroll.mel; crates/aztek_host/tests/procs_ae_render_layer_no_scroll.rs
-AErenderLayerTemplate		string $nodeName	AErenderLayerTemplate.mel	missing	
+AErenderLayerTemplate		string $nodeName	AErenderLayerTemplate.mel	done	scripts/AETemplates/AErenderLayerTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErenderObjNew		string $renderAll	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
 AErenderObjReplace		string $renderAll	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
 AErenderObjSet		string $renderAll, string $AErenderObjMenu	AErenderGlobalsTemplate.mel	partial	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs; docs/SCRIPT_GAPS.md: renderGlobals has no renderAll attribute; the render-object choice is kept in optionVars
@@ -1987,21 +1987,21 @@ AErenderPassSetTemplate		string $node	AErenderPassSetTemplate.mel	missing
 AErenderPassTemplate		string $node	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 AErenderPassTypesNew		string $passIDAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 AErenderPassTypesReplace		string $passIDAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
-AErenderPluginTemplate		string $nodeName	AErenderPluginTemplate.mel	missing	
+AErenderPluginTemplate		string $nodeName	AErenderPluginTemplate.mel	done	scripts/AETemplates/AErenderPluginTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErenderQualityMenuUpdate		string $menu, string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderQualityNew		string $quality	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderQualityReplace		string $quality	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderQualityTemplate		string $nodeName	AErenderQualityTemplate.mel	done	scripts/AETemplates/AErenderQualityTemplate.mel; crates/aztek_host/tests/procs_ae_render_quality_template.rs
-AErenderRectTemplate		string $nodeName	AErenderRectTemplate.mel	missing	
+AErenderRectTemplate		string $nodeName	AErenderRectTemplate.mel	done	scripts/AETemplates/AErenderRectTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErenderResolutionMenuUpdate		string $menu, string $nodeName	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderResolutionNew		string $resolution	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
 AErenderResolutionReplace		string $resolution	AErenderGlobalsTemplate.mel	done	scripts/AETemplates/AErenderGlobalsTemplate.mel; crates/aztek_host/tests/procs_ae_render_globals_template.rs
-AErenderSetupLayerTemplate		string $nodeName	AErenderSetupLayerTemplate.mel	missing	
-AErenderSphereRelated	string[]	string $node	AErenderSphereRelated.mel	missing	
-AErenderSphereTemplate		string $nodeName	AErenderSphereTemplate.mel	missing	
+AErenderSetupLayerTemplate		string $nodeName	AErenderSetupLayerTemplate.mel	done	scripts/AETemplates/AErenderSetupLayerTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderSphereRelated	string[]	string $node	AErenderSphereRelated.mel	done	scripts/AETemplates/AErenderSphereRelated.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderSphereTemplate		string $nodeName	AErenderSphereTemplate.mel	done	scripts/AETemplates/AErenderSphereTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErenderTargetTemplate		string $nodeName	AErenderTargetTemplate.mel	done	scripts/AETemplates/AErenderTargetTemplate.mel; crates/aztek_host/tests/procs_ae_render_target_template.rs
-AErenderUtilityListTemplate		string $nodeName	AErenderUtilityListTemplate.mel	missing	
-AErenderedImageSourceTemplate		string $nodeName	AErenderedImageSourceTemplate.mel	missing	
+AErenderUtilityListTemplate		string $nodeName	AErenderUtilityListTemplate.mel	done	scripts/AETemplates/AErenderUtilityListTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErenderedImageSourceTemplate		string $nodeName	AErenderedImageSourceTemplate.mel	done	scripts/AETemplates/AErenderedImageSourceTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErepFitGate		string $sizeX, string $sizeY	AEimagePlaneTemplate.mel	done	scripts/AETemplates/AEimagePlaneTemplate.mel; crates/aztek_host/tests/procs_ae_image_plane_template.rs
 AEreplaceBbox		string $minBox, string $maxBox	AEdagNodeCommon.mel	done	scripts/AETemplates/AEdagNodeCommon.mel; crates/aztek_host/tests/procs_ae_dag_node_common.rs
 AEreplaceHWInstancing			AEhardwareRenderingGlobalsTemplate.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
@@ -2016,21 +2016,21 @@ AEresetFilmbackMenu		string $hor, string $ver, string $squ, string $filmbackMenu
 AEresolutionTemplate		string $nodeName	AEresolutionTemplate.mel	done	scripts/AETemplates/AEresolutionTemplate.mel; crates/aztek_host/tests/procs_ae_resolution_template.rs
 AErestLengthScaleMapCB		string $node	AEnClothTemplate.mel	done	scripts/AETemplates/AEnClothTemplate.mel; crates/aztek_host/tests/procs_ae_ncloth_template.rs
 AErestitutionAngleMapCB		string $node	AEnClothTemplate.mel	done	scripts/AETemplates/AEnClothTemplate.mel; crates/aztek_host/tests/procs_ae_ncloth_template.rs
-AEresultCurveCommon		string $nodeName	AEresultCurveCommon.mel	missing	
-AEresultCurveInclude		string $nodeName	AEresultCurveInclude.mel	missing	
-AEresultCurveTemplate		string $nodeName	AEresultCurveTemplate.mel	missing	
-AEresultCurveTimeToAngularTemplate		string $nodeName	AEresultCurveTimeToAngularTemplate.mel	missing	
-AEresultCurveTimeToLinearTemplate		string $nodeName	AEresultCurveTimeToLinearTemplate.mel	missing	
-AEresultCurveTimeToTimeTemplate		string $nodeName	AEresultCurveTimeToTimeTemplate.mel	missing	
-AEresultCurveTimeToUnitlessTemplate		string $nodeName	AEresultCurveTimeToUnitlessTemplate.mel	missing	
-AEreverseCurveTemplate		string $nodeName	AEreverseCurveTemplate.mel	missing	
-AEreverseSurfaceTemplate		string $nodeName	AEreverseSurfaceTemplate.mel	missing	
-AEreverseTemplate		string $nodeName	AEreverseTemplate.mel	missing	
+AEresultCurveCommon		string $nodeName	AEresultCurveCommon.mel	done	scripts/AETemplates/AEresultCurveCommon.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEresultCurveInclude		string $nodeName	AEresultCurveInclude.mel	done	scripts/AETemplates/AEresultCurveInclude.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEresultCurveTemplate		string $nodeName	AEresultCurveTemplate.mel	done	scripts/AETemplates/AEresultCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEresultCurveTimeToAngularTemplate		string $nodeName	AEresultCurveTimeToAngularTemplate.mel	done	scripts/AETemplates/AEresultCurveTimeToAngularTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEresultCurveTimeToLinearTemplate		string $nodeName	AEresultCurveTimeToLinearTemplate.mel	done	scripts/AETemplates/AEresultCurveTimeToLinearTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEresultCurveTimeToTimeTemplate		string $nodeName	AEresultCurveTimeToTimeTemplate.mel	done	scripts/AETemplates/AEresultCurveTimeToTimeTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEresultCurveTimeToUnitlessTemplate		string $nodeName	AEresultCurveTimeToUnitlessTemplate.mel	done	scripts/AETemplates/AEresultCurveTimeToUnitlessTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEreverseCurveTemplate		string $nodeName	AEreverseCurveTemplate.mel	done	scripts/AETemplates/AEreverseCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEreverseSurfaceTemplate		string $nodeName	AEreverseSurfaceTemplate.mel	done	scripts/AETemplates/AEreverseSurfaceTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEreverseTemplate		string $nodeName	AEreverseTemplate.mel	done	scripts/AETemplates/AEreverseTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErevolveTemplate		string $nodeName	AErevolveTemplate.mel	missing	
 AErevolvedPrimitiveCommon		string $nodeName	AErevolvedPrimitiveCommon.mel	missing	
-AErevolvedPrimitiveInclude		string $nodeName	AErevolvedPrimitiveInclude.mel	missing	
-AErevolvedPrimitiveTemplate		string $nodeName	AErevolvedPrimitiveTemplate.mel	missing	
-AErgbToHsvTemplate		string $nodeName	AErgbToHsvTemplate.mel	missing	
+AErevolvedPrimitiveInclude		string $nodeName	AErevolvedPrimitiveInclude.mel	done	scripts/AETemplates/AErevolvedPrimitiveInclude.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErevolvedPrimitiveTemplate		string $nodeName	AErevolvedPrimitiveTemplate.mel	done	scripts/AETemplates/AErevolvedPrimitiveTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErgbToHsvTemplate		string $nodeName	AErgbToHsvTemplate.mel	done	scripts/AETemplates/AErgbToHsvTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AErigidBodyTemplate		string $nodeName	AErigidBodyTemplate.mel	missing	
 AErigidBounceMapCB		string $node	AEnRigidTemplate.mel	done	scripts/AETemplates/AEnRigidTemplate.mel; crates/aztek_host/tests/procs_ae_nrigid_template.rs
 AErigidCollideStrengthMapCB		string $node	AEnRigidTemplate.mel	done	scripts/AETemplates/AEnRigidTemplate.mel; crates/aztek_host/tests/procs_ae_nrigid_template.rs
@@ -2045,20 +2045,20 @@ AErigidSolverTemplate		string $nodeName	AErigidSolverTemplate.mel	missing
 AErigidStickinessMapCB		string $node	AEnRigidTemplate.mel	done	scripts/AETemplates/AEnRigidTemplate.mel; crates/aztek_host/tests/procs_ae_nrigid_template.rs
 AErigidThicknessMapCB		string $node	AEnRigidTemplate.mel	done	scripts/AETemplates/AEnRigidTemplate.mel; crates/aztek_host/tests/procs_ae_nrigid_template.rs
 AErigidityMapCB		string $node	AEnClothTemplate.mel	done	scripts/AETemplates/AEnClothTemplate.mel; crates/aztek_host/tests/procs_ae_ncloth_template.rs
-AErockTemplate		string $nodeName	AErockTemplate.mel	missing	
-AErotateVectorDLTemplate		string $nodeName	AErotateVectorDLTemplate.mel	missing	
-AErotateVectorTemplate		string $nodeName	AErotateVectorTemplate.mel	missing	
-AErotationFromMatrixTemplate		string $nodeName	AErotationFromMatrixTemplate.mel	missing	
+AErockTemplate		string $nodeName	AErockTemplate.mel	done	scripts/AETemplates/AErockTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErotateVectorDLTemplate		string $nodeName	AErotateVectorDLTemplate.mel	done	scripts/AETemplates/AErotateVectorDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErotateVectorTemplate		string $nodeName	AErotateVectorTemplate.mel	done	scripts/AETemplates/AErotateVectorTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErotationFromMatrixTemplate		string $nodeName	AErotationFromMatrixTemplate.mel	done	scripts/AETemplates/AErotationFromMatrixTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEroundConstantRadiusTemplate		string $nodeName	AEroundConstantRadiusTemplate.mel	missing	
-AEroundDLTemplate		string $nodeName	AEroundDLTemplate.mel	missing	
-AEroundTemplate		string $nodeName	AEroundTemplate.mel	missing	
-AErowFromMatrixDLTemplate		string $nodeName	AErowFromMatrixDLTemplate.mel	missing	
-AErowFromMatrixTemplate		string $nodeName	AErowFromMatrixTemplate.mel	missing	
-AEsamplerInfoTemplate		string $nodeName	AEsamplerInfoTemplate.mel	missing	
-AEsamplerTemplate		string $nodeName	AEsamplerTemplate.mel	missing	
+AEroundDLTemplate		string $nodeName	AEroundDLTemplate.mel	done	scripts/AETemplates/AEroundDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEroundTemplate		string $nodeName	AEroundTemplate.mel	done	scripts/AETemplates/AEroundTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErowFromMatrixDLTemplate		string $nodeName	AErowFromMatrixDLTemplate.mel	done	scripts/AETemplates/AErowFromMatrixDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AErowFromMatrixTemplate		string $nodeName	AErowFromMatrixTemplate.mel	done	scripts/AETemplates/AErowFromMatrixTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsamplerInfoTemplate		string $nodeName	AEsamplerInfoTemplate.mel	done	scripts/AETemplates/AEsamplerInfoTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsamplerTemplate		string $nodeName	AEsamplerTemplate.mel	done	scripts/AETemplates/AEsamplerTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEscaleConstraintTemplate		string $nodeName	AEscaleConstraintTemplate.mel	missing	
-AEscaleFromMatrixDLTemplate		string $nodeName	AEscaleFromMatrixDLTemplate.mel	missing	
-AEscaleFromMatrixTemplate		string $nodeName	AEscaleFromMatrixTemplate.mel	missing	
+AEscaleFromMatrixDLTemplate		string $nodeName	AEscaleFromMatrixDLTemplate.mel	done	scripts/AETemplates/AEscaleFromMatrixDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEscaleFromMatrixTemplate		string $nodeName	AEscaleFromMatrixTemplate.mel	done	scripts/AETemplates/AEscaleFromMatrixTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEscriptFileBrowser		string $cmd	AEilrLUANodeTemplate.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 AEscriptFileNew		string $fileAttr	AEilrLUANodeTemplate.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 AEscriptFileReplace		string $fileAttr	AEilrLUANodeTemplate.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
@@ -2075,7 +2075,7 @@ AEsetDefaultQuality		string $aa, string $filter, string $minShade, string $maxSh
 AEsetDisplayToEmpty			showEditor.mel	done	scripts/others/showEditor.mel
 AEsetDisplayToNodes			showEditor.mel	done	scripts/others/showEditor.mel
 AEsetLocalPivots		string $nodeName	AEtransformNoScroll.mel	done	scripts/AETemplates/AEtransformNoScroll.mel; crates/aztek_host/tests/procs_ae_transform_no_scroll.rs
-AEsetRangeTemplate		string $nodeName	AEsetRangeTemplate.mel	missing	
+AEsetRangeTemplate		string $nodeName	AEsetRangeTemplate.mel	done	scripts/AETemplates/AEsetRangeTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsetWorldPivots		string $nodeName	AEtransformNoScroll.mel	done	scripts/AETemplates/AEtransformNoScroll.mel; crates/aztek_host/tests/procs_ae_transform_no_scroll.rs
 AEshaderAbbeNew		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/AETemplates/AEopenPBRSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_open_pbr_surface_template.rs
 AEshaderBumpNew		string $attrName	AElambertCommon.mel	missing	
@@ -2086,9 +2086,9 @@ AEshaderCoatBumpNew		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/
 AEshaderCoatBumpReplace		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/AETemplates/AEopenPBRSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_open_pbr_surface_template.rs
 AEshaderCoatTangentNew		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/AETemplates/AEopenPBRSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_open_pbr_surface_template.rs
 AEshaderCoatTangentReplace		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/AETemplates/AEopenPBRSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_open_pbr_surface_template.rs
-AEshaderGlowTemplate		string $nodeName	AEshaderGlowTemplate.mel	missing	
+AEshaderGlowTemplate		string $nodeName	AEshaderGlowTemplate.mel	done	scripts/AETemplates/AEshaderGlowTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEshaderIORNew		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/AETemplates/AEopenPBRSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_open_pbr_surface_template.rs
-AEshaderListTemplate		string $nodeName	AEshaderListTemplate.mel	missing	
+AEshaderListTemplate		string $nodeName	AEshaderListTemplate.mel	done	scripts/AETemplates/AEshaderListTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEshaderNamedReplace		string $attrName	AEopenPBRSurfaceTemplate.mel	done	scripts/AETemplates/AEopenPBRSurfaceTemplate.mel; crates/aztek_host/tests/procs_ae_open_pbr_surface_template.rs
 AEshaderOverrideShaderNew		string $attr	AEshaderOverrideTemplate.mel	missing	
 AEshaderOverrideShaderReplace		string $attr	AEshaderOverrideTemplate.mel	missing	
@@ -2101,16 +2101,16 @@ AEshaderTypeCB		string $parent, string $shaderNode	AEshaderTypeNew.mel	missing
 AEshaderTypeDropCB		string $dragControl, string $dropControl, string $msgs[], int $x, int $y, int $type	AEshaderTypeNew.mel	missing	
 AEshaderTypeNew		string $messagePlug	AEshaderTypeNew.mel	missing	
 AEshaderTypeReplace		string $messagePlug	AEshaderTypeNew.mel	missing	
-AEshadingEngineRelated	string[]	string $node	AEshadingEngineRelated.mel	missing	
+AEshadingEngineRelated	string[]	string $node	AEshadingEngineRelated.mel	done	scripts/AETemplates/AEshadingEngineRelated.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEshadingEngineShadersNew		string $surfaceShader, string $volumeShader, string $imageShader, string $displacementShader, string $defaultShadows	AEshadingEngineTemplate.mel	missing	
 AEshadingEngineShadersReplace		string $surfaceShader, string $volumeShader, string $imageShader, string $displacementShader, string $defaultShadows	AEshadingEngineTemplate.mel	missing	
 AEshadingEngineTemplate		string $nodeName	AEshadingEngineTemplate.mel	missing	
 AEshadingMapShaderNew		string $color, string $glowColor, string $transparency	AEshadingMapTemplate.mel	missing	
 AEshadingMapShaderReplace		string $color, string $glowColor, string $transparency	AEshadingMapTemplate.mel	missing	
 AEshadingMapTemplate		string $nodeName	AEshadingMapTemplate.mel	missing	
-AEshapeTemplate		string $nodeName	AEshapeTemplate.mel	missing	
-AEshellDeformerTemplate		string $nodeName	AEshellDeformerTemplate.mel	missing	
-AEshellTessellateTemplate		string $nodeName	AEshellTessellateTemplate.mel	missing	
+AEshapeTemplate		string $nodeName	AEshapeTemplate.mel	done	scripts/AETemplates/AEshapeTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEshellDeformerTemplate		string $nodeName	AEshellDeformerTemplate.mel	done	scripts/others/AEshellDeformerTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEshellTessellateTemplate		string $nodeName	AEshellTessellateTemplate.mel	done	scripts/AETemplates/AEshellTessellateTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEshotTemplate		string $nodeName	AEshotTemplate.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 AEshowBlockIfAttrExists		string $attr[]	AEshowBlockIfAttrExists.mel	missing	
 AEshowBlockIfAttrNew		string $nodeAttr	AEshowBlockIfAttrExists.mel	missing	
@@ -2118,32 +2118,32 @@ AEshowBlockIfAttrReplace		string $nodeAttr	AEshowBlockIfAttrExists.mel	missing
 AEshowMIConnectionsNew		string $shadingGroup, string $material, string $texture	AEmaterialInfoTemplate.mel	missing	
 AEshowMIConnectionsReplace		string $shadingGroup, string $material, string $texture	AEmaterialInfoTemplate.mel	missing	
 AEshowPresetMenu		string $presetMenu, string $node	showEditor.mel	done	scripts/others/showEditor.mel
-AEsimpleVolumeShaderTemplate		string $nodeName	AEsimpleVolumeShaderTemplate.mel	missing	
+AEsimpleVolumeShaderTemplate		string $nodeName	AEsimpleVolumeShaderTemplate.mel	done	scripts/AETemplates/AEsimpleVolumeShaderTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsimplexNoiseOperationNew		string $attr	AEsimplexNoiseTemplate.mel	missing	
 AEsimplexNoiseOperationReplace		string $attr	AEsimplexNoiseTemplate.mel	missing	
 AEsimplexNoiseTemplate		string $node	AEsimplexNoiseTemplate.mel	missing	
-AEsinDLTemplate		string $nodeName	AEsinDLTemplate.mel	missing	
-AEsinTemplate		string $nodeName	AEsinTemplate.mel	missing	
+AEsinDLTemplate		string $nodeName	AEsinDLTemplate.mel	done	scripts/AETemplates/AEsinDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsinTemplate		string $nodeName	AEsinTemplate.mel	done	scripts/AETemplates/AEsinTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsingleInputNew		string $attributeUIName, string $input	AEsingleInputNew.mel	missing	
 AEsingleInputReplace		string $attributeUIName, string $input	AEsingleInputNew.mel	missing	
-AEsingleShadingSwitchTemplate		string $nodeName	AEsingleShadingSwitchTemplate.mel	missing	
-AEsingleSwitchTemplate		string $nodeName	AEsingleSwitchTemplate.mel	missing	
-AEsketchPlaneTemplate		string $nodeName	AEsketchPlaneTemplate.mel	missing	
-AEskinBindingTemplate		string $nodeName	AEskinBindingTemplate.mel	missing	
-AEsmoothCurveTemplate		string $nodeName	AEsmoothCurveTemplate.mel	missing	
-AEsmoothStepDLTemplate		string $nodeName	AEsmoothStepDLTemplate.mel	missing	
-AEsmoothStepTemplate		string $nodeName	AEsmoothStepTemplate.mel	missing	
-AEsmoothTangentSrfTemplate		string $nodeName	AEsmoothTangentSrfTemplate.mel	missing	
-AEsnapshotShapeTemplate		string $nodeName	AEsnapshotShapeTemplate.mel	missing	
-AEsnapshotTemplate		string $nodeName	AEsnapshotTemplate.mel	missing	
-AEsnowTemplate		string $nodeName	AEsnowTemplate.mel	missing	
-AEsoftModCommon		string $nodeName	AEsoftModCommon.mel	missing	
-AEsoftModHandleRelated	string[]	string $node	AEsoftModHandleRelated.mel	missing	
-AEsoftModHandleTemplate		string $nodeName	AEsoftModHandleTemplate.mel	missing	
+AEsingleShadingSwitchTemplate		string $nodeName	AEsingleShadingSwitchTemplate.mel	done	scripts/AETemplates/AEsingleShadingSwitchTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsingleSwitchTemplate		string $nodeName	AEsingleSwitchTemplate.mel	done	scripts/AETemplates/AEsingleSwitchTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsketchPlaneTemplate		string $nodeName	AEsketchPlaneTemplate.mel	done	scripts/AETemplates/AEsketchPlaneTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEskinBindingTemplate		string $nodeName	AEskinBindingTemplate.mel	done	scripts/AETemplates/AEskinBindingTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsmoothCurveTemplate		string $nodeName	AEsmoothCurveTemplate.mel	done	scripts/AETemplates/AEsmoothCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsmoothStepDLTemplate		string $nodeName	AEsmoothStepDLTemplate.mel	done	scripts/AETemplates/AEsmoothStepDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsmoothStepTemplate		string $nodeName	AEsmoothStepTemplate.mel	done	scripts/AETemplates/AEsmoothStepTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsmoothTangentSrfTemplate		string $nodeName	AEsmoothTangentSrfTemplate.mel	done	scripts/AETemplates/AEsmoothTangentSrfTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsnapshotShapeTemplate		string $nodeName	AEsnapshotShapeTemplate.mel	done	scripts/AETemplates/AEsnapshotShapeTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsnapshotTemplate		string $nodeName	AEsnapshotTemplate.mel	done	scripts/AETemplates/AEsnapshotTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsnowTemplate		string $nodeName	AEsnowTemplate.mel	done	scripts/AETemplates/AEsnowTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsoftModCommon		string $nodeName	AEsoftModCommon.mel	done	scripts/AETemplates/AEsoftModCommon.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsoftModHandleRelated	string[]	string $node	AEsoftModHandleRelated.mel	done	scripts/AETemplates/AEsoftModHandleRelated.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsoftModHandleTemplate		string $nodeName	AEsoftModHandleTemplate.mel	done	scripts/AETemplates/AEsoftModHandleTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsoftModHandleWtNodeNew		string $attr	AEsoftModHandleWtNodeNew.mel	missing	
 AEsoftModHandleWtNodeReplace		string $attr	AEsoftModHandleWtNodeNew.mel	missing	
-AEsoftModInclude		string $nodeName	AEsoftModInclude.mel	missing	
-AEsoftModTemplate		string $nodeName	AEsoftModTemplate.mel	missing	
+AEsoftModInclude		string $nodeName	AEsoftModInclude.mel	done	scripts/AETemplates/AEsoftModInclude.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsoftModTemplate		string $nodeName	AEsoftModTemplate.mel	done	scripts/AETemplates/AEsoftModTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsolidFractalCheckAnimated		string $nodeName	AEsolidFractalTemplate.mel	missing	
 AEsolidFractalTemplate		string $nodeName	AEsolidFractalTemplate.mel	missing	
 AEsolverDisplayOptionsNew		string $attrName	AEbulletSolverShapeTemplate.mel	missing	
@@ -2151,8 +2151,8 @@ AEsolverDisplayOptionsReplace		string $attrName	AEbulletSolverShapeTemplate.mel	
 AEsoundUpdateFilename	int	string $filename, string $file, string $fileType	AEaudioTemplate.mel	done	scripts/AETemplates/AEaudioTemplate.mel; crates/aztek_host/tests/procs_ae_audio_template.rs
 AEsourceTextureNew		string $type, string $texture	AEimagePlaneTemplate.mel	partial	scripts/AETemplates/AEimagePlaneTemplate.mel; crates/aztek_host/tests/procs_ae_image_plane_template.rs; the image plane node has no texture, depthName, separateDepth, wantDepth or shadingSamplesOverride attribute; the texture source, depth file and depth switches are kept in optionVars and the shading-samples check reads 0
 AEsourceTextureReplace		string $type, string $texture	AEimagePlaneTemplate.mel	partial	scripts/AETemplates/AEimagePlaneTemplate.mel; crates/aztek_host/tests/procs_ae_image_plane_template.rs; the image plane node has no texture, depthName, separateDepth, wantDepth or shadingSamplesOverride attribute; the texture source, depth file and depth switches are kept in optionVars and the shading-samples check reads 0
-AEspBirailSrfTemplate		string $nodeName	AEspBirailSrfTemplate.mel	missing	
-AEsplineSolverTemplate		string $nodeName	AEsplineSolverTemplate.mel	missing	
+AEspBirailSrfTemplate		string $nodeName	AEspBirailSrfTemplate.mel	done	scripts/AETemplates/AEspBirailSrfTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsplineSolverTemplate		string $nodeName	AEsplineSolverTemplate.mel	done	scripts/AETemplates/AEsplineSolverTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEspotLightEffects		string $nodeName	AEspotLightEffects.mel	done	scripts/AETemplates/AEspotLightEffects.mel; crates/aztek_host/tests/procs_ae_spot_light_effects.rs
 AEspotLightFogNew		string $fogGeometry	AEspotLightTemplate.mel	missing	
 AEspotLightFogReplace		string $fogGeometry	AEspotLightTemplate.mel	missing	
@@ -2162,27 +2162,27 @@ AEspotLightPreviewPortNew		string $nodeName, string $coneAngle	AEspotLightTempla
 AEspotLightPreviewPortReplace		string $nodeName, string $coneAngle	AEspotLightTemplate.mel	missing	
 AEspotLightTemplate		string $nodeName	AEspotLightTemplate.mel	missing	
 AEspringEditComponent		string $nodeName, string $attrName	AEspringEditComponent.mel	missing	
-AEspringRelated	string[]	string $node	AEspringRelated.mel	missing	
+AEspringRelated	string[]	string $node	AEspringRelated.mel	done	scripts/AETemplates/AEspringRelated.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEspringTemplate		string $nodeName	AEspringTemplate.mel	missing	
 AEsquareSrfTemplate		string $nodeName	AEsquareSrfTemplate.mel	missing	
 AEstandardControlsNew		string $color, string $transparency, string $incandescence	AEparticleCloudTemplate.mel	done	scripts/AETemplates/AEparticleCloudTemplate.mel; crates/aztek_host/tests/procs_ae_particle_cloud_template.rs
 AEstandardControlsReplace		string $color, string $transparency, string $incandescence	AEparticleCloudTemplate.mel	done	scripts/AETemplates/AEparticleCloudTemplate.mel; crates/aztek_host/tests/procs_ae_particle_cloud_template.rs
 AEstandardSurfaceOnAttrChanged		string $nodeName	AEstandardSurfaceTemplate.mel	missing	
 AEstandardSurfaceTemplate		string $nodeName	AEstandardSurfaceTemplate.mel	missing	
-AEstencilTemplate		string $nodeName	AEstencilTemplate.mel	missing	
-AEstereoRigCameraTemplate		string $nodeName	AEstereoRigCameraTemplate.mel	missing	
-AEstereoRigFrustumTemplate		string $nodeName	AEstereoRigFrustumTemplate.mel	missing	
-AEstereoRigTransformTemplate		string $nodeName	AEstereoRigTransformTemplate.mel	missing	
+AEstencilTemplate		string $nodeName	AEstencilTemplate.mel	done	scripts/AETemplates/AEstencilTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEstereoRigCameraTemplate		string $nodeName	AEstereoRigCameraTemplate.mel	done	scripts/AETemplates/AEstereoRigCameraTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEstereoRigFrustumTemplate		string $nodeName	AEstereoRigFrustumTemplate.mel	done	scripts/others/AEstereoRigFrustumTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEstereoRigTransformTemplate		string $nodeName	AEstereoRigTransformTemplate.mel	done	scripts/others/AEstereoRigTransformTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEstickinessMapCB		string $node	AEnClothTemplate.mel	done	scripts/AETemplates/AEnClothTemplate.mel; crates/aztek_host/tests/procs_ae_ncloth_template.rs
-AEstitchAsNurbsShellTemplate		string $nodeName	AEstitchAsNurbsShellTemplate.mel	missing	
+AEstitchAsNurbsShellTemplate		string $nodeName	AEstitchAsNurbsShellTemplate.mel	done	scripts/AETemplates/AEstitchAsNurbsShellTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEstitchSrfTemplate		string $nodeName	AEstitchSrfTemplate.mel	missing	
 AEstrengthMapCB		string $node	AEnComponentTemplate.mel	done	scripts/AETemplates/AEnComponentTemplate.mel; crates/aztek_host/tests/procs_ae_ncomponent_template.rs
 AEstretchMapCB		string $node	AEnClothTemplate.mel	done	scripts/AETemplates/AEnClothTemplate.mel; crates/aztek_host/tests/procs_ae_ncloth_template.rs
 AEstrokeDimUseNormal		string $nodeName	AEstrokeTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 AEstrokeGlobalsTemplate		string $nodeName	AEstrokeGlobalsTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 AEstrokeTemplate		string $nodeName	AEstrokeTemplate.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-AEstuccoTemplate		string $nodeName	AEstuccoTemplate.mel	missing	
-AEsubCurveTemplate		string $nodeName	AEsubCurveTemplate.mel	missing	
+AEstuccoTemplate		string $nodeName	AEstuccoTemplate.mel	done	scripts/AETemplates/AEstuccoTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsubCurveTemplate		string $nodeName	AEsubCurveTemplate.mel	done	scripts/AETemplates/AEsubCurveTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsubdAddTopologyTemplate		string $nodeName	AEsubdAddTopologyTemplate.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 AEsubdAutoProjTemplate		string $nodeName	AEsubdAutoProjTemplate.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 AEsubdCleanTopologyTemplate		string $nodeName	AEsubdCleanTopologyTemplate.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
@@ -2202,9 +2202,9 @@ AEsubdivTemplate		string $nodeName	AEsubdivTemplate.mel	n/a	out of scope (decide
 AEsubdivToNurbsTemplate		string $nodeName	AEsubdivToNurbsTemplate.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 AEsubdivToPolyTemplate		string $nodeName	AEsubdivToPolyTemplate.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 AEsubdiv_formatCallback		string $nodeName	AEsubdivTemplate.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
-AEsubtractDLTemplate		string $nodeName	AEsubtractDLTemplate.mel	missing	
-AEsubtractTemplate		string $nodeName	AEsubtractTemplate.mel	missing	
-AEsumDLTemplate		string $nodeName	AEsumDLTemplate.mel	missing	
+AEsubtractDLTemplate		string $nodeName	AEsubtractDLTemplate.mel	done	scripts/AETemplates/AEsubtractDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsubtractTemplate		string $nodeName	AEsubtractTemplate.mel	done	scripts/AETemplates/AEsubtractTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
+AEsumDLTemplate		string $nodeName	AEsumDLTemplate.mel	done	scripts/AETemplates/AEsumDLTemplate.mel; crates/aztek_host/tests/procs_issue_1875.rs
 AEsumTemplate		string $nodeName	AEsumTemplate.mel	missing	
 AEsuperTemplate		string $nodeName	AEsuperTemplate.mel	missing	
 AEsurfaceInfoTemplate		string $nodeName	AEsurfaceInfoTemplate.mel	missing	

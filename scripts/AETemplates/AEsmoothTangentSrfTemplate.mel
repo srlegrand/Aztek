@@ -1,0 +1,14 @@
+// AEsmoothTangentSrfTemplate: the attribute page for AEsmoothTangentSrfTemplate.mel.
+
+global proc AEsmoothTangentSrfTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsmoothTangentSrfTemplate.kSmoothTangentSurfaceHistory") -collapse 0;
+	editorTemplate -addControl "insertBetween";
+	editorTemplate -addControl "direction";
+	editorTemplate -addControl "smoothness";
+	editorTemplate -addControl "parameter";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

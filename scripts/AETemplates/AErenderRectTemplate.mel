@@ -1,0 +1,10 @@
+// AErenderRectTemplate: the attribute page for AErenderRectTemplate.mel.
+
+global proc AErenderRectTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("renderRect") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

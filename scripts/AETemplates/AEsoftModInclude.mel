@@ -1,0 +1,10 @@
+// AEsoftModInclude: the attribute page for AEsoftModInclude.mel.
+
+global proc AEsoftModInclude(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("softModInclude") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,10 @@
+// AEshaderListTemplate: the attribute page for AEshaderListTemplate.mel.
+
+global proc AEshaderListTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("shaderList") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

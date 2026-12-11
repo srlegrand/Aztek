@@ -1,0 +1,16 @@
+// AEquatSlerpTemplate: the attribute page for AEquatSlerpTemplate.mel.
+
+global proc AEquatSlerpTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEquatSlerpTemplate.kInputOutputProperties") -collapse 0;
+	editorTemplate -label ("m_AEquatSlerpTemplate.kInputQuat1") -addControl "input1Quat";
+	editorTemplate -label ("m_AEquatSlerpTemplate.kInputQuat2") -addControl "input2Quat";
+	editorTemplate -label ("m_AEquatSlerpTemplate.kInterpDir") -addControl "angleInterpolation";
+	editorTemplate -label ("m_AEquatSlerpTemplate.kInputU") -addControl "inputT";
+	editorTemplate -addControl "outputQuat";
+	editorTemplate -suppress "input1QuatWDEPRECATED";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

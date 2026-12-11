@@ -1,0 +1,7 @@
+// AEspringRelated: the nodes related to this one, from its connections.
+global proc string[] AEspringRelated(string $node)
+{
+	string $related[] = {};
+	catchQuiet($related = `listConnections $node`);
+	return $related;
+}

@@ -1,0 +1,10 @@
+// AErenderPluginTemplate: the attribute page for AErenderPluginTemplate.mel.
+
+global proc AErenderPluginTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("renderPlugin") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

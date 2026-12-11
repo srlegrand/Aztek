@@ -1,0 +1,16 @@
+// AEstuccoTemplate: the attribute page for AEstuccoTemplate.mel.
+
+global proc AEstuccoTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEstuccoTemplate.kStuccoAttr") -collapse 0;
+	editorTemplate -addControl "shaker";
+	editorTemplate -addControl "smoothness";
+	editorTemplate -addControl "channel1";
+	editorTemplate -addControl "channel2";
+	editorTemplate -addControl "normalDepth";
+	editorTemplate -addControl "normalMelt";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

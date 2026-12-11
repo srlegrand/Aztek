@@ -1,0 +1,14 @@
+// AErbfSrfTemplate: the attribute page for AErbfSrfTemplate.mel.
+
+global proc AErbfSrfTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErbfSrfTemplate.kCircularFilletSurface") -collapse 0;
+	editorTemplate -addControl "primaryRadius";
+	editorTemplate -addControl "secondaryRadius";
+	editorTemplate -addControl "positionTolerance";
+	editorTemplate -addControl "tangentTolerance";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

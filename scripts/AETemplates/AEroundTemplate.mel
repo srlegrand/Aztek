@@ -1,0 +1,10 @@
+// AEroundTemplate: the attribute page for AEroundTemplate.mel.
+
+global proc AEroundTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("round") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

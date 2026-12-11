@@ -1,0 +1,12 @@
+// AEresultCurveTimeToAngularTemplate: the attribute page for AEresultCurveTimeToAngularTemplate.mel.
+
+global proc AEresultCurveTimeToAngularTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEresultCurveTimeToAngularTemplate.kResultCurveTimeToAngularAttri") -collapse 0;
+	editorTemplate -addControl "input";
+	editorTemplate -addControl "inputResult";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

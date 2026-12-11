@@ -1,0 +1,15 @@
+// AEsnowTemplate: the attribute page for AEsnowTemplate.mel.
+
+global proc AEsnowTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsnowTemplate.kSnowAttr") -collapse 0;
+	editorTemplate -addControl "snowColor";
+	editorTemplate -addControl "surfaceColor";
+	editorTemplate -addControl "threshold";
+	editorTemplate -addControl "depthDecay";
+	editorTemplate -addControl "thickness";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

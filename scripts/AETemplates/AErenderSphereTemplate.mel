@@ -1,0 +1,10 @@
+// AErenderSphereTemplate: the attribute page for AErenderSphereTemplate.mel.
+
+global proc AErenderSphereTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErenderSphereTemplate.kRenderSphereAttributes") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

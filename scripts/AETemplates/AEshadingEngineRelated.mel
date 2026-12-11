@@ -1,0 +1,7 @@
+// AEshadingEngineRelated: the nodes related to this one, from its connections.
+global proc string[] AEshadingEngineRelated(string $node)
+{
+	string $related[] = {};
+	catchQuiet($related = `listConnections $node`);
+	return $related;
+}

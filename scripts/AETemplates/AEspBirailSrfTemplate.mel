@@ -1,0 +1,11 @@
+// AEspBirailSrfTemplate: the attribute page for AEspBirailSrfTemplate.mel.
+
+global proc AEspBirailSrfTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEspBirailSrfTemplate.kSingleProfileBirail") -collapse 0;
+	editorTemplate -addControl "tangentContinuityProfile1";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

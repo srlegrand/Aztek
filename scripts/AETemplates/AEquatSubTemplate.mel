@@ -1,0 +1,10 @@
+// AEquatSubTemplate: the attribute page for AEquatSubTemplate.mel.
+
+global proc AEquatSubTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("quatSub") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

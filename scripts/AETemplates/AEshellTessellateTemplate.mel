@@ -1,0 +1,10 @@
+// AEshellTessellateTemplate: the attribute page for AEshellTessellateTemplate.mel.
+
+global proc AEshellTessellateTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEshellTessellateTemplate.kNURBSShellTessellate") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

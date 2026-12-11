@@ -1,0 +1,10 @@
+// AEshapeTemplate: the attribute page for AEshapeTemplate.mel.
+
+global proc AEshapeTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEshapeTemplate.kObjectDisplay") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

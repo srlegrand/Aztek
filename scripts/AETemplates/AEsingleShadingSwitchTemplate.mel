@@ -1,0 +1,12 @@
+// AEsingleShadingSwitchTemplate: the attribute page for AEsingleShadingSwitchTemplate.mel.
+
+global proc AEsingleShadingSwitchTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsingleShadingSwitchTemplate.kSwitchAttr") -collapse 0;
+	editorTemplate -addControl "default";
+	editorTemplate -suppress "input";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,10 @@
+// AEsplineSolverTemplate: the attribute page for AEsplineSolverTemplate.mel.
+
+global proc AEsplineSolverTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("splineSolver") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

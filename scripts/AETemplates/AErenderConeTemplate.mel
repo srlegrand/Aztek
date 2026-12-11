@@ -1,0 +1,10 @@
+// AErenderConeTemplate: the attribute page for AErenderConeTemplate.mel.
+
+global proc AErenderConeTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErenderConeTemplate.kRenderConeAttributes") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

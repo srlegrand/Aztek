@@ -1,0 +1,15 @@
+// AErockTemplate: the attribute page for AErockTemplate.mel.
+
+global proc AErockTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErockTemplate.kRockAttributes") -collapse 0;
+	editorTemplate -addControl "color1";
+	editorTemplate -addControl "color2";
+	editorTemplate -addControl "grainSize";
+	editorTemplate -addControl "diffusion";
+	editorTemplate -addControl "mixRatio";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

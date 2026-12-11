@@ -1,0 +1,10 @@
+// AEsubtractTemplate: the attribute page for AEsubtractTemplate.mel.
+
+global proc AEsubtractTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("subtract") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

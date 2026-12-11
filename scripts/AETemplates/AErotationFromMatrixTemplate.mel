@@ -1,0 +1,10 @@
+// AErotationFromMatrixTemplate: the attribute page for AErotationFromMatrixTemplate.mel.
+
+global proc AErotationFromMatrixTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("rotationFromMatrix") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

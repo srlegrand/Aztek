@@ -1,0 +1,20 @@
+// AErelOverrideTemplate: the attribute page for AErelOverrideTemplate.mel.
+
+global proc AErelOverrideTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErelOverrideTemplate.kOverrideProperties") -collapse 0;
+	editorTemplate -label ("m_AErelOverrideTemplate.kEnabled") -addControl "enabled";
+	editorTemplate -label ("m_AErelOverrideTemplate.kMultiply") -addControl "multiply";
+	editorTemplate -label ("m_AErelOverrideTemplate.kOffset") -addControl "offset";
+	editorTemplate -suppress "attribute";
+	editorTemplate -suppress "parentList";
+	editorTemplate -suppress "previous";
+	editorTemplate -suppress "selfEnabled";
+	editorTemplate -suppress "parentEnabled";
+	editorTemplate -suppress "parentNumIsolatedChildren";
+	editorTemplate -suppress "localRender";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

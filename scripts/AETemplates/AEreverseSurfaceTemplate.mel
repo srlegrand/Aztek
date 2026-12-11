@@ -1,0 +1,11 @@
+// AEreverseSurfaceTemplate: the attribute page for AEreverseSurfaceTemplate.mel.
+
+global proc AEreverseSurfaceTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEreverseSurfaceTemplate.kReserveSurfaceHistory") -collapse 0;
+	editorTemplate -addControl "direction";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

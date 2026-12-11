@@ -1,0 +1,13 @@
+// AEstereoRigFrustumTemplate: the attribute page for AEstereoRigFrustumTemplate.mel.
+
+global proc AEstereoRigFrustumTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEstereoRigFrustumTemplate.kFrustumAttr") -collapse 0;
+	editorTemplate -addControl "leftCamera";
+	editorTemplate -addControl "rightCamera";
+	editorTemplate -addControl "centerCamera";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

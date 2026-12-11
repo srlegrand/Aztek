@@ -1,0 +1,13 @@
+// AEsubCurveTemplate: the attribute page for AEsubCurveTemplate.mel.
+
+global proc AEsubCurveTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsubCurveTemplate.kSubcurveHistory") -collapse 0;
+	editorTemplate -addControl "minValue";
+	editorTemplate -addControl "maxValue";
+	editorTemplate -addControl "relative";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

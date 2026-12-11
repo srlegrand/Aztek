@@ -1,0 +1,10 @@
+// AErevolvedPrimitiveTemplate: the attribute page for AErevolvedPrimitiveTemplate.mel.
+
+global proc AErevolvedPrimitiveTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("revolvedPrimitive") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

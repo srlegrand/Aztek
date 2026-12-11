@@ -1,0 +1,7 @@
+// AErenderSphereRelated: the nodes related to this one, from its connections.
+global proc string[] AErenderSphereRelated(string $node)
+{
+	string $related[] = {};
+	catchQuiet($related = `listConnections $node`);
+	return $related;
+}

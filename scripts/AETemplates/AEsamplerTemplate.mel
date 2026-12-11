@@ -1,0 +1,10 @@
+// AEsamplerTemplate: the attribute page for AEsamplerTemplate.mel.
+
+global proc AEsamplerTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("sampler") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,11 @@
+// AErenderBoxTemplate: the attribute page for AErenderBoxTemplate.mel.
+
+global proc AErenderBoxTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErenderBoxTemplate.kRenderBoxAttributes") -collapse 0;
+	editorTemplate -addControl "size";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

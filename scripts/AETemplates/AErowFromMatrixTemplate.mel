@@ -1,0 +1,10 @@
+// AErowFromMatrixTemplate: the attribute page for AErowFromMatrixTemplate.mel.
+
+global proc AErowFromMatrixTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("rowFromMatrix") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

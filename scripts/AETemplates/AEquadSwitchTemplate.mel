@@ -1,0 +1,11 @@
+// AEquadSwitchTemplate: the attribute page for AEquadSwitchTemplate.mel.
+
+global proc AEquadSwitchTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEquadSwitchTemplate.kQuadShadingAttr") -collapse 0;
+	editorTemplate -addControl "default";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

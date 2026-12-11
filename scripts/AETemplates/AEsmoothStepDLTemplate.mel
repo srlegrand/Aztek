@@ -1,0 +1,10 @@
+// AEsmoothStepDLTemplate: the attribute page for AEsmoothStepDLTemplate.mel.
+
+global proc AEsmoothStepDLTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("smoothStepDL") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

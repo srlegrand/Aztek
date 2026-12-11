@@ -1,0 +1,7 @@
+// AErenderConeRelated: the nodes related to this one, from its connections.
+global proc string[] AErenderConeRelated(string $node)
+{
+	string $related[] = {};
+	catchQuiet($related = `listConnections $node`);
+	return $related;
+}

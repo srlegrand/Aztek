@@ -1,0 +1,20 @@
+// AEstencilTemplate: the attribute page for AEstencilTemplate.mel.
+
+global proc AEstencilTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEstencilTemplate.kStencilAttr") -collapse 0;
+	editorTemplate -addControl "image";
+	editorTemplate -addControl "edgeBlend";
+	editorTemplate -addControl "mask";
+	editorTemplate -addControl "keyMasking";
+	editorTemplate -addControl "positiveKey";
+	editorTemplate -addControl "colorKey";
+	editorTemplate -addControl "hueRange";
+	editorTemplate -addControl "saturationRange";
+	editorTemplate -addControl "valueRange";
+	editorTemplate -addControl "threshold";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

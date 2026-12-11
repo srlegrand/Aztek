@@ -1,0 +1,13 @@
+// AErenderedImageSourceTemplate: the attribute page for AErenderedImageSourceTemplate.mel.
+
+global proc AErenderedImageSourceTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErenderedImageSourceTemplate.kRenderedImageSourceParameters") -collapse 0;
+	editorTemplate -addControl "colorProfile";
+	editorTemplate -suppress "caching";
+	editorTemplate -suppress "nodeState";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

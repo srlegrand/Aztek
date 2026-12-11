@@ -1,0 +1,10 @@
+// AEquatInvertTemplate: the attribute page for AEquatInvertTemplate.mel.
+
+global proc AEquatInvertTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("quatInvert") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,11 @@
+// AErecordTemplate: the attribute page for AErecordTemplate.mel.
+
+global proc AErecordTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErecordTemplate.kRecordAttributes") -collapse 0;
+	editorTemplate -addControl "input";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

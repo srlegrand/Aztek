@@ -1,0 +1,12 @@
+// AEreflectCommon: the attribute page for AEreflectCommon.mel.
+
+global proc AEreflectCommon(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEreflectCommon.kRaytraceOptions") -collapse 0;
+	editorTemplate -addControl "reflectionLimit";
+	editorTemplate -addControl "reflectionSpecularity";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

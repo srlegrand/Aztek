@@ -1,0 +1,11 @@
+// AEradialFieldTemplate: the attribute page for AEradialFieldTemplate.mel.
+
+global proc AEradialFieldTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEradialFieldTemplate.kRadialFieldAttributes") -collapse 0;
+	editorTemplate -addControl "radialType";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

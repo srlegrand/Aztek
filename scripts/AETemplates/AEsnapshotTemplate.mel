@@ -1,0 +1,21 @@
+// AEsnapshotTemplate: the attribute page for AEsnapshotTemplate.mel.
+
+global proc AEsnapshotTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsnapshotTemplate.kSnapshotAttributes") -collapse 0;
+	editorTemplate -addControl "startTime";
+	editorTemplate -addControl "endTime";
+	editorTemplate -addControl "increment";
+	editorTemplate -suppress "update";
+	editorTemplate -suppress "animCurveChanged";
+	editorTemplate -suppress "frames";
+	editorTemplate -suppress "points";
+	editorTemplate -suppress "localPosition";
+	editorTemplate -suppress "keyframes";
+	editorTemplate -suppress "keyframeTimes";
+	editorTemplate -suppress "keyframeFlags";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

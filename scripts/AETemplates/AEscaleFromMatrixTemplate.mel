@@ -1,0 +1,10 @@
+// AEscaleFromMatrixTemplate: the attribute page for AEscaleFromMatrixTemplate.mel.
+
+global proc AEscaleFromMatrixTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("scaleFromMatrix") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

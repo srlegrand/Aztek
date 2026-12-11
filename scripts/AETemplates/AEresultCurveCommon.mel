@@ -1,0 +1,13 @@
+// AEresultCurveCommon: the attribute page for AEresultCurveCommon.mel.
+
+global proc AEresultCurveCommon(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("resultCurveCommon") -collapse 0;
+	editorTemplate -addControl "start";
+	editorTemplate -addControl "end";
+	editorTemplate -addControl "sampleBy";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

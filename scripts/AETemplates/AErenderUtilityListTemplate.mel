@@ -1,0 +1,10 @@
+// AErenderUtilityListTemplate: the attribute page for AErenderUtilityListTemplate.mel.
+
+global proc AErenderUtilityListTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("renderUtilityList") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

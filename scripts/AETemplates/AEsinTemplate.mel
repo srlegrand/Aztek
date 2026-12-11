@@ -1,0 +1,10 @@
+// AEsinTemplate: the attribute page for AEsinTemplate.mel.
+
+global proc AEsinTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("sin") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,10 @@
+// AEreflectTemplate: the attribute page for AEreflectTemplate.mel.
+
+global proc AEreflectTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEreflectTemplate.kSpecularShading") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

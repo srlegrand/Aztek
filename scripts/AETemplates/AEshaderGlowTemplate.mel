@@ -1,0 +1,38 @@
+// AEshaderGlowTemplate: the attribute page for AEshaderGlowTemplate.mel.
+
+global proc AEshaderGlowTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEshaderGlowTemplate.kCommonShaderGlowAttr") -collapse 0;
+	editorTemplate -addControl "glowType";
+	editorTemplate -addControl "haloType";
+	editorTemplate -addControl "quality";
+	editorTemplate -addControl "threshold";
+	editorTemplate -addControl "radialFrequency";
+	editorTemplate -addControl "starPoints";
+	editorTemplate -addControl "rotation";
+	editorTemplate -addControl "autoExposure";
+	editorTemplate -addControl "glowColor";
+	editorTemplate -addControl "glowIntensity";
+	editorTemplate -addControl "glowSpread";
+	editorTemplate -addControl "glowEccentricity";
+	editorTemplate -addControl "glowRadialNoise";
+	editorTemplate -addControl "glowStarLevel";
+	editorTemplate -addControl "glowOpacity";
+	editorTemplate -addControl "glowRingIntensity";
+	editorTemplate -addControl "glowRingFrequency";
+	editorTemplate -addControl "glowFilterWidth";
+	editorTemplate -addControl "haloColor";
+	editorTemplate -addControl "haloIntensity";
+	editorTemplate -addControl "haloSpread";
+	editorTemplate -addControl "haloEccentricity";
+	editorTemplate -addControl "haloRadialNoise";
+	editorTemplate -addControl "haloStarLevel";
+	editorTemplate -addControl "haloOpacity";
+	editorTemplate -addControl "haloRingIntensity";
+	editorTemplate -addControl "haloRingFrequency";
+	editorTemplate -addControl "haloFilterWidth";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

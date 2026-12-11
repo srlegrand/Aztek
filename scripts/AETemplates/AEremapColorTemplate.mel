@@ -1,0 +1,16 @@
+// AEremapColorTemplate: the attribute page for AEremapColorTemplate.mel.
+
+global proc AEremapColorTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEremapColorTemplate.kRemapColorAttributes") -collapse 0;
+	editorTemplate -addControl "color";
+	editorTemplate -addControl "renderPassMode";
+	editorTemplate -addControl "inputMin";
+	editorTemplate -addControl "inputMax";
+	editorTemplate -addControl "outputMin";
+	editorTemplate -addControl "outputMax";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

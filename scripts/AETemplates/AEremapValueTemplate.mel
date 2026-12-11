@@ -1,0 +1,15 @@
+// AEremapValueTemplate: the attribute page for AEremapValueTemplate.mel.
+
+global proc AEremapValueTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEremapValueTemplate.kRemapValueAttr") -collapse 0;
+	editorTemplate -addControl "inputValue";
+	editorTemplate -addControl "inputMin";
+	editorTemplate -addControl "inputMax";
+	editorTemplate -addControl "outputMin";
+	editorTemplate -addControl "outputMax";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

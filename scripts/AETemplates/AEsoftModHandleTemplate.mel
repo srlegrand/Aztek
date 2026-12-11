@@ -1,0 +1,12 @@
+// AEsoftModHandleTemplate: the attribute page for AEsoftModHandleTemplate.mel.
+
+global proc AEsoftModHandleTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsoftModHandleTemplate.kWeightedNode") -collapse 0;
+	editorTemplate -addControl "origin";
+	editorTemplate -suppress "softModTransforms";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

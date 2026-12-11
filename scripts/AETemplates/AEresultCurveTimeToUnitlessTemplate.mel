@@ -1,0 +1,12 @@
+// AEresultCurveTimeToUnitlessTemplate: the attribute page for AEresultCurveTimeToUnitlessTemplate.mel.
+
+global proc AEresultCurveTimeToUnitlessTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEresultCurveTimeToUnitlessTemplate.kResultCurveTimeToUnitlessAttr") -collapse 0;
+	editorTemplate -addControl "input";
+	editorTemplate -addControl "inputResult";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

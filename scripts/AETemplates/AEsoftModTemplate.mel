@@ -1,0 +1,10 @@
+// AEsoftModTemplate: the attribute page for AEsoftModTemplate.mel.
+
+global proc AEsoftModTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsoftModTemplate.kSoftModificationAttributes") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

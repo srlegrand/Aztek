@@ -1,0 +1,13 @@
+// AEquatToAxisAngleTemplate: the attribute page for AEquatToAxisAngleTemplate.mel.
+
+global proc AEquatToAxisAngleTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEquatToAxisAngleTemplate.kInputOutputProperties") -collapse 0;
+	editorTemplate -addControl "inputQuat";
+	editorTemplate -addControl "outputAxis";
+	editorTemplate -addControl "outputAngle";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

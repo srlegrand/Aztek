@@ -1,0 +1,14 @@
+// AEsmoothCurveTemplate: the attribute page for AEsmoothCurveTemplate.mel.
+
+global proc AEsmoothCurveTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsmoothCurveTemplate.kSmoothCurveHistory") -collapse 0;
+	editorTemplate -addControl "smoothness";
+	editorTemplate -suppress "smoothSteps";
+	editorTemplate -suppress "lastStep";
+	editorTemplate -suppress "redo";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

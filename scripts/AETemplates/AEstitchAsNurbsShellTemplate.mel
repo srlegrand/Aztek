@@ -1,0 +1,11 @@
+// AEstitchAsNurbsShellTemplate: the attribute page for AEstitchAsNurbsShellTemplate.mel.
+
+global proc AEstitchAsNurbsShellTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEstitchAsNurbsShellTemplate.kStitchAsNurbsShell") -collapse 0;
+	editorTemplate -addControl "tolerance";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

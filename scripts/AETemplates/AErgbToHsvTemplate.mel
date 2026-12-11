@@ -1,0 +1,13 @@
+// AErgbToHsvTemplate: the attribute page for AErgbToHsvTemplate.mel.
+
+global proc AErgbToHsvTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AErgbToHsvTemplate.kRGBToHSVAttr") -collapse 0;
+	editorTemplate -addControl "inRgb";
+	editorTemplate -addControl "outHsv";
+	editorTemplate -addControl "renderPassMode";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

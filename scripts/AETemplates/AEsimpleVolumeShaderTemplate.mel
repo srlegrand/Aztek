@@ -1,0 +1,14 @@
+// AEsimpleVolumeShaderTemplate: the attribute page for AEsimpleVolumeShaderTemplate.mel.
+
+global proc AEsimpleVolumeShaderTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("m AEsimpleVolumeShaderTemplate.kSimpleVolumeShaderAttr") -collapse 0;
+	editorTemplate -addControl "color";
+	editorTemplate -addControl "parameter1";
+	editorTemplate -addControl "pointWorld";
+	editorTemplate -addControl "farPointWorld";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

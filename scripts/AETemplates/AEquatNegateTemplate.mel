@@ -1,0 +1,10 @@
+// AEquatNegateTemplate: the attribute page for AEquatNegateTemplate.mel.
+
+global proc AEquatNegateTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("quatNegate") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

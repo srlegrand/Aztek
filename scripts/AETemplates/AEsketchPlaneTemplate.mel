@@ -1,0 +1,10 @@
+// AEsketchPlaneTemplate: the attribute page for AEsketchPlaneTemplate.mel.
+
+global proc AEsketchPlaneTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("sketchPlane") -collapse 0;
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}
