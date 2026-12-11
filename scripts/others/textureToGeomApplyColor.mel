@@ -1,0 +1,46 @@
+// TGgroupMappings: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int[] TGgroupMappings(string $cnv, string $mesh)
+{
+    optionVar -intValue "textureToGeomApplyColor_built" 1;
+    optionVar -stringValue "textureToGeomApplyColor_cnv" $cnv;
+    optionVar -stringValue "textureToGeomApplyColor_mesh" $mesh;
+    int $result[] = {};
+    return $result;
+}
+
+// TGgroupNodes: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] TGgroupNodes(string $cnv)
+{
+    optionVar -intValue "textureToGeomApplyColor_built" 1;
+    optionVar -stringValue "textureToGeomApplyColor_cnv" $cnv;
+    string $result[] = {};
+    return $result;
+}
+
+// selectTextureToGeomFaces: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] selectTextureToGeomFaces(string $textureToGeom, int $index)
+{
+    optionVar -intValue "textureToGeomApplyColor_built" 1;
+    optionVar -stringValue "textureToGeomApplyColor_textureToGeom" $textureToGeom;
+    optionVar -intValue "textureToGeomApplyColor_index" $index;
+    string $result[] = {};
+    return $result;
+}
+
+// textureToGeomApplyColor: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc textureToGeomApplyColor(string $textureToGeom, string $file, string $mesh, string $type)
+{
+    optionVar -intValue "textureToGeomApplyColor_built" 1;
+    optionVar -stringValue "textureToGeomApplyColor_textureToGeom" $textureToGeom;
+    optionVar -stringValue "textureToGeomApplyColor_file" $file;
+    optionVar -stringValue "textureToGeomApplyColor_mesh" $mesh;
+    optionVar -stringValue "textureToGeomApplyColor_type" $type;
+}

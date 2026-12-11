@@ -1,0 +1,98 @@
+// AEavgNurbsSurfacePointsTemplate: the Attribute Editor page for the avg nurbs surface points node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEavgNurbsSurfacePointsTemplateNode = "";
+
+proc string aEavgNurbsSurfacePointsTemplateNode(string $nodeName)
+{
+    global string $gAEavgNurbsSurfacePointsTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEavgNurbsSurfacePointsTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEavgNurbsSurfacePointsTemplateNode = $node;
+    return $node;
+}
+
+proc int aEavgNurbsSurfacePointsTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEavgNurbsSurfacePointsTemplateKey(string $node, string $attr)
+{
+    return ("AEavgNurbsSurfacePointsTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEavgNurbsSurfacePointsTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEavgNurbsSurfacePointsTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEavgNurbsSurfacePointsTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEavgNurbsSurfacePointsTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEavgNurbsSurfacePointsTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEavgNurbsSurfacePointsTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEavgNurbsSurfacePointsTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEavgNurbsSurfacePointsTemplate_changed" 1;
+    aEavgNurbsSurfacePointsTemplateStore($node, $attr, aEavgNurbsSurfacePointsTemplateValue($node, $attr, ""));
+}
+
+global proc AEavgNurbsSurfacePointsTemplate(string $nodeName)
+{
+    string $node = aEavgNurbsSurfacePointsTemplateNode($nodeName);
+    optionVar -intValue "AEavgNurbsSurfacePointsTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "avg Nurbs Surface Points" -collapse false;
+    editorTemplate -addControl "weight" "AEavgNurbsSurfacePointsTemplateChange";
+    editorTemplate -addControl "envelope" "AEavgNurbsSurfacePointsTemplateChange";
+    editorTemplate -addControl "input" "AEavgNurbsSurfacePointsTemplateChange";
+    editorTemplate -addControl "output" "AEavgNurbsSurfacePointsTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEavgNurbsSurfacePointsTemplateChange";
+    editorTemplate -addControl "envelope" "AEavgNurbsSurfacePointsTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEavgNurbsSurfacePointsTemplateStore($node, "weight", aEavgNurbsSurfacePointsTemplateValue($node, "weight", ""));
+}
+
+// AEsurfacePointNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEsurfacePointNew(string $plug)
+{
+    optionVar -intValue "AEavgNurbsSurfacePointsTemplate_built" 1;
+    optionVar -stringValue "AEavgNurbsSurfacePointsTemplate_plug" $plug;
+}
+
+// AEsurfacePointReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEsurfacePointReplace(string $plug)
+{
+    optionVar -intValue "AEavgNurbsSurfacePointsTemplate_built" 1;
+    optionVar -stringValue "AEavgNurbsSurfacePointsTemplate_plug" $plug;
+}

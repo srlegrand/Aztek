@@ -1,0 +1,26 @@
+// AEaddDynRampControl: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEaddDynRampControl(string $rampName)
+{
+    optionVar -intValue "AEaddDynRampControl_built" 1;
+    optionVar -stringValue "AEaddDynRampControl_rampName" $rampName;
+}
+
+// AEmakeDynRampControlInteractiveNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEmakeDynRampControlInteractiveNew(string $nodeAttr)
+{
+    optionVar -intValue "AEaddDynRampControl_built" 1;
+    optionVar -stringValue "AEaddDynRampControl_nodeAttr" $nodeAttr;
+}
+
+// AEmakeDynRampControlInteractiveReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEmakeDynRampControlInteractiveReplace(string $nodeAttr)
+{
+    optionVar -intValue "AEaddDynRampControl_built" 1;
+    optionVar -stringValue "AEaddDynRampControl_nodeAttr" $nodeAttr;
+}

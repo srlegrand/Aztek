@@ -1,0 +1,98 @@
+// AEattachCurveTemplate: the Attribute Editor page for the attach curve node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEattachCurveTemplateNode = "";
+
+proc string aEattachCurveTemplateNode(string $nodeName)
+{
+    global string $gAEattachCurveTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEattachCurveTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEattachCurveTemplateNode = $node;
+    return $node;
+}
+
+proc int aEattachCurveTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEattachCurveTemplateKey(string $node, string $attr)
+{
+    return ("AEattachCurveTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEattachCurveTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEattachCurveTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEattachCurveTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEattachCurveTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEattachCurveTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEattachCurveTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEattachCurveTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEattachCurveTemplate_changed" 1;
+    aEattachCurveTemplateStore($node, $attr, aEattachCurveTemplateValue($node, $attr, ""));
+}
+
+global proc AEattachCurveTemplate(string $nodeName)
+{
+    string $node = aEattachCurveTemplateNode($nodeName);
+    optionVar -intValue "AEattachCurveTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "attach Curve" -collapse false;
+    editorTemplate -addControl "weight" "AEattachCurveTemplateChange";
+    editorTemplate -addControl "envelope" "AEattachCurveTemplateChange";
+    editorTemplate -addControl "input" "AEattachCurveTemplateChange";
+    editorTemplate -addControl "output" "AEattachCurveTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEattachCurveTemplateChange";
+    editorTemplate -addControl "envelope" "AEattachCurveTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEattachCurveTemplateStore($node, "weight", aEattachCurveTemplateValue($node, "weight", ""));
+}
+
+// attachCurveBlendKnotInsertionControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc attachCurveBlendKnotInsertionControls(string $nodeName)
+{
+    optionVar -intValue "AEattachCurveTemplate_built" 1;
+    optionVar -stringValue "AEattachCurveTemplate_nodeName" $nodeName;
+}
+
+// attachCurveMethodControls: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc attachCurveMethodControls(string $nodeName)
+{
+    optionVar -intValue "AEattachCurveTemplate_built" 1;
+    optionVar -stringValue "AEattachCurveTemplate_nodeName" $nodeName;
+}

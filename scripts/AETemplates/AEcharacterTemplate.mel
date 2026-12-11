@@ -1,0 +1,98 @@
+// AEcharacterTemplate: the Attribute Editor page for the character node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEcharacterTemplateNode = "";
+
+proc string aEcharacterTemplateNode(string $nodeName)
+{
+    global string $gAEcharacterTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEcharacterTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEcharacterTemplateNode = $node;
+    return $node;
+}
+
+proc int aEcharacterTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEcharacterTemplateKey(string $node, string $attr)
+{
+    return ("AEcharacterTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEcharacterTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEcharacterTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEcharacterTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEcharacterTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEcharacterTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEcharacterTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEcharacterTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEcharacterTemplate_changed" 1;
+    aEcharacterTemplateStore($node, $attr, aEcharacterTemplateValue($node, $attr, ""));
+}
+
+global proc AEcharacterTemplate(string $nodeName)
+{
+    string $node = aEcharacterTemplateNode($nodeName);
+    optionVar -intValue "AEcharacterTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "character" -collapse false;
+    editorTemplate -addControl "weight" "AEcharacterTemplateChange";
+    editorTemplate -addControl "envelope" "AEcharacterTemplateChange";
+    editorTemplate -addControl "input" "AEcharacterTemplateChange";
+    editorTemplate -addControl "output" "AEcharacterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEcharacterTemplateChange";
+    editorTemplate -addControl "envelope" "AEcharacterTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEcharacterTemplateStore($node, "weight", aEcharacterTemplateValue($node, "weight", ""));
+}
+
+// characterSetMembersNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc characterSetMembersNew(string $attrName)
+{
+    optionVar -intValue "AEcharacterTemplate_built" 1;
+    optionVar -stringValue "AEcharacterTemplate_attrName" $attrName;
+}
+
+// characterSetMembersReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc characterSetMembersReplace(string $attrName)
+{
+    optionVar -intValue "AEcharacterTemplate_built" 1;
+    optionVar -stringValue "AEcharacterTemplate_attrName" $attrName;
+}

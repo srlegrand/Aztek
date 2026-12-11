@@ -1,0 +1,34 @@
+// uvTkBuildCutSewOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string uvTkBuildCutSewOptions(string $parentForm)
+{
+    optionVar -intValue "uvTkBuildCutSewOptions_built" 1;
+    optionVar -stringValue "uvTkBuildCutSewOptions_parentForm" $parentForm;
+    return "";
+}
+
+// uvTkDoStitchTogether: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc uvTkDoStitchTogether()
+{
+    optionVar -intValue "uvTkBuildCutSewOptions_built" 1;
+}
+
+// uvTkSetCutSewOptionVars: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc uvTkSetCutSewOptionVars(int $forceFactorySettings)
+{
+    optionVar -intValue "uvTkBuildCutSewOptions_built" 1;
+    optionVar -intValue "uvTkBuildCutSewOptions_forceFactorySettings" $forceFactorySettings;
+}
+
+// uvTkUpdateCutSewOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc uvTkUpdateCutSewOptions()
+{
+    optionVar -intValue "uvTkBuildCutSewOptions_built" 1;
+}

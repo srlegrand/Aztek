@@ -1694,6 +1694,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/generateChannelShowMenu.mel", include_str!("../../../../scripts/others/generateChannelShowMenu.mel")),
     ("others/getMultiCameraRenderList.mel", include_str!("../../../../scripts/others/getMultiCameraRenderList.mel")),
     ("others/getShapeEditorTreeviewSelection.mel", include_str!("../../../../scripts/others/getShapeEditorTreeviewSelection.mel")),
+    ("AETemplates/AEHIKSkeletonGeneratorNodeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEHIKSkeletonGeneratorNodeTemplate.mel")),
+    ("AETemplates/AEaddDynRampClothCollision.mel", include_str!("../../../../scripts/AETemplates/AEaddDynRampClothCollision.mel")),
+    ("AETemplates/AEaddDynRampControl.mel", include_str!("../../../../scripts/AETemplates/AEaddDynRampControl.mel")),
+    ("AETemplates/AEaddDynRampStaticEPControl.mel", include_str!("../../../../scripts/AETemplates/AEaddDynRampStaticEPControl.mel")),
+    ("AETemplates/AEareaLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEareaLightTemplate.mel")),
+    ("AETemplates/AEattachCurveTemplate.mel", include_str!("../../../../scripts/AETemplates/AEattachCurveTemplate.mel")),
+    ("AETemplates/AEattachSurfaceTemplate.mel", include_str!("../../../../scripts/AETemplates/AEattachSurfaceTemplate.mel")),
+    ("AETemplates/AEavgNurbsSurfacePointsTemplate.mel", include_str!("../../../../scripts/AETemplates/AEavgNurbsSurfacePointsTemplate.mel")),
+    ("AETemplates/AEcacheBlendTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcacheBlendTemplate.mel")),
+    ("AETemplates/AEcameraShowImagePlane.mel", include_str!("../../../../scripts/AETemplates/AEcameraShowImagePlane.mel")),
+    ("AETemplates/AEchannelsTemplate.mel", include_str!("../../../../scripts/AETemplates/AEchannelsTemplate.mel")),
+    ("AETemplates/AEcharacterTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcharacterTemplate.mel")),
+    ("AETemplates/AEclipGhostShapeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEclipGhostShapeTemplate.mel")),
+    ("others/textureToGeomApplyColor.mel", include_str!("../../../../scripts/others/textureToGeomApplyColor.mel")),
+    ("others/typeToolCreateUI.mel", include_str!("../../../../scripts/others/typeToolCreateUI.mel")),
+    ("others/uvTkBuildCutSewOptions.mel", include_str!("../../../../scripts/others/uvTkBuildCutSewOptions.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
