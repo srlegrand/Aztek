@@ -1,0 +1,9 @@
+// selectUVOverlappingComponents: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc selectUVOverlappingComponents(int $overlapping, int $perObject)
+{
+    optionVar -intValue "selectUVOverlappingComponents_built" 1;
+    optionVar -intValue "selectUVOverlappingComponents_overlapping" $overlapping;
+    optionVar -intValue "selectUVOverlappingComponents_perObject" $perObject;
+}

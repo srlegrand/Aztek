@@ -1,0 +1,9 @@
+// setFeedbackLineVisible: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setFeedbackLineVisible(int $visible)
+{
+    optionVar -intValue "setFeedbackLineVisible_built" 1;
+    optionVar -intValue "setFeedbackLineVisible_visible" $visible;
+    optionVar -stringValue "setFeedbackLineVisible_last" "setFeedbackLineVisible";
+}

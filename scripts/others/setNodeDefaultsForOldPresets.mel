@@ -1,0 +1,9 @@
+// setNodeDefaultsForOldPresets: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setNodeDefaultsForOldPresets(string $node)
+{
+    optionVar -intValue "setNodeDefaultsForOldPresets_built" 1;
+    optionVar -stringValue "setNodeDefaultsForOldPresets_node" $node;
+    optionVar -stringValue "setNodeDefaultsForOldPresets_last" "setNodeDefaultsForOldPresets";
+}

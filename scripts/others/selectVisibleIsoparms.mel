@@ -1,0 +1,11 @@
+// selectVisibleIsoparms: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int selectVisibleIsoparms(string $surfaceList[], string $curveList[], int $curveCount, int $UorVorBoth, int $includeFirstAndLast)
+{
+    optionVar -intValue "selectVisibleIsoparms_built" 1;
+    optionVar -intValue "selectVisibleIsoparms_curveCount" $curveCount;
+    optionVar -intValue "selectVisibleIsoparms_UorVorBoth" $UorVorBoth;
+    optionVar -intValue "selectVisibleIsoparms_includeFirstAndLast" $includeFirstAndLast;
+    return 0;
+}

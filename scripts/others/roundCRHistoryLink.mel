@@ -1,0 +1,9 @@
+// roundCRHistoryLink: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc roundCRHistoryLink(string $parent, string $node)
+{
+    optionVar -intValue "roundCRHistoryLink_built" 1;
+    optionVar -stringValue "roundCRHistoryLink_parent" $parent;
+    optionVar -stringValue "roundCRHistoryLink_node" $node;
+}

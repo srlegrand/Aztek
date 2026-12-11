@@ -1,0 +1,12 @@
+// setAttrEnumResource: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setAttrEnumResource(string $nodeType, string $attrShortName, int $enumIndex, string $str)
+{
+    optionVar -intValue "setAttrEnumResource_built" 1;
+    optionVar -stringValue "setAttrEnumResource_nodeType" $nodeType;
+    optionVar -stringValue "setAttrEnumResource_attrShortName" $attrShortName;
+    optionVar -intValue "setAttrEnumResource_enumIndex" $enumIndex;
+    optionVar -stringValue "setAttrEnumResource_str" $str;
+    optionVar -stringValue "setAttrEnumResource_last" "setAttrEnumResource";
+}

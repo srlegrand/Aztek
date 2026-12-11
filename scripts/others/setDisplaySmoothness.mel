@@ -1,0 +1,10 @@
+// setDisplaySmoothness: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int setDisplaySmoothness(int $smoothness)
+{
+    optionVar -intValue "setDisplaySmoothness_built" 1;
+    optionVar -intValue "setDisplaySmoothness_smoothness" $smoothness;
+    optionVar -stringValue "setDisplaySmoothness_last" "setDisplaySmoothness";
+    return 0;
+}

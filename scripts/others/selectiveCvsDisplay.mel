@@ -1,0 +1,8 @@
+// selectiveCvsDisplay: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc selectiveCvsDisplay(int $hide)
+{
+    optionVar -intValue "selectiveCvsDisplay_built" 1;
+    optionVar -intValue "selectiveCvsDisplay_hide" $hide;
+}

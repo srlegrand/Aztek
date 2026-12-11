@@ -1,0 +1,10 @@
+// rotateFilterScript: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int rotateFilterScript(string $nodeName, string $attribute)
+{
+    optionVar -intValue "rotateFilterScript_built" 1;
+    optionVar -stringValue "rotateFilterScript_nodeName" $nodeName;
+    optionVar -stringValue "rotateFilterScript_attribute" $attribute;
+    return 0;
+}

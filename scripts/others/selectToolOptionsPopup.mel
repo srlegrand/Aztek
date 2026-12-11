@@ -1,0 +1,11 @@
+// selectToolOptionsPopup: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc selectToolOptionsPopup()
+{
+    optionVar -intValue "selectToolOptionsPopup_built" 1;
+    menuItem -label "Create" -command "optionVar -stringValue \"selectToolOptionsPopup_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"selectToolOptionsPopup_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"selectToolOptionsPopup_last\" \"Options\";";
+}

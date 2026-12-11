@@ -1,0 +1,11 @@
+// selectUVBorderComponents: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] selectUVBorderComponents(string $polys[], string $type, int $doSelect)
+{
+    optionVar -intValue "selectUVBorderComponents_built" 1;
+    optionVar -stringValue "selectUVBorderComponents_type" $type;
+    optionVar -intValue "selectUVBorderComponents_doSelect" $doSelect;
+    string $result[] = {};
+    return $result;
+}

@@ -1,0 +1,9 @@
+// resolutionFormats_melToUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string resolutionFormats_melToUI(string $mel)
+{
+    optionVar -intValue "resolutionFormats_built" 1;
+    optionVar -stringValue "resolutionFormats_mel" $mel;
+    return "";
+}

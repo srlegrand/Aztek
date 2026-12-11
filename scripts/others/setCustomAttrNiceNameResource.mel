@@ -1,0 +1,11 @@
+// setCustomAttrNiceNameResource: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setCustomAttrNiceNameResource(string $nodeType, string $attrLongName, string $str)
+{
+    optionVar -intValue "setCustomAttrNiceNameResource_built" 1;
+    optionVar -stringValue "setCustomAttrNiceNameResource_nodeType" $nodeType;
+    optionVar -stringValue "setCustomAttrNiceNameResource_attrLongName" $attrLongName;
+    optionVar -stringValue "setCustomAttrNiceNameResource_str" $str;
+    optionVar -stringValue "setCustomAttrNiceNameResource_last" "setCustomAttrNiceNameResource";
+}

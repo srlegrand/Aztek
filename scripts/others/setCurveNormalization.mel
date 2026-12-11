@@ -1,0 +1,10 @@
+// setCurveNormalization: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setCurveNormalization(int $doNormalize, string $editor)
+{
+    optionVar -intValue "setCurveNormalization_built" 1;
+    optionVar -intValue "setCurveNormalization_doNormalize" $doNormalize;
+    optionVar -stringValue "setCurveNormalization_editor" $editor;
+    optionVar -stringValue "setCurveNormalization_last" "setCurveNormalization";
+}

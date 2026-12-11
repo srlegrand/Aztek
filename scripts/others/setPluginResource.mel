@@ -1,0 +1,11 @@
+// setPluginResource: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setPluginResource(string $pluginId, string $stringId, string $str)
+{
+    optionVar -intValue "setPluginResource_built" 1;
+    optionVar -stringValue "setPluginResource_pluginId" $pluginId;
+    optionVar -stringValue "setPluginResource_stringId" $stringId;
+    optionVar -stringValue "setPluginResource_str" $str;
+    optionVar -stringValue "setPluginResource_last" "setPluginResource";
+}

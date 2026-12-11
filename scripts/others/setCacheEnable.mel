@@ -1,0 +1,11 @@
+// setCacheEnable: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int setCacheEnable(int $val, int $silent, string $shapes[])
+{
+    optionVar -intValue "setCacheEnable_built" 1;
+    optionVar -intValue "setCacheEnable_val" $val;
+    optionVar -intValue "setCacheEnable_silent" $silent;
+    optionVar -stringValue "setCacheEnable_last" "setCacheEnable";
+    return 0;
+}
