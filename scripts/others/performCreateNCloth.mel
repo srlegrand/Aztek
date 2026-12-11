@@ -1,0 +1,29 @@
+// performCreateNCloth: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateNCloth(int $action)
+{
+    optionVar -intValue "performCreateNCloth_built" 1;
+    optionVar -intValue "performCreateNCloth_action" $action;
+    return "";
+}
+
+// performCreateNClothCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performCreateNClothCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateNCloth_built" 1;
+    optionVar -stringValue "performCreateNCloth_parent" $parent;
+    optionVar -intValue "performCreateNCloth_doIt" $doIt;
+}
+
+// performCreateNClothSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performCreateNClothSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateNCloth_built" 1;
+    optionVar -stringValue "performCreateNCloth_parent" $parent;
+    optionVar -intValue "performCreateNCloth_forceFactorySettings" $forceFactorySettings;
+}

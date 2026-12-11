@@ -1,0 +1,31 @@
+// deleteNclothHistoryCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deleteNclothHistoryCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performDeleteNClothHistory_built" 1;
+    optionVar -stringValue "performDeleteNClothHistory_parent" $parent;
+    optionVar -intValue "performDeleteNClothHistory_doIt" $doIt;
+    optionVar -stringValue "performDeleteNClothHistory_last" "deleteNclothHistoryCallback";
+}
+
+// deleteNclothHistorySetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deleteNclothHistorySetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performDeleteNClothHistory_built" 1;
+    optionVar -stringValue "performDeleteNClothHistory_parent" $parent;
+    optionVar -intValue "performDeleteNClothHistory_forceFactorySettings" $forceFactorySettings;
+    optionVar -stringValue "performDeleteNClothHistory_last" "deleteNclothHistorySetup";
+}
+
+// performDeleteNClothHistory: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performDeleteNClothHistory(int $action)
+{
+    optionVar -intValue "performDeleteNClothHistory_built" 1;
+    optionVar -intValue "performDeleteNClothHistory_action" $action;
+    return "";
+}

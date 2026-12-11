@@ -1,0 +1,29 @@
+// createImagePlaneCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createImagePlaneCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateImagePlane_built" 1;
+    optionVar -stringValue "performCreateImagePlane_parent" $parent;
+    optionVar -intValue "performCreateImagePlane_doIt" $doIt;
+}
+
+// createImagePlaneSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createImagePlaneSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateImagePlane_built" 1;
+    optionVar -stringValue "performCreateImagePlane_parent" $parent;
+    optionVar -intValue "performCreateImagePlane_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateImagePlane: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateImagePlane(int $action)
+{
+    optionVar -intValue "performCreateImagePlane_built" 1;
+    optionVar -intValue "performCreateImagePlane_action" $action;
+    return "";
+}

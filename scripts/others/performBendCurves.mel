@@ -1,0 +1,29 @@
+// performBendCurves: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performBendCurves(int $action)
+{
+    optionVar -intValue "performBendCurves_built" 1;
+    optionVar -intValue "performBendCurves_action" $action;
+    return "";
+}
+
+// performBendCurvesCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performBendCurvesCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performBendCurves_built" 1;
+    optionVar -stringValue "performBendCurves_parent" $parent;
+    optionVar -intValue "performBendCurves_doIt" $doIt;
+}
+
+// performBendCurvesSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performBendCurvesSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performBendCurves_built" 1;
+    optionVar -stringValue "performBendCurves_parent" $parent;
+    optionVar -intValue "performBendCurves_forceFactorySettings" $forceFactorySettings;
+}

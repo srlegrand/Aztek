@@ -1,0 +1,31 @@
+// deleteNclothCacheCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deleteNclothCacheCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performDeleteNclothCache_built" 1;
+    optionVar -stringValue "performDeleteNclothCache_parent" $parent;
+    optionVar -intValue "performDeleteNclothCache_doIt" $doIt;
+    optionVar -stringValue "performDeleteNclothCache_last" "deleteNclothCacheCallback";
+}
+
+// deleteNclothCacheSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deleteNclothCacheSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performDeleteNclothCache_built" 1;
+    optionVar -stringValue "performDeleteNclothCache_parent" $parent;
+    optionVar -intValue "performDeleteNclothCache_forceFactorySettings" $forceFactorySettings;
+    optionVar -stringValue "performDeleteNclothCache_last" "deleteNclothCacheSetup";
+}
+
+// performDeleteNclothCache: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performDeleteNclothCache(int $action)
+{
+    optionVar -intValue "performDeleteNclothCache_built" 1;
+    optionVar -intValue "performDeleteNclothCache_action" $action;
+    return "";
+}

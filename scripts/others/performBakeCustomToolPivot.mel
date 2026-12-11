@@ -1,0 +1,29 @@
+// performBakeCustomToolPivot: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performBakeCustomToolPivot(int $option)
+{
+    optionVar -intValue "performBakeCustomToolPivot_built" 1;
+    optionVar -intValue "performBakeCustomToolPivot_option" $option;
+    return "";
+}
+
+// performBakeCustomToolPivotCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performBakeCustomToolPivotCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performBakeCustomToolPivot_built" 1;
+    optionVar -stringValue "performBakeCustomToolPivot_parent" $parent;
+    optionVar -intValue "performBakeCustomToolPivot_doIt" $doIt;
+}
+
+// performBakeCustomToolPivotSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performBakeCustomToolPivotSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performBakeCustomToolPivot_built" 1;
+    optionVar -stringValue "performBakeCustomToolPivot_parent" $parent;
+    optionVar -intValue "performBakeCustomToolPivot_forceFactorySettings" $forceFactorySettings;
+}

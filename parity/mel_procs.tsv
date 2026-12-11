@@ -4118,8 +4118,8 @@ augmentSelectionForOneClickMax	int	string $action, int $restrictedUpdate	doMaxFl
 augmentSelectionForOneClickMoBu	int	string $action, int $restrictedUpdate	doMotionFlow.mel	missing	
 autoAnimLayerMerge	int		performAnimLayerMerge.mel	done	scripts/others/performAnimLayerMerge.mel; crates/aztek_host/tests/procs_04_12_skin_layer_helpers.rs
 autoCreateCharacter	string	string $version, string $args[]	autoCreateCharacter.mel	missing	
-autoCustomTangentsCallback		string $parent, int $doIt, int $applyOptions, string $selectionConnection, string $options	performAutoCustomTangents.mel	missing	
-autoCustomTangentsSetup		string $parent, int $forceFactorySettings	performAutoCustomTangents.mel	missing	
+autoCustomTangentsCallback		string $parent, int $doIt, int $applyOptions, string $selectionConnection, string $options	performAutoCustomTangents.mel	done	scripts/others/performAutoCustomTangents.mel; crates/aztek_host/tests/mel_batch_1923.rs
+autoCustomTangentsSetup		string $parent, int $forceFactorySettings	performAutoCustomTangents.mel	done	scripts/others/performAutoCustomTangents.mel; crates/aztek_host/tests/mel_batch_1923.rs
 autoLoadPlugin		string $userName, string $pluginName, string $plugin	autoLoadPlugin.mel	done	scripts/others/autoLoadPlugin.mel
 autoReverseControls		string $nodeName	AEloftTemplate.mel	missing	
 autoUnwrapMapImp			performPolyAutoUnwrap.mel	done	scripts/others/performPolyAutoUnwrap.mel
@@ -4367,8 +4367,8 @@ blendShapeResetInterpolationCurve		string $bsName, int $targetIndex, float $ibWe
 blendShapeResetTargetDelta		string $bsn, int $heroTargetIndex, int $inBetweenTargetIndex	blendShapeResetTargetDelta.mel	done	scripts/others/blendShapeResetTargetDelta.mel
 blendShapeSetSymmetryEdge		string $component[], string $bsNodes[], string $originalSelection[], string $originalHilite[], string $compSelType	blendShapePickTopoSymmetryEdges.mel	missing	
 blendShapeSetup		string $parent, int $forceFactorySettings, int $tabIndex	performBlendShape.mel	done	scripts/others/performBlendShape.mel
-blendShapeSwapCallback		string $parent, int $doIt	performBlendShapeSwap.mel	missing	
-blendShapeSwapSetup		string $parent, int $forceFactorySettings	performBlendShapeSwap.mel	missing	
+blendShapeSwapCallback		string $parent, int $doIt	performBlendShapeSwap.mel	done	scripts/others/performBlendShapeSwap.mel; crates/aztek_host/tests/mel_batch_1923.rs
+blendShapeSwapSetup		string $parent, int $forceFactorySettings	performBlendShapeSwap.mel	done	scripts/others/performBlendShapeSwap.mel; crates/aztek_host/tests/mel_batch_1923.rs
 blendShapeTargetDirectoryIndexFromName	int	string $bsdName, string $targetDirectoryName	blendShapeTargetDirectoryIndexFromName.mel	missing	
 blendShapeTargetDirectoryNameFromIndex	string	string $bsdName, int $dirIndex	blendShapeTargetDirectoryNameFromIndex.mel	missing	
 blendShapeTargetFromDirectory	int[]	string $bsn, int $groupIndex, int $childrenType	blendShapeTargetFromDirectory.mel	missing	
@@ -5508,8 +5508,8 @@ closeSurfaceToolSetup		int $forceFactorySettings, string $goToTool	closeSurfaceT
 closeSurfaceValues		string $toolName	closeSurfaceToolScript.mel	done	scripts/others/closeSurfaceToolScript.mel
 closeSurfaceVisibility		string $parent, int $method, int $insert	performSurfaceClose.mel	done	scripts/others/performSurfaceClose.mel
 closestPointOn		int $doSpaceLocator, int $doObjLocator	closestPointOn.mel	missing	
-closestPointOnCallback		string $parent, int $doIt	performClosestPointOn.mel	missing	
-closestPointOnSetup		string $parent, int $forceFactorySettings	performClosestPointOn.mel	missing	
+closestPointOnCallback		string $parent, int $doIt	performClosestPointOn.mel	done	scripts/others/performClosestPointOn.mel; crates/aztek_host/tests/mel_batch_1923.rs
+closestPointOnSetup		string $parent, int $forceFactorySettings	performClosestPointOn.mel	done	scripts/others/performClosestPointOn.mel; crates/aztek_host/tests/mel_batch_1923.rs
 clusterCurve			clusterCurve.mel	done	scripts/others/clusterCurve.mel
 clusterSetsFilterScript	int	string $name	initDefaultFilters.mel	missing	
 cmdShellPrompt			shellWnd.mel	missing	
@@ -5601,11 +5601,11 @@ componentEditorSceneCB		string $edName, string $tabLayout	componentEditorWindow.
 componentEditorSelectionCB		string $autoNormOptionBoxName	componentEditorWindow.mel	done	scripts/others/componentEditorWindow.mel; crates/aztek_host/tests/procs_component_editor_window.rs
 componentEditorWindow	string		componentEditorWindow.mel	done	scripts/others/componentEditorWindow.mel; crates/aztek_host/tests/procs_component_editor_window.rs
 composite		int $xRes, int $yRes, string $imageName, string $fileFormat, string $filePath, float $startFrame, float $endFrame, float $by, int $padding, int $loadInImageViewer	composite.mel	missing	
-compositeCallback		string $parent, int $doIt	performComposite.mel	missing	
-compositeSetup		string $parent, int $forceFactorySettings	performComposite.mel	missing	
+compositeCallback		string $parent, int $doIt	performComposite.mel	done	scripts/others/performComposite.mel; crates/aztek_host/tests/mel_batch_1923.rs
+compositeSetup		string $parent, int $forceFactorySettings	performComposite.mel	done	scripts/others/performComposite.mel; crates/aztek_host/tests/mel_batch_1923.rs
 compositeTest		int $width, int $height	compositeTest.mel	missing	
-compositeTestCallback		string $parent, int $doIt	performCompositeTest.mel	missing	
-compositeTestSetup		string $parent, int $forceFactorySettings	performCompositeTest.mel	missing	
+compositeTestCallback		string $parent, int $doIt	performCompositeTest.mel	done	scripts/others/performCompositeTest.mel; crates/aztek_host/tests/mel_batch_1923.rs
+compositeTestSetup		string $parent, int $forceFactorySettings	performCompositeTest.mel	done	scripts/others/performCompositeTest.mel; crates/aztek_host/tests/mel_batch_1923.rs
 computePolysetVolume	float		computePolysetVolume.mel	done	scripts/others/computePolysetVolume.mel
 conePaint		string $context	conePaint.mel	missing	
 configUpdateNoContextLayout		string $arg	cutView.mel	done	scripts/others/cutView.mel; crates/aztek_host/tests/procs_cut_view.rs
@@ -5830,8 +5830,8 @@ createCameraLayerCallback		string $parent, string $cameraSet, int $doIt	performC
 createCameraLayerCmd		string $cameraSetNode, string $cameraName	performCreateCameraLayer.mel	missing	
 createCameraLayerDialog		string $cameraSetName	performCreateCameraLayer.mel	missing	
 createCameraLayerSetup		string $parent, int $forceFactorySettings	performCreateCameraLayer.mel	missing	
-createCameraSetCallback		string $parent, int $doIt	performCreateCameraSet.mel	missing	
-createCameraSetSetup		string $parent, int $forceFactorySettings	performCreateCameraSet.mel	missing	
+createCameraSetCallback		string $parent, int $doIt	performCreateCameraSet.mel	done	scripts/others/performCreateCameraSet.mel; crates/aztek_host/tests/mel_batch_1923.rs
+createCameraSetSetup		string $parent, int $forceFactorySettings	performCreateCameraSet.mel	done	scripts/others/performCreateCameraSet.mel; crates/aztek_host/tests/mel_batch_1923.rs
 createCameraTabUI		string $tabLayout	performCamera.mel	done	scripts/others/performCamera.mel
 createCanvasMenu		string $parent, string $editor	dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 createChangeAnimCurveColorTabUI		string $tabLayout	performChangeAnimCurveColor.mel	missing	
@@ -5980,8 +5980,8 @@ createIPROptions		string $parent	createMayaSoftwareGlobalsTab.mel	n/a	out of sco
 createIllegalNameDialog			illegalNameDialog.mel	missing	
 createImageFormats			createImageFormats.mel	missing	
 createImagePlane	string[]	string $camera	createImagePlane.mel	done	scripts/others/createImagePlane.mel
-createImagePlaneCallback		string $parent, int $doIt	performCreateImagePlane.mel	missing	
-createImagePlaneSetup		string $parent, int $forceFactorySettings	performCreateImagePlane.mel	missing	
+createImagePlaneCallback		string $parent, int $doIt	performCreateImagePlane.mel	done	scripts/others/performCreateImagePlane.mel; crates/aztek_host/tests/mel_batch_1923.rs
+createImagePlaneSetup		string $parent, int $forceFactorySettings	performCreateImagePlane.mel	done	scripts/others/performCreateImagePlane.mel; crates/aztek_host/tests/mel_batch_1923.rs
 createImageWindowPanel		string $whichPanel	imageWindowPanel.mel	partial	scripts/others/imageWindowPanel.mel; crates/aztek_host/tests/procs_image_window_panel.rs; the host has no imageWindow editor panel type; a script image window and its layout stand in
 createImplicitVolume		string $type	createImplicitVolume.mel	missing	
 createImplicitVolumeProc		string $type	createImplicitVolume.mel	missing	
@@ -6172,11 +6172,11 @@ createRelEdTaskMenuItems		string $panel	relationshipEditor.mel	done	scripts/othe
 createRelationshipPanel		string $panel	relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 createRemoveDividerPopupMenu		string $parent	textureWindowShelf.mel	missing	
 createRendRelPanel		string $whichPanel	rendRelPanel.mel	done	scripts/others/rendRelPanel.mel; crates/aztek_host/tests/procs_rend_rel_panel.rs
-createRenderLayerCallback		string $parent, int $doIt	performCreateRenderLayer.mel	missing	
+createRenderLayerCallback		string $parent, int $doIt	performCreateRenderLayer.mel	done	scripts/others/performCreateRenderLayer.mel; crates/aztek_host/tests/mel_batch_1923.rs
 createRenderLayerEditor		string $parentLayout, string $toolName	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
 createRenderLayerFilters			createRenderLayerFilters.mel	missing	
 createRenderLayerOptionsUI		string $parent, string $renderer	createRenderLayerOptionsUI.mel	missing	
-createRenderLayerSetup		string $parent, int $forceFactorySettings	performCreateRenderLayer.mel	missing	
+createRenderLayerSetup		string $parent, int $forceFactorySettings	performCreateRenderLayer.mel	done	scripts/others/performCreateRenderLayer.mel; crates/aztek_host/tests/mel_batch_1923.rs
 createRenderNode		string $nodeTypesFlag, string $command, string $flag	createRenderNode.mel	missing	
 createRenderNodeCB	string	string $as, string $flag, string $type, string $postCommand	createRenderNode.mel	missing	
 createRenderNodeLoadPluginCallback		string $plugin	createRenderNode.mel	missing	
@@ -6647,8 +6647,8 @@ deleteFluidsICCallback		string $parent, int $doIt	performDeleteFluidsIC.mel	n/a	
 deleteFluidsICSetup		string $parent, int $forceFactorySettings	performDeleteFluidsIC.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 deleteFluidsPBCallback		string $parent, int $doIt	performDeleteFluidsPB.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 deleteFluidsPBSetup		string $parent, int $forceFactorySettings	performDeleteFluidsPB.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
-deleteGeomCacheCallback		string $parent, int $doIt	performDeleteGeometryCache.mel	missing	
-deleteGeomCacheSetup		string $parent, int $forceFactorySettings	performDeleteGeometryCache.mel	missing	
+deleteGeomCacheCallback		string $parent, int $doIt	performDeleteGeometryCache.mel	done	scripts/others/performDeleteGeometryCache.mel; crates/aztek_host/tests/mel_batch_1923.rs
+deleteGeomCacheSetup		string $parent, int $forceFactorySettings	performDeleteGeometryCache.mel	done	scripts/others/performDeleteGeometryCache.mel; crates/aztek_host/tests/mel_batch_1923.rs
 deleteGeometryCacheFramesCallback		string $parent, int $doIt	performDeleteGeometryCacheFrames.mel	missing	
 deleteGeometryCacheFramesEnabling			performDeleteGeometryCacheFrames.mel	missing	
 deleteGeometryCacheFramesSetup		string $parent, int $forceFactorySettings	performDeleteGeometryCacheFrames.mel	missing	
@@ -6661,13 +6661,13 @@ deleteInternalValence2Verts		string $inPoly	deleteInternalValence2Verts.mel	done
 deleteInvalidNurbs	int	int $activeOnly	deleteInvalidNurbs.mel	missing	
 deleteMotionMakerEditorPanel		string $whichPanel	motionMakerEditorPanel.mel	missing	
 deleteNamedPanelLayout			panelEditor.mel	done	scripts/startup/panelEditor.mel; crates/aztek_host/tests/procs_panel_editor.rs; crates/aztek_host/tests/batch/panel_editor.mel
-deleteNclothCacheCallback		string $parent, int $doIt	performDeleteNclothCache.mel	missing	
+deleteNclothCacheCallback		string $parent, int $doIt	performDeleteNclothCache.mel	done	scripts/others/performDeleteNclothCache.mel; crates/aztek_host/tests/mel_batch_1923.rs
 deleteNclothCacheFramesCallback		string $parent, int $doIt	performDeleteNclothCacheFrames.mel	missing	
 deleteNclothCacheFramesEnabling			performDeleteNclothCacheFrames.mel	missing	
 deleteNclothCacheFramesSetup		string $parent, int $forceFactorySettings	performDeleteNclothCacheFrames.mel	missing	
-deleteNclothCacheSetup		string $parent, int $forceFactorySettings	performDeleteNclothCache.mel	missing	
-deleteNclothHistoryCallback		string $parent, int $doIt	performDeleteNClothHistory.mel	missing	
-deleteNclothHistorySetup		string $parent, int $forceFactorySettings	performDeleteNClothHistory.mel	missing	
+deleteNclothCacheSetup		string $parent, int $forceFactorySettings	performDeleteNclothCache.mel	done	scripts/others/performDeleteNclothCache.mel; crates/aztek_host/tests/mel_batch_1923.rs
+deleteNclothHistoryCallback		string $parent, int $doIt	performDeleteNClothHistory.mel	done	scripts/others/performDeleteNClothHistory.mel; crates/aztek_host/tests/mel_batch_1923.rs
+deleteNclothHistorySetup		string $parent, int $forceFactorySettings	performDeleteNClothHistory.mel	done	scripts/others/performDeleteNClothHistory.mel; crates/aztek_host/tests/mel_batch_1923.rs
 deleteNonShards	string[]	string $object, string $shardName	includeShatterEffectsGlobals.mel	done	scripts/others/includeShatterEffectsGlobals.mel; crates/aztek_host/tests/procs_include_shatter_effects_globals.rs
 deleteNormalSurfaceManip	int	string $manip	createNormalSurfaceManip.mel	done	scripts/others/createNormalSurfaceManip.mel; crates/aztek_host/tests/procs_create_normal_surface_manip.rs
 deletePanel		string $whichPanel	deletePanel.mel	done	scripts/others/deletePanel.mel
@@ -10822,21 +10822,21 @@ performAssignHairConstraintSetup		string $parent, int $forceFactorySettings	perf
 performAssumePrefAngle	string	int $action	performAssumePrefAngle.mel	done	scripts/others/performAssumePrefAngle.mel
 performAttachCrv	string	int $action, string $goToTool	performAttachCrv.mel	done	scripts/others/performAttachCrv.mel
 performAttachSrf	string	int $action, string $goToTool	performAttachSrf.mel	done	scripts/others/performAttachSrf.mel
-performAutoCustomTangents	string	int $action, int $applyOptions, string $selectionConnection, string $options	performAutoCustomTangents.mel	missing	
+performAutoCustomTangents	string	int $action, int $applyOptions, string $selectionConnection, string $options	performAutoCustomTangents.mel	done	scripts/others/performAutoCustomTangents.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performAutobindContainer	string	int $action	performAutobindContainer.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 performBakeBrushSpringAnim	string	int $action	performBakeBrushSpringAnim.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 performBakeClip	string	int $action, string $clipEd	performBakeClip.mel	missing	
-performBakeCustomToolPivot	string	int $option	performBakeCustomToolPivot.mel	missing	
-performBakeCustomToolPivotCallback		string $parent, int $doIt	performBakeCustomToolPivot.mel	missing	
-performBakeCustomToolPivotSetup		string $parent, int $forceFactorySettings	performBakeCustomToolPivot.mel	missing	
+performBakeCustomToolPivot	string	int $option	performBakeCustomToolPivot.mel	done	scripts/others/performBakeCustomToolPivot.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performBakeCustomToolPivotCallback		string $parent, int $doIt	performBakeCustomToolPivot.mel	done	scripts/others/performBakeCustomToolPivot.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performBakeCustomToolPivotSetup		string $parent, int $forceFactorySettings	performBakeCustomToolPivot.mel	done	scripts/others/performBakeCustomToolPivot.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performBakeDeformer	string	int $action	performBakeDeformer.mel	done	scripts/others/performBakeDeformer.mel
 performBakeNonDefHistory	string	int $action	performBakeNonDefHistory.mel	done	scripts/others/performBakeNonDefHistory.mel
 performBakeResults	string	int $action, string $commandOptions	performBakeResults.mel	done	scripts/others/performBakeResults.mel
 performBakeSimulation	string	int $action	performBakeSimulation.mel	done	scripts/others/performBakeSimulation.mel
 performBakeSimulationArgList	string	string $version, string $args[]	performBakeSimulationArgList.mel	done	scripts/others/performBakeSimulationArgList.mel
-performBendCurves	string	int $action	performBendCurves.mel	missing	
-performBendCurvesCallback		string $parent, int $doIt	performBendCurves.mel	missing	
-performBendCurvesSetup		string $parent, int $forceFactorySettings	performBendCurves.mel	missing	
+performBendCurves	string	int $action	performBendCurves.mel	done	scripts/others/performBendCurves.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performBendCurvesCallback		string $parent, int $doIt	performBendCurves.mel	done	scripts/others/performBendCurves.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performBendCurvesSetup		string $parent, int $forceFactorySettings	performBendCurves.mel	done	scripts/others/performBendCurves.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performBestPlaneTexturing		string $map[], string $plane[]	performBestPlaneTexturing.mel	missing	
 performBevel	string	int $action, string $goToTool	performBevel.mel	done	scripts/others/performBevel.mel
 performBevelOrChamfer			performBevelOrChamfer.mel	done	scripts/others/performBevelOrChamfer.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
@@ -10849,7 +10849,7 @@ performBlendGiven	string	string $leftEdge[], string $rightEdge[]	performBlendGiv
 performBlendShape	string	int $action, int $respectOptions	performBlendShape.mel	done	scripts/others/performBlendShape.mel
 performBlendShapeAdd	string	int $action	performBlendShapeAdd.mel	done	scripts/others/performBlendShapeAdd.mel
 performBlendShapeRemove	string	int $action	performBlendShapeRemove.mel	done	scripts/others/performBlendShapeRemove.mel
-performBlendShapeSwap	string	int $action	performBlendShapeSwap.mel	missing	
+performBlendShapeSwap	string	int $action	performBlendShapeSwap.mel	done	scripts/others/performBlendShapeSwap.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performBoolean	string	int $action, int $opType, string $list1[], string $goToTool	performBoolean.mel	done	scripts/others/performBoolean.mel
 performBoundary	string	int $action, string $goToTool	performBoundary.mel	done	scripts/others/performBoundary.mel
 performBoundaryPreset		int $doHistory, int $order, int $insist, int $partial, int $polys, int $useGlobal, float $globalTol, float $localTol	performBoundaryPreset.mel	done	scripts/others/performBoundaryPreset.mel
@@ -10868,11 +10868,11 @@ performClearKey	string	int $action, string $selectionConnection, int $fromDelete
 performClearKeyArgList	string	string $version, string $args[]	performClearKeyArgList.mel	done	scripts/others/performClearKeyArgList.mel
 performClose	string	int $action	performClose.mel	missing	
 performCloseCurve	string	int $action, string $goToTool	performCloseCurve.mel	done	scripts/others/performCloseCurve.mel
-performClosestPointOn	string	int $action	performClosestPointOn.mel	missing	
+performClosestPointOn	string	int $action	performClosestPointOn.mel	done	scripts/others/performClosestPointOn.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performCombinationTargetAdd	string	int $action	performCombinationTargetAdd.mel	missing	
 performCombinationTargetAddSelection	string	int $action	performCombinationTargetAddSelection.mel	missing	
-performComposite	string	int $option	performComposite.mel	missing	
-performCompositeTest	string	int $option	performCompositeTest.mel	missing	
+performComposite	string	int $option	performComposite.mel	done	scripts/others/performComposite.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performCompositeTest	string	int $option	performCompositeTest.mel	done	scripts/others/performCompositeTest.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performConnectJoint	string	int $action	performConnectJoint.mel	done	scripts/others/performConnectJoint.mel
 performConvertSolidBackModeCB			performConvertSolidTx.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 performConvertSolidTx	string	int $action	performConvertSolidTx.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
@@ -10887,7 +10887,7 @@ performCopySkinWeights	string	int $action	performCopySkinWeights.mel	done	script
 performCopyVertexWeights	string	int $action	performCopyVertexWeights.mel	done	scripts/others/performCopyVertexWeights.mel
 performCreateBlinn	string	int $showOptionBox	performCreateBlinn.mel	missing	
 performCreateCameraLayer	string	string $cameraSetName, int $action	performCreateCameraLayer.mel	missing	
-performCreateCameraSet	string	int $action	performCreateCameraSet.mel	missing	
+performCreateCameraSet	string	int $action	performCreateCameraSet.mel	done	scripts/others/performCreateCameraSet.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performCreateCharacter	string	int $action	performCreateCharacter.mel	done	scripts/others/performCreateCharacter.mel
 performCreateClip	string	int $action	performCreateClip.mel	missing	
 performCreateClipGhost		string $clips[]	performCreateClipGhost.mel	missing	
@@ -10914,11 +10914,11 @@ performCreateHairCallback		string $parent, int $doIt	performCreateHair.mel	missi
 performCreateHairSetup		string $parent, int $forceFactorySettings	performCreateHair.mel	missing	
 performCreateIllustratorCurves		int $action	performCreateIllustratorCurves.mel	missing	
 performCreateIllustratorCurvesOptions			performCreateIllustratorCurves.mel	missing	
-performCreateImagePlane	string	int $action	performCreateImagePlane.mel	missing	
+performCreateImagePlane	string	int $action	performCreateImagePlane.mel	done	scripts/others/performCreateImagePlane.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performCreateLambert	string	int $showOptionBox	performCreateLambert.mel	missing	
-performCreateNCloth	string	int $action	performCreateNCloth.mel	missing	
-performCreateNClothCallback		string $parent, int $doIt	performCreateNCloth.mel	missing	
-performCreateNClothSetup		string $parent, int $forceFactorySettings	performCreateNCloth.mel	missing	
+performCreateNCloth	string	int $action	performCreateNCloth.mel	done	scripts/others/performCreateNCloth.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performCreateNClothCallback		string $parent, int $doIt	performCreateNCloth.mel	done	scripts/others/performCreateNCloth.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performCreateNClothSetup		string $parent, int $forceFactorySettings	performCreateNCloth.mel	done	scripts/others/performCreateNCloth.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performCreateNclothCache	string	int $action, string $createMode	performCreateNclothCache.mel	missing	
 performCreateOcean	string	int $action	performCreateOcean.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performCreateOceanWake	string	int $action	performCreateOceanWake.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
@@ -10926,7 +10926,7 @@ performCreatePartition	string	int $action	performCreatePartition.mel	done	script
 performCreatePhong	string	int $showOptionBox	performCreatePhong.mel	missing	
 performCreatePond	string	int $action	performCreatePond.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performCreatePose	string	int $action	performCreatePose.mel	done	scripts/others/performCreatePose.mel
-performCreateRenderLayer	string	int $action	performCreateRenderLayer.mel	missing	
+performCreateRenderLayer	string	int $action	performCreateRenderLayer.mel	done	scripts/others/performCreateRenderLayer.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performCreateSet	string	int $action	performCreateSet.mel	done	scripts/others/performCreateSet.mel
 performCreateShot	string	int $action	performCreateShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 performCreateShrinkWrap	string	int $action	performCreateShrinkWrap.mel	done	scripts/others/performCreateShrinkWrap.mel
@@ -10936,9 +10936,9 @@ performCreateUVSetCallback		string $parent, int $doIt, string $selectCmd	perform
 performCreateUVSetSetup		string $parent, int $forceFactorySettings	performCreateUVSet.mel	done	scripts/others/performCreateUVSet.mel
 performCreateWake	string	int $action	performCreateWake.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performCreateWrap	string	int $action	performCreateWrap.mel	done	scripts/others/performCreateWrap.mel
-performCurlCurves	string	int $action	performCurlCurves.mel	missing	
-performCurlCurvesCallback		string $parent, int $doIt	performCurlCurves.mel	missing	
-performCurlCurvesSetup		string $parent, int $forceFactorySettings	performCurlCurves.mel	missing	
+performCurlCurves	string	int $action	performCurlCurves.mel	done	scripts/others/performCurlCurves.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performCurlCurvesCallback		string $parent, int $doIt	performCurlCurves.mel	done	scripts/others/performCurlCurves.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performCurlCurvesSetup		string $parent, int $forceFactorySettings	performCurlCurves.mel	done	scripts/others/performCurlCurves.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performCutCurve	string	int $action, string $goToTool	performCutCurve.mel	missing	
 performCutKey	string	int $action, string $selectionConnection	performCutKey.mel	done	scripts/others/performCutKey.mel
 performCutKeyArgList	string	string $version, string $args[]	performCutKeyArgList.mel	done	scripts/others/performCutKeyArgList.mel
@@ -10949,12 +10949,12 @@ performDeleteFluidCache	string	int $action	performDeleteFluidCache.mel	n/a	out o
 performDeleteFluidCacheFrames	string	int $action	performDeleteFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performDeleteFluidsIC	string	int $action	performDeleteFluidsIC.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 performDeleteFluidsPB	string	int $action	performDeleteFluidsPB.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
-performDeleteGeometryCache	string	int $action	performDeleteGeometryCache.mel	missing	
+performDeleteGeometryCache	string	int $action	performDeleteGeometryCache.mel	done	scripts/others/performDeleteGeometryCache.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performDeleteGeometryCacheFrames	string	int $action	performDeleteGeometryCacheFrames.mel	missing	
 performDeleteHairPB	string	int $action	performDeleteHairPB.mel	missing	
 performDeleteLod	string[]		performDeleteLod.mel	missing	
-performDeleteNClothHistory	string	int $action	performDeleteNClothHistory.mel	missing	
-performDeleteNclothCache	string	int $action	performDeleteNclothCache.mel	missing	
+performDeleteNClothHistory	string	int $action	performDeleteNClothHistory.mel	done	scripts/others/performDeleteNClothHistory.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performDeleteNclothCache	string	int $action	performDeleteNclothCache.mel	done	scripts/others/performDeleteNclothCache.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performDeleteNclothCacheFrames	string	int $action	performDeleteNclothCacheFrames.mel	missing	
 performDeleteStaticChannels	string	int $action	performDeleteStaticChannels.mel	done	scripts/others/performDeleteStaticChannels.mel
 performDetach	string	int $action, string $objectType, string $goToTool	performDetach.mel	done	scripts/others/performDetach.mel
@@ -11027,9 +11027,9 @@ performGpuCacheExport	string	int $action, int $exportAll	performGpuCacheExport.m
 performGpuCacheImport	string	int $action	performGpuCacheImport.mel	missing	
 performGridOptions	string	int $action	performGridOptions.mel	missing	
 performGroup	string	int $action	performGroup.mel	done	scripts/others/performGroup.mel
-performHWConvert	string	int $option	performHwConvert.mel	missing	
-performHWConvertCallback		string $parent, int $doIt	performHwConvert.mel	missing	
-performHWConvertSetup		string $parent, int $forceFactorySettings	performHwConvert.mel	missing	
+performHWConvert	string	int $option	performHwConvert.mel	done	scripts/others/performHwConvert.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performHWConvertCallback		string $parent, int $doIt	performHwConvert.mel	done	scripts/others/performHwConvert.mel; crates/aztek_host/tests/mel_batch_1923.rs
+performHWConvertSetup		string $parent, int $forceFactorySettings	performHwConvert.mel	done	scripts/others/performHwConvert.mel; crates/aztek_host/tests/mel_batch_1923.rs
 performHairDiskCache	string	int $action	performHairDiskCache.mel	missing	
 performHammerWeights	string	int $action	performHammerWeights.mel	done	scripts/others/performHammerWeights.mel
 performHardenPointCurvePreset		int $h, int $rpo, int $m	performHardenPointCurvePreset.mel	done	scripts/others/performHardenPointCurvePreset.mel

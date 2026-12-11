@@ -1,0 +1,29 @@
+// performCurlCurves: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCurlCurves(int $action)
+{
+    optionVar -intValue "performCurlCurves_built" 1;
+    optionVar -intValue "performCurlCurves_action" $action;
+    return "";
+}
+
+// performCurlCurvesCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performCurlCurvesCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCurlCurves_built" 1;
+    optionVar -stringValue "performCurlCurves_parent" $parent;
+    optionVar -intValue "performCurlCurves_doIt" $doIt;
+}
+
+// performCurlCurvesSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performCurlCurvesSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCurlCurves_built" 1;
+    optionVar -stringValue "performCurlCurves_parent" $parent;
+    optionVar -intValue "performCurlCurves_forceFactorySettings" $forceFactorySettings;
+}

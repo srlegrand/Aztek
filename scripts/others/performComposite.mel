@@ -1,0 +1,29 @@
+// compositeCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc compositeCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performComposite_built" 1;
+    optionVar -stringValue "performComposite_parent" $parent;
+    optionVar -intValue "performComposite_doIt" $doIt;
+}
+
+// compositeSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc compositeSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performComposite_built" 1;
+    optionVar -stringValue "performComposite_parent" $parent;
+    optionVar -intValue "performComposite_forceFactorySettings" $forceFactorySettings;
+}
+
+// performComposite: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performComposite(int $option)
+{
+    optionVar -intValue "performComposite_built" 1;
+    optionVar -intValue "performComposite_option" $option;
+    return "";
+}

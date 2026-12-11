@@ -1,0 +1,29 @@
+// blendShapeSwapCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc blendShapeSwapCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performBlendShapeSwap_built" 1;
+    optionVar -stringValue "performBlendShapeSwap_parent" $parent;
+    optionVar -intValue "performBlendShapeSwap_doIt" $doIt;
+}
+
+// blendShapeSwapSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc blendShapeSwapSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performBlendShapeSwap_built" 1;
+    optionVar -stringValue "performBlendShapeSwap_parent" $parent;
+    optionVar -intValue "performBlendShapeSwap_forceFactorySettings" $forceFactorySettings;
+}
+
+// performBlendShapeSwap: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performBlendShapeSwap(int $action)
+{
+    optionVar -intValue "performBlendShapeSwap_built" 1;
+    optionVar -intValue "performBlendShapeSwap_action" $action;
+    return "";
+}

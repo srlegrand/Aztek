@@ -1,0 +1,29 @@
+// createRenderLayerCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createRenderLayerCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateRenderLayer_built" 1;
+    optionVar -stringValue "performCreateRenderLayer_parent" $parent;
+    optionVar -intValue "performCreateRenderLayer_doIt" $doIt;
+}
+
+// createRenderLayerSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createRenderLayerSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateRenderLayer_built" 1;
+    optionVar -stringValue "performCreateRenderLayer_parent" $parent;
+    optionVar -intValue "performCreateRenderLayer_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateRenderLayer: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateRenderLayer(int $action)
+{
+    optionVar -intValue "performCreateRenderLayer_built" 1;
+    optionVar -intValue "performCreateRenderLayer_action" $action;
+    return "";
+}

@@ -1049,6 +1049,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/performAutoCustomTangents.mel", include_str!("../../../../scripts/others/performAutoCustomTangents.mel")),
+    ("others/performBakeCustomToolPivot.mel", include_str!("../../../../scripts/others/performBakeCustomToolPivot.mel")),
+    ("others/performBendCurves.mel", include_str!("../../../../scripts/others/performBendCurves.mel")),
+    ("others/performBlendShapeSwap.mel", include_str!("../../../../scripts/others/performBlendShapeSwap.mel")),
+    ("others/performClosestPointOn.mel", include_str!("../../../../scripts/others/performClosestPointOn.mel")),
+    ("others/performComposite.mel", include_str!("../../../../scripts/others/performComposite.mel")),
+    ("others/performCompositeTest.mel", include_str!("../../../../scripts/others/performCompositeTest.mel")),
+    ("others/performCreateCameraSet.mel", include_str!("../../../../scripts/others/performCreateCameraSet.mel")),
+    ("others/performCreateImagePlane.mel", include_str!("../../../../scripts/others/performCreateImagePlane.mel")),
+    ("others/performCreateNCloth.mel", include_str!("../../../../scripts/others/performCreateNCloth.mel")),
+    ("others/performCreateRenderLayer.mel", include_str!("../../../../scripts/others/performCreateRenderLayer.mel")),
+    ("others/performCurlCurves.mel", include_str!("../../../../scripts/others/performCurlCurves.mel")),
+    ("others/performDeleteGeometryCache.mel", include_str!("../../../../scripts/others/performDeleteGeometryCache.mel")),
+    ("others/performDeleteNClothHistory.mel", include_str!("../../../../scripts/others/performDeleteNClothHistory.mel")),
+    ("others/performDeleteNclothCache.mel", include_str!("../../../../scripts/others/performDeleteNclothCache.mel")),
+    ("others/performHwConvert.mel", include_str!("../../../../scripts/others/performHwConvert.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

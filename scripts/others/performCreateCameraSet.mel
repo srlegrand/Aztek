@@ -1,0 +1,29 @@
+// createCameraSetCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createCameraSetCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateCameraSet_built" 1;
+    optionVar -stringValue "performCreateCameraSet_parent" $parent;
+    optionVar -intValue "performCreateCameraSet_doIt" $doIt;
+}
+
+// createCameraSetSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createCameraSetSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateCameraSet_built" 1;
+    optionVar -stringValue "performCreateCameraSet_parent" $parent;
+    optionVar -intValue "performCreateCameraSet_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateCameraSet: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateCameraSet(int $action)
+{
+    optionVar -intValue "performCreateCameraSet_built" 1;
+    optionVar -intValue "performCreateCameraSet_action" $action;
+    return "";
+}

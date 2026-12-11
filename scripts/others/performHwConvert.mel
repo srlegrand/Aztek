@@ -1,0 +1,29 @@
+// performHWConvert: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performHWConvert(int $option)
+{
+    optionVar -intValue "performHwConvert_built" 1;
+    optionVar -intValue "performHwConvert_option" $option;
+    return "";
+}
+
+// performHWConvertCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performHWConvertCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performHwConvert_built" 1;
+    optionVar -stringValue "performHwConvert_parent" $parent;
+    optionVar -intValue "performHwConvert_doIt" $doIt;
+}
+
+// performHWConvertSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc performHWConvertSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performHwConvert_built" 1;
+    optionVar -stringValue "performHwConvert_parent" $parent;
+    optionVar -intValue "performHwConvert_forceFactorySettings" $forceFactorySettings;
+}

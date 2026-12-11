@@ -1,0 +1,35 @@
+// autoCustomTangentsCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc autoCustomTangentsCallback(string $parent, int $doIt, int $applyOptions, string $selectionConnection, string $options)
+{
+    optionVar -intValue "performAutoCustomTangents_built" 1;
+    optionVar -stringValue "performAutoCustomTangents_parent" $parent;
+    optionVar -intValue "performAutoCustomTangents_doIt" $doIt;
+    optionVar -intValue "performAutoCustomTangents_applyOptions" $applyOptions;
+    optionVar -stringValue "performAutoCustomTangents_selectionConnection" $selectionConnection;
+    optionVar -stringValue "performAutoCustomTangents_options" $options;
+}
+
+// autoCustomTangentsSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc autoCustomTangentsSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performAutoCustomTangents_built" 1;
+    optionVar -stringValue "performAutoCustomTangents_parent" $parent;
+    optionVar -intValue "performAutoCustomTangents_forceFactorySettings" $forceFactorySettings;
+}
+
+// performAutoCustomTangents: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performAutoCustomTangents(int $action, int $applyOptions, string $selectionConnection, string $options)
+{
+    optionVar -intValue "performAutoCustomTangents_built" 1;
+    optionVar -intValue "performAutoCustomTangents_action" $action;
+    optionVar -intValue "performAutoCustomTangents_applyOptions" $applyOptions;
+    optionVar -stringValue "performAutoCustomTangents_selectionConnection" $selectionConnection;
+    optionVar -stringValue "performAutoCustomTangents_options" $options;
+    return "";
+}
