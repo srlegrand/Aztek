@@ -1229,6 +1229,8 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/gpuCacheInitStrings.mel", include_str!("../../../../scripts/others/gpuCacheInitStrings.mel")),
     ("others/hairPhysicalShaderInitStrings.mel", include_str!("../../../../scripts/others/hairPhysicalShaderInitStrings.mel")),
     ("others/ikSpringSolverInitStrings.mel", include_str!("../../../../scripts/others/ikSpringSolverInitStrings.mel")),
+    ("others/filterNucleusNodes.mel", include_str!("../../../../scripts/others/filterNucleusNodes.mel")),
+    ("others/getNucleusRelated.mel", include_str!("../../../../scripts/others/getNucleusRelated.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

@@ -1,0 +1,41 @@
+// filterNucleusNodes: keeps the nucleus-related nodes the caller asked to see, preferred node last.
+
+global proc string[] filterNucleusNodes(string $prefNode, string $nNodes[], string $alwaysTypes[], int $optional)
+{
+	string $unique[] = {};
+	for ($node in $nNodes) {
+		if ($node == "")
+			continue;
+		int $seen = 0;
+		for ($u in $unique)
+			if ($u == $node) { $seen = 1; break; }
+		if (!$seen)
+			$unique[size($unique)] = $node;
+	}
+	string $result[] = {}, $preferred = "";
+	for ($node in $unique) {
+		if ($node == $prefNode) {
+			$preferred = $node;
+			continue;
+		}
+		string $type = `nodeType $node`;
+		if ($type == "cloth") $type = "nCloth";
+		else if ($type == "particles") $type = "nParticle";
+		else if ($type == "collider") $type = "nRigid";
+		else if ($type == "solver") $type = "nucleus";
+		int $wanted = 0;
+		for ($t in $alwaysTypes)
+			if ($type == $t || $type == "transform") { $wanted = 1; break; }
+		if (!$wanted && $optional) {
+			string $optionalTypes[] = {"nCloth", "nRigid", "nParticle", "nucleus", "nComponent",
+				"dynamicConstraint", "pointEmitter", "hairSystem", "field", "emitter", "collider"};
+			for ($t in $optionalTypes)
+				if ($type == $t) { $wanted = 1; break; }
+		}
+		if ($wanted)
+			$result[size($result)] = $node;
+	}
+	if ($preferred != "")
+		$result[size($result)] = $preferred;
+	return $result;
+}

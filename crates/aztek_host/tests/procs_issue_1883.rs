@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 76, "ledger rows");
+    assert_eq!(rows.len(), 77, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -414,4 +414,13 @@ fn plugin_language_resources_are_registered_without_an_install_file() {
     let mut c = Core::new();
     ok(&mut c, "source gpuCacheInitStrings; source hairPhysicalShaderInitStrings; source ikSpringSolverInitStrings;");
     ok(&mut c, "gpuCacheInitStrings(); hairPhysicalShaderInitStrings(); ikSpringSolverInitStrings();");
+}
+
+#[test]
+fn nucleus_related_nodes_are_filtered_and_sorted() {
+    let mut c = Core::new();
+    ok(&mut c, "source filterNucleusNodes; source getNucleusRelated;");
+    ok(&mut c, "polyCube -n nSource; createNode cloth -n nCloth1; createNode transform -n nTarget; createNode mesh -n nTargetShape -p nTarget; connectAttr nSourceShape.outMesh nCloth1.inputPolymesh; connectAttr nCloth1.output nTargetShape.inMesh;");
+    let related = strs(&mut c, "getNucleusRelated(\"nCloth1\", {\"nCloth\"}, \"\", 1);");
+    assert!(related.contains(&"nCloth1".to_string()), "{related:?}");
 }

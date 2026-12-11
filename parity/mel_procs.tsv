@@ -8095,7 +8095,7 @@ getNodeNameFromAbsolutePath	string	string $path	artisanUtilities.mel	missing
 getNodesToAddToContainer	string	string $mouseOverNode	containerOperations.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 getNodesToRemoveFromContainer	string	string $mouseOverNode	containerOperations.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 getNonLinearFromLinear	float	float $x, float $min, float $max	colorManagementNonLinearSliderUtilities.mel	done	scripts/startup/colorManagementNonLinearSliderUtilities.mel
-getNucleusRelated	string[]	"string $nNode, // Original nucleus node string $nTypes[], // Different types string $prefNode, // preferred node, """" if none. // Usually this should be the same // as $nNode int $optional"	getNucleusRelated.mel	missing	
+getNucleusRelated	string[]	"string $nNode, // Original nucleus node string $nTypes[], // Different types string $prefNode, // preferred node, """" if none. // Usually this should be the same // as $nNode int $optional"	getNucleusRelated.mel	done	scripts/others/getNucleusRelated.mel; crates/aztek_host/tests/procs_issue_1883.rs
 getObjectBeingPainted	string	string $paintContext	AEsculptTemplate.mel	done	scripts/AETemplates/AEsculptTemplate.mel; crates/aztek_host/tests/procs_ae_sculpt_template.rs; docs/SCRIPT_GAPS.md
 getObjectsByCacheGroup	string[]	string $objs[]	getObjectsByCacheGroup.mel	missing	
 getOneClickRestrictedUpdateVal	int		oneClickUtilities.mel	done	scripts/others/oneClickUtilities.mel; crates/aztek_host/tests/procs_one_click_utilities.rs

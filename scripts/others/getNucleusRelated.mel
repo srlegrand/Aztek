@@ -1,0 +1,75 @@
+// getNucleusRelated: the solver, body and constraint nodes related to a nucleus object.
+
+proc int isNucleusType(string $type)
+{
+	string $types[] = {"nCloth", "nRigid", "nParticle", "nucleus", "pointEmitter", "hairSystem",
+		"dynamicConstraint", "nComponent"};
+	for ($t in $types)
+		if ($t == $type)
+			return 1;
+	return 0;
+}
+
+global proc string[] getNucleusRelated(string $nNode, string $nTypes[], string $prefNode, int $optional)
+{
+	string $type = `nodeType $nNode`;
+	if ($type == "cloth") $type = "nCloth";
+	else if ($type == "particles") $type = "nParticle";
+	else if ($type == "collider") $type = "nRigid";
+	else if ($type == "solver") $type = "nucleus";
+	string $related[] = {};
+	if ($type == "nCloth" || $type == "nParticle") {
+		string $history[] = {};
+		catchQuiet($history = `listHistory -pdo 1 -lf 0 -il 2 -lv 2 -bf $nNode`);
+		string $future[] = {};
+		catchQuiet($future = `listHistory -pdo 1 -lf 0 -il 2 -f 1 $nNode`);
+		for ($item in $history) $related[size($related)] = $item;
+		for ($item in $future) $related[size($related)] = $item;
+	} else {
+		catchQuiet($related = `defaultNavigation -ren -d $nNode`);
+	}
+	string $retval[] = {$nNode};
+	if ($type != "nucleus") {
+		string $nuclei[] = {};
+		catchQuiet($nuclei = `listConnections -type nucleus $nNode`);
+		if (size($nuclei) > 0)
+			$retval[size($retval)] = $nuclei[0];
+	}
+	for ($item in $related)
+		$retval[size($retval)] = $item;
+	if ($type == "nCloth" || $type == "nRigid" || $type == "nParticle") {
+		int $count = size($retval);
+		for ($i = 0; $i < $count; $i++) {
+			string $node = $retval[$i];
+			string $childType = `nodeType $node`;
+			if ($childType != "nComponent")
+				continue;
+			string $outs[] = {};
+			catchQuiet($outs = `listConnections ($node + ".outComponent")`);
+			for ($out in $outs) {
+				if (`nodeType $out` != "transform")
+					continue;
+				string $children[] = {};
+				catchQuiet($children = `listRelatives $out`);
+				for ($child in $children)
+					if (`nodeType $child` == "dynamicConstraint") {
+						$retval[size($retval)] = $out;
+						$retval[size($retval)] = $child;
+					}
+			}
+		}
+	} else {
+		string $history[] = {};
+		catchQuiet($history = `listHistory -future false $nNode`);
+		for ($node in $history) {
+			if (!isNucleusType(`nodeType $node`))
+				continue;
+			string $parents[] = {};
+			catchQuiet($parents = `listRelatives -parent $node`);
+			if (size($parents) > 0)
+				$retval[size($retval)] = $parents[0];
+			$retval[size($retval)] = $node;
+		}
+	}
+	return filterNucleusNodes($prefNode, $retval, $nTypes, $optional);
+}
