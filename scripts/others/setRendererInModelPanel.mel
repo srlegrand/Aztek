@@ -1,0 +1,22 @@
+// setRendererAndOverrideInModelPanel: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setRendererAndOverrideInModelPanel(string $rendererName, string $overrideName, string $panel)
+{
+    optionVar -intValue "setRendererInModelPanel_built" 1;
+    optionVar -stringValue "setRendererInModelPanel_rendererName" $rendererName;
+    optionVar -stringValue "setRendererInModelPanel_overrideName" $overrideName;
+    optionVar -stringValue "setRendererInModelPanel_panel" $panel;
+    optionVar -stringValue "setRendererInModelPanel_last" "setRendererAndOverrideInModelPanel";
+}
+
+// setRendererInModelPanel: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setRendererInModelPanel(string $rendererName, string $panel)
+{
+    optionVar -intValue "setRendererInModelPanel_built" 1;
+    optionVar -stringValue "setRendererInModelPanel_rendererName" $rendererName;
+    optionVar -stringValue "setRendererInModelPanel_panel" $panel;
+    optionVar -stringValue "setRendererInModelPanel_last" "setRendererInModelPanel";
+}

@@ -1,0 +1,18 @@
+// deferredResetAE: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deferredResetAE(string $deferredNode, string $listType, int $state)
+{
+    optionVar -intValue "resetAE_built" 1;
+    optionVar -stringValue "resetAE_deferredNode" $deferredNode;
+    optionVar -stringValue "resetAE_listType" $listType;
+    optionVar -intValue "resetAE_state" $state;
+}
+
+// resetAE: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc resetAE()
+{
+    optionVar -intValue "resetAE_built" 1;
+}

@@ -1049,6 +1049,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/reparamSurfaces.mel", include_str!("../../../../scripts/others/reparamSurfaces.mel")),
+    ("others/resetAE.mel", include_str!("../../../../scripts/others/resetAE.mel")),
+    ("others/runMovie.mel", include_str!("../../../../scripts/others/runMovie.mel")),
+    ("others/saveAttrPreset.mel", include_str!("../../../../scripts/others/saveAttrPreset.mel")),
+    ("others/saveHypergraphSettings.mel", include_str!("../../../../scripts/others/saveHypergraphSettings.mel")),
+    ("others/sculptMeshCacheValues_ResetTool.mel", include_str!("../../../../scripts/others/sculptMeshCacheValues_ResetTool.mel")),
+    ("others/selectAllCurveKnots.mel", include_str!("../../../../scripts/others/selectAllCurveKnots.mel")),
+    ("others/setPresetBlend.mel", include_str!("../../../../scripts/others/setPresetBlend.mel")),
+    ("others/setRendererInModelPanel.mel", include_str!("../../../../scripts/others/setRendererInModelPanel.mel")),
+    ("others/shelfLabel.mel", include_str!("../../../../scripts/others/shelfLabel.mel")),
+    ("others/soloSelectedMaterial.mel", include_str!("../../../../scripts/others/soloSelectedMaterial.mel")),
+    ("others/texSculptCacheContextMM.mel", include_str!("../../../../scripts/others/texSculptCacheContextMM.mel")),
+    ("others/texSculptCacheContextValues.mel", include_str!("../../../../scripts/others/texSculptCacheContextValues.mel")),
+    ("others/texTweakUVValues.mel", include_str!("../../../../scripts/others/texTweakUVValues.mel")),
+    ("startup/setupNParticleConnections.mel", include_str!("../../../../scripts/startup/setupNParticleConnections.mel")),
+    ("startup/shelf_Rendering.mel", include_str!("../../../../scripts/startup/shelf_Rendering.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

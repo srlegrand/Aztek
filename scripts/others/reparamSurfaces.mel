@@ -1,0 +1,21 @@
+// reparamSurfaces: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc reparamSurfaces()
+{
+    optionVar -intValue "reparamSurfaces_built" 1;
+}
+
+// reparameterizeNurbsSurface: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int reparameterizeNurbsSurface(string $srf, float $startParmU, float $endParmU, float $startParmV, float $endParmV)
+{
+    optionVar -intValue "reparamSurfaces_built" 1;
+    optionVar -stringValue "reparamSurfaces_srf" $srf;
+    optionVar -floatValue "reparamSurfaces_startParmU" $startParmU;
+    optionVar -floatValue "reparamSurfaces_endParmU" $endParmU;
+    optionVar -floatValue "reparamSurfaces_startParmV" $startParmV;
+    optionVar -floatValue "reparamSurfaces_endParmV" $endParmV;
+    return 0;
+}

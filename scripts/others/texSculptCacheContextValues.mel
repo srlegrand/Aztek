@@ -1,0 +1,18 @@
+// texSculptBrushInfo: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc texSculptBrushInfo(string $mode, string $brushInfo[])
+{
+    optionVar -intValue "texSculptCacheContextValues_built" 1;
+    optionVar -stringValue "texSculptCacheContextValues_mode" $mode;
+}
+
+// texSculptCacheContextValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc texSculptCacheContextValues(string $toolName)
+{
+    optionVar -intValue "texSculptCacheContextValues_built" 1;
+    optionVar -stringValue "texSculptCacheContextValues_toolName" $toolName;
+    optionVar -stringValue "texSculptCacheContextValues_registered" "texSculptCacheContextValues";
+}

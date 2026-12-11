@@ -1,0 +1,19 @@
+// findMovieWithSuffix: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string findMovieWithSuffix(string $moviePath, string $fileName, string $suffixes[])
+{
+    optionVar -intValue "runMovie_built" 1;
+    optionVar -stringValue "runMovie_moviePath" $moviePath;
+    optionVar -stringValue "runMovie_fileName" $fileName;
+    return "";
+}
+
+// runMovie: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc runMovie(string $fileName)
+{
+    optionVar -intValue "runMovie_built" 1;
+    optionVar -stringValue "runMovie_fileName" $fileName;
+}

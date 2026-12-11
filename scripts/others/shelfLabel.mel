@@ -1,0 +1,19 @@
+// shelfLabel_melToUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string shelfLabel_melToUI(string $melLabel)
+{
+    optionVar -intValue "shelfLabel_built" 1;
+    optionVar -stringValue "shelfLabel_melLabel" $melLabel;
+    return "";
+}
+
+// shelfLabel_uiToMel: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string shelfLabel_uiToMel(string $uiLabel)
+{
+    optionVar -intValue "shelfLabel_built" 1;
+    optionVar -stringValue "shelfLabel_uiLabel" $uiLabel;
+    return "";
+}

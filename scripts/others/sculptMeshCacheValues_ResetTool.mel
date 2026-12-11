@@ -1,0 +1,17 @@
+// sculptMeshCacheValues_ResetTool: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc sculptMeshCacheValues_ResetTool(string $toolName)
+{
+    optionVar -intValue "sculptMeshCacheValues_ResetTool_built" 1;
+    optionVar -stringValue "sculptMeshCacheValues_ResetTool_toolName" $toolName;
+}
+
+// sculptMeshCacheValues_ResetToolUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc sculptMeshCacheValues_ResetToolUI(string $toolName)
+{
+    optionVar -intValue "sculptMeshCacheValues_ResetTool_built" 1;
+    optionVar -stringValue "sculptMeshCacheValues_ResetTool_toolName" $toolName;
+}

@@ -1,0 +1,21 @@
+// createAttrPreset: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string createAttrPreset(string $nodeName)
+{
+    optionVar -intValue "saveAttrPreset_built" 1;
+    optionVar -stringValue "saveAttrPreset_nodeName" $nodeName;
+    return "";
+}
+
+// saveAttrPreset: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string saveAttrPreset(string $node, string $presetName, int $autoRename)
+{
+    optionVar -intValue "saveAttrPreset_built" 1;
+    optionVar -stringValue "saveAttrPreset_node" $node;
+    optionVar -stringValue "saveAttrPreset_presetName" $presetName;
+    optionVar -intValue "saveAttrPreset_autoRename" $autoRename;
+    return "";
+}

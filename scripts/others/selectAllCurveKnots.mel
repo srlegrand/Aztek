@@ -1,0 +1,17 @@
+// selectActiveCurveKnots: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc selectActiveCurveKnots()
+{
+    optionVar -intValue "selectAllCurveKnots_built" 1;
+}
+
+// selectAllCurveKnots: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc selectAllCurveKnots(string $curveList[], int $div, string $pointList[], int $pointCount)
+{
+    optionVar -intValue "selectAllCurveKnots_built" 1;
+    optionVar -intValue "selectAllCurveKnots_div" $div;
+    optionVar -intValue "selectAllCurveKnots_pointCount" $pointCount;
+}

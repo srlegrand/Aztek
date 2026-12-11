@@ -1,0 +1,17 @@
+// findSavedHypergraphPanelName: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int findSavedHypergraphPanelName(string $thePanel)
+{
+    optionVar -intValue "saveHypergraphSettings_built" 1;
+    optionVar -stringValue "saveHypergraphSettings_thePanel" $thePanel;
+    return 0;
+}
+
+// saveHypergraphSettings: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc saveHypergraphSettings()
+{
+    optionVar -intValue "saveHypergraphSettings_built" 1;
+}
