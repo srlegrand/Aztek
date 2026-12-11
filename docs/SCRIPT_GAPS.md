@@ -1000,3 +1000,13 @@ the script uses it.
 - performSetFullBodyIKKeys: the FBIK keying options build a doSetFullBodyIKKeysArgList call; the wrapper procedure is not in this build
 - performSplitClip: the split clip options build a doSplitClipArgList call; the wrapper procedure is not in this build
 - performReplaceNclothCacheFrames: the box builds a doReplaceNclothCacheFrames call; the wrapper procedure is not in this build
+- performExportSkinMap: the export size and aspect are kept in optionVars and pushed through artAttrSkinPaintCtx; the skin-cluster list comes from the shared skinClusterList script
+- performImportAnim: the ATOM file and its directory are kept in optionVars; the box builds a file -import -type atomImport call and the shared importAnim option helpers are replaced by local optionVar access
+- performPoseMirror: pose interpolator selection falls back to optionVar poseMirrorInterpolators when the pose editor tree helpers are absent; the mirror call is assembled as poseInterpolatorMirror
+- performSmoothProxy: the smooth proxy options are kept in optionVars and the box builds a polySmoothProxy call; the host has no polySmoothProxy command, so applying echoes it
+- nClothVertexEditor: the editor keeps its attribute, value and randomization in optionVars; per-vertex values are set when the nCloth per-vertex attribute is present
+- objectColorPaletteForObject: the indexed palette is kept in optionVars because the host has no palettePort; RGB and indexed wire colours are applied to the selected shape
+- initLayers/loadRenderLayerFilters: the dock component helpers and renderSetup filter registration are used only when present; layersVisible/layersRaised and the render-layer item filters otherwise stay in optionVars
+- initMainMenuBar: menu sets and deferred menus are built from the menuSet/menu commands; missing build*Menu procedures are skipped
+- hikBakeOperation/hikDefinitionUI/hikPackageUtils: the HumanIK character and retargeter node types and their helpers are used only when present; baked characters, definition state and packaged containers are recorded in optionVars
+- getEffectsAssets: effects are containers with containerType effects; applying an effect parents the asset's child to the selection and records the effect

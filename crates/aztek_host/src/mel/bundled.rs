@@ -1179,6 +1179,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/viewportShowMenuPresets.mel", include_str!("../../../../scripts/others/viewportShowMenuPresets.mel")),
     ("AETemplates/AEHIKCharacterNodeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEHIKCharacterNodeTemplate.mel")),
     ("AETemplates/AEalembicNodeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEalembicNodeTemplate.mel")),
+    ("others/gameVertexUnrealCreateUI.mel", include_str!("../../../../scripts/others/gameVertexUnrealCreateUI.mel")),
+    ("others/getEffectsAssets.mel", include_str!("../../../../scripts/others/getEffectsAssets.mel")),
+    ("others/hikBakeOperation.mel", include_str!("../../../../scripts/others/hikBakeOperation.mel")),
+    ("others/hikDefinitionUI.mel", include_str!("../../../../scripts/others/hikDefinitionUI.mel")),
+    ("others/hikPackageUtils.mel", include_str!("../../../../scripts/others/hikPackageUtils.mel")),
+    ("others/imageFileFilter.mel", include_str!("../../../../scripts/others/imageFileFilter.mel")),
+    ("startup/initLayers.mel", include_str!("../../../../scripts/startup/initLayers.mel")),
+    ("startup/initMainMenuBar.mel", include_str!("../../../../scripts/startup/initMainMenuBar.mel")),
+    ("startup/loadRenderLayerFilters.mel", include_str!("../../../../scripts/startup/loadRenderLayerFilters.mel")),
+    ("others/nClothVertexEditor.mel", include_str!("../../../../scripts/others/nClothVertexEditor.mel")),
+    ("others/objectColorPaletteForObject.mel", include_str!("../../../../scripts/others/objectColorPaletteForObject.mel")),
+    ("others/performExportSkinMap.mel", include_str!("../../../../scripts/others/performExportSkinMap.mel")),
+    ("others/performImportAnim.mel", include_str!("../../../../scripts/others/performImportAnim.mel")),
+    ("others/performPoseMirror.mel", include_str!("../../../../scripts/others/performPoseMirror.mel")),
+    ("others/performSmoothProxy.mel", include_str!("../../../../scripts/others/performSmoothProxy.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
