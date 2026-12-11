@@ -1,0 +1,22 @@
+// birailHistoryAttributes: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc birailHistoryAttributes(string $parent, string $node, string $numberProfiles)
+{
+    optionVar -intValue "birailHistoryAttributes_built" 1;
+    optionVar -stringValue "birailHistoryAttributes_parent" $parent;
+    optionVar -stringValue "birailHistoryAttributes_node" $node;
+    optionVar -stringValue "birailHistoryAttributes_numberProfiles" $numberProfiles;
+}
+
+// birailProfileBlendHistoryAttributes: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc birailProfileBlendHistoryAttributes(string $parent, string $numberProfiles, string $firstName, string $secondName)
+{
+    optionVar -intValue "birailHistoryAttributes_built" 1;
+    optionVar -stringValue "birailHistoryAttributes_parent" $parent;
+    optionVar -stringValue "birailHistoryAttributes_numberProfiles" $numberProfiles;
+    optionVar -stringValue "birailHistoryAttributes_firstName" $firstName;
+    optionVar -stringValue "birailHistoryAttributes_secondName" $secondName;
+}

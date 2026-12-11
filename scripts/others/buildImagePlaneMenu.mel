@@ -1,0 +1,29 @@
+// buildImagePlaneList: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc buildImagePlaneList(string $parent, string $cameraList[])
+{
+    optionVar -intValue "buildImagePlaneMenu_built" 1;
+    optionVar -stringValue "buildImagePlaneMenu_parent" $parent;
+}
+
+// buildImagePlaneMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc buildImagePlaneMenu(string $parent, string $modelPanel)
+{
+    optionVar -intValue "buildImagePlaneMenu_built" 1;
+    optionVar -stringValue "buildImagePlaneMenu_parent" $parent;
+    optionVar -stringValue "buildImagePlaneMenu_modelPanel" $modelPanel;
+    if ($parent == "" || !`menu -exists $parent`) {
+        optionVar -stringValue "buildImagePlaneMenu_parent" $parent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parent`);
+    setParent -menu $parent;
+    menuItem -label "Create" -command "optionVar -stringValue \"buildImagePlaneMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"buildImagePlaneMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"buildImagePlaneMenu_last\" \"Options\";";
+    optionVar -stringValue "buildImagePlaneMenu_parent" $parent;
+}

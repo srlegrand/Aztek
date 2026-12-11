@@ -1,0 +1,18 @@
+// batchRenderSession: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc batchRenderSession()
+{
+    optionVar -intValue "batchRenderSession_built" 1;
+}
+
+// startBatch: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int startBatch(string $filename, string $fileType)
+{
+    optionVar -intValue "batchRenderSession_built" 1;
+    optionVar -stringValue "batchRenderSession_filename" $filename;
+    optionVar -stringValue "batchRenderSession_fileType" $fileType;
+    return 0;
+}

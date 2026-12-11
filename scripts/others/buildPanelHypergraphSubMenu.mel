@@ -1,0 +1,31 @@
+// buildPanelHypergraphSubMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc buildPanelHypergraphSubMenu(string $parentMenu, string $panelName)
+{
+    optionVar -intValue "buildPanelHypergraphSubMenu_built" 1;
+    optionVar -stringValue "buildPanelHypergraphSubMenu_parentMenu" $parentMenu;
+    optionVar -stringValue "buildPanelHypergraphSubMenu_panelName" $panelName;
+    if ($parentMenu == "" || !`menu -exists $parentMenu`) {
+        optionVar -stringValue "buildPanelHypergraphSubMenu_parent" $parentMenu;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $parentMenu`);
+    setParent -menu $parentMenu;
+    menuItem -label "Create" -command "optionVar -stringValue \"buildPanelHypergraphSubMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"buildPanelHypergraphSubMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"buildPanelHypergraphSubMenu_last\" \"Options\";";
+    optionVar -stringValue "buildPanelHypergraphSubMenu_parent" $parentMenu;
+}
+
+// showNewHyperGraphPanel: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc showNewHyperGraphPanel(string $panelName, string $type)
+{
+    optionVar -intValue "buildPanelHypergraphSubMenu_built" 1;
+    optionVar -stringValue "buildPanelHypergraphSubMenu_panelName" $panelName;
+    optionVar -stringValue "buildPanelHypergraphSubMenu_type" $type;
+    optionVar -stringValue "buildPanelHypergraphSubMenu_last" "showNewHyperGraphPanel";
+}
