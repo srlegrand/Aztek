@@ -477,3 +477,48 @@ fn mirror_joint_option_box_window() {
     assert_eq!(ok(&mut c, "radioButtonGrp -query -select mirrorJointPlane;"), json!(2));
     ok(&mut c, "hideOptionBox;");
 }
+
+#[test]
+fn nurbs_cone_option_box_window() {
+    let mut c = Core::new();
+    ok(&mut c, "source performNurbsCone;");
+    ok(&mut c, "performNurbsCone 1;");
+    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
+    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("NURBS Cone Options"));
+    ok(&mut c, "radioButtonGrp -edit -select 1 nurbsConeAxis; floatSliderGrp -edit -value 45 nurbsConeStartSweep; nurbsConeCallback nurbsConeOptions 0;");
+    assert_eq!(ok(&mut c, "optionVar -query nurbsConeAxis;"), json!(1));
+    assert_eq!(ok(&mut c, "optionVar -query nurbsConeStartSweep;"), json!(45.0));
+    ok(&mut c, "nurbsConeSetup nurbsConeOptions 1;");
+    assert_eq!(ok(&mut c, "radioButtonGrp -query -select nurbsConeAxis;"), json!(2));
+    ok(&mut c, "hideOptionBox;");
+}
+
+#[test]
+fn nurbs_square_option_box_window() {
+    let mut c = Core::new();
+    ok(&mut c, "source performNurbsSquare;");
+    ok(&mut c, "performNurbsSquare 1;");
+    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
+    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("NURBS Square Options"));
+    ok(&mut c, "radioButtonGrp -edit -select 3 nurbsSquareAxis; floatSliderGrp -edit -value 2.5 nurbsSquareSideLength1; nurbsSquareCallback nurbsSquareOptions 0;");
+    assert_eq!(ok(&mut c, "optionVar -query nurbsSquareAxis;"), json!(3));
+    assert_eq!(ok(&mut c, "optionVar -query nurbsSquareSideLength1;"), json!(2.5));
+    ok(&mut c, "nurbsSquareSetup nurbsSquareOptions 1;");
+    assert_eq!(ok(&mut c, "radioButtonGrp -query -select nurbsSquareAxis;"), json!(2));
+    ok(&mut c, "hideOptionBox;");
+}
+
+#[test]
+fn nurbs_sphere_option_box_window() {
+    let mut c = Core::new();
+    ok(&mut c, "source performNurbsSphere;");
+    ok(&mut c, "performNurbsSphere 1;");
+    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
+    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("NURBS Sphere Options"));
+    ok(&mut c, "radioButtonGrp -edit -select 1 sphereAxis; floatSliderGrp -edit -value 3 sphereRadius; sphereCallback sphereOptions 0;");
+    assert_eq!(ok(&mut c, "optionVar -query sphereAxis;"), json!(1));
+    assert_eq!(ok(&mut c, "optionVar -query sphereRadius;"), json!(3.0));
+    ok(&mut c, "sphereSetup sphereOptions 1;");
+    assert_eq!(ok(&mut c, "radioButtonGrp -query -select sphereAxis;"), json!(2));
+    ok(&mut c, "hideOptionBox;");
+}
