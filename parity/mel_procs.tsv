@@ -4593,7 +4593,7 @@ buildMenuSetsEditorContextHelpItems		string $nameRoot, string $menuParent	menuSe
 buildModelingEdMenu		string $parent	WindowMenu.mel	done	scripts/startup/WindowMenu.mel
 buildMotionMakerEditorContextHelpItems		string $nameRoot, string $menuParent	motionMakerEditorPanel.mel	missing	
 buildMuscleMenu		string $parent, string $subMenu	cMuscle.mel	n/a	out of scope (CLAUDE.md): muscle system
-buildNamedArrangementsNow		string $menuName	buildPanelPopupMenu.mel	missing	
+buildNamedArrangementsNow		string $menuName	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
 buildNamespaceEditorContextHelpItems		string $nameRoot, string $menuParent	namespaceEditor.mel	done	scripts/others/namespaceEditor.mel; crates/aztek_host/tests/procs_namespace_editor.rs
 buildNamespaceEditorOptionsMenu		string $menu	namespaceEditor.mel	done	scripts/others/namespaceEditor.mel; crates/aztek_host/tests/procs_namespace_editor.rs
 buildNewExecuterTab		int $index, string $name, string $sourceType, int $userRequested	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
@@ -4602,7 +4602,7 @@ buildNurbsSubmenu		string $parent	buildDisplayMenu.mel	done	scripts/startup/buil
 buildObjectEdMenu		string $parent	WindowMenu.mel	done	scripts/startup/WindowMenu.mel
 buildObjectMenuItemsNow		string $parentName	buildObjectMenuItemsNow.mel	missing	
 buildOrthoLookthruMenu		string $parent, string $panel	buildOrthoLookthruMenu.mel	missing	
-buildOtherPanelSubItemsNow		string $subMenuName, string $panelName	buildPanelPopupMenu.mel	missing	
+buildOtherPanelSubItemsNow		string $subMenuName, string $panelName	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
 buildOutlinerContextHelpItems		string $nameRoot, string $menuParent	createOutlinerPanelMenu.mel	done	scripts/others/createOutlinerPanelMenu.mel
 buildOutlinerEdAnimMenu		string $outlineEd, string $animSource	OutlinerEdMenu.mel	done	scripts/others/OutlinerEdMenu.mel
 buildOutlinerEdAudioMenu		string $outlineEd, string $name	OutlinerEdMenu.mel	done	scripts/others/OutlinerEdMenu.mel
@@ -4613,8 +4613,8 @@ buildOutlinerEdSetMenu		string $outlineEd, string $setName	OutlinerEdMenu.mel	do
 buildOutlinerEdShaderMenu		string $outlineEd, string $name, int $row	OutlinerEdMenu.mel	done	scripts/others/OutlinerEdMenu.mel
 buildOutlinerEdUFEMenuItems		string $outlineEd, string $name	OutlinerEdMenu.mel	done	scripts/others/OutlinerEdMenu.mel
 buildPanelHypergraphSubMenu		string $parentMenu, string $panelName	buildPanelHypergraphSubMenu.mel	missing	
-buildPanelItemsNow		string $panelName, string $menuName	buildPanelPopupMenu.mel	missing	
-buildPanelPopupMenu		string $panelName	buildPanelPopupMenu.mel	missing	
+buildPanelItemsNow		string $panelName, string $menuName	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
+buildPanelPopupMenu		string $panelName	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
 buildParticleCollisionEventsContextHelpItem		string $nameRoot, string $menuParent	eventEdWin.mel	done	scripts/others/eventEdWin.mel; crates/aztek_host/tests/procs_event_editor.rs
 buildPerCameraVisibilitySubmenu		string $parent	buildDisplayMenu.mel	done	scripts/startup/buildDisplayMenu.mel
 buildPerspLookthruMenu		string $parent, string $panel	buildPerspLookthruMenu.mel	missing	
@@ -10708,7 +10708,7 @@ panelEd_UpdateLayoutTextField			panelEditor.mel	done	scripts/startup/panelEditor
 panelEd_UpdateOptMenuPanelItems			panelEditor.mel	done	scripts/startup/panelEditor.mel; crates/aztek_host/tests/procs_panel_editor.rs; crates/aztek_host/tests/batch/panel_editor.mel
 panelEd_UpdatePanelTab			panelEditor.mel	done	scripts/startup/panelEditor.mel; crates/aztek_host/tests/procs_panel_editor.rs; crates/aztek_host/tests/batch/panel_editor.mel
 panelEditor		string $whichTab	panelEditor.mel	done	scripts/startup/panelEditor.mel; crates/aztek_host/tests/procs_panel_editor.rs; crates/aztek_host/tests/batch/panel_editor.mel
-panelTearOff		string $paneType, string $panelName	buildPanelPopupMenu.mel	missing	
+panelTearOff		string $paneType, string $panelName	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
 parentConstraintCallback		string $parent, int $doIt	performParentConstraint.mel	done	scripts/others/performParentConstraint.mel
 parentConstraintSetup		string $parent, int $forceFactorySettings	performParentConstraint.mel	done	scripts/others/performParentConstraint.mel
 parentConstraintTargetIndex	int	string $parentConstraint, string $target	AEparentConstraintTemplate.mel	missing	
@@ -12759,7 +12759,7 @@ reparameterizeNurbsSurface	int	string $srf, float $startParmU, float $endParmU, 
 reparameterizeNurbsSurfaceAlongU	int	float $startParm, float $endParm	reparameterizeNurbsSurfaceAlongU.mel	missing	
 reparameterizeNurbsSurfaceAlongV	int	float $startParm, float $endParm	reparameterizeNurbsSurfaceAlongV.mel	missing	
 reparentStrokes			reparentStrokes.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-replaceCurrentPanelWithOutliner		string $targetPanel	buildPanelPopupMenu.mel	missing	
+replaceCurrentPanelWithOutliner		string $targetPanel	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
 replaceEditor		string $replacementEditor, string $windowCommand	replaceEditor.mel	missing	
 replaceFluidCacheFramesCallback		string $parent, int $doIt	performReplaceFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 replaceFluidCacheFramesEnabling			performReplaceFluidCacheFrames.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
@@ -14590,7 +14590,7 @@ teUpdateRootOffsetFields		int $clipSrcId	teRootOffsetOptions.mel	n/a	out of scop
 teUpdateRootOffsetRoots			teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teUpdateRootOffsetUpAxis			teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teUpdateUserGhostObjectsFromSelectionDialog		int $updateOption	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-tearOffCopyItemCmd		string $panelType, string $srcPanel	buildPanelPopupMenu.mel	missing	
+tearOffCopyItemCmd		string $panelType, string $srcPanel	buildPanelPopupMenu.mel	done	scripts/others/buildPanelPopupMenu.mel; crates/aztek_host/tests/procs_issue_1895.rs
 tearOffPanel	string	string $panelLabel, string $panelType, int $isScripted	tearOffPanel.mel	missing	
 tearOffRestorePanel	string	string $panelLabel, string $panelType, int $isScripted	tearOffRestorePanel.mel	done	scripts/startup/tearOffRestorePanel.mel
 teardownHotkeyForSymmetrizeUVContext			texturePanel.mel	done	scripts/others/texturePanel.mel; crates/aztek_host/tests/procs_texture_panel.rs

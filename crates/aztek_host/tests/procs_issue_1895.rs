@@ -43,7 +43,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_done_row_has_a_procedure() {
     let rows = rows();
-    assert_eq!(rows.len(), 39, "the batch ledger rows");
+    assert_eq!(rows.len(), 46, "the batch ledger rows");
     let mut c = Core::new();
     for row in &rows {
         assert_eq!(row[4], "done", "{}: status", row[0]);
@@ -177,4 +177,16 @@ fn the_create_menu_builds_its_categories() {
     ok(&mut c, "createTypeCallback(); createSVGCallback();");
     ok(&mut c, "refreshLightsItem();");
     ok(&mut c, "deleteUI -window createWin;");
+}
+
+#[test]
+fn the_panel_popup_menu_lists_other_panels() {
+    let mut c = Core::new();
+    ok(&mut c, "source buildPanelPopupMenu; window panelWin; columnLayout panelCol;");
+    ok(&mut c, "string $menu = `popupMenu -p panelWin`;");
+    ok(&mut c, "popupMenu -e -deleteAllItems $menu;");
+    ok(&mut c, "buildOtherPanelSubItemsNow($menu, \"panel1\");");
+    ok(&mut c, "buildNamedArrangementsNow($menu);");
+    ok(&mut c, "replaceCurrentPanelWithOutliner(\"panel1\");");
+    ok(&mut c, "deleteUI -window panelWin;");
 }
