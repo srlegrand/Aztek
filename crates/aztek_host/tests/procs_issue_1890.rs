@@ -205,3 +205,15 @@ fn issue_1890_sources_and_defines_its_procedures() {
     ok(&mut c, "source toggleAllMainWindowComponentsVisible;");
     assert_eq!(ok(&mut c, "exists toggleAllMainWindowComponentsVisible;").as_i64(), Some(1), "toggleAllMainWindowComponentsVisible");
 }
+
+#[test]
+fn a_poly_info_face_normal_is_parsed_and_normalized() {
+    let mut c = Core::new();
+    ok(&mut c, "source texGetPolyInfoNormalVector;");
+    let n = ok(&mut c, "texGetPolyInfoNormalVector(\"FACE_NORMAL 2 0 0\");");
+    assert_eq!(n[0].as_f64(), Some(1.0));
+    assert_eq!(n[1].as_f64(), Some(0.0));
+    assert_eq!(n[2].as_f64(), Some(0.0));
+    let empty = ok(&mut c, "texGetPolyInfoNormalVector(\"FACE_NORMAL\");");
+    assert!(empty.is_array());
+}

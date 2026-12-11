@@ -1364,9 +1364,9 @@ AElimitsLabelNew		string $nodeAttr	AEtransformNoScroll.mel	done	scripts/AETempla
 AElimitsLabelReplace		string $nodeAttr	AEtransformNoScroll.mel	done	scripts/AETemplates/AEtransformNoScroll.mel; crates/aztek_host/tests/procs_ae_transform_no_scroll.rs
 AElimitsNew		string $transformType, string $axis, string $attrMin	AEtransformNoScroll.mel	done	scripts/AETemplates/AEtransformNoScroll.mel; crates/aztek_host/tests/procs_ae_transform_no_scroll.rs
 AElimitsReplace		string $transformType, string $axis, string $attrMin	AEtransformNoScroll.mel	done	scripts/AETemplates/AEtransformNoScroll.mel; crates/aztek_host/tests/procs_ae_transform_no_scroll.rs
-AElineModifierCheckModifyColor		string $node	AElineModifierTemplate.mel	missing	
-AElineModifierCheckOccupy		string $node	AElineModifierTemplate.mel	missing	
-AElineModifierTemplate		string $nodeName	AElineModifierTemplate.mel	missing	
+AElineModifierCheckModifyColor		string $node	AElineModifierTemplate.mel	n/a	out of scope: reference file is in scripts/paintEffects
+AElineModifierCheckOccupy		string $node	AElineModifierTemplate.mel	n/a	out of scope: reference file is in scripts/paintEffects
+AElineModifierTemplate		string $nodeName	AElineModifierTemplate.mel	n/a	out of scope: reference file is in scripts/paintEffects
 AElinkProj		string $projection	AEprojectionTemplate.mel	done	scripts/AETemplates/AEprojectionTemplate.mel; crates/aztek_host/tests/procs_ae_projection_template.rs
 AElinkProjReplace		string $projection	AEprojectionTemplate.mel	done	scripts/AETemplates/AEprojectionTemplate.mel; crates/aztek_host/tests/procs_ae_projection_template.rs
 AEloadUnloadReference		int $load, string $refNode	AEreferenceTemplate.mel	done	scripts/AETemplates/AEreferenceTemplate.mel; crates/aztek_host/tests/procs_ae_reference_template.rs
@@ -4730,7 +4730,7 @@ buildSwitchActiveProxyTagMenu		string $parentMenu	referenceEditorPanel.mel	done	
 buildSwitchNodeProxyTagMenu		string $parentMenu, string $menuName, string $refNode	referenceEditorPanel.mel	done	scripts/others/referenceEditorPanel.mel; crates/aztek_host/tests/procs_reference_editor_panel.rs
 buildSwitchSelectedProxyTagMenu		string $parentMenu	referenceEditorPanel.mel	done	scripts/others/referenceEditorPanel.mel; crates/aztek_host/tests/procs_reference_editor_panel.rs
 buildTabsForPropertyPanel		string $rootLayout, string $selectionCallback, string $activeNodeCallback, string $onDeleteCallback, string $onNameChangeCallback, string $nodes[]	propertyPanel.mel	done	scripts/others/propertyPanel.mel; crates/aztek_host/tests/procs_property_panel.rs
-buildTangentCVWindow		string $win	tangentCVWin.mel	missing	
+buildTangentCVWindow		string $win	tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 buildTangentTypeMenuItems		int $applyOptions, string $selectionConnection, string $options, int $useRunTimeCommand	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 buildTangentsMenu		string $editor, string $animEditor, string $parentMenu, string $options, string $buildMenuCommand	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 buildTemplateAssignMenu		string $assetInfo, string $assignMenu	assetWindow.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
@@ -5770,7 +5770,7 @@ copyVertexWeightsCallback		string $parent, int $doIt	performCopyVertexWeights.me
 copyVertexWeightsOptions			performCopyVertexWeights.mel	done	scripts/others/performCopyVertexWeights.mel
 copyVertexWeightsSetup		string $parent, int $forceFactorySettings	performCopyVertexWeights.mel	done	scripts/others/performCopyVertexWeights.mel
 correctDefVal			dynAddAttrWin.mel	done	scripts/others/dynAddAttrWin.mel; crates/aztek_host/tests/procs_dyn_add_attr_win.rs
-cpvTexture			cpvTexture.mel	missing	
+cpvTexture			cpvTexture.mel	n/a	out of scope: reference file is in scripts/unsupported
 crackShatter	string[]	string $name, int $crackCount, int $crackLength, int $triangulate, float $perturb, float $extrude, int $seedValue, int $original, string $postOp, int $makeRigid, int $verbose	crackShatter.mel	done	scripts/others/crackShatter.mel; crates/aztek_host/tests/procs_crack_shatter.rs
 create2DFluid	string	int $resX, int $resY, float $dimX, float $dimY, float $dimZ	create2DFluid.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 create2DFluidAndEmitterLayout		string $parent	dynCreateFluidLayout.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
@@ -5823,9 +5823,9 @@ createBookmark		string $editor, string $type, int $popDialog	createBookmark.mel	
 createBookmarkPopupMenu	string		playbackRange.mel	done	scripts/others/playbackRange.mel; crates/aztek_host/tests/procs_playback_range.rs
 createBrushMenu		string $parent, string $editor	dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 createBrushPresetScript	string	string $brushName	createBrushPresetScript.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-createCPVtextures		int $undo, int $noHistory, int $deleteUnused, int $cpvTrsp, int $cpvPS2, string $cpvShader, string $channel	cpvTexture.mel	missing	
-createCPVtexturesImp		int $noHistory, int $deleteUnused, int $cpvTrsp, int $cpvPS2, string $cpvShader, string $channel	cpvTexture.mel	missing	
-createCallBacksCVWindow			tangentCVWin.mel	missing	
+createCPVtextures		int $undo, int $noHistory, int $deleteUnused, int $cpvTrsp, int $cpvPS2, string $cpvShader, string $channel	cpvTexture.mel	n/a	out of scope: reference file is in scripts/unsupported
+createCPVtexturesImp		int $noHistory, int $deleteUnused, int $cpvTrsp, int $cpvPS2, string $cpvShader, string $channel	cpvTexture.mel	n/a	out of scope: reference file is in scripts/unsupported
+createCallBacksCVWindow			tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 createCameraLayerCallback		string $parent, string $cameraSet, int $doIt	performCreateCameraLayer.mel	missing	
 createCameraLayerCmd		string $cameraSetNode, string $cameraName	performCreateCameraLayer.mel	missing	
 createCameraLayerDialog		string $cameraSetName	performCreateCameraLayer.mel	missing	
@@ -6410,7 +6410,7 @@ cvHardnessProperties			cvHardnessToolScript.mel	done	scripts/others/cvHardnessTo
 cvHardnessToolScript	string	int $setToTool	cvHardnessToolScript.mel	done	scripts/others/cvHardnessToolScript.mel
 cvHardnessToolSetup		int $forceFactorySettings, string $goToTool	cvHardnessToolScript.mel	done	scripts/others/cvHardnessToolScript.mel
 cvHardnessValues		string $toolName	cvHardnessToolScript.mel	done	scripts/others/cvHardnessToolScript.mel
-cvSel	string[]		tangentCVWin.mel	missing	
+cvSel	string[]		tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 cycleAnim		float $startTime, float $endTime, int $copies	cycleAnim.mel	missing	
 cycleBackgroundColor			cycleBackgroundColor.mel	done	scripts/others/cycleBackgroundColor.mel
 cycleIntermediateObjectSibling		int $modifySelection	cycleIntermediateObjectSibling.mel	missing	
@@ -7517,8 +7517,8 @@ filletCurveSetup		string $parent, int $forceFactorySettings, string $goToTool	pe
 filletCurveToolScript	string	int $setToTool	filletCurveToolScript.mel	done	scripts/others/filletCurveToolScript.mel
 filletCurveToolSetup		int $forceFactorySettings, string $goToTool	filletCurveToolScript.mel	done	scripts/others/filletCurveToolScript.mel
 filletCurveValues		string $toolName	filletCurveToolScript.mel	done	scripts/others/filletCurveToolScript.mel
-filterActionMenuCB		string $action	filterActionWindow.mel	missing	
-filterActionWindow			filterActionWindow.mel	missing	
+filterActionMenuCB		string $action	filterActionWindow.mel	n/a	out of scope: reference file is in scripts/unsupported
+filterActionWindow			filterActionWindow.mel	n/a	out of scope: reference file is in scripts/unsupported
 filterBlackBoxNodes	string[]	string $array[], int $inPairs	filterBlackBoxNodes.mel	missing	
 filterButterworthTool	string		filterButterworthTool.mel	done	scripts/others/filterButterworthTool.mel
 filterDescriptionToFileType	string	string $filterDesc	fileDialogFilterTypes.mel	done	scripts/others/fileDialogFilterTypes.mel
@@ -7890,7 +7890,7 @@ getAnchorsInfoFromAutoUnwrapNode			performPolyAutoUnwrap.mel	done	scripts/others
 getAnimAttr	string	string $selectedItem	loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 getAnimCurve	string	string $driver, string $driven	advanceToNextDrivenKey.mel	done	scripts/others/advanceToNextDrivenKey.mel; crates/aztek_host/tests/procs_03_12_uv_driven.rs
 getApplicationVersionAsFloat	float		getApplicationVersionAsFloat.mel	done	native command
-getAssignedMaterials	string[]	string $mesh	cpvTexture.mel	missing	
+getAssignedMaterials	string[]	string $mesh	cpvTexture.mel	n/a	out of scope: reference file is in scripts/unsupported
 getAttrEdTextField	string	string $attrEdInfo, int $childIndex	AEcontainerMain.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 getAttrListDAA	string[]		dynAddAttrWin.mel	done	scripts/others/dynAddAttrWin.mel; crates/aztek_host/tests/procs_dyn_add_attr_win.rs
 getAutoSave	int	string $editor	dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
@@ -9827,7 +9827,7 @@ listerEdMenu		string $parent	listerEdMenu.mel	missing
 loadAEFilterPreset		string $presetName	loadAEFilterPreset.mel	missing	
 loadAnimMenuLibrary			loadAnimMenuLibrary.mel	done	scripts/others/loadAnimMenuLibrary.mel
 loadAnimPanelLibrary			loadAnimPanelLibrary.mel	missing	
-loadCVs		string $scrollList	tangentCVWin.mel	missing	
+loadCVs		string $scrollList	tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 loadCharacter	int	string $side	mapcharWindow.mel	done	scripts/others/mapcharWindow.mel; crates/aztek_host/tests/procs_mapchar_window.rs
 loadCommandReporterOptionVars		string $reporter	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 loadCurrentDriver			setDrivenKeyWindow.mel	done	scripts/others/setDrivenKeyWindow.mel; crates/aztek_host/tests/procs_04_12_sdk_look_through.rs
@@ -9940,7 +9940,7 @@ maintainActiveChangeSelectMode		string $item, int $defaultItem	dagMenuProc.mel	d
 makeBrushSpring		float $defStiff, float $defDamp, float $defTravel, int $startFrame	makeBrushSpring.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 makeBrushSpringCallback		string $parent, int $doIt	performMakeBrushSpring.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 makeBrushSpringSetup		string $parent, int $forceFactorySettings	performMakeBrushSpring.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-makeCVsTangent			tangentCVWin.mel	missing	
+makeCVsTangent			tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 makeCameraRenderable		string $camera	makeCameraRenderable.mel	done	scripts/others/makeCameraRenderable.mel
 makeChordLengthNurbsCurve	int		makeChordLengthNurbsCurve.mel	missing	
 makeCollideEffect	string[]	string $effect	makeCollideEffect.mel	missing	
@@ -9975,7 +9975,7 @@ makeRendRelPanelPopupMenu		string $editorName	rendRelPanel.mel	done	scripts/othe
 makeRigidActive	int	int $cmdType	makeRigidActive.mel	missing	
 makeRoll		string $obj, float $ground, int $isBox, float $diameter	makeRoll.mel	missing	
 makeStringSingleLine	string	string $src	makeStringSingleLine.mel	missing	
-makeTangent		string $moveCvs[], string $tangentCvs[]	tangentCVWin.mel	missing	
+makeTangent		string $moveCvs[], string $tangentCvs[]	tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 makeTubeOn			makeTubeOn.mel	missing	
 makeUniformEndKnotsSurface	int		makeUniformEndKnotsSurface.mel	missing	
 manipMoveAlignHandleToComponent		string $component, string $originalSelection[], string $originalHilite[], string $compSelType, int $restoreSymmetry	manipMoveOrient.mel	missing	
@@ -10494,7 +10494,7 @@ objectHandlesUvSets	string	string $item	dagMenuProc.mel	done	scripts/others/dagM
 objectIsEmpty	int	string $object	includeEffectsGlobals.mel	done	scripts/others/includeEffectsGlobals.mel
 objectLayer	string	string $object	objectLayer.mel	done	scripts/others/objectLayer.mel
 objectLightLinkingEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
-objectListCommand			filterActionWindow.mel	missing	
+objectListCommand			filterActionWindow.mel	n/a	out of scope: reference file is in scripts/unsupported
 objectMaskSave			SelectMenu.mel	missing	
 objectMaterialDiagnostics			objectMaterialDiagnostics.mel	missing	
 objectMoveCommand			objectMoveCommand.mel	missing	
@@ -11604,7 +11604,7 @@ pivotKeyUpdateOneFrame			pivotKeyUpdate.mel	missing
 pixelSnapOptionsCallback		string $parent, int $doIt	performPixelSnapOptions.mel	missing	
 pixelSnapOptionsRefresh		string $parent	performPixelSnapOptions.mel	missing	
 pixelSnapOptionsSetup		string $parent, int $doIt	performPixelSnapOptions.mel	missing	
-placeOnGround	vector	vector $position, string $upAxis, float $boundingBox[], int $centerIt	createPrimitiveTool.mel	missing	
+placeOnGround	vector	vector $position, string $upAxis, float $boundingBox[], int $centerIt	createPrimitiveTool.mel	done	scripts/others/createPrimitiveTool.mel; crates/aztek_host/tests/procs_issue_1902.rs
 placementMenuChanged			performCreateShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 planarProperties			planarToolScript.mel	done	scripts/others/planarToolScript.mel
 planarToolScript	string	int $setToTool	planarToolScript.mel	done	scripts/others/planarToolScript.mel
@@ -12455,7 +12455,7 @@ refreshCurrentTemplate			showEditor.mel	partial	scripts/others/showEditor.mel; r
 refreshCustomTemplate			showEditor.mel	partial	scripts/others/showEditor.mel; reopens the native editor; the native template refreshes itself
 refreshDynRelEdConnections			dynRelEditorPane.mel	done	scripts/others/dynRelEditorPane.mel; crates/aztek_host/tests/procs_dyn_rel_editor_pane.rs; #906
 refreshDynRelEdSelection			dynRelEditorPane.mel	done	scripts/others/dynRelEditorPane.mel; crates/aztek_host/tests/procs_dyn_rel_editor_pane.rs; #906
-refreshFilterList			filterActionWindow.mel	missing	
+refreshFilterList			filterActionWindow.mel	n/a	out of scope: reference file is in scripts/unsupported
 refreshHeadsUpDisplayMenu		string $parent	buildDisplayMenu.mel	done	scripts/startup/buildDisplayMenu.mel
 refreshHyperShadeAfterIconSizeChange		string $iconSizeName	hyperShadePanel.mel	done	scripts/others/hyperShadePanel.mel; crates/aztek_host/tests/procs_hypershade_panel.rs
 refreshHyperShadeBinsUI		string $parentForm, int $forceRebuild	refreshHyperShadeBinsUI.mel	missing	
@@ -12469,7 +12469,7 @@ refreshModelPanelMenu		string $camera	createModelPanelMenu.mel	done	scripts/othe
 refreshModelingGenerateMenu			ModelingGenerateMenu.mel	done	scripts/startup/ModelingGenerateMenu.mel; crates/aztek_host/tests/procs_modeling_generate_menu.rs
 refreshNamespaceOptions		int $UseNS, string $action	fileOptions.mel	done	scripts/others/fileOptions.mel
 refreshNucleusSolverFilter		string $outliner, string $menuItem	dynRelEditorPane.mel	done	scripts/others/dynRelEditorPane.mel; crates/aztek_host/tests/procs_dyn_rel_editor_pane.rs; #906
-refreshObjectList			filterActionWindow.mel	missing	
+refreshObjectList			filterActionWindow.mel	n/a	out of scope: reference file is in scripts/unsupported
 refreshPauseButtonCmd		int $state	hyperShadePanel.mel	done	scripts/others/hyperShadePanel.mel; crates/aztek_host/tests/procs_hypershade_panel.rs
 refreshPolyColorsMenu		string $parent	PolyColorsMenu.mel	missing	
 refreshPolygonsColorMenu		string $parent	PolygonsColorMenu.mel	missing	
@@ -14337,7 +14337,7 @@ syncScriptEditorPanelToolbarAndMenu			scriptEditorPanel.mel	done	scripts/startup
 synchronizeScriptEditorOption		int $newVal, string $menuItemSuffix	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 takeBrowser		string $deviceEditorName	takeBrowser.mel	n/a	out of scope (decided 02/12/2026): input devices
 takeBrowserReadTake		string $path, string $fileType	takeBrowser.mel	n/a	out of scope (decided 02/12/2026): input devices
-tangentCVWin			tangentCVWin.mel	missing	
+tangentCVWin			tangentCVWin.mel	n/a	out of scope: reference file is in scripts/unsupported
 tangentConstraintCallback		string $parent, int $doIt	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
 tangentConstraintEnabling		string $parent	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
 tangentConstraintSetup		string $parent, int $forceFactorySettings	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
@@ -14621,7 +14621,7 @@ texDistributeUVs		string $axis, float $distance	texDistributeUVs.mel	done	native
 texGatherShells			texGatherShells.mel	done	native command
 texGetFurthestPoints	string[]	string $uvList[]	texGetFurthestPoints.mel	done	scripts/others/texGetFurthestPoints.mel
 texGetMeshCompGroups	string[]	string $type	texGetMeshCompGroups.mel	done	scripts/others/texGetMeshCompGroups.mel; crates/aztek_host/tests/procs_issue_1890.rs
-texGetPolyInfoNormalVector	vector	string $vectorString	texGetPolyInfoNormalVector.mel	missing	
+texGetPolyInfoNormalVector	vector	string $vectorString	texGetPolyInfoNormalVector.mel	done	scripts/others/texGetPolyInfoNormalVector.mel; crates/aztek_host/tests/procs_issue_1890.rs
 texGetShellAreas	string[]	string $shellList[], int $progressBar	texGetShellAreas.mel	done	scripts/others/texGetShellAreas.mel; crates/aztek_host/tests/procs_issue_1890.rs
 texGetShells	string[]		texGetShells.mel	done	scripts/others/texGetShells.mel; crates/aztek_host/tests/procs_issue_1890.rs
 texGetTargetShell	string[]	string $shellList[]	texGetTargetShell.mel	done	scripts/others/texGetTargetShell.mel; crates/aztek_host/tests/procs_issue_1890.rs

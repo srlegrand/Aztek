@@ -95,3 +95,15 @@ fn issue_1902_sources_and_defines_its_procedures() {
     assert_eq!(ok(&mut c, "exists hyperShadeMultiBinOperationMenu;").as_i64(), Some(1), "hyperShadeMultiBinOperationMenu");
     assert_eq!(ok(&mut c, "exists selectUnassignedNodes;").as_i64(), Some(1), "selectUnassignedNodes");
 }
+
+#[test]
+fn placing_on_ground_offsets_by_the_bounding_box() {
+    let mut c = Core::new();
+    ok(&mut c, "source createPrimitiveTool;");
+    let p = ok(&mut c, "placeOnGround(<<0, 0, 0>>, \"y\", {0, 0, 0, 2, 4, 6}, 1);");
+    assert_eq!(p[1].as_f64(), Some(2.0));
+    let q = ok(&mut c, "placeOnGround(<<1, 1, 1>>, \"y\", {0, 0, 0, 2, 4, 6}, 0);");
+    assert_eq!(q[0].as_f64(), Some(2.0));
+    assert_eq!(q[1].as_f64(), Some(3.0));
+    assert_eq!(q[2].as_f64(), Some(4.0));
+}
