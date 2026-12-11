@@ -1,0 +1,6 @@
+// AElocatorCommon: the local position and scale rows a locator page adds to its own section.
+global proc AElocatorCommon(string $nodeName)
+{
+    editorTemplate -addControl "localPosition";
+    editorTemplate -addControl "localScale";
+}

@@ -1,0 +1,7 @@
+// AEmultDLTemplate: the multiply math node used inside a dirty list.
+global proc AEmultDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "Mult Double Linear", {"input1", "input2"});
+    editorTemplate -endScrollLayout;
+}

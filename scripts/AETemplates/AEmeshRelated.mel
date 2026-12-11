@@ -1,0 +1,29 @@
+// AEmeshRelated: the pages that belong beside a mesh page. The mesh comes first, then the nodes it is connected to,
+// including the cloth or particle node and its transform, then its construction history, and the mesh last.
+global proc string[] AEmeshRelated(string $node)
+{
+    string $found[];
+    $found[0] = $node;
+
+    string $connected[];
+    catchQuiet($connected = `listConnections -source true -destination true $node`);
+    for ($other in $connected) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $other`);
+        if ($kind == "nCloth" || $kind == "nRigid" || $kind == "nParticle") {
+            string $parents[];
+            catchQuiet($parents = `listRelatives -parent $other`);
+            for ($parent in $parents)
+                $found[size($found)] = $parent;
+        }
+        $found[size($found)] = $other;
+    }
+
+    string $history[];
+    catchQuiet($history = `listHistory -future false $node`);
+    for ($item in $history)
+        $found[size($found)] = $item;
+
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

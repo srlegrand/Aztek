@@ -1,0 +1,9 @@
+// AEorthoGridTemplate: the orthographic grid, which is a sketch plane.
+global proc AEorthoGridTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEsketchPlaneTemplate`)
+        AEsketchPlaneTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,18 @@
+// AEmakeTwoPointCircularArcTemplate: the two point circular arc history node.
+global proc AEmakeTwoPointCircularArcTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Two Point Circular Arc" -collapse false;
+        editorTemplate -addControl "point1";
+        editorTemplate -addControl "point2";
+        editorTemplate -addControl "directionVector";
+        editorTemplate -addControl "radius";
+        editorTemplate -addControl "toggleArc";
+        if (`exists AEcircularArcCommon`)
+            AEcircularArcCommon($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

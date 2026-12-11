@@ -1,0 +1,13 @@
+// AElightLinkerTemplate: the light linker node; its link and ignore lists are hidden.
+global proc AElightLinkerTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -suppress "link";
+    editorTemplate -suppress "ignore";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

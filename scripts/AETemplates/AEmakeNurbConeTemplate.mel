@@ -1,0 +1,13 @@
+// AEmakeNurbConeTemplate: the make NURBS cone history node.
+global proc AEmakeNurbConeTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Cone History" -collapse false;
+        if (`exists AErevolvedPrimitiveCommon`)
+            AErevolvedPrimitiveCommon($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AErevolvedPrimitiveInclude`)
+        AErevolvedPrimitiveInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

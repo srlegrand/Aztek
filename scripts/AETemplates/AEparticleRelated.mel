@@ -1,0 +1,50 @@
+// AEparticleRelated: the pages that belong beside a particle page. The particle comes first, then the emitters, the
+// shaders its render type uses, the instancers, fields, springs and collisions around it, and its deformers. The
+// particle is repeated last as the page the editor prefers.
+global proc string[] AEparticleRelated(string $node)
+{
+    string $found[];
+
+    string $emitters[];
+    catchQuiet($emitters = `listConnections -source true -destination false -plugs true $node`);
+    for ($plug in $emitters) {
+        if (`match "output" $plug` == "output") {
+            string $parts[];
+            tokenize($plug, ".", $parts);
+            $found[size($found)] = $parts[0];
+        }
+    }
+
+    string $renderType = 0;
+    catchQuiet($renderType = `getAttr ($node + ".particleRenderType")`);
+
+    string $engines[];
+    catchQuiet($engines = `listConnections -type "shadingEngine" $node`);
+    for ($engine in $engines) {
+        string $shaders[];
+        catchQuiet($shaders = `listConnections ($engine + ((($renderType == 8) || ($renderType == 9)) ? ".volumeShader" : ".surfaceShader"))`);
+        for ($shader in $shaders)
+            $found[size($found)] = $shader;
+        if (size($shaders) == 0)
+            $found[size($found)] = $engine;
+    }
+
+    string $around[];
+    catchQuiet($around = `listConnections -source true -destination true $node`);
+    for ($other in $around) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $other`);
+        if ($kind == "instancer" || $kind == "field" || $kind == "spring" || $kind == "geoConnector")
+            $found[size($found)] = $other;
+    }
+
+    string $deformers[];
+    catchQuiet($deformers = `listHistory -future false $node`);
+    for ($item in $deformers)
+        $found[size($found)] = $item;
+
+    $found[size($found)] = $node;
+    $found[size($found)] = $node;
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

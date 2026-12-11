@@ -1,0 +1,26 @@
+// AEmountainTemplate: the mountain texture: the two colours and the noise, boundary and snow sections.
+global proc AEmountainTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Mountain Attributes" -collapse false;
+        editorTemplate -addControl "snowColor";
+        editorTemplate -addControl "rockColor";
+        editorTemplate -addControl "amplitude";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "snowRoughness";
+        editorTemplate -addControl "rockRoughness";
+        editorTemplate -addControl "boundary";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "snowAltitude";
+        editorTemplate -addControl "snowDropoff";
+        editorTemplate -addControl "snowSlope";
+        editorTemplate -addSeparator;
+        editorTemplate -addControl "depthMax";
+    editorTemplate -endLayout;
+    if (`exists AEtexture2dCommon`)
+        AEtexture2dCommon($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

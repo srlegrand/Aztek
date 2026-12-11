@@ -1,0 +1,10 @@
+// AEmultMatrixTemplate: the matrix multiply node.
+global proc AEmultMatrixTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -addControl "matrixIn";
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

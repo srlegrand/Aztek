@@ -1,0 +1,8 @@
+// AEmovieTemplate: a movie file texture; the file page is shared with still images.
+global proc AEmovieTemplate(string $nodeName)
+{
+    if (!`exists AEfileTemplate`)
+        source AEfileTemplate;
+    AEfileTemplate($nodeName);
+    fileOrMovieTemplate($nodeName, "movie");
+}

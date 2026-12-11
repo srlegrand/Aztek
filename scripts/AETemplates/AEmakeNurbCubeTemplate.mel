@@ -1,0 +1,17 @@
+// AEmakeNurbCubeTemplate: the make NURBS cube history node.
+global proc AEmakeNurbCubeTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Cube History" -collapse false;
+        editorTemplate -addControl "degree";
+        editorTemplate -addControl "patchesU";
+        editorTemplate -addControl "patchesV";
+        editorTemplate -addControl "width";
+        editorTemplate -addControl "lengthRatio";
+        editorTemplate -addControl "heightRatio";
+    editorTemplate -endLayout;
+    if (`exists AEprimitiveTemplate`)
+        AEprimitiveTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

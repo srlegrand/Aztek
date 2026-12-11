@@ -1,0 +1,17 @@
+// AEparticleAgeMapperTemplate: the particle age mapper utility node.
+global proc AEparticleAgeMapperTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Age Mapper Attributes" -collapse false;
+        editorTemplate -addControl "particleLifeSpan";
+        editorTemplate -addControl "relativeAge";
+        editorTemplate -addControl "timeScale";
+        editorTemplate -addControl "foldAtEnd";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

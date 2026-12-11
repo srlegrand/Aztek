@@ -1,0 +1,7 @@
+// AEmultiplyPointByMatrixTemplate: the point-by-matrix math node.
+global proc AEmultiplyPointByMatrixTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "Multiply Point By Matrix", {"input", "matrix"});
+    editorTemplate -endScrollLayout;
+}

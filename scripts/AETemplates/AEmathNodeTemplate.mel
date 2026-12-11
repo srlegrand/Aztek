@@ -1,0 +1,15 @@
+// AEmathNodeTemplate: a math node page from the attribute list its node type shows.
+global proc AEmathNodeTemplate(string $nodeName, string $attributesLayoutName, string $attributeList[])
+{
+    editorTemplate -beginScrollLayout;
+    if (size($attributeList) > 0) {
+        editorTemplate -beginLayout $attributesLayoutName -collapse 0;
+        for ($attributeName in $attributeList)
+            editorTemplate -addControl $attributeName;
+        editorTemplate -endLayout;
+    }
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

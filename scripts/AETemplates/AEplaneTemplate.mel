@@ -1,0 +1,8 @@
+// AEplaneTemplate: a plane shape, which uses the geometry shape page.
+global proc AEplaneTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEgeometryShapeTemplate`)
+        AEgeometryShapeTemplate($nodeName);
+    editorTemplate -endScrollLayout;
+}

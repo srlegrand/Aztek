@@ -1,0 +1,7 @@
+// AEnegateDLTemplate: the negate math node used inside a dirty list.
+global proc AEnegateDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "knegate", {"input"});
+    editorTemplate -endScrollLayout;
+}

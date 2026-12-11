@@ -1,0 +1,7 @@
+// AEminDLTemplate: the min math node used inside a dirty list.
+global proc AEminDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmin", {"input"});
+    editorTemplate -endScrollLayout;
+}

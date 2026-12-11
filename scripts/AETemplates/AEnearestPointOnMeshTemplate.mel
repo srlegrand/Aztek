@@ -1,0 +1,20 @@
+// AEnearestPointOnMeshTemplate: the nearest point on mesh node.
+global proc AEnearestPointOnMeshTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "NPOM Attributes" -collapse false;
+        editorTemplate -callCustom ("AEinputNew \"" + "Input Mesh" + "\"") ("AEinputReplace \"" + "Input Mesh" + "\"") "inMesh";
+        editorTemplate -addControl "inPosition";
+        editorTemplate -beginLayout "Result" -collapse false;
+            editorTemplate -addControl "position";
+            editorTemplate -addControl "normal";
+            editorTemplate -addControl "parameterU";
+            editorTemplate -addControl "parameterV";
+            editorTemplate -addControl "nearestFaceIndex";
+        editorTemplate -endLayout;
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

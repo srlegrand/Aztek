@@ -1,0 +1,7 @@
+// AEorTemplate: the or math node.
+global proc AEorTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kor", {"input1", "input2"});
+    editorTemplate -endScrollLayout;
+}

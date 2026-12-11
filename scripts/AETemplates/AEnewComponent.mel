@@ -1,0 +1,24 @@
+// AEnewComponent: the embedded channel box an Attribute Editor page adds for a selected component. It builds a hidden
+// column of its own, gives the box a selection connection so it follows the selection, and shows the column.
+global proc AEnewComponent(string $node)
+{
+    global int $gTextColumnWidthIndex;
+    global int $gChannelBoxWidgetWidthIndex;
+    global int $gChannelBoxWidgetHeightIndex;
+
+    int $labelWidth = ($gTextColumnWidthIndex > 0) ? $gTextColumnWidthIndex : 100;
+    int $boxWidth = ($gChannelBoxWidgetWidthIndex > 0) ? $gChannelBoxWidgetWidthIndex : 200;
+    int $boxHeight = ($gChannelBoxWidgetHeightIndex > 0) ? $gChannelBoxWidgetHeightIndex : 150;
+
+    int $hasTemplate = `uiTemplate -exists attributeEditorTemplate`;
+    if ($hasTemplate)
+        setUITemplate -pushTemplate attributeEditorTemplate;
+    string $layout = `columnLayout -adj true -vis false`;
+    string $connection = `selectionConnection -parent $layout -activeList true`;
+    channelBox -maxWidth $boxWidth -labelWidth $labelWidth -maxHeight $boxHeight -parent $layout
+        -mainListConnection $connection -attributeEditorMode true;
+    setParent ..;
+    columnLayout -edit -vis true $layout;
+    if ($hasTemplate)
+        setUITemplate -popTemplate;
+}

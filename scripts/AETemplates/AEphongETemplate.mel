@@ -1,0 +1,24 @@
+// AEphongETemplate: the phong E shader: the shared surface, then its specular and hardware sections.
+global proc AEphongETemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    if (`exists AElambertCommon`)
+        AElambertCommon($nodeName);
+    editorTemplate -beginLayout "Specular Shading" -collapse false;
+        editorTemplate -addControl "roughness";
+        editorTemplate -addControl "highlightSize";
+        editorTemplate -addControl "whiteness";
+        if (`exists AEreflectCommonSpecularShading`)
+            AEreflectCommonSpecularShading($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AEreflectCommon`)
+        AEreflectCommon($nodeName);
+    editorTemplate -beginLayout "Hardware Texturing" -collapse true;
+        if (`exists AEhardwareTextureTemplate`)
+            AEhardwareTextureTemplate($nodeName, "color transparency ambientColor incandescence normalCamera diffuse translucence roughness highlightSize whiteness reflectedColor specularColor reflectivity");
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

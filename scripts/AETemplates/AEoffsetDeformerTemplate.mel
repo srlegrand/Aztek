@@ -1,0 +1,21 @@
+// AEoffsetDeformerTemplate: the offset deformer: its three offsets and task count.
+global proc AEoffsetDeformerTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginNoOptimize;
+        editorTemplate -beginLayout "Offset Deformer Attributes Layout" -collapse false;
+            editorTemplate -label "Offset X" -addControl "offsetX";
+            editorTemplate -label "Offset Y" -addControl "offsetY";
+            editorTemplate -label "Offset Z" -addControl "offsetZ";
+            editorTemplate -label "Num Tasks" -addControl "numTasks";
+        editorTemplate -endLayout;
+        editorTemplate -suppress "input";
+        editorTemplate -suppress "weightList";
+        editorTemplate -suppress "envelope";
+        editorTemplate -suppress "map64BitIndices";
+        if (`exists AEabstractBaseCreateTemplate`)
+            AEabstractBaseCreateTemplate($nodeName);
+        editorTemplate -addExtraControls;
+    editorTemplate -endNoOptimize;
+    editorTemplate -endScrollLayout;
+}

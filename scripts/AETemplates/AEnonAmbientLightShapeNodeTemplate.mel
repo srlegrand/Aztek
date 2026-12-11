@@ -1,0 +1,13 @@
+// AEnonAmbientLightShapeNodeTemplate: the decay and shape display sections of a non-ambient light.
+global proc AEnonAmbientLightShapeNodeTemplate(string $nodeName)
+{
+    editorTemplate -beginLayout "Decay" -collapse false;
+        if (!`exists AEnonAmbientLightShapeNodeDecay`)
+            source AEnonAmbientLightShapeNodeDecay;
+        AEnonAmbientLightShapeNodeDecay($nodeName);
+    editorTemplate -endLayout;
+    editorTemplate -beginLayout "Display" -collapse false;
+        if (`exists AEshapeTemplate`)
+            AEshapeTemplate($nodeName);
+    editorTemplate -endLayout;
+}

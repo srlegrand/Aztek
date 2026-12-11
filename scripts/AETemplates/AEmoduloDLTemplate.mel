@@ -1,0 +1,7 @@
+// AEmoduloDLTemplate: the modulo math node used inside a dirty list.
+global proc AEmoduloDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmodulo", {"input", "modulus"});
+    editorTemplate -endScrollLayout;
+}

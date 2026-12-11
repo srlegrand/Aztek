@@ -1,0 +1,9 @@
+// AEnetworkTemplate: the network node and the attributes every dependency node has.
+global proc AEnetworkTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

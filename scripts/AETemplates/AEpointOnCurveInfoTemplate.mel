@@ -1,0 +1,19 @@
+// AEpointOnCurveInfoTemplate: the point on curve info node.
+global proc AEpointOnCurveInfoTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Point On Curve Info Attributes" -collapse false;
+        editorTemplate -callCustom ("AEinputNew \"" + "Input Curve" + "\"") ("AEinputReplace \"" + "Input Curve" + "\"") "inputCurve";
+        editorTemplate -addControl "parameter";
+        editorTemplate -addControl "turnOnPercentage";
+        editorTemplate -addControl "position";
+        editorTemplate -addControl "normal";
+        editorTemplate -addControl "tangent";
+        editorTemplate -addControl "curvatureCenter";
+        editorTemplate -addControl "curvatureRadius";
+    editorTemplate -endLayout;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

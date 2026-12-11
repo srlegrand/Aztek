@@ -1,0 +1,13 @@
+// AEmatrixNodesCommonTemplate: the input and output matrix rows shared by the matrix nodes.
+global proc AEinputOutputMatrixTemplate()
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Input Properties" -collapse false;
+        editorTemplate -addControl "inputMatrix";
+    editorTemplate -endLayout;
+    editorTemplate -beginLayout "Output Properties" -collapse false;
+        editorTemplate -addControl "outputMatrix";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

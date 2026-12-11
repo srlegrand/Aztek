@@ -1,0 +1,6 @@
+// AElocatorInclude: the geometry shape section a locator page includes.
+global proc AElocatorInclude(string $nodeName)
+{
+    if (`exists AEgeometryShapeTemplate`)
+        AEgeometryShapeTemplate($nodeName);
+}

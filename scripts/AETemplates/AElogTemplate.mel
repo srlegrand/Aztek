@@ -1,0 +1,7 @@
+// AElogTemplate: the log math node.
+global proc AElogTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "klog", {"input", "base"});
+    editorTemplate -endScrollLayout;
+}

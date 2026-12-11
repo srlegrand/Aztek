@@ -1,0 +1,20 @@
+// AEnComponentRelated: the nCloth, nRigid and constraint nodes connected to an nComponent. The component comes first,
+// then the connected nodes whose type is in the component list, with duplicates removed.
+global proc string[] AEnComponentRelated(string $nNode)
+{
+    string $types[] = {"nCloth", "nRigid", "dynamicConstraint", "nucleus"};
+    string $found[];
+    $found[0] = $nNode;
+
+    string $connected[];
+    catchQuiet($connected = `listConnections -source true -destination true $nNode`);
+    for ($other in $connected) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $other`);
+        if (stringArrayContains($kind, $types))
+            $found[size($found)] = $other;
+    }
+
+    $found = stringArrayRemoveDuplicates($found);
+    return $found;
+}

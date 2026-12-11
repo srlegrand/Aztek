@@ -1,0 +1,13 @@
+// AEnonExtendedLightShapeNodeTemplate: a non-extended light: its shadow and decay sections.
+global proc AEnonExtendedLightShapeNodeTemplate(string $nodeName)
+{
+    if (!`exists AEnonExtendedLightShapeShadowAttr`)
+        source AEnonExtendedLightShapeShadowAttr;
+    AEnonExtendedLightShapeShadowAttr($nodeName);
+    if (!`exists AEnonExtendedLightShapeDepthMapAttr`)
+        source AEnonExtendedLightShapeDepthMapAttr;
+    AEnonExtendedLightShapeDepthMapAttr($nodeName);
+    if (!`exists AEnonAmbientLightShapeNodeTemplate`)
+        source AEnonAmbientLightShapeNodeTemplate;
+    AEnonAmbientLightShapeNodeTemplate($nodeName);
+}

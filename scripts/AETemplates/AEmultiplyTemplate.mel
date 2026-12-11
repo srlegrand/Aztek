@@ -1,0 +1,7 @@
+// AEmultiplyTemplate: the multiply math node.
+global proc AEmultiplyTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "kmultiply", {"input"});
+    editorTemplate -endScrollLayout;
+}

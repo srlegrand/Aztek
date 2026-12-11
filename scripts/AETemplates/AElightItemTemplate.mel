@@ -1,0 +1,9 @@
+// AElightItemTemplate: a light item node, which keeps only the group position.
+global proc AElightItemTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -suppress "parentList";
+    editorTemplate -suppress "previous";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

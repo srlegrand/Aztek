@@ -1,0 +1,7 @@
+// AEnormalizeDLTemplate: the normalize math node used inside a dirty list.
+global proc AEnormalizeDLTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    AEmathNodeTemplate($nodeName, "knormalize", {"input"});
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,15 @@
+// AElocatorTemplate: a locator shape: its local position and scale, then the geometry display.
+global proc AElocatorTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Locator Attributes" -collapse false;
+        if (!`exists AElocatorCommon`)
+            source AElocatorCommon;
+        AElocatorCommon($nodeName);
+    editorTemplate -endLayout;
+    if (!`exists AElocatorInclude`)
+        source AElocatorInclude;
+    AElocatorInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

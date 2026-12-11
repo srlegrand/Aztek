@@ -1,0 +1,31 @@
+// AEmaterialFacadeTemplate: the material facade node; the shading connections are hidden.
+global proc AEmaterialFacadeTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Default Material Attributes" -collapse false;
+    editorTemplate -endLayout;
+    editorTemplate -suppress "surfaceShader";
+    editorTemplate -suppress "volumeShader";
+    editorTemplate -suppress "imageShader";
+    editorTemplate -suppress "displacementShader";
+    editorTemplate -suppress "defaultLights";
+    editorTemplate -suppress "defaultShadows";
+    editorTemplate -suppress "dagSetMembers";
+    editorTemplate -suppress "dnSetMembers";
+    editorTemplate -suppress "groupNodes";
+    editorTemplate -suppress "usedBy";
+    editorTemplate -suppress "unsolicited";
+    editorTemplate -suppress "linkedLights";
+    editorTemplate -suppress "ignoredLights";
+    editorTemplate -suppress "linkedShadows";
+    editorTemplate -suppress "ignoredShadows";
+    editorTemplate -suppress "channelSetColor";
+    editorTemplate -suppress "channelSetColorIndex";
+    editorTemplate -suppress "bogusAttribute";
+    if (!`exists AEobjectSetNoScroll`)
+        source AEobjectSetNoScroll;
+    AEobjectSetNoScroll($nodeName);
+    editorTemplate -endScrollLayout;
+}

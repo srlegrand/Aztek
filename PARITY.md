@@ -7200,3 +7200,12 @@ query, presets, query-colour rows and the editor windows. Numeric blind data app
 query-colour canvas have no host feature, so the script keeps their state and text forms, as `docs/SCRIPT_GAPS.md`
 records. The test is `crates/aztek_host/tests/procs_03_12_blind_data_editor.rs` with the batch script
 `crates/aztek_host/tests/batch/blind_data_editor.mel`.
+
+### Single-procedure Attribute Editor pages, batch 4 (11/12/2026, #1873)
+
+`scripts/AETemplates/` gains the 100 single-procedure pages of batch 4: the light, locator, make-NURBS, math, texture,
+shader, particle, dimension and related-node pages, from `AElightGroupTemplate` to `AEpointOnCurveInfoTemplate`. Each
+page lays out the reference's sections and rows through `editorTemplate`, keeps its page options, and calls a base page
+we have not ported only when it exists, so the page still builds; the skipped base sections, the unported input-button
+helpers and the simplified related-node walks are in `docs/SCRIPT_GAPS.md`. The tests are
+`crates/aztek_host/tests/procs_ae_batch04.rs` with the batch script `crates/aztek_host/tests/batch/ae_batch04.mel`.

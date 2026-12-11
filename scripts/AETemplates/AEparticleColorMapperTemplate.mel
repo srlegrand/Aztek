@@ -1,0 +1,14 @@
+// AEparticleColorMapperTemplate: the particle colour mapper utility node.
+global proc AEparticleColorMapperTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Color Mapper Attributes" -collapse false;
+        editorTemplate -addControl "particleColor";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

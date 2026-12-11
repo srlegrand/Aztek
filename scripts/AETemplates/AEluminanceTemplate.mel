@@ -1,0 +1,15 @@
+// AEluminanceTemplate: the luminance utility node.
+global proc AEluminanceTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Luminance Attributes" -collapse false;
+        editorTemplate -addControl "value";
+        editorTemplate -addControl "renderPassMode";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

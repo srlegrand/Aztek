@@ -1,0 +1,10 @@
+// AEnonAmbientLightShapeNodeDecay: the decay row a non-ambient light shows; a directional light has none.
+global proc AEnonAmbientLightShapeNodeDecay(string $nodeName)
+{
+    string $lightKind = "";
+    catchQuiet($lightKind = `nodeType $nodeName`);
+    if ($lightKind == "directionalLight")
+        editorTemplate -suppress "decayRate";
+    else
+        editorTemplate -addControl "decayRate";
+}

@@ -1,0 +1,11 @@
+// AEnurbsDimShapeTemplate: a NURBS dimension shape: the parameter values and its geometry.
+global proc AEnurbsDimShapeTemplate(string $nodeName)
+{
+    editorTemplate -beginLayout "NURBS Dimension Attributes" -collapse false;
+        editorTemplate -addControl "uParamValue";
+        editorTemplate -addControl "vParamValue";
+        editorTemplate -callCustom ("AEinputNew \"" + "NURBS Geometry" + "\"") ("AEinputReplace \"" + "NURBS Geometry" + "\"") "nurbsGeometry";
+    editorTemplate -endLayout;
+    if (`exists AEdimensionShapeTemplate`)
+        AEdimensionShapeTemplate($nodeName);
+}

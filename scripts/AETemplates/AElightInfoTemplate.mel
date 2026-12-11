@@ -1,0 +1,15 @@
+// AElightInfoTemplate: the light info utility node: its direction-only flag.
+global proc AElightInfoTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginLayout "Light Info Attributes" -collapse false;
+        editorTemplate -addControl "lightDirectionOnly";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -suppress "worldMatrix";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

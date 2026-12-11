@@ -1,0 +1,16 @@
+// AEmuteTemplate: the mute node: its mute flag, with the held and pass-through values hidden.
+global proc AEmuteTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "Mute Attributes" -collapse false;
+        editorTemplate -addControl "mute";
+    editorTemplate -endLayout;
+    if (`exists AEdependNodeTemplate`)
+        AEdependNodeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -suppress "hold";
+    editorTemplate -suppress "holdTime";
+    editorTemplate -suppress "input";
+    editorTemplate -suppress "output";
+    editorTemplate -endScrollLayout;
+}

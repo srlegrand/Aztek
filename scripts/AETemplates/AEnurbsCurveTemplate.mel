@@ -1,0 +1,34 @@
+// AEnurbsCurveTemplate: a NURBS curve shape: history, component display and control points.
+global proc AEnurbsCurveTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -addControl "lockLength";
+    editorTemplate -beginLayout "NURBS Curve History" -collapse false;
+        editorTemplate -addControl "minMaxValue";
+        editorTemplate -addControl "spans";
+        editorTemplate -addControl "form";
+        editorTemplate -addControl "degree";
+        editorTemplate -addComponents;
+    editorTemplate -endLayout;
+    editorTemplate -beginLayout "Component Display" -collapse false;
+        editorTemplate -beginNoOptimize;
+            editorTemplate -addControl "dispCV";
+            editorTemplate -addControl "dispEP";
+            editorTemplate -addControl "dispHull";
+            editorTemplate -addControl "dispGeometry";
+        editorTemplate -endNoOptimize;
+    editorTemplate -endLayout;
+    if (`exists AEcontrolPointTemplate`)
+        AEcontrolPointTemplate($nodeName);
+    editorTemplate -suppress "inPlace";
+    editorTemplate -suppress "header";
+    editorTemplate -suppress "create";
+    editorTemplate -suppress "cached";
+    editorTemplate -suppress "controlPoints";
+    editorTemplate -suppress "weights";
+    editorTemplate -suppress "tweakSize";
+    editorTemplate -suppress "minValue";
+    editorTemplate -suppress "maxValue";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

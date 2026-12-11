@@ -1,0 +1,11 @@
+// AEoldPlace3dTxTemplate: the old place 3D texture: the transform rows only.
+global proc AEoldPlace3dTxTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -addControl "translate";
+    editorTemplate -addControl "rotate";
+    editorTemplate -addControl "scale";
+    editorTemplate -endScrollLayout;
+}
