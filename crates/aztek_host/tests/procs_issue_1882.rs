@@ -22,6 +22,10 @@ fn nums(c: &mut Core, src: &str) -> Vec<f64> {
         .unwrap_or_default()
 }
 
+fn truth(v: Value) -> bool {
+    v.as_bool().unwrap_or_else(|| v.as_i64() == Some(1))
+}
+
 fn int(c: &mut Core, src: &str) -> i64 {
     ok(c, src).as_i64().unwrap_or_else(|| panic!("{src} is not an int"))
 }
@@ -144,4 +148,114 @@ fn the_graph_editor_option_procedures_edit_an_editor() {
     assert_eq!(ok(&mut c, "animCurveEditor -q -showResults graphOptEditor;"), json!(true));
     ok(&mut c, "doStackedCurvesArgList(\"1\", {\"0\", \"10\", \"2\", \"graphOptEditor\"});");
     assert_eq!(ok(&mut c, "animCurveEditor -q -stackedCurves graphOptEditor;"), json!(true));
+}
+
+#[test]
+fn particle_render_attributes_are_added_with_their_defaults() {
+    let mut c = Core::new();
+    ok(&mut c, "source dynAddParticleAttr; particle -n dust;");
+    ok(&mut c, "dynAddParticleAttr(\"dustShape\", \"mass:2.5:floatSlider:0:10\");");
+    assert!(truth(ok(&mut c, "attributeExists \"mass\" dustShape;")));
+    assert_eq!(ok(&mut c, "getAttr dustShape.mass;"), json!(2.5));
+    assert!(truth(ok(&mut c, "getAttr -settable dustShape.mass;")));
+    ok(&mut c, "dynAddParticleAttr(\"dustShape\", \"label:hello:textfield\");");
+    assert_eq!(ok(&mut c, "getAttr dustShape.label;"), json!("hello"));
+    ok(&mut c, "dynAddParticleAttr(\"dustShape\", \"glow:1:toggleBtn\");");
+    assert!(truth(ok(&mut c, "getAttr dustShape.glow;")));
+    ok(&mut c, "dynAddParticleAttr(\"dustShape\", \"history:0:vectorArray\");");
+    assert!(truth(ok(&mut c, "attributeExists \"history\" dustShape;")));
+    assert!(truth(ok(&mut c, "attributeExists \"history0\" dustShape;")));
+}
+
+#[test]
+fn typing_a_float_past_the_slider_range_widens_the_range() {
+    let mut c = Core::new();
+    ok(&mut c, "source dynFloatMinMax;");
+    ok(&mut c, "window floatRangeWindow; columnLayout floatRangeColumn; floatSliderGrp -min 0 -max 1 floatRangeSlider;");
+    ok(&mut c, "floatSliderGrp -e -value 4 floatRangeSlider;");
+    ok(&mut c, "string $fctx = `dollyCtx`; dynFloatMinMax($fctx, \"dollyCtx\", \"floatRangeSlider\", \"-scale\", 0, 100);");
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -max floatRangeSlider;"), json!(8.0));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -min floatRangeSlider;"), json!(0.0));
+    ok(&mut c, "floatSliderGrp -e -value -3 floatRangeSlider;");
+    ok(&mut c, "string $fctx2 = `dollyCtx`; dynFloatMinMax($fctx2, \"dollyCtx\", \"floatRangeSlider\", \"-scale\", 0, 100);");
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -min floatRangeSlider;"), json!(-6.0));
+}
+
+#[test]
+fn typing_an_int_past_the_slider_range_widens_the_range() {
+    let mut c = Core::new();
+    ok(&mut c, "source dynIntMinMax;");
+    ok(&mut c, "window intRangeWindow; columnLayout intRangeColumn; intSliderGrp -min 0 -max 1 intRangeSlider;");
+    ok(&mut c, "intSliderGrp -e -value 5 intRangeSlider;");
+    ok(&mut c, "string $ictx = `dollyCtx`; dynIntMinMax($ictx, \"dollyCtx\", \"intRangeSlider\", \"-boxDollyType\", 0, 100);");
+    assert_eq!(ok(&mut c, "intSliderGrp -q -max intRangeSlider;"), json!(10));
+}
+
+#[test]
+fn the_attribute_window_updates_stop_their_jobs_once_closed() {
+    let mut c = Core::new();
+    ok(&mut c, "source dynUpdateAttrWin; source dynUpdateDeleteAttrWin; source dynUpdateRenameAttrWin;");
+    ok(&mut c, "window AddAttrWin; global int $gDynAddAttrUpdateJob; $gDynAddAttrUpdateJob = 11;");
+    ok(&mut c, "dynUpdateAttrWin();");
+    assert_eq!(int(&mut c, "eval(\"$gDynAddAttrUpdateJob\") == 0;"), 1);
+    ok(&mut c, "window DeleteAttrWin; global string $gDeleteAttrWin; $gDeleteAttrWin = \"DeleteAttrWin\"; global int $gDynDeleteAttrUpdateJob; $gDynDeleteAttrUpdateJob = 12;");
+    ok(&mut c, "dynUpdateDeleteAttrWin();");
+    assert_eq!(int(&mut c, "eval(\"$gDynDeleteAttrUpdateJob\") == 0;"), 1);
+    ok(&mut c, "window RenameAttrWin; global string $gRenameAttrWin; $gRenameAttrWin = \"RenameAttrWin\"; global int $gDynRenameAttrUpdateJob; $gDynRenameAttrUpdateJob = 13;");
+    ok(&mut c, "dynUpdateRenameAttrWin();");
+    assert_eq!(int(&mut c, "eval(\"$gDynRenameAttrUpdateJob\") == 0;"), 1);
+}
+
+#[test]
+fn a_bookmark_edit_rejects_unknown_names() {
+    let mut c = Core::new();
+    ok(&mut c, "source editBookmark;");
+    assert_eq!(int(&mut c, "catch(editBookmark(\"noSuchBookmark\"));"), 1);
+}
+
+#[test]
+fn the_dynamics_filters_are_rebuilt_with_the_particle_type() {
+    let mut c = Core::new();
+    ok(&mut c, "source dynamicsLoaded;");
+    ok(&mut c, "itemFilter -byType mesh -classification builtIn renderableObjectShapeFilter; itemFilter -byType mesh -classification builtIn renderableObjectSetFilter; itemFilter -byType shadingEngine -classification builtIn DefaultShadingGroupsFilter;");
+    ok(&mut c, "dynamicsLoaded();");
+    assert_eq!(ok(&mut c, "itemFilter -exists renderableObjectsAndSetsFilter;"), json!(true));
+    assert_eq!(ok(&mut c, "itemFilter -exists lightLinkingObjectFilter;"), json!(true));
+    assert_eq!(ok(&mut c, "itemFilter -q -classification renderableObjectsAndSetsFilter;"), json!("builtIn"));
+}
+
+#[test]
+fn placeholders_are_substituted_in_item_commands() {
+    let mut c = Core::new();
+    ok(&mut c, "source executeCmdOnItems; source executeForEachObject;");
+    let made = strs(&mut c, "`executeCmdOnItems(\"polyCube -n %0\", {\"firstBox\"})`;");
+    assert!(made.iter().any(|n| n == "firstBox"), "{made:?}");
+    assert_eq!(ok(&mut c, "objExists firstBox;"), json!(true));
+    let more = strs(&mut c, "`executeForEachObject({\"one\", \"two\"}, \"polySphere -n %s\")`;");
+    assert!(more.iter().any(|n| n == "one") && more.iter().any(|n| n == "two"), "{more:?}");
+    assert_eq!(ok(&mut c, "objExists one;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists two;"), json!(true));
+}
+
+#[test]
+fn extending_a_selected_curve_keeps_the_result_selected() {
+    let mut c = Core::new();
+    ok(&mut c, "source extendCurvePresetArgList; curve -d 3 -p 0 0 0 -p 1 0 0 -p 2 0 0 -n baseCurve; select -r baseCurve;");
+    ok(&mut c, "extendCurvePresetArgList(\"2\", {\"0\",\"1\",\"0\",\"0\",\"1.0\",\"0\",\"0\",\"0\",\"0\",\"1\",\"0\",\"1\"});");
+    let selected = strs(&mut c, "`ls -sl`;");
+    assert!(!selected.is_empty(), "nothing selected after the extend");
+    assert!(ok(&mut c, "objExists baseCurve;").as_bool().unwrap_or(false));
+}
+
+#[test]
+fn black_box_filtering_keeps_published_members_and_the_original() {
+    let mut c = Core::new();
+    ok(&mut c, "source filterBlackBoxNodes;");
+    ok(&mut c, "polyCube -n visibleBox; polyCube -n hiddenBox;");
+    let same = strs(&mut c, "`filterBlackBoxNodes({\"visibleBox\"}, 0)`;");
+    assert_eq!(same, vec!["visibleBox".to_string()]);
+    ok(&mut c, "container -n boxAsset visibleBox hiddenBox; setAttr boxAsset.blackBox 1;");
+    let filtered = strs(&mut c, "`filterBlackBoxNodes({\"visibleBox\", \"hiddenBox\", \"visibleBox\"}, 0)`;");
+    assert!(!filtered.is_empty());
+    assert_eq!(filtered.last().map(String::as_str), Some("visibleBox"));
 }

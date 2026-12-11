@@ -1,0 +1,20 @@
+// dynamicsLoaded: extend the object filters with the dynamics shape types once a scene loads.
+
+global proc dynamicsLoaded()
+{
+    if (`itemFilter -exists renderableObjectShapeFilter`) {
+        itemFilter -edit -byType "particle" -classification "builtIn" renderableObjectShapeFilter;
+
+        if (`itemFilter -exists renderableObjectsAndSetsFilter`)
+            delete renderableObjectsAndSetsFilter;
+        if (`itemFilter -exists lightLinkingObjectFilter`)
+            delete lightLinkingObjectFilter;
+
+        itemFilter -union "renderableObjectShapeFilter" "renderableObjectSetFilter"
+            -text "Renderable objects" -category "Multilister"
+            -classification "builtIn" renderableObjectsAndSetsFilter;
+
+        itemFilter -union "renderableObjectsAndSetsFilter" "DefaultShadingGroupsFilter"
+            -classification "builtIn" lightLinkingObjectFilter;
+    }
+}

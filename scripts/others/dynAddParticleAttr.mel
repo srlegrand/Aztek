@@ -1,0 +1,47 @@
+// dynAddParticleAttr: add a dynamic, keyable attribute described by a colon separated render
+// attribute record: name, default, control kind, minimum, maximum.
+
+global proc dynAddParticleAttr(string $nodeName, string $attrInfo)
+{
+    string $fields[];
+    int $count = tokenize($attrInfo, ":", $fields);
+    if ($count < 2 || $fields[0] == "")
+        return;
+
+    string $name = $fields[0];
+    string $kind = ($count >= 3) ? $fields[2] : "floatField";
+    string $default = $fields[1];
+    string $minimum = ($count >= 4) ? $fields[3] : "0";
+    string $maximum = ($count >= 5) ? $fields[4] : "1";
+    int $keyable = 1;
+
+    if ($kind == "textfield") {
+        evalEcho("addAttr -is true -dt \"string\" -ln \"" + $name + "\" " + $nodeName);
+        evalEcho("setAttr -type \"string\" " + $nodeName + "." + $name + " \"" + $default + "\"");
+    } else if ($kind == "toggleBtn") {
+        evalEcho("addAttr -is true -ln \"" + $name + "\" -at bool -dv " + $default + " " + $nodeName);
+    } else if ($kind == "intSlider") {
+        evalEcho("addAttr -is true -ln \"" + $name + "\" -at long -min " + $minimum
+            + " -max " + $maximum + " -dv " + $default + " " + $nodeName);
+    } else if ($kind == "floatSlider") {
+        evalEcho("addAttr -is true -ln \"" + $name + "\" -at float -min " + $minimum
+            + " -max " + $maximum + " -dv " + $default + " " + $nodeName);
+    } else if ($kind == "intField") {
+        evalEcho("addAttr -is true -ln \"" + $name + "\" -at long -dv " + $default + " " + $nodeName);
+    } else if ($kind == "vector") {
+        evalEcho("addAttr -is true -ln \"" + $name + "\" -dt double3 " + $nodeName);
+        evalEcho("setAttr -type double3 " + $nodeName + "." + $name + " 0 0 0");
+        $keyable = 0;
+    } else if ($kind == "vectorArray" || $kind == "intArray" || $kind == "floatArray") {
+        string $type = ($kind == "vectorArray") ? "vectorArray"
+            : (($kind == "intArray") ? "Int32Array" : "doubleArray");
+        evalEcho("addAttr -ln " + $name + " -dt " + $type + " " + $nodeName);
+        evalEcho("addAttr -ln " + $name + "0 -dt " + $type + " " + $nodeName);
+        $keyable = 0;
+    } else {
+        evalEcho("addAttr -is true -ln \"" + $name + "\" -dv " + $default + " " + $nodeName);
+    }
+
+    if ($keyable)
+        setAttr -keyable true ($nodeName + "." + $name);
+}

@@ -1,0 +1,56 @@
+// filterBlackBoxNodes: drop nodes that live unpublished inside a black-box container. With
+// $inPairs the array is a list of (first, second) pairs and the second member decides.
+
+proc string[] publishedNodesOf(string $container)
+{
+    string $nodes[];
+    catch($nodes = `getAttr -as ($container + ".publishedNode")`);
+    return $nodes;
+}
+
+global proc string[] filterBlackBoxNodes(string $array[], int $inPairs)
+{
+    string $accepted[];
+    int $count = size($array);
+    string $original = "";
+    if (!$inPairs && $count > 0) {
+        $original = $array[$count - 1];
+        $count--;
+    }
+
+    string $lastContainer = "";
+    string $published[];
+    int $i = 0;
+    while ($i < $count) {
+        int $pairStart = $i;
+        if ($inPairs)
+            $i++;
+        string $node = $array[$i];
+        $i++;
+        int $keep = 1;
+        if ($node != "" && $node != $original) {
+            string $container = "";
+            catch($container = `container -query -findContainer $node`);
+            if ($container != "") {
+                int $black = 0;
+                catch($black = `getAttr ($container + ".blackBox")`);
+                if ($black) {
+                    if ($container != $lastContainer) {
+                        $lastContainer = $container;
+                        $published = publishedNodesOf($container);
+                    }
+                    string $short = `shortNameOf (plugNode($node))`;
+                    $keep = stringArrayContains($short, $published);
+                }
+            }
+        }
+        if ($keep) {
+            if ($inPairs)
+                $accepted[size($accepted)] = $array[$pairStart];
+            $accepted[size($accepted)] = $node;
+        }
+    }
+    if (!$inPairs && $original != "")
+        $accepted[size($accepted)] = $original;
+    return $accepted;
+}

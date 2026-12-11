@@ -1,0 +1,17 @@
+// dynIntMinMax: pass a typed integer back to its tool context and widen the slider when the value
+// falls outside its soft range.
+
+global proc dynIntMinMax(string $toolName, string $contextName, string $controlName, string $flag, int $fieldMin, int $fieldMax)
+{
+    int $value = `intSliderGrp -query -value $controlName`;
+    int $currentMax = `intSliderGrp -query -max $controlName`;
+    int $currentMin = `intSliderGrp -query -min $controlName`;
+
+    eval($contextName + " -e " + $flag + " " + $value + " " + $toolName);
+
+    if ($value < $currentMin) {
+        intSliderGrp -edit -min ($value * 2) -max 0 -step 1 $controlName;
+    } else if ($value > $currentMax) {
+        intSliderGrp -edit -min 0 -max ($value * 2) -step 1 $controlName;
+    }
+}

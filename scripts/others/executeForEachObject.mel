@@ -1,0 +1,16 @@
+// executeForEachObject: run a command template once per object, with %s replaced by the object's
+// quoted name. Every result produced by the commands is collected.
+
+global proc string[] executeForEachObject(string $inThisList[], string $thisCmd)
+{
+    string $results[];
+    for ($object in $inThisList) {
+        string $call = `substitute "%s" $thisCmd ("\"" + $object + "\"")`;
+        string $one[];
+        if (!catch($one = evalEcho($call))) {
+            for ($result in $one)
+                $results[size($results)] = $result;
+        }
+    }
+    return $results;
+}

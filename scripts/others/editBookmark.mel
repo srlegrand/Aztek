@@ -1,0 +1,22 @@
+// editBookmark: rename or delete a bookmark set through a small prompt.
+
+global proc editBookmark(string $bookmark)
+{
+    if (catch(`sets -query -text $bookmark`))
+        error "That bookmark does not exist.\n";
+
+    string $ok = "OK";
+    string $remove = "Delete";
+    string $cancel = "Cancel";
+    string $answer = `promptDialog -title "Edit Bookmark" -message "Bookmark name"
+        -text $bookmark -button $ok -button $remove -button $cancel
+        -defaultButton $ok -cancelButton $cancel -dismissString $cancel`;
+
+    if ($answer == $ok) {
+        string $name = `promptDialog -query -text`;
+        if ($name != "")
+            rename $bookmark $name;
+    } else if ($answer == $remove) {
+        delete $bookmark;
+    }
+}

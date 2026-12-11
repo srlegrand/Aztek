@@ -1,0 +1,19 @@
+// dynUpdateDeleteAttrWin: refresh the delete-attribute window for a new selection, or stop its
+// selection job after it has been closed.
+
+global proc dynUpdateDeleteAttrWin()
+{
+    global int $gDynDeleteAttrUpdateJob;
+    global string $gDeleteAttrWin;
+
+    if (`window -exists $gDeleteAttrWin`) {
+        if (`window -query -visible $gDeleteAttrWin`) {
+            if (`whatIs dynDeleteAttrWin` == "Unknown")
+                return;
+            dynDeleteAttrWin({});
+        } else if ($gDynDeleteAttrUpdateJob != 0) {
+            evalDeferred("scriptJob -force -kill " + $gDynDeleteAttrUpdateJob);
+            $gDynDeleteAttrUpdateJob = 0;
+        }
+    }
+}

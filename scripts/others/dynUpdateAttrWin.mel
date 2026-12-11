@@ -1,0 +1,17 @@
+// dynUpdateAttrWin: refresh the add-attribute window when the selection changes, and stop its
+// selection job once the window has been closed.
+
+global proc dynUpdateAttrWin()
+{
+    global int $gDynAddAttrUpdateJob;
+    string $window = "AddAttrWin";
+
+    if (`window -exists $window`) {
+        if (`window -query -visible $window`) {
+            dynAddAttrWin({});
+        } else if ($gDynAddAttrUpdateJob != 0) {
+            evalDeferred("scriptJob -force -kill " + $gDynAddAttrUpdateJob);
+            $gDynAddAttrUpdateJob = 0;
+        }
+    }
+}

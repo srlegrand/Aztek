@@ -1,0 +1,17 @@
+// dynFloatMinMax: pass a typed float back to its tool context and widen the slider when the value
+// falls outside its soft range.
+
+global proc dynFloatMinMax(string $toolName, string $contextName, string $controlName, string $flag, int $fieldMin, int $fieldMax)
+{
+    float $value = `floatSliderGrp -query -value $controlName`;
+    float $currentMax = `floatSliderGrp -query -max $controlName`;
+    float $currentMin = `floatSliderGrp -query -min $controlName`;
+
+    eval($contextName + " -e " + $flag + " " + $value + " " + $toolName);
+
+    if ($value < $currentMin) {
+        floatSliderGrp -edit -min ($value * 2) -max 0 -step 0.5 $controlName;
+    } else if ($value > $currentMax) {
+        floatSliderGrp -edit -min 0 -max ($value * 2) -step 0.5 $controlName;
+    }
+}

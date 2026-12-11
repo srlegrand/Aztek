@@ -1,0 +1,17 @@
+// executeCmdOnItems: substitute each item into the %0, %1 ... placeholders of a command and run it
+// once. The command's results are returned.
+
+global proc string[] executeCmdOnItems(string $cmd, string $items[])
+{
+    string $expanded = $cmd;
+    for ($i = 0; $i < size($items); $i++) {
+        string $token = "\"" + $items[$i] + "\"";
+        if ($items[$i] == "")
+            $token = "";
+        $expanded = `substitute ("%" + $i) $expanded $token`;
+    }
+
+    string $results[];
+    catch($results = evalEcho($expanded));
+    return $results;
+}

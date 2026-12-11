@@ -1,0 +1,17 @@
+// dynUpdateRenameAttrWin: refresh the rename-attribute window for a new selection, or stop its
+// selection job after it has been closed.
+
+global proc dynUpdateRenameAttrWin()
+{
+    global string $gRenameAttrWin;
+    global int $gDynRenameAttrUpdateJob;
+
+    if (`window -exists $gRenameAttrWin`) {
+        if (`window -query -visible $gRenameAttrWin`) {
+            dynRenameAttrWin({});
+        } else if ($gDynRenameAttrUpdateJob != 0) {
+            evalDeferred("scriptJob -force -kill " + $gDynRenameAttrUpdateJob);
+            $gDynRenameAttrUpdateJob = 0;
+        }
+    }
+}

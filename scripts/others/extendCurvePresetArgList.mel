@@ -1,0 +1,87 @@
+// extendCurvePresetArgList: extend each selected NURBS curve with the options from the extend-curve
+// tool preset, then leave the new curves selected.
+
+proc string extendCurveCommand(int $cos, int $history, int $method, int $extendType,
+        float $distance, float $toX, float $toY, float $toZ, int $start,
+        int $join, int $removeMultKnots, int $replaceOriginal)
+{
+    string $command = "extendCurve -cos " + $cos + " -ch " + $history;
+    if ($method == 0) {
+        $command += " -em 0 -et " + $extendType + " -d " + $distance;
+    } else {
+        $command += " -em 2 -px " + $toX + " -py " + $toY + " -pz " + $toZ;
+    }
+    $command += " -s " + $start;
+    if ($join == 0) {
+        $command += " -jn false -rmk false -rpo false";
+    } else {
+        $command += " -jn true -rmk " + (($removeMultKnots == 1) ? "true" : "false")
+            + " -rpo " + (($replaceOriginal == 1) ? "on" : "off");
+    }
+    return $command + " %s";
+}
+
+global proc extendCurvePresetArgList(string $version, string $args[])
+{
+    int $cos = 0;
+    int $history = 1;
+    int $method = 0;
+    int $extendType = 0;
+    float $distance = 1.0;
+    float $toX = 0.0;
+    float $toY = 0.0;
+    float $toZ = 0.0;
+    int $start = 0;
+    int $join = 1;
+    int $removeMultKnots = 0;
+    int $replaceOriginal = 1;
+
+    if ($version == "1") {
+        if (size($args) < 11) error "Too few extend-curve arguments.\n";
+        $history = $args[0]; $method = $args[1]; $extendType = $args[2];
+        $distance = $args[3]; $toX = $args[4]; $toY = $args[5]; $toZ = $args[6];
+        $start = $args[7]; $join = $args[8]; $removeMultKnots = $args[9];
+        $replaceOriginal = $args[10];
+    } else {
+        if (size($args) < 12) error "Too few extend-curve arguments.\n";
+        $cos = $args[0]; $history = $args[1]; $method = $args[2];
+        $extendType = $args[3]; $distance = $args[4]; $toX = $args[5];
+        $toY = $args[6]; $toZ = $args[7]; $start = $args[8]; $join = $args[9];
+        $removeMultKnots = $args[10]; $replaceOriginal = $args[11];
+    }
+
+    string $command = extendCurveCommand($cos, $history, $method, $extendType, $distance,
+        $toX, $toY, $toZ, $start, $join, $removeMultKnots, $replaceOriginal);
+
+    string $curves[];
+    global int $gSelectNurbsCurvesBit;
+    global int $gSelectCurvesOnSurfacesBit;
+    if ($cos) {
+        catch($curves = `filterExpand -ex true -sm $gSelectCurvesOnSurfacesBit`);
+    } else if ($gSelectNurbsCurvesBit != 0) {
+        catch($curves = `filterExpand -ex true -sm $gSelectNurbsCurvesBit -sm $gSelectCurvesOnSurfacesBit`);
+    }
+    if (size($curves) == 0) {
+        for ($item in `ls -sl`) {
+            string $type = `nodeType $item`;
+            if ($type == "nurbsCurve" || $type == "curveShape") {
+                $curves[size($curves)] = $item;
+                continue;
+            }
+            for ($shape in `listRelatives -shapes $item`) {
+                $type = `nodeType $shape`;
+                if ($type == "nurbsCurve" || $type == "curveShape")
+                    $curves[size($curves)] = $item;
+            }
+        }
+    }
+    if (size($curves) == 0)
+        error "Select the NURBS curves to extend.\n";
+
+    string $results[] = executeForEachObject($curves, $command);
+    if (size($results) > 0) {
+        select -clear;
+        for ($result in $results)
+            select -add $result;
+    }
+}

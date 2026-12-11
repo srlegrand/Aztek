@@ -7163,7 +7163,7 @@ duplicateSurfaceToolScript	string	int $setToTool	duplicateSurfaceToolScript.mel	
 duplicateSurfaceToolSetup		int $forceFactorySettings, string $goToTool	duplicateSurfaceToolScript.mel	done	scripts/others/duplicateSurfaceToolScript.mel
 duplicateSurfaceValues		string $toolName	duplicateSurfaceToolScript.mel	done	scripts/others/duplicateSurfaceToolScript.mel
 dynAddAttrWin	int	string $objects[]	dynAddAttrWin.mel	done	scripts/others/dynAddAttrWin.mel; crates/aztek_host/tests/procs_dyn_add_attr_win.rs
-dynAddParticleAttr		string $nodeName, string $attrInfo	dynAddParticleAttr.mel	missing	
+dynAddParticleAttr		string $nodeName, string $attrInfo	dynAddParticleAttr.mel	done	scripts/others/dynAddParticleAttr.mel; crates/aztek_host/tests/procs_issue_1882.rs
 dynAirEnableSpreadCB		int $isSpreadOn	dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 dynAirPresetsCB		int $whichPreset	dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 dynApplyCallback		string $theCmd, string $parent, int $executeCmd	dynApplyCallback.mel	done	scripts/others/dynApplyCallback.mel; crates/aztek_host/tests/procs_03_12_dyn_apply_callback.rs
@@ -7208,12 +7208,12 @@ dynExecuteMeltCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/o
 dynExecuteShatterCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs
 dynExecuteSmokeCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs
 dynExecuteSurfaceFlowCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs
-dynFloatMinMax		string $toolName, string $contextName, string $controlName, string $flag, int $fieldMin, int $fieldMax	dynFloatMinMax.mel	missing	
+dynFloatMinMax		string $toolName, string $contextName, string $controlName, string $flag, int $fieldMin, int $fieldMax	dynFloatMinMax.mel	done	scripts/others/dynFloatMinMax.mel; crates/aztek_host/tests/procs_issue_1882.rs
 dynFluidEmitterCmdString	string	int $isCreate, string $theCmd, int $is2D	performFluids.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 dynFluidEmitterCycleOptionChoice		string $parent	dynCreateFluidLayout.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 dynFluidEmitterOptionChoice		string $parent	dynCreateFluidLayout.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 dynGridCB		string $toolName, int $isGridOn	dynParticleValues.mel	missing	
-dynIntMinMax		string $toolName, string $contextName, string $controlName, string $flag, int $fieldMin, int $fieldMax	dynIntMinMax.mel	missing	
+dynIntMinMax		string $toolName, string $contextName, string $controlName, string $flag, int $fieldMin, int $fieldMax	dynIntMinMax.mel	done	scripts/others/dynIntMinMax.mel; crates/aztek_host/tests/procs_issue_1882.rs
 dynMaxDistance		string $parent, string $sliderName, int $useMaxDistance	dynMaxDistance.mel	done	scripts/others/dynMaxDistance.mel; crates/aztek_host/tests/procs_issue_1882.rs
 dynOffsetChange		string $attr, string $ctrl	AEparticleCollisionNew.mel	missing	
 dynPaintAddCallback		string $panelName	dynPaintPanel.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
@@ -7286,14 +7286,14 @@ dynSketchCB		string $toolName, int $isSketchOn	dynParticleValues.mel	missing
 dynSolidShatterRemoveInteriorCB		string $parent	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
 dynSpringOptionChoiceCB		string $parent	dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 dynStrokeRefreshMenu		string $parent, string $editor	dynPaintMenus.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-dynUpdateAttrWin			dynUpdateAttrWin.mel	missing	
-dynUpdateDeleteAttrWin			dynUpdateDeleteAttrWin.mel	missing	
-dynUpdateRenameAttrWin			dynUpdateRenameAttrWin.mel	missing	
+dynUpdateAttrWin			dynUpdateAttrWin.mel	done	scripts/others/dynUpdateAttrWin.mel; crates/aztek_host/tests/procs_issue_1882.rs
+dynUpdateDeleteAttrWin			dynUpdateDeleteAttrWin.mel	done	scripts/others/dynUpdateDeleteAttrWin.mel; crates/aztek_host/tests/procs_issue_1882.rs
+dynUpdateRenameAttrWin			dynUpdateRenameAttrWin.mel	done	scripts/others/dynUpdateRenameAttrWin.mel; crates/aztek_host/tests/procs_issue_1882.rs
 dynVerifyPath	int	string $path	dynApplyCallback.mel	done	scripts/others/dynApplyCallback.mel
 dynVolumeFieldShapeOptionChoice		string $parent, string $field	dynCreateLayout.mel	done	scripts/others/dynCreateLayout.mel; crates/aztek_host/tests/procs_dyn_create_layout.rs
 dynamicAttrbPaint		string $context	dynamicAttrbPaint.mel	missing	
 dynamicConstraintMembership		string $cmd	dynamicConstraintMembership.mel	missing	
-dynamicsLoaded			dynamicsLoaded.mel	missing	
+dynamicsLoaded			dynamicsLoaded.mel	done	scripts/others/dynamicsLoaded.mel; crates/aztek_host/tests/procs_issue_1882.rs
 edgeDblClickCallback		string $editor, string $edge	hyperUserInit.mel	done	scripts/others/hyperUserInit.mel; crates/aztek_host/tests/procs_hyper_user_init.rs
 edgeDimmedDblClickCallback		string $editor, string $edge	hyperUserInit.mel	done	scripts/others/hyperUserInit.mel; crates/aztek_host/tests/procs_hyper_user_init.rs
 edgeDropCallback		string $editor, string $edge	hyperUserInit.mel	done	scripts/others/hyperUserInit.mel; crates/aztek_host/tests/procs_hyper_user_init.rs
@@ -7302,7 +7302,7 @@ edgePressCallback		string $editor, string $edge	hyperUserInit.mel	done	scripts/o
 edgeReleaseCallback		string $editor, string $edge	hyperUserInit.mel	done	scripts/others/hyperUserInit.mel; crates/aztek_host/tests/procs_hyper_user_init.rs
 editAttrLimits		string $objectAttr, float $min, float $max	editAttrLimits.mel	done	scripts/others/editAttrLimits.mel
 editAttributeColor		string $attr	editAttributeColor.mel	missing	
-editBookmark		string $bookmark	editBookmark.mel	missing	
+editBookmark		string $bookmark	editBookmark.mel	done	scripts/others/editBookmark.mel; crates/aztek_host/tests/procs_issue_1882.rs
 editCurrentCharAttrs			editCurrentCharAttrs.mel	missing	
 editIconCommands		string $panel, string $task	relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 editLayerName			editLayerName.mel	missing	
@@ -7366,8 +7366,8 @@ eventCentricSingleNodeRelationship		string $eventName, string $actionName	relati
 eventEdWin			eventEdWin.mel	done	scripts/others/eventEdWin.mel; crates/aztek_host/tests/procs_event_editor.rs
 execFlexorCommand			createFlexorWin.mel	missing	
 executeCallbacks		int $layoutID	AEstandardSurfaceTemplate.mel	missing	
-executeCmdOnItems	string[]	string $cmd, string $items[]	executeCmdOnItems.mel	missing	
-executeForEachObject	string[]	string $inThisList[], string $thisCmd	executeForEachObject.mel	missing	
+executeCmdOnItems	string[]	string $cmd, string $items[]	executeCmdOnItems.mel	done	scripts/others/executeCmdOnItems.mel; crates/aztek_host/tests/procs_issue_1882.rs
+executeForEachObject	string[]	string $inThisList[], string $thisCmd	executeForEachObject.mel	done	scripts/others/executeForEachObject.mel; crates/aztek_host/tests/procs_issue_1882.rs
 executerTabFileChanged		string $file	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 executerTabModificationChanged		int $m	scriptEditorPanel.mel	done	scripts/startup/scriptEditorPanel.mel
 expClipCallback		string $parent, int $doIt	performCreateExpClip.mel	missing	
@@ -7436,7 +7436,7 @@ extendCurveEnableBoth		string $joinWidget, string $methodWidget, string $endWidg
 extendCurveJoinControls		string $nodeName	AEextendCurveTemplate.mel	missing	
 extendCurveMethodControls		string $nodeName	AEextendCurveTemplate.mel	missing	
 extendCurvePreset		int $history, int $method, int $extendType, float $distance, float $toPointX, float $toPointY, float $toPointZ, int $start, int $join, int $removeMultKnots, int $replaceOriginal	extendCurvePreset.mel	done	scripts/others/extendCurvePreset.mel
-extendCurvePresetArgList		string $version, string $args[]	extendCurvePresetArgList.mel	missing	
+extendCurvePresetArgList		string $version, string $args[]	extendCurvePresetArgList.mel	done	scripts/others/extendCurvePresetArgList.mel; crates/aztek_host/tests/procs_issue_1882.rs
 extendCurveProperties			extendCurveToolScript.mel	done	scripts/others/extendCurveToolScript.mel
 extendCurveSetup		string $parent, int $forceFactorySettings, string $goToTool	performExtendCurve.mel	done	scripts/others/performExtendCurve.mel
 extendCurveToolScript	string	int $setToTool	extendCurveToolScript.mel	done	scripts/others/extendCurveToolScript.mel
@@ -7519,7 +7519,7 @@ filletCurveToolSetup		int $forceFactorySettings, string $goToTool	filletCurveToo
 filletCurveValues		string $toolName	filletCurveToolScript.mel	done	scripts/others/filletCurveToolScript.mel
 filterActionMenuCB		string $action	filterActionWindow.mel	missing	
 filterActionWindow			filterActionWindow.mel	missing	
-filterBlackBoxNodes	string[]	string $array[], int $inPairs	filterBlackBoxNodes.mel	missing	
+filterBlackBoxNodes	string[]	string $array[], int $inPairs	filterBlackBoxNodes.mel	done	scripts/others/filterBlackBoxNodes.mel; crates/aztek_host/tests/procs_issue_1882.rs
 filterButterworthTool	string		filterButterworthTool.mel	done	scripts/others/filterButterworthTool.mel
 filterDescriptionToFileType	string	string $filterDesc	fileDialogFilterTypes.mel	done	scripts/others/fileDialogFilterTypes.mel
 filterForHikEffectors	string	string $selectionConnection, int $wantHikEffectors	loadFullBodyIKFunctions.mel	done	scripts/others/loadFullBodyIKFunctions.mel; crates/aztek_host/tests/procs_load_full_body_ik_functions.rs
