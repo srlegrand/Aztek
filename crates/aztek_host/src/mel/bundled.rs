@@ -1647,6 +1647,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("startup/showPanelCameraEditor.mel", include_str!("../../../../scripts/startup/showPanelCameraEditor.mel")),
     ("startup/showPreloadReferenceEditor.mel", include_str!("../../../../scripts/startup/showPreloadReferenceEditor.mel")),
     ("startup/showSoftSelectEnabledMsg.mel", include_str!("../../../../scripts/startup/showSoftSelectEnabledMsg.mel")),
+    ("AETemplates/AEspotLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEspotLightTemplate.mel")),
+    ("AETemplates/AEspringEditComponent.mel", include_str!("../../../../scripts/AETemplates/AEspringEditComponent.mel")),
+    ("AETemplates/AEtangentConstraintTemplate.mel", include_str!("../../../../scripts/AETemplates/AEtangentConstraintTemplate.mel")),
+    ("AETemplates/AEvolumeLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEvolumeLightTemplate.mel")),
+    ("others/ModCreateMenu.mel", include_str!("../../../../scripts/others/ModCreateMenu.mel")),
+    ("others/PolygonsColorMenu.mel", include_str!("../../../../scripts/others/PolygonsColorMenu.mel")),
+    ("others/artAttrColorPerVertexCallback.mel", include_str!("../../../../scripts/others/artAttrColorPerVertexCallback.mel")),
+    ("others/artisanProperties.mel", include_str!("../../../../scripts/others/artisanProperties.mel")),
+    ("others/artisanValues.mel", include_str!("../../../../scripts/others/artisanValues.mel")),
+    ("others/batchRenderWindow.mel", include_str!("../../../../scripts/others/batchRenderWindow.mel")),
+    ("others/buildPanelPopupMenu.mel", include_str!("../../../../scripts/others/buildPanelPopupMenu.mel")),
+    ("others/clipEditorPanel.mel", include_str!("../../../../scripts/others/clipEditorPanel.mel")),
+    ("others/colorSetEditor.mel", include_str!("../../../../scripts/others/colorSetEditor.mel")),
+    ("others/componentEditorPanel.mel", include_str!("../../../../scripts/others/componentEditorPanel.mel")),
+    ("others/createPolyPlatonicSolidValues.mel", include_str!("../../../../scripts/others/createPolyPlatonicSolidValues.mel")),
+    ("startup/SelectMenu.mel", include_str!("../../../../scripts/startup/SelectMenu.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
