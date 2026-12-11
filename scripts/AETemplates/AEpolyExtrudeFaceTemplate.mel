@@ -1,0 +1,72 @@
+// AEpolyExtrudeFaceTemplate: the Attribute Editor page for polyExtrudeFace. The curve-driven taper and twist rows dim unless a
+// profile curve is connected.
+
+global proc AEpolyExtrudeFaceRampEnable(string $nodeName, int $val)
+{
+    editorTemplate -dimControl $nodeName "taper" (1 - $val);
+    editorTemplate -dimControl $nodeName "twist" (1 - $val);
+    editorTemplate -dimControl $nodeName "taperCurve" (1 - $val);
+}
+
+global proc AEpolyExtrudeFaceUpdateEnable(string $nodeName)
+{
+    int $enabled = `objExists $nodeName` && size(`listConnections ($nodeName + ".inputProfile")`) > 0;
+    AEpolyExtrudeFaceRampEnable($nodeName, $enabled);
+}
+
+global proc AEpolyExtrudeFaceNew(string $attrName)
+{
+}
+
+global proc AEpolyExtrudeFaceReplace(string $attrName)
+{
+    string $parts[];
+    tokenize($attrName, ".", $parts);
+    AEpolyExtrudeFaceUpdateEnable($parts[0]);
+}
+
+global proc AEpolyExtrudeFaceTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout("Transform Attributes") -collapse 0;
+    editorTemplate -addControl "translate";
+    editorTemplate -addControl "rotate";
+    editorTemplate -addControl "scale";
+    editorTemplate -addControl "pivot";
+    editorTemplate -endLayout;
+
+    int $curve = `objExists $nodeName` && size(`listConnections ($nodeName + ".inputProfile")`) > 0;
+    editorTemplate -beginLayout("Poly Extrude Curve Attributes") -collapse (!$curve);
+    editorTemplate -addControl "twist" "AEpolyExtrudeFaceUpdateEnable";
+    editorTemplate -addControl "taper";
+    if (`exists AEaddRampControl`)
+        AEaddRampControl($nodeName + ".taperCurve");
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Poly Extrude Face History") -collapse 0;
+    editorTemplate -addControl "divisions";
+    editorTemplate -addControl "offset";
+    editorTemplate -addControl "thickness";
+    editorTemplate -addControl "localTranslate";
+    editorTemplate -addControl "localRotate";
+    editorTemplate -addControl "localScale";
+    editorTemplate -addControl "localCenter";
+    editorTemplate -addControl "localDirection";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "random";
+    editorTemplate -addControl "smoothingAngle";
+    editorTemplate -beginNoOptimize;
+    editorTemplate -addControl "keepFacesTogether";
+    editorTemplate -endNoOptimize;
+    if (`exists AEpolyModifierCommon`)
+        AEpolyModifierCommon($nodeName);
+    editorTemplate -endLayout;
+
+    string $hidden[] = {"weight", "gravity", "attraction", "magnet", "gain", "inputProfile", "maya2012", "maya2018", "newThickness", "maya2023"};
+    for ($attr in $hidden)
+        editorTemplate -suppress $attr;
+    if (`exists AEpolyModifierInclude`)
+        AEpolyModifierInclude($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

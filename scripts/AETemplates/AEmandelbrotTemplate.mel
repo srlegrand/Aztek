@@ -1,0 +1,112 @@
+// AEmandelbrotTemplate: the mandelbrot texture page, grouping the shading controls, the orbit
+// map controls and the two colour ramps.
+
+global proc AEmandelbrotDimType(string $nodeName)
+{
+    int $type = 0;
+    catchQuiet($type = `getAttr ($nodeName + ".mandelbrotType")`);
+    int $notBox = $type < 2;
+    int $notJulia = $type != 0 && $type != 3;
+    editorTemplate -dimControl $nodeName "lobes" ($type == 2);
+    editorTemplate -dimControl $nodeName "juliaU" $notJulia;
+    editorTemplate -dimControl $nodeName "juliaV" $notJulia;
+    editorTemplate -dimControl $nodeName "boxRadius" $notBox;
+    editorTemplate -dimControl $nodeName "boxMinRadius" $notBox;
+    editorTemplate -dimControl $nodeName "boxRatio" $notBox;
+}
+
+global proc AEmandelOrbitMapDimType(string $nodeName)
+{
+    int $orbit = 0;
+    catchQuiet($orbit = `getAttr ($nodeName + ".orbitMapping")`);
+    editorTemplate -dimControl $nodeName "orbitMap" (!$orbit);
+    editorTemplate -dimControl $nodeName "orbitMapColoring" (!$orbit);
+    string $shapeAttrs[] = {"points", "circles", "circleRadius", "circleSizeRatio", "stalksU",
+        "stalksV", "lineOffsetRatio", "lineFocus", "lineBlending", "checker", "shift",
+        "amplitude", "wrapAmplitude"};
+    for ($attr in $shapeAttrs)
+        editorTemplate -dimControl $nodeName $attr $orbit;
+}
+
+global proc AEmandelMapNew(string $attrName)
+{
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    string $node = `plugNode $attrName`;
+    if (!`attributeExists "orbitMap" $node`) {
+        catchQuiet(`setUITemplate -popTemplate`);
+        return;
+    }
+    if (!`attrNavigationControlGrp -exists orbitMapControl`)
+        attrNavigationControlGrp -label "Orbit Map" -attribute $attrName orbitMapControl;
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AEmandelMapReplace(string $attrName)
+{
+    string $node = `plugNode $attrName`;
+    if (!`attributeExists "orbitMap" $node`)
+        return;
+    if (`attrNavigationControlGrp -exists orbitMapControl`)
+        attrNavigationControlGrp -edit -attribute $attrName orbitMapControl;
+}
+
+global proc AEmandelbrotTemplate(string $nodeName)
+{
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginScrollLayout;
+    editorTemplate -suppress "orbitMap";
+    editorTemplate -beginLayout("Mandelbrot Attributes") -collapse 0;
+    editorTemplate -addControl "mandelbrotType" "AEmandelbrotDimType";
+    editorTemplate -addControl "mandelbrotShadeMethod";
+    editorTemplate -addControl "mandelbrotInsideMethod";
+    editorTemplate -addControl "zoomFactor";
+    editorTemplate -addControl "centerU";
+    editorTemplate -addControl "centerV";
+    editorTemplate -addControl "fineOffsetU";
+    editorTemplate -addControl "fineOffsetV";
+    editorTemplate -addControl "depth";
+    editorTemplate -addControl "lobes";
+    editorTemplate -addControl "escapeRadius";
+    editorTemplate -addControl "leafEffect";
+    editorTemplate -addControl "checker";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "points";
+    editorTemplate -addControl "circles";
+    editorTemplate -addControl "circleRadius";
+    editorTemplate -addControl "circleSizeRatio";
+    editorTemplate -addControl "stalksU";
+    editorTemplate -addControl "stalksV";
+    editorTemplate -addControl "lineOffsetU";
+    editorTemplate -addControl "lineOffsetV";
+    editorTemplate -addControl "lineOffsetRatio";
+    editorTemplate -addControl "lineFocus";
+    editorTemplate -addControl "lineBlending";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "juliaU";
+    editorTemplate -addControl "juliaV";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "boxRadius";
+    editorTemplate -addControl "boxMinRadius";
+    editorTemplate -addControl "boxRatio";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "focus";
+    editorTemplate -addControl "shift";
+    editorTemplate -addControl "amplitude";
+    editorTemplate -addControl "wrapAmplitude";
+    if (`exists AEaddRampControl`) {
+        AEaddRampControl($nodeName + ".color");
+        AEaddRampControl($nodeName + ".value");
+    }
+    editorTemplate -addControl "orbitMapping" "AEmandelOrbitMapDimType";
+    editorTemplate -addControl "orbitMapColoring";
+    editorTemplate -callCustom "AEmandelMapNew" "AEmandelMapReplace" "orbitMap";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "implode";
+    editorTemplate -addControl "implodeCenter";
+    editorTemplate -endLayout;
+    if (`exists AEtexture2dCommon`)
+        AEtexture2dCommon($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

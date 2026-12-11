@@ -1,0 +1,198 @@
+// animExportOptions: the animation export option sheet, collecting the copy-key style options in
+// a form the exporter reads back as one option string.
+
+global proc animExportWidgetsEnable()
+{
+    if (`radioButtonGrp -exists channels` && `frameLayout -exists attributesFrame`) {
+        int $enabled = (`radioButtonGrp -query -select channels` == 1)
+            && `radioButtonGrp -query -enable channels`;
+        frameLayout -edit -enable $enabled attributesFrame;
+    }
+    if (`radioButtonGrp -exists timeRange` && `frameLayout -exists startEndFrame`) {
+        int $enabled = (`radioButtonGrp -query -select timeRange` == 2)
+            && `radioButtonGrp -query -enable timeRange`;
+        frameLayout -edit -enable $enabled startEndFrame;
+    }
+}
+
+global proc animExportHelpPictures()
+{
+    int $pictures = 0;
+    catchQuiet($pictures = `checkBoxGrp -query -value1 helpPictures`);
+    if (!$pictures) {
+        if (`frameLayout -exists methodPictureFrame`)
+            frameLayout -edit -collapse true methodPictureFrame;
+        return;
+    }
+    int $method = 1;
+    catchQuiet($method = `radioButtonGrp -query -select method`);
+    string $image = ($method == 1) ? "CCPkeyframesOnly.png" : "CCPcurveExact.png";
+
+    if (`picture -exists methodPicture`) {
+        if (`whatIs languageResourcePath` != "Unknown")
+            catchQuiet($image = `languageResourcePath($image)`);
+        picture -edit -image $image methodPicture;
+    }
+    if (`frameLayout -exists methodPictureFrame`)
+        frameLayout -edit -collapse false methodPictureFrame;
+}
+
+global proc animExportSetup(string $nextOptions[])
+{
+    if (size($nextOptions) < 2)
+        return;
+    string $key = $nextOptions[0];
+    string $value = $nextOptions[1];
+
+    if ($key == "whichRange") {
+        if (`radioButtonGrp -exists timeRange`)
+            radioButtonGrp -edit -select ((int)$value) timeRange;
+    } else if ($key == "range") {
+        string $range[];
+        tokenize($value, ":", $range);
+        if (size($range) > 1) {
+            if (`floatFieldGrp -exists frameStart`)
+                floatFieldGrp -edit -value1 ((float)$range[0]) frameStart;
+            if (`floatFieldGrp -exists frameEnd`)
+                floatFieldGrp -edit -value1 ((float)$range[1]) frameEnd;
+        }
+    } else if ($key == "options") {
+        if (`radioButtonGrp -exists method`)
+            radioButtonGrp -edit -select (($value == "keys") ? 1 : 2) method;
+    } else if ($key == "hierarchy") {
+        if (`radioButtonGrp -exists hierarchy`)
+            radioButtonGrp -edit -select (($value == "below") ? 2 : 1) hierarchy;
+    } else if ($key == "controlPoints") {
+        if (`checkBoxGrp -exists controlPoints`)
+            checkBoxGrp -edit -value1 ((int)$value) controlPoints;
+    } else if ($key == "shapes") {
+        if (`checkBoxGrp -exists shapes`)
+            checkBoxGrp -edit -value1 ((int)$value) shapes;
+    } else if ($key == "helpPictures") {
+        if (`checkBoxGrp -exists helpPictures`)
+            checkBoxGrp -edit -value1 ((int)$value) helpPictures;
+    } else if ($key == "useChannelBox") {
+        int $box = (int)$value;
+        if (`radioButtonGrp -exists channels`)
+            radioButtonGrp -edit -select ($box + 1) channels;
+        if (`frameLayout -exists attributesFrame`)
+            frameLayout -edit -collapse ($box ? true : false) attributesFrame;
+    }
+    animExportWidgetsEnable();
+    animExportHelpPictures();
+}
+
+global proc string animExportGetOpts()
+{
+    int $whichRange = 1;
+    int $method = 1;
+    int $hierarchy = 1;
+    int $control = 0;
+    int $shape = 1;
+    int $pictures = 0;
+    int $channels = 1;
+    float $start = 1.0;
+    float $end = 120.0;
+    catchQuiet($whichRange = `radioButtonGrp -query -select timeRange`);
+    catchQuiet($method = `radioButtonGrp -query -select method`);
+    catchQuiet($hierarchy = `radioButtonGrp -query -select hierarchy`);
+    catchQuiet($control = `checkBoxGrp -query -value1 controlPoints`);
+    catchQuiet($shape = `checkBoxGrp -query -value1 shapes`);
+    catchQuiet($pictures = `checkBoxGrp -query -value1 helpPictures`);
+    catchQuiet($channels = `radioButtonGrp -query -select channels`);
+    catchQuiet($start = `floatFieldGrp -query -value1 frameStart`);
+    catchQuiet($end = `floatFieldGrp -query -value1 frameEnd`);
+
+    string $time = $start + ":" + $end;
+    string $methodName = ($method == 1) ? "keys" : "curve";
+    string $hierarchyName = ($hierarchy == 2) ? "below" : "none";
+    int $useBox = $channels - 1;
+
+    string $options = ";whichRange=" + $whichRange + ";range=" + $time
+        + ";options=" + $methodName + ";hierarchy=" + $hierarchyName
+        + ";controlPoints=" + $control + ";shapes=" + $shape
+        + ";helpPictures=" + $pictures + ";useChannelBox=" + $useBox;
+
+    string $command = "copyKeyCmd=-animation objects";
+    if ($whichRange == 2)
+        $command += " -time >" + $time + "> -float >" + $time + "> ";
+    $command += " -option " + $methodName + " ";
+
+    if ($useBox == 1) {
+        string $attrs = "";
+        string $main[];
+        string $shapeAttrs[];
+        string $history[];
+        catch($main = `channelBox -query -selectedMainAttributes mainChannelBox`);
+        catch($shapeAttrs = `channelBox -query -selectedShapeAttributes mainChannelBox`);
+        catch($history = `channelBox -query -selectedHistoryAttributes mainChannelBox`);
+        for ($attr in $main) $attrs += " -attribute " + $attr;
+        for ($attr in $shapeAttrs) $attrs += " -attribute " + $attr;
+        for ($attr in $history) $attrs += " -attribute " + $attr;
+        if ($attrs == "") {
+            warning("No channels are selected.\\n");
+            return $options;
+        }
+        $command += $attrs + " -hierarchy " + $hierarchyName;
+        for ($object in `channelBox -query -mainObjectList mainChannelBox`) $command += " " + $object;
+        for ($object in `channelBox -query -shapeObjectList mainChannelBox`) $command += " " + $object;
+        for ($object in `channelBox -query -historyObjectList mainChannelBox`) $command += " " + $object;
+    } else {
+        $command += " -hierarchy " + $hierarchyName + " -controlPoints " + $control
+            + " -shape " + $shape;
+    }
+    return $options + ";" + $command;
+}
+
+global proc animExportOptions(string $parent, string $action, string $initialSettings, string $resultCallback)
+{
+    if ($action == "post") {
+        setParent $parent;
+        columnLayout -adjustableColumn true animExportColumn;
+
+        frameLayout -borderVisible false -labelVisible false -collapsable true -collapse false hierChanAttrFrame;
+        columnLayout -adjustableColumn true;
+        radioButtonGrp -numberOfRadioButtons 2 -label "Hierarchy"
+            -label1 "Selected" -label2 "Below" hierarchy;
+        radioButtonGrp -numberOfRadioButtons 2 -label "Channels"
+            -label1 "All keyable" -label2 "From channel box"
+            -changeCommand1 "animExportWidgetsEnable"
+            -changeCommand2 "animExportWidgetsEnable" channels;
+        frameLayout -borderVisible false -labelVisible false -collapsable false attributesFrame;
+        columnLayout -adjustableColumn true;
+        checkBoxGrp -label "Control points" -numberOfCheckBoxes 1 -value1 false -label1 "" controlPoints;
+        checkBoxGrp -label "Shapes" -numberOfCheckBoxes 1 -value1 true -label1 "" shapes;
+        setParent ..;
+        setParent ..;
+        setParent ..;
+        setParent ..;
+
+        radioButtonGrp -numberOfRadioButtons 2 -label "Time range"
+            -label1 "All" -label2 "Specify" timeRange;
+        frameLayout -borderVisible false -labelVisible false -collapsable false startEndFrame;
+        columnLayout -adjustableColumn true;
+        floatFieldGrp -numberOfFields 1 -label "Start" frameStart;
+        floatFieldGrp -numberOfFields 1 -label "End" frameEnd;
+        setParent ..;
+        setParent ..;
+
+        radioButtonGrp -numberOfRadioButtons 2 -label "Keys"
+            -label1 "Keys" -label2 "Curves" method;
+        checkBoxGrp -label "Help pictures" -numberOfCheckBoxes 1 -value1 false -label1 "" helpPictures;
+        frameLayout -borderVisible false -labelVisible false -collapsable false methodPictureFrame;
+        picture methodPicture;
+        setParent ..;
+
+        string $list[];
+        tokenize($initialSettings, ";", $list);
+        for ($entry in $list) {
+            string $pair[];
+            if (tokenize($entry, "=", $pair) >= 2)
+                animExportSetup({$pair[0], $pair[1]});
+        }
+        animExportWidgetsEnable();
+        animExportHelpPictures();
+    } else if ($action == "query") {
+        eval($resultCallback + " \"" + animExportGetOpts() + "\"");
+    }
+}

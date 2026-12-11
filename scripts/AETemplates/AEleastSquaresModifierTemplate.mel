@@ -1,0 +1,115 @@
+// AEleastSquaresModifierTemplate: the leastSquaresModifier page with its input object and the
+// point constraint rows.
+
+proc AEconnectLSMPointConstraintControls(string $nodeName, string $pointConstraint)
+{
+    string $parts[];
+    tokenize($pointConstraint, "[]", $parts);
+    if (size($parts) < 2)
+        return;
+    string $index = $parts[1];
+    string $plug = $nodeName + "." + $pointConstraint;
+    if (`control -exists ("AELSMPointConstraintU" + $index)`)
+        connectControl ("AELSMPointConstraintU" + $index) -index 2 ($plug + ".pointConstraintUVW.pointConstraintU");
+    if (`control -exists ("AELSMPointConstraintWeight" + $index)`)
+        connectControl ("AELSMPointConstraintWeight" + $index) ($plug + ".pointWeight");
+}
+
+proc AEcreateNewLSMPointConstraintControls(string $nodeName, string $pointConstraint)
+{
+    string $parts[];
+    tokenize($pointConstraint, "[]", $parts);
+    if (size($parts) < 2)
+        return;
+    string $index = $parts[1];
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    frameLayout -collapsable false -collapsableLabel false ("AELSMPointConstraintFrame" + $index);
+    columnLayout -adjustableColumn true;
+    floatFieldGrp -numberOfFields 1 -label "U" ("AELSMPointConstraintU" + $index);
+    floatSliderGrp -field true -label "Weight" -min 0.1 -max 1.0 ("AELSMPointConstraintWeight" + $index);
+    setParent ..;
+    setParent ..;
+    AEconnectLSMPointConstraintControls($nodeName, $pointConstraint);
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AELSMPointConstraintNew(string $plug)
+{
+    string $parts[];
+    tokenize($plug, ".", $parts);
+    string $nodeName = $parts[0];
+    string $constraints[];
+    if (!`objExists $nodeName`)
+        return;
+    for ($attr in `listAttr -multi $plug`) {
+        string $names[];
+        if (tokenize($attr, ".", $names) == 1)
+            $constraints[size($constraints)] = $attr;
+    }
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    frameLayout -label "Point Constraints" -collapsable false -collapsableLabel true;
+    columnLayout -adjustableColumn true AELSMPointConstraintLayout;
+    for ($constraint in $constraints)
+        AEcreateNewLSMPointConstraintControls($nodeName, $constraint);
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AELSMPointConstraintReplace(string $plug)
+{
+    string $parts[];
+    tokenize($plug, ".", $parts);
+    string $nodeName = $parts[0];
+    if (!`objExists $nodeName`)
+        return;
+    if (`columnLayout -exists AELSMPointConstraintLayout`) {
+        for ($layout in `columnLayout -query -childArray AELSMPointConstraintLayout`) {
+            if ($layout != "")
+                catchQuiet(`deleteUI -layout $layout`);
+        }
+        setParent AELSMPointConstraintLayout;
+        for ($attr in `listAttr -multi $plug`) {
+            string $names[];
+            if (tokenize($attr, "[]", $names) > 1)
+                AEcreateNewLSMPointConstraintControls($nodeName, $attr);
+        }
+    }
+}
+
+global proc AELSMInputNurbsObjectNew(string $node)
+{
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    columnLayout -adjustableColumn true;
+    if (!`textFieldGrp -exists LSMInputNurbsObject`)
+        textFieldGrp -label "Input NURBS Object" -editable false LSMInputNurbsObject;
+    setParent ..;
+    AELSMInputNurbsObjectReplace($node);
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AELSMInputNurbsObjectReplace(string $node)
+{
+    string $connections[];
+    if (`objExists $node`)
+        $connections = `listConnections -destination false -shapes true ($node + "inputNurbsObject")`;
+    if (`textFieldGrp -exists LSMInputNurbsObject`)
+        textFieldGrp -edit -text ((size($connections) > 0) ? $connections[0] : "") LSMInputNurbsObject;
+}
+
+global proc AEleastSquaresModifierTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout("Least Squares Modifier Attributes") -collapse 0;
+    editorTemplate -callCustom "AELSMInputNurbsObjectNew" "AELSMInputNurbsObjectReplace" "";
+    editorTemplate -callCustom "AELSMPointConstraintNew" "AELSMPointConstraintReplace" "pointConstraint";
+    editorTemplate -endLayout;
+    string $hidden[] = {"updatePointModifier", "resetModifier", "objectModifier", "inputCache",
+        "pointSymbolicIndex", "inputNurbsObject", "worldSpaceToObjectSpace"};
+    for ($attr in $hidden)
+        editorTemplate -suppress $attr;
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

@@ -1,0 +1,75 @@
+// AEroundConstantRadiusTemplate: the roundConstantRadius page, with one radius row per edge and
+// the two input curves per edge pair.
+
+proc clearRoundLayout(string $layout)
+{
+    if (!`layout -exists $layout`)
+        return;
+    for ($child in `layout -query -childArray $layout`)
+        if ($child != "")
+            catchQuiet(`deleteUI $child`);
+}
+
+global proc AEedgePairNew(string $plug)
+{
+    if (`frameLayout -exists edgeLayout`) {
+        clearRoundLayout("edgeLayout");
+        setParent edgeLayout;
+    } else
+        frameLayout -collapsable true -label "Edge Inputs" -labelVisible true edgeLayout;
+    columnLayout;
+    int $count = 0;
+    catchQuiet($count = `getAttr -size $plug`);
+    for ($i = 0; $i < $count; $i++) {
+        frameLayout -collapsable true -label ("Edge[" + $i + "]") -labelVisible true;
+        string $column = `columnLayout`;
+        if (`exists AEmultiInputNew`) {
+            AEmultiInputNew("inputCurveA", $plug + "[" + $i + "].inputCurveA");
+            setParent $column;
+            AEmultiInputNew("inputCurveB", $plug + "[" + $i + "].inputCurveB");
+            setParent $column;
+        }
+        setParent ..;
+        setParent ..;
+    }
+    setParent ..;
+    setParent ..;
+}
+
+global proc AEedgePairReplace(string $plug)
+{
+    AEedgePairNew($plug);
+}
+
+global proc AEradiusNew(string $plug)
+{
+    if (`columnLayout -exists radiusLayout`) {
+        clearRoundLayout("radiusLayout");
+        setParent radiusLayout;
+    } else
+        columnLayout radiusLayout;
+    int $count = 0;
+    catchQuiet($count = `getAttr -size $plug`);
+    for ($i = 0; $i < $count; $i++)
+        attrFieldSliderGrp -label ("Radius " + $i) -attribute ($plug + "[" + $i + "]");
+}
+
+global proc AEradiusReplace(string $plug)
+{
+    AEradiusNew($plug);
+}
+
+global proc AEroundConstantRadiusTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout("Round Constant Radius") -collapse 0;
+    editorTemplate -callCustom "AEradiusNew" "AEradiusReplace" "radius";
+    editorTemplate -addControl "tolerance";
+    editorTemplate -callCustom "AEedgePairNew" "AEedgePairReplace" "edge";
+    if (`exists AEabstractBaseCreateTemplate`)
+        AEabstractBaseCreateTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    editorTemplate -suppress "inputSurface";
+    editorTemplate -suppress "tolerance";
+}

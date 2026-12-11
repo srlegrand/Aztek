@@ -1,0 +1,74 @@
+// AEpointLightTemplate: the point light page with the light shape controls and the fog and glow
+// navigation controls.
+
+global proc AEpointLightFogNew(string $fogGeometry)
+{
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    if (!`attrNavigationControlGrp -exists lightFogControl`)
+        catchQuiet(`attrNavigationControlGrp -label "Light Fog" -attribute $fogGeometry
+            -ignoreNotSupported lightFogControl`);
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AEpointLightFogReplace(string $fogGeometry)
+{
+    if (`attrNavigationControlGrp -exists lightFogControl`)
+        catchQuiet(`attrNavigationControlGrp -edit -attribute $fogGeometry -ignoreNotSupported lightFogControl`);
+}
+
+global proc AEpointLightGlowNew(string $lightGlow)
+{
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    if (!`attrNavigationControlGrp -exists lightGlowControl`)
+        catchQuiet(`attrNavigationControlGrp -label "Light Glow" -attribute $lightGlow
+            -ignoreNotSupported lightGlowControl`);
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AEpointLightGlowReplace(string $lightGlow)
+{
+    if (`attrNavigationControlGrp -exists lightGlowControl`)
+        catchQuiet(`attrNavigationControlGrp -edit -attribute $lightGlow -ignoreNotSupported lightGlowControl`);
+}
+
+global proc AEpointLightTemplate(string $nodeName)
+{
+    if (`exists AEswatchDisplay`)
+        AEswatchDisplay($nodeName);
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout("Point Light Attributes") -collapse 0;
+    for ($attr in {"color", "intensity", "decayRate"})
+        editorTemplate -addControl $attr;
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Light Effects");
+    editorTemplate -callCustom "AEpointLightFogNew" "AEpointLightFogReplace" "fogGeometry";
+    editorTemplate -addControl "fogType";
+    editorTemplate -addControl "fogRadius";
+    editorTemplate -addControl "fogIntensity";
+    editorTemplate -addSeparator;
+    editorTemplate -callCustom "AEpointLightGlowNew" "AEpointLightGlowReplace" "lightGlow";
+    editorTemplate -suppress "fogType";
+    editorTemplate -suppress "objectType";
+    editorTemplate -suppress "pointWorld";
+    editorTemplate -suppress "farPointWorld";
+    editorTemplate -suppress "farPointCamera";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Shadows");
+    editorTemplate -addControl "shadowColor";
+    if (`exists AEnonExtendedLightShapeDepthMapAttr`)
+        AEnonExtendedLightShapeDepthMapAttr($nodeName);
+    if (`exists AElightCommonShadow1`)
+        AElightCommonShadow1($nodeName);
+    if (`exists AEnonExtendedLightShapeShadowAttr`)
+        AEnonExtendedLightShapeShadowAttr($nodeName);
+    if (`exists AElightCommonShadow2`)
+        AElightCommonShadow2($nodeName);
+    editorTemplate -endLayout;
+    if (`exists AEshapeTemplate`)
+        AEshapeTemplate($nodeName);
+    editorTemplate -suppress "receiveShadows";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

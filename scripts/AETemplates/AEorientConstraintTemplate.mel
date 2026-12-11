@@ -1,0 +1,83 @@
+// AEorientConstraintTemplate: the orient constraint page with its interpolation mode, target
+// offsets and the interpolated-cache buttons.
+
+global proc AEorientCheckInterpType(string $nodeName)
+{
+    if (!`objExists $nodeName`)
+        return;
+    int $interp = 0;
+    catchQuiet($interp = `getAttr ($nodeName + ".interpType")`);
+    int $hasCache = size(`listConnections ($nodeName + ".interpCache")`) > 0;
+    if (`control -exists deleteCacheButton`)
+        button -edit -enable $hasCache deleteCacheButton;
+    if (`control -exists createCacheButton`)
+        button -edit -enable (($interp == 4 && !$hasCache) || $interp == 0) createCacheButton;
+}
+
+global proc AEorientCacheReplace(string $plug)
+{
+    string $parts[];
+    tokenize($plug, ".", $parts);
+    string $nodeName = $parts[0];
+    if (!`objExists $nodeName`)
+        return;
+    float $start = `playbackOptions -query -min`;
+    float $end = `playbackOptions -query -max`;
+    if (`control -exists deleteCacheButton`)
+        button -edit -command ("orientConstraint -e -deleteCache " + $nodeName
+            + "; button -edit -enable false deleteCacheButton; button -edit -enable true createCacheButton")
+            deleteCacheButton;
+    if (`control -exists createCacheButton`)
+        button -edit -command ("orientConstraint -e -createCache " + $start + " " + $end + " " + $nodeName
+            + "; button -edit -enable true deleteCacheButton") createCacheButton;
+}
+
+global proc AEorientCacheNew(string $plug)
+{
+    catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+    if (!`columnLayout -exists cachectlColumn`)
+        columnLayout cachectlColumn;
+    if (!`rowLayout -exists cacheRow`)
+        rowLayout -numberOfColumns 4 cacheRow;
+    text -label "Cache";
+    if (!`button -exists createCacheButton`)
+        button -label "Create" createCacheButton;
+    if (!`button -exists deleteCacheButton`)
+        button -label "Delete" deleteCacheButton;
+    setParent ..;
+    AEorientCacheReplace($plug);
+    catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AEenableRestOrientCallback(string $nodeName)
+{
+    int $enable = 0;
+    catchQuiet($enable = `getAttr ($nodeName + ".enableRestPosition")`);
+    editorTemplate -dimControl $nodeName "restRotate" (!$enable);
+}
+
+global proc AEorientConstraintTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    if (`exists AEtransformMain`)
+        AEtransformMain($nodeName);
+    editorTemplate -beginLayout("Orient Constraint Attributes") -collapse 0;
+    editorTemplate -addControl "lockOutput";
+    editorTemplate -addControl "offset";
+    editorTemplate -addControl "interpType" "AEorientCheckInterpType";
+    editorTemplate -callCustom "AEorientCacheNew" "AEorientCacheReplace" "interpType";
+    editorTemplate -addSeparator;
+    editorTemplate -addControl "constraintRotate";
+    editorTemplate -addControl "enableRestPosition" "AEenableRestOrientCallback";
+    editorTemplate -addControl "restRotate";
+    editorTemplate -endLayout;
+
+    string $hidden[] = {"constraintParentInverseMatrix", "target", "constraintRotateOrder",
+        "constraintJointOrient", "scaleCompensate", "inverseScale", "interpCache", "lastTargetRotate"};
+    for ($attr in $hidden)
+        editorTemplate -suppress $attr;
+    if (`exists AEtransformNoScroll`)
+        AEtransformNoScroll($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

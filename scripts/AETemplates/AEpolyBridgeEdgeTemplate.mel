@@ -1,0 +1,72 @@
+// AEpolyBridgeEdgeTemplate: the Attribute Editor page for polyBridgeEdge. The taper and twist
+// rows dim unless a profile curve drives the bridge.
+
+proc int bridgeUsesCurve(string $nodeName)
+{
+    if (!`objExists $nodeName`)
+        return 0;
+    int $curveType = 1;
+    catchQuiet($curveType = `getAttr ($nodeName + ".curveType")`);
+    return (size(`listConnections ($nodeName + ".inputProfile")`) > 0) || $curveType == 1;
+}
+
+global proc AEpolyBridgeEdgeCurveTypeChanged(string $nodeName)
+{
+    AEpolyBridgeEdgeRampEnable($nodeName, bridgeUsesCurve($nodeName));
+}
+
+global proc AEpolyBridgeEdgeRampEnable(string $nodeName, int $val)
+{
+    editorTemplate -dimControl $nodeName "taper" (1 - $val);
+    editorTemplate -dimControl $nodeName "twist" (1 - $val);
+    if (`control -exists taperCurveSp`) attrFieldSliderGrp -edit -enable $val taperCurveSp;
+    if (`control -exists taperCurveScc`) attrFieldSliderGrp -edit -enable $val taperCurveScc;
+    if (`control -exists taperCurveSi`) attrEnumOptionMenuGrp -edit -enable $val taperCurveSi;
+    if (`control -exists taperCurveRamp`) gradientControl -edit -enable $val taperCurveRamp;
+}
+
+global proc AEpolyBridgeEdgeNew(string $attrName)
+{
+}
+
+global proc AEpolyBridgeEdgeReplace(string $attrName)
+{
+    string $parts[];
+    tokenize($attrName, ".", $parts);
+    AEpolyBridgeEdgeRampEnable($parts[0], bridgeUsesCurve($parts[0]));
+}
+
+global proc AEpolyBridgeEdgeTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout("Polygon Bridge Edge Attributes") -collapse 0;
+    editorTemplate -addControl "divisions";
+    editorTemplate -label("Bridge Source Direction") -addControl "sourceDirection";
+    editorTemplate -label("Bridge Target Direction") -addControl "targetDirection";
+    editorTemplate -addControl "curveType" "AEpolyBridgeEdgeCurveTypeChanged";
+    editorTemplate -addControl "bridgeOffset";
+    editorTemplate -addControl "smoothingAngle";
+
+    int $curve = bridgeUsesCurve($nodeName);
+    editorTemplate -beginLayout("Poly Bridge Edge Attributes") -collapse (!$curve);
+    editorTemplate -addControl "twist";
+    editorTemplate -addControl "taper";
+    if (`exists AEaddRampControl`)
+        AEaddRampControl($nodeName + ".taperCurve");
+    editorTemplate -endLayout;
+    editorTemplate -endLayout;
+
+    if (`exists AEpolyModifierInclude`)
+        AEpolyModifierInclude($nodeName);
+    editorTemplate -suppress "inputComponents";
+    editorTemplate -suppress "startEdge1";
+    editorTemplate -suppress "startEdge2";
+    editorTemplate -suppress "inputProfile";
+    editorTemplate -suppress "worldSpace";
+    editorTemplate -suppress "startPoint";
+    editorTemplate -suppress "startDir";
+    editorTemplate -suppress "endPoint";
+    editorTemplate -suppress "endDir";
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+}

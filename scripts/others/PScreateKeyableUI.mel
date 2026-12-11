@@ -1,0 +1,167 @@
+// PScreateKeyableUI: a window for moving attributes between keyable and non-keyable, and to and
+// from the visible channel-box set.
+
+global proc PSupdateKeyableUI(string $parent, string $selectedItem)
+{
+    setParent $parent;
+    if ($selectedItem == "")
+        return;
+
+    string $node = $selectedItem;
+    string $parts[];
+    if (tokenize($selectedItem, ".", $parts) > 0)
+        $node = $parts[0];
+
+    string $keyable[] = `listAttr -keyable -settable -visible $selectedItem`;
+    string $all[] = `listAttr -settable -visible $selectedItem`;
+    string $channelBox[] = `listAttr -channelBox -settable -visible $selectedItem`;
+    string $nonKeyable[] = stringArrayRemove($keyable, $all);
+    string $hidden[] = stringArrayRemove($channelBox, $all);
+
+    for ($list in {"KEYABLE_List", "KEYABLE_LONG_List", "NONKEYABLE_List",
+            "NONKEYABLE_LONG_List", "DISP_NONKEYABLE_List", "DISP_NONKEYABLE_LONG_List"})
+        if (`textScrollList -exists $list`)
+            textScrollList -edit -removeAll $list;
+
+    for ($attr in sort($keyable)) {
+        textScrollList -edit -append $attr KEYABLE_List;
+        textScrollList -edit -append $attr KEYABLE_LONG_List;
+    }
+    for ($attr in sort($nonKeyable)) {
+        int $key = 1;
+        catchQuiet($key = `getAttr -keyable ($node + "." + $attr)`);
+        if (!$key) {
+            textScrollList -edit -append $attr NONKEYABLE_List;
+            textScrollList -edit -append $attr NONKEYABLE_LONG_List;
+        }
+    }
+    for ($attr in sort($hidden)) {
+        int $key = 1;
+        catchQuiet($key = `getAttr -keyable ($node + "." + $attr)`);
+        if (!$key) {
+            textScrollList -edit -append $attr DISP_NONKEYABLE_List;
+            textScrollList -edit -append $attr DISP_NONKEYABLE_LONG_List;
+        }
+    }
+
+    if (`button -exists NONKEYABLE_Button`)
+        button -edit -command ("PS_moveToNonKeyable \"" + $parent + "\" \"" + $selectedItem + "\"") NONKEYABLE_Button;
+    if (`button -exists KEYABLE_Button`)
+        button -edit -command ("PS_moveToKeyable \"" + $parent + "\" \"" + $selectedItem + "\"") KEYABLE_Button;
+}
+
+global proc PS_selectItemsInCenterList(string $selectedAttrs[])
+{
+    for ($attr in $selectedAttrs) {
+        textScrollList -edit -selectItem $attr NONKEYABLE_LONG_List;
+        button -edit -enable true KEYABLE_Button;
+        button -edit -enable true NONKEYABLE_Button;
+    }
+    for ($index in `textScrollList -query -selectIndexedItem NONKEYABLE_LONG_List`)
+        textScrollList -edit -selectIndexedItem $index NONKEYABLE_List;
+}
+
+proc string[] psSelectedLongNames(string $list)
+{
+    string $names[];
+    string $longList = $list;
+    if (`gmatch $list "*_List"`)
+        $longList = `substitute "_List" $list "_LONG_List"`;
+    string $longNames[] = `textScrollList -query -allItems $longList`;
+    for ($index in `textScrollList -query -selectIndexedItem $list`)
+        $names[size($names)] = $longNames[$index - 1];
+    return $names;
+}
+
+proc string psNodeOf(string $item)
+{
+    string $parts[];
+    if (tokenize($item, ".", $parts) > 0)
+        return $parts[0];
+    return $item;
+}
+
+global proc PS_moveToKeyable(string $parent, string $selectedItem)
+{
+    setParent $parent;
+    string $names[] = psSelectedLongNames("NONKEYABLE_List");
+    int $center = 0;
+    if (size($names) == 0) {
+        $names = psSelectedLongNames("DISP_NONKEYABLE_List");
+        $center = 1;
+    }
+    string $node = psNodeOf($selectedItem);
+    int $all = 0;
+    catchQuiet($all = `checkBox -query -value CC_KEYALL_Box`);
+    for ($name in $names) {
+        if ($all) {
+            for ($other in `selectedNodes`)
+                if (`nodeType $other` == `nodeType $selectedItem`)
+                    evalEcho("setAttr -keyable on " + $other + "." + $name);
+        } else {
+            evalEcho("setAttr -keyable on " + $node + "." + $name);
+        }
+    }
+    PSupdateKeyableUI($parent, $selectedItem);
+    if ($center)
+        PS_selectItemsInCenterList($names);
+}
+
+global proc PS_moveToNonKeyable(string $parent, string $selectedItem)
+{
+    setParent $parent;
+    string $names[] = psSelectedLongNames("KEYABLE_List");
+    int $center = 1;
+    if (size($names) == 0) {
+        $names = psSelectedLongNames("NONKEYABLE_List");
+        $center = 0;
+    }
+    string $node = psNodeOf($selectedItem);
+    int $all = 0;
+    catchQuiet($all = `checkBox -query -value CC_KEYALL_Box`);
+    for ($name in $names) {
+        if ($all) {
+            for ($other in `selectedNodes`)
+                if (`nodeType $other` == `nodeType $selectedItem`)
+                    evalEcho("setAttr -keyable off " + $other + "." + $name);
+        } else {
+            evalEcho("setAttr -keyable off " + $node + "." + $name);
+        }
+    }
+    PSupdateKeyableUI($parent, $selectedItem);
+    if ($center)
+        PS_selectItemsInCenterList($names);
+}
+
+global proc PScreateKeyableUI()
+{
+    string $window = "PSkeyableWindow";
+    if (`window -exists $window`)
+        catchQuiet(`deleteUI -window $window`);
+    window -title "Keyable Attributes" -widthHeight 460 320 $window;
+    columnLayout -adjustableColumn true;
+    rowLayout -numberOfColumns 2;
+    columnLayout -adjustableColumn true;
+    text -label "Keyable";
+    textScrollList -allowMultiSelection true -height 160 KEYABLE_List;
+    textScrollList -visible false KEYABLE_LONG_List;
+    setParent ..;
+    columnLayout -adjustableColumn true;
+    text -label "Non-keyable";
+    textScrollList -allowMultiSelection true -height 160 NONKEYABLE_List;
+    textScrollList -visible false NONKEYABLE_LONG_List;
+    textScrollList -visible false DISP_NONKEYABLE_List;
+    textScrollList -visible false DISP_NONKEYABLE_LONG_List;
+    setParent ..;
+    setParent ..;
+    rowLayout -numberOfColumns 3;
+    button -label "< Keyable" KEYABLE_Button;
+    checkBox -label "All" CC_KEYALL_Box;
+    button -label "Non-keyable >" NONKEYABLE_Button;
+    setParent ..;
+
+    string $selected[] = `ls -sl`;
+    if (size($selected) > 0)
+        PSupdateKeyableUI($window, $selected[0]);
+    showWindow $window;
+}

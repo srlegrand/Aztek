@@ -1,0 +1,134 @@
+// artPuttyValues: keep the Sculpt Geometry Tool sheet in step with its brush context. The putty
+// operation decides which strength and auto-smooth rows are useful.
+
+global proc artUpdatePuttyUIStates(int $wantAutoSmooth, int $wantSmoothStrength, int $wantBrushStrength)
+{
+    if ($wantAutoSmooth)
+        $wantSmoothStrength = 1;
+    int $smoothVisible = ($wantAutoSmooth || $wantSmoothStrength);
+
+    if (`columnLayout -exists artPuttyBrushStrengthLayout`)
+        columnLayout -edit -visible $wantBrushStrength artPuttyBrushStrengthLayout;
+    if (`floatSliderGrp -exists artPuttyBrushStrength`)
+        floatSliderGrp -edit -enable $wantBrushStrength artPuttyBrushStrength;
+    if (`columnLayout -exists artPuttySmoothStrengthLayout`)
+        columnLayout -edit -visible $smoothVisible artPuttySmoothStrengthLayout;
+    if (`checkBoxGrp -exists autoSmooth`)
+        checkBoxGrp -edit -enable $wantAutoSmooth -visible $wantAutoSmooth autoSmooth;
+    if (`intSliderGrp -exists smoothStrength`)
+        intSliderGrp -edit -enable $wantSmoothStrength -visible $wantSmoothStrength smoothStrength;
+}
+
+global proc artUpdatePuttyOperation(string $artCommand, string $oper)
+{
+    int $autoSmooth = 0;
+    int $smoothStrength = 0;
+    int $brushStrength = 0;
+    if ($oper == "push" || $oper == "pull") {
+        $autoSmooth = 1;
+        $smoothStrength = 1;
+    } else if ($oper == "smooth") {
+        $smoothStrength = 1;
+    } else if ($oper == "pinch" || $oper == "slide") {
+        $brushStrength = 1;
+    }
+    artUpdatePuttyUIStates($autoSmooth, $smoothStrength, $brushStrength);
+    catchQuiet(`eval($artCommand + " -e -mouldtypemouse \"" + $oper + "\" `currentCtx`")`);
+}
+
+global proc artUpdateAutoSmoothSlider(string $artCommand)
+{
+    string $context = `currentCtx`;
+    string $operation = "";
+    catchQuiet($operation = `eval($artCommand + " -q -mouldtypemouse " + $context)`);
+    int $enable = 0;
+    if ($operation == "smooth")
+        $enable = 1;
+    else if ($operation != "erase")
+        catchQuiet($enable = `eval($artCommand + " -q -autosmooth " + $context)`);
+    if (`intSliderGrp -exists smoothStrength`)
+        intSliderGrp -edit -enable $enable smoothStrength;
+}
+
+global proc artPuttyOperationValues(string $artCommand, string $toolName)
+{
+    string $operation = "";
+    catchQuiet($operation = `eval($artCommand + " -q -mouldtypemouse " + $toolName)`);
+
+    string $icons[] = {"artPuttyPushIcon", "artPuttyPullIcon", "artPuttyRelaxIcon",
+        "artPuttySmoothIcon", "artPuttyEraseIcon", "artPuttyPinchIcon", "artPuttySlideIcon"};
+    for ($icon in $icons)
+        if (`symbolCheckBox -exists $icon`)
+            catchQuiet(`symbolCheckBox -edit -value 0 $icon`);
+
+    string $chosen = "";
+    if ($operation == "push") $chosen = "artPuttyPushIcon";
+    else if ($operation == "pull") $chosen = "artPuttyPullIcon";
+    else if ($operation == "relax") $chosen = "artPuttyRelaxIcon";
+    else if ($operation == "smooth") $chosen = "artPuttySmoothIcon";
+    else if ($operation == "erase") $chosen = "artPuttyEraseIcon";
+    else if ($operation == "pinch") $chosen = "artPuttyPinchIcon";
+    else if ($operation == "slide") $chosen = "artPuttySlideIcon";
+    if ($chosen != "" && `symbolCheckBox -exists $chosen`)
+        catchQuiet(`symbolCheckBox -edit -value 1 $chosen`);
+
+    int $autoSmooth = ($operation == "push" || $operation == "pull");
+    int $smoothStrength = ($operation == "push" || $operation == "pull" || $operation == "smooth");
+    int $brushStrength = ($operation == "pinch" || $operation == "slide");
+    artUpdatePuttyUIStates($autoSmooth, $smoothStrength, $brushStrength);
+
+    int $directional = !($operation == "pinch" || $operation == "slide");
+    for ($radio in {"rv0Radio", "rv1Radio", "rv2Radio"})
+        if (`radioButtonGrp -exists $radio`)
+            radioButtonGrp -edit -enable $directional $radio;
+    for ($slider in {"maxDisp", "collapseCVTol"})
+        if (`floatSliderGrp -exists $slider`)
+            floatSliderGrp -edit -enable $directional $slider;
+
+    float $strength = 1.0;
+    float $maxDisplacement = 0.0;
+    float $collapse = 0.0;
+    catchQuiet($strength = `eval($artCommand + " -q -brushStrength " + $toolName)`);
+    catchQuiet($maxDisplacement = `eval($artCommand + " -q -maxdisp " + $toolName)`);
+    catchQuiet($collapse = `eval($artCommand + " -q -collapsecvtol " + $toolName)`);
+    if (`floatSliderGrp -exists artPuttyBrushStrength`)
+        floatSliderGrp -edit -value $strength artPuttyBrushStrength;
+    if (`floatSliderGrp -exists maxDisp`)
+        floatSliderGrp -edit -value $maxDisplacement maxDisp;
+    if (`floatSliderGrp -exists collapseCVTol`)
+        floatSliderGrp -edit -value $collapse collapseCVTol;
+
+    int $auto = 0;
+    int $iterations = 0;
+    catchQuiet($auto = `eval($artCommand + " -q -autosmooth " + $toolName)`);
+    catchQuiet($iterations = `eval($artCommand + " -q -smoothiters " + $toolName)`);
+    if (`checkBoxGrp -exists autoSmooth`) checkBoxGrp -edit -value1 $auto autoSmooth;
+    if (`intSliderGrp -exists smoothStrength`) intSliderGrp -edit -value $iterations smoothStrength;
+    artUpdateAutoSmoothSlider($artCommand);
+}
+
+global proc artPuttyValues(string $toolName)
+{
+    string $artCommand = "artPuttyCtx";
+    string $context = `currentCtx`;
+    string $tool = "";
+    catchQuiet($tool = `contextInfo -command $context`);
+    if ($tool == "")
+        return;
+
+    string $parent = `toolPropertyWindow -query -location` + "|artPutty";
+    if (!`control -exists $parent`)
+        return;
+    setParent $parent;
+    if (`whatIs toolPropertySetCommon` != "Unknown")
+        catchQuiet(`toolPropertySetCommon $toolName "putty.png" "SculptGeometryTool"`);
+
+    if (`exists artisanBrushValues`) catchQuiet(`artisanBrushValues($artCommand, $tool)`);
+    if (`exists artisanStrokeValues`) catchQuiet(`artisanStrokeValues($artCommand, $tool)`);
+    if (`exists artisanPressureValues`) catchQuiet(`artisanPressureValues($artCommand, $tool)`);
+    artPuttyOperationValues($artCommand, $toolName);
+    if (`exists artisanAttrMapValues`) catchQuiet(`artisanAttrMapValues($artCommand, $tool)`);
+    if (`exists artisanDisplayValues`) catchQuiet(`artisanDisplayValues($artCommand, $tool)`);
+    if (`whatIs toolPropertySelect` != "Unknown")
+        catchQuiet(`toolPropertySelect "artPutty"`);
+}

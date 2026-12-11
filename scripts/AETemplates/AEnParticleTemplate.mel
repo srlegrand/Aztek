@@ -1,0 +1,201 @@
+// AEnParticleTemplate: the nParticle page: emission, size, collisions, dynamics, force fields,
+// rotation, liquid simulation, output mesh, caching, shading and render statistics.
+
+global proc AEnParticleDimPointForce(string $nodeName)
+{
+    int $force = 0;
+    catchQuiet($force = `getAttr ($nodeName + ".pointForceField")`);
+    for ($attr in {"pointFieldMagnitude", "selfAttract", "pointCollideCore",
+            "pointFieldDistance", "pointFieldScale", "pointFieldDropoff"})
+        editorTemplate -dimControl $nodeName $attr ($force == 0);
+}
+
+global proc AEnParticleDimRotation(string $nodeName)
+{
+    int $rotate = 0;
+    catchQuiet($rotate = `getAttr ($nodeName + ".computeRotation")`);
+    if ($rotate) {
+        if (!`attributeExists "rotationPP" $nodeName`) {
+            addAttr -longName "rotationPP" -dataType vectorArray $nodeName;
+            addAttr -longName "rotationPP0" -dataType vectorArray $nodeName;
+        }
+        if (!`attributeExists "angularVelocityPP" $nodeName`) {
+            addAttr -longName "angularVelocityPP" -dataType vectorArray $nodeName;
+            addAttr -longName "angularVelocityPP0" -dataType vectorArray $nodeName;
+        }
+    }
+    editorTemplate -dimControl $nodeName "rotationFriction" ($rotate == 0);
+    editorTemplate -dimControl $nodeName "rotationDamp" ($rotate == 0);
+}
+
+global proc AEnParticleDimOpacityInput(string $nodeName)
+{
+    int $input = 0;
+    catchQuiet($input = `getAttr ($nodeName + ".opacityScaleInput")`);
+    editorTemplate -dimControl $nodeName "opacityScaleRandomize" ($input == 0);
+    editorTemplate -dimControl $nodeName "opacityScaleInputScale" ($input == 0 || $input == 2);
+    editorTemplate -dimControl $nodeName "opacityScale" ($input == 0);
+}
+
+global proc AEnParticleChangeRenderType(string $nodeName)
+{
+    if (`exists AEparticleAddDynamicRenderAttr`)
+        AEparticleAddDynamicRenderAttr($nodeName);
+    if (`exists checkDynamicAttributes`)
+        checkDynamicAttributes($nodeName);
+}
+
+global proc AEnParticleTemplate(string $nodeName)
+{
+    editorTemplate -beginScrollLayout;
+    editorTemplate -label("Enable") -addControl "isDynamic";
+    editorTemplate -beginNoOptimize;
+    editorTemplate -beginLayout("Count") -collapse 1;
+    editorTemplate -addControl "count";
+    editorTemplate -addControl "totalEventCount";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Lifespan Attributes") -collapse 1;
+    editorTemplate -addControl "lifespanMode";
+    editorTemplate -addDynamicControl "lifespan";
+    editorTemplate -addControl "lifespanRandom";
+    editorTemplate -addControl "generalSeed";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Particle Size") -collapse 1;
+    editorTemplate -label("Radius") -addControl "radius";
+    if (`exists AEaddRampControl`)
+        AEaddRampControl($nodeName + ".radiusScale");
+    editorTemplate -label("Radius Scale Randomize") -addControl "radiusScaleRandomize";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Collisions") -collapse 1;
+    for ($pair in {"collide", "selfCollide", "collideStrength", "collisionLayer",
+            "collideWidthScale", "selfCollideWidthScale", "solverDisplay", "displayColor",
+            "bounce", "friction", "stickiness", "maxSelfCollisionIterations"})
+        editorTemplate -addControl $pair;
+    if (`exists AEaddRampControl`) {
+        AEaddRampControl($nodeName + ".collideStrengthScale");
+        AEaddRampControl($nodeName + ".bounceScale");
+        AEaddRampControl($nodeName + ".frictionScale");
+        AEaddRampControl($nodeName + ".stickinessScale");
+    }
+    editorTemplate -addControl "bounceRandomize";
+    editorTemplate -addControl "frictionRandomize";
+    editorTemplate -addControl "stickinessRandomize";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Dynamic Properties") -collapse 1;
+    for ($attr in {"forcesInWorld", "ignoreSolverWind", "ignoreSolverGravity", "localForce",
+            "localWind", "dynamicsWeight", "conserve", "drag", "damp", "pointMass"})
+        editorTemplate -addControl $attr;
+    if (`exists AEaddRampControl`)
+        AEaddRampControl($nodeName + ".massScale");
+    editorTemplate -addControl "massScaleRandomize";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Force Field Generation") -collapse 1;
+    editorTemplate -addControl "pointForceField" "AEnParticleDimPointForce";
+    editorTemplate -addControl "pointFieldMagnitude";
+    editorTemplate -addControl "selfAttract";
+    editorTemplate -addControl "pointFieldDistance";
+    if (`exists AEaddRampControl`) {
+        AEaddRampControl($nodeName + ".pointFieldScale");
+        AEaddRampControl($nodeName + ".pointFieldDropoff");
+    }
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Rotation") -collapse 1;
+    editorTemplate -addControl "computeRotation" "AEnParticleDimRotation";
+    editorTemplate -addControl "rotationFriction";
+    editorTemplate -addControl "rotationDamp";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Wind Field Generation") -collapse 1;
+    for ($attr in {"airPushDistance", "airPushVorticity", "windShadowDistance",
+            "windShadowDiffusion", "windSelfShadow"})
+        editorTemplate -addControl $attr;
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Liquid Simulation") -collapse 1;
+    for ($attr in {"enableSPH", "incompressibility", "restDensity", "radiusScaleSPH",
+            "viscosity", "surfaceTension"})
+        editorTemplate -addControl $attr;
+    if (`exists AEaddRampControl`) {
+        AEaddRampControl($nodeName + ".viscosityScale");
+        AEaddRampControl($nodeName + ".surfaceTensionScale");
+    }
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Output Mesh") -collapse 1;
+    for ($attr in {"threshold", "blobbyRadiusScale", "motionStreak", "meshTriangleSize",
+            "maxTriangleResolution", "meshMethod", "meshSmoothingIterations", "colorPerVertex",
+            "opacityPerVertex", "incandescencePerVertex", "velocityPerVertex", "uvwPerVertex",
+            "useGradientNormals"})
+        editorTemplate -addControl $attr;
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Caching") -collapse 1;
+    editorTemplate -addControl "cacheableAttributes";
+    editorTemplate -addControl "postCacheRampEval";
+    editorTemplate -addControl "cacheData";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Emission Attributes") -collapse 1;
+    for ($attr in {"maxCount", "levelOfDetail", "inheritFactor", "emissionInWorld",
+            "dieOnEmissionVolumeExit", "emissionOverlapPruning"})
+        editorTemplate -addControl $attr;
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Shading Properties") -collapse 1;
+    editorTemplate -addControl "particleRenderType" "AEnParticleChangeRenderType";
+    editorTemplate -addControl "depthSort";
+    for ($attr in {"attributeName", "betterIllumination", "flatShaded", "colorAccum",
+            "lineWidth", "multiCount", "multiRadius", "normalDir", "pointSize", "radius0",
+            "radius1", "selectedOnly", "surfaceShading", "tailFade", "tailSize", "useLighting"})
+        editorTemplate -addDynamicControl $attr;
+    editorTemplate -label("Opacity") -addControl "opacity";
+    if (`exists AEaddRampControl`) {
+        AEaddRampControl($nodeName + ".opacityScale");
+        AEaddRampControl($nodeName + ".color");
+        AEaddRampControl($nodeName + ".incandescence");
+    }
+    editorTemplate -addControl "opacityScaleRandomize";
+    editorTemplate -addControl "colorRandomize";
+    editorTemplate -addControl "incandescenceRandomize";
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Sprite Attributes") -collapse 1;
+    for ($attr in {"SpriteAnimation", "SpriteStartOption", "SpriteCyclePattern",
+            "SpriteCycleLength", "SpriteInvertCycle"})
+        editorTemplate -addControl $attr;
+    editorTemplate -addSeparator;
+    for ($attr in {"spriteNum", "spriteScaleX", "spriteScaleY", "spriteTwist"})
+        editorTemplate -addDynamicControl $attr;
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Render Stats");
+    for ($attr in {"visibleInReflections", "visibleInRefractions", "castsShadows",
+            "receiveShadows", "motionBlur", "primaryVisibility"})
+        editorTemplate -addControl $attr;
+    editorTemplate -endLayout;
+
+    editorTemplate -beginLayout("Time Attributes") -collapse 1;
+    editorTemplate -addControl "startFrame";
+    editorTemplate -addControl "currentTime";
+    editorTemplate -endLayout;
+    editorTemplate -endNoOptimize;
+
+    if (`objExists $nodeName` && `exists AEgeometryShapeTemplate`)
+        AEgeometryShapeTemplate($nodeName);
+    editorTemplate -addExtraControls;
+    editorTemplate -suppress "normalizeVelocity";
+    editorTemplate -suppress "cacheWidth";
+    editorTemplate -suppress "inheritance";
+    editorTemplate -suppress "goalPP";
+    editorTemplate -suppress "opacityPP";
+    editorTemplate -suppress "radiusPP";
+    editorTemplate -suppress "lifespanPP";
+    editorTemplate -suppress "rgbPP";
+    editorTemplate -endScrollLayout;
+}

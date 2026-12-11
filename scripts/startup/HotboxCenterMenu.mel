@@ -1,0 +1,72 @@
+// HotboxCenterMenu: the centre zone of the hotbox: the standard view switches and the hotbox style
+// row. The camera helpers fall back to the first camera of the right kind.
+
+global proc string validPerspCamera(string $name)
+{
+    string $cameras[] = `listCameras -perspective`;
+    for ($camera in $cameras)
+        if ($camera == $name || $camera == ("|" + $name))
+            return $camera;
+    return (size($cameras) > 0) ? $cameras[0] : "";
+}
+
+global proc string validOrthoCamera(string $name)
+{
+    string $cameras[] = `listCameras -orthographic`;
+    for ($camera in $cameras)
+        if ($camera == $name || $camera == ("|" + $name))
+            return $camera;
+    return (size($cameras) > 0) ? $cameras[0] : "";
+}
+
+global proc string validModelingPanel(string $panelName)
+{
+    if ($panelName != "" && `getPanel -typeOf $panelName` == "modelPanel")
+        return $panelName;
+    string $hidden[];
+    catchQuiet($hidden = `getPanel -invisiblePanels`);
+    for ($panel in $hidden)
+        if (`getPanel -typeOf $panel` == "modelPanel")
+            return $panel;
+    return "";
+}
+
+global proc switchModelView(string $viewType)
+{
+    string $panel = `getPanel -withFocus`;
+    if ($panel == "" || $viewType == "")
+        return;
+    int $torn = 0;
+    catchQuiet($torn = `panel -query -tearOff $panel`);
+    if ($torn)
+        return;
+
+    string $camera = "";
+    if ($viewType == "Perspective" || $viewType == "persp")
+        $camera = validPerspCamera("persp");
+    else if ($viewType == "side")
+        $camera = validOrthoCamera("side");
+    else if ($viewType == "front")
+        $camera = validOrthoCamera("front");
+    else if ($viewType == "top")
+        $camera = validOrthoCamera("top");
+    if ($camera != "")
+        catchQuiet(`lookThroughModelPanel $camera $panel`);
+}
+
+global proc HotboxCenterMenu(string $parent)
+{
+    setParent -menu $parent;
+    if (`menu -query -numberOfItems $parent` != 0)
+        return;
+
+    menuItem -radialPosition "N" -label "Perspective View" -command "switchModelView persp";
+    menuItem -radialPosition "E" -label "Side View" -command "switchModelView side";
+    menuItem -radialPosition "S" -label "Front View" -command "switchModelView front";
+    menuItem -radialPosition "W" -label "Top View" -command "switchModelView top";
+    menuItem -label "Hotbox Style" -subMenu true -allowOptionBoxes true;
+    menuItem -label "Zones and Menu Rows" -command "hotBox -displayAll";
+    menuItem -label "Zones Only" -command "hotBox -displayZones";
+    menuItem -label "Center Zone Only" -command "hotBox -displayCenter";
+    setParent -menu ..;
+}
