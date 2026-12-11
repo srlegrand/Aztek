@@ -57,6 +57,7 @@ const BUILT_IN: &[(&str, &str)] = &[
     ("artSelectContext", "artSelectCtx"),
     ("selectContext", "selectSuperContext"),
     ("ShowManips", "showManipCtx"),
+    ("showManip3D", "showManipCtx"),
     ("tumbleContext", "tumbleCtx"),
     ("trackContext", "trackCtx"),
     ("dollyContext", "dollyCtx"),
@@ -276,7 +277,7 @@ const CTX_FLAGS: &str = "image1:i1:a image2:i2:a image3:i3:a title:t:a exists:ex
 
 /// Flags beyond the ones every context has.
 const TYPES: &[(&str, &str)] = &[
-    ("manipMoveContext", "activeHandle:ah:a alignAlong:aa:a bakePivotOri:bpo:b constrainAlongNormal:xn:b currentActiveHandle:cah:a editPivotMode:epm:b editPivotPosition:epp:b lastMode:lm:a manipVisible:vis:b mode:m:a orientAxes:oa:a orientObject:oo:a orientTowards:ot:a pinPivot:pin:b pivotOriHandle:poh:b position:p:b postCommand:psc:a postDragCommand:pod:a preCommand:prc:a preDragCommand:prd:a preserveChildPosition:pcp:b preserveUV:puv:b reflection:rfl:b reflectionAbout:rab:a reflectionAxis:rfa:a reflectionTolerance:rft:a resetPivotMode:rpm:a snap:s:b snapPivotOri:spo:b snapPivotPos:spp:b snapRelative:sr:b snapValue:sv:a tweakMode:twk:b xformConstraint:xc:a activeHandleNormal:ahn:a interactiveUpdate:iu:b orientJoint:oj:a orientJointEnabled:oje:b secondaryAxisOrient:sao:a snapComponentsRelative:scr:b snapLiveFaceCenter:slf:b snapLivePoint:slp:b translate:tr:a"),
+    ("manipMoveContext", "activeHandle:ah:a alignAlong:aa:a bakePivotOri:bpo:b constrainAlongNormal:xn:b currentActiveHandle:cah:a editPivotMode:epm:b editPivotPosition:epp:b lastMode:lm:a manipVisible:vis:b mode:m:a orientAxes:oa:a orientObject:oo:a orientTowards:ot:a pinPivot:pin:b pivotOriHandle:poh:b position:p:b postCommand:psc:a postDragCommand:pod:a preCommand:prc:a preDragCommand:prd:a preserveChildPosition:pcp:b preserveUV:puv:b reflection:rfl:b reflectionAbout:rab:a reflectionAxis:rfa:a reflectionTolerance:rft:a resetPivotMode:rpm:a snap:s:b snapPivotOri:spo:b snapPivotPos:spp:b snapRelative:sr:b snapValue:sv:a tweakMode:twk:b xformConstraint:xc:a activeHandleNormal:ahn:a interactiveUpdate:iu:b orientJoint:oj:a orientJointEnabled:oje:b secondaryAxisOrient:sao:a autoOrientSecondary:aos:a snapComponentsRelative:scr:b snapLiveFaceCenter:slf:b snapLivePoint:slp:b translate:tr:a"),
     ("manipRotateContext", "activeHandle:ah:a alignAlong:aa:a bakePivotOri:bpo:b constrainAlongNormal:xn:b currentActiveHandle:cah:a editPivotMode:epm:b editPivotPosition:epp:b lastMode:lm:a manipVisible:vis:b mode:m:a orientAxes:oa:a orientObject:oo:a orientTowards:ot:a pinPivot:pin:b pivotOriHandle:poh:b position:p:b postCommand:psc:a postDragCommand:pod:a preCommand:prc:a preDragCommand:prd:a preserveChildPosition:pcp:b preserveUV:puv:b reflection:rfl:b reflectionAbout:rab:a reflectionAxis:rfa:a reflectionTolerance:rft:a resetPivotMode:rpm:a snap:s:b snapPivotOri:spo:b snapPivotPos:spp:b snapRelative:sr:b snapValue:sv:a tweakMode:twk:b xformConstraint:xc:a centerTrackball:ctb:b modifyTranslation:mt:b rotate:ro:a useCenterPivot:ucp:b useManipPivot:ump:b useObjectPivot:uop:b"),
     ("manipScaleContext", "activeHandle:ah:a alignAlong:aa:a bakePivotOri:bpo:b constrainAlongNormal:xn:b currentActiveHandle:cah:a editPivotMode:epm:b editPivotPosition:epp:b lastMode:lm:a manipVisible:vis:b mode:m:a orientAxes:oa:a orientObject:oo:a orientTowards:ot:a pinPivot:pin:b pivotOriHandle:poh:b position:p:b postCommand:psc:a postDragCommand:pod:a preCommand:prc:a preDragCommand:prd:a preserveChildPosition:pcp:b preserveUV:puv:b reflection:rfl:b reflectionAbout:rab:a reflectionAxis:rfa:a reflectionTolerance:rft:a resetPivotMode:rpm:a snap:s:b snapPivotOri:spo:b snapPivotPos:spp:b snapRelative:sr:b snapValue:sv:a tweakMode:twk:b xformConstraint:xc:a preventNegativeScale:pns:b scale:sc:a useManipPivot:ump:b useObjectPivot:uop:b"),
     ("jointCtx", "autoJointOrient:ajo:a autoPriorityH:apH:b createIKHandle:ikh:b degreeOfFreedomJ:dJ:a forceSolverH:fsH:b jointAutoLimits:jal:b jointOrientationJ:joJ:a largeBoneLength:lbl:a largeBoneRadius:lbr:a poWeightH:pwH:a priorityH:pH:a scaleCompensateJ:scJ:b scaleJ:sJ:a scaleOrientationJ:soJ:a secondaryAxisOrient:sao:a smallBoneLength:sbl:a smallBoneRadius:sbr:a snapHandleH:snH:b solverTypeH:stH:a stickyH:sH:a symmetry:sym:b symmetryAxis:sa:a variableBoneSize:vbs:b weightH:wH:a"),
@@ -340,6 +341,9 @@ const TYPES: &[(&str, &str)] = &[
     ("graphTrackCtx", ""),
     ("graphSelectContext", ""),
     ("directKeyCtx", "option:o:a selectedOnly:slo:b"),
+    ("shadingGeometryRelCtx", "shadingCentric:scm:b"),
+    ("shadingLightRelCtx", "shadingCentric:scm:b"),
+    ("stitchSurfaceCtx", "change:ch:b cascade:c:b kg0:kg0:b kg1:kg1:b ns:ns:a rpo:rpo:b wt0:wt0:a wt1:wt1:a tnq:tnq:a ac:ac:b i1:i1:a"),
     ("currentTimeCtx", ""),
     ("modelCurrentTimeCtx", "percent:per:a snap:sn:b"),
     ("curveEditorCtx", "direction:dir:a relativeTangentSize:rts:a tangentScale:ts:a tangentTension:tt:a"),

@@ -357,3 +357,91 @@ fn the_plugin_strings_are_loaded_by_the_startup_helpers() {
     ok(&mut c, "source stereoCameraInitStrings; source stlImportInitStrings;");
     ok(&mut c, "stereoCameraInitStrings(); stlImportInitStrings();");
 }
+
+#[test]
+fn rigid_body_keyframes_can_be_made_active_or_passive() {
+    let mut c = Core::new();
+    ok(&mut c, "source makeRigidActive; source setRigidKeyframe;");
+    ok(&mut c, "polyCube -n rigidBox; select rigidBox;");
+    ok(&mut c, "setRigidKeyframe(1);");
+    let bodies = strs(&mut c, "`ls -type rigidBody`;");
+    assert_eq!(bodies.len(), 1, "{bodies:?}");
+    ok(&mut c, "string $bodies[] = `ls -type rigidBody`;");
+    assert_eq!(ok(&mut c, "getAttr ($bodies[0] + \".active\");"), json!(true));
+    ok(&mut c, "setRigidKeyframe(0);");
+    assert_eq!(ok(&mut c, "getAttr ($bodies[0] + \".active\");"), json!(false));
+    assert!(ok(&mut c, "rigidBody -q -solver $bodies[0];").as_str().unwrap_or("").starts_with("solver"));
+}
+
+#[test]
+fn the_joint_orient_sheet_round_trips_its_axes_into_the_manip() {
+    let mut c = Core::new();
+    ok(&mut c, "source manipMoveProperties; source jointOrientUtils; source setTRSOrientJoint;");
+    ok(&mut c, "manipMoveContext -n orientTool;");
+    ok(&mut c, "window ojWin; columnLayout ojCol; checkBoxGrp ojSecondaryAutoOrientGrp; checkBoxGrp ojWorldAxisGrp; radioButtonGrp ojPrimaryAxisGrp; radioButtonGrp ojSecondaryAxisGrp; radioButtonGrp ojSecondaryOrientGrp; optionMenu ojSecondaryOrientSignGrp; checkBoxGrp orientJointCheckBox;");
+    ok(&mut c, "radioButtonGrp -e -select 1 ojPrimaryAxisGrp; radioButtonGrp -e -select 2 ojSecondaryAxisGrp; radioButtonGrp -e -select 3 ojSecondaryOrientGrp; optionMenu -e -select 1 ojSecondaryOrientSignGrp; checkBoxGrp -e -value1 true orientJointCheckBox;");
+    ok(&mut c, "global string $axes[] = {}; jointOrientGetOrientAxes(\"ojCol\", $axes);");
+    assert_eq!(ok(&mut c, "eval(\"$axes[0]\");"), json!("xyz"));
+    assert_eq!(ok(&mut c, "eval(\"$axes[1]\");"), json!("zup"));
+    assert_eq!(ok(&mut c, "eval(\"$axes[2]\");"), json!("0"));
+    ok(&mut c, "string $what[] = {}; setTRSOrientJoint(\"ojCol\", $what, \"orientTool\");");
+    assert_eq!(ok(&mut c, "manipMoveContext -q -oj orientTool;"), json!("xyz"));
+    assert_eq!(ok(&mut c, "manipMoveContext -q -sao orientTool;"), json!("zup"));
+    assert_eq!(ok(&mut c, "manipMoveContext -q -oje orientTool;"), json!(true));
+    assert_eq!(ok(&mut c, "manipMoveContext -q -aos orientTool;"), json!(0));
+}
+
+#[test]
+fn the_manipulator_options_popup_finds_the_node_options_script() {
+    let mut c = Core::new();
+    ok(&mut c, "source optionsPopupFile; source showManipOptionsPopup; source showManip;");
+    ok(&mut c, "polyCube -n manipBox; select manipBox;");
+    assert_eq!(ok(&mut c, "optionsPopupFile(\"manipBox\");"), json!(""));
+    ok(&mut c, "showManipOptionsPopup(); showManip(\"manipBox\");");
+    assert_eq!(ok(&mut c, "objExists manipBox;"), json!(true));
+}
+
+#[test]
+fn the_attribute_caddy_stores_the_preset_text() {
+    let mut c = Core::new();
+    ok(&mut c, "source saveAttrPreset; source storeCaddyAttribPreset;");
+    ok(&mut c, "polyCube -n caddyBox; storeCaddyAttribPreset(\"caddyBox\");");
+    assert_eq!(ok(&mut c, "eval(\"$gCaddyAttrPresetNodeType\");"), json!("transform"));
+    let text = ok(&mut c, "eval(\"$gCaddyAttrPreset\");");
+    let text = text.as_str().unwrap_or("");
+    assert!(text.contains("startAttrPreset( \"transform\" )"), "{text}");
+    assert!(text.contains("blendAttr"), "{text}");
+}
+
+#[test]
+fn the_shading_relation_sheets_show_the_context_mode() {
+    let mut c = Core::new();
+    ok(&mut c, "source toolPropertyWindow1; source shadingGeometryRelValues; source shadingLightRelValues;");
+    ok(&mut c, "window shadeWin; tabLayout shadeTabs; columnLayout shadingGeometryRel; radioButtonGrp shadingGeometryMode; setParent ..; columnLayout shadingLightRel; radioButtonGrp shadingLightMode; setParent ..; tabLayout -e shadeTabs; toolPropertyWindow -e -location shadeTabs;");
+    ok(&mut c, "shadingGeometryRelCtx -n geometryRel -shadingCentric true; shadingGeometryRelValues(\"geometryRel\");");
+    assert_eq!(ok(&mut c, "radioButtonGrp -q -select shadingGeometryMode;"), json!(1));
+    ok(&mut c, "shadingGeometryRelCtx -e -shadingCentric false geometryRel; shadingGeometryRelValues(\"geometryRel\");");
+    assert_eq!(ok(&mut c, "radioButtonGrp -q -select shadingGeometryMode;"), json!(2));
+    ok(&mut c, "shadingLightRelCtx -n lightRel -shadingCentric false; shadingLightRelValues(\"lightRel\");");
+    assert_eq!(ok(&mut c, "radioButtonGrp -q -select shadingLightMode;"), json!(2));
+    ok(&mut c, "shadingLightRelCtx -e -shadingCentric true lightRel; shadingLightRelValues(\"lightRel\");");
+    assert_eq!(ok(&mut c, "radioButtonGrp -q -select shadingLightMode;"), json!(1));
+}
+
+#[test]
+fn the_stitch_surface_sheet_reads_and_writes_its_context() {
+    let mut c = Core::new();
+    ok(&mut c, "source toolPropertyWindow1; source commonModellingProperties; source commonModellingValues; source stitchSrfHistoryAttributes; source stitchSrfHistoryLink; source stitchSrfProperties; source stitchSrfValues; source stitchSrfToolScript;");
+    ok(&mut c, "window stitchWin; tabLayout stitchTabs; columnLayout stitchPage; setParent ..; tabLayout -e stitchTabs; toolPropertyWindow -e -location stitchTabs;");
+    let tool = ok(&mut c, "stitchSrfToolScript(4);");
+    assert_eq!(tool, json!("stitchSrfContext"));
+    assert_eq!(ok(&mut c, "stitchSurfaceCtx -exists stitchSrfContext;"), json!(true));
+    ok(&mut c, "stitchSurfaceCtx -e -kg0 true -kg1 false -wt0 0.25 -wt1 0.75 -ns 40 -c true stitchSrfContext;");
+    ok(&mut c, "stitchSrfProperties(); stitchSrfValues(\"stitchSrfContext\");");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 stitchSrfContinuityOptions;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value2 stitchSrfContinuityOptions;"), json!(false));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -value weight1Slider;"), json!(0.25));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -value weight2Slider;"), json!(0.75));
+    assert_eq!(ok(&mut c, "intSliderGrp -q -value sampleCountField;"), json!(40));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 stitchNodeOptions;"), json!(true));
+}

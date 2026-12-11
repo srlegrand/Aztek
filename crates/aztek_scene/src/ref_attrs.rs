@@ -1175,7 +1175,7 @@ fn list_attr_of(s: &Session, a: &Args, first: &str, patterns: &[String], out: &m
         if (multi || array) && !d.is_array() {
             continue;
         }
-        if (scalar || scalar_and_array) && matches!(d.ty, PlugType::Matrix | PlugType::Mesh | PlugType::Data | PlugType::String) {
+        if (scalar || scalar_and_array) && (d.ty == PlugType::Vec3 || matches!(d.ty, PlugType::Matrix | PlugType::Mesh | PlugType::Data | PlugType::String)) {
             continue;
         }
         if scalar && d.is_array() {

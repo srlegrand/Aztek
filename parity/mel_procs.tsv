@@ -13581,7 +13581,7 @@ setResampleFluidControls		string $parent, int $setFactorySettings	dynSetFluidOpt
 setResampleFluidOptionVars		int $setFactorySettings	dynSetFluidOptionVars.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
 setRigidCmdString	string		performDynamics.mel	done	scripts/others/performDynamics.mel
 setRigidControls		string $parent, int $setFactorySettings	dynSetOptionControls.mel	done	scripts/others/dynSetOptionControls.mel; crates/aztek_host/tests/procs_dyn_set_option_controls.rs
-setRigidKeyframe		int $type	setRigidKeyframe.mel	missing	
+setRigidKeyframe		int $type	setRigidKeyframe.mel	done	scripts/others/setRigidKeyframe.mel; crates/aztek_host/tests/procs_issue_1889.rs
 setRigidOptionVars		int $setFactorySettings	dynSetOptionVars.mel	done	scripts/others/dynSetOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_option_vars.rs
 setSceneTimecodeVisibility		int $visibility	initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
 setSculptMeshCacheWireframeColor			sculptMeshCacheValues.mel	missing	
@@ -13657,7 +13657,7 @@ setSurfaceShatterControls		string $parent	dynSetClipEffectsOptionControls.mel	do
 setSurfaceShatterOptionVars		int $setFactorySettings	dynSetClipEffectsOptionVars.mel	done	scripts/others/dynSetClipEffectsOptionVars.mel; crates/aztek_host/tests/procs_dyn_set_clip_effects_option_vars.rs
 setSymmetryVisibility		int $visibility	initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
 setTRSBakePivotOri		int $enable	setTRSBakePivotOri.mel	done	scripts/others/setTRSBakePivotOri.mel
-setTRSOrientJoint		string $parent, int $what[], string $tool	setTRSOrientJoint.mel	missing	
+setTRSOrientJoint		string $parent, int $what[], string $tool	setTRSOrientJoint.mel	done	scripts/others/setTRSOrientJoint.mel; crates/aztek_host/tests/procs_issue_1889.rs
 setTRSPinPivot		int $turnOn	setTRSPinPivot.mel	done	scripts/others/setTRSPinPivot.mel
 setTRSPivotOriHandle		int $enable	setTRSPivotOriHandle.mel	done	scripts/others/setTRSPivotOriHandle.mel
 setTRSPreserveChildPosition		int $turnOn	setTRSPreserveChildPosition.mel	done	scripts/others/setTRSPreserveChildPosition.mel
@@ -13766,11 +13766,11 @@ shaderballGetEnvironments	string[]		hyperShadePanel.mel	done	scripts/others/hype
 shaderballRendererMenuChanged	string	string $optionMenu	hyperShadePanel.mel	done	scripts/others/hyperShadePanel.mel; crates/aztek_host/tests/procs_hypershade_panel.rs
 shadersUsedByObjects	string[]	string $objList[]	removeObjectShaderInstances.mel	missing	
 shadingGeometryRelProperties			shadingGeometryRelProperties.mel	done	scripts/others/shadingGeometryRelProperties.mel; crates/aztek_host/tests/procs_issue_1889.rs
-shadingGeometryRelValues		string $toolName	shadingGeometryRelValues.mel	missing	
+shadingGeometryRelValues		string $toolName	shadingGeometryRelValues.mel	done	scripts/others/shadingGeometryRelValues.mel; crates/aztek_host/tests/procs_issue_1889.rs
 shadingGroupUnused	int	string $shadingGroup	MLdeleteUnused.mel	missing	
 shadingGroupsEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 shadingLightRelProperties			shadingLightRelProperties.mel	done	scripts/others/shadingLightRelProperties.mel; crates/aztek_host/tests/procs_issue_1889.rs
-shadingLightRelValues		string $toolName	shadingLightRelValues.mel	missing	
+shadingLightRelValues		string $toolName	shadingLightRelValues.mel	done	scripts/others/shadingLightRelValues.mel; crates/aztek_host/tests/procs_issue_1889.rs
 shapeEditorAddInBetweenCallback		int $action, string $parent, int $doIt	performInBetweenTargetShapeAdd.mel	missing	
 shapeEditorAddInBetweenSetup		string $parent, int $forceFactorySettings	performInBetweenTargetShapeAdd.mel	missing	
 shapeEditorFlipCallback		string $parent, int $doIt	performTargetShapeFlip.mel	done	scripts/others/performTargetShapeFlip.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs
@@ -13888,8 +13888,8 @@ showImageGlobals			imageWindowPanel.mel	done	scripts/others/imageWindowPanel.mel
 showLastHidden			buildDisplayMenu.mel	done	native command
 showLayerEditor		string $tab	showLayerEditor.mel	done	scripts/others/showLayerEditor.mel; crates/aztek_host/tests/procs_issue_1889.rs
 showLayers		int $visible	initLayers.mel	missing	
-showManip		string $what	showManip.mel	missing	
-showManipOptionsPopup			showManipOptionsPopup.mel	missing	
+showManip		string $what	showManip.mel	done	scripts/startup/showManip.mel; crates/aztek_host/tests/procs_issue_1889.rs
+showManipOptionsPopup			showManipOptionsPopup.mel	done	scripts/others/showManipOptionsPopup.mel; crates/aztek_host/tests/procs_issue_1889.rs
 showManipProperties			showManipProperties.mel	done	scripts/others/showManipProperties.mel; crates/aztek_host/tests/procs_issue_1889.rs
 showManipValues		string $toolName	showManipValues.mel	done	scripts/others/showManipValues.mel; crates/aztek_host/tests/procs_issue_1889.rs
 showMinorNodes		int $show	showMinorNodes.mel	done	scripts/others/showMinorNodes.mel; crates/aztek_host/tests/procs_issue_1889.rs
@@ -14118,9 +14118,9 @@ stitchAndExplodeShell	string[]		stitchAndExplodeShell.mel	missing
 stitchSrfHistoryAttributes		string $parent, string $node, string $hasNodes	stitchSrfHistoryAttributes.mel	done	scripts/others/stitchSrfHistoryAttributes.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stitchSrfHistoryLink		string $parent, string $node	stitchSrfHistoryLink.mel	done	scripts/others/stitchSrfHistoryLink.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stitchSrfHistoryReset	string	string $parent, string $node, string $widget	stitchSrfHistoryReset.mel	done	scripts/others/stitchSrfHistoryReset.mel; crates/aztek_host/tests/procs_issue_1889.rs
-stitchSrfProperties			stitchSrfProperties.mel	missing	
-stitchSrfToolScript	string	int $setToTool	stitchSrfToolScript.mel	missing	
-stitchSrfValues		string $toolName	stitchSrfValues.mel	missing	
+stitchSrfProperties			stitchSrfProperties.mel	done	scripts/others/stitchSrfProperties.mel; crates/aztek_host/tests/procs_issue_1889.rs
+stitchSrfToolScript	string	int $setToTool	stitchSrfToolScript.mel	done	scripts/others/stitchSrfToolScript.mel; crates/aztek_host/tests/procs_issue_1889.rs
+stitchSrfValues		string $toolName	stitchSrfValues.mel	done	scripts/others/stitchSrfValues.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stitchSurfacePointsCallback		string $parent, int $doIt	performStitchSurfacePoints.mel	done	scripts/others/performStitchSurfacePoints.mel
 stitchSurfacePointsPreset		int $doHistory, int $replaceOriginal, int $assignEqualWt, int $cascade	stitchSurfacePointsPreset.mel	done	scripts/others/stitchSurfacePointsPreset.mel
 stitchSurfacePointsSetOptionVars		int $forceFactorySettings	stitchSurfacePointsSetOptionVars.mel	done	scripts/others/stitchSurfacePointsSetOptionVars.mel; crates/aztek_host/tests/procs_issue_1889.rs
@@ -14130,7 +14130,7 @@ stlImportInitStrings			stlImportInitStrings.mel	done	scripts/others/stlImportIni
 stlImportOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	stlImportOptions.mel	done	scripts/others/stlImportOptions.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stopIprRendering		string $editor	stopIprRendering.mel	done	scripts/others/stopIprRendering.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stopProfiling		string $melProcSheet	melProfilerWindow.mel	done	scripts/others/melProfilerWindow.mel; crates/aztek_host/tests/procs_mel_profiler_window.rs
-storeCaddyAttribPreset		string $node	storeCaddyAttribPreset.mel	missing	
+storeCaddyAttribPreset		string $node	storeCaddyAttribPreset.mel	done	scripts/others/storeCaddyAttribPreset.mel; crates/aztek_host/tests/procs_issue_1889.rs
 storeLastAction		string $input	storeLastAction.mel	done	scripts/others/storeLastAction.mel; crates/aztek_host/tests/procs_issue_1889.rs
 storeSoftSelectCustomCurve			softSelectProperties.mel	missing	
 storeWindowStates			initMainWindow.mel	missing	

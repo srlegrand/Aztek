@@ -1,0 +1,63 @@
+// setRigidKeyframe: keys the active/passive attribute of the rigid bodies on the selection, making rigid bodies
+// from the selected shapes when there are none. Derived from the reference; the host connects a rigid body to its
+// transform rather than parenting it, so the body is found through its connections.
+
+global proc setRigidKeyframe(int $type)
+{
+    string $selObj[] = `ls -sl`;
+    int $isRigid = 0;
+
+    for ($obj in $selObj) {
+        string $bodies[] = `listConnections -type rigidBody $obj`;
+        if (size($bodies) == 0) {
+            string $shapes[] = `ls -dag -s $obj`;
+            for ($shape in $shapes) {
+                string $found[] = `listConnections -type rigidBody $shape`;
+                if (size($found) > 0) {
+                    $bodies = $found;
+                    break;
+                }
+            }
+        }
+
+        for ($body in $bodies) {
+            $isRigid = 1;
+
+            string $parents[] = `listConnections -type transform $body`;
+            string $parentName = size($parents) > 0 ? $parents[0] : $obj;
+
+            float $xyz[] = `getAttr ($parentName + ".translate")`;
+            float $rotate[] = `getAttr ($parentName + ".rotate")`;
+
+            // A passive body must be set before its transform can be keyed.
+            setAttr ($body + ".active") 0;
+
+            setKeyframe -at translateX -itt linear -ott linear -v $xyz[0] $parentName;
+            setKeyframe -at translateY -itt linear -ott linear -v $xyz[1] $parentName;
+            setKeyframe -at translateZ -itt linear -ott linear -v $xyz[2] $parentName;
+            setKeyframe -at rotateX -itt linear -ott linear -v $rotate[0] $parentName;
+            setKeyframe -at rotateY -itt linear -ott linear -v $rotate[1] $parentName;
+            setKeyframe -at rotateZ -itt linear -ott linear -v $rotate[2] $parentName;
+
+            if ($type == 1) {
+                setAttr ($body + ".active") 1;
+
+                string $solverName = `rigidBody -q -solver $body`;
+                if ($solverName != "" && `attributeExists "solverId" $body`) {
+                    int $solverID = `getAttr ($body + ".solverId")`;
+                    if (`objExists ($solverName + ".translate")`)
+                        setAttr ($solverName + ".translate[" + $solverID + "]") $xyz[0] $xyz[1] $xyz[2];
+                    if (`objExists ($solverName + ".rotate")`)
+                        setAttr ($solverName + ".rotate[" + $solverID + "]") $rotate[0] $rotate[1] $rotate[2];
+                }
+            }
+
+            setKeyframe -attribute active -ott step -v $type $body;
+        }
+    }
+
+    if ($isRigid == 0) {
+        if (makeRigidActive($type) == 1)
+            setRigidKeyframe($type);
+    }
+}

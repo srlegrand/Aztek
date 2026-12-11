@@ -256,6 +256,9 @@ fn rigid_body(s: &mut Session, a: &Args) -> CmdResult {
             if a.has("active") {
                 return Ok(json!(g.node(r).unwrap().bool(g.node(r).unwrap().ty().attr_index("active").unwrap())));
             }
+            if a.has("solver") {
+                return Ok(json!(solver_of(g, r).map(|x| g.path(x)).unwrap_or_default()));
+            }
             fail!("rigidBody: query what?");
         }
         set_rigid_flags(g, r, a)?;
@@ -610,7 +613,7 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("particleResolution", "prs", ArgType::Int, "Particles across the longest side."))
             .flag(f("initialVelocity", "iv", ArgType::Vec3, "Velocity at the start."))
             .flag(f("initialSpin", "is", ArgType::Vec3, "Spin at the start, degrees per second."))
-            .flag(f("solver", "sv", ArgType::String, "The solver to join.")),
+            .flag(f("solver", "sv", ArgType::Any, "The solver to join; -q asks which.")),
     );
     c.register(q(Cmd::new("createSolver", "Make a solver: solver1. Bodies made after it join it unless told another.", create_solver)));
     c.register(

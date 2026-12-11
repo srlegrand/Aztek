@@ -1,216 +1,358 @@
-// jointOrientUtils: the "Orientation Settings" block shared by the joint tool's settings and the Orient Joint option
-// box (orient to world, primary and secondary axes, the secondary axis's world direction and sign, auto orient), and
-// the procedures that read and write it as joint -orientJoint / -secondaryAxisOrient strings. Saving the values is the
-// caller's job. Callers load the file by calling jointOrientUtils().
+// ===========================================================================
+// Copyright 2025 Autodesk, Inc. All rights reserved.
 //
-// Every procedure taking $parent works inside it: the column layout jointOrientOptionsSetup makes.
-
-// Axis letters x, y, z are buttons 1, 2, 3. Any other letter counts as x.
-proc int joAxisIndex(string $letter)
+// Use of this software is subject to the terms of the Autodesk license
+// agreement provided at the time of installation or download, or which
+// otherwise accompanies this software in either electronic or hard copy form.
+// ===========================================================================
+proc int  jointOrientAxesStringToInt( string $ax )
 {
-    string $l = tolower($letter);
-    if ($l == "y")
-        return 2;
-    if ($l == "z")
-        return 3;
-    return 1;
-}
-
-proc string joAxisLetter(int $index)
-{
-    if ($index == 2)
-        return "y";
-    if ($index == 3)
-        return "z";
-    return "x";
-}
-
-// The sign menu: 1 is up (+), 2 down (-).
-proc int joSignIndex(string $word)
-{
-    return tolower($word) == "down" ? 2 : 1;
-}
-
-proc string joSignWord(int $index)
-{
-    return $index == 2 ? "down" : "up";
-}
-
-// The primary and secondary letters with the remaining axis after them. Two equal letters get no third.
-proc string joCompleteAxes(string $primary, string $secondary)
-{
-    string $axes = $primary + $secondary;
-    if ($primary == $secondary)
-        return $axes;
-    string $all[] = {"x", "y", "z"};
-    for ($c in $all) {
-        if ($c != $primary && $c != $secondary)
-            $axes += $c;
+    switch( tolower( $ax ) )
+    {
+        default :
+        case "x": return 1;
+        case "y": return 2;
+        case "z": return 3;
     }
-    return $axes;
 }
 
-global proc jointOrientUtils()
+proc string jointOrientAxesIntToString( int $ax )
 {
+    switch( $ax )
+    {
+        default:
+        case  1: return "x";
+        case  2: return "y";
+        case  3: return "z";
+    }
 }
 
-// The block's column widths: the label column, a button column, and the label plus three buttons.
-global proc int jointOrientColumnWidth(int $column)
+proc int  jointOrientSignStringToInt( string $s )
 {
-    int $first = `about -windows` ? 190 : 200;
-    int $button = 50;
-    if ($column == 1)
-        return $first;
-    if ($column == 2)
-        return $button;
-    if ($column == 3)
-        return (int)($first + 3.2 * $button);
-    return 0;
+    switch( tolower( $s ) )
+    {
+        default    :
+        case "up"  : return 1;
+        case "down": return 2;
+    }
 }
 
-global proc jointOrientOptionsSetup(string $parent)
+proc string jointOrientSignIntToString( int $s )
+{
+    switch( $s )
+    {
+        default:
+        case  1: return "up";
+        case  2: return "down";
+    }
+}
+
+proc jointOrientCompleteTriple( string $ax[] )
+{
+    switch ( $ax[1] )
+    {
+        case "x":
+        {
+            switch( $ax[0] )
+            {
+                case "y": $ax[2] = "z"; break;
+                case "z": $ax[2] = "y"; break;
+            }
+        }
+        break;
+        case "z":
+        {
+            switch( $ax[0] )
+            {
+                case "x": $ax[2] = "y"; break;
+                case "y": $ax[2] = "x"; break;
+            }
+        }
+        break;
+        case "y":
+        {
+            switch( $ax[0] )
+            {        
+                case "x": $ax[2] = "z"; break;
+                case "z": $ax[2] = "x"; break;
+            }
+        }
+        break;
+    }
+}
+
+global proc jointOrientEnablePrimaryOptions( string $parent, int $state )
 {
     setParent $parent;
+
+    control -e -enable $state ojPrimaryAxisGrp;
+    control -e -enable $state ojSecondaryAxisGrp;
+}
+
+global proc jointOrientEnableSecondaryOptions( string $parent, int $state )
+{
+    setParent $parent;
+
+    control -e -enable $state ojSecondaryOrientGrp;
+    control -e -enable $state ojSecondaryOrientSignGrp;
+    control -e -enable $state ojSecondaryAutoOrientGrp;
+}
+
+global proc jointOrientSetOrientAxes( string $parent, string $axes[] )
+{
+    setParent $parent;
+    
+    string $oj  = $axes[0];
+    string $sao = $axes[1];
+    int $auto   = (size($axes) > 2 ? int($axes[2]) : 0);
+
+    checkBoxGrp -e -value1 $auto ojSecondaryAutoOrientGrp;
+
+    // Check if the user wants to orient the joint to the world frame. 
+    if ( strcmp( $oj, "none" ) == 0 )
+    {
+        // If so, enable the world axis checkbox and exit.
+        checkBoxGrp -e -value1 true ojWorldAxisGrp;
+        jointOrientWorldSelected $parent;
+        return;
+    }
+
+    jointOrientEnablePrimaryOptions $parent true;
+    checkBoxGrp -e -value1 false ojWorldAxisGrp;
+    
+    // If the user doesn't want to align to the world, a xyz triple MUST
+    // be specified. 
+    if ( size( $oj ) != 3 )
+        return;
+
+    // Split the input string into primary, secondary, and tertiary parts
+    int $primary[];
+    $primary[0] = jointOrientAxesStringToInt( substring( $oj, 1, 1 ) );
+    $primary[1] = jointOrientAxesStringToInt( substring( $oj, 2, 2 ) );
+    $primary[2] = jointOrientAxesStringToInt( substring( $oj, 3, 3 ) );
+
+    radioButtonGrp -e -select $primary[0] ojPrimaryAxisGrp;
+    radioButtonGrp -e -select $primary[1] ojSecondaryAxisGrp;
+
+    if ( strcmp( $sao, "none" ) == 0 )
+    {
+        radioButtonGrp -e -select 4 ojSecondaryAxisGrp;
+        jointOrientEnableSecondaryOptions $parent false;
+    }
+    else
+    {
+        jointOrientEnableSecondaryOptions $parent true;
+        
+        int $saoDir = jointOrientAxesStringToInt( substring( $sao, 1, 1 ) );
+        int $saoSgn = jointOrientSignStringToInt( substring( $sao, 2, size($sao) ) );
+
+        radioButtonGrp -e -select $saoDir ojSecondaryOrientGrp;
+        optionMenu     -e -select $saoSgn ojSecondaryOrientSignGrp;
+    }
+}
+
+global proc jointOrientGetOrientAxes( string $parent, string $axes[] )
+{
+    setParent $parent;
+
+    string $oj  = "none";
+    string $sao = "none";
+
+    string $auto = `checkBoxGrp -q -value1 ojSecondaryAutoOrientGrp`;
+
+    // If the user has selected to orient the joint to world to something other than world
+    int $isWorld = `checkBoxGrp -q -value1 ojWorldAxisGrp`;
+    if ( $isWorld == false )
+    {
+        // Query the UI to determine the primary and secondary axes ...
+        int $pri = `radioButtonGrp -q -select ojPrimaryAxisGrp`;
+        int $sec = `radioButtonGrp -q -select ojSecondaryAxisGrp`;
+
+        // If something other than none has been selected for the secondary ...
+        if ( $sec != 4 )
+        {
+            // ... build the sao from the secondary orient direction and sign
+            int $dir = `radioButtonGrp -q -select ojSecondaryOrientGrp`;
+            int $sgn = `optionMenu     -q -select ojSecondaryOrientSignGrp`;
+
+            $sao = jointOrientAxesIntToString( $dir ) + jointOrientSignIntToString( $sgn );
+        }
+        
+        // ... handle the case when the secondary axis is "none"
+        if ( $sec == 4 )
+            $sec = fmod( $pri, 3 ) + 1;
+
+        // ... and complete the xyz triple for the oj command argument
+        string $ojs[] = { 
+            jointOrientAxesIntToString( $pri ),
+            jointOrientAxesIntToString( $sec ) };
+        jointOrientCompleteTriple( $ojs );
+        $oj = stringArrayToString( $ojs, "" );
+    }
+
+    // Assign values to the string array parameter
+    $axes    = {};
+    $axes[0] = $oj;
+    $axes[1] = $sao;
+    $axes[2] = $auto;
+}
+
+global proc jointOrientWorldSelected( string $parent )
+{
+    setParent $parent;
+
+    int $selected = ( `checkBoxGrp -q -v1 ojWorldAxisGrp` ) ? false : true ;
+    jointOrientEnablePrimaryOptions   $parent $selected ;
+
+    $selected = ( `radioButtonGrp -q -select ojSecondaryAxisGrp` == 4 ) ? false : $selected; 
+    jointOrientEnableSecondaryOptions $parent $selected ;
+
+    jointOrientPrimarySelected        $parent;
+}
+
+global proc jointOrientPrimarySelected( string $parent )
+{
+    setParent $parent;
+
+    int $i = `radioButtonGrp -q -select ojPrimaryAxisGrp`;
+    int $j = `radioButtonGrp -q -select ojSecondaryAxisGrp`;
+    if ( $i == $j )
+        radioButtonGrp -e -select ( fmod( $i, 3 ) + 1 ) ojSecondaryAxisGrp;
+}
+
+global proc jointOrientSecondarySelected( string $parent )
+{
+    setParent $parent;
+
+    int $i = `radioButtonGrp -q -select ojPrimaryAxisGrp`;
+    int $j = `radioButtonGrp -q -select ojSecondaryAxisGrp`;
+
+    jointOrientEnableSecondaryOptions $parent ( ( $j == 4 ) ? false : true );
+
+    if ( $i == $j && $j != 4 )
+        radioButtonGrp -e -select ( fmod( $j, 3 ) + 1 ) ojPrimaryAxisGrp;
+}
+
+global proc int jointOrientColumnWidth(int $column)
+{
+    if ($column < 1 || $column > 3) return 0;
+
+    // Define widths of various columns. Note that we make the first column a little wider on 
+    // non-windows platforms to avoid clipping issues.
+    int $w1 = (`about -win` ? 190 : 200);
+    if ($column == 1) {
+        return $w1;
+    }
+
+    int $w2 = 50;
+    if ($column == 2) {
+        return $w2;
+    }
+
+    int $w3 = $w1 + 3.2*$w2;
+    return $w3;
+}
+
+global proc jointOrientOptionsSetup( string $parent )
+{
+	setParent $parent;
+	frameLayout -collapsable true -collapse false
+            -label (uiRes("m_jointOrientUtils.kOrientationSettings")) orientationSettingsFrame;
+
+	$parent = `columnLayout -adjustableColumn 1 -margins4 0 10 0 10`; 
     int $w1 = jointOrientColumnWidth(1);
     int $w2 = jointOrientColumnWidth(2);
     int $w3 = jointOrientColumnWidth(3);
 
-    frameLayout -collapsable true -collapse false -label "Orientation Settings" orientationSettingsFrame;
-    // The reference gives the column 10 pixels of space above and below; Aztek's columnLayout has no margins, so empty
-    // separators of that height stand in.
-    string $col = `columnLayout -adjustableColumn true`;
-    separator -style "none" -height 10;
+    string $x        = (uiRes("m_jointOrientUtils.kX"));
+    string $y        = (uiRes("m_jointOrientUtils.kY"));
+    string $z        = (uiRes("m_jointOrientUtils.kZ"));
+    string $w        = (uiRes("m_jointOrientUtils.kW"));
+    string $plus     = (uiRes("m_jointOrientUtils.kPlus"));
+    string $mnus     = (uiRes("m_jointOrientUtils.kMinus"));
+    
+    string $world    = (uiRes("m_jointOrientUtils.kWorldOrientationLabel"));
+    string $paxis    = (uiRes("m_jointOrientUtils.kPriAxisLabel"));
+    string $saxis    = (uiRes("m_jointOrientUtils.kSecAxisLabel"));
+    string $sorient  = (uiRes("m_jointOrientUtils.kSecondaryOrientLabel"));
+    string $aorient  = (uiRes("m_jointOrientUtils.kSecondaryAutoOrientLabel"));
+    
+    string $worlda   = (uiRes("m_jointOrientUtils.kWorldOrientationAnnot"));
+    string $paxisa   = (uiRes("m_jointOrientUtils.kPriAxisAnnot"));
+    string $saxisa   = (uiRes("m_jointOrientUtils.kSecAxisAnnot"));
+    string $sorienta = (uiRes("m_jointOrientUtils.kSecondaryOrientAnnot"));
+    string $aorienta = (uiRes("m_jointOrientUtils.kSecondaryAutoOrientAnnot"));
 
-    checkBoxGrp -numberOfCheckBoxes 1 -label "Orient joint to world"
-        -annotation "Orient the joints to the world axes rather than along the chain."
+    checkBoxGrp
+        -label      $world
+        -annotation $worlda
+        -numberOfCheckBoxes 1
         -columnWidth 1 $w1
-        -changeCommand ("jointOrientWorldSelected " + $col + ";")
+        -cc ( "jointOrientWorldSelected " + $parent + ";" )
         ojWorldAxisGrp;
-    radioButtonGrp -numberOfRadioButtons 3 -labelArray3 "X" "Y" "Z" -label "Primary axis"
-        -annotation "The axis that points down the bone, towards the child joint."
-        -columnWidth4 $w1 $w2 $w2 $w2 -select 1
-        -changeCommand ("jointOrientPrimarySelected " + $col + ";")
+
+    radioButtonGrp
+        -label      $paxis
+        -annotation $paxisa
+        -numberOfRadioButtons 3
+        -labelArray3 $x $y $z
+        -columnWidth 1 $w1
+        -columnWidth 2 $w2
+        -columnWidth 3 $w2
+        -columnWidth 4 $w2
+        -select 1
+        -cc ( "jointOrientPrimarySelected " + $parent + ";" )
         ojPrimaryAxisGrp;
-    radioButtonGrp -numberOfRadioButtons 4 -labelArray4 "X" "Y" "Z" "None" -label "Secondary axis"
-        -annotation "The axis that points along the secondary world orientation below."
-        -columnWidth5 $w1 $w2 $w2 $w2 $w2 -select 2
-        -changeCommand ("jointOrientSecondarySelected " + $col + ";")
+
+    radioButtonGrp
+        -label      $saxis
+        -annotation $saxisa
+        -numberOfRadioButtons 4
+        -labelArray4 $x $y $z $w
+        -columnWidth 1 $w1
+        -columnWidth 2 $w2
+        -columnWidth 3 $w2
+        -columnWidth 4 $w2
+        -columnWidth 5 $w2
+        -select 2
+        -cc ( "jointOrientSecondarySelected " + $parent + ";" )
         ojSecondaryAxisGrp;
-    rowLayout -numberOfColumns 3 -width ($w3 + $w2 + 1)
-        -columnWidth3 $w3 $w2 1 -columnOffset3 0 0 0 -columnAlign3 "left" "left" "left"
+
+    rowLayout
+        -numberOfColumns 3 
+        -width ( $w3 + $w2 + 1 )
+        -columnWidth 1 $w3
+        -columnWidth 2 $w2
+        -columnWidth 3 1
+        -columnOffset3 0 0 0
+        -columnAlign3 left left left
         rowLayout1;
-        radioButtonGrp -numberOfRadioButtons 3 -labelArray3 "X" "Y" "Z" -label "Secondary axis world orientation"
-            -annotation "The world axis the secondary axis points towards."
-            -width $w3 -columnWidth4 $w1 $w2 $w2 $w2 -select 1
-            ojSecondaryOrientGrp;
-        optionMenu -width $w2 ojSecondaryOrientSignGrp;
-            menuItem -label "+";
-            menuItem -label "-";
-        setParent ..;
-    checkBoxGrp -numberOfCheckBoxes 1 -columnWidth 1 $w1 -label1 "Guess the secondary axis world orientation"
-        -annotation "Work out the secondary axis's world orientation from each joint's position."
-        ojSecondaryAutoOrientGrp;
 
-    separator -style "none" -height 10;
+    radioButtonGrp
+        -numberOfRadioButtons 3
+        -label      $sorient
+        -annotation $sorienta
+        -labelArray3 $x $y $z
+        -width $w3
+        -columnWidth 1 $w1
+        -columnWidth 2 $w2
+        -columnWidth 3 $w2
+        -columnWidth 4 $w2
+        -select 1
+        ojSecondaryOrientGrp;
+
+			optionMenu -width $w2 ojSecondaryOrientSignGrp;
+				menuItem -label $plus;
+				menuItem -label $mnus;
+
+	setParent ..;
+
+    checkBoxGrp
+        -columnWidth 1 $w1
+        -label1 $aorient
+        -annotation $aorienta
+        -numberOfCheckBoxes 1 ojSecondaryAutoOrientGrp;
 }
 
-global proc jointOrientEnablePrimaryOptions(string $parent, int $state)
-{
-    setParent $parent;
-    radioButtonGrp -edit -enable $state ojPrimaryAxisGrp;
-    radioButtonGrp -edit -enable $state ojSecondaryAxisGrp;
-}
-
-global proc jointOrientEnableSecondaryOptions(string $parent, int $state)
-{
-    setParent $parent;
-    radioButtonGrp -edit -enable $state ojSecondaryOrientGrp;
-    optionMenu -edit -enable $state ojSecondaryOrientSignGrp;
-    checkBoxGrp -edit -enable $state ojSecondaryAutoOrientGrp;
-}
-
-// $axes: orient-joint string (none, or three letters such as xyz), secondary axis orient (none, or a letter and
-// up/down such as yup), and optionally the auto-orient flag.
-global proc jointOrientSetOrientAxes(string $parent, string $axes[])
-{
-    setParent $parent;
-    int $auto = size($axes) > 2 ? (int)$axes[2] : 0;
-    checkBoxGrp -edit -value1 $auto ojSecondaryAutoOrientGrp;
-
-    if ($axes[0] == "none") {
-        checkBoxGrp -edit -value1 true ojWorldAxisGrp;
-        jointOrientWorldSelected($parent);
-        return;
-    }
-    jointOrientEnablePrimaryOptions($parent, 1);
-    checkBoxGrp -edit -value1 false ojWorldAxisGrp;
-    if (size($axes[0]) != 3)
-        return;
-    radioButtonGrp -edit -select (joAxisIndex(substring($axes[0], 1, 1))) ojPrimaryAxisGrp;
-    radioButtonGrp -edit -select (joAxisIndex(substring($axes[0], 2, 2))) ojSecondaryAxisGrp;
-
-    if ($axes[1] == "none") {
-        radioButtonGrp -edit -select 4 ojSecondaryAxisGrp;
-        jointOrientEnableSecondaryOptions($parent, 0);
-    } else {
-        jointOrientEnableSecondaryOptions($parent, 1);
-        radioButtonGrp -edit -select (joAxisIndex(substring($axes[1], 1, 1))) ojSecondaryOrientGrp;
-        string $sign = size($axes[1]) > 1 ? substring($axes[1], 2, size($axes[1])) : "";
-        optionMenu -edit -select (joSignIndex($sign)) ojSecondaryOrientSignGrp;
-    }
-}
-
-// Reads the block into $axes, replacing what was there: { orient joint, secondary axis orient, auto flag }.
-global proc jointOrientGetOrientAxes(string $parent, string $axes[])
-{
-    setParent $parent;
-    string $auto = `checkBoxGrp -query -value1 ojSecondaryAutoOrientGrp`;
-    string $orient = "none";
-    string $secondaryOrient = "none";
-    if (!`checkBoxGrp -query -value1 ojWorldAxisGrp`) {
-        int $p = `radioButtonGrp -query -select ojPrimaryAxisGrp`;
-        int $s = `radioButtonGrp -query -select ojSecondaryAxisGrp`;
-        if ($s != 4) {
-            $secondaryOrient = joAxisLetter(`radioButtonGrp -query -select ojSecondaryOrientGrp`)
-                + joSignWord(`optionMenu -query -select ojSecondaryOrientSignGrp`);
-        } else {
-            // No secondary axis chosen: the next axis round from the primary is used.
-            $s = ($p % 3) + 1;
-        }
-        $orient = joCompleteAxes(joAxisLetter($p), joAxisLetter($s));
-    }
-    clear $axes;
-    $axes[0] = $orient;
-    $axes[1] = $secondaryOrient;
-    $axes[2] = $auto;
-}
-
-global proc jointOrientWorldSelected(string $parent)
-{
-    setParent $parent;
-    int $notWorld = !`checkBoxGrp -query -value1 ojWorldAxisGrp`;
-    jointOrientEnablePrimaryOptions($parent, $notWorld);
-    int $secondary = $notWorld;
-    if (`radioButtonGrp -query -select ojSecondaryAxisGrp` == 4)
-        $secondary = 0;
-    jointOrientEnableSecondaryOptions($parent, $secondary);
-    jointOrientPrimarySelected($parent);
-}
-
-// The two axes can't be the same: picking the secondary's axis as primary moves the secondary on one.
-global proc jointOrientPrimarySelected(string $parent)
-{
-    setParent $parent;
-    int $p = `radioButtonGrp -query -select ojPrimaryAxisGrp`;
-    if ($p == `radioButtonGrp -query -select ojSecondaryAxisGrp`)
-        radioButtonGrp -edit -select (($p % 3) + 1) ojSecondaryAxisGrp;
-}
-
-global proc jointOrientSecondarySelected(string $parent)
-{
-    setParent $parent;
-    int $s = `radioButtonGrp -query -select ojSecondaryAxisGrp`;
-    jointOrientEnableSecondaryOptions($parent, $s != 4);
-    if ($s != 4 && $s == `radioButtonGrp -query -select ojPrimaryAxisGrp`)
-        radioButtonGrp -edit -select (($s % 3) + 1) ojPrimaryAxisGrp;
-}
+global proc jointOrientUtils()
+{}
