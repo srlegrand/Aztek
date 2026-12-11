@@ -1,0 +1,167 @@
+// performGridOptions: the grid size, spacing, colour and label preferences, their
+// option window and the command the options build.
+
+global proc setGridOptionVars(int $factory)
+{
+	optionVar -init $factory -category "Grid"
+		-fv gridSpacing 5.0
+		-fv gridDivisions 5.0
+		-fv gridSize 12.0
+		-iv displayGridAxes 1
+		-iv displayGridLines 1
+		-iv displayDivisionLines 1
+		-iv displayGridPerspLabels 1
+		-iv displayGridOrthoLabels 1
+		-iv displayGridAxesAccented 0
+		-sv displayGridPerspLabelPosition "edge"
+		-sv displayGridOrthoLabelPosition "edge"
+		-iv gridAxisColor 2
+		-iv gridHighlightColor 2
+		-iv gridDivisionColor 2;
+}
+
+global proc gridSetup(string $parent, int $factory)
+{
+	setParent $parent;
+	setGridOptionVars($factory);
+	float $size = `optionVar -q gridSize`;
+	float $spacing = `optionVar -q gridSpacing`;
+	int $divisions = `optionVar -q gridDivisions`;
+	floatFieldGrp -e -value1 $size GridOptionsSize;
+	floatFieldGrp -e -value1 $spacing GridOptionsDistance;
+	intSliderGrp -e -value $divisions GridOptionsDivisions;
+	colorIndexSliderGrp -e -value `optionVar -q gridAxisColor` GridOptionsAxesColor;
+	colorIndexSliderGrp -e -value `optionVar -q gridHighlightColor` GridOptionsGridLineColor;
+	colorIndexSliderGrp -e -value `optionVar -q gridDivisionColor` GridOptionsDivisionLineColor;
+	checkBoxGrp -e -value1 `optionVar -q displayGridAxes` GridOptionsDisplayAxes;
+	checkBoxGrp -e -value1 `optionVar -q displayGridAxesAccented` GridOptionsDisplayAxesAccented;
+	checkBoxGrp -e -value1 `optionVar -q displayGridLines` GridOptionsDisplayGridLines;
+	checkBoxGrp -e -value1 `optionVar -q displayDivisionLines` GridOptionsDisplayDivisionLines;
+	int $persp = `optionVar -q displayGridPerspLabels` ? ((`optionVar -q displayGridPerspLabelPosition` == "axis") ? 2 : 3) : 1;
+	int $ortho = `optionVar -q displayGridOrthoLabels` ? ((`optionVar -q displayGridOrthoLabelPosition` == "axis") ? 2 : 3) : 1;
+	radioButtonGrp -e -select $persp GridOptionsPerspLabelPosition;
+	radioButtonGrp -e -select $ortho GridOptionsOrthoLabelPosition;
+}
+
+global proc gridCallback(string $parent, int $doIt)
+{
+	setParent $parent;
+	float $size = `floatFieldGrp -q -value1 GridOptionsSize`;
+	float $spacing = `floatFieldGrp -q -value1 GridOptionsDistance`;
+	int $divisions = `intSliderGrp -q -value GridOptionsDivisions`;
+	if ($size < 1.0) {
+		error ("The grid length must be at least 1.");
+		return;
+	}
+	if ($spacing <= 0.0) {
+		error ("The grid spacing must be positive.");
+		return;
+	}
+	optionVar -fv gridSpacing $spacing;
+	optionVar -fv gridSize $size;
+	optionVar -fv gridDivisions $divisions;
+	optionVar -iv gridAxisColor `colorIndexSliderGrp -q -value GridOptionsAxesColor`;
+	optionVar -iv gridHighlightColor `colorIndexSliderGrp -q -value GridOptionsGridLineColor`;
+	optionVar -iv gridDivisionColor `colorIndexSliderGrp -q -value GridOptionsDivisionLineColor`;
+	optionVar -iv displayGridAxes `checkBoxGrp -q -value1 GridOptionsDisplayAxes`;
+	optionVar -iv displayGridAxesAccented `checkBoxGrp -q -value1 GridOptionsDisplayAxesAccented`;
+	optionVar -iv displayGridLines `checkBoxGrp -q -value1 GridOptionsDisplayGridLines`;
+	optionVar -iv displayDivisionLines `checkBoxGrp -q -value1 GridOptionsDisplayDivisionLines`;
+	int $persp = `radioButtonGrp -q -select GridOptionsPerspLabelPosition`;
+	int $ortho = `radioButtonGrp -q -select GridOptionsOrthoLabelPosition`;
+	optionVar -iv displayGridPerspLabels ($persp != 1);
+	optionVar -sv displayGridPerspLabelPosition (($persp == 2) ? "axis" : "edge");
+	optionVar -iv displayGridOrthoLabels ($ortho != 1);
+	optionVar -sv displayGridOrthoLabelPosition (($ortho == 2) ? "axis" : "edge");
+	if ($doIt) {
+		performGridOptions(0);
+		if (`exists addToRecentCommandQueue`)
+			addToRecentCommandQueue "performGridOptions 0" "GridOptions";
+		if (!`grid -q -toggle`)
+			ToggleGrid;
+	}
+	savePrefs -g;
+}
+
+global proc string assembleGridCmd()
+{
+	setGridOptionVars(false);
+	float $spacing = `optionVar -q gridSpacing`;
+	float $size = `optionVar -q gridSize`;
+	int $divisions = `optionVar -q gridDivisions`;
+	int $axesColor = `colorIndexSliderGrp -q -value GridOptionsAxesColor`;
+	int $lineColor = `colorIndexSliderGrp -q -value GridOptionsGridLineColor`;
+	int $divisionColor = `colorIndexSliderGrp -q -value GridOptionsDivisionLineColor`;
+	return "grid -spacing " + $spacing + " -divisions " + $divisions + " -size " + $size
+		+ " -displayAxes " + `optionVar -q displayGridAxes`
+		+ " -displayGridLines " + `optionVar -q displayGridLines`
+		+ " -displayDivisionLines " + `optionVar -q displayDivisionLines`
+		+ " -displayPerspectiveLabels " + `optionVar -q displayGridPerspLabels`
+		+ " -displayOrthographicLabels " + `optionVar -q displayGridOrthoLabels`
+		+ " -displayAxesBold " + `optionVar -q displayGridAxesAccented`
+		+ " -perspectiveLabelPosition " + `optionVar -q displayGridPerspLabelPosition`
+		+ " -orthographicLabelPosition " + `optionVar -q displayGridOrthoLabelPosition`
+		+ ";";
+}
+
+global proc gridOptions()
+{
+	global string $gGridOptionsWindow = "gridOptionsWindow";
+	if (`window -ex $gGridOptionsWindow`)
+		deleteUI -window $gGridOptionsWindow;
+	window -widthHeight 360 420 -title "Grid Options" $gGridOptionsWindow;
+	columnLayout -adj true;
+	frameLayout -label "Size" -collapsable false -collapse false;
+	columnLayout;
+	floatFieldGrp -label "Length" GridOptionsSize;
+	floatFieldGrp -label "Grid Lines Every" GridOptionsDistance;
+	intSliderGrp -label "Subdivisions" -field true -min 1 -max 20 GridOptionsDivisions;
+	setParent ..;
+	setParent ..;
+	frameLayout -label "Colour" -collapsable false -collapse false;
+	columnLayout;
+	colorIndexSliderGrp -label "Axes" -min 2 -max 24 GridOptionsAxesColor;
+	colorIndexSliderGrp -label "Grid Lines" -min 2 -max 24 GridOptionsGridLineColor;
+	colorIndexSliderGrp -label "Subdivision" -min 2 -max 24 GridOptionsDivisionLineColor;
+	setParent ..;
+	setParent ..;
+	frameLayout -label "Display" -collapsable false -collapse false;
+	columnLayout;
+	checkBoxGrp -label "" -label1 "Display Axes" GridOptionsDisplayAxes;
+	checkBoxGrp -label "" -label1 "Bold Axes" GridOptionsDisplayAxesAccented;
+	checkBoxGrp -label "" -label1 "Display Grid" GridOptionsDisplayGridLines;
+	checkBoxGrp -label "" -label1 "Display Subdivision" GridOptionsDisplayDivisionLines;
+	radioButtonGrp -nrb 3 -label "Perspective Grid" -labelArray3 "Hide" "On Axes" "Along Edge" GridOptionsPerspLabelPosition;
+	radioButtonGrp -nrb 3 -label "Orthographic Grid" -labelArray3 "Hide" "On Axes" "Along Edge" GridOptionsOrthoLabelPosition;
+	setParent ..;
+	setParent ..;
+	string $parent = `setParent -q`;
+	button -label "Apply" -command ("gridCallback \"" + $parent + "\" 1");
+	showWindow $gGridOptionsWindow;
+	gridSetup($parent, 0);
+}
+
+global proc string performGridOptions(int $action)
+{
+	string $cmd = "";
+	if ($action == 0) {
+		$cmd = assembleGridCmd();
+		eval($cmd);
+	} else if ($action == 1) {
+		gridOptions;
+	} else if ($action == 2) {
+		$cmd = assembleGridCmd();
+	}
+	return $cmd;
+}
+
+global proc updateUnitsForGridOptions(string $windowName)
+{
+	if (!`window -exists $windowName`)
+		return;
+	if (`window -q -title $windowName` == "Grid Options") {
+		string $unit = `currentUnit -q -label`;
+		floatFieldGrp -e -extraLabel $unit GridOptionsSize;
+		floatFieldGrp -e -extraLabel $unit GridOptionsDistance;
+	}
+}

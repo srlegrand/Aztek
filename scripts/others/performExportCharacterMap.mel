@@ -1,0 +1,121 @@
+// performExportCharacterMap: the Export Character Map option box. Its setting picks how the two characters' attributes
+// are paired, and the box turns it into a doExportCharacterMapArgList call.
+
+proc performExportCharacterMap_options(int $force)
+{
+    optionVar -init $force -category "Trax Editor.Export Character Map"
+        -iv characterMapMethod 3;
+}
+
+global proc characterMapSetup(string $parent, int $forceFactorySettings)
+{
+    performExportCharacterMap_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    switch (`optionVar -query characterMapMethod`) {
+        case 1: radioButtonGrp -edit -select 1 byAttrNameMethod; break;
+        case 2: radioButtonGrp -edit -select 1 byAttrOrderMethod; break;
+        case 3: radioButtonGrp -edit -select 1 byNodeNameMethod; break;
+        case 4: radioButtonGrp -edit -select 1 byCurrentMapMethod; break;
+        default: radioButtonGrp -edit -select 1 byAttrNameMethod; break;
+    }
+}
+
+global proc characterMapCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+
+    if (`radioButtonGrp -query -select byAttrNameMethod` == 1)
+        optionVar -intValue characterMapMethod 1;
+    else if (`radioButtonGrp -query -select byAttrOrderMethod` == 1)
+        optionVar -intValue characterMapMethod 2;
+    else if (`radioButtonGrp -query -select byCurrentMapMethod` == 1)
+        optionVar -intValue characterMapMethod 4;
+    else
+        optionVar -intValue characterMapMethod 3;
+
+    if ($doIt)
+        performExportCharacterMap 0;
+}
+
+proc characterMapWidgets(string $parent)
+{
+    setParent $parent;
+    string $tabForm = `columnLayout -adjustableColumn true`;
+
+    radioButtonGrp -numberOfRadioButtons 1 -select 1 -label "Map Method"
+        -label1 "By Attribute Name" byAttrNameMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "By Attribute Order"
+        -shareCollection byAttrNameMethod byAttrOrderMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "By Node Name"
+        -shareCollection byAttrNameMethod byNodeNameMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "By Current Map"
+        -shareCollection byAttrNameMethod byCurrentMapMethod;
+
+    return $tabForm;
+}
+
+global proc characterMapOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("characterMap");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+    tabLayout -scrollable 1 -tabsVisible 0;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    characterMapWidgets($parent);
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -label "Export" -command ("characterMapCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("characterMapCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("characterMapSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Export Character Map Options");
+    setOptionBoxHelpTag("ExportCharacterMap");
+
+    eval("characterMapSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+proc string performExportCharacterMap_command()
+{
+    performExportCharacterMap_options(0);
+    string $method = "byAttrName";
+    switch (`optionVar -query characterMapMethod`) {
+        case 1: $method = "byAttrName"; break;
+        case 2: $method = "byAttrOrder"; break;
+        case 3: $method = "byNodeName"; break;
+        case 4: $method = "currentMap"; break;
+    }
+    return "doExportCharacterMapArgList 2 { \"" + $method + "\" };";
+}
+
+// 0 exports, 1 opens the option box, 2 only returns the command.
+global proc string performExportCharacterMap(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performExportCharacterMap_command`;
+            if ($cmd != "")
+                evalEcho($cmd);
+            break;
+        case 1:
+            characterMapOptions();
+            break;
+        case 2:
+            $cmd = `performExportCharacterMap_command`;
+            break;
+    }
+    return $cmd;
+}

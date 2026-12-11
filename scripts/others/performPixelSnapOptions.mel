@@ -1,0 +1,61 @@
+// performPixelSnapOptions: the corner-versus-centre placement used by pixel snapping.
+
+proc string pixelSnapCommand()
+{
+	int $mode = `radioButtonGrp -q -sl pixelSnapModeOption`;
+	return "snapMode -pixelCenter " + ($mode - 1);
+}
+
+global proc pixelSnapOptionsRefresh(string $parent)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $mode = `snapMode -q -pixelCenter`;
+	radioButtonGrp -e -sl (($mode == 1) ? 2 : 1) pixelSnapModeOption;
+}
+
+global proc pixelSnapOptionsCallback(string $parent, int $doIt)
+{
+	if ($doIt)
+		eval(pixelSnapCommand());
+	pixelSnapOptionsRefresh($parent);
+}
+
+global proc pixelSnapOptionsSetup(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	if ($doIt == 0) {
+		radioButtonGrp -nrb 2 -label "Placement" -label1 "Snap Corner" -label2 "Snap Center" pixelSnapModeOption;
+	}
+	pixelSnapOptionsCallback($parent, 0);
+}
+
+proc pixelSnapOptions()
+{
+	string $layout = getOptionBox();
+	setParent $layout;
+	string $parent = `columnLayout -adjustableColumn 1`;
+	pixelSnapOptionsSetup($parent, 0);
+	button -edit -command ("pixelSnapOptionsCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+	button -edit -command ("pixelSnapOptionsCallback \"" + $parent + "\" 1; hideOptionBox") `getOptionBoxSaveBtn`;
+	button -edit -command ("pixelSnapOptionsSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Pixel Snap Options";
+	setOptionBoxCommandName "pixelSnapOptions";
+	setOptionBoxHelpTag "pixelSnapOptions";
+	showOptionBox();
+}
+
+global proc string performPixelSnapOptions(int $action)
+{
+	string $cmd = "";
+	if ($action == 0) {
+		$cmd = pixelSnapCommand();
+		eval($cmd);
+	} else if ($action == 1) {
+		pixelSnapOptions;
+	} else if ($action == 2) {
+		$cmd = pixelSnapCommand();
+	}
+	return $cmd;
+}

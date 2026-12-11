@@ -1,0 +1,85 @@
+// performImportSkinMap: the Import Skin Weight Map option box. It shares the skin cluster list with the other weight
+// map boxes and turns the settings into an importSkinMap call.
+
+proc performImportSkinMap_options(int $force)
+{
+    if (`exists setSkinClusterOptionVars`)
+        eval("setSkinClusterOptionVars \"importMap\" " + $force);
+}
+
+global proc importSkinMapSetup(string $parent, int $forceFactorySettings)
+{
+    performImportSkinMap_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+    if (`exists skinClusterListRefresh`)
+        eval("skinClusterListRefresh \"importMap\" " + $forceFactorySettings);
+}
+
+global proc importSkinMapCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+    if (`exists skinClusterListUpdateOptionVars`)
+        eval("skinClusterListUpdateOptionVars \"importMap\"");
+
+    if ($doIt)
+        performImportSkinMap 0;
+}
+
+global proc importSkinMapOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("importSkinMap");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+
+    tabLayout -tabsVisible 0 -scrollable 1;
+    string $parent = `columnLayout -adjustableColumn 1 -rowSpacing 3`;
+    if (`exists skinClusterList`)
+        eval("skinClusterList \"importMap\"");
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -label "Import" -command ("importSkinMapCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("importSkinMapCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("importSkinMapSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Import Skin Weight Map Options");
+    setOptionBoxHelpTag("MultipleSkinClusterOptions");
+
+    eval("importSkinMapSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+proc string performImportSkinMap_command()
+{
+    performImportSkinMap_options(0);
+    string $args[] = {"1"};
+    return assembleArgListCmd("importSkinMap", 2, $args);
+}
+
+// 0 imports, 1 opens the option box, 2 only returns the command.
+global proc string performImportSkinMap(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performImportSkinMap_command`;
+            evalEcho($cmd);
+            break;
+        case 1:
+            importSkinMapOptions();
+            break;
+        case 2:
+            $cmd = `performImportSkinMap_command`;
+            break;
+    }
+    return $cmd;
+}

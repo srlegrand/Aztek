@@ -1,0 +1,148 @@
+// performPasteClip: the Paste Clip option box. Its settings choose how channels are matched and where the clip starts,
+// and the box turns them into a doPasteClipArgList call.
+
+proc performPasteClip_options(int $force)
+{
+    optionVar -init $force -category "Trax Editor.Paste Clip"
+        -iv pasteClipMethod 4
+        -iv pasteClipTimeMethod 3;
+}
+
+global proc pasteClipSetup(string $parent, int $forceFactorySettings)
+{
+    performPasteClip_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    switch (`optionVar -query pasteClipMethod`) {
+        case 1: radioButtonGrp -edit -select 1 byAttrNameMethod; break;
+        case 2: radioButtonGrp -edit -select 1 byAttrOrderMethod; break;
+        case 3: radioButtonGrp -edit -select 1 byNodeNameMethod; break;
+        case 4: radioButtonGrp -edit -select 1 byCharMapMethod; break;
+        default: radioButtonGrp -edit -select 1 byAttrNameMethod; break;
+    }
+    switch (`optionVar -query pasteClipTimeMethod`) {
+        case 1: radioButtonGrp -edit -select 1 currentTimeMethod; break;
+        case 2: radioButtonGrp -edit -select 1 timelineStartMethod; break;
+        case 3: radioButtonGrp -edit -select 1 clipboardStartMethod; break;
+        default: radioButtonGrp -edit -select 1 clipboardStartMethod; break;
+    }
+}
+
+global proc pasteClipCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+
+    if (`radioButtonGrp -query -select byAttrNameMethod` == 1)
+        optionVar -intValue pasteClipMethod 1;
+    else if (`radioButtonGrp -query -select byAttrOrderMethod` == 1)
+        optionVar -intValue pasteClipMethod 2;
+    else if (`radioButtonGrp -query -select byCharMapMethod` == 1)
+        optionVar -intValue pasteClipMethod 4;
+    else
+        optionVar -intValue pasteClipMethod 3;
+
+    if (`radioButtonGrp -query -select currentTimeMethod` == 1)
+        optionVar -intValue pasteClipTimeMethod 1;
+    else if (`radioButtonGrp -query -select timelineStartMethod` == 1)
+        optionVar -intValue pasteClipTimeMethod 2;
+    else
+        optionVar -intValue pasteClipTimeMethod 3;
+
+    if ($doIt)
+        performPasteClip 0;
+}
+
+proc pasteClipWidgets(string $parent)
+{
+    setParent $parent;
+    string $tabForm = `columnLayout -adjustableColumn true`;
+
+    radioButtonGrp -numberOfRadioButtons 1 -select 1 -label "Paste Method"
+        -label1 "By Attribute Name" byAttrNameMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "By Attribute Order"
+        -shareCollection byAttrNameMethod byAttrOrderMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "By Node Name"
+        -shareCollection byAttrNameMethod byNodeNameMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "By Character Map"
+        -shareCollection byAttrNameMethod byCharMapMethod;
+
+    radioButtonGrp -numberOfRadioButtons 1 -select 1 -label "Start Frame"
+        -label1 "Current Time" currentTimeMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "Timeline Start"
+        -shareCollection currentTimeMethod timelineStartMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "Clipboard Start"
+        -shareCollection currentTimeMethod clipboardStartMethod;
+
+    return $tabForm;
+}
+
+global proc pasteClipOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("clip");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+    tabLayout -scrollable 1 -tabsVisible 0;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    pasteClipWidgets($parent);
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -label "Paste Clip" -command ("pasteClipCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("pasteClipCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("pasteClipSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Paste Clip Options");
+    setOptionBoxHelpTag("PastClip");
+
+    eval("pasteClipSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+proc string performPasteClip_command()
+{
+    performPasteClip_options(0);
+    string $method = "byAttrName";
+    switch (`optionVar -query pasteClipMethod`) {
+        case 1: $method = "byAttrName"; break;
+        case 2: $method = "byAttrOrder"; break;
+        case 3: $method = "byNodeName"; break;
+        case 4: $method = "byCharacterMap"; break;
+    }
+    string $time = "clipboard";
+    switch (`optionVar -query pasteClipTimeMethod`) {
+        case 1: $time = "currentTime"; break;
+        case 2: $time = "timeline"; break;
+        case 3: $time = "clipboard"; break;
+    }
+    return "doPasteClipArgList 2 { \"" + $method + "\",\"" + $time + "\" };";
+}
+
+// 0 pastes, 1 opens the option box, 2 only returns the command.
+global proc string performPasteClip(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performPasteClip_command`;
+            if ($cmd != "")
+                evalEcho($cmd);
+            break;
+        case 1:
+            pasteClipOptions();
+            break;
+        case 2:
+            $cmd = `performPasteClip_command`;
+            break;
+    }
+    return $cmd;
+}

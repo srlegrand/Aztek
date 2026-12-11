@@ -1,0 +1,286 @@
+// performExtendCosCurve: the Extend Curve On Surface option box. Its settings choose the extension method, distance or
+// UV point, and the end to extend; the box turns them into an extendCurvePresetArgList call.
+
+proc performExtendCosCurve_options(int $force)
+{
+    optionVar -init $force -category "Modeling.Curves.Extend.Extend Curve On Surface"
+        -iv extendCosCurveMethod 0
+        -iv extendCosCurveType 2
+        -fv extendCosCurveDistance 0.1
+        -fv extendCosCurveToPointU 0.0
+        -fv extendCosCurveToPointV 0.0
+        -iv extendCosCurveStart 0
+        -iv extendCosCurveJoin 1
+        -iv extendCosCurveRemoveMultKnots 1
+        -iv extendCosCurveKeepOriginal 0;
+}
+
+// Keeps the end, method, join and knot controls consistent with each other.
+global proc extendCosCurveEnableBoth(string $joinWidget, string $methodWidget, string $endWidget,
+        string $knotsWidget, string $originalsWidget, int $priorityEnd)
+{
+    int $enable;
+    if ($priorityEnd) {
+        int $end = `radioButtonGrp -query -select $endWidget`;
+        $enable = ($end != 3);
+        radioButtonGrp -edit -enable2 $enable $methodWidget;
+        checkBoxGrp -edit -enable $enable $joinWidget;
+        $enable = `checkBoxGrp -query -value1 $joinWidget`;
+        checkBoxGrp -edit -enable $enable $knotsWidget;
+        checkBoxGrp -edit -enable $enable $originalsWidget;
+    } else {
+        int $join = `checkBoxGrp -query -value1 $joinWidget`;
+        int $method = `radioButtonGrp -query -select $methodWidget`;
+        $enable = ($join && (1 == $method)) ? 1 : 0;
+        radioButtonGrp -edit -enable3 $enable $endWidget;
+        $enable = $join;
+        checkBoxGrp -edit -enable $enable $knotsWidget;
+        checkBoxGrp -edit -enable $enable $originalsWidget;
+    }
+}
+
+global proc extendCosCurveSetup(string $parent, int $forceFactorySettings, string $goToTool)
+{
+    performExtendCosCurve_options($forceFactorySettings);
+    if (`exists extendCosCurveToolSetup`)
+        eval("extendCosCurveToolSetup " + $forceFactorySettings + " \"" + $goToTool + "\"");
+    if ($parent != "")
+        setParent $parent;
+
+    int $method = `optionVar -query extendCosCurveMethod`;
+    radioButtonGrp -edit -select ($method + 1) extendCosCurveMethodBtn;
+
+    floatSliderGrp -edit -value `optionVar -query extendCosCurveDistance` extendCosCurveDistanceSlider;
+    radioButtonGrp -edit -select (`optionVar -query extendCosCurveType` + 1) extendCosCurveTypeBtn;
+
+    float $u = `optionVar -query extendCosCurveToPointU`;
+    float $v = `optionVar -query extendCosCurveToPointV`;
+    floatFieldGrp -edit -value1 $u extendCosCurveToPointFloatFieldGrp;
+    floatFieldGrp -edit -value2 $v extendCosCurveToPointFloatFieldGrp;
+
+    int $start = `optionVar -query extendCosCurveStart`;
+    if ($start == 0)
+        $start = 2;
+    else if ($start == 1)
+        $start = 1;
+    else
+        $start = 3;
+    radioButtonGrp -edit -select $start extendCosCurveStartBtn;
+
+    int $join = `optionVar -query extendCosCurveJoin`;
+    checkBoxGrp -edit -value1 $join extendCosCurveJoinBox;
+    checkBoxGrp -edit -value1 `optionVar -query extendCosCurveRemoveMultKnots`
+        -enable ($join && (3 != $start)) extendCosCurveRemoveMultKnotsBox;
+    checkBoxGrp -edit -value1 `optionVar -query extendCosCurveKeepOriginal`
+        -enable ($join && (3 != $start)) extendCosCurveKeepOriginalBox;
+
+    extendCosCurveEnableBoth("extendCosCurveJoinBox", "extendCosCurveMethodBtn", "extendCosCurveStartBtn",
+        "extendCosCurveRemoveMultKnotsBox", "extendCosCurveKeepOriginalBox", 0);
+
+    if ($method == 0)
+        tabLayout -edit -selectTab extendCosCurveDistance_tab extendCosCurveMethodOptions;
+    else
+        tabLayout -edit -selectTab extendCosCurveToPoint_tab extendCosCurveMethodOptions;
+
+    if ($goToTool != "" && `checkBoxGrp -exists scriptToolExtraWidget`) {
+        checkBoxGrp -edit -value1 `scriptCtx -query -euc $goToTool` scriptToolExtraWidget;
+        checkBoxGrp -edit -value2 `scriptCtx -query -lac $goToTool` scriptToolExtraWidget;
+    }
+}
+
+global proc extendCosCurveCallback(string $parent, int $doIt, string $goToTool)
+{
+    if ($goToTool != "") {
+        int $euc = `scriptCtx -query -euc $goToTool`;
+        int $lac = `scriptCtx -query -lac $goToTool`;
+        optionVar -intValue extendCosCurveEuc $euc;
+        optionVar -intValue extendCosCurveLac $lac;
+    }
+    if ($parent != "")
+        setParent $parent;
+
+    int $method = `radioButtonGrp -query -select extendCosCurveMethodBtn`;
+    int $saveMethod = $method - 1;
+    optionVar -intValue extendCosCurveMethod $saveMethod;
+
+    if ($saveMethod == 0) {
+        optionVar -intValue extendCosCurveType (`radioButtonGrp -query -select extendCosCurveTypeBtn` - 1);
+        optionVar -floatValue extendCosCurveDistance `floatSliderGrp -query -value extendCosCurveDistanceSlider`;
+    } else {
+        float $u = `floatFieldGrp -query -value1 extendCosCurveToPointFloatFieldGrp`;
+        float $v = `floatFieldGrp -query -value2 extendCosCurveToPointFloatFieldGrp`;
+        optionVar -floatValue extendCosCurveToPointU $u;
+        optionVar -floatValue extendCosCurveToPointV $v;
+    }
+
+    int $start = `radioButtonGrp -query -select extendCosCurveStartBtn`;
+    if ($start == 1)
+        $start = 1;
+    else if ($start == 2)
+        $start = 0;
+    else
+        $start = 2;
+    optionVar -intValue extendCosCurveStart $start;
+
+    optionVar -intValue extendCosCurveJoin `checkBoxGrp -query -value1 extendCosCurveJoinBox`;
+    optionVar -intValue extendCosCurveRemoveMultKnots `checkBoxGrp -query -value1 extendCosCurveRemoveMultKnotsBox`;
+    optionVar -intValue extendCosCurveKeepOriginal `checkBoxGrp -query -value1 extendCosCurveKeepOriginalBox`;
+
+    if ($doIt == 1) {
+        performExtendCosCurve 0 $goToTool;
+        addToRecentCommandQueue ("performExtendCosCurve(0, \"" + $goToTool + "\")") "Extend Curve On Surface";
+    } else if ($doIt) {
+        setToolTo $goToTool;
+    }
+}
+
+proc createExtendCosCurveUI(string $parent, int $inTheTool, string $goToTool)
+{
+    setParent $parent;
+
+    string $methodWidget = `radioButtonGrp -label "Extend Method" -numberOfRadioButtons 2
+        -label1 "Parametric" -label2 "UV Point" extendCosCurveMethodBtn`;
+
+    tabLayout -tabsVisible false extendCosCurveMethodOptions;
+        columnLayout extendCosCurveDistance_tab;
+            radioButtonGrp -label "Extension Type" -numberOfRadioButtons 3
+                -label1 "Linear" -label2 "Circular" -label3 "Extrapolate" extendCosCurveTypeBtn;
+            floatSliderGrp -label "Parametric Distance" -field true -min 0.0 -max 100.0
+                extendCosCurveDistanceSlider;
+        setParent ..;
+        columnLayout extendCosCurveToPoint_tab;
+            floatFieldGrp -label "UV Point to Extend To" -numberOfFields 2 extendCosCurveToPointFloatFieldGrp;
+        setParent ..;
+    setParent ..;
+
+    separator;
+
+    string $endWidget = `radioButtonGrp -label "Extend Curve At" -numberOfRadioButtons 3
+        -label1 "Start" -label2 "End" -label3 "Both" extendCosCurveStartBtn`;
+    string $joinWidget = `checkBoxGrp -label "" -numberOfCheckBoxes 1
+        -label1 "Join to Original" extendCosCurveJoinBox`;
+    string $knotsWidget = `checkBoxGrp -label "" -numberOfCheckBoxes 1
+        -label1 "Remove Multiple Knots" extendCosCurveRemoveMultKnotsBox`;
+    string $originalsWidget = `checkBoxGrp -label "" -numberOfCheckBoxes 1
+        -label1 "Keep Original" extendCosCurveKeepOriginalBox`;
+
+    string $common = " " + $joinWidget + " " + $methodWidget + " " + $endWidget + " " + $knotsWidget + " " + $originalsWidget;
+    radioButtonGrp -edit
+        -onCommand1 ("tabLayout -edit -selectTab extendCosCurveDistance_tab extendCosCurveMethodOptions;"
+            + "extendCosCurveEnableBoth" + $common + " 0;")
+        -onCommand2 ("tabLayout -edit -selectTab extendCosCurveToPoint_tab extendCosCurveMethodOptions;"
+            + "extendCosCurveEnableBoth" + $common + " 0;")
+        $methodWidget;
+
+    radioButtonGrp -edit
+        -onCommand1 ("extendCosCurveEnableBoth" + $common + " 1;")
+        -onCommand2 ("extendCosCurveEnableBoth" + $common + " 1;")
+        -onCommand3 ("extendCosCurveEnableBoth" + $common + " 1;")
+        $endWidget;
+
+    checkBoxGrp -edit
+        -onCommand ("extendCosCurveEnableBoth" + $common + " 0;")
+        -offCommand ("extendCosCurveEnableBoth" + $common + " 0;")
+        $joinWidget;
+
+    if ($inTheTool) {
+        separator;
+        checkBoxGrp -numberOfCheckBoxes 2 -label "Tool Behavior"
+            -label1 "Exit On Completion" -value1 0
+            -onCommand1 ("scriptCtx -edit -euc true " + $goToTool)
+            -offCommand1 ("scriptCtx -edit -euc false " + $goToTool)
+            -label2 "Auto Completion" -value2 1
+            -onCommand2 ("scriptCtx -edit -lac true " + $goToTool)
+            -offCommand2 ("scriptCtx -edit -lac false " + $goToTool) scriptToolExtraWidget;
+    }
+}
+
+proc extendCosCurveOptions(int $inTheTool, string $goToTool)
+{
+    global string $gOptionBoxActionToolItem;
+    $gOptionBoxActionToolItem = "modelWithToolExtendCosCurve";
+    global string $gOptionBoxActionToolItemCB;
+    $gOptionBoxActionToolItemCB = "extendCosCurveToolScript 3";
+
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("extendCosCurve");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+    tabLayout -scrollable 1 -tabsVisible 0;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    createExtendCosCurveUI($parent, $inTheTool, $goToTool);
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    if ($inTheTool)
+        button -edit -label "Extend Curve Tool"
+            -command ("extendCosCurveCallback " + $parent + " 3 \"" + $goToTool + "\"") (getOptionBoxApplyBtn());
+    else
+        button -edit -label "Extend Curve"
+            -command ("extendCosCurveCallback " + $parent + " 1 \"" + $goToTool + "\"") (getOptionBoxApplyBtn());
+
+    button -edit -command ("extendCosCurveCallback " + $parent + " 0 \"" + $goToTool + "\"; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("extendCosCurveSetup " + $parent + " 1 \"" + $goToTool + "\"") (getOptionBoxResetBtn());
+
+    if ($inTheTool)
+        setOptionBoxTitle("Extend Curve On Surface Tool Options");
+    else
+        setOptionBoxTitle("Extend Curve On Surface Options");
+    setOptionBoxHelpTag("ExtendCurveOnSurface");
+
+    eval("extendCosCurveSetup " + $parent + " 0 \"" + $goToTool + "\"");
+    showOptionBox();
+}
+
+proc string performExtendCosCurve_command()
+{
+    performExtendCosCurve_options(0);
+
+    int $history = `constructionHistory -query -tgl`;
+    int $method = `optionVar -query extendCosCurveMethod`;
+    int $type = `optionVar -query extendCosCurveType`;
+    float $distance = `optionVar -query extendCosCurveDistance`;
+    float $u = `optionVar -query extendCosCurveToPointU`;
+    float $v = `optionVar -query extendCosCurveToPointV`;
+    int $start = `optionVar -query extendCosCurveStart`;
+    int $join = `optionVar -query extendCosCurveJoin`;
+    int $knots = `optionVar -query extendCosCurveRemoveMultKnots`;
+    int $replace = !`optionVar -query extendCosCurveKeepOriginal`;
+
+    return "extendCurvePresetArgList( \"2\", { \"1\", \"" + $history + "\",\"" + $method + "\",\"" + $type
+        + "\",\"" + $distance + "\",\"" + $u + "\",\"" + $v + "\", \"0\", \"" + $start + "\",\"" + $join
+        + "\",\"" + $knots + "\",\"" + $replace + "\" } )";
+}
+
+// 0 extends, 1 opens the option box, 2 returns the command, 3 opens the box for the tool.
+global proc string performExtendCosCurve(int $action, string $goToTool)
+{
+    int $inTheTool = false;
+    if ($action == 3) {
+        $action = 1;
+        $inTheTool = true;
+    }
+
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performExtendCosCurve_command`;
+            eval($cmd);
+            break;
+        case 1:
+            extendCosCurveOptions($inTheTool, $goToTool);
+            break;
+        case 2:
+        default:
+            $cmd = `performExtendCosCurve_command`;
+            break;
+    }
+    return $cmd;
+}

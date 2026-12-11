@@ -1,0 +1,160 @@
+// performDeleteNclothCacheFrames: the Delete nCloth Cache Frames option box. Its settings choose the frame range and
+// the backup naming, and the box turns them into a doDeleteNclothCacheFrames call.
+
+proc performDeleteNclothCacheFrames_options(int $force)
+{
+    optionVar -init $force -category "Dynamics.nCache.Delete Cache Frame"
+        -iv deleteNclothCacheFramesTimeRange 1
+        -fv deleteNclothCacheFramesStartTime 1.0
+        -fv deleteNclothCacheFramesEndTime 10.0
+        -iv deleteNclothCacheFramesRenameType 1
+        -sv deleteNclothCacheFramesRename "backup"
+        -iv deleteNclothCacheFramesNoBackups 0;
+}
+
+global proc deleteNclothCacheFramesEnabling()
+{
+    int $startEnd = (`radioButtonGrp -query -select deleteNclothCacheFramesTimeRange2` == 1);
+    floatFieldGrp -edit -enable $startEnd deleteNclothCacheFramesDeleteStart;
+    floatFieldGrp -edit -enable $startEnd deleteNclothCacheFramesDeleteEnd;
+
+    int $rename = (`radioButtonGrp -query -select deleteNclothCacheFramesRenameType2` == 1);
+    textFieldGrp -edit -enable $rename deleteNclothCacheFramesFilename;
+}
+
+global proc deleteNclothCacheFramesSetup(string $parent, int $forceFactorySettings)
+{
+    performDeleteNclothCacheFrames_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    int $range = `optionVar -query deleteNclothCacheFramesTimeRange`;
+    eval("radioButtonGrp -edit -select 1 deleteNclothCacheFramesTimeRange" + $range);
+
+    float $start = `optionVar -query deleteNclothCacheFramesStartTime`;
+    float $end = `optionVar -query deleteNclothCacheFramesEndTime`;
+    floatFieldGrp -edit -value1 $start deleteNclothCacheFramesDeleteStart;
+    floatFieldGrp -edit -value1 $end deleteNclothCacheFramesDeleteEnd;
+
+    int $renameType = `optionVar -query deleteNclothCacheFramesRenameType`;
+    eval("radioButtonGrp -edit -select 1 deleteNclothCacheFramesRenameType" + $renameType);
+    textFieldGrp -edit -text `optionVar -query deleteNclothCacheFramesRename` deleteNclothCacheFramesFilename;
+
+    checkBoxGrp -edit -value1 `optionVar -query deleteNclothCacheFramesNoBackups` deleteNclothCacheFramesDeleteBackups;
+    deleteNclothCacheFramesEnabling();
+}
+
+global proc deleteNclothCacheFramesCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+
+    int $range = 1;
+    if (`radioButtonGrp -query -select deleteNclothCacheFramesTimeRange2`)
+        $range = 2;
+    optionVar -intValue deleteNclothCacheFramesTimeRange $range;
+
+    optionVar -floatValue deleteNclothCacheFramesStartTime `floatFieldGrp -query -value1 deleteNclothCacheFramesDeleteStart`;
+    optionVar -floatValue deleteNclothCacheFramesEndTime `floatFieldGrp -query -value1 deleteNclothCacheFramesDeleteEnd`;
+
+    int $renameType = 1;
+    if (`radioButtonGrp -query -select deleteNclothCacheFramesRenameType2`)
+        $renameType = 2;
+    optionVar -intValue deleteNclothCacheFramesRenameType $renameType;
+
+    string $name = `textFieldGrp -query -text deleteNclothCacheFramesFilename`;
+    if (size($name) == 0)
+        $name = "backup";
+    optionVar -stringValue deleteNclothCacheFramesRename $name;
+    optionVar -intValue deleteNclothCacheFramesNoBackups `checkBoxGrp -query -value1 deleteNclothCacheFramesDeleteBackups`;
+
+    if ($doIt)
+        performDeleteNclothCacheFrames 0;
+}
+
+proc performDeleteNclothCacheFrames_command()
+{
+    performDeleteNclothCacheFrames_options(0);
+
+    string $rename = "";
+    if (`optionVar -query deleteNclothCacheFramesRenameType` == 2) {
+        $rename = `optionVar -query deleteNclothCacheFramesRename`;
+        if (size($rename) == 0)
+            $rename = "backup";
+    }
+
+    return "doDeleteNclothCacheFrames "
+        + `optionVar -query deleteNclothCacheFramesTimeRange` + " "
+        + `optionVar -query deleteNclothCacheFramesStartTime` + " "
+        + `optionVar -query deleteNclothCacheFramesEndTime` + " \""
+        + $rename + "\" "
+        + `optionVar -query deleteNclothCacheFramesNoBackups`;
+}
+
+proc deleteNclothCacheFramesOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("deleteNclothCacheFrames");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    tabLayout -tabsVisible 0 -scrollable 1;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+
+    radioButtonGrp -label "Delete Time" -label1 "Current Time"
+        -changeCommand "deleteNclothCacheFramesEnabling" deleteNclothCacheFramesTimeRange1;
+    radioButtonGrp -label "" -numberOfRadioButtons 1 -shareCollection deleteNclothCacheFramesTimeRange1
+        -label1 "Start/End" -changeCommand "deleteNclothCacheFramesEnabling" deleteNclothCacheFramesTimeRange2;
+
+    floatFieldGrp -numberOfFields 1 -label "Delete Start" -changeCommand "deleteNclothCacheFramesEnabling"
+        deleteNclothCacheFramesDeleteStart;
+    floatFieldGrp -numberOfFields 1 -label "Delete End" -changeCommand "deleteNclothCacheFramesEnabling"
+        deleteNclothCacheFramesDeleteEnd;
+    separator -height 5 -style "none";
+
+    radioButtonGrp -label "Renaming" -label1 "Default Naming"
+        -changeCommand "deleteNclothCacheFramesEnabling" deleteNclothCacheFramesRenameType1;
+    radioButtonGrp -label "" -numberOfRadioButtons 1 -shareCollection deleteNclothCacheFramesRenameType1
+        -label1 "Custom Rename" -changeCommand "deleteNclothCacheFramesEnabling" deleteNclothCacheFramesRenameType2;
+    separator -height 5 -style "none";
+
+    textFieldGrp -label "Custom Prefix" -changeCommand "deleteNclothCacheFramesEnabling" deleteNclothCacheFramesFilename;
+
+    checkBoxGrp -numberOfCheckBoxes 1 -label "Cleanup" -label1 "Delete Backups" -value1 0
+        deleteNclothCacheFramesDeleteBackups;
+
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -label "Delete" -command ("deleteNclothCacheFramesCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("deleteNclothCacheFramesCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("deleteNclothCacheFramesSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Delete nCloth Cache Frames Options");
+    setOptionBoxHelpTag("DeleteNclothCacheFrames");
+
+    eval("deleteNclothCacheFramesSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+// 0 deletes, 1 opens the option box, 2 only returns the command.
+global proc string performDeleteNclothCacheFrames(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performDeleteNclothCacheFrames_command`;
+            evalEcho($cmd);
+            break;
+        case 1:
+            deleteNclothCacheFramesOptions();
+            break;
+        case 2:
+            $cmd = `performDeleteNclothCacheFrames_command`;
+            break;
+    }
+    return $cmd;
+}

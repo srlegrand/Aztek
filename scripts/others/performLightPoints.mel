@@ -1,0 +1,166 @@
+// performLightPoints: the Create Light Points option box for OpenFlight. Its settings choose the count, spacing, type,
+// normal and colour, and the box turns them into a fltLightPoints call.
+
+proc performLightPoints_options(int $force)
+{
+    optionVar -init $force -category "OpenFlight.Create Light Points"
+        -iv OFLP_NumberOfLightPoints 2
+        -fv OFLP_DistanceBetweenLPs 1.0
+        -sv OFLP_LightType "Omnidirectional"
+        -fv OFLP_LightNormalsX 0.0
+        -fv OFLP_LightNormalsY 0.0
+        -fv OFLP_LightNormalsZ 1.0
+        -fv OFLP_LightColorR 1.0
+        -fv OFLP_LightColorG 1.0
+        -fv OFLP_LightColorB 1.0;
+}
+
+proc string OFLP_LightType_melToUI(string $mel)
+{
+    if ($mel == "Unidirectional")
+        return "Unidirectional";
+    if ($mel == "Bidirectional")
+        return "Bidirectional";
+    return "Omnidirectional";
+}
+
+proc string OFLP_LightType_uiToMel(string $ui)
+{
+    if ($ui == "Unidirectional")
+        return "Unidirectional";
+    if ($ui == "Bidirectional")
+        return "Bidirectional";
+    return "Omnidirectional";
+}
+
+global proc fltLightPointsSetup(string $parent, int $forceFactorySettings)
+{
+    performLightPoints_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    intFieldGrp -edit -value1 `optionVar -query OFLP_NumberOfLightPoints` OFLP_NumberOfLightPoints;
+    floatFieldGrp -edit -value1 `optionVar -query OFLP_DistanceBetweenLPs` OFLP_DistanceBetweenLPs;
+
+    string $type = `optionVar -query OFLP_LightType`;
+    optionMenuGrp -edit -value `OFLP_LightType_melToUI $type` OFLP_LightType;
+
+    floatFieldGrp -edit -value1 `optionVar -query OFLP_LightNormalsX`
+        -value2 `optionVar -query OFLP_LightNormalsY`
+        -value3 `optionVar -query OFLP_LightNormalsZ` OFLP_LightNormals;
+
+    colorSliderGrp -edit -rgb `optionVar -query OFLP_LightColorR`
+        `optionVar -query OFLP_LightColorG` `optionVar -query OFLP_LightColorB` OFLP_LightColor;
+
+    lightPointsUpdateType($parent);
+}
+
+global proc fltLightPointsCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+
+    optionVar -intValue OFLP_NumberOfLightPoints `intFieldGrp -query -value1 OFLP_NumberOfLightPoints`;
+    optionVar -floatValue OFLP_DistanceBetweenLPs `floatFieldGrp -query -value1 OFLP_DistanceBetweenLPs`;
+
+    string $selected = `optionMenuGrp -query -value OFLP_LightType`;
+    optionVar -stringValue OFLP_LightType `OFLP_LightType_uiToMel $selected`;
+
+    optionVar -floatValue OFLP_LightNormalsX `floatFieldGrp -query -value1 OFLP_LightNormals`;
+    optionVar -floatValue OFLP_LightNormalsY `floatFieldGrp -query -value2 OFLP_LightNormals`;
+    optionVar -floatValue OFLP_LightNormalsZ `floatFieldGrp -query -value3 OFLP_LightNormals`;
+
+    float $color[] = `colorSliderGrp -query -rgb OFLP_LightColor`;
+    optionVar -floatValue OFLP_LightColorR $color[0];
+    optionVar -floatValue OFLP_LightColorG $color[1];
+    optionVar -floatValue OFLP_LightColorB $color[2];
+
+    if ($doIt) {
+        performLightPoints 0;
+        addToRecentCommandQueue "performLightPoints 0" "Light Points";
+    }
+}
+
+// The normals only matter for the directional light types.
+global proc lightPointsUpdateType(string $node)
+{
+    string $type = `optionMenuGrp -query -value ($node + "|OFLP_LightType")`;
+    int $directional = (`OFLP_LightType_uiToMel $type` != "Omnidirectional");
+    floatFieldGrp -edit -enable $directional ($node + "|OFLP_LightNormals");
+}
+
+proc lightPointsOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("fltLightPoints");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+    tabLayout -scrollable 1 -tabsVisible 0;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    intFieldGrp -label "Number of Light Points" OFLP_NumberOfLightPoints;
+    floatFieldGrp -label "Distance Between Light Points" OFLP_DistanceBetweenLPs;
+
+    optionMenuGrp -label "Light Type" -changeCommand ("lightPointsUpdateType " + $parent) OFLP_LightType;
+    menuItem -label `OFLP_LightType_melToUI "Omnidirectional"`;
+    menuItem -label `OFLP_LightType_melToUI "Unidirectional"`;
+    menuItem -label `OFLP_LightType_melToUI "Bidirectional"`;
+
+    floatFieldGrp -label "Light Normal" -numberOfFields 3 OFLP_LightNormals;
+    colorSliderGrp -label "Light Color" OFLP_LightColor;
+
+    lightPointsUpdateType($parent);
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -label "Create" -command ("fltLightPointsCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("fltLightPointsCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("fltLightPointsSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Light Points Options");
+    setOptionBoxHelpTag("LightPoints");
+
+    eval("fltLightPointsSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+proc string performLightPoints_command()
+{
+    performLightPoints_options(0);
+    return "fltLightPoints"
+        + " -c " + `optionVar -query OFLP_NumberOfLightPoints`
+        + " -d " + `optionVar -query OFLP_DistanceBetweenLPs`
+        + " -clr " + `optionVar -query OFLP_LightColorR`
+        + " " + `optionVar -query OFLP_LightColorG`
+        + " " + `optionVar -query OFLP_LightColorB`
+        + " -nml " + `optionVar -query OFLP_LightNormalsX`
+        + " " + `optionVar -query OFLP_LightNormalsY`
+        + " " + `optionVar -query OFLP_LightNormalsZ`
+        + " -dt " + `optionVar -query OFLP_LightType`
+        + ";objectMoveCommand";
+}
+
+// 0 creates the light points, 1 opens the option box, 2 only returns the command.
+global proc string performLightPoints(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performLightPoints_command`;
+            evalEcho($cmd);
+            break;
+        case 1:
+            lightPointsOptions();
+            break;
+        case 2:
+            $cmd = `performLightPoints_command`;
+            break;
+    }
+    return $cmd;
+}

@@ -1,0 +1,104 @@
+// performInterpolatorAdd: the Add Pose Interpolator option box. Its settings choose the neutral poses and the twist
+// axis, and the box builds the createPoseInterpolatorNode call for the selected transform.
+
+proc performInterpolatorAdd_options(int $force)
+{
+    optionVar -init $force -category "Deform.Create Pose Interpolator"
+        -iv interpolatorAddNeutralPoses 1
+        -iv interpolatorDriverTwistAxis 1;
+}
+
+global proc interpolatorAddSetup(string $parent, int $forceFactorySettings)
+{
+    performInterpolatorAdd_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    checkBoxGrp -edit -value1 `optionVar -query interpolatorAddNeutralPoses` interpolatorAddNeutralPosesWidget;
+    optionMenuGrp -edit -select `optionVar -query interpolatorDriverTwistAxis` interpolatorDriverTwistAxisWidget;
+}
+
+global proc interpolatorAddCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+
+    optionVar -intValue interpolatorAddNeutralPoses `checkBoxGrp -query -value1 interpolatorAddNeutralPosesWidget`;
+    optionVar -intValue interpolatorDriverTwistAxis `optionMenuGrp -query -select interpolatorDriverTwistAxisWidget`;
+
+    if ($doIt) {
+        performInterpolatorAdd 0;
+        addToRecentCommandQueue "performInterpolatorAdd 0" "InterpolatorAdd";
+    }
+}
+
+proc interpolatorAddOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    tabLayout -tabsVisible 0 -scrollable 1;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    separator;
+
+    checkBoxGrp -label "" -label1 "Add Neutral Poses" -numberOfCheckBoxes 1 -value1 1
+        interpolatorAddNeutralPosesWidget;
+
+    optionMenuGrp -label "Driver Twist Axis" interpolatorDriverTwistAxisWidget;
+    menuItem -label "X Axis";
+    menuItem -label "Y Axis";
+    menuItem -label "Z Axis";
+
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -command ("interpolatorAddCallback " + $parent + " 1; hideOptionBox") (getOptionBoxApplyAndCloseBtn());
+    button -edit -command ("interpolatorAddCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("interpolatorAddCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("interpolatorAddSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Add Interpolator Options");
+    setOptionBoxHelpTag("EditPoseInterpolatorAdd");
+
+    eval("interpolatorAddSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+// The createPoseInterpolatorNode call the settings make, and the selection restored around it.
+global proc string assembleInterpolatorAddCmd()
+{
+    performInterpolatorAdd_options(0);
+
+    string $selection[] = `ls -selection -type "transform"`;
+    if (size($selection) == 0)
+        error "Select a transform to add the pose interpolator to.";
+
+    string $name = $selection[0] + "_poseInterpolator";
+    int $neutral = `optionVar -query interpolatorAddNeutralPoses`;
+    int $axis = `optionVar -query interpolatorDriverTwistAxis` - 1;
+    string $cmd = "createPoseInterpolatorNode " + $name + " " + $neutral + " " + $axis + ";\n";
+    $cmd += "select -cl;";
+    for ($sel in $selection)
+        $cmd += "select -add " + $sel + ";";
+    return $cmd;
+}
+
+// 0 creates the node, 1 opens the option box.
+global proc string performInterpolatorAdd(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `assembleInterpolatorAddCmd`;
+            eval($cmd);
+            break;
+        case 1:
+            interpolatorAddOptions();
+            break;
+    }
+    return $cmd;
+}

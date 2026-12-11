@@ -1,0 +1,119 @@
+// performExportSelectedToMudbox: the Export Selected to Mudbox option box. It has no settings of its own; the export
+// runs through doPerformExportSelectedToMudbox, which needs the Mudbox location, an export folder and the FBX plug-in.
+
+global proc exportSelectedToMudboxCallback(string $parent, int $doIt)
+{
+    // No settings to keep: the export command reads its own optionVars.
+}
+
+global proc exportSelectedToMudboxSetup(string $parent, int $forceFactorySettings)
+{
+    // No controls to fill: the box only explains where the export goes.
+}
+
+proc string performExportSelectedToMudbox_command()
+{
+    return "doPerformExportSelectedToMudbox";
+}
+
+proc exportSelectedToMudboxOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("exportToMudbox");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+    tabLayout -tabsVisible 0 -scrollable 1;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    frameLayout -label "Settings" -collapsable false;
+        columnLayout;
+        text -label "The selection is exported as FBX and opened in Mudbox.";
+        setParent ..;
+    setParent ..;
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -command ("exportSelectedToMudboxCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("exportSelectedToMudboxCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("exportSelectedToMudboxSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Export Selected to Mudbox Options");
+    setOptionBoxHelpTag("ExportSelectedToMudbox");
+
+    eval("exportSelectedToMudboxSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+// Exports the selection and starts Mudbox on it, as the reference does.
+global proc doPerformExportSelectedToMudbox()
+{
+    string $exe = "";
+    if (`optionVar -exists MUDBOX_LOCATION`)
+        $exe = `optionVar -query MUDBOX_LOCATION`;
+
+    if ($exe == "")
+        error "The Mudbox application path is not set. Set it in the Export Selected to Mudbox options.";
+    else if (!`filetest -x $exe`)
+        error ("The Mudbox application path is not a runnable file: \"" + $exe + "\".");
+    else if (!`pluginInfo -query -loaded fbxmaya`)
+        error "The FBX plug-in is not loaded, so the selection can't be exported to Mudbox.";
+
+    string $folder = "";
+    if (`optionVar -exists MUDBOX_EXPORT_LOCATION`)
+        $folder = `optionVar -query MUDBOX_EXPORT_LOCATION`;
+    if ($folder == "")
+        error "The Mudbox export folder is not set. Set it in the Export Selected to Mudbox options.";
+    else if (!`filetest -d $folder`)
+        error ("The Mudbox export folder doesn't exist: \"" + $folder + "\".");
+
+    string $fullPath;
+    int $i;
+    for ($i = 1; $i < 10000; $i++) {
+        string $file = ($folder + "/maya2mudbox_" + $i + ".fbx");
+        if (!`filetest -e $file`) {
+            $fullPath = $file;
+            break;
+        }
+    }
+
+    if ($fullPath == "")
+        error "No free maya2mudbox file name was found in the export folder.";
+
+    global string $gSelect;
+    setToolTo $gSelect;
+
+    string $result = `FBXExport -s -f $fullPath`;
+    if ($result != "Success")
+        error ("The FBX export failed: " + $result);
+
+    string $cmd = ("\"" + $exe + "\" -import " + $fullPath);
+    if (`about -nt`)
+        system ("start " + $cmd);
+    else
+        system ($cmd + " >/dev/null 2>&1 &");
+}
+
+// 0 exports, 1 opens the option box, 2 only returns the command.
+global proc string performExportSelectedToMudbox(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performExportSelectedToMudbox_command`;
+            evalEcho($cmd);
+            break;
+        case 1:
+            exportSelectedToMudboxOptions();
+            break;
+        case 2:
+            $cmd = `performExportSelectedToMudbox_command`;
+            break;
+    }
+    return $cmd;
+}

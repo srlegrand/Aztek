@@ -1,0 +1,73 @@
+// performFileAction: helpers the file options use before an open, import, reference, save or export. The full
+// performFileAction itself needs the file-options state and the translator registry, which this build doesn't expose;
+// the three lookups below stand on their own.
+
+// Whether every selected node comes from a reference.
+global proc int areAllSelectedNodesReferenced()
+{
+    string $sel[] = `ls -selection`;
+    for ($obj in $sel) {
+        if (!`referenceQuery -isNodeReferenced $obj`)
+            return 0;
+    }
+    return size($sel) > 0;
+}
+
+// The reference node an expression edit should go to: the reference editor's selected file, or the selected node's
+// reference.
+global proc string findRefNodeForExpEdits()
+{
+    string $refNode;
+
+    global string $gLstRefNode[];
+    if (size($gLstRefNode) > 0) {
+        $refNode = $gLstRefNode[0];
+        clear($gLstRefNode);
+        return $refNode;
+    }
+
+    global string $gReferenceEditorPanel;
+    if (`exists sceneEditor` && size($gReferenceEditorPanel) > 0) {
+        string $parent = `sceneEditor -query -parent $gReferenceEditorPanel`;
+        if (size($parent) > 0) {
+            string $files[] = `sceneEditor -query -si $gReferenceEditorPanel`;
+            if (size($files) > 1)
+                error "Select one referenced file in the Reference Editor.";
+            else if (size($files) > 0)
+                $refNode = `referenceQuery -rfn $files[0]`;
+        }
+    }
+
+    if ($refNode == "") {
+        string $sel[] = `ls -selection`;
+        if (size($sel) > 0) {
+            if (`nodeType $sel[0]` == "reference" || `referenceQuery -isNodeReferenced $sel[0]`)
+                $refNode = `referenceQuery -rfn $sel[0]`;
+            else {
+                string $refs[] = `listConnections -source false -destination true -type reference ($sel[0] + ".message")`;
+                if (size($refs) > 0)
+                    $refNode = $refs[0];
+            }
+        }
+        if ($refNode == "")
+            error "Select a referenced node or a file in the Reference Editor.";
+    }
+    return $refNode;
+}
+
+// Moves into the working namespace saved by the file options, returning the namespace that was current before it (or ""
+// when there was nothing to move into).
+global proc string handleNamespaceBeforeFileAction()
+{
+    string $working = "";
+    if (`optionVar -exists fileWorkingNamespaceName`)
+        $working = `optionVar -query fileWorkingNamespaceName`;
+    if (size($working) == 0)
+        return "";
+
+    string $previous = `namespaceInfo -currentNamespace`;
+    namespace -setNamespace $working;
+    if (!startsWith($previous, ":"))
+        $previous = ":" + $previous;
+    return $previous;
+}

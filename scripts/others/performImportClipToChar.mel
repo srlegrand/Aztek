@@ -1,0 +1,107 @@
+// performImportClipToChar: the Import Clip option box. Its setting chooses whether the imported clips are scheduled or
+// only put in the Visor, and the box turns it into a doImportClipArgList call.
+
+proc performImportClipToChar_options(int $force)
+{
+    optionVar -init $force -category "Trax Editor.Import Clip to Characters"
+        -iv ImportClipToTimeline 1;
+}
+
+global proc ImportClipToCharSetup(string $parent, int $forceFactorySettings)
+{
+    performImportClipToChar_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    if (`optionVar -query ImportClipToTimeline`)
+        radioButtonGrp -edit -select 1 scheduleMethod;
+    else
+        radioButtonGrp -edit -select 1 moveToLibraryMethod;
+}
+
+global proc ImportClipToCharCallback(string $parent, int $doIt)
+{
+    if ($parent != "")
+        setParent $parent;
+
+    if (`radioButtonGrp -query -select scheduleMethod` == 1)
+        optionVar -intValue ImportClipToTimeline 1;
+    else
+        optionVar -intValue ImportClipToTimeline 0;
+
+    if ($doIt) {
+        performImportClipToChar 0;
+        addToRecentCommandQueue "performImportClipToChar 0" "ImportClipToChar";
+    }
+}
+
+proc ImportClipToCharWidgets(string $parent)
+{
+    setParent $parent;
+    string $tabForm = `columnLayout -adjustableColumn true`;
+
+    radioButtonGrp -numberOfRadioButtons 1 -label "Clip"
+        -label1 "Put Clip in Visor Only" moveToLibraryMethod;
+    radioButtonGrp -numberOfRadioButtons 1 -label1 "Put Clip in Trax Editor and Visor"
+        -shareCollection moveToLibraryMethod scheduleMethod;
+
+    return $tabForm;
+}
+
+global proc ImportClipToCharOptions()
+{
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("clip");
+
+    int $template = `uiTemplate -exists DefaultTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate DefaultTemplate;
+    waitCursor -state 1;
+    tabLayout -scrollable 1 -tabsVisible 0;
+
+    string $parent = `columnLayout -adjustableColumn 1`;
+    ImportClipToCharWidgets($parent);
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -label "Import Clip" -command ("ImportClipToCharCallback " + $parent + " 1") (getOptionBoxApplyBtn());
+    button -edit -command ("ImportClipToCharCallback " + $parent + " 0; hideOptionBox") (getOptionBoxSaveBtn());
+    button -edit -command ("ImportClipToCharSetup " + $parent + " 1") (getOptionBoxResetBtn());
+
+    setOptionBoxTitle("Import Clip to Character Options");
+    setOptionBoxHelpTag("Import Clip");
+
+    eval("ImportClipToCharSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+proc string performImportClipToChar_command()
+{
+    performImportClipToChar_options(0);
+    int $toTimeline = 1;
+    if (`optionVar -exists ImportClipToTimeline`)
+        $toTimeline = `optionVar -query ImportClipToTimeline`;
+    return "doImportClipArgList 4 { \"1\",\"" + $toTimeline + "\" };";
+}
+
+// 0 imports, 1 opens the option box, 2 only returns the command.
+global proc string performImportClipToChar(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performImportClipToChar_command`;
+            evalEcho($cmd);
+            break;
+        case 1:
+            ImportClipToCharOptions();
+            break;
+        case 2:
+            $cmd = `performImportClipToChar_command`;
+            break;
+    }
+    return $cmd;
+}

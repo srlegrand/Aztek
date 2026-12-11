@@ -1,0 +1,136 @@
+// performPolyDistributeUVs: the Distribute UVs option box. Its settings choose the distance and the U or V axis, and
+// the box turns them into a texDistributeUVs call.
+
+proc performPolyDistributeUVs_options(int $force)
+{
+    optionVar -init $force -category "UV Editor.Distribute UVs"
+        -iv distributeUVDistanceOption 1
+        -fv distributeUVDistance 0.5
+        -iv distributeUVDirection 1;
+}
+
+global proc DistributeUVsDistancePresets()
+{
+    int $custom = (`radioButtonGrp -query -select polyDistributeUVsDistanceRadio` == 2);
+    if (`floatSliderGrp -exists polyDistributeUVsDistanceField`)
+        floatSliderGrp -edit -enable $custom polyDistributeUVsDistanceField;
+}
+
+global proc DistributeUVsSetup(string $parent, int $forceFactorySettings)
+{
+    performPolyDistributeUVs_options($forceFactorySettings);
+    if ($parent != "")
+        setParent $parent;
+
+    int $distanceOption = 1;
+    if (`radioButtonGrp -exists polyDistributeUVsDistanceRadio`)
+        $distanceOption = `optionVar -query distributeUVDistanceOption`;
+    if (`radioButtonGrp -exists polyDistributeUVsDistanceRadio`)
+        radioButtonGrp -edit -select $distanceOption polyDistributeUVsDistanceRadio;
+    if (`floatSliderGrp -exists polyDistributeUVsDistanceField`) {
+        float $distance = `optionVar -query distributeUVDistance`;
+        floatSliderGrp -edit -enable ($distanceOption == 2) -value $distance polyDistributeUVsDistanceField;
+    }
+    if (`radioButtonGrp -exists polyDistributeUVsDirectionRadio`)
+        radioButtonGrp -edit -select `optionVar -query distributeUVDirection` polyDistributeUVsDirectionRadio;
+}
+
+global proc DistributeUVsCallback(string $parent, int $doIt)
+{
+    performPolyDistributeUVs_options(0);
+    if ($parent != "")
+        setParent $parent;
+
+    if (`radioButtonGrp -exists polyDistributeUVsDistanceRadio`)
+        optionVar -intValue distributeUVDistanceOption `radioButtonGrp -query -select polyDistributeUVsDistanceRadio`;
+    if (`floatSliderGrp -exists polyDistributeUVsDistanceField`)
+        optionVar -floatValue distributeUVDistance `floatSliderGrp -query -value polyDistributeUVsDistanceField`;
+    if (`radioButtonGrp -exists polyDistributeUVsDirectionRadio`)
+        optionVar -intValue distributeUVDirection `radioButtonGrp -query -select polyDistributeUVsDirectionRadio`;
+
+    if ($doIt)
+        performPolyDistributeUVs 0;
+}
+
+proc polyDistributeUVsOptions()
+{
+    global int $gOptionBoxTemplateFrameSpacing;
+    string $layout = getOptionBox();
+    setParent $layout;
+    setOptionBoxCommandName("DistributeUVs");
+
+    int $template = `uiTemplate -exists OptionBoxTemplate`;
+    if ($template)
+        setUITemplate -pushTemplate OptionBoxTemplate;
+    waitCursor -state 1;
+
+    string $parent = `formLayout polyDistributeUVsOptions`;
+    string $frame = `frameLayout -label "Settings"`;
+
+    columnLayout -adjustableColumn true;
+        radioButtonGrp -numberOfRadioButtons 2 -vertical -label "Distribution Distance"
+            -label1 "Automatic" -label2 "Custom"
+            -changeCommand "DistributeUVsDistancePresets" polyDistributeUVsDistanceRadio;
+        floatSliderGrp -minValue 0.0 -maxValue 10.0 -fieldMaxValue 10000.0 polyDistributeUVsDistanceField;
+
+        radioButtonGrp -numberOfRadioButtons 2 -vertical -label "Distribute Along"
+            -label1 "U" -label2 "V" polyDistributeUVsDirectionRadio;
+    setParent ..;
+
+    setParent $parent;
+
+    formLayout -edit
+        -attachForm $frame "top" $gOptionBoxTemplateFrameSpacing
+        -attachForm $frame "left" $gOptionBoxTemplateFrameSpacing
+        -attachForm $frame "right" $gOptionBoxTemplateFrameSpacing
+        -attachNone $frame "bottom" $parent;
+
+    waitCursor -state 0;
+    if ($template)
+        setUITemplate -popTemplate;
+
+    button -edit -command ("DistributeUVsCallback " + $parent + " 1; hideOptionBox;") (getOptionBoxApplyAndCloseBtn());
+    button -edit -command ("DistributeUVsCallback " + $parent + " 1;") (getOptionBoxApplyBtn());
+    button -edit -command ("DistributeUVsSetup " + $parent + " 1") (getOptionBoxResetBtn());
+    button -edit -command ("DistributeUVsCallback " + $parent + " 0; hideOptionBox;") (getOptionBoxSaveBtn());
+
+    setOptionBoxTitle("Distribute UVs Options");
+    setOptionBoxHelpTag("DistributeUVs");
+
+    eval("DistributeUVsSetup " + $parent + " 0");
+    showOptionBox();
+}
+
+proc string performPolyDistributeUVs_command()
+{
+    performPolyDistributeUVs_options(0);
+    string $cmd = "texDistributeUVs ";
+    int $direction = `optionVar -query distributeUVDirection`;
+    if ($direction == 1)
+        $cmd += "\"U\" ";
+    else if ($direction == 2)
+        $cmd += "\"V\" ";
+    float $distance = -1.0;
+    if (`optionVar -query distributeUVDistanceOption` == 2)
+        $distance = `optionVar -query distributeUVDistance`;
+    return $cmd + $distance;
+}
+
+// 0 distributes, 1 opens the option box, 2 only returns the command.
+global proc string performPolyDistributeUVs(int $action)
+{
+    string $cmd = "";
+    switch ($action) {
+        case 0:
+            $cmd = `performPolyDistributeUVs_command`;
+            evalEcho($cmd);
+            break;
+        case 1:
+            polyDistributeUVsOptions();
+            break;
+        case 2:
+            $cmd = `performPolyDistributeUVs_command`;
+            break;
+    }
+    return $cmd;
+}
