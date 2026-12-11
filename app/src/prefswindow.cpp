@@ -17,6 +17,7 @@
 #include <QScrollArea>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
@@ -514,6 +515,18 @@ Preferences::Preferences(QWidget* parent) : QDialog(parent) {
 }
 
 void MainWindow::show_preferences() { show_preferences_at(QString()); }
+
+void MainWindow::save_preferences() {
+    for (auto* d : findChildren<QDialog*>()) {
+        if (d->windowTitle() != "Preferences")
+            continue;
+        if (auto* bb = d->findChild<QDialogButtonBox*>())
+            if (auto* b = bb->button(QDialogButtonBox::Save)) {
+                b->click();
+                return;
+            }
+    }
+}
 
 // The MEL preference pages name a category by their own tag (general, animation, ...); the native
 // window lists its pages by label. Both spellings open the same page.

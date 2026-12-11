@@ -90,3 +90,14 @@ fn the_window_remembers_the_requested_category() {
     assert_eq!(ok(&mut c, "optionVar -query preferencesRequestedCategory;"), json!("animation"));
     assert_eq!(ok(&mut c, "exists PreferencesWindow;"), json!(1));
 }
+
+#[test]
+fn saving_presses_the_native_preferences_save() {
+    let mut c = Core::new();
+    ok(&mut c, "global int $gPrefsSavePressed = 0;");
+    ok(&mut c, "global proc SavePreferencesWindow() { global int $gPrefsSavePressed; $gPrefsSavePressed = 1; }");
+    ok(&mut c, "global string $gPreferenceWindow; $gPreferenceWindow = `window -title \"Preferences\" prefsSaveHookWin`;");
+    ok(&mut c, "savePrefsChanges();");
+    assert_eq!(ok(&mut c, "global int $gPrefsSavePressed; $gPrefsSavePressed;"), json!(1));
+    assert_eq!(ok(&mut c, "window -exists prefsSaveHookWin;"), json!(false));
+}

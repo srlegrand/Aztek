@@ -59,6 +59,9 @@ global proc savePrefsChanges()
     syncPreferencesOptVars("save");
     if (`exists savePrefs`)
         catchQuiet(`savePrefs`);
+    // The native dialog has its own Save button; press it so its settings and close match the button.
+    if (`exists SavePreferencesWindow`)
+        catchQuiet(`SavePreferencesWindow`);
     closePrefsWindow();
 }
 
