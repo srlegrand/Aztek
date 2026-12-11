@@ -2202,6 +2202,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/performPasteClip.mel", include_str!("../../../../scripts/others/performPasteClip.mel")),
     ("others/performPixelSnapOptions.mel", include_str!("../../../../scripts/others/performPixelSnapOptions.mel")),
     ("others/performPolyDistributeUVs.mel", include_str!("../../../../scripts/others/performPolyDistributeUVs.mel")),
+    ("others/performTransplantHair.mel", include_str!("../../../../scripts/others/performTransplantHair.mel")),
+    ("others/performTweakUVOptions.mel", include_str!("../../../../scripts/others/performTweakUVOptions.mel")),
+    ("others/performUVDistortionOptions.mel", include_str!("../../../../scripts/others/performUVDistortionOptions.mel")),
+    ("others/performUVWireframeOptions.mel", include_str!("../../../../scripts/others/performUVWireframeOptions.mel")),
+    ("others/performVolumeBind.mel", include_str!("../../../../scripts/others/performVolumeBind.mel")),
+    ("others/performVolumeLight.mel", include_str!("../../../../scripts/others/performVolumeLight.mel")),
+    ("others/performanceSettingsWin.mel", include_str!("../../../../scripts/others/performanceSettingsWin.mel")),
+    ("others/polySoftEdgeWin.mel", include_str!("../../../../scripts/others/polySoftEdgeWin.mel")),
+    ("others/presetMenuForDir.mel", include_str!("../../../../scripts/others/presetMenuForDir.mel")),
+    ("others/reflectionProperties.mel", include_str!("../../../../scripts/others/reflectionProperties.mel")),
+    ("others/saveAttrPresetWin.mel", include_str!("../../../../scripts/others/saveAttrPresetWin.mel")),
+    ("others/saveImageOptBox.mel", include_str!("../../../../scripts/others/saveImageOptBox.mel")),
+    ("others/sculptKeyValues.mel", include_str!("../../../../scripts/others/sculptKeyValues.mel")),
+    ("others/softModValues.mel", include_str!("../../../../scripts/others/softModValues.mel")),
+    ("others/startAttrPreset.mel", include_str!("../../../../scripts/others/startAttrPreset.mel")),
+    ("others/texMoveUVShellValues.mel", include_str!("../../../../scripts/others/texMoveUVShellValues.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
