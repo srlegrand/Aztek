@@ -14105,7 +14105,7 @@ stereoCameraCustomPanelType			stereoCameraCustomPanelSetup.mel	done	scripts/othe
 stereoCameraCustomPanelTypeClear			stereoCameraCustomPanelSetup.mel	done	scripts/others/stereoCameraCustomPanelSetup.mel; crates/aztek_host/tests/procs_stereo_camera_panel.rs
 stereoCameraDeleteCallback		string $panelName	stereoCameraCustomPanelSetup.mel	done	scripts/others/stereoCameraCustomPanelSetup.mel; crates/aztek_host/tests/procs_stereo_camera_panel.rs
 stereoCameraInitCallback		string $panelName	stereoCameraCustomPanelSetup.mel	done	scripts/others/stereoCameraCustomPanelSetup.mel; crates/aztek_host/tests/procs_stereo_camera_panel.rs
-stereoCameraInitStrings			stereoCameraInitStrings.mel	missing	
+stereoCameraInitStrings			stereoCameraInitStrings.mel	done	scripts/others/stereoCameraInitStrings.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stereoCameraLookThroughSelected		string $panelEditor	buildStereoLookthruMenu.mel	missing	
 stereoCameraMenuScript		string $panelName	stereoCameraMenuScript.mel	done	scripts/others/stereoCameraMenuScript.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stereoCameraRemoveCallback		string $panelName	stereoCameraCustomPanelSetup.mel	done	scripts/others/stereoCameraCustomPanelSetup.mel; crates/aztek_host/tests/procs_stereo_camera_panel.rs
@@ -14126,7 +14126,7 @@ stitchSurfacePointsPreset		int $doHistory, int $replaceOriginal, int $assignEqua
 stitchSurfacePointsSetOptionVars		int $forceFactorySettings	stitchSurfacePointsSetOptionVars.mel	done	scripts/others/stitchSurfacePointsSetOptionVars.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stitchSurfacePointsSetup		string $parent, int $forceFactorySettings	performStitchSurfacePoints.mel	done	scripts/others/performStitchSurfacePoints.mel
 stlExportOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	stlExportOptions.mel	done	scripts/others/stlExportOptions.mel; crates/aztek_host/tests/procs_issue_1889.rs
-stlImportInitStrings			stlImportInitStrings.mel	missing	
+stlImportInitStrings			stlImportInitStrings.mel	done	scripts/others/stlImportInitStrings.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stlImportOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	stlImportOptions.mel	done	scripts/others/stlImportOptions.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stopIprRendering		string $editor	stopIprRendering.mel	done	scripts/others/stopIprRendering.mel; crates/aztek_host/tests/procs_issue_1889.rs
 stopProfiling		string $melProcSheet	melProfilerWindow.mel	done	scripts/others/melProfilerWindow.mel; crates/aztek_host/tests/procs_mel_profiler_window.rs

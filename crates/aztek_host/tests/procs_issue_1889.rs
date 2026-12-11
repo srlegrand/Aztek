@@ -350,3 +350,10 @@ fn the_stitch_surface_points_options_are_initialised() {
     assert_eq!(int(&mut c, "optionVar -q stitchSurfacePointsEqualWts;"), 1);
     assert_eq!(int(&mut c, "optionVar -q stitchSurfacePointsCascade;"), 0);
 }
+
+#[test]
+fn the_plugin_strings_are_loaded_by_the_startup_helpers() {
+    let mut c = Core::new();
+    ok(&mut c, "source stereoCameraInitStrings; source stlImportInitStrings;");
+    ok(&mut c, "stereoCameraInitStrings(); stlImportInitStrings();");
+}

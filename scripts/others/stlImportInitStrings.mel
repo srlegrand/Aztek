@@ -1,0 +1,6 @@
+// stlImportInitStrings: load the STL import plug-in's localized strings.
+
+global proc stlImportInitStrings()
+{
+    loadPluginLanguageResources("stlImport", "stlImport.pres.mel");
+}
