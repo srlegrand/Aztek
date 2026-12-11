@@ -8328,18 +8328,18 @@ graphSnap		string $state, string $graphEd	graphEditorPanel.mel	done	scripts/othe
 graphUI	string	string $parentFormLayout, string $hypershadeName	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIAddSelected		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIClearGraph		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
-graphUICollapseContainer		string $graphUI	graphUI.mel	partial	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; the host Node Editor has no graph containers or arrange command; container membership and collapse state are kept in optionVars, and frameAll is accepted but the editor lays itself out
-graphUICreateContainer		string $graphUI	graphUI.mel	partial	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; the host Node Editor has no graph containers or arrange command; container membership and collapse state are kept in optionVars, and frameAll is accepted but the editor lays itself out
+graphUICollapseContainer		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; docs/SCRIPT_GAPS.md
+graphUICreateContainer		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; docs/SCRIPT_GAPS.md
 graphUIDelete		string $graphUI, int $alsoDeleteHypershade	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
-graphUIExpandContainer		string $graphUI	graphUI.mel	partial	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; the host Node Editor has no graph containers or arrange command; container membership and collapse state are kept in optionVars, and frameAll is accepted but the editor lays itself out
+graphUIExpandContainer		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; docs/SCRIPT_GAPS.md
 graphUIGetDisplayFlags	string		graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIGraphMaterials		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIHypershadeName	string	string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIIsManaged	int	string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIManage		string $graphUI, int $manage	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIPopupMenuScript	string	string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
-graphUIRearrangeGraph		string $graphUI	graphUI.mel	partial	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; the host Node Editor has no graph containers or arrange command; container membership and collapse state are kept in optionVars, and frameAll is accepted but the editor lays itself out
-graphUIRemoveContainer		string $graphUI	graphUI.mel	partial	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; the host Node Editor has no graph containers or arrange command; container membership and collapse state are kept in optionVars, and frameAll is accepted but the editor lays itself out
+graphUIRearrangeGraph		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; docs/SCRIPT_GAPS.md
+graphUIRemoveContainer		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs; docs/SCRIPT_GAPS.md
 graphUIRemoveSelected		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUISetPopupMenuScript		string $graphUI, string $scriptName	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
 graphUIShowDownstream		string $graphUI	graphUI.mel	done	scripts/others/graphUI.mel; crates/aztek_host/tests/procs_graph_ui.rs
