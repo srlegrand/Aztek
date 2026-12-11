@@ -14390,15 +14390,15 @@ teBuildTracksMainMenu		string $editor, string $parent	teMainMenus.mel	n/a	out of
 teBuildUserDefinedGhostWindow		int $clipId	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teBuildViewMainMenu		string $editor, string $parent	teMainMenus.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teChangeClipEditMode		string $mode	teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teChangeSpeedCurveAndEdit		int $id, int $flag	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teChangeSpeedCurveAndEdit		int $id, int $flag	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teClearGlobalVariables			teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teClipAddAttributes		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teClipAddAttributes		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teClipEditModeChanged			teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teClipExtendParent		int $clipId	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teClipRemoveAttributes		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teClipExtendParent		int $clipId	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teClipRemoveAttributes		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teContextMenus		string $editor, string $menu, string $collectionName	teContextMenus.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateAddAnimOptionsUI		string $parent, int $action, int $useStartTime, float $startTime, int $createNewTrack, string $trackNode, string $objectToAdd, int $poseOnly	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teCreateAndEditTimeWarp		int $id, int $type	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teCreateAndEditTimeWarp		int $id, int $type	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateAnimSourceOnlyCB		int $poseOnly	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateAudioContainer		string $trackNode	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateClipLayerBySelection		int $id, int $mode	teCreateClipLayer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14408,36 +14408,36 @@ teCreateContainerAt		int $action, float $startTime, int $createNewTrack, string 
 teCreateContainerOptionVars		int $reset_default, int $action	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateContainerResetOptions		int $action, string $objectToAdd, int $useStartTime, float $startTime, int $poseOnly	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateContainerSaveOptions		int $poseOnly	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teCreateGroupBySelection	int	int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teCreateGroupBySelection	int	int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateImportOptionBox		float $startTime, int $rootClipId, string $files[], string $trackString	teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateImportOptionVars		int $reset_default	teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateMatchPoseOptionVars		int $reset_default	teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateNewTrack	string	int $trackType	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreatePoseClip		int $action, string $trackNode	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teCreateRelocator		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teCreateRelocatorWithRoots		int $id, string $roots[]	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teCreateRelocator		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teCreateRelocatorWithRoots		int $id, string $roots[]	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateToolBar		string $toolBarLayout, int $iconSize	teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teCreateTrackAtEnd		int $trackType	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teCutClip		int $clipId	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teDeleteClip		int $clipId	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teCutClip		int $clipId	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teDeleteClip		int $clipId	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teDeleteExprConnectedToLayerAttribute		string $attrPlug	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teDeleteRelocator		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teDeleteRelocator		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teDeleteSelectedTracks		string $trackNodeName, int $trackIndex	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teDeleteSpeedCurve		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teDeleteSpeedCurve		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teDoClipExport		string $startPath, string $startFileFilter	performTEExport.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teEditCrossfadeCurve		int $clipId1, int $clipId2	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teEditCrossfadeCurve		int $clipId1, int $clipId2	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEditGhostFlagOnClips		int $clipIdList[], string $flag, int $enabled	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEditGhostFlagOnSelectedClips		int $clipId, string $flag, int $enabled	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teEditGroupTabView		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teEditWeightCurve		int $id, string $attr	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teEditGroupTabView		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teEditWeightCurve		int $id, string $attr	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEditorMenuApplyAnimSourceToScene		string $animSource	teMainMenus.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEditorMenuCreateClipFromAnimSource		string $animSource	teMainMenus.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEditorMenuExportAnimSource		string $animSource	teMainMenus.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teEnableDisableSpeedCurve		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teEnableDisableSpeedCurve		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEndSetToAnimEnd			teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEndSetToCurrent			teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teEndSetToSceneEnd			teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teExplodeSelectedGroup		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teExplodeSelectedGroup		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teExportCallback		string $parent, int $doIt	performTEExport.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teExportCapturePlayblastButtonClick			performTEExport.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teExportDeletePlayblastButtonClick			performTEExport.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14460,10 +14460,10 @@ teGetActiveTabNewTrackIdString	string		teTrackFunctions.mel	n/a	out of scope (de
 teGetActiveTabViewTrackNode	string		teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teGetBaseNameFromName	string	string $name	teAnimSourceNamespace.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teGetClipExportsDir	string		teClipExportsDir.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teGetClipSelection	int[]	int $id, int $warn	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teGetClipSelectionAndClip	int[]	int $id, int $warn	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teGetClipSelection	int[]	int $id, int $warn	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teGetClipSelectionAndClip	int[]	int $id, int $warn	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teGetDrivenObjParents		string $obj, string $parents[]	teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teGetFirstClipInSelection	int	int $id, int $warn	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teGetFirstClipInSelection	int	int $id, int $warn	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teGetFirstTrackInSelection	string	string $trackNodeName, int $trackIndex, int $warn	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teGetKeepTransitionsMode	int		teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teGetNamespaceFromName	string	string $name	teAnimSourceNamespace.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14481,19 +14481,19 @@ teImportAnimationSource			teCreateContainer.mel	n/a	out of scope (decided 02/12/
 teImportResetOptions			teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teImportSaveOptions			teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teInitClipExportsDir	string		teClipExportsDir.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teInsertTrackInGroup	string	int $id, int $index, int $type	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teInsertTrackInGroup	string	int $id, int $index, int $type	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teInvalidateActiveClipAndLayerDisplayName			teKeyingFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teIsClipSelected	int	int $id	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teIsLayerAttributeConnectedToExpr	int	string $attrPlug	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
 teIsSelectedTracksMuted	int	string $trackNodeName, int $trackIndex	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teIsSelectedTracksSoloed	int	string $trackNodeName, int $trackIndex	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teIsTrackSelected	int	string $trackNodeName, int $trackIndex	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teIsTwoAdjClipSelected	int		teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teIsTwoAdjClipSelected	int		teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teIseRealTimeRefreshing	int		teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teIsolateSelection		string $initSelection[], int $allClipIds[], int $mutedState[]	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teLastEmptyAnimationTrack	string	int $trackType	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teMainMenus		string $editor	teMainMenus.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teMakeAnimSourceUnique		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teMakeAnimSourceUnique		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teMatchAction		int $srcClip, int $calledFromUI	teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teMatchPoseResetOptionVars			teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teMatchPoseSaveOptionVars			teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14507,12 +14507,12 @@ teOpenContentBrowser			teCreateContainer.mel	n/a	out of scope (decided 02/12/202
 teOriginalTimeAndDurationCB			teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teParseTrackIndex	int	string $trackString	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teParseTrackNode	string	string $trackString	teTrackFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-tePasteClip			teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-tePerformClipEditOnSelectedClips		int $clipId, int $operation	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+tePasteClip			teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+tePerformClipEditOnSelectedClips		int $clipId, int $operation	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 tePerformImportAnimFiles		int $action, string $files[], string $trackString, float $startTime, int $rootClipId	teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 tePerformImportAnimFilesAsSources		string $files[]	teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 tePerformImportAudioFiles		string $files[], string $trackString, float $startTime, int $rootClipId	teImportOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-tePerformSmartingBakingOnSelectedClips		int $clipId, int $bakeMode	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+tePerformSmartingBakingOnSelectedClips		int $clipId, int $bakeMode	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teQueryGhostFlagOnSelectedClips	int	int $clipId, string $flag	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teQueryGhostTargetsOnSelectedClips	string[]	int $clipId	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRMLoadSource	int	string $side	teRosterMappingWindow.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14546,10 +14546,10 @@ teRemapAnimSourceToNamespace		string $animSource, string $nsName	teRemapToNamesp
 teRemapClipToNamespace		int $clipId, string $nsName	teRemapToNamespace.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRemapToNamespace		string $animSource, string $targetNameSpace, int $startTime, int $duration, string $newClipName	teRemapToNamespace.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRemoveSelectionFromLayer		int $clipId, int $layerId	teCreateClipLayer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teRenameClip		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teRenameClipLayer		int $clipId, int $layerId	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teRenameClip		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teRenameClipLayer		int $clipId, int $layerId	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRenamePromptBox	int	string $oldName, string $newString[]	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teResetRelocator		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teResetRelocator		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRestoreSelection		string $initSelection[], int $allClipIds[], int $mutedState[]	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRootOffsetOptions		int $action, int $id	teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRootOffsetOptionsBox		int $clipSrcId	teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
@@ -14557,9 +14557,9 @@ teRosterMappingWindow		string $animSource, int $clipId, string $continueCmd, str
 teSaveClipExportsDir		string $fileDir	teClipExportsDir.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teSavePlayblastThumbnail		string $fileName, int $saveClipTypeIdentFile	performTEExport.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teSelectClipsById		int $clipIdList[], string $selectFlags	teGhostFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teSelectDrivenObjects		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teSelectRelocator		int $id	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
-teSetClipWeight	int	string $trackNode, int $trackIndex, float $time, float $weight, int $snapLastKey	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
+teSelectDrivenObjects		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teSelectRelocator		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
+teSetClipWeight	int	string $trackNode, int $trackIndex, float $time, float $weight, int $snapLastKey	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teSetKeepTransitionsMode		int $keepTransitions	teEditorPanel.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teSetKeyFrameOnActiveLayerOrClip	int	int $zeroKey	teKeyingFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teSetKeyingTarget		string $keyingTarget	teKeyingFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
