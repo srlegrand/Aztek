@@ -1164,6 +1164,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/performTextureViewBakeTextureOptions.mel", include_str!("../../../../scripts/others/performTextureViewBakeTextureOptions.mel")),
     ("others/performTextureViewDimImageOptions.mel", include_str!("../../../../scripts/others/performTextureViewDimImageOptions.mel")),
     ("others/performTextureViewGridOptions.mel", include_str!("../../../../scripts/others/performTextureViewGridOptions.mel")),
+    ("others/performPolyOptimizeUV.mel", include_str!("../../../../scripts/others/performPolyOptimizeUV.mel")),
+    ("others/performPolySmartBevel.mel", include_str!("../../../../scripts/others/performPolySmartBevel.mel")),
+    ("others/performPolyUntangleUV.mel", include_str!("../../../../scripts/others/performPolyUntangleUV.mel")),
+    ("others/performPoseUpdate.mel", include_str!("../../../../scripts/others/performPoseUpdate.mel")),
+    ("others/performTargetShapeAdd.mel", include_str!("../../../../scripts/others/performTargetShapeAdd.mel")),
+    ("others/performTargetShapeAddSelection.mel", include_str!("../../../../scripts/others/performTargetShapeAddSelection.mel")),
+    ("others/performTextureMoveShellOptions.mel", include_str!("../../../../scripts/others/performTextureMoveShellOptions.mel")),
+    ("others/performTextureViewImageRangeOptions.mel", include_str!("../../../../scripts/others/performTextureViewImageRangeOptions.mel")),
+    ("others/poseEditorNewConnectionWindow.mel", include_str!("../../../../scripts/others/poseEditorNewConnectionWindow.mel")),
+    ("others/sphereArrayPaint.mel", include_str!("../../../../scripts/others/sphereArrayPaint.mel")),
+    ("others/spherePaint.mel", include_str!("../../../../scripts/others/spherePaint.mel")),
+    ("others/textureWindowShelf.mel", include_str!("../../../../scripts/others/textureWindowShelf.mel")),
+    ("others/viewportShowMenuPresets.mel", include_str!("../../../../scripts/others/viewportShowMenuPresets.mel")),
+    ("AETemplates/AEHIKCharacterNodeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEHIKCharacterNodeTemplate.mel")),
+    ("AETemplates/AEalembicNodeTemplate.mel", include_str!("../../../../scripts/AETemplates/AEalembicNodeTemplate.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
