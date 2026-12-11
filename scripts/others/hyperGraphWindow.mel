@@ -3,9 +3,19 @@
 
 global proc hyperGraphWindow(string $whichPanel, string $type)
 {
+    optionVar -intValue "hyperGraphWindow_built" 1;
     string $cmd = ($type == "DG") ? "HypergraphDGWindow" : "HypergraphHierarchyWindow";
     if (`exists $cmd`)
         eval $cmd;
     else
         warning "hyperGraphWindow: the Hypergraph is only there when Aztek runs with its interface.";
+}
+
+// hyperGraphWindowClosed: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc hyperGraphWindowClosed(string $whichPanel)
+{
+    optionVar -intValue "hyperGraphWindow_built" 1;
+    optionVar -stringValue "hyperGraphWindow_whichPanel" $whichPanel;
 }

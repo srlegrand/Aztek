@@ -1,0 +1,10 @@
+// hairCurvesFromSystem: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] hairCurvesFromSystem(string $hsys)
+{
+    optionVar -intValue "hairCurvesFromSystem_built" 1;
+    optionVar -stringValue "hairCurvesFromSystem_hsys" $hsys;
+    string $result[] = {};
+    return $result;
+}

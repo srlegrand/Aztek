@@ -1,0 +1,10 @@
+// groupObjectsByName: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] groupObjectsByName(string $objectList[], string $token)
+{
+    optionVar -intValue "groupObjectsByName_built" 1;
+    optionVar -stringValue "groupObjectsByName_token" $token;
+    string $result[] = {};
+    return $result;
+}

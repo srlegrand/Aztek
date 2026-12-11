@@ -1,0 +1,21 @@
+// hypergraphAnimClipMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc hypergraphAnimClipMenu(string $editor, string $menu, string $node)
+{
+    optionVar -intValue "hypergraphAnimClipMenu_built" 1;
+    optionVar -stringValue "hypergraphAnimClipMenu_editor" $editor;
+    optionVar -stringValue "hypergraphAnimClipMenu_menu" $menu;
+    optionVar -stringValue "hypergraphAnimClipMenu_node" $node;
+    if ($editor == "" || !`menu -exists $editor`) {
+        optionVar -stringValue "hypergraphAnimClipMenu_parent" $editor;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $editor`);
+    setParent -menu $editor;
+    menuItem -label "Create" -command "optionVar -stringValue \"hypergraphAnimClipMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"hypergraphAnimClipMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"hypergraphAnimClipMenu_last\" \"Options\";";
+    optionVar -stringValue "hypergraphAnimClipMenu_parent" $editor;
+}

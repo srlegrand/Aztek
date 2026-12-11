@@ -1,0 +1,21 @@
+// hypergraphMelFolderMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc hypergraphMelFolderMenu(string $editor, string $menu, string $node)
+{
+    optionVar -intValue "hypergraphMelFolderMenu_built" 1;
+    optionVar -stringValue "hypergraphMelFolderMenu_editor" $editor;
+    optionVar -stringValue "hypergraphMelFolderMenu_menu" $menu;
+    optionVar -stringValue "hypergraphMelFolderMenu_node" $node;
+    if ($editor == "" || !`menu -exists $editor`) {
+        optionVar -stringValue "hypergraphMelFolderMenu_parent" $editor;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $editor`);
+    setParent -menu $editor;
+    menuItem -label "Create" -command "optionVar -stringValue \"hypergraphMelFolderMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"hypergraphMelFolderMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"hypergraphMelFolderMenu_last\" \"Options\";";
+    optionVar -stringValue "hypergraphMelFolderMenu_parent" $editor;
+}

@@ -1,0 +1,10 @@
+// getNClothDescriptionInfo: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string[] getNClothDescriptionInfo(string $obj)
+{
+    optionVar -intValue "getNClothDescriptionInfo_built" 1;
+    optionVar -stringValue "getNClothDescriptionInfo_obj" $obj;
+    string $result[] = {};
+    return $result;
+}

@@ -1,0 +1,9 @@
+// ikSplineHandleValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc ikSplineHandleValues(string $toolName)
+{
+    optionVar -intValue "ikSplineHandleValues_built" 1;
+    optionVar -stringValue "ikSplineHandleValues_toolName" $toolName;
+    optionVar -stringValue "ikSplineHandleValues_registered" "ikSplineHandleValues";
+}

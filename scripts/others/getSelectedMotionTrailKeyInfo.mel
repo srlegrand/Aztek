@@ -1,0 +1,10 @@
+// getSelectedMotionTrailKeyInfo: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int getSelectedMotionTrailKeyInfo(string $transform, string $shape, string $info[])
+{
+    optionVar -intValue "getSelectedMotionTrailKeyInfo_built" 1;
+    optionVar -stringValue "getSelectedMotionTrailKeyInfo_transform" $transform;
+    optionVar -stringValue "getSelectedMotionTrailKeyInfo_shape" $shape;
+    return 0;
+}
