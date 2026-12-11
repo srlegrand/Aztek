@@ -60,27 +60,41 @@ fn paintable(ty: &str) -> bool {
 
 /// A plug-in deformer type's per-point map: a float attribute nested two deep, list[g].map[p]. It is named by its full long
 /// or short name (bulgeWeightList.bulgeWeights, bwl.bw) or by its last part (bulgeWeights, bw). A full name is matched
-/// first; a last part that two maps share names neither. Gives the attribute's index and the name the paint tool lists
-/// it by: its last part, or its full long name when another map's last part is the same.
+/// first, long before short; a last part that two maps share, long or short, names neither, and weights and baseWeights
+/// stay the deformer's own. Gives the attribute's index and the name the paint tool lists it by: its long last part when
+/// that names this map alone, else its full long name.
 pub fn plugin_map(ty: &NodeType, map: &str) -> Option<(usize, String)> {
     if !crate::scripted::is_plugin_deformer(&ty.name) {
         return None;
     }
-    let last = |name: &str| name.rsplit('.').next().unwrap_or(name).to_string();
     let maps: Vec<(usize, &AttrDef)> = ty.attrs.iter().enumerate().filter(|(_, a)| a.nest_levels() == 2 && a.ty == PlugType::Float).collect();
-    let (i, a) = match maps.iter().find(|(_, a)| a.name == map || a.short_name == map) {
-        Some(&found) => found,
-        None => {
-            let mut by_last = maps.iter().filter(|(_, a)| last(&a.name) == map || last(&a.short_name) == map);
-            match (by_last.next(), by_last.next()) {
-                (Some(&found), None) => found,
-                _ => return None,
-            }
-        }
-    };
-    let shown = last(&a.name);
-    let shared = maps.iter().filter(|(_, b)| last(&b.name) == shown).count() > 1;
-    Some((i, if shared { a.name.clone() } else { shown }))
+    let (i, a) = find_plugin_map(&maps, map)?;
+    // The listed name has to come back to this map when the picker hands it in.
+    let shown = last_part(&a.name);
+    let unique = find_plugin_map(&maps, shown).is_some_and(|(j, _)| j == i);
+    Some((i, if unique { shown.to_string() } else { a.name.clone() }))
+}
+
+fn last_part(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
+}
+
+/// The names the paint tool gives a deformer's own weights; never a plug-in map's.
+const OWN_WEIGHTS: [&str; 2] = ["weights", "baseWeights"];
+
+/// The map a name gives among a type's maps: by full long name, by full short name, then by a last part only one map has.
+fn find_plugin_map<'a>(maps: &[(usize, &'a AttrDef)], map: &str) -> Option<(usize, &'a AttrDef)> {
+    if let Some(&found) = maps.iter().find(|(_, a)| a.name == map).or_else(|| maps.iter().find(|(_, a)| a.short_name == map)) {
+        return Some(found);
+    }
+    if OWN_WEIGHTS.contains(&map) {
+        return None;
+    }
+    let mut by_last = maps.iter().filter(|(_, a)| last_part(&a.name) == map || last_part(&a.short_name) == map);
+    match (by_last.next(), by_last.next()) {
+        (Some(&found), None) => Some(found),
+        _ => None,
+    }
 }
 
 /// [`plugin_map`] on a deformer node.
@@ -149,7 +163,7 @@ pub fn resolve(g: &Graph, attr: &str, mesh: NodeId) -> Option<(NodeId, Slot)> {
     let (_ty, node, what) = (parts.next()?, parts.next()?, parts.next()?);
     let id = g.find(node).ok().flatten()?;
     let n = deform::node_on(g, id, mesh)?;
-    if !matches!(what, "weights" | "baseWeights") {
+    if !OWN_WEIGHTS.contains(&what) {
         if let Some((a, _)) = plugin_map_attr(g, n, what) {
             return Some((n, Slot::PluginMap(a as u16)));
         }
