@@ -7017,7 +7017,7 @@ doPaintEffectsToNurbs	int	int $hideStrokes	doPaintEffectsToNurbs.mel	n/a	out of 
 doPaintEffectsToPoly	int	int $constructionHistory, int $vertColorMode, int $quadOutput, int $hideStrokes, int $polyLimit	doPaintEffectsToPoly.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 doParticleFill		int $resolution, float $maxX, float $maxY, float $maxZ, float $minX, float $minY, float $minZ, float $density, int $closePack, int $doubleWall	doParticleFill.mel	missing	
 doParticleToPoly			doParticleToPoly.mel	missing	
-doPasteClipArgList		string $version, string $args[]	doPasteClipArgList.mel	missing	
+doPasteClipArgList		string $version, string $args[]	doPasteClipArgList.mel	done	scripts/others/doPasteClipArgList.mel; crates/aztek_host/tests/script_set_missing.rs
 doPasteKey	int	string $timeRange, int $copies, int $whichTime, string $option, int $connect, string $selectionConnection	doPasteKey.mel	done	scripts/others/doPasteKey.mel; crates/aztek_host/tests/procs_constraint_key_arglists.rs
 doPasteKeyArgList	int	string $version, string $args[]	doPasteKeyArgList.mel	missing	
 doPasteVertexWeightsArgList		int $version, string $args[]	doPasteVertexWeightsArgList.mel	done	scripts/others/doPasteVertexWeightsArgList.mel; crates/aztek_host/tests/procs_skin_weight_arglists.rs
@@ -10083,7 +10083,7 @@ mayaHIKisCharacterEnabled	int	string $pCharacter	fbxWrapper.mel	done	scripts/oth
 mayaHIKisCharacterLocked	int	string $character	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
 mayaHIKsetCharacterInput		string $pCharacter, string $pNewCharacterSrc	fbxWrapper.mel	done	native command
 mayaHIKsetInactiveStanceInput		string $pCharacter	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
-mayaHIKsetRigInput		string $pCharacter	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
+mayaHIKsetRigInput		string $pCharacter	fbxWrapper.mel	done	scripts/others/mayaHIKsetRigInput.mel; crates/aztek_host/tests/script_set_missing.rs
 mayaHIKsetStanceInput		string $pCharacter	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
 mayaHardware2BatchRenderOptionsString	string		mayaHardware2BatchRenderOptionsString.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 mayaHardware2Render	string	int $width, int $height, int $doShadows, int $doGlowPass, string $camera, string $option	mayaHardware2Render.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
@@ -13491,7 +13491,7 @@ setNotesAttribute		string $nodeName, string $longAttrName, string $shortAttrName
 setNumChannelsAttr		string $menu, string $numChannelsAttr	AErenderPassTemplate.mel	done	scripts/AETemplates/AErenderPassTemplate.mel; crates/aztek_host/tests/procs_ae_render_pass_template.rs
 setNurbsPrimitiveAsToolExitOnComplete		int $state	initNurbsUI.mel	missing	
 setObjectDetailsVisibility		int $visibility	initHUDScripts.mel	done	scripts/startup/initHUDScripts.mel
-setObjectPickMask		string $maskType, int $state	setObjectPickMask.mel	missing	
+setObjectPickMask		string $maskType, int $state	setObjectPickMask.mel	done	scripts/others/setObjectPickMask.mel; crates/aztek_host/tests/script_set_missing.rs
 setOptionBoxCommandName		string $commandName	getOptionBox.mel	done	scripts/others/getOptionBox.mel
 setOptionBoxHelpTag		string $helpTag	getOptionBox.mel	done	scripts/others/getOptionBox.mel
 setOptionBoxTitle		string $title	getOptionBox.mel	done	scripts/others/getOptionBox.mel
