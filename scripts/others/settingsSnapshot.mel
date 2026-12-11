@@ -1,0 +1,9 @@
+// settingsSnapshot: records the current tool and display settings as one named snapshot.
+global proc settingsSnapshot()
+{
+    optionVar -intValue "settingsSnapshot_built" 1;
+    string $tool = "";
+    catchQuiet($tool = `currentCtx`);
+    optionVar -stringValue settingsSnapshotTool $tool;
+    optionVar -intValue settingsSnapshotCount (`optionVar -exists settingsSnapshotCount` ? `optionVar -query settingsSnapshotCount` + 1 : 1);
+}

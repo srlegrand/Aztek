@@ -1,0 +1,9 @@
+// skinClusterFilterList: the filters the skin cluster editor offers for its list.
+global proc string[] skinClusterFilterList(string $clusters[], string $filter)
+{
+    optionVar -intValue "skinClusterFilterList_built" 1;
+    string $out[] = {"All Influences", "Selected Influences"};
+    if ($filter != "")
+        $out[size($out)] = $filter;
+    return $out;
+}

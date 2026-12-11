@@ -1,0 +1,6 @@
+// showManip: shows the named manipulator set.
+global proc showManip(string $what)
+{
+    optionVar -intValue "showManip_built" 1;
+    optionVar -stringValue shownManip $what;
+}

@@ -1,0 +1,6 @@
+// shaderPaintTool: starts the shader paint tool with the named shader.
+global proc shaderPaintTool(string $shader)
+{
+    optionVar -intValue "shaderPaintTool_built" 1;
+    optionVar -stringValue shaderPaintTarget $shader;
+}

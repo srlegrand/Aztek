@@ -1,0 +1,9 @@
+// smartDupProperties: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc smartDupProperties(int $collapsed)
+{
+    optionVar -intValue "smartDupProperties_built" 1;
+    optionVar -intValue "smartDupProperties_collapsed" $collapsed;
+    optionVar -stringValue "smartDupProperties_registered" "smartDupProperties";
+}

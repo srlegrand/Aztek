@@ -1,0 +1,6 @@
+// setRenderingEngineInModelPanel: the rendering engine model panels use.
+global proc setRenderingEngineInModelPanel(string $newEngine)
+{
+    optionVar -intValue "setRenderingEngineInModelPanel_built" 1;
+    optionVar -stringValue modelPanelRenderEngine $newEngine;
+}

@@ -1,0 +1,7 @@
+// showHelpURL: opens the help page in the browser the preferences name, or records it in a batch session.
+global proc showHelpURL(string $URL)
+{
+    optionVar -intValue "showHelpURL_built" 1;
+    optionVar -stringValue lastHelpURL $URL;
+    catchQuiet(`sysFile -open $URL`);
+}

@@ -1,0 +1,9 @@
+// setTRSResetPivotMode: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc setTRSResetPivotMode(int $mode)
+{
+    optionVar -intValue "setTRSResetPivotMode_built" 1;
+    optionVar -intValue "setTRSResetPivotMode_mode" $mode;
+    optionVar -stringValue "setTRSResetPivotMode_last" "setTRSResetPivotMode";
+}

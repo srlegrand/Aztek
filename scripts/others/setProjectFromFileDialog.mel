@@ -1,0 +1,11 @@
+// setProjectFromFileDialog: asks for a project folder, opens it as the project and records the choice.
+global proc setProjectFromFileDialog()
+{
+    optionVar -intValue "setProjectFromFileDialog_built" 1;
+    string $folder[];
+    catchQuiet($folder = `fileDialog2 -fileMode 2 -dialogStyle 2 -caption "Set Project"`);
+    if (size($folder) > 0 && $folder[0] != "") {
+        catchQuiet(`workspace -open $folder[0]`);
+        optionVar -stringValue currentProject $folder[0];
+    }
+}

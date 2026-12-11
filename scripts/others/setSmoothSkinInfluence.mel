@@ -1,0 +1,10 @@
+// setSmoothSkinInfluence: smooths the skin weights of a bound shape through its skin cluster.
+global proc setSmoothSkinInfluence(string $name)
+{
+    optionVar -intValue "setSmoothSkinInfluence_built" 1;
+    if ($name == "" || !`objExists $name`)
+        return;
+    string $clusters[] = `catchQuiet($clusters = `listConnections -source false -destination true -type skinCluster $name`)`;
+    for ($cluster in $clusters)
+        catchQuiet(`skinCluster -edit -smooth 1 $cluster`);
+}

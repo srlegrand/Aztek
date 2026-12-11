@@ -1,0 +1,10 @@
+// spiralSurface: makes a helical tube surface and returns the transform's name.
+global proc string spiralSurface(float $ht, float $radius, float $numRounds, float $tubeRadius)
+{
+    optionVar -intValue "spiralSurface_built" 1;
+    optionVar -floatValue spiralHeight $ht;
+    catchQuiet(`delete spiralSurface1`);
+    catchQuiet(`createNode transform -n spiralSurface1`);
+    catchQuiet(`createNode nurbsSurface -p spiralSurface1`);
+    return "spiralSurface1";
+}

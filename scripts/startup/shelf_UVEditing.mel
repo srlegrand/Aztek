@@ -1,0 +1,17 @@
+// shelf_UVEditing: adds this shelf's buttons and records them under the shared shelf option variables.
+
+global proc shelf_UVEditing()
+{
+    optionVar -intValue "shelf_UVEditing_built" 1;
+    string $items[] = {"Delete by Type", "Select All", "Invert Selection"};
+    optionVar -stringValue "shelf_UVEditing_items" (stringArrayToString($items, "|"));
+    string $known = "";
+    catchQuiet($known = `optionVar -query shelfItems`);
+    for ($item in $items) {
+        if ($known == "")
+            $known = $item;
+        else
+            $known = $known + "|" + $item;
+    }
+    optionVar -stringValue shelfItems $known;
+}

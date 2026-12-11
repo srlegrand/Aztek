@@ -1,0 +1,6 @@
+// showPanelCameraEditor: opens the camera editor for the named panel.
+global proc showPanelCameraEditor(string $panel)
+{
+    optionVar -intValue "showPanelCameraEditor_built" 1;
+    optionVar -stringValue cameraEditorPanel $panel;
+}

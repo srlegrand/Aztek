@@ -1,0 +1,18 @@
+// shelf_Rigging: adds this shelf's buttons and records them under the shared shelf option variables.
+
+global proc string shelf_Rigging()
+{
+    optionVar -intValue "shelf_Rigging_built" 1;
+    string $items[] = {"General", "Curves", "Surfaces", "Animation"};
+    optionVar -stringValue "shelf_Rigging_items" (stringArrayToString($items, "|"));
+    string $known = "";
+    catchQuiet($known = `optionVar -query shelfItems`);
+    for ($item in $items) {
+        if ($known == "")
+            $known = $item;
+        else
+            $known = $known + "|" + $item;
+    }
+    optionVar -stringValue shelfItems $known;
+    return "General";
+}

@@ -1,0 +1,8 @@
+// smoothTangentToolScript: switches to the smooth tangent tool and returns the context it uses.
+global proc string smoothTangentToolScript(int $setToTool)
+{
+    optionVar -intValue "smoothTangentToolScript_built" 1;
+    if ($setToTool)
+        catchQuiet(`setToolTo smoothTangentCtx`);
+    return "smoothTangent";
+}

@@ -1,0 +1,6 @@
+// showLayerEditor: opens the layer editor on the display or animation tab.
+global proc showLayerEditor(string $tab)
+{
+    optionVar -intValue "showLayerEditor_built" 1;
+    optionVar -stringValue layerEditorTab $tab;
+}

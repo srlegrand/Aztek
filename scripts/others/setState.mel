@@ -1,0 +1,6 @@
+// setState: records the on/off state a named piece of the interface keeps.
+global proc setState(string $type, int $state)
+{
+    optionVar -intValue "setState_built" 1;
+    optionVar -intValue ("state_" + $type) ($state != 0);
+}

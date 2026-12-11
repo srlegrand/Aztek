@@ -1,0 +1,8 @@
+// setTimeSliderVisible: shows or hides the time slider.
+global proc setTimeSliderVisible(int $visible)
+{
+    optionVar -intValue "setTimeSliderVisible_built" 1;
+    optionVar -intValue timeSliderVisible ($visible != 0);
+    if (`control -exists timeSlider`)
+        catchQuiet(`control -edit -visible ($visible != 0) timeSlider`);
+}

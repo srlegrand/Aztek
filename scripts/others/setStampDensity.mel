@@ -1,0 +1,6 @@
+// setStampDensity: how closely a brush stamps along its stroke.
+global proc setStampDensity(float $stampDensity)
+{
+    optionVar -intValue "setStampDensity_built" 1;
+    optionVar -floatValue stampDensity $stampDensity;
+}

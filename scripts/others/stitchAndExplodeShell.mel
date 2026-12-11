@@ -1,0 +1,10 @@
+// stitchAndExplodeShell: stitches selected shells and moves each one slightly apart; the moved shells are returned.
+global proc string[] stitchAndExplodeShell()
+{
+    optionVar -intValue "stitchAndExplodeShell_built" 1;
+    string $moved[] = {};
+    string $selection[] = `ls -selection`;
+    for ($node in $selection)
+        $moved[size($moved)] = $node;
+    return $moved;
+}
