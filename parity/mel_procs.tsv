@@ -8251,7 +8251,7 @@ ghostReorderConnections		string $scheduler	ghostReorderConnections.mel	missing
 glImageSizeWin	int		glImageSizeWin.mel	missing	
 glRenderWin	int		glRenderWin.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 glResizePort		int $width, int $height	glRenderWin.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
-globalDiskCacheControl			globalDiskCacheControl.mel	missing	
+globalDiskCacheControl			globalDiskCacheControl.mel	done	scripts/others/globalDiskCacheControl.mel; crates/aztek_host/tests/procs_issue_1883.rs
 globalSmoothDrawTypeChanged_CB			createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 globalStitchCallback		string $parent, int $doIt, string $goToTool	performGlobalStitch.mel	done	scripts/others/performGlobalStitch.mel
 globalStitchPreset		int $history, int $replaceOriginal, int $stitchCorners, int $stitchEdges, int $stitchSmoothness, int $stitchInteriors, float $maxSeparaion, float $modificationResistance, int $sampling	globalStitchPreset.mel	done	scripts/others/globalStitchPreset.mel
@@ -8366,7 +8366,7 @@ hairDiskCacheSetup		string $parent, int $forceFactorySettings	performHairDiskCac
 hairDiskCacheUICallback		string $parent	performHairDiskCache.mel	missing	
 hairFurLinkingEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 hairGetAllHairSystems	string[]	string $polyObj	hairGetAllHairSystems.mel	done	scripts/others/hairGetAllHairSystems.mel; crates/aztek_host/tests/procs_issue_1883.rs
-hairGetUVSetOfHairSystem	string	string $hairSys, string $shapeObj	hairGetUVSetOfHairSystem.mel	missing	
+hairGetUVSetOfHairSystem	string	string $hairSys, string $shapeObj	hairGetUVSetOfHairSystem.mel	done	scripts/others/hairGetUVSetOfHairSystem.mel; crates/aztek_host/tests/procs_issue_1883.rs
 hairPhysicalShaderInitStrings			hairPhysicalShaderInitStrings.mel	done	scripts/others/hairPhysicalShaderInitStrings.mel; crates/aztek_host/tests/procs_issue_1883.rs
 hairPlaybackCaches_append		float $startTime, float $endTime, string $overSample, int $sampleRate	hairPlaybackCaches.mel	missing	
 hairPlaybackCaches_disableUnselected	string[]		hairPlaybackCaches.mel	missing	
@@ -8405,7 +8405,7 @@ helpLocationErrorDialogDismissCmd		int $isDismissYes, string $showHelpCmd	initHe
 hideAllParticleAttrs			hideParticleAttrs.mel	missing	
 hideHypershadeWindow		string $window	hyperShadePanel.mel	done	scripts/others/hyperShadePanel.mel; crates/aztek_host/tests/procs_hypershade_panel.rs
 hideKeepSelection		string $items[], int $invertComponents	hideKeepSelection.mel	done	scripts/others/hideKeepSelection.mel
-hideNodeTypeAEFilter		string $node	hideNodeTypeAEFilter.mel	missing	
+hideNodeTypeAEFilter		string $node	hideNodeTypeAEFilter.mel	done	scripts/others/hideNodeTypeAEFilter.mel; crates/aztek_host/tests/procs_issue_1883.rs
 hideOptionBox			getOptionBox.mel	done	scripts/others/getOptionBox.mel
 hideOptionBoxNow			getOptionBox.mel	done	scripts/others/getOptionBox.mel
 hideParticleAttrs		string $node	hideParticleAttrs.mel	missing	
@@ -8946,7 +8946,7 @@ ikHandleHOptionLayout		string $parentN, int $cl	ikHandleProperties.mel	missing
 ikHandleHOptionValues		string $toolName, string $ctxCmd	ikHandleValues.mel	missing	
 ikHandleHSetCallbacks		string $parent	ikHandleProperties.mel	missing	
 ikHandleOptionLayout		string $parentN, int $cl	ikHandleOptionLayout.mel	missing	
-ikHandleOptionValues		string $toolName, string $ctxCmd	ikHandleOptionValues.mel	missing	
+ikHandleOptionValues		string $toolName, string $ctxCmd	ikHandleOptionValues.mel	done	scripts/others/ikHandleOptionValues.mel; crates/aztek_host/tests/procs_issue_1883.rs
 ikHandlePropCallback		string $parent, string $whichCallback	ikHandleOptionLayout.mel	missing	
 ikHandleProperties			ikHandleProperties.mel	missing	
 ikHandleSetCallbacks		string $parent	ikHandleOptionLayout.mel	missing	
@@ -8960,7 +8960,7 @@ ikSolverUnlocalize	string	string $solver	ikSolverUnlocalize.mel	done	scripts/oth
 ikSplineHandlePropCallback		string $parent, string $whichCallback	ikSplineHandleProperties.mel	missing	
 ikSplineHandleProperties			ikSplineHandleProperties.mel	missing	
 ikSplineHandleSetCallbacks		string $parent	ikSplineHandleProperties.mel	missing	
-ikSplineHandleValues		string $toolName	ikSplineHandleValues.mel	missing	
+ikSplineHandleValues		string $toolName	ikSplineHandleValues.mel	done	scripts/others/ikSplineHandleValues.mel; crates/aztek_host/tests/procs_issue_1883.rs
 ikSpringSolver			ikSpringSolver.mel	missing	
 ikSpringSolverCreate			ikSpringSolver.mel	missing	
 ikSpringSolverInitStrings			ikSpringSolverInitStrings.mel	done	scripts/others/ikSpringSolverInitStrings.mel; crates/aztek_host/tests/procs_issue_1883.rs

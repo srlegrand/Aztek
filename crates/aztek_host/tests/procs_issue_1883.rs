@@ -1,7 +1,7 @@
 //! Batch 1883: the small query helpers used by the interface: paths, cameras, clips, hair, panels, menus and options.
 
 use aztek_host::Core;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn ok(c: &mut Core, src: &str) -> Value {
     c.mel_checked(src).unwrap_or_else(|e| panic!("{src}: {e}"))
@@ -423,4 +423,68 @@ fn nucleus_related_nodes_are_filtered_and_sorted() {
     ok(&mut c, "polyCube -n nSource; createNode cloth -n nCloth1; createNode transform -n nTarget; createNode mesh -n nTargetShape -p nTarget; connectAttr nSourceShape.outMesh nCloth1.inputPolymesh; connectAttr nCloth1.output nTargetShape.inMesh;");
     let related = strs(&mut c, "getNucleusRelated(\"nCloth1\", {\"nCloth\"}, \"\", 1);");
     assert!(related.contains(&"nCloth1".to_string()), "{related:?}");
+}
+
+#[test]
+fn the_global_disk_cache_control_opens_the_editor() {
+    let mut c = Core::new();
+    ok(&mut c, "source showEditor; source globalDiskCacheControl;");
+    ok(&mut c, "globalDiskCacheControl();");
+}
+
+#[test]
+fn hiding_a_node_type_adds_and_disables_its_attribute_editor_filter() {
+    let mut c = Core::new();
+    ok(&mut c, "source updateAEshowAllButton; source addAEFilter; source toggleAEFilter; source hideNodeTypeAEFilter;");
+    ok(&mut c, "polyCube -n filterBox; hideNodeTypeAEFilter(\"filterBox\");");
+    let types = strs(&mut c, "`optionVar -q activeAEShowFilterTypes`;");
+    assert!(types.iter().any(|t| t == "transform"), "{types:?}");
+    let states = ok(&mut c, "optionVar -q activeAEShowFilterStates;");
+    let states = states.as_array().cloned().unwrap_or_default();
+    assert!(states.iter().any(|v| v.as_i64() == Some(0)), "{states:?}");
+}
+
+#[test]
+fn the_ik_handle_sheet_reads_its_context_values() {
+    let mut c = Core::new();
+    ok(&mut c, "source ikSolverUnlocalize; source ikHandleOptionValues;");
+    ok(&mut c, "window ikWin; columnLayout ikCol; optionMenuGrp ikHandleOptionMenu; menuItem -label \"ikRPsolver\"; menuItem -label \"ikSCsolver\"; menuItem -label \"ikSplineSolver\"; checkBoxGrp autoPriorityGrp; checkBoxGrp snapHandleGrp; checkBoxGrp forceSolverGrp; checkBoxGrp stickyGrp; intSliderGrp priority; floatSliderGrp handleWeight; floatSliderGrp handlePOWeight;");
+    ok(&mut c, "ikHandleCtx -n ikTool -solverTypeH \"ikSCsolver\" -autoPriorityH true -snapHandleH true -forceSolverH true -stickyH \"sticky\" -priorityH 2 -weightH 0.5 -poWeightH 0.25;");
+    ok(&mut c, "ikHandleOptionValues(\"ikTool\", \"ikHandleCtx\");");
+    assert_eq!(ok(&mut c, "optionMenuGrp -q -sl ikHandleOptionMenu;"), json!(2));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 autoPriorityGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 snapHandleGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 forceSolverGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 stickyGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "intSliderGrp -q -value priority;"), json!(2));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -value handleWeight;"), json!(0.5));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -value handlePOWeight;"), json!(0.25));
+}
+
+#[test]
+fn the_ik_spline_handle_sheet_reads_its_context_values() {
+    let mut c = Core::new();
+    ok(&mut c, "source toolPropertyWindow1; source ikSplineHandleValues;");
+    ok(&mut c, "window splineWin; tabLayout splineTabs; columnLayout ikSplineHandle; checkBoxGrp rootOnCurveGrp; checkBoxGrp createRootAxisGrp; checkBoxGrp createCurveGrp; checkBoxGrp simplifyCurveGrp; checkBoxGrp snapCurveGrp; radioButtonGrp -numberOfRadioButtons 4 numSpansGrp; optionMenuGrp twistTypeOptionMenu; menuItem -label \"linear\"; menuItem -label \"easeIn\"; menuItem -label \"easeOut\"; menuItem -label \"easeInOut\"; radioButtonGrp x; checkBoxGrp parentCurveGrp; checkBoxGrp rootTwistModeGrp; setParent ..; tabLayout -e splineTabs; toolPropertyWindow -e -location splineTabs;");
+    ok(&mut c, "ikSplineHandleCtx -n splineTool -rootOnCurve true -createCurve true -simplifyCurve true -twistType \"easeIn\" -createRootAxis true -parentCurve true -snapCurve false -numSpans 2 -rootTwistMode true;");
+    ok(&mut c, "ikSplineHandleValues(\"splineTool\");");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 rootOnCurveGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 createCurveGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 simplifyCurveGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 snapCurveGrp;"), json!(false));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 parentCurveGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 rootTwistModeGrp;"), json!(true));
+    assert_eq!(ok(&mut c, "radioButtonGrp -q -select numSpansGrp;"), json!(2));
+    assert_eq!(ok(&mut c, "optionMenuGrp -q -sl twistTypeOptionMenu;"), json!(2));
+}
+
+#[test]
+fn duplicate_shading_networks_are_collapsed_for_the_selection() {
+    let mut c = Core::new();
+    ok(&mut c, "source gpuCacheRemoveDuplicatedShadingNetworksForSelection;");
+    ok(&mut c, "polyCube -n shadeA; polyCube -n shadeB; string $s1 = `shadingNode -asShader lambert`; string $s2 = `shadingNode -asShader lambert`; string $sg1 = `sets -renderable true -noSurfaceShader true -empty -name ($s1+\"SG\")`; string $sg2 = `sets -renderable true -noSurfaceShader true -empty -name ($s2+\"SG\")`; connectAttr ($s1+\".outColor\") ($sg1+\".surfaceShader\"); connectAttr ($s2+\".outColor\") ($sg2+\".surfaceShader\"); sets -e -forceElement $sg1 shadeA; sets -e -forceElement $sg2 shadeB; select shadeA shadeB;");
+    ok(&mut c, "removeDuplicatedShadingNetworksForSelection();");
+    let a = strs(&mut c, "`listConnections -type shadingEngine shadeA`;");
+    let b = strs(&mut c, "`listConnections -type shadingEngine shadeB`;");
+    assert_eq!(a, b, "{a:?} {b:?}");
 }

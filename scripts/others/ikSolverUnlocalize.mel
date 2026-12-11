@@ -1,12 +1,19 @@
-// ikSolverUnlocalize: the internal name behind an IK solver's interface name.
+// ikSolverUnlocalize: the node name of an IK solver from its interface name, matching ikSolverLocalize here.
+// Derived from the reference; the repository keeps plain English solver labels rather than a display catalog.
 
 global proc string ikSolverUnlocalize(string $solver)
 {
-	if ($solver == "Single Chain Solver") return "ikSCsolver";
-	if ($solver == "Rotate Plane Solver") return "ikRPsolver";
-	if ($solver == "Spline Solver") return "ikSplineSolver";
-	if ($solver == "HumanIK Solver") return "hikSolver";
-	if ($solver == "2-Bone Solver") return "ik2Bsolver";
-	if ($solver == "Spring Solver") return "ikSpringSolver";
+	if ($solver == "Single Chain Solver")
+		return "ikSCsolver";
+	if ($solver == "Rotate Plane Solver")
+		return "ikRPsolver";
+	if ($solver == "Spline Solver")
+		return "ikSplineSolver";
+	if ($solver == "HumanIK Solver")
+		return "hikSolver";
+	if ($solver == "2-Bone Solver")
+		return "ik2Bsolver";
+	if ($solver == "Spring Solver")
+		return "ikSpringSolver";
 	return $solver;
 }
