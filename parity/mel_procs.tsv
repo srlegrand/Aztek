@@ -8280,7 +8280,7 @@ gpuCacheCreateUI			gpuCacheCreateUI.mel	done	scripts/others/gpuCacheCreateUI.mel
 gpuCacheDeleteUI			gpuCacheCreateUI.mel	done	scripts/others/gpuCacheCreateUI.mel; crates/aztek_host/tests/procs_gpu_cache_ui.rs
 gpuCacheDisableVertexArraysAutoChanged			gpuCacheCreateUI.mel	done	scripts/others/gpuCacheCreateUI.mel; crates/aztek_host/tests/procs_gpu_cache_ui.rs
 gpuCacheGlSelectionModeAutoChanged			gpuCacheCreateUI.mel	done	scripts/others/gpuCacheCreateUI.mel; crates/aztek_host/tests/procs_gpu_cache_ui.rs
-gpuCacheInitStrings			gpuCacheInitStrings.mel	missing	
+gpuCacheInitStrings			gpuCacheInitStrings.mel	done	scripts/others/gpuCacheInitStrings.mel; crates/aztek_host/tests/procs_issue_1883.rs
 gpuCacheIntFieldsChanged			gpuCacheCreateUI.mel	done	scripts/others/gpuCacheCreateUI.mel; crates/aztek_host/tests/procs_gpu_cache_ui.rs
 gpuCacheListModelEditorPanels	string[]		gpuCacheListModelEditorPanels.mel	done	scripts/others/gpuCacheListModelEditorPanels.mel; crates/aztek_host/tests/procs_issue_1883.rs
 gpuCacheLowVRamOperationAutoChanged			gpuCacheCreateUI.mel	done	scripts/others/gpuCacheCreateUI.mel; crates/aztek_host/tests/procs_gpu_cache_ui.rs
@@ -8367,7 +8367,7 @@ hairDiskCacheUICallback		string $parent	performHairDiskCache.mel	missing
 hairFurLinkingEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 hairGetAllHairSystems	string[]	string $polyObj	hairGetAllHairSystems.mel	done	scripts/others/hairGetAllHairSystems.mel; crates/aztek_host/tests/procs_issue_1883.rs
 hairGetUVSetOfHairSystem	string	string $hairSys, string $shapeObj	hairGetUVSetOfHairSystem.mel	missing	
-hairPhysicalShaderInitStrings			hairPhysicalShaderInitStrings.mel	missing	
+hairPhysicalShaderInitStrings			hairPhysicalShaderInitStrings.mel	done	scripts/others/hairPhysicalShaderInitStrings.mel; crates/aztek_host/tests/procs_issue_1883.rs
 hairPlaybackCaches_append		float $startTime, float $endTime, string $overSample, int $sampleRate	hairPlaybackCaches.mel	missing	
 hairPlaybackCaches_disableUnselected	string[]		hairPlaybackCaches.mel	missing	
 hairPlaybackCaches_enable		string $cachesToEnable[]	hairPlaybackCaches.mel	missing	
@@ -8963,7 +8963,7 @@ ikSplineHandleSetCallbacks		string $parent	ikSplineHandleProperties.mel	missing
 ikSplineHandleValues		string $toolName	ikSplineHandleValues.mel	missing	
 ikSpringSolver			ikSpringSolver.mel	missing	
 ikSpringSolverCreate			ikSpringSolver.mel	missing	
-ikSpringSolverInitStrings			ikSpringSolverInitStrings.mel	missing	
+ikSpringSolverInitStrings			ikSpringSolverInitStrings.mel	done	scripts/others/ikSpringSolverInitStrings.mel; crates/aztek_host/tests/procs_issue_1883.rs
 ikUpdateSolverOptionMenuGrp		string $optMenuGrp	ikUpdateSolverOptionMenuGrp.mel	done	scripts/others/ikUpdateSolverOptionMenuGrp.mel; crates/aztek_host/tests/procs_issue_1883.rs
 ikUpdateSolverUI			ikUpdateSolverUI.mel	done	scripts/others/ikUpdateSolverUI.mel; crates/aztek_host/tests/procs_issue_1883.rs
 ikfkjdsReset			ikfkjdsWin.mel	missing	

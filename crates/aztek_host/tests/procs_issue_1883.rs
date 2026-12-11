@@ -30,7 +30,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn every_ledger_procedure_is_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 73, "ledger rows");
+    assert_eq!(rows.len(), 76, "ledger rows");
     let mut c = Core::new();
     ok(&mut c, "source uiRes;");
     for row in &rows {
@@ -407,4 +407,11 @@ fn cloth_queries_follow_the_nbase_family() {
     assert!(caches.contains(&cloth), "{caches:?}");
     let info = strs(&mut c, &format!("getNClothDescriptionInfo(\"{cloth}\");"));
     assert!(info[0].contains(&cloth), "{info:?}");
+}
+
+#[test]
+fn plugin_language_resources_are_registered_without_an_install_file() {
+    let mut c = Core::new();
+    ok(&mut c, "source gpuCacheInitStrings; source hairPhysicalShaderInitStrings; source ikSpringSolverInitStrings;");
+    ok(&mut c, "gpuCacheInitStrings(); hairPhysicalShaderInitStrings(); ikSpringSolverInitStrings();");
 }

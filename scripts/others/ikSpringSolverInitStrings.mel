@@ -1,0 +1,6 @@
+// ikSpringSolverInitStrings: registers the spring solver plug-in's display strings.
+
+global proc ikSpringSolverInitStrings()
+{
+	loadPluginLanguageResources("ikSpringSolver", "ikSpringSolver.pres.mel");
+}

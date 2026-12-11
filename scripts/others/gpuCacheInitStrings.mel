@@ -1,0 +1,6 @@
+// gpuCacheInitStrings: registers the gpuCache plug-in's display strings.
+
+global proc gpuCacheInitStrings()
+{
+	loadPluginLanguageResources("gpuCache", "gpuCache.pres.mel");
+}

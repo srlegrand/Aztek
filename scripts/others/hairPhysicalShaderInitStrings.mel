@@ -1,0 +1,6 @@
+// hairPhysicalShaderInitStrings: registers the hair physical shader's display strings.
+
+global proc hairPhysicalShaderInitStrings()
+{
+	loadPluginLanguageResources("hairPhysicalShader", "hairPhysicalShader.pres.mel");
+}
