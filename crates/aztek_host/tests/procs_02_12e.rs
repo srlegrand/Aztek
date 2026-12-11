@@ -522,3 +522,19 @@ fn nurbs_sphere_option_box_window() {
     assert_eq!(ok(&mut c, "radioButtonGrp -query -select sphereAxis;"), json!(2));
     ok(&mut c, "hideOptionBox;");
 }
+
+#[test]
+fn match_scale_option_box_window() {
+    let mut c = Core::new();
+    ok(&mut c, "source performMatchScale;");
+    ok(&mut c, "performMatchScale 1;");
+    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
+    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("Match Scaling Options"));
+    ok(&mut c, "checkBoxGrp -edit -value1 0 -value2 1 -value3 0 matchScaleChecks; performMatchScaleCallback matchScaleOptions 0;");
+    assert_eq!(ok(&mut c, "optionVar -query matchScaleX;"), json!(0));
+    assert_eq!(ok(&mut c, "optionVar -query matchScaleY;"), json!(1));
+    assert_eq!(ok(&mut c, "performMatchScale 2;"), json!("matchTransform -scaleY"));
+    ok(&mut c, "performMatchScaleSetup matchScaleOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -query -value1 matchScaleChecks;"), json!(true));
+    ok(&mut c, "hideOptionBox;");
+}
