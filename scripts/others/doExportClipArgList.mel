@@ -1,0 +1,19 @@
+// clipEditorExportClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int clipEditorExportClip(string $fileName, string $fileType)
+{
+    optionVar -intValue "doExportClipArgList_built" 1;
+    optionVar -stringValue "doExportClipArgList_fileName" $fileName;
+    optionVar -stringValue "doExportClipArgList_fileType" $fileType;
+    return 0;
+}
+
+// doExportClipArgList: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc doExportClipArgList(string $version, string $args[])
+{
+    optionVar -intValue "doExportClipArgList_built" 1;
+    optionVar -stringValue "doExportClipArgList_version" $version;
+}

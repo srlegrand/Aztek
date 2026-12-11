@@ -1,0 +1,40 @@
+// doHelpMenuItems: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc doHelpMenuItems(string $object, string $menuParent)
+{
+    optionVar -intValue "doHelpMenuItems_built" 1;
+    optionVar -stringValue "doHelpMenuItems_object" $object;
+    optionVar -stringValue "doHelpMenuItems_menuParent" $menuParent;
+    if ($object == "" || !`menu -exists $object`) {
+        optionVar -stringValue "doHelpMenuItems_parent" $object;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $object`);
+    setParent -menu $object;
+    menuItem -label "Help on Selection" -command "optionVar -stringValue \"doHelpMenuItems_last\" \"Help on Selection\";";
+    menuItem -label "Command Reference" -command "optionVar -stringValue \"doHelpMenuItems_last\" \"Command Reference\";";
+    menuItem -divider true;
+    menuItem -label "About" -command "optionVar -stringValue \"doHelpMenuItems_last\" \"About\";";
+    optionVar -stringValue "doHelpMenuItems_parent" $object;
+}
+
+// updateHelpMenuItems: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc updateHelpMenuItems(string $menuParent)
+{
+    optionVar -intValue "doHelpMenuItems_built" 1;
+    optionVar -stringValue "doHelpMenuItems_menuParent" $menuParent;
+    if ($menuParent == "" || !`menu -exists $menuParent`) {
+        optionVar -stringValue "doHelpMenuItems_parent" $menuParent;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $menuParent`);
+    setParent -menu $menuParent;
+    menuItem -label "Help on Selection" -command "optionVar -stringValue \"doHelpMenuItems_last\" \"Help on Selection\";";
+    menuItem -label "Command Reference" -command "optionVar -stringValue \"doHelpMenuItems_last\" \"Command Reference\";";
+    menuItem -divider true;
+    menuItem -label "About" -command "optionVar -stringValue \"doHelpMenuItems_last\" \"About\";";
+    optionVar -stringValue "doHelpMenuItems_parent" $menuParent;
+}

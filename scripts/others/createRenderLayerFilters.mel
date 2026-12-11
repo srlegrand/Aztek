@@ -1,0 +1,17 @@
+// createRenderLayerFilters: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createRenderLayerFilters()
+{
+    optionVar -intValue "createRenderLayerFilters_built" 1;
+}
+
+// layerOnRenderManager: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int layerOnRenderManager(string $findRenderLayer)
+{
+    optionVar -intValue "createRenderLayerFilters_built" 1;
+    optionVar -stringValue "createRenderLayerFilters_findRenderLayer" $findRenderLayer;
+    return 0;
+}

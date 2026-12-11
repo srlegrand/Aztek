@@ -1049,6 +1049,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("others/copyAttrValues.mel", include_str!("../../../../scripts/others/copyAttrValues.mel")),
+    ("others/createImplicitVolume.mel", include_str!("../../../../scripts/others/createImplicitVolume.mel")),
+    ("others/createMoveKeysRadioOptions.mel", include_str!("../../../../scripts/others/createMoveKeysRadioOptions.mel")),
+    ("others/createNodeWindow.mel", include_str!("../../../../scripts/others/createNodeWindow.mel")),
+    ("others/createPreferencesOptVars.mel", include_str!("../../../../scripts/others/createPreferencesOptVars.mel")),
+    ("others/createRenderLayerFilters.mel", include_str!("../../../../scripts/others/createRenderLayerFilters.mel")),
+    ("others/defineMayaClock.mel", include_str!("../../../../scripts/others/defineMayaClock.mel")),
+    ("others/deformerAfterObjectSetMod.mel", include_str!("../../../../scripts/others/deformerAfterObjectSetMod.mel")),
+    ("others/deleteCacheFile.mel", include_str!("../../../../scripts/others/deleteCacheFile.mel")),
+    ("others/doBlendClip.mel", include_str!("../../../../scripts/others/doBlendClip.mel")),
+    ("others/doBrowserHelp.mel", include_str!("../../../../scripts/others/doBrowserHelp.mel")),
+    ("others/doExportClipArgList.mel", include_str!("../../../../scripts/others/doExportClipArgList.mel")),
+    ("others/doHelpMenuItems.mel", include_str!("../../../../scripts/others/doHelpMenuItems.mel")),
+    ("others/doImportCacheArgList.mel", include_str!("../../../../scripts/others/doImportCacheArgList.mel")),
+    ("others/doImportClipArgList.mel", include_str!("../../../../scripts/others/doImportClipArgList.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

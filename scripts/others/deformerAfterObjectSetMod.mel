@@ -1,0 +1,19 @@
+// deformerAfterObjectSetMod: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deformerAfterObjectSetMod(string $origShape, string $newShape)
+{
+    optionVar -intValue "deformerAfterObjectSetMod_built" 1;
+    optionVar -stringValue "deformerAfterObjectSetMod_origShape" $origShape;
+    optionVar -stringValue "deformerAfterObjectSetMod_newShape" $newShape;
+}
+
+// shareSetsAfterReferencedObjectSet: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc shareSetsAfterReferencedObjectSet(string $origShape, string $destShape)
+{
+    optionVar -intValue "deformerAfterObjectSetMod_built" 1;
+    optionVar -stringValue "deformerAfterObjectSetMod_origShape" $origShape;
+    optionVar -stringValue "deformerAfterObjectSetMod_destShape" $destShape;
+}

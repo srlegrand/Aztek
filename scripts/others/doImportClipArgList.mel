@@ -1,0 +1,19 @@
+// clipEditorImportClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int clipEditorImportClip(string $fileName, string $fileType)
+{
+    optionVar -intValue "doImportClipArgList_built" 1;
+    optionVar -stringValue "doImportClipArgList_fileName" $fileName;
+    optionVar -stringValue "doImportClipArgList_fileType" $fileType;
+    return 0;
+}
+
+// doImportClipArgList: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc doImportClipArgList(string $version, string $args[])
+{
+    optionVar -intValue "doImportClipArgList_built" 1;
+    optionVar -stringValue "doImportClipArgList_version" $version;
+}

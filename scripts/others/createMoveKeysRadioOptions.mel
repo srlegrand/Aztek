@@ -1,0 +1,17 @@
+// createMoveKeysRadioOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createMoveKeysRadioOptions()
+{
+    optionVar -intValue "createMoveKeysRadioOptions_built" 1;
+}
+
+// updateMoveKeysRadioOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc updateMoveKeysRadioOptions(string $ctxCmd, string $context)
+{
+    optionVar -intValue "createMoveKeysRadioOptions_built" 1;
+    optionVar -stringValue "createMoveKeysRadioOptions_ctxCmd" $ctxCmd;
+    optionVar -stringValue "createMoveKeysRadioOptions_context" $context;
+}

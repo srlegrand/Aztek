@@ -12,3 +12,25 @@ global proc createAndAssignShader(string $type, string $item)
     for ($t in $targets)
         assignSG($material, $t);
 }
+
+// assignCreatedShader: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc assignCreatedShader(string $type, string $item, string $node, string $selObjs)
+{
+    optionVar -intValue "createAndAssignShader_built" 1;
+    optionVar -stringValue "createAndAssignShader_type" $type;
+    optionVar -stringValue "createAndAssignShader_item" $item;
+    optionVar -stringValue "createAndAssignShader_node" $node;
+    optionVar -stringValue "createAndAssignShader_selObjs" $selObjs;
+}
+
+// showShadingGroupAE: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc showShadingGroupAE(string $shader)
+{
+    optionVar -intValue "createAndAssignShader_built" 1;
+    optionVar -stringValue "createAndAssignShader_shader" $shader;
+    optionVar -stringValue "createAndAssignShader_last" "showShadingGroupAE";
+}

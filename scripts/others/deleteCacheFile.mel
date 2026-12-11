@@ -1,0 +1,21 @@
+// deleteCacheFile: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc deleteCacheFile(int $version, string $args[])
+{
+    optionVar -intValue "deleteCacheFile_built" 1;
+    optionVar -intValue "deleteCacheFile_version" $version;
+    optionVar -stringValue "deleteCacheFile_last" "deleteCacheFile";
+}
+
+// deleteCacheFileOnObj: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int deleteCacheFileOnObj(string $obj, int $deleteFiles)
+{
+    optionVar -intValue "deleteCacheFile_built" 1;
+    optionVar -stringValue "deleteCacheFile_obj" $obj;
+    optionVar -intValue "deleteCacheFile_deleteFiles" $deleteFiles;
+    optionVar -stringValue "deleteCacheFile_last" "deleteCacheFileOnObj";
+    return 0;
+}

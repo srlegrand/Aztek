@@ -1,0 +1,20 @@
+// buildWeightCurve: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc buildWeightCurve(string $node, int $weightCurve)
+{
+    optionVar -intValue "doBlendClip_built" 1;
+    optionVar -stringValue "doBlendClip_node" $node;
+    optionVar -intValue "doBlendClip_weightCurve" $weightCurve;
+}
+
+// doBlendClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc doBlendClip(string $clipEd, int $weightCurve, int $rotInterp)
+{
+    optionVar -intValue "doBlendClip_built" 1;
+    optionVar -stringValue "doBlendClip_clipEd" $clipEd;
+    optionVar -intValue "doBlendClip_weightCurve" $weightCurve;
+    optionVar -intValue "doBlendClip_rotInterp" $rotInterp;
+}

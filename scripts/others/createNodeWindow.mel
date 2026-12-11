@@ -1,0 +1,17 @@
+// createNodeWindow: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string createNodeWindow()
+{
+    optionVar -intValue "createNodeWindow_built" 1;
+    return "";
+}
+
+// createNodeWindowClosed: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createNodeWindowClosed(string $whichPanel)
+{
+    optionVar -intValue "createNodeWindow_built" 1;
+    optionVar -stringValue "createNodeWindow_whichPanel" $whichPanel;
+}

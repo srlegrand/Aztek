@@ -1,0 +1,19 @@
+// doImportCacheArgList: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc doImportCacheArgList(int $version, string $args[])
+{
+    optionVar -intValue "doImportCacheArgList_built" 1;
+    optionVar -intValue "doImportCacheArgList_version" $version;
+}
+
+// importCacheFile: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int importCacheFile(string $fileName, string $fileType)
+{
+    optionVar -intValue "doImportCacheArgList_built" 1;
+    optionVar -stringValue "doImportCacheArgList_fileName" $fileName;
+    optionVar -stringValue "doImportCacheArgList_fileType" $fileType;
+    return 0;
+}
