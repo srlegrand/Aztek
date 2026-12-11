@@ -90,3 +90,24 @@ fn the_blend_shape_panel_menu_and_context_help() {
     ok(&mut c, "buildOtherPanelSubItemsNow($menuBlend, \"blendPanel\");");
     ok(&mut c, "deleteUI -window blendWin;");
 }
+
+#[test]
+fn the_history_table_lists_the_input_nodes() {
+    let mut c = Core::new();
+    ok(&mut c, "source detachHistoryTable; polyCube -n historyBox;");
+    let history = strings(&mut c, "listHistory historyBox;");
+    assert!(!history.is_empty(), "the cube has construction history");
+    ok(&mut c, &format!("select -r historyBox; detachHistoryTable(\"historyBox\", 0, \"input\", \"{}\");", history.join(" ")));
+    assert_eq!(ok(&mut c, "window -q -exists showHistoryWindow;"), json!(true));
+    assert_eq!(ok(&mut c, "optionMenu -exists option0;"), json!(true));
+    assert_eq!(ok(&mut c, "optionMenu -exists optionShow0;"), json!(true));
+    ok(&mut c, "detachHistoryTable(\"historyBox\", 0, \"input\", \"\");");
+    assert_eq!(ok(&mut c, "window -q -exists showHistoryWindow;"), json!(true));
+    ok(&mut c, "deleteUI -window showHistoryWindow;");
+    let lead = strings(&mut c, "getLeadSelectionItem();");
+    assert!(lead.iter().any(|n| n.contains("historyBox")), "{lead:?}");
+    ok(&mut c, "window historyMenuWin; menu historyMenu;");
+    ok(&mut c, "buildHistoryContextHelpItems(\"root\", \"historyMenu\");");
+    assert!(int(&mut c, "menu -q -ni historyMenu;") >= 1);
+    ok(&mut c, "deleteUI -window historyMenuWin;");
+}

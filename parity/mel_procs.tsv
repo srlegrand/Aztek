@@ -4549,7 +4549,7 @@ buildHardwareRenderBuffContextHelpItems		string $nameRoot, string $menuParent	gl
 buildHardwareRenderingGlobalsPresetsMenu			createViewport20OptionsUI.mel	missing	
 buildHelpMenu			HelpMenu.mel	missing	
 buildHideSubmenu		string $parent	buildDisplayMenu.mel	done	scripts/startup/buildDisplayMenu.mel
-buildHistoryContextHelpItems		string $nameRoot, string $menuParent	detachHistoryTable.mel	missing	
+buildHistoryContextHelpItems		string $nameRoot, string $menuParent	detachHistoryTable.mel	done	scripts/others/detachHistoryTable.mel; crates/aztek_host/tests/procs_issue_1908.rs
 buildHotboxMenus			HotboxMenus.mel	done	scripts/startup/HotboxMenus.mel; crates/aztek_host/tests/procs_hotbox_menus.rs
 buildHotboxStyleMenu		string $parent	HotboxControlsMenu.mel	missing	
 buildHyperContainerMenu		string $editor, string $parent	HyperGraphEdMenu.mel	done	scripts/others/HyperGraphEdMenu.mel; crates/aztek_host/tests/procs_hypergraph_ed_menu.rs
@@ -6730,7 +6730,7 @@ detachCurveToolScript	string	int $setToTool	detachCurveToolScript.mel	done	scrip
 detachCurveToolSetup		int $forceFactorySettings, string $goToTool	detachCurveToolScript.mel	done	scripts/others/detachCurveToolScript.mel
 detachCurveValues		string $toolName	detachCurveToolScript.mel	done	scripts/others/detachCurveToolScript.mel
 detachHStoFD		string $furDescription, string $hairSystem	FurPluginCreateUI.mel	n/a	out of scope (CLAUDE.md): the older fur plug-in; hair and fur are XJEN
-detachHistoryTable		string $object, int $future, string $futureString, string $all	detachHistoryTable.mel	missing	
+detachHistoryTable		string $object, int $future, string $futureString, string $all	detachHistoryTable.mel	done	scripts/others/detachHistoryTable.mel; crates/aztek_host/tests/procs_issue_1908.rs
 detachSetup		string $parent, int $forceFactorySettings, string $goToTool	performDetach.mel	done	scripts/others/performDetach.mel
 detachSkinCallback		string $parent, int $doIt	performDetachSkin.mel	partial	scripts/others/performDetachSkin.mel; the option box is not checked in a running window
 detachSkinOptions			performDetachSkin.mel	partial	scripts/others/performDetachSkin.mel; the option box is not checked in a running window
@@ -8042,7 +8042,7 @@ getLastSelectedComboShape	string		shapeEditorUtil.mel	done	scripts/others/shapeE
 getLastSelectedTargetIndex	int		shapeEditorUtil.mel	done	scripts/others/shapeEditorUtil.mel
 getLayerRenderer	string	string $layer	renderLayerBuiltinPreset.mel	missing	
 getLayerValuePlug	string	string $layer, string $scenePlug	renderLayerBuiltinPreset.mel	missing	
-getLeadSelectionItem	string		detachHistoryTable.mel	missing	
+getLeadSelectionItem	string		detachHistoryTable.mel	done	scripts/others/detachHistoryTable.mel; crates/aztek_host/tests/procs_issue_1908.rs
 getLibraryClips	string[]		addVisorFolders.mel	missing	
 getLibraryPoses	string[]		addVisorFolders.mel	missing	
 getLightningFromDirection	string[]	string $group	lightning.mel	done	scripts/others/lightning.mel; crates/aztek_host/tests/procs_lightning.rs
@@ -8753,7 +8753,7 @@ hikWriteSkeletonPoseFile		string $skeletonGeneratorNode, string $filePath	hikSke
 historyLengthPrompt			shellWnd.mel	missing	
 historyPlug	string	string $node, string $plug	displayInterObjects.mel	done	scripts/others/displayInterObjects.mel; crates/aztek_host/tests/procs_04_12_inter_objects.rs
 historyPopupFill	string	string $nameItem, int $future, int $doTheMenu	historyPopupFill.mel	missing	
-historyTableDropRectCB	int[]	string $dropControl, int $x, int $y	detachHistoryTable.mel	missing	
+historyTableDropRectCB	int[]	string $dropControl, int $x, int $y	detachHistoryTable.mel	done	scripts/others/detachHistoryTable.mel; crates/aztek_host/tests/procs_issue_1908.rs
 hookShaderOverride		string $layer, string $type, string $shader	layerEditor.mel	partial	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs; render layer and contribution-map commands are missing; state kept in optionVars/renderLayer attrs
 horizontalScrollCB		string $sequenceEditor, string $scrollbar	sequenceEditorPanel.mel	partial	scripts/others/sequenceEditorPanel.mel; Aztek has no scrollbar command, so the scroll field is read only when one exists
 hotkeyCurrentCamera	string	string $panelName	hotkeyCurrentCamera.mel	missing	

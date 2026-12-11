@@ -1,0 +1,134 @@
+// detachHistoryTable: the history list window, one row per input or output node with
+// its node state and include-in-history menus.
+
+global string $gHistoryWindowNode = "";
+global int $gHistoryWindowShowingFuture = 0;
+
+global proc string getLeadSelectionItem()
+{
+	string $nodes[] = `ls -l -sl -tail 1 -type dagNode`;
+	if (size($nodes) > 0)
+		return $nodes[0];
+	string $any[] = `ls -sl -tail 1`;
+	return (size($any) > 0) ? $any[0] : "";
+}
+
+global proc buildHistoryContextHelpItems(string $nameRoot, string $menuParent)
+{
+	menuItem -label "History List Help" -enableCommandRepeat false -command "showHelp HistoryList";
+}
+
+global proc int[] historyTableDropRectCB(string $dropControl, int $x, int $y)
+{
+	int $width = `text -q -width $dropControl`;
+	int $height = `text -q -height $dropControl`;
+	return {0, $height - 1, $width, 1};
+}
+
+proc int historyNodeCounts(string $node)
+{
+	int $state = 0;
+	catchQuiet($state = `getAttr ($node + ".nds")`);
+	return $state;
+}
+
+proc int historyNodeIncludes(string $node)
+{
+	int $include = 2;
+	catchQuiet($include = `getAttr ($node + ".ihi")`);
+	return $include;
+}
+
+global proc detachHistoryTable(string $object, int $future, string $futureString, string $all)
+{
+	global string $gHistoryWindowNode;
+	global int $gHistoryWindowShowingFuture;
+	string $side = ($futureString == "input") ? "Input" : "Output";
+	int $exists = `window -exists showHistoryWindow`;
+	if ($exists) {
+		setParent showHistoryWindow;
+		if ($gHistoryWindowNode == $object && $gHistoryWindowShowingFuture == $future)
+			return;
+	} else {
+		window -menuBar true -widthHeight 460 500 -iconName "History" showHistoryWindow;
+		if (`exists addContextHelpProc`)
+			addContextHelpProc "showHistoryWindow" "buildHistoryContextHelpItems";
+	}
+	string $list[];
+	tokenize($all, $list);
+	int $count = size($list);
+	string $path[];
+	tokenize($object, "|", $path);
+	window -e -title ($side + " History: " + $path[size($path) - 1]) showHistoryWindow;
+	$gHistoryWindowNode = $object;
+	$gHistoryWindowShowingFuture = $future;
+	if (!$exists) {
+		string $form = `formLayout`;
+		string $header = `rowLayout -numberOfColumns 3 -adjustableColumn 1 -columnAttach 2 "left" 0 -columnAttach 3 "right" 30`;
+		text -label "";
+		text -label "Node State";
+		text -label "Filter";
+		setParent ..;
+		string $body = `tabLayout -scrollable true -tabsVisible false -childResizable true HistoryTableTabLayout`;
+		columnLayout;
+		setParent ..;
+		columnLayout -adj true;
+		setParent ..;
+		setParent ..;
+		string $close = `button -label "Close" -command "deleteUI showHistoryWindow"`;
+		formLayout -e -attachForm $header top 7 -attachForm $header left 0 -attachForm $header right 0
+			-attachControl $body top 2 $header -attachForm $body left 0 -attachForm $body right 0
+			-attachControl $body bottom 5 $close -attachForm $close left 5 -attachForm $close right 5
+			-attachForm $close bottom 5 $form;
+	}
+	tabLayout -e -selectTabIndex 1 HistoryTableTabLayout;
+	string $children[] = `tabLayout -query -childArray HistoryTableTabLayout`;
+	string $column = $children[1];
+	setParent $column;
+	string $old[] = `columnLayout -query -childArray $column`;
+	if (size($old) > 0) {
+		string $command = "deleteUI ";
+		for ($control in $old)
+			$command += $control + " ";
+		eval($command);
+	}
+	waitCursor -state 1;
+	if ($count > 0 && $list[0] != "") {
+		for (int $i = 0; $i < $count; $i++) {
+			string $item = $list[$i];
+			if ($item == "")
+				continue;
+			if ($item == "SEPARATOR") {
+				separator -h 10;
+				continue;
+			}
+			string $type = `nodeType $item`;
+			string $nice = `interToUI $type`;
+			if (`exists nodeTypeNiceName`)
+				$nice = `nodeTypeNiceName $type`;
+			rowLayout -nc 3 -adjustableColumn 1 -cat 2 "left" 0 -cat 3 "left" 0 ("row" + $i);
+			text -al right -label $nice -annotation ($object + "|" + $side + "|" + $item);
+			popupMenu;
+			menuItem -label "Select" -command ("select -add " + $item);
+			menuItem -label "Deselect" -command ("select -d " + $item);
+			menuItem -label "Exclusive" -command ("select -r " + $item);
+			setParent -m ..;
+			string $state = `optionMenu -l "" ("option" + $i)`;
+			menuItem -label "Normal" -data 0;
+			menuItem -label "No Effect" -data 1;
+			menuItem -label "Blocking" -data 2;
+			connectControl $state ($item + ".nodeState");
+			string $filter = `optionMenu -l "" ("optionShow" + $i)`;
+			menuItem -label "List" -data 2;
+			menuItem -label "Include" -data 1;
+			connectControl $filter ($item + ".ihi");
+			setParent ..;
+		}
+	} else {
+		text -label ("No " + $side + " history items.") -align "left" noHistoryText;
+	}
+	waitCursor -state 0;
+	tabLayout -edit -selectTabIndex 2 HistoryTableTabLayout;
+	if (!$exists)
+		showWindow showHistoryWindow;
+}
