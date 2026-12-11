@@ -3264,7 +3264,7 @@ UVSnapshotUpdateX			performUVSnapshot.mel	done	scripts/others/performUVSnapshot.
 UVSnapshotUpdateY			performUVSnapshot.mel	done	scripts/others/performUVSnapshot.mel; crates/aztek_host/tests/procs_perform_uv_snapshot.rs
 UVStitchTogetherCallback		string $parent, int $doIt	performPolyUVStitchTogether.mel	missing	
 UVStitchTogetherSetup		string $parent, int $forceFactorySettings	performPolyUVStitchTogether.mel	missing	
-UVToolkitBuildMenus			UVToolkitPanel.mel	partial	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs; docs/SCRIPT_GAPS.md: the host main menu is not scriptable; the menus are built only when a menu bar is current
+UVToolkitBuildMenus			UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 UVToolkitBuildPanel		int $init	UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 UVToolkitDeselectEdgeCB			UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 UVToolkitDeselectFaceCB			UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
@@ -15637,8 +15637,8 @@ uvTkDoStitchTogether			uvTkBuildCutSewOptions.mel	missing
 uvTkDoStraightenShell			uvTkBuildUnfoldOptions.mel	missing	
 uvTkDoStraightenUVs			uvTkBuildUnfoldOptions.mel	missing	
 uvTkDoUnfoldAlong		int $direction	uvTkBuildUnfoldOptions.mel	missing	
-uvTkDragFrameCB	string[]	string $dragControl, int $x, int $y, int $mods	UVToolkitPanel.mel	partial	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs; docs/SCRIPT_GAPS.md: the host has no draggable frame reordering; the dragged control and position are kept in optionVars
-uvTkDropFrameCB		string $dragControl, string $dropControl, string $msgs[], int $x, int $y, int $type	UVToolkitPanel.mel	partial	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs; docs/SCRIPT_GAPS.md: the host has no draggable frame reordering; the drop order is kept in an optionVar
+uvTkDragFrameCB	string[]	string $dragControl, int $x, int $y, int $mods	UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
+uvTkDropFrameCB		string $dragControl, string $dropControl, string $msgs[], int $x, int $y, int $type	UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkGetUVPivot	float[]		uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; the pivot comes from optionVars rather than the UV editor manipulator
 uvTkIsCtrlHeld	int		UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkIsShiftHeld	int		UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
@@ -15646,7 +15646,7 @@ uvTkMoveSelectedUVSet		string $direction	uvTkBuildUVSetsOptions.mel	done	scripts
 uvTkNudgeFactorChangeCB			uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel
 uvTkObjectTreeItemDoubleClicked		string $item	uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
 uvTkObjectTreeItemSelect			uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
-uvTkPanelSeparatorMoved			UVToolkitPanel.mel	partial	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs; docs/SCRIPT_GAPS.md: the host has no scriptable panel separator; the moved state is kept in an optionVar
+uvTkPanelSeparatorMoved			UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkResetAllSettings			UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkResetLayout			UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkResetSelectionOptions			uvTkBuildSelectionOptions.mel	missing	
