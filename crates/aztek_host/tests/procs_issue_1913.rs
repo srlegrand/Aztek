@@ -215,7 +215,7 @@ fn attribute_presets_are_created_saved_and_blended() {
     assert!(path.ends_with(&format!("/transform/{name}.mel")), "{path}");
     let saved = std::fs::read_to_string(&path).unwrap();
     assert!(saved.contains("blendAttr"), "{saved}");
-    ok(&mut c, "global string $gAEAttrPresetCurrentTarget = \"presetBox\"; global float $gAEAttrPresetBlend = 1.0;");
+    ok(&mut c, "$gAEAttrPresetCurrentTarget = \"presetBox\"; $gAEAttrPresetBlend = 1.0;");
     ok(&mut c, "startAttrPreset(\"transform\"); blendAttr(\"translateX\", 9.0); endAttrPreset();");
     assert_eq!(ok(&mut c, "getAttr presetBox.translateX;"), json!(9.0));
     ok(&mut c, "addAttr -dt \"string\" -ln \"notes\" -sn \"nts\" presetBox; blendAttrStr(\"notes\", \"hello\");");
@@ -229,7 +229,7 @@ fn the_save_attribute_preset_window_names_and_saves_the_node() {
     let mut c = Core::new();
     ok(&mut c, "source saveAttrPreset; source startAttrPreset; source saveAttrPresetWin;");
     ok(&mut c, "polyCube -n presetBox; window presetWin; columnLayout presetCol; textFieldGrp presetNameField;");
-    ok(&mut c, "global string $gTmpAttrPresetNameField = \"presetNameField\"; global string $gTmpAttrPresetNodeName = \"presetBox\";");
+    ok(&mut c, "$gTmpAttrPresetNameField = \"presetNameField\"; $gTmpAttrPresetNodeName = \"presetBox\";");
     ok(&mut c, "saveAttrPresetWin(\"presetBox\");");
     assert_eq!(ok(&mut c, "window -exists attrPresetWin;"), json!(true));
     assert_eq!(ok(&mut c, "textFieldGrp -q -text presetNameField;"), json!("presetBox"));
