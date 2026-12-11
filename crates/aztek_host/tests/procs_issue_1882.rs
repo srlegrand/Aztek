@@ -499,3 +499,10 @@ fn switching_panes_applies_the_named_configuration() {
     ok(&mut c, "doSwitchPanes(1, {\"quad\", \"\"});");
     assert_eq!(ok(&mut c, "paneLayout -q -cn mainPane;"), json!("quad"));
 }
+
+#[test]
+fn the_plugin_string_helpers_are_available() {
+    let mut c = Core::new();
+    ok(&mut c, "source freezeInitStrings; source fltTranslatorInitStrings; source gameVertexCountInitStrings;");
+    ok(&mut c, "freezeInitStrings(); fltTranslatorInitStrings(); gameVertexCountInitStrings();");
+}

@@ -1,0 +1,6 @@
+// fltTranslatorInitStrings: load the OpenFlight translator's localized strings.
+
+global proc fltTranslatorInitStrings()
+{
+    loadPluginLanguageResources("fltTranslator", "fltTranslator.pres.mel");
+}

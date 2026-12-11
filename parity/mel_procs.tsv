@@ -7719,7 +7719,7 @@ fltLightsOnCurveSetup		string $parent, int $forceFactorySettings	performLightsOn
 fltNormalJobCleanup			fltLightPointNormalEditor.mel	missing	
 fltOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	fltOptions.mel	done	scripts/others/fltOptions.mel; crates/aztek_host/tests/procs_issue_1882.rs
 fltSelectInOrder			fltSelectInOrder.mel	missing	
-fltTranslatorInitStrings			fltTranslatorInitStrings.mel	missing	
+fltTranslatorInitStrings			fltTranslatorInitStrings.mel	done	scripts/others/fltTranslatorInitStrings.mel; crates/aztek_host/tests/procs_issue_1882.rs
 fltUpdateColor			fltLightPointColorEditor.mel	missing	
 fltUpdateNormal			fltLightPointNormalEditor.mel	missing	
 fluidCacheCallback		string $parent, int $doIt, string $action	performCreateFluidCache.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
@@ -7801,7 +7801,7 @@ freeFormFilletSetOptionVars		int $forceFactorySettings	freeFormFilletSetOptionVa
 freeFormFilletSetup		string $parent, int $forceFactorySettings, string $goToTool	performFreeFormFillet.mel	done	scripts/others/performFreeFormFillet.mel
 freeFormFilletVisibility		string $parent, int $useGlobalTol	performFreeFormFillet.mel	done	scripts/others/performFreeFormFillet.mel
 freezeBrushTexture			freezeBrushTexture.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-freezeInitStrings			freezeInitStrings.mel	missing	
+freezeInitStrings			freezeInitStrings.mel	done	scripts/others/freezeInitStrings.mel; crates/aztek_host/tests/procs_issue_1882.rs
 fromNativePath	string	string $strFile	fromNativePath.mel	done	native command
 furAppendUniqueEntry	int	string $new, string $array[]	FurPluginCreateUI.mel	n/a	out of scope (CLAUDE.md): the older fur plug-in; hair and fur are XJEN
 furLoadPlugin	int		applyFurPreset.mel	n/a	out of scope (CLAUDE.md): the older fur plug-in; hair and fur are XJEN
@@ -7817,7 +7817,7 @@ gameVertexCountCallback		string $parent, int $doIt	gameVertexCountCreateUI.mel	d
 gameVertexCountCreateUI			gameVertexCountCreateUI.mel	done	scripts/others/gameVertexCountCreateUI.mel; crates/aztek_host/tests/procs_game_vertex_count_create_ui.rs
 gameVertexCountDeleteUI			gameVertexCountDeleteUI.mel	missing	
 gameVertexCountEvalChanged			gameVertexCountCreateUI.mel	done	scripts/others/gameVertexCountCreateUI.mel; crates/aztek_host/tests/procs_game_vertex_count_create_ui.rs
-gameVertexCountInitStrings			gameVertexCountInitStrings.mel	missing	
+gameVertexCountInitStrings			gameVertexCountInitStrings.mel	done	scripts/others/gameVertexCountInitStrings.mel; crates/aztek_host/tests/procs_issue_1882.rs
 gameVertexCountOptions			gameVertexCountCreateUI.mel	done	scripts/others/gameVertexCountCreateUI.mel; crates/aztek_host/tests/procs_game_vertex_count_create_ui.rs
 gameVertexCountOptionsInit			gameVertexCountCreateUI.mel	done	scripts/others/gameVertexCountCreateUI.mel; crates/aztek_host/tests/procs_game_vertex_count_create_ui.rs
 gameVertexCountRefresh			gameVertexCountCreateUI.mel	done	scripts/others/gameVertexCountCreateUI.mel; crates/aztek_host/tests/procs_game_vertex_count_create_ui.rs

@@ -1,0 +1,6 @@
+// freezeInitStrings: load the freeze plug-in's localized strings.
+
+global proc freezeInitStrings()
+{
+    loadPluginLanguageResources("freeze", "freeze.pres.mel");
+}

@@ -1,0 +1,6 @@
+// gameVertexCountInitStrings: load the game vertex count plug-in's localized strings.
+
+global proc gameVertexCountInitStrings()
+{
+    loadPluginLanguageResources("gameVertexCount", "gameVertexCount.pres.mel");
+}
