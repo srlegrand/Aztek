@@ -1,0 +1,69 @@
+// sculptKeyValues: fills the Sculpt Keys brush controls and sends their changes to the sculpt key context.
+
+global proc sculptKeysSizeChange(string $parent, string $context)
+{
+	if ($parent != "")
+		setParent $parent;
+	float $radius = 1.0;
+	catchQuiet($radius = `floatSliderGrp -query -value sculptKeyBrushSize`);
+	if (`exists sculptKeyCtx`)
+		catchQuiet(`sculptKeyCtx -edit -radius $radius $context`);
+	else
+		optionVar -floatValue sculptKeyRadius $radius;
+}
+
+global proc sculptKeysStrengthChange(string $parent, string $context)
+{
+	if ($parent != "")
+		setParent $parent;
+	float $strength = 1.0;
+	catchQuiet($strength = `floatSliderGrp -query -value sculptKeyBrushStrength`);
+	if (`exists sculptKeyCtx`)
+		catchQuiet(`sculptKeyCtx -edit -strength $strength $context`);
+	else
+		optionVar -floatValue sculptKeyStrength $strength;
+}
+
+global proc sculptKeyAffectsTimeChanged(string $parent, string $context)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $on = 0;
+	catchQuiet($on = `checkBoxGrp -query -value1 sculptKeyAffectsTime`);
+	if (`exists sculptKeyCtx`)
+		catchQuiet(`sculptKeyCtx -edit -affectsTime $on $context`);
+	else
+		optionVar -intValue sculptKeyAffectsTime $on;
+}
+
+global proc sculptKeyValues(string $context)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	int $mode = 0;
+	float $radius = 1.0;
+	float $strength = 1.0;
+	int $affectsTime = 0;
+	if (`exists sculptKeyCtx`) {
+		catchQuiet($mode = `sculptKeyCtx -query -mode $context`);
+		catchQuiet($radius = `sculptKeyCtx -query -radius $context`);
+		catchQuiet($strength = `sculptKeyCtx -query -strength $context`);
+		catchQuiet($affectsTime = `sculptKeyCtx -query -affectsTime $context`);
+	} else {
+		if (`optionVar -exists sculptKeyRadius`) $radius = `optionVar -query sculptKeyRadius`;
+		if (`optionVar -exists sculptKeyStrength`) $strength = `optionVar -query sculptKeyStrength`;
+		if (`optionVar -exists sculptKeyAffectsTime`) $affectsTime = `optionVar -query sculptKeyAffectsTime`;
+	}
+	if (`floatSliderGrp -exists sculptKeyBrushSize`)
+		catchQuiet(`floatSliderGrp -edit -value $radius -changeCommand ("sculptKeysSizeChange \"" + $parent + "\" \"" + $context + "\"") sculptKeyBrushSize`);
+	if (`floatSliderGrp -exists sculptKeyBrushStrength`) {
+		float $maximum = ($mode == 1) ? 1000 : 100000;
+		catchQuiet(`floatSliderGrp -edit -value $strength -fieldMaxValue $maximum
+			-changeCommand ("sculptKeysStrengthChange \"" + $parent + "\" \"" + $context + "\"") sculptKeyBrushStrength`);
+	}
+	if (`checkBoxGrp -exists sculptKeyAffectsTime`)
+		catchQuiet(`checkBoxGrp -edit -value1 $affectsTime -visible ($mode == 0 || $mode == 1)
+			-changeCommand ("sculptKeyAffectsTimeChanged \"" + $parent + "\" \"" + $context + "\"") sculptKeyAffectsTime`);
+}

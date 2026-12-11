@@ -1,0 +1,67 @@
+// performTweakUVOptions: the Tweak UV tool option box: the snap size the tweak context uses.
+
+global proc txTweakUVToolRefresh(string $parent)
+{
+	setParent $parent;
+	float $snap = 1.0;
+	if (`exists texTweakUVContext`)
+		catchQuiet($snap = `texTweakUVContext -query -t "texTweakContext"`);
+	else if (`optionVar -exists txTweakToolSnap`)
+		$snap = `optionVar -query txTweakToolSnap`;
+	if (`floatSliderGrp -exists txTweakToolSnap`)
+		catchQuiet(`floatSliderGrp -edit -value $snap txTweakToolSnap`);
+}
+
+global proc txTweakUVToolCallback(string $parent, int $doIt)
+{
+	if ($doIt) {
+		catchQuiet(`setToolTo texTweakSuperContext`);
+		float $snap = 1.0;
+		catchQuiet($snap = `floatSliderGrp -query -value txTweakToolSnap`);
+		optionVar -floatValue txTweakToolSnap $snap;
+		if (`exists texTweakUVContext`)
+			catchQuiet(`texTweakUVContext -edit -t $snap "texTweakContext"`);
+	} else {
+		txTweakUVToolRefresh($parent);
+	}
+}
+
+global proc txTweakUVToolSetup(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+	if ($doIt == 0) {
+		columnLayout TweakUV;
+			frameLayout -collapsable true -collapse false -label "Tweak Settings" txTweakUVFrame;
+				columnLayout txTweakUVOptions;
+					separator -style "none";
+					floatSliderGrp -label "Snap Size" -field true -minValue 1.0 -maxValue 100.0 txTweakToolSnap;
+				setParent ..;
+			setParent ..;
+		setParent ..;
+	}
+	catchQuiet(`setUITemplate -popTemplate`);
+	txTweakUVToolCallback($parent, 0);
+}
+
+global proc int performTweakUVOptions(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		txTweakUVToolSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("txTweakUVToolCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("txTweakUVToolSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Tweak UV Tool";
+		setOptionBoxHelpTag "tweakUVTool";
+		showOptionBox();
+		return 1;
+	}
+	txTweakUVToolCallback("", 1);
+	return 1;
+}

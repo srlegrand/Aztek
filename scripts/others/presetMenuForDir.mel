@@ -1,0 +1,81 @@
+// presetMenuForDir: fills a menu with the attribute presets in a directory and applies the chosen one to a node or
+// the selected nodes.
+
+global proc applyPresetToNode(string $node, string $createNodeProc, string $deleteNodeProc, string $presetName, float $blend)
+{
+	string $target = $node;
+	if ($createNodeProc != "")
+		catchQuiet($target = eval($createNodeProc));
+	if ($target != "" && `exists applyAttrPreset`)
+		catchQuiet(`applyAttrPreset($target, $presetName, $blend)`);
+	else
+		optionVar -stringValue applyPresetToNodeRequest ($target + ":" + $presetName);
+	if ($deleteNodeProc != "" && $target != "")
+		catchQuiet(eval($deleteNodeProc + " " + $target));
+}
+
+global proc applyPresetToSelectedNodes(string $node, string $createNodeProc, string $deleteNodeProc, string $presetName, float $blend)
+{
+	string $type = "";
+	catchQuiet($type = `nodeType $node`);
+	string $selection[] = `ls -selection`;
+	int $found = 0;
+	for ($selected in $selection) {
+		string $history[] = `listHistory $selected`;
+		for ($item in $history) {
+			string $itemType = "";
+			catchQuiet($itemType = `nodeType $item`);
+			if ($itemType == $type) {
+				if ($item == $node)
+					$found = 1;
+				applyPresetToNode($item, $createNodeProc, $deleteNodeProc, $presetName, $blend);
+			}
+		}
+	}
+	if (!$found)
+		applyPresetToNode($node, $createNodeProc, $deleteNodeProc, $presetName, $blend);
+}
+
+global proc int getPresetFiles(string $fileList[], string $ppath)
+{
+	clear $fileList;
+	int $count = 0;
+	if (!`file -query -exists $ppath`)
+		return 0;
+	string $files = "";
+	if (`exists system`)
+		catchQuiet($files = `system ("ls " + $ppath)`);
+	if ($files == "")
+		return 0;
+	string $lines[];
+	tokenize $files "\n" $lines;
+	for ($line in $lines) {
+		string $name = `strip $line`;
+		if (`endsWith($name, ".mel")` || `endsWith($name, ".xml")` || `endsWith($name, ".json")`) {
+			$fileList[size($fileList)] = $name;
+			$count++;
+		}
+	}
+	return $count;
+}
+
+global proc int presetMenuForDir(int $numPresetsInMenu[], string $ppath, string $node,
+	int $callWithFullPath, string $createNodeProc, string $deleteNodeProc)
+{
+	string $files[];
+	int $count = getPresetFiles($files, $ppath);
+	string $where = `setParent -query`;
+	int $added = 0;
+	for ($file in $files) {
+		string $full = $ppath + "/" + $file;
+		string $name = $file;
+		if (!$callWithFullPath)
+			$name = `basename $file ".mel"`;
+		menuItem -label $name -command ("applyPresetToNode(\"" + $node + "\", \"" + $createNodeProc
+			+ "\", \"" + $deleteNodeProc + "\", \"" + $full + "\", 1.0)");
+		$added++;
+	}
+	$numPresetsInMenu[0] = $added;
+	setParent $where;
+	return $added;
+}

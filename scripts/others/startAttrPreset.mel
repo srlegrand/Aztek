@@ -1,0 +1,68 @@
+// startAttrPreset: applies an attribute preset to a node by blending the attributes it holds. The blend share, the
+// preset's target and the selected objects are kept in globals.
+
+global string $gAEAttrPresetCurrentTarget = "";
+global float $gAEAttrPresetBlend = 0.0;
+global string $gAEAttrPresetCopyObj = "";
+global string $gAEAttrPresetSelList[];
+global int $gAEAttrPresetValidNotes = 0;
+
+global proc startAttrPreset(string $nodeType)
+{
+	global string $gAEAttrPresetCurrentTarget;
+	global float $gAEAttrPresetBlend;
+	global string $gAEAttrPresetSelList[];
+	global int $gAEAttrPresetValidNotes;
+	$gAEAttrPresetCurrentTarget = $nodeType;
+	$gAEAttrPresetBlend = 1.0;
+	$gAEAttrPresetValidNotes = 0;
+	$gAEAttrPresetSelList = `ls -selection`;
+	optionVar -stringValue attrPresetTarget $nodeType;
+	optionVar -floatValue attrPresetBlend 1.0;
+}
+
+global proc endAttrPreset()
+{
+	global string $gAEAttrPresetCurrentTarget;
+	global float $gAEAttrPresetBlend;
+	global string $gAEAttrPresetSelList[];
+	$gAEAttrPresetCurrentTarget = "";
+	$gAEAttrPresetBlend = 0.0;
+	clear $gAEAttrPresetSelList;
+	optionVar -stringValue attrPresetTarget "";
+}
+
+global proc blendAttr(string $attr, float $val)
+{
+	global string $gAEAttrPresetCurrentTarget;
+	global float $gAEAttrPresetBlend;
+	if ($gAEAttrPresetBlend <= 0.5 || $gAEAttrPresetCurrentTarget == "")
+		return;
+	string $plug = $gAEAttrPresetCurrentTarget + "." + $attr;
+	int $settable = 0;
+	catchQuiet($settable = `getAttr -settable $plug`);
+	if (!$settable)
+		return;
+	float $current = 0.0;
+	catchQuiet($current = `getAttr $plug`);
+	catchQuiet(`setAttr $plug (($current * (1.0 - $gAEAttrPresetBlend)) + ($val * $gAEAttrPresetBlend))`);
+}
+
+global proc blendAttrStr(string $attr, string $str)
+{
+	global string $gAEAttrPresetCurrentTarget;
+	global float $gAEAttrPresetBlend;
+	global int $gAEAttrPresetValidNotes;
+	if ($gAEAttrPresetBlend <= 0.5 || $gAEAttrPresetCurrentTarget == "")
+		return;
+	string $plug = $gAEAttrPresetCurrentTarget + "." + $attr;
+	if ($attr == "notes" || $attr == "nts") {
+		$gAEAttrPresetValidNotes = 1;
+		if (!`objExists $plug` && !`attributeExists "notes" $gAEAttrPresetCurrentTarget`)
+			catchQuiet(`addAttr -dataType "string" -longName "notes" -shortName "nts" $gAEAttrPresetCurrentTarget`);
+	}
+	int $settable = 0;
+	catchQuiet($settable = `getAttr -settable $plug`);
+	if ($settable)
+		catchQuiet(`setAttr -type "string" $plug $str`);
+}

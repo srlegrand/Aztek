@@ -1,0 +1,95 @@
+// reflectionProperties: the symmetry reflection menu and its From Object/World/axis modes. The menu sits in the
+// transform tool sheets and marking menus; the mode drives symmetricModelling.
+
+global string $gReflectionPrevMode = "objectx";
+
+global proc reflectionSetMode(string $mode)
+{
+	global string $gReflectionPrevMode;
+	int $symmetrize = 1;
+	if ($mode != "none")
+		$gReflectionPrevMode = $mode;
+	if ($mode == "none") {
+		catchQuiet(`symmetricModelling -edit -topoSymmetry 0 -symmetry 0`);
+		$symmetrize = 0;
+	} else if ($mode == "objectx") {
+		catchQuiet(`symmetricModelling -edit -about object -axis x -symmetry 1`);
+	} else if ($mode == "objecty") {
+		catchQuiet(`symmetricModelling -edit -about object -axis y -symmetry 1`);
+	} else if ($mode == "objectz") {
+		catchQuiet(`symmetricModelling -edit -about object -axis z -symmetry 1`);
+	} else if ($mode == "worldx") {
+		catchQuiet(`symmetricModelling -edit -about world -axis x -symmetry 1`);
+	} else if ($mode == "worldy") {
+		catchQuiet(`symmetricModelling -edit -about world -axis y -symmetry 1`);
+	} else if ($mode == "worldz") {
+		catchQuiet(`symmetricModelling -edit -about world -axis z -symmetry 1`);
+	} else if ($mode == "topo") {
+		$symmetrize = 0;
+		if (`exists dR_validSymmetrySelection` && dR_validSymmetrySelection()) {
+			catchQuiet(`symmetricModelling -edit -about topo -symmetry 1`);
+			$symmetrize = 1;
+		} else if (`exists pickTopoSymmetryEdge`) {
+			catchQuiet(`pickTopoSymmetryEdge("", 1)`);
+		}
+	}
+	if ($symmetrize && `exists SymmetrizeSelection`)
+		catchQuiet(`SymmetrizeSelection`);
+	optionVar -stringValue reflectionMode $mode;
+}
+
+global proc reflectionToggle()
+{
+	global string $gReflectionPrevMode;
+	int $on = 0;
+	catchQuiet($on = `symmetricModelling -query -symmetry`);
+	reflectionSetMode(($on == 0) ? $gReflectionPrevMode : "none");
+}
+
+global proc reflectionBuildMenu(string $menu)
+{
+	if (`menu -exists $menu`)
+		catchQuiet(`menu -edit -deleteAllItems $menu`);
+	global string $gReflectionPrevMode;
+	int $on = 0;
+	catchQuiet($on = `symmetricModelling -query -symmetry`);
+	setParent -menu $menu;
+	menuItem -label "Symmetry Off" -radioButton ($on == 0) -command "reflectionSetMode \"none\"";
+	menuItem -label "Object X" -radioButton ($on != 0 && $gReflectionPrevMode == "objectx")
+		-command "reflectionSetMode \"objectx\"";
+	menuItem -label "Object Y" -radioButton ($on != 0 && $gReflectionPrevMode == "objecty")
+		-command "reflectionSetMode \"objecty\"";
+	menuItem -label "Object Z" -radioButton ($on != 0 && $gReflectionPrevMode == "objectz")
+		-command "reflectionSetMode \"objectz\"";
+	menuItem -divider true;
+	menuItem -label "World X" -radioButton ($on != 0 && $gReflectionPrevMode == "worldx")
+		-command "reflectionSetMode \"worldx\"";
+	menuItem -label "World Y" -radioButton ($on != 0 && $gReflectionPrevMode == "worldy")
+		-command "reflectionSetMode \"worldy\"";
+	menuItem -label "World Z" -radioButton ($on != 0 && $gReflectionPrevMode == "worldz")
+		-command "reflectionSetMode \"worldz\"";
+	menuItem -divider true;
+	menuItem -label "Topology" -radioButton ($on != 0 && $gReflectionPrevMode == "topo")
+		-command "reflectionSetMode \"topo\"";
+	setParent -menu ..;
+}
+
+global proc reflectionProperties(int $collapsed, int $uvTool)
+{
+	string $parent = `columnLayout -adjustableColumn true`;
+	frameLayout -collapsable true -collapse ($collapsed != 0) -label "Symmetry" reflectionFrame;
+		columnLayout -adjustableColumn true;
+			button -label "Toggle Symmetry" -command "reflectionToggle";
+			optionMenu -label "Mode" reflectionModeMenu;
+				menuItem -label "Off";
+				menuItem -label "Object X";
+				menuItem -label "Object Y";
+				menuItem -label "Object Z";
+				menuItem -label "World X";
+				menuItem -label "World Y";
+				menuItem -label "World Z";
+				menuItem -label "Topology";
+		setParent ..;
+	setParent ..;
+	optionVar -stringValue ("reflectionPropertiesBuilt" + $uvTool) $parent;
+}

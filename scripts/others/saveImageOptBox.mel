@@ -1,0 +1,68 @@
+// saveImageOptBox: the Render View save mode options: raw, view colour-managed or output colour-managed.
+
+proc int sivMode()
+{
+	int $mode = 0;
+	if (`optionVar -exists renderViewSaveMode`)
+		$mode = `optionVar -query renderViewSaveMode`;
+	int $output = 0;
+	catchQuiet($output = `colorManagementPrefs -query -outputTransformEnabled`);
+	if ($mode == 2 && !$output) {
+		$mode = 0;
+		optionVar -intValue renderViewSaveMode $mode;
+	}
+	return $mode;
+}
+
+global proc resetRenderViewSaveMode(string $parent)
+{
+	optionVar -intValue renderViewSaveMode 0;
+	if ($parent != "")
+		setParent $parent;
+	setRenderViewSaveMode($parent);
+}
+
+global proc setRenderViewSaveMode(string $parent)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $mode = sivMode();
+	if (`radioButtonGrp -exists renderViewSaveModeRadio3`)
+		catchQuiet(`radioButtonGrp -edit -enable `colorManagementPrefs -query -outputTransformEnabled` renderViewSaveModeRadio3`);
+	if ($mode == 2 && `radioButtonGrp -exists renderViewSaveModeRadio3`)
+		catchQuiet(`radioButtonGrp -edit -select 1 renderViewSaveModeRadio3`);
+	else if ($mode == 1 && `radioButtonGrp -exists renderViewSaveModeRadio2`)
+		catchQuiet(`radioButtonGrp -edit -select 1 renderViewSaveModeRadio2`);
+	else if (`radioButtonGrp -exists renderViewSaveModeRadio`)
+		catchQuiet(`radioButtonGrp -edit -select 1 renderViewSaveModeRadio`);
+}
+
+global proc saveImageOptionsCreate(string $parent)
+{
+	if ($parent != "")
+		setParent $parent;
+	string $scroll = `scrollLayout -childResizable true`;
+		columnLayout -adjustableColumn true;
+			radioButtonGrp -numberOfRadioButtons 1 -label "Save Mode" -label1 "Raw" renderViewSaveModeRadio;
+			radioButtonGrp -numberOfRadioButtons 1 -label1 "View Color Managed"
+				-shareCollection renderViewSaveModeRadio renderViewSaveModeRadio2;
+			radioButtonGrp -numberOfRadioButtons 1 -label1 "Output Color Managed"
+				-shareCollection renderViewSaveModeRadio renderViewSaveModeRadio3;
+		setParent ..;
+	setParent ..;
+	setRenderViewSaveMode(`setParent -query`);
+}
+
+global proc saveImageOptBox()
+{
+	string $layout = `getOptionBox`;
+	if ($layout == "")
+		return;
+	setParent $layout;
+	saveImageOptionsCreate($layout);
+	button -edit -command "saveImageOptionsCreate(`getOptionBox`)" `getOptionBoxApplyBtn`;
+	button -edit -command "resetRenderViewSaveMode(`getOptionBox`)" `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Save Image";
+	setOptionBoxHelpTag "saveImage";
+	showOptionBox();
+}

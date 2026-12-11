@@ -1,0 +1,86 @@
+// performUVDistortionOptions: the UV distortion display option box: per object or per selection, the alpha and the
+// active-selection-on-top switch. The settings go to the UV editor.
+
+proc pudoPanel()
+{
+	string $panels[] = `getPanel -scriptType "polyTexturePlacementPanel"`;
+	return (size($panels) > 0) ? $panels[0] : "";
+}
+
+global proc uvDistortionOptionsRefresh(string $parent)
+{
+	if ($parent != "")
+		setParent $parent;
+	string $panel = pudoPanel();
+	int $basis = 0;
+	float $alpha = 1.0;
+	int $onTop = 0;
+	if ($panel != "") {
+		catchQuiet($basis = `textureWindow -query -distortionPerObject $panel`);
+		catchQuiet($alpha = `textureWindow -query -distortionAlpha $panel`);
+		catchQuiet($onTop = `textureWindow -query -activeSelectionOnTop $panel`);
+	}
+	if (`radioButtonGrp -exists uvDistortionModeOption`)
+		catchQuiet(`radioButtonGrp -edit -select (($basis != 0) ? 2 : 1) uvDistortionModeOption`);
+	if (`floatSliderGrp -exists uvDistortionAlpha`)
+		catchQuiet(`floatSliderGrp -edit -value $alpha uvDistortionAlpha`);
+	if (`checkBoxGrp -exists uvDistortionActiveSelectionOnTop`)
+		catchQuiet(`checkBoxGrp -edit -value1 $onTop uvDistortionActiveSelectionOnTop`);
+}
+
+global proc uvDistortionOptionsCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	string $panel = pudoPanel();
+	if ($doIt && $panel != "") {
+		int $mode = 1;
+		float $alpha = 1.0;
+		int $onTop = 0;
+		catchQuiet($mode = `radioButtonGrp -query -select uvDistortionModeOption`);
+		catchQuiet($alpha = `floatSliderGrp -query -value uvDistortionAlpha`);
+		catchQuiet($onTop = `checkBoxGrp -query -value1 uvDistortionActiveSelectionOnTop`);
+		catchQuiet(`textureWindow -edit -distortionPerObject ($mode - 1) -distortionAlpha $alpha
+			-activeSelectionOnTop $onTop $panel`);
+	}
+	uvDistortionOptionsRefresh($parent);
+}
+
+global proc uvDistortionOptionsSetup(string $parent, int $forceFactorySettings)
+{
+	if ($parent != "")
+		setParent $parent;
+	optionVar -init $forceFactorySettings -category "UV Editor.Distortion"
+		-intValue uvDistortionPerObject 0
+		-floatValue uvDistortionAlpha 1.0
+		-intValue uvDistortionActiveOnTop 0;
+	if (!`radioButtonGrp -exists uvDistortionModeOption`)
+		radioButtonGrp -numberOfRadioButtons 2 -label "Distortion Basis" -label1 "Per Object" -label2 "Per Selection"
+			uvDistortionModeOption;
+	if (!`floatSliderGrp -exists uvDistortionAlpha`)
+		floatSliderGrp -label "Alpha" -minValue 0.0 -maxValue 1.0 -value 1.0 uvDistortionAlpha;
+	if (!`checkBoxGrp -exists uvDistortionActiveSelectionOnTop`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label1 "Active Selection on Top" uvDistortionActiveSelectionOnTop;
+	uvDistortionOptionsRefresh($parent);
+}
+
+global proc int performUVDistortionOptions(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		uvDistortionOptionsSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("uvDistortionOptionsCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("uvDistortionOptionsSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "UV Distortion";
+		setOptionBoxHelpTag "uvDistortion";
+		showOptionBox();
+		return 1;
+	}
+	uvDistortionOptionsCallback("", 1);
+	return 1;
+}

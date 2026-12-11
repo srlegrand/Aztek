@@ -1,0 +1,78 @@
+// performVolumeLight: the Volume Light creation box and its tab UI. The intensity, colour, shadows and shadow colour
+// are option variables; the light is made when the light command is there.
+
+global proc volumeLightSetup(string $parent, int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Create.Lights.Volume Light"
+		-floatValue volumeLightIntensity 1.0
+		-floatValue volumeLightColorR 1.0
+		-floatValue volumeLightColorG 1.0
+		-floatValue volumeLightColorB 1.0
+		-intValue volumeLightShadows 0
+		-floatValue volumeLightShadowColorR 0.0
+		-floatValue volumeLightShadowColorG 0.0
+		-floatValue volumeLightShadowColorB 0.0;
+	if ($parent != "")
+		setParent $parent;
+	if (`floatSliderGrp -exists volumeLightIntensity`)
+		catchQuiet(`floatSliderGrp -edit -value `optionVar -query volumeLightIntensity` volumeLightIntensity`);
+	if (`checkBoxGrp -exists volumeLightShadows`)
+		catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query volumeLightShadows` volumeLightShadows`);
+}
+
+global proc volumeLightCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	float $intensity = 1.0;
+	int $shadows = 0;
+	catchQuiet($intensity = `floatSliderGrp -query -value volumeLightIntensity`);
+	catchQuiet($shadows = `checkBoxGrp -query -value1 volumeLightShadows`);
+	optionVar -floatValue volumeLightIntensity $intensity;
+	optionVar -intValue volumeLightShadows $shadows;
+	if ($doIt)
+		performVolumeLight(0);
+}
+
+global proc createVolumeLightTabUI(string $tabLayout)
+{
+	string $tabs[] = `tabLayout -query -childArray $tabLayout`;
+	int $index = 1;
+	catchQuiet($index = `tabLayout -query -selectTabIndex $tabLayout`);
+	if (size($tabs) == 0 || $index < 1 || $index > size($tabs))
+		return;
+	setParent $tabs[$index - 1];
+	floatSliderGrp -label "Intensity" -minValue 0.0 -maxValue 10.0 -value 1.0 volumeLightIntensity;
+	checkBoxGrp -numberOfCheckBoxes 1 -label1 "Use Shadows" volumeLightShadows;
+	setParent ..;
+}
+
+global proc int performVolumeLight(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		volumeLightSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("volumeLightCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("volumeLightSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Create Volume Light";
+		setOptionBoxHelpTag "volumeLight";
+		showOptionBox();
+		return 1;
+	}
+	string $light = "";
+	if (`exists volumeLight`) {
+		catchQuiet($light = `volumeLight`);
+		if ($light != "") {
+			catchQuiet(`setAttr ($light + ".intensity") `optionVar -query volumeLightIntensity``);
+			catchQuiet(`setAttr ($light + ".useRayTraceShadows") `optionVar -query volumeLightShadows``);
+		}
+	} else {
+		optionVar -intValue performVolumeLightRequest 1;
+	}
+	return 1;
+}

@@ -1,0 +1,70 @@
+// texMoveUVShellValues: fills the Move UV Shell tool sheet: the shell mask, spacing and iteration count.
+
+global proc texMoveShellMaskButtonCB(string $parent, string $context)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $mask = 0;
+	catchQuiet($mask = `checkBoxGrp -query -value1 textureMoveShellMaskButton`);
+	if (`exists texMoveUVShellContext`)
+		catchQuiet(`texMoveUVShellContext -edit -m $mask $context`);
+	else
+		optionVar -intValue texMoveShellMask $mask;
+	if (`floatSliderGrp -exists textureMoveShellSpacing`)
+		catchQuiet(`floatSliderGrp -edit -enable ($mask != 0) textureMoveShellSpacing`);
+	if (`intSliderGrp -exists textureMoveIteration`)
+		catchQuiet(`intSliderGrp -edit -enable ($mask != 0) textureMoveIteration`);
+}
+
+global proc texMoveShellSpacingCB(string $parent, string $context)
+{
+	if ($parent != "")
+		setParent $parent;
+	float $spacing = 0.0;
+	catchQuiet($spacing = `floatSliderGrp -query -value textureMoveShellSpacing`);
+	if (`exists texMoveUVShellContext`)
+		catchQuiet(`texMoveUVShellContext -edit -sb $spacing $context`);
+	else
+		optionVar -floatValue texMoveShellSpacing $spacing;
+}
+
+global proc texMoveIterationCB(string $parent, string $context)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $iterations = 1;
+	catchQuiet($iterations = `intSliderGrp -query -value textureMoveIteration`);
+	if (`exists texMoveUVShellContext`)
+		catchQuiet(`texMoveUVShellContext -edit -it $iterations $context`);
+	else
+		optionVar -intValue texMoveIteration $iterations;
+}
+
+global proc texMoveUVShellValues(string $context)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "")
+		setParent $parent;
+	int $mask = 0;
+	float $spacing = 0.0;
+	int $iterations = 1;
+	if (`exists texMoveUVShellContext`) {
+		catchQuiet($mask = `texMoveUVShellContext -query -m $context`);
+		catchQuiet($spacing = `texMoveUVShellContext -query -sb $context`);
+		catchQuiet($iterations = `texMoveUVShellContext -query -it $context`);
+	} else {
+		if (`optionVar -exists texMoveShellMask`) $mask = `optionVar -query texMoveShellMask`;
+		if (`optionVar -exists texMoveShellSpacing`) $spacing = `optionVar -query texMoveShellSpacing`;
+		if (`optionVar -exists texMoveIteration`) $iterations = `optionVar -query texMoveIteration`;
+	}
+	if (`checkBoxGrp -exists textureMoveShellMaskButton`)
+		catchQuiet(`checkBoxGrp -edit -value1 $mask
+			-changeCommand ("texMoveShellMaskButtonCB \"" + $parent + "\" \"" + $context + "\"") textureMoveShellMaskButton`);
+	if (`floatSliderGrp -exists textureMoveShellSpacing`)
+		catchQuiet(`floatSliderGrp -edit -value $spacing
+			-changeCommand ("texMoveShellSpacingCB \"" + $parent + "\" \"" + $context + "\"") textureMoveShellSpacing`);
+	if (`intSliderGrp -exists textureMoveIteration`)
+		catchQuiet(`intSliderGrp -edit -value $iterations
+			-changeCommand ("texMoveIterationCB \"" + $parent + "\" \"" + $context + "\"") textureMoveIteration`);
+}

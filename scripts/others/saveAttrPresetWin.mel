@@ -1,0 +1,84 @@
+// saveAttrPresetWin: the Save Attribute Preset window: the preset name field and the node it saves.
+
+global string $gTmpAttrPresetNameField = "";
+global string $gTmpAttrPresetNodeName = "";
+global int $gAttrPresetWinUpdateJob = -1;
+
+proc int pswIsProcedure(string $variable)
+{
+	int $length = size($variable);
+	if ($length < 2)
+		return 0;
+	string $ending = `substring $variable ($length - 1) $length`;
+	return ($ending == "()");
+}
+
+global proc updateSaveAttrPresetWin()
+{
+	global string $gTmpAttrPresetNameField;
+	global string $gTmpAttrPresetNodeName;
+	string $initial = "";
+	if (`textFieldGrp -exists $gTmpAttrPresetNameField`) {
+		string $name = `textFieldGrp -query -text $gTmpAttrPresetNameField`;
+		if ($name == "")
+			$name = "preset";
+		$initial = $name;
+	}
+	optionVar -stringValue saveAttrPresetWinName $initial;
+}
+
+global proc psWinSavePreset()
+{
+	global string $gTmpAttrPresetNameField;
+	global string $gTmpAttrPresetNodeName;
+	int $deleteAfter = 0;
+	if (pswIsProcedure($gTmpAttrPresetNodeName)) {
+		catchQuiet($gTmpAttrPresetNodeName = eval($gTmpAttrPresetNodeName));
+		$deleteAfter = 1;
+	}
+	if (`objExists $gTmpAttrPresetNodeName`) {
+		string $presetName = "";
+		if (`textFieldGrp -exists $gTmpAttrPresetNameField`)
+			catchQuiet($presetName = `textFieldGrp -query -text $gTmpAttrPresetNameField`);
+		if ($presetName == "")
+			$presetName = "preset";
+		string $actual = "";
+		if (`exists saveAttrPreset`)
+			catchQuiet($actual = `eval ("saveAttrPreset \"" + $gTmpAttrPresetNodeName + "\" \"" + $presetName + "\" 0")`);
+		if ($actual == "")
+			optionVar -stringValue saveAttrPresetWinRequest ($gTmpAttrPresetNodeName + ":" + $presetName);
+		if (`window -exists attrPresetWin`)
+			catchQuiet(`window -edit -visible false attrPresetWin`);
+	} else {
+		warning "There is nothing selected to save a preset from.";
+		if (`window -exists attrPresetWin`)
+			catchQuiet(`window -edit -visible false attrPresetWin`);
+	}
+	if ($deleteAfter && $gTmpAttrPresetNodeName != "")
+		catchQuiet(`delete $gTmpAttrPresetNodeName`);
+}
+
+global proc saveAttrPresetWin(string $nodeName)
+{
+	global string $gTmpAttrPresetNameField;
+	global string $gTmpAttrPresetNodeName;
+	$gTmpAttrPresetNodeName = $nodeName;
+	if (`window -exists attrPresetWin`)
+		catchQuiet(`deleteUI -window attrPresetWin`);
+	window -title "Save Attribute Preset" -widthHeight 320 120 attrPresetWin;
+		columnLayout -adjustableColumn true;
+			textFieldGrp -label "Preset Name" -text "preset" $gTmpAttrPresetNameField;
+			textFieldGrp -label "Node" -text $nodeName attrPresetNodeField;
+			rowLayout -numberOfColumns 2;
+				button -label "Save" -command "psWinSavePreset";
+				button -label "Cancel" -command "deleteUI -window attrPresetWin";
+			setParent ..;
+		setParent ..;
+	showWindow attrPresetWin;
+	updateSaveAttrPresetWin();
+}
+
+global proc attrPresetWinCallback()
+{
+	psWinSavePreset();
+}

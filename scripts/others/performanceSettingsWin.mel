@@ -1,0 +1,88 @@
+// performanceSettingsWin: the Performance Settings window: one radio group per display switch, each writing the
+// performanceOptions state and its option variable.
+
+global string $performanceSettingsWinParent = "";
+global float $performanceSettingsClusterResPresets[] = { 0.0, 1.0, 5.0, 10.0 };
+global float $performanceSettingsLatticeResPresets[] = { 0.0, 0.01, 0.05, 0.1 };
+
+proc int performanceSettingsState(string $flag)
+{
+	string $state = "0";
+	if (`exists performanceOptions`)
+		catchQuiet($state = `performanceOptions -query $flag`);
+	if ($state == "1" || $state == "on") return 2;
+	if ($state == "interactive") return 3;
+	return 1;
+}
+
+global proc performanceSettingsRadioCallback(string $widget, string $flag)
+{
+	int $state = 1;
+	catchQuiet($state = `radioButtonGrp -query -select $widget`);
+	string $value = ($state == 2) ? "1" : (($state == 3) ? "interactive" : "0");
+	if (`exists performanceOptions`) {
+		string $setting = ($state == 2) ? "on" : (($state == 3) ? "interactive" : "off");
+		catchQuiet(`performanceOptions $flag $setting`);
+	}
+	optionVar -stringValue ("performanceSetting" + $flag) $value;
+}
+
+global proc performanceSettingsMenuCallback(string $widget, string $flag)
+{
+	if (!`optionMenuGrp -exists $widget`)
+		return;
+	int $choice = 1;
+	catchQuiet($choice = `optionMenuGrp -query -select $widget`);
+	optionVar -intValue ("performanceSetting" + $flag) $choice;
+}
+
+global proc performanceSettingsWinUpdate(string $parent)
+{
+	global string $performanceSettingsWinParent;
+	if ($parent == "")
+		$parent = $performanceSettingsWinParent;
+	if ($parent == "" || !`columnLayout -exists $parent`)
+		return;
+	setParent $parent;
+	string $flags[] = { "-disableStitch", "-disableTrimDisplay", "-passThroughLattice",
+		"-useLatticeResolution" };
+	string $widgets[] = { "performanceStitchRadio", "performanceTrimRadio",
+		"performanceLatticeRadio", "performanceLatticeResRadio" };
+	int $i;
+	for ($i = 0; $i < size($flags); $i++) {
+		if (`radioButtonGrp -exists $widgets[$i]`)
+			catchQuiet(`radioButtonGrp -edit -select (performanceSettingsState($flags[$i])) $widgets[$i]`);
+	}
+}
+
+global proc performanceSettingsWin()
+{
+	global string $performanceSettingsWinParent;
+	if (`window -exists performanceSettingsWindow`) {
+		showWindow performanceSettingsWindow;
+		return;
+	}
+	window -title "Performance Settings" -widthHeight 420 360 performanceSettingsWindow;
+		columnLayout -adjustableColumn true performanceSettingsColumn;
+			$performanceSettingsWinParent = `setParent -query`;
+			radioButtonGrp -numberOfRadioButtons 3 -label "Stitch Surfaces" -label1 "Off" -label2 "On"
+				-label3 "Interactive" -select 2
+				-changeCommand "performanceSettingsRadioCallback(\"performanceStitchRadio\", \"-disableStitch\")"
+				performanceStitchRadio;
+			radioButtonGrp -numberOfRadioButtons 3 -label "Trim Display" -label1 "Off" -label2 "On"
+				-label3 "Interactive" -select 2
+				-changeCommand "performanceSettingsRadioCallback(\"performanceTrimRadio\", \"-disableTrimDisplay\")"
+				performanceTrimRadio;
+			radioButtonGrp -numberOfRadioButtons 3 -label "Lattice Pass Through" -label1 "Off" -label2 "On"
+				-label3 "Interactive" -select 3
+				-changeCommand "performanceSettingsRadioCallback(\"performanceLatticeRadio\", \"-passThroughLattice\")"
+				performanceLatticeRadio;
+			radioButtonGrp -numberOfRadioButtons 3 -label "Lattice Resolution" -label1 "Off" -label2 "On"
+				-label3 "Interactive" -select 2
+				-changeCommand "performanceSettingsRadioCallback(\"performanceLatticeResRadio\", \"-useLatticeResolution\")"
+				performanceLatticeResRadio;
+			button -label "Close" -command "deleteUI -window performanceSettingsWindow";
+		setParent ..;
+	showWindow performanceSettingsWindow;
+	performanceSettingsWinUpdate($performanceSettingsWinParent);
+}

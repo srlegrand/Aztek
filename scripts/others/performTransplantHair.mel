@@ -1,0 +1,80 @@
+// performTransplantHair: the Transplant Hair option box: copy the follicles and choose how the hair moves. The hair
+// system commands are used when they are present; the choices stay in option variables.
+
+proc pthOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Dynamics.nHair.Transplant Hair"
+		-intValue transplantHairCopyFollicles 0
+		-intValue transplantHairMethod 2;
+}
+
+global proc updateHSTPlaceMenu()
+{
+	int $copy = 0;
+	catchQuiet($copy = `optionVar -query transplantHairCopyFollicles`);
+	if (`checkBoxGrp -exists transplantHairCopyFollicles`)
+		catchQuiet(`checkBoxGrp -edit -value1 $copy transplantHairCopyFollicles`);
+}
+
+global proc performTransplantHairSetup(string $parent, int $forceFactorySettings)
+{
+	pthOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`checkBoxGrp -exists transplantHairCopyFollicles`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label1 "Copy Follicles" -changeCommand "updateHSTPlaceMenu"
+			transplantHairCopyFollicles;
+	if (!`radioButtonGrp -exists transplantHairMethod`)
+		radioButtonGrp -numberOfRadioButtons 2 -label "Method" -label1 "Move" -label2 "Place"
+			transplantHairMethod;
+	catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query transplantHairCopyFollicles` transplantHairCopyFollicles`);
+	int $method = `optionVar -query transplantHairMethod`;
+	if ($method < 1 || $method > 2) $method = 2;
+	catchQuiet(`radioButtonGrp -edit -select $method transplantHairMethod`);
+}
+
+global proc performTransplantHairCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $copy = 0;
+	int $method = 2;
+	catchQuiet($copy = `checkBoxGrp -query -value1 transplantHairCopyFollicles`);
+	catchQuiet($method = `radioButtonGrp -query -select transplantHairMethod`);
+	optionVar -intValue transplantHairCopyFollicles $copy;
+	optionVar -intValue transplantHairMethod $method;
+	if ($doIt)
+		performTransplantHair(0);
+}
+
+global proc int performTransplantHair(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		performTransplantHairSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("performTransplantHairCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("performTransplantHairSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Transplant Hair";
+		setOptionBoxHelpTag "transplantHair";
+		showOptionBox();
+		return 1;
+	}
+	string $systems[] = `ls -selection -type hairSystem`;
+	if (size($systems) == 0) {
+		optionVar -intValue performTransplantHairRequest 1;
+		warning "Select a hair system to transplant onto.";
+		return 0;
+	}
+	if (`exists transplantHair`) {
+		catchQuiet(`transplantHair -copyFollicles (`optionVar -query transplantHairCopyFollicles`)
+			-method (`optionVar -query transplantHairMethod`) $systems[0]`);
+	} else {
+		optionVar -stringValue performTransplantHairSystem $systems[0];
+	}
+	return 1;
+}

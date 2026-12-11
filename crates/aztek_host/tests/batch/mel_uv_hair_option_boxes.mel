@@ -1,0 +1,59 @@
+// The UV, hair, volume, preset and utility option-box batch through the bundled scripts, with no display: every file
+// loads, the boxes build their controls and the callbacks keep their option variables.
+
+string $files[] = {"performTransplantHair", "performTweakUVOptions", "performUVDistortionOptions", "performUVWireframeOptions", "performVolumeBind", "performVolumeLight", "performanceSettingsWin", "polySoftEdgeWin", "presetMenuForDir", "reflectionProperties", "saveAttrPresetWin", "saveImageOptBox", "sculptKeyValues", "softModValues", "startAttrPreset", "texMoveUVShellValues"};
+for ($file in $files)
+    source $file;
+
+if (!`window -exists uvBoxBatchWindow`)
+    window uvBoxBatchWindow;
+columnLayout uvBoxBatchColumn;
+tabLayout uvBoxBatchTabs;
+polyCube -n uvBatchCube;
+popupMenu uvBatchMenu;
+
+performTransplantHairSetup("uvBoxBatchColumn", 0);
+performTransplantHairCallback("uvBoxBatchColumn", 0);
+performTransplantHair(0);
+
+txTweakUVToolSetup("uvBoxBatchColumn", 0);
+txTweakUVToolCallback("uvBoxBatchColumn", 0);
+
+uvDistortionOptionsSetup("uvBoxBatchColumn", 0);
+uvDistortionOptionsCallback("uvBoxBatchColumn", 0);
+uvWireframeOptionsSetup("uvBoxBatchColumn", 0);
+uvWireframeOptionsCallback("uvBoxBatchColumn", 0);
+
+volumeBindSetup("uvBoxBatchColumn", 0);
+volumeBindCallback("uvBoxBatchColumn", 0);
+createVolumeLightTabUI("uvBoxBatchTabs");
+volumeLightSetup("uvBoxBatchColumn", 0);
+volumeLightCallback("uvBoxBatchColumn", 0);
+
+performanceSettingsWin();
+if (!`window -exists performanceSettingsWindow`)
+    error "performanceSettingsWin built no window.";
+performanceSettingsWinUpdate("");
+
+polySoftEdgeReset();
+setPolySoftEdge(45.0);
+if (`optionVar -query polySoftEdge` != 45.0)
+    error "setPolySoftEdge did not keep the angle.";
+
+reflectionSetMode("none");
+if (`optionVar -query reflectionMode` != "none")
+    error "reflectionSetMode did not keep the mode.";
+setParent -menu uvBatchMenu;
+reflectionBuildMenu("uvBatchMenu");
+
+saveAttrPresetWin("uvBatchCube");
+psWinSavePreset();
+
+sculptKeyValues("sculptKeyContext");
+setSoftModFalloffMode("Surface");
+softModValues("softModContext");
+startAttrPreset("uvBatchCube");
+blendAttr("translateX", 2.0);
+blendAttrStr("notes", "batch");
+endAttrPreset();
+texMoveUVShellValues("texMoveUVShellContext");

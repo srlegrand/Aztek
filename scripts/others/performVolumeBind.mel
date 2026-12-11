@@ -1,0 +1,104 @@
+// performVolumeBind: the Interactive Bind Skin option box: bind volume, type, method, include mode, minimum weight
+// and the influence limit. The bind runs through the host's bind command when it has the volume options.
+
+proc pvbOptionVars(int $forceFactorySettings)
+{
+	optionVar -init $forceFactorySettings -category "Rigging.Skin.Interactive Bind Skin"
+		-intValue bindVolTo 1
+		-intValue bindVolType 1
+		-intValue bindVolMethod 1
+		-intValue bindVolSkinMethod 1
+		-intValue bindVolIncludeMethod 1
+		-floatValue bindVolMinWeight 0.25
+		-intValue bindVolMaxInfl 4
+		-intValue bindVolObeyMaxInfl 1
+		-floatValue bindVolDropoff 4.0
+		-intValue bindVolIncludeHiddenSelections 0;
+}
+
+global proc volumeBindSetup(string $parent, int $forceFactorySettings)
+{
+	pvbOptionVars($forceFactorySettings);
+	if ($parent != "")
+		setParent $parent;
+	if (!`optionMenuGrp -exists bindVolTo`) {
+		optionMenuGrp -label "Bind To" bindVolTo;
+			menuItem -label "Joint"; menuItem -label "Object";
+	}
+	if (!`optionMenuGrp -exists bindVolType`) {
+		optionMenuGrp -label "Bind Type" bindVolType;
+			menuItem -label "Volume"; menuItem -label "Heat Diffusion";
+	}
+	if (!`optionMenuGrp -exists bindVolMethod`) {
+		optionMenuGrp -label "Bind Method" bindVolMethod;
+			menuItem -label "Closest Distance"; menuItem -label "Closest Distance (Surface)";
+	}
+	if (!`radioButtonGrp -exists bindVolIncludeMethod`)
+		radioButtonGrp -numberOfRadioButtons 2 -label "Include" -label1 "Selected" -label2 "Hierarchy"
+			bindVolIncludeMethod;
+	if (!`floatSliderGrp -exists bindVolMinWeight`)
+		floatSliderGrp -label "Minimum Weight" -minValue 0.0 -maxValue 1.0 -value 0.25 bindVolMinWeight;
+	if (!`intSliderGrp -exists bindVolMaxInfl`)
+		intSliderGrp -label "Max Influences" -minValue 1 -maxValue 20 -value 4 bindVolMaxInfl;
+	if (!`checkBoxGrp -exists bindVolObeyMaxInfl`)
+		checkBoxGrp -numberOfCheckBoxes 1 -label1 "Obey Max Influences" bindVolObeyMaxInfl;
+	catchQuiet(`optionMenuGrp -edit -select `optionVar -query bindVolTo` bindVolTo`);
+	catchQuiet(`optionMenuGrp -edit -select `optionVar -query bindVolType` bindVolType`);
+	catchQuiet(`optionMenuGrp -edit -select `optionVar -query bindVolMethod` bindVolMethod`);
+	int $include = `optionVar -query bindVolIncludeMethod`;
+	catchQuiet(`radioButtonGrp -edit -select $include bindVolIncludeMethod`);
+	catchQuiet(`floatSliderGrp -edit -value `optionVar -query bindVolMinWeight` -enable ($include == 2) bindVolMinWeight`);
+	catchQuiet(`intSliderGrp -edit -value `optionVar -query bindVolMaxInfl` bindVolMaxInfl`);
+	catchQuiet(`checkBoxGrp -edit -value1 `optionVar -query bindVolObeyMaxInfl` bindVolObeyMaxInfl`);
+}
+
+global proc volumeBindCallback(string $parent, int $doIt)
+{
+	if ($parent != "")
+		setParent $parent;
+	int $to = 1; int $type = 1; int $method = 1; int $include = 1; int $maxInfl = 4; int $obey = 1;
+	float $minWeight = 0.25;
+	catchQuiet($to = `optionMenuGrp -query -select bindVolTo`);
+	catchQuiet($type = `optionMenuGrp -query -select bindVolType`);
+	catchQuiet($method = `optionMenuGrp -query -select bindVolMethod`);
+	catchQuiet($include = `radioButtonGrp -query -select bindVolIncludeMethod`);
+	catchQuiet($minWeight = `floatSliderGrp -query -value bindVolMinWeight`);
+	catchQuiet($maxInfl = `intSliderGrp -query -value bindVolMaxInfl`);
+	catchQuiet($obey = `checkBoxGrp -query -value1 bindVolObeyMaxInfl`);
+	optionVar -intValue bindVolTo $to; optionVar -intValue bindVolType $type;
+	optionVar -intValue bindVolMethod $method; optionVar -intValue bindVolIncludeMethod $include;
+	optionVar -floatValue bindVolMinWeight $minWeight; optionVar -intValue bindVolMaxInfl $maxInfl;
+	optionVar -intValue bindVolObeyMaxInfl $obey;
+	if ($doIt)
+		performVolumeBind(0);
+}
+
+global proc volumBindOptions()
+{
+	performVolumeBind(1);
+}
+
+global proc int performVolumeBind(int $action)
+{
+	if ($action == 1) {
+		string $layout = `getOptionBox`;
+		if ($layout == "")
+			return 0;
+		setParent $layout;
+		string $parent = `columnLayout -adjustableColumn true`;
+		volumeBindSetup($parent, 0);
+		setParent ..;
+		button -edit -command ("volumeBindCallback \"" + $parent + "\" 1") `getOptionBoxApplyBtn`;
+		button -edit -command ("volumeBindSetup \"" + $parent + "\" 1") `getOptionBoxResetBtn`;
+		setOptionBoxTitle "Interactive Bind Skin";
+		setOptionBoxHelpTag "volumeBind";
+		showOptionBox();
+		return 1;
+	}
+	if (`exists bindSkin`) {
+		catchQuiet(`bindSkin -toSelectedBones -volume true`);
+	} else {
+		optionVar -intValue performVolumeBindRequest 1;
+	}
+	return 1;
+}

@@ -1,0 +1,47 @@
+// polySoftEdgeWin: the Soften/Harden Edge option box. The angle is kept and applied with the polySoftEdge action.
+
+global proc polySoftEdgeReset()
+{
+	optionVar -floatValue polySoftEdge 30.0;
+	if (`floatSliderGrp -exists polySoftEdgeFltSlider`)
+		catchQuiet(`floatSliderGrp -edit -value 30.0 polySoftEdgeFltSlider`);
+}
+
+global proc setPolySoftEdge(float $fval)
+{
+	optionVar -floatValue polySoftEdge $fval;
+	if (`exists polyPerformAction`)
+		catchQuiet(`polyPerformAction ("polySoftEdge -angle " + $fval) "e" 0`);
+}
+
+global proc setPolySoftEdgeCallback(string $fltSlider)
+{
+	if (`floatSliderGrp -exists $fltSlider`)
+		setPolySoftEdge(`floatSliderGrp -query -value $fltSlider`);
+}
+
+global proc polySoftEdgeWin()
+{
+	string $layout = `getOptionBox`;
+	if ($layout == "")
+		return;
+	setParent $layout;
+	setOptionBoxCommandName("polySoftEdge");
+	float $value = 30.0;
+	if (`optionVar -exists polySoftEdge`)
+		$value = `optionVar -query polySoftEdge`;
+	waitCursor -state 1;
+	catchQuiet(`setUITemplate -pushTemplate OptionBoxTemplate`);
+	formLayout polySoftEdgeOptionsLayout;
+		string $slider = `floatSliderGrp -field true -label "Angle" -minValue 0.0 -maxValue 180.0
+			-fieldMinValue 0.0 -fieldMaxValue 180.0 -value $value polySoftEdgeFltSlider`;
+	setParent ..;
+	catchQuiet(`setUITemplate -popTemplate`);
+	waitCursor -state 0;
+	button -edit -command ("setPolySoftEdgeCallback(\"" + $slider + "\")") `getOptionBoxApplyBtn`;
+	button -edit -command ("setPolySoftEdgeCallback(\"" + $slider + "\"); hideOptionBox") `getOptionBoxApplyAndCloseBtn`;
+	button -edit -command "polySoftEdgeReset" `getOptionBoxResetBtn`;
+	setOptionBoxTitle "Soften/Harden Edge";
+	setOptionBoxHelpTag "polySoftEdge";
+	showOptionBox();
+}

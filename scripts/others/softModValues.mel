@@ -1,0 +1,68 @@
+// softModValues: fills the soft modification sheet and sets its falloff mode and colour feedback.
+
+global string $gSoftModFalloffModes[] = { "Volume", "Surface", "Global" };
+
+global proc setSoftModFalloffMode(string $method)
+{
+	global string $gSoftModFalloffModes[];
+	int $index = size($gSoftModFalloffModes) - 1;
+	while ($index > 0 && $gSoftModFalloffModes[$index] != $method)
+		$index--;
+	optionVar -intValue softModFalloffMode $index;
+}
+
+global proc softModColorFeedback(int $enable)
+{
+	string $context = `currentCtx`;
+	string $type = "";
+	catchQuiet($type = `contextInfo -class $context`);
+	if ($type != "softMod")
+		$context = "softModContext";
+	if (`exists softModCtx`)
+		catchQuiet(`softModCtx -edit -falseColor $enable $context`);
+	else
+		optionVar -intValue softModColorFeedbackOn $enable;
+}
+
+global proc softModToolReset()
+{
+	optionVar -floatValue softModFalloffRadius 1.0;
+	optionVar -intValue softModFalloffMode 0;
+	optionVar -intValue softModFalloffInX 1;
+	optionVar -intValue softModFalloffInY 1;
+	optionVar -intValue softModFalloffInZ 1;
+	optionVar -intValue softModColorFeedbackOn 1;
+}
+
+global proc softModValues(string $toolName)
+{
+	string $parent = "";
+	catchQuiet($parent = `toolPropertyWindow -query -location`);
+	if ($parent != "") {
+		string $sheet = $parent + "|softMod";
+		if (`columnLayout -exists $sheet`)
+			setParent $sheet;
+	}
+	if (`floatSliderGrp -exists softModCtrlFloatRadius`) {
+		float $radius = 1.0;
+		if (`optionVar -exists softModFalloffRadius`) $radius = `optionVar -query softModFalloffRadius`;
+		catchQuiet(`floatSliderGrp -edit -enable true -value $radius softModCtrlFloatRadius`);
+	}
+	if (`optionMenuGrp -exists softModCtrlFalloffMode`) {
+		global string $gSoftModFalloffModes[];
+		int $mode = 0;
+		if (`optionVar -exists softModFalloffMode`) $mode = `optionVar -query softModFalloffMode`;
+		if ($mode < 0 || $mode >= size($gSoftModFalloffModes)) $mode = 0;
+		catchQuiet(`optionMenuGrp -edit -value $gSoftModFalloffModes[$mode]
+			-changeCommand "setSoftModFalloffMode(\"#1\")" softModCtrlFalloffMode`);
+	}
+	for ($axis in {"X", "Y", "Z"}) {
+		string $widget = "softModCtrlFalloffIn" + $axis;
+		if (`checkBoxGrp -exists $widget`) {
+			int $on = 1;
+			string $key = "softModFalloffIn" + $axis;
+			if (`optionVar -exists $key`) $on = `optionVar -query $key`;
+			catchQuiet(`checkBoxGrp -edit -value1 $on $widget`);
+		}
+	}
+}

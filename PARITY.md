@@ -6734,6 +6734,14 @@ scenes: the same picture but for line edges.
   docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_ae_vr_override_flags.rs` and the batch script
   `crates/aztek_host/tests/batch/ae_vr_override_flags.mel`. Unchecked against the reference.
 
+- 11/12/2026: the UV, hair, volume and utility option-box batch (64 procedures): the hair transplant and UV tweak
+  boxes, the UV distortion and wireframe displays, the interactive volume bind and volume light, the performance
+  settings window, the soften/harden edge box, the preset menu, the symmetry reflection menu, the attribute-preset
+  save window, the Render View save mode, the sculpt key and soft modification values, the attribute-preset blending
+  and the Move UV Shell values. Every setup builds its controls and every callback keeps its option variables; the
+  limitations are in docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_uv_hair_option_boxes.rs` and the
+  batch script `crates/aztek_host/tests/batch/mel_uv_hair_option_boxes.mel`. Unchecked against the reference.
+
 - 11/12/2026: the option-box batch (64 procedures): the geometry- and nCache-frame deletion boxes, the character-map
   and sculpting-export boxes, the curve-on-surface extension box, the file action with its namespace handling, the
   grid and pixel-snap boxes, the clip import and paste boxes, the skin-weight import box, the pose-interpolator add and
