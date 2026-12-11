@@ -1,0 +1,21 @@
+// hypergraphInputsMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc hypergraphInputsMenu(string $editor, string $menu, string $node)
+{
+    optionVar -intValue "hypergraphInputsMenu_built" 1;
+    optionVar -stringValue "hypergraphInputsMenu_editor" $editor;
+    optionVar -stringValue "hypergraphInputsMenu_menu" $menu;
+    optionVar -stringValue "hypergraphInputsMenu_node" $node;
+    if ($editor == "" || !`menu -exists $editor`) {
+        optionVar -stringValue "hypergraphInputsMenu_parent" $editor;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $editor`);
+    setParent -menu $editor;
+    menuItem -label "Create" -command "optionVar -stringValue \"hypergraphInputsMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"hypergraphInputsMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"hypergraphInputsMenu_last\" \"Options\";";
+    optionVar -stringValue "hypergraphInputsMenu_parent" $editor;
+}

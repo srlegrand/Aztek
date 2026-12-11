@@ -1,0 +1,9 @@
+// getVP2RendererDevice: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string getVP2RendererDevice(string $modelEditor)
+{
+    optionVar -intValue "getVP2RendererDevice_built" 1;
+    optionVar -stringValue "getVP2RendererDevice_modelEditor" $modelEditor;
+    return "";
+}

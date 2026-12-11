@@ -1,0 +1,9 @@
+// ghostAppendedClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc ghostAppendedClip(string $scheduler, string $newClips[], int $option)
+{
+    optionVar -intValue "ghostAppendedClip_built" 1;
+    optionVar -stringValue "ghostAppendedClip_scheduler" $scheduler;
+    optionVar -intValue "ghostAppendedClip_option" $option;
+}

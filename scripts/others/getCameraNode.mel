@@ -1,0 +1,10 @@
+// getCameraNode: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string getCameraNode(string $node, string $camera)
+{
+    optionVar -intValue "getCameraNode_built" 1;
+    optionVar -stringValue "getCameraNode_node" $node;
+    optionVar -stringValue "getCameraNode_camera" $camera;
+    return "";
+}

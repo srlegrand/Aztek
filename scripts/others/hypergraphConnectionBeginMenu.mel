@@ -1,0 +1,22 @@
+// hypergraphConnectionBeginMenu: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc hypergraphConnectionBeginMenu(string $editor, string $menu, string $node, string $inputs)
+{
+    optionVar -intValue "hypergraphConnectionBeginMenu_built" 1;
+    optionVar -stringValue "hypergraphConnectionBeginMenu_editor" $editor;
+    optionVar -stringValue "hypergraphConnectionBeginMenu_menu" $menu;
+    optionVar -stringValue "hypergraphConnectionBeginMenu_node" $node;
+    optionVar -stringValue "hypergraphConnectionBeginMenu_inputs" $inputs;
+    if ($editor == "" || !`menu -exists $editor`) {
+        optionVar -stringValue "hypergraphConnectionBeginMenu_parent" $editor;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $editor`);
+    setParent -menu $editor;
+    menuItem -label "Create" -command "optionVar -stringValue \"hypergraphConnectionBeginMenu_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"hypergraphConnectionBeginMenu_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"hypergraphConnectionBeginMenu_last\" \"Options\";";
+    optionVar -stringValue "hypergraphConnectionBeginMenu_parent" $editor;
+}

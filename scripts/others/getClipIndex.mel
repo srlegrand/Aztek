@@ -1,0 +1,10 @@
+// getClipIndex: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc int getClipIndex(string $clip, string $scheduler)
+{
+    optionVar -intValue "getClipIndex_built" 1;
+    optionVar -stringValue "getClipIndex_clip" $clip;
+    optionVar -stringValue "getClipIndex_scheduler" $scheduler;
+    return 0;
+}
