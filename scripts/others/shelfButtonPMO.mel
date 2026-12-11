@@ -1,0 +1,12 @@
+// shelfButtonPMO: builds the right-click menu for a shelf button.
+global proc shelfButtonPMO(string $popupMenu, int $wantPython, string $shelfButton, string $shelfMagicString)
+{
+    optionVar -intValue "shelfButtonPMO_built" 1;
+    optionVar -stringValue shelfButtonMenu $popupMenu;
+    if ($popupMenu == "" || !`menu -exists $popupMenu`)
+        return;
+    catchQuiet(`menu -edit -deleteAllItems $popupMenu`);
+    setParent -menu $popupMenu;
+    menuItem -label "Edit" -command ("optionVar -stringValue shelfButtonEditing \"" + $shelfButton + "\";");
+    menuItem -label "Delete" -command ("optionVar -stringValue shelfButtonDeleting \"" + $shelfButton + "\";");
+}

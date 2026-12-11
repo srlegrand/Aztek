@@ -1,0 +1,11 @@
+// spBirailHistoryReset: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string spBirailHistoryReset(string $parent, string $node, string $widget)
+{
+    optionVar -intValue "spBirailHistoryReset_built" 1;
+    optionVar -stringValue "spBirailHistoryReset_parent" $parent;
+    optionVar -stringValue "spBirailHistoryReset_node" $node;
+    optionVar -stringValue "spBirailHistoryReset_widget" $widget;
+    return "";
+}

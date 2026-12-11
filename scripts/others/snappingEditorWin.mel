@@ -1,0 +1,14 @@
+// snappingEditorWin: the small window of snapping distances and angle steps.
+global proc snappingEditorWin()
+{
+    optionVar -intValue "snappingEditorWin_built" 1;
+    if (`window -exists snappingEditorWin`)
+        catchQuiet(`deleteUI -window snappingEditorWin`);
+    window -title "Snapping" -widthHeight 320 170 snappingEditorWin;
+    columnLayout -adjustableColumn true -rowSpacing 6;
+    checkBox -label "Grid Snap" -value 1 snapGridBox;
+    floatFieldGrp -label "Distance" -numberOfFields 1 -value1 1.0 snapDistanceField;
+    floatFieldGrp -label "Angle" -numberOfFields 1 -value1 15.0 snapAngleField;
+    button -label "Close" -command "deleteUI -window snappingEditorWin;";
+    showWindow snappingEditorWin;
+}

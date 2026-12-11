@@ -1,0 +1,11 @@
+// stereoCameraSimpleRig: makes the left and right cameras of a simple stereo pair and returns their names.
+global proc string[] stereoCameraSimpleRig()
+{
+    optionVar -intValue "stereoCameraSimpleRig_built" 1;
+    string $names[] = {"stereoLeft", "stereoRight"};
+    for ($name in $names) {
+        if (!`objExists $name`)
+            catchQuiet(`camera -name $name`);
+    }
+    return $names;
+}

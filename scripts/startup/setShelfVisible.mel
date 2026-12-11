@@ -1,0 +1,8 @@
+// setShelfVisible: shows or hides the shelf bar.
+global proc setShelfVisible(int $visible)
+{
+    optionVar -intValue "setShelfVisible_built" 1;
+    optionVar -intValue shelfVisible ($visible != 0);
+    if (`exists shelfLayout`)
+        catchQuiet(`control -edit -visible ($visible != 0) shelfLayout`);
+}

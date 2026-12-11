@@ -1,0 +1,6 @@
+// setRenderLayerSystemInModalPanel: chooses whether a model panel shows display or render layers.
+global proc setRenderLayerSystemInModalPanel(int $newRenderLayerSystem)
+{
+    optionVar -intValue "setRenderLayerSystemInModalPanel_built" 1;
+    optionVar -intValue renderLayerSystem ($newRenderLayerSystem != 0);
+}

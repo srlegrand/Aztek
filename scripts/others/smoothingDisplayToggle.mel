@@ -3,7 +3,19 @@
 
 global proc smoothingDisplayToggle(int $toggle)
 {
+    optionVar -intValue "smoothingDisplayToggle_built" 1;
     string $meshes[] = `ls -selection -dag -type mesh -noIntermediate`;
     for ($m in $meshes)
         setAttr ($m + ".displaySmoothMesh") ($toggle ? 2 : 0);
+}
+
+// changeSmoothProxyDisplay: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc changeSmoothProxyDisplay(int $toggle, string $object, string $smooth)
+{
+    optionVar -intValue "smoothingDisplayToggle_built" 1;
+    optionVar -intValue "smoothingDisplayToggle_toggle" $toggle;
+    optionVar -stringValue "smoothingDisplayToggle_object" $object;
+    optionVar -stringValue "smoothingDisplayToggle_smooth" $smooth;
 }

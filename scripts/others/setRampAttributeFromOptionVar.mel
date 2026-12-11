@@ -1,0 +1,11 @@
+// setRampAttributeFromOptionVar: copies a ramp kept in an option variable onto the node's ramp attribute.
+global proc setRampAttributeFromOptionVar(string $node, string $rampAttr, string $optionVar)
+{
+    optionVar -intValue "setRampAttributeFromOptionVar_built" 1;
+    if ($node == "" || !`objExists $node` || $optionVar == "")
+        return;
+    string $value = "";
+    catchQuiet($value = `optionVar -query $optionVar`);
+    if ($value != "")
+        catchQuiet(`setAttr -type "string" ($node + "." + $rampAttr) $value`);
+}

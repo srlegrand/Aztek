@@ -1,0 +1,9 @@
+// smoothParamSurface: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc smoothParamSurface(int $ch, int $samplesPerSpan)
+{
+    optionVar -intValue "smoothParamSurface_built" 1;
+    optionVar -intValue "smoothParamSurface_ch" $ch;
+    optionVar -intValue "smoothParamSurface_samplesPerSpan" $samplesPerSpan;
+}

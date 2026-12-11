@@ -1,0 +1,9 @@
+// setShelfStyle: the shelf's button style and size, applied to the shelf layout when it is open.
+global proc setShelfStyle(string $style, string $size)
+{
+    optionVar -intValue "setShelfStyle_built" 1;
+    optionVar -stringValue shelfStyle $style;
+    optionVar -stringValue shelfSize $size;
+    if (`exists shelfLayout`)
+        catchQuiet(`shelfLayout -edit -style $style -size $size`);
+}

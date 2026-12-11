@@ -1,0 +1,8 @@
+// subSurface: the surface name a sub-surface operation works on.
+global proc string subSurface()
+{
+    optionVar -intValue "subSurface_built" 1;
+    string $name = "";
+    catchQuiet($name = `optionVar -query subSurfaceTarget`);
+    return ($name == "" || $name == "0") ? "subSurface" : $name;
+}

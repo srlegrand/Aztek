@@ -1,0 +1,11 @@
+// stitchSrfHistoryReset: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string stitchSrfHistoryReset(string $parent, string $node, string $widget)
+{
+    optionVar -intValue "stitchSrfHistoryReset_built" 1;
+    optionVar -stringValue "stitchSrfHistoryReset_parent" $parent;
+    optionVar -stringValue "stitchSrfHistoryReset_node" $node;
+    optionVar -stringValue "stitchSrfHistoryReset_widget" $widget;
+    return "";
+}

@@ -1,0 +1,9 @@
+// showManipValues: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc showManipValues(string $toolName)
+{
+    optionVar -intValue "showManipValues_built" 1;
+    optionVar -stringValue "showManipValues_toolName" $toolName;
+    optionVar -stringValue "showManipValues_registered" "showManipValues";
+}

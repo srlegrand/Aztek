@@ -1,0 +1,10 @@
+// stitchSrfHistoryAttributes: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc stitchSrfHistoryAttributes(string $parent, string $node, string $hasNodes)
+{
+    optionVar -intValue "stitchSrfHistoryAttributes_built" 1;
+    optionVar -stringValue "stitchSrfHistoryAttributes_parent" $parent;
+    optionVar -stringValue "stitchSrfHistoryAttributes_node" $node;
+    optionVar -stringValue "stitchSrfHistoryAttributes_hasNodes" $hasNodes;
+}

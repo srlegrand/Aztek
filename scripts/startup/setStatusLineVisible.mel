@@ -1,0 +1,8 @@
+// setStatusLineVisible: shows or hides the status line.
+global proc setStatusLineVisible(int $visible)
+{
+    optionVar -intValue "setStatusLineVisible_built" 1;
+    optionVar -intValue statusLineVisible ($visible != 0);
+    if (`control -exists statusLine`)
+        catchQuiet(`control -edit -visible ($visible != 0) statusLine`);
+}

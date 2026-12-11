@@ -1,0 +1,12 @@
+// setSculptTargetIndex: chooses the active sculpt target and its weight on the blend shape.
+global proc setSculptTargetIndex(string $blendShape, int $idx, int $ivm, float $ibWeight)
+{
+    optionVar -intValue "setSculptTargetIndex_built" 1;
+    optionVar -intValue sculptTargetIndex $idx;
+    if ($blendShape == "" || !`objExists $blendShape`)
+        return;
+    string $targets[];
+    catchQuiet($targets = `aliasAttr -query -list $blendShape`);
+    if ($idx >= 0 && $idx < size($targets))
+        catchQuiet(`setAttr ($blendShape + "." + $targets[$idx]) $ibWeight`);
+}

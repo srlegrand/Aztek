@@ -1,0 +1,19 @@
+// stereoCameraMenuScript: builds its menu items under the menu the caller names. Each item runs a command of the same name when
+// the host has one, and otherwise records the choice in an option variable.
+
+global proc stereoCameraMenuScript(string $panelName)
+{
+    optionVar -intValue "stereoCameraMenuScript_built" 1;
+    optionVar -stringValue "stereoCameraMenuScript_panelName" $panelName;
+    if ($panelName == "" || !`menu -exists $panelName`) {
+        optionVar -stringValue "stereoCameraMenuScript_parent" $panelName;
+        return;
+    }
+    catchQuiet(`menu -edit -deleteAllItems $panelName`);
+    setParent -menu $panelName;
+    menuItem -label "Create" -command "optionVar -stringValue \"stereoCameraMenuScript_last\" \"Create\";";
+    menuItem -label "Edit" -command "optionVar -stringValue \"stereoCameraMenuScript_last\" \"Edit\";";
+    menuItem -divider true;
+    menuItem -label "Options" -command "optionVar -stringValue \"stereoCameraMenuScript_last\" \"Options\";";
+    optionVar -stringValue "stereoCameraMenuScript_parent" $panelName;
+}

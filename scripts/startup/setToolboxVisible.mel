@@ -1,0 +1,8 @@
+// setToolboxVisible: shows or hides the tool box.
+global proc setToolboxVisible(int $visible)
+{
+    optionVar -intValue "setToolboxVisible_built" 1;
+    optionVar -intValue toolboxVisible ($visible != 0);
+    if (`control -exists toolboxLayout`)
+        catchQuiet(`control -edit -visible ($visible != 0) toolboxLayout`);
+}
