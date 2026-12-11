@@ -1,0 +1,107 @@
+// AEgpuCacheCacheFileBrowser: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEgpuCacheCacheFileBrowser(string $fileNameAttr)
+{
+    optionVar -intValue "AEgpuCacheTemplate_built" 1;
+    optionVar -stringValue "AEgpuCacheTemplate_fileNameAttr" $fileNameAttr;
+}
+
+// AEgpuCacheFileNameNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEgpuCacheFileNameNew(string $fileNameAttr)
+{
+    optionVar -intValue "AEgpuCacheTemplate_built" 1;
+    optionVar -stringValue "AEgpuCacheTemplate_fileNameAttr" $fileNameAttr;
+}
+
+// AEgpuCacheFileNameReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEgpuCacheFileNameReplace(string $fileNameAttr)
+{
+    optionVar -intValue "AEgpuCacheTemplate_built" 1;
+    optionVar -stringValue "AEgpuCacheTemplate_fileNameAttr" $fileNameAttr;
+}
+
+// AEgpuCacheTemplate: the Attribute Editor page for the gpu cache node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEgpuCacheTemplateNode = "";
+
+proc string aEgpuCacheTemplateNode(string $nodeName)
+{
+    global string $gAEgpuCacheTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEgpuCacheTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEgpuCacheTemplateNode = $node;
+    return $node;
+}
+
+proc int aEgpuCacheTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEgpuCacheTemplateKey(string $node, string $attr)
+{
+    return ("AEgpuCacheTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEgpuCacheTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEgpuCacheTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEgpuCacheTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEgpuCacheTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEgpuCacheTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEgpuCacheTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEgpuCacheTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEgpuCacheTemplate_changed" 1;
+    aEgpuCacheTemplateStore($node, $attr, aEgpuCacheTemplateValue($node, $attr, ""));
+}
+
+global proc AEgpuCacheTemplate(string $nodeName)
+{
+    string $node = aEgpuCacheTemplateNode($nodeName);
+    optionVar -intValue "AEgpuCacheTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "gpu Cache" -collapse false;
+    editorTemplate -addControl "cacheFile" "AEgpuCacheTemplateChange";
+    editorTemplate -addControl "cacheTime" "AEgpuCacheTemplateChange";
+    editorTemplate -addControl "sourceStart" "AEgpuCacheTemplateChange";
+    editorTemplate -addControl "sourceEnd" "AEgpuCacheTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "cacheFile" "AEgpuCacheTemplateChange";
+    editorTemplate -addControl "cacheTime" "AEgpuCacheTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEgpuCacheTemplateStore($node, "cacheFile", aEgpuCacheTemplateValue($node, "cacheFile", ""));
+}

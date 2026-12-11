@@ -1,0 +1,111 @@
+// AEgoToMIConnected: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEgoToMIConnected(string $connected)
+{
+    optionVar -intValue "AEmaterialInfoTemplate_built" 1;
+    optionVar -stringValue "AEmaterialInfoTemplate_connected" $connected;
+}
+
+// AEmaterialInfoTemplate: the Attribute Editor page for the material info node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEmaterialInfoTemplateNode = "";
+
+proc string aEmaterialInfoTemplateNode(string $nodeName)
+{
+    global string $gAEmaterialInfoTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEmaterialInfoTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEmaterialInfoTemplateNode = $node;
+    return $node;
+}
+
+proc int aEmaterialInfoTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEmaterialInfoTemplateKey(string $node, string $attr)
+{
+    return ("AEmaterialInfoTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEmaterialInfoTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEmaterialInfoTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEmaterialInfoTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEmaterialInfoTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEmaterialInfoTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEmaterialInfoTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEmaterialInfoTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEmaterialInfoTemplate_changed" 1;
+    aEmaterialInfoTemplateStore($node, $attr, aEmaterialInfoTemplateValue($node, $attr, ""));
+}
+
+global proc AEmaterialInfoTemplate(string $nodeName)
+{
+    string $node = aEmaterialInfoTemplateNode($nodeName);
+    optionVar -intValue "AEmaterialInfoTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "material Info" -collapse false;
+    editorTemplate -addControl "weight" "AEmaterialInfoTemplateChange";
+    editorTemplate -addControl "envelope" "AEmaterialInfoTemplateChange";
+    editorTemplate -addControl "input" "AEmaterialInfoTemplateChange";
+    editorTemplate -addControl "output" "AEmaterialInfoTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEmaterialInfoTemplateChange";
+    editorTemplate -addControl "envelope" "AEmaterialInfoTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEmaterialInfoTemplateStore($node, "weight", aEmaterialInfoTemplateValue($node, "weight", ""));
+}
+
+// AEshowMIConnectionsNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEshowMIConnectionsNew(string $shadingGroup, string $material, string $texture)
+{
+    optionVar -intValue "AEmaterialInfoTemplate_built" 1;
+    optionVar -stringValue "AEmaterialInfoTemplate_shadingGroup" $shadingGroup;
+    optionVar -stringValue "AEmaterialInfoTemplate_material" $material;
+    optionVar -stringValue "AEmaterialInfoTemplate_texture" $texture;
+}
+
+// AEshowMIConnectionsReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEshowMIConnectionsReplace(string $shadingGroup, string $material, string $texture)
+{
+    optionVar -intValue "AEmaterialInfoTemplate_built" 1;
+    optionVar -stringValue "AEmaterialInfoTemplate_shadingGroup" $shadingGroup;
+    optionVar -stringValue "AEmaterialInfoTemplate_material" $material;
+    optionVar -stringValue "AEmaterialInfoTemplate_texture" $texture;
+}

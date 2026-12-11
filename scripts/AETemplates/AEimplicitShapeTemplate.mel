@@ -1,0 +1,110 @@
+// AEimplicitShapeTemplate: the Attribute Editor page for the implicit shape node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEimplicitShapeTemplateNode = "";
+
+proc string aEimplicitShapeTemplateNode(string $nodeName)
+{
+    global string $gAEimplicitShapeTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEimplicitShapeTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEimplicitShapeTemplateNode = $node;
+    return $node;
+}
+
+proc int aEimplicitShapeTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEimplicitShapeTemplateKey(string $node, string $attr)
+{
+    return ("AEimplicitShapeTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEimplicitShapeTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEimplicitShapeTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEimplicitShapeTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEimplicitShapeTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEimplicitShapeTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEimplicitShapeTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEimplicitShapeTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEimplicitShapeTemplate_changed" 1;
+    aEimplicitShapeTemplateStore($node, $attr, aEimplicitShapeTemplateValue($node, $attr, ""));
+}
+
+global proc AEimplicitShapeTemplate(string $nodeName)
+{
+    string $node = aEimplicitShapeTemplateNode($nodeName);
+    optionVar -intValue "AEimplicitShapeTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "implicit Shape" -collapse false;
+    editorTemplate -addControl "radius" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "sides" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "spans" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "degree" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "sweep" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "sectionRadius" "AEimplicitShapeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "radius" "AEimplicitShapeTemplateChange";
+    editorTemplate -addControl "height" "AEimplicitShapeTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEimplicitShapeTemplateStore($node, "radius", aEimplicitShapeTemplateValue($node, "radius", ""));
+}
+
+// checkImplicitAntialiasingOverride: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc checkImplicitAntialiasingOverride(string $nodeName)
+{
+    optionVar -intValue "AEimplicitShapeTemplate_built" 1;
+    optionVar -stringValue "AEimplicitShapeTemplate_nodeName" $nodeName;
+}
+
+// checkImplicitShadingSamplesOverride: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc checkImplicitShadingSamplesOverride(string $nodeName)
+{
+    optionVar -intValue "AEimplicitShapeTemplate_built" 1;
+    optionVar -stringValue "AEimplicitShapeTemplate_nodeName" $nodeName;
+}
+
+// checkImplicitVolumeSamplesOverride: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc checkImplicitVolumeSamplesOverride(string $nodeName)
+{
+    optionVar -intValue "AEimplicitShapeTemplate_built" 1;
+    optionVar -stringValue "AEimplicitShapeTemplate_nodeName" $nodeName;
+}

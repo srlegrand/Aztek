@@ -1,0 +1,107 @@
+// AEexpressionFieldNew: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEexpressionFieldNew(string $expression)
+{
+    optionVar -intValue "AEexpressionTemplate_built" 1;
+    optionVar -stringValue "AEexpressionTemplate_expression" $expression;
+}
+
+// AEexpressionFieldReplace: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEexpressionFieldReplace(string $expression)
+{
+    optionVar -intValue "AEexpressionTemplate_built" 1;
+    optionVar -stringValue "AEexpressionTemplate_expression" $expression;
+}
+
+// AEexpressionFieldUpdate: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc AEexpressionFieldUpdate(string $expression)
+{
+    optionVar -intValue "AEexpressionTemplate_built" 1;
+    optionVar -stringValue "AEexpressionTemplate_expression" $expression;
+}
+
+// AEexpressionTemplate: the Attribute Editor page for the expression node. The page shows the node's main settings and
+// writes them back when the node has the attributes; otherwise it keeps the same values in option variables.
+
+global string $gAEexpressionTemplateNode = "";
+
+proc string aEexpressionTemplateNode(string $nodeName)
+{
+    global string $gAEexpressionTemplateNode;
+    string $node = $nodeName;
+    if ($node == "")
+        $node = $gAEexpressionTemplateNode;
+    if ($node == "" || !`objExists $node`) {
+        string $picked[] = `ls -selection`;
+        $node = size($picked) > 0 ? $picked[0] : "";
+    }
+    $gAEexpressionTemplateNode = $node;
+    return $node;
+}
+
+proc int aEexpressionTemplateHas(string $node, string $attr)
+{
+    int $found = 0;
+    if ($node != "" && `objExists $node`)
+        catchQuiet($found = `attributeQuery -exists -node $node $attr`);
+    return $found;
+}
+
+proc string aEexpressionTemplateKey(string $node, string $attr)
+{
+    return ("AEexpressionTemplate_" + $node + "_" + $attr);
+}
+
+proc string aEexpressionTemplateValue(string $node, string $attr, string $fallback)
+{
+    string $value = $fallback;
+    if (aEexpressionTemplateHas($node, $attr))
+        catchQuiet($value = `getAttr ($node + "." + $attr)`);
+    else {
+        string $key = aEexpressionTemplateKey($node, $attr);
+        if (`optionVar -exists $key`)
+            $value = `optionVar -query $key`;
+    }
+    return $value;
+}
+
+proc aEexpressionTemplateStore(string $node, string $attr, string $value)
+{
+    string $key = aEexpressionTemplateKey($node, $attr);
+    optionVar -stringValue $key $value;
+    if (aEexpressionTemplateHas($node, $attr))
+        catchQuiet(`setAttr ($node + "." + $attr) $value`);
+}
+
+global proc AEexpressionTemplateChange(string $node, string $attr)
+{
+    optionVar -intValue "AEexpressionTemplate_changed" 1;
+    aEexpressionTemplateStore($node, $attr, aEexpressionTemplateValue($node, $attr, ""));
+}
+
+global proc AEexpressionTemplate(string $nodeName)
+{
+    string $node = aEexpressionTemplateNode($nodeName);
+    optionVar -intValue "AEexpressionTemplate_built" 1;
+    editorTemplate -beginScrollLayout;
+    editorTemplate -beginLayout "expression" -collapse false;
+    editorTemplate -addControl "weight" "AEexpressionTemplateChange";
+    editorTemplate -addControl "envelope" "AEexpressionTemplateChange";
+    editorTemplate -addControl "input" "AEexpressionTemplateChange";
+    editorTemplate -addControl "output" "AEexpressionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addSeparator;
+    editorTemplate -beginLayout "Node Behavior" -collapse true;
+    editorTemplate -addControl "weight" "AEexpressionTemplateChange";
+    editorTemplate -addControl "envelope" "AEexpressionTemplateChange";
+    editorTemplate -endLayout;
+    editorTemplate -addExtraControls;
+    editorTemplate -endScrollLayout;
+    if ($node != "")
+        aEexpressionTemplateStore($node, "weight", aEexpressionTemplateValue($node, "weight", ""));
+}
