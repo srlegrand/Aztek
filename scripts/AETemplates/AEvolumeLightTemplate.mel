@@ -1,0 +1,95 @@
+// AEvolumeLightTemplate: the volume light shape, its fog, glow, ramps and shadows.
+
+global proc AEvolumeLightFogNew(string $fogGeometry)
+{
+	setUITemplate -pst attributeEditorTemplate;
+	attrNavigationControlGrp -label "Light Fog" -at $fogGeometry -ignoreNotSupported lightFogControl;
+	setUITemplate -ppt;
+}
+
+global proc AEvolumeLightFogReplace(string $fogGeometry)
+{
+	attrNavigationControlGrp -edit -at $fogGeometry -ignoreNotSupported lightFogControl;
+}
+
+global proc AEvolumeLightGlowNew(string $lightGlow)
+{
+	setUITemplate -pst attributeEditorTemplate;
+	attrNavigationControlGrp -label "Light Glow" -at $lightGlow -ignoreNotSupported lightGlowControl;
+	setUITemplate -ppt;
+}
+
+global proc AEvolumeLightGlowReplace(string $lightGlow)
+{
+	attrNavigationControlGrp -edit -at $lightGlow -ignoreNotSupported lightGlowControl;
+}
+
+global proc AEvolumeLightUpdateShape(string $nodeName)
+{
+	int $shape = `getAttr ($nodeName + ".lightShape")`;
+	int $cone = $shape == 3;
+	int $box = $shape == 0;
+	int $penumbra = $cone || $shape == 2;
+	editorTemplate -dimControl $nodeName "coneEndRadius" (!$cone);
+	editorTemplate -dimControl $nodeName "arc" $box;
+	editorTemplate -dimControl $nodeName "penumbra" (!$penumbra);
+	editorTemplate -dimControl $nodeName "penumbra_Interp" (!$penumbra);
+}
+
+global proc AEvolumeLightUpdateShadow(string $nodeName)
+{
+	int $shadows = `getAttr ($nodeName + ".useRayTraceShadows")`;
+	if ($shadows == 1) {
+		int $direction = `getAttr ($nodeName + ".volumeLightDir")`;
+		editorTemplate -dimControl $nodeName "lightRadius" ($direction == 2);
+		editorTemplate -dimControl $nodeName "lightAngle" ($direction != 2);
+		editorTemplate -dimControl $nodeName "shadowRays" false;
+		editorTemplate -dimControl $nodeName "rayDepthLimit" false;
+	} else {
+		editorTemplate -dimControl $nodeName "lightRadius" true;
+		editorTemplate -dimControl $nodeName "lightAngle" true;
+		editorTemplate -dimControl $nodeName "shadowRays" true;
+		editorTemplate -dimControl $nodeName "rayDepthLimit" true;
+	}
+}
+
+global proc AEvolumeLightTemplate(string $nodeName)
+{
+	if (`exists AEswatchDisplay`)
+		catchQuiet(AEswatchDisplay($nodeName));
+	editorTemplate -beginScrollLayout;
+	editorTemplate -beginLayout ("Volume Light Attributes") -collapse 0;
+	editorTemplate -addControl "lightShape" "AEvolumeLightUpdateShape";
+	editorTemplate -addControl "volumeLightDir" "AEvolumeLightUpdateShadow";
+	editorTemplate -addControl "arc";
+	editorTemplate -addControl "coneEndRadius";
+	editorTemplate -addControl "emitAmbient";
+	editorTemplate -suppress "decayRate";
+	editorTemplate -endLayout;
+	editorTemplate -beginLayout ("Light Effects") -collapse 0;
+	editorTemplate -callCustom "AEvolumeLightFogNew" "AEvolumeLightFogReplace" "fogGeometry";
+	editorTemplate -suppress "fogType";
+	editorTemplate -suppress "fogRadius";
+	editorTemplate -addControl "fogIntensity";
+	editorTemplate -addSeparator;
+	editorTemplate -callCustom "AEvolumeLightGlowNew" "AEvolumeLightGlowReplace" "lightGlow";
+	editorTemplate -suppress "objectType";
+	editorTemplate -suppress "pointWorld";
+	editorTemplate -suppress "farPointWorld";
+	editorTemplate -suppress "farPointCamera";
+	editorTemplate -endLayout;
+	editorTemplate -beginLayout ("Shadows") -collapse 0;
+	editorTemplate -addControl "shadowColor";
+	if (`exists AEnonExtendedLightShapeDepthMapAttr`) catchQuiet(AEnonExtendedLightShapeDepthMapAttr($nodeName));
+	editorTemplate -beginLayout ("Raytrace Shadow Attributes") -collapse 0;
+	editorTemplate -addControl "useRayTraceShadows" "AEvolumeLightUpdateShadow";
+	if (`exists AEnonExtendedLightShapeShadowAttr`) catchQuiet(AEnonExtendedLightShapeShadowAttr($nodeName));
+	if (`exists AElightCommonShadow2`) catchQuiet(AElightCommonShadow2($nodeName));
+	editorTemplate -endLayout;
+	if (`exists AEshapeTemplate`) catchQuiet(AEshapeTemplate($nodeName));
+	editorTemplate -suppress "receiveShadows";
+	editorTemplate -suppress "mentalRayControls";
+	editorTemplate -endLayout;
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

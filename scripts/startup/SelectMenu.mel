@@ -1,0 +1,21 @@
+// SelectMenu: the old selection mask menu. Every entry here has been retired.
+
+proc selectMenuRetired(string $name)
+{
+	if (`exists obsoleteProc`)
+		obsoleteProc($name, "SelectMenu.mel");
+	else
+		warning ($name + " has been retired; use the selection mask buttons.");
+}
+
+global proc updateSelectionUI() { selectMenuRetired("updateSelectionUI"); }
+global proc objectMaskSave() { selectMenuRetired("objectMaskSave"); }
+global proc selObjectMasksAllOn(int $state) { selectMenuRetired("selObjectMasksAllOn"); }
+global proc selObjectMasksToggleAll() { selectMenuRetired("selObjectMasksToggleAll"); }
+global proc selComponentMasksAllOn(int $state) { selectMenuRetired("selComponentMasksAllOn"); }
+global proc selComponentMasksToggleAll() { selectMenuRetired("selComponentMasksToggleAll"); }
+global proc compMaskSave() { selectMenuRetired("compMaskSave"); }
+global proc updateSelectMasks() { selectMenuRetired("updateSelectMasks"); }
+global proc updateMenuMappings() { selectMenuRetired("updateMenuMappings"); }
+global proc updateSelectMenu() { selectMenuRetired("updateSelectMenu"); }
+global proc SelectMenu(string $parent) { selectMenuRetired("SelectMenu"); }

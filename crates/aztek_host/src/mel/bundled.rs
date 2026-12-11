@@ -1149,6 +1149,14 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/dynSetClipEffectsOptionControls.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionControls.mel")),
     ("others/dynSetClipEffectsOptionVars.mel", include_str!("../../../../scripts/others/dynSetClipEffectsOptionVars.mel")),
     ("others/iiWindowEditor.mel", include_str!("../../../../scripts/others/iiWindowEditor.mel")),
+    ("startup/ModCreateMenu.mel", include_str!("../../../../scripts/startup/ModCreateMenu.mel")),
+    ("startup/SelectMenu.mel", include_str!("../../../../scripts/startup/SelectMenu.mel")),
+    ("others/buildPanelPopupMenu.mel", include_str!("../../../../scripts/others/buildPanelPopupMenu.mel")),
+    ("AETemplates/AEspotLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEspotLightTemplate.mel")),
+    ("AETemplates/AEtangentConstraintTemplate.mel", include_str!("../../../../scripts/AETemplates/AEtangentConstraintTemplate.mel")),
+    ("AETemplates/AEvolumeLightTemplate.mel", include_str!("../../../../scripts/AETemplates/AEvolumeLightTemplate.mel")),
+    ("others/artAttrColorPerVertexCallback.mel", include_str!("../../../../scripts/others/artAttrColorPerVertexCallback.mel")),
+    ("startup/azMenuHelpers.mel", include_str!("../../../../scripts/startup/azMenuHelpers.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a

@@ -1,0 +1,129 @@
+// AEspotLightTemplate: the spot light cone, light effects, barn doors, decay regions and shadows.
+
+global proc AEspotLightPreviewPortNew(string $nodeName, string $coneAngle)
+{
+	global int $gAENameTextFieldIndex;
+	string $type = `objectType $nodeName`;
+	string $form = "swatchDisplayForm_" + $type;
+	setParent $form;
+	string $parts[];
+	tokenize $coneAngle "." $parts;
+	text -label "Light Shape" lightEffectText;
+	spotLightPreviewPort -wh 64 64 -sl $parts[0] spotLightPreviewPort1;
+}
+
+global proc AEspotLightPreviewPortReplace(string $nodeName, string $coneAngle)
+{
+	string $parts[];
+	tokenize $coneAngle "." $parts;
+	spotLightPreviewPort -edit -sl $parts[0] spotLightPreviewPort1;
+}
+
+global proc AEspotLightFogNew(string $fogGeometry)
+{
+	setUITemplate -pst attributeEditorTemplate;
+	attrNavigationControlGrp -label "Light Fog" -at $fogGeometry -ignoreNotSupported lightFogControl;
+	setUITemplate -ppt;
+}
+
+global proc AEspotLightFogReplace(string $fogGeometry)
+{
+	attrNavigationControlGrp -edit -at $fogGeometry -ignoreNotSupported lightFogControl;
+}
+
+global proc AEdecayRegionNew(string $intensity)
+{
+	setUITemplate -pst attributeEditorTemplate;
+	rowLayout -nc 2;
+	text -label "Create Intensity Curve";
+	button -label "Create" -c ("AEmakeDecayRegion " + $intensity) dr;
+	setParent ..;
+	setUITemplate -ppt;
+}
+
+global proc AEdecayRegionReplace(string $intensity)
+{
+	button -e -c ("AEmakeDecayRegion " + $intensity) dr;
+}
+
+global proc AEmakeDecayRegion(string $intensity)
+{
+	string $parts[];
+	tokenize $intensity "." $parts;
+	string $curve = `makeCurve -name "IntensityCurve"`;
+	connectAttr ($curve + ".output") $intensity;
+	string $info = `createNode lightInfo -n lightInfo`;
+	connectAttr ($parts[0] + ".worldMatrix") ($info + ".worldMatrix");
+	connectAttr ($info + ".sampleDistance") ($curve + ".input");
+}
+
+proc AEspotControlState(string $nodeName, string $attribute, string $onValue, string $controls[])
+{
+	int $on = `getAttr ($nodeName + "." + $attribute)`;
+	for ($control in $controls)
+		editorTemplate -dimControl $nodeName $control ($on != $onValue);
+}
+
+global proc checkUseDecayRegions(string $nodeName)
+{
+	AEspotControlState($nodeName, "useDecayRegions", "1",
+		{"startDistance1", "endDistance1", "startDistance2", "endDistance2", "startDistance3", "endDistance3"});
+}
+
+global proc checkBarnDoors(string $nodeName)
+{
+	AEspotControlState($nodeName, "barnDoors", "1",
+		{"leftBarnDoor", "rightBarnDoor", "topBarnDoor", "bottomBarnDoor"});
+}
+
+global proc AEspotLightTemplate(string $nodeName)
+{
+	if (`exists AEswatchDisplay`)
+		catchQuiet(AEswatchDisplay($nodeName));
+	editorTemplate -beginScrollLayout;
+	editorTemplate -callCustom ("AEspotLightPreviewPortNew " + $nodeName) ("AEspotLightPreviewPortReplace " + $nodeName) "coneAngle";
+	editorTemplate -beginLayout ("Spot Light Attributes") -collapse 0;
+	editorTemplate -addControl "coneAngle";
+	editorTemplate -addControl "penumbraAngle";
+	editorTemplate -addControl "dropoff";
+	editorTemplate -endLayout;
+	editorTemplate -beginLayout ("Light Effects") -collapse 0;
+	editorTemplate -callCustom "AEspotLightFogNew" "AEspotLightFogReplace" "fogGeometry";
+	editorTemplate -addControl "fogSpread";
+	editorTemplate -addControl "fogIntensity";
+	editorTemplate -addSeparator;
+	editorTemplate -addSeparator;
+	editorTemplate -addControl "barnDoors" "checkBarnDoors";
+	editorTemplate -addControl "leftBarnDoor";
+	editorTemplate -addControl "rightBarnDoor";
+	editorTemplate -addControl "topBarnDoor";
+	editorTemplate -addControl "bottomBarnDoor";
+	editorTemplate -beginLayout ("Decay Regions") -collapse 0;
+	editorTemplate -addControl "useDecayRegions" "checkUseDecayRegions";
+	for ($region in {"One", "Two", "Three"}) {
+		editorTemplate -beginLayout ("Region " + $region) -collapse 0;
+		string $n = $region == "One" ? "1" : ($region == "Two" ? "2" : "3");
+		editorTemplate -addControl ("startDistance" + $n);
+		editorTemplate -addControl ("endDistance" + $n);
+		editorTemplate -endLayout;
+	}
+	editorTemplate -endLayout;
+	editorTemplate -endLayout;
+	editorTemplate -beginLayout ("Shadows") -collapse 0;
+	editorTemplate -addControl "shadowColor";
+	if (`exists AEnonExtendedLightShapeDepthMapAttr`) catchQuiet(AEnonExtendedLightShapeDepthMapAttr($nodeName));
+	if (`exists AElightCommonShadow1`) catchQuiet(AElightCommonShadow1($nodeName));
+	if (`exists AEnonExtendedLightShapeShadowAttr`) catchQuiet(AEnonExtendedLightShapeShadowAttr($nodeName));
+	if (`exists AElightCommonShadow2`) catchQuiet(AElightCommonShadow2($nodeName));
+	editorTemplate -endLayout;
+	if (`exists AEshapeTemplate`) catchQuiet(AEshapeTemplate($nodeName));
+	editorTemplate -suppress "objectType";
+	editorTemplate -suppress "pointWorld";
+	editorTemplate -suppress "farPointWorld";
+	editorTemplate -suppress "rayDirection";
+	editorTemplate -suppress "lightGlow";
+	editorTemplate -suppress "psIllumSamples";
+	editorTemplate -suppress "receiveShadows";
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

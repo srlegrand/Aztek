@@ -1,0 +1,120 @@
+// AEtangentConstraintTemplate: the tangent constraint's aim, up vector, rest position and targets.
+
+global string $gAEtangentConstraintWorldUpWidgets[];
+
+global proc AEenableRestTangentCallback(string $nodeName)
+{
+	int $enabled = `getAttr ($nodeName + ".enableRestPosition")`;
+	editorTemplate -dimControl $nodeName "restRotate" (!$enabled);
+}
+
+proc AEtangentWorldUpState(string $nodeName, int $state)
+{
+	global string $gAEtangentConstraintWorldUpWidgets[];
+	for ($i = 0; $i < size($gAEtangentConstraintWorldUpWidgets); $i += 3) {
+		if ($gAEtangentConstraintWorldUpWidgets[$i] == $nodeName) {
+			string $widget = $gAEtangentConstraintWorldUpWidgets[$i + 2];
+			if (`textFieldGrp -exists $widget`)
+				textFieldGrp -e -enable $state $widget;
+		}
+	}
+}
+
+global proc AEtangentConstraintWorldUpControls(string $nodeName)
+{
+	int $value = `getAttr ($nodeName + ".worldUpType")`;
+	if ($value == 0 || $value == 4) {
+		editorTemplate -dimControl $nodeName "worldUpVector" true;
+		AEtangentWorldUpState($nodeName, 0);
+	} else if ($value == 1) {
+		editorTemplate -dimControl $nodeName "worldUpVector" true;
+		AEtangentWorldUpState($nodeName, 1);
+	} else if ($value == 2) {
+		editorTemplate -dimControl $nodeName "worldUpVector" false;
+		AEtangentWorldUpState($nodeName, 1);
+	} else if ($value == 3) {
+		editorTemplate -dimControl $nodeName "worldUpVector" false;
+		AEtangentWorldUpState($nodeName, 0);
+	}
+}
+
+global proc AEtangentConstraintWorldUpObjectControlProc(string $nodeName, string $widget)
+{
+	string $value = `textFieldGrp -q -text $widget`;
+	tangentConstraint -edit -worldUpObject $value $nodeName;
+}
+
+global proc AEtangentConstraintWorldUpObjectScriptJobProc(string $nodeName, string $widget)
+{
+	textFieldGrp -e -text (`tangentConstraint -q -worldUpObject $nodeName`) $widget;
+}
+
+proc AEtangentUpdateWorldUpObject(string $nodeName, string $plug, string $widget)
+{
+	textFieldGrp -e -text (`tangentConstraint -q -worldUpObject $nodeName`)
+		-cc ("AEtangentConstraintWorldUpObjectControlProc " + $nodeName + " " + $widget) $widget;
+	scriptJob -parent $widget -attributeChange $plug ("AEtangentConstraintWorldUpObjectScriptJobProc " + $nodeName + " " + $widget);
+}
+
+global proc AEtangentConstraintWorldUpObjectNew(string $plug)
+{
+	global string $gAEtangentConstraintWorldUpWidgets[];
+	string $parts[];
+	tokenize $plug ".|" $parts;
+	string $nodeName = $parts[0];
+	int $index = size($gAEtangentConstraintWorldUpWidgets);
+	$gAEtangentConstraintWorldUpWidgets[$index] = $nodeName;
+	$gAEtangentConstraintWorldUpWidgets[$index + 1] = `setParent -q`;
+	setUITemplate -pst attributeEditorTemplate;
+	string $widget = `textFieldGrp -label "World Up Object" AEtangentConstraintWorldUpObjectField`;
+	$gAEtangentConstraintWorldUpWidgets[$index + 2] = $widget;
+	setUITemplate -ppt;
+	AEtangentUpdateWorldUpObject($nodeName, $plug, $widget);
+}
+
+global proc AEtangentConstraintWorldUpObjectReplace(string $plug)
+{
+	global string $gAEtangentConstraintWorldUpWidgets[];
+	string $parts[];
+	tokenize $plug ".|" $parts;
+	string $nodeName = $parts[0];
+	string $parent = `setParent -q`;
+	string $widget = "AEtangentConstraintWorldUpObjectField";
+	for ($i = 0; $i < size($gAEtangentConstraintWorldUpWidgets); $i += 3) {
+		if ($gAEtangentConstraintWorldUpWidgets[$i + 1] == $parent) {
+			$gAEtangentConstraintWorldUpWidgets[$i] = $nodeName;
+			$widget = $gAEtangentConstraintWorldUpWidgets[$i + 2];
+			break;
+		}
+	}
+	AEtangentUpdateWorldUpObject($nodeName, $plug, $widget);
+}
+
+global proc AEtangentConstraintTemplate(string $nodeName)
+{
+	editorTemplate -beginScrollLayout;
+	if (`exists AEtransformMain`) AEtransformMain($nodeName);
+	editorTemplate -beginLayout ("Tangent Constraint Attributes") -collapse 0;
+	editorTemplate -addControl "lockOutput";
+	editorTemplate -addControl "aimVector";
+	editorTemplate -addControl "upVector";
+	editorTemplate -addControl "worldUpType" "AEtangentConstraintWorldUpControls";
+	editorTemplate -addControl "worldUpVector";
+	editorTemplate -callCustom "AEtangentConstraintWorldUpObjectNew" "AEtangentConstraintWorldUpObjectReplace" "worldUpMatrix";
+	editorTemplate -addSeparator;
+	editorTemplate -addControl "constraintRotate";
+	editorTemplate -addControl "constraintVector";
+	editorTemplate -addControl "enableRestPosition" "AEenableRestTangentCallback";
+	editorTemplate -addControl "restRotate";
+	editorTemplate -endLayout;
+	if (`exists AEtransformNoScroll`) AEtransformNoScroll($nodeName);
+	editorTemplate -suppress "constraintRotateOrder";
+	editorTemplate -suppress "constraintTranslate";
+	editorTemplate -suppress "constraintRotatePivot";
+	editorTemplate -suppress "constraintJointOrient";
+	editorTemplate -suppress "constraintParentInverseMatrix";
+	editorTemplate -suppress "target";
+	editorTemplate -suppress "constraintRotateTranslate";
+	editorTemplate -addExtraControls;
+	editorTemplate -endScrollLayout;
+}

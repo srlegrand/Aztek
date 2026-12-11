@@ -1,0 +1,128 @@
+// buildPanelPopupMenu: the panel menus: look through, layouts, other panels and tear off.
+
+global proc buildNamedArrangementsNow(string $menuName)
+{
+	menu -e -deleteAllItems $menuName;
+	setParent -m $menuName;
+	string $configs[] = {};
+	catchQuiet($configs = `getPanel -allConfigs`);
+	for ($config in $configs) {
+		string $label = `panelConfiguration -q -label $config`;
+		if ($label != "")
+			menuItem -label $label -command ("setNamedPanelLayout \"" + $label + "\"");
+	}
+	menuItem -divider true;
+	menuItem -label "Edit Layouts" -command "if (`exists panelEditor`) panelEditor;";
+}
+
+global proc buildPerspLookthruMenu(string $menu, string $panelName)
+{
+	menu -e -deleteAllItems $menu;
+	setParent -m $menu;
+	if (`modelPanel -exists $panelName`) {
+		string $camera = `modelPanel -q -camera $panelName`;
+		menuItem -label $camera -command ("lookThru " + $camera + " " + $panelName);
+		menuItem -divider true;
+	}
+	string $cameras[] = {};
+	catchQuiet($cameras = `ls -cameras`);
+	for ($camera in $cameras)
+		menuItem -label $camera -command ("lookThru " + $camera + " " + $panelName);
+}
+
+global proc buildOrthoLookthruMenu(string $menu, string $panelName)
+{
+	menu -e -deleteAllItems $menu;
+	setParent -m $menu;
+	for ($view in {"top", "front", "side", "persp"})
+		menuItem -label $view -command ("lookThru " + $view + " " + $panelName);
+}
+
+global proc buildOtherPanelSubItemsNow(string $subMenuName, string $panelName)
+{
+	setParent -m $subMenuName;
+	popupMenu -e -deleteAllItems $subMenuName;
+	string $panels[] = {};
+	catchQuiet($panels = `getPanel -allPanels`);
+	for ($panel in $panels) {
+		string $label = `panel -q -label $panel`;
+		if ($label != "" && $panel != $panelName)
+			menuItem -label $label -command ("setFocus " + $panel);
+	}
+}
+
+global proc buildPanelItemsNow(string $panelName, string $menuName)
+{
+	string $control = `panel -q -control $panelName`;
+	string $menu = $menuName;
+	if ($menu == "")
+		$menu = $control + "|" + $panelName + "Pop1";
+	setParent -m $menu;
+	if (`menu -q -ni $menu` != 0)
+		menu -e -deleteAllItems $menu;
+	string $type = `getPanel -typeOf $panelName`;
+	string $title = $type == "modelPanel" ? `modelPanel -q -camera $panelName` : `panel -q -label $panelName`;
+	menuItem -label $title menuTitle;
+	menuItem -divider true;
+	menuItem -label "Perspective" -subMenu true perspMenu;
+	menuItem -edit -pmc ("buildPerspLookthruMenu perspMenu " + $panelName) perspMenu;
+	setParent -m ..;
+	menuItem -label "Orthographic" -subMenu true orthoMenu;
+	menuItem -edit -pmc ("buildOrthoLookthruMenu orthoMenu " + $panelName) orthoMenu;
+	setParent -m ..;
+	menuItem -label "Other Panels" -subMenu true otherPanelsMenu;
+	menuItem -edit -pmc ("buildOtherPanelSubItemsNow otherPanelsMenu " + $panelName) otherPanelsMenu;
+	setParent -m ..;
+	menuItem -divider true;
+	menuItem -label "Panel Layouts" -subMenu true layoutsMenu;
+	menuItem -edit -pmc "buildNamedArrangementsNow layoutsMenu" layoutsMenu;
+	setParent -m ..;
+	menuItem -divider true;
+	menuItem -label "Tear Off Panel" -command ("panelTearOff \"" + $panelName + "\"");
+	menuItem -label "Tear Off Copy" -command ("tearOffCopyItemCmd \"" + $panelName + "\" \"\"");
+	menuItem -label "Replace with Outliner" -command ("replaceCurrentPanelWithOutliner \"" + $panelName + "\"");
+}
+
+global proc buildPanelPopupMenu(string $panelName)
+{
+	if (!`panel -exists $panelName`)
+		return;
+	string $control = `panel -q -control $panelName`;
+	if (!`control -q -exists $control`)
+		return;
+	buildPanelItemsNow($panelName, "");
+}
+
+global proc panelTearOff(string $panelName)
+{
+	string $type = `getPanel -typeOf $panelName`;
+	if ($type == "scriptedPanel")
+		catchQuiet(`scriptedPanel -e -to $panelName`);
+	else
+		catchQuiet(eval($type + " -e -to " + $panelName));
+}
+
+global proc tearOffCopyItemCmd(string $srcPanel, string $targetPanel)
+{
+	string $type = `getPanel -typeOf $srcPanel`;
+	string $newName = "";
+	if ($type == "scriptedPanel") {
+		string $scripted = `scriptedPanel -q -type $srcPanel`;
+		catchQuiet($newName = `scriptedPanel -toc $srcPanel -type $scripted`);
+	} else {
+		catchQuiet($newName = eval($type + " -toc " + $srcPanel));
+	}
+	if ($newName != "")
+		panel -e -label $newName $newName;
+	return $newName;
+}
+
+global proc replaceCurrentPanelWithOutliner(string $targetPanel)
+{
+	if (`exists OutlinerWindow`)
+		catchQuiet(`OutlinerWindow`);
+	string $panels[] = {};
+	catchQuiet($panels = `getPanel -type outlinerPanel`);
+	if (size($panels) > 0)
+		catchQuiet(`outlinerPanel -e -rp $targetPanel $panels[size($panels) - 1]`);
+}

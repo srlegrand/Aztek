@@ -1,0 +1,117 @@
+// artAttrColorPerVertexCallback: the colour-per-vertex paint callbacks for channels, colour, alpha and clamps.
+
+global proc int artAttrSelectedColorChannel()
+{
+	int $channel = 2;
+	if (`radioButtonGrp -exists artAttrColorChannelChoices`)
+		catchQuiet($channel = `radioButtonGrp -q -sl artAttrColorChannelChoices`);
+	else if (`optionVar -exists artAttrColorChannel`)
+		catchQuiet($channel = `optionVar -q artAttrColorChannel`);
+	return $channel;
+}
+
+global proc artAttrPaintVertexOrFace(string $artCmd)
+{
+	int $choice = `radioButtonGrp -q -sl artAttrColorPaintChoices`;
+	int $component = $choice == 3 ? 3 : ($choice == 2 ? 2 : 1);
+	if (`exists artAttrCtx`)
+		catchQuiet(eval($artCmd + " -e -paintComponent " + $component + " `currentCtx`"));
+	if (`columnLayout -exists artImportFrameLayout`) columnLayout -e -en true artImportFrameLayout;
+	if (`columnLayout -exists artExportFrameLayout`) columnLayout -e -en ($component == 1) artExportFrameLayout;
+}
+
+global proc artAttrColorPaintOperation(string $artCmd)
+{
+	int $groupOne = `radioButtonGrp -q -sl artAttrColorOperationChoices0`;
+	int $groupTwo = `radioButtonGrp -q -sl artAttrColorOperationChoices1`;
+	int $index = $groupTwo > 0 ? $groupOne + $groupTwo + 3 : $groupOne;
+	string $operations[] = {"absolute", "smooth", "remove", "additive", "subtract", "scale"};
+	string $operation = ($index >= 1 && $index <= size($operations)) ? $operations[$index - 1] : "absolute";
+	if (`exists artAttrCtx`)
+		catchQuiet(eval($artCmd + " -e -selectedattroper " + $operation + " `currentCtx`"));
+	optionVar -sv artAttrColorOperation $operation;
+}
+
+global proc artAttrColorPerVertexChannels(string $artCmd)
+{
+	int $channel = artAttrSelectedColorChannel();
+	optionVar -iv artAttrColorChannel $channel;
+	string $paintChannel = "RGB";
+	if ($channel == 2) $paintChannel = "RGBA";
+	else if ($channel == 3) $paintChannel = "A";
+	else if ($channel == 4) $paintChannel = "R";
+	else if ($channel == 5) $paintChannel = "G";
+	else if ($channel == 6) $paintChannel = "B";
+	if (`exists artAttrCtx`)
+		catchQuiet(eval($artCmd + " -e -paintChannel " + $paintChannel + " `currentCtx`"));
+	if (`colorSliderGrp -exists colorPerVertexColor`)
+		colorSliderGrp -e -en ($paintChannel != "A") colorPerVertexColor;
+	if (`floatSliderGrp -exists colorPerVertexAlpha`)
+		floatSliderGrp -e -en ($paintChannel == "RGBA" || $paintChannel == "A") colorPerVertexAlpha;
+	optionVar -sv artAttrColorPaintChannel $paintChannel;
+}
+
+global proc artAttrColorPerVertexColor(string $artCmd)
+{
+	string $representation = "";
+	catchQuiet($representation = `polyColorSet -q -ccs -representation`);
+	if ($representation == "") $representation = "RGBA";
+	float $rgb[] = `colorSliderGrp -q -rgb colorPerVertexColor`;
+	float $alpha = `floatSliderGrp -q -v colorPerVertexAlpha`;
+	int $channel = artAttrSelectedColorChannel();
+	if ($representation == "A")
+		catchQuiet(eval($artCmd + " -e -colorAlphaValue " + $alpha + " `currentCtx`"));
+	else if ($representation == "RGB")
+		catchQuiet(eval($artCmd + " -e -colorRGBValue " + $rgb[0] + " " + $rgb[1] + " " + $rgb[2] + " `currentCtx`"));
+	else {
+		if ($channel != 2 && $channel != 3) $alpha = 1.0;
+		catchQuiet(eval($artCmd + " -e -colorRGBAValue " + $rgb[0] + " " + $rgb[1] + " " + $rgb[2] + " " + $alpha + " `currentCtx`"));
+	}
+}
+
+global proc updateColorPerVertexAlphaValueControls()
+{
+	float $min = `floatFieldGrp -q -value1 colorPerVertexMinMaxAlphaValue`;
+	float $max = `floatFieldGrp -q -value2 colorPerVertexMinMaxAlphaValue`;
+	float $value = `floatSliderGrp -q -value colorPerVertexAlpha`;
+	if ($min > $max) {
+		warning "The minimum alpha exceeds the maximum.";
+		$min = $max;
+	}
+	if ($value < $min) $value = $min;
+	if ($value > $max) $value = $max;
+	floatFieldGrp -e -value1 $min -value2 $max colorPerVertexMinMaxAlphaValue;
+	floatSliderGrp -e -min $min -max $max -value $value colorPerVertexAlpha;
+}
+
+global proc artAttrColorPerVertexPaintCallback(string $artCommand)
+{
+	if (`radioButtonGrp -exists artAttrColorOperationChoices0`)
+		radioButtonGrp -e -cc ("artAttrColorPaintOperation " + $artCommand) artAttrColorOperationChoices0;
+	if (`radioButtonGrp -exists artAttrColorOperationChoices1`)
+		radioButtonGrp -e -cc ("artAttrColorPaintOperation " + $artCommand) artAttrColorOperationChoices1;
+	if (`radioButtonGrp -exists artAttrColorPaintChoices`)
+		radioButtonGrp -e -cc ("artAttrPaintVertexOrFace " + $artCommand) artAttrColorPaintChoices;
+	if (`radioButtonGrp -exists artAttrColorChannelChoices`)
+		radioButtonGrp -e -cc ("artAttrColorPerVertexChannels " + $artCommand) artAttrColorChannelChoices;
+	if (`colorSliderGrp -exists colorPerVertexColor`)
+		colorSliderGrp -e -cc ("artAttrColorPerVertexColor " + $artCommand) colorPerVertexColor;
+	if (`floatSliderGrp -exists colorPerVertexAlpha`)
+		floatSliderGrp -e -cc ("artAttrColorPerVertexColor " + $artCommand) colorPerVertexAlpha;
+	if (`floatFieldGrp -exists colorPerVertexMinMaxAlphaValue`)
+		floatFieldGrp -e -cc "updateColorPerVertexAlphaValueControls" colorPerVertexMinMaxAlphaValue;
+}
+
+global proc artAttrColorPerVertexCallback(string $artCommand)
+{
+	source "artisanCallback.mel";
+	source "artAttrCallback.mel";
+	string $context = `currentCtx`;
+	string $tool = `contextInfo -c $context`;
+	if (`exists artisanBrushCallback`) catchQuiet(artisanBrushCallback($artCommand, $tool));
+	artAttrColorPerVertexPaintCallback($artCommand);
+	if (`exists artisanStrokeCallback`) catchQuiet(artisanStrokeCallback($artCommand, $tool));
+	if (`exists artisanPressureCallback`) catchQuiet(artisanPressureCallback($artCommand, $tool));
+	if (`exists artisanAttrMapCallback`) catchQuiet(artisanAttrMapCallback($artCommand, $tool));
+	if (`exists artisanDisplayCallback`) catchQuiet(artisanDisplayCallback($artCommand, $tool));
+}
