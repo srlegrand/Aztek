@@ -10,7 +10,7 @@ global proc sphereArrayPaint(string $context)
         -finalizeCmd "finishSphereArrayPaint"
         -setArrayValueCommand "setSphereArrayPaintValue"
         -getValueCommand "getSphereArrayPaintValue"
-        -getSurfaceCommand "" -clearCommand "" -toolCleanupCommand "" -getArrayAttrCommand ""
+        -getSurfaceCommand "" -toolCleanupCmd "" -getArrayAttrCommand ""
         $context;
 }
 

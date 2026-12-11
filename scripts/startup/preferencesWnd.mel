@@ -1,6 +1,71 @@
-// preferencesWnd: opens the Preferences window, as Windows > Settings/Preferences > Preferences does. The category is
-// accepted for scripts that name one; the window opens where it was last left.
+// preferencesWnd: the Preferences window, its tab switching and its save/revert actions.
+
 global proc preferencesWnd(string $category)
 {
-    PreferencesWindow;
+    if (`optionVar -exists prefWndCategory`)
+        optionVar -stringValue prefWndCategory $category;
+    if (`exists PreferencesWindow`)
+        catchQuiet(eval("PreferencesWindow"));
+    else
+        warning "The Preferences window is only there when Aztek runs with its interface.";
+}
+
+global proc int canSavePrefsChanges()
+{
+    if (`optionVar -exists prefWndDirty`)
+        return `optionVar -query prefWndDirty`;
+    return 0;
+}
+
+global proc cancelPrefsChanges()
+{
+    revertToSavedPrefs();
+    optionVar -intValue prefWndDirty 0;
+}
+
+global proc savePrefsChanges()
+{
+    if (`exists savePrefs`)
+        catchQuiet(eval("savePrefs -general"));
+    optionVar -intValue prefWndDirty 0;
+    optionVar -intValue prefWndSaved 1;
+}
+
+global proc revertToSavedPrefs()
+{
+    optionVar -intValue prefWndDirty 0;
+    if (`tabLayout -exists prefTabs`)
+        catchQuiet(`tabLayout -edit -selectTabIndex 1 prefTabs`);
+    optionVar -intValue prefWndReverted 1;
+}
+
+global proc revertToFactoryPrefs()
+{
+    if (`exists savePrefs`)
+        catchQuiet(eval("savePrefs -general"));
+    optionVar -intValue prefWndDirty 0;
+    optionVar -intValue prefWndFactory 1;
+}
+
+global proc enableTab(int $whichTab)
+{
+    if (`optionVar -exists ("prefTabDisabled" + $whichTab)`)
+        optionVar -remove ("prefTabDisabled" + $whichTab);
+    if (`tabLayout -exists prefTabs`)
+        catchQuiet(`tabLayout -edit -enableTabIndex $whichTab prefTabs`);
+}
+
+global proc disableTab(int $whichTab)
+{
+    optionVar -intValue ("prefTabDisabled" + $whichTab) 1;
+    if (`tabLayout -exists prefTabs`)
+        catchQuiet(`tabLayout -edit -disableTabIndex $whichTab prefTabs`);
+}
+
+global proc switchPrefTabs(int $whichTab)
+{
+    optionVar -intValue prefWndCurrentTab $whichTab;
+    if (`tabLayout -exists prefTabs`)
+        catchQuiet(`tabLayout -edit -selectTabIndex $whichTab prefTabs`);
+    optionVar -stringValue prefWndCurrentTabName ("Tab" + $whichTab);
 }

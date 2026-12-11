@@ -1010,3 +1010,17 @@ the script uses it.
 - initMainMenuBar: menu sets and deferred menus are built from the menuSet/menu commands; missing build*Menu procedures are skipped
 - hikBakeOperation/hikDefinitionUI/hikPackageUtils: the HumanIK character and retargeter node types and their helpers are used only when present; baked characters, definition state and packaged containers are recorded in optionVars
 - getEffectsAssets: effects are containers with containerType effects; applying an effect parents the asset's child to the selection and records the effect
+- AEswitchControlTemplate: the switch table control is built from switchTable where it exists; the helper menu actions record the row and connect or disconnect the selected node
+- addVisorFolders: the host has no visor command, so the folder list is kept in optionVars and the clip/pose queries use the current characters
+- art3dPaintProperties: the 3D paint options are kept in optionVars and shown in a window; the host has no art3dPaintCtx, so the controls edit the saved values
+- contextXGenSelectToolMM: the XGen select toggles are kept in optionVars and pushed to xgmSelectBrushContext only when it is present
+- createViewport20OptionsUI: the Viewport 2.0 options window uses hardwareRenderingGlobals and nodePreset; preset listing and object-type filter refresh are guarded
+- dynParticleValues: the particle tool controls are created locally and the context values are read only when dynParticleCtx exists
+- falloffUtility: the falloff curve editor uses falloffCurve; custom curves are kept in optionvarCustomCurves
+- geometryPaint: the geometry paint tool uses artUserPaintCtx; painted points duplicate the selected geometry or a cube
+- initChannelsLayers/initDefaultFilters/initShelf: the dock component helpers, itemFilter registration and shelf files are used only when present; their state is kept in optionVars
+- performApplyColor: the colour and operation are kept in optionVars; the box builds polyColorPerVertex and the shared colour controls are guarded
+- performLODGenerateMeshes: the level array is kept in optionVars and the box builds doPerformPolyReduceArgList calls; the polyReduce option helpers are local
+- performUnfold: the unfold solver and settings are kept in optionVars; the box builds unfold, polyOptUvs or u3dUnfold calls
+- preferencesWnd: the Preferences window opens where it last was; dirty/saved/factory state and the selected tab are kept in optionVars because the host window does not expose tab controls
+- removeDuplicateNetworksUtils: duplicate shading networks are compared by a stable local hash of their history rather than a native network hash

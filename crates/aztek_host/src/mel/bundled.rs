@@ -1194,6 +1194,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/performImportAnim.mel", include_str!("../../../../scripts/others/performImportAnim.mel")),
     ("others/performPoseMirror.mel", include_str!("../../../../scripts/others/performPoseMirror.mel")),
     ("others/performSmoothProxy.mel", include_str!("../../../../scripts/others/performSmoothProxy.mel")),
+    ("AETemplates/AEswitchControlTemplate.mel", include_str!("../../../../scripts/AETemplates/AEswitchControlTemplate.mel")),
+    ("others/addVisorFolders.mel", include_str!("../../../../scripts/others/addVisorFolders.mel")),
+    ("others/art3dPaintProperties.mel", include_str!("../../../../scripts/others/art3dPaintProperties.mel")),
+    ("others/contextXGenSelectToolMM.mel", include_str!("../../../../scripts/others/contextXGenSelectToolMM.mel")),
+    ("others/createViewport20OptionsUI.mel", include_str!("../../../../scripts/others/createViewport20OptionsUI.mel")),
+    ("others/dynParticleValues.mel", include_str!("../../../../scripts/others/dynParticleValues.mel")),
+    ("others/falloffUtility.mel", include_str!("../../../../scripts/others/falloffUtility.mel")),
+    ("others/geometryPaint.mel", include_str!("../../../../scripts/others/geometryPaint.mel")),
+    ("startup/initChannelsLayers.mel", include_str!("../../../../scripts/startup/initChannelsLayers.mel")),
+    ("startup/initDefaultFilters.mel", include_str!("../../../../scripts/startup/initDefaultFilters.mel")),
+    ("startup/initShelf.mel", include_str!("../../../../scripts/startup/initShelf.mel")),
+    ("others/performApplyColor.mel", include_str!("../../../../scripts/others/performApplyColor.mel")),
+    ("others/performLODGenerateMeshes.mel", include_str!("../../../../scripts/others/performLODGenerateMeshes.mel")),
+    ("others/performUnfold.mel", include_str!("../../../../scripts/others/performUnfold.mel")),
+    ("others/removeDuplicateNetworksUtils.mel", include_str!("../../../../scripts/others/removeDuplicateNetworksUtils.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
