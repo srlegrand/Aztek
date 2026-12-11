@@ -1,0 +1,22 @@
+// proxyActivate: makes a proxy reference the active one of its proxy manager. The reference proxy commands belong to
+// the reference system; the request is kept when they are absent.
+global proc proxyActivate(string $newRefNode, int $doFileIO)
+{
+    if (!`objExists $newRefNode`) {
+        error "There is no reference named " + $newRefNode + ".";
+        return;
+    }
+    string $managerPlug = "";
+    catchQuiet($managerPlug = `connectionInfo -sourceFromDestination ($newRefNode + ".proxyMsg")`);
+    if ($managerPlug == "") {
+        error ("The reference " + $newRefNode + " is not a proxy.");
+        return;
+    }
+    string $manager = "";
+    catchQuiet($manager = `plugNode $managerPlug`);
+    catchQuiet(`disconnectAttr ($manager + ".activeProxy")`);
+    catchQuiet(`connectAttr ($manager + ".activeProxy") $managerPlug`);
+    optionVar -stringValue proxyActiveReference $newRefNode;
+    if ($doFileIO && `exists proxyRefreshUI`)
+        catchQuiet(`proxyRefreshUI`);
+}

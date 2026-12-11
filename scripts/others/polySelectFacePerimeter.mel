@@ -1,0 +1,23 @@
+// polySelectFacePerimeter: selects the faces around the perimeter of the selected faces: the border faces left after
+// shrinking the selection, with the face constraint set and then put back.
+global proc polySelectFacePerimeter()
+{
+    string $selected[] = `polyListComponentConversion -ff -fv -fe -fuv -fvf -toFace`;
+    if (size($selected) <= 0)
+        return;
+    $selected = `filterExpand -ex true -sm 34 $selected`;
+    catchQuiet(`selectType -ocm true -polymeshFace true`);
+    catchQuiet(`select -replace $selected`);
+    if (`exists PolySelectTraverse`)
+        catchQuiet(`PolySelectTraverse 2`);
+    string $shrunk[] = `ls -selection`;
+    $shrunk = `filterExpand -ex true -sm 34 $shrunk`;
+    string $borderFaces[] = stringArrayRemove($shrunk, $selected);
+    int $objectMode = 0;
+    catchQuiet($objectMode = `selectMode -query -object`);
+    if ($objectMode)
+        catchQuiet(`selectType -objectComponentMode true -polymeshFace true`);
+    else
+        catchQuiet(`selectType -polymeshFace true`);
+    catchQuiet(`select -replace $borderFaces`);
+}

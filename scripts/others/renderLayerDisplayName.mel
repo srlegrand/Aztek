@@ -1,0 +1,21 @@
+// renderLayerDisplayName: the name a render layer shows: the master layer's name for the default layer, the render setup
+// layer's name when one drives it, and the node name otherwise.
+global proc string renderLayerDisplayName(string $layerName)
+{
+    if ($layerName == "masterLayer")
+        return $layerName;
+    if (!`objExists $layerName`)
+        return $layerName;
+    string $kind = "";
+    catchQuiet($kind = `nodeType $layerName`);
+    if ($kind != "renderLayer")
+        return $layerName;
+    int $identification = -1;
+    catchQuiet($identification = `getAttr ($layerName + ".identification")`);
+    if ($identification == 0)
+        return "masterLayer";
+    string $setupLayers[] = `listConnections -destination true -source false -type "renderSetupLayer" ($layerName + ".message")`;
+    if (size($setupLayers) > 0 && $setupLayers[0] != "")
+        return $setupLayers[0];
+    return $layerName;
+}

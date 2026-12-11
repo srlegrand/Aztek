@@ -1,0 +1,12 @@
+// removeSharedOutlinerEditor: takes the secondary Outliner out of its pane and answers the remaining one's parent.
+global proc string removeSharedOutlinerEditor(string $outliner)
+{
+    string $primary = "";
+    catchQuiet($primary = `outlinerEditor -edit -unParent $outliner`);
+    if ($primary == "")
+        $primary = $outliner;
+    string $secondary = $primary + "Secondary";
+    if (`outlinerEditor -exists $secondary`)
+        catchQuiet(`outlinerEditor -edit -unParent $secondary`);
+    return $primary;
+}

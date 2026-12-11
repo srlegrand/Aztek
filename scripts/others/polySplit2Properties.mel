@@ -1,0 +1,31 @@
+// polySplit2Properties: the multi-cut tool's property page: detach, constrain and edge-flow rows, the edge-flow weight,
+// and the snap settings.
+global proc polySplit2Properties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    if ($parent != "")
+        setParent $parent;
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    columnLayout polySplit2;
+    checkBoxGrp -label "" -label1 "Detach Edges" PolySplit2DetachEdges;
+    checkBoxGrp -label "" -label1 "Constrain to Edges" PolySplit2ConstrainToEdge;
+    checkBoxGrp -label "" -label1 "Insert with Edge Flow" PolySplit2InsertWithEdgeFlow;
+    floatSliderGrp -field true -label "Adjust Edge Flow" -minValue 0.0 -maxValue 1.0
+        -fieldMinValue -1000000 -fieldMaxValue 1000000 PolySplit2AdjustEdgeFlow;
+    frameLayout -collapsable true -collapse false -label "Snap Settings" polySplit2SnapFrame;
+    columnLayout polySplit2SnapOptions;
+    separator -style "none";
+    intFieldGrp -label "Number of Points" PolySplit2EdgeMagnets;
+    floatSliderGrp -field true -label "Snap Tolerance" -minValue 0.0 -maxValue 10.0 PolySplit2SnapTolerance;
+    setParent ..;
+    setParent ..;
+    separator -style "none" -height 5;
+    frameLayout -collapsable true -collapse false -label "Color Settings" polySplit2ColorFrame;
+    columnLayout polySplit2ColorOptions;
+    separator -style "none";
+    setParent ..;
+    setParent ..;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

@@ -1,0 +1,19 @@
+// polySlideEdgeOptionsPopup: the slide edge tool's marking menu: absolute or relative slide and snapping, then the shared
+// reflection and select rows.
+global proc polySlideEdgeOptionsPopup()
+{
+    string $tool = "";
+    catchQuiet($tool = `currentCtx`);
+    int $absolute = 0;
+    int $snapping = 0;
+    catchQuiet($absolute = `polySlideEdgeCtx -query -absolute $tool`);
+    catchQuiet($snapping = `polySlideEdgeCtx -query -useSnapping $tool`);
+    menuItem -label "Relative Slide Edge Mode" -radialPosition "W" -checkBox (!$absolute)
+        -command ("polySlideEdgeCtx -edit -absolute " + !$absolute + " " + $tool);
+    menuItem -label "Slide Edge Snapping" -radialPosition "E" -checkBox $snapping
+        -command ("polySlideEdgeCtx -edit -useSnapping " + !$snapping + " " + $tool);
+    if (`exists commonReflectionOptionsPopup`)
+        commonReflectionOptionsPopup();
+    if (`exists commonSelectOptionsPopup`)
+        commonSelectOptionsPopup();
+}

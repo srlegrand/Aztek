@@ -1,0 +1,28 @@
+// presetSetPressure: sets the pressure row of a brush preset on the sculpt context, keeping the shading or shape part of
+// a blended preset when one is being blended.
+proc int _pspIsShadingMap(int $map)
+{
+    return (($map >= 2 && $map <= 5) || $map == 8 || $map == 9);
+}
+
+global proc presetSetPressure(int $pindex, int $mapping, float $min, float $max)
+{
+    global float $gPresetBrushShadeBlend;
+    global float $gPresetBrushShapeBlend;
+    global int $gPresetBlending;
+    global string $gCreatorWireCtx;
+    string $context = $gCreatorWireCtx;
+    if ($pindex < 1 || $pindex > 3)
+        return;
+    if ($context == "")
+        return;
+    if ($gPresetBlending && ($gPresetBrushShadeBlend < 0.999 || $gPresetBrushShapeBlend < 0.999)) {
+        int $current = 0;
+        catchQuiet($current = `eval("dynWireCtx -query -pressureMap" + $pindex + " " + $context)`);
+        if ($current == $mapping)
+            return;
+    }
+    catchQuiet(`eval("dynWireCtx -edit -pressureMap" + $pindex + " " + $mapping + " " + $context)`);
+    catchQuiet(`eval("dynWireCtx -edit -pressureMin" + $pindex + " " + $min + " " + $context)`);
+    catchQuiet(`eval("dynWireCtx -edit -pressureMax" + $pindex + " " + $max + " " + $context)`);
+}

@@ -1,0 +1,9 @@
+// readAnimationScriptNode: the old animation script node reader. The script node now has its own editor, so this reports
+// that the procedure is obsolete instead of reading a file.
+global proc readAnimationScriptNode()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("readAnimationScriptNode", "readAnimationScriptNode.mel")`);
+    else
+        warning "readAnimationScriptNode is obsolete; use the Script Nodes window.";
+}

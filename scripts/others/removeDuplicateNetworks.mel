@@ -1,0 +1,16 @@
+// removeDuplicateNetworks: removes the duplicate shading networks among the imported nodes, when the import preference
+// asks for it.
+global proc removeDuplicateNetworks(string $importedNodes[])
+{
+    if (!`optionVar -query removeDuplicateShadingNetworksOnImport`)
+        return;
+    string $importedEngines[] = `ls -type "shadingEngine" $importedNodes`;
+    if (`exists doRemoveDuplicateShadingNetworks` && `exists findAllNodesOfType`) {
+        string $existing[] = findAllNodesOfType("shadingEngine", $importedNodes);
+        catchQuiet(`doRemoveDuplicateShadingNetworks $importedEngines $existing`);
+        return;
+    }
+    // Without the comparison helper, the selected duplicate clean-up is the safe fallback.
+    catchQuiet(`select -replace $importedEngines`);
+    removeDuplicateShadingNetworks(1);
+}

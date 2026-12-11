@@ -1,0 +1,30 @@
+// removeDynamicConstraint: removes the dynamic constraints of the selection, or all of them, and the empty parents they
+// leave behind.
+global proc removeDynamicConstraint(string $scope)
+{
+    string $constraints[];
+    if ($scope == "all") {
+        $constraints = `ls -type "dynamicConstraint"`;
+        if (size($constraints) == 0) {
+            warning "The scene has no dynamic constraints.";
+            return;
+        }
+    } else {
+        string $selection[] = `ls -selection`;
+        $constraints = `listRelatives -noIntermediate -shapes -type "dynamicConstraint" $selection`;
+        if (size($constraints) == 0) {
+            warning "The selection has no dynamic constraint.";
+            return;
+        }
+    }
+    $constraints = stringArrayRemoveDuplicates($constraints);
+    for ($constraint in $constraints) {
+        string $parents[] = `listRelatives -parent $constraint`;
+        catchQuiet(`delete $constraint`);
+        if (size($parents) > 0) {
+            string $children[] = `listRelatives $parents[0]`;
+            if (size($children) == 0)
+                catchQuiet(`delete $parents[0]`);
+        }
+    }
+}

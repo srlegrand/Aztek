@@ -1,0 +1,14 @@
+// polySelectProperties: the edge select tool has no settings, so its property page says so.
+global proc polySelectProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout -adjustableColumn true polySelect;
+    separator -style "none";
+    text -label "This tool has no settings." -align "left" text1;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

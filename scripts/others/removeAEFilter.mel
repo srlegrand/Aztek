@@ -1,0 +1,47 @@
+// removeAEFilter: removes a node type from the Attribute Editor's show filter, or empties the filter when no type is
+// named and the user agrees.
+global proc removeAEFilter(string $nodeType)
+{
+    if (!`optionVar -exists activeAEShowFilterTypes`) {
+        warning "The Attribute Editor filter is not defined.";
+        return;
+    }
+    if ($nodeType == "") {
+        string $answer = `confirmDialog -message "Remove every Attribute Editor filter?"
+            -button "Yes" -button "Cancel" -defaultButton "Yes"`;
+        if ($answer != "Yes")
+            return;
+        optionVar -clearArray activeAEShowFilterTypes;
+        optionVar -clearArray activeAEShowFilterStates;
+    } else {
+        string $types[] = `optionVar -query activeAEShowFilterTypes`;
+        string $states[];
+        if (`optionVar -exists activeAEShowFilterStates`)
+            $states = `optionVar -query activeAEShowFilterStates`;
+        int $at = -1;
+        for ($i = 0; $i < size($types); $i++) {
+            if ($types[$i] == $nodeType)
+                $at = $i;
+        }
+        if ($at < 0) {
+            warning "The filter is not defined.";
+            return;
+        }
+        string $kept[];
+        int $keptStates[];
+        for ($i = 0; $i < size($types); $i++) {
+            if ($i == $at)
+                continue;
+            $kept[size($kept)] = $types[$i];
+            $keptStates[size($keptStates)] = ($i < size($states)) ? $states[$i] : 1;
+        }
+        optionVar -clearArray activeAEShowFilterTypes;
+        optionVar -clearArray activeAEShowFilterStates;
+        for ($i = 0; $i < size($kept); $i++) {
+            optionVar -stringValueAppend activeAEShowFilterTypes $kept[$i];
+            optionVar -intValueAppend activeAEShowFilterStates $keptStates[$i];
+        }
+    }
+    if (`exists updateAEshowAllButton`)
+        updateAEshowAllButton();
+}

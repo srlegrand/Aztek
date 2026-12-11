@@ -1,0 +1,37 @@
+// refreshAE: rebuilds the Attribute Editor's tabs for the node it is showing, keeping the current tab.
+global proc refreshAE()
+{
+    global string $gAttributeEditorWindowName;
+    global string $gAETabLayoutName;
+    global string $gAEFocusNode;
+    int $visible = 0;
+    if ($gAttributeEditorWindowName != "" && `window -exists $gAttributeEditorWindowName`)
+        catchQuiet($visible = `window -query -visible $gAttributeEditorWindowName`);
+    if (!`exists isAttributeEditorVisible`)
+        $visible = 1;
+    else
+        catchQuiet($visible = `isAttributeEditorVisible`);
+    if (!$visible)
+        return;
+    if ($gAEFocusNode == "" || !`objExists $gAEFocusNode`) {
+        if (`exists AEsetDisplayToEmpty`)
+            catchQuiet(`AEsetDisplayToEmpty`);
+        return;
+    }
+    string $labels[];
+    catchQuiet($labels = `tabLayout -query -tabLabel $gAETabLayoutName`);
+    int $index = 1;
+    catchQuiet($index = `tabLayout -query -selectTabIndex $gAETabLayoutName`);
+    string $current = ($index > 0 && $index <= size($labels)) ? $labels[$index - 1] : "";
+    if (`exists AEbuildAllTabs`)
+        catchQuiet(`AEbuildAllTabs $gAEFocusNode`);
+    else if (`exists updateAE`)
+        catchQuiet(`updateAE $gAEFocusNode`);
+    catchQuiet($labels = `tabLayout -query -tabLabel $gAETabLayoutName`);
+    for ($i = 0; $i < size($labels); $i++) {
+        if ($labels[$i] == $current) {
+            catchQuiet(`tabLayout -edit -selectTabIndex ($i + 1) $gAETabLayoutName`);
+            break;
+        }
+    }
+}

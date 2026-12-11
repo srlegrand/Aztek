@@ -1,0 +1,13 @@
+// polySelectEditValues: fills the edge edit tool's controls from its context.
+global proc polySelectEditValues(string $toolName)
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|polySelectEdit";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, "polySelectEdit.png", "EditEdgeFlowTool");
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("polySelectEdit");
+}

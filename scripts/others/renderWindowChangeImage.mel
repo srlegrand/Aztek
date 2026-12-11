@@ -1,0 +1,22 @@
+// renderWindowChangeImage: shows the previous or next image in the Render View. It answers 1 when the view changed.
+global proc int renderWindowChangeImage(int $by)
+{
+    string $editor = "";
+    catchQuiet($editor = `getPanel -withFocus`);
+    if ($editor == "renderView" && `renderWindowEditor -exists $editor`) {
+        int $index = 0;
+        catchQuiet($index = `renderWindowEditor -query -displayImage $editor`);
+        $index += $by;
+        int $count = 0;
+        catchQuiet($count = `renderWindowEditor -query -numberOfImages $editor`);
+        if ($index >= -1 && $index < $count) {
+            catchQuiet(`renderWindowEditor -edit -displayImage $index $editor`);
+            if (`exists renderWindowRefreshMenu`)
+                catchQuiet(`renderWindowRefreshMenu("file", $editor)`);
+            if (`exists renderWindowRefreshLayout`)
+                catchQuiet(`renderWindowRefreshLayout($editor)`);
+        }
+        return 1;
+    }
+    return 0;
+}

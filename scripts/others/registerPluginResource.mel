@@ -1,0 +1,13 @@
+// registerPluginResource: adds a plug-in's display string to the catalog, or replaces the one already there.
+global proc registerPluginResource(string $pluginId, string $stringId, string $text)
+{
+    string $id = "p_" + $pluginId + "." + $stringId;
+    int $exists = 0;
+    catchQuiet($exists = `displayString -exists $id`);
+    if ($exists) {
+        warning ("The plug-in string " + $pluginId + "." + $stringId + " is already registered; it is replaced.");
+        catchQuiet(`displayString -replace -value $text $id`);
+    } else {
+        catchQuiet(`displayString -value $text $id`);
+    }
+}

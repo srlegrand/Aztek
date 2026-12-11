@@ -1,0 +1,44 @@
+// rearrangeSelection: groups the selected components by the shape they belong to, so a command can run once per shape.
+// A whole-shape component is quoted.
+global proc string[] rearrangeSelection(string $selected[])
+{
+    string $shapesSeen[];
+    string $result[];
+    for ($item in $selected) {
+        string $parts[];
+        tokenize $item "." $parts;
+        string $shapes[] = `ls -shapes $item`;
+        if (size($shapes) == 0)
+            $shapes = `listRelatives -shapes -children $item`;
+        if (size($shapes) == 0)
+            $shapes = `listRelatives -shapes -parent $item`;
+        if (size($shapes) == 0)
+            continue;
+        int $whole = 0;
+        if (size($parts) > 1) {
+            int $length = size($parts[1]) - 1;
+            if ($length >= 3 && `substring $parts[1] $length $length` == "*")
+                $whole = 1;
+        }
+        int $index = -1;
+        for ($i = 0; $i < size($shapesSeen); $i++) {
+            if ($shapesSeen[$i] == $shapes[0]) {
+                $index = $i;
+                break;
+            }
+        }
+        if ($index == -1) {
+            $shapesSeen[size($shapesSeen)] = $shapes[0];
+            if ($whole)
+                $result[size($result)] = "\"" + $item + "\"";
+            else
+                $result[size($result)] = $shapes[0] + "." + $parts[1];
+        } else {
+            if ($whole)
+                $result[$index] += " " + $item;
+            else
+                $result[$index] += " " + $shapes[0] + "." + $parts[1];
+        }
+    }
+    return $result;
+}

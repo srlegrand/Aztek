@@ -1,0 +1,8 @@
+// removeCurrentLayer: the old current-layer removal; the layer editor removes layers itself now.
+global proc removeCurrentLayer()
+{
+    if (`exists obsoleteProc`)
+        catchQuiet(`obsoleteProc("removeCurrentLayer", "removeCurrentLayer.mel")`);
+    else
+        warning "removeCurrentLayer is obsolete; use the layer editor.";
+}

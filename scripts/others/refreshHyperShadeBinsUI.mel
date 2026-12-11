@@ -1,0 +1,31 @@
+// refreshHyperShadeBinsUI: rebuilds the Hypershade bins grid from the render globals' bin list.
+global proc refreshHyperShadeBinsUI(string $parentForm, int $forceRebuild)
+{
+    global int $gNoHyperShadeRefreshForBinRename;
+    if ($gNoHyperShadeRefreshForBinRename) {
+        $gNoHyperShadeRefreshForBinRename = 0;
+        return;
+    }
+    string $oldParent = `setParent -query`;
+    setParent $parentForm;
+    if (!`gridLayout -exists binsGridLayout`) {
+        if (`exists hyperShadeBinsUI`)
+            catchQuiet(`hyperShadeBinsUI($parentForm)`);
+        setParent $oldParent;
+        return;
+    }
+    if (`exists updateHyperShadeBinList`)
+        catchQuiet(`updateHyperShadeBinList`);
+    setParent "binsGridLayout";
+    string $grid = `setParent -query`;
+    if ($forceRebuild) {
+        string $children[] = `gridLayout -query -childArray $grid`;
+        for ($child in $children)
+            catchQuiet(`deleteUI $child`);
+        if (`exists addNewBinUI`)
+            catchQuiet(`addNewBinUI "Master" $grid true`);
+    }
+    if (`exists refreshHyperShadeBinsUI_marks`)
+        catchQuiet(`refreshHyperShadeBinsUI_marks $grid`);
+    setParent $oldParent;
+}

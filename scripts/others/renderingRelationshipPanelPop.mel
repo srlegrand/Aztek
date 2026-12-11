@@ -1,0 +1,24 @@
+// renderingRelationshipPanelPop: shows the rendering relationship panel in place of the panel under the pointer.
+global proc renderingRelationshipPanelPop()
+{
+    string $panel = "";
+    string $scripted[] = `getPanel -type "scriptedPanel"`;
+    for ($one in $scripted) {
+        string $kind = "";
+        catchQuiet($kind = `scriptedPanel -query -type $one`);
+        if ($kind == "rendRelPanel") {
+            $panel = $one;
+            break;
+        }
+    }
+    if ($panel == "" && `exists rendRelPanel`) {
+        catchQuiet(`rendRelPanel renderingRelationshipPanel`);
+        $panel = "renderingRelationshipPanel";
+    }
+    if ($panel == "")
+        return;
+    string $target = "";
+    catchQuiet($target = `getPanel -withFocus`);
+    if ($target != "" && `scriptedPanel -exists $panel`)
+        catchQuiet(`scriptedPanel -edit -replacePanel $target $panel`);
+}

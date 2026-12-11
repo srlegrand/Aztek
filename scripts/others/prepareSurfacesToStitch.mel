@@ -1,0 +1,54 @@
+// prepareSurfacesToStitch: prepares the selected surfaces for the global stitch by making their history visible to it.
+// It answers 1 when it prepared something.
+proc int _pstsNeeded(string $surface)
+{
+    string $history[] = `listHistory $surface`;
+    for ($i = 1; $i < size($history); $i++) {
+        string $kind = "";
+        catchQuiet($kind = `nodeType $history[$i]`);
+        if ($kind == "stitchSrf")
+            return 0;
+        if ($kind == "nurbsSurface")
+            break;
+    }
+    return 1;
+}
+
+proc int _pstsOne(string $given)
+{
+    string $surface = "";
+    if (`nodeType $given` == "nurbsSurface")
+        $surface = $given;
+    else {
+        string $shapes[] = `listRelatives -shapes $given`;
+        for ($shape in $shapes) {
+            int $intermediate = 0;
+            catchQuiet($intermediate = `getAttr ($shape + ".intermediateObject")`);
+            if (!$intermediate) {
+                $surface = $shape;
+                break;
+            }
+        }
+    }
+    if ($surface == "") {
+        warning ("The surface " + $given + " cannot be prepared for stitching.");
+        return 0;
+    }
+    if (!_pstsNeeded($surface))
+        return 1;
+    catchQuiet(`setAttr ($surface + ".visibility") true`);
+    return 1;
+}
+
+global proc int prepareSurfacesToStitch()
+{
+    string $selection[] = `ls -selection`;
+    int $prepared = 0;
+    for ($one in $selection) {
+        if (_pstsOne($one))
+            $prepared++;
+    }
+    if ($prepared == 0)
+        warning "Select the surfaces to stitch first.";
+    return $prepared;
+}

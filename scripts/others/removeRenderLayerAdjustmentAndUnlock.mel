@@ -1,0 +1,19 @@
+// removeRenderLayerAdjustmentAndUnlock: takes a plug out of every render layer's adjustments and unlocks it, and records
+// it as ignored by the command-line renderer's overrides.
+global proc removeRenderLayerAdjustmentAndUnlock(string $plug)
+{
+    global string $gRenderLayersForCmdLineRender[];
+    global string $gMayaBatchRenderIgnoreOverridesForAttributes[];
+    $gMayaBatchRenderIgnoreOverridesForAttributes[size($gMayaBatchRenderIgnoreOverridesForAttributes)] = $plug;
+    int $locked = 0;
+    catchQuiet($locked = `getAttr -lock $plug`);
+    if ($locked)
+        catchQuiet(`setAttr -lock false $plug`);
+    if (size($gRenderLayersForCmdLineRender) == 0)
+        catchQuiet($gRenderLayersForCmdLineRender = `listConnections renderLayerManager.renderLayerId`);
+    for ($layer in $gRenderLayersForCmdLineRender) {
+        if ($layer == "defaultRenderLayer")
+            continue;
+        catchQuiet(`editRenderLayerAdjustment -layer $layer -remove $plug`);
+    }
+}

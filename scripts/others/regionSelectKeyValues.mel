@@ -1,0 +1,15 @@
+// regionSelectKeyValues: shows the region key select tool's icon and brings its page forward.
+global proc regionSelectKeyValues(string $toolName)
+{
+    string $current = "";
+    catchQuiet($current = `currentCtx`);
+    string $icon = "";
+    int $exists = 0;
+    catchQuiet($exists = `contextInfo -query -exists $current`);
+    if ($exists)
+        catchQuiet($icon = `contextInfo -query -image1 $current`);
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, $icon, "RegionSelectKeyTool");
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("regionSelectKey");
+}

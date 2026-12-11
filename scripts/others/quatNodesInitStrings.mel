@@ -1,0 +1,7 @@
+// quatNodesInitStrings: loads the quaternion node plug-in's strings. Aztek keeps its display strings in the scripts, so
+// this only asks for the resource file when there is one.
+global proc quatNodesInitStrings()
+{
+    if (`exists loadPluginLanguageResources`)
+        catchQuiet(`loadPluginLanguageResources("quatNodes", "quatNodes.pres.mel")`);
+}

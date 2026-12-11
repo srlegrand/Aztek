@@ -1,0 +1,45 @@
+// publishAnchorNodes: publishes the selected transforms as parent or child anchors of their container, or unpublishes
+// them. The name comes from the naming convention and the custom name.
+proc string _panAnchorName(string $node, int $convention, string $custom)
+{
+    string $name = $custom;
+    string $bare = $node;
+    string $parts[];
+    if (`tokenize $node "|" $parts` > 0)
+        $bare = $parts[size($parts) - 1];
+    if ($convention == 0)
+        $name = $bare;
+    else if ($convention == 1)
+        $name = $bare + "_" + $custom;
+    return $name;
+}
+
+global proc publishAnchorNodes(string $version, string $args[])
+{
+    int $publish = (size($args) > 0) ? $args[0] : 1;
+    int $asParent = (size($args) > 1) ? $args[1] : 1;
+    int $convention = (size($args) > 2) ? $args[2] : 0;
+    string $custom = (size($args) > 3) ? $args[3] : "";
+    string $selection[] = `ls -selection -transforms`;
+    if (size($selection) == 0) {
+        error "Select the transform to publish as an anchor.";
+        return;
+    }
+    for ($node in $selection) {
+        string $container = "";
+        catchQuiet($container = `container -query -findContainer $node`);
+        if ($container == "") {
+            warning ("The node " + $node + " is not in an asset.");
+            continue;
+        }
+        string $name = _panAnchorName($node, $convention, $custom);
+        if ($publish) {
+            if ($asParent)
+                catchQuiet(`eval("container -edit -publishAsParentAnchor \"" + $name + "\" " + $container)`);
+            else
+                catchQuiet(`eval("container -edit -publishAsChildAnchor \"" + $name + "\" " + $container)`);
+        } else {
+            catchQuiet(`eval("container -edit -unpublishAnchor \"" + $name + "\" " + $container)`);
+        }
+    }
+}

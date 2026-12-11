@@ -1,0 +1,15 @@
+// renderSetupLayerMembers: the members of the render layers the render setup window has selected (or all of them when
+// the index says so).
+global proc string[] renderSetupLayerMembers(int $index)
+{
+    string $result[];
+    string $layers[];
+    if ($index == 2 || $index == 3)
+        catchQuiet($layers = `renderSetupSelect -query -renderLayers`);
+    else
+        catchQuiet($layers = `renderSetup -query -renderLayers`);
+    if (size($layers) == 0)
+        return $result;
+    catchQuiet($result = `eval("renderLayerMembers -renderLayers " + stringArrayToString($layers, " "))`);
+    return $result;
+}

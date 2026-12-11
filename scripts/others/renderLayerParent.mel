@@ -1,0 +1,17 @@
+// renderLayerParent: puts the child render layer under the parent. The current layer is moved to the default first and
+// put back afterwards.
+global proc int renderLayerParent(string $parent, string $child)
+{
+    int $status = 1;
+    string $current = "";
+    catchQuiet($current = `editRenderLayerGlobals -query -currentRenderLayer`);
+    int $failed = catch(`eval("editRenderLayerGlobals -currentRenderLayer \"defaultRenderLayer\"")`);
+    if ($failed)
+        $status = 0;
+    $failed = catch(`eval("connectAttr -nextAvailable " + $child + ".renderLayerParent " + $parent + ".renderLayerChildren")`);
+    if ($failed)
+        $status = 0;
+    if ($current != "")
+        catchQuiet(`eval("editRenderLayerGlobals -currentRenderLayer \"" + $current + "\"")`);
+    return $status;
+}

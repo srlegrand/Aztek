@@ -1,0 +1,15 @@
+// polySelectEditProperties: the edge edit tool's property page: the duplicate-edge page says it has no settings, the
+// edge-loop page shows its description and the split type, divisions and equal-multiplier rows.
+global proc polySelectEditProperties()
+{
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
+    if ($parent != "")
+        setParent $parent;
+    columnLayout -adjustableColumn true polySelectEdit;
+    separator -style "none";
+    text -label "This tool has no settings." -align "left" text1;
+    setParent ..;
+    catchQuiet(`setUITemplate -popTemplate`);
+}

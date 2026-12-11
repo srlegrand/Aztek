@@ -1,0 +1,38 @@
+// renderWindowMakeResolutionItem: fills the Render View's resolution menu with the camera panel, the full render size and
+// the test resolutions.
+proc int[] _rwmrGlobalsResolution()
+{
+    int $resolution[2] = {640, 480};
+    string $globals[] = `ls -renderGlobals`;
+    if (size($globals) > 0) {
+        string $resolutionNode[] = `listConnections ($globals[0] + ".resolution")`;
+        if (size($resolutionNode) > 0) {
+            catchQuiet($resolution[0] = `getAttr ($resolutionNode[0] + ".width")`);
+            catchQuiet($resolution[1] = `getAttr ($resolutionNode[0] + ".height")`);
+        }
+    }
+    return $resolution;
+}
+
+global proc renderWindowMakeResolutionItem(string $subMenuName, string $panelName)
+{
+    global int $gRenderViewResolutions[];
+    catchQuiet(`popupMenu -edit -deleteAllItems $subMenuName`);
+    setParent -menu $subMenuName;
+    int $test = 0;
+    catchQuiet($test = `optionVar -query renderViewTestResolution`);
+    int $resolution[] = _rwmrGlobalsResolution();
+    menuItem -label "Camera Panel" -checkBox ($test == 0)
+        -command ("optionVar -intValue renderViewTestResolution 0; renderWindowEditor -edit -refresh \"" + $panelName + "\"");
+    menuItem -label ("Render Size " + $resolution[0] + " x " + $resolution[1]) -checkBox ($test == 1)
+        -command ("optionVar -intValue renderViewTestResolution 1; renderWindowSetCameraResolution " + $resolution[0] + " " + $resolution[1] + " \"" + $panelName + "\"");
+    if (size($gRenderViewResolutions) > 0) {
+        menuItem -divider true;
+        for ($i = 0; $i + 1 < size($gRenderViewResolutions); $i += 2) {
+            int $width = $gRenderViewResolutions[$i];
+            int $height = $gRenderViewResolutions[$i + 1];
+            menuItem -label ($width + " x " + $height) -radioButton true
+                -command ("optionVar -intValue renderViewTestResolution 2; renderWindowSetCameraResolution " + $width + " " + $height + " \"" + $panelName + "\"");
+        }
+    }
+}

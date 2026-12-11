@@ -1,0 +1,32 @@
+// polySelectEditOptionsPopup: the edge edit tool's marking menu: auto complete, split type, soften and harden, and the
+// insert-with-edge-flow row.
+global proc polySelectEditOptionsPopup()
+{
+    string $tool = "";
+    catchQuiet($tool = `currentCtx`);
+    int $mode = 0;
+    int $auto = 0;
+    int $splitType = 0;
+    catchQuiet($mode = `polySelectEditCtx -query -mode $tool`);
+    catchQuiet($auto = `polySelectEditCtx -query -autoComplete $tool`);
+    catchQuiet($splitType = `polySelectEditCtx -query -splitType $tool`);
+
+    menuItem -label "Auto Complete" -radialPosition "W" -checkBox $auto
+        -command ("polySelectEditCtx -edit -autoComplete " + !$auto + " " + $tool);
+    if ($mode == 0) {
+        int $deleteEdge = 0;
+        catchQuiet($deleteEdge = `polySelectEditCtx -query -deleteEdge $tool`);
+        menuItem -label "Delete Edge" -radialPosition "N" -checkBox $deleteEdge
+            -command ("polySelectEditCtx -edit -deleteEdge " + !$deleteEdge + " " + $tool);
+    }
+    menuItem -label "Absolute Offset" -radialPosition "E" -checkBox ($splitType == 0) -radioButton true
+        -command ("polySelectEditCtx -edit -splitType 0 " + $tool);
+    menuItem -label "Relative Offset" -radialPosition "S" -checkBox ($splitType == 1) -radioButton true
+        -command ("polySelectEditCtx -edit -splitType 1 " + $tool);
+    menuItem -label "Soften Edge" -radialPosition "NW"
+        -command ("polySelectEditCtx -edit -smoothingAngle 180 " + $tool);
+    menuItem -label "Harden Edge" -radialPosition "SW"
+        -command ("polySelectEditCtx -edit -smoothingAngle 0 " + $tool);
+    menuItem -label "Insert with Edge Flow" -radialPosition "NE"
+        -command ("polySelectEditCtx -edit -insertWithEdgeFlow true " + $tool);
+}

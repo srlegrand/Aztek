@@ -1,0 +1,22 @@
+// removePanelCategory: removes a panel category and the command that filled it. It answers 1 when it removed it.
+global proc int removePanelCategory(string $name)
+{
+    global string $gCategoryName[];
+    global string $gCategoryInsertAfter[];
+    global string $gCategoryCmd[];
+    int $at = -1;
+    for ($i = 0; $i < size($gCategoryName); $i++) {
+        if ($gCategoryName[$i] == $name) {
+            $at = $i;
+            break;
+        }
+    }
+    if ($at < 0) {
+        error ("The panel category \"" + $name + "\" is not defined.");
+        return 0;
+    }
+    stringArrayRemoveAtIndex($at, $gCategoryName);
+    stringArrayRemoveAtIndex($at, $gCategoryInsertAfter);
+    stringArrayRemoveAtIndex($at, $gCategoryCmd);
+    return 1;
+}

@@ -1,0 +1,28 @@
+// polySelectValues: shows the edge select tool's mode icon and help and brings its page forward.
+global proc polySelectValues(string $toolName)
+{
+    string $icon = "polySelectTool.png";
+    string $help = "SelectEdgeLoopTool";
+    int $mode = 0;
+    catchQuiet($mode = `polySelectCtx -query -mode $toolName`);
+    if ($mode == 0) {
+        $icon = "polySelectEdgeLoop.png";
+        $help = "SelectEdgeLoopTool";
+    } else if ($mode == 1) {
+        $icon = "polySelectEdgeRing.png";
+        $help = "SelectEdgeRingTool";
+    } else if ($mode == 2) {
+        $icon = "polySelectEdgeBorder.png";
+        $help = "SelectBorderEdgeTool";
+    }
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, $icon, $help);
+    catchQuiet(`polySelectCtx -edit -image1 $icon $toolName`);
+    string $parent = "";
+    catchQuiet($parent = `toolPropertyWindow -query -location`);
+    string $page = $parent + "|polySelect";
+    if (`columnLayout -exists $page`)
+        setParent $page;
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("polySelect");
+}

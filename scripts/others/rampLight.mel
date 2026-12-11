@@ -1,0 +1,31 @@
+// rampLight: builds a point light whose decay is driven by a ramp through the distance from the light to the sampled
+// point, so the falloff can be shaped. It answers the light.
+global proc rampLight()
+{
+    string $light = `shadingNode -asLight pointLight -name rampLight`;
+    string $decay = `shadingNode -asTexture ramp -name ($light + "Decay")`;
+    string $sampler = `shadingNode -asTexture -asUtility samplerInfo`;
+    string $multiply = `shadingNode -asTexture -asUtility vectorProduct -name matrixMult`;
+    string $dot = `shadingNode -asTexture -asUtility vectorProduct -name dot`;
+    string $root = `shadingNode -asTexture -asUtility multiplyDivide -name squareRoot`;
+    string $clamp = `shadingNode -asTexture -asUtility clamp`;
+    catchQuiet(`setAttr ($multiply + ".operation") 4`);
+    catchQuiet(`setAttr ($dot + ".operation") 1`);
+    catchQuiet(`setAttr ($root + ".operation") 3`);
+    catchQuiet(`setAttr ($root + ".input2X") 0.5`);
+    catchQuiet(`setAttr ($clamp + ".maxR") 1.0`);
+    catchQuiet(`removeMultiInstance -break true ($decay + ".colorEntryList[2]")`);
+    catchQuiet(`setAttr ($decay + ".colorEntryList[0].color") -type "double3" 1 1 1`);
+    catchQuiet(`setAttr ($decay + ".colorEntryList[0].position") 0`);
+    catchQuiet(`setAttr ($decay + ".colorEntryList[1].color") -type "double3" 0 0 0`);
+    catchQuiet(`setAttr ($decay + ".colorEntryList[1].position") 1`);
+    catchQuiet(`setAttr ($decay + ".interpolation") 4`);
+    catchQuiet(`connectAttr -force ($sampler + ".pointWorld") ($multiply + ".input1")`);
+    catchQuiet(`connectAttr -force ($light + ".worldMatrix[0]") ($multiply + ".input2")`);
+    catchQuiet(`connectAttr -force ($multiply + ".output") ($dot + ".input1")`);
+    catchQuiet(`connectAttr -force ($dot + ".outputX") ($root + ".input1X")`);
+    catchQuiet(`connectAttr -force ($root + ".outputX") ($clamp + ".inputR")`);
+    catchQuiet(`connectAttr -force ($clamp + ".outputR") ($decay + ".vCoord")`);
+    catchQuiet(`connectAttr -force ($decay + ".outColor") ($light + ".color")`);
+    return $light;
+}

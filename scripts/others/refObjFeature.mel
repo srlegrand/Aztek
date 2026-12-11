@@ -1,0 +1,10 @@
+// refObjFeature: adds the create, delete and select texture reference object rows to the menu they are shown in.
+global proc refObjFeature()
+{
+    if (!`menuItem -exists makeRefObjItem`)
+        catchQuiet(`menuItem -runTimeCommand "CreateTextureReferenceObject" makeRefObjItem`);
+    if (!`menuItem -exists deleteRefObjItem`)
+        catchQuiet(`menuItem -runTimeCommand "DeleteTextureReferenceObject" deleteRefObjItem`);
+    if (!`menuItem -exists selectRefObjItem`)
+        catchQuiet(`menuItem -runTimeCommand "SelectTextureReferenceObject" selectRefObjItem`);
+}

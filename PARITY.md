@@ -7237,3 +7237,12 @@ host has no cache, hair, jiggle, particle, GPU cache, container-binding or clip-
 are kept in option variables and a command is called only when it is registered, as `docs/SCRIPT_GAPS.md` records. The
 tests are `crates/aztek_host/tests/procs_others_batch12.rs` with the batch script
 `crates/aztek_host/tests/batch/others_batch12.mel`.
+### Single-procedure `others` scripts, batch 18 (11/12/2026, #1887)
+
+`scripts/others/` gains the 100 single-procedure scripts of batch 18: the polygon selection and UV tool pages, the UV cut
+and instance helpers, the proxy reference helpers, the preference hold, the publish and representation helpers, the
+render layer, Render View and reparameterize helpers, and `replaceNode`, from `polyRotateUVsAboutVertex` to `replaceNode`.
+Each procedure runs against the host's commands and keeps what the host lacks in option variables or a guarded call; the
+context, proxy, render layer and UV limits are in `docs/SCRIPT_GAPS.md`. The tests are
+`crates/aztek_host/tests/procs_others_batch18.rs` with the batch script
+`crates/aztek_host/tests/batch/others_batch18.mel`.

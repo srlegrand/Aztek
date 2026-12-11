@@ -1,0 +1,13 @@
+// prefsHoldOptionVars: saves, restores or clears the stash of a list of option variables.
+global proc prefsHoldOptionVars(string $vars[], string $mode)
+{
+    string $operation = "-stash";
+    if ($mode == "save")
+        $operation = "-stash";
+    else if ($mode == "restore")
+        $operation = "-unstash";
+    else
+        $operation = "-clearStash";
+    for ($var in $vars)
+        catchQuiet(`eval("optionVar " + $operation + " " + $var)`);
+}

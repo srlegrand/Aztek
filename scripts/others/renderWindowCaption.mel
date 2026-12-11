@@ -1,0 +1,31 @@
+// renderWindowCaption: the Render View's title: the renderer and mode, then the frame and the render time when the
+// preferences ask for them.
+global proc string renderWindowCaption(string $mode, float $renderTime)
+{
+    string $result = "";
+    string $renderer = "";
+    catchQuiet($renderer = currentRenderer());
+    string $name = $renderer;
+    if ($renderer != "")
+        catchQuiet($name = `renderer -query -rendererUIName $renderer`);
+    $result += ($name + " " + $mode);
+    int $showFrame = 0;
+    catchQuiet($showFrame = `optionVar -query renderViewShowFrameNumber`);
+    if ($showFrame) {
+        float $frame = 0.0;
+        catchQuiet($frame = `currentTime -query`);
+        $result += " Frame " + $frame;
+    }
+    int $showTime = 0;
+    catchQuiet($showTime = `optionVar -query renderViewShowRenderTime`);
+    if ($showTime && $renderTime > 0.0) {
+        int $seconds = (int)($renderTime + 0.99);
+        int $hours = $seconds / 3600;
+        int $minutes = ($seconds - $hours * 3600) / 60;
+        $seconds = $seconds - $hours * 3600 - $minutes * 60;
+        string $clock = (($hours > 0) ? ($hours + ":") : "") + (($minutes < 10 && $hours > 0) ? "0" : "")
+            + $minutes + ":" + (($seconds < 10) ? "0" : "") + $seconds;
+        $result += " Render Time " + $clock;
+    }
+    return $result;
+}

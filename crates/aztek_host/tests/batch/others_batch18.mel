@@ -1,0 +1,16 @@
+// Batch 18 of the single-procedure others scripts: the scripts load and their procedures run.
+source polySplitTextureUV;
+source removeAEFilter;
+source renderLayerDisplayName;
+source raiseAllWindows;
+window batch18Win;
+columnLayout batch18Col;
+polyCube -n batch18Cube;
+select -r batch18Cube.f[0];
+polySplitTextureUV();
+optionVar -stringValueAppend activeAEShowFilterTypes "batch18Type";
+optionVar -intValueAppend activeAEShowFilterStates 1;
+removeAEFilter("batch18Type");
+string $name = renderLayerDisplayName("defaultRenderLayer");
+raiseAllWindows();
+deleteUI -window batch18Win;

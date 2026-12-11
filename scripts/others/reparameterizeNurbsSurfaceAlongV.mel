@@ -1,0 +1,54 @@
+// reparameterizeNurbsSurfaceAlongV: rescales the selected surfaces' V knots into the new parameter range.
+proc float[] _rnsvRescale(float $knots[], float $start, float $end)
+{
+    float $scaled[];
+    int $count = size($knots);
+    if ($count == 0)
+        return $scaled;
+    float $minimum = $knots[0];
+    float $maximum = $knots[0];
+    for ($i = 1; $i < $count; $i++) {
+        if ($knots[$i] < $minimum) $minimum = $knots[$i];
+        if ($knots[$i] > $maximum) $maximum = $knots[$i];
+    }
+    float $span = $maximum - $minimum;
+    if ($span == 0.0)
+        return $knots;
+    float $scale = ($end - $start) / $span;
+    for ($i = 0; $i < $count; $i++)
+        $scaled[$i] = $start + ($knots[$i] - $minimum) * $scale;
+    return $scaled;
+}
+
+global proc int reparameterizeNurbsSurfaceAlongV(float $startParm, float $endParm)
+{
+    string $surfaces[];
+    string $picked[] = `ls -selection`;
+    for ($node in $picked) {
+        string $shapes[] = `listRelatives -shapes $node`;
+        if (size($shapes) == 0)
+            $shapes[0] = $node;
+        for ($shape in $shapes) {
+            string $kind = "";
+            catchQuiet($kind = `nodeType $shape`);
+            if (`match "*nurbsSurface*" $kind` != "")
+                $surfaces[size($surfaces)] = $shape;
+        }
+    }
+    if (size($surfaces) == 0) {
+        error "Select a NURBS surface first.";
+        return 0;
+    }
+    int $done = 0;
+    for ($surface in $surfaces) {
+        float $knots[];
+        catchQuiet($knots = `getAttr ($surface + ".knotsV")`);
+        if (size($knots) == 0)
+            continue;
+        float $scaled[] = _rnsvRescale($knots, $startParm, $endParm);
+        for ($i = 0; $i < size($scaled); $i++)
+            catchQuiet(`setAttr ($surface + ".knotsV[" + $i + "]") $scaled[$i]`);
+        $done++;
+    }
+    return $done;
+}

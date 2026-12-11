@@ -1,0 +1,21 @@
+// renderSequenceDefaultAlternateOutputFileLocation: the images rule's directory when it exists, its expanded path when
+// that exists, and the project directory otherwise.
+global proc string renderSequenceDefaultAlternateOutputFileLocation()
+{
+    string $entry = "";
+    catchQuiet($entry = `workspace -query -fileRuleEntry "images"`);
+    if ($entry == "")
+        catchQuiet($entry = `workspace -query -directory`);
+    int $there = 0;
+    catchQuiet($there = `file -query -exists $entry`);
+    if ($there)
+        return $entry;
+    string $expanded = "";
+    catchQuiet($expanded = `workspace -expandName $entry`);
+    catchQuiet($there = `file -query -exists $expanded`);
+    if ($there)
+        return $expanded;
+    string $directory = "";
+    catchQuiet($directory = `workspace -query -directory`);
+    return $directory;
+}

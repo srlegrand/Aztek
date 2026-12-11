@@ -1,0 +1,36 @@
+// prefsHoldCurrentState: saves, restores or drops the preferences the Preferences window can change, using the option
+// variable stash.
+global proc prefsHoldCurrentState(string $mode)
+{
+    global string $gOptionVarPrefs[];
+    prefsHoldOptionVars($gOptionVarPrefs, $mode);
+    global string $gMayaVersionYear;
+    string $helpVars[] = {"localHelpUrl" + $gMayaVersionYear, "customPathHelpUrl" + $gMayaVersionYear};
+    prefsHoldOptionVars($helpVars, $mode);
+    if (`exists colorManagementPrefsHoldCurrentState`)
+        catchQuiet(`colorManagementPrefsHoldCurrentState($mode)`);
+    if ($mode == "save") {
+        if (`exists modelWithType` && `exists modelWithToolsAll`) {
+            int $type = 0;
+            int $tools = 0;
+            catchQuiet($type = `modelWithType -1`);
+            catchQuiet($tools = `modelWithToolsAll -1`);
+            optionVar -intValue modelWithTypeHold $type;
+            optionVar -intValue modelWithToolsHold $tools;
+        }
+    } else if ($mode == "restore") {
+        if (`optionVar -exists modelWithTypeHold`) {
+            int $value = `optionVar -query modelWithTypeHold`;
+            if ($value != -1 && `exists modelWithType`)
+                catchQuiet(`modelWithType $value`);
+        }
+        if (`optionVar -exists modelWithToolsHold`) {
+            int $value = `optionVar -query modelWithToolsHold`;
+            if ($value != -1 && `exists modelWithToolsAll`)
+                catchQuiet(`modelWithToolsAll $value`);
+        }
+    } else {
+        catchQuiet(`optionVar -remove modelWithTypeHold`);
+        catchQuiet(`optionVar -remove modelWithToolsHold`);
+    }
+}

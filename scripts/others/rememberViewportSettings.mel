@@ -1,0 +1,31 @@
+// rememberViewportSettings: finds or makes the model panel for a view and remembers its camera settings, and answers the
+// panel name.
+global proc string rememberViewportSettings(string $viewLabel, string $camera)
+{
+    string $label = $viewLabel;
+    if (`exists localizedPanelLabel`)
+        catchQuiet($label = localizedPanelLabel($viewLabel));
+    string $panel = "";
+    catchQuiet($panel = `sceneUIReplacement -getNextPanel "modelPanel" $label`);
+    int $resetView = 1;
+    catchQuiet($resetView = `optionVar -query ResetModelViewsOnNewScene`);
+    if ($panel == "") {
+        global string $gMainPane;
+        int $menus = 0;
+        catchQuiet($menus = `optionVar -query allowMenusInPanels`);
+        catchQuiet($panel = `modelPanel -menuBarVisible $menus -parent $gMainPane -label $label`);
+        if ($panel == "")
+            return "";
+        if (!`optionVar -exists $panel`)
+            catchQuiet(`optionVar -category "Viewports" -stringValue $panel ""`);
+    } else {
+        catchQuiet(`modelPanel -edit -label $label $panel`);
+    }
+    if ($resetView && `exists findStartUpCamera` && `exists resetModelEditor`) {
+        string $startCamera = "";
+        catchQuiet($startCamera = `findStartUpCamera $camera`);
+        if ($startCamera != "")
+            catchQuiet(`resetModelEditor $startCamera $panel`);
+    }
+    return $panel;
+}

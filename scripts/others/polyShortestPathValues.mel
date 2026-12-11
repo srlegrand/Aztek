@@ -1,0 +1,10 @@
+// polyShortestPathValues: shows the shortest edge path tool's icon and help and brings its page forward.
+global proc polyShortestPathValues(string $toolName)
+{
+    string $icon = "";
+    catchQuiet($icon = `polyShortestPathCtx -query -image1 $toolName`);
+    if (`exists toolPropertySetCommon`)
+        toolPropertySetCommon($toolName, $icon, "SelectShortestEdgePathTool");
+    if (`exists toolPropertySelect`)
+        toolPropertySelect("polyShortestPath");
+}
