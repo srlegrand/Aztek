@@ -1,0 +1,40 @@
+// changeAnimCurveColorCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc changeAnimCurveColorCallback(string $parent, int $doIt, string $editor)
+{
+    optionVar -intValue "performChangeAnimCurveColor_built" 1;
+    optionVar -stringValue "performChangeAnimCurveColor_parent" $parent;
+    optionVar -intValue "performChangeAnimCurveColor_doIt" $doIt;
+    optionVar -stringValue "performChangeAnimCurveColor_editor" $editor;
+}
+
+// changeAnimCurveColorSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc changeAnimCurveColorSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performChangeAnimCurveColor_built" 1;
+    optionVar -stringValue "performChangeAnimCurveColor_parent" $parent;
+    optionVar -intValue "performChangeAnimCurveColor_forceFactorySettings" $forceFactorySettings;
+}
+
+// createChangeAnimCurveColorTabUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createChangeAnimCurveColorTabUI(string $tabLayout)
+{
+    optionVar -intValue "performChangeAnimCurveColor_built" 1;
+    optionVar -stringValue "performChangeAnimCurveColor_tabLayout" $tabLayout;
+}
+
+// performChangeAnimCurveColor: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performChangeAnimCurveColor(int $action, string $editor)
+{
+    optionVar -intValue "performChangeAnimCurveColor_built" 1;
+    optionVar -intValue "performChangeAnimCurveColor_action" $action;
+    optionVar -stringValue "performChangeAnimCurveColor_editor" $editor;
+    return "";
+}

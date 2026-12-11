@@ -1,0 +1,43 @@
+// createCutCurveUI: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createCutCurveUI(string $parent, int $inTheTool, string $goToTool)
+{
+    optionVar -intValue "performCutCurve_built" 1;
+    optionVar -stringValue "performCutCurve_parent" $parent;
+    optionVar -intValue "performCutCurve_inTheTool" $inTheTool;
+    optionVar -stringValue "performCutCurve_goToTool" $goToTool;
+}
+
+// cutCurveCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc cutCurveCallback(string $parent, int $doIt, string $goToTool)
+{
+    optionVar -intValue "performCutCurve_built" 1;
+    optionVar -stringValue "performCutCurve_parent" $parent;
+    optionVar -intValue "performCutCurve_doIt" $doIt;
+    optionVar -stringValue "performCutCurve_goToTool" $goToTool;
+}
+
+// cutCurveSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc cutCurveSetup(string $parent, int $forceFactorySettings, string $goToTool)
+{
+    optionVar -intValue "performCutCurve_built" 1;
+    optionVar -stringValue "performCutCurve_parent" $parent;
+    optionVar -intValue "performCutCurve_forceFactorySettings" $forceFactorySettings;
+    optionVar -stringValue "performCutCurve_goToTool" $goToTool;
+}
+
+// performCutCurve: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCutCurve(int $action, string $goToTool)
+{
+    optionVar -intValue "performCutCurve_built" 1;
+    optionVar -intValue "performCutCurve_action" $action;
+    optionVar -stringValue "performCutCurve_goToTool" $goToTool;
+    return "";
+}

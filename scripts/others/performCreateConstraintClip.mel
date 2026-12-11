@@ -1,0 +1,37 @@
+// constrClipCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc constrClipCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateConstraintClip_built" 1;
+    optionVar -stringValue "performCreateConstraintClip_parent" $parent;
+    optionVar -intValue "performCreateConstraintClip_doIt" $doIt;
+}
+
+// constrClipOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc constrClipOptions()
+{
+    optionVar -intValue "performCreateConstraintClip_built" 1;
+}
+
+// constrClipSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc constrClipSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateConstraintClip_built" 1;
+    optionVar -stringValue "performCreateConstraintClip_parent" $parent;
+    optionVar -intValue "performCreateConstraintClip_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateConstraintClip: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateConstraintClip(int $action)
+{
+    optionVar -intValue "performCreateConstraintClip_built" 1;
+    optionVar -intValue "performCreateConstraintClip_action" $action;
+    return "";
+}

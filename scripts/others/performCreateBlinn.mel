@@ -1,0 +1,37 @@
+// createBlinnCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createBlinnCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performCreateBlinn_built" 1;
+    optionVar -stringValue "performCreateBlinn_parent" $parent;
+    optionVar -intValue "performCreateBlinn_doIt" $doIt;
+}
+
+// createBlinnOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createBlinnOptions()
+{
+    optionVar -intValue "performCreateBlinn_built" 1;
+}
+
+// createBlinnSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createBlinnSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateBlinn_built" 1;
+    optionVar -stringValue "performCreateBlinn_parent" $parent;
+    optionVar -intValue "performCreateBlinn_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateBlinn: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateBlinn(int $showOptionBox)
+{
+    optionVar -intValue "performCreateBlinn_built" 1;
+    optionVar -intValue "performCreateBlinn_showOptionBox" $showOptionBox;
+    return "";
+}

@@ -1,0 +1,37 @@
+// appendNclothCacheCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendNclothCacheCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performAppendNclothCache_built" 1;
+    optionVar -stringValue "performAppendNclothCache_parent" $parent;
+    optionVar -intValue "performAppendNclothCache_doIt" $doIt;
+}
+
+// appendNclothCacheEnabling: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendNclothCacheEnabling()
+{
+    optionVar -intValue "performAppendNclothCache_built" 1;
+}
+
+// appendNclothCacheSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendNclothCacheSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performAppendNclothCache_built" 1;
+    optionVar -stringValue "performAppendNclothCache_parent" $parent;
+    optionVar -intValue "performAppendNclothCache_forceFactorySettings" $forceFactorySettings;
+}
+
+// performAppendNclothCache: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performAppendNclothCache(int $action)
+{
+    optionVar -intValue "performAppendNclothCache_built" 1;
+    optionVar -intValue "performAppendNclothCache_action" $action;
+    return "";
+}

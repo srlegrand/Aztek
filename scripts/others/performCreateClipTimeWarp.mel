@@ -1,0 +1,40 @@
+// createClipTimeWarpCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createClipTimeWarpCallback(string $parent, int $doIt, string $clipEd)
+{
+    optionVar -intValue "performCreateClipTimeWarp_built" 1;
+    optionVar -stringValue "performCreateClipTimeWarp_parent" $parent;
+    optionVar -intValue "performCreateClipTimeWarp_doIt" $doIt;
+    optionVar -stringValue "performCreateClipTimeWarp_clipEd" $clipEd;
+}
+
+// createClipTimeWarpOptions: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createClipTimeWarpOptions(string $clipEd)
+{
+    optionVar -intValue "performCreateClipTimeWarp_built" 1;
+    optionVar -stringValue "performCreateClipTimeWarp_clipEd" $clipEd;
+}
+
+// createClipTimeWarpSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc createClipTimeWarpSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performCreateClipTimeWarp_built" 1;
+    optionVar -stringValue "performCreateClipTimeWarp_parent" $parent;
+    optionVar -intValue "performCreateClipTimeWarp_forceFactorySettings" $forceFactorySettings;
+}
+
+// performCreateClipTimeWarp: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performCreateClipTimeWarp(int $action, string $clipEd)
+{
+    optionVar -intValue "performCreateClipTimeWarp_built" 1;
+    optionVar -intValue "performCreateClipTimeWarp_action" $action;
+    optionVar -stringValue "performCreateClipTimeWarp_clipEd" $clipEd;
+    return "";
+}

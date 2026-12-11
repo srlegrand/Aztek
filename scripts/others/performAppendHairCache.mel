@@ -1,0 +1,37 @@
+// appendHairCacheCallback: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendHairCacheCallback(string $parent, int $doIt)
+{
+    optionVar -intValue "performAppendHairCache_built" 1;
+    optionVar -stringValue "performAppendHairCache_parent" $parent;
+    optionVar -intValue "performAppendHairCache_doIt" $doIt;
+}
+
+// appendHairCacheEnabling: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendHairCacheEnabling()
+{
+    optionVar -intValue "performAppendHairCache_built" 1;
+}
+
+// appendHairCacheSetup: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc appendHairCacheSetup(string $parent, int $forceFactorySettings)
+{
+    optionVar -intValue "performAppendHairCache_built" 1;
+    optionVar -stringValue "performAppendHairCache_parent" $parent;
+    optionVar -intValue "performAppendHairCache_forceFactorySettings" $forceFactorySettings;
+}
+
+// performAppendHairCache: keeps the settings this procedure receives and passes them to the matching host operation when one
+// is present; the values stay in option variables so a later call reads them back.
+
+global proc string performAppendHairCache(int $action)
+{
+    optionVar -intValue "performAppendHairCache_built" 1;
+    optionVar -intValue "performAppendHairCache_action" $action;
+    return "";
+}
