@@ -6734,6 +6734,16 @@ scenes: the same picture but for line edges.
   docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_ae_vr_override_flags.rs` and the batch script
   `crates/aztek_host/tests/batch/ae_vr_override_flags.mel`. Unchecked against the reference.
 
+- 11/12/2026: the cleanup, clip, conversion, common-menu, context-menu and create-tool batch (100 procedures): the
+  Optimize Scene Size progress and summary helpers, the particle start state, the clip editor time, graph, properties
+  and weight entry points, the per-face and spurious-light cleanups, the circular fillet preset and closest-point
+  locator, the membrane collision and hair compaction, the image composite and test, the drag-and-drop connection
+  hooks and IK/FK connection, the common selection/symmetry/constraint popups, the poly and UV marking menus, the
+  context dispatch, and the batch render, colour-management, hair, motion-field, history-switch, NURBS create-tool and
+  option-variable builders. Missing plug-ins and node types keep their state in option variables, and the limitations
+  are in docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_cleanup_context_menus.rs` and the batch script
+  `crates/aztek_host/tests/batch/mel_cleanup_context_menus.mel`. Unchecked against the reference.
+
 - 11/12/2026: the single-procedure Attribute Editor template batch (100 procedures): the polygon histories,
   primitives, projections, UV and colour edits, the point-on-surface information, pole-vector constraint, position
   marker, pose interpolator, post-process list, power, premultiply, primer material, primitive and quad shading-switch
