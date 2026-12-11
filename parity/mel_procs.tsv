@@ -7195,10 +7195,10 @@ dynEnableGridPositions		int $enable	dynParticleValues.mel	missing
 dynEnableLatticeResCB		string $parent, int $isOn	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
 dynEnableTurbulenceCB		int $isTurbulenceOn	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
 dynExecFluidEmitterCommands		int $version, string $args[]	dynExecFluidEmitterCommands.mel	n/a	out of scope (CLAUDE.md): fluids and oceans
-dynExecuteCollisionCommand		string $collisionCmd	dynExecuteCollisionCommand.mel	missing	
+dynExecuteCollisionCommand		string $collisionCmd	dynExecuteCollisionCommand.mel	done	scripts/others/dynExecuteCollisionCommand.mel; crates/aztek_host/tests/procs_dyn_execute.rs
 dynExecuteDeleteSurfaceFlowCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs
-dynExecuteEmitterCommands		int $isCreate, string $emitterCmd, int $createNParticle	dynExecuteEmitterCommands.mel	missing	
-dynExecuteFieldCommands		int $isCreate, string $fieldCmd	dynExecuteFieldCommands.mel	missing	
+dynExecuteEmitterCommands		int $isCreate, string $emitterCmd, int $createNParticle	dynExecuteEmitterCommands.mel	done	scripts/others/dynExecuteEmitterCommands.mel; crates/aztek_host/tests/procs_dyn_execute.rs
+dynExecuteFieldCommands		int $isCreate, string $fieldCmd	dynExecuteFieldCommands.mel	done	scripts/others/dynExecuteFieldCommands.mel; crates/aztek_host/tests/procs_dyn_execute.rs
 dynExecuteFireCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs
 dynExecuteFireworksCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs
 dynExecuteFlowCommand		string $cmd	performDynamicsClipEffects.mel	done	scripts/others/performDynamicsClipEffects.mel; crates/aztek_host/tests/procs_dynamics_clip_effects.rs

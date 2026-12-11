@@ -1,0 +1,31 @@
+// dynExecuteCollisionCommand: makes the last selected object a collider, then makes every other
+// selected object collide with it. When that last object is a particle shape the collide command
+// has already made its geometry the collider (a soft body), so the geometry before it is used for
+// the connections.
+
+global proc dynExecuteCollisionCommand(string $collisionCmd)
+{
+    string $selected[] = `ls -sl`;
+    if (size($selected) == 0) {
+        warning "Select the objects that collide, with the collider last.";
+        return;
+    }
+
+    int $selCount = size($selected);
+    int $connCount = $selCount - 1;
+    string $collider = $selected[$selCount - 1];
+    evalEcho ($collisionCmd + " " + $collider);
+
+    if (`particleExists $collider` && $selCount > 1) {
+        $collider = $selected[$selCount - 2];
+        $connCount = $selCount - 2;
+    }
+
+    string $names = "";
+    for ($i = 0; $i < $connCount; $i++) {
+        if ($selected[$i] != "")
+            $names += " " + $selected[$i];
+    }
+    if ($names != "")
+        evalEcho ("connectDynamic -c " + $collider + $names);
+}

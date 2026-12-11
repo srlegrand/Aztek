@@ -1,0 +1,58 @@
+// dynExecuteEmitterCommands: makes the emitter named by its command, makes the particle object it
+// emits into, and joins the two. Create mode makes one emitter at the command's position; add mode
+// attaches the emitters the command makes to the selected geometry, all feeding one particle object.
+
+global proc dynExecuteEmitterCommands(int $isCreate, string $emitterCmd, int $createNParticle)
+{
+    if (!$isCreate && size(`ls -sl`) == 0) {
+        warning "Select the objects to emit from.";
+        return;
+    }
+
+    string $emitters[] = performDynamics_run($emitterCmd, 1);
+    if (size($emitters) == 0)
+        return;
+
+    string $parts[];
+    if ($createNParticle)
+        $parts = `nParticle`;
+    else
+        $parts = `particle`;
+    if (size($parts) == 0)
+        return;
+    string $body = $parts[0];
+    string $shapes[] = `listRelatives -shapes $body`;
+    string $shape = size($shapes) ? $shapes[0] : $body;
+
+    if (`optionVar -exists emitterDieOnExit` && `optionVar -query emitterDieOnExit`)
+        catchQuiet(`setAttr ($shape + ".dieOnEmissionVolumeExit") 1`);
+
+    // A surface emitter can hand the surface parameters to its particles.
+    if (`optionVar -exists emitterNeedParentUV` && `optionVar -query emitterNeedParentUV`
+        && `optionVar -exists emitterTypesOM` && `optionVar -query emitterTypesOM` == 3) {
+        addAttr -ln parentU -dt doubleArray $shape;
+        addAttr -ln parentU0 -dt doubleArray $shape;
+        addAttr -ln parentV -dt doubleArray $shape;
+        addAttr -ln parentV0 -dt doubleArray $shape;
+    }
+
+    if ($isCreate) {
+        performDynamics_run("connectDynamic -em " + $emitters[0] + " " + $body, 1);
+    } else {
+        // The add form answers with owner and emitter pairs, so only the emitter names are joined.
+        string $cmd = "connectDynamic";
+        for ($i = 1; $i < size($emitters); $i += 2)
+            $cmd += " -em " + $emitters[$i];
+        performDynamics_run($cmd + " " + $body, 1);
+    }
+
+    // The new emitters become the selection, as the reference leaves them.
+    select -cl;
+    if ($isCreate) {
+        for ($emitter in $emitters)
+            select -add $emitter;
+    } else {
+        for ($i = 1; $i < size($emitters); $i += 2)
+            select -add $emitters[$i];
+    }
+}

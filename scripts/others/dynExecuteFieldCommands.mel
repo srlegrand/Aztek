@@ -1,0 +1,44 @@
+// dynExecuteFieldCommands: makes a field with the command it is given and joins the new field to
+// the selected bodies. In create mode the field is linked to every selected body (except dynamic
+// helpers such as other fields); in add mode the command already names the bodies it joins.
+
+global proc dynExecuteFieldCommands(int $isCreate, string $fieldCmd)
+{
+    string $bodies[] = `ls -sl`;
+    if (!$isCreate && size($bodies) == 0) {
+        warning "Select the objects to add the field to.";
+        return;
+    }
+
+    // A field does not act on another dynamic auxiliary, so those are not linked.
+    string $helpers[] = `ls -sl -type dynBase`;
+    for ($i = 0; $i < size($bodies); $i++) {
+        if (stringArrayContains($bodies[$i], $helpers)) {
+            $bodies[$i] = "";
+            continue;
+        }
+        // The output of an nObject is not the body the field acts on; its nBase is.
+        string $base = `findTypeInHistory $bodies[$i] "nBase" 0 1`;
+        if (size($base))
+            $bodies[$i] = $base;
+    }
+
+    // performDynamics leaves out the flags Aztek's command does not take; the field is made the same way.
+    string $fields[] = performDynamics_run($fieldCmd, 1);
+    if (size($fields) == 0)
+        return;
+
+    // A drag field advances with the clock.
+    if (`objExists ($fields[0] + ".currentTime")`)
+        connectAttr time1.outTime ($fields[0] + ".currentTime");
+
+    if (!$isCreate || size($bodies) == 0)
+        return;
+    string $names = "";
+    for ($body in $bodies) {
+        if ($body != "")
+            $names += " " + $body;
+    }
+    if ($names != "")
+        performDynamics_run("connectDynamic -f " + $fields[0] + $names, 1);
+}

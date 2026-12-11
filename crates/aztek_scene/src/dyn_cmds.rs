@@ -234,6 +234,16 @@ fn create_collider(s: &mut Session, a: &Args) -> CmdResult {
         if a.has("thickness") {
             set(g, c, "thickness", a.float("thickness", 0.0))?;
         }
+        // collision's own flags, kept on the collider. They are the same quantities a collider carries.
+        if a.has("resilience") {
+            set(g, c, "resilience", a.float("resilience", 0.5))?;
+        }
+        if a.has("friction") {
+            set(g, c, "friction", a.float("friction", 0.1))?;
+        }
+        if a.has("offset") {
+            set(g, c, "offset", a.float("offset", 0.0))?;
+        }
         join(g, c, solver)?;
         made.push(json!(g.path(c)));
     }
@@ -597,6 +607,14 @@ pub fn register(c: &mut Commands<Session>) {
     };
     c.register(collider("collider"));
     c.register(collider("makeCollideNCloth"));
+    c.register(
+        q(Cmd::new("collision", "Make the selected (or named) mesh a collider: cloth, particles and rigid bodies hit it. Returns the collider nodes.", create_collider))
+            .positional("meshes")
+            .flag(f("solver", "sv", ArgType::String, "The solver to join."))
+            .flag(f("resilience", "r", ArgType::Float, "How much the bodies bounce off it."))
+            .flag(f("friction", "f", ArgType::Float, "Friction."))
+            .flag(f("offset", "o", ArgType::Float, "The gap it keeps from the bodies.")),
+    );
     c.register(
         q(Cmd::new("rigidBody", "Make the selected objects rigid bodies: active ones are moved by the solver, passive ones only push. -q/-e read and change one.", rigid_body))
             .positional("objects")

@@ -68,7 +68,7 @@ proc string performDynamics_flagArgs(string $help[], string $flag)
 // number of values (the same short name meaning something else) and those never set are dropped. A negative maximum
 // distance means "no limit" in the reference; Aztek turns its limit off for that instead. Returns what the command
 // gave, or nothing when it is missing or failed.
-proc string[] performDynamics_run(string $cmd, int $echo)
+global proc string[] performDynamics_run(string $cmd, int $echo)
 {
     global string $gPerformDynamicsUnset;
     string $result[];

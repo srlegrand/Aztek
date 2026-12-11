@@ -6725,18 +6725,18 @@ cmdShell	visible	done	auto
 cmdShell	visibleChangeCommand	done	auto
 cmdShell	w	done	auto
 cmdShell	width	done	auto
-collision	e	missing	
-collision	edit	missing	
-collision	f	missing	
-collision	friction	missing	
-collision	n	missing	
-collision	name	missing	
-collision	o	missing	
-collision	offset	missing	
-collision	q	missing	
-collision	query	missing	
-collision	r	missing	
-collision	resilience	missing	
+collision	e	done	auto
+collision	edit	done	auto
+collision	f	done	auto
+collision	friction	done	auto
+collision	n	done	auto
+collision	name	done	auto
+collision	o	done	auto
+collision	offset	done	auto
+collision	q	done	auto
+collision	query	done	auto
+collision	r	done	auto
+collision	resilience	done	auto
 color	rgb	done	auto
 color	rgbColor	done	auto
 color	ud	done	auto

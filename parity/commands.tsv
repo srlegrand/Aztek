@@ -142,7 +142,7 @@ cmdScrollFieldExecuter	done	auto
 cmdScrollFieldReporter	done	auto
 cmdShell	done	auto
 coarsenSubdivSelectionList	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
-collision	missing	
+collision	done	crates/aztek_host/tests/procs_dyn_execute.rs
 color	done	auto
 colorAtPoint	done	auto
 colorEditor	done	auto

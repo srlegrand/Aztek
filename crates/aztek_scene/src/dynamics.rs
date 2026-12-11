@@ -297,6 +297,8 @@ pub(crate) fn register_types() {
             crate::deform::matrix_in("inputMatrix", "imx", "The colliding mesh's world matrix."),
             fr("thickness", "thss", 0.0, "Collision thickness added to the other body's.", 0.0, None),
             fr("friction", "fron", 0.1, "Friction.", 0.0, None),
+            fr("resilience", "resl", 0.5, "How much a body bounces off it.", 0.0, Some(1.0)),
+            fr("offset", "ofs", 0.0, "The gap kept from the bodies.", 0.0, None),
             b("collide", "cold", true, "Off: nothing hits it."),
         ]);
         own.extend(body_file());
