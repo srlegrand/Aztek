@@ -11137,7 +11137,7 @@ performPasteKeyArgList	string	string $version, string $args[]	performPasteKeyArg
 performPasteVertexWeights	string	int $action	performPasteVertexWeights.mel	done	scripts/others/performPasteVertexWeights.mel
 performPathAnimation	string	int $action	performPathAnimation.mel	done	scripts/others/performPathAnimation.mel
 performPeakRemover	string	int $action, string $selectionConnection	performPeakRemover.mel	done	scripts/others/performPeakRemover.mel
-performPivotCycle		string $position	uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; the pivot is kept in optionVars, as Aztek's UV editor has no pivot tool setting
+performPivotCycle		string $position	uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
 performPixelSnapOptions	string	int $action	performPixelSnapOptions.mel	missing	
 performPlanarTrim	string	int $action, string $goToTool	performPlanarTrim.mel	done	scripts/others/performPlanarTrim.mel
 performPlanarTrimPreset		int $doHistory, int $degree, int $keepOutside, float $pntTol, int $partial, int $polys	performPlanarTrimPreset.mel	done	scripts/others/performPlanarTrimPreset.mel
@@ -11396,7 +11396,7 @@ performReplaceNclothCacheFrames	string	int $action	performReplaceNclothCacheFram
 performReplaceObjects	string	int $option	performReplaceObjects.mel	done	scripts/others/performReplaceObjects.mel; crates/aztek_host/tests/procs_04_12_replace_objects.rs
 performReplayblastShot	string	int $action, string $shot	performReplayblastShot.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 performResample	string	int $action, string $selectionConnection	performResample.mel	done	scripts/others/performResample.mel
-performResetPivot			uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; the pivot is kept in optionVars, as Aztek's UV editor has no pivot tool setting
+performResetPivot			uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
 performResetToDefault	string	int $action	performResetToDefault.mel	missing	
 performResetTransformations	string	int $action	performResetTransformations.mel	done	scripts/others/performResetTransformations.mel
 performResetTransformationsCallback		string $parent, int $doIt	performResetTransformations.mel	done	scripts/others/performResetTransformations.mel
@@ -15232,7 +15232,7 @@ updateDropDownMenu2		string $dropDown, int $isOptionMenuGrp, int $addCustomize	i
 updateDuplicateEdgeToolUI			performPolyDuplicateEdge.mel	done	scripts/others/performPolyDuplicateEdge.mel
 updateDynamicAttributeOptionVar		string $name	dynApplyCallback.mel	done	scripts/others/dynApplyCallback.mel
 updateEditMetadataWindow			editMetadataWindow.mel	done	scripts/others/editMetadataWindow.mel; crates/aztek_host/tests/procs_edit_metadata_window.rs; #907
-updateEditPivot			uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; the edit flag is kept, but there is no UV manipulator pivot to edit
+updateEditPivot			uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
 updateEditorFeedbackAnimLayers		string $toolName	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
 updateEditorFeedbackRenderLayer		string $toolName, string $layer	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
 updateEditorRenderLayer		string $toolName	layerEditor.mel	done	scripts/others/layerEditor.mel; crates/aztek_host/tests/procs_layer_editor.rs
@@ -15398,7 +15398,7 @@ updatePasteOptionsEnable			performPasteKeyArgList.mel	done	scripts/others/perfor
 updatePerParticleGoalPointAttr		string $node, int $goalIndex, string $attrName, string $dataType, string $buttonName	AEdynObjectGoalWeightNew.mel	missing	
 updatePerformPolyCutOffset			performPolyCut.mel	done	scripts/others/performPolyCut.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
 updatePerformPolyCutTRS			performPolyCut.mel	done	scripts/others/performPolyCut.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
-updatePivotUVArea		int $enable	uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; the area/selection mode is kept in an optionVar
+updatePivotUVArea		int $enable	uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
 updatePlatonicSolidType			performPolyPrimitive.mel	done	scripts/others/performPolyPrimitive.mel
 updatePlaybackLoopMenu		string $parent	AniPlaybackMenu.mel	missing	
 updatePlaybackLoopingButtonState		string $button	playbackRange.mel	done	scripts/others/playbackRange.mel; crates/aztek_host/tests/procs_playback_range.rs
@@ -15615,7 +15615,7 @@ uvTkDoCreateUVSet		int $optionBox	uvTkBuildUVSetsOptions.mel	done	scripts/others
 uvTkDoDeleteSelectedUVSets			uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
 uvTkDoDistributeShells		string $direction	uvTkBuildArrangeLayoutOptions.mel	done	scripts/others/uvTkBuildArrangeLayoutOptions.mel
 uvTkDoDistributeTarget			uvTkBuildArrangeLayoutOptions.mel	done	scripts/others/uvTkBuildArrangeLayoutOptions.mel
-uvTkDoDistributeUVs		int $distanceOption	uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; Aztek has no distribute-UVs command, so it warns and leaves the UVs
+uvTkDoDistributeUVs		int $distanceOption	uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
 uvTkDoDuplicateSelectedUVSets			uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
 uvTkDoFlipUVs		int $space	uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel
 uvTkDoGetTexelDensity			uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel
@@ -15639,7 +15639,7 @@ uvTkDoStraightenUVs			uvTkBuildUnfoldOptions.mel	missing
 uvTkDoUnfoldAlong		int $direction	uvTkBuildUnfoldOptions.mel	missing	
 uvTkDragFrameCB	string[]	string $dragControl, int $x, int $y, int $mods	UVToolkitPanel.mel	partial	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs; docs/SCRIPT_GAPS.md: the host has no draggable frame reordering; the dragged control and position are kept in optionVars
 uvTkDropFrameCB		string $dragControl, string $dropControl, string $msgs[], int $x, int $y, int $type	UVToolkitPanel.mel	partial	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs; docs/SCRIPT_GAPS.md: the host has no draggable frame reordering; the drop order is kept in an optionVar
-uvTkGetUVPivot	float[]		uvTkBuildTransformOptions.mel	partial	scripts/others/uvTkBuildTransformOptions.mel; the pivot comes from optionVars rather than the UV editor manipulator
+uvTkGetUVPivot	float[]		uvTkBuildTransformOptions.mel	done	scripts/others/uvTkBuildTransformOptions.mel; crates/aztek_host/tests/procs_03_12_uvtk_transform.rs; docs/SCRIPT_GAPS.md
 uvTkIsCtrlHeld	int		UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkIsShiftHeld	int		UVToolkitPanel.mel	done	scripts/others/UVToolkitPanel.mel; crates/aztek_host/tests/procs_uv_toolkit_panel.rs
 uvTkMoveSelectedUVSet		string $direction	uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
