@@ -21,8 +21,14 @@ polyCube -n sourceCube;
 polyCube -n destCube;
 connectAttr sourceCube.tx destCube.tx;
 AEpropagateMenuCB("-backward", "", "destCube");
-if (`optionVar -q AEpropagateMenuNode` != "sourceCube")
-    error "AEpropagateMenuCB did not record the connected node.";
+if (`exists showEditorExact`) {
+    string $picked[] = `ls -sl`;
+    if (size($picked) == 0 || $picked[0] != "sourceCube")
+        error "AEpropagateMenuCB did not open the connected node.";
+} else {
+    if (`optionVar -q AEpropagateMenuNode` != "sourceCube")
+        error "AEpropagateMenuCB did not record the connected node.";
+}
 if (!`window -exists aePolyBatchWindow`)
     window aePolyBatchWindow;
 columnLayout;
