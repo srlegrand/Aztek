@@ -2936,8 +2936,8 @@ IsReplaceReferenceOperationMode	int		projectViewer.mel	done	scripts/others/proje
 IsSaveAsOperationMode	int		projectViewer.mel	done	scripts/others/projectViewer.mel
 IsSaveOperationMode	int		projectViewer.mel	done	scripts/others/projectViewer.mel
 LayerMenu		string $parent	LayerMenu.mel	done	scripts/startup/LayerMenu.mel; crates/aztek_host/tests/procs_issue_1876.rs
-LayoutUVDirectionalCallback		string $parent, int $doIt	performPolyLayoutUVDirectional.mel	missing	
-LayoutUVDirectionalSetup		string $parent, int $forceFactorySettings	performPolyLayoutUVDirectional.mel	missing	
+LayoutUVDirectionalCallback		string $parent, int $doIt	performPolyLayoutUVDirectional.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+LayoutUVDirectionalSetup		string $parent, int $forceFactorySettings	performPolyLayoutUVDirectional.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 MASHcurveWarpAimCurveInputUpdateQt		string $nodeName	AEcurveWarpTemplate.mel	missing	
 MASHcurveWarpAimCurveSingleInputBuildQt		string $nodeName	AEcurveWarpTemplate.mel	missing	
 MASHcurveWarpInputUpdateQt		string $nodeName	AEcurveWarpTemplate.mel	missing	
@@ -7714,8 +7714,8 @@ fltLightPointNormalEditor			fltLightPointNormalEditor.mel	missing
 fltLightPointsCallback		string $parent, int $doIt	performLightPoints.mel	missing	
 fltLightPointsSetup		string $parent, int $forceFactorySettings	performLightPoints.mel	missing	
 fltLightsOnCurve		int $numLights, float $red, float $green, float $blue	fltLightsOnCurve.mel	missing	
-fltLightsOnCurveCallback		string $parent, int $doIt	performLightsOnCurve.mel	missing	
-fltLightsOnCurveSetup		string $parent, int $forceFactorySettings	performLightsOnCurve.mel	missing	
+fltLightsOnCurveCallback		string $parent, int $doIt	performLightsOnCurve.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+fltLightsOnCurveSetup		string $parent, int $forceFactorySettings	performLightsOnCurve.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 fltNormalJobCleanup			fltLightPointNormalEditor.mel	missing	
 fltOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	fltOptions.mel	missing	
 fltSelectInOrder			fltSelectInOrder.mel	missing	
@@ -9373,8 +9373,8 @@ initUnfold3DContext			texturePanel.mel	done	scripts/others/texturePanel.mel; cra
 initVisorPanel		string $panel	visorPanel.mel	done	scripts/others/visorPanel.mel; crates/aztek_host/tests/procs_visor_panel.rs
 initVolumeLightFog	string	string $tform, string $shape	initVolumeLightFog.mel	missing	
 initialPluginLoad			initialPluginLoad.mel	missing	
-initialStatesCallback		string $parent, int $doIt	performInitialStates.mel	missing	
-initialStatesSetup		string $parent, int $forceFactorySettings	performInitialStates.mel	missing	
+initialStatesCallback		string $parent, int $doIt	performInitialStates.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+initialStatesSetup		string $parent, int $forceFactorySettings	performInitialStates.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 initializeColorManagementOptionVars			colorManagementUtilities.mel	done	scripts/startup/colorManagementUtilities.mel
 initializeDeviceEditor			deviceEditorUI.mel	n/a	out of scope (decided 02/12/2026): input devices
 initializeHyperShadeTabFilterTypes			filteredCollection.mel	missing	
@@ -9962,8 +9962,8 @@ makeNewPoseDAA		string $parent	dynAddAttrWin.mel	done	scripts/others/dynAddAttrW
 makeNurbsSquareOneCurve	int		makeNurbsSquareOneCurve.mel	missing	
 makePassiveCollider	string[]		makePassiveCollider.mel	missing	
 makePressureCurve		int $numCvs, float $scaleVal	makePressureCurve.mel	missing	
-makePressureCurveCallback		string $parent, int $doIt	performMakePressureCurve.mel	missing	
-makePressureCurveSetup		string $parent, int $forceFactorySettings	performMakePressureCurve.mel	missing	
+makePressureCurveCallback		string $parent, int $doIt	performMakePressureCurve.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+makePressureCurveSetup		string $parent, int $forceFactorySettings	performMakePressureCurve.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 makeRedirectableCallback		string $parent, int $doIt	performAddAnimationOffset.mel	missing	
 makeRedirectableOptions			performAddAnimationOffset.mel	missing	
 makeRedirectableSetup		string $parent, int $forceFactorySettings	performAddAnimationOffset.mel	missing	
@@ -10671,14 +10671,14 @@ paintEffectsToPolyCallback		string $parent, int $doIt	performPaintEffectsToPoly.
 paintEffectsToPolySetup		string $parent, int $forceFactorySettings	performPaintEffectsToPoly.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 paintEffectsValues		string $toolName	paintEffectsProperties.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 paintGrid		int $uspans, int $vspans, int $uedge, int $vedge, int $degree, int $strokesPerSpan, int $pointsPerCurve, float $noiseScale, float $noiseFrequency, float $sampleDensity, int $arcLengthDensity, float $surfaceOffsetMin, float $surfaceOffsetMax, int $shareOneBrush	paintGrid.mel	missing	
-paintGridCallback		string $parent, int $doIt	performPaintGrid.mel	missing	
-paintGridSetup		string $parent, int $forceFactorySettings	performPaintGrid.mel	missing	
+paintGridCallback		string $parent, int $doIt	performPaintGrid.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+paintGridSetup		string $parent, int $forceFactorySettings	performPaintGrid.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 paintHairTexture		string $attr, string $attrName	paintHairTexture.mel	missing	
 paintHairTool		int $showToolProperties	paintHairTool.mel	missing	
 paintNClothTexture		string $attr, string $attrName, int $attrType, int $optionBox, string $useThisMesh	paintNClothTexture.mel	missing	
 paintRandom		int $udensity, int $vdensity, float $strokeLength, float $randOffset, float $sampleDensity, int $arcLengthDensity, float $surfaceOffsetMin, float $surfaceOffsetMax, int $doClip, int $shareOneBrush	paintRandom.mel	missing	
-paintRandomCallback		string $parent, int $doIt	performPaintRandom.mel	missing	
-paintRandomSetup		string $parent, int $forceFactorySettings	performPaintRandom.mel	missing	
+paintRandomCallback		string $parent, int $doIt	performPaintRandom.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+paintRandomSetup		string $parent, int $forceFactorySettings	performPaintRandom.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 paintSculptMap		string $node	AEsculptTemplate.mel	done	scripts/AETemplates/AEsculptTemplate.mel; crates/aztek_host/tests/procs_ae_sculpt_template.rs; docs/SCRIPT_GAPS.md
 paintSkinWeightsChangeSelectMode		string $item	dagMenuProc.mel	done	scripts/others/dagMenuProc.mel; crates/aztek_host/tests/procs_dag_menu.rs; docs/SCRIPT_GAPS.md
 paintToonAttribute		string $attr, string $attrName	paintToonAttribute.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
@@ -11039,8 +11039,8 @@ performImportClipToChar	string	int $action	performImportClipToChar.mel	missing
 performImportDeformerWeights	string	int $action	performImportDeformerWeights.mel	done	scripts/others/performImportDeformerWeights.mel
 performImportEDL	string	int $action	performImportEDL.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 performImportSkinMap	string	int $action	performImportSkinMap.mel	missing	
-performInBetweenTargetShapeAdd	string	int $action	performInBetweenTargetShapeAdd.mel	missing	
-performInitialStates	string	int $action	performInitialStates.mel	missing	
+performInBetweenTargetShapeAdd	string	int $action	performInBetweenTargetShapeAdd.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performInitialStates	string	int $action	performInitialStates.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performInsertKnot	string	int $action, string $objectType, string $goToTool	performInsertKnot.mel	done	scripts/others/performInsertKnot.mel
 performInsertKnotCrv	string	int $action, string $goToTool	insertCurveToolScript.mel	done	scripts/others/insertCurveToolScript.mel
 performInsertKnotSrf	string	int $action, string $goToTool	insertSurfaceToolScript.mel	done	scripts/others/insertSurfaceToolScript.mel
@@ -11060,7 +11060,7 @@ performLODGenerateMeshesCallback		string $parent, int $doIt	performLODGenerateMe
 performLODGenerateMeshesSetup		string $parent, int $forceFactorySettings	performLODGenerateMeshes.mel	done	scripts/others/performLODGenerateMeshes.mel; crates/aztek_host/tests/procs_issue_1893.rs
 performLayer	string	int $action	performLayer.mel	missing	
 performLightPoints	string	int $action	performLightPoints.mel	missing	
-performLightsOnCurve	string	int $action	performLightsOnCurve.mel	missing	
+performLightsOnCurve	string	int $action	performLightsOnCurve.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performLinearAlignUV			uvTkBuildAlignSnapOptions.mel	done	scripts/others/uvTkBuildAlignSnapOptions.mel; crates/aztek_host/tests/procs_uv_tk_align_snap.rs
 performLoft	string	int $action, string $goToTool	performLoft.mel	done	scripts/others/performLoft.mel
 performLoopBrushAnim	string	int $action	performLoopBrushAnim.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
@@ -11069,7 +11069,7 @@ performMakeCollideNCloth	string	int $flag	performMakeCollideNCloth.mel	missing
 performMakeCurvesDynamic	string	int $action	performMakeCurvesDynamic.mel	missing	
 performMakeCurvesDynamicCallback		string $parent, int $doIt	performMakeCurvesDynamic.mel	missing	
 performMakeCurvesDynamicSetup		string $parent, int $forceFactorySettings	performMakeCurvesDynamic.mel	missing	
-performMakePressureCurve	string	int $action	performMakePressureCurve.mel	missing	
+performMakePressureCurve	string	int $action	performMakePressureCurve.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performMatchClip		int $action	performMatchClip.mel	missing	
 performMatchPivots	string	int $action	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel
 performMatchPivotsCallback		string $parent, int $doIt	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
@@ -11122,15 +11122,15 @@ performOverlayUVOptions	string	int $action	performOverlayUVOptions.mel	missing
 performPaintEffectsToCurve	string	int $action	performPaintEffectsToCurve.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 performPaintEffectsToNurbs	string	int $action	performPaintEffectsToNurbs.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 performPaintEffectsToPoly	string	int $action	performPaintEffectsToPoly.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
-performPaintGrid	string	int $action	performPaintGrid.mel	missing	
-performPaintRandom	string	int $action	performPaintRandom.mel	missing	
+performPaintGrid	string	int $action	performPaintGrid.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPaintRandom	string	int $action	performPaintRandom.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performParent	string	int $action	performParent.mel	done	scripts/others/performParent.mel
 performParentCallback		string $parent, int $doIt	performParent.mel	done	scripts/others/performParent.mel
 performParentConstraint	string	int $action	performParentConstraint.mel	done	scripts/others/performParentConstraint.mel
 performParentSetup		string $parent, int $forceFactorySettings	performParent.mel	done	scripts/others/performParent.mel
-performParticleFill	string	int $action	performParticleFill.mel	missing	
-performParticleFillCallback		string $parent, int $doIt	performParticleFill.mel	missing	
-performParticleFillSetup		string $parent, int $forceFactorySettings	performParticleFill.mel	missing	
+performParticleFill	string	int $action	performParticleFill.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performParticleFillCallback		string $parent, int $doIt	performParticleFill.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performParticleFillSetup		string $parent, int $forceFactorySettings	performParticleFill.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPasteClip	string	int $action	performPasteClip.mel	missing	
 performPasteKey	string	int $action, string $selectionConnection	performPasteKey.mel	done	scripts/others/performPasteKey.mel
 performPasteKeyArgList	string	string $version, string $args[]	performPasteKeyArgList.mel	done	scripts/others/performPasteKeyArgList.mel
@@ -11187,9 +11187,9 @@ performPolyCleanupCallback		string $parent, int $doIt	performPolyCleanup.mel	don
 performPolyCleanupSetup		string $parent, int $forceFactorySettings	performPolyCleanup.mel	done	scripts/others/performPolyCleanup.mel
 performPolyCollapse	string	int $ret	performPolyCollapse.mel	done	scripts/others/performPolyCollapse.mel
 performPolyCollapseComponents	string	int $ret, string $comp	performPolyCollapseComponents.mel	missing	
-performPolyConform	string	int $option	performPolyConform.mel	missing	
-performPolyConformCallback		string $parent, int $doIt	performPolyConform.mel	missing	
-performPolyConformSetup		string $parent, int $forceFactorySettings	performPolyConform.mel	missing	
+performPolyConform	string	int $option	performPolyConform.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPolyConformCallback		string $parent, int $doIt	performPolyConform.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPolyConformSetup		string $parent, int $forceFactorySettings	performPolyConform.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyCopyPaste	string	int $option, int $action	performPolyCopyPaste.mel	done	scripts/others/performPolyCopyPaste.mel
 performPolyCopyPasteCallback		string $parent, int $doIt	performPolyCopyPaste.mel	done	scripts/others/performPolyCopyPaste.mel
 performPolyCopyPasteSetup		string $parent, int $forceFactorySettings	performPolyCopyPaste.mel	done	scripts/others/performPolyCopyPaste.mel
@@ -11198,15 +11198,15 @@ performPolyCopyUVCallback		string $parent, int $doIt	performPolyCopyUV.mel	done	
 performPolyCopyUVSetup		string $parent, int $forceFactorySettings	performPolyCopyUV.mel	done	scripts/others/performPolyCopyUV.mel
 performPolyCopyUVsToUVset	int	string $inputUVset, string $toUVset	performPolyCopyUVsToUVset.mel	done	scripts/others/performPolyCopyUVsToUVset.mel; crates/aztek_host/tests/procs_04_12_tangent_normal_uvset.rs
 performPolyCopyUVsToUVsetArgList	int	string $version, string $args[]	performPolyCopyUVsToUVsetArgList.mel	done	scripts/others/performPolyCopyUVsToUVsetArgList.mel; crates/aztek_host/tests/procs_04_12_tangent_normal_uvset.rs
-performPolyCountOptions	string	int $action	performPolyCountOptions.mel	missing	
-performPolyCreateCreaseSet	string	int $option	performPolyCreateCreaseSet.mel	missing	
-performPolyCreateCreaseSetCallback		string $parent, int $doIt	performPolyCreateCreaseSet.mel	missing	
-performPolyCreateCreaseSetSetup		string $parent, int $forceFactorySettings	performPolyCreateCreaseSet.mel	missing	
+performPolyCountOptions	string	int $action	performPolyCountOptions.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPolyCreateCreaseSet	string	int $option	performPolyCreateCreaseSet.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPolyCreateCreaseSetCallback		string $parent, int $doIt	performPolyCreateCreaseSet.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPolyCreateCreaseSetSetup		string $parent, int $forceFactorySettings	performPolyCreateCreaseSet.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyCut	string	int $option	performPolyCut.mel	done	scripts/others/performPolyCut.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
 performPolyCutCallback		string $parent, int $doIt	performPolyCut.mel	done	scripts/others/performPolyCut.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
 performPolyCutSetup		string $parent, int $forceFactorySettings	performPolyCut.mel	done	scripts/others/performPolyCut.mel; crates/aztek_host/tests/procs_04_12_flow_cut_sound.rs
 performPolyDeleteElements			performPolyDeleteElements.mel	done	scripts/others/performPolyDeleteElements.mel
-performPolyDisc	string	int $action	performPolyDisc.mel	missing	
+performPolyDisc	string	int $action	performPolyDisc.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyDistributeShells	string	int $action	performPolyDistributeShells.mel	done	scripts/others/performPolyDistributeShells.mel
 performPolyDistributeUVs	string	int $action	performPolyDistributeUVs.mel	missing	
 performPolyDuplicateEdge	string	int $option	performPolyDuplicateEdge.mel	done	scripts/others/performPolyDuplicateEdge.mel
@@ -11222,13 +11222,13 @@ performPolyExtrudeVertexSetup		string $parent, int $forceFactorySettings	perform
 performPolyFlipUV		int $flipType	textureWindowCreateToolBar.mel	done	scripts/others/textureWindowCreateToolBar.mel; crates/aztek_host/tests/procs_texture_window_toolbar.rs
 performPolyForceUV	string	string $function, int $action	performPolyForceUV.mel	done	scripts/others/performPolyForceUV.mel; crates/aztek_host/tests/procs_04_12_joint_uv_simplify.rs
 performPolyForceUVArgList	string	string $version, string $args[], string $uvSetName	performPolyForceUVArgList.mel	done	scripts/others/performPolyForceUVArgList.mel
-performPolyGear	string	int $action	performPolyGear.mel	missing	
+performPolyGear	string	int $action	performPolyGear.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyGridUV	string	int $action	performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performPolyGridUV_changePreset			performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
 performPolyHoleFace	string	int $showOptionBox	performPolyHoleFace.mel	done	scripts/others/performPolyHoleFace.mel
 performPolyLayoutUV	string	int $option	performPolyLayoutUV.mel	done	scripts/others/performPolyLayoutUV.mel
 performPolyLayoutUVCallback		string $parent, int $doIt	performPolyLayoutUV.mel	done	scripts/others/performPolyLayoutUV.mel
-performPolyLayoutUVDirectional	string	int $action	performPolyLayoutUVDirectional.mel	missing	
+performPolyLayoutUVDirectional	string	int $action	performPolyLayoutUVDirectional.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyLayoutUVSetup		string $parent, int $forceFactorySettings	performPolyLayoutUV.mel	done	scripts/others/performPolyLayoutUV.mel
 performPolyMapBorderCallback		string $parent, int $doIt	performPolyUntangleUV.mel	done	scripts/others/performPolyUntangleUV.mel; crates/aztek_host/tests/procs_issue_1904.rs
 performPolyMapBorderSetup		string $parent, int $forceFactorySettings	performPolyUntangleUV.mel	done	scripts/others/performPolyUntangleUV.mel; crates/aztek_host/tests/procs_issue_1904.rs
@@ -11248,7 +11248,7 @@ performPolyMergeVertexCallback		string $parent, int $doIt	performPolyMergeVertex
 performPolyMergeVertexSetup		string $parent, int $forceFactorySettings	performPolyMergeVertex.mel	done	scripts/others/performPolyMergeVertex.mel
 performPolyMirror	string	int $option	performPolyMirror.mel	done	scripts/others/performPolyMirror.mel
 performPolyMirrorCallback		string $parent, int $doIt	performPolyMirror.mel	done	scripts/others/performPolyMirror.mel
-performPolyMirrorCut	string	int $option	performPolyMirrorCut.mel	missing	
+performPolyMirrorCut	string	int $option	performPolyMirrorCut.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyMirrorSetup		string $parent, int $forceFactorySettings	performPolyMirror.mel	done	scripts/others/performPolyMirror.mel
 performPolyMove	string	string $comp, int $option	performPolyMove.mel	done	scripts/others/performPolyMove.mel
 performPolyMoveCallback		string $comp, string $parent, int $doIt	performPolyMove.mel	done	scripts/others/performPolyMove.mel
@@ -11259,8 +11259,8 @@ performPolyNormalCallback		string $parent, int $doIt	performPolyNormal.mel	done	
 performPolyNormalSetup		string $parent, int $forceFactorySettings	performPolyNormal.mel	done	scripts/others/performPolyNormal.mel
 performPolyNudgeUVs		string $dir	performPolyNudgeUVs.mel	missing	
 performPolyOptimizeUV	string	int $action	performPolyOptimizeUV.mel	done	scripts/others/performPolyOptimizeUV.mel; crates/aztek_host/tests/procs_issue_1904.rs
-performPolyPinSelectionUVOptions	string	int $option	performPolyPinSelectionUVOptions.mel	missing	
-performPolyPlatonic	string	int $action	performPolyPlatonic.mel	missing	
+performPolyPinSelectionUVOptions	string	int $option	performPolyPinSelectionUVOptions.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+performPolyPlatonic	string	int $action	performPolyPlatonic.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 performPolyPoke	string	int $option	performPolyPoke.mel	done	scripts/others/performPolyPoke.mel
 performPolyPokeCallback		string $parent, int $doIt	performPolyPoke.mel	done	scripts/others/performPolyPoke.mel
 performPolyPokeSetup		string $parent, int $forceFactorySettings	performPolyPoke.mel	done	scripts/others/performPolyPoke.mel
@@ -11732,8 +11732,8 @@ polyConvertToRingAndCollapse			polyConvertToRingAndCollapse.mel	done	scripts/oth
 polyConvertToRingAndSplit			polyConvertToRingAndSplit.mel	done	scripts/others/polyConvertToRingAndSplit.mel
 polyConvertToShell			polyConvertToShell.mel	done	scripts/others/polyConvertToShell.mel
 polyConvertToShellBorder			polyConvertToShellBorder.mel	done	scripts/others/polyConvertToShellBorder.mel
-polyCountCallback		string $parent, int $doIt	performPolyCountOptions.mel	missing	
-polyCountSetup		string $parent, int $forceFactorySettings	performPolyCountOptions.mel	missing	
+polyCountCallback		string $parent, int $doIt	performPolyCountOptions.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyCountSetup		string $parent, int $forceFactorySettings	performPolyCountOptions.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 polyCreaseCallback		string $tool, string $action	polyCreaseCallback.mel	missing	
 polyCreaseOptionsPopup			polyCreaseOptionsPopup.mel	missing	
 polyCreaseProperties			polyCreaseProperties.mel	missing	
@@ -11763,8 +11763,8 @@ polyCutUVValues		string $toolName	polyCutUVValues.mel	done	procs_poly_cut_uv_val
 polyCutUVValues_ResetTool		string $toolName	polyCutUVValues.mel	done	procs_poly_cut_uv_values
 polyCutValues		string $toolName	polyCutValues.mel	missing	
 polyDeleteVertex			polyDeleteVertex.mel	done	scripts/others/polyDeleteVertex.mel
-polyDiscCallback		string $parent, int $doIt	performPolyDisc.mel	missing	
-polyDiscSetup		string $parent, int $forceFactorySettings	performPolyDisc.mel	missing	
+polyDiscCallback		string $parent, int $doIt	performPolyDisc.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyDiscSetup		string $parent, int $forceFactorySettings	performPolyDisc.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 polyDisk			contextPolyToolsDefaultMM.mel	missing	
 polyDuplicateEdgeControls		string $nodeName	AEpolyDuplicateEdgeTemplate.mel	missing	
 polyEditEdgeFlowControls		string $nodeName	AEpolyEditEdgeFlowTemplate.mel	missing	
@@ -11777,8 +11777,8 @@ polyExtrudeOptionsSetup		int $forceFactorySettings	performPolyExtrude.mel	done	s
 polyFinalizeAction			polyPerformAction.mel	done	scripts/others/polyPerformAction.mel
 polyForceUVCallback		string $args[], string $uvSetName, string $parent, int $doIt, int $operation	performPolyForceUVArgList.mel	done	scripts/others/performPolyForceUVArgList.mel
 polyForceUVSetup		string $parent, int $forceFactorySettings, int $operation	performPolyForceUVArgList.mel	done	scripts/others/performPolyForceUVArgList.mel
-polyGearCallback		string $parent, int $doIt	performPolyGear.mel	missing	
-polyGearSetup		string $parent, int $forceFactorySettings	performPolyGear.mel	missing	
+polyGearCallback		string $parent, int $doIt	performPolyGear.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyGearSetup		string $parent, int $forceFactorySettings	performPolyGear.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 polyGridUV		int $gridU, int $gridV, int $toCenters	polyGridUV.mel	missing	
 polyGridUVCallback		string $parent, int $doIt	performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
 polyGridUVSetup		string $parent, int $forceFactorySettings	performPolyGridUV.mel	done	scripts/others/performPolyGridUV.mel; crates/aztek_host/tests/procs_issue_1912.rs
@@ -11799,8 +11799,8 @@ polyMergeProperties		string $type, string $ctxCmd	polyMergeProperties.mel	missin
 polyMergeToCenter			polyMergeToCenter.mel	done	scripts/others/polyMergeToCenter.mel
 polyMirror		int $x, int $y, int $z, int $stitch	polyMirror.mel	done	native command
 polyMirrorCut		int $axis, int $combine, float $mergeVertexTolerance	polyMirrorCut.mel	missing	
-polyMirrorCutCallback		string $parent, int $doIt	performPolyMirrorCut.mel	missing	
-polyMirrorCutSetup		string $parent, int $forceFactorySettings	performPolyMirrorCut.mel	missing	
+polyMirrorCutCallback		string $parent, int $doIt	performPolyMirrorCut.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyMirrorCutSetup		string $parent, int $forceFactorySettings	performPolyMirrorCut.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 polyMirrorOptionsPopup		string $node	polyMirrorOptionsPopup.mel	missing	
 polyNextSelectionBatch	int	string $in[], string $out[], int $start	polyNextSelectionBatch.mel	done	scripts/others/polyNextSelectionBatch.mel
 polyNonPlanarFaceDisplay			buildDisplayMenu.mel	done	scripts/startup/buildDisplayMenu.mel
@@ -11809,10 +11809,10 @@ polyOctahedron	int	float $len	polyOctahedron.mel	done	scripts/others/polyOctahed
 polyOpenBakeSetAE			initPolygonsUI.mel	done	scripts/startup/initPolygonsUI.mel
 polyPerformAction	string	string $action, string $funtype, int $ret	polyPerformAction.mel	done	scripts/others/polyPerformAction.mel
 polyPerformBooleanAction	string	int $op, string $funtype, int $ret	polyPerformAction.mel	done	scripts/others/polyPerformAction.mel
-polyPinUVCallback		string $parent, int $doIt	performPolyPinSelectionUVOptions.mel	missing	
-polyPinUVSetup		string $parent, int $forceFactorySettings	performPolyPinSelectionUVOptions.mel	missing	
-polyPlatonicCallback		string $parent, int $doIt	performPolyPlatonic.mel	missing	
-polyPlatonicSetup		string $parent, int $forceFactorySettings	performPolyPlatonic.mel	missing	
+polyPinUVCallback		string $parent, int $doIt	performPolyPinSelectionUVOptions.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyPinUVSetup		string $parent, int $forceFactorySettings	performPolyPinSelectionUVOptions.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyPlatonicCallback		string $parent, int $doIt	performPolyPlatonic.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+polyPlatonicSetup		string $parent, int $forceFactorySettings	performPolyPlatonic.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 polyReFormSetTool			polyReFormSetTool.mel	missing	
 polyReduceStringControlGrpAttrChanged		string $plug, string $parent, string $controlName	AEpolyReduceTemplate.mel	done	scripts/AETemplates/AEpolyReduceTemplate.mel; crates/aztek_host/tests/procs_poly_reduce_template.mel; crates/aztek_host/tests/batch/poly_reduce_template.mel
 polyReduceStringControlGrpUIChanged		string $plug, string $parent, string $controlName	AEpolyReduceTemplate.mel	done	scripts/AETemplates/AEpolyReduceTemplate.mel; crates/aztek_host/tests/procs_poly_reduce_template.mel; crates/aztek_host/tests/batch/poly_reduce_template.mel
@@ -13771,8 +13771,8 @@ shadingGroupUnused	int	string $shadingGroup	MLdeleteUnused.mel	done	scripts/othe
 shadingGroupsEditor			relationshipEditor.mel	done	scripts/others/relationshipEditor.mel; crates/aztek_host/tests/procs_relationship_editor.rs
 shadingLightRelProperties			shadingLightRelProperties.mel	done	crates/aztek_host/tests/procs_issue_1889.rs
 shadingLightRelValues		string $toolName	shadingLightRelValues.mel	done	crates/aztek_host/tests/procs_issue_1889.rs
-shapeEditorAddInBetweenCallback		int $action, string $parent, int $doIt	performInBetweenTargetShapeAdd.mel	missing	
-shapeEditorAddInBetweenSetup		string $parent, int $forceFactorySettings	performInBetweenTargetShapeAdd.mel	missing	
+shapeEditorAddInBetweenCallback		int $action, string $parent, int $doIt	performInBetweenTargetShapeAdd.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
+shapeEditorAddInBetweenSetup		string $parent, int $forceFactorySettings	performInBetweenTargetShapeAdd.mel	done	crates/aztek_host/tests/procs_issue_1924.rs
 shapeEditorFlipCallback		string $parent, int $doIt	performTargetShapeFlip.mel	done	scripts/others/performTargetShapeFlip.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs
 shapeEditorFlipSetup		string $parent, int $forceFactorySettings	performTargetShapeFlip.mel	done	scripts/others/performTargetShapeFlip.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs
 shapeEditorMirrorCallback		string $parent, int $doIt	performTargetShapeMirror.mel	done	scripts/others/performTargetShapeMirror.mel; crates/aztek_host/tests/procs_blend_shape_targets.rs
