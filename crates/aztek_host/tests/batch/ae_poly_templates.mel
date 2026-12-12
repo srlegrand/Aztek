@@ -1,6 +1,8 @@
 // The poly Attribute Editor batch through the bundled scripts, with no display: every page loads and builds,
 // the bevel callbacks dim the right rows, the connection menu fills and the Python page request is remembered.
 
+if (!`objExists pageNode`)
+    createNode transform -n pageNode;
 if (!`window -exists aePolyPageWindow`)
     window aePolyPageWindow;
 columnLayout aePolyPageColumn;
