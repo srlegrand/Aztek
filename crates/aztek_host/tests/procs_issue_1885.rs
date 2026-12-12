@@ -85,7 +85,9 @@ fn the_manipulator_property_sheets_drive_their_widgets() {
     assert_eq!(text(&mut c, "textField -q -text manipMoveSnapModeLabel;"), "Off");
     assert_eq!(text(&mut c, "textField -q -text manipRotateSnapModeLabel;"), "Off");
     assert_eq!(text(&mut c, "textField -q -text manipScaleSnapModeLabel;"), "Off");
+    ok(&mut c, "menu manipMenu; setParent -menu manipMenu;");
     ok(&mut c, "manipMoveOptionsPopup(); manipRotateOptionsPopup(); manipScaleOptionsPopup();");
+    assert!(int(&mut c, "popupMenu -query -numberOfItems manipMenu;") >= 3);
 }
 
 #[test]

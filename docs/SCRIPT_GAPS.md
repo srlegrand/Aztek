@@ -1151,3 +1151,31 @@ the script uses it.
 - rememberViewportSettings: there is no sceneUIReplacement or resetModelEditor; a model panel is made with modelPanel and its saved optionVar is run when the new-scene reset is off.
 - renderSequenceDefaultAlternateOutputFileLocation: filetest takes -d here, so the images rule and workspace root are tested for a directory with -d.
 - reorderLayers: the layer editor tab layout is guarded, so without DisplayLayerUITabLayout the render layers are reordered.
+- resetModelEditor: the model editor takes the camera, lighting and shading options it has; pluginDisplayFilter, the renderer names and editor locking are guarded, and the viewport show preset is set to All.
+- resetWire: the curve's control points and transform are copied onto the wire; a wire with construction history of its own is reported as the reference does, while the base curve's intermediate history may be removed first.
+- resolveInterpenetration: Aztek has no nCloth, nRigid, nucleus, nBase, forceDynamics or setFluidAttr; the selection scan and warning are kept and no step is run.
+- restoreMainWindowComponents, setAllMainWindowComponentsVisible: the setToolboxVisible and setStatusLineVisible family and setUIComponentVisibility are not bundled; the pane layout and the global flags are kept and each missing helper is skipped.
+- retimeKeyProperties, retimeKeyValues: the host has no retimeKeyCtx; the sheet builds its snap control and the context reads and callbacks are guarded.
+- rigidBodyInterpenetrate: rigidBody exists but rigidSolver and the showType leaf test are guarded; two bodies in different solvers warn as in the reference.
+- roundCRProperties, roundCRValues, roundToolScript, roundCRHistoryReset: the host has no roundCRCtx; the sheets build their radius and tolerance controls, the context reads are guarded and the tool script answers roundContext without entering a missing context.
+- runupTessellation: there is no convertTessellation; the frame loop, progress bar and chord height reads and writes are kept and the conversion is skipped.
+- saveAEFilterPreset, saveCurrentPanelLayout, saveComponentMaskToShelf, saveObjectMaskToShelf: the prompt dialogs cancel in batch, the panel configuration helpers are guarded, and the shelf buttons are only made when a tab layout names a selected tab.
+- sceneTimeWarp: time1 has no timewarpIn_Raw in Aztek; add, select and delete warn and answer empty, and the time1.timewarp/enableTimewarp writes are guarded.
+- selectAllInputOutput: the history walk keeps -groupLevels, -pruneDagObjects, -leaf, -future and -interestLevel; the reference's -backward/-forward aliases are not in the host and are not used.
+- selectUVBorderComponents, selectUVFaceOrientationComponents, selectUVOverlappingComponents, selectUnmappedFaces: getComponentMask, changeSelectMode and setComponentMask are not bundled, so the mask is asked for by name and the polySelectConstraint UV flags are set and restored one by one; polyUVOverlap and polyCleanupArgList do the work.
+- selectVisibleIsoparms, selectVisibleSurfaceIsoparms: curveFromSurfaceIso and curveInfo are not in the host; the isoparm values are spread across each surface's spans and divisions and the trimmed-surface count is read from its trim list.
+- selectedChannels: the Channel Box query flags for main, shape, history and output lists are guarded, so a host Channel Box without them answers 0.
+- selectedHairSystemIndices, selectedSurfaceFlows, selectedSurfaceFlowsAndSurfaces: getSelectedHairCurves and the surface flow globals and main procedures are not bundled, so the queries answer with empty lists.
+- setActiveLister: the multi-lister panel helpers and multiListerValues are not bundled; focus is given to the scripted panel's control and the lister values call is skipped.
+- setCacheEnable: getGeometriesToCache, getNclothObjectsToCache and findExistingCaches are taken from the earlier batch when bundled; a cache file's enable attribute is then set.
+- setCurveLengthLock: attributeExists is not in the host, so attributeQuery -exists reads lockLength and addAttr creates it.
+- setCurveNormalization: normalizeCurves and denormalizeCurves come from the earlier batch when bundled; the doNormalizeCurves optionVar and the graph editor look-at are set either way.
+- setFalloffSphere: the host has no fluid nodes or setFluidAttr; the world-to-local maths, the dropoff settings and the falloff values are computed, and a node without a resolvable grid warns.
+- setFilterScript: nodeType -api and customChannelSetType are guarded; the object set, shading group, restriction attributes and annotations decide what the outliner shows.
+- setImageSizePercent: defaultResolution exists; the render layer adjustment removal is guarded and the width and height are scaled in whole pixels.
+- setLineModifierFillObject: Aztek has no lineModifier nodes; a selection without exactly one mesh and one line modifier warns, and the fill connections are guarded.
+- setMainMenubarVisible: the optionVar is kept; the main window's -menuBarVisible is guarded and inViewMessage is skipped when it is absent.
+- setNClothMapType, setNClothRestShape, setNClothStartFromMesh, setNComponentMapType: Aztek has no nCloth, membrane, nComponent, getNMeshToPaint or getNComponentToEdit; the selection checks and warnings are kept and no cloth is changed.
+- setNewBoneFlexorJoint: boneLattice exists, but the lattice input and joint edit are guarded; a selection that is not one joint and one bone lattice errors as it does in the reference.
+- setPolyColorKeyframe: the vertex-face conversion and performSetKeyframeArgList are guarded; the selection is put back after the key call.
+- setPresetTmpIcon, saveEvalString: the paint-effects preset shelf button and reloadImage are guarded; the saved eval string is kept in the reference's global.
