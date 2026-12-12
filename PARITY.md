@@ -7263,3 +7263,17 @@ multi row adds and removes rows with the connection count. The host has no `conn
 and swatch pages are not bundled; each is skipped or stands in as `docs/SCRIPT_GAPS.md` records. The test is
 `crates/aztek_host/tests/procs_issue_1929.rs` with the batch script
 `crates/aztek_host/tests/batch/issue_1929.mel`. Unchecked against the reference.
+
+## Attribute Editor state, bullet and option-box pages
+
+12/12/2026. The #1928 batch: the Toggle Visibility and Keep Selection option box, the animated displacement updater,
+the Human IK state pages (effector, FK, skeleton, pinning and the state-to-effector/FK/SK pages), the matte opacity
+controls, the blind data template, the boundary history page, the bullet initial state, constraint and soft body
+pages and the cluster weight node row. The option box stores and resets its behaviour optionVar and wires Apply,
+Close, Reset and Save; the displacement updater guards a missing object and a missing conversion command; the state
+rows carry their world matrix and TRS rows, the matte opacity row follows its mode, the endpoint tolerance follows
+its switch, the bullet never-sleep switch dims the sleeping flag and the cluster row names the weighted node. The
+host has no bullet node types, no `displacementToPoly`, no Human IK skeleton utility layouts and no cluster weight
+rows; each is skipped or stands in as `docs/SCRIPT_GAPS.md` records. The test is
+`crates/aztek_host/tests/procs_issue_1928.rs` with the batch script
+`crates/aztek_host/tests/batch/issue_1928.mel`. Unchecked against the reference.

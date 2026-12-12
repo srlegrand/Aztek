@@ -1024,3 +1024,10 @@ the script uses it.
 - AEmultiInputNew: AEmultiInputNew/AEmultiInputReplace: the row menu has the same popup-menu parent limit as AEinputNew; rows past the connection count are removed with deleteUI.
 - AEnucleusTemplate: AEnucleusTemplate: needs AEcontainerNodeSuppress (skipped when absent); the transform rows come from AEtransformMain when it is bundled.
 - AEopticalFXTemplate: AEopticalFXTemplate: Aztek has no opticalFX node and no AEswatchDisplay; the flare callback builds for a node that has the attribute.
+- toggleVisibilityAndKeepSelectionOptions: toggleVisibilityAndKeepSelectionCallback: Aztek has no toggleVisibilityAndKeepSelection command; the option box still stores and resets its behaviour optionVar and Apply warns instead of running the command.
+- updateAnimatedDisplacement: doUpdateAnimatedDisplacementImp: needs displacementToPoly (the conversion warns and leaves the mesh alone), and listHistory/connectionInfo -dfs/listTransforms where the host has them.
+- AEHIKEffector2StateTemplate, AEHIKFK2StateTemplate, AEHIKPinning2StateTemplate, AEHIKSK2StateTemplate, AEHIKState2EffectorTemplate, AEHIKState2FKTemplate, AEHIKState2SKTemplate: the pages call genericHIKLayout and genericEffectorLayout, and the FK/SK rows use hikNiceLabel and isOldRollBone; each is skipped when the skeleton utilities are not sourced, so a row keeps the attribute's own name.
+- AEblindDataTemplateTemplate: AEblindDataTemplateTemplate: needs AEpolyBaseTemplate (skipped when absent).
+- AEboundaryTemplate: AEboundaryTemplate: needs AEabstractBaseCreateTemplate (skipped), and Aztek's boundary node has no order, endPoint or endPointTolerance rows, so the callback only acts on a node that carries endPoint.
+- AEbulletInitialStateTemplate, AEbulletRigidBodyConstraintShapeTemplate, AEbulletSoftBodyShapeTemplate: Aztek has no bullet node types and no bullet Python UI updaters; the pages and their rows build, and callUpdateConstraintUI/callUpdateSoftbodyUI do nothing.
+- AEclusterHandleWtNodeNew: AEclusterHandleWtNodeNew/AEclusterHandleWtNodeReplace: Aztek's cluster node carries no per-weight node rows; the row names the connected node or the handle's parent.
