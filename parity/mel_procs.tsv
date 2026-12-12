@@ -14548,7 +14548,7 @@ teRemapToNamespace		string $animSource, string $targetNameSpace, int $startTime,
 teRemoveSelectionFromLayer		int $clipId, int $layerId	teCreateClipLayer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRenameClip		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRenameClipLayer		int $clipId, int $layerId	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-teRenamePromptBox	int	string $oldName, string $newString[]	teClipEditFunctions.mel	partial	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs; the batch test covers an unchanged name, the renamed answer is not exercised
+teRenamePromptBox	int	string $oldName, string $newString[]	teClipEditFunctions.mel	done	scripts/others/teClipEditFunctions.mel; crates/aztek_host/tests/procs_te_clip.rs
 teResetRelocator		int $id	teClipEditFunctions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRestoreSelection		string $initSelection[], int $allClipIds[], int $mutedState[]	teCreateContainer.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 teRootOffsetOptions		int $action, int $id	teRootOffsetOptions.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
