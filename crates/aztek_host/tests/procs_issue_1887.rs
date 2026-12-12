@@ -240,6 +240,51 @@ fn the_publish_anchor_helper_checks_containers() {
 }
 
 #[test]
+fn replace_node_keeps_both_connection_directions() {
+    let mut c = Core::new();
+    ok(&mut c, "source \"replaceNode\";");
+    ok(
+        &mut c,
+        "createNode transform -n driver; createNode transform -n driverSource; createNode transform -n original; createNode transform -n replacement; createNode transform -n sink;",
+    );
+    // driverSource.tx -> driver.tx -> original.tx -> sink.tx: both directions around the replaced node are observable.
+    ok(
+        &mut c,
+        "connectAttr -force driverSource.tx driver.tx; connectAttr -force driver.tx original.tx; connectAttr -force original.tx sink.tx;",
+    );
+    ok(&mut c, "replaceNode(\"original\", \"replacement\");");
+    // The driver still feeds the same attribute on the replacement, rather than having its own input overwritten.
+    assert_eq!(
+        strs(
+            &mut c,
+            "listConnections -source true -destination false -connections true -plugs true driver.tx;"
+        ),
+        vec!["driver.translateX".to_string(), "driverSource.translateX".to_string()],
+    );
+    assert_eq!(
+        strs(
+            &mut c,
+            "listConnections -source true -destination false -connections true -plugs true replacement.tx;"
+        ),
+        vec!["replacement.translateX".to_string(), "driver.translateX".to_string()],
+    );
+    // The replacement now drives what the original drove.
+    assert_eq!(
+        strs(
+            &mut c,
+            "listConnections -source false -destination true -connections true -plugs true replacement.tx;"
+        ),
+        vec!["replacement.translateX".to_string(), "sink.translateX".to_string()],
+    );
+    // Nothing is left connected to the replaced node.
+    let left = strs(
+        &mut c,
+        "listConnections -connections true -plugs true original.tx;",
+    );
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
 fn the_window_and_menu_helpers_run() {
     let mut c = Core::new();
     ok(&mut c, "source \"raiseAllWindows\"; source \"refObjFeature\"; source \"refreshAE\"; source \"refreshIprImage\"; source \"refreshHyperShadeBinsUI\"; source \"removeOldSceneUI\"; source \"removePanelCategory\"; source \"renameTextureViewPanel\";");
