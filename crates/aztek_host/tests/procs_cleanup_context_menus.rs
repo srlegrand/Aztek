@@ -138,9 +138,28 @@ fn clip_and_particle_helpers() {
     fails(&mut c, "clipPropertiesWindow(\"clipEditor1\");", "Select at least one clip");
     fails(&mut c, "clipWeightGraph({});", "Select an animation clip");
     assert_eq!(int(&mut c, "clipsAreGhosted({});"), 0);
-    run(&mut c, "closeFrontWindow();");
     run(&mut c, "compactHairSystem();");
     assert_eq!(int(&mut c, "optionVar -query compactHairSystemRequest;"), 1);
+}
+
+#[test]
+fn close_front_window_hides_the_secondary_window_only() {
+    let mut c = core();
+    ok(&mut c, "source closeFrontWindow;");
+    ok(&mut c, "window probeWin2; columnLayout; showWindow probeWin2;");
+    // The secondary window is shown and is the one in front.
+    assert!(truthy(&mut c, "window -query -visible probeWin2;"));
+    assert_eq!(text(&mut c, "window -query -frontWindow dummy;"), "probeWin2");
+    assert!(truthy(&mut c, "window -query -mainWindow MayaWindow;"));
+    assert!(!truthy(&mut c, "window -query -mainWindow probeWin2;"));
+    run(&mut c, "closeFrontWindow();");
+    // The front window goes; the main window stays.
+    assert!(!truthy(&mut c, "window -query -visible probeWin2;"));
+    assert!(truthy(&mut c, "window -query -visible MayaWindow;"));
+    // With the secondary hidden the main window is in front, and is never hidden.
+    assert_eq!(text(&mut c, "window -query -frontWindow dummy;"), "MayaWindow");
+    run(&mut c, "closeFrontWindow();");
+    assert!(truthy(&mut c, "window -query -visible MayaWindow;"));
 }
 
 #[test]

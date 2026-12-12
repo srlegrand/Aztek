@@ -38,6 +38,8 @@ pub(crate) struct Model {
     pub parent: Option<Id>,
     pub menu: Option<Id>,
     pub collection: Option<Id>,
+    /// The window most recently raised: what `window -q -frontWindow` names.
+    front: Option<Id>,
     templates: HashMap<String, HashMap<String, Map<String, Value>>>,
     template_stack: Vec<String>,
     wait_cursor: bool,
@@ -263,6 +265,16 @@ fn truth(v: &Value) -> bool {
     number(v) != 0.0 || v.as_str().is_some_and(|s| matches!(s, "true" | "on" | "yes"))
 }
 
+/// True while a window is shown. The application's main window is shown from the start.
+fn window_shown(c: &Control) -> bool {
+    matches!(c.kind.as_str(), "window" | "mainWindow") && c.props.get("visible").map_or(c.kind == "mainWindow", truth)
+}
+
+/// The frontmost shown window: the last one raised, else the newest shown one.
+fn front_window(m: &Model) -> Option<&Control> {
+    m.front.and_then(|id| m.get(id)).filter(|c| window_shown(c)).or_else(|| m.controls.values().rev().find(|c| window_shown(c)))
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Finding
 
@@ -406,6 +418,9 @@ impl Model {
             }
             if self.collection == Some(g) {
                 self.collection = None;
+            }
+            if self.front == Some(g) {
+                self.front = None;
             }
         }
         close
@@ -1220,6 +1235,16 @@ fn apply_one(m: &mut Model, id: Id, kind: &str, key: &str, raw: &Value, changed:
         ("progressBar", "endProgress") => {
             if truth(raw) {
                 set(m, id, "active", json!(false), changed);
+            }
+        }
+        // A window raised comes in front; hiding the front window leaves the next one in front.
+        ("window" | "mainWindow", "visible") => {
+            let shown = truth(raw);
+            set(m, id, key, json!(shown), changed);
+            if shown {
+                m.front = Some(id);
+            } else if m.front == Some(id) {
+                m.front = None;
             }
         }
         _ => {
@@ -2073,6 +2098,10 @@ fn query(m: &Model, id: Id, key: &str) -> Value {
         }
         "tabPosition" if c.kind == "workspaceControl" => json!(c.props.get("tabPosition").map(text).unwrap_or_else(|| "north".into())),
         "isObscured" => json!(!m.window_of(id).and_then(|w| m.get(w)).is_some_and(|w| w.props.get("visible").is_some_and(truth))),
+        // The name of the frontmost window: a window flag query needs no live target.
+        "frontWindow" => json!(front_window(m).map(|c| c.name.clone()).unwrap_or_default()),
+        // Whether this window is the application's own.
+        "mainWindow" => json!(c.kind == "mainWindow" || c.name == MAIN_WINDOW),
         "widthHeight" => json!([prop("width"), prop("height")]),
         "state" if c.kind == "dockControl" => {
             // The dock's state as one string to keep in an optionVar and give back to -state: hex of its settings.
@@ -2282,6 +2311,10 @@ fn run_query(cmd: &str, a: &Args) -> CmdResult {
         if asked.iter().any(|k| k == "exists") {
             let ok = a.pos_str(0).and_then(|n| m.find(n)).is_some_and(|i| m.get(i).is_some_and(|c| wants_kind(cmd, c)));
             return Ok(json!(ok));
+        }
+        // The front window is looked for, not named: the argument a window flag takes is ignored.
+        if cmd == "window" && asked.iter().any(|k| k == "frontWindow") {
+            return Ok(json!(front_window(m).map(|c| c.name.clone()).unwrap_or_default()));
         }
         let id = target(m, a, cmd).map_err(aztek_ops::CommandError::new)?;
         let Some(first) = asked.first() else { fail!("{cmd}: name what to ask about.") };
@@ -2725,6 +2758,9 @@ fn close_control(m: &mut Model, id: Id) -> Vec<Value> {
                 out.push(cb.clone());
             }
             op(json!({"op": "edit", "path": c.path, "props": {"visible": false}}));
+        }
+        if m.front == Some(id) {
+            m.front = None;
         }
         out
     } else {
@@ -3688,6 +3724,7 @@ pub fn register(s: &mut Session) {
                 Ok(c.path.clone())
             });
             let p = r.map_err(aztek_ops::CommandError::new)?;
+            with_model(|m| m.front = m.find(&p));
             op(json!({"op": "show", "path": p}));
             Ok(json!(p))
         })
@@ -3707,8 +3744,10 @@ pub fn register(s: &mut Session) {
             });
             let (p, shown) = r.map_err(aztek_ops::CommandError::new)?;
             if shown {
+                with_model(|m| m.front = m.find(&p));
                 op(json!({"op": "show", "path": p}));
             } else {
+                with_model(|m| if m.front.and_then(|id| m.get(id)).is_some_and(|c| c.path == p) { m.front = None });
                 op(json!({"op": "edit", "path": p, "props": {"visible": false}}));
             }
             Ok(Value::Null)
