@@ -5158,6 +5158,8 @@ scenes: the same picture but for line edges.
   doSmoothSkinWeightsArgList and doRemoveUnusedInfluencesArgList, whose argument lists are Aztek's own (written in
   each file). Copy and Mirror leave out UV space. 11/12/2026: checked the Prune Small Weights option box under Xvfb.
   Apply prunes only the selected points when the selection is a set of components.
+  The Smooth Skin Weights option box was also checked under Xvfb. Its influence limit applies to the selected points
+  and leaves the cluster's Maintain Max Influences setting alone.
 - 02/12/2026: the other option box procedures described above (Setup, Callback, Options, Enabling) are ledgered
   partial until they are checked in a running window, as docs/MEL_PARITY_ORCHESTRATION.md asks.
 - 02/12/2026: performDeleteChannels and performDeleteStaticChannels with their option boxes (hierarchy, all channels or
