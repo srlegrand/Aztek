@@ -7271,3 +7271,14 @@ the curve and surface attach helpers, the layer, shelf, panel and camera helpers
 host lacks in option variables or a guarded call; the menus carry the reference's rows, and the paint, hair and attach
 limits are in `docs/SCRIPT_GAPS.md`. The tests are `crates/aztek_host/tests/procs_others_batch08.rs` with the batch
 script `crates/aztek_host/tests/batch/others_batch08.mel`.
+
+- 11/12/2026: the cleanup, clip, conversion, common-menu, context-menu and create-tool batch (100 procedures): the
+  Optimize Scene Size progress and summary helpers, the particle start state, the clip editor time, graph, properties
+  and weight entry points, the per-face and spurious-light cleanups, the circular fillet preset and closest-point
+  locator, the membrane collision and hair compaction, the image composite and test, the drag-and-drop connection
+  hooks and IK/FK connection, the common selection/symmetry/constraint popups, the poly and UV marking menus, the
+  context dispatch, and the batch render, colour-management, hair, motion-field, history-switch, NURBS create-tool and
+  option-variable builders. Missing plug-ins and node types keep their state in option variables, and the limitations
+  are in docs/SCRIPT_GAPS.md. Tests are `crates/aztek_host/tests/procs_cleanup_context_menus.rs` and the batch script
+  `crates/aztek_host/tests/batch/mel_cleanup_context_menus.mel`. Unchecked against the reference.
+
