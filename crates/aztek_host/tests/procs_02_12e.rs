@@ -282,11 +282,47 @@ fn nurbs_primitive_procedures() {
         clear(&mut c, pre, vars);
         ok(&mut c, &format!("optionVar -remove {pre}Axis;"));
     }
-    // A wider circle from the option box.
-    ok(&mut c, "performNurbsCircle 1; floatSliderGrp -e -v 3 nurbsCircleRadius; intSliderGrp -e -v 12 nurbsCircleSections; nurbsCircleCallback nurbsCircleOptions 1;");
+    // A wider partial circle from the option box.
+    ok(&mut c, "performNurbsCircle 1;");
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -fmn nurbsCircleSweep;").as_f64(), Some(0.0));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -fmx nurbsCircleSweep;").as_f64(), Some(360.0));
+    ok(&mut c, "floatSliderGrp -e -v 3 nurbsCircleRadius; intSliderGrp -e -v 12 nurbsCircleSections;");
+    ok(&mut c, "floatSliderGrp -e -v 180 nurbsCircleSweep; nurbsCircleCallback nurbsCircleOptions 1;");
     let made = ok(&mut c, "ls -sl;")[0].as_str().unwrap().to_string();
+    assert_eq!(ok(&mut c, &format!("circle -q -sweep {made};")).as_f64(), Some(180.0));
+    ok(&mut c, "nurbsCircleSetup nurbsCircleOptions 1;");
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -v nurbsCircleSweep;").as_f64(), Some(360.0));
     assert_eq!(ok(&mut c, &format!("string $cs[] = `listRelatives -s {made}`; getAttr ($cs[0] + \".spans\");")), json!(12));
     clear(&mut c, "nurbsCircle", &["Radius", "Sweep", "Degree", "Sections", "Axis"]);
+}
+
+#[test]
+fn nurbs_sphere_sweep_options() {
+    let mut c = Core::new();
+    let vars = &["Axis", "StartSweep", "EndSweep", "Radius", "Degree", "Sections", "Spans"];
+    clear(&mut c, "sphere", vars);
+
+    ok(&mut c, "performNurbsSphere 1;");
+    for field in ["sphereStartSweep", "sphereEndSweep"] {
+        assert_eq!(ok(&mut c, &format!("floatSliderGrp -q -fieldMinValue {field};")).as_f64(), Some(0.0));
+        assert_eq!(ok(&mut c, &format!("floatSliderGrp -q -fieldMaxValue {field};")).as_f64(), Some(360.0));
+    }
+    ok(&mut c, "floatSliderGrp -e -v 15 sphereStartSweep; floatSliderGrp -e -v 180 sphereEndSweep;");
+    ok(&mut c, "sphereCallback sphereOptions 0;");
+    assert_eq!(ok(&mut c, "size(`ls -type nurbsSurface`);"), json!(0));
+
+    ok(&mut c, "sphereCallback sphereOptions 1;");
+    let made = ok(&mut c, "ls -sl;");
+    let sphere = made[0].as_str().expect("selected sphere");
+    for (flag, angle) in [("startSweep", 15.0), ("endSweep", 180.0)] {
+        let actual = ok(&mut c, &format!("sphere -q -{flag} {sphere};")).as_f64().unwrap();
+        assert!((actual - angle).abs() < 1e-6, "{flag}: {actual}");
+    }
+
+    ok(&mut c, "sphereSetup sphereOptions 1;");
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -v sphereStartSweep;").as_f64(), Some(0.0));
+    assert_eq!(ok(&mut c, "floatSliderGrp -q -v sphereEndSweep;").as_f64(), Some(360.0));
+    clear(&mut c, "sphere", vars);
 }
 
 const SKIN_VARS: &[&str] = &[
@@ -418,6 +454,30 @@ fn bake_simulation_procedure() {
 }
 
 #[test]
+fn match_transformation_options_keep_bounds_when_scale_is_disabled() {
+    let mut c = Core::new();
+    ok(&mut c, "performMatchTransform 1; performMatchTransformSetup matchTransformOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchTransformBounds;"), json!(false));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -en1 matchTransformBounds;"), json!(true));
+    ok(&mut c, "checkBoxGrp -e -v1 1 matchTransformBounds; checkBoxGrp -e -v1 0 -v2 0 matchTransformChecks;");
+    ok(&mut c, "polyCube -n mover; polyCube -w 2 -n goal; scale 3 2 2 goal; select -r mover goal;");
+    ok(&mut c, "performMatchTransformCallback matchTransformOptions 0;");
+    assert_eq!(ok(&mut c, "performMatchTransform 2;"), json!("matchTransform -scale -scaleBox"));
+    assert_eq!(ok(&mut c, "getAttr mover.sx;"), json!(1.0));
+    ok(&mut c, "performMatchTransformCallback matchTransformOptions 1;");
+    assert_eq!(ok(&mut c, "getAttr mover.sx;"), json!(6.0));
+    ok(&mut c, "checkBoxGrp -e -v3 0 matchTransformChecks; performMatchTransformCallback matchTransformOptions 1;");
+    assert_eq!(ok(&mut c, "performMatchTransform 2;"), json!(""));
+    assert_eq!(ok(&mut c, "getAttr mover.sx;"), json!(6.0));
+    ok(&mut c, "performMatchTransformSetup matchTransformOptions 0;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -en1 matchTransformBounds;"), json!(false));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchTransformBounds;"), json!(true));
+    ok(&mut c, "performMatchTransformSetup matchTransformOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -en1 matchTransformBounds;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchTransformBounds;"), json!(false));
+}
+
+#[test]
 fn match_transformation_procedures() {
     let mut c = Core::new();
     let vars: &[(&str, &[&str])] = &[
@@ -442,10 +502,21 @@ fn match_transformation_procedures() {
     ok(&mut c, "spaceLocator -n mover; spaceLocator -n goal; move 1 2 3 goal; rotate 0 45 0 goal; scale 2 2 2 goal;");
     ok(&mut c, "select -r mover goal; performMatchTranslate 0;");
     assert_eq!(ok(&mut c, "getAttr mover.t;"), json!([1.0, 2.0, 3.0]));
-    ok(&mut c, "performMatchTranslate 1; checkBoxGrp -e -v2 0 matchTranslateChecks; performMatchTranslateCallback matchTranslateOptions 0;");
+    ok(&mut c, "performMatchTranslate 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchTranslateAll;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v2 matchTranslateChecks;"), json!(false));
+    ok(&mut c, "checkBoxGrp -e -v1 0 matchTranslateAll; checkBoxGrp -e -v1 1 -v3 1 matchTranslateChecks;");
+    ok(&mut c, "performMatchTranslateCallback matchTranslateOptions 0;");
     assert_eq!(ok(&mut c, "performMatchTranslate 2;"), json!("matchTransform -positionX -positionZ"));
+    ok(&mut c, "move 0 0 0 mover; select -r mover goal; performMatchTranslateCallback matchTranslateOptions 1;");
+    assert_eq!(ok(&mut c, "getAttr mover.t;"), json!([1.0, 0.0, 3.0]));
+    ok(&mut c, "checkBoxGrp -e -v1 0 -v3 0 matchTranslateChecks; performMatchTranslateCallback matchTranslateOptions 1;");
+    assert_eq!(ok(&mut c, "performMatchTranslate 2;"), json!(""));
+    assert_eq!(ok(&mut c, "getAttr mover.t;"), json!([1.0, 0.0, 3.0]));
     ok(&mut c, "performMatchTranslateSetup matchTranslateOptions 1;");
-    assert_eq!(ok(&mut c, "checkBoxGrp -q -v2 matchTranslateChecks;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchTranslateAll;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v2 matchTranslateChecks;"), json!(false));
+    assert_eq!(ok(&mut c, "performMatchTranslate 2;"), json!("matchTransform -position"));
 
     ok(&mut c, "select -r mover goal; performMatchRotate 0;");
     let ry = ok(&mut c, "getAttr mover.ry;").as_f64().unwrap();
@@ -457,6 +528,55 @@ fn match_transformation_procedures() {
     assert_eq!(ok(&mut c, "getAttr mover2.t;"), json!([1.0, 2.0, 3.0]));
     assert_eq!(ok(&mut c, "getAttr mover2.sx;"), json!(1.0));
     clear_all(&mut c);
+}
+
+#[test]
+fn match_pivots_options_apply_save_and_reset() {
+    let mut c = Core::new();
+    clear(&mut c, "matchPivots", &["Rotate", "Scale"]);
+    ok(&mut c, "spaceLocator -n pivotMover; spaceLocator -n pivotGoal;");
+    ok(&mut c, "xform -rotatePivot 1 2 3 -scalePivot 4 5 6 pivotGoal;");
+    ok(&mut c, "select -r pivotMover pivotGoal; performMatchPivots 1;");
+    ok(&mut c, "checkBoxGrp -e -v2 0 matchPivotsChecks; performMatchPivotsCallback matchPivotsOptions 0;");
+    assert_eq!(ok(&mut c, "performMatchPivots 2;"), json!("matchTransform -rotatePivot"));
+    assert_eq!(ok(&mut c, "xform -q -rotatePivot pivotMover;"), json!([0.0, 0.0, 0.0]));
+
+    ok(&mut c, "performMatchPivotsCallback matchPivotsOptions 1;");
+    assert_eq!(ok(&mut c, "xform -q -rotatePivot pivotMover;"), json!([1.0, 2.0, 3.0]));
+    assert_eq!(ok(&mut c, "xform -q -scalePivot pivotMover;"), json!([0.0, 0.0, 0.0]));
+
+    ok(&mut c, "checkBoxGrp -e -v1 0 matchPivotsChecks; performMatchPivotsCallback matchPivotsOptions 1;");
+    assert_eq!(ok(&mut c, "performMatchPivots 2;"), json!(""));
+    ok(&mut c, "performMatchPivotsSetup matchPivotsOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchPivotsChecks;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v2 matchPivotsChecks;"), json!(true));
+    assert_eq!(ok(&mut c, "performMatchPivots 2;"), json!("matchTransform -pivots"));
+    clear(&mut c, "matchPivots", &["Rotate", "Scale"]);
+}
+
+#[test]
+fn match_rotation_options_save_and_apply_only_requested_axes() {
+    let mut c = Core::new();
+    ok(&mut c, "performMatchRotate 1; performMatchRotateSetup matchRotateOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchRotateAll;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v2 matchRotateChecks;"), json!(false));
+    ok(&mut c, "checkBoxGrp -e -v1 0 matchRotateAll; checkBoxGrp -e -v2 1 matchRotateChecks;");
+    ok(&mut c, "spaceLocator -n mover; spaceLocator -n goal; rotate 15 25 35 goal; select -r mover goal;");
+    ok(&mut c, "performMatchRotateCallback matchRotateOptions 0;");
+    assert_eq!(ok(&mut c, "performMatchRotate 2;"), json!("matchTransform -rotationY"));
+    assert_eq!(ok(&mut c, "getAttr mover.r;"), json!([0.0, 0.0, 0.0]));
+    ok(&mut c, "performMatchRotateCallback matchRotateOptions 1;");
+    let rotation = ok(&mut c, "getAttr mover.r;");
+    for (actual, expected) in rotation.as_array().unwrap().iter().zip([0.0, 25.0, 0.0]) {
+        assert!((actual.as_f64().unwrap() - expected).abs() < 1e-5, "{rotation}");
+    }
+    ok(&mut c, "checkBoxGrp -e -v2 0 matchRotateChecks; performMatchRotateCallback matchRotateOptions 1;");
+    assert_eq!(ok(&mut c, "performMatchRotate 2;"), json!(""));
+    assert_eq!(ok(&mut c, "getAttr mover.r;"), rotation);
+    ok(&mut c, "performMatchRotateSetup matchRotateOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchRotateAll;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v2 matchRotateChecks;"), json!(false));
+    assert_eq!(ok(&mut c, "performMatchRotate 2;"), json!("matchTransform -rotation"));
 }
 
 #[test]
@@ -501,32 +621,53 @@ fn nurbs_square_option_box_window() {
 }
 
 #[test]
-fn nurbs_sphere_option_box_window() {
+fn nurbs_torus_sweep_options() {
     let mut c = Core::new();
-    ok(&mut c, "source performNurbsSphere;");
-    ok(&mut c, "performNurbsSphere 1;");
-    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
-    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("NURBS Sphere Options"));
-    ok(&mut c, "radioButtonGrp -edit -select 1 sphereAxis; floatSliderGrp -edit -value 3 sphereRadius; sphereCallback sphereOptions 0;");
-    assert_eq!(ok(&mut c, "optionVar -query sphereAxis;"), json!(1));
-    assert_eq!(ok(&mut c, "optionVar -query sphereRadius;"), json!(3.0));
-    ok(&mut c, "sphereSetup sphereOptions 1;");
-    assert_eq!(ok(&mut c, "radioButtonGrp -query -select sphereAxis;"), json!(2));
-    ok(&mut c, "hideOptionBox;");
+    let vars = &["Axis", "StartSweep", "EndSweep", "MinorSweep", "Radius", "HeightRatio", "Degree", "Sections", "Spans"];
+    clear(&mut c, "nurbsTorus", vars);
+    ok(&mut c, "performNurbsTorus 1;");
+
+    let sweeps = [("StartSweep", "startSweep", 30.0, 0.0), ("EndSweep", "endSweep", 210.0, 360.0),
+        ("MinorSweep", "minorSweep", 270.0, 360.0)];
+    for (control, _, chosen, _) in sweeps {
+        assert_eq!(ok(&mut c, &format!("floatSliderGrp -q -fmn nurbsTorus{control};")).as_f64(), Some(0.0));
+        assert_eq!(ok(&mut c, &format!("floatSliderGrp -q -fmx nurbsTorus{control};")).as_f64(), Some(360.0));
+        ok(&mut c, &format!("floatSliderGrp -e -v {chosen} nurbsTorus{control};"));
+    }
+    ok(&mut c, "nurbsTorusCallback nurbsTorusOptions 0;");
+    assert_eq!(ok(&mut c, "size(`ls -type nurbsSurface`);"), json!(0));
+    ok(&mut c, "nurbsTorusCallback nurbsTorusOptions 1;");
+    let made = ok(&mut c, "ls -sl;");
+    let torus = made[0].as_str().expect("selected torus");
+
+    ok(&mut c, "nurbsTorusSetup nurbsTorusOptions 1;");
+    for (control, flag, chosen, default) in sweeps {
+        let actual = ok(&mut c, &format!("torus -q -{flag} {torus};")).as_f64().unwrap();
+        assert!((actual - chosen).abs() < 1e-6, "{flag}: {actual}");
+        assert_eq!(ok(&mut c, &format!("floatSliderGrp -q -v nurbsTorus{control};")).as_f64(), Some(default));
+    }
+    clear(&mut c, "nurbsTorus", vars);
 }
 
 #[test]
-fn match_scale_option_box_window() {
+fn match_scaling_options_apply_bounding_box_scale_on_selected_axes() {
     let mut c = Core::new();
-    ok(&mut c, "source performMatchScale;");
-    ok(&mut c, "performMatchScale 1;");
-    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
-    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("Match Scaling Options"));
-    ok(&mut c, "checkBoxGrp -edit -value1 0 -value2 1 -value3 0 matchScaleChecks; performMatchScaleCallback matchScaleOptions 0;");
-    assert_eq!(ok(&mut c, "optionVar -query matchScaleX;"), json!(0));
-    assert_eq!(ok(&mut c, "optionVar -query matchScaleY;"), json!(1));
-    assert_eq!(ok(&mut c, "performMatchScale 2;"), json!("matchTransform -scaleY"));
+    ok(&mut c, "performMatchScale 1; performMatchScaleSetup matchScaleOptions 1;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchScaleAll;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchScaleBoundingBoxes;"), json!(false));
+    ok(&mut c, "checkBoxGrp -e -v1 0 matchScaleAll; checkBoxGrp -e -v1 1 matchScaleChecks;");
+    ok(&mut c, "checkBoxGrp -e -v1 1 matchScaleBoundingBoxes;");
+    ok(&mut c, "polyCube -n mover; polyCube -w 2 -n goal; scale 3 2 2 goal; select -r mover goal;");
+    ok(&mut c, "performMatchScaleCallback matchScaleOptions 0;");
+    assert_eq!(ok(&mut c, "performMatchScale 2;"), json!("matchTransform -scaleX -scaleBox"));
+    assert_eq!(ok(&mut c, "getAttr mover.s;"), json!([1.0, 1.0, 1.0]));
+    ok(&mut c, "performMatchScaleCallback matchScaleOptions 1;");
+    assert_eq!(ok(&mut c, "getAttr mover.s;"), json!([6.0, 1.0, 1.0]));
+    ok(&mut c, "checkBoxGrp -e -v1 0 matchScaleChecks; performMatchScaleCallback matchScaleOptions 1;");
+    assert_eq!(ok(&mut c, "performMatchScale 2;"), json!(""));
+    assert_eq!(ok(&mut c, "getAttr mover.s;"), json!([6.0, 1.0, 1.0]));
     ok(&mut c, "performMatchScaleSetup matchScaleOptions 1;");
-    assert_eq!(ok(&mut c, "checkBoxGrp -query -value1 matchScaleChecks;"), json!(true));
-    ok(&mut c, "hideOptionBox;");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchScaleAll;"), json!(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -v1 matchScaleBoundingBoxes;"), json!(false));
+    assert_eq!(ok(&mut c, "performMatchScale 2;"), json!("matchTransform -scale"));
 }

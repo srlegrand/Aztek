@@ -10443,8 +10443,8 @@ nurbsBooleanSubtractValues		string $toolName	nurbsBooleanSubtractValues.mel	done
 nurbsBooleanToolScript	string	int $setToTool, int $whichOne	nurbsBooleanToolScript.mel	done	scripts/others/nurbsBooleanToolScript.mel
 nurbsBooleanUnionProperties			nurbsBooleanUnionProperties.mel	done	scripts/others/nurbsBooleanUnionProperties.mel
 nurbsBooleanUnionValues		string $toolName	nurbsBooleanUnionValues.mel	done	scripts/others/nurbsBooleanUnionValues.mel
-nurbsCircleCallback		string $parent, int $doIt	performNurbsCircle.mel	partial	scripts/others/performNurbsCircle.mel; the option box is not checked in a running window
-nurbsCircleSetup		string $parent, int $forceFactorySettings	performNurbsCircle.mel	partial	scripts/others/performNurbsCircle.mel; the option box is not checked in a running window
+nurbsCircleCallback		string $parent, int $doIt	performNurbsCircle.mel	done	scripts/others/performNurbsCircle.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+nurbsCircleSetup		string $parent, int $forceFactorySettings	performNurbsCircle.mel	done	scripts/others/performNurbsCircle.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 nurbsConeCallback		string $parent, int $doIt	performNurbsCone.mel	partial	scripts/others/performNurbsCone.mel; the option box is not checked in a running window
 nurbsConeSetup		string $parent, int $forceFactorySettings	performNurbsCone.mel	partial	scripts/others/performNurbsCone.mel; the option box is not checked in a running window
 nurbsConvertMM		string $parent	nurbsConvertMM.mel	missing	
@@ -10475,8 +10475,8 @@ nurbsToSubdivCallback		string $parent, int $doIt	nurbsToSubdivCallback.mel	n/a	o
 nurbsToSubdivSetup		string $parent, int $forceFactorySettings	nurbsToSubdivSetup.mel	done	scripts/others/nurbsToSubdivSetup.mel
 nurbsToSubdivVisibility		string $parent	nurbsToSubdivVisibility.mel	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 nurbsToggleEditUVMode			nurbsToggleEditUVMode.mel	missing	
-nurbsTorusCallback		string $parent, int $doIt	performNurbsTorus.mel	partial	scripts/others/performNurbsTorus.mel; the option box is not checked in a running window
-nurbsTorusSetup		string $parent, int $forceFactorySettings	performNurbsTorus.mel	partial	scripts/others/performNurbsTorus.mel; the option box is not checked in a running window
+nurbsTorusCallback		string $parent, int $doIt	performNurbsTorus.mel	done	scripts/others/performNurbsTorus.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+nurbsTorusSetup		string $parent, int $forceFactorySettings	performNurbsTorus.mel	done	scripts/others/performNurbsTorus.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 nurbsViewDirectionVector	float[]	int $onlyOrtho	nurbsViewDirectionVector.mel	missing	
 objExportOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	objExportOptions.mel	missing	
 objFileOptions	int	string $parent, string $action, string $initialSettings, string $resultCallback	objFileOptions.mel	missing	
@@ -11072,20 +11072,20 @@ performMakeCurvesDynamicSetup		string $parent, int $forceFactorySettings	perform
 performMakePressureCurve	string	int $action	performMakePressureCurve.mel	missing	
 performMatchClip		int $action	performMatchClip.mel	missing	
 performMatchPivots	string	int $action	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel
-performMatchPivotsCallback		string $parent, int $doIt	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel; crates/aztek_host/tests/procs_issue_1859.rs
-performMatchPivotsSetup		string $parent, int $forceFactorySettings	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel; crates/aztek_host/tests/procs_issue_1859.rs
-performMatchRotate	string	int $action	performMatchRotate.mel	done	scripts/others/performMatchRotate.mel; crates/aztek_host/tests/procs_issue_1860.rs
-performMatchRotateCallback		string $parent, int $doIt	performMatchRotate.mel	done	scripts/others/performMatchRotate.mel; crates/aztek_host/tests/procs_issue_1860.rs
-performMatchRotateSetup		string $parent, int $forceFactorySettings	performMatchRotate.mel	done	scripts/others/performMatchRotate.mel; crates/aztek_host/tests/procs_issue_1860.rs
+performMatchPivotsCallback		string $parent, int $doIt	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+performMatchPivotsSetup		string $parent, int $forceFactorySettings	performMatchPivots.mel	done	scripts/others/performMatchPivots.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+performMatchRotate	string	int $action	performMatchRotate.mel	done	scripts/others/performMatchRotate.mel
+performMatchRotateCallback		string $parent, int $doIt	performMatchRotate.mel	done	scripts/others/performMatchRotate.mel; crates/aztek_host/tests/procs_02_12e.rs
+performMatchRotateSetup		string $parent, int $forceFactorySettings	performMatchRotate.mel	done	scripts/others/performMatchRotate.mel; crates/aztek_host/tests/procs_02_12e.rs
 performMatchScale	string	int $action	performMatchScale.mel	done	scripts/others/performMatchScale.mel
 performMatchScaleCallback		string $parent, int $doIt	performMatchScale.mel	done	scripts/others/performMatchScale.mel; crates/aztek_host/tests/procs_02_12e.rs
 performMatchScaleSetup		string $parent, int $forceFactorySettings	performMatchScale.mel	done	scripts/others/performMatchScale.mel; crates/aztek_host/tests/procs_02_12e.rs
 performMatchTransform	string	int $action	performMatchTransform.mel	done	scripts/others/performMatchTransform.mel
-performMatchTransformCallback		string $parent, int $doIt	performMatchTransform.mel	partial	scripts/others/performMatchTransform.mel; the option box is not checked in a running window
-performMatchTransformSetup		string $parent, int $forceFactorySettings	performMatchTransform.mel	partial	scripts/others/performMatchTransform.mel; the option box is not checked in a running window
+performMatchTransformCallback		string $parent, int $doIt	performMatchTransform.mel	done	scripts/others/performMatchTransform.mel; crates/aztek_host/tests/procs_02_12e.rs
+performMatchTransformSetup		string $parent, int $forceFactorySettings	performMatchTransform.mel	done	scripts/others/performMatchTransform.mel; crates/aztek_host/tests/procs_02_12e.rs
 performMatchTranslate	string	int $action	performMatchTranslate.mel	done	scripts/others/performMatchTranslate.mel
-performMatchTranslateCallback		string $parent, int $doIt	performMatchTranslate.mel	done	scripts/others/performMatchTranslate.mel; crates/aztek_host/tests/procs_issue_1863.rs
-performMatchTranslateSetup		string $parent, int $forceFactorySettings	performMatchTranslate.mel	done	scripts/others/performMatchTranslate.mel; crates/aztek_host/tests/procs_issue_1863.rs
+performMatchTranslateCallback		string $parent, int $doIt	performMatchTranslate.mel	done	scripts/others/performMatchTranslate.mel; crates/aztek_host/tests/procs_02_12e.rs
+performMatchTranslateSetup		string $parent, int $forceFactorySettings	performMatchTranslate.mel	done	scripts/others/performMatchTranslate.mel; crates/aztek_host/tests/procs_02_12e.rs
 performMaxInfluences	string	int $action	performMaxInfluences.mel	done	scripts/others/performMaxInfluences.mel
 performMergeCacheClip	string	int $action, string $clipEd	performMergeCacheClip.mel	missing	
 performMirrorDeformerWeights	string	int $action	performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
@@ -12000,7 +12000,7 @@ prefTimeEditorInputAudioRateChanged			createPrefWndUI.mel	done	scripts/startup/c
 prefTimeEditorMinimumClipWidthChanged		int $value	createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 prefTimeEditorSnapToleranceChanged		int $value	createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 prefUILanguageChanged			createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
-prefWnd		string $whichTab	prefWnd.mel	done	scripts/others/prefWnd.mel; crates/aztek_host/tests/procs_02_12d.rs; docs/SCRIPT_GAPS.md
+prefWnd		string $whichTab	prefWnd.mel	done	scripts/others/prefWnd.mel; crates/aztek_host/tests/procs_02_12d.rs
 prefWndAnimOptionChanged		int $setSpeed	createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 prefWndHelpLanguageChanged			createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
 prefWndHelpLocationBrowser			createPrefWndUI.mel	done	scripts/startup/createPrefWndUI.mel; crates/aztek_host/tests/procs_02_12f.rs
@@ -14039,9 +14039,9 @@ sp_setLocalWorkspaceCallback	int	string $path	setProject.mel	done	scripts/others
 sp_setLocalWorkspaceWithoutPopupDialog	int	string $path	setProject.mel	done	scripts/others/setProject.mel; crates/aztek_host/tests/procs_issue_1904.rs
 specifyBlendShapeCallback		int $val	specifyBlendShapeCallback.mel	missing	
 sphereArrayPaint		string $context	sphereArrayPaint.mel	done	scripts/others/sphereArrayPaint.mel; crates/aztek_host/tests/procs_issue_1904.rs
-sphereCallback		string $parent, int $doIt	performNurbsSphere.mel	done	scripts/others/performNurbsSphere.mel; crates/aztek_host/tests/procs_02_12e.rs
+sphereCallback		string $parent, int $doIt	performNurbsSphere.mel	done	scripts/others/performNurbsSphere.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 spherePaint		string $context	spherePaint.mel	done	scripts/others/spherePaint.mel; crates/aztek_host/tests/procs_issue_1904.rs
-sphereSetup		string $parent, int $forceFactorySettings	performNurbsSphere.mel	done	scripts/others/performNurbsSphere.mel; crates/aztek_host/tests/procs_02_12e.rs
+sphereSetup		string $parent, int $forceFactorySettings	performNurbsSphere.mel	done	scripts/others/performNurbsSphere.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 sphereUVCallBack			performPolyPrimitive.mel	done	scripts/others/performPolyPrimitive.mel
 spiral	string	float $ht, float $radius, float $numRounds	spiral.mel	done	scripts/others/spiral.mel
 spiralSurface	string	float $ht, float $radius, float $numRounds, float $tubeRadius	spiralSurface.mel	missing	
