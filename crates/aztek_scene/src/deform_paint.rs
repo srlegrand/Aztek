@@ -231,10 +231,12 @@ pub fn write(g: &mut Graph, n: NodeId, slot: Slot, w: Vec<f64>) -> CmdResult<()>
         Slot::Weights => set_floats(g, n, WEIGHTS, w),
         Slot::SkinBlend => set_floats(g, n, crate::skin::SK_BLEND, w),
         Slot::Map(a) => set_floats(g, n, a as usize, w),
-        // Elements list[0].map[p], packed as one index: with g 0 that is p itself.
+        // Elements list[0].map[p], packed as one index: with g 0 that is p itself. Only the mesh's points change: elements
+        // past them, and those of list[1] and on, stay.
         Slot::PluginMap(a) => {
             let values: Vec<PlugValue> = w.into_iter().map(PlugValue::Float).collect();
-            g.set_elements(&crate::plug::PlugRef::element(n, a as i32, 0).whole(), &values)?;
+            let end = i32::try_from(values.len()).unwrap_or(i32::MAX).min(crate::plug::pack(&[1, 0]));
+            g.set_element_range(&crate::plug::PlugRef::element(n, a as i32, 0).whole(), 0..end, &values)?;
             Ok(())
         }
         Slot::Target(i) => {

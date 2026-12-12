@@ -938,6 +938,52 @@ fn a_plugin_deformer_on_two_meshes_keeps_a_map_for_each() {
 }
 
 #[test]
+fn a_plugin_map_made_paintable_stays_paintable_in_a_new_scene() {
+    let mut s = plugin_deformer_session();
+    run(&mut s, "makePaintable", json!({"args": ["paintTestDeformer", "bulgeWeights"], "attrType": "multiFloat"}));
+    let entry = json!(["paintTestDeformer", "bulgeWeights", "multiFloat", "bulgeWeights"]);
+    assert_eq!(run(&mut s, "makePaintable", json!({"query": true})), entry);
+    // A plug-in registers its maps once, when it loads; a new scene keeps them, as in the reference.
+    run(&mut s, "file", json!({"new": true, "force": true}));
+    assert_eq!(run(&mut s, "makePaintable", json!({"query": true})), entry);
+    run(&mut s, "polyCube", json!({}));
+    run(&mut s, "deformer", json!({"args": ["pCube1"], "type": "paintTestDeformer"}));
+    run(&mut s, "select", json!({"args": ["pCube1"]}));
+    assert_eq!(paintable_attrs(&mut s), json!(["paintTestDeformer.paintTestDeformer1.weights", "paintTestDeformer.paintTestDeformer1.bulgeWeights"]));
+    paint_ctx(&mut s, json!({"attrSelected": "paintTestDeformer.paintTestDeformer1.bulgeWeights", "value": 0.5, "clear": true}));
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[3]"), 0.5);
+}
+
+#[test]
+fn painting_a_plugin_map_changes_only_the_points_of_the_mesh_painted() {
+    let mut s = plugin_deformer_session();
+    run(&mut s, "polyCube", json!({}));
+    run(&mut s, "deformer", json!({"args": ["pCube1"], "type": "paintTestDeformer"}));
+    run(&mut s, "makePaintable", json!({"args": ["paintTestDeformer", "bulgeWeights"], "attrType": "multiFloat"}));
+    // Values a scene or a setAttr can hold besides the mesh's points: one for geometry index 1, and one past the cube's
+    // eight points. The mesh painted is index 0.
+    set(&mut s, "paintTestDeformer1.bulgeWeightList[1].bulgeWeights[0]", 0.25);
+    set(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[20]", 0.125);
+    run(&mut s, "select", json!({"args": ["pCube1"]}));
+    paint_ctx(&mut s, json!({"attrSelected": "paintTestDeformer.paintTestDeformer1.bulgeWeights", "value": 0.5, "radius": 0.1, "selectedattroper": "absolute", "stampProfile": "solid"}));
+    assert_eq!(run(&mut s, "attrPaintStamp", json!({"args": ["pCube1"], "position": [-0.5, -0.5, 0.5]})), json!(1));
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[0]"), 0.5);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[1].bulgeWeights[0]"), 0.25);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[20]"), 0.125);
+    paint_ctx(&mut s, json!({"value": 0.75, "clear": true}));
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[7]"), 0.75);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[1].bulgeWeights[0]"), 0.25);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[20]"), 0.125);
+    // Undoing the flood and the stamp gives index 0 back unpainted and still leaves index 1 alone.
+    s.undo();
+    s.undo();
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[0]"), 1.0);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[7]"), 1.0);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[1].bulgeWeights[0]"), 0.25);
+    assert_eq!(get(&mut s, "paintTestDeformer1.bulgeWeightList[0].bulgeWeights[20]"), 0.125);
+}
+
+#[test]
 fn paints_blend_shape_target_and_base_weights() {
     let mut s = Session::new();
     let v0 = two_cubes(&mut s);
