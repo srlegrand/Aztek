@@ -7291,3 +7291,17 @@ pass registry surface, so those procedures keep the reference's selection scans 
 results as `docs/SCRIPT_GAPS.md` records. The test is
 `crates/aztek_host/tests/procs_issue_1883.rs` with the batch script
 `crates/aztek_host/tests/batch/issue_1883.mel`. Unchecked against the reference.
+
+## M–O utility procedures
+
+12/12/2026. The #1885 batch: 100 single-procedure files from makeUniformEndKnotsSurface to orbitValues — the Move,
+Rotate and Scale manipulator property sheets, the pivot and orientation helpers, the batch and preview render
+helpers, the MEL file dialogs and shelf item, the character merge, the NURBS tight boxes, caps, seam moves and
+offset by loft, the Modeling Toolkit options, the file rule and translator queries, the curve modifiers and
+normalizers, the file option boxes, the object colour and material diagnostics, and the numeric input. The
+manipulator sheets update every widget they find, the option boxes round-trip their strings, the curve modifiers
+move real control vertices, the normalizers scale real keys to one, and the layout and group helpers build real
+options. Systems Aztek lacks — the batch renderer, render view, nCloth, Modeling Toolkit contexts and curve
+normalizer nodes — are guarded and answer with their warnings or empty results as `docs/SCRIPT_GAPS.md` records. The
+test is `crates/aztek_host/tests/procs_issue_1885.rs` with the batch script
+`crates/aztek_host/tests/batch/issue_1885.mel`. Unchecked against the reference.
