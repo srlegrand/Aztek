@@ -305,7 +305,7 @@ const CASES: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
     ("deletePanel", "deletePanelNoConfirm", "none", "", "deletePanelNoConfirm(\"__noSuchPanel\")", "", ""),
     ("deleteReferenceObject", "deleteReferenceObject", "node", "", "deleteReferenceObject()", "", ""),
     ("deleteSelectTypeItem", "deleteSelectTypeItem", "node", "", "deleteSelectTypeItem(\"\", \"\")", "", ""),
-    ("deleteShelfTab", "deleteShelfTab", "none", "int", "deleteShelfTab(\"TestTab\")", "deleteShelfTab(\"TestTab\")", "1"),
+    ("deleteShelfTab", "deleteShelfTab", "none", "int", "deleteShelfTab(\"TestTab\")", "deleteShelfTab(\"TestTab\")", "0"),
     ("deleteSurfaceFlow", "deleteSurfaceFlow", "node", "", "deleteSurfaceFlow(\"\", 1)", "", ""),
     ("deleteSurfaceFlows", "deleteSurfaceFlows", "node", "", "deleteSurfaceFlows(1, 1)", "", ""),
     ("deleteUnusedTrax", "deleteUnusedTrax", "node", "int", "deleteUnusedTrax(\"\")", "", ""),
@@ -366,6 +366,31 @@ fn every_procedure_runs_and_returns_its_type() {
             ok(&mut c, "deleteUI -window __caseWin;");
         }
     }
+}
+
+/// deleteShelfTab removes the shelf from the bar it is in: its layout and buttons go, the shelf beside it stays.
+#[test]
+fn delete_shelf_tab_removes_the_live_shelf_and_its_buttons() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteShelfTab;");
+    ok(&mut c, "window -widthHeight 240 200 __shelfWin;");
+    ok(&mut c, "shelfTabLayout __shelfTabs;");
+    ok(&mut c, "shelfLayout ShelfOne;");
+    ok(&mut c, "shelfButton -label \"One\" -command \"print 1\" __oneButton;");
+    ok(&mut c, "setParent __shelfTabs;");
+    ok(&mut c, "shelfLayout ShelfTwo;");
+    ok(&mut c, "shelfButton -label \"Two\" -command \"print 2\" __twoButton;");
+    ok(&mut c, "global string $gShelfTopLevel; $gShelfTopLevel = \"__shelfTabs\";");
+
+    assert_eq!(ok(&mut c, "deleteShelfTab(\"ShelfTwo\");"), json!(1));
+    assert_eq!(ok(&mut c, "shelfLayout -q -ex ShelfTwo;"), json!(false));
+    assert_eq!(ok(&mut c, "shelfButton -q -ex __twoButton;"), json!(false));
+    assert_eq!(ok(&mut c, "shelfTabLayout -q -ca __shelfTabs;"), json!(["ShelfOne"]));
+    assert_eq!(ok(&mut c, "shelfLayout -q -ex ShelfOne;"), json!(true));
+    assert_eq!(ok(&mut c, "shelfButton -q -ex __oneButton;"), json!(true));
+
+    // A shelf the bar does not show is not a deletion.
+    assert_eq!(ok(&mut c, "deleteShelfTab(\"Missing\");"), json!(0));
 }
 
 fn assert_proc_result(v: &Value, ret: &str, proc: &str) {
