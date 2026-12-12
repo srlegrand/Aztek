@@ -7107,7 +7107,7 @@ network. The host has no 3D paint context or image writer, so no pixels are pain
 
 ## Model panel menus
 
-09/12/2026. `createModelPanelMenu.mel` is complete: the 46 procedures declare the reference's names and arguments. The
+12/12/2026. `createModelPanelMenu.mel` is complete: the 46 procedures declare the reference's names and arguments. The
 shading, show, lighting, camera, isolate and renderer menus build their items with the current panel's state, the
 panel switches change `modelEditor`, `isolateSelect` and the panel's camera, the camera lock, line width and textured
 option boxes keep their state, and the isolate-select auto-add list adds selected objects to each isolated view. The
