@@ -1104,3 +1104,6 @@ the script uses it.
 - doCreateGeometryCache, doCreateNclothCache: the performance-cache path through the reference's switch nodes, material info and cache blends is not built; the settings and selected shapes are kept
 - doPerformPolyReduceArgList, doPerformLoft, doAttachCurveArgList, doAttachSurfaceArgList, doCloseCurveArgList, doCloseSurfaceArgList, doExtendSurfaceArgList, doFilletBlendArgList: the commands are built from the option-box settings and run per selected item, with the reference's history pruning and per-isoparm grouping reduced to the command flags the host accepts
 - doBakeResultsArgList, doButterworthArgList, doClearKeyArgList, doCommonCutCopyKeyArgList, doCutKeyArgList, doCopyKeyArgList, doKeyReducerArgList, doKeySyncArgList, doPeakRemoverArgList, doResampleArgList, doPasteKeyArgList: the curve list comes from the editor connection when one is given and from the selected or all animation curves otherwise; the channel-box syntax helper is called only when present
+
+- MEL parity #1882: these script utilities keep their unhosted control state in option variables and call the host command behind each action when one is registered; the script-UI checks build their windows headlessly.
+
