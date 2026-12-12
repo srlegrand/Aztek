@@ -1,4 +1,5 @@
 //! Every scene in `examples/` opens without a warning and plays: a frame from the middle and the last frame evaluate.
+//! Those in `examples/mantis/` use node types the host adds: `aztek_host/tests/mantis_examples.rs` opens them.
 
 use aztek_scene::ma_file::open_scene;
 use aztek_scene::Session;
@@ -10,7 +11,7 @@ fn scenes(dir: &Path, out: &mut Vec<PathBuf>) {
     entries.sort();
     for p in entries {
         if p.is_dir() {
-            if p.file_name().map_or(false, |n| n == "tools" || n == "textures" || n == "scripts") {
+            if p.file_name().map_or(false, |n| n == "tools" || n == "textures" || n == "scripts" || n == "mantis") {
                 continue;
             }
             scenes(&p, out);

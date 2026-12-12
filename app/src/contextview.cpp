@@ -238,7 +238,8 @@ void ContextCanvas::frame_all() {
         QRectF g(n.pos, QSizeF(kW, kH + 14));
         all = all.isNull() ? g : all.united(g);
     }
-    zoom_ = qBound(0.2, qMin(width() / (all.width() + 80), height() / (all.height() + 80)), 1.0);
+    // A panel with room to spare, a second screen say, shows a small network larger.
+    zoom_ = qBound(0.2, qMin(width() / (all.width() + 80), height() / (all.height() + 80)), 1.6);
     pan_ = QPointF(width() / 2.0, height() / 2.0) - all.center() * zoom_;
     framed_ = true;
     update();

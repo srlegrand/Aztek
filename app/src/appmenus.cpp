@@ -7,6 +7,8 @@
 #include "colorchooser.h"
 #include "editors.h"
 #include "examples.h"
+
+#include <functional>
 #include "host.h"
 #include "fbxui.h"
 #include "fileoptions.h"
@@ -19,6 +21,8 @@
 #include "viewport.h"
 #include "widgets.h"
 
+#include <QScreen>
+#include <QGuiApplication>
 #include <QHash>
 #include <QCoreApplication>
 #include <QDir>
@@ -394,25 +398,54 @@ QMenu* MainWindow::file_menu() {
             if (!label.isEmpty()) label[0] = label[0].toUpper();
             return label;
         };
-        auto add_scenes = [this, label_of](QMenu* menu, const QDir& dir) {
+        // A scene under examples/mantis/<context> opens with the Context View on that context.
+        auto context_of = [](const QString& folder) {
+            static const QHash<QString, QString> keys = {{"scene", "scene"}, {"object", "object"}, {"cache_and_render", "output"}, {"simulation", "simulation"}, {"rig_and_animation", "rig"},
+                                                         {"lighting", "lighting"}, {"compute", "compute"}, {"machine_learning", "ml"}, {"real_time", "realtime"}};
+            return keys.value(folder);
+        };
+        auto folder_label = [label_of](const QString& name) {
+            static const QHash<QString, QString> named = {{"cache_and_render", "Cache && Render"}, {"rig_and_animation", "Rig && Animation"}, {"machine_learning", "Machine Learning"}, {"real_time", "Real-Time"}};
+            return named.value(name, label_of(name));
+        };
+        auto add_scenes = [this, label_of](QMenu* menu, const QDir& dir, const QString& context) {
             for (const QString& name : dir.entryList({"*.ma"}, QDir::Files, QDir::Name)) {
                 // Those that start ref_ are what the references example points at.
                 if (name.startsWith("ref_")) continue;
                 const QString path = dir.absoluteFilePath(name);
-                menu->addAction(label_of(name), [this, path] { if (confirm_unsaved()) open_file(path); });
+                menu->addAction(label_of(name), [this, path, context] {
+                    if (!confirm_unsaved()) return;
+                    open_file(path);
+                    if (context.isEmpty()) return;
+                    // The Object context is of one object: the mesh with the most history.
+                    if (context == "object")
+                        mel("{ string $best = \"\"; int $most = 0; for ($m in `ls -type mesh -noIntermediate`) { string $h[] = `listHistory $m`; if (size($h) > $most) { $most = size($h); string $p[] = `listRelatives -parent $m`; $best = $p[0]; } } "
+                            "if ($best != \"\") contextView -context object -root $best; else contextView -context object; }");
+                    else
+                        mel("contextView -context " + context + ";");
+                });
             }
+        };
+        // A submenu per folder that holds scenes at any depth, then the folder's own scenes.
+        std::function<bool(const QDir&)> has_scenes = [&has_scenes](const QDir& dir) {
+            if (!dir.entryList({"*.ma"}, QDir::Files).isEmpty()) return true;
+            for (const QString& sub : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+                if (has_scenes(QDir(dir.absoluteFilePath(sub)))) return true;
+            return false;
+        };
+        std::function<void(QMenu*, const QDir&, int)> add_folder = [&](QMenu* menu, const QDir& dir, int depth) {
+            for (const QString& sub : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+                const QDir inner(dir.absoluteFilePath(sub));
+                if ((depth == 0 && (sub == "scripts" || sub == "tools" || sub == "textures")) || !has_scenes(inner)) continue;
+                add_folder(menu->addMenu(folder_label(sub)), inner, depth + 1);
+            }
+            if (depth == 0) menu->addSeparator();
+            add_scenes(menu, dir, dir.absolutePath().contains("/mantis/") || dir.dirName() == "mantis" ? context_of(dir.dirName()) : QString());
         };
         const QString where = examples_folder();
         if (!where.isEmpty()) {
             const QDir root(where);
-            // A submenu per area (examples/modelling, examples/rigging...), then the scenes at the top, then the scripts.
-            for (const QString& sub : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-                const QDir dir(root.absoluteFilePath(sub));
-                if (sub == "scripts" || dir.entryList({"*.ma"}, QDir::Files).isEmpty()) continue;
-                add_scenes(examples->addMenu(label_of(sub)), dir);
-            }
-            examples->addSeparator();
-            add_scenes(examples, root);
+            add_folder(examples, root, 0);
             const QDir scripts(root.absoluteFilePath("scripts"));
             const QStringList files = scripts.entryList({"*.py", "*.mel"}, QDir::Files, QDir::Name);
             if (!files.isEmpty()) {
@@ -1172,6 +1205,34 @@ void MainWindow::apply_workspace(const QString& name) {
             resizeDocks({channel_dock_, d}, {height() / 2, height() / 2}, Qt::Vertical);
             resizeDocks({d}, {qMax(520, width() * 32 / 100)}, Qt::Horizontal);
         }
+        outliner_dock_->raise();
+        attr_dock_->raise();
+    } else if (name == "Mantis - Two Screens") {
+        // One screen for the view, with the Outliner on its left and the Attribute Editor (tabbed with the Channel Box)
+        // on its right; the other screen for the Context View alone, filling it. With one screen the Context View
+        // floats over the right half, to be put where it is wanted.
+        only(true, true, true, false);
+        if (!context_window_) {
+            context_window_ = make_context_view(this);
+            context_window_->setWindowTitle("Context View");
+        }
+        if (QDockWidget* d = dock_editor("contextView", context_window_, "Context View", Qt::RightDockWidgetArea)) {
+            d->setFloating(true);
+            const QList<QScreen*> screens = QGuiApplication::screens();
+            QScreen* mine = screen() ? screen() : QGuiApplication::primaryScreen();
+            QScreen* other = nullptr;
+            for (QScreen* sc : screens)
+                if (sc != mine && !other) other = sc;
+            if (other) {
+                d->setGeometry(other->availableGeometry());
+            } else if (mine) {
+                const QRect a = mine->availableGeometry();
+                d->setGeometry(a.left() + a.width() / 2, a.top() + 60, a.width() / 2 - 20, a.height() - 120);
+            }
+            d->show();
+            d->raise();
+        }
+        resizeDocks({attr_dock_}, {qMax(420, width() * 24 / 100)}, Qt::Horizontal);
         outliner_dock_->raise();
         attr_dock_->raise();
     } else if (name.startsWith("Rendering")) {

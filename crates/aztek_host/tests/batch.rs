@@ -104,3 +104,10 @@ fn opening_a_scene_from_python_leaves_the_startup_jobs_as_mel() {
     );
     assert_eq!(status(&["--script", &script("opened.py", &body)]), 0);
 }
+
+#[test]
+fn a_new_scene_has_its_render_globals() {
+    // The scene-opened callbacks read the render globals: they are there in a new scene before anything asks.
+    let body = "file -f -new;\npolyCube;\nfile -f -new;\nstring $r = `getAttr defaultRenderGlobals.currentRenderer`;\nif ($r == \"\") error \"no renderer named\";\n";
+    assert_eq!(status(&["--script", &script("new_scene.mel", body)]), 0);
+}

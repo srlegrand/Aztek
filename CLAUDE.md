@@ -100,6 +100,9 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   `aztek_host/src/rt_graph.rs` the Real-Time graph (`azRt*` nodes, `rtPlay`, `rtStep`, `rtBuild`), `app/src/rtplay.cpp`
   its play loop and keys, `aztek --play` a build's window. `aztek_host/src/realtime.rs` is the viewport's renderer, not
   the graph. `tools/compat/run.py` runs open source scripts through batch mode: keep what passes passing.
+  Examples: every scene a context is built or tested with lands in `examples/mantis/<context>/` (File > Examples >
+  Mantis), several per context, written by `examples/tools/make_mantis_examples.mel` and opened by
+  `aztek_host/tests/mantis_examples.rs`. Keep adding them; too many is fine.
 - `site/` the website (`sh site/build.sh _site` to preview; no workflow deploys it). It uses the
   images in `docs/`; keep it and the README saying the same things.
 - `app/icons` logo and app icon (SVG sources, PNG, ICO). `docs/` README screenshots.

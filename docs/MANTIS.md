@@ -63,6 +63,23 @@ The first workspace in the Workspace box, and the one a first start shows: the v
 the right the Attribute Editor (tabbed with the Channel Box) over the Context View. General and the reference's other
 workspaces are as they were; a user who had one keeps it.
 
+### Two screens
+
+Mantis - Two Screens, the second workspace in the box, is for a desk with two monitors: the view on one, with the
+Outliner on its left and the Attribute Editor on its right, and the Context View alone on the other, filling it. With
+one screen the Context View floats over the right half.
+
+![Two screens: the view and the Attribute Editor on one, an object's network on the other](mantis-two-screens.png)
+
+## Examples
+
+File > Examples > Mantis holds scenes for every context, a submenu each, several per context. Opening one shows its
+context in the Context View. They are the scenes the contexts were built and tested with, and the rule is that every
+such scene lands there: add it to `examples/tools/make_mantis_examples.mel`, which writes them all
+(`./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel`), and
+`crates/aztek_host/tests/mantis_examples.rs` opens each one, checks it shows something in its context, and plays the
+Real-Time ones.
+
 ## Cache & Render
 
 Two node types, made from the Context View or with `createNode`:

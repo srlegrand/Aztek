@@ -1,0 +1,410 @@
+// Writes the scenes in examples/mantis/, one folder per context of the Context View. Run from the repository root:
+//   ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
+// Every scene a context was built or tested with belongs here: add it below and run this again.
+
+global proc mantisSave(string $folder, string $name)
+{
+    select -cl;
+    currentTime 1;
+    file -rename ("examples/mantis/" + $folder + "/" + $name + ".ma");
+    file -f -s -type "mayaAscii";
+}
+
+// =============================================================================================================== Scene
+// Groups to go into, and a constraint between two of them: the wire in the Scene context.
+file -f -new;
+polyPlane -n "ground" -w 24 -h 24 -sx 4 -sy 4;
+polyCube -n "tower" -h 4; move 0 2 0 tower;
+polySphere -n "ball" -r 1; move 4 1 0 ball;
+polyTorus -n "ring" -r 1.5 -sr 0.3; move -4 0.5 0 ring;
+group -n "props" ball ring;
+polyCone -n "roof" -r 1.2 -h 1.5; move 0 4.75 0 roof;
+group -n "building" tower roof;
+parentConstraint -mo building props;
+camera -n "shotCam"; move 14 8 14 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+mantisSave("scene", "groups_and_a_constraint");
+
+// One object driving others three ways: a connection, a constraint and a driven key.
+file -f -new;
+polyCube -n "driver" -w 2 -h 0.5 -d 2; move 0 1 0 driver;
+polyCylinder -n "wheel" -r 1 -h 0.4; move 5 1 0 wheel; rotate 0 0 90 wheel;
+connectAttr driver.tx wheel.rx;
+polyCone -n "pointer" -r 0.5 -h 2; move -5 1 0 pointer;
+aimConstraint -aim 0 1 0 driver pointer;
+polySphere -n "lamp" -r 0.6; move 0 4 0 lamp;
+setDrivenKeyframe -cd driver.tx -dv 0 -v 1 lamp.sy;
+setDrivenKeyframe -cd driver.tx -dv 6 -v 3 lamp.sy;
+setKeyframe -t 1 -v 0 driver.tx; setKeyframe -t 48 -v 6 driver.tx;
+playbackOptions -min 1 -max 48;
+mantisSave("scene", "one_object_drives_three");
+
+// A hierarchy three levels deep, with an instance: go in with a double click, up with U.
+file -f -new;
+polyCube -n "body" -w 4 -h 1 -d 2; move 0 1 0 body;
+polyCylinder -n "wheelA" -r 0.6 -h 0.3; rotate 90 0 0 wheelA; move -1.4 0.6 1.1 wheelA;
+instance -n "wheelB" wheelA; move 1.4 0.6 1.1 wheelB;
+instance -n "wheelC" wheelA; move -1.4 0.6 -1.1 wheelC;
+instance -n "wheelD" wheelA; move 1.4 0.6 -1.1 wheelD;
+group -n "wheels" wheelA wheelB wheelC wheelD;
+polyCube -n "cab" -w 1.6 -h 1 -d 1.8; move 0.8 2 0 cab;
+group -n "car" body wheels cab;
+group -n "street" car;
+polyPlane -n "road" -w 20 -h 6; parent road street;
+mantisSave("scene", "nested_groups_and_instances");
+
+// ============================================================================================================== Object
+// A history stack with a deformer after it: each edit a node, top down, ending in the shape.
+file -f -new;
+polyCube -n "hero" -w 2 -h 4 -d 2 -sx 2 -sy 4 -sz 2; move 0 2 0 hero;
+polyExtrudeFacet -ltz 1.2 -ls 0.6 0.6 1 hero.f[8:11];
+polyBevel3 -o 0.12 -sg 2 hero.e[0:3];
+polySmooth -dv 1 hero;
+select -r hero; nonLinear -type twist -n "turn"; setAttr turn.endAngle 60;
+mantisSave("object", "history_then_a_deformer");
+
+// Two sculpted copies blended into one mesh: branches of the network meeting in a blend shape.
+file -f -new;
+polySphere -n "hero" -r 2 -sx 16 -sy 12; move 0 2 0 hero;
+polySphere -n "tall" -r 2 -sx 16 -sy 12; move -6 2 0 tall; select -r tall; nonLinear -type squash -n "stretch"; setAttr stretch.factor 0.6;
+polySphere -n "lumpy" -r 2 -sx 16 -sy 12; move 6 2 0 lumpy; select -r lumpy; nonLinear -type sine -n "lumps"; setAttr lumps.amplitude 0.2; setAttr lumps.wavelength 0.7;
+blendShape -n "mix" tall lumpy hero;
+setKeyframe -t 1 -v 0 mix.tall; setKeyframe -t 24 -v 1 mix.tall; setKeyframe -t 48 -v 0 mix.tall;
+setKeyframe -t 1 -v 0 mix.lumpy; setKeyframe -t 24 -v 0 mix.lumpy; setKeyframe -t 48 -v 1 mix.lumpy;
+playbackOptions -min 1 -max 48;
+mantisSave("object", "two_branches_into_one");
+
+// Several deformers in a row on one mesh: bypass any of them with its yellow flag.
+file -f -new;
+polyCylinder -n "hero" -r 0.8 -h 8 -sx 16 -sy 24; move 0 4 0 hero;
+select -r hero; nonLinear -type bend -n "arc"; setAttr arc.curvature 40;
+select -r hero; nonLinear -type sine -n "wobble"; setAttr wobble.amplitude 0.15; setAttr wobble.wavelength 0.6;
+select -r hero; nonLinear -type flare -n "taper"; setAttr taper.endFlareX 0.3; setAttr taper.endFlareZ 0.3;
+setKeyframe -t 1 -v 0 wobble.offset; setKeyframe -t 48 -v 2 wobble.offset;
+playbackOptions -min 1 -max 48;
+mantisSave("object", "a_chain_of_deformers");
+
+// ====================================================================================================== Cache & Render
+// A render through a camera and a geometry cache of two objects, over the time slider's range.
+file -f -new;
+polyPlane -n "ground" -w 24 -h 24;
+polyCube -n "tower" -h 4; move 0 2 0 tower;
+select -r tower; nonLinear -type twist -n "turn";
+setKeyframe -t 1 -v 0 turn.endAngle; setKeyframe -t 24 -v 90 turn.endAngle;
+polySphere -n "ball"; move 4 1 0 ball;
+setKeyframe -t 1 -v 4 ball.tx; setKeyframe -t 24 -v 8 ball.tx;
+playbackOptions -min 1 -max 24;
+camera -n "shotCam"; move 14 8 14 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "geoCache" azCacheOut; connectAttr -na tower.message geoCache.objects; connectAttr -na ball.message geoCache.objects;
+mantisSave("cache_and_render", "a_render_and_a_cache");
+
+// The same objects written as Alembic and as USD, each over its own frames.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 48 -v 360 ring.ry;
+polyCube -n "block"; move 4 0.5 0 block;
+setKeyframe -t 1 -v 0.5 block.ty; setKeyframe -t 24 -v 3 block.ty; setKeyframe -t 48 -v 0.5 block.ty;
+playbackOptions -min 1 -max 48;
+createNode -n "abcAll" azCacheOut; setAttr abcAll.format 0; connectAttr -na ring.message abcAll.objects; connectAttr -na block.message abcAll.objects;
+createNode -n "usdFirstHalf" azCacheOut; setAttr usdFirstHalf.format 1; setAttr usdFirstHalf.useTimeSlider 0; setAttr usdFirstHalf.startFrame 1; setAttr usdFirstHalf.endFrame 24;
+connectAttr -na ring.message usdFirstHalf.objects;
+mantisSave("cache_and_render", "alembic_and_usd_caches");
+
+// Two cameras, two renders: every second frame from one, a single frame from the other.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20;
+polyCone -n "cone" -r 1.5 -h 3; move 0 1.5 0 cone;
+polySphere -n "ball"; move 3 1 1 ball;
+pointLight -n "bulb" -intensity 60; move 3 6 4 bulb;
+camera -n "wideCam"; move 12 6 12 wideCam; rotate -20 45 0 wideCam;
+camera -n "closeCam"; move 0 2 7 closeCam;
+playbackOptions -min 1 -max 24;
+createNode -n "wide" azRenderOut; setAttr -type "string" wide.camera "wideCam"; setAttr wide.useTimeSlider 0; setAttr wide.startFrame 1; setAttr wide.endFrame 24; setAttr wide.byFrame 2;
+createNode -n "still" azRenderOut; setAttr -type "string" still.camera "closeCam"; setAttr still.useTimeSlider 0; setAttr still.startFrame 12; setAttr still.endFrame 12;
+mantisSave("cache_and_render", "two_cameras_two_renders");
+
+// ========================================================================================================== Simulation
+// A sheet of cloth dropped on a ball and a floor.
+file -f -new;
+playbackOptions -min 1 -max 96;
+polyPlane -n "floor" -w 1200 -h 1200;
+polySphere -n "ball" -r 60; move 0 60 0 ball;
+polyPlane -n "sheet" -w 300 -h 300 -sx 30 -sy 30; move 0 180 0 sheet;
+currentTime 1;
+createCloth -n "sheetCloth" -preset "cotton" sheet;
+collider -n "ballCollider" ball;
+collider -n "floorCollider" floor;
+mantisSave("simulation", "cloth_on_a_ball");
+
+// Particles from an emitter, pulled down and blown about, bouncing on a floor.
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyPlane -n "floor" -w 1200 -h 1200;
+collider floor;
+string $spout[] = `emitter -type "omni" -r 150 -spd 300 -n "spout"`;
+string $drops[] = `nParticle`;
+connectDynamic -em $spout[0] $drops[0];
+move 0 300 0 $spout[0];
+setAttr ($drops[1] + ".particleRenderType") 4;
+setAttr ($drops[1] + ".radius") 3;
+setAttr ($drops[1] + ".bounce") 0.4;
+setAttr ($drops[1] + ".lifespanMode") 1;
+setAttr ($drops[1] + ".lifespan") 3;
+turbulence -m 4 $drops[1];
+mantisSave("simulation", "particles_and_a_field");
+
+// Boxes dropped on a sheet held at its corners: rigid bodies and cloth in the one solve.
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyPlane -n "hammock" -w 400 -h 400 -sx 30 -sy 30;
+currentTime 1;
+createCloth -n "hammockCloth" -preset "heavyDenim" hammock;
+setAttr hammockCloth.damp 0.5;
+dynamicConstraint -type "nail" "hammock.vtx[0]" "hammock.vtx[30]" "hammock.vtx[930]" "hammock.vtx[960]";
+for ($k = 0; $k < 3; $k++) {
+    string $box[] = `polyCube -n ("box" + ($k + 1)) -w 60 -h 60 -d 60`;
+    move (($k - 1) * 100) (150 + $k * 80) 0 $box[0];
+    rotate 0 ($k * 25) 0 $box[0];
+    rigidBody -active -si 1 -m 20 -b 0.1 $box[0];
+}
+mantisSave("simulation", "rigid_bodies_on_cloth");
+
+// ===================================================================================================== Rig & Animation
+// A skinned arm with an IK handle and keys: skeleton, skin, IK and animation as nodes.
+file -f -new;
+polyCylinder -n "arm" -h 8 -sy 12 -r 0.5; rotate 0 0 90 arm; move 4 0 0 arm; makeIdentity -a true arm;
+select -cl; joint -n "shoulder" -p 0 0 0; joint -n "elbow" -p 4 0 -0.3; joint -n "wrist" -p 8 0 0;
+skinCluster shoulder elbow wrist arm;
+ikHandle -n "armIk" -sj shoulder -ee wrist;
+setKeyframe -t 1 -v 8 armIk.tx; setKeyframe -t 1 -v 0 armIk.ty;
+setKeyframe -t 24 -v 5 armIk.tx; setKeyframe -t 24 -v 3 armIk.ty;
+setKeyframe -t 48 -v 8 armIk.tx; setKeyframe -t 48 -v 0 armIk.ty;
+playbackOptions -min 1 -max 48;
+mantisSave("rig_and_animation", "a_skinned_arm_with_ik");
+
+// A capture where one arm swings through the other at frame 15. Select root and run Tab > Motion Capture > Ragdoll
+// Collision Pass (mocapCollide -radius 0.5 root): the arms are held apart, and the frames outside the contact stay.
+file -f -new;
+select -cl; joint -n "root" -p 0 10 0; joint -n "lShoulder" -p -2 10 0; joint -n "lElbow" -p -2 6 0; joint -n "lHand" -p -2 2 0;
+select -r root; joint -n "rShoulder" -p 2 10 0; joint -n "rElbow" -p 2 6 0; joint -n "rHand" -p 2 2 0;
+playbackOptions -min 1 -max 29;
+setKeyframe -t 1 -v 0 lShoulder.rz; setKeyframe -t 15 -v 60 lShoulder.rz; setKeyframe -t 29 -v 0 lShoulder.rz;
+setKeyframe -t 1 -v 0 rShoulder.rz; setKeyframe -t 29 -v 0 rShoulder.rz;
+mantisSave("rig_and_animation", "mocap_arms_that_cross");
+
+// The same capture after the pass, to compare with the one before.
+file -f -new;
+select -cl; joint -n "root" -p 0 10 0; joint -n "lShoulder" -p -2 10 0; joint -n "lElbow" -p -2 6 0; joint -n "lHand" -p -2 2 0;
+select -r root; joint -n "rShoulder" -p 2 10 0; joint -n "rElbow" -p 2 6 0; joint -n "rHand" -p 2 2 0;
+playbackOptions -min 1 -max 29;
+setKeyframe -t 1 -v 0 lShoulder.rz; setKeyframe -t 15 -v 60 lShoulder.rz; setKeyframe -t 29 -v 0 lShoulder.rz;
+setKeyframe -t 1 -v 0 rShoulder.rz; setKeyframe -t 29 -v 0 rShoulder.rz;
+mocapCollide -radius 0.5 root;
+mantisSave("rig_and_animation", "mocap_arms_after_the_pass");
+
+// Constraints and a driven key between controls and a small skeleton.
+file -f -new;
+select -cl; joint -n "hip" -p 0 6 0; joint -n "knee" -p 0 3 0.4; joint -n "ankle" -p 0 0 0;
+circle -n "footCtl" -nr 0 1 0 -r 1.2;
+circle -n "hipCtl" -nr 0 1 0 -r 1.6; move 0 6 0 hipCtl;
+ikHandle -n "legIk" -sj hip -ee ankle;
+pointConstraint footCtl legIk;
+pointConstraint hipCtl hip;
+spaceLocator -n "kneeAim"; move 0 3 4 kneeAim;
+poleVectorConstraint kneeAim legIk;
+setKeyframe -t 1 -v 0 footCtl.ty; setKeyframe -t 12 -v 2 footCtl.ty; setKeyframe -t 24 -v 0 footCtl.ty;
+setKeyframe -t 1 -v 0 footCtl.tz; setKeyframe -t 24 -v 3 footCtl.tz;
+playbackOptions -min 1 -max 24;
+mantisSave("rig_and_animation", "a_leg_with_controls");
+
+// ============================================================================================================ Lighting
+// Key, fill and rim lights on a subject.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polySphere -n "subject" -r 2 -sx 32 -sy 24; move 0 2 0 subject;
+spotLight -n "key" -intensity 300 -coneAngle 50; move 6 7 6 key; rotate -35 45 0 key;
+pointLight -n "fill" -intensity 30; move -7 3 5 fill;
+directionalLight -n "rim" -intensity 1.5; rotate -20 200 0 rim;
+camera -n "shotCam"; move 0 3 12 shotCam; rotate -5 0 0 shotCam;
+mantisSave("lighting", "key_fill_and_rim");
+
+// Harold's own lights: a sky dome, an area light and a photometric light.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyTorus -n "subject" -r 2 -sr 0.7; move 0 1 0 subject;
+shadingNode -asLight -n "dome" aiSkyDomeLight;
+shadingNode -asLight -n "softbox" aiAreaLight; move 0 6 0 softbox; rotate -90 0 0 softbox; scale 3 3 3 softbox;
+shadingNode -asLight -n "practical" aiPhotometricLight; move 4 3 0 practical;
+camera -n "shotCam"; move 8 5 8 shotCam; rotate -25 45 0 shotCam;
+mantisSave("lighting", "dome_area_and_photometric");
+
+// A set of lights around a turntable, each on its own key so the look changes through the shot.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyCylinder -n "plinth" -r 2 -h 1; move 0 0.5 0 plinth;
+polySphere -n "subject" -r 1.5; move 0 2.5 0 subject;
+pointLight -n "warm" -intensity 80 -rgb 1 0.7 0.4; move 5 4 0 warm;
+pointLight -n "cool" -intensity 80 -rgb 0.4 0.6 1; move -5 4 0 cool;
+directionalLight -n "top" -intensity 0.5; rotate -90 0 0 top;
+setKeyframe -t 1 -v 80 warmShape.intensity; setKeyframe -t 48 -v 5 warmShape.intensity;
+setKeyframe -t 1 -v 5 coolShape.intensity; setKeyframe -t 48 -v 80 coolShape.intensity;
+playbackOptions -min 1 -max 48;
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -10 0 0 shotCam;
+mantisSave("lighting", "a_look_that_changes");
+
+// ============================================================================================================= Compute
+// A render and a cache cut into tasks of 4 frames and run on this machine, three at a time. computePlan shotJob shows
+// what would run; the scene has to be saved somewhere the tasks can open it before computeRun.
+file -f -new;
+polyPlane -n "ground" -w 24 -h 24;
+polyCube -n "tower" -h 4; move 0 2 0 tower;
+setKeyframe -t 1 -v 0 tower.ry; setKeyframe -t 24 -v 180 tower.ry;
+playbackOptions -min 1 -max 24;
+camera -n "shotCam"; move 14 8 14 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "geoCache" azCacheOut; connectAttr -na tower.message geoCache.objects;
+createNode -n "shotJob" azJob; setAttr shotJob.chunkSize 4; connectAttr -na beauty.message shotJob.outputs; connectAttr -na geoCache.message shotJob.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 3; connectAttr thisMachine.message shotJob.dispatcher[0];
+mantisSave("compute", "a_job_on_this_machine");
+
+// One cache, three jobs, three ways to spread it: Open MPI, a Slurm queue, a Kubernetes cluster. computePlan on each
+// shows the command or the submission file it would use.
+file -f -new;
+polySphere -n "ball" -r 2; move 0 2 0 ball;
+setKeyframe -t 1 -v 2 ball.ty; setKeyframe -t 50 -v 8 ball.ty; setKeyframe -t 100 -v 2 ball.ty;
+playbackOptions -min 1 -max 100;
+createNode -n "ballCache" azCacheOut; connectAttr -na ball.message ballCache.objects;
+string $modes[] = {"mpi", "slurm", "kubernetes"};
+for ($m in $modes) {
+    string $job = `createNode -n ($m + "Job") azJob`; setAttr ($job + ".chunkSize") 10; connectAttr -na ballCache.message ($job + ".outputs");
+    string $d = `createNode -n ($m + "Dispatch") azDispatcher`; setAttr -type "string" ($d + ".mode") $m; connectAttr ($d + ".message") ($job + ".dispatcher[0]");
+}
+mantisSave("compute", "mpi_slurm_and_kubernetes");
+
+// The same job set up for three clouds: AWS Batch, Azure Batch and Google Cloud Batch. The queue and image names are
+// placeholders to replace with your own.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.rx; setKeyframe -t 240 -v 720 ring.rx;
+playbackOptions -min 1 -max 240;
+camera -n "shotCam"; move 0 3 10 shotCam;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+string $clouds[] = {"awsBatch", "azureBatch", "gcpBatch"};
+for ($m in $clouds) {
+    string $job = `createNode -n ($m + "Job") azJob`; setAttr ($job + ".chunkSize") 8; connectAttr -na beauty.message ($job + ".outputs");
+    string $d = `createNode -n ($m + "Dispatch") azDispatcher`; setAttr -type "string" ($d + ".mode") $m;
+    setAttr -type "string" ($d + ".queue") "your-queue"; setAttr -type "string" ($d + ".image") "your-image";
+    connectAttr ($d + ".message") ($job + ".dispatcher[0]");
+}
+mantisSave("compute", "three_clouds");
+
+// ==================================================================================================== Machine Learning
+// A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "Name three kinds of joint in a character rig."; setAttr ask.maxTokens 80;
+connectAttr smol.message ask.model[0];
+mantisSave("machine_learning", "ask_a_small_model");
+
+// One model, three questions: a model is loaded once and anything can be wired to it.
+file -f -new;
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+string $asks[] = {"Describe a rusty robot in one sentence.", "Give a name to a small fishing village.", "Write a two line poem about rain."};
+for ($k = 0; $k < 3; $k++) {
+    string $n = `createNode -n ("ask" + ($k + 1)) azInfer`; setAttr -type "string" ($n + ".prompt") $asks[$k]; setAttr ($n + ".seed") ($k + 1);
+    connectAttr qwen.message ($n + ".model[0]");
+}
+mantisSave("machine_learning", "one_model_three_questions");
+
+// A picture from words, as a texture. The model is not in the catalog: its source names a repository to fetch, and its
+// licence (CreativeML OpenRAIL-M) is the publisher's.
+file -f -new;
+polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+createNode -n "bricks" azInfer; setAttr -type "string" bricks.prompt "a seamless old red brick wall texture, flat lighting";
+setAttr -type "string" bricks.negativePrompt "blurry, text"; setAttr bricks.width 512; setAttr bricks.height 512; setAttr bricks.steps 20;
+setAttr -type "string" bricks.outputFile "bricks.png";
+connectAttr diffusion.message bricks.model[0];
+mantisSave("machine_learning", "a_texture_from_words");
+
+// A learned deformer, trained: "slow" bulges through a cluster as the elbow bends, "fast" is plain skin with an
+// azMLDeformer that learned the difference over 29 frames. Scrub the time slider: the two match. Set mlDeformer1's
+// envelope to 0 to see the plain skin.
+file -f -new;
+select -cl; joint -n "root" -p 0 -2 0; joint -n "mid" -p 0 0 0; joint -n "tip" -p 0 2 0;
+polyCylinder -n "fast" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip fast;
+polyCylinder -n "slow" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip slow;
+select -r slow.vtx[16:39]; cluster -n "bulge";
+playbackOptions -min 1 -max 29;
+setKeyframe -t 1 -v 0 mid.rz; setKeyframe -t 15 -v 70 mid.rz; setKeyframe -t 29 -v 0 mid.rz;
+setKeyframe -t 1 -v 0 bulgeHandle.tx; setKeyframe -t 15 -v 0.8 bulgeHandle.tx; setKeyframe -t 29 -v 0 bulgeHandle.tx;
+keyTangent -itt linear -ott linear mid.rz bulgeHandle.tx;
+mlDeformerTrain fast slow root;
+move 3 0 0 slow;
+mantisSave("machine_learning", "a_learned_deformer_trained");
+
+// =========================================================================================================== Real-Time
+// A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Tab > Play, or
+// rtPlay; Escape stops. Build... writes it as a folder that runs on its own.
+file -f -new;
+polyPlane -n "ground" -w 30 -h 30 -sx 1 -sy 1;
+polyCube -n "player" -w 1 -h 1 -d 1; move 0 0.5 6 player;
+polySphere -n "coin" -r 0.4; move 5 0.6 6 coin;
+polyCube -n "brick" -w 0.6 -h 0.6 -d 0.6; move 0 -5 0 brick;
+directionalLight -n "sun" -intensity 2; rotate -50 30 0 sun;
+createNode -n "steer" azRtAxis; setAttr -type "string" steer.negative "a"; setAttr -type "string" steer.positive "d";
+createNode -n "speed" azRtMath; setAttr speed.operation 2; setAttr speed.b 6; connectAttr steer.out speed.a;
+createNode -n "place" azRtIntegrate; setAttr place.limit 1; setAttr place.min -8; setAttr place.max 8; connectAttr speed.out place.rate; connectAttr place.out player.tx;
+createNode -n "gap" azRtDistance; connectAttr player.message gap.from[0]; connectAttr coin.message gap.to[0];
+createNode -n "near" azRtCompare; setAttr near.b 0.9; connectAttr gap.out near.a;
+createNode -n "taken" azRtLatch; connectAttr near.out taken.set;
+createNode -n "shown" azRtMath; setAttr shown.operation 1; setAttr shown.a 1; connectAttr taken.out shown.b; connectAttr shown.out coin.v;
+createNode -n "clock" azRtTime; setAttr clock.scale 0.5;
+createNode -n "ring" azRtClone; setAttr ring.count 24; setAttr ring.layout 2; setAttr ring.spacing 5; setAttr ring.amplitude 1.2; setAttr ring.phaseStep 0.0833; setAttr ring.turn 360;
+connectAttr brick.message ring.source[0]; connectAttr clock.out ring.phase;
+camera -n "gameCam"; move 0 10 24 gameCam; rotate -24 0 0 gameCam;
+mantisSave("real_time", "a_coin_game");
+
+// Procedural motion with no keys: a surface rippling from a clock, a grid of copies in a wave, and a block that jumps
+// on a beat through an envelope and a spring.
+file -f -new;
+polyPlane -n "sheet" -w 12 -h 12 -sx 40 -sy 40; move -9 0.05 0 sheet;
+select -r sheet; nonLinear -type wave -n "ripple"; setAttr ripple.amplitude 0.12; setAttr ripple.wavelength 0.5;
+createNode -n "rippleClock" azRtTime; setAttr rippleClock.scale 0.6; connectAttr rippleClock.out ripple.offset;
+polyCube -n "tile" -w 0.5 -h 0.5 -d 0.5; move 0 -5 0 tile;
+createNode -n "waveClock" azRtTime; setAttr waveClock.scale 0.4;
+createNode -n "field" azRtClone; setAttr field.count 100; setAttr field.layout 1; setAttr field.spacing 0.9; setAttr field.amplitude 0.8; setAttr field.phaseStep 0.03; setAttr field.turn 90;
+connectAttr tile.message field.source[0]; connectAttr waveClock.out field.phase;
+polyCube -n "jumper" -w 1.5 -h 1.5 -d 1.5; move 9 0.75 0 jumper;
+createNode -n "beat" azRtPulse; setAttr beat.bpm 90; setAttr beat.width 0.2;
+createNode -n "swell" azRtEnvelope; setAttr swell.attack 0.03; setAttr swell.release 0.35; connectAttr beat.out swell.trigger;
+createNode -n "height" azRtRemap; setAttr height.outMin 0.75; setAttr height.outMax 3.5; connectAttr swell.out height.input;
+createNode -n "bounce" azRtSpring; setAttr bounce.stiffness 120; setAttr bounce.damping 9; connectAttr height.out bounce.input; connectAttr bounce.out jumper.ty;
+directionalLight -n "sun" -intensity 2; rotate -50 30 0 sun;
+camera -n "stageCam"; move 0 12 22 stageCam; rotate -28 0 0 stageCam;
+mantisSave("real_time", "ripples_a_field_and_a_beat");
+
+// The pointer moves a ball with a lag, space fires a countdown and a random colour of height, and a counter keeps score.
+file -f -new;
+polyPlane -n "ground" -w 24 -h 24;
+polySphere -n "follower" -r 0.8; move 0 0.8 0 follower;
+createNode -n "pointerX" azRtMouse; setAttr pointerX.axis 0;
+createNode -n "reach" azRtMath; setAttr reach.operation 2; setAttr reach.b 10; connectAttr pointerX.out reach.a;
+createNode -n "lag" azRtSmooth; setAttr lag.time 0.3; connectAttr reach.out lag.input; connectAttr lag.out follower.tx;
+polyCube -n "tower" -w 1 -h 1 -d 1; move 0 0.5 -5 tower;
+createNode -n "fire" azRtKey; setAttr -type "string" fire.key "space";
+createNode -n "tall" azRtRandom; setAttr tall.min 1; setAttr tall.max 6; connectAttr fire.out tall.trigger; connectAttr tall.out tower.sy;
+createNode -n "left" azRtTimer; setAttr left.duration 5; connectAttr fire.out left.trigger;
+createNode -n "running" azRtCompare; setAttr running.test 1; setAttr running.b 0; connectAttr left.out running.a;
+polyCone -n "flag" -r 0.5 -h 1.5; move 6 0.75 -5 flag; connectAttr running.out flag.v;
+createNode -n "score" azRtCounter; connectAttr fire.out score.input;
+polyCylinder -n "meter" -r 0.4 -h 1; move -6 0.5 -5 meter;
+createNode -n "meterHeight" azRtMath; setAttr meterHeight.operation 0; setAttr meterHeight.b 1; connectAttr score.out meterHeight.a; connectAttr meterHeight.out meter.sy;
+directionalLight -n "sun" -intensity 2; rotate -50 30 0 sun;
+camera -n "playCam"; move 0 10 20 playCam; rotate -24 0 0 playCam;
+mantisSave("real_time", "pointer_space_and_a_score");
+
+file -f -new;

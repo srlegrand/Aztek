@@ -6600,6 +6600,8 @@ fn file_command(s: &mut Session, a: &Args) -> CmdResult {
         let _ = s.run("newScene", json!({}))?;
         s.scene_path = None;
         s.scene_type = None;
+        // What every scene has is there at once: the next line of a script may read the render globals.
+        crate::cameras::make_defaults(&mut s.graph);
         return Ok(json!("untitled"));
     }
     if let Some(name) = a.get("rename").and_then(Value::as_str) {
