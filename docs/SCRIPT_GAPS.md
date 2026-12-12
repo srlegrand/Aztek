@@ -1279,3 +1279,15 @@ the script uses it.
 - hikUpdateLiveConnectionUI, hikEnableDisableLiveConnectionButton, hikShowLiveConnectionTool: the live connection window and labels are script-level and the send-update text buttons are skipped because the host has no textButton.
 - historyPopupFill, disableAllListed, enableAllListed: the history walk and menu fill are script-level; the menu item names and enable/disable commands are kept.
 - hwTxOptions, hwTxOptionsCallback, hwTxOptionsSetup: the hardware texture optionVars and the option string are kept and the check box controls update them.
+- hyperGraphDepthControl, increaseTraversalDepth, decreaseTraversalDepth: the depth is kept in the hyperGraphDepth optionVar; hyperGraph -depth is applied when the command exists.
+- hyperGraphOptions, setHyperGraphOpenMode, resetHyperGraphOpenMode: the open mode is an optionVar and the menu selection, with no hyperGraph command required.
+- ikHandleOptionLayout, ikHandlePropCallback, ikHandleSetCallbacks, ikSplineHandleProperties, ikSplineHandlePropCallback, ikSplineHandleSetCallbacks: the IK solver menu and spline root controls are built and their callbacks store the solver and rebuild the sheet; the IK context itself is not queried.
+- illegalNameDialog, createIllegalNameDialog, illegalNameDialogDismiss: the warning window and its do-not-show-again flag are script-level, with no illegal-name command.
+- initNParticleShader, setupFluidShaderForParticles, setupWaterShaderForParticles: a lambert and a shading engine are made and assigned to the shape; the fluid and nParticle colour attributes are set when the attributes exist.
+- interactiveShadingOptions, updateHWRendererInteractiveSubOptions, updateInteractiveShadingOptions: the shading options are optionVars and the model editor display appearance is changed when modelEditor exists.
+- isolateAnimCurve, clearIsolateSelectionCache, isolateFcurveSelectionCallback, restoreSelection: the graph editor look-at and the selection restore are script-level; the script job kill is guarded.
+- missingPlaceHolderNamespaceDialog, createMissingPlaceHolderNamespaceDialog, mapMissingPlaceHolderNamespace: the dialog and the namespace optionVar are script-level; the reference namespace map command is absent.
+- nucleusSolverButton, nucleusSolverMenuChangeCmd, updateNucleusSolverMenu: the solver menu is filled from the nucleus nodes and the choice is kept in the nucleusSolver optionVar.
+- numericalInputChangeCommand, setTransformCoordMT, superContextTransform: getValuesForCommand and the local move, rotate and scale transforms are the working path, with numericalInput read when bundled.
+- paintAttributeOnObject, doPaintAttributeOnObject, paintAttrOnObjCleanupCallback: the object's shading engine is found through instObjGroups and its material attribute is set; the paint context itself is not used.
+- performAddFullBodyIk, performAddMissingEffectors, performArchiveScene, performAssignHairConstraint and their setup and callback procedures: each option box keeps its all-selected optionVar and its command is run when the HIK or archive command exists.
