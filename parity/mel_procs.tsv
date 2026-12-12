@@ -11356,7 +11356,7 @@ performProjectCurveOnMesh	string	int $operation	performProjectCurveOnMesh.mel	do
 performProjectCurveOnMeshCallback		string $parent, int $doIt	performProjectCurveOnMesh.mel	done	scripts/others/performProjectCurveOnMesh.mel
 performProjectCurveOnMeshSetup		string $parent, int $forceFactorySettings	performProjectCurveOnMesh.mel	done	scripts/others/performProjectCurveOnMesh.mel
 performProjectTangent	string	int $action, string $goToTool	performProjectTangent.mel	done	scripts/others/performProjectTangent.mel
-performPruneWeights	string	int $action	performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_issue_1866.rs
+performPruneWeights	string	int $action	performPruneWeights.mel	done	scripts/others/performPruneWeights.mel
 performPsdConvertSolidBackModeCB			psdConvertSolidTxPanel.mel	n/a	out of scope (CLAUDE.md): the older software and hardware renderers; rendering is Harold
 performPublishAttribute	string	int $action	performPublishAttribute.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
 performPublishConnections	string	int $action	performPublishConnections.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
@@ -12226,9 +12226,9 @@ proxySwitch		string $newRefNode	proxySwitch.mel	missing
 proxyTags	string[]	int $excludeUsedTags	proxyTags.mel	done	scripts/others/proxyTags.mel
 proxyUsedTags	string[]	string $refNode	proxyTags.mel	done	scripts/others/proxyTags.mel
 pruneSearch	string[]	string $obj, int $doFuture, string $pruneTypes[]	pruneSearch.mel	missing	
-pruneWeightCallback		string $parent, int $doIt	performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_issue_1866.rs
-pruneWeightOptions			performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_issue_1866.rs
-pruneWeightSetup		string $parent, int $forceFactorySettings	performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_issue_1866.rs
+pruneWeightCallback		string $parent, int $doIt	performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+pruneWeightOptions			performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+pruneWeightSetup		string $parent, int $forceFactorySettings	performPruneWeights.mel	done	scripts/others/performPruneWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 psWinSavePreset			saveAttrPresetWin.mel	missing	
 psdApplyCmd			photoShopPaintTex.mel	done	scripts/others/photoShopPaintTex.mel; crates/aztek_host/tests/procs_photo_tex.rs
 psdChangeXResolutionChCmd		int $sz	photoShopPaintTex.mel	done	scripts/others/photoShopPaintTex.mel; crates/aztek_host/tests/procs_photo_tex.rs
