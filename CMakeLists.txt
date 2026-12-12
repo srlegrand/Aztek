@@ -123,6 +123,7 @@ add_executable(aztek WIN32
   app/src/dopesheet.cpp
   app/src/nodeeditor.cpp
   app/src/contextview.cpp
+  app/src/rtplay.cpp
   app/src/shapeeditor.cpp
   app/src/relationship.cpp
   app/src/welcome.cpp

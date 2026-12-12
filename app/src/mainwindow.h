@@ -70,6 +70,8 @@ public:
     MainWindow();
     PanelLayout* panels() const { return panels_; }
     void run_startup(const QString& script, const QString& screenshot);
+    // The window as a build shows it: the view and nothing else, the real-time graph playing.
+    void enter_player();
     // The window's size and panels as they were last closed; before the window is shown (#225).
     void restore_saved_window();
     void open_file(const QString& path);
@@ -166,6 +168,9 @@ private:
     bool confirm_unsaved();
     bool save_scene(bool as);
     bool no_prompts_ = false;
+    // Started with --play: the window of a build.
+    bool player_ = false;
+    void start_player();
     bool hotkey(QKeyEvent* k, bool press, bool only_hotbox = false);
     // runtime.cpp: named actions, the hotkey table and its editor.
     void build_runtime();
@@ -272,6 +277,7 @@ private:
     QWidget* dope_window_ = nullptr;
     QWidget* node_window_ = nullptr;
     QWidget* context_window_ = nullptr;
+    class RtPlayer* rt_player_ = nullptr;
     QWidget* hypershade_window_ = nullptr;
     CommandLine* command_line_ = nullptr;
     TimeSlider* time_slider_ = nullptr;

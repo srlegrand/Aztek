@@ -30,6 +30,7 @@
 #include "toolsettings.h"
 #include "dopesheet.h"
 #include "contextview.h"
+#include "rtplay.h"
 #include "nodeeditor.h"
 #include "shelves.h"
 #include "editors.h"
@@ -2233,6 +2234,36 @@ void MainWindow::show_node_editor() {
     if (auto* ed = node_window_->findChild<NodeEditor*>()) ed->graph_selection(1);
 }
 
+void MainWindow::enter_player() {
+    player_ = true;
+    no_prompts_ = true;
+}
+
+// The window as a build shows it: every bar, menu and panel away, the view through the scene's own camera when it has
+// one, and the graph playing.
+void MainWindow::start_player() {
+    for (QMenuBar* m : findChildren<QMenuBar*>()) m->hide();
+    if (statusBar()) statusBar()->hide();
+    for (QToolBar* t : findChildren<QToolBar*>()) t->hide();
+    for (QDockWidget* d : findChildren<QDockWidget*>()) d->hide();
+    const QString title = QFileInfo(state()["file"].toString()).completeBaseName();
+    if (!title.isEmpty()) setWindowTitle(title);
+    exec_quiet("select", QJsonObject{{"clear", true}});
+    mel("{ string $cams[] = `listCameras -p`; for ($c in $cams) if ($c != \"persp\") { lookThru $c; break; } } headsUpDisplay -e -layoutVisibility 0; rtPlay;");
+    // The picture alone: no grid, view cube, icons or handles over it, and the keys go to it.
+    for (ViewportWidget* v : panels_->views()) {
+        if (!v->isVisible()) continue;
+        v->set("grid", "false");
+        v->set("viewCubeVisible", "false");
+        v->set("disp", "{\"lights\":false,\"cameras\":false,\"manipulators\":false,\"highlight\":false,\"filmGate\":false,\"resGate\":false,\"safeAction\":false}");
+        v->setFocus(Qt::OtherFocusReason);
+    }
+    raise();
+    activateWindow();
+    // The title is set again once the file's own has settled.
+    if (!title.isEmpty()) QTimer::singleShot(500, this, [this, title] { setWindowTitle(title); });
+}
+
 // The Context View opens as a floating panel that docks like the other editors.
 void MainWindow::show_context_view() {
     if (!context_window_) {
@@ -2709,7 +2740,7 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
             QWidget* under = QApplication::widgetAt(QCursor::pos());
             QWidget* panel = nullptr;
             for (QWidget* w = under; w && w != this; w = w->parentWidget())
-                if (qobject_cast<ViewportWidget*>(w) || w->objectName() == "outliner" || w->objectName() == "uvCanvas" || w->objectName() == "graphCanvas" || w->objectName() == "renderImage") {
+                if (qobject_cast<ViewportWidget*>(w) || w->objectName() == "outliner" || w->objectName() == "uvCanvas" || w->objectName() == "graphCanvas" || w->objectName() == "contextCanvas" || w->objectName() == "renderImage") {
                     panel = w;
                     break;
                 }
@@ -2722,6 +2753,14 @@ bool MainWindow::eventFilter(QObject* o, QEvent* e) {
         }
         // The Outliner keeps its own keys while it has the keyboard: F frames its selection, the arrows walk its list.
         if (focus && focus->objectName() == "outliner" && outliner_key(k)) return QMainWindow::eventFilter(o, e);
+        // So does the Context View: Tab adds a node, Enter and U go in and up, F and L frame and lay out, Delete deletes.
+        if (focus && focus->objectName() == "contextCanvas" && !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+            switch (k->key()) {
+            case Qt::Key_Tab: case Qt::Key_Return: case Qt::Key_Enter: case Qt::Key_I: case Qt::Key_U: case Qt::Key_F: case Qt::Key_A: case Qt::Key_L: case Qt::Key_Delete: case Qt::Key_Backspace:
+                return QMainWindow::eventFilter(o, e);
+            default: break;
+            }
+        }
         if (o != focus && focus) return QMainWindow::eventFilter(o, e);
         // F goes to the panel under the pointer, as the reference's hotkeys do: over an Outliner it frames the
         // Outliner's selection there, wherever the keyboard is.
@@ -2772,6 +2811,11 @@ void MainWindow::closeEvent(QCloseEvent* e) {
         e->ignore();
         return;
     }
+    // A build's bare window is not the editor's layout: it leaves the saved one alone.
+    if (player_) {
+        e->accept();
+        return;
+    }
     QSettings s;
     s.setValue("window/geometry", saveGeometry());
     s.setValue("window/state", saveState());
@@ -2790,13 +2834,13 @@ void MainWindow::restore_saved_window() {
 }
 
 void MainWindow::run_startup(const QString& script, const QString& screenshot) {
-    no_prompts_ = !screenshot.isEmpty();
+    no_prompts_ = !screenshot.isEmpty() || player_;
     QSettings s;
     // The saved geometry and panels were restored before the window was shown (#225).
     exec_quiet("constructionHistory", QJsonObject{{"state", s.value("prefs/constructionHistory", true).toBool()}});
     const QString workspace = s.value("workspaces_current", kDefaultWorkspace).toString();
     const QString saved_workspace = s.value("window/workspace").toString();
-    if (screenshot.isEmpty() && (workspace != "General" || s.contains("workspaces/General")
+    if (screenshot.isEmpty() && !player_ && (workspace != "General" || s.contains("workspaces/General")
                                || (!saved_workspace.isEmpty() && saved_workspace != workspace))) {
         // Workspace editors must exist before Qt can put their docks back where the user left them.
         apply_workspace(workspace);
@@ -2808,8 +2852,9 @@ void MainWindow::run_startup(const QString& script, const QString& screenshot) {
     s.setValue("session/running", true);
     // The welcome screen follows, unless it was turned off or a scene is open by then: after an unclean end as well,
     // which had kept it from ever showing for those whose Aztek doesn't get to close itself.
-    const bool welcome = script.isEmpty() && screenshot.isEmpty() && state()["file"].toString().isEmpty();
-    if (crashed && script.isEmpty() && screenshot.isEmpty()) {
+    const bool welcome = script.isEmpty() && screenshot.isEmpty() && !player_ && state()["file"].toString().isEmpty();
+    if (player_) QTimer::singleShot(0, this, [this] { start_player(); });
+    if (crashed && script.isEmpty() && screenshot.isEmpty() && !player_) {
         QTimer::singleShot(800, this, [this, welcome] {
             QString latest = ask("autoSave", QJsonObject{{"query", true}, {"queried", QJsonArray{"latestFile"}}}).toString();
             if (!latest.isEmpty() && QMessageBox::question(this, "Recover", "Aztek did not close properly last time.\n\nOpen the newest autosave?\n" + latest,
@@ -2821,7 +2866,7 @@ void MainWindow::run_startup(const QString& script, const QString& screenshot) {
         });
     }
     // New versions: asked about once, then checked in the background. Not when a script or a screenshot drives the run.
-    if (script.isEmpty() && screenshot.isEmpty())
+    if (script.isEmpty() && screenshot.isEmpty() && !player_)
         QTimer::singleShot(2500, this, [this] { updates_at_startup(this, [this] { return close(); }); });
     if (welcome && !crashed) QTimer::singleShot(600, this, [this] { show_welcome(true); });
     if (!script.isEmpty()) {

@@ -32,6 +32,11 @@ a time, each as a network that flows top down:
 | Rig & Animation | `rig` | Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as one node. |
 | Lighting | `lighting` | Lights, USD stages and the renderer's settings. |
 | Compute | `compute` | Jobs and the dispatchers that run them. |
+| Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
+| Real-Time | `realtime` | The graph that runs every step while it plays, and what in the scene it drives. |
+
+A node that can do something on its own has a button beside it (Download, Read, Run, Show Plan); a right click on the
+node lists everything it offers.
 
 The networks are read off the scene's dependency graph and hierarchy by `crates/aztek_host/src/context_graph.rs`
 (queries `contextNetwork` and `contextConnect`); the panel is `app/src/contextview.cpp`. A node that belongs to another
@@ -96,6 +101,66 @@ the project's `compute/<job>/`. The scene has to be saved: the far side opens th
 
 Tested here: local, the plans of every mode, and `computeTask`. The queue and cloud modes write what their tools
 document; nobody has submitted one to a live queue yet.
+
+## Machine Learning
+
+A model is a model: one node type, `azModel`, stands for any of them. Its `source` is a name from the catalog, a
+repository on Hugging Face (`owner/name`), or a file or folder on disk. `modelLoad node` reads the file's header and
+fills in what it is (`kind`, `architecture`, `summary`: parameters, size, format) without loading it. safetensors and
+GGUF files are read; any safetensors file can be inspected whatever it holds.
+
+No model comes with Aztek. `modelCatalog` lists the ones offered, each a click in the context's menu or the Download
+button on its node: `modelFetch name` (or `-node node`) downloads into the user folder's `models/` (or `AZTEK_MODELS`),
+picks up where a broken download stopped, and reports progress on the node. The catalog as of 12/12/2026 is four small
+chat models, all Apache-2.0 by their publishers' model cards read that day: SmolLM2 135M and 360M, Qwen2.5 0.5B and
+TinyLlama 1.1B.
+
+`azInfer`, wired to a model (`model[0]`), asks something of it: `mlRun node` runs it on a thread and the node shows
+how far it is; `-wait` blocks, for scripts. What runs today, on the processor:
+
+- text models of the llama and qwen2 families from safetensors: `prompt`, `system`, `maxTokens`, `temperature`, `seed`
+  in, the answer in `text`;
+- Stable Diffusion 1.x in the diffusers folder layout: `prompt`, `negativePrompt`, `width`, `height`, `steps`,
+  `guidance`, `seed` in, a PNG at `outputFile`. No picture model is in the catalog: none small enough was found under
+  a licence as open as the text models', so name a repository in `source` (its licence is then yours to read).
+
+Other kinds load and describe themselves and say plainly that nothing runs them yet. GGUF files are read, not run.
+
+### The learned deformer
+
+`mlDeformerTrain fast slow rootJoint` learns what a slow deformation does that a fast one does not. `fast` is the mesh
+as it deforms cheaply (skinned), `slow` the same mesh as it should look (muscles, a simulation, corrective shapes).
+The command walks the animation (`-time "first:last"`, `-by`), takes each frame's joint rotations and the difference
+between the two meshes, reduces the differences to `-shapes` shapes, and trains a small network (`-hidden`, `-epochs`,
+`-seed`) from pose to shape weights. The result is an `azMLDeformer` on the fast mesh that holds the model in the
+scene file: no file beside the scene, nothing to install (`-file` also writes it out as safetensors). It returns the
+node, the error left on the poses it learned, and how many poses and shapes it used.
+Everything in it is Aztek's own code; nothing is downloaded.
+
+## Real-Time
+
+A graph of small nodes that is worked out every step while it plays. Each node gives one number, `out`, wired into
+another node or into any attribute of the scene with an ordinary connection: a translate, a light's intensity, a
+deformer's offset, a material's colour channel. Nothing else changes: the scene is the scene.
+
+| Group | Nodes |
+| --- | --- |
+| Inputs | `azRtTime`, `azRtKey`, `azRtAxis` (two keys as -1 to 1), `azRtMouse` |
+| Generators | `azRtWave` (sine, triangle, saw, square, noise), `azRtPulse` (a beat at a tempo), `azRtRandom`, `azRtClone` (copies of an object in a line, grid or circle, moved as a wave) |
+| Numbers | `azRtMath`, `azRtRemap`, `azRtSmooth`, `azRtSpring`, `azRtEnvelope`, `azRtIntegrate` (speed into position) |
+| Logic | `azRtCompare`, `azRtSwitch`, `azRtCounter`, `azRtLatch`, `azRtTimer`, `azRtDistance` |
+
+`rtPlay` starts it and `rtStop` (or Escape) ends it and puts the scene back as it was: values the graph wrote over,
+copies it made. While it plays the keys and the pointer are the graph's (`rtInput` says the same from a script) and
+`rtStep -dt seconds -count n` moves it on by hand, which is how the tests run it. Undo records nothing during play.
+
+`rtBuild -output folder` (Build... in the context's menu) writes a build: a folder with a launcher named for it, the
+scene, and the program that plays it. The launcher runs `aztek --play scene.ma`: a bare window through the scene's
+first camera that is not `persp`, no menus or panels, the graph playing. `-noRuntime` leaves the program out for
+machines that have Aztek. A build is that folder, not one compiled file.
+
+What is here is the base: inputs, signals, logic, copies and a way to ship. Not in yet: its own renderer settings and
+post effects, sound and MIDI in, video in and out, particles and physics driven from the graph, and a scripting node.
 
 ## Motion capture
 

@@ -12,6 +12,7 @@
 
 class QHBoxLayout;
 class QTabBar;
+class QTimer;
 
 namespace az {
 
@@ -38,6 +39,8 @@ private:
     ContextCanvas* canvas_ = nullptr;
     QJsonArray crumb_data_;
     QString bars_key_;
+    // Ticks while work goes on in the background (a download, a model running), to show how far it is.
+    QTimer* busy_ = nullptr;
 };
 
 struct ContextNode {
@@ -47,6 +50,8 @@ struct ContextNode {
     QString dive_context, dive_root;
     bool dives = false;
     QStringList select;
+    // What the node offers at a click: label and MEL. The first is its button.
+    QVector<QPair<QString, QString>> actions;
     QPointF pos;
 };
 
@@ -71,6 +76,8 @@ private:
     QPointF to_graph(QPointF p) const { return (p - pan_) / zoom_; }
     QRectF box(const ContextNode& n) const;
     QRectF flag_rect(const ContextNode& n, bool right) const;
+    QRectF action_rect(const ContextNode& n) const;
+    int action_at(QPointF at) const;
     QPointF port(const ContextNode& n, bool output) const;
     int node_at(QPointF at) const;
     void select_in_scene(bool add);

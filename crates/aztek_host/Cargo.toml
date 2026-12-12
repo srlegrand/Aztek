@@ -14,6 +14,7 @@ aztek_core = { path = "../aztek_core" }
 aztek_geo = { path = "../aztek_geo" }
 aztek_ops = { path = "../aztek_ops" }
 aztek_scene = { path = "../aztek_scene" }
+aztek_ml = { path = "../aztek_ml" }
 aztek_undo = { path = "../aztek_undo" }
 aztek_usd = { path = "../aztek_usd" }
 aztek_render = { path = "../aztek_render" }

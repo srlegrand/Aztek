@@ -92,3 +92,15 @@ fn the_basics_run_end_to_end() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/batch/basics.py");
     assert_eq!(status(&["--script", path]), 0);
 }
+
+#[test]
+fn opening_a_scene_from_python_leaves_the_startup_jobs_as_mel() {
+    // The scene-opened job the startup scripts defer is MEL, though a Python call is what lets it register: it runs
+    // with no error at the end.
+    let file = dir().join("opened.ma");
+    let body = format!(
+        "import maya.cmds as cmds\ncmds.polyCube()\ncmds.file(rename={f:?})\ncmds.file(save=True, type='mayaAscii')\ncmds.file({f:?}, open=True, force=True)\nassert cmds.objExists('pCube1')\n",
+        f = file.to_string_lossy()
+    );
+    assert_eq!(status(&["--script", &script("opened.py", &body)]), 0);
+}

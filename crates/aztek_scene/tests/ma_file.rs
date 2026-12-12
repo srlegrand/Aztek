@@ -1368,3 +1368,22 @@ fn a_node_connected_to_itself_does_not_hang() {
     run(&mut s, "setAttr", json!({"args": ["a.translateX", 3.0]}));
     assert_eq!(get(&mut s, "a.foo"), vec![3.0]);
 }
+
+#[test]
+fn an_anim_curve_exported_on_its_own_keeps_its_keys() {
+    // Animation libraries save curves alone: the curve is what the export names, so it is written though nothing it
+    // drives is.
+    let mut s = Session::new();
+    run(&mut s, "polyCube", json!({"name": "ctl"}));
+    run(&mut s, "setKeyframe", json!({"args": ["ctl.tx"], "time": 1, "value": 0}));
+    run(&mut s, "setKeyframe", json!({"args": ["ctl.tx"], "time": 10, "value": 9}));
+    let curve = s.graph.find("ctl_translateX").unwrap().expect("the curve");
+    let (text, warnings) = write_text(&mut s, "curve.ma", Some(&[curve]));
+    assert!(warnings.iter().all(|w| !w.contains("omitted")), "{warnings:?}");
+    assert!(text.contains("createNode animCurveTL -n \"ctl_translateX\""), "the curve is in the file");
+    assert!(!text.contains("createNode transform -n \"ctl\""), "and what it drives is not");
+    // A curve that only came along with something else is still left out when what it drives is.
+    let mut back = Session::new();
+    read_text(&mut back, &text, false);
+    assert_eq!(run(&mut back, "keyframe", json!({"args": ["ctl_translateX"], "query": true, "keyframeCount": true})), json!(2));
+}

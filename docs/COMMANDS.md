@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1582 commands.
+1596 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -1465,6 +1465,14 @@ Constrain > Proximity Pin: pins the selected objects to the nearest place on the
 ## QuadDrawTool
 
 The Quad Draw tool.
+
+## RealTimePlay
+
+Play the real-time graph: keys and the pointer go to it until Escape. Aztek's own.
+
+## RealTimeStop
+
+Stop the real-time graph. Aztek's own.
 
 ## RemoveConstraintTarget
 
@@ -6675,7 +6683,7 @@ Arguments: context
 
 ## contextView
 
-Shows a context in the Context View: scene, object, output, simulation, rig, lighting or compute, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
+Shows a context in the Context View: scene, object, output, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
 
 | Flag | Short | Description |
 | --- | --- | --- |
@@ -15962,6 +15970,43 @@ Arguments: the mlDeformer
 | `controlMinimums` | `cmn` | The least of each control of the models. |
 | `controlMaximums` | `cmx` | The most of each control of the models. |
 
+## mlDeformerTrain
+
+Learns a slow deformation so it can run fast: mlDeformerTrain fastMesh slowMesh rootJoint. Both meshes have the same points; the slow one carries the expensive deformation. Every frame of the range is a pose to learn from. Leaves an azMLDeformer on the fast mesh. Returns its name, how far off it is on the poses it learned (root mean square, scene units), the poses and the shapes used. Aztek's own.
+
+Arguments: the fast mesh, the slow mesh, root joints
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `name` | `n` | Name of the deformer. |
+| `before` | `bf` | Go just above the deformer nearest the mesh. |
+| `after` | `af` | Go nearest the mesh, after the other deformers (the default). |
+| `frontOfChain` | `foc` | Go above every other deformer. |
+| `envelope` | `en` | How much of the deformation applies (1). |
+| `prune` | `pr` | With -e: take the points it doesn't move out of its set (cluster, lattice, wire, sculpt). |
+| `time` | `t` | The frames to learn from: "first:last". The time slider's range without it. |
+| `by` | `b` | Frames between poses (1). |
+| `shapes` | `sh` | The most shapes kept (16). |
+| `hidden` | `hd` | The network's width (48). |
+| `epochs` | `ep` | Passes over the poses (600). |
+| `seed` | `sd` | Where the network's first weights come from (1). |
+| `name` | `n` | The deformer's name. |
+| `file` | `f` | Also write the model here, as a safetensors file. |
+
+## mlPoll
+
+Writes into their nodes the downloads and runs that have finished in the background. Returns a line for each still going. Aztek's own.
+
+## mlRun
+
+Runs an azInfer node: its model writes text into text, or a picture to outputFile. It goes on in the background and mlPoll brings the result back; -wait stays until it is done and returns it. Aztek's own.
+
+Arguments: azInfer node
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `wait` | `w` | Stay until the run is done. |
+
 ## mocapCollide
 
 A ragdoll pass over captured motion: bones become capsules that the capture drives, held out of each other and off the floor, with bone lengths kept and corrections eased in and out. Name root joints or select them. Returns the frames corrected and the frames it could not resolve and left as captured. Aztek's own.
@@ -15986,6 +16031,15 @@ Arguments: root joints
 | --- | --- | --- |
 | `hipHeight` | `hh` | The root's height. |
 | `key` | `k` | Key the pose at the current frame. |
+
+## modelCatalog
+
+The models offered for download, one a line: name|label|kind|licence|size|here or not fetched|note. None comes with Aztek; modelFetch downloads one. Aztek's own.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `names` | `n` | Only the names. |
+| `folder` | `f` | Where models are kept instead. |
 
 ## modelCurrentTimeCtx
 
@@ -16086,6 +16140,28 @@ Arguments: panel
 | `exists` | `ex` |  |
 | `query` | `q` |  |
 | `edit` | `e` |  |
+
+## modelFetch
+
+Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background (-status says how far; mlPoll finishes it off); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file. Aztek's own.
+
+Arguments: model name
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `node` | `n` | The azModel whose source is fetched and whose file is set. |
+| `wait` | `w` | Stay until the download is done. |
+| `status` | `s` | How the download of this name is going, and nothing else. |
+
+## modelLoad
+
+Reads what an azModel's file is and fills in its kind, architecture and summary. With -file, reads the file or folder named instead. Returns key=value lines. Nothing is loaded into memory. Aztek's own.
+
+Arguments: model node, or a path with -file
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `file` | `f` | The name is a file or folder, not a node. |
 
 ## modelPanel
 
@@ -25093,6 +25169,49 @@ Arguments: name
 | `width` | `w` |  |
 | `query` | `q` |  |
 | `edit` | `e` |  |
+
+## rtBuild
+
+Writes a build that runs on its own into -output/<name>: the scene, a launcher named for it, and the program that plays it (aztek --play). -noRuntime leaves the program out, for a machine that has Aztek. Returns the launcher, the scene and the runtime folder. Aztek's own.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `output` | `o` | The folder the build's own folder is made in. |
+| `name` | `n` | The build's name: its folder and its launcher. The scene's name without it. |
+| `noRuntime` | `nr` | Leave the program out: the launcher runs the aztek installed on the machine. |
+
+## rtInput
+
+Tells the real-time graph what is pressed: -key name with -down or -up, -mouse x y from -1 to 1 across the view, -clear lets every key go. Returns the keys held. Aztek's own.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `key` | `k` | A key's name: a letter or digit, space, left, right, up, down, shift, control, return. |
+| `down` | `d` | The key is pressed (what -key means alone). |
+| `up` | `u` | The key is let go. |
+| `mouse` | `m` | The pointer's place across and up the view, each from -1 to 1. |
+| `clear` | `c` | Every key is let go. |
+
+## rtPlay
+
+Starts the real-time graph: every azRt node is worked out each step and drives what it is wired into. Nothing goes on the undo queue until rtStop. Aztek's own.
+
+## rtPlaying
+
+Whether the real-time graph is playing. Aztek's own.
+
+## rtStep
+
+Moves the playing real-time graph on by -dt seconds (1/60 without it), -count times. The window does this every frame; a script does it by hand. Returns the seconds played so far. Aztek's own.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `dt` | `d` | Seconds in a step. |
+| `count` | `c` | Steps taken. |
+
+## rtStop
+
+Ends the real-time graph and puts the scene back as it was before rtPlay. Aztek's own.
 
 ## runTimeCommand
 

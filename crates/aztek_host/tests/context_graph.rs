@@ -120,7 +120,7 @@ fn every_context_answers_and_counts() {
     for (key, _) in aztek_host::context_graph::CONTEXTS {
         let v = net(&c, key, "");
         assert_eq!(v["context"], *key);
-        assert_eq!(v["contexts"].as_array().unwrap().len(), 7);
+        assert_eq!(v["contexts"].as_array().unwrap().len(), aztek_host::context_graph::CONTEXTS.len());
     }
     // An unknown context is the scene.
     assert_eq!(net(&c, "nope", "")["context"], "scene");
@@ -139,6 +139,7 @@ fn every_tool_of_every_context_runs() {
             ("rig", "Constrain", _) => "select -r cloth1 box;",
             ("rig", "Motion Capture", "T-Pose Selected Skeleton") | ("rig", "Motion Capture", "Ragdoll Collision Pass") => "select -r j1;",
             ("rig", _, _) => "select -r j2;",
+            ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
             ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
             ("simulation", _, _) => "select -r cloth1;",
             _ => "select -r box;",

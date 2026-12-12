@@ -1,0 +1,163 @@
+//! Pictures from text with a Stable Diffusion 1.x model: a folder laid out as model hubs lay them out, with `unet`,
+//! `vae`, `text_encoder` and `tokenizer` inside.
+
+use crate::{err, Result};
+use candle_core::{DType, Device, IndexOp, Module, Tensor};
+use candle_transformers::models::stable_diffusion::{self, StableDiffusionConfig};
+use std::path::{Path, PathBuf};
+use tokenizers::Tokenizer;
+
+pub struct ImageSettings {
+    pub width: usize,
+    pub height: usize,
+    pub steps: usize,
+    /// How hard the prompt is followed: 1 not at all, 7.5 the usual.
+    pub guidance: f64,
+    pub seed: u64,
+    pub negative: String,
+}
+
+impl Default for ImageSettings {
+    fn default() -> Self {
+        ImageSettings { width: 512, height: 512, steps: 20, guidance: 7.5, seed: 1, negative: String::new() }
+    }
+}
+
+/// A part's weights: the full-precision safetensors file in its folder.
+pub fn part_weights(dir: &Path, part: &str) -> Option<PathBuf> {
+    let names: &[&str] = if part == "text_encoder" { &["model.safetensors"] } else { &["diffusion_pytorch_model.safetensors"] };
+    names.iter().map(|n| dir.join(part).join(n)).find(|p| p.is_file())
+}
+
+/// The files a Stable Diffusion 1.x repository is fetched as.
+pub const FILES: &[&str] = &["model_index.json", "unet/config.json", "unet/diffusion_pytorch_model.safetensors", "vae/config.json", "vae/diffusion_pytorch_model.safetensors", "text_encoder/config.json", "text_encoder/model.safetensors", "tokenizer/vocab.json", "tokenizer/merges.txt"];
+
+fn config_number(dir: &Path, part: &str, key: &str) -> Option<u64> {
+    let text = std::fs::read_to_string(dir.join(part).join("config.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&text).ok()?[key].as_u64()
+}
+
+/// Whether a folder is a Stable Diffusion 1.x model this build runs: every part there, and the text encoder's width the
+/// 1.x one.
+pub fn can_run(dir: &Path) -> bool {
+    ["unet", "vae", "text_encoder"].iter().all(|p| part_weights(dir, p).is_some())
+        && dir.join("tokenizer/vocab.json").is_file()
+        && dir.join("tokenizer/merges.txt").is_file()
+        && config_number(dir, "unet", "cross_attention_dim").is_none_or(|d| d == 768)
+        && config_number(dir, "unet", "block_out_channels").is_none()
+}
+
+/// The prompt's tokenizer, built from the vocabulary and merges the model comes with.
+fn tokenizer(dir: &Path) -> Result<Tokenizer> {
+    use tokenizers::models::bpe::BPE;
+    use tokenizers::normalizers::{Lowercase, Sequence, NFC};
+    use tokenizers::pre_tokenizers::whitespace::Whitespace;
+    let name = dir.display().to_string();
+    let vocab = dir.join("tokenizer/vocab.json").to_string_lossy().into_owned();
+    let merges = dir.join("tokenizer/merges.txt").to_string_lossy().into_owned();
+    let bpe = BPE::from_file(&vocab, &merges).end_of_word_suffix("</w>".into()).unk_token("<|endoftext|>".into()).build().or_else(err(&name))?;
+    let mut t = Tokenizer::new(bpe);
+    t.with_normalizer(Some(Sequence::new(vec![NFC.into(), Lowercase.into()])));
+    t.with_pre_tokenizer(Some(Whitespace {}));
+    Ok(t)
+}
+
+fn embed(tokenizer: &Tokenizer, clip: &stable_diffusion::clip::ClipTextTransformer, config: &StableDiffusionConfig, text: &str, device: &Device) -> Result<Tensor> {
+    let start = tokenizer.token_to_id("<|startoftext|>").ok_or("the tokenizer has no start token")?;
+    let end = tokenizer.token_to_id("<|endoftext|>").ok_or("the tokenizer has no end token")?;
+    let room = config.clip.max_position_embeddings;
+    let mut ids = vec![start];
+    ids.extend(tokenizer.encode(text, false).or_else(err("prompt"))?.get_ids().iter().copied().take(room - 2));
+    ids.push(end);
+    ids.resize(room, end);
+    let tokens = Tensor::new(ids.as_slice(), device).and_then(|t| t.unsqueeze(0)).or_else(err("prompt"))?;
+    clip.forward(&tokens).or_else(err("prompt"))
+}
+
+/// Makes one picture. `each` hears the step just done and the number of steps, and returns false to stop.
+/// Returns the picture as RGB bytes, row by row, with its width and height.
+pub fn generate(dir: &Path, prompt: &str, settings: &ImageSettings, each: &mut dyn FnMut(usize, usize) -> bool) -> Result<(Vec<u8>, usize, usize)> {
+    let name = dir.display().to_string();
+    if !can_run(dir) {
+        return Err(format!("{name}: not a Stable Diffusion 1.x model this build runs: it needs unet, vae, text_encoder and tokenizer folders"));
+    }
+    // Sizes the network takes: multiples of 8, and no smaller than it can make sense of.
+    let round = |v: usize| (v.clamp(64, 2048) / 8) * 8;
+    let (width, height) = (round(settings.width), round(settings.height));
+    let steps = settings.steps.clamp(1, 200);
+    let device = Device::Cpu;
+    let config = StableDiffusionConfig::v1_5(None, Some(height), Some(width));
+    let tokenizer = tokenizer(dir)?;
+    let guided = settings.guidance > 1.0;
+    let text = {
+        let clip = stable_diffusion::build_clip_transformer(&config.clip, part_weights(dir, "text_encoder").unwrap(), &device, DType::F32).or_else(err(&name))?;
+        let cond = embed(&tokenizer, &clip, &config, prompt, &device)?;
+        if guided {
+            let uncond = embed(&tokenizer, &clip, &config, &settings.negative, &device)?;
+            Tensor::cat(&[uncond, cond], 0).or_else(err(&name))?
+        } else {
+            cond
+        }
+    };
+    let unet = config.build_unet(part_weights(dir, "unet").unwrap(), &device, 4, false, DType::F32).or_else(err(&name))?;
+    let mut scheduler = config.build_scheduler(steps).or_else(err(&name))?;
+    let noise = Tensor::from_vec(normal_noise(settings.seed, 4 * (height / 8) * (width / 8)), (1, 4, height / 8, width / 8), &device).or_else(err(&name))?;
+    let mut latents = (noise * scheduler.init_noise_sigma()).or_else(err(&name))?;
+    let timesteps = scheduler.timesteps().to_vec();
+    for (i, &t) in timesteps.iter().enumerate() {
+        let input = if guided { Tensor::cat(&[&latents, &latents], 0).or_else(err(&name))? } else { latents.clone() };
+        let input = scheduler.scale_model_input(input, t).or_else(err(&name))?;
+        let noise = unet.forward(&input, t as f64, &text).or_else(err(&name))?;
+        let noise = if guided {
+            let parts = noise.chunk(2, 0).or_else(err(&name))?;
+            (&parts[0] + ((&parts[1] - &parts[0]).or_else(err(&name))? * settings.guidance).or_else(err(&name))?).or_else(err(&name))?
+        } else {
+            noise
+        };
+        latents = scheduler.step(&noise, t, &latents).or_else(err(&name))?;
+        if !each(i + 1, timesteps.len()) {
+            return Err("stopped".into());
+        }
+    }
+    drop(unet);
+    let vae = config.build_vae(part_weights(dir, "vae").unwrap(), &device, DType::F32).or_else(err(&name))?;
+    let picture = vae.decode(&(latents / 0.18215).or_else(err(&name))?).or_else(err(&name))?;
+    let picture = ((picture / 2.0).or_else(err(&name))? + 0.5).or_else(err(&name))?.clamp(0f32, 1f32).or_else(err(&name))?;
+    let picture = (picture.i(0).or_else(err(&name))? * 255.0).or_else(err(&name))?.to_dtype(DType::U8).or_else(err(&name))?;
+    let (_, h, w) = picture.dims3().or_else(err(&name))?;
+    let bytes = picture.permute((1, 2, 0)).and_then(|p| p.flatten_all()).and_then(|p| p.to_vec1::<u8>()).or_else(err(&name))?;
+    Ok((bytes, w, h))
+}
+
+/// Normal noise from a seed: the same seed gives the same picture on every machine.
+fn normal_noise(seed: u64, count: usize) -> Vec<f32> {
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xD1B5_4A32_D192_ED03;
+    let mut next = move || {
+        // splitmix64
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let mut out = Vec::with_capacity(count + 1);
+    while out.len() < count {
+        // Box and Muller: two uniform numbers make two normal ones.
+        let (u, v) = (next().max(1e-300), next());
+        let r = (-2.0 * u.ln()).sqrt();
+        let a = std::f64::consts::TAU * v;
+        out.push((r * a.cos()) as f32);
+        out.push((r * a.sin()) as f32);
+    }
+    out.truncate(count);
+    out
+}
+
+/// Writes RGB bytes as a PNG or JPEG file, by the name's ending.
+pub fn save(path: &Path, rgb: &[u8], width: usize, height: usize) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let img = image::RgbImage::from_raw(width as u32, height as u32, rgb.to_vec()).ok_or("the picture's size and bytes disagree")?;
+    img.save(path).map_err(|e| format!("{}: {e}", path.display()))
+}

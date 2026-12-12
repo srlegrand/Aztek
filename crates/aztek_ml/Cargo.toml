@@ -1,0 +1,19 @@
+[package]
+name = "aztek_ml"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Machine learning for Aztek: reading model files, fetching models, running and training them. No scene dependency."
+
+[dependencies]
+candle-core = "0.11"
+candle-nn = "0.11"
+candle-transformers = "0.11"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The system's certificates, so a studio's proxy is trusted as its browsers trust it.
+ureq = { version = "2", features = ["native-certs"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

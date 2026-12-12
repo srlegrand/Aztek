@@ -27,27 +27,27 @@ pub const MODES: &[&str] = &["local", "hosts", "mpi", "slurm", "deadline", "awsB
 pub const CACHE_FORMATS: &[&str] = &["alembic", "usd"];
 
 
-fn stored(name: &str, short: &str, ty: PlugType, d: PlugValue, doc: &str) -> AttrDef {
+pub(crate) fn stored(name: &str, short: &str, ty: PlugType, d: PlugValue, doc: &str) -> AttrDef {
     AttrDef { name: name.into(), short_name: short.into(), ty, default_value: d, flags: flags::INPUT | flags::STORABLE, doc: doc.into(), ..Default::default() }
 }
 
-fn text(name: &str, short: &str, d: &str, doc: &str) -> AttrDef {
+pub(crate) fn text(name: &str, short: &str, d: &str, doc: &str) -> AttrDef {
     stored(name, short, PlugType::String, PlugValue::String(d.into()), doc)
 }
 
-fn number(name: &str, short: &str, d: f64, doc: &str) -> AttrDef {
+pub(crate) fn number(name: &str, short: &str, d: f64, doc: &str) -> AttrDef {
     stored(name, short, PlugType::Float, PlugValue::Float(d), doc)
 }
 
-fn whole(name: &str, short: &str, d: i64, lo: f64, doc: &str) -> AttrDef {
+pub(crate) fn whole(name: &str, short: &str, d: i64, lo: f64, doc: &str) -> AttrDef {
     AttrDef { min_value: Some(lo), ..stored(name, short, PlugType::Int, PlugValue::Int(d), doc) }
 }
 
-fn wires_in(name: &str, short: &str, doc: &str) -> AttrDef {
+pub(crate) fn wires_in(name: &str, short: &str, doc: &str) -> AttrDef {
     AttrDef { name: name.into(), short_name: short.into(), ty: PlugType::Int, default_value: PlugValue::Int(0), flags: flags::INPUT | flags::ARRAY, doc: doc.into(), ..Default::default() }
 }
 
-fn short(a: AttrDef, s: &str) -> AttrDef {
+pub(crate) fn short(a: AttrDef, s: &str) -> AttrDef {
     AttrDef { short_name: s.into(), ..a }
 }
 
@@ -103,7 +103,7 @@ pub fn register_types() {
     });
 }
 
-fn find(g: &Graph, name: &str, types_wanted: &[&str], what: &str) -> CmdResult<NodeId> {
+pub(crate) fn find(g: &Graph, name: &str, types_wanted: &[&str], what: &str) -> CmdResult<NodeId> {
     let Some(id) = g.find(name).map_err(|e| CommandError::new(e.to_string()))? else { fail!("No object matches name: {name}") };
     if !g.node(id).is_some_and(|n| types_wanted.iter().any(|t| n.ty().name == *t)) {
         fail!("{name} is not {what}");
@@ -111,19 +111,19 @@ fn find(g: &Graph, name: &str, types_wanted: &[&str], what: &str) -> CmdResult<N
     Ok(id)
 }
 
-fn value(g: &Graph, id: NodeId, attr: &str) -> Option<PlugValue> {
+pub(crate) fn value(g: &Graph, id: NodeId, attr: &str) -> Option<PlugValue> {
     let n = g.node(id)?;
     n.ty().attr_index(attr).map(|i| n.value(i).clone())
 }
 
-fn string(g: &Graph, id: NodeId, attr: &str) -> String {
+pub(crate) fn string(g: &Graph, id: NodeId, attr: &str) -> String {
     match value(g, id, attr) {
         Some(PlugValue::String(s)) => s,
         _ => String::new(),
     }
 }
 
-fn float(g: &Graph, id: NodeId, attr: &str) -> f64 {
+pub(crate) fn float(g: &Graph, id: NodeId, attr: &str) -> f64 {
     match value(g, id, attr) {
         Some(PlugValue::Float(f)) => f,
         Some(PlugValue::Int(i)) => i as f64,
@@ -131,7 +131,7 @@ fn float(g: &Graph, id: NodeId, attr: &str) -> f64 {
     }
 }
 
-fn int(g: &Graph, id: NodeId, attr: &str) -> i64 {
+pub(crate) fn int(g: &Graph, id: NodeId, attr: &str) -> i64 {
     match value(g, id, attr) {
         Some(PlugValue::Int(i)) => i,
         Some(PlugValue::Float(f)) => f as i64,
@@ -141,7 +141,7 @@ fn int(g: &Graph, id: NodeId, attr: &str) -> i64 {
 }
 
 /// The nodes wired into an array attr, by element.
-fn wired(g: &Graph, id: NodeId, attr: &str) -> Vec<NodeId> {
+pub(crate) fn wired(g: &Graph, id: NodeId, attr: &str) -> Vec<NodeId> {
     let mut found: Vec<(i32, NodeId)> = g.connections().into_iter().filter(|(d, _)| d.node == id && g.attr(d).name == attr).map(|(d, s)| (d.element, s.node)).collect();
     found.sort();
     found.into_iter().map(|(_, n)| n).collect()
@@ -169,11 +169,11 @@ fn frames_of(range: (f64, f64, f64)) -> Vec<f64> {
     (0..n).map(|k| a + k as f64 * by).collect()
 }
 
-fn number_text(f: f64) -> String {
+pub(crate) fn number_text(f: f64) -> String {
     crate::mel::fmt_float(f)
 }
 
-fn project_dir(s: &mut Session, sub: &str) -> PathBuf {
+pub(crate) fn project_dir(s: &mut Session, sub: &str) -> PathBuf {
     let root = s.run("workspace", json!({"query": true, "queried": ["rootDirectory"]})).ok().and_then(|v| v.as_str().map(str::to_string)).filter(|p| !p.is_empty());
     match (root, s.scene_path.as_deref().and_then(|p| Path::new(p).parent())) {
         (Some(r), _) => Path::new(&r).join(sub),

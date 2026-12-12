@@ -182,7 +182,7 @@ pub fn locks_transform(type_name: &str) -> bool {
 }
 
 pub fn is_deformer(type_name: &str) -> bool {
-    type_name == "nonLinear" || NONLINEAR.contains(&type_name) || matches!(type_name, "cluster" | "blendShape" | "ffd" | "softMod" | "deltaMush" | "tension" | "wrap" | "wire") || crate::deform_extra::TYPES.contains(&type_name) || matches!(type_name, "cloth" | "nCloth")
+    type_name == "nonLinear" || NONLINEAR.contains(&type_name) || matches!(type_name, "cluster" | "blendShape" | "ffd" | "softMod" | "deltaMush" | "tension" | "wrap" | "wire") || crate::deform_extra::TYPES.contains(&type_name) || matches!(type_name, "cloth" | "nCloth") || type_name == crate::deform_ml::TYPE
 }
 
 /// Heavy per-point data: weights, rest points, lattice mappings, wrap bindings. A flat list of numbers.
@@ -550,6 +550,7 @@ pub fn register_types() {
         crate::deform_wire::register_types(gf.clone());
         crate::deform_blend::register_types(gf.clone());
         crate::deform_extra::register_types(gf.clone());
+        crate::deform_ml::register_types(gf.clone());
         crate::dynamics::register_cloth(gf.clone());
         types::register_type(NodeType {
             name: "nonLinear".into(),

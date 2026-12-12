@@ -7,6 +7,7 @@
 #include "editors.h"
 #include "mainwindow.h"
 #include "contextview.h"
+#include "rtplay.h"
 #include "uveditor.h"
 #include "grapheditor.h"
 #include "dopesheet.h"
@@ -197,6 +198,8 @@ void MainWindow::build_runtime() {
     r("DopeSheetEditor", "Windows", "Dope Sheet", [this] { show_dope_sheet(); });
     r("NodeEditorWindow", "Windows", "Node Editor", [this] { show_node_editor(); });
     r("ContextView", "Windows", "Context View", [this] { show_context_view(); });
+    r("RealTimePlay", "Windows", "Play the real-time graph", [] { mel("rtPlay;"); });
+    r("RealTimeStop", "Windows", "Stop the real-time graph", [] { mel("rtStop;"); });
     r("SetDrivenKeyOptions", "Windows", "Set Driven Key", [this] { show_set_driven_key(); });
     r("UVEditor", "Windows", "UV Editor", [this] { show_uv_editor(); });
     r("HypershadeWindow", "Windows", "UberShade", [this] { show_hypershade(); });
@@ -1158,6 +1161,10 @@ void MainWindow::handle_ui_request(const QString& r) {
             if (workspace_box_->findText(payload) < 0) workspace_box_->insertItem(0, payload);
             workspace_box_->setCurrentText(payload);
         }
+    } else if (name == "rtPlay") {
+        // rtPlay and rtStop, from anywhere: the window's loop steps the graph while it plays.
+        if (!rt_player_) rt_player_ = new RtPlayer(this);
+        rt_player_->set_playing(payload == "1");
     } else if (name == "contextView") {
         // contextView -context: the Context View the workspace docked, or the floating one, shows it.
         if (!context_window_ || !context_window_->isVisible()) show_context_view();

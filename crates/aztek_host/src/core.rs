@@ -104,6 +104,8 @@ impl Core {
         crate::autosave::register(&mut c.s);
         crate::archive::register(&mut c.s);
         crate::pipeline::register(&mut c.s);
+        crate::ml::register(&mut c.s);
+        crate::rt_graph::register(&mut c.s);
         crate::context_graph::register(&mut c.s);
         crate::scriptui::register(&mut c.s);
         crate::script_tools::register(&mut c.s);
@@ -1012,6 +1014,8 @@ pub const UI_COMMANDS: &[(&str, &str)] = &[
     ("AztekFeedback", "Report that something doesn't feel right."),
     ("NodeEditorWindow", "Open the Node Editor."),
     ("ContextView", "Open the Context View: the scene one context at a time, each as a network. Aztek's own."),
+    ("RealTimePlay", "Play the real-time graph: keys and the pointer go to it until Escape. Aztek's own."),
+    ("RealTimeStop", "Stop the real-time graph. Aztek's own."),
     ("DopeSheetEditor", "Open the Dope Sheet."),
     ("SetDrivenKeyOptions", "Open the Set Driven Key window."),
     ("ScriptEditor", "Open the Script Editor."),

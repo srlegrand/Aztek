@@ -164,10 +164,12 @@ int main(int argc, char** argv) {
     QCommandLineOption shot("screenshot", "Save a screenshot of the window after start-up and quit.", "png");
     QCommandLineOption viewport("viewport-screenshot", "Save the first visible viewport after start-up and quit.", "png");
     QCommandLineOption batch("batch", "No window: run the scene and scripts given, then exit with their status.");
+    QCommandLineOption play("play", "Play a scene's real-time graph in a window that shows the view and nothing else, as a build does.", "scene");
     args.addOption(script);
     args.addOption(shot);
     args.addOption(viewport);
     args.addOption(batch);
+    args.addOption(play);
     args.addPositionalArgument("scene", "Scene to open.");
     args.process(app);
 
@@ -195,7 +197,7 @@ int main(int argc, char** argv) {
     if (args.isSet(viewport)) w.resize(1280, 800);
     // Keep the viewport hidden while the first-run dialog processes events. On macOS, presenting a frame here can
     // block the dialog while Metal waits for a drawable. Script and screenshot runs skip the prompt.
-    if (!args.isSet(script) && !args.isSet(shot) && !args.isSet(viewport)) az::ask_user_folder_at_first_start(&w, splash);
+    if (!args.isSet(script) && !args.isSet(shot) && !args.isSet(viewport) && !args.isSet(play)) az::ask_user_folder_at_first_start(&w, splash);
     w.show();
     // A parity capture is one view, made before the start-up script so the script's lookThru reaches it.
     if (args.isSet(viewport)) w.panels()->set_layout(0);
@@ -211,6 +213,10 @@ int main(int argc, char** argv) {
     // menus and shelves they add.
     aztek_startup_scripts();
     if (!args.positionalArguments().isEmpty()) w.open_file(args.positionalArguments().first());
+    if (args.isSet(play)) {
+        w.enter_player();
+        w.open_file(args.value(play));
+    }
     w.run_startup(args.value(script), args.value(shot));
     if (!args.value(viewport).isEmpty()) {
         const QString path = args.value(viewport);

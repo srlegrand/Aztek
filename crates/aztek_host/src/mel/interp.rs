@@ -116,9 +116,12 @@ impl Default for MelState {
 pub fn run(core: &mut Core, src: &str) -> Result<J, String> {
     let r = run_echoed(core, src);
     if core.mel_state.running == 0 {
+        // Deferred MEL is MEL whoever's call let it run: a callback it registers is not Python's.
+        let saved = crate::scriptui::set_from_python(false);
         for d in std::mem::take(&mut core.mel_state.deferred) {
             let _ = run_echoed(core, &d);
         }
+        crate::scriptui::set_from_python(saved);
     }
     core.version += 1;
     r
@@ -176,9 +179,12 @@ pub fn run_callback(core: &mut Core, src: &str) -> Result<(), String> {
     it.flush_print();
     core.mel_state.running -= 1;
     if core.mel_state.running == 0 {
+        // Deferred MEL is MEL whoever's call let it run: a callback it registers is not Python's.
+        let saved = crate::scriptui::set_from_python(false);
         for d in std::mem::take(&mut core.mel_state.deferred) {
             let _ = run_echoed(core, &d);
         }
+        crate::scriptui::set_from_python(saved);
     }
     match r {
         Ok(_) | Err(Flow::Return(_) | Flow::Break | Flow::Continue) => Ok(()),

@@ -24,6 +24,8 @@ pub const CONTEXTS: &[(&str, &str)] = &[
     ("rig", "Rig & Animation"),
     ("lighting", "Lighting"),
     ("compute", "Compute"),
+    ("ml", "Machine Learning"),
+    ("realtime", "Real-Time"),
 ];
 
 const SIM_TYPES: &[&str] = &["nBase", "dynBase", "nucleus", "rigidBody", "rigidSolver", "dynamicConstraint", "hairSystem", "particle", "pointEmitter", "field", "nComponent", "fluidShape", "spring"];
@@ -34,6 +36,7 @@ const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhot
 const QUIET_TYPES: &[&str] = &["objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition"];
 const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
 const COMPUTE_TYPES: &[&str] = &["azJob", "azDispatcher"];
+const ML_TYPES: &[&str] = &["azModel", "azInfer", "azMLDeformer"];
 /// The cameras every scene starts with: not listed as objects.
 const START_CAMERAS: &[&str] = &["persp", "top", "front", "side"];
 
@@ -63,6 +66,8 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
         "lighting" => is_any(g, id, LIGHT_TYPES),
         "output" => is_any(g, id, OUTPUT_TYPES),
         "compute" => is_any(g, id, COMPUTE_TYPES),
+        "ml" => is_any(g, id, ML_TYPES),
+        "realtime" => crate::rt_graph::is_rt(&type_name(g, id)),
         _ => false,
     }
 }
@@ -71,7 +76,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
 pub fn home(g: &Graph, id: NodeId) -> &'static str {
     // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
     let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next() } else { None };
-    for c in ["compute", "output", "simulation", "lighting", "rig"] {
+    for c in ["realtime", "ml", "compute", "output", "simulation", "lighting", "rig"] {
         if member(g, id, c) || shape.is_some_and(|s| member(g, s, c)) {
             return CONTEXTS.iter().find(|(k, _)| *k == c).map(|(k, _)| *k).unwrap_or("scene");
         }
@@ -481,6 +486,25 @@ fn float_attr(g: &Graph, id: NodeId, name: &str) -> Option<f64> {
 /// One short line under a node's name: what a glance should tell.
 fn info(g: &Graph, id: NodeId, context: &str) -> String {
     let shape = dag::shapes(g, id, false).into_iter().next().unwrap_or(id);
+    let text = |attr: &str| match g.node(id).and_then(|n| n.ty().attr_index(attr).map(|i| n.value(i).clone())) {
+        Some(aztek_scene::plug::PlugValue::String(s)) => s,
+        _ => String::new(),
+    };
+    // Work going on for a node says so first: a download's progress, a run's step.
+    if let Some(status) = crate::ml::status_of(g, id).filter(|s| s != "fetched" && s != "done") {
+        return status;
+    }
+    match type_name(g, id).as_str() {
+        "azModel" => {
+            let (kind, summary, source) = (text("kind"), text("summary"), text("source"));
+            return if !summary.is_empty() { format!("{kind}: {summary}") } else if !source.is_empty() { format!("{source}: not fetched") } else { "no model yet".into() };
+        }
+        "azInfer" => {
+            let (status, prompt) = (text("status"), text("prompt"));
+            return if !status.is_empty() { status } else if prompt.is_empty() { "no prompt yet".into() } else { "not run yet".into() };
+        }
+        _ => {}
+    }
     match context {
         "lighting" => {
             let mut parts = Vec::new();
@@ -507,6 +531,24 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             }
         }
         _ => String::new(),
+    }
+}
+
+/// What a node offers at a click: label and MEL, the first being what its button does.
+fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
+    let path = g.path(id);
+    let text = |attr: &str| match g.node(id).and_then(|n| n.ty().attr_index(attr).map(|i| n.value(i).clone())) {
+        Some(aztek_scene::plug::PlugValue::String(s)) => s,
+        _ => String::new(),
+    };
+    let one = |label: &str, mel: String| json!([label, mel]);
+    match type_name(g, id).as_str() {
+        "azModel" if text("file").is_empty() && !text("source").is_empty() => vec![one("Download", format!("modelFetch -node {path}"))],
+        "azModel" if !text("file").is_empty() => vec![one("Read", format!("modelLoad {path}"))],
+        "azInfer" => vec![one("Run", format!("mlRun {path}"))],
+        "azRenderOut" | "azCacheOut" => vec![one("Run", format!("outputRun {path}"))],
+        "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
+        _ => Vec::new(),
     }
 }
 
@@ -622,6 +664,9 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
     ("output", "Outputs", "Render", "createNode azRenderOut"),
     ("output", "Outputs", "Cache", "createNode azCacheOut"),
+    ("ml", "Models", "Model", "createNode azModel"),
+    ("ml", "Run", "Run a Model", "createNode azInfer"),
+    ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain"),
     ("compute", "Compute", "Job", "createNode azJob"),
     ("compute", "Compute", "Dispatcher", "createNode azDispatcher"),
 ];
@@ -683,7 +728,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     select.extend(folded.iter().map(|&c| g.path(c)));
                     select.dedup();
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
-                        "edge": edge, "home": home(g, *n), "info": info(g, *n, if edge { home(g, *n) } else { context }),
+                        "edge": edge, "home": home(g, *n), "info": info(g, *n, if edge { home(g, *n) } else { context }), "actions": actions(g, *n),
                         "display": display, "bypass": bypass,
                         "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }
@@ -735,7 +780,29 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
             json!([group, label, mel])
         })
         .collect();
-    json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools})
+    let mut tools = tools;
+    if context == "realtime" {
+        tools.push(json!(["Play", if crate::rt_graph::playing() { "Stop" } else { "Play" }, if crate::rt_graph::playing() { "rtStop" } else { "rtPlay" }]));
+        tools.push(json!(["Play", "Build...", "{ string $d[] = `fileDialog2 -fileMode 3 -caption \"Build into\" -okCaption \"Build\"`; if (size($d)) print (`rtBuild -output $d[0]`); }"]));
+        let group = |t: &str| match t {
+            "azRtTime" | "azRtKey" | "azRtAxis" | "azRtMouse" => "Inputs",
+            "azRtWave" | "azRtPulse" | "azRtRandom" | "azRtClone" => "Generators",
+            "azRtCompare" | "azRtSwitch" | "azRtCounter" | "azRtLatch" | "azRtTimer" | "azRtDistance" => "Logic",
+            _ => "Numbers",
+        };
+        for (t, _) in crate::rt_graph::TYPES {
+            let label: String = t.trim_start_matches("azRt").to_string();
+            tools.push(json!([group(t), label, format!("createNode {t}")]));
+        }
+    }
+    if context == "ml" {
+        // Every model of the catalog: one click makes its node and starts the download.
+        for e in aztek_ml::catalog::CATALOG {
+            let mel = format!("{{ string $m = `createNode azModel`; setAttr -type \"string\" ($m + \".source\") \"{}\"; modelFetch -node $m; }}", e.id);
+            tools.push(json!(["Download a Model", format!("{} ({}, {} MB)", e.label, e.licence, e.megabytes), mel]));
+        }
+    }
+    json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools, "busy": crate::ml::busy()})
 }
 
 /// What dragging a wire from one node to another can mean in a context: label and MEL, the likeliest first. Empty when
@@ -753,10 +820,13 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     let mut out: Vec<(String, String)> = Vec::new();
     let both_objects = dag::is_transform(g, a) && dag::is_transform(g, b);
     match context.as_str() {
-        "compute" | "output" => {
+        "compute" | "output" | "ml" => {
             let is_output = |id: NodeId| ty(id) == crate::pipeline::RENDER_OUT || ty(id) == crate::pipeline::CACHE_OUT;
             if is_output(a) && ty(b) == crate::pipeline::JOB {
                 out.push(("Run in this job".into(), format!("connectAttr -na {from}.message {to}.outputs")));
+            }
+            if ty(a) == crate::ml::MODEL && ty(b) == crate::ml::INFER {
+                out.push(("Run this model".into(), format!("connectAttr -f {from}.message {to}.model[0]")));
             }
             if ty(a) == crate::pipeline::DISPATCHER && ty(b) == crate::pipeline::JOB {
                 out.push(("Dispatch this job".into(), format!("connectAttr -f {from}.message {to}.dispatcher[0]")));
@@ -766,6 +836,26 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::RENDER_OUT && dag::shape_of_type(g, a, "camera").is_some() {
                 out.push(("Render through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));
+            }
+        }
+        "realtime" => {
+            let rt = |id: NodeId| crate::rt_graph::is_rt(&ty(id));
+            if rt(a) && rt(b) {
+                // Into each input of the other node that is a number and has nothing wired in yet.
+                if let Some(n) = g.node(b) {
+                    for attr in n.ty().attrs.iter().filter(|x| x.name != "out" && matches!(x.ty, aztek_scene::plug::PlugType::Float) && !x.has(aztek_scene::plug::flags::ARRAY)) {
+                        out.push((format!("Into {}", attr.name), format!("connectAttr -f {from}.out {to}.{}", attr.name)));
+                    }
+                }
+            } else if rt(a) && dag::is_transform(g, b) {
+                for (label, attr) in [("Translate X", "tx"), ("Translate Y", "ty"), ("Translate Z", "tz"), ("Rotate X", "rx"), ("Rotate Y", "ry"), ("Rotate Z", "rz"), ("Scale X", "sx"), ("Scale Y", "sy"), ("Scale Z", "sz"), ("Visibility", "v")] {
+                    out.push((format!("Drive {label}"), format!("connectAttr -f {from}.out {to}.{attr}")));
+                }
+            } else if dag::is_transform(g, a) && ty(b) == "azRtClone" {
+                out.push(("Copy this object".into(), format!("connectAttr -f {from}.message {to}.source[0]")));
+            } else if dag::is_transform(g, a) && ty(b) == "azRtDistance" {
+                out.push(("Measure from this object".into(), format!("connectAttr -f {from}.message {to}.from[0]")));
+                out.push(("Measure to this object".into(), format!("connectAttr -f {from}.message {to}.to[0]")));
             }
         }
         "scene" | "rig" | "lighting" | "simulation" if both_objects => {
@@ -791,7 +881,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
     s.register(
         CommandDef::<aztek_scene::session::Session>::new(
             "contextView",
-            "Shows a context in the Context View: scene, object, output, simulation, rig, lighting or compute, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
+            "Shows a context in the Context View: scene, object, output, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
             |s, a| {
                 let context = a.get("context").and_then(Value::as_str).unwrap_or("scene").to_string();
                 if !CONTEXTS.iter().any(|(k, _)| *k == context) {

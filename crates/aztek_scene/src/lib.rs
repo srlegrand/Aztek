@@ -44,6 +44,7 @@ pub mod deform_blend;
 pub mod deform_cmds;
 pub mod deform_extra;
 pub mod deform_lattice;
+pub mod deform_ml;
 pub mod deform_mush;
 pub mod deform_paint;
 pub mod component_tags;

@@ -452,6 +452,8 @@ struct Doc {
     /// Connections with a node of a reference: source, destination, whether each is in one, and the reference node
     /// when a placeholder named it.
     ref_conns: Vec<RefLine>,
+    /// Nodes with a connection whose other end the file does not hold.
+    dangling: HashSet<usize>,
     up_z: bool,
     /// Characters and their clips, taken out of the nodes and connections (see characters.rs).
     characters: Vec<characters::CharFile>,
@@ -531,7 +533,7 @@ impl Doc {
 
     fn parse(text: &str) -> Doc {
         FILE_UNITS.with(|u| u.set((1.0, std::f64::consts::PI / 180.0)));
-        let mut d = Doc { light_set: Vec::new(), relationships: Vec::new(), nodes: Vec::new(), by_name: HashMap::new(), conns: Vec::new(), index: std::sync::OnceLock::new(), lin: 1.0, ang: std::f64::consts::PI / 180.0, fps: None, drop_frame: false, warnings: Vec::new(), refs: Vec::new(), ref_load: Vec::new(), instances: Vec::new(), ref_conns: Vec::new(), up_z: false, requires: Vec::new(), plugin_versions: HashMap::new(), plugin_data_types: HashMap::new(), file_info: Vec::new(), characters: Vec::new() };
+        let mut d = Doc { light_set: Vec::new(), relationships: Vec::new(), nodes: Vec::new(), by_name: HashMap::new(), conns: Vec::new(), index: std::sync::OnceLock::new(), lin: 1.0, ang: std::f64::consts::PI / 180.0, fps: None, drop_frame: false, warnings: Vec::new(), refs: Vec::new(), ref_load: Vec::new(), instances: Vec::new(), ref_conns: Vec::new(), dangling: HashSet::new(), up_z: false, requires: Vec::new(), plugin_versions: HashMap::new(), plugin_data_types: HashMap::new(), file_info: Vec::new(), characters: Vec::new() };
         let mut lex = Lexer::new(text);
         let mut st = Vec::new();
         let mut current: Option<usize> = None;
@@ -675,7 +677,10 @@ impl Doc {
                 None if shading::is_named_default(sn) => d.find_or_default(sn),
                 found => found,
             };
-            let (Some(src), Some(dst)) = (src, dst) else { continue };
+            let (Some(src), Some(dst)) = (src, dst) else {
+                d.dangling.extend(src.into_iter().chain(dst));
+                continue;
+            };
             d.conns.push(Conn { src, src_attr: sa.to_string(), dst, dst_attr: da.to_string() });
         }
         // The script node the reference keeps a Z up scene's axis in.
@@ -1356,7 +1361,7 @@ const DRAW_CHANNELS: &[&str] = &[
 ];
 
 /// Rigging and animation nodes that are all attributes and connections.
-const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "azRenderOut", "azCacheOut", "azJob", "azDispatcher", "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
+const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "azRenderOut", "azCacheOut", "azJob", "azDispatcher", "azModel", "azInfer", "azRtTime", "azRtKey", "azRtAxis", "azRtMouse", "azRtWave", "azRtMath", "azRtRemap", "azRtSmooth", "azRtIntegrate", "azRtCompare", "azRtSwitch", "azRtCounter", "azRtLatch", "azRtDistance", "azRtClone", "azRtPulse", "azRtEnvelope", "azRtSpring", "azRtRandom", "azRtTimer", "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
 /// The same under a transform.
 const PLAIN_SHAPES: &[&str] = &["hairSystem", "imagePlane", "poseInterpolator", "xgmSplineDescription", "solver", "particles", "field", "emitter", "follicle", "distanceDimShape", "paramDimension", "annotationShape", "dropoffLocator", "lattice", "baseLattice", "softModHandle", "mayaUsdProxyShape", "AL_usdmaya_ProxyShape", "ProxyUsdGeomCamera"];
 
@@ -3365,6 +3370,11 @@ impl Build<'_> {
         if self.doc.ref_conns.iter().any(|c| c.src.starts_with(&start)) {
             return true;
         }
+        // A curve the file wires to nothing is there for itself (an animation library's saved curve): it loads as a node.
+        // Not in a file with clips, whose curves are held by the clip library.
+        if !self.doc.conns.iter().any(|c| c.src == i || c.dst == i) && !self.doc.dangling.contains(&i) && !self.doc.nodes.iter().any(|n| matches!(n.ty.as_str(), "clipLibrary" | "character" | "animClip")) {
+            return true;
+        }
         self.doc.conns_out(i).any(|c| {
             c.src == i && {
                 let d = &self.doc.nodes[c.dst];
@@ -4459,6 +4469,8 @@ struct Writer<'a> {
     used: HashSet<String>,
     /// What gets written; None is everything.
     keep: HashSet<NodeId>,
+    /// What an export of the selection named itself: an animation curve picked on its own is written with its keys.
+    asked: HashSet<NodeId>,
     /// Node text written after the DAG: skins, constraints, effectors, poses.
     pending: Vec<String>,
     /// Solver nodes already written.
@@ -5967,7 +5979,7 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
     });
     let used: HashSet<String> = g.nodes().iter().filter_map(|&id| g.node(id).map(|n| n.name().to_string())).collect();
     let roots = g.roots().to_vec();
-    let mut w = Writer { s, out: String::new(), conns: Vec::new(), shading: Vec::new(), warnings: Vec::new(), used, keep, pending: Vec::new(), solvers: HashSet::new(), chain_written: HashSet::new(), history_written: HashSet::new(), needs_links: Vec::new(), links_text: String::new(), char_driven: HashMap::new(), char_channels: HashMap::new() };
+    let mut w = Writer { s, out: String::new(), conns: Vec::new(), shading: Vec::new(), warnings: Vec::new(), used, keep, asked: only.map(|l| l.iter().copied().collect()).unwrap_or_default(), pending: Vec::new(), solvers: HashSet::new(), chain_written: HashSet::new(), history_written: HashSet::new(), needs_links: Vec::new(), links_text: String::new(), char_driven: HashMap::new(), char_channels: HashMap::new() };
     w.plan_characters();
 
     let fps = anim::fps();
@@ -6083,7 +6095,7 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
                 let dt = w.s.graph.node(d.node).unwrap().ty().name.as_str();
                 w.s.graph.node(d.node).unwrap().reference_id() != 0 || w.history_written.contains(&d.node) || (w.keep.contains(&d.node) && (rig::CONSTRAINT_TYPES.contains(&dt) || w.dag_written(d.node) || DRIVEN_CURVES.contains(&dt) || is_plain_node(dt) || crate::deform::is_deformer(dt)))
             });
-            if drives || ANIM_EXPORT.with(Cell::get) || crate::references::held_by_unloaded(w.s, n.name()) {
+            if drives || w.asked.contains(&id) || ANIM_EXPORT.with(Cell::get) || crate::references::held_by_unloaded(w.s, n.name()) {
                 w.write_curve(id);
             } else {
                 w.warnings.push(format!("{}: keys on what is not written; omitted", n.name()));

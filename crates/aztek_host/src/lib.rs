@@ -22,6 +22,7 @@ mod harold_view;
 pub mod mel;
 pub mod node_manip;
 pub mod option_boxes;
+pub mod ml;
 pub mod panel_cmds;
 pub mod pipeline;
 #[cfg(feature = "python")]
@@ -29,6 +30,8 @@ mod python;
 mod native_plugin;
 mod python_api;
 pub mod query;
+pub mod realtime;
+pub mod rt_graph;
 mod post;
 mod render;
 pub mod textures;
@@ -77,7 +80,6 @@ pub mod text;
 pub mod view;
 pub mod usd_view;
 pub mod viewport;
-pub mod realtime;
 pub mod view_cube;
 
 use std::cell::RefCell;
@@ -538,6 +540,8 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
             "nodeGraph" => query::node_graph(c, &arg),
             "contextNetwork" => context_graph::network(c, &arg),
             "contextConnect" => context_graph::connect_options(c, &arg),
+            "mlBusy" => serde_json::json!(ml::busy()),
+            "rtState" => rt_graph::state(),
             "uiRequests" => core::take_ui_requests(),
             "registerUiNames" => {
                 let list: Value = serde_json::from_str(&arg).unwrap_or(json!([]));

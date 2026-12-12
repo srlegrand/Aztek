@@ -11,6 +11,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QTabBar>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -73,6 +74,13 @@ ContextView::ContextView(QWidget* parent) : QWidget(parent) {
     connect(Host::get(), &Host::sceneChanged, this, [this] {
         if (isVisible()) refresh();
     });
+    busy_ = new QTimer(this);
+    busy_->setInterval(400);
+    connect(busy_, &QTimer::timeout, this, [this] {
+        // What finished in the background is written into its nodes, then the network is read again.
+        exec_quiet("mlPoll");
+        refresh();
+    });
     refresh();
 }
 
@@ -99,6 +107,11 @@ void ContextView::refresh() {
     root_ = data["root"].toString();
     rebuild_bars(data);
     canvas_->load(data, was != context_ + "\n" + root_);
+    if (data["busy"].toBool() && isVisible()) {
+        if (!busy_->isActive()) busy_->start();
+    } else {
+        busy_->stop();
+    }
 }
 
 void ContextView::rebuild_bars(const QJsonObject& data) {
@@ -174,6 +187,7 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
         n.type = o["type"].toString();
         n.home = o["home"].toString();
         n.info = o["info"].toString();
+        for (const QJsonValue& a : o["actions"].toArray()) n.actions.append({a.toArray().at(0).toString(), a.toArray().at(1).toString()});
         n.edge = o["edge"].toBool();
         n.display = o["display"].isBool() ? int(o["display"].toBool()) : -1;
         n.bypass = o["bypass"].isBool() ? int(o["bypass"].toBool()) : -1;
@@ -249,6 +263,18 @@ QPointF ContextCanvas::port(const ContextNode& n, bool output) const {
     return QPointF(r.center().x(), output ? r.bottom() : r.top());
 }
 
+QRectF ContextCanvas::action_rect(const ContextNode& n) const {
+    const QRectF r = box(n);
+    const double w = (16 + 6.2 * n.actions.value(0).first.size()) * zoom_;
+    return QRectF(r.right() + 7 * zoom_, r.center().y() - 9 * zoom_, w, 18 * zoom_);
+}
+
+int ContextCanvas::action_at(QPointF at) const {
+    for (int i = nodes_.size() - 1; i >= 0; --i)
+        if (!nodes_[i].actions.isEmpty() && action_rect(nodes_[i]).contains(at)) return i;
+    return -1;
+}
+
 int ContextCanvas::node_at(QPointF at) const {
     for (int i = nodes_.size() - 1; i >= 0; --i)
         if (box(nodes_[i]).adjusted(-3, -6, 3, 6).contains(at)) return i;
@@ -317,15 +343,27 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         const QRectF inner = r.adjusted((n.bypass >= 0 ? kFlag : 6) * zoom_ + 3, 2, -((n.display >= 0 ? kFlag : 6) * zoom_ + 3), -2);
         p.setFont(title);
         p.setPen(off ? QColor(170, 170, 170) : QColor(244, 244, 244));
-        const QRectF top(inner.left(), inner.top(), inner.width(), inner.height() * 0.56);
+        // Far out there is room for the name alone.
+        const bool both = zoom_ > 0.6;
+        const QRectF top(inner.left(), inner.top(), inner.width(), inner.height() * (both ? 0.56 : 1.0));
         p.drawText(top, Qt::AlignVCenter | Qt::AlignHCenter, QFontMetrics(title).elidedText(n.label, Qt::ElideMiddle, int(top.width())));
         p.setFont(small);
+        if (!both) continue;
         p.setPen(QColor(214, 214, 214, off ? 130 : 200));
         const QRectF bottom(inner.left(), top.bottom() - 1, inner.width(), inner.height() * 0.44);
         p.drawText(bottom, Qt::AlignVCenter | Qt::AlignHCenter, QFontMetrics(small).elidedText(n.type, Qt::ElideRight, int(bottom.width())));
         if (!n.info.isEmpty()) {
             p.setPen(QColor(168, 168, 172));
-            p.drawText(QRectF(r.left() - 30 * zoom_, r.bottom() + 5 * zoom_, r.width() + 60 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, n.info);
+            p.drawText(QRectF(r.left() - 60 * zoom_, r.bottom() + 5 * zoom_, r.width() + 120 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(r.width() + 120 * zoom_)));
+        }
+        // The node's button: what it does at a click (Run, Download).
+        if (!n.actions.isEmpty()) {
+            const QRectF b = action_rect(n);
+            p.setPen(QPen(QColor(22, 22, 24), 1));
+            p.setBrush(QColor(232, 200, 110));
+            p.drawRoundedRect(b, b.height() / 2, b.height() / 2);
+            p.setPen(QColor(30, 30, 30));
+            p.drawText(b, Qt::AlignCenter, n.actions.first().first);
         }
     }
     if (mode_ == Mode::Marquee) {
@@ -366,10 +404,28 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (e->button() == Qt::RightButton) {
+        // On a node that offers things, those; anywhere else, what the context can make.
+        if (hit >= 0 && !nodes_[hit].actions.isEmpty()) {
+            QMenu menu(this);
+            for (const auto& a : nodes_[hit].actions) {
+                const QString src = a.second;
+                menu.addAction(a.first, [src] {
+                    mel(src + ";");
+                    Host::get()->poke();
+                });
+            }
+            menu.exec(e->globalPosition().toPoint());
+            return;
+        }
         tool_menu(e->globalPosition().toPoint());
         return;
     }
     if (e->button() != Qt::LeftButton) return;
+    if (const int b = action_at(e->position()); b >= 0) {
+        mel(nodes_[b].actions.first().second + ";");
+        Host::get()->poke();
+        return;
+    }
     if (hit < 0) {
         mode_ = Mode::Marquee;
         return;

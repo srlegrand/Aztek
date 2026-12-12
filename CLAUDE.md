@@ -92,10 +92,14 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   `uveditor.*`, `dopesheet.*`, `nodeeditor.*`, `toolsettings.*`, `shapeeditor.cpp`, `runtime.cpp` (script-built windows),
   `animlayers.cpp` (Anim tab), `hikwindow.cpp` (Human IK), `markingmenu.*`, `icons.cpp` (icons drawn with QPainter), `style.qss`.
 - Mantis (this branch, docs/MANTIS.md): what goes past the reference, and never breaks it. `aztek_host/src/context_graph.rs`
-  reads the Context View's networks off the scene (seven contexts), `app/src/contextview.cpp` draws them, the Mantis
+  reads the Context View's networks off the scene (nine contexts), `app/src/contextview.cpp` draws them, the Mantis
   workspace docks it; `aztek_host/src/pipeline.rs` holds the output and compute nodes (`azRenderOut`, `azCacheOut`,
-  `azJob`, `azDispatcher`) and their commands; `aztek_scene/src/mocap.rs` the motion capture passes.
-  `tools/compat/run.py` runs open source scripts through batch mode: keep what passes passing.
+  `azJob`, `azDispatcher`) and their commands; `aztek_scene/src/mocap.rs` the motion capture passes; `crates/aztek_ml`
+  reads, fetches and runs models (candle, no scene dependency), `aztek_host/src/ml.rs` its nodes (`azModel`, `azInfer`)
+  and commands, `aztek_scene/src/deform_ml.rs` the learned deformer (`azMLDeformer`, `mlDeformerTrain`);
+  `aztek_host/src/rt_graph.rs` the Real-Time graph (`azRt*` nodes, `rtPlay`, `rtStep`, `rtBuild`), `app/src/rtplay.cpp`
+  its play loop and keys, `aztek --play` a build's window. `aztek_host/src/realtime.rs` is the viewport's renderer, not
+  the graph. `tools/compat/run.py` runs open source scripts through batch mode: keep what passes passing.
 - `site/` the website (`sh site/build.sh _site` to preview; no workflow deploys it). It uses the
   images in `docs/`; keep it and the README saying the same things.
 - `app/icons` logo and app icon (SVG sources, PNG, ICO). `docs/` README screenshots.
