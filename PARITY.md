@@ -7305,3 +7305,20 @@ options. Systems Aztek lacks — the batch renderer, render view, nCloth, Modeli
 normalizer nodes — are guarded and answer with their warnings or empty results as `docs/SCRIPT_GAPS.md` records. The
 test is `crates/aztek_host/tests/procs_issue_1885.rs` with the batch script
 `crates/aztek_host/tests/batch/issue_1885.mel`. Unchecked against the reference.
+
+## P–R utility procedures
+
+12/12/2026. The #1887 batch: 100 single-procedure utility files from polyRotateUVsAboutVertex to replaceNode — the
+polygon selection, UV cut and edit, slide edge, split and vertex normal property sheets and menus, the preference
+stash and precision prompt, the light linker and surface stitch preparation, the paint-effects pressure preset and
+stroke fix, the reference proxies, the search pruning and component regrouping, the PSD texture and representation
+registration, the viewport and window helpers, the Attribute Editor filters and note bookmarks, the render layer,
+render setup and render view helpers, the NURBS reparameterize tools and the node replacement. The poly sheets build
+their controls and menus, the preference stashes round-trip real optionVars, the render layer names and preset
+commands read the scene, the render view resolution menu fills real items, the representation labels are guarded,
+the reparameterize tools write the range attributes where they exist, and the node replacement copies real colours
+and connections between two shaders. Systems Aztek lacks — per-instance UV sets, the slide edge and vertex normal
+contexts, dynWireCtx and setStrokePressure, reference proxy nodes and attributes, the render view and render setup
+surfaces and the render sphere — are guarded and answer with their warnings, zeroes or empty lists as
+`docs/SCRIPT_GAPS.md` records. The test is `crates/aztek_host/tests/procs_issue_1887.rs` with the batch script
+`crates/aztek_host/tests/batch/issue_1887.mel`. Unchecked against the reference.
