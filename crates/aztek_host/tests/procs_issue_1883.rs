@@ -64,13 +64,20 @@ fn the_path_and_format_helpers_answer() {
 fn the_image_format_numbers_name_their_extensions() {
     let mut c = Core::new();
     ok(&mut c, "source \"getImfImageExt\"; source \"getImfImageType\";");
-    assert_eq!(text(&mut c, "getImfImageExt();"), "iff");
-    assert_eq!(text(&mut c, "getImfImageType();"), "iff");
-    ok(&mut c, "setAttr defaultRenderGlobals.imageFormat 36;");
     assert_eq!(text(&mut c, "getImfImageExt();"), "exr");
     assert_eq!(text(&mut c, "getImfImageType();"), "exr");
-    ok(&mut c, "setAttr defaultRenderGlobals.imageFormat 19;");
-    assert_eq!(text(&mut c, "getImfImageExt();"), "tga");
+    // No plugin keyword and no AOV driver translator: the imageFormat number alone names the format.
+    ok(&mut c, "setAttr defaultRenderGlobals.imfPluginKey \"\"; setAttr defaultHaroldDriver.ai_translator \"\";");
+    // The renderer's own numbers, including the three the helpers used to disagree on: 32 png,
+    // 8 jpg and 3 tif. The output name it writes has to carry the same extension.
+    for (code, name) in [(36, "exr"), (19, "tga"), (32, "png"), (8, "jpg"), (3, "tif")] {
+        ok(&mut c, &format!("setAttr defaultRenderGlobals.imageFormat {code};"));
+        assert_eq!(text(&mut c, "getImfImageExt();"), name, "extension for imageFormat {code}");
+        assert_eq!(text(&mut c, "getImfImageType();"), name, "type for imageFormat {code}");
+        let names = strs(&mut c, "renderSettings -firstImageName;");
+        let file = names.first().unwrap_or_else(|| panic!("no output name for imageFormat {code}"));
+        assert_eq!(file.rsplit('.').next().unwrap_or(""), name, "written name {file} for imageFormat {code}");
+    }
 }
 
 #[test]
