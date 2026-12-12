@@ -10445,16 +10445,16 @@ nurbsBooleanUnionProperties			nurbsBooleanUnionProperties.mel	done	scripts/other
 nurbsBooleanUnionValues		string $toolName	nurbsBooleanUnionValues.mel	done	scripts/others/nurbsBooleanUnionValues.mel
 nurbsCircleCallback		string $parent, int $doIt	performNurbsCircle.mel	partial	scripts/others/performNurbsCircle.mel; the option box is not checked in a running window
 nurbsCircleSetup		string $parent, int $forceFactorySettings	performNurbsCircle.mel	partial	scripts/others/performNurbsCircle.mel; the option box is not checked in a running window
-nurbsConeCallback		string $parent, int $doIt	performNurbsCone.mel	done	scripts/others/performNurbsCone.mel; crates/aztek_host/tests/procs_02_12e.rs
-nurbsConeSetup		string $parent, int $forceFactorySettings	performNurbsCone.mel	done	scripts/others/performNurbsCone.mel; crates/aztek_host/tests/procs_02_12e.rs
+nurbsConeCallback		string $parent, int $doIt	performNurbsCone.mel	partial	scripts/others/performNurbsCone.mel; the option box is not checked in a running window
+nurbsConeSetup		string $parent, int $forceFactorySettings	performNurbsCone.mel	partial	scripts/others/performNurbsCone.mel; the option box is not checked in a running window
 nurbsConvertMM		string $parent	nurbsConvertMM.mel	missing	
 nurbsCubeCallback		string $parent, int $doIt	performNurbsCube.mel	partial	scripts/others/performNurbsCube.mel; the option box is not checked in a running window
 nurbsCubeSetup		string $parent, int $forceFactorySettings	performNurbsCube.mel	partial	scripts/others/performNurbsCube.mel; the option box is not checked in a running window
 nurbsCurveInformation			nurbsCurveInformation.mel	missing	
 nurbsCurveKnots	float[]		nurbsCurveKnots.mel	done	scripts/others/nurbsCurveKnots.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
 nurbsCurveTightBox		int $samplesPerSpan	nurbsCurveTightBox.mel	missing	
-nurbsCylinderCallback		string $parent, int $doIt	performNurbsCylinder.mel	done	scripts/others/performNurbsCylinder.mel; crates/aztek_host/tests/procs_issue_1855.rs
-nurbsCylinderSetup		string $parent, int $forceFactorySettings	performNurbsCylinder.mel	done	scripts/others/performNurbsCylinder.mel; crates/aztek_host/tests/procs_issue_1855.rs
+nurbsCylinderCallback		string $parent, int $doIt	performNurbsCylinder.mel	partial	scripts/others/performNurbsCylinder.mel; the option box is not checked in a running window
+nurbsCylinderSetup		string $parent, int $forceFactorySettings	performNurbsCylinder.mel	partial	scripts/others/performNurbsCylinder.mel; the option box is not checked in a running window
 nurbsPlaneCallback		string $parent, int $doIt	performNurbsPlane.mel	done	scripts/others/performNurbsPlane.mel; crates/aztek_host/tests/procs_issue_1856.rs
 nurbsPlaneSetup		string $parent, int $forceFactorySettings	performNurbsPlane.mel	done	scripts/others/performNurbsPlane.mel; crates/aztek_host/tests/procs_issue_1856.rs
 nurbsPrimitiveCap	int	int $whichones, int $history, int $extraTransform	nurbsPrimitiveCap.mel	missing	

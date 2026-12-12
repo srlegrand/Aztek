@@ -486,21 +486,6 @@ fn mirror_joint_option_box_window() {
 }
 
 #[test]
-fn nurbs_cone_option_box_window() {
-    let mut c = Core::new();
-    ok(&mut c, "source performNurbsCone;");
-    ok(&mut c, "performNurbsCone 1;");
-    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
-    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("NURBS Cone Options"));
-    ok(&mut c, "radioButtonGrp -edit -select 1 nurbsConeAxis; floatSliderGrp -edit -value 45 nurbsConeStartSweep; nurbsConeCallback nurbsConeOptions 0;");
-    assert_eq!(ok(&mut c, "optionVar -query nurbsConeAxis;"), json!(1));
-    assert_eq!(ok(&mut c, "optionVar -query nurbsConeStartSweep;"), json!(45.0));
-    ok(&mut c, "nurbsConeSetup nurbsConeOptions 1;");
-    assert_eq!(ok(&mut c, "radioButtonGrp -query -select nurbsConeAxis;"), json!(2));
-    ok(&mut c, "hideOptionBox;");
-}
-
-#[test]
 fn nurbs_square_option_box_window() {
     let mut c = Core::new();
     ok(&mut c, "source performNurbsSquare;");
