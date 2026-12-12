@@ -5166,6 +5166,8 @@ scenes: the same picture but for line edges.
   Apply prunes only the selected points when the selection is a set of components.
 - 02/12/2026: the other option box procedures described above (Setup, Callback, Options, Enabling) are ledgered
   partial until they are checked in a running window, as docs/MEL_PARITY_ORCHESTRATION.md asks.
+- 11/12/2026: checked Copy Skin Weights under Xvfb. The Normalize label fits, and Apply copies the source weights
+  to the selected destination with the chosen options.
 - 02/12/2026: performDeleteChannels and performDeleteStaticChannels with their option boxes (hierarchy, all channels or
   those selected in the channel box, driven keys, control points, shapes; optionVars of Aztek's own names), and
   doBakeSimulation (bakeResults -simulation over the time slider or a range). delete now reads
