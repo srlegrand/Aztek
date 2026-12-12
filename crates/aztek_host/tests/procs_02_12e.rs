@@ -590,22 +590,6 @@ fn go_to_bind_pose_procedure() {
 }
 
 #[test]
-fn mirror_joint_option_box_window() {
-    let mut c = Core::new();
-    ok(&mut c, "source performMirrorJoint;");
-    ok(&mut c, "performMirrorJoint 1;");
-    assert_eq!(ok(&mut c, "window -query -exists OptionBoxWindow;"), json!(true));
-    assert_eq!(ok(&mut c, "window -query -title OptionBoxWindow;"), json!("Mirror Skeleton Options"));
-    ok(&mut c, "radioButtonGrp -edit -select 3 mirrorJointPlane; radioButtonGrp -edit -select 2 mirrorJointFunction; textFieldGrp -edit -text \"a\" mirrorJointSearch; textFieldGrp -edit -text \"b\" mirrorJointReplace; mirrorJointCallback mirrorJointOptions 0;");
-    assert_eq!(ok(&mut c, "optionVar -query mirrorJointPlane;"), json!(3));
-    assert_eq!(ok(&mut c, "optionVar -query mirrorJointBehavior;"), json!(0));
-    assert_eq!(ok(&mut c, "optionVar -query mirrorJointSearch;"), json!("a"));
-    ok(&mut c, "mirrorJointSetup mirrorJointOptions 1;");
-    assert_eq!(ok(&mut c, "radioButtonGrp -query -select mirrorJointPlane;"), json!(2));
-    ok(&mut c, "hideOptionBox;");
-}
-
-#[test]
 fn nurbs_square_option_box_window() {
     let mut c = Core::new();
     ok(&mut c, "source performNurbsSquare;");

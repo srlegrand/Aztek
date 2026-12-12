@@ -3469,9 +3469,9 @@ aiffFO_changeImportAudioAtSpecifiedOffset		int $on	aiffFileOptions.mel	done	scri
 aiffFO_changeImportAudioAtStart		int $on	aiffFileOptions.mel	done	scripts/others/aiffFileOptions.mel
 aiffFO_changeInheritFileAudioOffset		int $on	aiffFileOptions.mel	done	scripts/others/aiffFileOptions.mel
 aiffFileOptions	int	string $parent, string $action, string $initialOptions, string $resultCallback	aiffFileOptions.mel	done	scripts/others/aiffFileOptions.mel
-aimConstraintCallback		string $parent, int $doIt	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_issue_1840.rs
-aimConstraintEnabling		string $parent	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_issue_1840.rs
-aimConstraintSetup		string $parent, int $forceFactorySettings	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_issue_1840.rs
+aimConstraintCallback		string $parent, int $doIt	performAimConstraint.mel	partial	scripts/others/performAimConstraint.mel; the option box is not checked in a running window
+aimConstraintEnabling		string $parent	performAimConstraint.mel	partial	scripts/others/performAimConstraint.mel; the option box is not checked in a running window
+aimConstraintSetup		string $parent, int $forceFactorySettings	performAimConstraint.mel	partial	scripts/others/performAimConstraint.mel; the option box is not checked in a running window
 alignCallback		string $parent, int $doIt, string $goToTool	performAlign.mel	done	scripts/others/performAlign.mel
 alignCurveCallback		string $parent, int $doIt, string $goToTool	performAlign.mel	done	scripts/others/performAlign.mel
 alignCurveProperties			alignCurveToolScript.mel	done	scripts/others/alignCurveToolScript.mel
@@ -5758,10 +5758,10 @@ copyKeyWidgetsEnable		string $selectionConnection	performCopyKeyArgList.mel	done
 copyOverScalarValues		string $sourceNode, string $destinationNode	performSurfaceSampling.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 copyShots			SequenceEdMenu.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 copyShotsAvailable	int		SequenceEdMenu.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-copySkinWeightsCallback		string $parent, int $doIt	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_issue_1842.rs
-copySkinWeightsOptions			performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_issue_1842.rs
-copySkinWeightsSetOptionVarsFromUI		string $parent	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_issue_1842.rs
-copySkinWeightsSetup		string $parent, int $forceFactorySettings	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_issue_1842.rs
+copySkinWeightsCallback		string $parent, int $doIt	performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
+copySkinWeightsOptions			performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
+copySkinWeightsSetOptionVarsFromUI		string $parent	performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
+copySkinWeightsSetup		string $parent, int $forceFactorySettings	performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
 copyTemplateBrushToSelected	string		copyTemplateBrushToSelected.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 copyTextToClipboard		string $text	missingReferenceDialog.mel	missing	
 copyUVsToUVSetsPopupMenu		string $menuItem, string $prefix	uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
@@ -6612,8 +6612,8 @@ deleteAttachmentCallback			deviceEditorUI.mel	n/a	out of scope (decided 02/12/20
 deleteByTypeSubMenu		string $version	deleteByTypeSubMenu.mel	missing	
 deleteCacheFile		int $version, string $args[]	deleteCacheFile.mel	missing	
 deleteCacheFileOnObj	int	string $obj, int $deleteFiles	deleteCacheFile.mel	missing	
-deleteChannelsCallback		string $parent, int $doIt	performDeleteChannels.mel	done	scripts/others/performDeleteChannels.mel; crates/aztek_host/tests/procs_issue_1843.rs
-deleteChannelsSetup		string $parent, int $forceFactorySettings	performDeleteChannels.mel	done	scripts/others/performDeleteChannels.mel; crates/aztek_host/tests/procs_issue_1843.rs
+deleteChannelsCallback		string $parent, int $doIt	performDeleteChannels.mel	partial	scripts/others/performDeleteChannels.mel; the option box is not checked in a running window
+deleteChannelsSetup		string $parent, int $forceFactorySettings	performDeleteChannels.mel	partial	scripts/others/performDeleteChannels.mel; the option box is not checked in a running window
 deleteChannelsWidgetsEnable			performDeleteChannels.mel	done	scripts/others/performDeleteChannels.mel; crates/aztek_host/tests/procs_04_12_sdk_look_through.rs
 deleteCharacter		string $pCharacter	fbxWrapper.mel	done	scripts/others/fbxWrapper.mel
 deleteClipEditorPanel		string $whichPanel	clipEditorPanel.mel	missing	
@@ -6689,8 +6689,8 @@ deleteShadingGroups		string $sets[]	deleteShadingGroupsAndMaterials.mel	done	scr
 deleteShadingGroupsAndMaterials			deleteShadingGroupsAndMaterials.mel	done	scripts/others/deleteShadingGroupsAndMaterials.mel
 deleteShelfTab	int	string $shelfName	deleteShelfTab.mel	missing	
 deleteShotPlaylistPanel		string $panel	shotPlaylistPanel.mel	done	scripts/others/shotPlaylistPanel.mel; crates/aztek_host/tests/procs_shot_playlist.rs
-deleteStaticChannelsCallback		string $parent, int $doIt	performDeleteStaticChannels.mel	done	scripts/others/performDeleteStaticChannels.mel; crates/aztek_host/tests/procs_issue_1844.rs
-deleteStaticChannelsSetup		string $parent, int $forceFactorySettings	performDeleteStaticChannels.mel	done	scripts/others/performDeleteStaticChannels.mel; crates/aztek_host/tests/procs_issue_1844.rs
+deleteStaticChannelsCallback		string $parent, int $doIt	performDeleteStaticChannels.mel	partial	scripts/others/performDeleteStaticChannels.mel; the option box is not checked in a running window
+deleteStaticChannelsSetup		string $parent, int $forceFactorySettings	performDeleteStaticChannels.mel	partial	scripts/others/performDeleteStaticChannels.mel; the option box is not checked in a running window
 deleteStaticChannelsWidgetsEnable			performDeleteStaticChannels.mel	done	scripts/others/performDeleteStaticChannels.mel; crates/aztek_host/tests/procs_04_12_sdk_look_through.rs
 deleteSurfaceFlow		string $flow, int $deleteParticle	deleteSurfaceFlow.mel	missing	
 deleteSurfaceFlowParticlesCB		int $enable	dynCreateClipEffectsLayout.mel	done	scripts/others/dynCreateClipEffectsLayout.mel; crates/aztek_host/tests/procs_dyn_clip_effects_layout.rs
@@ -6732,10 +6732,10 @@ detachCurveValues		string $toolName	detachCurveToolScript.mel	done	scripts/other
 detachHStoFD		string $furDescription, string $hairSystem	FurPluginCreateUI.mel	n/a	out of scope (CLAUDE.md): the older fur plug-in; hair and fur are XJEN
 detachHistoryTable		string $object, int $future, string $futureString, string $all	detachHistoryTable.mel	missing	
 detachSetup		string $parent, int $forceFactorySettings, string $goToTool	performDetach.mel	done	scripts/others/performDetach.mel
-detachSkinCallback		string $parent, int $doIt	performDetachSkin.mel	done	scripts/others/performDetachSkin.mel; crates/aztek_host/tests/procs_issue_1845.rs
-detachSkinOptions			performDetachSkin.mel	done	scripts/others/performDetachSkin.mel; crates/aztek_host/tests/procs_issue_1845.rs
-detachSkinSetup		string $parent, int $forceFactorySettings	performDetachSkin.mel	done	scripts/others/performDetachSkin.mel; crates/aztek_host/tests/procs_issue_1845.rs
-detachSkinValuesChangedCallback			performDetachSkin.mel	done	scripts/others/performDetachSkin.mel; crates/aztek_host/tests/procs_issue_1845.rs
+detachSkinCallback		string $parent, int $doIt	performDetachSkin.mel	partial	scripts/others/performDetachSkin.mel; the option box is not checked in a running window
+detachSkinOptions			performDetachSkin.mel	partial	scripts/others/performDetachSkin.mel; the option box is not checked in a running window
+detachSkinSetup		string $parent, int $forceFactorySettings	performDetachSkin.mel	partial	scripts/others/performDetachSkin.mel; the option box is not checked in a running window
+detachSkinValuesChangedCallback			performDetachSkin.mel	missing	
 detachSurfaceCallback		string $parent, int $doIt, string $goToTool	performDetach.mel	done	scripts/others/performDetach.mel
 detachSurfaceProperties			detachSurfaceToolScript.mel	done	scripts/others/detachSurfaceToolScript.mel
 detachSurfaceSetup		string $parent, int $forceFactorySettings, string $goToTool	performDetach.mel	done	scripts/others/performDetach.mel
@@ -10160,8 +10160,8 @@ mirrorDeformerWeightsCallback		string $parent, int $doIt	performMirrorDeformerWe
 mirrorDeformerWeightsOptions			performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
 mirrorDeformerWeightsSelectedDeformer	string		performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
 mirrorDeformerWeightsSetup		string $parent, int $forceFactorySettings	performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
-mirrorJointCallback		string $parent, int $doIt	performMirrorJoint.mel	done	scripts/others/performMirrorJoint.mel; crates/aztek_host/tests/procs_02_12e.rs
-mirrorJointSetup		string $parent, int $forceFactorySettings	performMirrorJoint.mel	done	scripts/others/performMirrorJoint.mel; crates/aztek_host/tests/procs_02_12e.rs
+mirrorJointCallback		string $parent, int $doIt	performMirrorJoint.mel	partial	scripts/others/performMirrorJoint.mel; the option box is not checked in a running window
+mirrorJointSetup		string $parent, int $forceFactorySettings	performMirrorJoint.mel	partial	scripts/others/performMirrorJoint.mel; the option box is not checked in a running window
 mirrorNurbsGeometry	string		mirrorNurbsGeometry.mel	missing	
 mirrorSkinWeightsCallback		string $parent, int $doIt	performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
 mirrorSkinWeightsOptions			performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
@@ -10384,9 +10384,9 @@ normalBasedProjectionOptions			performNormalBasedProjection.mel	missing
 normalBasedProjectionOptionsUI	string		performNormalBasedProjection.mel	missing	
 normalBasedProjectionSetOptionVars		int $forceFactorySettings	performNormalBasedProjection.mel	missing	
 normalBasedProjectionUpdateUVSetField			performNormalBasedProjection.mel	missing	
-normalConstraintCallback		string $parent, int $doIt	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_issue_1851.rs
-normalConstraintEnabling		string $parent	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_issue_1851.rs
-normalConstraintSetup		string $parent, int $forceFactorySettings	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_issue_1851.rs
+normalConstraintCallback		string $parent, int $doIt	performNormalConstraint.mel	partial	scripts/others/performNormalConstraint.mel; the option box is not checked in a running window
+normalConstraintEnabling		string $parent	performNormalConstraint.mel	partial	scripts/others/performNormalConstraint.mel; the option box is not checked in a running window
+normalConstraintSetup		string $parent, int $forceFactorySettings	performNormalConstraint.mel	partial	scripts/others/performNormalConstraint.mel; the option box is not checked in a running window
 normalize	int	float $v[]	normalize.mel	done	native command
 normalizeCurve		string $curveName	normalizeCurve.mel	missing	
 normalizeCurves		string $animCurveEd	normalizeCurves.mel	missing	
@@ -10788,7 +10788,7 @@ performAddFullBodyIk	string	int $action	performAddFullBodyIk.mel	missing
 performAddInfluence	string	int $action	performAddInfluence.mel	done	scripts/others/performAddInfluence.mel
 performAddMissingEffectors	string	int $action	performAddMissingEffectors.mel	missing	
 performAddToContainer	string	int $action	performAddToContainer.mel	n/a	out of scope (decided 02/12/2026): blue pencil and containers
-performAimConstraint	string	int $action	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_issue_1840.rs
+performAimConstraint	string	int $action	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel
 performAlembicExport	string	int $action, int $exportAll	performAlembicExport.mel	done	scripts/others/performAlembicExport.mel; crates/aztek_host/tests/procs_alembic_export.rs
 performAlembicHelp			AlembicCreateUI.mel	done	scripts/AETemplates/AlembicCreateUI.mel; crates/aztek_host/tests/procs_issue_1906.rs
 performAlembicImport	string	int $action, int $mode	performAlembicImport.mel	missing	
@@ -10883,7 +10883,7 @@ performCopyCurrentUVSetCallback		string $parent, int $doIt, string $selectCmd	pe
 performCopyCurrentUVSetSetup		string $parent, int $forceFactorySettings	performCopyCurrentUVSet.mel	done	scripts/others/performCopyCurrentUVSet.mel
 performCopyKey	string	int $action, string $selectionConnection	performCopyKey.mel	done	scripts/others/performCopyKey.mel
 performCopyKeyArgList	string	string $version, string $args[]	performCopyKeyArgList.mel	done	scripts/others/performCopyKeyArgList.mel
-performCopySkinWeights	string	int $action	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_issue_1842.rs
+performCopySkinWeights	string	int $action	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel
 performCopyVertexWeights	string	int $action	performCopyVertexWeights.mel	done	scripts/others/performCopyVertexWeights.mel
 performCreateBlinn	string	int $showOptionBox	performCreateBlinn.mel	missing	
 performCreateCameraLayer	string	string $cameraSetName, int $action	performCreateCameraLayer.mel	missing	
@@ -10962,7 +10962,7 @@ performDetachComponents			performDetachComponents.mel	done	scripts/others/perfor
 performDetachCurve	string	int $action, string $goToTool	detachCurveToolScript.mel	done	scripts/others/detachCurveToolScript.mel
 performDetachEdges			performDetachEdges.mel	done	scripts/others/performDetachEdges.mel
 performDetachPreset		int $history, int $rpo	performDetachPreset.mel	done	scripts/others/performDetachPreset.mel
-performDetachSkin	string	int $action	performDetachSkin.mel	done	scripts/others/performDetachSkin.mel; crates/aztek_host/tests/procs_issue_1845.rs
+performDetachSkin	string	int $action	performDetachSkin.mel	done	scripts/others/performDetachSkin.mel
 performDetachSurface	string	int $action, string $goToTool	detachSurfaceToolScript.mel	done	scripts/others/detachSurfaceToolScript.mel
 performDetachVertices			performDetachVertices.mel	done	scripts/others/performDetachVertices.mel
 performDirectionalLight	string	int $action	performDirectionalLight.mel	done	scripts/others/performDirectionalLight.mel
@@ -11096,7 +11096,7 @@ performMotionTrail	string	int $action	performMotionTrail.mel	done	scripts/others
 performNeutralPosesAdd	int		performNeutralPosesAdd.mel	missing	
 performNewScene	string	int $option	performNewScene.mel	done	scripts/startup/performNewScene.mel
 performNormalBasedProjection	string	int $action	performNormalBasedProjection.mel	missing	
-performNormalConstraint	string	int $action	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_issue_1851.rs
+performNormalConstraint	string	int $action	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel
 performNormalizeSkinWeights	string	int $mode, int $action	performNormalizeSkinWeights.mel	done	scripts/others/performNormalizeSkinWeights.mel
 performNucleusDisplayDynamicConstraintNodes			performNucleusDisplayDynamicConstraintNodes.mel	missing	
 performNucleusDisplayMaterialNodes			performNucleusDisplayMaterialNodes.mel	missing	
@@ -14338,9 +14338,9 @@ synchronizeScriptEditorOption		int $newVal, string $menuItemSuffix	scriptEditorP
 takeBrowser		string $deviceEditorName	takeBrowser.mel	n/a	out of scope (decided 02/12/2026): input devices
 takeBrowserReadTake		string $path, string $fileType	takeBrowser.mel	n/a	out of scope (decided 02/12/2026): input devices
 tangentCVWin			tangentCVWin.mel	missing	
-tangentConstraintCallback		string $parent, int $doIt	performTangentConstraint.mel	done	scripts/others/performTangentConstraint.mel; crates/aztek_host/tests/procs_issue_1869.rs
-tangentConstraintEnabling		string $parent	performTangentConstraint.mel	done	scripts/others/performTangentConstraint.mel; crates/aztek_host/tests/procs_issue_1869.rs
-tangentConstraintSetup		string $parent, int $forceFactorySettings	performTangentConstraint.mel	done	scripts/others/performTangentConstraint.mel; crates/aztek_host/tests/procs_issue_1869.rs
+tangentConstraintCallback		string $parent, int $doIt	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
+tangentConstraintEnabling		string $parent	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
+tangentConstraintSetup		string $parent, int $forceFactorySettings	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
 tangentContinuityControls		string $nodeName	AEalignCommon.mel	done	scripts/AETemplates/AEalignCommon.mel; crates/aztek_host/tests/procs_ae_align_common.rs
 targetIdToTargetName	string	string $targetId	createShapePanelMenu.mel	done	scripts/others/createShapePanelMenu.mel; crates/aztek_host/tests/procs_create_shape_panel_menu.rs
 targetWeldContextOptionsPopup			targetWeldContextOptionsPopup.mel	missing	
