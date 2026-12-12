@@ -97,6 +97,7 @@ impl Core {
     pub fn new() -> Core {
         let mut c = Core { s: Session::new(), log: Vec::new(), log_read: 0, version: 1, preview: Vec::new(), mel_state: Default::default(), in_idle: false, node_manip: Default::default(), multi_cut: None, settings: Settings::now(), saved_vars: Default::default() };
         register_ui_commands(&mut c.s);
+        crate::mel::warm_builtin_scripts();
         aztek_scene::scripted::set_post_create_hook(crate::native_plugin::run_post_create);
         crate::ui_cmds::register(&mut c.s);
         crate::hotbox::register(&mut c.s);

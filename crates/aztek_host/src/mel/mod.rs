@@ -17,6 +17,22 @@ pub use call::*;
 pub use interp::{call_for_value, global_proc_names, global_proc_signatures, has_global_proc, run, run_callback, MelState};
 pub use value::{fmt_float, Value as MelValue};
 
+/// Starts parsing the built-in scripts in the background, once per process.
+pub fn warm_builtin_scripts() {
+    bundled::warm();
+}
+
+/// How many built-in scripts there are, and how many are parsed so far.
+pub fn builtin_scripts_parsed() -> (usize, usize) {
+    let n = bundled::count();
+    (n, (0..n).filter(|&i| bundled::is_parsed(i)).count())
+}
+
+/// Parses every built-in script now, on this thread: the path under scripts/, line and message of each that fails.
+pub fn parse_builtin_scripts() -> Vec<(&'static str, usize, String)> {
+    (0..bundled::count()).filter_map(|i| bundled::program(i).err().map(|(l, m)| (bundled::path(i), l, m))).collect()
+}
+
 /// Every procedure and built-in function the Script Editor's completion can name: the session's globals first, the
 /// bundled scripts' next, then the built-in functions no procedure shadows. Signatures are declarations built from the
 /// return type and parameters, the bundled ones as written.

@@ -1,7 +1,13 @@
 //! The global MEL procedures that come with Aztek (#171), from the repository's scripts/ folder, built in so every
 //! package has them. Laid out as the reference's installation: startup/ and others/.
+//!
+//! The engine keeps each one parsed: the first `source` or call reads it once, and every later one runs the parsed
+//! program without reading the text again. `warm` parses them all on a background thread at start. A script of the
+//! same name on the script path still wins over the built-in one, so a studio's own copy replaces it.
 
+use super::parser::{parse_program, Top};
 use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 
 /// Path under scripts/, and the text.
 const SCRIPTS: &[(&str, &str)] = &[
@@ -1399,8 +1405,8 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("startup/updateMainWindowComponentState.mel", include_str!("../../../../scripts/startup/updateMainWindowComponentState.mel")),
 ];
 
-/// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
-/// copy in share/aztek/scripts), else beside the program.
+/// The folder the scripts show as coming from (whatIs, errors): scripts/ in the installation where an older package left
+/// one, else beside the program. No package ships the files any more: the program holds them.
 fn shown_root() -> PathBuf {
     let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).unwrap_or_default();
     for d in [exe_dir.join("scripts"), exe_dir.join("../share/aztek/scripts"), exe_dir.join("../Resources/scripts")] {
@@ -1439,26 +1445,76 @@ fn startup_procs() -> &'static std::collections::HashMap<String, usize> {
     })
 }
 
-fn shown(i: usize) -> (String, &'static str) {
-    let (p, text) = SCRIPTS[i];
-    (shown_root().join(p).to_string_lossy().into_owned(), text)
+/// A built-in script found by name: where it shows as coming from, its text, and its place in the list.
+pub struct Builtin {
+    pub shown: String,
+    pub text: &'static str,
+    pub index: usize,
 }
 
-/// The bundled script for `name`: `name.mel`, else the script sourced at start that defines it. The file it shows as,
-/// and its text.
-pub fn script(name: &str) -> Option<(String, &'static str)> {
+fn builtin(index: usize) -> Builtin {
+    let (p, text) = SCRIPTS[index];
+    Builtin { shown: shown_root().join(p).to_string_lossy().into_owned(), text, index }
+}
+
+/// The bundled script for `name`: `name.mel`, else the script sourced at start that defines it.
+pub fn script(name: &str) -> Option<Builtin> {
     let file = format!("{name}.mel");
     SCRIPTS
         .iter()
         .position(|(p, _)| p.rsplit('/').next() == Some(file.as_str()))
         .or_else(|| startup_procs().get(name).copied())
-        .map(shown)
+        .map(builtin)
 }
 
-/// The bundled script `name.mel` itself, for `source`: the file it shows as, and its text.
-pub fn file(name: &str) -> Option<(String, &'static str)> {
+/// The bundled script `name.mel` itself, for `source`.
+pub fn file(name: &str) -> Option<Builtin> {
     let file = format!("{name}.mel");
-    SCRIPTS.iter().position(|(p, _)| p.rsplit('/').next() == Some(file.as_str())).map(shown)
+    SCRIPTS.iter().position(|(p, _)| p.rsplit('/').next() == Some(file.as_str())).map(builtin)
+}
+
+/// A parsed built-in script, or the line and message of its syntax error.
+pub type Parsed = Result<Arc<Vec<Top>>, (usize, String)>;
+
+fn programs() -> &'static [OnceLock<Parsed>] {
+    static LIST: OnceLock<Vec<OnceLock<Parsed>>> = OnceLock::new();
+    LIST.get_or_init(|| (0..SCRIPTS.len()).map(|_| OnceLock::new()).collect())
+}
+
+/// Built-in script `index`, parsed the first time it is asked for and kept for the rest of the session.
+pub fn program(index: usize) -> Parsed {
+    programs()[index].get_or_init(|| parse_program(SCRIPTS[index].1).map(Arc::new)).clone()
+}
+
+/// Whether built-in script `index` has been parsed yet.
+pub fn is_parsed(index: usize) -> bool {
+    programs()[index].get().is_some()
+}
+
+/// Built-in script `index`'s path under scripts/.
+pub fn path(index: usize) -> &'static str {
+    SCRIPTS[index].0
+}
+
+/// How many scripts are built in.
+pub fn count() -> usize {
+    SCRIPTS.len()
+}
+
+/// Parses every built-in script on a background thread, startup/ and those sourced at start first, so the first call
+/// to one finds it ready. A script asked for meanwhile is parsed by whichever side gets there first; the other waits.
+pub fn warm() {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    if STARTED.set(()).is_err() {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("mel-warm".into()).spawn(|| {
+        let first = |p: &str| p.starts_with("startup/") || SOURCED_AT_START.contains(&p);
+        let order = (0..SCRIPTS.len()).filter(|&i| first(SCRIPTS[i].0)).chain((0..SCRIPTS.len()).filter(|&i| !first(SCRIPTS[i].0)));
+        for i in order {
+            let _ = program(i);
+        }
+    });
 }
 
 /// Whether `name` is a procedure of a bundled script the reference sources at start, so it is already known.

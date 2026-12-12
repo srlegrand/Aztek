@@ -51,3 +51,11 @@ fn perform_procedures_do_their_work() {
     let cmd = c.mel_checked("performParent 2").unwrap();
     assert!(format!("{cmd:?}").contains("parent"), "{cmd:?}");
 }
+
+#[test]
+fn every_builtin_script_parses() {
+    let bad = aztek_host::mel::parse_builtin_scripts();
+    assert!(bad.is_empty(), "{bad:?}");
+    let (n, parsed) = aztek_host::mel::builtin_scripts_parsed();
+    assert_eq!(n, parsed);
+}

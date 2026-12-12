@@ -734,6 +734,11 @@ impl Interp<'_> {
             Ok(p) => p,
             Err((line, e)) => return err(format!("line {line}: {e}")),
         };
+        self.run_parsed(&prog, file)
+    }
+
+    /// run_quiet on a program already parsed.
+    fn run_parsed(&mut self, prog: &[Top], file: Option<&str>) -> R<Value> {
         // Top-level variables are what eval sees, wherever it is called from.
         let saved = self.st().cur;
         let r = if file.is_some() {
@@ -742,12 +747,12 @@ impl Interp<'_> {
             self.st().frames.push(Frame { scopes: vec![HashMap::new()], unit, proc: false });
             let cur = self.st().frames.len() - 1;
             self.st().cur = cur;
-            let r = self.run_program(&prog, file);
+            let r = self.run_program(prog, file);
             self.st().frames.truncate(cur);
             r
         } else {
             self.st().cur = 0;
-            self.run_program(&prog, None)
+            self.run_program(prog, None)
         };
         self.st().cur = saved;
         r
@@ -1210,18 +1215,26 @@ impl Interp<'_> {
     /// An unknown name found as name.mel on the script path is sourced, as the reference does.
     /// Then the procedures that come with Aztek (#171), after the user's own so theirs win.
     pub(crate) fn auto_source(&mut self, name: &str) -> R<bool> {
-        let (text, file) = match super::builtins::find_script(name) {
-            Some(path) => match std::fs::read_to_string(&path) {
-                Ok(t) => (t, path.to_string_lossy().into_owned()),
-                Err(_) => return Ok(false),
-            },
-            None => match super::bundled::script(name) {
-                Some((file, text)) => (text.to_string(), file),
-                None => return Ok(false),
-            },
-        };
-        self.run_quiet(&text, Some(&file))?;
+        match super::builtins::find_script(name) {
+            Some(path) => {
+                let Ok(text) = std::fs::read_to_string(&path) else { return Ok(false) };
+                self.run_quiet(&text, Some(&path.to_string_lossy()))?;
+            }
+            None => {
+                let Some(b) = super::bundled::script(name) else { return Ok(false) };
+                self.run_builtin(b.index, &b.shown)?;
+            }
+        }
         Ok(self.is_proc(name))
+    }
+
+    /// Runs a built-in script as `source` would, from its parsed program: the text is read once per session.
+    pub(crate) fn run_builtin(&mut self, index: usize, shown: &str) -> R<Value> {
+        let prog = match super::bundled::program(index) {
+            Ok(p) => p,
+            Err((line, e)) => return err(format!("line {line}: {e}")),
+        };
+        self.run_parsed(&prog, Some(shown))
     }
 
     fn call_proc(&mut self, name: &str, vals: Vec<Value>, targets: &[Option<&Expr>]) -> R<Value> {

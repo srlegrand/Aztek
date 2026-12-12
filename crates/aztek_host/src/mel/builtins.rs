@@ -335,9 +335,9 @@ fn run(it: &mut Interp, name: &str, a: &mut Vec<Value>) -> R<Value> {
                 // A script that comes with Aztek, by its file name, after the user's own as for a call.
                 let stem = file.strip_suffix(".mel").unwrap_or(&file);
                 if !stem.contains(['/', '\\']) {
-                    if let Some((shown, text)) = super::bundled::file(stem) {
-                        dup_warnings(it, text, &shown);
-                        it.run_quiet(text, Some(&shown))?;
+                    if let Some(b) = super::bundled::file(stem) {
+                        dup_warnings(it, b.text, &b.shown);
+                        it.run_builtin(b.index, &b.shown)?;
                         return Ok(Value::Void);
                     }
                 }
@@ -379,8 +379,8 @@ fn run(it: &mut Interp, name: &str, a: &mut Vec<Value>) -> R<Value> {
                 if let Some(path) = find_script(&w) {
                     return Ok(Value::Str(format!("Script found in: {}", path.display())));
                 }
-                if let Some((file, _)) = super::bundled::script(w.strip_suffix(".mel").unwrap_or(&w)) {
-                    return Ok(Value::Str(format!("Script found in: {file}")));
+                if let Some(b) = super::bundled::script(w.strip_suffix(".mel").unwrap_or(&w)) {
+                    return Ok(Value::Str(format!("Script found in: {}", b.shown)));
                 }
                 return Ok(Value::Str("Unknown".into()));
             }
@@ -403,7 +403,7 @@ fn run(it: &mut Interp, name: &str, a: &mut Vec<Value>) -> R<Value> {
             Ok(Value::Str(match find_script(&w) {
                 Some(p) => format!("Script found in: {}", p.display()),
                 None => match super::bundled::script(&w) {
-                    Some((file, _)) => format!("Script found in: {file}"),
+                    Some(b) => format!("Script found in: {}", b.shown),
                     None => "Unknown".into(),
                 },
             }))
