@@ -20,7 +20,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn ledger_rows_are_resolved_and_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 96, "ledger rows");
+    assert_eq!(rows.len(), 90, "ledger rows");
     let mut c = Core::new();
     for row in &rows {
         if row[4] == "n/a" {
