@@ -148,16 +148,18 @@ fn pasting_clips_onto_a_track_leaves_the_existing_clip() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n clipHost; select -r clipHost; character -n clipChar;");
     ok(&mut c, "clip -n c1 -ch clipChar -s 1 -end 10;");
-    // The existing clip goes on its own track; the paste is asked for track 0.
+    // The existing clip goes on its own track; the paste is asked for a non-default track.
     ok(&mut c, "clipSchedule -edit -clipIndex 0 -track 1 clipChar;");
     ok(&mut c, "clip -copy -n c1;");
-    ok(&mut c, "doPasteClipArgList 6 {\"byMapOrNodeName\", \"specify\", \"clipChar\", \"0\", \"20\", \"0\", \"\", \"\"};");
+    ok(&mut c, "doPasteClipArgList 6 {\"byMapOrNodeName\", \"specify\", \"clipChar\", \"0\", \"20\", \"3\", \"\", \"\"};");
     let rows = ok(&mut c, "clipSchedule -query clipChar;");
     let rows: Vec<String> = rows.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
     let old = rows.iter().find(|r| r.starts_with("c1,")).cloned().unwrap_or_default();
     let new = rows.iter().find(|r| r.starts_with("c2,")).cloned().unwrap_or_default();
     assert!(old.starts_with("c1,0,1,1,10,"), "existing clip moved or changed: {old}");
     assert!(new.starts_with("c2,1,20,1,10,"), "pasted clip missing: {new}");
+    assert_eq!(ok(&mut c, "clipSchedule -query -track -name c1 clipChar;"), json!(1));
+    assert_eq!(ok(&mut c, "clipSchedule -query -track -name c2 clipChar;"), json!(3));
 }
 
 #[test]
