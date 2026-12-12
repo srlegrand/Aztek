@@ -6,6 +6,14 @@ proc int arrayMatch(string $array[], string $item)
 	return `stringArrayContains $item $array`;
 }
 
+// The attribute of a plug on a node, with array indices and everything else after the node's name.
+proc string replaceNodePlugSuffix(string $plug, string $node)
+{
+	if (!`startsWith $plug ($node + ".")`)
+		return "";
+	return `substring $plug (size($node) + 2) (size($plug))`;
+}
+
 global proc replaceNode(string $original, string $replacement)
 {
 	if (!`objExists $original` || !`objExists $replacement`)
@@ -26,17 +34,27 @@ global proc replaceNode(string $original, string $replacement)
 	if (`objExists ($original + ".binMembership")` && `objExists ($replacement + ".binMembership")`)
 		catchQuiet(`setAttr -type "string" ($replacement + ".binMembership") (`getAttr ($original + ".binMembership")`)`);
 
-	string $connections[] = `listConnections -source true -destination false -connections true -plugs true $original`;
-	for ($i = 0; $i + 1 < size($connections); $i += 2) {
-		string $source = $connections[$i];
-		string $destination = $connections[$i + 1];
-		string $attr = "";
-		string $parts[];
-		tokenize $source "." $parts;
-		if (size($parts) > 1)
-			$attr = $parts[1];
+	string $incoming[] = `listConnections -source true -destination false -connections true -plugs true $original`;
+	for ($i = 0; $i + 1 < size($incoming); $i += 2) {
+		// listConnections gives the queried plug first: (original.tx, driver.tx). The driver feeds the replacement.
+		string $originalPlug = $incoming[$i];
+		string $driverPlug = $incoming[$i + 1];
+		string $attr = replaceNodePlugSuffix($originalPlug, $original);
 		if ($attr == "" || !`objExists ($replacement + "." + $attr)`)
 			continue;
-		catchQuiet(`connectAttr -force ($replacement + "." + $attr) $destination`);
+		// -force only breaks what feeds the replacement; the original's old input is cut explicitly afterwards.
+		int $connected = catchQuiet(`connectAttr -force $driverPlug ($replacement + "." + $attr)`);
+		if ($connected == 0)
+			catchQuiet(`disconnectAttr $driverPlug $originalPlug`);
+	}
+	string $outgoing[] = `listConnections -source false -destination true -connections true -plugs true $original`;
+	for ($i = 0; $i + 1 < size($outgoing); $i += 2) {
+		// The same order: (original.tx, sink.tx). What the original drove moves onto the replacement.
+		string $originalPlug = $outgoing[$i];
+		string $sinkPlug = $outgoing[$i + 1];
+		string $attr = replaceNodePlugSuffix($originalPlug, $original);
+		if ($attr == "" || !`objExists ($replacement + "." + $attr)`)
+			continue;
+		catchQuiet(`connectAttr -force ($replacement + "." + $attr) $sinkPlug`);
 	}
 }
