@@ -7,7 +7,7 @@ global proc setCurveLengthLock(int $doLock)
 	string $curves[] = `ls -selection -objectsOnly -dag -type nurbsCurve`;
 	for ($curve in $curves) {
 		int $exists = 0;
-		catchQuiet($exists = `attributeQuery -exists -node $curve -attribute "lockLength"`);
+		catchQuiet($exists = `attributeQuery -exists -node $curve "lockLength"`);
 		if ($exists) {
 			catchQuiet(`setAttr ($curve + ".lockLength") $doLock`);
 		} else if ($doLock) {
