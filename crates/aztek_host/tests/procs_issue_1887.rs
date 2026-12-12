@@ -282,6 +282,40 @@ fn replace_node_keeps_both_connection_directions() {
         "listConnections -connections true -plugs true original.tx;",
     );
     assert!(left.is_empty(), "{left:?}");
+
+    // A parented original is queried through its full DAG path, but listConnections still reports the
+    // plug on this side with a short node name, so the suffix must not be cut with the queried node.
+    ok(
+        &mut c,
+        "createNode transform -n parentA; createNode transform -n oldA; createNode transform -n newA; createNode transform -n sinkA;",
+    );
+    ok(&mut c, "parent oldA parentA;");
+    ok(
+        &mut c,
+        "connectAttr -force driver.tx |parentA|oldA.tx; connectAttr -force |parentA|oldA.tx sinkA.tx;",
+    );
+    ok(&mut c, "replaceNode(\"|parentA|oldA\", \"newA\");");
+    assert_eq!(
+        strs(
+            &mut c,
+            "listConnections -source true -destination false -connections true -plugs true newA.tx;"
+        ),
+        vec!["newA.translateX".to_string(), "driver.translateX".to_string()],
+        "the driver moves to the replacement's translateX"
+    );
+    assert_eq!(
+        strs(
+            &mut c,
+            "listConnections -source true -destination false -connections true -plugs true sinkA.tx;"
+        ),
+        vec!["sinkA.translateX".to_string(), "newA.translateX".to_string()],
+        "the sink now reads the replacement's translateX"
+    );
+    let left = strs(
+        &mut c,
+        "listConnections -connections true -plugs true |parentA|oldA.tx;",
+    );
+    assert!(left.is_empty(), "{left:?}");
 }
 
 #[test]
