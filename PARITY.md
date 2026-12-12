@@ -7233,6 +7233,19 @@ its own ambient rows instead of the standalone light page. The one page that nee
 writes its own rows because the bundled shape helper opens a fresh layout; that and the character list are in
 `docs/SCRIPT_GAPS.md`. Tests are `crates/aztek_host/tests/procs_issue_1870.rs`. Unchecked against the reference.
 
+## Attribute Editor L–P templates
+
+12/12/2026. The second Attribute Editor template page batch (100 procedures): the light group, info, item, linker,
+list and generic light pages, the locator and LOD threshold pages, the look-at and luminance pages, the NURBS primitive
+makers, marble, material facade, matrix and math pages, mesh and NURBS related-node lists, motion trail, mountain and
+movie pages, the nearest-point, network, newton-field, noise, nCloth and nParticle related lists, non-ambient light
+pages, NURBS curve and surface pages, and the object-set, offset, orientation-marker, pair-blend, particle-mapper and
+point-on-curve pages. The pages share the page writer, the math and base helpers, the revolved-primitive rows and the
+nucleus relation walk built for this batch. The light page keeps its own display section, the locator page writes its
+own position rows, and the relation procedures return the node last; the shared geometry page's own scroll reset and
+the navigation differences are in `docs/SCRIPT_GAPS.md`. Tests are `crates/aztek_host/tests/procs_issue_1873.rs`.
+Unchecked against the reference.
+
 ## Attribute Editor A–L templates
 
 11/12/2026. The A–L Attribute Editor template batch (100 procedures): field, filter, flexor, float and floor pages,
