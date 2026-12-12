@@ -202,16 +202,87 @@ fn the_paint_attribute_and_option_boxes_run() {
         &mut c,
         "addFullBodyIkSetup(\"performCol1922\", 1); addFullBodyIkCallback(\"performCol1922\", 1);",
     );
-    assert!(text(&mut c, "performAddFullBodyIk(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performAddFullBodyIk(3);"), " -allSelected 1");
     ok(&mut c, "addMissingEffectorsSetup(\"performCol1922\", 1); addMissingEffectorsCallback(\"performCol1922\", 1);");
-    assert!(text(&mut c, "performAddMissingEffectors(3);").contains("allSelected="));
+    assert_eq!(
+        text(&mut c, "performAddMissingEffectors(3);"),
+        " -allSelected 1"
+    );
     ok(
         &mut c,
         "archiveSceneSetup(\"performCol1922\", 1); archiveSceneCallback(\"performCol1922\", 1);",
     );
-    assert!(text(&mut c, "performArchiveScene(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performArchiveScene(3);"), " -allSelected 1");
     ok(&mut c, "performAssignHairConstraintSetup(\"performCol1922\", 1); performAssignHairConstraintCallback(\"performCol1922\", 1);");
-    assert!(text(&mut c, "performAssignHairConstraint(3);").contains("allSelected="));
+    assert_eq!(
+        text(&mut c, "performAssignHairConstraint(3);"),
+        " -allSelected 1"
+    );
+}
+
+#[test]
+fn the_perform_actions_dispatch_their_commands() {
+    let mut c = Core::new();
+    ok(
+        &mut c,
+        "source \"performAddFullBodyIk\"; source \"performAddMissingEffectors\"; source \"performAssignHairConstraint\"; source \"performArchiveScene\";",
+    );
+    // The host has no HIK command, so stand-ins named like the commands record what eval dispatches.
+    // A proc shadows a command of the same name, so the recorded values prove the assembled string led
+    // with the command and passed the flag and its value as separate arguments.
+    ok(
+        &mut c,
+        r#"global proc recordDispatch1922(string $command, string $flag, int $value)
+{
+	optionVar -stringValue dispatchCommand1922 $command;
+	optionVar -stringValue dispatchFlag1922 $flag;
+	optionVar -intValue dispatchValue1922 $value;
+}
+global proc hikFullBodyIk(string $flag, int $value)
+{
+	recordDispatch1922("hikFullBodyIk", $flag, $value);
+}
+global proc hikAddMissingEffectors(string $flag, int $value)
+{
+	recordDispatch1922("hikAddMissingEffectors", $flag, $value);
+}
+global proc assignHairConstraint(string $flag, int $value)
+{
+	recordDispatch1922("assignHairConstraint", $flag, $value);
+}
+"#,
+    );
+    for (call, command) in [
+        ("performAddFullBodyIk(3);", "hikFullBodyIk"),
+        ("performAddMissingEffectors(3);", "hikAddMissingEffectors"),
+        ("performAssignHairConstraint(3);", "assignHairConstraint"),
+    ] {
+        ok(&mut c, call);
+        assert_eq!(
+            text(&mut c, "optionVar -query dispatchCommand1922;"),
+            command
+        );
+        assert_eq!(
+            text(&mut c, "optionVar -query dispatchFlag1922;"),
+            "-allSelected"
+        );
+        assert_eq!(int(&mut c, "optionVar -query dispatchValue1922;"), 1);
+    }
+
+    // archiveScene is a host command, so run the action and check its effect: the assembled
+    // "archiveScene -allSelected 1" must archive the saved scene.
+    let tmp = std::env::temp_dir().join(format!("aztek_dispatch_1922_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join("scenes")).unwrap();
+    let scene = tmp.join("scenes/dispatch.ma").to_string_lossy().replace('\\', "/");
+    ok(&mut c, "polyCube -n dispatchCube1922;");
+    ok(&mut c, &format!("file -rename \"{scene}\"; file -save -type \"mayaAscii\";"));
+    ok(&mut c, "performArchiveScene(3);");
+    assert!(
+        tmp.join("scenes/dispatch.zip").is_file(),
+        "performArchiveScene did not run archiveScene"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]

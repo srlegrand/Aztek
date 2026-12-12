@@ -5,9 +5,9 @@ proc performArchiveSceneSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Archive Scene" -intValue performArchiveSceneAllSelected 1;
 }
 
-proc performArchiveSceneOptions()
+proc string performArchiveSceneOptions()
 {
-	return "allSelected=" + (`optionVar -query performArchiveSceneAllSelected`);
+	return " -allSelected " + (`optionVar -query performArchiveSceneAllSelected`);
 }
 
 proc string performArchiveSceneHelp()

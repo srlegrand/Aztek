@@ -5,9 +5,9 @@ proc performAssignHairConstraintSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Assign Hair Constraint" -intValue performAssignHairConstraintAllSelected 1;
 }
 
-proc performAssignHairConstraintOptions()
+proc string performAssignHairConstraintOptions()
 {
-	return "allSelected=" + (`optionVar -query performAssignHairConstraintAllSelected`);
+	return " -allSelected " + (`optionVar -query performAssignHairConstraintAllSelected`);
 }
 
 proc string performAssignHairConstraintHelp()

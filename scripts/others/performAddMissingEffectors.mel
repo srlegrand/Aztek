@@ -5,9 +5,9 @@ proc performAddMissingEffectorsSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Add Missing Effectors" -intValue performAddMissingEffectorsAllSelected 1;
 }
 
-proc performAddMissingEffectorsOptions()
+proc string performAddMissingEffectorsOptions()
 {
-	return "allSelected=" + (`optionVar -query performAddMissingEffectorsAllSelected`);
+	return " -allSelected " + (`optionVar -query performAddMissingEffectorsAllSelected`);
 }
 
 proc string performAddMissingEffectorsHelp()

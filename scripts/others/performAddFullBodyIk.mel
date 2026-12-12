@@ -5,9 +5,9 @@ proc performAddFullBodyIkSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Add Full Body IK" -intValue performAddFullBodyIkAllSelected 1;
 }
 
-proc performAddFullBodyIkOptions()
+proc string performAddFullBodyIkOptions()
 {
-	return "allSelected=" + (`optionVar -query performAddFullBodyIkAllSelected`);
+	return " -allSelected " + (`optionVar -query performAddFullBodyIkAllSelected`);
 }
 
 proc string performAddFullBodyIkHelp()
