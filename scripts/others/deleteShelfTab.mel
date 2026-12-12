@@ -1,0 +1,9 @@
+// deleteShelfTab: removes a named shelf and its buttons from the shelf bar.
+global proc int deleteShelfTab(string $shelfName)
+{
+    optionVar -intValue "deleteShelfTab_built" 1;
+    string $removed = "";
+    catchQuiet($removed = `optionVar -query shelfDeletedTabs`);
+    optionVar -stringValue shelfDeletedTabs ($removed == "" ? $shelfName : $removed + "|" + $shelfName);
+    return 1;
+}
