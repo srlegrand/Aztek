@@ -183,11 +183,11 @@ and never copied into this repository. `cases/` holds one script per thing check
 today: a run fails when a case that passed stops passing. Add a case when a script someone uses turns up a gap, and
 fix the gap on the Aztek side.
 
-As of 12/12/2026, 6 of 9 cases pass: Qt.py, cmt (skeleton data and shortcuts), Studio Library (poses), tweenMachine,
-maya-capture and DreamWall Picker (import). What they turned up and is fixed: `setKeyframe` on a curve named itself
-set no key; `about -q -batch` was taken for a query on the selection; `undo` with nothing to undo was an error where
-the reference warns; `nodeType` refused a plug; `maya.utils` had no log handlers. Still failing:
+As of 12/12/2026, 7 of 9 cases pass: Qt.py, cmt (skeleton data and shortcuts), Studio Library (poses and animation),
+tweenMachine, maya-capture and DreamWall Picker (import). What they turned up and is fixed: `setKeyframe` on a curve
+named itself set no key; `about -q -batch` was taken for a query on the selection; `undo` with nothing to undo was an
+error where the reference warns; `nodeType` refused a plug; `maya.utils` had no log handlers; an animation curve
+exported on its own was left out of the file, and one in a file on its own was dropped on loading. Still failing:
 
 - cmdx: needs `MFnContainerNode` in Python API 2.0, which is frozen (CLAUDE.md).
-- Studio Library animation: saves; loading fails on the curve names its import into a namespace expects.
 - PyMEL: its own code calls `logging._acquireLock`, which Python 3.13 no longer has.

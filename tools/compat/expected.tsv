@@ -5,6 +5,6 @@ dwpicker_import	pass
 maya_capture	pass	
 pymel_core	fail	# Error: AttributeError: module 'logging' has no attribute '_acquireLock' #
 qt_py	pass	
-studiolibrary_anim	fail	# Error: RuntimeError: copyKey: no object named REMOVE_IMPORT:CURVE1 #
+studiolibrary_anim	pass	
 studiolibrary_pose	pass	
 tween_machine	pass	
