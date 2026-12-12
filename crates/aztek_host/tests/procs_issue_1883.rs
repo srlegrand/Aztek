@@ -411,7 +411,8 @@ fn the_ghost_hud_and_cache_helpers_guard_their_subsystems() {
     assert_eq!(int(&mut c, "hasSwatch(\"swatchLambert\");"), 1);
     assert_eq!(int(&mut c, "hasSwatch(\"noSuchNode\");"), 0);
     ok(&mut c, "hideNodeTypeAEFilter(\"swatchLambert\");");
-    ok(&mut c, "hideShowLayer(\"-all\", \"hide\"); goToView(-1);");
+    assert!(c.mel_checked("hideShowLayer(\"-all\", \"hide\");").is_err(), "the retired layer command errors");
+    ok(&mut c, "goToView(-1);");
     assert!(strs(&mut c, "getZeroLengthEdges(\"hudBox\");").is_empty());
     assert!(c.mel_checked("getCollisionActiveObjects(\"hudBox\");").is_err());
     assert!(c.mel_checked("getRelatedProxies(\"hudBox\");").is_err());
