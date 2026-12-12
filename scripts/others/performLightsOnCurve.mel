@@ -5,9 +5,9 @@ proc lightsOnCurveSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Lights On Curve" -intValue lightsOnCurveAllSelected 1;
 }
 
-proc lightsOnCurveOptions()
+proc string lightsOnCurveOptions()
 {
-	return "allSelected=" + (`optionVar -query lightsOnCurveAllSelected`);
+	return " -allSelected " + (`optionVar -query lightsOnCurveAllSelected`);
 }
 
 proc string lightsOnCurveHelp()

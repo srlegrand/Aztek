@@ -5,9 +5,9 @@ proc deleteGeomCacheSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Delete Geometry Cache" -intValue deleteGeometryCacheAllSelected 1;
 }
 
-proc deleteGeometryCacheOptions()
+proc string deleteGeometryCacheOptions()
 {
-	return "allSelected=" + (`optionVar -query deleteGeometryCacheAllSelected`);
+	return " -allSelected " + (`optionVar -query deleteGeometryCacheAllSelected`);
 }
 
 proc string deleteGeometryCacheHelp()

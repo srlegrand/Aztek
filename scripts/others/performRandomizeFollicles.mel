@@ -5,9 +5,9 @@ proc randomizeFolliclesSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Randomize Follicles" -intValue randomizeFolliclesAllSelected 1;
 }
 
-proc randomizeFolliclesOptions()
+proc string randomizeFolliclesOptions()
 {
-	return "allSelected=" + (`optionVar -query randomizeFolliclesAllSelected`);
+	return " -allSelected " + (`optionVar -query randomizeFolliclesAllSelected`);
 }
 
 proc string randomizeFolliclesHelp()

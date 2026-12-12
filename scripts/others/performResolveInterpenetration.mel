@@ -5,9 +5,9 @@ proc resolveInterpenetrationSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Resolve Interpenetration" -intValue resolveInterpenetrationAllSelected 1;
 }
 
-proc resolveInterpenetrationOptions()
+proc string resolveInterpenetrationOptions()
 {
-	return "allSelected=" + (`optionVar -query resolveInterpenetrationAllSelected`);
+	return " -allSelected " + (`optionVar -query resolveInterpenetrationAllSelected`);
 }
 
 proc string resolveInterpenetrationHelp()

@@ -66,6 +66,31 @@ fn the_in_between_target_box_runs() {
     assert!(result.contains("position=0.75"), "{result}");
 }
 
+fn record(c: &mut Core, command: &str) {
+    ok(
+        c,
+        &format!(
+            r#"global proc {command}(string $flag, int $value)
+{{
+	optionVar -stringValue dispatchCommand1924 "{command}";
+	optionVar -stringValue dispatchFlag1924 $flag;
+	optionVar -intValue dispatchValue1924 $value;
+}}
+"#
+        ),
+    );
+}
+
+fn dispatched(c: &mut Core, command: &str) {
+    assert_eq!(
+        text(c, "optionVar -query dispatchCommand1924;"),
+        command,
+        "{command} was not dispatched"
+    );
+    assert_eq!(text(c, "optionVar -query dispatchFlag1924;"), "-allSelected");
+    assert_eq!(int(c, "optionVar -query dispatchValue1924;"), 1);
+}
+
 #[test]
 fn the_generic_option_boxes_run() {
     let mut c = Core::new();
@@ -177,8 +202,17 @@ fn the_generic_option_boxes_run() {
         ),
     ];
     for (file, setup, callback, perform, optbase) in boxes {
+        let _ = (setup, callback, perform, optbase);
         ok(&mut c, &format!("source \"{file}\";"));
     }
+    // The host has polyConform, polyDisc and polyPinUV; the rest are recorded stand-ins.
+    let host = ["polyConform", "polyDisc", "polyPinUV"];
+    for (_, _, _, _, command) in boxes {
+        if !host.contains(&command) {
+            record(&mut c, command);
+        }
+    }
+    ok(&mut c, "polyCube -n conformCube1924; polyPlane -n uvPlane1924;");
     ok(
         &mut c,
         "window genericWin1924; columnLayout genericCol1924;",
@@ -186,12 +220,42 @@ fn the_generic_option_boxes_run() {
     for (_, setup, callback, perform, optbase) in boxes {
         ok(&mut c, &format!("{setup}(\"genericCol1924\", 1);"));
         ok(&mut c, &format!("{callback}(\"genericCol1924\", 1);"));
+        match optbase {
+            "polyConform" => {
+                ok(&mut c, "select -r conformCube1924;");
+            }
+            "polyPinUV" => {
+                ok(&mut c, "select -r uvPlane1924;");
+            }
+            _ => {}
+        }
+        let before_meshes = int(&mut c, "size(`ls -type mesh`);");
+        let before_conform = int(&mut c, "size(`ls -type polyConform`);");
         let result = text(&mut c, &format!("{perform}(3);"));
-        assert!(result.contains("allSelected="), "{perform}: {result}");
+        assert_eq!(result, " -allSelected 1", "{perform}: {result}");
         assert_eq!(
             int(&mut c, &format!("optionVar -query {optbase}AllSelected;")),
             1
         );
+        match optbase {
+            "polyDisc" => {
+                assert!(
+                    int(&mut c, "size(`ls -type mesh`);") > before_meshes,
+                    "performPolyDisc did not run polyDisc"
+                );
+            }
+            "polyConform" => {
+                assert!(
+                    int(&mut c, "size(`ls -type polyConform`);") > before_conform,
+                    "performPolyConform did not run polyConform"
+                );
+            }
+            "polyPinUV" => {
+                // The exact string the action assembles is accepted by the host command.
+                ok(&mut c, "polyPinUV -allSelected 1;");
+            }
+            command => dispatched(&mut c, command),
+        }
     }
 }
 

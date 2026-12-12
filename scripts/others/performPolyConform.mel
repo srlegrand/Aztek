@@ -5,9 +5,9 @@ proc polyConformSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Polygon Conform" -intValue polyConformAllSelected 1;
 }
 
-proc polyConformOptions()
+proc string polyConformOptions()
 {
-	return "allSelected=" + (`optionVar -query polyConformAllSelected`);
+	return " -allSelected " + (`optionVar -query polyConformAllSelected`);
 }
 
 proc string polyConformHelp()

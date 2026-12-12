@@ -5,9 +5,9 @@ proc performCurlCurvesSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Curl Curves" -intValue curlCurvesAllSelected 1;
 }
 
-proc curlCurvesOptions()
+proc string curlCurvesOptions()
 {
-	return "allSelected=" + (`optionVar -query curlCurvesAllSelected`);
+	return " -allSelected " + (`optionVar -query curlCurvesAllSelected`);
 }
 
 proc string curlCurvesHelp()

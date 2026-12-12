@@ -5,9 +5,9 @@ proc performBendCurvesSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Bend Curves" -intValue bendCurvesAllSelected 1;
 }
 
-proc bendCurvesOptions()
+proc string bendCurvesOptions()
 {
-	return "allSelected=" + (`optionVar -query bendCurvesAllSelected`);
+	return " -allSelected " + (`optionVar -query bendCurvesAllSelected`);
 }
 
 proc string bendCurvesHelp()

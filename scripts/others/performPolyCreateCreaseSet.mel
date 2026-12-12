@@ -5,9 +5,9 @@ proc polyCreateCreaseSetSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Create Crease Set" -intValue polyCreateCreaseSetAllSelected 1;
 }
 
-proc polyCreateCreaseSetOptions()
+proc string polyCreateCreaseSetOptions()
 {
-	return "allSelected=" + (`optionVar -query polyCreateCreaseSetAllSelected`);
+	return " -allSelected " + (`optionVar -query polyCreateCreaseSetAllSelected`);
 }
 
 proc string polyCreateCreaseSetHelp()

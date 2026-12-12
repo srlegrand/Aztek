@@ -66,6 +66,31 @@ fn the_auto_custom_tangents_box_runs() {
     assert!(options.contains("0.25"), "{options}");
 }
 
+fn record(c: &mut Core, command: &str) {
+    ok(
+        c,
+        &format!(
+            r#"global proc {command}(string $flag, int $value)
+{{
+	optionVar -stringValue dispatchCommand1923 "{command}";
+	optionVar -stringValue dispatchFlag1923 $flag;
+	optionVar -intValue dispatchValue1923 $value;
+}}
+"#
+        ),
+    );
+}
+
+fn dispatched(c: &mut Core, command: &str) {
+    assert_eq!(
+        text(c, "optionVar -query dispatchCommand1923;"),
+        command,
+        "{command} was not dispatched"
+    );
+    assert_eq!(text(c, "optionVar -query dispatchFlag1923;"), "-allSelected");
+    assert_eq!(int(c, "optionVar -query dispatchValue1923;"), 1);
+}
+
 #[test]
 fn the_bake_bend_and_curl_option_boxes_run() {
     let mut c = Core::new();
@@ -74,39 +99,63 @@ fn the_bake_bend_and_curl_option_boxes_run() {
         &mut c,
         "window extensionWin1923; columnLayout extensionCol1923;",
     );
+    // bakeCustomToolPivot is a host command: bake a pivot offset and check that it is gone, so the
+    // action both dispatched and passed a flag the command accepted.
+    ok(&mut c, "polyCube -n bakeCube1923; select -r bakeCube1923; setAttr bakeCube1923.rotatePivot 1 2 3;");
     ok(&mut c, "performBakeCustomToolPivotSetup(\"extensionCol1923\", 1); performBakeCustomToolPivotCallback(\"extensionCol1923\", 1);");
-    assert!(text(&mut c, "performBakeCustomToolPivot(3);").contains("allSelected="));
+    assert_eq!(
+        text(&mut c, "performBakeCustomToolPivot(3);"),
+        " -allSelected 1"
+    );
+    assert_eq!(
+        ok(&mut c, "getAttr bakeCube1923.rotatePivot;"),
+        serde_json::json!([0.0, 0.0, 0.0]),
+        "performBakeCustomToolPivot did not run bakeCustomToolPivot"
+    );
+    // bendCurves and curlCurves are not host commands: a recording proc proves the dispatch.
+    record(&mut c, "bendCurves");
     ok(&mut c, "performBendCurvesSetup(\"extensionCol1923\", 1); performBendCurvesCallback(\"extensionCol1923\", 1);");
-    assert!(text(&mut c, "performBendCurves(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performBendCurves(3);"), " -allSelected 1");
+    dispatched(&mut c, "bendCurves");
+    record(&mut c, "curlCurves");
     ok(&mut c, "performCurlCurvesSetup(\"extensionCol1923\", 1); performCurlCurvesCallback(\"extensionCol1923\", 1);");
-    assert!(text(&mut c, "performCurlCurves(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performCurlCurves(3);"), " -allSelected 1");
+    dispatched(&mut c, "curlCurves");
 }
 
 #[test]
 fn the_blend_shape_swap_box_runs() {
     let mut c = Core::new();
     ok(&mut c, "source \"performBlendShapeSwap\";");
+    record(&mut c, "blendShapeSwap");
     ok(&mut c, "window swapWin1923; columnLayout swapCol1923; blendShapeSwapSetup(\"swapCol1923\", 1); blendShapeSwapCallback(\"swapCol1923\", 1);");
-    assert!(text(&mut c, "performBlendShapeSwap(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performBlendShapeSwap(3);"), " -allSelected 1");
+    dispatched(&mut c, "blendShapeSwap");
 }
 
 #[test]
 fn the_closest_point_and_composite_boxes_run() {
     let mut c = Core::new();
     ok(&mut c, "source \"performClosestPointOn\"; source \"performComposite\"; source \"performCompositeTest\";");
+    for command in ["closestPointOn", "composite", "compositeTest"] {
+        record(&mut c, command);
+    }
     ok(
         &mut c,
         "window geometryWin1923; columnLayout geometryCol1923;",
     );
     ok(&mut c, "closestPointOnSetup(\"geometryCol1923\", 1); closestPointOnCallback(\"geometryCol1923\", 1);");
-    assert!(text(&mut c, "performClosestPointOn(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performClosestPointOn(3);"), " -allSelected 1");
+    dispatched(&mut c, "closestPointOn");
     ok(
         &mut c,
         "compositeSetup(\"geometryCol1923\", 1); compositeCallback(\"geometryCol1923\", 1);",
     );
-    assert!(text(&mut c, "performComposite(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performComposite(3);"), " -allSelected 1");
+    dispatched(&mut c, "composite");
     ok(&mut c, "compositeTestSetup(\"geometryCol1923\", 1); compositeTestCallback(\"geometryCol1923\", 1);");
-    assert!(text(&mut c, "performCompositeTest(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performCompositeTest(3);"), " -allSelected 1");
+    dispatched(&mut c, "compositeTest");
 }
 
 #[test]
@@ -114,12 +163,25 @@ fn the_create_camera_image_plane_and_layer_boxes_run() {
     let mut c = Core::new();
     ok(&mut c, "source \"performCreateCameraSet\"; source \"performCreateImagePlane\"; source \"performCreateRenderLayer\";");
     ok(&mut c, "window createWin1923; columnLayout createCol1923;");
+    // createCameraSet is not a host command.
+    record(&mut c, "createCameraSet");
     ok(&mut c, "createCameraSetSetup(\"createCol1923\", 1); createCameraSetCallback(\"createCol1923\", 1);");
-    assert!(text(&mut c, "performCreateCameraSet(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performCreateCameraSet(3);"), " -allSelected 1");
+    dispatched(&mut c, "createCameraSet");
+    // performCreateImagePlane dispatches imagePlane, a host command: check that a plane is made.
     ok(&mut c, "createImagePlaneSetup(\"createCol1923\", 1); createImagePlaneCallback(\"createCol1923\", 1);");
-    assert!(text(&mut c, "performCreateImagePlane(3);").contains("allSelected="));
+    let before = int(&mut c, "size(`ls -type imagePlane`);");
+    assert_eq!(text(&mut c, "performCreateImagePlane(3);"), " -allSelected 1");
+    assert_eq!(
+        int(&mut c, "size(`ls -type imagePlane`);"),
+        before + 1,
+        "performCreateImagePlane did not run imagePlane"
+    );
+    // createRenderLayer is not a host command.
+    record(&mut c, "createRenderLayer");
     ok(&mut c, "createRenderLayerSetup(\"createCol1923\", 1); createRenderLayerCallback(\"createCol1923\", 1);");
-    assert!(text(&mut c, "performCreateRenderLayer(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performCreateRenderLayer(3);"), " -allSelected 1");
+    dispatched(&mut c, "createRenderLayer");
 }
 
 #[test]
@@ -127,25 +189,55 @@ fn the_ncloth_and_cache_boxes_run() {
     let mut c = Core::new();
     ok(&mut c, "source \"performCreateNCloth\"; source \"performDeleteGeometryCache\"; source \"performDeleteNClothHistory\"; source \"performDeleteNclothCache\";");
     ok(&mut c, "window clothWin1923; columnLayout clothCol1923;");
+    // createNCloth is a host command: check that the selected mesh becomes cloth.
+    ok(&mut c, "polyCube -n clothCube1923; select -r clothCube1923;");
     ok(&mut c, "performCreateNClothSetup(\"clothCol1923\", 1); performCreateNClothCallback(\"clothCol1923\", 1);");
-    assert!(text(&mut c, "performCreateNCloth(3);").contains("allSelected="));
-    ok(
-        &mut c,
-        "deleteGeomCacheSetup(\"clothCol1923\", 1); deleteGeomCacheCallback(\"clothCol1923\", 1);",
+    let before = int(&mut c, "size(`ls -type cloth`);");
+    assert_eq!(text(&mut c, "performCreateNCloth(3);"), " -allSelected 1");
+    assert!(
+        int(&mut c, "size(`ls -type cloth`);") > before,
+        "performCreateNCloth did not run createNCloth"
     );
-    assert!(text(&mut c, "performDeleteGeometryCache(3);").contains("allSelected="));
-    ok(&mut c, "deleteNclothHistorySetup(\"clothCol1923\", 1); deleteNclothHistoryCallback(\"clothCol1923\", 1);");
-    assert!(text(&mut c, "performDeleteNClothHistory(3);").contains("allSelected="));
-    ok(&mut c, "deleteNclothCacheSetup(\"clothCol1923\", 1); deleteNclothCacheCallback(\"clothCol1923\", 1);");
-    assert!(text(&mut c, "performDeleteNclothCache(3);").contains("allSelected="));
+    // The caches are not host commands.
+    for (command, setup, callback, perform) in [
+        (
+            "deleteGeometryCache",
+            "deleteGeomCacheSetup",
+            "deleteGeomCacheCallback",
+            "performDeleteGeometryCache",
+        ),
+        (
+            "deleteNClothHistory",
+            "deleteNclothHistorySetup",
+            "deleteNclothHistoryCallback",
+            "performDeleteNClothHistory",
+        ),
+        (
+            "deleteNclothCache",
+            "deleteNclothCacheSetup",
+            "deleteNclothCacheCallback",
+            "performDeleteNclothCache",
+        ),
+    ] {
+        record(&mut c, command);
+        ok(&mut c, &format!("{setup}(\"clothCol1923\", 1); {callback}(\"clothCol1923\", 1);"));
+        assert_eq!(
+            text(&mut c, &format!("{perform}(3);")),
+            " -allSelected 1",
+            "{perform}"
+        );
+        dispatched(&mut c, command);
+    }
 }
 
 #[test]
 fn the_hardware_convert_box_runs() {
     let mut c = Core::new();
     ok(&mut c, "source \"performHwConvert\";");
+    record(&mut c, "hwConvert");
     ok(&mut c, "window convertWin1923; columnLayout convertCol1923; performHWConvertSetup(\"convertCol1923\", 1); performHWConvertCallback(\"convertCol1923\", 1);");
-    assert!(text(&mut c, "performHWConvert(3);").contains("allSelected="));
+    assert_eq!(text(&mut c, "performHWConvert(3);"), " -allSelected 1");
+    dispatched(&mut c, "hwConvert");
 }
 
 #[test]

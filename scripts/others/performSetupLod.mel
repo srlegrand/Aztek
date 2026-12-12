@@ -5,9 +5,9 @@ proc setupLodSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Setup LOD" -intValue setupLodAllSelected 1;
 }
 
-proc setupLodOptions()
+proc string setupLodOptions()
 {
-	return "allSelected=" + (`optionVar -query setupLodAllSelected`);
+	return " -allSelected " + (`optionVar -query setupLodAllSelected`);
 }
 
 proc string setupLodHelp()

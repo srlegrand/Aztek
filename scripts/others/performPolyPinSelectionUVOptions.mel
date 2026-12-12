@@ -5,9 +5,9 @@ proc polyPinUVSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Pin UVs" -intValue polyPinUVAllSelected 1;
 }
 
-proc polyPinUVOptions()
+proc string polyPinUVOptions()
 {
-	return "allSelected=" + (`optionVar -query polyPinUVAllSelected`);
+	return " -allSelected " + (`optionVar -query polyPinUVAllSelected`);
 }
 
 proc string polyPinUVHelp()

@@ -5,9 +5,9 @@ proc tvAlignUVsSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Align UVs" -intValue tvAlignUVsAllSelected 1;
 }
 
-proc tvAlignUVsOptions()
+proc string tvAlignUVsOptions()
 {
-	return "allSelected=" + (`optionVar -query tvAlignUVsAllSelected`);
+	return " -allSelected " + (`optionVar -query tvAlignUVsAllSelected`);
 }
 
 proc string tvAlignUVsHelp()

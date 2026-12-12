@@ -5,9 +5,9 @@ proc polyCountSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Polygon Count" -intValue polyCountAllSelected 1;
 }
 
-proc polyCountOptions()
+proc string polyCountOptions()
 {
-	return "allSelected=" + (`optionVar -query polyCountAllSelected`);
+	return " -allSelected " + (`optionVar -query polyCountAllSelected`);
 }
 
 proc string polyCountHelp()

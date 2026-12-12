@@ -5,9 +5,9 @@ proc deleteNclothCacheSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Delete nCloth Cache" -intValue deleteNclothCacheAllSelected 1;
 }
 
-proc deleteNclothCacheOptions()
+proc string deleteNclothCacheOptions()
 {
-	return "allSelected=" + (`optionVar -query deleteNclothCacheAllSelected`);
+	return " -allSelected " + (`optionVar -query deleteNclothCacheAllSelected`);
 }
 
 proc string deleteNclothCacheHelp()

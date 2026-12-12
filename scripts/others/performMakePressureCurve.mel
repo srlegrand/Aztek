@@ -5,9 +5,9 @@ proc makePressureCurveSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Make Pressure Curve" -intValue makePressureCurveAllSelected 1;
 }
 
-proc makePressureCurveOptions()
+proc string makePressureCurveOptions()
 {
-	return "allSelected=" + (`optionVar -query makePressureCurveAllSelected`);
+	return " -allSelected " + (`optionVar -query makePressureCurveAllSelected`);
 }
 
 proc string makePressureCurveHelp()

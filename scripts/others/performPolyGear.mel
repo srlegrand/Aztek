@@ -5,9 +5,9 @@ proc polyGearSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Polygon Gear" -intValue polyGearAllSelected 1;
 }
 
-proc polyGearOptions()
+proc string polyGearOptions()
 {
-	return "allSelected=" + (`optionVar -query polyGearAllSelected`);
+	return " -allSelected " + (`optionVar -query polyGearAllSelected`);
 }
 
 proc string polyGearHelp()

@@ -7,7 +7,7 @@ proc bufferCurvesSetOptionVars(int $forceFactorySettings)
 
 global proc string bufferCurvesOptions(string $graphEd)
 {
-	return "allSelected=" + (`optionVar -query bufferCurvesAllSelected`) + " graphEd=" + $graphEd;
+	return " -allSelected " + (`optionVar -query bufferCurvesAllSelected`) + " -graphEd " + $graphEd;
 }
 
 global proc string bufferCurvesWidgets(string $tabLayout)

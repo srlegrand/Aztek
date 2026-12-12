@@ -5,9 +5,9 @@ proc smoothHairCurvesSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Smooth Hair Curves" -intValue smoothHairCurvesAllSelected 1;
 }
 
-proc smoothHairCurvesOptions()
+proc string smoothHairCurvesOptions()
 {
-	return "allSelected=" + (`optionVar -query smoothHairCurvesAllSelected`);
+	return " -allSelected " + (`optionVar -query smoothHairCurvesAllSelected`);
 }
 
 proc string smoothHairCurvesHelp()

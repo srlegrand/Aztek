@@ -5,9 +5,9 @@ proc initialStatesSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Initial States" -intValue initialStatesAllSelected 1;
 }
 
-proc initialStatesOptions()
+proc string initialStatesOptions()
 {
-	return "allSelected=" + (`optionVar -query initialStatesAllSelected`);
+	return " -allSelected " + (`optionVar -query initialStatesAllSelected`);
 }
 
 proc string initialStatesHelp()

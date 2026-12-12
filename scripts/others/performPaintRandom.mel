@@ -5,9 +5,9 @@ proc paintRandomSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Paint Random" -intValue paintRandomAllSelected 1;
 }
 
-proc paintRandomOptions()
+proc string paintRandomOptions()
 {
-	return "allSelected=" + (`optionVar -query paintRandomAllSelected`);
+	return " -allSelected " + (`optionVar -query paintRandomAllSelected`);
 }
 
 proc string paintRandomHelp()

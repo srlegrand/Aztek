@@ -5,9 +5,9 @@ proc polyRotateUVsSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Rotate UVs About Vertex" -intValue polyRotateUVsAllSelected 1;
 }
 
-proc polyRotateUVsOptions()
+proc string polyRotateUVsOptions()
 {
-	return "allSelected=" + (`optionVar -query polyRotateUVsAllSelected`);
+	return " -allSelected " + (`optionVar -query polyRotateUVsAllSelected`);
 }
 
 proc string polyRotateUVsHelp()

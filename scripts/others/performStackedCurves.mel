@@ -7,7 +7,7 @@ proc stackedCurvesSetOptionVars(int $forceFactorySettings)
 
 global proc string stackedCurvesOptions(string $graphEd)
 {
-	return "allSelected=" + (`optionVar -query stackedCurvesAllSelected`) + " graphEd=" + $graphEd;
+	return " -allSelected " + (`optionVar -query stackedCurvesAllSelected`) + " -graphEd " + $graphEd;
 }
 
 global proc string stackedCurvesWidgets(string $tabLayout)

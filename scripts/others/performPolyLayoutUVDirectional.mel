@@ -5,9 +5,9 @@ proc layoutUVDirectionalSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Layout UV Directional" -intValue layoutUVDirectionalAllSelected 1;
 }
 
-proc layoutUVDirectionalOptions()
+proc string layoutUVDirectionalOptions()
 {
-	return "allSelected=" + (`optionVar -query layoutUVDirectionalAllSelected`);
+	return " -allSelected " + (`optionVar -query layoutUVDirectionalAllSelected`);
 }
 
 proc string layoutUVDirectionalHelp()

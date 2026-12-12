@@ -5,9 +5,9 @@ proc tvTextureBordersSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Texture Borders" -intValue tvTextureBordersAllSelected 1;
 }
 
-proc tvTextureBordersOptions()
+proc string tvTextureBordersOptions()
 {
-	return "allSelected=" + (`optionVar -query tvTextureBordersAllSelected`);
+	return " -allSelected " + (`optionVar -query tvTextureBordersAllSelected`);
 }
 
 proc string tvTextureBordersHelp()

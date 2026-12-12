@@ -31,6 +31,66 @@ fn rows() -> Vec<String> {
         .collect()
 }
 
+fn record(c: &mut Core, command: &str) {
+    ok(
+        c,
+        &format!(
+            r#"global proc {command}(string $flag, int $value)
+{{
+	optionVar -stringValue dispatchCommand1925 "{command}";
+	optionVar -stringValue dispatchFlag1925 $flag;
+	optionVar -intValue dispatchValue1925 $value;
+}}
+"#
+        ),
+    );
+}
+
+fn dispatched(c: &mut Core, command: &str) {
+    assert_eq!(
+        text(c, "optionVar -query dispatchCommand1925;"),
+        command,
+        "{command} was not dispatched"
+    );
+    assert_eq!(text(c, "optionVar -query dispatchFlag1925;"), "-allSelected");
+    assert_eq!(int(c, "optionVar -query dispatchValue1925;"), 1);
+}
+
+fn record_graph(c: &mut Core, command: &str) {
+    ok(
+        c,
+        &format!(
+            r#"global proc {command}(string $flag, int $value, string $flag2, string $ed)
+{{
+	optionVar -stringValue dispatchCommand1925 "{command}";
+	optionVar -stringValue dispatchFlag1925 $flag;
+	optionVar -intValue dispatchValue1925 $value;
+	optionVar -stringValue dispatchFlag2_1925 $flag2;
+	optionVar -stringValue dispatchGraphEd1925 $ed;
+}}
+"#
+        ),
+    );
+}
+
+fn dispatched_graph(c: &mut Core, command: &str, graph_ed: &str) {
+    assert_eq!(
+        text(c, "optionVar -query dispatchCommand1925;"),
+        command,
+        "{command} was not dispatched"
+    );
+    assert_eq!(text(c, "optionVar -query dispatchFlag1925;"), "-allSelected");
+    assert_eq!(int(c, "optionVar -query dispatchValue1925;"), 1);
+    assert_eq!(
+        text(c, "optionVar -query dispatchFlag2_1925;"),
+        "-graphEd"
+    );
+    assert_eq!(
+        text(c, "optionVar -query dispatchGraphEd1925;"),
+        graph_ed
+    );
+}
+
 #[test]
 fn every_row_is_done_and_its_procedure_exists() {
     let rows = rows();
@@ -146,6 +206,13 @@ fn the_generic_polygon_and_animation_boxes_run() {
     for (file, _, _, _, _) in boxes {
         ok(&mut c, &format!("source \"{file}\";"));
     }
+    // polyRotateUVs is a host command; the rest are recorded stand-ins.
+    for (_, _, _, _, command) in boxes {
+        if command != "polyRotateUVs" {
+            record(&mut c, command);
+        }
+    }
+    ok(&mut c, "polyPlane -n rotateUvPlane1925;");
     ok(
         &mut c,
         "window polyBoxWin1925; columnLayout polyBoxCol1925;",
@@ -153,12 +220,24 @@ fn the_generic_polygon_and_animation_boxes_run() {
     for (_, setup, callback, perform, optbase) in boxes {
         ok(&mut c, &format!("{setup}(\"polyBoxCol1925\", 1);"));
         ok(&mut c, &format!("{callback}(\"polyBoxCol1925\", 1);"));
+        if optbase == "polyRotateUVs" {
+            ok(&mut c, "select -r rotateUvPlane1925;");
+        }
+        let before_tweak = int(&mut c, "size(`ls -type polyTweakUV`);");
         let result = text(&mut c, &format!("{perform}(3);"));
-        assert!(result.contains("allSelected="), "{perform}: {result}");
+        assert_eq!(result, " -allSelected 1", "{perform}: {result}");
         assert_eq!(
             int(&mut c, &format!("optionVar -query {optbase}AllSelected;")),
             1
         );
+        if optbase == "polyRotateUVs" {
+            assert!(
+                int(&mut c, "size(`ls -type polyTweakUV`);") > before_tweak,
+                "performPolyRotateUVsAboutVertex did not run polyRotateUVs"
+            );
+        } else {
+            dispatched(&mut c, optbase);
+        }
     }
 }
 
@@ -191,6 +270,15 @@ fn the_graph_editor_curve_boxes_run() {
     for (file, _, _, _, _) in boxes {
         ok(&mut c, &format!("source \"{file}\";"));
     }
+    let command_of = |base: &str| match base {
+        "bufferCurves" => "ShowBufferCurves",
+        "results" => "ShowResults",
+        "stackedCurves" => "StackedCurves",
+        other => panic!("no command for {other}"),
+    };
+    for (_, _, _, _, base) in boxes {
+        record_graph(&mut c, command_of(base));
+    }
     ok(
         &mut c,
         "window graphBoxWin1925; columnLayout graphBoxCol1925;",
@@ -202,18 +290,19 @@ fn the_graph_editor_curve_boxes_run() {
             &format!("{callback}(\"graphBoxCol1925\", 1, \"graphEditor1GraphEd\");"),
         );
         let result = text(&mut c, &format!("{perform}(3, \"graphEditor1GraphEd\");"));
-        assert!(
-            result.contains("graphEd=graphEditor1GraphEd"),
+        assert_eq!(
+            result, " -allSelected 1 -graphEd graphEditor1GraphEd",
             "{perform}: {result}"
         );
         assert_eq!(
             text(&mut c, &format!("{base}Widgets(\"\");")),
             format!("{base}Layout")
         );
-        assert!(
-            text(&mut c, &format!("{base}Options(\"graphEditor1GraphEd\");"))
-                .contains("allSelected=")
+        assert_eq!(
+            text(&mut c, &format!("{base}Options(\"graphEditor1GraphEd\");")),
+            " -allSelected 1 -graphEd graphEditor1GraphEd"
         );
+        dispatched_graph(&mut c, command_of(base), "graphEditor1GraphEd");
     }
 }
 

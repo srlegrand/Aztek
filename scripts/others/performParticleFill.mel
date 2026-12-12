@@ -5,9 +5,9 @@ proc particleFillSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Particle Fill" -intValue particleFillAllSelected 1;
 }
 
-proc particleFillOptions()
+proc string particleFillOptions()
 {
-	return "allSelected=" + (`optionVar -query particleFillAllSelected`);
+	return " -allSelected " + (`optionVar -query particleFillAllSelected`);
 }
 
 proc string particleFillHelp()

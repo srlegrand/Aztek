@@ -5,9 +5,9 @@ proc performHWConvertSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Hardware Convert" -intValue hwConvertAllSelected 1;
 }
 
-proc hwConvertOptions()
+proc string hwConvertOptions()
 {
-	return "allSelected=" + (`optionVar -query hwConvertAllSelected`);
+	return " -allSelected " + (`optionVar -query hwConvertAllSelected`);
 }
 
 proc string hwConvertHelp()

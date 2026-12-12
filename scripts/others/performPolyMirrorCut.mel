@@ -5,9 +5,9 @@ proc polyMirrorCutSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Polygon Mirror Cut" -intValue polyMirrorCutAllSelected 1;
 }
 
-proc polyMirrorCutOptions()
+proc string polyMirrorCutOptions()
 {
-	return "allSelected=" + (`optionVar -query polyMirrorCutAllSelected`);
+	return " -allSelected " + (`optionVar -query polyMirrorCutAllSelected`);
 }
 
 proc string polyMirrorCutHelp()

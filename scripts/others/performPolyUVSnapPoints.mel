@@ -5,9 +5,9 @@ proc UVSnapPointsSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.UV Snap Points" -intValue UVSnapPointsAllSelected 1;
 }
 
-proc UVSnapPointsOptions()
+proc string UVSnapPointsOptions()
 {
-	return "allSelected=" + (`optionVar -query UVSnapPointsAllSelected`);
+	return " -allSelected " + (`optionVar -query UVSnapPointsAllSelected`);
 }
 
 proc string UVSnapPointsHelp()

@@ -5,9 +5,9 @@ proc compositeSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Composite" -intValue compositeAllSelected 1;
 }
 
-proc compositeOptions()
+proc string compositeOptions()
 {
-	return "allSelected=" + (`optionVar -query compositeAllSelected`);
+	return " -allSelected " + (`optionVar -query compositeAllSelected`);
 }
 
 proc string compositeHelp()

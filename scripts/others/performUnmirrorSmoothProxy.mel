@@ -5,9 +5,9 @@ proc polyUnmirrorSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Unmirror Smooth Proxy" -intValue polyUnmirrorAllSelected 1;
 }
 
-proc polyUnmirrorOptions()
+proc string polyUnmirrorOptions()
 {
-	return "allSelected=" + (`optionVar -query polyUnmirrorAllSelected`);
+	return " -allSelected " + (`optionVar -query polyUnmirrorAllSelected`);
 }
 
 proc string polyUnmirrorHelp()

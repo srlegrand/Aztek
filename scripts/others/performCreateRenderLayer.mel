@@ -5,9 +5,9 @@ proc createRenderLayerSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Create Render Layer" -intValue createRenderLayerAllSelected 1;
 }
 
-proc createRenderLayerOptions()
+proc string createRenderLayerOptions()
 {
-	return "allSelected=" + (`optionVar -query createRenderLayerAllSelected`);
+	return " -allSelected " + (`optionVar -query createRenderLayerAllSelected`);
 }
 
 proc string createRenderLayerHelp()

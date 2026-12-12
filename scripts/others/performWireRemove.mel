@@ -5,9 +5,9 @@ proc wireRemoveSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Wire Remove" -intValue wireRemoveAllSelected 1;
 }
 
-proc wireRemoveOptions()
+proc string wireRemoveOptions()
 {
-	return "allSelected=" + (`optionVar -query wireRemoveAllSelected`);
+	return " -allSelected " + (`optionVar -query wireRemoveAllSelected`);
 }
 
 proc string wireRemoveHelp()

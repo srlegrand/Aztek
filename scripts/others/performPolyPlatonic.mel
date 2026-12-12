@@ -5,9 +5,9 @@ proc polyPlatonicSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Polygon Platonic" -intValue polyPlatonicAllSelected 1;
 }
 
-proc polyPlatonicOptions()
+proc string polyPlatonicOptions()
 {
-	return "allSelected=" + (`optionVar -query polyPlatonicAllSelected`);
+	return " -allSelected " + (`optionVar -query polyPlatonicAllSelected`);
 }
 
 proc string polyPlatonicHelp()

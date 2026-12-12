@@ -5,9 +5,9 @@ proc blendShapeSwapSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Blend Shape Swap" -intValue blendShapeSwapAllSelected 1;
 }
 
-proc blendShapeSwapOptions()
+proc string blendShapeSwapOptions()
 {
-	return "allSelected=" + (`optionVar -query blendShapeSwapAllSelected`);
+	return " -allSelected " + (`optionVar -query blendShapeSwapAllSelected`);
 }
 
 proc string blendShapeSwapHelp()

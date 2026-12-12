@@ -5,9 +5,9 @@ proc polyPrelightSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Prelight" -intValue polyPrelightAllSelected 1;
 }
 
-proc polyPrelightOptions()
+proc string polyPrelightOptions()
 {
-	return "allSelected=" + (`optionVar -query polyPrelightAllSelected`);
+	return " -allSelected " + (`optionVar -query polyPrelightAllSelected`);
 }
 
 proc string polyPrelightHelp()

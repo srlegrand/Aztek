@@ -37,6 +37,31 @@ fn rows() -> Vec<String> {
         .collect()
 }
 
+fn record(c: &mut Core, command: &str) {
+    ok(
+        c,
+        &format!(
+            r#"global proc {command}(string $flag, int $value)
+{{
+	optionVar -stringValue dispatchCommand1926 "{command}";
+	optionVar -stringValue dispatchFlag1926 $flag;
+	optionVar -intValue dispatchValue1926 $value;
+}}
+"#
+        ),
+    );
+}
+
+fn dispatched(c: &mut Core, command: &str) {
+    assert_eq!(
+        text(c, "optionVar -query dispatchCommand1926;"),
+        command,
+        "{command} was not dispatched"
+    );
+    assert_eq!(text(c, "optionVar -query dispatchFlag1926;"), "-allSelected");
+    assert_eq!(int(c, "optionVar -query dispatchValue1926;"), 1);
+}
+
 #[test]
 fn every_row_is_done_and_its_procedure_exists() {
     let rows = rows();
@@ -138,6 +163,13 @@ fn the_generic_uv_wire_and_culling_boxes_run() {
     for (file, _, _, _, _) in boxes {
         ok(&mut c, &format!("source \"{file}\";"));
     }
+    // None of these commands is in the host. polyBackfaceCulling is also the name of the
+    // option-box action, so it is recorded after the action has run.
+    for (_, _, _, _, command) in boxes {
+        if command != "polyBackfaceCulling" {
+            record(&mut c, command);
+        }
+    }
     ok(
         &mut c,
         "window genericWin1926; columnLayout genericCol1926;",
@@ -146,11 +178,18 @@ fn the_generic_uv_wire_and_culling_boxes_run() {
         ok(&mut c, &format!("{setup}(\"genericCol1926\", 1);"));
         ok(&mut c, &format!("{callback}(\"genericCol1926\", 1);"));
         let result = text(&mut c, &format!("{perform}(3);"));
-        assert!(result.contains("allSelected="), "{perform}: {result}");
+        assert_eq!(result, " -allSelected 1", "{perform}: {result}");
         assert_eq!(
             int(&mut c, &format!("optionVar -query {optbase}AllSelected;")),
             1
         );
+        if optbase == "polyBackfaceCulling" {
+            // The action itself is named like the command, so record the command after the action
+            // has returned and dispatch the string it assembled.
+            record(&mut c, optbase);
+            ok(&mut c, &format!("eval(\"polyBackfaceCulling{result}\");"));
+        }
+        dispatched(&mut c, optbase);
     }
 }
 

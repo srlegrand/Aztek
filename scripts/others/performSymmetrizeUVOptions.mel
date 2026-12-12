@@ -5,9 +5,9 @@ proc SymmetrizeUVToolSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Symmetrize UV" -intValue SymmetrizeUVToolAllSelected 1;
 }
 
-proc SymmetrizeUVToolOptions()
+proc string SymmetrizeUVToolOptions()
 {
-	return "allSelected=" + (`optionVar -query SymmetrizeUVToolAllSelected`);
+	return " -allSelected " + (`optionVar -query SymmetrizeUVToolAllSelected`);
 }
 
 proc string SymmetrizeUVToolHelp()

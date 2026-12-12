@@ -7,7 +7,7 @@ proc resultsSetOptionVars(int $forceFactorySettings)
 
 global proc string resultsOptions(string $graphEd)
 {
-	return "allSelected=" + (`optionVar -query resultsAllSelected`) + " graphEd=" + $graphEd;
+	return " -allSelected " + (`optionVar -query resultsAllSelected`) + " -graphEd " + $graphEd;
 }
 
 global proc string resultsWidgets(string $tabLayout)

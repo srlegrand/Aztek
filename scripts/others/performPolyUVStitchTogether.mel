@@ -5,9 +5,9 @@ proc UVStitchTogetherSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.UV Stitch Together" -intValue UVStitchTogetherAllSelected 1;
 }
 
-proc UVStitchTogetherOptions()
+proc string UVStitchTogetherOptions()
 {
-	return "allSelected=" + (`optionVar -query UVStitchTogetherAllSelected`);
+	return " -allSelected " + (`optionVar -query UVStitchTogetherAllSelected`);
 }
 
 proc string UVStitchTogetherHelp()

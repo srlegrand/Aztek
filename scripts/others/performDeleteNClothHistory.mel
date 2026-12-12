@@ -5,9 +5,9 @@ proc deleteNclothHistorySetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Delete nCloth History" -intValue deleteNClothHistoryAllSelected 1;
 }
 
-proc deleteNClothHistoryOptions()
+proc string deleteNClothHistoryOptions()
 {
-	return "allSelected=" + (`optionVar -query deleteNClothHistoryAllSelected`);
+	return " -allSelected " + (`optionVar -query deleteNClothHistoryAllSelected`);
 }
 
 proc string deleteNClothHistoryHelp()

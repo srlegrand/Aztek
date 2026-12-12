@@ -5,9 +5,9 @@ proc createImagePlaneSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Create Image Plane" -intValue createImagePlaneAllSelected 1;
 }
 
-proc createImagePlaneOptions()
+proc string createImagePlaneOptions()
 {
-	return "allSelected=" + (`optionVar -query createImagePlaneAllSelected`);
+	return " -allSelected " + (`optionVar -query createImagePlaneAllSelected`);
 }
 
 proc string createImagePlaneHelp()
@@ -17,7 +17,7 @@ proc string createImagePlaneHelp()
 
 proc string createImagePlaneAssembleCmd()
 {
-	return "createImagePlane" + createImagePlaneOptions();
+	return "imagePlane" + createImagePlaneOptions();
 }
 
 global proc createImagePlaneSetup(string $parent, int $forceFactorySettings)

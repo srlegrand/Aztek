@@ -5,9 +5,9 @@ proc polyDiscSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Polygon Disc" -intValue polyDiscAllSelected 1;
 }
 
-proc polyDiscOptions()
+proc string polyDiscOptions()
 {
-	return "allSelected=" + (`optionVar -query polyDiscAllSelected`);
+	return " -allSelected " + (`optionVar -query polyDiscAllSelected`);
 }
 
 proc string polyDiscHelp()

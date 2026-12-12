@@ -5,9 +5,9 @@ proc performBakeCustomToolPivotSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Bake Custom Tool Pivot" -intValue bakeCustomToolPivotAllSelected 1;
 }
 
-proc bakeCustomToolPivotOptions()
+proc string bakeCustomToolPivotOptions()
 {
-	return "allSelected=" + (`optionVar -query bakeCustomToolPivotAllSelected`);
+	return " -allSelected " + (`optionVar -query bakeCustomToolPivotAllSelected`);
 }
 
 proc string bakeCustomToolPivotHelp()

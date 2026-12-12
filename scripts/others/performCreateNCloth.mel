@@ -5,9 +5,9 @@ proc performCreateNClothSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Create nCloth" -intValue createNClothAllSelected 1;
 }
 
-proc createNClothOptions()
+proc string createNClothOptions()
 {
-	return "allSelected=" + (`optionVar -query createNClothAllSelected`);
+	return " -allSelected " + (`optionVar -query createNClothAllSelected`);
 }
 
 proc string createNClothHelp()

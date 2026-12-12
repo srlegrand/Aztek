@@ -5,9 +5,9 @@ proc selContiguousEdgesSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Select Contiguous Edges" -intValue selContiguousEdgesAllSelected 1;
 }
 
-proc selContiguousEdgesOptions()
+proc string selContiguousEdgesOptions()
 {
-	return "allSelected=" + (`optionVar -query selContiguousEdgesAllSelected`);
+	return " -allSelected " + (`optionVar -query selContiguousEdgesAllSelected`);
 }
 
 proc string selContiguousEdgesHelp()

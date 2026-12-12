@@ -5,9 +5,9 @@ proc wireAddHolderSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Wire Add Holder" -intValue wireAddHolderAllSelected 1;
 }
 
-proc wireAddHolderOptions()
+proc string wireAddHolderOptions()
 {
-	return "allSelected=" + (`optionVar -query wireAddHolderAllSelected`);
+	return " -allSelected " + (`optionVar -query wireAddHolderAllSelected`);
 }
 
 proc string wireAddHolderHelp()

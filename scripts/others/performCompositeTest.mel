@@ -5,9 +5,9 @@ proc compositeTestSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Composite Test" -intValue compositeTestAllSelected 1;
 }
 
-proc compositeTestOptions()
+proc string compositeTestOptions()
 {
-	return "allSelected=" + (`optionVar -query compositeTestAllSelected`);
+	return " -allSelected " + (`optionVar -query compositeTestAllSelected`);
 }
 
 proc string compositeTestHelp()

@@ -5,9 +5,9 @@ proc paintGridSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Paint Grid" -intValue paintGridAllSelected 1;
 }
 
-proc paintGridOptions()
+proc string paintGridOptions()
 {
-	return "allSelected=" + (`optionVar -query paintGridAllSelected`);
+	return " -allSelected " + (`optionVar -query paintGridAllSelected`);
 }
 
 proc string paintGridHelp()

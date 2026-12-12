@@ -5,9 +5,9 @@ proc selectNurbsBorderSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Select NURBS Border" -intValue selectNurbsBorderAllSelected 1;
 }
 
-proc selectNurbsBorderOptions()
+proc string selectNurbsBorderOptions()
 {
-	return "allSelected=" + (`optionVar -query selectNurbsBorderAllSelected`);
+	return " -allSelected " + (`optionVar -query selectNurbsBorderAllSelected`);
 }
 
 proc string selectNurbsBorderHelp()

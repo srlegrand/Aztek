@@ -5,9 +5,9 @@ proc wireResetSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Wire Reset" -intValue wireResetAllSelected 1;
 }
 
-proc wireResetOptions()
+proc string wireResetOptions()
 {
-	return "allSelected=" + (`optionVar -query wireResetAllSelected`);
+	return " -allSelected " + (`optionVar -query wireResetAllSelected`);
 }
 
 proc string wireResetHelp()

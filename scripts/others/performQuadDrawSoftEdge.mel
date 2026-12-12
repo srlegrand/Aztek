@@ -5,9 +5,9 @@ proc quadDrawSoftEdgeSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Quad Draw Soft Edge" -intValue quadDrawSoftEdgeAllSelected 1;
 }
 
-proc quadDrawSoftEdgeOptions()
+proc string quadDrawSoftEdgeOptions()
 {
-	return "allSelected=" + (`optionVar -query quadDrawSoftEdgeAllSelected`);
+	return " -allSelected " + (`optionVar -query quadDrawSoftEdgeAllSelected`);
 }
 
 proc string quadDrawSoftEdgeHelp()

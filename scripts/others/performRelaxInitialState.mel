@@ -5,9 +5,9 @@ proc relaxInitialStateSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Relax Initial State" -intValue relaxInitialStateAllSelected 1;
 }
 
-proc relaxInitialStateOptions()
+proc string relaxInitialStateOptions()
 {
-	return "allSelected=" + (`optionVar -query relaxInitialStateAllSelected`);
+	return " -allSelected " + (`optionVar -query relaxInitialStateAllSelected`);
 }
 
 proc string relaxInitialStateHelp()

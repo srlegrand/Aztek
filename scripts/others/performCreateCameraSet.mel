@@ -5,9 +5,9 @@ proc createCameraSetSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Create Camera Set" -intValue createCameraSetAllSelected 1;
 }
 
-proc createCameraSetOptions()
+proc string createCameraSetOptions()
 {
-	return "allSelected=" + (`optionVar -query createCameraSetAllSelected`);
+	return " -allSelected " + (`optionVar -query createCameraSetAllSelected`);
 }
 
 proc string createCameraSetHelp()

@@ -5,9 +5,9 @@ proc selectSimilarSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Select Similar" -intValue selectSimilarAllSelected 1;
 }
 
-proc selectSimilarOptions()
+proc string selectSimilarOptions()
 {
-	return "allSelected=" + (`optionVar -query selectSimilarAllSelected`);
+	return " -allSelected " + (`optionVar -query selectSimilarAllSelected`);
 }
 
 proc string selectSimilarHelp()

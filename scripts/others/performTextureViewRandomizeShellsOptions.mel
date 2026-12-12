@@ -5,9 +5,9 @@ proc tvRandomizeShellsSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Randomize UV Shells" -intValue tvRandomizeShellsAllSelected 1;
 }
 
-proc tvRandomizeShellsOptions()
+proc string tvRandomizeShellsOptions()
 {
-	return "allSelected=" + (`optionVar -query tvRandomizeShellsAllSelected`);
+	return " -allSelected " + (`optionVar -query tvRandomizeShellsAllSelected`);
 }
 
 proc string tvRandomizeShellsHelp()

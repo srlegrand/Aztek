@@ -5,9 +5,9 @@ proc closestPointOnSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Closest Point On" -intValue closestPointOnAllSelected 1;
 }
 
-proc closestPointOnOptions()
+proc string closestPointOnOptions()
 {
-	return "allSelected=" + (`optionVar -query closestPointOnAllSelected`);
+	return " -allSelected " + (`optionVar -query closestPointOnAllSelected`);
 }
 
 proc string closestPointOnHelp()

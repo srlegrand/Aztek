@@ -5,9 +5,9 @@ proc polyBackfaceCullingSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Backface Culling" -intValue polyBackfaceCullingAllSelected 1;
 }
 
-proc polyBackfaceCullingOptions()
+proc string polyBackfaceCullingOptions()
 {
-	return "allSelected=" + (`optionVar -query polyBackfaceCullingAllSelected`);
+	return " -allSelected " + (`optionVar -query polyBackfaceCullingAllSelected`);
 }
 
 proc string polyBackfaceCullingHelp()

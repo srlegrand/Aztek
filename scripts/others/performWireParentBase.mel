@@ -5,9 +5,9 @@ proc wireParentBaseSetOptionVars(int $forceFactorySettings)
 	optionVar -init $forceFactorySettings -category "Actions.Wire Parent Base" -intValue wireParentBaseAllSelected 1;
 }
 
-proc wireParentBaseOptions()
+proc string wireParentBaseOptions()
 {
-	return "allSelected=" + (`optionVar -query wireParentBaseAllSelected`);
+	return " -allSelected " + (`optionVar -query wireParentBaseAllSelected`);
 }
 
 proc string wireParentBaseHelp()
