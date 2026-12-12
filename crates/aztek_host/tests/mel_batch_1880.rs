@@ -393,6 +393,73 @@ fn delete_shelf_tab_removes_the_live_shelf_and_its_buttons() {
     assert_eq!(ok(&mut c, "deleteShelfTab(\"Missing\");"), json!(0));
 }
 
+/// deleteExistingCaches keeps the target it handled when the host has no cache node to delete, and a second call
+/// for another mesh replaces that state rather than leaving both meshes marked.
+#[test]
+fn delete_existing_caches_handles_only_the_requested_target() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteExistingCaches;");
+    ok(&mut c, "createNode transform -n cacheMeshA; createNode mesh -n cacheMeshAShape -p cacheMeshA;");
+    ok(&mut c, "createNode transform -n cacheMeshB; createNode mesh -n cacheMeshBShape -p cacheMeshB;");
+
+    ok(&mut c, "deleteExistingCaches({\"cacheMeshA\"});");
+    assert_eq!(ok(&mut c, "optionVar -q deleteExistingCaches_handled;"), json!("cacheMeshA"));
+    assert_eq!(ok(&mut c, "optionVar -q deleteExistingCaches_removed;"), json!(0));
+
+    ok(&mut c, "deleteExistingCaches({\"cacheMeshB\"});");
+    assert_eq!(ok(&mut c, "optionVar -q deleteExistingCaches_handled;"), json!("cacheMeshB"));
+    assert_eq!(ok(&mut c, "optionVar -q deleteExistingCaches_removed;"), json!(0));
+}
+
+/// deleteEntireHairSystem removes the selected system with its groups, follicles and curves, and leaves a second
+/// system alone.
+#[test]
+fn delete_entire_hair_system_removes_only_the_selected_system() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteEntireHairSystem;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n hairStrandA;");
+    assert_eq!(ok(&mut c, "select hairStrandA; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+    ok(&mut c, "curve -d 3 -p 1 0 0 -p 1 1 0 -p 1 2 0 -n hairStrandB;");
+    assert_eq!(ok(&mut c, "select hairStrandB; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape2"]));
+
+    ok(&mut c, "select -r hairSystemShape2; deleteEntireHairSystem();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteEntireHairSystem_handled;"), json!("hairSystemShape2"));
+    assert_eq!(ok(&mut c, "objExists hairSystem2;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape2;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem2Follicles;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem2OutputCurves;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists follicle2;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists curve2;"), json!(false));
+
+    assert_eq!(ok(&mut c, "objExists hairSystem1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem1Follicles;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem1OutputCurves;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists curve1;"), json!(true));
+}
+
+/// deleteHair deletes the selected part of one system only.
+#[test]
+fn delete_hair_removes_only_the_selected_part() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteHair;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n hairStrandA;");
+    ok(&mut c, "select hairStrandA; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};");
+    ok(&mut c, "curve -d 3 -p 1 0 0 -p 1 1 0 -p 1 2 0 -n hairStrandB;");
+    ok(&mut c, "select hairStrandB; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};");
+
+    ok(&mut c, "select -r follicle1; deleteHair();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_handled;"), json!("follicle1"));
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_removed;"), json!(1));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists follicle2;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem2;"), json!(true));
+}
+
 fn assert_proc_result(v: &Value, ret: &str, proc: &str) {
     if ret.ends_with("[]") {
         assert!(v.is_array(), "{proc} should return an array, got {v:?}");

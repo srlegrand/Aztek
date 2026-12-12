@@ -1,10 +1,21 @@
-// deleteSurfaceFlows: keeps the settings this procedure receives and passes them to the matching host operation when one
-// is present; the values stay in option variables so a later call reads them back.
+// deleteSurfaceFlows: deletes the selected surface flows (or all of them) with their particles and goals. The host
+// has no surfaceFlow command, so the flow's own helpers in includeSurfaceFlowGlobals do the removal; without them the
+// flags and the selected flows are kept in option variables and no node is deleted (docs/SCRIPT_GAPS.md).
 
 global proc deleteSurfaceFlows(int $deleteFlow, int $deleteParticle)
 {
     optionVar -intValue "deleteSurfaceFlows_built" 1;
     optionVar -intValue "deleteSurfaceFlows_deleteFlow" $deleteFlow;
     optionVar -intValue "deleteSurfaceFlows_deleteParticle" $deleteParticle;
-    optionVar -stringValue "deleteSurfaceFlows_last" "deleteSurfaceFlows";
+    if (!`exists main_deleteSurfaceFlows`)
+        catchQuiet(`source includeSurfaceFlowGlobals`);
+    string $flows[];
+    if (`exists main_selectedSurfaceFlows`)
+        catchQuiet($flows = `main_selectedSurfaceFlows`);
+    if (size($flows) == 0)
+        $flows = `ls -selection`;
+    if (`exists main_deleteSurfaceFlows`)
+        catchQuiet(`main_deleteSurfaceFlows $deleteFlow $deleteParticle`);
+    optionVar -stringValue "deleteSurfaceFlows_handled" (stringArrayToString($flows, "|"));
+    optionVar -stringValue "deleteSurfaceFlows_last" ("deleteSurfaceFlows " + $deleteFlow + " " + $deleteParticle);
 }
