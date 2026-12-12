@@ -232,7 +232,8 @@ void MainWindow::build_runtime() {
     r("PreferencesWindow", "Windows", "Preferences", [this] {
         // preferencesWnd names the category it wants in this optionVar; open the native window on it.
         QString category;
-        if (mel("optionVar -exists preferencesRequestedCategory;").toInt())
+        // optionVar -exists answers a JSON boolean; toInt() would read true as 0 and skip the category.
+        if (mel("optionVar -exists preferencesRequestedCategory;").toBool())
             category = mel("optionVar -q preferencesRequestedCategory;").toString();
         mel("optionVar -remove preferencesRequestedCategory;");
         show_preferences_at(category);
