@@ -147,3 +147,18 @@ fn outputs_jobs_and_dispatchers_show_in_their_contexts() {
     assert_eq!(opts[0][1], "connectAttr -f farm.message job.dispatcher[0]");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn outputs_and_jobs_come_back_from_a_saved_scene() {
+    let mut c = Core::new();
+    let dir = job_scene(&mut c);
+    c.mel_checked("setAttr farm.mode 1; setAttr -type \"string\" farm.hosts \"render01\"; setAttr cacheOut.byFrame 2; file -save;").unwrap();
+    let scene = dir.join("shot.ma").to_string_lossy().replace('\\', "/");
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o \"{scene}\";")).unwrap();
+    assert_eq!(strings(&c.mel_checked("computePlan -tasks job").unwrap()), vec!["cacheOut 1 15 2", "cacheOut 17 19 2"]);
+    let lines = strings(&c.mel_checked("computePlan job").unwrap());
+    assert!(lines[0].starts_with("ssh render01 "), "{lines:?}");
+    assert_eq!(strings(&c.mel_checked("listConnections cacheOut.objects").unwrap()), vec!["box"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
