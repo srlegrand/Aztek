@@ -1302,3 +1302,18 @@ the script uses it.
 - polyBestPlaneTexturingTool, polyBestPlaneTexturingContextStart, polyBestPlaneTexturingContextFinish: the selection is captured and restored and the best plane context is entered when it exists.
 - addProfilerPanel, buildProfilerHelpItems, updateProfilerPopupMenu: the profiler scripted panel type is optional, so the panel is made only when the type exists and the help item is built either way.
 - recentCmdWin, updateRecentCmdWin, doRecentCmd: the recent command list is kept in the recentCommandList optionVar and the window runs the selected command.
+- referenceEditorViewportNewCamera, referenceEditorViewportBuildCamerasMenu, referenceEditorViewportMenuBar: the camera menu lists the scene cameras and makes a new one; menuBarLayout is guarded since the host has no reference editor menu bar.
+- reflectionIsSupported, reflectionGetModeString, reflectionValues: the reflection display mode and support flags are optionVars; the radio and check box are updated only when they exist.
+- removeObjectShaderInstances, removeSingleObjectShaderInstances, shadersUsedByObjects: each object's shading engine is found through instObjGroups and its surface shader is duplicated and reconnected; shared shading engines are still shared.
+- setRenderFlagsWindow, renderFlagsWindow, buildRenderFlagsContextHelpItems: the visibility and renderable check boxes write the object attributes and the help item is a menu item.
+- scaleHairContextPress, scaleHairContextDrag, scaleHairCtx: hair systems are scaled through their transforms when selected; the hair system update is guarded.
+- sculptMeshCacheRestoreTool, sculptMeshCacheMirrorTopoPopup, sculptMeshCacheOptionsPopup, meshSculptBrushInfo, sculptMeshCacheValues, setSculptMeshCacheWireframeColor: the mirror and brush flags are optionVars, the sheet values are set when the controls exist, and the wireframe colour stores the override colour.
+- uvSculptToolModes, setUVSculptToolOptVars, initUVSculptTool: the mode list and current tool are optionVars and setToolTo is guarded.
+- cmdShellPrompt, historyLengthPrompt, shellWnd: the shell window and its history optionVars are script-level; the command field is evaluated.
+- smartDupEnableGeoType, smartDupChangeGeoType, smartDupValues: the smart duplicate flag and geometry type are optionVars and the menu is enabled from them.
+- storeSoftSelectCustomCurve, softSelectCustomCurveCB, softSelectProperties: the custom curve and soft selection settings are optionVars and the sheet builds its controls.
+- solidShatter, splitShard, repositionBooleanTool: the solid shatter duplicates and scales shards, the boolean tool material and primitive are made with shadingNode and polyCube, and splitShard returns a duplicate; the reference's exact boolean cutting is not reproduced.
+- spriteSmoke, spriteSmokeSetEmissionAttributes, spriteSmokeSetTurbulenceAttributes, defaultSpriteSmoke: particle, emitter and turbulence are created and their attributes set when those commands exist.
+- strsTweakMode, strsTweakModeDoIt, strsTweakModeSetTool: tweak mode is an optionVar and setToolTo is guarded.
+- setRenderAllLayersMode, resetRenderAllLayersMode, switchRenderAllLayersOptBox: the render all layers mode is an optionVar and the menu items are updated when they exist.
+- playButtonStart, playButtonStepBackward, playButtonForward, playButtonStepForward, playButtonEnd, playbackStateChanged, createTimeSlider, createTimeField, createControlButtons, timesliderControlsPanelWidth, timeSliderVisibilityStateChange: playbackOptions and currentTime drive the buttons, the controls are built in the given layout, and the width and visibility state are optionVars.
