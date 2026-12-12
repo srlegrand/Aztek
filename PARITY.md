@@ -7220,6 +7220,19 @@ query-colour canvas have no host feature, so the script keeps their state and te
 records. The test is `crates/aztek_host/tests/procs_03_12_blind_data_editor.rs` with the batch script
 `crates/aztek_host/tests/batch/blind_data_editor.mel`.
 
+## Attribute Editor A–C templates
+
+12/12/2026. The first Attribute Editor template page batch (100 procedures): the HIK solver, Unfold3D, override,
+absolute, arc-cosine and other math nodes, the alignment and dimension pages, animation-curve pages, the API light
+shapes, the override apply nodes, the array mapper, tessellation, average curve and surface pages, the bezier curve,
+birail, blend, blinn, bone lattice, boolean, brownian, bulge, bullet, bump, button-manip and checker pages. The pages
+share a small page writer that opens the scroll layout, sections, rows, hidden attributes and custom controls, so the
+reference's page structure is kept while each file stays a short description of its node. The math pages show their
+inputs over the dependency-node section, the swatch and dependency-node helpers are bundled, and the light page keeps
+its own ambient rows instead of the standalone light page. The one page that needs the control-point shape section
+writes its own rows because the bundled shape helper opens a fresh layout; that and the character list are in
+`docs/SCRIPT_GAPS.md`. Tests are `crates/aztek_host/tests/procs_issue_1870.rs`. Unchecked against the reference.
+
 ## Attribute Editor A–L templates
 
 11/12/2026. The A–L Attribute Editor template batch (100 procedures): field, filter, flexor, float and floor pages,

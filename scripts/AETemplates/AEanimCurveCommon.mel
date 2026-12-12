@@ -1,0 +1,90 @@
+// AEanimCurveCommon: the infinity, weighted-tangent, key list and curve-colour rows shared by every animation curve
+// page. The key list and colour are custom controls that follow the curve.
+
+global proc animCurveExpand_CB(string $nodeType)
+{
+	string $outliner = "keyOutliner" + $nodeType;
+	string $box = "expandChkBoxGrp" + $nodeType;
+	if (!`exists checkBoxGrp`)
+		return;
+	if (!`checkBoxGrp -exists $box`)
+		return;
+	string $display = "narrow";
+	if (`checkBoxGrp -query -value1 $box`)
+		$display = "wide";
+	catchQuiet(eval("keyframeOutliner -edit -display " + $display + " " + $outliner));
+}
+
+global proc AEupdateWeightOptionGrp(string $parent, string $control, string $nodeName)
+{
+	if (!`exists checkBoxGrp`)
+		return;
+	if (!`checkBoxGrp -exists $control`)
+		return;
+	if (!`exists keyTangent`)
+		return;
+	int $weighted[] = `keyTangent -query -weightedTangents $nodeName`;
+	catchQuiet(eval("checkBoxGrp -edit -value1 " + $weighted[0] + " " + $control));
+}
+
+global proc AEanimCurveNew(string $attr)
+{
+	string $parts[];
+	tokenize($attr, ".", $parts);
+	string $nodeName = $parts[0];
+	string $nodeType = `nodeType $nodeName`;
+	if (`exists columnLayout`)
+		columnLayout -adjustableColumn true;
+	if (`exists checkBoxGrp`) {
+		int $weighted[] = {0};
+		if (`exists keyTangent`)
+			catchQuiet($weighted = `keyTangent -query -weightedTangents $nodeName`);
+		checkBoxGrp -label "" -label1 "Weighted Tangents" -numberOfCheckBoxes 1 -value1 $weighted[0]
+			-changeCommand ("keyTangent -edit -weightedTangents #1 " + $nodeName) weightOptionGrp;
+		checkBoxGrp -label "" -label1 "Expand Spreadsheet" -numberOfCheckBoxes 1 -value1 0
+			-changeCommand ("animCurveExpand_CB " + $nodeType) ("expandChkBoxGrp" + $nodeType);
+	}
+	if (`exists keyframeOutliner`)
+		catchQuiet(eval("keyframeOutliner -display narrow " + ("keyOutliner" + $nodeType)));
+	if (`exists setParent`)
+		catchQuiet(eval("setParent .."));
+}
+
+global proc AEanimCurveReplace(string $attr)
+{
+	string $parts[];
+	tokenize($attr, ".", $parts);
+	string $nodeName = $parts[0];
+	if (!`exists checkBoxGrp`)
+		return;
+	if (!`checkBoxGrp -exists weightOptionGrp`)
+		return;
+	int $weighted[] = {0};
+	if (`exists keyTangent`)
+		catchQuiet($weighted = `keyTangent -query -weightedTangents $nodeName`);
+	catchQuiet(eval("checkBoxGrp -edit -value1 " + $weighted[0] + " weightOptionGrp"));
+}
+
+global proc AEcurveColorNew(string $plug)
+{
+	if (`exists attrColorSliderGrp`)
+		attrColorSliderGrp -label "Curve Color" -showButton false curveColorCtrl;
+	AEcurveColorReplace($plug);
+}
+
+global proc AEcurveColorReplace(string $plug)
+{
+	if (!`exists attrColorSliderGrp`)
+		return;
+	if (`attrColorSliderGrp -exists curveColorCtrl`)
+		catchQuiet(eval("attrColorSliderGrp -edit -attribute " + $plug + " curveColorCtrl"));
+}
+
+global proc AEanimCurveCommon(string $nodeName)
+{
+	AEtRows({"preInfinity", "postInfinity"});
+	AEtLink("AEanimCurveNew", "AEanimCurveReplace", "preInfinity");
+	AEtHide({"stipplePattern", "outStippleThreshold", "outStippleRange", "inStippleRange", "stippleReverse", "curveColor"});
+	AEtRows({"useCurveColor"});
+	AEtLink("AEcurveColorNew", "AEcurveColorReplace", "curveColor");
+}

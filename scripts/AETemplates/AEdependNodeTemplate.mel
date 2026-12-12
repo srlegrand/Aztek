@@ -1,0 +1,33 @@
+// AEdependNodeTemplate: the sections every dependency node has, with the UUID read out of the node rather than
+// typed into the field. The page asks for the two fields and the editor fills them through the callbacks.
+
+global proc AEdependNodeUUIDNew(string $attr)
+{
+	textField -editable 0 -enableKeyboardFocus 1 uuidTextField;
+	AEdependNodeUUIDReplace($attr);
+}
+
+global proc AEdependNodeUUIDReplace(string $attr)
+{
+	string $node = `plugNode $attr`;
+	string $uuid[];
+	if (`exists ls`)
+		catchQuiet($uuid = `ls -uuid $node`);
+	string $text = $node;
+	if (size($uuid) > 0)
+		$text = $uuid[0];
+	textField -edit -text $text uuidTextField;
+}
+
+global proc AEdependNodeTemplate(string $nodeName)
+{
+	if (`exists callbacks`)
+		catchQuiet(eval("callbacks -executeCallbacks -hook \"AETemplateCustomContent\" \"" + $nodeName + "\""));
+	AEtPanelOpen("Node Behavior", 0);
+	AEtRows({"caching", "nodeState"});
+	AEtPanelClose();
+	AEtPanelOpen("UUID", 0);
+	AEtLink("AEdependNodeUUIDNew", "AEdependNodeUUIDReplace", "nodeState");
+	AEtPanelClose();
+	AEtHide({"frozen"});
+}
