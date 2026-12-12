@@ -830,8 +830,15 @@ fn editor_template(a: &Args) -> CmdResult {
     } else if let Some(attrs) = a.get("addControl") {
         let names = strings(Some(attrs));
         let mut m = item("control");
-        m.insert("attr".to_string(), json!(names.first().cloned().or_else(|| positional.first().cloned()).unwrap_or_default()));
-        if let Some(cc) = names.get(1) {
+        let attr = names.first().cloned().or_else(|| positional.first().cloned()).unwrap_or_default();
+        m.insert("attr".to_string(), json!(attr));
+        // The reference's -addControl takes the attribute and, after it, the procedure that runs when the value
+        // changes. MEL passes the procedure positionally.
+        let callback = names.get(1).cloned().or_else(|| {
+            let skip = usize::from(names.is_empty() && positional.first().is_some());
+            positional.iter().skip(skip).find(|p| !p.is_empty()).cloned()
+        });
+        if let Some(cc) = callback {
             m.insert("changeCommand".to_string(), json!(cc));
         }
         push(m);
