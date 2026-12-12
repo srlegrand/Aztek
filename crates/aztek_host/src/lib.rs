@@ -11,6 +11,7 @@ pub mod axis_orient;
 mod batch;
 pub mod builtin_plugins;
 pub mod camera;
+pub mod context_graph;
 mod core;
 pub mod ctx_cmds;
 pub mod feedback;
@@ -22,6 +23,7 @@ pub mod mel;
 pub mod node_manip;
 pub mod option_boxes;
 pub mod panel_cmds;
+pub mod pipeline;
 #[cfg(feature = "python")]
 mod python;
 mod native_plugin;
@@ -534,6 +536,8 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
                 }
             }
             "nodeGraph" => query::node_graph(c, &arg),
+            "contextNetwork" => context_graph::network(c, &arg),
+            "contextConnect" => context_graph::connect_options(c, &arg),
             "uiRequests" => core::take_ui_requests(),
             "registerUiNames" => {
                 let list: Value = serde_json::from_str(&arg).unwrap_or(json!([]));

@@ -717,7 +717,7 @@ fn describe(c: &Choice, a: &Applied) -> Value {
 }
 
 /// The workspaces the window has, in its Workspace box's order; the window says which is shown.
-pub const WORKSPACES: &[&str] = &["General", "Modeling - Standard", "Modeling - Expert", "Sculpting", "Pose Sculpting", "UV Editing", "XJEN",
+pub const WORKSPACES: &[&str] = &["Mantis", "General", "Modeling - Standard", "Modeling - Expert", "Sculpting", "Pose Sculpting", "UV Editing", "XJEN",
     "XJEN - Interactive Groom", "Rigging", "Animation", "Rendering - Standard", "Rendering - Expert", "Bicrust Fluids"];
 static CURRENT_WORKSPACE: Mutex<String> = Mutex::new(String::new());
 

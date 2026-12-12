@@ -2218,7 +2218,14 @@ pub fn register(c: &mut Commands<Session>) {
                 let Some(t) = types::find(&name) else { fail!("nodeType: unknown type {name}") };
                 t
             } else {
-                let id = node_of(&s.graph, &name, "nodeType")?;
+                // A plug answers for its node, as the reference does: scripts ask with what listConnections -plugs gave them.
+                let id = match node_of(&s.graph, &name, "nodeType") {
+                    Ok(id) => id,
+                    Err(e) => match s.graph.plug(&name) {
+                        Ok(p) if name.contains('.') => p.node,
+                        _ => return Err(e),
+                    },
+                };
                 s.graph.node(id).unwrap().type_arc().clone()
             };
             if a.bool("inherited") {

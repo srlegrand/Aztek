@@ -29,6 +29,7 @@
 #include "uveditor.h"
 #include "toolsettings.h"
 #include "dopesheet.h"
+#include "contextview.h"
 #include "nodeeditor.h"
 #include "shelves.h"
 #include "editors.h"
@@ -1226,11 +1227,11 @@ void MainWindow::build_menus() {
             if (!workspace_names().contains(k)) workspace_box_->addItem(k);
         workspace_box_->insertSeparator(workspace_box_->count());
         for (const char* a : {"Reset Current Workspace", "Save Current Workspace As...", "Delete Current Workspace"}) workspace_box_->addItem(a, QString("action"));
-        workspace_box_->setCurrentText(s.value("workspaces_current", "General").toString());
+        workspace_box_->setCurrentText(s.value("workspaces_current", kDefaultWorkspace).toString());
     };
     fill_workspaces();
     connect(workspace_box_, &QComboBox::activated, this, [this, fill_workspaces](int i) {
-        const QString current = QSettings().value("workspaces_current", "General").toString();
+        const QString current = QSettings().value("workspaces_current", kDefaultWorkspace).toString();
         const QString picked = workspace_box_->itemText(i);
         if (workspace_box_->itemData(i).toString() != "action") {
             apply_workspace(picked);
@@ -2232,6 +2233,17 @@ void MainWindow::show_node_editor() {
     if (auto* ed = node_window_->findChild<NodeEditor*>()) ed->graph_selection(1);
 }
 
+// The Context View opens as a floating panel that docks like the other editors.
+void MainWindow::show_context_view() {
+    if (!context_window_) {
+        context_window_ = make_context_view(this);
+        context_window_->setWindowFlags(editor_window_flags());
+        context_window_->setWindowTitle("Context View");
+        context_window_->resize(720, 520);
+    }
+    float_dockable("contextView", context_window_, "Context View");
+}
+
 void MainWindow::show_dope_sheet() {
     if (!dope_window_) {
         dope_window_ = new QWidget(this, editor_window_flags());
@@ -2763,7 +2775,7 @@ void MainWindow::closeEvent(QCloseEvent* e) {
     QSettings s;
     s.setValue("window/geometry", saveGeometry());
     s.setValue("window/state", saveState());
-    s.setValue("window/workspace", s.value("workspaces_current", "General"));
+    s.setValue("window/workspace", s.value("workspaces_current", kDefaultWorkspace));
     s.setValue("session/running", false);
     e->accept();
 }
@@ -2782,7 +2794,7 @@ void MainWindow::run_startup(const QString& script, const QString& screenshot) {
     QSettings s;
     // The saved geometry and panels were restored before the window was shown (#225).
     exec_quiet("constructionHistory", QJsonObject{{"state", s.value("prefs/constructionHistory", true).toBool()}});
-    const QString workspace = s.value("workspaces_current", "General").toString();
+    const QString workspace = s.value("workspaces_current", kDefaultWorkspace).toString();
     const QString saved_workspace = s.value("window/workspace").toString();
     if (screenshot.isEmpty() && (workspace != "General" || s.contains("workspaces/General")
                                || (!saved_workspace.isEmpty() && saved_workspace != workspace))) {

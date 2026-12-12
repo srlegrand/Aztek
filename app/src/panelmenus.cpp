@@ -6,6 +6,7 @@
 #include "grapheditor.h"
 #include "host.h"
 #include "icons.h"
+#include "contextview.h"
 #include "nodeeditor.h"
 #include "panels.h"
 #include "renderui.h"
@@ -63,6 +64,7 @@ void ModelPanel::set_panel_type(const QString& type) {
             else if (type == "graph") w = new GraphEditor(this);
             else if (type == "dope") w = new DopeSheet(this);
             else if (type == "node") w = new NodeEditor(this);
+            else if (type == "context") w = make_context_view(this);
             else if (type == "hypershade") w = make_hypershade(this);
             else if (type == "render") w = make_render_view(this);
             else if (type == "relationship" || type == "sets") w = make_relationship_editor(this, "sets");
@@ -450,7 +452,7 @@ void ModelPanel::build_menus() {
     connect(ortho, &QMenu::aboutToShow, this, [fill_cams, ortho] { fill_cams(ortho, true); });
     QMenu* type = panels->addMenu("Panel");
     struct P { const char* label; const char* id; };
-    for (P p : {P{"Model Panel", "model"}, P{"Outliner", "outliner"}, P{"Graph Editor", "graph"}, P{"Dope Sheet", "dope"}, P{"Node Editor", "node"}}) {
+    for (P p : {P{"Model Panel", "model"}, P{"Outliner", "outliner"}, P{"Graph Editor", "graph"}, P{"Dope Sheet", "dope"}, P{"Node Editor", "node"}, P{"Context View", "context"}}) {
         QString id = p.id;
         type->addAction(p.label, [this, id] { set_panel_type(id); });
     }

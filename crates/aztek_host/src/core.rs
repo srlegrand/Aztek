@@ -103,6 +103,8 @@ impl Core {
         crate::hotbox::register(&mut c.s);
         crate::autosave::register(&mut c.s);
         crate::archive::register(&mut c.s);
+        crate::pipeline::register(&mut c.s);
+        crate::context_graph::register(&mut c.s);
         crate::scriptui::register(&mut c.s);
         crate::script_tools::register(&mut c.s);
         crate::script_objects::register(&mut c.s);
@@ -570,6 +572,13 @@ impl Core {
         let (name, mut call) = mel::build(&self.s.commands, typed, toks)?;
         self.expand_connections(&name, &mut call);
         let qe = call.as_object_mut().and_then(|o| o.remove("_query").map(|a| (true, a)).or_else(|| o.remove("_edit").map(|a| (false, a))));
+        if let (Some((true, asked)), true) = (&qe, ANSWERS_WITHOUT_QUERY.contains(&name.as_str())) {
+            let o = call.as_object_mut().unwrap();
+            for n in asked.as_array().into_iter().flatten().filter_map(Value::as_str) {
+                o.insert(n.to_string(), json!(true));
+            }
+            return self.exec_plain(&name, call);
+        }
         if let Some((query, asked)) = qe {
             let o = call.as_object_mut().unwrap();
             let args: Vec<Value> = o.remove("args").and_then(|a| a.as_array().cloned()).unwrap_or_default();
@@ -753,6 +762,11 @@ impl Core {
                 }
             }
             return self.exec_silent(&name, json!({ "args": args }));
+        }
+        // about answers each flag as it is; scripts pass it q=True all the same, and the reference lets them.
+        if ANSWERS_WITHOUT_QUERY.contains(&name.as_str()) {
+            kwargs.remove("q");
+            kwargs.remove("query");
         }
         let def_flags: Vec<(String, String, aztek_ops::ArgType)> = match self.s.commands.find(&name) {
             Some(d) => d.flags.iter().map(|f| (f.name.clone(), f.short_name.clone(), f.ty)).collect(),
@@ -988,12 +1002,16 @@ thread_local! {
     static UI_REQUESTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Commands with no query mode whose flags are each a question: a -q given with one changes nothing.
+const ANSWERS_WITHOUT_QUERY: &[&str] = &["about"];
+
 pub const UI_COMMANDS: &[(&str, &str)] = &[
     ("GraphEditor", "Open the Graph Editor."),
     ("UsdLayerEditor", "Open the USD Layer Editor."),
     ("UsdStats", "Open the USD Stats window."),
     ("AztekFeedback", "Report that something doesn't feel right."),
     ("NodeEditorWindow", "Open the Node Editor."),
+    ("ContextView", "Open the Context View: the scene one context at a time, each as a network. Aztek's own."),
     ("DopeSheetEditor", "Open the Dope Sheet."),
     ("SetDrivenKeyOptions", "Open the Set Driven Key window."),
     ("ScriptEditor", "Open the Script Editor."),

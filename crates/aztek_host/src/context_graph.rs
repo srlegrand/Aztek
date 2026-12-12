@@ -1,0 +1,818 @@
+//! The Context View's networks: the scene's own nodes shown one context at a time, each as a network that flows top
+//! down. Nothing here is stored: a network is read off the dependency graph and the DAG, so a scene made the usual way
+//! (menus, shelves, scripts) shows the same as one built in the view, and files are unchanged.
+//!
+//! Contexts: `scene` (objects), `object` (what makes one object's geometry), `output` (caches and renders),
+//! `simulation` (dynamics), `rig` (skeletons, deformers, constraints, animation), `lighting` (lights, stages, the
+//! renderer's settings) and `compute` (jobs and where they run).
+
+use aztek_scene::dag;
+use aztek_scene::graph::Graph;
+use aztek_scene::plug::{NodeId, NO_NODE};
+use aztek_scene::transform::DagNode;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use crate::core::Core;
+
+/// Key and label, in the order the view lists them.
+pub const CONTEXTS: &[(&str, &str)] = &[
+    ("scene", "Scene"),
+    ("object", "Object"),
+    ("output", "Cache & Render"),
+    ("simulation", "Simulation"),
+    ("rig", "Rig & Animation"),
+    ("lighting", "Lighting"),
+    ("compute", "Compute"),
+];
+
+const SIM_TYPES: &[&str] = &["nBase", "dynBase", "nucleus", "rigidBody", "rigidSolver", "dynamicConstraint", "hairSystem", "particle", "pointEmitter", "field", "nComponent", "fluidShape", "spring"];
+const RIG_TYPES: &[&str] = &["joint", "ikHandle", "ikEffector", "ikSolver", "geometryFilter", "animLayer", "pairBlend", "character", "motionPath", "expression", "blendWeighted", "dagPose", "HIKCharacterNode", "HIKSolverNode", "HIKRetargeterNode", "HIKState2SK", "HIKSK2State", "HIKEffector2State", "HIKState2Effector", "HIKControlSetNode", "HIKSkeletonGeneratorNode", "timeEditorClip", "timeEditorTracks"];
+const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "parentConstraint", "aimConstraint", "scaleConstraint", "poleVectorConstraint", "geometryConstraint", "normalConstraint", "tangentConstraint", "pointOnPolyConstraint"];
+const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
+/// Bookkeeping nodes that hang off what a network shows and say nothing in it.
+const QUIET_TYPES: &[&str] = &["objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition"];
+const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
+const COMPUTE_TYPES: &[&str] = &["azJob", "azDispatcher"];
+/// The cameras every scene starts with: not listed as objects.
+const START_CAMERAS: &[&str] = &["persp", "top", "front", "side"];
+
+fn type_name(g: &Graph, id: NodeId) -> String {
+    g.node(id).map(|n| n.ty().name.clone()).unwrap_or_default()
+}
+
+fn is_any(g: &Graph, id: NodeId, types: &[&str]) -> bool {
+    g.node(id).is_some_and(|n| types.iter().any(|t| n.ty().is_a(t)))
+}
+
+fn is_anim_curve(g: &Graph, id: NodeId) -> bool {
+    let t = type_name(g, id);
+    t.starts_with("animCurve") || t.starts_with("animBlendNode")
+}
+
+/// Whether a node belongs to a context by what it is. A node can belong to several: a skinCluster is part of its
+/// object's geometry and of the rig.
+pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
+    match context {
+        // The rig's constraints share a base type's name with the dynamics' own: they are told apart by name.
+        "simulation" => is_any(g, id, SIM_TYPES) && !RIG_CONSTRAINTS.contains(&type_name(g, id).as_str()),
+        "rig" => {
+            let t = type_name(g, id);
+            RIG_CONSTRAINTS.contains(&t.as_str()) || (!member(g, id, "simulation") && (is_any(g, id, RIG_TYPES) || is_anim_curve(g, id) || t == "skinCluster" || aztek_scene::deform::is_deformer(&t)))
+        }
+        "lighting" => is_any(g, id, LIGHT_TYPES),
+        "output" => is_any(g, id, OUTPUT_TYPES),
+        "compute" => is_any(g, id, COMPUTE_TYPES),
+        _ => false,
+    }
+}
+
+/// The context a node is most at home in, for a node drawn at the edge of another context's network.
+pub fn home(g: &Graph, id: NodeId) -> &'static str {
+    // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
+    let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next() } else { None };
+    for c in ["compute", "output", "simulation", "lighting", "rig"] {
+        if member(g, id, c) || shape.is_some_and(|s| member(g, s, c)) {
+            return CONTEXTS.iter().find(|(k, _)| *k == c).map(|(k, _)| *k).unwrap_or("scene");
+        }
+    }
+    if dag::is_shape(g, id) || dag::is_transform(g, id) {
+        return "scene";
+    }
+    "object"
+}
+
+/// What a network draws as one node: a scene node, or several folded into one (a skeleton, a node's animation).
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+enum Item {
+    Node(NodeId),
+    /// The animation curves that drive this node.
+    Anim(NodeId),
+}
+
+struct Net<'a> {
+    g: &'a Graph,
+    items: Vec<Item>,
+    seen: HashSet<Item>,
+    boundary: HashSet<Item>,
+    wires: Vec<(Item, Item)>,
+    /// Scene nodes folded into an item, by item: what selecting it selects.
+    folded: HashMap<Item, Vec<NodeId>>,
+}
+
+impl<'a> Net<'a> {
+    fn new(g: &'a Graph) -> Self {
+        Net { g, items: Vec::new(), seen: HashSet::new(), boundary: HashSet::new(), wires: Vec::new(), folded: HashMap::new() }
+    }
+
+    fn add(&mut self, item: Item) {
+        if self.seen.insert(item.clone()) {
+            self.items.push(item);
+        }
+    }
+
+    fn add_boundary(&mut self, item: Item) {
+        if !self.seen.contains(&item) {
+            self.boundary.insert(item.clone());
+            self.add(item);
+        }
+    }
+
+    fn wire(&mut self, a: Item, b: Item) {
+        if a != b && !self.wires.contains(&(a.clone(), b.clone())) {
+            self.wires.push((a, b));
+        }
+    }
+}
+
+/// A shape stands as its transform in every network but the object's own.
+fn as_object(g: &Graph, id: NodeId) -> NodeId {
+    if dag::is_shape(g, id) {
+        let t = dag::transform_of(g, id);
+        if t != NO_NODE {
+            return t;
+        }
+    }
+    id
+}
+
+/// The topmost joint above a joint: a skeleton shows as its root.
+fn skeleton_root(g: &Graph, mut id: NodeId) -> NodeId {
+    loop {
+        let p = g.parent(id);
+        if p == NO_NODE || !is_any(g, p, &["joint"]) {
+            return id;
+        }
+        id = p;
+    }
+}
+
+fn top_level_of(g: &Graph, mut id: NodeId, root: NodeId) -> Option<NodeId> {
+    loop {
+        let p = g.parent(id);
+        if p == root {
+            return Some(id);
+        }
+        if p == NO_NODE {
+            return None;
+        }
+        id = p;
+    }
+}
+
+/// The objects under `root` (the world when it is NO_NODE), wired where one drives another.
+fn scene_net(g: &Graph, root: NodeId) -> Net<'_> {
+    let mut net = Net::new(g);
+    let level: Vec<NodeId> = if root == NO_NODE { g.roots().to_vec() } else { g.children(root).to_vec() };
+    for &id in &level {
+        if !dag::is_transform(g, id) {
+            continue;
+        }
+        if root == NO_NODE && START_CAMERAS.contains(&g.node(id).map(|n| n.name()).unwrap_or("")) {
+            continue;
+        }
+        net.add(Item::Node(id));
+    }
+    // What drives what: a connection from one object's hierarchy into another's, straight or through one node between
+    // (a constraint under the driven object, a utility node).
+    let conns = g.connections();
+    let owner = |id: NodeId| -> Option<NodeId> {
+        if !(dag::is_transform(g, id) || dag::is_shape(g, id)) {
+            return None;
+        }
+        top_level_of(g, id, root)
+    };
+    let mut into: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
+    for (d, s) in &conns {
+        into.entry(d.node).or_default().push(s.node);
+    }
+    for (d, s) in &conns {
+        let Some(to) = owner(d.node) else { continue };
+        let mut sources = vec![s.node];
+        if owner(s.node).is_none() {
+            sources = into.get(&s.node).cloned().unwrap_or_default();
+        }
+        for src in sources {
+            if let Some(from) = owner(src) {
+                if net.seen.contains(&Item::Node(from)) && net.seen.contains(&Item::Node(to)) {
+                    net.wire(Item::Node(from), Item::Node(to));
+                }
+            }
+        }
+    }
+    net
+}
+
+/// What makes an object's geometry: from its shapes back through every node that feeds them. Objects met on the way
+/// (a joint a skinCluster reads, a curve a deformer follows) stand at the edge.
+fn object_net(g: &Graph, root: NodeId) -> Net<'_> {
+    let mut net = Net::new(g);
+    let shapes: Vec<NodeId> = if dag::is_shape(g, root) { vec![root] } else { dag::shapes(g, root, false) };
+    let own_transform = as_object(g, root);
+    let conns = g.connections();
+    let mut into: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
+    for (d, s) in &conns {
+        let e = into.entry(d.node).or_default();
+        if !e.contains(&s.node) {
+            e.push(s.node);
+        }
+    }
+    let mut stack: Vec<NodeId> = shapes.clone();
+    let mut inside: HashSet<NodeId> = HashSet::new();
+    let mut edge: HashSet<NodeId> = HashSet::new();
+    while let Some(id) = stack.pop() {
+        if !inside.insert(id) {
+            continue;
+        }
+        for &src in into.get(&id).map(Vec::as_slice).unwrap_or(&[]) {
+            if is_anim_curve(g, src) || type_name(g, src) == "time" {
+                continue;
+            }
+            let dag_node = dag::is_transform(g, src) || dag::is_shape(g, src);
+            let own_intermediate = dag::is_shape(g, src) && g.parent(src) == own_transform;
+            // Sets and shading stay out: they hang off the geometry and don't make it.
+            if is_any(g, src, QUIET_TYPES) || is_any(g, src, &["renderLayer"]) {
+                continue;
+            }
+            if src == own_transform {
+                continue;
+            }
+            if dag_node && !own_intermediate {
+                edge.insert(src);
+            } else {
+                stack.push(src);
+            }
+        }
+    }
+    // Sources first, as they were made: the node ids rise with creation.
+    let mut ordered: Vec<NodeId> = inside.iter().copied().collect();
+    ordered.sort();
+    for id in ordered {
+        net.add(Item::Node(id));
+    }
+    let mut edges: Vec<NodeId> = edge.into_iter().collect();
+    edges.sort();
+    for id in edges {
+        let shown = if is_any(g, id, &["joint"]) { skeleton_root(g, id) } else { as_object(g, id) };
+        net.add_boundary(Item::Node(shown));
+    }
+    let shown_of = |id: NodeId| -> Option<Item> {
+        if inside.contains(&id) {
+            return Some(Item::Node(id));
+        }
+        let shown = if is_any(g, id, &["joint"]) { skeleton_root(g, id) } else { as_object(g, id) };
+        Some(Item::Node(shown))
+    };
+    for (d, s) in &conns {
+        if !inside.contains(&d.node) {
+            continue;
+        }
+        if let (Some(a), Some(b)) = (shown_of(s.node), shown_of(d.node)) {
+            if net.seen.contains(&a) && net.seen.contains(&b) {
+                net.wire(a, b);
+            }
+        }
+    }
+    net
+}
+
+/// A context's own nodes across the scene, with what they connect to at the edge.
+fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
+    let mut net = Net::new(g);
+    let fold = |id: NodeId| -> Item {
+        if context == "rig" && is_any(g, id, &["joint"]) {
+            return Item::Node(skeleton_root(g, id));
+        }
+        // An effector sits in the chain it ends: part of that skeleton.
+        if context == "rig" && is_any(g, id, &["ikEffector"]) {
+            let p = g.parent(id);
+            if p != NO_NODE && is_any(g, p, &["joint"]) {
+                return Item::Node(skeleton_root(g, p));
+            }
+        }
+        Item::Node(as_object(g, id))
+    };
+    let conns = g.connections();
+    // The animation on a node shows as one node above it, whatever the number of curves.
+    let mut driven_by: HashMap<NodeId, NodeId> = HashMap::new();
+    if context == "rig" {
+        let mut out: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
+        for (d, s) in &conns {
+            out.entry(s.node).or_default().push(d.node);
+        }
+        for &id in &g.nodes() {
+            if !is_anim_curve(g, id) {
+                continue;
+            }
+            // Through blend nodes to what is driven in the end.
+            let mut at = id;
+            let mut hops = 0;
+            while hops < 8 {
+                let next = out.get(&at).and_then(|v| v.first()).copied();
+                match next {
+                    Some(n) if is_anim_curve(g, n) || is_any(g, n, &["pairBlend", "blendWeighted", "unitConversion"]) => at = n,
+                    Some(n) => {
+                        driven_by.insert(id, n);
+                        break;
+                    }
+                    None => break,
+                }
+                hops += 1;
+            }
+        }
+    }
+    let item_of = |id: NodeId| -> Item {
+        if context == "rig" && is_anim_curve(g, id) {
+            return match driven_by.get(&id) {
+                Some(&target) => match fold(target) {
+                    Item::Node(n) => Item::Anim(n),
+                    other => other,
+                },
+                None => Item::Node(id),
+            };
+        }
+        fold(id)
+    };
+    for id in g.nodes() {
+        if !member(g, id, context) {
+            continue;
+        }
+        let item = item_of(id);
+        net.add(item.clone());
+        let folded = net.folded.entry(item.clone()).or_default();
+        if item != Item::Node(id) && !folded.contains(&id) {
+            folded.push(id);
+        }
+    }
+    let members: HashSet<Item> = net.seen.clone();
+    for (d, s) in &conns {
+        let (ms, md) = (member(g, s.node, context), member(g, d.node, context));
+        if !ms && !md {
+            continue;
+        }
+        if (!ms && is_any(g, s.node, QUIET_TYPES)) || (!md && is_any(g, d.node, QUIET_TYPES)) {
+            continue;
+        }
+        let (a, b) = (item_of(s.node), item_of(d.node));
+        for (item, is_member) in [(&a, ms), (&b, md)] {
+            if !is_member && !members.contains(item) {
+                net.add_boundary(item.clone());
+            }
+        }
+        net.wire(a, b);
+    }
+    // A deformer reads an object and gives it back deformed: drawn once, deformer to object.
+    let back: Vec<(Item, Item)> = net.wires.iter().filter(|(a, b)| net.boundary.contains(a) && net.wires.contains(&(b.clone(), a.clone()))).cloned().collect();
+    net.wires.retain(|w| !back.contains(w));
+    // An animation node drives the node it is named for, shown or not.
+    let anims: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Anim(_))).cloned().collect();
+    for a in anims {
+        if let Item::Anim(target) = a {
+            let t = Item::Node(target);
+            if !net.seen.contains(&t) {
+                net.add_boundary(t.clone());
+            }
+            net.wire(Item::Anim(target), t);
+        }
+    }
+    // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
+    if context == "lighting" {
+        let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
+        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !net.boundary.contains(i))).cloned().collect();
+        for s in &settings {
+            for l in &lights {
+                net.wire(l.clone(), s.clone());
+            }
+        }
+    }
+    net
+}
+
+/// Layers top down by the longest way from a source; nodes with no wire at all go in rows beneath.
+fn layout(net: &Net) -> HashMap<Item, (f64, f64)> {
+    const DX: f64 = 190.0;
+    const DY: f64 = 84.0;
+    let mut depth: HashMap<&Item, usize> = net.items.iter().map(|i| (i, 0)).collect();
+    for _ in 0..net.items.len().min(64) {
+        let mut moved = false;
+        for (a, b) in &net.wires {
+            let (da, db) = (depth[a], depth[b]);
+            if db < da + 1 && da < 63 {
+                depth.insert(b, da + 1);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    let wired: HashSet<&Item> = net.wires.iter().flat_map(|(a, b)| [a, b]).collect();
+    let mut rows: BTreeMap<usize, Vec<&Item>> = BTreeMap::new();
+    let mut loose: Vec<&Item> = Vec::new();
+    for i in &net.items {
+        if wired.contains(i) {
+            rows.entry(depth[i]).or_default().push(i);
+        } else {
+            loose.push(i);
+        }
+    }
+    // Each row top down: a node sits under the middle of what feeds it, then the row is spread so none overlap. The top
+    // row is then set over the middle of what it feeds.
+    let mut feeds: HashMap<&Item, Vec<&Item>> = HashMap::new();
+    let mut fed: HashMap<&Item, Vec<&Item>> = HashMap::new();
+    for (a, b) in &net.wires {
+        feeds.entry(b).or_default().push(a);
+        fed.entry(a).or_default().push(b);
+    }
+    let spread = |row: &mut Vec<(&Item, f64)>| {
+        row.sort_by(|a, b| a.1.total_cmp(&b.1));
+        for k in 1..row.len() {
+            if row[k].1 < row[k - 1].1 + DX {
+                row[k].1 = row[k - 1].1 + DX;
+            }
+        }
+    };
+    let mut xs: HashMap<&Item, f64> = HashMap::new();
+    let mut placed_rows: Vec<Vec<(&Item, f64)>> = Vec::new();
+    for (_, row) in &rows {
+        let mut wanted: Vec<(&Item, f64)> = row
+            .iter()
+            .enumerate()
+            .map(|(k, i)| {
+                let above: Vec<f64> = feeds.get(*i).into_iter().flatten().filter_map(|p| xs.get(*p).copied()).collect();
+                (*i, if above.is_empty() { k as f64 * DX } else { above.iter().sum::<f64>() / above.len() as f64 })
+            })
+            .collect();
+        spread(&mut wanted);
+        for (i, x) in &wanted {
+            xs.insert(*i, *x);
+        }
+        placed_rows.push(wanted);
+    }
+    if let Some(top) = placed_rows.first_mut() {
+        for (i, x) in top.iter_mut() {
+            let below: Vec<f64> = fed.get(*i).into_iter().flatten().filter_map(|c| xs.get(*c).copied()).collect();
+            if !below.is_empty() {
+                *x = below.iter().sum::<f64>() / below.len() as f64;
+            }
+        }
+        spread(top);
+    }
+    let mut out = HashMap::new();
+    let mut y = 0.0;
+    for row in placed_rows {
+        for (i, x) in row {
+            out.insert(i.clone(), (x, y));
+        }
+        y += DY;
+    }
+    const PER_ROW: usize = 6;
+    for (k, i) in loose.iter().enumerate() {
+        out.insert((*i).clone(), ((k % PER_ROW) as f64 * DX, y + (k / PER_ROW) as f64 * DY));
+    }
+    out
+}
+
+fn float_attr(g: &Graph, id: NodeId, name: &str) -> Option<f64> {
+    let n = g.node(id)?;
+    n.ty().attr_index(name).map(|i| n.float(i))
+}
+
+/// One short line under a node's name: what a glance should tell.
+fn info(g: &Graph, id: NodeId, context: &str) -> String {
+    let shape = dag::shapes(g, id, false).into_iter().next().unwrap_or(id);
+    match context {
+        "lighting" => {
+            let mut parts = Vec::new();
+            if let Some(i) = float_attr(g, shape, "intensity") {
+                parts.push(format!("intensity {}", crate::mel::fmt_float(i)));
+            }
+            if let Some(e) = float_attr(g, shape, "aiExposure").or_else(|| float_attr(g, shape, "exposure")) {
+                if e != 0.0 {
+                    parts.push(format!("exposure {}", crate::mel::fmt_float(e)));
+                }
+            }
+            parts.join(", ")
+        }
+        "rig" if is_any(g, id, &["joint"]) => {
+            let n = g.descendants(id).into_iter().filter(|&d| is_any(g, d, &["joint"])).count() + 1;
+            format!("{n} joint{}", if n == 1 { "" } else { "s" })
+        }
+        "scene" => {
+            let kids = g.children(id).iter().filter(|&&c| dag::is_transform(g, c)).count();
+            if kids > 0 {
+                format!("{kids} inside")
+            } else {
+                String::new()
+            }
+        }
+        _ => String::new(),
+    }
+}
+
+/// What a node shows as: its shape's type for an object (mesh, camera, a light), `group` for an empty transform.
+fn shown_type(g: &Graph, id: NodeId) -> String {
+    if dag::is_transform(g, id) && !is_any(g, id, &["joint", "ikHandle"]) && !RIG_CONSTRAINTS.contains(&type_name(g, id).as_str()) {
+        if let Some(s) = dag::shapes(g, id, false).into_iter().next() {
+            return type_name(g, s);
+        }
+        if type_name(g, id) == "transform" {
+            return "group".into();
+        }
+    }
+    type_name(g, id)
+}
+
+/// Where a double click on a node leads: the context and the root to open, if anywhere.
+fn dive(g: &Graph, id: NodeId, context: &str) -> Option<(&'static str, String)> {
+    let path = g.path(id);
+    if dag::is_transform(g, id) {
+        let shape = dag::shapes(g, id, false).into_iter().next();
+        if is_any(g, id, &["joint"]) {
+            return (context != "rig").then_some(("rig", String::new()));
+        }
+        return match shape {
+            Some(s) if is_any(g, s, LIGHT_TYPES) => (context != "lighting").then_some(("lighting", String::new())),
+            Some(s) if is_any(g, s, SIM_TYPES) => (context != "simulation").then_some(("simulation", String::new())),
+            Some(s) if is_any(g, s, &["camera"]) => None,
+            Some(_) => Some(("object", path)),
+            None if g.children(id).iter().any(|&c| dag::is_transform(g, c)) => Some(("scene", path)),
+            None => None,
+        };
+    }
+    let h = home(g, id);
+    (h != context && h != "object" && h != "scene").then_some((h, String::new()))
+}
+
+/// What the view's Tab menu makes in a context: group, label, MEL. `{root}` stands for the object the network is of.
+/// Each is a command a menu or a script would run, so the history reads the same whichever way it was made.
+pub const TOOLS: &[(&str, &str, &str, &str)] = &[
+    ("scene", "Polygons", "Cube", "polyCube"),
+    ("scene", "Polygons", "Sphere", "polySphere"),
+    ("scene", "Polygons", "Cylinder", "polyCylinder"),
+    ("scene", "Polygons", "Cone", "polyCone"),
+    ("scene", "Polygons", "Torus", "polyTorus"),
+    ("scene", "Polygons", "Plane", "polyPlane"),
+    ("scene", "Curves", "Circle", "circle"),
+    ("scene", "Curves", "Square", "nurbsSquare"),
+    ("scene", "Objects", "Camera", "camera"),
+    ("scene", "Objects", "Locator", "spaceLocator"),
+    ("scene", "Objects", "Empty Group", "group -em"),
+    ("scene", "Objects", "Group Selected", "group"),
+    ("object", "Polygons", "Smooth", "polySmooth {root}"),
+    ("object", "Polygons", "Bevel", "polyBevel3 {root}"),
+    ("object", "Polygons", "Extrude Faces", "polyExtrudeFacet -ltz 0.25 {root}.f[*]"),
+    ("object", "Polygons", "Triangulate", "polyTriangulate {root}"),
+    ("object", "Polygons", "Quadrangulate", "polyQuad {root}"),
+    ("object", "Polygons", "Reduce", "polyReduce -p 50 {root}"),
+    ("object", "Polygons", "Subdivide", "polySubdivideFacet {root}"),
+    ("object", "Polygons", "Mirror", "polyMirrorFace {root}"),
+    ("object", "Polygons", "Soften Edges", "polySoftEdge -a 180 {root}"),
+    ("object", "Polygons", "Reverse Normals", "polyNormal -nm 0 {root}"),
+    ("object", "Deform", "Bend", "nonLinear -type bend {root}"),
+    ("object", "Deform", "Twist", "nonLinear -type twist {root}"),
+    ("object", "Deform", "Flare", "nonLinear -type flare {root}"),
+    ("object", "Deform", "Sine", "nonLinear -type sine {root}"),
+    ("object", "Deform", "Squash", "nonLinear -type squash {root}"),
+    ("object", "Deform", "Wave", "nonLinear -type wave {root}"),
+    ("object", "Deform", "Lattice", "lattice -dv 2 5 2 -oc true {root}"),
+    ("object", "Deform", "Cluster", "cluster {root}"),
+    ("object", "Deform", "Delta Mush", "deltaMush {root}"),
+    ("object", "History", "Delete History", "delete -ch {root}"),
+    ("simulation", "Cloth", "Cloth from Selected", "createNCloth"),
+    ("simulation", "Cloth", "Collider from Selected", "makeCollideNCloth"),
+    ("simulation", "Particles", "Emitter", "emitter"),
+    ("simulation", "Particles", "Particles", "particle -p 0 0 0"),
+    ("simulation", "Rigid Bodies", "Active from Selected", "rigidBody -active"),
+    ("simulation", "Rigid Bodies", "Passive from Selected", "rigidBody -passive"),
+    ("simulation", "Fields", "Gravity", "gravity"),
+    ("simulation", "Fields", "Air", "air"),
+    ("simulation", "Fields", "Turbulence", "turbulence"),
+    ("simulation", "Fields", "Vortex", "vortex"),
+    ("simulation", "Fields", "Drag", "drag"),
+    ("simulation", "Fields", "Radial", "radial"),
+    ("simulation", "Fields", "Newton", "newton"),
+    ("simulation", "Fields", "Uniform", "uniform"),
+    ("rig", "Skeleton", "Joint", "select -cl; joint"),
+    ("rig", "Skeleton", "IK Handle on Selected Joints", "ikHandle"),
+    ("rig", "Skin", "Bind Skin", "skinCluster"),
+    ("rig", "Constrain", "Parent", "parentConstraint -mo"),
+    ("rig", "Constrain", "Point", "pointConstraint -mo"),
+    ("rig", "Constrain", "Orient", "orientConstraint -mo"),
+    ("rig", "Constrain", "Aim", "aimConstraint -mo"),
+    ("rig", "Constrain", "Scale", "scaleConstraint -mo"),
+    ("rig", "Animation", "Key Selected", "setKeyframe"),
+    ("rig", "Animation", "Layer", "animLayer"),
+    ("rig", "Animation", "Bake Selected", "bakeResults -simulation true -t (`playbackOptions -q -min` + \":\" + `playbackOptions -q -max`)"),
+    ("rig", "Animation", "Euler Filter", "filterCurve"),
+    ("rig", "Motion Capture", "T-Pose Selected Skeleton", "mocapTPose"),
+    ("rig", "Motion Capture", "Ragdoll Collision Pass", "mocapCollide"),
+    ("rig", "Motion Capture", "Smooth (Butterworth)", "filterCurve -f butterworth"),
+    ("rig", "Motion Capture", "Remove Spikes", "filterCurve -f peakRemover"),
+    ("rig", "Motion Capture", "Reduce Keys", "filterCurve -f keyReducer"),
+    ("rig", "Retarget", "Humanoid Skeleton", "hikCreateSkeleton"),
+    ("rig", "Retarget", "Definition from Selected Skeleton", "hikNameMatch -c `hikCreateDefinition`"),
+    ("lighting", "Lights", "Directional", "directionalLight"),
+    ("lighting", "Lights", "Point", "pointLight"),
+    ("lighting", "Lights", "Spot", "spotLight"),
+    ("lighting", "Lights", "Area", "shadingNode -asLight areaLight"),
+    ("lighting", "Lights", "Ambient", "ambientLight"),
+    ("lighting", "Harold", "Area", "shadingNode -asLight aiAreaLight"),
+    ("lighting", "Harold", "Sky Dome", "shadingNode -asLight aiSkyDomeLight"),
+    ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
+    ("output", "Outputs", "Render", "createNode azRenderOut"),
+    ("output", "Outputs", "Cache", "createNode azCacheOut"),
+    ("compute", "Compute", "Job", "createNode azJob"),
+    ("compute", "Compute", "Dispatcher", "createNode azDispatcher"),
+];
+
+/// The network of one context, as the view draws it. arg is JSON: {"context": key, "root": node or ""}.
+/// Gives {context, root, crumbs: [[label, context, root]], contexts: [[key, label, count]], nodes: [{id, name, label,
+/// type, edge, home, info, display, bypass, dive: [context, root], select: [names], x, y}], wires: [[from id, to id]]}.
+pub fn network(core: &Core, arg: &str) -> Value {
+    network_of(&core.s.graph, arg)
+}
+
+/// `network` on a graph.
+pub fn network_of(g: &Graph, arg: &str) -> Value {
+    let parsed: Value = serde_json::from_str(arg).unwrap_or(json!({}));
+    let context = parsed.get("context").and_then(Value::as_str).unwrap_or("scene");
+    let context = CONTEXTS.iter().map(|(k, _)| *k).find(|k| *k == context).unwrap_or("scene");
+    let root_name = parsed.get("root").and_then(Value::as_str).unwrap_or("");
+    let mut root = if root_name.is_empty() { NO_NODE } else { g.find(root_name).ok().flatten().unwrap_or(NO_NODE) };
+    // The object context needs an object: the first selected one, else the first there is.
+    if context == "object" && root == NO_NODE {
+        let has_geometry = |id: NodeId| dag::is_transform(g, id) && dag::shapes(g, id, false).into_iter().any(|s| !is_any(g, s, &["camera"]) && !is_any(g, s, LIGHT_TYPES));
+        root = g.selection().iter().map(|&s| as_object(g, s)).find(|&s| has_geometry(s)).or_else(|| g.nodes().into_iter().find(|&id| has_geometry(id))).unwrap_or(NO_NODE);
+    }
+    let net = match context {
+        "scene" => scene_net(g, root),
+        "object" if root != NO_NODE => object_net(g, root),
+        "object" => Net::new(g),
+        c => member_net(g, c),
+    };
+    let places = layout(&net);
+    let id_of = |i: &Item| match i {
+        Item::Node(n) => g.path(*n),
+        Item::Anim(n) => format!("{}:animation", g.path(*n)),
+    };
+    let nodes: Vec<Value> = net
+        .items
+        .iter()
+        .map(|item| {
+            let (x, y) = places.get(item).copied().unwrap_or((0.0, 0.0));
+            let folded = net.folded.get(item).cloned().unwrap_or_default();
+            match item {
+                Item::Anim(n) => {
+                    let curves: Vec<String> = folded.iter().map(|&c| g.path(c)).collect();
+                    json!({"id": id_of(item), "name": g.path(*n), "label": format!("{} animation", g.node(*n).map(|x| x.name()).unwrap_or("")), "type": "animation",
+                        "edge": false, "home": "rig", "info": format!("{} curve{}", curves.len(), if curves.len() == 1 { "" } else { "s" }),
+                        "display": Value::Null, "bypass": Value::Null, "dive": Value::Null, "select": curves, "x": x, "y": y})
+                }
+                Item::Node(n) => {
+                    let node = g.node(*n);
+                    let transform = dag::is_transform(g, *n);
+                    let display = if transform { node.map(|x| json!(x.bool(DagNode::VISIBILITY))).unwrap_or(Value::Null) } else { Value::Null };
+                    let bypass = if transform || dag::is_shape(g, *n) {
+                        Value::Null
+                    } else {
+                        node.and_then(|x| x.ty().attr_index("nodeState").map(|i| json!(x.int(i) == 1))).unwrap_or(Value::Null)
+                    };
+                    let edge = net.boundary.contains(item);
+                    let mut select = vec![g.path(*n)];
+                    select.extend(folded.iter().map(|&c| g.path(c)));
+                    select.dedup();
+                    json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
+                        "edge": edge, "home": home(g, *n), "info": info(g, *n, if edge { home(g, *n) } else { context }),
+                        "display": display, "bypass": bypass,
+                        "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
+                }
+            }
+        })
+        .collect();
+    let wires: Vec<Value> = net.wires.iter().map(|(a, b)| json!([id_of(a), id_of(b)])).collect();
+    // The way here: the context, then each group down to the root.
+    let label = CONTEXTS.iter().find(|(k, _)| *k == context).map(|(_, l)| *l).unwrap_or("Scene");
+    let mut crumbs = vec![json!([label, context, ""])];
+    if root != NO_NODE {
+        let mut chain = vec![root];
+        let mut at = g.parent(root);
+        while at != NO_NODE {
+            chain.push(at);
+            at = g.parent(at);
+        }
+        let last = chain.len();
+        for (k, id) in chain.into_iter().rev().enumerate() {
+            let inner = if k + 1 == last { context } else { "scene" };
+            crumbs.push(json!([g.node(id).map(|n| n.name()).unwrap_or(""), inner, g.path(id)]));
+        }
+        if context == "object" {
+            crumbs[0] = json!(["Scene", "scene", ""]);
+        }
+    }
+    let counts: Vec<Value> = CONTEXTS
+        .iter()
+        .map(|(k, l)| {
+            let n = match *k {
+                "scene" => scene_net(g, NO_NODE).items.len(),
+                "object" => usize::from(root != NO_NODE && context == "object"),
+                c => g.nodes().into_iter().filter(|&id| member(g, id, c)).count(),
+            };
+            json!([k, l, n])
+        })
+        .collect();
+    let root_path = if root == NO_NODE { String::new() } else { g.path(root) };
+    let tools: Vec<Value> = TOOLS
+        .iter()
+        .filter(|(c, ..)| *c == context)
+        .filter(|(.., mel)| !(mel.contains("{root}") && root_path.is_empty()))
+        .map(|(_, group, label, mel)| {
+            let mut mel = mel.replace("{root}", &root_path);
+            // Made inside a group, an object goes into it.
+            if context == "scene" && !root_path.is_empty() && *label != "Group Selected" {
+                mel = format!("{{ {mel}; string $made[] = `ls -sl -type transform`; if (size($made)) parent $made \"{root_path}\"; }}");
+            }
+            json!([group, label, mel])
+        })
+        .collect();
+    json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools})
+}
+
+/// What dragging a wire from one node to another can mean in a context: label and MEL, the likeliest first. Empty when
+/// it means nothing there. arg is JSON: {"context": key, "from": node, "to": node}.
+pub fn connect_options(core: &Core, arg: &str) -> Value {
+    let g = &core.s.graph;
+    let parsed: Value = serde_json::from_str(arg).unwrap_or(json!({}));
+    let text = |k: &str| parsed.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let (context, from, to) = (text("context"), text("from"), text("to"));
+    let (Some(a), Some(b)) = (g.find(&from).ok().flatten(), g.find(&to).ok().flatten()) else { return json!([]) };
+    if a == b {
+        return json!([]);
+    }
+    let ty = |id: NodeId| type_name(g, id);
+    let mut out: Vec<(String, String)> = Vec::new();
+    let both_objects = dag::is_transform(g, a) && dag::is_transform(g, b);
+    match context.as_str() {
+        "compute" | "output" => {
+            let is_output = |id: NodeId| ty(id) == crate::pipeline::RENDER_OUT || ty(id) == crate::pipeline::CACHE_OUT;
+            if is_output(a) && ty(b) == crate::pipeline::JOB {
+                out.push(("Run in this job".into(), format!("connectAttr -na {from}.message {to}.outputs")));
+            }
+            if ty(a) == crate::pipeline::DISPATCHER && ty(b) == crate::pipeline::JOB {
+                out.push(("Dispatch this job".into(), format!("connectAttr -f {from}.message {to}.dispatcher[0]")));
+            }
+            if dag::is_transform(g, a) && ty(b) == crate::pipeline::CACHE_OUT {
+                out.push(("Cache this object".into(), format!("connectAttr -na {from}.message {to}.objects")));
+            }
+            if dag::is_transform(g, a) && ty(b) == crate::pipeline::RENDER_OUT && dag::shape_of_type(g, a, "camera").is_some() {
+                out.push(("Render through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));
+            }
+        }
+        "scene" | "rig" | "lighting" | "simulation" if both_objects => {
+            if context == "scene" {
+                out.push((format!("Parent under {from}"), format!("parent {to} {from}")));
+            }
+            for (label, cmd) in [("Parent Constrain", "parentConstraint -mo"), ("Point Constrain", "pointConstraint -mo"), ("Orient Constrain", "orientConstraint -mo"), ("Aim Constrain", "aimConstraint -mo"), ("Scale Constrain", "scaleConstraint -mo")] {
+                out.push((label.into(), format!("{cmd} {from} {to}")));
+            }
+            if is_any(g, a, &["joint"]) && dag::shape_of_type(g, b, "mesh").is_some() {
+                out.insert(0, ("Bind Skin".into(), format!("skinCluster {from} {to}")));
+            }
+        }
+        _ => {}
+    }
+    json!(out.into_iter().map(|(l, m)| json!([l, m])).collect::<Vec<_>>())
+}
+
+/// The `contextView` command: shows a context in the window's Context View, or with -query lists a network's nodes
+/// (or wires, as "from>to") for scripts.
+pub fn register(s: &mut aztek_scene::session::Session) {
+    use aztek_ops::{ArgType, CommandDef, CommandError, FlagDef};
+    s.register(
+        CommandDef::<aztek_scene::session::Session>::new(
+            "contextView",
+            "Shows a context in the Context View: scene, object, output, simulation, rig, lighting or compute, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
+            |s, a| {
+                let context = a.get("context").and_then(Value::as_str).unwrap_or("scene").to_string();
+                if !CONTEXTS.iter().any(|(k, _)| *k == context) {
+                    return Err(CommandError::new(format!("contextView: {context} is not a context: {}", CONTEXTS.iter().map(|(k, _)| *k).collect::<Vec<_>>().join(", "))));
+                }
+                let root = a.get("root").and_then(Value::as_str).unwrap_or("").to_string();
+                if a.bool("nodes") || a.bool("wires") {
+                    let net = network_of(&s.graph, &json!({"context": context, "root": root}).to_string());
+                    if a.bool("wires") {
+                        return Ok(json!(net["wires"].as_array().into_iter().flatten().map(|w| format!("{}>{}", w[0].as_str().unwrap_or(""), w[1].as_str().unwrap_or(""))).collect::<Vec<_>>()));
+                    }
+                    return Ok(json!(net["nodes"].as_array().into_iter().flatten().map(|n| n["id"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>()));
+                }
+                crate::core::push_ui_request(format!("contextView|{context}|{root}"));
+                Ok(Value::Null)
+            },
+        )
+        .undoable(false)
+        .flag(FlagDef::new("context", "c", ArgType::String, Value::Null, "The context's key."))
+        .flag(FlagDef::new("root", "r", ArgType::String, Value::Null, "The group (scene) or object (object) the network is of."))
+        .flag(FlagDef::new("nodes", "n", ArgType::Bool, Value::Null, "List the network's nodes."))
+        .flag(FlagDef::new("wires", "w", ArgType::Bool, Value::Null, "List the network's wires.")),
+    );
+}

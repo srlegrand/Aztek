@@ -1165,6 +1165,14 @@ pub(crate) fn targets(s: &Session, a: &aztek_ops::Args, cmd: &str) -> CmdResult<
             out.extend(members.into_iter().filter(|p| attrs.is_empty() || attrs.iter().any(|x| crate::characters::plug_matches(g, p, x))));
             continue;
         }
+        // A curve named itself: the key goes on it, through the channel it drives (animators' tools key curves by name).
+        if is_curve(g, id) {
+            let driven = driven_by(g, id);
+            if !driven.is_empty() {
+                out.extend(driven);
+                continue;
+            }
+        }
         // Components and shapes key their transform.
         let id = if g.node(id).is_some_and(|n| n.ty().dag && !n.ty().is_a("transform")) { crate::dag::transform_of(g, id) } else { id };
         let mut nodes = vec![id];
@@ -1589,6 +1597,7 @@ pub fn register(c: &mut Commands<Session>) {
     crate::anim_keys::register(c);
     crate::anim_time::register(c);
     crate::anim_filter::register(c);
+    crate::mocap::register(c);
     crate::anim_layers::register(c);
     crate::motion_path::register(c);
     crate::characters::register(c);

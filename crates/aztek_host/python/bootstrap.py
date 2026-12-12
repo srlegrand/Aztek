@@ -263,6 +263,68 @@ utils = types.ModuleType("aztek.utils")
 utils.executeDeferred = _execute_deferred
 utils.executeInMainThreadWithResult = _in_main_thread
 utils.processIdleEvents = _process_idle
+
+
+def _shell_log_handler():
+    # The one handler that writes log records to the terminal the program was started from.
+    import logging
+
+    handler = getattr(utils, "_shellLogHandler", None)
+    if handler is None:
+        handler = logging.StreamHandler(sys.__stdout__)
+        handler.setFormatter(logging.Formatter("%(name)s : %(levelname)s : %(message)s"))
+        utils._shellLogHandler = handler
+    return handler
+
+
+def _gui_log_handler():
+    # The one handler that writes log records to the Script Editor: warnings and errors as such.
+    import logging
+
+    handler = getattr(utils, "_guiLogHandler", None)
+    if handler is None:
+
+        class MayaGuiLogHandler(logging.Handler):
+            def emit(self, record):
+                text = self.format(record)
+                if record.levelno >= logging.ERROR:
+                    sys.stderr.write("# Error: %s #\n" % text)
+                elif record.levelno >= logging.WARNING:
+                    _warning(text)
+                else:
+                    print(text)
+
+        utils.MayaGuiLogHandler = MayaGuiLogHandler
+        handler = MayaGuiLogHandler()
+        handler.setFormatter(logging.Formatter("%(name)s : %(message)s"))
+        utils._guiLogHandler = handler
+    return handler
+
+
+def _format_gui_exception(exception_type, exception_object, trace, detail=2):
+    # An exception as the Script Editor shows it: the message alone, with the file and line, or with the whole stack.
+    import traceback
+
+    name = getattr(exception_type, "__name__", str(exception_type))
+    message = "%s: %s" % (name, exception_object)
+    if detail <= 0 or trace is None:
+        return message
+    frames = traceback.extract_tb(trace)
+    if detail == 1 or not frames:
+        last = frames[-1] if frames else None
+        return "%s: file %s line %s: %s" % (name, last.filename, last.lineno, exception_object) if last else message
+    return "%s\n%s" % (message, "".join(traceback.format_list(frames)).rstrip())
+
+
+def _format_gui_result(obj):
+    # A result as the Script Editor shows it.
+    return obj if isinstance(obj, str) else repr(obj)
+
+
+utils.shellLogHandler = _shell_log_handler
+utils.guiLogHandler = _gui_log_handler
+utils.formatGuiException = _format_gui_exception
+utils.formatGuiResult = _format_gui_result
 aztek.utils = utils
 sys.modules["aztek.utils"] = utils
 

@@ -26,6 +26,11 @@ class QPushButton;
 
 namespace az {
 
+// The workspace a first start shows: the view, the Outliner, the Attribute Editor and the Context View beneath it.
+// The reference's own workspaces, General first, are all in the Workspace box as before.
+inline const char* const kDefaultWorkspace = "Mantis";
+
+
 class PanelLayout;
 class ScriptEditor;
 class CommandLine;
@@ -238,6 +243,7 @@ private:
     void show_tool_settings();
     void show_dope_sheet();
     void show_node_editor();
+    void show_context_view();
     void show_hypershade();
     // Assigning materials, to the object under the marking menu or the selection when hit is empty.
     void assign_new_material(const QString& hit = QString());
@@ -265,6 +271,7 @@ private:
     QWidget* uv_window_ = nullptr;
     QWidget* dope_window_ = nullptr;
     QWidget* node_window_ = nullptr;
+    QWidget* context_window_ = nullptr;
     QWidget* hypershade_window_ = nullptr;
     CommandLine* command_line_ = nullptr;
     TimeSlider* time_slider_ = nullptr;

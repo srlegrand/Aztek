@@ -1,0 +1,9 @@
+name	repo	commit	licence	into	paths	needs
+Qt.py	https://github.com/mottosso/Qt.py	765b42f81e4bfe2fb25dd5a1ab088fbe6283a927	MIT	Qt.py	src	
+cmdx	https://github.com/mottosso/cmdx	2058d2052c2925c110c074bf092dd6943576fdc9	BSD-2-Clause	cmdx	.	
+cmt	https://github.com/chadmv/cmt	1b1a9a4fb154d1d10e73373cf899e4d83c95a6a1	MIT	cmt	scripts	six==1.17.0
+studiolibrary	https://github.com/krathjen/studiolibrary	d2173f64460f3fa413ebb3696c28efacc60ef0dd	LGPL-3.0	studiolibrary	src	setuptools==75.8.0
+tweenMachine	https://github.com/The-Maize/tweenMachine	941029d663175e004dc23c40852c9e5f948cac73	MIT	tweenMachine	python	
+maya-capture	https://github.com/abstractfactory/maya-capture	5f178e069d0c64d2ad7d3a15d168c6960a56fc0d	MIT	maya-capture	.	
+dwpicker	https://github.com/DreamWall-Animation/dwpicker	8b7d11b7d4ed242f60757cae27f250de688f1ab6	MIT	dwpicker	.	
+pymel	https://github.com/LumaPictures/pymel	0bba45d62c7452fbbb0b9ab2a2a0ba5f99ac5d91	BSD-3-Clause	pymel	.	future==1.0.0

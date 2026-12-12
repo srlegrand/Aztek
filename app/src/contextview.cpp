@@ -1,0 +1,576 @@
+#include "contextview.h"
+#include "host.h"
+
+#include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QTabBar>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QWheelEvent>
+#include <QWidgetAction>
+#include <cmath>
+
+namespace az {
+
+namespace {
+const double kW = 156, kH = 40, kFlag = 15, kPort = 4.5;
+
+// A node's colour says what kind of thing it is, the same in every context.
+QColor kind_color(const ContextNode& n) {
+    const QString& t = n.type;
+    if (t == "group") return QColor(104, 96, 84);
+    if (t == "mesh" || t.startsWith("nurbs") || t == "locator") return QColor(72, 112, 78);
+    if (t == "camera") return QColor(78, 100, 128);
+    if (t == "joint" || t.startsWith("ik") || t.endsWith("Constraint")) return QColor(140, 96, 58);
+    if (t == "animation" || t.startsWith("anim")) return QColor(126, 70, 122);
+    if (t.startsWith("poly")) return QColor(62, 96, 140);
+    if (n.home == "lighting") return QColor(150, 128, 56);
+    if (n.home == "simulation") return QColor(58, 122, 128);
+    if (n.home == "output") return QColor(150, 78, 66);
+    if (n.home == "compute") return QColor(96, 86, 150);
+    if (n.home == "rig") return QColor(134, 84, 62);
+    return QColor(88, 88, 94);
+}
+
+QString arg_text(const QJsonObject& o) {
+    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+} // namespace
+
+ContextView::ContextView(QWidget* parent) : QWidget(parent) {
+    setObjectName("contextView");
+    auto* l = new QVBoxLayout(this);
+    l->setContentsMargins(0, 0, 0, 0);
+    l->setSpacing(0);
+    tab_bar_ = new QTabBar(this);
+    tab_bar_->setObjectName("contextTabs");
+    tab_bar_->setExpanding(false);
+    tab_bar_->setUsesScrollButtons(true);
+    tab_bar_->setElideMode(Qt::ElideNone);
+    tab_bar_->setDrawBase(false);
+    tab_bar_->setFocusPolicy(Qt::NoFocus);
+    // A click on the tab already shown goes back to the top of that context.
+    connect(tab_bar_, &QTabBar::tabBarClicked, this, [this](int i) {
+        if (i >= 0) open(tab_bar_->tabData(i).toString());
+    });
+    l->addWidget(tab_bar_);
+    auto* crumb_row = new QWidget(this);
+    crumb_row->setObjectName("contextCrumbs");
+    crumbs_ = new QHBoxLayout(crumb_row);
+    crumbs_->setContentsMargins(4, 2, 4, 2);
+    crumbs_->setSpacing(2);
+    l->addWidget(crumb_row);
+    canvas_ = new ContextCanvas(this);
+    l->addWidget(canvas_, 1);
+    setMinimumSize(320, 220);
+    connect(Host::get(), &Host::sceneChanged, this, [this] {
+        if (isVisible()) refresh();
+    });
+    refresh();
+}
+
+void ContextView::open(const QString& context, const QString& root) {
+    context_ = context;
+    root_ = root;
+    refresh();
+}
+
+void ContextView::up() {
+    if (crumb_data_.size() > 1) {
+        const QJsonArray c = crumb_data_.at(crumb_data_.size() - 2).toArray();
+        open(c.at(1).toString(), c.at(2).toString());
+    } else if (context_ != "scene") {
+        open("scene");
+    }
+}
+
+void ContextView::refresh() {
+    const QJsonObject data = query("contextNetwork", arg_text(QJsonObject{{"context", context_}, {"root", root_}})).toObject();
+    if (data.isEmpty()) return;
+    const QString was = context_ + "\n" + root_;
+    context_ = data["context"].toString();
+    root_ = data["root"].toString();
+    rebuild_bars(data);
+    canvas_->load(data, was != context_ + "\n" + root_);
+}
+
+void ContextView::rebuild_bars(const QJsonObject& data) {
+    crumb_data_ = data["crumbs"].toArray();
+    // Rebuilt only when what they show changed: a scene change comes many times a second while something is dragged.
+    const QString key = arg_text(QJsonObject{{"c", data["contexts"]}, {"p", crumb_data_}, {"x", context_}});
+    if (key == bars_key_) return;
+    bars_key_ = key;
+    auto clear = [](QHBoxLayout* l) {
+        while (QLayoutItem* it = l->takeAt(0)) {
+            if (QWidget* w = it->widget()) w->deleteLater();
+            delete it;
+        }
+    };
+    {
+        // The contexts as a tab bar: it scrolls when the panel is too narrow for them all.
+        QSignalBlocker block(tab_bar_);
+        while (tab_bar_->count() > 0) tab_bar_->removeTab(0);
+        for (const QJsonValue& v : data["contexts"].toArray()) {
+            const QJsonArray c = v.toArray();
+            const QString ckey = c.at(0).toString();
+            const int n = c.at(2).toInt();
+            const int i = tab_bar_->addTab(c.at(1).toString().replace("&", "&&"));
+            tab_bar_->setTabData(i, ckey);
+            tab_bar_->setTabToolTip(i, ckey == "object" ? "What makes the selected object's geometry" : QString("%1: %2 node%3").arg(c.at(1).toString()).arg(n).arg(n == 1 ? "" : "s"));
+            if (ckey == context_) tab_bar_->setCurrentIndex(i);
+        }
+    }
+    clear(crumbs_);
+    auto* up_button = new QToolButton(this);
+    up_button->setObjectName("contextUp");
+    up_button->setText(QString::fromUtf8("↑"));
+    up_button->setAutoRaise(true);
+    up_button->setToolTip("Up a level (U)");
+    up_button->setEnabled(crumb_data_.size() > 1 || context_ != "scene");
+    connect(up_button, &QToolButton::clicked, this, [this] { up(); });
+    crumbs_->addWidget(up_button);
+    for (int i = 0; i < crumb_data_.size(); ++i) {
+        const QJsonArray c = crumb_data_.at(i).toArray();
+        if (i > 0) crumbs_->addWidget(new QLabel("/", this));
+        auto* b = new QToolButton(this);
+        b->setAutoRaise(true);
+        b->setText(c.at(0).toString().replace("&", "&&"));
+        const QString cc = c.at(1).toString(), cr = c.at(2).toString();
+        connect(b, &QToolButton::clicked, this, [this, cc, cr] { open(cc, cr); });
+        crumbs_->addWidget(b);
+    }
+    crumbs_->addStretch(1);
+    auto* hint = new QLabel("Tab: add   Enter: in   U: up   F: frame", this);
+    hint->setObjectName("contextHint");
+    hint->setEnabled(false);
+    crumbs_->addWidget(hint);
+}
+
+ContextCanvas::ContextCanvas(ContextView* owner) : QWidget(owner), owner_(owner) {
+    setObjectName("contextCanvas");
+    setFocusPolicy(Qt::StrongFocus);
+    setMouseTracking(true);
+}
+
+void ContextCanvas::load(const QJsonObject& data, bool new_network) {
+    network_key_ = data["context"].toString() + "\n" + data["root"].toString();
+    QSet<QString> before;
+    for (const ContextNode& n : nodes_) before.insert(n.id);
+    QHash<QString, QPointF>& placed = placed_[network_key_];
+    nodes_.clear();
+    for (const QJsonValue& v : data["nodes"].toArray()) {
+        const QJsonObject o = v.toObject();
+        ContextNode n;
+        n.id = o["id"].toString();
+        n.name = o["name"].toString();
+        n.label = o["label"].toString();
+        n.type = o["type"].toString();
+        n.home = o["home"].toString();
+        n.info = o["info"].toString();
+        n.edge = o["edge"].toBool();
+        n.display = o["display"].isBool() ? int(o["display"].toBool()) : -1;
+        n.bypass = o["bypass"].isBool() ? int(o["bypass"].toBool()) : -1;
+        if (o["dive"].isArray()) {
+            n.dives = true;
+            n.dive_context = o["dive"].toArray().at(0).toString();
+            n.dive_root = o["dive"].toArray().at(1).toString();
+        }
+        for (const QJsonValue& s : o["select"].toArray()) n.select << s.toString();
+        // A node made from the Tab menu lands where the menu was opened.
+        if (place_new_ && !new_network && !before.contains(n.id) && !placed.contains(n.id)) {
+            placed[n.id] = new_at_;
+            new_at_ += QPointF(0, kH + 30);
+        }
+        n.pos = placed.value(n.id, QPointF(o["x"].toDouble(), o["y"].toDouble()));
+        nodes_.append(n);
+    }
+    place_new_ = false;
+    wires_.clear();
+    for (const QJsonValue& v : data["wires"].toArray()) wires_.append({v.toArray().at(0).toString(), v.toArray().at(1).toString()});
+    tools_ = data["tools"].toArray();
+    sync_selection();
+    if (new_network) touched_ = false;
+    if (new_network || !framed_ || (!touched_ && nodes_.size() != int(before.size()))) frame_all();
+    update();
+}
+
+void ContextCanvas::sync_selection() {
+    QSet<QString> scene;
+    for (const QJsonValue& v : state()["selection"].toArray()) {
+        const QString full = v.toString().section('.', 0, 0);
+        scene.insert(full);
+        scene.insert(full.section('|', -1));
+    }
+    sel_.clear();
+    for (const ContextNode& n : nodes_)
+        for (const QString& s : n.select)
+            if (scene.contains(s) || scene.contains(s.section('|', -1))) {
+                sel_.insert(n.id);
+                break;
+            }
+}
+
+void ContextCanvas::frame_all() {
+    if (nodes_.isEmpty() || width() < 50) return;
+    QRectF all;
+    for (const ContextNode& n : nodes_) {
+        QRectF g(n.pos, QSizeF(kW, kH + 14));
+        all = all.isNull() ? g : all.united(g);
+    }
+    zoom_ = qBound(0.2, qMin(width() / (all.width() + 80), height() / (all.height() + 80)), 1.0);
+    pan_ = QPointF(width() / 2.0, height() / 2.0) - all.center() * zoom_;
+    framed_ = true;
+    update();
+}
+
+void ContextCanvas::resizeEvent(QResizeEvent*) {
+    // Until the user pans or zooms, the network stays framed in whatever room the panel has.
+    if (!framed_ || !touched_) frame_all();
+}
+
+QRectF ContextCanvas::box(const ContextNode& n) const {
+    return QRectF(to_screen(n.pos), QSizeF(kW * zoom_, kH * zoom_));
+}
+
+QRectF ContextCanvas::flag_rect(const ContextNode& n, bool right) const {
+    const QRectF r = box(n);
+    return right ? QRectF(r.right() - kFlag * zoom_, r.top(), kFlag * zoom_, r.height()) : QRectF(r.left(), r.top(), kFlag * zoom_, r.height());
+}
+
+QPointF ContextCanvas::port(const ContextNode& n, bool output) const {
+    const QRectF r = box(n);
+    return QPointF(r.center().x(), output ? r.bottom() : r.top());
+}
+
+int ContextCanvas::node_at(QPointF at) const {
+    for (int i = nodes_.size() - 1; i >= 0; --i)
+        if (box(nodes_[i]).adjusted(-3, -6, 3, 6).contains(at)) return i;
+    return -1;
+}
+
+void ContextCanvas::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.fillRect(rect(), QColor(46, 46, 49));
+    // A dot grid, so panning reads.
+    const double step = 40 * zoom_;
+    if (step > 12) {
+        p.setPen(QColor(62, 62, 66));
+        for (double x = std::fmod(pan_.x(), step); x < width(); x += step)
+            for (double y = std::fmod(pan_.y(), step); y < height(); y += step) p.drawPoint(QPointF(x, y));
+    }
+    QHash<QString, int> by;
+    for (int i = 0; i < nodes_.size(); ++i) by[nodes_[i].id] = i;
+    auto wire = [&](QPointF a, QPointF b, QColor c, double w) {
+        QPainterPath path(a);
+        const double dy = qMax(24.0 * zoom_, std::abs(b.y() - a.y()) * 0.5);
+        path.cubicTo(a + QPointF(0, dy), b - QPointF(0, dy), b);
+        p.setPen(QPen(c, w));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(path);
+    };
+    for (const auto& w : wires_) {
+        if (!by.contains(w.first) || !by.contains(w.second)) continue;
+        const bool on = sel_.contains(w.first) || sel_.contains(w.second);
+        wire(port(nodes_[by[w.first]], true), port(nodes_[by[w.second]], false), on ? QColor(232, 200, 110) : QColor(132, 150, 164), on ? 2.0 : 1.4);
+    }
+    if (mode_ == Mode::Wire && wire_from_ >= 0 && wire_from_ < nodes_.size()) wire(port(nodes_[wire_from_], true), last_, QColor(255, 240, 150), 1.6);
+
+    QFont title = font();
+    title.setPointSizeF(qMax(5.0, title.pointSizeF() * zoom_));
+    QFont small = font();
+    small.setPointSizeF(qMax(4.5, small.pointSizeF() * zoom_ * 0.82));
+    const bool text = zoom_ > 0.32;
+    for (const ContextNode& n : nodes_) {
+        const QRectF r = box(n);
+        if (!r.adjusted(-20, -20, 20, 30).intersects(rect())) continue;
+        const bool sel = sel_.contains(n.id);
+        QColor body = kind_color(n);
+        if (n.edge) body = QColor::fromHsv(body.hue(), body.saturation() / 3, body.value() * 2 / 3);
+        const bool off = n.bypass == 1 || n.display == 0;
+        QPainterPath shape;
+        shape.addRoundedRect(r, 5 * zoom_, 5 * zoom_);
+        p.setPen(Qt::NoPen);
+        p.setBrush(off ? body.darker(170) : body);
+        p.drawPath(shape);
+        // The flags: bypass on the left, display on the right.
+        p.setClipPath(shape);
+        if (n.bypass >= 0) p.fillRect(flag_rect(n, false), n.bypass == 1 ? QColor(236, 196, 64) : QColor(0, 0, 0, 70));
+        if (n.display >= 0) p.fillRect(flag_rect(n, true), n.display == 1 ? QColor(74, 156, 232) : QColor(0, 0, 0, 70));
+        p.setClipping(false);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(sel ? QColor(255, 255, 255) : QColor(22, 22, 24), sel ? 2 : 1, n.edge && !sel ? Qt::DashLine : Qt::SolidLine));
+        p.drawPath(shape);
+        // The ports: in at the top, out at the bottom.
+        p.setPen(QPen(QColor(22, 22, 24), 1));
+        p.setBrush(QColor(206, 206, 206));
+        p.drawEllipse(port(n, false), kPort * zoom_, kPort * zoom_);
+        p.drawEllipse(port(n, true), kPort * zoom_, kPort * zoom_);
+        if (!text) continue;
+        const QRectF inner = r.adjusted((n.bypass >= 0 ? kFlag : 6) * zoom_ + 3, 2, -((n.display >= 0 ? kFlag : 6) * zoom_ + 3), -2);
+        p.setFont(title);
+        p.setPen(off ? QColor(170, 170, 170) : QColor(244, 244, 244));
+        const QRectF top(inner.left(), inner.top(), inner.width(), inner.height() * 0.56);
+        p.drawText(top, Qt::AlignVCenter | Qt::AlignHCenter, QFontMetrics(title).elidedText(n.label, Qt::ElideMiddle, int(top.width())));
+        p.setFont(small);
+        p.setPen(QColor(214, 214, 214, off ? 130 : 200));
+        const QRectF bottom(inner.left(), top.bottom() - 1, inner.width(), inner.height() * 0.44);
+        p.drawText(bottom, Qt::AlignVCenter | Qt::AlignHCenter, QFontMetrics(small).elidedText(n.type, Qt::ElideRight, int(bottom.width())));
+        if (!n.info.isEmpty()) {
+            p.setPen(QColor(168, 168, 172));
+            p.drawText(QRectF(r.left() - 30 * zoom_, r.bottom() + 5 * zoom_, r.width() + 60 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, n.info);
+        }
+    }
+    if (mode_ == Mode::Marquee) {
+        p.setPen(QPen(Qt::white, 1, Qt::DashLine));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(QRectF(press_, last_).normalized());
+    }
+    if (nodes_.isEmpty()) {
+        p.setFont(font());
+        p.setPen(QColor(170, 170, 170));
+        const QString c = owner_->context();
+        const QString what = c == "object" ? "Select an object, then open Object, to see what makes its geometry."
+                           : c == "scene" ? "The scene is empty. Press Tab to add an object."
+                           : "Nothing here yet. Press Tab to add a node.";
+        p.drawText(rect(), Qt::AlignCenter, what);
+    }
+}
+
+void ContextCanvas::select_in_scene(bool add) {
+    QJsonArray names;
+    for (const ContextNode& n : nodes_)
+        if (sel_.contains(n.id))
+            for (const QString& s : n.select) names.append(s);
+    if (names.isEmpty()) {
+        if (!add) exec("select", QJsonObject{{"clear", true}});
+        return;
+    }
+    exec("select", QJsonObject{{"args", names}, {"replace", true}});
+}
+
+void ContextCanvas::mousePressEvent(QMouseEvent* e) {
+    setFocus();
+    press_ = last_ = e->position();
+    moved_ = false;
+    const int hit = node_at(e->position());
+    if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && (e->modifiers() & Qt::AltModifier))) {
+        mode_ = Mode::Pan;
+        return;
+    }
+    if (e->button() == Qt::RightButton) {
+        tool_menu(e->globalPosition().toPoint());
+        return;
+    }
+    if (e->button() != Qt::LeftButton) return;
+    if (hit < 0) {
+        mode_ = Mode::Marquee;
+        return;
+    }
+    const ContextNode& n = nodes_[hit];
+    // A flag: one click turns it.
+    if (n.display >= 0 && flag_rect(n, true).contains(e->position())) {
+        mel(QString("setAttr %1.visibility %2;").arg(n.name).arg(n.display == 1 ? 0 : 1));
+        return;
+    }
+    if (n.bypass >= 0 && flag_rect(n, false).contains(e->position())) {
+        mel(QString("setAttr %1.nodeState %2;").arg(n.name).arg(n.bypass == 1 ? 0 : 1));
+        return;
+    }
+    // The out port starts a wire.
+    if (QLineF(port(n, true), e->position()).length() < 9 * qMax(1.0, zoom_)) {
+        mode_ = Mode::Wire;
+        wire_from_ = hit;
+        return;
+    }
+    const bool shift = e->modifiers() & Qt::ShiftModifier;
+    if (shift) {
+        if (!sel_.remove(n.id)) sel_.insert(n.id);
+    } else if (!sel_.contains(n.id)) {
+        sel_ = {n.id};
+    }
+    mode_ = Mode::Move;
+    update();
+}
+
+void ContextCanvas::mouseMoveEvent(QMouseEvent* e) {
+    const QPointF d = e->position() - last_;
+    last_ = e->position();
+    switch (mode_) {
+    case Mode::Pan:
+        pan_ += d;
+        touched_ = true;
+        break;
+    case Mode::Move: {
+        if (!moved_ && (e->position() - press_).manhattanLength() < 4) return;
+        moved_ = true;
+        QHash<QString, QPointF>& placed = placed_[network_key_];
+        for (ContextNode& n : nodes_)
+            if (sel_.contains(n.id)) {
+                n.pos += d / zoom_;
+                placed[n.id] = n.pos;
+            }
+        break;
+    }
+    case Mode::Marquee:
+    case Mode::Wire:
+        break;
+    case Mode::None:
+        return;
+    }
+    update();
+}
+
+void ContextCanvas::mouseReleaseEvent(QMouseEvent* e) {
+    const Mode was = mode_;
+    mode_ = Mode::None;
+    if (was == Mode::Marquee) {
+        const QRectF area = QRectF(press_, e->position()).normalized();
+        if (!(e->modifiers() & Qt::ShiftModifier)) sel_.clear();
+        if (area.width() > 3 || area.height() > 3)
+            for (const ContextNode& n : nodes_)
+                if (area.intersects(box(n))) sel_.insert(n.id);
+        select_in_scene(false);
+    } else if (was == Mode::Move && !moved_) {
+        select_in_scene(false);
+    } else if (was == Mode::Wire) {
+        const int to = node_at(e->position());
+        if (to >= 0 && to != wire_from_) drop_wire(wire_from_, to, e->globalPosition().toPoint());
+        wire_from_ = -1;
+    }
+    update();
+}
+
+void ContextCanvas::drop_wire(int from, int to, QPoint global) {
+    const QJsonArray options = query("contextConnect", arg_text(QJsonObject{{"context", owner_->context()}, {"from", nodes_[from].name}, {"to", nodes_[to].name}})).toArray();
+    if (options.isEmpty()) return;
+    if (options.size() == 1) {
+        mel(options.at(0).toArray().at(1).toString() + ";");
+        return;
+    }
+    QMenu menu(this);
+    for (const QJsonValue& v : options) {
+        const QString src = v.toArray().at(1).toString();
+        menu.addAction(v.toArray().at(0).toString(), [src] { mel(src + ";"); });
+    }
+    menu.exec(global);
+}
+
+void ContextCanvas::dive(const ContextNode& n) {
+    if (n.dives) owner_->open(n.dive_context, n.dive_root);
+    else if (n.edge && n.home != owner_->context()) owner_->open(n.home);
+}
+
+void ContextCanvas::mouseDoubleClickEvent(QMouseEvent* e) {
+    const int hit = node_at(e->position());
+    if (hit >= 0) dive(nodes_[hit]);
+}
+
+void ContextCanvas::wheelEvent(QWheelEvent* e) {
+    const QPointF g = to_graph(e->position());
+    zoom_ = qBound(0.15, zoom_ * std::exp(e->angleDelta().y() / 800.0), 2.5);
+    pan_ = e->position() - g * zoom_;
+    touched_ = true;
+    update();
+}
+
+// The Tab menu: what this context can make, narrowed as you type.
+void ContextCanvas::tool_menu(QPoint global) {
+    if (tools_.isEmpty()) return;
+    new_at_ = to_graph(mapFromGlobal(global)) - QPointF(kW / 2, kH / 2);
+    QMenu menu(this);
+    menu.setObjectName("contextToolMenu");
+    auto* field = new QLineEdit(&menu);
+    field->setPlaceholderText("Search");
+    field->setClearButtonEnabled(true);
+    auto* field_action = new QWidgetAction(&menu);
+    field_action->setDefaultWidget(field);
+    menu.addAction(field_action);
+    QList<QAction*> items, heads;
+    QString group;
+    for (const QJsonValue& v : tools_) {
+        const QJsonArray t = v.toArray();
+        if (t.at(0).toString() != group) {
+            group = t.at(0).toString();
+            heads << menu.addSection(group);
+        }
+        const QString src = t.at(2).toString();
+        QAction* a = menu.addAction(t.at(1).toString(), [this, src] {
+            place_new_ = true;
+            mel(src + ";");
+            Host::get()->poke();
+        });
+        a->setData(group);
+        items << a;
+    }
+    connect(field, &QLineEdit::textChanged, &menu, [items, heads](const QString& text) {
+        const QString want = text.trimmed();
+        for (QAction* a : items) a->setVisible(want.isEmpty() || a->text().contains(want, Qt::CaseInsensitive) || a->data().toString().contains(want, Qt::CaseInsensitive));
+        for (QAction* h : heads) h->setVisible(want.isEmpty());
+    });
+    connect(field, &QLineEdit::returnPressed, &menu, [items, &menu] {
+        for (QAction* a : items)
+            if (a->isVisible()) {
+                menu.close();
+                a->trigger();
+                return;
+            }
+    });
+    field->setFocus();
+    menu.exec(global);
+}
+
+void ContextCanvas::keyPressEvent(QKeyEvent* e) {
+    switch (e->key()) {
+    case Qt::Key_Tab:
+        tool_menu(QCursor::pos());
+        break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+    case Qt::Key_I:
+        for (const ContextNode& n : nodes_)
+            if (sel_.contains(n.id)) {
+                dive(n);
+                break;
+            }
+        break;
+    case Qt::Key_U:
+        owner_->up();
+        break;
+    case Qt::Key_F:
+    case Qt::Key_A:
+        touched_ = false;
+        frame_all();
+        break;
+    case Qt::Key_L:
+        // Back to the laid out network: forget where nodes were dragged.
+        placed_.remove(network_key_);
+        owner_->refresh();
+        frame_all();
+        break;
+    case Qt::Key_Delete:
+    case Qt::Key_Backspace: {
+        QJsonArray names;
+        for (const ContextNode& n : nodes_)
+            if (sel_.contains(n.id))
+                for (const QString& s : n.select) names.append(s);
+        if (!names.isEmpty()) exec("delete", QJsonObject{{"args", names}});
+        break;
+    }
+    default:
+        QWidget::keyPressEvent(e);
+    }
+}
+
+QWidget* make_context_view(QWidget* parent) {
+    return new ContextView(parent);
+}
+
+} // namespace az

@@ -6,6 +6,7 @@
 #include "envvars.h"
 #include "editors.h"
 #include "mainwindow.h"
+#include "contextview.h"
 #include "uveditor.h"
 #include "grapheditor.h"
 #include "dopesheet.h"
@@ -195,6 +196,7 @@ void MainWindow::build_runtime() {
     r("AztekFeedback", "Help", "This doesn't feel right!", [this] { open_feedback(this); });
     r("DopeSheetEditor", "Windows", "Dope Sheet", [this] { show_dope_sheet(); });
     r("NodeEditorWindow", "Windows", "Node Editor", [this] { show_node_editor(); });
+    r("ContextView", "Windows", "Context View", [this] { show_context_view(); });
     r("SetDrivenKeyOptions", "Windows", "Set Driven Key", [this] { show_set_driven_key(); });
     r("UVEditor", "Windows", "UV Editor", [this] { show_uv_editor(); });
     r("HypershadeWindow", "Windows", "UberShade", [this] { show_hypershade(); });
@@ -1156,6 +1158,10 @@ void MainWindow::handle_ui_request(const QString& r) {
             if (workspace_box_->findText(payload) < 0) workspace_box_->insertItem(0, payload);
             workspace_box_->setCurrentText(payload);
         }
+    } else if (name == "contextView") {
+        // contextView -context: the Context View the workspace docked, or the floating one, shows it.
+        if (!context_window_ || !context_window_->isVisible()) show_context_view();
+        if (auto* v = qobject_cast<ContextView*>(context_window_)) v->open(payload.section('|', 0, 0), payload.section('|', 1));
     } else if (name == "workspaceDelete") {
         QSettings().remove("workspaces/" + payload);
         if (workspace_box_ && !workspace_names().contains(payload)) {

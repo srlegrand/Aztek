@@ -1,6 +1,7 @@
 // The menus every menu set has (File, Edit, Select, Modify, Display, Windows), the marking menus, workspaces and the small
 // actions they share.
 #include "mainwindow.h"
+#include "contextview.h"
 #include "renderui.h"
 #include "aztek.h"
 #include "colorchooser.h"
@@ -1149,6 +1150,30 @@ void MainWindow::apply_workspace(const QString& name) {
         channel_dock_->raise();
         set_menus(name);
         shelf(name);
+    } else if (name == "Mantis") {
+        // The view with the Outliner on its left; on the right the Attribute Editor (tabbed with the Channel Box) over
+        // the Context View: what a node holds above, the network it sits in beneath.
+        only(true, true, true, false);
+        if (!context_window_) {
+            context_window_ = make_context_view(this);
+            context_window_->setWindowTitle("Context View");
+        }
+        if (QDockWidget* d = dock_editor("contextView", context_window_, "Context View", Qt::RightDockWidgetArea)) {
+            // The right side is taken apart and put back: the Channel Box alone, the Context View split under it, and
+            // only then the Attribute Editor tabbed on. A dock split from one that is in a tab group just joins the tabs.
+            for (QDockWidget* t : {channel_dock_, attr_dock_, mtk_dock_, hik_dock_, d})
+                if (t) removeDockWidget(t);
+            addDockWidget(Qt::RightDockWidgetArea, channel_dock_);
+            splitDockWidget(channel_dock_, d, Qt::Vertical);
+            channel_dock_->show();
+            d->show();
+            tabifyDockWidget(channel_dock_, attr_dock_);
+            attr_dock_->show();
+            resizeDocks({channel_dock_, d}, {height() / 2, height() / 2}, Qt::Vertical);
+            resizeDocks({d}, {qMax(520, width() * 32 / 100)}, Qt::Horizontal);
+        }
+        outliner_dock_->raise();
+        attr_dock_->raise();
     } else if (name.startsWith("Rendering")) {
         // The Outliner left, the Script Editor under the view, the Attribute Editor right; Expert puts the Render View
         // beside the view too.
@@ -1189,13 +1214,14 @@ void MainWindow::toggle_main_pane() {
 
 QMenu* MainWindow::windows_menu() {
     auto* m = new QMenu("Windows", this);
+    m->addAction("Context View", [this] { show_context_view(); });
     m->addAction("USD Layer Editor", [this] { show_usd_layer_editor(this); });
     m->addAction("USD Stats", [this] { show_usd_stats(this); });
     QMenu* ws = m->addMenu("Workspaces");
     for (const QString& name : workspace_names()) ws->addAction(name, [this, name] { apply_workspace(name); });
     ws->addSeparator();
     ws->addAction("Reset Current Workspace", [this] {
-        const QString n = QSettings().value("workspaces_current", "General").toString();
+        const QString n = QSettings().value("workspaces_current", kDefaultWorkspace).toString();
         if (workspace_names().contains(n)) QSettings().remove("workspaces/" + n);
         apply_workspace(n);
     });
@@ -1535,7 +1561,7 @@ QList<MarkItem> MainWindow::hotbox_zone(int zone, QPoint origin) {
         };
         return {{"Outliner", 0, type("outliner")}, {"Sets", 1, type("sets")}, {"Graph Editor", 2, type("graph")},
                 {"Dope Sheet", 3, type("dope")}, {"Hypergraph", 4, type("hypergraph")}, {"Node Editor", 5, type("node")},
-                {"UberShade", 6, type("hypershade")}, {"Render View", 7, type("render")}};
+                {"UberShade", 6, type("hypershade")}, {"Render View", 7, type("render")}, {"Context View", 8, type("context")}};
     }
     case 3: {
         auto mask = [this](const QString& name) {

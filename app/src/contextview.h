@@ -1,0 +1,105 @@
+// The Context View: the scene's own nodes one context at a time, each as a network that flows top down. Aztek's own;
+// the reference has no such editor. It stores nothing: the host reads every network off the scene (context_graph.rs),
+// and everything done here runs the command a menu or a script would.
+#pragma once
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPointF>
+#include <QSet>
+#include <QVector>
+#include <QWidget>
+
+class QHBoxLayout;
+class QTabBar;
+
+namespace az {
+
+class ContextCanvas;
+
+class ContextView : public QWidget {
+    Q_OBJECT
+public:
+    explicit ContextView(QWidget* parent = nullptr);
+    // Shows a context ("scene", "object", "output", "simulation", "rig", "lighting", "compute") and, for the scene
+    // and object contexts, the group or object it is of.
+    void open(const QString& context, const QString& root = QString());
+    QString context() const { return context_; }
+    QString root() const { return root_; }
+    void refresh();
+    // One level up: out of an object or group to the scene around it.
+    void up();
+private:
+    friend class ContextCanvas;
+    void rebuild_bars(const QJsonObject& data);
+    QString context_ = "scene", root_;
+    QTabBar* tab_bar_ = nullptr;
+    QHBoxLayout* crumbs_ = nullptr;
+    ContextCanvas* canvas_ = nullptr;
+    QJsonArray crumb_data_;
+    QString bars_key_;
+};
+
+struct ContextNode {
+    QString id, name, label, type, home, info;
+    bool edge = false;
+    int display = -1, bypass = -1; // -1: the node has no such flag.
+    QString dive_context, dive_root;
+    bool dives = false;
+    QStringList select;
+    QPointF pos;
+};
+
+class ContextCanvas : public QWidget {
+    Q_OBJECT
+public:
+    explicit ContextCanvas(ContextView* owner);
+    void load(const QJsonObject& data, bool new_network);
+    void frame_all();
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent*) override;
+    void mouseMoveEvent(QMouseEvent*) override;
+    void mouseReleaseEvent(QMouseEvent*) override;
+    void mouseDoubleClickEvent(QMouseEvent*) override;
+    void wheelEvent(QWheelEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
+    bool focusNextPrevChild(bool) override { return false; } // Tab opens the menu.
+    void resizeEvent(QResizeEvent*) override;
+private:
+    QPointF to_screen(QPointF p) const { return p * zoom_ + pan_; }
+    QPointF to_graph(QPointF p) const { return (p - pan_) / zoom_; }
+    QRectF box(const ContextNode& n) const;
+    QRectF flag_rect(const ContextNode& n, bool right) const;
+    QPointF port(const ContextNode& n, bool output) const;
+    int node_at(QPointF at) const;
+    void select_in_scene(bool add);
+    void tool_menu(QPoint global);
+    void dive(const ContextNode& n);
+    void drop_wire(int from, int to, QPoint global);
+    void sync_selection();
+
+    ContextView* owner_;
+    QVector<ContextNode> nodes_;
+    QVector<QPair<QString, QString>> wires_;
+    QJsonArray tools_;
+    QSet<QString> sel_;
+    // Where the user put nodes, by network (context and root) and node: kept for the session.
+    QHash<QString, QHash<QString, QPointF>> placed_;
+    QString network_key_;
+    QPointF pan_{40, 30};
+    double zoom_ = 1.0;
+    bool framed_ = false;
+    bool touched_ = false; // The user panned or zoomed: the view is theirs until a new network or F.
+    enum class Mode { None, Pan, Move, Marquee, Wire } mode_ = Mode::None;
+    QPointF press_, last_;
+    int wire_from_ = -1;
+    bool moved_ = false;
+    QPointF new_at_;
+    bool place_new_ = false;
+};
+
+// The Context View as an editor window's content, for the panel menus and the workspace.
+QWidget* make_context_view(QWidget* parent);
+
+} // namespace az

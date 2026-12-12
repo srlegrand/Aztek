@@ -311,7 +311,9 @@ fn register_undo(c: &mut Commands<Session>) {
         Cmd::new("undo", "Undo the last command.", |s, _| {
             let label = s.graph.undo_stack().undo_label();
             if !s.graph.undo() {
-                fail!("nothing to undo");
+                // A warning, as in the reference: scripts undo after a chunk that may have recorded nothing.
+                log::warn!("There are no more commands to undo.");
+                return Ok(json!(""));
             }
             log::info!("undo: {label}");
             Ok(json!(label))
@@ -322,7 +324,8 @@ fn register_undo(c: &mut Commands<Session>) {
         Cmd::new("redo", "Redo the last undone command.", |s, _| {
             let label = s.graph.undo_stack().redo_label();
             if !s.graph.redo() {
-                fail!("nothing to redo");
+                log::warn!("There are no more commands to redo.");
+                return Ok(json!(""));
             }
             log::info!("redo: {label}");
             Ok(json!(label))
@@ -1625,7 +1628,14 @@ fn register_queries(c: &mut Commands<Session>) {
             let Some(first) = objs.first() else {
                 fail!("nodeType: no object")
             };
-            let id = node_named(&s.graph, first)?;
+            // A plug answers for its node.
+            let id = match node_named(&s.graph, first) {
+                Ok(id) => id,
+                Err(e) => match s.graph.plug(first) {
+                    Ok(p) if first.contains('.') => p.node,
+                    _ => return Err(e),
+                },
+            };
             Ok(json!(s.graph.node(id).unwrap().ty().name))
         })
         .positional("object")
