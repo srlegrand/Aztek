@@ -1058,7 +1058,7 @@ the script uses it.
 
 - PolygonsBuildToolsMenu, PolygonsNormalsMenu, PolygonsSelectMenu, PolygonsSubdivideMenu, RenTexturingMenu, RenStereoMenu: the menus carry the reference's rows with plain-English labels and the commands they call; the Modeling Toolkit, stereo plug-in and NEX commands are named as rows, so a row runs only where its command is registered
 - RenStereoMenu, addCameraToStereoCameraSet: the host has no stereo rig plug-in; the menu names the stereo commands and the camera helper makes a left/right camera pair and keeps the panel's set in an option variable when stereoCamera is absent
-- ShiftClickSmartDupe: components are extruded in runs of one object rather than through polyNextSelectionBatch, and the non-Maya selection set of the reference is not counted
+- ShiftClickSmartDupe: components are extruded in runs of one object rather than through polyNextSelectionBatch, and the reference's own selection set is not counted
 - addAEFilter, addAEFilters: the filter list and states are kept in activeAEShowFilterTypes/activeAEShowFilterStates; the Attribute Editor update is called only when updateAE is present
 - addActiveToNSystem, addPassiveToNSystem, assignNSolver: a solver without the reference's inputActive/inputPassive arrays keeps its active and passive members in option variables; the scene's solver, cloth and collider types are recognised by name
 - addBinsToHyperShadeBinList: the render globals' bin list is written only when that attribute exists and takes a string
