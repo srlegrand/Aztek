@@ -1,58 +1,58 @@
-// AEswatchDisplay: the material, texture or light sample at the top of a rendering node's page. The page asks for a
-// custom control; the callbacks build the sample and keep its label in step with the node.
+// AEswatchDisplay: the material, texture or light swatch at the top of a render-node page.
+// The host has no swatchDisplayPort; a canvas shows the node's colour (or a neutral grey) and
+// the swatch label still names what kind of sample it is.
 
-global proc string AEswatchLabel(string $nodeName)
+global proc string defineLabel(string $nodeName)
 {
+	if (!`objExists $nodeName`) return "Sample";
 	string $type = `nodeType $nodeName`;
-	string $classes[] = `getClassification $type`;
-	string $group = "";
+	string $classes[] = {};
+	if (`exists getClassification`) catchQuiet($classes = `getClassification $type`);
+	string $first = "sample";
 	if (size($classes) > 0) {
 		string $parts[];
 		tokenize($classes[0], "/", $parts);
-		$group = $parts[0];
+		$first = $parts[0];
 	}
-	if ($group == "shader")
-		return "Material Sample";
-	if ($group == "texture")
-		return "Texture Sample";
-	if ($group == "light")
-		return "Intensity Sample";
-	if ($group == "camera")
-		return "Camera Sample";
-	if ($group == "imageplane")
-		return "Image Plane Sample";
-	if ($group == "postprocess")
-		return "Post Process Sample";
-	if ($group == "shadingEngine")
-		return "Shading Group Sample";
+	switch ($first) {
+	case "shader": return "Material Sample";
+	case "texture": return "Texture Sample";
+	case "light": return "Intensity Sample";
+	case "utility": return "Utility Sample";
+	case "camera": return "Camera Sample";
+	case "imageplane": return "Image Plane Sample";
+	case "postprocess": return "Post Process Sample";
+	case "shadingEngine": return "Shading Group Sample";
+	}
 	return "Sample";
 }
 
 global proc AEswatchDisplayNew(string $msg)
 {
-	string $node[];
-	tokenize($msg, ".", $node);
-	string $name = $msg;
-	if (size($node) > 0)
-		$name = $node[0];
-	if (`exists formLayout`)
-		formLayout;
-	if (`exists swatchDisplayPort`)
-		swatchDisplayPort -rs 64 -wh 64 64;
-	if (`exists text`)
-		text -label AEswatchLabel($name);
+	string $parts[];
+	tokenize($msg, ".", $parts);
+	string $form = "swatchDisplayForm_node";
+	if (`objExists $parts[0]`) $form = "swatchDisplayForm_" + `objectType $parts[0]`;
+	formLayout $form;
+	text swatchLabel;
+	canvas -width 64 -height 64 swatchDisplay;
+	setParent ..;
+	formLayout -e -attachForm swatchLabel top 0 -attachForm swatchLabel bottom 0 -attachNone swatchLabel left
+		-attachOppositeForm swatchLabel right -75 -attachControl swatchDisplay left 5 swatchLabel
+		-attachForm swatchDisplay top 0 -attachForm swatchDisplay bottom 0 -attachNone swatchDisplay right $form;
 	AEswatchDisplayReplace($msg);
 }
 
 global proc AEswatchDisplayReplace(string $msg)
 {
-	string $node[];
-	tokenize($msg, ".", $node);
-	string $name = $msg;
-	if (size($node) > 0)
-		$name = $node[0];
-	if (`objExists $name` && `exists swatchDisplayPort`)
-		catchQuiet(eval("swatchDisplayPort -edit -sn \"" + $name + "\" -rp 3"));
+	string $parts[];
+	tokenize($msg, ".", $parts);
+	string $node = $parts[0];
+	float $rgb[] = {0.5, 0.5, 0.5};
+	if (`attributeExists "color" $node`) catchQuiet($rgb = `getAttr ($node + ".color")`);
+	else if (`attributeExists "outColor" $node`) catchQuiet($rgb = `getAttr ($node + ".outColor")`);
+	if (`canvas -exists swatchDisplay`) catchQuiet(`canvas -e -rgbValue $rgb[0] $rgb[1] $rgb[2] swatchDisplay`);
+	if (`text -exists swatchLabel`) text -e -label (defineLabel($node)) swatchLabel;
 }
 
 global proc AEswatchDisplay(string $nodeName)

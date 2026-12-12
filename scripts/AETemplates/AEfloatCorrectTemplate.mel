@@ -3,7 +3,7 @@
 global proc AEfloatCorrectTemplate(string $node)
 {
 	if (`exists AEswatchDisplay`)
-		AEswatchDisplay($nodeName);
+		AEswatchDisplay($node);
 	editorTemplate -beginScrollLayout;
 	editorTemplate -beginNoOptimize;
 	editorTemplate -beginLayout("Inputs") -collapse 0;
