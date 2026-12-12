@@ -1,0 +1,50 @@
+// AEinputNew: one connected input as a row: its label, the node feeding it, and an arrow to that node.
+
+global proc AEinputNew(string $attributeUIName, string $input)
+{
+	catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
+	string $connections[] = `listConnections -plugs true $input`;
+	string $from = "";
+	string $parts[];
+	if (size($connections) > 0) {
+		tokenize $connections[0] "." $parts;
+		$from = size($parts) > 0 ? $parts[0] : "";
+	}
+
+	rowLayout -numberOfColumns 3;
+	text -label $attributeUIName inputName;
+	textField -editable 0 -text $from inputConnected;
+	if ($from == "") {
+		symbolButton -image "inArrow.png" -enable 0 goToConnectedInput;
+	} else {
+		symbolButton -image "inArrow.png" -command ("showEditor " + $from) goToConnectedInput;
+		popupMenu -button 3 goToConnectedMenu;
+		menuItem -label $connections[0] -command ("showEditor " + $from) goToConnectedMenuItem;
+		setParent -menu ..;
+	}
+	setParent ..;
+
+	catchQuiet(`setUITemplate -popTemplate`);
+}
+
+global proc AEinputReplace(string $attributeUIName, string $input)
+{
+	if (!`textField -exists inputConnected`)
+		return;
+	string $connections[] = `listConnections -plugs true $input`;
+	string $from = "";
+	string $parts[];
+	if (size($connections) > 0) {
+		tokenize $connections[0] "." $parts;
+		$from = size($parts) > 0 ? $parts[0] : "";
+	}
+
+	text -edit -label $attributeUIName inputName;
+	textField -edit -text $from inputConnected;
+	if ($from == "") {
+		symbolButton -edit -enable 0 goToConnectedInput;
+		return;
+	}
+	symbolButton -edit -enable 1 -command ("showEditor " + $from) goToConnectedInput;
+	// The connection menu belongs to the arrow and is built with it; the row's text and arrow are what change.
+}

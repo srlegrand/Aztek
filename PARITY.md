@@ -7250,3 +7250,16 @@ type and no `unifiedRenderGlobalsWindow` Passes tab, and several base pages and 
 is skipped or stands in as `docs/SCRIPT_GAPS.md` records. The test is
 `crates/aztek_host/tests/procs_issue_1917.rs` with the batch script
 `crates/aztek_host/tests/batch/issue_1917.mel`. Unchecked against the reference.
+
+## Attribute Editor connection, dynamics and Human IK pages
+
+12/12/2026. The #1929 batch: the connection override, curve intersect, directional light, dynamics controller and
+globals, field distance, fractal, Human IK FK joint and handle, input row, make NURBS circle, 3D mandelbrot,
+membrane, multi-input row, nucleus and optical FX pages. The curve-intersect, circle, ray-traced shadow, fractal,
+nucleus plane, dynamic cache, membrane pressure, optical flare, expert-mode and connection-override callbacks dim
+the rows their switches hide; `AEinputNew` and `AEmultiInputNew` show a connected node and follow it, and the
+multi row adds and removes rows with the connection count. The host has no `connectionOverride`, `dynGlobals`,
+`membrane`, `opticalFX`, `hikHandle`, `hikFKJoint`, `mandelbrot3D` or distance-field node, and several base pages
+and swatch pages are not bundled; each is skipped or stands in as `docs/SCRIPT_GAPS.md` records. The test is
+`crates/aztek_host/tests/procs_issue_1929.rs` with the batch script
+`crates/aztek_host/tests/batch/issue_1929.mel`. Unchecked against the reference.

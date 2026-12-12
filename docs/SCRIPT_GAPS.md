@@ -1008,3 +1008,19 @@ the script uses it.
 - AEsingleInputNew: AEsingleInputNew: the row's arrow navigates with showEditor, which exists; the reference's inArrow.png and addBookmark.png icons are not in the host's icon folder, so the symbol buttons are labelled by name.
 - AEspringTemplate: AEspringTemplate: Aztek has no spring node type and no AEshapeTemplate; the page builds its rows and only opens the component editor when that window is bundled.
 - AEstandardSurfaceTemplate: AEstandardSurfaceTemplate: the swatch, shader-type menu, IOR/Abbe/SSS/bump/tangent custom rows and the hardware texturing include (AEswatchDisplay, AEshaderTypeNew, AEshaderAbbeNew, AEshaderSSSNew, AEshaderBumpNew, AEshaderCoatBumpNew, AEshaderTangentNew, AEhardwareTextureTemplate) are not bundled; the page shows plain attribute rows for them and keeps the renderer callback list working.
+- AEconnectionOverrideTemplate: AEconnectionOverrideAttrChanged: Aztek has no connectionOverride node type, and attributeQuery takes the attribute positionally here, so the value-attribute check is objExists on the plug.
+- AEcurveIntersectTemplate: AEcurveIntersectTemplate: needs AEabstractBaseCreateTemplate (skipped when absent); the two input rows are the AEinputNew custom rows.
+- AEdirectionalLightTemplate: AEdirectionalLightTemplate: needs AEnonAmbientLightShapeNodeDecay and AEshapeTemplate (skipped when absent); AElightCommon builds its own scroll layout, so the page's scroll layout must be allowed to nest.
+- AEdynControllerTemplate: AEdynControllerMessage: Aztek has no dynController controls to show; the page says the controller is not in use and suppresses the attributes.
+- AEdynGlobalsTemplate: AEdynGlobalsTemplate: Aztek has no dynGlobals node; the rows build for one, and the disk-cache callback is skipped when the attribute is not there.
+- AEfieldDistance: AEfieldDistance: the page is a layout other field pages include; Aztek has no distance field node, so the falloff ramp control is used when AEaddRampControl is bundled and a plain row otherwise.
+- AEfractalTemplate: AEfractalTemplate: needs AEswatchDisplay (skipped); AEtexture2dCommon is bundled.
+- AEhikFKJointTemplate: AEhikFKJointTemplate: Aztek has no HIK FK joint node and no AEtransformSkinCluster; the joint type rows fall back to plain controls when jointTemplateUtils is not sourced.
+- AEhikHandleTemplate: AEhikExpertModeEnable: Aztek has no HIK handle node; the expert-mode switch and the pull and stiffness rows come from the node named, and every call is guarded by objExists.
+- AEinputNew: AEinputNew/AEinputReplace: the arrow's right-click connection menu is built with the row, but the host's setParent does not descend into a popupMenu, so Replace refreshes the row's label, text and arrow only.
+- AEmakeNurbCircleTemplate: AEmakeNurbCircleTemplate: needs AEabstractBaseCreateTemplate (skipped when absent).
+- AEmandelbrot3DTemplate: AEmandelbrot3DTemplate: Aztek has no mandelbrot3D node and no AEswatchDisplay; the ramp controls are added when AEaddRampControl is bundled.
+- AEmembraneTemplate: AEmembraneTemplate: Aztek has no membrane node; the rows and the pressure callback build for one.
+- AEmultiInputNew: AEmultiInputNew/AEmultiInputReplace: the row menu has the same popup-menu parent limit as AEinputNew; rows past the connection count are removed with deleteUI.
+- AEnucleusTemplate: AEnucleusTemplate: needs AEcontainerNodeSuppress (skipped when absent); the transform rows come from AEtransformMain when it is bundled.
+- AEopticalFXTemplate: AEopticalFXTemplate: Aztek has no opticalFX node and no AEswatchDisplay; the flare callback builds for a node that has the attribute.
