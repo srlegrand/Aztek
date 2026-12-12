@@ -38,8 +38,8 @@ pub(crate) struct Model {
     pub parent: Option<Id>,
     pub menu: Option<Id>,
     pub collection: Option<Id>,
-    /// The window most recently raised: what `window -q -frontWindow` names.
-    front: Option<Id>,
+    /// The shown windows in raise order: what `window -q -frontWindow` names is the last.
+    front: Vec<Id>,
     templates: HashMap<String, HashMap<String, Map<String, Value>>>,
     template_stack: Vec<String>,
     wait_cursor: bool,
@@ -270,9 +270,27 @@ fn window_shown(c: &Control) -> bool {
     matches!(c.kind.as_str(), "window" | "mainWindow") && c.props.get("visible").map_or(c.kind == "mainWindow", truth)
 }
 
-/// The frontmost shown window: the last one raised, else the newest shown one.
+/// The frontmost shown window: the last one raised, else the newest shown one when nothing was raised.
 fn front_window(m: &Model) -> Option<&Control> {
-    m.front.and_then(|id| m.get(id)).filter(|c| window_shown(c)).or_else(|| m.controls.values().rev().find(|c| window_shown(c)))
+    let raised = m.front.iter().rev().filter_map(|&id| m.get(id)).find(|c| window_shown(c));
+    match raised {
+        Some(c) => Some(c),
+        None if m.front.is_empty() => m.controls.values().rev().find(|c| window_shown(c)),
+        None => None,
+    }
+}
+
+impl Model {
+    /// A window shown comes in front: it leaves its old place and joins the end of the raise order.
+    fn raise(&mut self, id: Id) {
+        self.front.retain(|&f| f != id);
+        self.front.push(id);
+    }
+
+    /// A window hidden, closed or deleted leaves the raise order.
+    fn lower(&mut self, id: Id) {
+        self.front.retain(|&f| f != id);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -419,8 +437,8 @@ impl Model {
             if self.collection == Some(g) {
                 self.collection = None;
             }
-            if self.front == Some(g) {
-                self.front = None;
+            if self.front.contains(&g) {
+                self.lower(g);
             }
         }
         close
@@ -1242,9 +1260,9 @@ fn apply_one(m: &mut Model, id: Id, kind: &str, key: &str, raw: &Value, changed:
             let shown = truth(raw);
             set(m, id, key, json!(shown), changed);
             if shown {
-                m.front = Some(id);
-            } else if m.front == Some(id) {
-                m.front = None;
+                m.raise(id);
+            } else {
+                m.lower(id);
             }
         }
         _ => {
@@ -2759,8 +2777,8 @@ fn close_control(m: &mut Model, id: Id) -> Vec<Value> {
             }
             op(json!({"op": "edit", "path": c.path, "props": {"visible": false}}));
         }
-        if m.front == Some(id) {
-            m.front = None;
+        if m.front.contains(&id) {
+            m.lower(id);
         }
         out
     } else {
@@ -3724,7 +3742,7 @@ pub fn register(s: &mut Session) {
                 Ok(c.path.clone())
             });
             let p = r.map_err(aztek_ops::CommandError::new)?;
-            with_model(|m| m.front = m.find(&p));
+            with_model(|m| if let Some(id) = m.find(&p) { m.raise(id) });
             op(json!({"op": "show", "path": p}));
             Ok(json!(p))
         })
@@ -3744,10 +3762,10 @@ pub fn register(s: &mut Session) {
             });
             let (p, shown) = r.map_err(aztek_ops::CommandError::new)?;
             if shown {
-                with_model(|m| m.front = m.find(&p));
+                with_model(|m| if let Some(id) = m.find(&p) { m.raise(id) });
                 op(json!({"op": "show", "path": p}));
             } else {
-                with_model(|m| if m.front.and_then(|id| m.get(id)).is_some_and(|c| c.path == p) { m.front = None });
+                with_model(|m| if let Some(id) = m.find(&p) { m.lower(id) });
                 op(json!({"op": "edit", "path": p, "props": {"visible": false}}));
             }
             Ok(Value::Null)

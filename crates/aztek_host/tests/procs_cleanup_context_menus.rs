@@ -160,6 +160,24 @@ fn close_front_window_hides_the_secondary_window_only() {
     assert_eq!(text(&mut c, "window -query -frontWindow dummy;"), "MayaWindow");
     run(&mut c, "closeFrontWindow();");
     assert!(truthy(&mut c, "window -query -visible MayaWindow;"));
+
+    // Raise order: a window shown again goes in front of every other shown window, not by creation order.
+    for name in ["probeWinA", "probeWinB", "probeWinC"] {
+        ok(&mut c, &format!("window {name}; columnLayout; showWindow {name};"));
+    }
+    ok(&mut c, "showWindow probeWinA; showWindow probeWinB;");
+    assert_eq!(text(&mut c, "window -query -frontWindow dummy;"), "probeWinB");
+    run(&mut c, "closeFrontWindow();");
+    // B closes, and A is the last shown window still open: C was raised before A.
+    assert!(!truthy(&mut c, "window -query -visible probeWinB;"));
+    assert!(truthy(&mut c, "window -query -visible probeWinA;"));
+    assert!(truthy(&mut c, "window -query -visible probeWinC;"));
+    assert_eq!(text(&mut c, "window -query -frontWindow dummy;"), "probeWinA");
+    run(&mut c, "closeFrontWindow();");
+    // A closes; C is still open and is now in front.
+    assert!(!truthy(&mut c, "window -query -visible probeWinA;"));
+    assert!(truthy(&mut c, "window -query -visible probeWinC;"));
+    assert_eq!(text(&mut c, "window -query -frontWindow dummy;"), "probeWinC");
 }
 
 #[test]
