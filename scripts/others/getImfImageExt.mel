@@ -1,5 +1,6 @@
-// getImfImageExt: the file extension of the current image format. Aztek has no image format table
-// procedure, so the common formats by number are named here and anything else answers iff.
+// getImfImageExt: the file extension of the current image format. The numbers the renderer writes
+// (32 png, 3 tif, 8 jpg, 19 tga, 51 exr) match its own table; the other reference formats are named
+// here and anything else answers iff.
 
 global proc string getImfImageExt()
 {
@@ -7,16 +8,18 @@ global proc string getImfImageExt()
 	catchQuiet($format = `getAttr "defaultRenderGlobals.imageFormat"`);
 	string $ext = "iff";
 	switch ($format) {
-	case 1: case 2: $ext = "tif"; break;
-	case 3: case 4: $ext = "jpg"; break;
+	case 1: case 2: case 3: $ext = "tif"; break;
+	case 4: case 8: $ext = "jpg"; break;
 	case 5: case 7: $ext = "sgi"; break;
 	case 12: $ext = "psd"; break;
 	case 19: case 20: $ext = "tga"; break;
 	case 21: case 22: $ext = "rpf"; break;
 	case 25: case 26: $ext = "dds"; break;
+	case 32: $ext = "png"; break;
 	case 35: case 36: $ext = "exr"; break;
 	case 38: $ext = "dpx"; break;
 	case 39: $ext = "cin"; break;
+	case 51: $ext = "exr"; break;
 	case 60: $ext = "swf"; break;
 	case 61: $ext = "ai"; break;
 	case 62: $ext = "svg"; break;
