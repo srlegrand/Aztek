@@ -9,6 +9,11 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEHIKProperty2StateTemplate.mel", include_str!("../../../../scripts/AETemplates/AEHIKProperty2StateTemplate.mel")),
     ("AETemplates/AEVRMatOverrideFlags.mel", include_str!("../../../../scripts/AETemplates/AEVRMatOverrideFlags.mel")),
     ("AETemplates/AEVROverrideFlags.mel", include_str!("../../../../scripts/AETemplates/AEVROverrideFlags.mel")),
+    ("others/doPasteClipArgList.mel", include_str!("../../../../scripts/others/doPasteClipArgList.mel")),
+    ("startup/scriptSetRuntime.mel", include_str!("../../../../scripts/startup/scriptSetRuntime.mel")),
+    ("others/mayaHIKsetRigInput.mel", include_str!("../../../../scripts/others/mayaHIKsetRigInput.mel")),
+    ("others/setObjectPickMask.mel", include_str!("../../../../scripts/others/setObjectPickMask.mel")),
+    ("AETemplates/AEcameraTemplateCommon.mel", include_str!("../../../../scripts/AETemplates/AEcameraTemplateCommon.mel")),
     ("AETemplates/AEaddRampControl.mel", include_str!("../../../../scripts/AETemplates/AEaddRampControl.mel")),
     ("AETemplates/AEaimConstraintTemplate.mel", include_str!("../../../../scripts/AETemplates/AEaimConstraintTemplate.mel")),
     ("AETemplates/AEairFieldTemplate.mel", include_str!("../../../../scripts/AETemplates/AEairFieldTemplate.mel")),
@@ -19,7 +24,6 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("AETemplates/AEbevelPlusTemplate.mel", include_str!("../../../../scripts/AETemplates/AEbevelPlusTemplate.mel")),
     ("AETemplates/AEblendColorSetsTemplate.mel", include_str!("../../../../scripts/AETemplates/AEblendColorSetsTemplate.mel")),
     ("AETemplates/AEcacheFileTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcacheFileTemplate.mel")),
-    ("AETemplates/AEcameraTemplateCommon.mel", include_str!("../../../../scripts/AETemplates/AEcameraTemplateCommon.mel")),
     ("AETemplates/AEclipSchedulerTemplate.mel", include_str!("../../../../scripts/AETemplates/AEclipSchedulerTemplate.mel")),
     ("AETemplates/AEcloseCurveTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcloseCurveTemplate.mel")),
     ("AETemplates/AEcloseSurfaceTemplate.mel", include_str!("../../../../scripts/AETemplates/AEcloseSurfaceTemplate.mel")),
@@ -1291,7 +1295,7 @@ fn shown_root() -> PathBuf {
 /// its polygon UI sources MTprocs at start, Render View and file options procedures are run from its runtime commands,
 /// the Humanoid IK plug-in, loaded at start here, sources hikGlobalUtils, the views source createModelPanelMenu and the
 /// Channel Box layerEditor.
-const SOURCED_AT_START: &[&str] = &["others/MTprocs.mel", "others/renderWindowPanel.mel", "others/fileOptions.mel", "others/hikGlobalUtils.mel", "others/createModelPanelMenu.mel", "others/layerEditor.mel"];
+const SOURCED_AT_START: &[&str] = &["others/MTprocs.mel", "others/renderWindowPanel.mel", "others/fileOptions.mel", "others/hikGlobalUtils.mel", "others/createModelPanelMenu.mel", "others/layerEditor.mel", "others/channelBoxCommand.mel", "others/art3dPaintCallback.mel", "others/hyperShadePanel.mel", "others/hikInputSourceUtils.mel", "others/showEditor.mel"];
 
 /// The global procedures each script sourced at start defines, by name: the reference has them all from the start,
 /// whatever file they sit in, so calling one finds its file.

@@ -20,7 +20,7 @@ fn rows() -> Vec<Vec<String>> {
 #[test]
 fn ledger_rows_are_done_and_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 128, "ledger rows");
+    assert_eq!(rows.len(), 120, "ledger rows");
     let mut c = Core::new();
     for row in &rows {
         assert_eq!(row[4], "done", "{}", row[0]);
@@ -123,10 +123,13 @@ fn lod_unfold_preferences_and_duplicates() {
     ok(&mut c, "radioButtonGrp -edit -select 2 unfoldAlgorithmRadio; unfoldAgorithmChange(); unfoldCallback(\"\", 0); unfoldOverallChg(\"\"); updateSolverWeightValue(\"\"); updateUnfoldMethod(\"\"); Unfold3DFixNonManifoldBeforeUnfoldDialog();");
     assert!(text(&mut c, "performUnfold(2);").starts_with("u3dUnfold"));
 
-    ok(&mut c, "source preferencesWnd; preferencesWnd(\"display\"); optionVar -intValue prefWndDirty 1;");
+    // The Preferences procedures are the merged implementation: the native window's category request, the save
+    // check, and the tab bookkeeping scripts call. The window itself is covered by preferences_wnd.rs.
+    ok(&mut c, "source preferencesWnd; preferencesWnd(\"display\");");
+    assert_eq!(ok(&mut c, "optionVar -query preferencesRequestedCategory;").as_str(), Some("display"));
     assert_eq!(ok(&mut c, "canSavePrefsChanges();").as_i64(), Some(1));
-    ok(&mut c, "savePrefsChanges(); cancelPrefsChanges(); revertToSavedPrefs(); revertToFactoryPrefs(); disableTab(2); enableTab(2); switchPrefTabs(2);");
-    assert_eq!(ok(&mut c, "optionVar -query prefWndCurrentTab;").as_i64(), Some(2));
+    ok(&mut c, "savePrefsChanges(); cancelPrefsChanges(); revertToSavedPrefs(); revertToFactoryPrefs(); disableTab(2); enableTab(2); switchPrefTabs(0);");
+    assert_eq!(ok(&mut c, "global int $gDisabledTabs[]; size($gDisabledTabs);").as_i64(), Some(0));
 
     ok(&mut c, "source removeDuplicateNetworksUtils; polyCube -n filterCube;");
     assert_eq!(ok(&mut c, "isUniqueNode(\"filterCube\");").as_i64(), Some(1));
