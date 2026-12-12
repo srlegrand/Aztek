@@ -7277,3 +7277,17 @@ host has no bullet node types, no `displacementToPoly`, no Human IK skeleton uti
 rows; each is skipped or stands in as `docs/SCRIPT_GAPS.md` records. The test is
 `crates/aztek_host/tests/procs_issue_1928.rs` with the batch script
 `crates/aztek_host/tests/batch/issue_1928.mel`. Unchecked against the reference.
+
+## G utility procedures
+
+12/12/2026. The #1883 batch: 100 single-procedure utility files from getCacheFilePath to influenceDuplicate — the
+camera, clip, cache, component and nucleus queries, the image format and file sequence tables, the shelf, panel,
+viewport and hypergraph helpers, the hypergraph menus and PSD conversions, the IK solver names and option values,
+the grouping helpers, the image import and the influence duplicate. The clip helpers parse the scheduler's clip
+lines, the cache and geometry helpers follow the selection and object layers, the grouping and menu helpers build
+real groups and popup menus, the Illustrator option box round-trips its scale and group settings, and the IK solver
+names localize and unlocalize as a pair. Aztek has no clip ghost, nCloth, nucleus, hair, hypergraph, PSD or render
+pass registry surface, so those procedures keep the reference's selection scans and messages and answer with empty
+results as `docs/SCRIPT_GAPS.md` records. The test is
+`crates/aztek_host/tests/procs_issue_1883.rs` with the batch script
+`crates/aztek_host/tests/batch/issue_1883.mel`. Unchecked against the reference.

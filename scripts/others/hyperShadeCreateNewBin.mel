@@ -1,0 +1,25 @@
+// hyperShadeCreateNewBin: makes a uniquely named bin and adds it to the Hypershade's bin list.
+
+global proc string hyperShadeCreateNewBin(string $gridLayout, string $suggestedBinName)
+{
+	if ($suggestedBinName == "")
+		$suggestedBinName = "untitled bin";
+	string $bins[];
+	if (`optionVar -exists hyperShadeBinList`)
+		$bins = `optionVar -query hyperShadeBinList`;
+
+	string $name = $suggestedBinName;
+	int $index = 0;
+	while (`stringArrayContains $name $bins`) {
+		$index++;
+		$name = $suggestedBinName + " " + $index;
+	}
+
+	if (`exists addNewBinUI`)
+		addNewBinUI($name, $gridLayout, false);
+	if (`exists addBinsToHyperShadeBinList`)
+		addBinsToHyperShadeBinList({ $name });
+	else
+		optionVar -stringValueAppend hyperShadeBinList $name;
+	return $name;
+}

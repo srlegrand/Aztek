@@ -1,0 +1,47 @@
+// getNucleusRelated: the nucleus nodes related to one node, ordered as the caller's type list asks. The
+// node itself comes first and is repeated at the end when it is the preferred page.
+
+proc int isNType(string $type)
+{
+	return $type == "nCloth" || $type == "nRigid" || $type == "nParticle" || $type == "nucleus"
+		|| $type == "pointEmitter" || $type == "hairSystem" || $type == "dynamicConstraint"
+		|| $type == "nComponent";
+}
+
+global proc string[] getNucleusRelated(string $nNode, string $nTypes[], string $prefNode, int $optional)
+{
+	string $result[];
+	if (!`objExists $nNode`)
+		return $result;
+	string $type = `nodeType $nNode`;
+
+	if ($type != "nucleus") {
+		string $nuclei[] = `listConnections -type nucleus $nNode`;
+		if (size($nuclei) > 0)
+			$result[size($result)] = $nuclei[0];
+	}
+	$result[size($result)] = $nNode;
+
+	string $history[] = `listHistory -future false $nNode`;
+	for ($node in $history) {
+		if (!isNType(`nodeType $node`))
+			continue;
+		string $parents[] = `listRelatives -parent $node`;
+		if (size($parents) > 0)
+			$result[size($result)] = $parents[0];
+		$result[size($result)] = $node;
+	}
+
+	if (`exists filterNucleusNodes`)
+		return filterNucleusNodes($prefNode, $result, $nTypes, $optional);
+
+	string $kept[];
+	for ($node in $result) {
+		if (size($nTypes) == 0 || `stringArrayContains (`nodeType $node`) $nTypes` || $node == $nNode)
+			$kept[size($kept)] = $node;
+	}
+	if ($prefNode != "" && `stringArrayContains $prefNode $kept`
+		&& $kept[size($kept) - 1] != $prefNode)
+		$kept[size($kept)] = $prefNode;
+	return $kept;
+}
