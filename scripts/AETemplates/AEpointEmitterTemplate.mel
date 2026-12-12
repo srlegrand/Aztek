@@ -27,7 +27,8 @@ global proc dimVolumeAttributesByShape(string $nodeName)
 {
 	int $type = `getAttr ($nodeName + ".emitterType")`;
 	if ($type != 4) return;
-	int $shape = `getAttr ($nodeName + ".volumeShape")`;
+	int $shape = 0;
+	if (`attributeExists "volumeShape" $nodeName`) $shape = `getAttr ($nodeName + ".volumeShape")`;
 	editorTemplate -dimControl $nodeName "sectionRadius" true;
 	editorTemplate -dimControl $nodeName "awayFromCenter" true;
 	editorTemplate -dimControl $nodeName "awayFromAxis" false;
