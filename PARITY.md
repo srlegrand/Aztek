@@ -7558,3 +7558,14 @@ walk, and the camera toggle, image plane and Hypergraph panel menus. The pages r
 host has them and keep the rest in option variables; the menus rebuild from the camera, the panel's image planes and
 the Hypergraph panel lists. Tests are `crates/aztek_host/tests/procs_issue_1933.rs`. Missing host commands and
 attributes are guarded, as `docs/SCRIPT_GAPS.md` records.
+## MEL multi-procedure scripts, batch 44 (#1935)
+
+13/12/2026. The sixteen files of #1935 are bundled: the channel-box attribute copy, the shader creation, assignment and
+attribute-editor call, the implicit volume and its primitive, the move-key radio group, the Create Node window and its
+close callback, the preference option variables and the component-tag test switch, the render layer filters and their
+manager test, the clock device, the deformer set transfer and referenced-set sharing, cache deletion, the clip blend and
+weight curve, the retired browser help entries, clip export and import and their option boxes, and the Help menu items
+with their update. Each procedure takes the reference's name, arguments and defaults and runs the host's commands where
+they exist; the volume node types, input-device server, object-group plugs, cache file type and clip blend-node query the
+host lacks keep their state in option variables or the selected character's clips, as `docs/SCRIPT_GAPS.md` records.
+Tests are `crates/aztek_host/tests/procs_issue_1935.rs`. Unchecked against the reference.

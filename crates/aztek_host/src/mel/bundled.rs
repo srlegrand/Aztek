@@ -3846,6 +3846,21 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("startup/createGlobalOptVars.mel", include_str!("../../../../scripts/startup/createGlobalOptVars.mel")),
     ("startup/createNewShelf.mel", include_str!("../../../../scripts/startup/createNewShelf.mel")),
     ("startup/SelectMenu.mel", include_str!("../../../../scripts/startup/SelectMenu.mel")),
+    ("others/copyAttrValues.mel", include_str!("../../../../scripts/others/copyAttrValues.mel")),
+    ("others/createImplicitVolume.mel", include_str!("../../../../scripts/others/createImplicitVolume.mel")),
+    ("others/createMoveKeysRadioOptions.mel", include_str!("../../../../scripts/others/createMoveKeysRadioOptions.mel")),
+    ("others/createNodeWindow.mel", include_str!("../../../../scripts/others/createNodeWindow.mel")),
+    ("others/createRenderLayerFilters.mel", include_str!("../../../../scripts/others/createRenderLayerFilters.mel")),
+    ("others/defineMayaClock.mel", include_str!("../../../../scripts/others/defineMayaClock.mel")),
+    ("others/deformerAfterObjectSetMod.mel", include_str!("../../../../scripts/others/deformerAfterObjectSetMod.mel")),
+    ("others/deleteCacheFile.mel", include_str!("../../../../scripts/others/deleteCacheFile.mel")),
+    ("others/doBlendClip.mel", include_str!("../../../../scripts/others/doBlendClip.mel")),
+    ("others/doBrowserHelp.mel", include_str!("../../../../scripts/others/doBrowserHelp.mel")),
+    ("others/doExportClipArgList.mel", include_str!("../../../../scripts/others/doExportClipArgList.mel")),
+    ("others/doImportCacheArgList.mel", include_str!("../../../../scripts/others/doImportCacheArgList.mel")),
+    ("others/doImportClipArgList.mel", include_str!("../../../../scripts/others/doImportClipArgList.mel")),
+    ("startup/createPreferencesOptVars.mel", include_str!("../../../../scripts/startup/createPreferencesOptVars.mel")),
+    ("startup/doHelpMenuItems.mel", include_str!("../../../../scripts/startup/doHelpMenuItems.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
