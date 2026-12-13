@@ -1,0 +1,33 @@
+// performDeleteLod: remove the LOD groups driving the selected transforms and keep their children.
+global proc string[] performDeleteLod()
+{
+    string $result[];
+    string $selected[] = `ls -sl`;
+    if (size($selected) == 0) { error "Select an object that has an LOD group."; return $result; }
+    string $ordered[] = `ls -tr $selected`;
+    string $groups[];
+    for ($t in $ordered) {
+        string $children[] = `listRelatives -children $t`;
+        string $probe = $t + ".lodVisibility";
+        if (size($children) > 0) $probe = $t + "|" + $children[0] + ".lodVisibility";
+        string $conn = "";
+        catchQuiet($conn = `connectionInfo -sfd $probe`);
+        if ($conn != "") {
+            string $parts[]; tokenize($conn, ".", $parts);
+            if (size($parts) > 0 && !stringArrayContains($parts[0], $groups))
+                $groups[size($groups)] = $parts[0];
+        }
+    }
+    if (size($groups) == 0) { error "The selected objects have no LOD group."; return $result; }
+    for ($group in $groups) {
+        string $kids[] = `listRelatives -children $group`;
+        for ($kid in $kids) {
+            string $full = $group + "|" + $kid;
+            catchQuiet(`parent -w $full`);
+            catchQuiet(`setAttr ($kid + ".lodVisibility") 1`);
+        }
+        catchQuiet(`delete $group`);
+        $result[size($result)] = $group;
+    }
+    return $result;
+}
