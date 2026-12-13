@@ -17,7 +17,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. Fold Cache & Render into Compute: one context, one tab. Its job is to replace a render farm manager. The nodes,
+1. (in progress, 13/12/2026 22:19 UTC) Fold Cache & Render into Compute: one context, one tab. Its job is to replace a render farm manager. The nodes,
    commands, examples folder (`cache_and_render` into `compute`), tests and docs follow.
 2. Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
    Scene stays the level above it.
