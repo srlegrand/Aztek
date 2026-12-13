@@ -1456,3 +1456,14 @@ the script uses it.
 - doHelpMenuItems, updateHelpMenuItems: the menu is filled with the documented rows, using a run-time command when the host has it and an English label and showHelp command otherwise; doContextHelpProc is called only when it is present, and the what's-new check box is refreshed wherever its name is.
 - doImportCacheArgList, importCacheFile: there is no cache attach command, so the browser request and the geometry are kept in option variables and doImportCacheFile does what it can; importCacheFile returns 1 when that procedure is there.
 - doImportClipArgList, clipEditorImportClip: the file is imported rather than referenced into a temporary namespace, the clips are copied onto the character with clip -copy and clip -paste, and the track and group choices are applied through clipSchedule; renaming a pasted clip after the file is not done.
+- doPinHikEffectors: needs the hikIKEffector pinning attribute (effectors are recognised by type or ordinary transforms, and the state lives in a hikPinState_* option variable when the attribute is absent)
+- duplicateReference: needs proxyManager nodes and proxy sets (a proxy set is duplicated as a plain reference; the stored reference options are applied)
+- dynCreateSoft: needs soft and nSoft (the selected geometry is validated and duplicated, then the missing body command is reported)
+- exportSkinMap: needs the paint context's per-influence weight map files (each skin is exported through deformerWeights as one XML file and every influence line in the master file points at it)
+- genericHIKLayout: needs isLeafRollBone from hikSkeletonUtils.mel (a Leaf prefix is stripped and run through interToUI when it is missing)
+- getActiveNucleusNode: needs nucleus nodes and createNSystem (the procedure keeps the active name and answers an empty one when the host has neither)
+- getCharactersForAction: needs clipEditor -query -highlightConnection and clipEditorNameFromPanel (the selected, related and current characters are used when neither answers)
+- getCollisionObjects: needs particles with collisionGeometryIndex, collisionGeometry and currentState (the index attribute is read generically; a particle without it reports the missing attribute)
+- getRenderPassPresets: needs renderPass node types and the reference's preset folders (the built-in label list is always offered and host preset files are added when getPresetFiles finds them)
+- glImageSizeWin: needs hwRenderGlobals (the chosen size is kept in the glImageSizeWinResolution option variable when the node type is absent)
+- gpuCacheOptions: needs the alembicCache workspace file rule (the project root is used when the rule is absent); the browse button opens fileDialog2 at the given folder
