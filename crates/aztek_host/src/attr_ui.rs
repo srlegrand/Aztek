@@ -540,16 +540,15 @@ pub(crate) fn after_command(s: &mut Session, cmd: &str, a: &Args, made: &CmdResu
     }
 }
 
-/// clipEditor: there is no Time Editor here. The nearest window is the Dope Sheet.
+/// clipEditor: opens the Trax Editor, the panel that shows a character's scheduled clips.
 fn clip_editor(a: &Args) -> CmdResult {
     if a.bool("exists") {
-        return Ok(json!(false));
+        return Ok(json!(true));
     }
     if a.bool("query") {
         return Ok(Value::Null);
     }
-    crate::script_jobs::warn_once("clipEditor", "clipEditor: clips are not available here; opening the Dope Sheet, the nearest window.");
-    crate::core::push_ui_request("DopeSheetEditor".to_string());
+    crate::core::push_ui_request("TraxEditor".to_string());
     Ok(json!(a.pos_str(0).unwrap_or("clipEditor1")))
 }
 

@@ -194,6 +194,7 @@ void MainWindow::build_runtime() {
     r("UsdStats", "Windows", "USD Stats", [this] { show_usd_stats(this); });
     r("AztekFeedback", "Help", "This doesn't feel right!", [this] { open_feedback(this); });
     r("DopeSheetEditor", "Windows", "Dope Sheet", [this] { show_dope_sheet(); });
+    r("TraxEditor", "Windows", "Trax Editor", [this] { show_trax_editor(); });
     r("NodeEditorWindow", "Windows", "Node Editor", [this] { show_node_editor(); });
     r("SetDrivenKeyOptions", "Windows", "Set Driven Key", [this] { show_set_driven_key(); });
     r("UVEditor", "Windows", "UV Editor", [this] { show_uv_editor(); });

@@ -1697,6 +1697,59 @@ fn pose(s: &mut Session, a: &Args) -> CmdResult {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The Trax Editor's view
+
+/// What the Trax Editor shows: every character with its scheduled clips (source range, timeline range, track, state and
+/// time scale) and the names of its source clips. `current` are the currentCharacters, marked so the panel can pick its
+/// active character.
+pub fn trax(g: &Graph, current: &[NodeId]) -> Value {
+    let mut characters = Vec::new();
+    for c in g.nodes().into_iter().filter(|&n| is_character(g, n)) {
+        let sched = scheduler_of(g, c);
+        let lib = library_of(g, c);
+        let clips = sched.map(|s| node_json(g, s, SCHED_CLIPS)).unwrap_or(json!([]));
+        let sources = lib.map(|l| node_json(g, l, LIB_SOURCES)).unwrap_or(json!({}));
+        let mut list = Vec::new();
+        if let Some(arr) = clips.as_array() {
+            for (i, clip) in arr.iter().enumerate() {
+                let n = |k: &str, d: f64| clip.get(k).and_then(Value::as_f64).unwrap_or(d);
+                let b = |k: &str, d: bool| clip.get(k).and_then(Value::as_bool).unwrap_or(d);
+                let (start, end) = clip_span(clip);
+                list.push(json!({
+                    "name": clip.get("name").and_then(Value::as_str).unwrap_or(""),
+                    "index": i,
+                    "source": clip.get("source").and_then(Value::as_str).unwrap_or(""),
+                    "start": start,
+                    "end": end,
+                    "sourceStart": n("sourceStart", 1.0),
+                    "sourceEnd": n("sourceEnd", 1.0),
+                    "scale": n("scale", 1.0),
+                    "weight": n("weight", 1.0),
+                    "track": n("track", 0.0),
+                    "preCycle": n("preCycle", 0.0),
+                    "postCycle": n("postCycle", 1.0),
+                    "enabled": b("enabled", true),
+                    "mute": b("mute", false),
+                    "solo": b("solo", false),
+                    "relative": b("relative", false),
+                    "blends": clip.get("blends").cloned().unwrap_or(json!([])),
+                }));
+            }
+        }
+        let mut source_names: Vec<String> = sources.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        source_names.sort();
+        characters.push(json!({
+            "name": g.node(c).map(|n| n.name.clone()).unwrap_or_default(),
+            "path": g.path(c),
+            "current": current.contains(&c),
+            "clips": list,
+            "sources": source_names,
+        }));
+    }
+    json!({"time": crate::anim::frame(g), "fps": crate::anim::fps(), "characters": characters})
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 
 pub fn register_types() {
     static ONCE: std::sync::Once = std::sync::Once::new();

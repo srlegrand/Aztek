@@ -333,6 +333,11 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
     json!({"time": anim::frame(g), "objects": out})
 }
 
+/// The Trax Editor's scene snapshot: the characters, their scheduled clips and source-clip names, and the current time.
+pub fn trax(core: &Core) -> Value {
+    aztek_scene::characters::trax(&core.s.graph, &core.s.current_characters)
+}
+
 /// Channels of a node as the channel box lists them: keyable scalar attributes, vectors split per axis.
 /// A value as the panels show it: in the current unit of what it measures.
 fn shown_json(a: &aztek_scene::plug::AttrDef, v: &PlugValue) -> Value {

@@ -131,3 +131,34 @@ fn blends_cross_from_one_clip_to_the_next() {
     run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "name": "walk", "remove": true}));
     assert_eq!(run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "queried": ["listPairs"]})), json!([]));
 }
+
+#[test]
+fn trax_view_lists_characters_clips_and_sources() {
+    let mut s = Session::new();
+    walk(&mut s);
+    run(&mut s, "currentTime", json!({"args": [5.0]}));
+    run(&mut s, "currentCharacters", json!({"args": ["hero"]}));
+    let v = aztek_scene::characters::trax(&s.graph, &s.current_characters);
+    assert_eq!(v["time"], json!(5.0));
+    let chars = v["characters"].as_array().unwrap();
+    assert_eq!(chars.len(), 1);
+    let c = &chars[0];
+    assert_eq!(c["name"], json!("hero"));
+    assert_eq!(c["path"], json!("hero"));
+    assert_eq!(c["current"], json!(true));
+    assert_eq!(c["sources"], json!(["walkSource"]));
+    let clips = c["clips"].as_array().unwrap();
+    assert_eq!(clips.len(), 1);
+    let k = &clips[0];
+    assert_eq!(k["name"], json!("walk"));
+    assert_eq!(k["index"], json!(0));
+    assert_eq!(k["source"], json!("walkSource"));
+    assert_eq!(k["start"], json!(1.0));
+    assert_eq!(k["end"], json!(11.0));
+    assert_eq!(k["sourceStart"], json!(1.0));
+    assert_eq!(k["sourceEnd"], json!(11.0));
+    assert_eq!(k["scale"], json!(1.0));
+    assert_eq!(k["track"], json!(0.0));
+    assert_eq!(k["enabled"], json!(true));
+    assert_eq!(k["mute"], json!(false));
+}
