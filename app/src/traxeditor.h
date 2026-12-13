@@ -103,6 +103,8 @@ private:
     // The box around a multiple selection: its bounds, and the center dot (1) and side triangles (2 left, 3 right).
     bool selection_box(QRectF& box) const;
     int selection_handle(QPointF p, QRectF& box) const;
+    // The marquee: every clip the rectangle touches, added to the selection or replacing it.
+    void select_in_rect(QRectF r, bool add);
     bool blended(const TraxClip& a, const TraxClip& b) const;
     bool collides(int ci, int ki, double start, double end, int track) const;
     bool move_valid(double df, int dtrack) const;
@@ -119,13 +121,15 @@ private:
     double time_ = 1, fps_ = 24, t0_ = 0, tpp_ = 2;
     int row_h_ = 26, header_h_ = 18, left_w_ = 110;
     bool framed_ = false;
-    enum class Mode { None, Move, SourceStart, SourceEnd, TimelineStart, TimelineEnd, GroupScale, Scrub, Pan };
+    enum class Mode { None, Move, SourceStart, SourceEnd, TimelineStart, TimelineEnd, GroupScale, Marquee, Scrub, Pan };
     Mode mode_ = Mode::None;
     QPair<int, int> grabbed_{-1, -1};
     QPointF press_, last_;
     double drag_frames_ = 0;
     int drag_tracks_ = 0;
     double scale_pivot_ = 0, scale_origin_ = 0, scale_factor_ = 1;
+    QRectF marquee_;
+    bool marquee_add_ = false;
 };
 
 // The frame ruler under the tracks, in a strip of its own.

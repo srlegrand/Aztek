@@ -541,6 +541,20 @@ int TraxCanvas::selection_handle(QPointF p, QRectF& box) const {
     return 0;
 }
 
+void TraxCanvas::select_in_rect(QRectF r, bool add) {
+    r = r.normalized();
+    // A click in empty space, not a drag: it only replaces the selection, as before.
+    if (!add) sel_.clear();
+    if (r.width() >= 2 || r.height() >= 2) {
+        for (int ci = 0; ci < chars_.size(); ++ci) {
+            if (collapsed(ci)) continue;
+            for (int ki = 0; ki < chars_[ci].clips.size(); ++ki)
+                if (clip_rect(ci, chars_[ci].clips[ki]).intersects(r)) sel_.insert({ci, ki});
+        }
+    }
+    sync_selection();
+}
+
 void TraxCanvas::delete_selected() {
     QVector<QPair<QString, int>> picks;
     for (const auto& s : sel_)
@@ -871,6 +885,14 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         }
     }
 
+    // The marquee: a faint rectangle while dragging from empty space.
+    if (mode_ == Mode::Marquee && !marquee_.isEmpty()) {
+        p.setPen(QPen(QColor(255, 255, 255, 120), 1));
+        p.setBrush(QColor(255, 255, 255, 22));
+        p.drawRect(marquee_);
+        p.setBrush(Qt::NoBrush);
+    }
+
     // The multiple selection's box: a white outline, a center dot and two side triangles.
     QRectF box;
     if (selection_box(box)) {
@@ -990,9 +1012,13 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (e->button() == Qt::LeftButton) {
-        sel_.clear();
+        // A marquee from empty space: dragging draws a faint rectangle and selects the clips it touches;
+        // Shift or Control adds to the selection instead of replacing it.
+        marquee_add_ = (e->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) != 0;
+        if (!marquee_add_) sel_.clear();
         sync_selection();
-        mode_ = Mode::None;
+        marquee_ = QRectF(press_, press_);
+        mode_ = Mode::Marquee;
         update();
     }
 }
@@ -1037,6 +1063,10 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
         update();
         break;
     }
+    case Mode::Marquee:
+        marquee_ = QRectF(press_, e->position()).normalized();
+        update();
+        break;
     case Mode::SourceStart:
     case Mode::SourceEnd: {
         double sc = grabbed_.first >= 0 ? chars_[grabbed_.first].clips[grabbed_.second].scale : 1.0;
@@ -1075,6 +1105,14 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
 }
 
 void TraxCanvas::mouseReleaseEvent(QMouseEvent*) {
+    if (mode_ == Mode::Marquee) {
+        select_in_rect(marquee_, marquee_add_);
+        marquee_ = QRectF();
+        marquee_add_ = false;
+        mode_ = Mode::None;
+        update();
+        return;
+    }
     bool corner = mode_ == Mode::SourceStart || mode_ == Mode::SourceEnd || mode_ == Mode::TimelineStart || mode_ == Mode::TimelineEnd;
     bool scaled = mode_ == Mode::GroupScale && qAbs(scale_factor_ - 1.0) > 1e-9;
     if ((mode_ == Mode::Move && (drag_frames_ != 0 || drag_tracks_ != 0)) || (corner && drag_frames_ != 0) || scaled) apply_edit();
