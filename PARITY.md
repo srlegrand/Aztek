@@ -7548,3 +7548,15 @@ host has no cache, hair, jiggle, particle, GPU cache, container-binding or clip-
 are kept in option variables and a command is called only when it is registered, as `docs/SCRIPT_GAPS.md` records. The
 tests are `crates/aztek_host/tests/procs_others_batch12.rs` with the batch script
 `crates/aztek_host/tests/batch/others_batch12.mel`.
+
+## MEL multi-procedure scripts, batch 44 (#1935)
+
+13/12/2026. The sixteen files of #1935 are bundled: the channel-box attribute copy, the shader creation, assignment and
+attribute-editor call, the implicit volume and its primitive, the move-key radio group, the Create Node window and its
+close callback, the preference option variables and the component-tag test switch, the render layer filters and their
+manager test, the clock device, the deformer set transfer and referenced-set sharing, cache deletion, the clip blend and
+weight curve, the retired browser help entries, clip export and import and their option boxes, and the Help menu items
+with their update. Each procedure takes the reference's name, arguments and defaults and runs the host's commands where
+they exist; the volume node types, input-device server, object-group plugs, cache file type and clip blend-node query the
+host lacks keep their state in option variables or the selected character's clips, as `docs/SCRIPT_GAPS.md` records.
+Tests are `crates/aztek_host/tests/procs_issue_1935.rs`. Unchecked against the reference.
