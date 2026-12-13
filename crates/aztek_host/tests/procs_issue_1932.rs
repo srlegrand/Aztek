@@ -186,10 +186,17 @@ fn frame_render_callbacks_add_once_and_remove_the_first_match() {
 #[test]
 fn playback_measurement_reports_a_rate_for_one_frame() {
     let mut c = Core::new();
-    ok(&mut c, "source animPerf; playbackOptions -animationStartTime 1 -animationEndTime 2;");
+    ok(&mut c, "source animPerf; playbackOptions -animationStartTime 5 -animationEndTime 12 -minTime 5 -maxTime 12 -playbackSpeed 0.5 -maxPlaybackSpeed 12 -loop \"oscillate\"; currentTime 7;");
     let rate = number(&mut c, "animPerfcv();");
     assert!(rate >= 0.0, "{rate}");
-    assert_eq!(text(&mut c, "playbackOptions -q -loop;"), "continuous");
+    assert!((number(&mut c, "playbackOptions -q -animationStartTime;") - 5.0).abs() < 1e-9);
+    assert!((number(&mut c, "playbackOptions -q -animationEndTime;") - 12.0).abs() < 1e-9);
+    assert!((number(&mut c, "playbackOptions -q -minTime;") - 5.0).abs() < 1e-9);
+    assert!((number(&mut c, "playbackOptions -q -maxTime;") - 12.0).abs() < 1e-9);
+    assert!((number(&mut c, "playbackOptions -q -playbackSpeed;") - 0.5).abs() < 1e-9);
+    assert!((number(&mut c, "playbackOptions -q -maxPlaybackSpeed;") - 12.0).abs() < 1e-9);
+    assert_eq!(text(&mut c, "playbackOptions -q -loop;"), "oscillate");
+    assert!((number(&mut c, "currentTime -query;") - 7.0).abs() < 1e-9);
 }
 
 #[test]
