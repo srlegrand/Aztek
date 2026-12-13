@@ -272,3 +272,53 @@ fn fbx_clip_export_writes_animation_and_fbx_import_says_why_not() {
     assert!(err.contains("#2009"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn export_several_clips_as_they_are_and_import_them() {
+    let mut s = Session::new();
+    walk(&mut s);
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "instance": "walkSource", "name": "far", "start": 21.0, "track": 1}));
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "blend": [0, 1]}));
+    let dir = clip_dir("clip_multi_data");
+    let path = dir.join("both.ma").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [path.clone()], "character": "hero", "clips": ["walk", "far"]}));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("createNode animClip -n \"walk\""), "walk is in the file");
+    assert!(text.contains("createNode animClip -n \"far\""), "far is in the file");
+    assert!(text.contains("\".tr[0:1]\""), "both tracks are in the file");
+    // Import onto another character with the same members.
+    run(&mut s, "polyCube", json!({}));
+    run(&mut s, "character", json!({"args": ["pCube2.tx", "pCube2.ty"], "name": "extra"}));
+    run(&mut s, "clipImport", json!({"args": [path.clone()], "character": "extra", "at": 1.0}));
+    near(at(&mut s, "pCube2.tx", 6.0), 5.0, "the first imported clip plays");
+    near(at(&mut s, "pCube2.tx", 26.0), 5.0, "the second imported clip plays");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn export_the_selection_baked_and_as_one_clip() {
+    let mut s = Session::new();
+    walk(&mut s);
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "instance": "walkSource", "name": "far", "start": 21.0, "track": 1}));
+    let dir = clip_dir("clip_multi_baked");
+    // Curves only: no clip data.
+    let curves = dir.join("baked.ma").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [curves.clone()], "character": "hero", "clips": ["walk", "far"], "baked": true}));
+    let text = std::fs::read_to_string(&curves).unwrap();
+    assert!(text.contains("animCurveT"), "curves are in the file");
+    assert!(!text.contains("clipScheduler"), "no clip data in the baked file");
+    // One clip of the same result.
+    let one = dir.join("single.ma").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [one.clone()], "character": "hero", "clips": ["walk", "far"], "single": true, "name": "bothBaked"}));
+    let text = std::fs::read_to_string(&one).unwrap();
+    assert!(text.contains("createNode animClip -n \"bothBaked\""), "the single clip is in the file");
+    assert_eq!(text.matches("createNode animClip").count(), 2, "a source and the one clip");
+    // Take the clips out and import the single baked one back.
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "remove": true}));
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "far", "remove": true}));
+    run(&mut s, "currentTime", json!({"args": [1.0]}));
+    run(&mut s, "clipImport", json!({"args": [one], "character": "hero"}));
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "the baked clip plays the first part");
+    near(at(&mut s, "pCube1.tx", 26.0), 5.0, "the baked clip plays the second part");
+    let _ = std::fs::remove_dir_all(&dir);
+}

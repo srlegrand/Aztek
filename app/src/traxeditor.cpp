@@ -41,7 +41,8 @@ namespace {
 struct ClipFile {
     QString path;
     QString format = "ma";
-    bool baked = false;
+    // 0: the clips as they are, 1: baked curves, 2: one clip of the baked result.
+    int mode = 0;
 };
 
 bool ask_clip_file(QWidget* parent, const QString& title, bool save, ClipFile& out) {
@@ -69,8 +70,9 @@ bool ask_clip_file(QWidget* parent, const QString& title, bool save, ClipFile& o
     QComboBox* mode = nullptr;
     if (save) {
         mode = new QComboBox(&d);
-        mode->addItem("Clip data (for later import)");
-        mode->addItem("Baked curves (no clip data)");
+        mode->addItem("Clips as they are");
+        mode->addItem("Baked curves");
+        mode->addItem("One baked clip");
         form->addRow("Write:", mode);
     }
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
@@ -87,6 +89,7 @@ bool ask_clip_file(QWidget* parent, const QString& title, bool save, ClipFile& o
     QObject::connect(browse, &QPushButton::clicked, &d, choose);
     QObject::connect(format, &QComboBox::currentIndexChanged, &d, [&, mode] {
         if (extension() == "fbx" && mode) {
+            // FBX carries baked animation only.
             mode->setCurrentIndex(1);
             mode->setEnabled(false);
         } else if (mode) {
@@ -100,7 +103,7 @@ bool ask_clip_file(QWidget* parent, const QString& title, bool save, ClipFile& o
     if (QFileInfo(f).suffix().isEmpty()) f += "." + extension();
     out.path = f;
     out.format = extension();
-    out.baked = mode && mode->currentIndex() == 1;
+    out.mode = mode ? mode->currentIndex() : 0;
     return true;
 }
 } // namespace
@@ -1460,14 +1463,33 @@ void TraxEditor::build_menus(QMenuBar* mb) {
     file->addAction("Import Animation Clip...", [import_clip] { import_clip(false); });
     file->addAction("Import Animation Clip to Characters...", [import_clip] { import_clip(true); });
     file->addAction("Export Animation Clip...", [this] {
-        TraxPick p = canvas_->pick();
-        if (!p.ok) {
-            QMessageBox::information(this, "Export Animation Clip", "Select the clip to export first.");
-            return;
+        // The clips of the selection, all on the same character.
+        QVector<QPair<int, int>> picked = canvas_->selection();
+        QString path;
+        QStringList clips;
+        for (const auto& s : picked) {
+            if (s.first < 0 || s.first >= canvas_->characters().size()) continue;
+            const TraxCharacter& ch = canvas_->characters()[s.first];
+            if (s.second < 0 || s.second >= ch.clips.size()) continue;
+            if (path.isEmpty()) path = ch.path;
+            if (ch.path != path) continue;
+            clips << ch.clips[s.second].name;
+        }
+        if (clips.isEmpty()) {
+            TraxPick p = canvas_->pick();
+            if (!p.ok) {
+                QMessageBox::information(this, "Export Animation Clip", "Select the clip or clips to export first.");
+                return;
+            }
+            path = p.path;
+            clips << p.clip.name;
         }
         ClipFile f;
         if (!ask_clip_file(this, "Export Animation Clip", true, f)) return;
-        exec("clipExport", QJsonObject{{"args", QJsonArray{f.path}}, {"character", p.path}, {"clip", p.clip.name}, {"baked", f.baked}});
+        QJsonObject call{{"args", QJsonArray{f.path}}, {"character", path}, {"clips", QJsonArray::fromStringList(clips)}};
+        if (f.mode == 1) call["baked"] = true;
+        if (f.mode == 2) call["single"] = true;
+        exec("clipExport", call);
     });
 
     QMenu* edit = mb->addMenu("Edit");
