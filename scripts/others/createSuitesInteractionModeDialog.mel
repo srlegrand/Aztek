@@ -10,14 +10,14 @@ global proc createSuitesInteractionModeDialog()
     catchQuiet($complete = `suitePrefs -q -isCompleteSuite`);
     if ($complete) {
         optionMenu -width 90 -changeCommand "updateSuitesSelectInteractionModeOptions" SuitesSelectInteractionModeOptionMenu;
-            menuItem -label "Maya";
+            menuItem -label "Native";
             menuItem -label "3ds Max";
         setParent -m ..;
     } else {
-        text -width 90 -label "Maya" -align "center" SuitesSelectInteractionModeOptionLabel;
+        text -width 90 -label "Native" -align "center" SuitesSelectInteractionModeOptionLabel;
     }
     optionMenu -width 220 SuitesApplyInteractionModeToOptionMenu;
-        menuItem -label "For Maya" SuitesApplyInteractionModeToMayaMenuItem;
+        menuItem -label "For Native" SuitesApplyInteractionModeToMayaMenuItem;
     setParent -m ..;
     separator;
     button -label "OK" -width 75 -command "updateSuitesInteractionModeSettings; layoutDialog -dismiss \"OK\";" suiteOkButton;
