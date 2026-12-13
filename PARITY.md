@@ -7252,3 +7252,13 @@ projection, multi-stitch, straighten, snapping, text curves, texture placement a
 menu, hair colour and the AE fog, fillet, FLT, follicle, IK, NURBS tessellation, particle collision, placement, ramp,
 blend shape, image-format and Send To pages. Tests are `crates/aztek_host/tests/procs_issue_1890.rs`. Missing host
 commands and attributes are guarded, as `docs/SCRIPT_GAPS.md` records.
+
+## MEL multi-procedure scripts, batch 6 (#1897)
+
+13/12/2026. The sixteen files of #1897 are bundled: GPU cache import, cache clip merging, normal-based projection,
+cut-view playblast, the reference edits window, the render checker and layer presets, the render setup
+import/export callbacks, soft-selection values, the tangent CV window and the AE add-curve, anim clip, bullet,
+camera film aperture, curve warp and display layer pages. Each option box keeps its values, Apply assembles its
+command, Reset restores the defaults and the callbacks update their dependent rows. Tests are
+`crates/aztek_host/tests/procs_issue_1897.rs`. Missing host commands and plug-ins are guarded, as
+`docs/SCRIPT_GAPS.md` records.
