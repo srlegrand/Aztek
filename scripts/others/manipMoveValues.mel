@@ -93,9 +93,14 @@ global proc manipMoveValues(string $toolName)
 		floatField -edit -enable ($snapMode != 0) -value $snap manipMoveSnapValue;
 	}
 
-	for ($helper in {"reflectionValues", "softSelectValues", "commonSelectValues", "smartDupValues"})
-		if (`exists $helper`)
-			eval($helper + "($parent)");
+	if (`exists reflectionValues`)
+		catchQuiet(`reflectionValues`);
+	if (`exists softSelectValues`)
+		catchQuiet(`softSelectValues($parent)`);
+	if (`exists commonSelectValues`)
+		catchQuiet(`commonSelectValues($parent)`);
+	if (`exists smartDupValues`)
+		catchQuiet(`smartDupValues($parent)`);
 
 	int $tweak = 0;
 	catchQuiet($tweak = `manipMoveContext -query -tweakMode $toolName`);

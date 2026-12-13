@@ -323,6 +323,61 @@ fn the_bookmark_texture_and_uv_helpers_run() {
         before,
         "turning the bookmark off restores the prior connection"
     );
+    // Switching from one bookmark to another keeps the editor's own connection saved, so turning the
+    // last bookmark off returns to the active list instead of the first bookmark's connection.
+    ok(
+        &mut c,
+        "window bookmarkSwitchWin1891; columnLayout bookmarkSwitchCol1891; outlinerEditor bookmarkSwitchEd1891;",
+    );
+    ok(
+        &mut c,
+        "editor -edit -mainListConnection activeList bookmarkSwitchEd1891;",
+    );
+    let original = text(
+        &mut c,
+        "editor -query -mainListConnection bookmarkSwitchEd1891;",
+    );
+    assert_eq!(original, "activeList");
+    ok(
+        &mut c,
+        "sets -n bm2 -text \"bookmarkAnimCurves\" bookmarkCube1891;",
+    );
+    ok(&mut c, "useBookmark(\"bookmarkSwitchEd1891\", \"bm1\", 1);");
+    let first = text(
+        &mut c,
+        "editor -query -mainListConnection bookmarkSwitchEd1891;",
+    );
+    assert_eq!(
+        strs(
+            &mut c,
+            &format!("selectionConnection -query -object {first};")
+        ),
+        vec!["bm1"],
+        "the first bookmark took over the editor"
+    );
+    ok(&mut c, "useBookmark(\"bookmarkSwitchEd1891\", \"bm2\", 1);");
+    let second = text(
+        &mut c,
+        "editor -query -mainListConnection bookmarkSwitchEd1891;",
+    );
+    assert_ne!(second, first, "the second bookmark took over the editor");
+    assert_eq!(
+        strs(
+            &mut c,
+            &format!("selectionConnection -query -object {second};")
+        ),
+        vec!["bm2"],
+        "the editor follows the second bookmark"
+    );
+    ok(&mut c, "useBookmark(\"bookmarkSwitchEd1891\", \"bm2\", 0);");
+    assert_eq!(
+        text(
+            &mut c,
+            "editor -query -mainListConnection bookmarkSwitchEd1891;"
+        ),
+        original,
+        "turning the second bookmark off restores the connection the editor had before the first"
+    );
     ok(&mut c, "createNode lambert -n alphaLambert1891; shadingNode -asTexture file -name alphaFile1891; setAttr alphaFile1891.fileHasAlpha 1; connectAttr alphaFile1891.outColor alphaLambert1891.color;");
     ok(&mut c, "useTextureAlphasForTransparency();");
     assert!(

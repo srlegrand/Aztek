@@ -69,9 +69,14 @@ global proc manipScaleValues(string $toolName)
 			-select $pivotMode manipPivotRadio;
 	}
 
-	for ($helper in {"reflectionValues", "softSelectValues", "commonSelectValues", "smartDupValues"})
-		if (`exists $helper`)
-			eval($helper + "($parent)");
+	if (`exists reflectionValues`)
+		catchQuiet(`reflectionValues`);
+	if (`exists softSelectValues`)
+		catchQuiet(`softSelectValues($parent)`);
+	if (`exists commonSelectValues`)
+		catchQuiet(`commonSelectValues($parent)`);
+	if (`exists smartDupValues`)
+		catchQuiet(`smartDupValues($parent)`);
 
 	int $snapMode = 0;
 	catchQuiet($snapMode = manipScaleGetSnapMode());

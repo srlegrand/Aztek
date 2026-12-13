@@ -17,7 +17,10 @@ global proc useBookmark(string $editor, string $bookmark, int $use)
 	// The connection the editor followed before a bookmark took over, kept per editor.
 	string $saved = "useBookmarkMainListConnection_" + $editor;
 	if ($use) {
-		optionVar -stringValue $saved $mainList;
+		// Only entering bookmark mode saves the editor's own connection: switching from one bookmark to
+		// another must keep the connection the editor had before the first bookmark took over.
+		if (!`optionVar -exists $saved`)
+			optionVar -stringValue $saved $mainList;
 		string $connection = "";
 		catchQuiet($connection = `selectionConnection -object $bookmark -parent $editor`);
 		if ($connection != "")

@@ -199,18 +199,31 @@ fn the_character_map_export_writes_a_file() {
     let mut c = Core::new();
     ok(&mut c, "source \"doExportCharacterMapArgList\";");
     ok(&mut c, "polyCube -n mapCubeA1920; polyCube -n mapCubeB1920; character -name mapCharA1920 mapCubeA1920; character -name mapCharB1920 mapCubeB1920; select -r mapCharA1920 mapCharB1920;");
-    let path = "/tmp/opencode/charMap1920.mel";
-    let _ = std::fs::remove_file(path);
+    // The test writes into a directory of its own under the temporary directory, so a missing shared
+    // path cannot change the result and no other test's file is touched.
+    let unique = format!(
+        "aztek_issue1920_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    );
+    let dir = std::env::temp_dir().join(unique);
+    std::fs::create_dir_all(&dir).expect("the test's own directory");
+    let path = dir.join("charMap1920.mel").to_string_lossy().into_owned();
     assert_eq!(
         int(&mut c, &format!("exportCharacterMap(\"{path}\", \"mel\");")),
         1
     );
-    assert!(std::path::Path::new(path).exists());
+    assert!(std::path::Path::new(&path).exists());
     ok(&mut c, &format!("int $file = `fopen \"{path}\" \"a\"`; printCharacterArrays($file, \"mapCharA1920\", \"mapCharB1920\"); fclose $file;"));
     ok(
         &mut c,
         &format!("doExportCharacterMapArgList(\"1\", {{\"{path}\"}});"),
     );
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir(&dir);
 }
 
 #[test]
