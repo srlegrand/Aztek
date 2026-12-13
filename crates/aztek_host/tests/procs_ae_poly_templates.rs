@@ -176,6 +176,7 @@ fn the_connection_menu_and_python_request() {
 
     ok(&mut c, "AEpropagateMenuCB(\"-backward\", \"\", \"destCube\");");
     if int(&mut c, "exists showEditorExact;") == 1 {
+        // The editor jump exists in this build: the connected node is selected and shown.
         assert_eq!(ok(&mut c, "ls -sl;"), json!(["sourceCube"]));
     } else {
         assert_eq!(text(&mut c, "optionVar -q AEpropagateMenuNode;"), "sourceCube");

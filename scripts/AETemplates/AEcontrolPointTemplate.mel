@@ -1,9 +1,8 @@
-// AEcontrolPointTemplate: Attribute Editor page.
+// AEcontrolPointTemplate: hides the point rows a control-point shape shows elsewhere and adds the geometry shape page.
+
 global proc AEcontrolPointTemplate(string $nodeName)
 {
-string $hidden1[] = {"controlPoints", "weights", "tweak", "relativeTweak", "currentUVSet", "currentColorSet", "uvSet", "displayColors", "displayColorChannel", "displayImmediate", "colorSet"};
-string $item1;
-for ($item1 in $hidden1)
-    editorTemplate -suppress $item1;
-if (`exists AEgeometryShapeTemplate`) AEgeometryShapeTemplate $nodeName;
+	AEtHide({"controlPoints", "weights", "tweak", "relativeTweak", "currentUVSet", "currentColorSet", "uvSet",
+		"displayColors", "displayColorChannel", "displayImmediate", "colorSet"});
+	AEtCall("AEgeometryShapeTemplate", $nodeName);
 }

@@ -1,7 +1,6 @@
-// AEreflectCommonSpecularShading: the specular colour and reflection rows.
+// AEreflectCommonSpecularShading: the specular colour and reflection rows shared by the reflective materials.
+
 global proc AEreflectCommonSpecularShading(string $nodeName)
 {
-    editorTemplate -addControl "specularColor";
-    editorTemplate -addControl "reflectivity";
-    editorTemplate -addControl "reflectedColor";
+	AEtRows({"specularColor", "reflectivity", "reflectedColor"});
 }

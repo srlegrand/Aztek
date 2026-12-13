@@ -1,8 +1,6 @@
-// AEsketchPlaneTemplate: Attribute Editor page.
+// AEsketchPlaneTemplate: a sketch plane is a plane with its own shape page.
+
 global proc AEsketchPlaneTemplate(string $nodeName)
 {
-editorTemplate -beginScrollLayout;
-if (`exists AEplaneTemplate`) AEplaneTemplate $nodeName;
-editorTemplate -addExtraControls;
-editorTemplate -endScrollLayout;
+	AEtCall("AEplaneTemplate", $nodeName);
 }

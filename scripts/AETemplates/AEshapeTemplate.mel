@@ -1,20 +1,20 @@
-// AEshapeTemplate: the object display, component tag and deformer rows shared by shape pages.
+// AEshapeTemplate: the Object Display section of a shape, plus the Python-defined pages the shape offers.
+
 global proc AEshapeTemplate(string $nodeName)
 {
-    editorTemplate -beginLayout "Object Display";
-    if (`exists AEdagNodeCommon`) AEdagNodeCommon $nodeName;
-    editorTemplate -endLayout;
-    int $tagged[] = `deformableShape -sct $nodeName`;
-    if (size($tagged) == 1 && $tagged[0]) {
-        if (`exists AEpythonDefinedTemplate`) {
-            AEpythonDefinedTemplate "componenttags" $nodeName;
-            int $materialsOn = 0;
-            if (`exists materialTemplatesEnabled`)
-                $materialsOn = `materialTemplatesEnabled`;
-            if ($materialsOn)
-                AEpythonDefinedTemplate "shapematerials" $nodeName;
-            AEpythonDefinedTemplate "deformerchain" $nodeName;
-        }
-    }
-    if (`exists AEdagNodeInclude`) AEdagNodeInclude $nodeName;
+	AEtPanelOpen("Object Display", 0);
+	AEtCall("AEdagNodeCommon", $nodeName);
+	AEtPanelClose();
+
+	int $tagged[];
+	if (`exists deformableShape`)
+		catchQuiet($tagged = `deformableShape -sct $nodeName`);
+	if (size($tagged) == 1 && $tagged[0]) {
+		AEpythonDefinedTemplate("componenttags", $nodeName);
+		if (`exists materialTemplatesEnabled` && materialTemplatesEnabled())
+			AEpythonDefinedTemplate("shapematerials", $nodeName);
+		AEpythonDefinedTemplate("deformerchain", $nodeName);
+	}
+
+	AEtCall("AEdagNodeInclude", $nodeName);
 }

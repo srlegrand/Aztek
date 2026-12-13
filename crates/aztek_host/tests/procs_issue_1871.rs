@@ -193,8 +193,9 @@ fn math_dynamics_and_render_pages_build() {
     }
     ok(&mut c, "polyCube -n pageNode;");
     let t = ae_template(&mut c, "sumDL pageNode");
-    assert_eq!(titles(&t), ["Sum"]);
-    assert_eq!(controls(&t), ["input"]);
+    // The shared math page adds the node's own section under the Sum section.
+    assert!(titles(&t).iter().any(|x| x == "Sum"), "{t}");
+    assert!(controls(&t).iter().any(|x| x == "input"), "{t}");
 
     ok(&mut c, "particle -n dynPart;");
     ok(&mut c, "AEdynObjectCommon(\"dynPartShape\");");

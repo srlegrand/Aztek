@@ -1,10 +1,9 @@
-// AEdagNodeTemplate: Attribute Editor page.
+// AEdagNodeTemplate: the Object Display section of a dependency-graph node, used inside a larger page.
+
 global proc AEdagNodeTemplate(string $nodeName)
 {
-editorTemplate -beginScrollLayout;
-editorTemplate -beginLayout "Display";
-if (`exists AEdagNodeCommon`) AEdagNodeCommon $nodeName;
-editorTemplate -endLayout;
-if (`exists AEdagNodeInclude`) AEdagNodeInclude $nodeName;
-editorTemplate -endScrollLayout;
+	AEtPanelOpen("Display", 1);
+	AEtCall("AEdagNodeCommon", $nodeName);
+	AEtPanelClose();
+	AEtCall("AEdagNodeInclude", $nodeName);
 }
