@@ -17,7 +17,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
+1. (in progress, 13/12/2026 23:14 UTC) Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
    Scene stays the level above it.
 2. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
 3. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
