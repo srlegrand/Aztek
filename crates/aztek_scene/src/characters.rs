@@ -1731,6 +1731,7 @@ pub fn trax(g: &Graph, current: &[NodeId]) -> Value {
                     "enabled": b("enabled", true),
                     "mute": b("mute", false),
                     "solo": b("solo", false),
+                    "lock": b("lock", false),
                     "relative": b("relative", false),
                     "blends": clip.get("blends").cloned().unwrap_or(json!([])),
                 }));

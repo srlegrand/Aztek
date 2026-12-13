@@ -2253,7 +2253,12 @@ void MainWindow::show_trax_editor() {
         trax_window_->setWindowTitle("Trax Editor");
         auto* l = new QVBoxLayout(trax_window_);
         l->setContentsMargins(0, 0, 0, 0);
-        l->addWidget(new TraxEditor(trax_window_));
+        auto* editor = new TraxEditor(trax_window_);
+        connect(editor, &TraxEditor::open_editor, this, [this](const QString& which) {
+            if (which == "graph") show_graph_editor();
+            else if (which == "dope") show_dope_sheet();
+        });
+        l->addWidget(editor);
         trax_window_->resize(1100, 480);
     }
     trax_window_->show();

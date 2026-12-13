@@ -6,6 +6,9 @@
 #include <QVector>
 #include <QWidget>
 
+class QMenu;
+class QMenuBar;
+
 namespace az {
 
 struct TraxClip {
@@ -13,7 +16,7 @@ struct TraxClip {
     int index = 0, track = 0;
     double start = 1, end = 2, sourceStart = 1, sourceEnd = 2;
     double scale = 1, weight = 1, preCycle = 0, postCycle = 1;
-    bool enabled = true, mute = false, solo = false, relative = false;
+    bool enabled = true, mute = false, solo = false, lock = false, relative = false;
     QJsonArray blends;
 };
 
@@ -22,6 +25,13 @@ struct TraxCharacter {
     bool current = false;
     QVector<TraxClip> clips;
     QStringList sources;
+};
+
+// The clip a menu action works on: the first of the selection.
+struct TraxPick {
+    bool ok = false;
+    QString path;
+    TraxClip clip;
 };
 
 class TraxCanvas : public QWidget {
@@ -36,9 +46,24 @@ public:
     void highlight_clip(const QString& name);
     void deselect_all();
     void set_row_height(int h);
+    TraxPick pick() const;
+    QVector<QPair<int, int>> selection() const;
+    QString current_character() const;
+    QStringList current_sources() const;
+    const QVector<TraxCharacter>& characters() const { return chars_; }
+    const TraxCharacter* character_at(int ci) const;
+    const TraxClip* clip_at_index(int ci, int ki) const;
+    void select_all();
+    double time() const { return time_; }
+    double view_t0() const { return t0_; }
+    double view_tpp() const { return tpp_; }
+    int left_margin() const { return left_w_; }
+    double time_at(double x) const { return frame_at(x); }
     QSize sizeHint() const override;
 signals:
     void edited();
+    void contextMenuRequested(QPoint global);
+    void viewChanged();
 protected:
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
@@ -52,7 +77,7 @@ private:
     int character_height(int ci) const;
     int header_top(int ci) const;
     int track_top(int ci, int track) const;
-    int soundtrack_top(int ci) const;
+    int soundtrack_top() const;
     double x_of(double frame) const;
     double frame_at(double x) const;
     QRectF clip_rect(int ci, const TraxClip& k) const;
@@ -65,10 +90,12 @@ private:
     bool track_free(int ci, int ki, int track, double df) const;
     void apply_edit();
     void sync_selection();
+    void set_track_flag(int ci, int track, const QString& flag, bool on);
+    void move_track(int ci, int track, int dir);
     QVector<TraxCharacter> chars_;
     QSet<QPair<int, int>> sel_;
     double time_ = 1, fps_ = 24, t0_ = 0, tpp_ = 2;
-    int row_h_ = 26, header_h_ = 18, ruler_h_ = 20, left_w_ = 110;
+    int row_h_ = 26, header_h_ = 18, left_w_ = 110;
     bool framed_ = false;
     enum class Mode { None, Move, SourceStart, SourceEnd, TimelineStart, TimelineEnd, Scrub, Pan };
     Mode mode_ = Mode::None;
@@ -76,6 +103,21 @@ private:
     QPointF press_, last_;
     double drag_frames_ = 0;
     int drag_tracks_ = 0;
+};
+
+// The frame ruler under the tracks, in a strip of its own.
+class TraxRuler : public QWidget {
+    Q_OBJECT
+public:
+    explicit TraxRuler(TraxCanvas* canvas, QWidget* parent = nullptr);
+    QSize sizeHint() const override;
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent*) override;
+    void mouseMoveEvent(QMouseEvent*) override;
+private:
+    void scrub(QPointF p);
+    TraxCanvas* canvas_;
 };
 
 class TraxEditor : public QWidget {
@@ -86,7 +128,18 @@ public:
     // A UI request from clipEditor: TraxFrameAll, TraxFrameRange|a|b, TraxSelectClip|name, TraxHighlightClip|name,
     // TraxDeselectAll, TraxSelectBlend|i|j.
     void handle(const QString& name, const QString& payload);
+signals:
+    void open_editor(const QString& which);
 private:
+    void build_menus(QMenuBar* mb);
+    void add_clip_actions(QMenu* m);
+    void add_view_actions(QMenu* m);
+    void add_create_actions(QMenu* m);
+    void add_library_actions(QMenu* m);
+    void add_list_actions(QMenu* m);
+    void blend_selected();
+    void match_selected();
+    void after_edit();
     TraxCanvas* canvas_ = nullptr;
 };
 

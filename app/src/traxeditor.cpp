@@ -1,10 +1,17 @@
 #include "traxeditor.h"
 #include "host.h"
 
+#include <QFileDialog>
 #include <QFrame>
+#include <QInputDialog>
 #include <QKeyEvent>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPolygonF>
 #include <QScrollArea>
 #include <QToolBar>
 #include <QVBoxLayout>
@@ -27,12 +34,12 @@ int TraxCanvas::tracks_of(int ci) const {
 }
 
 int TraxCanvas::character_height(int ci) const {
-    // The header, one row per track, and the Soundtrack.
-    return header_h_ + (tracks_of(ci) + 1) * row_h_;
+    // The header and one row per track.
+    return header_h_ + tracks_of(ci) * row_h_;
 }
 
 int TraxCanvas::header_top(int ci) const {
-    int y = ruler_h_;
+    int y = 0;
     for (int i = 0; i < ci && i < chars_.size(); ++i) y += character_height(i);
     return y;
 }
@@ -41,8 +48,10 @@ int TraxCanvas::track_top(int ci, int track) const {
     return header_top(ci) + header_h_ + track * row_h_;
 }
 
-int TraxCanvas::soundtrack_top(int ci) const {
-    return header_top(ci) + header_h_ + tracks_of(ci) * row_h_;
+int TraxCanvas::soundtrack_top() const {
+    int y = 0;
+    for (int i = 0; i < chars_.size(); ++i) y += character_height(i);
+    return y;
 }
 
 double TraxCanvas::x_of(double frame) const { return left_w_ + (frame - t0_) * tpp_; }
@@ -155,6 +164,7 @@ void TraxCanvas::frame_all() {
     t0_ = lo - span * 0.05;
     framed_ = true;
     update();
+    emit viewChanged();
 }
 
 void TraxCanvas::frame_range(double a, double b) {
@@ -163,11 +173,13 @@ void TraxCanvas::frame_range(double a, double b) {
     t0_ = a - span * 0.05;
     framed_ = true;
     update();
+    emit viewChanged();
 }
 
 void TraxCanvas::center_time(double t) {
     t0_ = t - (qMax(0, width() - left_w_) / 2.0) / qMax(1e-9, tpp_);
     update();
+    emit viewChanged();
 }
 
 void TraxCanvas::select_clip(const QString& name) {
@@ -200,14 +212,91 @@ void TraxCanvas::sync_selection() {
     QString name;
     if (!sel_.isEmpty()) {
         auto it = sel_.begin();
-        name = chars_[it->first].clips[it->second].name;
+        if (it->first >= 0 && it->first < chars_.size() && it->second >= 0 && it->second < chars_[it->first].clips.size())
+            name = chars_[it->first].clips[it->second].name;
     }
     if (name.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorHighlightedClip"}});
     else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorHighlightedClip", name}}});
 }
 
+TraxPick TraxCanvas::pick() const {
+    TraxPick p;
+    if (sel_.isEmpty()) return p;
+    auto s = *sel_.begin();
+    if (s.first < 0 || s.first >= chars_.size()) return p;
+    const TraxCharacter& c = chars_[s.first];
+    if (s.second < 0 || s.second >= c.clips.size()) return p;
+    p.ok = true;
+    p.path = c.path;
+    p.clip = c.clips[s.second];
+    return p;
+}
+
+QVector<QPair<int, int>> TraxCanvas::selection() const {
+    QVector<QPair<int, int>> out;
+    for (const auto& s : sel_) out.append(s);
+    return out;
+}
+
+QString TraxCanvas::current_character() const {
+    for (const TraxCharacter& c : chars_)
+        if (c.current) return c.path;
+    return chars_.isEmpty() ? QString() : chars_.first().path;
+}
+
+QStringList TraxCanvas::current_sources() const {
+    for (const TraxCharacter& c : chars_)
+        if (c.current) return c.sources;
+    return chars_.isEmpty() ? QStringList() : chars_.first().sources;
+}
+
+const TraxCharacter* TraxCanvas::character_at(int ci) const {
+    return ci >= 0 && ci < chars_.size() ? &chars_[ci] : nullptr;
+}
+
+const TraxClip* TraxCanvas::clip_at_index(int ci, int ki) const {
+    const TraxCharacter* c = character_at(ci);
+    return c && ki >= 0 && ki < c->clips.size() ? &c->clips[ki] : nullptr;
+}
+
+void TraxCanvas::select_all() {
+    sel_.clear();
+    for (int ci = 0; ci < chars_.size(); ++ci)
+        for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) sel_.insert({ci, ki});
+    sync_selection();
+    update();
+}
+
+void TraxCanvas::set_track_flag(int ci, int track, const QString& flag, bool on) {
+    if (ci < 0 || ci >= chars_.size()) return;
+    QVector<QPair<QString, int>> picks;
+    for (const TraxClip& k : chars_[ci].clips)
+        if (k.track == track) picks.append({chars_[ci].path, k.index});
+    for (const auto& p : picks)
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.first}}, {"edit", true}, {"clipIndex", p.second}, {flag, on}});
+    emit edited();
+}
+
+void TraxCanvas::move_track(int ci, int track, int dir) {
+    if (ci < 0 || ci >= chars_.size()) return;
+    int target = track + dir;
+    if (target < 0) return;
+    // Every clip on the track moves together; refuse if any would overlap a clip already on the target track.
+    for (const TraxClip& k : chars_[ci].clips) {
+        if (k.track != track) continue;
+        for (const TraxClip& o : chars_[ci].clips)
+            if (o.track == target && !(o.end <= k.start || o.start >= k.end)) return;
+    }
+    QVector<QPair<QString, int>> picks;
+    for (const TraxClip& k : chars_[ci].clips)
+        if (k.track == track) picks.append({chars_[ci].path, k.index});
+    for (const auto& p : picks)
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.first}}, {"edit", true}, {"clipIndex", p.second}, {"track", target}});
+    emit edited();
+}
+
 QSize TraxCanvas::sizeHint() const {
-    int h = ruler_h_;
+    int h = row_h_;
     for (int i = 0; i < chars_.size(); ++i) h += character_height(i);
     return QSize(900, qMax(h + 8, 240));
 }
@@ -223,6 +312,7 @@ void TraxCanvas::set_data(const QVector<TraxCharacter>& chars, double time, doub
     if (!framed_) frame_all();
     updateGeometry();
     update();
+    emit viewChanged();
 }
 
 void TraxCanvas::paintEvent(QPaintEvent*) {
@@ -232,8 +322,7 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
     f.setPointSizeF(7.0);
     p.setFont(f);
 
-    // Frame ruler along the top.
-    p.fillRect(QRectF(0, 0, width(), ruler_h_), QColor(66, 66, 66));
+    // Faint frame lines behind the tracks; the numbers are in the ruler under the panel.
     int step = 1;
     for (int s : {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000})
         if (s * tpp_ >= 55) {
@@ -244,12 +333,8 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
     for (int fr = first; x_of(fr) < width(); fr += step) {
         double x = x_of(fr);
         p.setPen(QColor(72, 72, 72));
-        p.drawLine(QPointF(x, ruler_h_), QPointF(x, height()));
-        p.setPen(QColor(205, 205, 205));
-        p.drawText(QPointF(x + 2, 14), QString::number(fr));
+        p.drawLine(QPointF(x, 0), QPointF(x, height()));
     }
-    p.setPen(QColor(90, 90, 90));
-    p.drawLine(0, ruler_h_, width(), ruler_h_);
 
     // Characters, their tracks and the Soundtrack.
     for (int ci = 0; ci < chars_.size(); ++ci) {
@@ -263,17 +348,49 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
             int ty = track_top(ci, t);
             p.fillRect(QRectF(0, ty, width(), row_h_), t % 2 ? QColor(63, 63, 63) : QColor(59, 59, 59));
             p.fillRect(QRectF(0, ty, left_w_, row_h_), QColor(52, 52, 52));
-            p.setPen(QColor(205, 205, 205));
-            p.drawText(QRectF(6, ty, left_w_ - 10, row_h_), Qt::AlignVCenter | Qt::AlignLeft, "L  S  M  ^  v");
+            bool lock = false, solo = false, mute = false;
+            for (const TraxClip& k : chars_[ci].clips)
+                if (k.track == t) {
+                    lock |= k.lock;
+                    solo |= k.solo;
+                    mute |= k.mute;
+                }
+            const int cx[5] = {4, 24, 44, 62, 78};
+            for (int i = 0; i < 5; ++i) {
+                p.setPen(QColor(110, 110, 110));
+                p.setBrush(Qt::NoBrush);
+                p.drawRect(QRectF(cx[i], ty + 4, 16, row_h_ - 9));
+            }
+            p.setPen(Qt::NoPen);
+            p.setBrush(lock ? QColor(235, 205, 60) : QColor(110, 110, 110));
+            p.drawRect(QRectF(cx[0] + 4, ty + 9, 8, 7));
+            p.drawRect(QRectF(cx[0] + 5, ty + 6, 6, 5));
+            p.setBrush(solo ? QColor(240, 225, 70) : QColor(110, 110, 110));
+            p.drawRect(QRectF(cx[1] + 3, ty + 9, 10, 5));
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(mute ? QColor(225, 60, 60) : QColor(110, 110, 110), 1.2));
+            p.drawEllipse(QRectF(cx[2] + 4, ty + 8, 8, 8));
+            p.drawLine(QPointF(cx[2] + 5, ty + 9), QPointF(cx[2] + 11, ty + 15));
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(205, 205, 205));
+            QPolygonF up;
+            up << QPointF(cx[3] + 8, ty + 8) << QPointF(cx[3] + 4, ty + 14) << QPointF(cx[3] + 12, ty + 14);
+            p.drawPolygon(up);
+            QPolygonF down;
+            down << QPointF(cx[4] + 8, ty + 16) << QPointF(cx[4] + 4, ty + 10) << QPointF(cx[4] + 12, ty + 10);
+            p.drawPolygon(down);
             p.setPen(QColor(80, 80, 80));
+            p.setBrush(Qt::NoBrush);
             p.drawLine(0, ty + row_h_ - 1, width(), ty + row_h_ - 1);
         }
-        int sy = soundtrack_top(ci);
-        p.fillRect(QRectF(0, sy, width(), row_h_), QColor(44, 92, 44));
-        p.fillRect(QRectF(0, sy, left_w_, row_h_), QColor(38, 78, 38));
-        p.setPen(QColor(212, 232, 212));
-        p.drawText(QRectF(6, sy, left_w_ - 10, row_h_), Qt::AlignVCenter | Qt::AlignLeft, "Soundtrack");
     }
+
+    // The Soundtrack, a single track under every character.
+    int sy = soundtrack_top();
+    p.fillRect(QRectF(0, sy, width(), row_h_), QColor(44, 92, 44));
+    p.fillRect(QRectF(0, sy, left_w_, row_h_), QColor(38, 78, 38));
+    p.setPen(QColor(212, 232, 212));
+    p.drawText(QRectF(6, sy, left_w_ - 10, row_h_), Qt::AlignVCenter | Qt::AlignLeft, "Soundtrack");
 
     // Clips.
     for (int ci = 0; ci < chars_.size(); ++ci)
@@ -312,11 +429,37 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
         mode_ = Mode::Pan;
         return;
     }
-    if (e->position().y() < ruler_h_) {
-        mode_ = Mode::Scrub;
-        exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{std::round(frame_at(e->position().x()))}}});
-        Host::get()->poke();
+    if (e->button() == Qt::RightButton) {
+        QPair<int, int> hit = clip_at(e->position());
+        if (hit.first >= 0) {
+            sel_.clear();
+            sel_.insert(hit);
+            sync_selection();
+            update();
+            emit contextMenuRequested(e->globalPosition().toPoint());
+        }
         return;
+    }
+    if (e->button() == Qt::LeftButton && e->position().x() < left_w_) {
+        for (int ci = 0; ci < chars_.size(); ++ci)
+            for (int t = 0; t < tracks_of(ci); ++t) {
+                int ty = track_top(ci, t);
+                if (e->position().y() < ty || e->position().y() >= ty + row_h_) continue;
+                bool lock = false, solo = false, mute = false;
+                for (const TraxClip& k : chars_[ci].clips)
+                    if (k.track == t) {
+                        lock |= k.lock;
+                        solo |= k.solo;
+                        mute |= k.mute;
+                    }
+                double x = e->position().x();
+                if (x >= 4 && x < 20) set_track_flag(ci, t, "lock", !lock);
+                else if (x >= 24 && x < 40) set_track_flag(ci, t, "solo", !solo);
+                else if (x >= 44 && x < 60) set_track_flag(ci, t, "mute", !mute);
+                else if (x >= 62 && x < 76) move_track(ci, t, -1);
+                else if (x >= 78 && x < 94) move_track(ci, t, 1);
+                return;
+            }
     }
     QPair<int, int> hit = clip_at(e->position());
     if (hit.first >= 0 && e->button() == Qt::LeftButton) {
@@ -362,6 +505,7 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
     case Mode::Pan:
         t0_ -= d.x() / qMax(1e-9, tpp_);
         update();
+        emit viewChanged();
         break;
     case Mode::Scrub:
         exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{std::round(frame_at(e->position().x()))}}});
@@ -443,6 +587,7 @@ void TraxCanvas::wheelEvent(QWheelEvent* e) {
     tpp_ = qMax(0.01, tpp_ * factor);
     t0_ = t - (x - left_w_) / tpp_;
     update();
+    emit viewChanged();
 }
 
 void TraxCanvas::keyPressEvent(QKeyEvent* e) {
@@ -473,28 +618,379 @@ void TraxCanvas::keyPressEvent(QKeyEvent* e) {
 
 void TraxCanvas::resizeEvent(QResizeEvent*) {
     if (!framed_) frame_all();
+    emit viewChanged();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+
+TraxRuler::TraxRuler(TraxCanvas* canvas, QWidget* parent) : QWidget(parent), canvas_(canvas) {
+    setObjectName("traxRuler");
+    setFixedHeight(22);
+    connect(canvas_, &TraxCanvas::viewChanged, this, qOverload<>(&QWidget::update));
+}
+
+QSize TraxRuler::sizeHint() const { return QSize(900, 22); }
+
+void TraxRuler::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.fillRect(rect(), QColor(34, 34, 34));
+    p.setPen(QColor(18, 18, 18));
+    p.drawLine(0, 0, width(), 0);
+    QFont f = p.font();
+    f.setPointSizeF(7.0);
+    p.setFont(f);
+    int left = canvas_->left_margin();
+    double t0 = canvas_->view_t0(), tpp = canvas_->view_tpp();
+    int step = 1;
+    for (int s : {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000})
+        if (s * tpp >= 55) {
+            step = s;
+            break;
+        }
+    int first = int(std::floor(t0 / step)) * step;
+    for (int fr = first; left + (fr - t0) * tpp < width(); fr += step) {
+        double x = left + (fr - t0) * tpp;
+        p.setPen(QColor(70, 70, 70));
+        p.drawLine(QPointF(x, 0), QPointF(x, height()));
+        p.setPen(QColor(200, 200, 200));
+        p.drawText(QPointF(x + 2, 14), QString::number(fr));
+    }
+    double px = left + (canvas_->time() - t0) * tpp;
+    p.fillRect(QRectF(px - 1, 0, 2, height()), QColor(220, 60, 60));
+}
+
+void TraxRuler::scrub(QPointF p) {
+    exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{std::round(canvas_->time_at(p.x()))}}});
+    Host::get()->poke();
+}
+
+void TraxRuler::mousePressEvent(QMouseEvent* e) {
+    if (e->button() == Qt::LeftButton) scrub(e->position());
+}
+
+void TraxRuler::mouseMoveEvent(QMouseEvent* e) {
+    if (e->buttons() & Qt::LeftButton) scrub(e->position());
+}
 
 TraxEditor::TraxEditor(QWidget* parent) : QWidget(parent) {
     auto* l = new QVBoxLayout(this);
     l->setContentsMargins(0, 0, 0, 0);
     l->setSpacing(0);
+    // The menus read the panel's data as they open, so the canvas exists first.
+    canvas_ = new TraxCanvas(this);
+    auto* mb = new QMenuBar(this);
+    build_menus(mb);
+    l->addWidget(mb);
     auto* bar = new QToolBar(this);
     bar->addAction("Frame All", [this] { canvas_->frame_all(); });
+    bar->addAction("Graph Editor", [this] { emit open_editor("graph"); });
+    bar->addAction("Dope Sheet", [this] { emit open_editor("dope"); });
     l->addWidget(bar);
     auto* scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    canvas_ = new TraxCanvas(scroll);
     scroll->setWidget(canvas_);
     l->addWidget(scroll, 1);
+    l->addWidget(new TraxRuler(canvas_, this));
     connect(Host::get(), &Host::sceneChanged, this, [this] {
         if (isVisible()) refresh();
     });
     connect(canvas_, &TraxCanvas::edited, this, [this] { refresh(); });
+    connect(canvas_, &TraxCanvas::contextMenuRequested, this, [this](QPoint g) {
+        QMenu m(this);
+        add_clip_actions(&m);
+        m.exec(g);
+    });
     refresh();
+}
+
+void TraxEditor::after_edit() { refresh(); }
+
+void TraxEditor::blend_selected() {
+    auto s = canvas_->selection();
+    if (s.size() < 2) {
+        QMessageBox::information(this, "Blend Clips", "Select two clips on the same character.");
+        return;
+    }
+    const TraxCharacter* c = canvas_->character_at(s[0].first);
+    const TraxClip* a = canvas_->clip_at_index(s[0].first, s[0].second);
+    const TraxClip* b = canvas_->clip_at_index(s[1].first, s[1].second);
+    if (!c || !a || !b || s[0].first != s[1].first) return;
+    exec("clipSchedule", QJsonObject{{"args", QJsonArray{c->path}}, {"edit", true}, {"blend", QJsonArray{a->index, b->index}}});
+    after_edit();
+}
+
+void TraxEditor::match_selected() {
+    auto s = canvas_->selection();
+    if (s.size() < 2) {
+        QMessageBox::information(this, "Match Clips", "Select two clips on the same character.");
+        return;
+    }
+    const TraxCharacter* c = canvas_->character_at(s[0].first);
+    const TraxClip* a = canvas_->clip_at_index(s[0].first, s[0].second);
+    const TraxClip* b = canvas_->clip_at_index(s[1].first, s[1].second);
+    if (!c || !a || !b || s[0].first != s[1].first) return;
+    // Line the second clip's start up with the first one's end.
+    exec("clipMatching", QJsonObject{{"args", QJsonArray{c->path}}, {"clipSrc", QJsonArray{a->name, a->end}}, {"clipDst", QJsonArray{b->name, b->start}}});
+    after_edit();
+}
+
+void TraxEditor::build_menus(QMenuBar* mb) {
+    QMenu* file = mb->addMenu("File");
+    file->addAction("Import Audio...", [this] {
+        QString f = QFileDialog::getOpenFileName(this, "Import Audio", QString(), "WAV (*.wav)");
+        if (f.isEmpty()) return;
+        exec("sound", QJsonObject{{"file", f}});
+        after_edit();
+    });
+
+    QMenu* edit = mb->addMenu("Edit");
+    add_clip_actions(edit);
+    edit->addSeparator();
+    edit->addAction("Paste Clip at Current Time", [this] {
+        QString ch = canvas_->current_character();
+        if (ch.isEmpty()) return;
+        exec("clip", QJsonObject{{"args", QJsonArray{ch}}, {"paste", true}, {"startTime", canvas_->time()}});
+        after_edit();
+    });
+    QMenu* quick = edit->addMenu("Quick Select Sets");
+    connect(quick, &QMenu::aboutToShow, this, [this, quick] {
+        quick->clear();
+        QJsonArray sets = ask("ls", QJsonObject{{"type", "objectSet"}}).toArray();
+        for (const QJsonValue& v : sets) {
+            QString n = v.toString();
+            quick->addAction(n, [this, n] { exec("select", QJsonObject{{"args", QJsonArray{n}}}); });
+        }
+        if (sets.isEmpty()) quick->addAction("No sets")->setEnabled(false);
+    });
+    edit->addSeparator();
+    edit->addAction("Select All Clips", [this] { canvas_->select_all(); });
+    edit->addAction("Deselect All", [this] { canvas_->deselect_all(); });
+
+    QMenu* view = mb->addMenu("View");
+    add_view_actions(view);
+
+    QMenu* modify = mb->addMenu("Modify");
+    modify->addAction("Match Clips", [this] { match_selected(); });
+    modify->addAction("Remove Empty Tracks", [this] {
+        QString ch = canvas_->current_character();
+        if (ch.isEmpty()) return;
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{ch}}, {"edit", true}, {"removeEmptyTracks", true}});
+        after_edit();
+    });
+
+    QMenu* create = mb->addMenu("Create");
+    add_create_actions(create);
+
+    QMenu* library = mb->addMenu("Library");
+    connect(library, &QMenu::aboutToShow, this, [this, library] {
+        library->clear();
+        add_library_actions(library);
+    });
+
+    QMenu* list = mb->addMenu("List");
+    connect(list, &QMenu::aboutToShow, this, [this, list] {
+        list->clear();
+        add_list_actions(list);
+    });
+
+    QMenu* help = mb->addMenu("Help");
+    help->addAction("Help on Trax", [this] {
+        QMessageBox::information(this, "Trax Editor",
+            "Drag a clip to move it; the top corner numbers trim the source range, the bottom numbers time-scale.\n"
+            "Shift or Ctrl click to select more than one clip, then drag them together.");
+    });
+}
+
+void TraxEditor::add_clip_actions(QMenu* m) {
+    m->addAction("Enable Clip", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"enable", true}});
+        after_edit();
+    });
+    m->addAction("Disable Clip", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"enable", false}});
+        after_edit();
+    });
+    m->addAction("Make Clip Relative", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"allRelative", true}});
+        after_edit();
+    });
+    m->addAction("Make Clip Absolute", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"allAbsolute", true}});
+        after_edit();
+    });
+    m->addSeparator();
+    m->addAction("Cut Clip", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clip", QJsonObject{{"name", p.clip.name}, {"copy", true}});
+        exec("clip", QJsonObject{{"args", QJsonArray{p.path}}, {"name", p.clip.name}, {"remove", true}});
+        after_edit();
+    });
+    m->addAction("Copy Clip", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clip", QJsonObject{{"name", p.clip.name}, {"copy", true}});
+    });
+    m->addAction("Split Clip at Current Time", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clip", QJsonObject{{"name", p.clip.name}, {"split", canvas_->time()}});
+        after_edit();
+    });
+    m->addAction("Duplicate Clip", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("clip", QJsonObject{{"args", QJsonArray{p.path}}, {"name", p.clip.name}, {"duplicate", true}, {"startTime", canvas_->time()}});
+        after_edit();
+    });
+    m->addAction("Blend Selected Clips", [this] { blend_selected(); });
+    m->addAction("Match Selected Clips", [this] { match_selected(); });
+    m->addSeparator();
+    m->addAction("Trim Before Current Time", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        double t = canvas_->time();
+        double local = p.clip.sourceStart + (t - p.clip.start) / qMax(1e-6, p.clip.scale);
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"sourceStart", local}, {"start", t}});
+        after_edit();
+    });
+    m->addAction("Trim After Current Time", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        double t = canvas_->time();
+        double local = p.clip.sourceStart + (t - p.clip.start) / qMax(1e-6, p.clip.scale);
+        exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"sourceEnd", local}});
+        after_edit();
+    });
+    m->addSeparator();
+    m->addAction("Select Character Set Members", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        exec("select", QJsonObject{{"args", QJsonArray{p.path}}});
+    });
+    m->addAction("Select Source Clip", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) return;
+        QMessageBox::information(this, "Source Clip", p.clip.source);
+    });
+}
+
+void TraxEditor::add_view_actions(QMenu* m) {
+    m->addAction("Frame All", [this] { canvas_->frame_all(); });
+    m->addAction("Frame Selection", [this] {
+        TraxPick p = canvas_->pick();
+        if (p.ok) canvas_->frame_range(p.clip.start, p.clip.end);
+    });
+    m->addAction("Frame Playback Range", [this] {
+        double a = ask("playbackOptions", QJsonObject{{"query", true}, {"minTime", true}}).toDouble();
+        double b = ask("playbackOptions", QJsonObject{{"query", true}, {"maxTime", true}}).toDouble();
+        if (b > a) canvas_->frame_range(a, b);
+    });
+    m->addAction("Center Current Time", [this] { canvas_->center_time(canvas_->time()); });
+    m->addAction("Frame All Scene Clips", [this] { canvas_->frame_all(); });
+    m->addSeparator();
+    m->addAction("Graph Anim Curves", [this] { emit open_editor("graph"); });
+}
+
+void TraxEditor::add_create_actions(QMenu* m) {
+    m->addAction("Animation Clip...", [this] {
+        QString ch = canvas_->current_character();
+        if (ch.isEmpty()) return;
+        bool ok = false;
+        QString n = QInputDialog::getText(this, "Create Animation Clip", "Name:", QLineEdit::Normal, "clip1", &ok);
+        if (!ok || n.isEmpty()) return;
+        double a = ask("playbackOptions", QJsonObject{{"query", true}, {"minTime", true}}).toDouble();
+        double b = ask("playbackOptions", QJsonObject{{"query", true}, {"maxTime", true}}).toDouble();
+        if (!(b > a)) {
+            a = 1;
+            b = 24;
+        }
+        exec("clip", QJsonObject{{"args", QJsonArray{ch}}, {"name", n}, {"startTime", a}, {"endTime", b}});
+        after_edit();
+    });
+    m->addAction("Pose...", [this] {
+        QString ch = canvas_->current_character();
+        if (ch.isEmpty()) return;
+        bool ok = false;
+        QString n = QInputDialog::getText(this, "Create Pose", "Name:", QLineEdit::Normal, "pose1", &ok);
+        if (!ok || n.isEmpty()) return;
+        exec("pose", QJsonObject{{"args", QJsonArray{ch}}, {"name", n}});
+        after_edit();
+    });
+    m->addAction("Blend Selected Clips", [this] { blend_selected(); });
+    m->addAction("Character Set...", [this] {
+        bool ok = false;
+        QString n = QInputDialog::getText(this, "Create Character Set", "Name:", QLineEdit::Normal, "character1", &ok);
+        if (!ok || n.isEmpty()) return;
+        exec("character", QJsonObject{{"name", n}});
+        after_edit();
+    });
+    m->addAction("Quick Select Set...", [this] {
+        bool ok = false;
+        QString n = QInputDialog::getText(this, "Create Quick Select Set", "Name:", QLineEdit::Normal, "set1", &ok);
+        if (!ok || n.isEmpty()) return;
+        exec("sets", QJsonObject{{"name", n}});
+        after_edit();
+    });
+}
+
+void TraxEditor::add_library_actions(QMenu* m) {
+    QString ch = canvas_->current_character();
+    if (ch.isEmpty()) {
+        m->addAction("No character")->setEnabled(false);
+        return;
+    }
+    QMenu* clips = m->addMenu("Insert Clip");
+    for (const QString& s : canvas_->current_sources()) {
+        clips->addAction(s, [this, s, ch] {
+            exec("clipSchedule", QJsonObject{{"args", QJsonArray{ch}}, {"edit", true}, {"instance", s}, {"name", s}, {"start", canvas_->time()}, {"track", 0}});
+            after_edit();
+        });
+    }
+    if (canvas_->current_sources().isEmpty()) clips->addAction("No source clips")->setEnabled(false);
+    QMenu* poses = m->addMenu("Insert Pose");
+    QJsonArray ps = ask("pose", QJsonObject{{"args", QJsonArray{ch}}, {"query", true}}).toArray();
+    for (const QJsonValue& p : ps) {
+        QString n = p.toString();
+        poses->addAction(n, [this, n, ch] {
+            exec("pose", QJsonObject{{"args", QJsonArray{ch}}, {"name", n}, {"apply", true}});
+        });
+    }
+    if (ps.isEmpty()) poses->addAction("No poses")->setEnabled(false);
+}
+
+void TraxEditor::add_list_actions(QMenu* m) {
+    QMenu* load = m->addMenu("Load Character");
+    QMenu* add = m->addMenu("Add Character");
+    for (const TraxCharacter& c : canvas_->characters()) {
+        load->addAction(c.name, [this, c] {
+            exec("currentCharacters", QJsonObject{{"args", QJsonArray{c.path}}});
+            after_edit();
+        });
+        add->addAction(c.name, [this, c] {
+            QJsonArray args = ask("currentCharacters", QJsonObject{{"query", true}}).toArray();
+            args.append(c.path);
+            exec("currentCharacters", QJsonObject{{"args", args}});
+            after_edit();
+        });
+    }
+    if (canvas_->characters().isEmpty()) {
+        load->addAction("No characters")->setEnabled(false);
+        add->addAction("No characters")->setEnabled(false);
+    }
+    m->addAction("Auto Load Selected Characters", [this] {
+        bool on = ask("optionVar", QJsonObject{{"args", QJsonArray{"traxAutoLoad"}}, {"query", true}}).toBool();
+        exec("optionVar", QJsonObject{{"intValue", QJsonArray{"traxAutoLoad", on ? 0 : 1}}});
+    });
 }
 
 void TraxEditor::refresh() {
@@ -525,6 +1021,7 @@ void TraxEditor::refresh() {
             k.enabled = ko["enabled"].toBool();
             k.mute = ko["mute"].toBool();
             k.solo = ko["solo"].toBool();
+            k.lock = ko["lock"].toBool();
             k.relative = ko["relative"].toBool();
             k.blends = ko["blends"].toArray();
             c.clips.append(k);
