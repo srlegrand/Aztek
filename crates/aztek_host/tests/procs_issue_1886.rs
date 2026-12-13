@@ -218,6 +218,23 @@ fn delete_lod_removes_a_real_group_and_keeps_its_children() {
 }
 
 #[test]
+fn delete_lod_probes_the_selected_level_before_its_children() {
+    let mut c = Core::new();
+    ok(&mut c, "source performDeleteLod; createNode lodGroup -n lod1; polySphere -n level0; polySphere -n level1;");
+    ok(&mut c, "parent level1 level0; parent level0 lod1; connectAttr lod1.lodVisibility level0.lodVisibility; select -r level0;");
+    assert_eq!(ok(&mut c, "connectionInfo -sfd level0.lodVisibility;").as_str(), Some("lod1.lodVisibility"));
+    let removed = ok(&mut c, "performDeleteLod();");
+    let names: Vec<&str> = removed.as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert_eq!(names, ["lod1"]);
+    assert_eq!(ok(&mut c, "objExists lod1;").as_bool(), Some(false));
+    for level in ["level0", "level1"] {
+        assert_eq!(ok(&mut c, &format!("objExists {level};")).as_bool(), Some(true), "{level} survives");
+        assert_eq!(ok(&mut c, &format!("getAttr {level}.lodVisibility;")).as_bool(), Some(true), "{level} is visible");
+    }
+    assert_eq!(ok(&mut c, "listRelatives -p level0;").as_array().unwrap().len(), 0, "level0 is reparented to the world");
+}
+
+#[test]
 fn soft_edge_method_toggle_follows_the_radio_button() {
     let mut c = Core::new();
     ok(&mut c, "source performPolySoftEdge; window seWin; columnLayout seCol;");

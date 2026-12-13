@@ -7,11 +7,18 @@ global proc string[] performDeleteLod()
     string $ordered[] = `ls -tr $selected`;
     string $groups[];
     for ($t in $ordered) {
-        string $children[] = `listRelatives -children $t`;
+        // The selected transform is usually the level itself, so its own lodVisibility wins. Only when it
+        // has no driver is the first child probed, which covers a shape driving its transform.
         string $probe = $t + ".lodVisibility";
-        if (size($children) > 0) $probe = $t + "|" + $children[0] + ".lodVisibility";
         string $conn = "";
         catchQuiet($conn = `connectionInfo -sfd $probe`);
+        if ($conn == "") {
+            string $children[] = `listRelatives -children $t`;
+            if (size($children) > 0) {
+                $probe = $t + "|" + $children[0] + ".lodVisibility";
+                catchQuiet($conn = `connectionInfo -sfd $probe`);
+            }
+        }
         if ($conn != "") {
             string $parts[]; tokenize($conn, ".", $parts);
             if (size($parts) > 0 && !stringArrayContains($parts[0], $groups))
