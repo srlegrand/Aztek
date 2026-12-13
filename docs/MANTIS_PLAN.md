@@ -17,15 +17,13 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. (in progress, 13/12/2026 22:19 UTC) Fold Cache & Render into Compute: one context, one tab. Its job is to replace a render farm manager. The nodes,
-   commands, examples folder (`cache_and_render` into `compute`), tests and docs follow.
-2. Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
+1. Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
    Scene stays the level above it.
-3. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
-4. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
-5. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
+2. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
+3. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
+4. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object.
-6. A node's button (Run, Download) no longer sits under the node beside it.
+5. A node's button (Run, Download) no longer sits under the node beside it.
 
 ## 2. Compute
 
@@ -108,6 +106,13 @@ How an item is worked:
 ## Questions for srlegrand
 
 - The node language's name.
+- Compute lists the nodes every scene starts with (`defaultHaroldFilter`, the two default drivers,
+  `defaultRenderLayer`), as Cache & Render did, so the context is never empty. Keep them, or show them only once
+  something is wired to them?
 
 ## Done
 
+- 13/12/2026: Contexts, Cache & Render folded into Compute. One tab and one key (`compute`); the nodes and commands
+  are unchanged; the examples are in `examples/mantis/compute/`. A render now shows the camera it names, and a
+  dispatcher sits in the row above its job. Left: an object or camera that feeds no output yet does not show in
+  Compute, so its first wire is made from the Attribute Editor or a script, not by dragging.
