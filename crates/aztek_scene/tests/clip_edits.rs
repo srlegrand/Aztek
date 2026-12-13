@@ -133,6 +133,22 @@ fn blends_cross_from_one_clip_to_the_next() {
 }
 
 #[test]
+fn solo_silences_the_other_tracks_and_mute_stays() {
+    let mut s = Session::new();
+    walk(&mut s);
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "instance": "walkSource", "name": "far", "start": 21.0, "track": 1}));
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "walk before solo");
+    // Solo walk: the far clip is silent, so the walk holds its last value at 26.
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "name": "walk", "solo": true}));
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "soloed walk plays");
+    near(at(&mut s, "pCube1.tx", 26.0), 10.0, "far silent while walk is soloed");
+    // Mute walk and clear its solo: far plays, walk stays silenced.
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "name": "walk", "solo": false, "mute": true}));
+    near(at(&mut s, "pCube1.tx", 6.0), 0.0, "muted walk silent");
+    near(at(&mut s, "pCube1.tx", 26.0), 5.0, "far plays after the solo is cleared");
+}
+
+#[test]
 fn trax_view_lists_characters_clips_and_sources() {
     let mut s = Session::new();
     walk(&mut s);

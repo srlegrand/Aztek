@@ -53,6 +53,8 @@ public:
     void deselect_all();
     void set_row_height(int h);
     void set_snap_time(bool on) { snap_time_ = on; }
+    void delete_selected();
+    void trim_selected(bool before);
     TraxPick pick() const;
     QVector<QPair<int, int>> selection() const;
     QString current_character() const;
@@ -99,6 +101,8 @@ private:
     void apply_edit();
     void sync_selection();
     void set_track_flag(int ci, int track, const QString& flag, bool on);
+    void solo_track(int ci, int track);
+    void mute_track(int ci, int track);
     void move_track(int ci, int track, int dir);
     QVector<TraxCharacter> chars_;
     QVector<TraxSound> sounds_;
@@ -150,6 +154,8 @@ private:
     void add_list_actions(QMenu* m);
     void blend_selected();
     void match_selected();
+    void create_animation_clip();
+    void load_selected_characters();
     void after_edit();
     TraxCanvas* canvas_ = nullptr;
 };
