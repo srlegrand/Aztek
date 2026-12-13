@@ -284,7 +284,7 @@ resample, simplify), `simplify`, `bufferCurve`, `keyframeStats`, `mute`, `setAtt
 resample, buffer curves, stacked and normalized views, isolate, copy, paste, snap, retime hotkeys.
 
 Not yet: tangent handles dragged in the Graph Editor; ghosts drawn; `-cp` keys no control points, which have no
-channels of their own; the Trax Editor's menus and its `clipEditor` query flags. Bank amount and the unweighted-to-weighted
+channels of their own; the Trax Editor's menus, blend display and blend selection. Bank amount and the unweighted-to-weighted
 conversion of fixed tangents are our reading, not checked against the reference, as are the tangent formulas beyond what its
 documentation states. Clips play through a `clipChannel` node per channel, which the reference does not have.
 

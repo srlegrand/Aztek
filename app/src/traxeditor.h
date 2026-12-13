@@ -30,6 +30,12 @@ public:
     explicit TraxCanvas(QWidget* parent = nullptr);
     void set_data(const QVector<TraxCharacter>& chars, double time, double fps);
     void frame_all();
+    void frame_range(double a, double b);
+    void center_time(double t);
+    void select_clip(const QString& name);
+    void highlight_clip(const QString& name);
+    void deselect_all();
+    void set_row_height(int h);
     QSize sizeHint() const override;
 signals:
     void edited();
@@ -58,6 +64,7 @@ private:
     int track_delta(int requested) const;
     bool track_free(int ci, int ki, int track, double df) const;
     void apply_edit();
+    void sync_selection();
     QVector<TraxCharacter> chars_;
     QSet<QPair<int, int>> sel_;
     double time_ = 1, fps_ = 24, t0_ = 0, tpp_ = 2;
@@ -76,6 +83,9 @@ class TraxEditor : public QWidget {
 public:
     explicit TraxEditor(QWidget* parent = nullptr);
     void refresh();
+    // A UI request from clipEditor: TraxFrameAll, TraxFrameRange|a|b, TraxSelectClip|name, TraxHighlightClip|name,
+    // TraxDeselectAll, TraxSelectBlend|i|j.
+    void handle(const QString& name, const QString& payload);
 private:
     TraxCanvas* canvas_ = nullptr;
 };

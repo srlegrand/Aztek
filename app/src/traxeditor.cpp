@@ -157,6 +157,55 @@ void TraxCanvas::frame_all() {
     update();
 }
 
+void TraxCanvas::frame_range(double a, double b) {
+    double span = qMax(1.0, b - a);
+    tpp_ = qMax(0.02, qMax(400, width()) * 0.9 / span);
+    t0_ = a - span * 0.05;
+    framed_ = true;
+    update();
+}
+
+void TraxCanvas::center_time(double t) {
+    t0_ = t - (qMax(0, width() - left_w_) / 2.0) / qMax(1e-9, tpp_);
+    update();
+}
+
+void TraxCanvas::select_clip(const QString& name) {
+    for (int ci = 0; ci < chars_.size(); ++ci)
+        for (int ki = 0; ki < chars_[ci].clips.size(); ++ki)
+            if (chars_[ci].clips[ki].name == name) {
+                sel_.clear();
+                sel_.insert({ci, ki});
+                sync_selection();
+                update();
+                return;
+            }
+}
+
+void TraxCanvas::highlight_clip(const QString& name) { select_clip(name); }
+
+void TraxCanvas::deselect_all() {
+    sel_.clear();
+    sync_selection();
+    update();
+}
+
+void TraxCanvas::set_row_height(int h) {
+    row_h_ = qBound(16, h, 80);
+    updateGeometry();
+    update();
+}
+
+void TraxCanvas::sync_selection() {
+    QString name;
+    if (!sel_.isEmpty()) {
+        auto it = sel_.begin();
+        name = chars_[it->first].clips[it->second].name;
+    }
+    if (name.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorHighlightedClip"}});
+    else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorHighlightedClip", name}}});
+}
+
 QSize TraxCanvas::sizeHint() const {
     int h = ruler_h_;
     for (int i = 0; i < chars_.size(); ++i) h += character_height(i);
@@ -273,7 +322,9 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
     if (hit.first >= 0 && e->button() == Qt::LeftButton) {
         int corner = sel_.size() > 1 ? 0 : corner_at(hit.first, hit.second, e->position());
         if (corner) {
-            sel_ = {hit};
+            sel_.clear();
+            sel_.insert(hit);
+            sync_selection();
             grabbed_ = hit;
             mode_ = corner == 1 ? Mode::SourceStart : corner == 2 ? Mode::SourceEnd : corner == 3 ? Mode::TimelineStart : Mode::TimelineEnd;
             update();
@@ -284,6 +335,7 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
             else sel_.insert(hit);
             if (!sel_.contains(hit)) {
                 mode_ = Mode::None;
+                sync_selection();
                 update();
                 return;
             }
@@ -291,12 +343,14 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
             sel_.clear();
             sel_.insert(hit);
         }
+        sync_selection();
         grabbed_ = hit;
         mode_ = Mode::Move;
         return;
     }
     if (e->button() == Qt::LeftButton) {
         sel_.clear();
+        sync_selection();
         mode_ = Mode::None;
         update();
     }
@@ -387,6 +441,7 @@ void TraxCanvas::keyPressEvent(QKeyEvent* e) {
         sel_.clear();
         for (int ci = 0; ci < chars_.size(); ++ci)
             for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) sel_.insert({ci, ki});
+        sync_selection();
         update();
     } else if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) {
         QVector<QPair<int, int>> picks;
@@ -396,6 +451,7 @@ void TraxCanvas::keyPressEvent(QKeyEvent* e) {
             exec("clipSchedule", call);
         }
         sel_.clear();
+        sync_selection();
         emit edited();
     } else {
         QWidget::keyPressEvent(e);
@@ -462,7 +518,24 @@ void TraxEditor::refresh() {
         }
         chars.append(c);
     }
+    int h = r["trackHeight"].toInt();
+    if (h > 0) canvas_->set_row_height(h);
     canvas_->set_data(chars, r["time"].toDouble(), r["fps"].toDouble());
+}
+
+void TraxEditor::handle(const QString& name, const QString& payload) {
+    if (name == "TraxFrameAll") {
+        canvas_->frame_all();
+    } else if (name == "TraxFrameRange") {
+        QStringList p = payload.split('|');
+        if (p.size() >= 2) canvas_->frame_range(p[0].toDouble(), p[1].toDouble());
+    } else if (name == "TraxSelectClip") {
+        canvas_->select_clip(payload);
+    } else if (name == "TraxHighlightClip") {
+        canvas_->highlight_clip(payload);
+    } else if (name == "TraxDeselectAll") {
+        canvas_->deselect_all();
+    }
 }
 
 } // namespace az
