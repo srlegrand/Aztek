@@ -1,6 +1,7 @@
 // deleteEntireHairSystem: removes the hair systems the selection belongs to, with their follicles and start and
 // output curves. The host has hairSystem and follicle nodes and delete, so a selected system, follicle, curve or
-// component is followed to its system through the system's Follicles and OutputCurves groups.
+// component is followed to its system through the system's own connections and the parents of its follicles and
+// curves. A node that merely shares a name with a group the system would have is not part of it.
 
 proc string _dehsSystemNamed(string $name)
 {
@@ -27,6 +28,72 @@ proc int _dehsInList(string $list[], string $name)
     return 0;
 }
 
+proc string _dehsParentOf(string $node)
+{
+    if ($node == "" || !`objExists $node`)
+        return "";
+    string $parents[] = `listRelatives -parent $node`;
+    return (size($parents) > 0) ? $parents[0] : "";
+}
+
+// The follicle shapes the system reads its start curves from.
+proc string[] _dehsFolliclesOf(string $system)
+{
+    string $follicles[];
+    catchQuiet($follicles = `listConnections -source true -destination false ($system + ".inputHair")`);
+    return $follicles;
+}
+
+// The output curve shapes a follicle feeds.
+proc string[] _dehsCurvesOf(string $follicle)
+{
+    string $curves[];
+    catchQuiet($curves = `listConnections -source false -destination true ($follicle + ".outCurve")`);
+    return $curves;
+}
+
+// A node is the system's: the system or its transform, or a follicle, start curve, output curve, or the group
+// holding them, reached from the system's connections.
+proc int _dehsOwns(string $system, string $name)
+{
+    if ($name == "")
+        return 0;
+    if ($name == $system)
+        return 1;
+    string $base = _dehsParentOf($system);
+    if ($base == "")
+        $base = $system;
+    if ($name == $base)
+        return 1;
+    string $follicles[] = _dehsFolliclesOf($system);
+    for ($follicle in $follicles) {
+        if ($name == $follicle)
+            return 1;
+        string $follicleParent = _dehsParentOf($follicle);
+        if ($follicleParent == "")
+            continue;
+        if ($name == $follicleParent)
+            return 1;
+        string $follicleGroup = _dehsParentOf($follicleParent);
+        if ($follicleGroup != "" && $name == $follicleGroup)
+            return 1;
+        string $curves[] = _dehsCurvesOf($follicle);
+        for ($curve in $curves) {
+            if ($name == $curve)
+                return 1;
+            string $curveParent = _dehsParentOf($curve);
+            if ($curveParent == "")
+                continue;
+            if ($name == $curveParent)
+                return 1;
+            string $curveGroup = _dehsParentOf($curveParent);
+            if ($curveGroup != "" && $name == $curveGroup)
+                return 1;
+        }
+    }
+    return 0;
+}
+
 proc string _dehsSystemOf(string $node)
 {
     string $parts[];
@@ -36,28 +103,9 @@ proc string _dehsSystemOf(string $node)
     if ($system != "")
         return $system;
     string $systems[] = `ls -type "hairSystem"`;
-    for ($system in $systems) {
-        string $parents[] = `listRelatives -parent $system`;
-        if (size($parents) == 0)
-            continue;
-        string $base = $parents[0];
-        if ($name == $system || $name == $base)
+    for ($system in $systems)
+        if (_dehsOwns($system, $name))
             return $system;
-        string $groups[] = { $base + "Follicles", $base + "OutputCurves" };
-        for ($group in $groups) {
-            if (!`objExists $group`)
-                continue;
-            if ($name == $group)
-                return $system;
-            string $below[] = `listRelatives -allDescendents $group`;
-            if (_dehsInList($below, $name))
-                return $system;
-        }
-        string $follicles[];
-        catchQuiet($follicles = `listConnections -source true -destination false ($system + ".inputHair")`);
-        if (_dehsInList($follicles, $name))
-            return $system;
-    }
     return "";
 }
 
@@ -79,16 +127,49 @@ global proc deleteEntireHairSystem()
     }
     string $handled[];
     for ($system in $systems) {
-        string $parents[] = `listRelatives -parent $system`;
-        string $base = (size($parents) > 0) ? $parents[0] : $system;
-        string $groups[] = { $base + "Follicles", $base + "OutputCurves" };
-        for ($group in $groups)
-            if (`objExists $group`)
-                catchQuiet(`delete $group`);
+        string $base = _dehsParentOf($system);
+        if ($base == "")
+            $base = $system;
+        string $follicleParents[];
+        string $curveParents[];
+        string $groups[];
+        string $follicles[] = _dehsFolliclesOf($system);
+        for ($follicle in $follicles) {
+            string $follicleParent = _dehsParentOf($follicle);
+            if ($follicleParent != "" && !_dehsInList($follicleParents, $follicleParent))
+                $follicleParents[size($follicleParents)] = $follicleParent;
+            string $follicleGroup = _dehsParentOf($follicleParent);
+            if ($follicleGroup != "" && !_dehsInList($groups, $follicleGroup))
+                $groups[size($groups)] = $follicleGroup;
+            string $curves[] = _dehsCurvesOf($follicle);
+            for ($curve in $curves) {
+                string $curveParent = _dehsParentOf($curve);
+                if ($curveParent != "" && !_dehsInList($curveParents, $curveParent))
+                    $curveParents[size($curveParents)] = $curveParent;
+                string $curveGroup = _dehsParentOf($curveParent);
+                if ($curveGroup != "" && !_dehsInList($groups, $curveGroup))
+                    $groups[size($groups)] = $curveGroup;
+            }
+        }
+        // Only the nodes reached from the system go. A group goes when it holds nothing else.
+        for ($curveParent in $curveParents)
+            if (`objExists $curveParent`)
+                catchQuiet(`delete $curveParent`);
+        for ($follicleParent in $follicleParents)
+            if (`objExists $follicleParent`)
+                catchQuiet(`delete $follicleParent`);
         if (`objExists $base`)
             catchQuiet(`delete $base`);
         else if (`objExists $system`)
             catchQuiet(`delete $system`);
+        for ($group in $groups) {
+            if (!`objExists $group`)
+                continue;
+            string $children[];
+            catchQuiet($children = `listRelatives -children $group`);
+            if (size($children) == 0)
+                catchQuiet(`delete $group`);
+        }
         $handled[size($handled)] = $system;
     }
     optionVar -stringValue "deleteEntireHairSystem_handled" (stringArrayToString($handled, "|"));

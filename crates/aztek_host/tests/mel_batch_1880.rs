@@ -460,6 +460,71 @@ fn delete_hair_removes_only_the_selected_part() {
     assert_eq!(ok(&mut c, "objExists hairSystem2;"), json!(true));
 }
 
+/// deleteEntireHairSystem follows the system's own connections, not a name built from its transform: after a rename,
+/// a transform that only looks like the system's group is left alone and the real group still goes.
+#[test]
+fn delete_entire_hair_system_leaves_a_name_collision_alone() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteEntireHairSystem;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n hairStrandA;");
+    assert_eq!(ok(&mut c, "select hairStrandA; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+    ok(&mut c, "curve -d 3 -p 1 0 0 -p 1 1 0 -p 1 2 0 -n hairStrandB;");
+    assert_eq!(ok(&mut c, "select hairStrandB; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape2"]));
+
+    ok(&mut c, "select -r hairSystem1; rename rig;");
+    ok(&mut c, "createNode transform -n rigFollicles;");
+    assert_eq!(ok(&mut c, "objExists hairSystem1Follicles;"), json!(true));
+
+    ok(&mut c, "select -r rig; deleteEntireHairSystem();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteEntireHairSystem_handled;"), json!("rigShape"));
+    assert_eq!(ok(&mut c, "objExists rig;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists rigShape;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1Follicles;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1OutputCurves;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists curve1;"), json!(false));
+
+    assert_eq!(ok(&mut c, "objExists rigFollicles;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem2;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape2;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem2Follicles;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem2OutputCurves;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists follicle2;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists curve2;"), json!(true));
+}
+
+/// deleteHair treats only nodes connected to a hair system as hair: a transform that only shares a group name is
+/// left alone, while deleting the renamed system itself still removes only that system.
+#[test]
+fn delete_hair_leaves_a_name_collision_alone() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteHair;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n hairStrandA;");
+    assert_eq!(ok(&mut c, "select hairStrandA; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+    ok(&mut c, "curve -d 3 -p 1 0 0 -p 1 1 0 -p 1 2 0 -n hairStrandB;");
+    assert_eq!(ok(&mut c, "select hairStrandB; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape2"]));
+
+    ok(&mut c, "select -r hairSystem1; rename rig;");
+    ok(&mut c, "createNode transform -n rigFollicles;");
+
+    ok(&mut c, "select -r rigFollicles; deleteHair();");
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_removed;"), json!(0));
+    assert_eq!(ok(&mut c, "objExists rigFollicles;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists rig;"), json!(true));
+
+    ok(&mut c, "select -r rig; deleteHair();");
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_handled;"), json!("rig"));
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_removed;"), json!(1));
+    assert_eq!(ok(&mut c, "objExists rig;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists rigShape;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists rigFollicles;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem2;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem2Follicles;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists follicle2;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists curve2;"), json!(true));
+}
+
 fn assert_proc_result(v: &Value, ret: &str, proc: &str) {
     if ret.ends_with("[]") {
         assert!(v.is_array(), "{proc} should return an array, got {v:?}");
