@@ -1527,7 +1527,7 @@ fn clip_schedule(s: &mut Session, a: &Args) -> CmdResult {
             return Ok(list.get(i).and_then(|c| c.get("source").cloned()).unwrap_or(Value::Null));
         }
         let Some(c) = list.get(i) else { fail!("clipSchedule: no clip {i}") };
-        for (flag, key) in [("start", "start"), ("sourceStart", "sourceStart"), ("sourceEnd", "sourceEnd"), ("scale", "scale"), ("cycle", "postCycle"), ("postCycle", "postCycle"), ("preCycle", "preCycle"), ("weight", "weight"), ("track", "track"), ("enable", "enabled"), ("mute", "mute"), ("solo", "solo"), ("hold", "hold")] {
+        for (flag, key) in [("start", "start"), ("sourceStart", "sourceStart"), ("sourceEnd", "sourceEnd"), ("scale", "scale"), ("cycle", "postCycle"), ("postCycle", "postCycle"), ("preCycle", "preCycle"), ("weight", "weight"), ("track", "track"), ("enable", "enabled"), ("mute", "mute"), ("solo", "solo"), ("hold", "hold"), ("group", "groupName"), ("groupName", "groupName"), ("groupIndex", "groupIndex")] {
             if queried(a, &[flag]) {
                 return Ok(c.get(key).cloned().unwrap_or(Value::Null));
             }
@@ -1643,6 +1643,42 @@ fn clip_schedule(s: &mut Session, a: &Args) -> CmdResult {
                     c[key] = json!(v);
                 }
             }
+            // Groups are clips' own names and order; an empty name takes the clip out of its group.
+            if let Some(v) = a.get("groupName").and_then(Value::as_str) {
+                if v.is_empty() {
+                    if let Some(o) = c.as_object_mut() {
+                        o.remove("groupName");
+                        o.remove("groupIndex");
+                    }
+                } else {
+                    c["groupName"] = json!(v);
+                }
+            }
+            if let Some(v) = a.get("groupIndex").and_then(Value::as_i64) {
+                c["groupIndex"] = json!(v);
+            }
+            if let Some(v) = a.get("group") {
+                match v {
+                    Value::String(name) => {
+                        c["groupName"] = json!(name);
+                    }
+                    Value::Bool(false) => {
+                        if let Some(o) = c.as_object_mut() {
+                            o.remove("groupName");
+                            o.remove("groupIndex");
+                        }
+                    }
+                    Value::Bool(true) => {
+                        if c.get("groupName").is_none() {
+                            c["groupName"] = json!("group");
+                        }
+                    }
+                    Value::Number(n) => {
+                        c["groupIndex"] = json!(n);
+                    }
+                    _ => {}
+                }
+            }
             if a.bool("allRelative") {
                 c["relative"] = json!(true);
             }
@@ -1733,6 +1769,8 @@ pub fn trax(g: &Graph, current: &[NodeId]) -> Value {
                     "solo": b("solo", false),
                     "lock": b("lock", false),
                     "relative": b("relative", false),
+                    "groupName": clip.get("groupName").cloned().unwrap_or(json!("")),
+                    "groupIndex": clip.get("groupIndex").cloned().unwrap_or(json!(-1)),
                     "blends": clip.get("blends").cloned().unwrap_or(json!([])),
                 }));
             }
@@ -1982,6 +2020,9 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("mute", "m", ArgType::Bool, "Muted or not."))
         .flag(f("solo", "so", ArgType::Bool, "Soloed or not."))
         .flag(f("lock", "l", ArgType::Bool, "Locked or not."))
+        .flag(f("group", "grp", ArgType::Any, "Its group's name (a string) or order (a number); false takes it out of its group."))
+        .flag(f("groupIndex", "gri", ArgType::Int, "Its group's order among the character's groups."))
+        .flag(f("groupName", "gn", ArgType::String, "Its group's name; an empty name takes it out of its group."))
         .flag(f("remove", "rm", ArgType::Bool, "Take it off the schedule."))
         .flag(f("instance", "ins", ArgType::String, "Schedule this source clip."))
         .flag(f("insertTrack", "it", ArgType::Int, "Open a track here."))

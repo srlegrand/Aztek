@@ -14,6 +14,7 @@
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <algorithm>
 #include <QLineEdit>
 #include <QLineF>
 #include <QMenu>
@@ -298,15 +299,50 @@ TraxCanvas::TraxCanvas(QWidget* parent) : QWidget(parent) {
     setMinimumWidth(400);
 }
 
+QVector<TraxCanvas::TraxGroup> TraxCanvas::groups_of(int ci) const {
+    QVector<TraxGroup> out;
+    if (ci < 0 || ci >= chars_.size()) return out;
+    for (const TraxClip& k : chars_[ci].clips) {
+        if (k.groupName.isEmpty()) continue;
+        bool seen = false;
+        for (const TraxGroup& g : out) seen |= g.name == k.groupName;
+        if (!seen) out.append({k.groupName, k.groupIndex, k.track, 0});
+    }
+    for (TraxGroup& g : out) {
+        g.first = 1 << 30;
+        int last = 0;
+        for (const TraxClip& k : chars_[ci].clips)
+            if (k.groupName == g.name) {
+                g.first = qMin(g.first, k.track);
+                last = qMax(last, k.track);
+            }
+        if (g.first == 1 << 30) g.first = 0;
+        g.tracks = last - g.first + 1;
+    }
+    std::sort(out.begin(), out.end(), [](const TraxGroup& a, const TraxGroup& b) {
+        if (a.index != b.index) return a.index < b.index;
+        return a.name < b.name;
+    });
+    return out;
+}
+
 int TraxCanvas::tracks_of(int ci) const {
+    // Only the clips outside a group: each group has track rows of its own.
     int max = 0;
-    for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) max = qMax(max, preview(ci, ki).track);
+    for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) {
+        if (!chars_[ci].clips[ki].groupName.isEmpty()) continue;
+        max = qMax(max, preview(ci, ki).track);
+    }
     return max + 1;
 }
 
 int TraxCanvas::character_height(int ci) const {
-    // The header and, unless it is collapsed, one row per track.
-    return header_h_ + (collapsed(ci) ? 0 : tracks_of(ci) * row_h_);
+    // The header, one row per ungrouped track, then each group's header and rows.
+    int h = header_h_;
+    if (collapsed(ci)) return h;
+    h += tracks_of(ci) * row_h_;
+    for (const TraxGroup& g : groups_of(ci)) h += header_h_ + (group_collapsed(ci, g.name) ? 0 : g.tracks * row_h_);
+    return h;
 }
 
 int TraxCanvas::header_top(int ci) const {
@@ -317,6 +353,21 @@ int TraxCanvas::header_top(int ci) const {
 
 int TraxCanvas::track_top(int ci, int track) const {
     return header_top(ci) + header_h_ + track * row_h_;
+}
+
+int TraxCanvas::group_header_top(int ci, const QString& name) const {
+    int y = track_top(ci, tracks_of(ci));
+    for (const TraxGroup& g : groups_of(ci)) {
+        if (g.name == name) break;
+        y += header_h_ + (group_collapsed(ci, g.name) ? 0 : g.tracks * row_h_);
+    }
+    return y;
+}
+
+int TraxCanvas::group_track_top(int ci, const QString& name, int track) const {
+    for (const TraxGroup& g : groups_of(ci))
+        if (g.name == name) return group_header_top(ci, name) + header_h_ + qMax(0, track - g.first) * row_h_;
+    return group_header_top(ci, name) + header_h_ + track * row_h_;
 }
 
 int TraxCanvas::soundtrack_top() const {
@@ -331,7 +382,8 @@ double TraxCanvas::frame_at(double x) const { return t0_ + (x - left_w_) / qMax(
 
 QRectF TraxCanvas::clip_rect(int ci, const TraxClip& k) const {
     double x0 = x_of(k.start), x1 = x_of(k.end);
-    return QRectF(x0, track_top(ci, k.track) + 1, qMax(2.0, x1 - x0), row_h_ - 3);
+    int top = k.groupName.isEmpty() ? track_top(ci, k.track) : group_track_top(ci, k.groupName, k.track);
+    return QRectF(x0, top + 1, qMax(2.0, x1 - x0), row_h_ - 3);
 }
 
 QPair<int, int> TraxCanvas::clip_at(QPointF p) const {
@@ -406,6 +458,7 @@ bool TraxCanvas::track_free(int ci, int ki, int track, double df) const {
     for (int j = 0; j < chars_[ci].clips.size(); ++j) {
         if (j == ki || sel_.contains({ci, j})) continue;
         const TraxClip& o = chars_[ci].clips[j];
+        if (o.groupName != k.groupName) continue;
         if (o.track == track && !(o.end <= s || o.start >= e)) return false;
     }
     return true;
@@ -559,6 +612,7 @@ bool TraxCanvas::collides(int ci, int ki, double start, double end, int track) c
     for (int j = 0; j < chars_[ci].clips.size(); ++j) {
         if (j == ki || sel_.contains({ci, j})) continue;
         const TraxClip& b = chars_[ci].clips[j];
+        if (b.groupName != a.groupName) continue;
         if (b.track != track) continue;
         if (end <= b.start || start >= b.end) continue;
         if (blended(a, b)) continue;
@@ -601,6 +655,8 @@ bool TraxCanvas::selection_box(QRectF& box) const {
         int ci = s.first, ki = s.second;
         if (ci < 0 || ci >= chars_.size() || ki < 0 || ki >= chars_[ci].clips.size()) continue;
         if (collapsed(ci)) continue;
+        const TraxClip& k = chars_[ci].clips[ki];
+        if (!k.groupName.isEmpty() && group_collapsed(ci, k.groupName)) continue;
         QRectF r = clip_rect(ci, preview(ci, ki));
         minx = qMin(minx, r.left());
         maxx = qMax(maxx, r.right());
@@ -629,8 +685,11 @@ void TraxCanvas::select_in_rect(QRectF r, bool add) {
     if (r.width() >= 2 || r.height() >= 2) {
         for (int ci = 0; ci < chars_.size(); ++ci) {
             if (collapsed(ci)) continue;
-            for (int ki = 0; ki < chars_[ci].clips.size(); ++ki)
-                if (clip_rect(ci, chars_[ci].clips[ki]).intersects(r)) sel_.insert({ci, ki});
+            for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) {
+                const TraxClip& k = chars_[ci].clips[ki];
+                if (!k.groupName.isEmpty() && group_collapsed(ci, k.groupName)) continue;
+                if (clip_rect(ci, k).intersects(r)) sel_.insert({ci, ki});
+            }
         }
     }
     sync_selection();
@@ -666,21 +725,21 @@ void TraxCanvas::trim_selected(bool before) {
     emit edited();
 }
 
-void TraxCanvas::set_track_flag(int ci, int track, const QString& flag, bool on) {
+void TraxCanvas::set_track_flag(int ci, int track, const QString& group, const QString& flag, bool on) {
     if (ci < 0 || ci >= chars_.size()) return;
     QVector<QPair<QString, int>> picks;
     for (const TraxClip& k : chars_[ci].clips)
-        if (k.track == track) picks.append({chars_[ci].path, k.index});
+        if (k.track == track && k.groupName == group) picks.append({chars_[ci].path, k.index});
     for (const auto& p : picks)
         exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.first}}, {"edit", true}, {"clipIndex", p.second}, {flag, on}});
     emit edited();
 }
 
-void TraxCanvas::solo_track(int ci, int track) {
+void TraxCanvas::solo_track(int ci, int track, const QString& group) {
     if (ci < 0 || ci >= chars_.size()) return;
     bool already = false;
     for (const TraxClip& k : chars_[ci].clips)
-        if (k.track == track && k.solo) already = true;
+        if (k.track == track && k.groupName == group && k.solo) already = true;
     // Only one track may be soloed: soloing a track clears every other solo. Solo and mute are exclusive on a track.
     struct Edit {
         QString path;
@@ -690,9 +749,10 @@ void TraxCanvas::solo_track(int ci, int track) {
     };
     QVector<Edit> edits;
     for (const TraxClip& k : chars_[ci].clips) {
-        bool solo = !already && k.track == track;
+        bool here = k.track == track && k.groupName == group;
+        bool solo = !already && here;
         bool mute = k.mute;
-        if (!already && k.track == track) mute = false;
+        if (!already && here) mute = false;
         edits.append({chars_[ci].path, k.index, solo, mute});
     }
     for (const Edit& e : edits)
@@ -700,11 +760,11 @@ void TraxCanvas::solo_track(int ci, int track) {
     emit edited();
 }
 
-void TraxCanvas::mute_track(int ci, int track) {
+void TraxCanvas::mute_track(int ci, int track, const QString& group) {
     if (ci < 0 || ci >= chars_.size()) return;
     bool already = false;
     for (const TraxClip& k : chars_[ci].clips)
-        if (k.track == track && k.mute) already = true;
+        if (k.track == track && k.groupName == group && k.mute) already = true;
     // Muting a soloed track ends its solo; a muted track keeps its mute when another track is soloed and un-soloed.
     struct Edit {
         QString path;
@@ -714,9 +774,10 @@ void TraxCanvas::mute_track(int ci, int track) {
     };
     QVector<Edit> edits;
     for (const TraxClip& k : chars_[ci].clips) {
+        bool here = k.track == track && k.groupName == group;
         bool solo = k.solo;
         bool mute = k.mute;
-        if (k.track == track) {
+        if (here) {
             mute = !already;
             if (!already) solo = false;
         }
@@ -727,19 +788,19 @@ void TraxCanvas::mute_track(int ci, int track) {
     emit edited();
 }
 
-void TraxCanvas::move_track(int ci, int track, int dir) {
+void TraxCanvas::move_track(int ci, int track, const QString& group, int dir) {
     if (ci < 0 || ci >= chars_.size()) return;
     int target = track + dir;
     if (target < 0) return;
     // Every clip on the track moves together; refuse if any would overlap a clip already on the target track.
     for (const TraxClip& k : chars_[ci].clips) {
-        if (k.track != track) continue;
+        if (k.track != track || k.groupName != group) continue;
         for (const TraxClip& o : chars_[ci].clips)
-            if (o.track == target && !(o.end <= k.start || o.start >= k.end)) return;
+            if (o.track == target && o.groupName == group && !(o.end <= k.start || o.start >= k.end)) return;
     }
     QVector<QPair<QString, int>> picks;
     for (const TraxClip& k : chars_[ci].clips)
-        if (k.track == track) picks.append({chars_[ci].path, k.index});
+        if (k.track == track && k.groupName == group) picks.append({chars_[ci].path, k.index});
     for (const auto& p : picks)
         exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.first}}, {"edit", true}, {"clipIndex", p.second}, {"track", target}});
     emit edited();
@@ -806,12 +867,11 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         p.setBrush(Qt::NoBrush);
         bool any_solo = false;
         for (const TraxClip& k : chars_[ci].clips) any_solo |= k.solo;
-        if (!collapsed(ci))
-        for (int t = 0; t < tracks_of(ci); ++t) {
-            int ty = track_top(ci, t);
+        // A track row: its controls and shading. Grouped clips have rows of their own, under their group's header.
+        auto draw_track = [&](int ty, int t, const QString& group) {
             bool lock = false, solo = false, mute = false;
             for (const TraxClip& k : chars_[ci].clips)
-                if (k.track == t) {
+                if (k.track == t && k.groupName == group) {
                     lock |= k.lock;
                     solo |= k.solo;
                     mute |= k.mute;
@@ -846,6 +906,27 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
             p.setPen(QColor(80, 80, 80));
             p.setBrush(Qt::NoBrush);
             p.drawLine(0, ty + row_h_ - 1, width(), ty + row_h_ - 1);
+        };
+        if (!collapsed(ci)) {
+            for (int t = 0; t < tracks_of(ci); ++t) draw_track(track_top(ci, t), t, QString());
+            for (const TraxGroup& g : groups_of(ci)) {
+                int gy = group_header_top(ci, g.name);
+                p.fillRect(QRectF(0, gy, width(), header_h_), QColor(60, 105, 150));
+                p.fillRect(QRectF(0, gy, left_w_, header_h_), QColor(68, 115, 162));
+                p.setPen(Qt::white);
+                p.drawText(QRectF(16, gy, left_w_ - 20, header_h_), Qt::AlignVCenter | Qt::AlignLeft, g.name);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(20, 40, 60));
+                QPolygonF tri;
+                if (group_collapsed(ci, g.name))
+                    tri << QPointF(3, gy + 5) << QPointF(3, gy + header_h_ - 5) << QPointF(10, gy + header_h_ / 2);
+                else
+                    tri << QPointF(3, gy + 5) << QPointF(11, gy + 5) << QPointF(7, gy + header_h_ - 5);
+                p.drawPolygon(tri);
+                p.setBrush(Qt::NoBrush);
+                if (!group_collapsed(ci, g.name))
+                    for (int t = g.first; t < g.first + g.tracks; ++t) draw_track(group_track_top(ci, g.name, t), t, g.name);
+            }
         }
     }
 
@@ -872,6 +953,7 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         if (collapsed(ci)) continue;
         for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) {
             TraxClip k = preview(ci, ki);
+            if (!k.groupName.isEmpty() && group_collapsed(ci, k.groupName)) continue;
             QRectF r = clip_rect(ci, k);
             if (r.right() < left_w_ || r.left() > width()) continue;
             bool selected = sel_.contains({ci, ki});
@@ -879,7 +961,7 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
             for (const TraxClip& x : chars_[ci].clips) any_solo |= x.solo;
             bool track_solo = false, track_mute = false;
             for (const TraxClip& x : chars_[ci].clips)
-                if (x.track == k.track) {
+                if (x.track == k.track && x.groupName == k.groupName) {
                     track_solo |= x.solo;
                     track_mute |= x.mute;
                 }
@@ -1027,21 +1109,42 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
                 return;
             }
         }
-        for (int ci = 0; ci < chars_.size(); ++ci)
-            for (int t = 0; t < tracks_of(ci); ++t) {
-                int ty = track_top(ci, t);
-                if (e->position().y() < ty || e->position().y() >= ty + row_h_) continue;
+        for (int ci = 0; ci < chars_.size(); ++ci) {
+            if (collapsed(ci)) continue;
+            // A group's header: only its triangle collapses it; the rest of the header does nothing.
+            for (const TraxGroup& g : groups_of(ci)) {
+                int gy = group_header_top(ci, g.name);
+                if (e->position().y() >= gy && e->position().y() < gy + header_h_) {
+                    if (e->position().x() < 14) {
+                        QPair<int, QString> key{ci, g.name};
+                        if (collapsed_groups_.contains(key)) collapsed_groups_.remove(key);
+                        else collapsed_groups_.insert(key);
+                        update();
+                    }
+                    return;
+                }
+            }
+            auto controls = [&](int ty, int t, const QString& group) {
+                if (e->position().y() < ty || e->position().y() >= ty + row_h_) return false;
                 bool lock = false;
                 for (const TraxClip& k : chars_[ci].clips)
-                    if (k.track == t) lock |= k.lock;
+                    if (k.track == t && k.groupName == group) lock |= k.lock;
                 double x = e->position().x();
-                if (x >= 4 && x < 20) set_track_flag(ci, t, "lock", !lock);
-                else if (x >= 24 && x < 40) solo_track(ci, t);
-                else if (x >= 44 && x < 60) mute_track(ci, t);
-                else if (x >= 62 && x < 76) move_track(ci, t, -1);
-                else if (x >= 78 && x < 94) move_track(ci, t, 1);
-                return;
+                if (x >= 4 && x < 20) set_track_flag(ci, t, group, "lock", !lock);
+                else if (x >= 24 && x < 40) solo_track(ci, t, group);
+                else if (x >= 44 && x < 60) mute_track(ci, t, group);
+                else if (x >= 62 && x < 76) move_track(ci, t, group, -1);
+                else if (x >= 78 && x < 94) move_track(ci, t, group, 1);
+                return true;
+            };
+            for (int t = 0; t < tracks_of(ci); ++t)
+                if (controls(track_top(ci, t), t, QString())) return;
+            for (const TraxGroup& g : groups_of(ci)) {
+                if (group_collapsed(ci, g.name)) continue;
+                for (int t = g.first; t < g.first + g.tracks; ++t)
+                    if (controls(group_track_top(ci, g.name, t), t, g.name)) return;
             }
+        }
     }
     if (e->button() == Qt::LeftButton && sel_.size() > 1) {
         QRectF box;
@@ -1575,12 +1678,59 @@ void TraxEditor::add_clip_actions(QMenu* m) {
         exec("clipSchedule", QJsonObject{{"args", QJsonArray{p.path}}, {"edit", true}, {"clipIndex", p.clip.index}, {"allAbsolute", true}});
         after_edit();
     });
-    for (const char* name : {"Group", "Ungroup"}) {
-        QAction* a = m->addAction(name);
-        a->setEnabled(false);
-        a->setToolTip(QString(name) + ": not implemented yet");
-        a->setStatusTip(a->toolTip());
-    }
+    m->addAction("Group", [this] {
+        // Each character's selected clips, under a new sibling group of its own.
+        struct Work {
+            QString path, name;
+            QVector<int> clips;
+            QSet<QString> names;
+            int next = 0;
+        };
+        QVector<Work> work;
+        for (const auto& s : canvas_->selection()) {
+            if (s.first < 0 || s.first >= canvas_->characters().size()) continue;
+            const TraxCharacter& ch = canvas_->characters()[s.first];
+            if (s.second < 0 || s.second >= ch.clips.size()) continue;
+            int w = -1;
+            for (int i = 0; i < work.size(); ++i)
+                if (work[i].path == ch.path) w = i;
+            if (w < 0) {
+                Work x;
+                x.path = ch.path;
+                x.name = ch.name;
+                for (const TraxClip& k : ch.clips) {
+                    if (k.groupName.isEmpty()) continue;
+                    x.names.insert(k.groupName);
+                    x.next = qMax(x.next, k.groupIndex + 1);
+                }
+                work.append(x);
+                w = work.size() - 1;
+            }
+            work[w].clips.append(ch.clips[s.second].index);
+        }
+        for (const Work& x : work) {
+            if (x.clips.isEmpty()) continue;
+            QString base = x.name + "_Group";
+            QString name = base;
+            int n = 1;
+            while (x.names.contains(name)) name = base + QString::number(n++);
+            for (int idx : x.clips)
+                exec("clipSchedule", QJsonObject{{"args", QJsonArray{x.path}}, {"edit", true}, {"clipIndex", idx}, {"groupName", name}, {"groupIndex", x.next}});
+        }
+        after_edit();
+    });
+    m->addAction("Ungroup", [this] {
+        QVector<QPair<QString, int>> clips;
+        for (const auto& s : canvas_->selection()) {
+            if (s.first < 0 || s.first >= canvas_->characters().size()) continue;
+            const TraxCharacter& ch = canvas_->characters()[s.first];
+            if (s.second < 0 || s.second >= ch.clips.size()) continue;
+            if (!ch.clips[s.second].groupName.isEmpty()) clips.append({ch.path, ch.clips[s.second].index});
+        }
+        for (const auto& c : clips)
+            exec("clipSchedule", QJsonObject{{"args", QJsonArray{c.first}}, {"edit", true}, {"clipIndex", c.second}, {"groupName", ""}});
+        after_edit();
+    });
     m->addSeparator();
     m->addAction("Cut Clip", [this] {
         TraxPick p = canvas_->pick();
@@ -1768,6 +1918,8 @@ void TraxEditor::refresh() {
             k.solo = ko["solo"].toBool();
             k.lock = ko["lock"].toBool();
             k.relative = ko["relative"].toBool();
+            k.groupName = ko["groupName"].toString();
+            k.groupIndex = ko["groupIndex"].toInt();
             k.blends = ko["blends"].toArray();
             c.clips.append(k);
         }

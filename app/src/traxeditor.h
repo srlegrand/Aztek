@@ -17,6 +17,9 @@ struct TraxClip {
     double start = 1, end = 2, sourceStart = 1, sourceEnd = 2;
     double scale = 1, weight = 1, preCycle = 0, postCycle = 1;
     bool enabled = true, mute = false, solo = false, lock = false, relative = false;
+    // The group the clip is shown under, and its place among the character's groups.
+    QString groupName;
+    int groupIndex = -1;
     QJsonArray blends;
 };
 
@@ -82,6 +85,18 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
     void resizeEvent(QResizeEvent*) override;
 private:
+    // A group of clips: its name, its place and how many tracks its clips use.
+    struct TraxGroup {
+        QString name;
+        int index = 0;
+        // The lowest track its clips use: the group's rows start there.
+        int first = 0;
+        int tracks = 0;
+    };
+    QVector<TraxGroup> groups_of(int ci) const;
+    int group_header_top(int ci, const QString& name) const;
+    int group_track_top(int ci, const QString& name, int track) const;
+    bool group_collapsed(int ci, const QString& name) const { return collapsed_groups_.contains({ci, name}); }
     int tracks_of(int ci) const;
     bool collapsed(int ci) const { return collapsed_.contains(ci); }
     int character_height(int ci) const;
@@ -109,14 +124,15 @@ private:
     bool collides(int ci, int ki, double start, double end, int track) const;
     bool move_valid(double df, int dtrack) const;
     bool scale_valid(double factor, double pivot) const;
-    void set_track_flag(int ci, int track, const QString& flag, bool on);
-    void solo_track(int ci, int track);
-    void mute_track(int ci, int track);
-    void move_track(int ci, int track, int dir);
+    void set_track_flag(int ci, int track, const QString& group, const QString& flag, bool on);
+    void solo_track(int ci, int track, const QString& group);
+    void mute_track(int ci, int track, const QString& group);
+    void move_track(int ci, int track, const QString& group, int dir);
     QVector<TraxCharacter> chars_;
     QVector<TraxSound> sounds_;
     QSet<QPair<int, int>> sel_;
     QSet<int> collapsed_;
+    QSet<QPair<int, QString>> collapsed_groups_;
     bool snap_time_ = true;
     double time_ = 1, fps_ = 24, t0_ = 0, tpp_ = 2;
     int row_h_ = 26, header_h_ = 18, left_w_ = 110;

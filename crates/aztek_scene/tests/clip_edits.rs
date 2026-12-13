@@ -322,3 +322,44 @@ fn export_the_selection_baked_and_as_one_clip() {
     near(at(&mut s, "pCube1.tx", 26.0), 5.0, "the baked clip plays the second part");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn clips_carry_their_group_without_changing_playback() {
+    let mut s = Session::new();
+    walk(&mut s);
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "instance": "walkSource", "name": "far", "start": 21.0, "track": 1}));
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "name": "far", "groupName": "hero_Group", "groupIndex": 0}));
+    assert_eq!(run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "name": "far", "queried": ["groupName"]})), json!("hero_Group"));
+    assert_eq!(run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "name": "far", "queried": ["groupIndex"]})), json!(0));
+    assert_eq!(run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "name": "far", "queried": ["group"]})), json!("hero_Group"));
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "grouped clips still play");
+    near(at(&mut s, "pCube1.tx", 26.0), 5.0, "the second grouped clip plays");
+    let v = aztek_scene::characters::trax(&s.graph, &s.current_characters);
+    assert_eq!(v["characters"][0]["clips"][1]["groupName"], json!("hero_Group"));
+    assert_eq!(v["characters"][0]["clips"][1]["groupIndex"], json!(0));
+    // Ungroup: an empty name takes it out.
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "name": "far", "groupName": ""}));
+    assert_eq!(run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "name": "far", "queried": ["groupName"]})), Value::Null);
+}
+
+#[test]
+fn groups_survive_a_scene_file() {
+    let mut s = Session::new();
+    walk(&mut s);
+    run(&mut s, "clipSchedule", json!({"args": ["heroScheduler"], "edit": true, "name": "walk", "groupName": "hero_Group", "groupIndex": 2}));
+    let dir = clip_dir("clip_group_save");
+    let path = dir.join("scene.ma").display().to_string();
+    run(&mut s, "file", json!({"args": [path.clone()], "save": true, "type": "mayaAscii"}));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\".grp\" -type \"string\" \"hero_Group\""), "the group name is written: {text}");
+    assert!(text.contains("\".gri\" 2"), "the group order is written");
+    for (ext, ty) in [("ma", "mayaAscii"), ("mb", "mayaBinary")] {
+        let p2 = dir.join(format!("scene.{ext}")).display().to_string();
+        run(&mut s, "file", json!({"args": [p2.clone()], "save": true, "type": ty}));
+        let mut t = Session::new();
+        run(&mut t, "file", json!({"args": [p2], "open": true}));
+        assert_eq!(run(&mut t, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "name": "walk", "queried": ["groupName"]})), json!("hero_Group"), "{ext}: the group name");
+        assert_eq!(run(&mut t, "clipSchedule", json!({"args": ["heroScheduler"], "query": true, "name": "walk", "queried": ["groupIndex"]})), json!(2), "{ext}: the group order");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
