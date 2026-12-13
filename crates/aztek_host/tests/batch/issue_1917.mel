@@ -23,6 +23,13 @@ AEprojectTangentTemplate("tangentNode");
 AErebuildCurveTemplate("curveNode");
 AErebuildSurfaceTemplate("surfaceNode");
 AErenderPassSetTemplate("passSetNode");
+// The rigid constraint page asks the dynamics base for its type, and its callbacks read these.
+if (!`objExists rigidNode`)
+    createNode transform -n rigidNode;
+if (!`attributeExists "constraintType" "rigidNode"`)
+    addAttr -longName constraintType -attributeType long rigidNode;
+if (!`attributeExists "relativeTo" "rigidNode"`)
+    addAttr -longName relativeTo -attributeType long rigidNode;
 AErigidConstraintTemplate("rigidNode");
 AEshaderOverrideTemplate("overrideNode");
 AEshadingEngineTemplate("engineNode");
