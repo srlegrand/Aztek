@@ -525,6 +525,98 @@ fn delete_hair_leaves_a_name_collision_alone() {
     assert_eq!(ok(&mut c, "objExists curve2;"), json!(true));
 }
 
+/// deleteEntireHairSystem deletes only the system's own follicles and curves: a cube parented into the follicles
+/// group survives, and the emptied output group still goes.
+#[test]
+fn delete_entire_hair_system_keeps_an_unrelated_child_of_a_group() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteEntireHairSystem;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n strand;");
+    assert_eq!(ok(&mut c, "select strand; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+    ok(&mut c, "polyCube -n prop; parent prop hairSystem1Follicles;");
+    assert_eq!(ok(&mut c, "listRelatives -parent prop;"), json!(["hairSystem1Follicles"]));
+
+    ok(&mut c, "select -r hairSystem1; deleteEntireHairSystem();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteEntireHairSystem_handled;"), json!("hairSystemShape1"));
+    assert_eq!(ok(&mut c, "objExists prop;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists propShape;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem1Follicles;"), json!(true));
+    assert_eq!(ok(&mut c, "listRelatives -children hairSystem1Follicles;"), json!(["prop"]));
+    assert_eq!(ok(&mut c, "objExists hairSystem1OutputCurves;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists curve1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists strand;"), json!(false));
+}
+
+/// deleteEntireHairSystem also leaves an unrelated child of the output-curves group alone when it removes that
+/// group's own curves.
+#[test]
+fn delete_entire_hair_system_keeps_an_unrelated_child_of_the_output_group() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteEntireHairSystem;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n strand;");
+    assert_eq!(ok(&mut c, "select strand; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+    ok(&mut c, "polyCube -n prop; parent prop hairSystem1OutputCurves;");
+    assert_eq!(ok(&mut c, "listRelatives -parent prop;"), json!(["hairSystem1OutputCurves"]));
+
+    ok(&mut c, "select -r hairSystem1; deleteEntireHairSystem();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteEntireHairSystem_handled;"), json!("hairSystemShape1"));
+    assert_eq!(ok(&mut c, "objExists prop;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists propShape;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystem1OutputCurves;"), json!(true));
+    assert_eq!(ok(&mut c, "listRelatives -children hairSystem1OutputCurves;"), json!(["prop"]));
+    assert_eq!(ok(&mut c, "objExists hairSystem1Follicles;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists curve1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists strand;"), json!(false));
+}
+
+/// The start curve a follicle reads belongs to its system: selecting it removes the whole system.
+#[test]
+fn delete_entire_hair_system_follows_a_selected_start_curve() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteEntireHairSystem;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n strand;");
+    assert_eq!(ok(&mut c, "select strand; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+    assert_eq!(ok(&mut c, "listRelatives -parent strand;"), json!(["follicle1"]));
+
+    ok(&mut c, "select -r strand; deleteEntireHairSystem();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteEntireHairSystem_handled;"), json!("hairSystemShape1"));
+    assert_eq!(ok(&mut c, "objExists hairSystem1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1Follicles;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1OutputCurves;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists curve1;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists strand;"), json!(false));
+}
+
+/// deleteHair treats the start curve a follicle reads as hair: the selected curve goes, the rest of the system stays.
+#[test]
+fn delete_hair_follows_a_selected_start_curve() {
+    let mut c = Core::new();
+    ok(&mut c, "source deleteHair;");
+    ok(&mut c, "curve -d 3 -p 0 0 0 -p 0 1 0 -p 0 2 0 -n strand;");
+    assert_eq!(ok(&mut c, "select strand; makeCurvesDynamic 2 { \"0\", \"0\", \"1\", \"1\", \"0\"};"), json!(["hairSystemShape1"]));
+
+    ok(&mut c, "select -r strand; deleteHair();");
+
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_handled;"), json!("strand"));
+    assert_eq!(ok(&mut c, "optionVar -q deleteHair_removed;"), json!(1));
+    assert_eq!(ok(&mut c, "objExists strand;"), json!(false));
+    assert_eq!(ok(&mut c, "objExists hairSystem1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists hairSystemShape1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists follicle1;"), json!(true));
+    assert_eq!(ok(&mut c, "objExists curve1;"), json!(true));
+}
+
 fn assert_proc_result(v: &Value, ret: &str, proc: &str) {
     if ret.ends_with("[]") {
         assert!(v.is_array(), "{proc} should return an array, got {v:?}");

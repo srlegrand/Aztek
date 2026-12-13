@@ -1,7 +1,7 @@
 // deleteHair: deletes the selected parts of a hair system, as the reference's Delete Hair does. A selected
 // system, follicle, start or output curve, or component is followed to its system through the system's own
-// connections and the parents of its follicles and curves; with delete in the host the selected node goes and the
-// rest of the system stays. A node that merely shares a name with a group the system would have is not hair.
+// connections; with delete in the host the selected node goes and the rest of the system stays. Only nodes the
+// connections prove belong to the system count as hair; a node that merely shares a group with it does not.
 
 proc string _dhSystemNamed(string $name)
 {
@@ -36,18 +36,81 @@ proc string _dhParentOf(string $node)
     return (size($parents) > 0) ? $parents[0] : "";
 }
 
+proc int _dhIsShape(string $node)
+{
+    string $kinds[];
+    catchQuiet($kinds = `nodeType -inherited $node`);
+    for ($kind in $kinds)
+        if ($kind == "shape")
+            return 1;
+    return 0;
+}
+
+// The shape of a node: the node itself when it is a shape, else its first shape. Connections name a shape as its
+// transform unless asked for shapes, so normalizing here keeps the parent walk on the follicle or curve itself
+// rather than on the group holding it.
+proc string _dhShapeOf(string $node)
+{
+    if ($node == "" || !`objExists $node`)
+        return "";
+    if (_dhIsShape($node))
+        return $node;
+    string $shapes[] = `listRelatives -shapes $node`;
+    return (size($shapes) > 0) ? $shapes[0] : "";
+}
+
+proc string _dhFollicleShape(string $node)
+{
+    string $shape = _dhShapeOf($node);
+    if ($shape == "")
+        return "";
+    string $kind = "";
+    catchQuiet($kind = `nodeType $shape`);
+    return ($kind == "follicle") ? $shape : "";
+}
+
 proc string[] _dhFolliclesOf(string $system)
 {
+    string $found[];
+    catchQuiet($found = `listConnections -source true -destination false -shapes true ($system + ".inputHair")`);
     string $follicles[];
-    catchQuiet($follicles = `listConnections -source true -destination false ($system + ".inputHair")`);
+    for ($node in $found) {
+        string $follicle = _dhFollicleShape($node);
+        if ($follicle != "" && !_dhInList($follicles, $follicle))
+            $follicles[size($follicles)] = $follicle;
+    }
     return $follicles;
 }
 
 proc string[] _dhCurvesOf(string $follicle)
 {
+    string $found[];
+    catchQuiet($found = `listConnections -source false -destination true -shapes true ($follicle + ".outCurve")`);
     string $curves[];
-    catchQuiet($curves = `listConnections -source false -destination true ($follicle + ".outCurve")`);
+    for ($node in $found) {
+        string $curve = _dhShapeOf($node);
+        if ($curve != "" && !_dhInList($curves, $curve))
+            $curves[size($curves)] = $curve;
+    }
     return $curves;
+}
+
+// The follicles whose startPosition the given start curve drives, so selecting the start curve reaches its system.
+proc string[] _dhFolliclesDrivenBy(string $curve)
+{
+    string $follicles[];
+    string $shapes[];
+    catchQuiet($shapes = `listRelatives -shapes -type "nurbsCurve" $curve`);
+    for ($shape in $shapes) {
+        string $found[];
+        catchQuiet($found = `listConnections -source false -destination true -shapes true ($shape + ".worldSpace")`);
+        for ($node in $found) {
+            string $follicle = _dhFollicleShape($node);
+            if ($follicle != "" && !_dhInList($follicles, $follicle))
+                $follicles[size($follicles)] = $follicle;
+        }
+    }
+    return $follicles;
 }
 
 // A node is the system's: the system or its transform, or a follicle, start curve, output curve, or the group
@@ -89,6 +152,11 @@ proc int _dhOwns(string $system, string $name)
                 return 1;
         }
     }
+    // A start curve is the system's when one of its follicles reads its worldSpace.
+    string $driven[] = _dhFolliclesDrivenBy($name);
+    for ($follicle in $driven)
+        if (_dhInList($follicles, $follicle))
+            return 1;
     return 0;
 }
 
