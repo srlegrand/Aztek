@@ -1009,19 +1009,21 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         for (const TraxClip& x : chars_[ci].clips) any_solo |= x.solo;
         for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) {
             const TraxClip& a = chars_[ci].clips[ki];
+            if (!a.groupName.isEmpty() && group_collapsed(ci, a.groupName)) continue;
             for (const QJsonValue& bv : a.blends) {
                 QString other = bv.toObject()["clip"].toString();
                 for (int kj = 0; kj < chars_[ci].clips.size(); ++kj) {
                     if (chars_[ci].clips[kj].name != other) continue;
                     const TraxClip& b = chars_[ci].clips[kj];
+                    if (!b.groupName.isEmpty() && group_collapsed(ci, b.groupName)) continue;
                     if (qMin(a.end, b.end) > qMax(a.start, b.start)) continue;
                     bool a_solo = false, a_mute = false, b_solo = false, b_mute = false;
                     for (const TraxClip& x : chars_[ci].clips) {
-                        if (x.track == a.track) {
+                        if (x.track == a.track && x.groupName == a.groupName) {
                             a_solo |= x.solo;
                             a_mute |= x.mute;
                         }
-                        if (x.track == b.track) {
+                        if (x.track == b.track && x.groupName == b.groupName) {
                             b_solo |= x.solo;
                             b_mute |= x.mute;
                         }
