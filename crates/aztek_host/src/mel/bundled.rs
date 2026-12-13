@@ -3861,6 +3861,22 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/doImportClipArgList.mel", include_str!("../../../../scripts/others/doImportClipArgList.mel")),
     ("startup/createPreferencesOptVars.mel", include_str!("../../../../scripts/startup/createPreferencesOptVars.mel")),
     ("startup/doHelpMenuItems.mel", include_str!("../../../../scripts/startup/doHelpMenuItems.mel")),
+    ("startup/buildPolyMM.mel", include_str!("../../../../scripts/startup/buildPolyMM.mel")),
+    ("startup/buildQualityDisplayMM.mel", include_str!("../../../../scripts/startup/buildQualityDisplayMM.mel")),
+    ("startup/buildSelectAllMM.mel", include_str!("../../../../scripts/startup/buildSelectAllMM.mel")),
+    ("startup/buildSelectComponentMM.mel", include_str!("../../../../scripts/startup/buildSelectComponentMM.mel")),
+    ("startup/buildSelectMaskMM.mel", include_str!("../../../../scripts/startup/buildSelectMaskMM.mel")),
+    ("startup/buildSelectObjectMM.mel", include_str!("../../../../scripts/startup/buildSelectObjectMM.mel")),
+    ("startup/buildSetAnimLayerMenu.mel", include_str!("../../../../scripts/startup/buildSetAnimLayerMenu.mel")),
+    ("startup/buildShadingMM.mel", include_str!("../../../../scripts/startup/buildShadingMM.mel")),
+    ("others/cacheClipData.mel", include_str!("../../../../scripts/others/cacheClipData.mel")),
+    ("others/cnctBumpProjNormal.mel", include_str!("../../../../scripts/others/cnctBumpProjNormal.mel")),
+    ("others/commonModellingProperties.mel", include_str!("../../../../scripts/others/commonModellingProperties.mel")),
+    ("others/commonModellingValues.mel", include_str!("../../../../scripts/others/commonModellingValues.mel")),
+    ("others/commonSelectProperties.mel", include_str!("../../../../scripts/others/commonSelectProperties.mel")),
+    ("others/contextPolyToolsDefaultMM.mel", include_str!("../../../../scripts/others/contextPolyToolsDefaultMM.mel")),
+    ("others/contextPolyToolsMM.mel", include_str!("../../../../scripts/others/contextPolyToolsMM.mel")),
+    ("others/contextXGenToolsMM.mel", include_str!("../../../../scripts/others/contextXGenToolsMM.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
