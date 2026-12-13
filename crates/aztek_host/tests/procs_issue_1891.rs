@@ -290,6 +290,39 @@ fn the_bookmark_texture_and_uv_helpers_run() {
     assert!(c
         .mel_checked("useBookmark(\"noEditor\", \"noSet\", 1);")
         .is_err());
+    ok(
+        &mut c,
+        "window bookmarkWin1891; columnLayout bookmarkCol1891; outlinerEditor bookmarkEd1891;",
+    );
+    let before = text(&mut c, "editor -query -mainListConnection bookmarkEd1891;");
+    ok(
+        &mut c,
+        "sets -n bm1 -text \"bookmarkAnimCurves\" bookmarkCube1891;",
+    );
+    ok(&mut c, "useBookmark(\"bookmarkEd1891\", \"bm1\", 1);");
+    let bookmark = text(&mut c, "editor -query -mainListConnection bookmarkEd1891;");
+    assert_ne!(bookmark, before, "the bookmark took over the editor");
+    assert_eq!(
+        strs(
+            &mut c,
+            &format!("selectionConnection -query -object {bookmark};")
+        ),
+        vec!["bm1"],
+        "the editor follows the bookmark's selectionConnection"
+    );
+    assert_eq!(
+        text(
+            &mut c,
+            &format!("selectionConnection -query -parent {bookmark};")
+        ),
+        "bookmarkEd1891"
+    );
+    ok(&mut c, "useBookmark(\"bookmarkEd1891\", \"bm1\", 0);");
+    assert_eq!(
+        text(&mut c, "editor -query -mainListConnection bookmarkEd1891;"),
+        before,
+        "turning the bookmark off restores the prior connection"
+    );
     ok(&mut c, "createNode lambert -n alphaLambert1891; shadingNode -asTexture file -name alphaFile1891; setAttr alphaFile1891.fileHasAlpha 1; connectAttr alphaFile1891.outColor alphaLambert1891.color;");
     ok(&mut c, "useTextureAlphasForTransparency();");
     assert!(

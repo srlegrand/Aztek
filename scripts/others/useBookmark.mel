@@ -14,10 +14,20 @@ global proc useBookmark(string $editor, string $bookmark, int $use)
 	}
 	string $mainList = "";
 	catchQuiet($mainList = `editor -query -mainListConnection $editor`);
+	// The connection the editor followed before a bookmark took over, kept per editor.
+	string $saved = "useBookmarkMainListConnection_" + $editor;
 	if ($use) {
+		optionVar -stringValue $saved $mainList;
 		string $connection = "";
 		catchQuiet($connection = `selectionConnection -object $bookmark -parent $editor`);
 		if ($connection != "")
 			catchQuiet(`editor -edit -mainListConnection $connection $editor`);
+	} else {
+		string $previous = "";
+		if (`optionVar -exists $saved`) {
+			catchQuiet($previous = `optionVar -query $saved`);
+			optionVar -remove $saved;
+		}
+		catchQuiet(`editor -edit -mainListConnection $previous $editor`);
 	}
 }
