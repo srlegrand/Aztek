@@ -187,6 +187,37 @@ fn detach_skin_callback_enables_matching_controls() {
 }
 
 #[test]
+fn delete_lod_leaves_a_plain_visibility_driver_alone() {
+    let mut c = Core::new();
+    ok(&mut c, "source performDeleteLod; polyCube -n driver; createNode transform -n target;");
+    ok(&mut c, "connectAttr driver.visibility target.lodVisibility; select -r target;");
+    let err = c.mel_checked("performDeleteLod();").unwrap_err();
+    assert!(err.contains("no LOD group"), "{err}");
+    assert_eq!(ok(&mut c, "objExists driver;").as_bool(), Some(true));
+    assert_eq!(ok(&mut c, "nodeType driver;").as_str(), Some("transform"));
+    assert_eq!(ok(&mut c, "connectionInfo -sfd target.lodVisibility;").as_str(), Some("driver.visibility"));
+    let kids = ok(&mut c, "listRelatives -children driver;");
+    let names: Vec<&str> = kids.as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(names.contains(&"driverShape"), "the cube shape stays under its driver: {names:?}");
+}
+
+#[test]
+fn delete_lod_removes_a_real_group_and_keeps_its_children() {
+    let mut c = Core::new();
+    ok(&mut c, "source performDeleteLod; createNode lodGroup -n lod1; polySphere -n level0; polySphere -n level1;");
+    ok(&mut c, "parent level0 level1 lod1; createNode transform -n target; connectAttr lod1.lv target.lodVisibility; select -r target;");
+    let removed = ok(&mut c, "performDeleteLod();");
+    let names: Vec<&str> = removed.as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert_eq!(names, ["lod1"]);
+    assert_eq!(ok(&mut c, "objExists lod1;").as_bool(), Some(false));
+    for level in ["level0", "level1"] {
+        assert_eq!(ok(&mut c, &format!("objExists {level};")).as_bool(), Some(true), "{level}");
+        assert_eq!(ok(&mut c, &format!("listRelatives -p {level};")).as_array().unwrap().len(), 0, "{level} is reparented to the world");
+        assert_eq!(ok(&mut c, &format!("getAttr {level}.lodVisibility;")).as_bool(), Some(true), "{level} is visible");
+    }
+}
+
+#[test]
 fn soft_edge_method_toggle_follows_the_radio_button() {
     let mut c = Core::new();
     ok(&mut c, "source performPolySoftEdge; window seWin; columnLayout seCol;");
