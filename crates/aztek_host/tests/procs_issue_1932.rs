@@ -187,6 +187,8 @@ fn the_3d_paint_entry_points_make_the_tool_and_open_its_page() {
     ok(&mut c, "source art3dPaintToolScript;");
     assert_eq!(text(&mut c, "art3dPaintToolScript(4);"), "art3dPaintContext");
     assert_eq!(text(&mut c, "optionVar -q art3dPaintLastTool;"), "art3dPaintContext");
+    assert_eq!(num(&mut c, "optionVar -q art3dPaintContextMade_art3dPaintContext;"), 1);
+    assert_eq!(ok(&mut c, "optionVar -exists artAttrContextRemembered_art3dPaintContext;"), serde_json::json!(false));
     assert_eq!(text(&mut c, "art3dPaintHairAndToonToolScript(4, \"hairPaintContext\");"), "hairPaintContext");
     assert_eq!(text(&mut c, "optionVar -q art3dPaintLastTool;"), "hairPaintContext");
     // Showing the page asks the tool settings window to open; an unknown argument only warns.
@@ -197,18 +199,20 @@ fn the_3d_paint_entry_points_make_the_tool_and_open_its_page() {
 #[test]
 fn the_3d_paint_values_page_reads_its_stored_values() {
     let mut c = Core::new();
-    ok(&mut c, "source art3dPaintValues; window issue1932PaintWin; columnLayout issue1932PaintColumn;");
-    ok(&mut c, "floatSliderGrp -min 0 -max 10 art3dUppRadiusSlider; floatSliderGrp -min 0 -max 10 art3dLowRadiusSlider; floatSliderGrp -min 0 -max 1 art3dOpacitySlider; colorSliderGrp art3dColorSlider; radioButtonGrp -numberOfRadioButtons 3 art3dPaintOperation0; optionMenuGrp art3dBlendModeOptionMenu; menuItem; menuItem;");
-    ok(&mut c, "optionVar -floatValue art3dPaintValue_radius_art3dPaintCtx 3.0; optionVar -floatValue art3dPaintValue_lowerRadius_art3dPaintCtx 0.4; optionVar -floatValue art3dPaintValue_opacity_art3dPaintCtx 0.8;");
+    ok(&mut c, "source art3dPaintValues; source art3dPaintProperties;");
+    ok(&mut c, "optionVar -stringValue art3dAlphaBlend \"Multiply\"; optionVar -stringValue art3dAttributeToPaint \"transparency\"; optionVar -intValue art3dUpdateOnStroke 1; optionVar -intValue art3dScreenSpaceStroke 1;");
+    ok(&mut c, "optionVar -floatValue art3dPaintValue_radius_art3dPaintCtx 3.0; optionVar -floatValue art3dPaintValue_lowerRadius_art3dPaintCtx 0.4;");
+    ok(&mut c, "art3dPaintProperties();");
     ok(&mut c, "art3dPaintValues(\"art3dPaintContext\");");
+    // The page this host builds takes the saved blend, paint attribute and stroke switches.
+    assert_eq!(text(&mut c, "optionMenuGrp -q -value art3dAlphaBlendMenu;"), "Multiply");
+    assert_eq!(text(&mut c, "optionMenuGrp -q -value art3dAttributeMenu;"), "Transparency");
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 art3dUpdateOnStrokeBox;").as_bool(), Some(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -q -value1 art3dScreenSpaceStrokeBox;").as_bool(), Some(true));
     assert!((number(&mut c, "floatSliderGrp -q -value art3dUppRadiusSlider;") - 3.0).abs() < 1e-9);
     assert!((number(&mut c, "floatSliderGrp -q -value art3dLowRadiusSlider;") - 0.4).abs() < 1e-9);
-    assert!((number(&mut c, "floatSliderGrp -q -value art3dOpacitySlider;") - 0.8).abs() < 1e-9);
-    assert_eq!(num(&mut c, "radioButtonGrp -q -select art3dPaintOperation0;"), 1);
-
-    // The paintable attribute list is rebuilt from the selected shapes and the fallback names.
     ok(&mut c, "optionMenuGrp art3dPaintAttrOptionMenu; menuItem; art3dPaintDimPaintableAttr(\"art3dPaintCtx\");");
-    ok(&mut c, "deleteUI -window issue1932PaintWin;");
+    ok(&mut c, "deleteUI -window art3dPaint;");
 }
 
 #[test]
@@ -226,6 +230,21 @@ fn the_blend_shape_tool_reports_a_context_and_no_target() {
     ok(&mut c, "artBlendShapePaintValues(\"artAttrCtx\", \"\");");
     ok(&mut c, "artAttrBlendShapeValues(\"artAttrBlendShapeContext\");");
     ok(&mut c, "deleteUI -window issue1932BlendWin;");
+}
+
+#[test]
+fn a_new_blend_shape_context_remembers_its_own_saved_settings() {
+    let mut c = Core::new();
+    ok(&mut c, "source artAttrBlendShapeToolScript;");
+    // Make the context with the flags this host supports and save its settings under its own name.
+    ok(&mut c, "artAttrCtx artAttrBlendShapeContext;");
+    ok(&mut c, "artAttrCtx -edit -value 0.25 artAttrBlendShapeContext;");
+    ok(&mut c, "saveToolSettings; artAttrCtx -edit -value 0.1 artAttrBlendShapeContext;");
+    ok(&mut c, "optionVar -remove artAttrContextMade_artAttrBlendShapeContext;");
+    assert_eq!(text(&mut c, "artAttrBlendShapeToolScript(4);"), "artAttrBlendShapeContext");
+    assert_eq!(num(&mut c, "optionVar -q artAttrContextMade_artAttrBlendShapeContext;"), 1);
+    // The settings were applied to the new context, not to the context that was current before it.
+    assert_eq!(text(&mut c, "optionVar -q artAttrContextRemembered_artAttrBlendShapeContext;"), "artAttrBlendShapeContext");
 }
 
 #[test]

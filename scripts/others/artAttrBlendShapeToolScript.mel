@@ -50,14 +50,20 @@ global proc string artAttrBlendShapeToolScript(int $setToTool)
 	catchQuiet(`makePaintable -activate true "blendShape" "paintTargetWeights"`);
 	if (`exists setArtAttrFilterLabel`)
 		catchQuiet(`setArtAttrFilterLabel "All"`);
+	// The host's artAttrCtx has no -exists, -image1 or -whichTool: it is made by naming it, and this file keeps
+	// whether it has made it in an option variable so the saved settings are applied once, to the new context.
+	string $madeKey = "artAttrContextMade_" + $tool;
 	int $there = 0;
-	catchQuiet($there = `artAttrCtx -exists $tool`);
+	if (`optionVar -exists $madeKey`)
+		catchQuiet($there = `optionVar -query $madeKey`);
 	if (!$there) {
-		string $current = "";
-		catchQuiet($current = `currentCtx`);
-		if ($current != "")
-			catchQuiet(`rememberCtxSettings $current`);
-		catchQuiet(`artAttrCtx -image1 "paintBlendshape.png" -whichTool "blendShapeWeights" $tool`);
+		string $made = "";
+		catchQuiet($made = `artAttrCtx $tool`);
+		if ($made != "") {
+			optionVar -intValue $madeKey 1;
+			catchQuiet(`rememberCtxSettings $made`);
+			optionVar -stringValue ("artAttrContextRemembered_" + $tool) $made;
+		}
 	}
 	catchQuiet(`setToolTo $tool`);
 	if ($setToTool == 3)

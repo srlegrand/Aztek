@@ -156,6 +156,29 @@ global proc art3dPaintValues(string $toolName)
 		checkBoxGrp -edit -value1 (art3dPaintStoredInt("brushFeedback", $artCommand, 1)) art3dBrushFeedbackChkBox;
 	if (`checkBoxGrp -exists art3dShowActiveLinesChkBox`)
 		checkBoxGrp -edit -value1 (art3dPaintStoredInt("showActive", $artCommand, 0)) art3dShowActiveLinesChkBox;
+
+	// The page this host builds keeps the saved blend, paint attribute and stroke switches in the paint tool option
+	// variables; fill its controls from those.
+	optionVar -init false -category "Paint Effects.3D Paint"
+		-intValue art3dUpdateOnStroke 0
+		-intValue art3dScreenSpaceStroke 0;
+	string $blend = "Default";
+	if (`optionVar -exists art3dAlphaBlend`)
+		catchQuiet($blend = `optionVar -query art3dAlphaBlend`);
+	if (`optionMenuGrp -exists art3dAlphaBlendMenu`)
+		catchQuiet(`optionMenuGrp -edit -value $blend art3dAlphaBlendMenu`);
+	string $paintAttribute = "color";
+	if (`optionVar -exists art3dAttributeToPaint`)
+		catchQuiet($paintAttribute = `optionVar -query art3dAttributeToPaint`);
+	string $attributeLabel = $paintAttribute;
+	if (`exists attributeToPaint_melToUI`)
+		catchQuiet($attributeLabel = `attributeToPaint_melToUI $paintAttribute`);
+	if (`optionMenuGrp -exists art3dAttributeMenu`)
+		catchQuiet(`optionMenuGrp -edit -value $attributeLabel art3dAttributeMenu`);
+	if (`checkBoxGrp -exists art3dUpdateOnStrokeBox`)
+		checkBoxGrp -edit -value1 `optionVar -query art3dUpdateOnStroke` art3dUpdateOnStrokeBox;
+	if (`checkBoxGrp -exists art3dScreenSpaceStrokeBox`)
+		checkBoxGrp -edit -value1 `optionVar -query art3dScreenSpaceStroke` art3dScreenSpaceStrokeBox;
 	art3dPaintDimPaintableAttr($artCommand);
 	if (`exists toolPropertySelect`)
 		catchQuiet(`toolPropertySelect art3dPaint`);
