@@ -7242,3 +7242,13 @@ replace, camera rigs, pose and clip ghost helpers, the nucleus display toggles, 
 presets, UV nudge and grid helpers, polygon collapse, shell separation, soft-edge method switching, the mirror and
 merge tool pages and the resource path utilities. Tests are `crates/aztek_host/tests/procs_issue_1886.rs`. Missing
 host commands are guarded, as `docs/SCRIPT_GAPS.md` records.
+
+## MEL single-procedure scripts, batch 21 (#1890)
+
+13/12/2026. The hundred files of #1890 are bundled: the surface editor and surface flow queries, SVG and
+render-all-layers switches, global option syncing, the target weld page, panel tear-off, tessellation setup, the UV
+move/rotate/scale/select/lasso/lattice/tweak/cut/smudge pages and values, shell area and sorting helpers, normal
+projection, multi-stitch, straighten, snapping, text curves, texture placement and isolate-select, the texture panel
+menu, hair colour and the AE fog, fillet, FLT, follicle, IK, NURBS tessellation, particle collision, placement, ramp,
+blend shape, image-format and Send To pages. Tests are `crates/aztek_host/tests/procs_issue_1890.rs`. Missing host
+commands and attributes are guarded, as `docs/SCRIPT_GAPS.md` records.
