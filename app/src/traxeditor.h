@@ -27,6 +27,12 @@ struct TraxCharacter {
     QStringList sources;
 };
 
+struct TraxSound {
+    QString name, file;
+    double start = 0, end = 0, sourceStart = 0, sourceEnd = 0;
+    bool mute = false;
+};
+
 // The clip a menu action works on: the first of the selection.
 struct TraxPick {
     bool ok = false;
@@ -38,7 +44,7 @@ class TraxCanvas : public QWidget {
     Q_OBJECT
 public:
     explicit TraxCanvas(QWidget* parent = nullptr);
-    void set_data(const QVector<TraxCharacter>& chars, double time, double fps);
+    void set_data(const QVector<TraxCharacter>& chars, const QVector<TraxSound>& sounds, double time, double fps);
     void frame_all();
     void frame_range(double a, double b);
     void center_time(double t);
@@ -95,6 +101,7 @@ private:
     void set_track_flag(int ci, int track, const QString& flag, bool on);
     void move_track(int ci, int track, int dir);
     QVector<TraxCharacter> chars_;
+    QVector<TraxSound> sounds_;
     QSet<QPair<int, int>> sel_;
     QSet<int> collapsed_;
     bool snap_time_ = true;

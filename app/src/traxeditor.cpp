@@ -1,6 +1,7 @@
 #include "traxeditor.h"
 #include "host.h"
 
+#include <QAction>
 #include <QFileDialog>
 #include <QFrame>
 #include <QInputDialog>
@@ -302,8 +303,9 @@ QSize TraxCanvas::sizeHint() const {
     return QSize(900, qMax(h + 8, 240));
 }
 
-void TraxCanvas::set_data(const QVector<TraxCharacter>& chars, double time, double fps) {
+void TraxCanvas::set_data(const QVector<TraxCharacter>& chars, const QVector<TraxSound>& sounds, double time, double fps) {
     chars_ = chars;
+    sounds_ = sounds;
     time_ = time;
     fps_ = qMax(1.0, fps);
     QSet<QPair<int, int>> keep;
@@ -402,6 +404,15 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
     p.fillRect(QRectF(0, sy, left_w_, row_h_), QColor(38, 78, 38));
     p.setPen(QColor(212, 232, 212));
     p.drawText(QRectF(6, sy, left_w_ - 10, row_h_), Qt::AlignVCenter | Qt::AlignLeft, "Soundtrack");
+    for (const TraxSound& s : sounds_) {
+        double x0 = x_of(s.start), x1 = x_of(s.end);
+        QRectF r(x0, sy + 1, qMax(2.0, x1 - x0), row_h_ - 3);
+        p.fillRect(r, s.mute ? QColor(90, 115, 90) : QColor(96, 172, 96));
+        p.setPen(QColor(30, 55, 30));
+        p.drawRect(r);
+        p.setPen(Qt::black);
+        p.drawText(r.adjusted(3, 0, -3, 0), Qt::AlignVCenter | Qt::AlignLeft, s.name);
+    }
 
     // Blend links: a green curve from a clip to the one it blends with.
     p.setBrush(Qt::NoBrush);
@@ -950,6 +961,25 @@ void TraxEditor::add_view_actions(QMenu* m) {
     m->addAction("Frame All Scene Clips", [this] { canvas_->frame_all(); });
     m->addSeparator();
     m->addAction("Graph Anim Curves", [this] { emit open_editor("graph"); });
+    m->addSeparator();
+    QJsonValue snap = ask("optionVar", QJsonObject{{"args", QJsonArray{"clipEditorSnapTime"}}, {"query", true}});
+    QAction* snap_action = m->addAction("Snap Time");
+    snap_action->setCheckable(true);
+    snap_action->setChecked(snap.isNull() ? true : snap.toBool());
+    connect(snap_action, &QAction::toggled, this, [this](bool on) {
+        exec("optionVar", QJsonObject{{"intValue", QJsonArray{"clipEditorSnapTime", on ? 1 : 0}}});
+        canvas_->set_snap_time(on);
+    });
+    QMenu* style = m->addMenu("Clip Style");
+    style->addAction("Absolute", [this] { exec("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorClipStyle", "absolute"}}}); });
+    style->addAction("Relative", [this] { exec("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorClipStyle", "relative"}}}); });
+    QMenu* height = m->addMenu("Track Height");
+    for (auto [label, h] : {std::pair{"Small", 18}, {"Medium", 26}, {"Large", 40}}) {
+        height->addAction(label, [this, h = h] {
+            exec("optionVar", QJsonObject{{"intValue", QJsonArray{"clipEdTrackHeight", h}}});
+            canvas_->set_row_height(h);
+        });
+    }
 }
 
 void TraxEditor::add_create_actions(QMenu* m) {
@@ -1082,7 +1112,20 @@ void TraxEditor::refresh() {
     int h = r["trackHeight"].toInt();
     if (h > 0) canvas_->set_row_height(h);
     canvas_->set_snap_time(r["snapTime"].toBool());
-    canvas_->set_data(chars, r["time"].toDouble(), r["fps"].toDouble());
+    QVector<TraxSound> sounds;
+    for (const QJsonValue& sv : r["sounds"].toArray()) {
+        QJsonObject so = sv.toObject();
+        TraxSound s;
+        s.name = so["name"].toString();
+        s.file = so["file"].toString();
+        s.start = so["start"].toDouble();
+        s.end = so["end"].toDouble();
+        s.sourceStart = so["sourceStart"].toDouble();
+        s.sourceEnd = so["sourceEnd"].toDouble();
+        s.mute = so["mute"].toBool();
+        sounds.append(s);
+    }
+    canvas_->set_data(chars, sounds, r["time"].toDouble(), r["fps"].toDouble());
 }
 
 void TraxEditor::handle(const QString& name, const QString& payload) {
