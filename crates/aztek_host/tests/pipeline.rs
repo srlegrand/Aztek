@@ -1,4 +1,4 @@
-//! The Cache & Render and Compute contexts' nodes: outputs, jobs and dispatchers.
+//! The Compute context's nodes: outputs, jobs and dispatchers.
 
 use aztek_host::context_graph::network;
 use aztek_host::Core;
@@ -132,20 +132,101 @@ fn a_job_needs_a_saved_scene_and_an_output() {
 }
 
 #[test]
-fn outputs_jobs_and_dispatchers_show_in_their_contexts() {
+fn outputs_jobs_and_dispatchers_show_in_one_context() {
     let mut c = Core::new();
     let dir = job_scene(&mut c);
     let ids = |v: &Value| -> Vec<String> { v["nodes"].as_array().unwrap().iter().map(|n| n["id"].as_str().unwrap().to_string()).collect() };
     let wired = |v: &Value, a: &str, b: &str| v["wires"].as_array().unwrap().iter().any(|w| w[0] == a && w[1] == b);
-    let out = network(&c, &json!({"context": "output"}).to_string());
-    assert!(ids(&out).contains(&"cacheOut".to_string()));
-    assert!(wired(&out, "box", "cacheOut"), "{}", out["wires"]);
+    let node = |v: &Value, id: &str| v["nodes"].as_array().unwrap().iter().find(|n| n["id"] == id).cloned().unwrap_or_else(|| panic!("no {id}"));
+    // What is cached, the cache, the job that runs it and where it runs: one network, top down.
     let compute = network(&c, &json!({"context": "compute"}).to_string());
-    assert!(wired(&compute, "cacheOut", "job") && wired(&compute, "farm", "job"), "{}", compute["wires"]);
+    assert_eq!(compute["context"], "compute");
+    for want in ["box", "cacheOut", "job", "farm"] {
+        assert!(ids(&compute).contains(&want.to_string()), "{want} in {:?}", ids(&compute));
+    }
+    assert!(wired(&compute, "box", "cacheOut") && wired(&compute, "cacheOut", "job") && wired(&compute, "farm", "job"), "{}", compute["wires"]);
+    let y = |id: &str| node(&compute, id)["y"].as_f64().unwrap();
+    assert!(y("box") < y("cacheOut") && y("cacheOut") < y("job"), "{} {} {}", y("box"), y("cacheOut"), y("job"));
+    // A dispatcher sits in the row above its job, beside the job's outputs, not at the top with the objects.
+    assert_eq!(y("farm"), y("cacheOut"));
+    assert!(y("box") < y("farm") && y("farm") < y("job"));
+    // The object is another context's and stands at the edge; the output is at home here.
+    assert_eq!(node(&compute, "box")["edge"], true);
+    assert_eq!(node(&compute, "cacheOut")["edge"], false);
+    assert_eq!(node(&compute, "cacheOut")["home"], "compute");
+    assert_eq!(node(&compute, "cacheOut")["actions"][0], json!(["Run", "outputRun cacheOut"]));
+    assert_eq!(node(&compute, "job")["actions"][0], json!(["Run", "computeRun job"]));
     // Dragging a wire means the same connections.
-    let opts = aztek_host::context_graph::connect_options(&c, &json!({"context": "compute", "from": "farm", "to": "job"}).to_string());
-    assert_eq!(opts[0][1], "connectAttr -f farm.message job.dispatcher[0]");
+    let option = |from: &str, to: &str| aztek_host::context_graph::connect_options(&c, &json!({"context": "compute", "from": from, "to": to}).to_string())[0][1].clone();
+    assert_eq!(option("farm", "job"), "connectAttr -f farm.message job.dispatcher[0]");
+    assert_eq!(option("cacheOut", "job"), "connectAttr -na cacheOut.message job.outputs");
+    assert_eq!(option("box", "cacheOut"), "connectAttr -na box.message cacheOut.objects");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn cache_and_render_is_no_longer_a_context_of_its_own() {
+    let mut c = Core::new();
+    c.mel_checked("camera -n shotCam; createNode -n beauty azRenderOut; createNode -n geo azCacheOut; createNode -n job azJob; createNode -n farm azDispatcher;").unwrap();
+    let compute = network(&c, &json!({"context": "compute"}).to_string());
+    let contexts: Vec<(String, String, u64)> = compute["contexts"].as_array().unwrap().iter().map(|k| (k[0].as_str().unwrap().to_string(), k[1].as_str().unwrap().to_string(), k[2].as_u64().unwrap())).collect();
+    let keys: Vec<&str> = contexts.iter().map(|k| k.0.as_str()).collect();
+    assert_eq!(keys, vec!["scene", "object", "simulation", "rig", "lighting", "compute", "ml", "realtime"]);
+    assert!(contexts.iter().all(|k| k.1 != "Cache & Render"), "{contexts:?}");
+    // The tab counts outputs, jobs and dispatchers together.
+    let before = contexts.iter().find(|k| k.0 == "compute").unwrap().2;
+    c.mel_checked("delete beauty geo job farm;").unwrap();
+    let after = network(&c, &json!({"context": "compute"}).to_string())["contexts"].as_array().unwrap().iter().find(|k| k[0] == "compute").unwrap()[2].as_u64().unwrap();
+    assert_eq!(before - after, 4);
+    // Its Tab menu makes all four.
+    let tools: Vec<(String, String)> = compute["tools"].as_array().unwrap().iter().map(|t| (t[0].as_str().unwrap().to_string(), t[2].as_str().unwrap().to_string())).collect();
+    assert_eq!(
+        tools,
+        vec![
+            ("Outputs".to_string(), "createNode azRenderOut".to_string()),
+            ("Outputs".to_string(), "createNode azCacheOut".to_string()),
+            ("Jobs".to_string(), "createNode azJob".to_string()),
+            ("Jobs".to_string(), "createNode azDispatcher".to_string()),
+        ]
+    );
+    // The old key is refused by name and falls back to the scene as any unknown key does.
+    let e = c.mel_checked("contextView -context output;").unwrap_err();
+    assert!(e.contains("output is not a context"), "{e}");
+    assert_eq!(network(&c, &json!({"context": "output"}).to_string())["context"], "scene");
+    // What is left is what every scene starts with: the renderer's driver and filter nodes and the render layer.
+    let left = strings(&c.mel_checked("contextView -nodes -context compute;").unwrap());
+    assert_eq!(left, strings(&Core::new().mel_checked("contextView -nodes -context compute;").unwrap()));
+    assert!(!left.iter().any(|n| ["beauty", "geo", "job", "farm"].contains(&n.as_str())), "{left:?}");
+    c.mel_checked("createNode -n beauty azRenderOut; createNode -n job azJob; connectAttr -na beauty.message job.outputs;").unwrap();
+    assert_eq!(strings(&c.mel_checked("contextView -wires -context compute;").unwrap()), vec!["beauty>job"]);
+    // A camera dragged onto a render is the camera it renders through.
+    let opts = aztek_host::context_graph::connect_options(&c, &json!({"context": "compute", "from": "shotCam", "to": "beauty"}).to_string());
+    assert_eq!(opts[0][1], "setAttr -type \"string\" beauty.camera \"shotCam\"");
+}
+
+#[test]
+fn a_render_shows_the_camera_it_names() {
+    let mut c = Core::new();
+    c.mel_checked("camera -n shotCam; camera -n otherCam; polyCube -n box; createNode -n beauty azRenderOut; createNode -n plain azRenderOut;").unwrap();
+    let wires = |c: &mut Core| strings(&c.mel_checked("contextView -wires -context compute;").unwrap());
+    let nodes = |c: &mut Core| strings(&c.mel_checked("contextView -nodes -context compute;").unwrap());
+    assert!(wires(&mut c).is_empty(), "{:?}", wires(&mut c));
+    assert!(!nodes(&mut c).contains(&"shotCam".to_string()));
+    c.mel_checked("setAttr -type \"string\" beauty.camera \"shotCam\";").unwrap();
+    assert_eq!(wires(&mut c), vec!["shotCam>beauty"]);
+    let net = network(&c, &json!({"context": "compute"}).to_string());
+    let cam = net["nodes"].as_array().unwrap().iter().find(|n| n["id"] == "shotCam").unwrap();
+    assert_eq!(cam["edge"], true);
+    assert_eq!(cam["type"], "camera");
+    // The shape's name means the same camera; a name that is no camera, or no node, draws nothing.
+    c.mel_checked("setAttr -type \"string\" beauty.camera \"shotCamShape\"; setAttr -type \"string\" plain.camera \"box\";").unwrap();
+    assert_eq!(wires(&mut c), vec!["shotCam>beauty"]);
+    c.mel_checked("setAttr -type \"string\" plain.camera \"gone\";").unwrap();
+    assert_eq!(wires(&mut c), vec!["shotCam>beauty"]);
+    // Two renders through one camera: one camera node, two wires.
+    c.mel_checked("setAttr -type \"string\" plain.camera \"shotCam\";").unwrap();
+    assert_eq!(wires(&mut c), vec!["shotCam>beauty", "shotCam>plain"]);
+    assert_eq!(nodes(&mut c).iter().filter(|n| *n == "shotCam").count(), 1);
 }
 
 #[test]

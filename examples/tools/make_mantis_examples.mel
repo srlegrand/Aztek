@@ -84,47 +84,6 @@ setKeyframe -t 1 -v 0 wobble.offset; setKeyframe -t 48 -v 2 wobble.offset;
 playbackOptions -min 1 -max 48;
 mantisSave("object", "a_chain_of_deformers");
 
-// ====================================================================================================== Cache & Render
-// A render through a camera and a geometry cache of two objects, over the time slider's range.
-file -f -new;
-polyPlane -n "ground" -w 24 -h 24;
-polyCube -n "tower" -h 4; move 0 2 0 tower;
-select -r tower; nonLinear -type twist -n "turn";
-setKeyframe -t 1 -v 0 turn.endAngle; setKeyframe -t 24 -v 90 turn.endAngle;
-polySphere -n "ball"; move 4 1 0 ball;
-setKeyframe -t 1 -v 4 ball.tx; setKeyframe -t 24 -v 8 ball.tx;
-playbackOptions -min 1 -max 24;
-camera -n "shotCam"; move 14 8 14 shotCam; rotate -25 45 0 shotCam;
-directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
-createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
-createNode -n "geoCache" azCacheOut; connectAttr -na tower.message geoCache.objects; connectAttr -na ball.message geoCache.objects;
-mantisSave("cache_and_render", "a_render_and_a_cache");
-
-// The same objects written as Alembic and as USD, each over its own frames.
-file -f -new;
-polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
-setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 48 -v 360 ring.ry;
-polyCube -n "block"; move 4 0.5 0 block;
-setKeyframe -t 1 -v 0.5 block.ty; setKeyframe -t 24 -v 3 block.ty; setKeyframe -t 48 -v 0.5 block.ty;
-playbackOptions -min 1 -max 48;
-createNode -n "abcAll" azCacheOut; setAttr abcAll.format 0; connectAttr -na ring.message abcAll.objects; connectAttr -na block.message abcAll.objects;
-createNode -n "usdFirstHalf" azCacheOut; setAttr usdFirstHalf.format 1; setAttr usdFirstHalf.useTimeSlider 0; setAttr usdFirstHalf.startFrame 1; setAttr usdFirstHalf.endFrame 24;
-connectAttr -na ring.message usdFirstHalf.objects;
-mantisSave("cache_and_render", "alembic_and_usd_caches");
-
-// Two cameras, two renders: every second frame from one, a single frame from the other.
-file -f -new;
-polyPlane -n "ground" -w 20 -h 20;
-polyCone -n "cone" -r 1.5 -h 3; move 0 1.5 0 cone;
-polySphere -n "ball"; move 3 1 1 ball;
-pointLight -n "bulb" -intensity 60; move 3 6 4 bulb;
-camera -n "wideCam"; move 12 6 12 wideCam; rotate -20 45 0 wideCam;
-camera -n "closeCam"; move 0 2 7 closeCam;
-playbackOptions -min 1 -max 24;
-createNode -n "wide" azRenderOut; setAttr -type "string" wide.camera "wideCam"; setAttr wide.useTimeSlider 0; setAttr wide.startFrame 1; setAttr wide.endFrame 24; setAttr wide.byFrame 2;
-createNode -n "still" azRenderOut; setAttr -type "string" still.camera "closeCam"; setAttr still.useTimeSlider 0; setAttr still.startFrame 12; setAttr still.endFrame 12;
-mantisSave("cache_and_render", "two_cameras_two_renders");
-
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor.
 file -f -new;
@@ -255,6 +214,47 @@ camera -n "shotCam"; move 0 4 11 shotCam; rotate -10 0 0 shotCam;
 mantisSave("lighting", "a_look_that_changes");
 
 // ============================================================================================================= Compute
+// Outputs first: what a scene writes. Then the jobs that cut them into tasks and the dispatchers that run those.
+// A render through a camera and a geometry cache of two objects, over the time slider's range.
+file -f -new;
+polyPlane -n "ground" -w 24 -h 24;
+polyCube -n "tower" -h 4; move 0 2 0 tower;
+select -r tower; nonLinear -type twist -n "turn";
+setKeyframe -t 1 -v 0 turn.endAngle; setKeyframe -t 24 -v 90 turn.endAngle;
+polySphere -n "ball"; move 4 1 0 ball;
+setKeyframe -t 1 -v 4 ball.tx; setKeyframe -t 24 -v 8 ball.tx;
+playbackOptions -min 1 -max 24;
+camera -n "shotCam"; move 14 8 14 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "geoCache" azCacheOut; connectAttr -na tower.message geoCache.objects; connectAttr -na ball.message geoCache.objects;
+mantisSave("compute", "a_render_and_a_cache");
+
+// The same objects written as Alembic and as USD, each over its own frames.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 48 -v 360 ring.ry;
+polyCube -n "block"; move 4 0.5 0 block;
+setKeyframe -t 1 -v 0.5 block.ty; setKeyframe -t 24 -v 3 block.ty; setKeyframe -t 48 -v 0.5 block.ty;
+playbackOptions -min 1 -max 48;
+createNode -n "abcAll" azCacheOut; setAttr abcAll.format 0; connectAttr -na ring.message abcAll.objects; connectAttr -na block.message abcAll.objects;
+createNode -n "usdFirstHalf" azCacheOut; setAttr usdFirstHalf.format 1; setAttr usdFirstHalf.useTimeSlider 0; setAttr usdFirstHalf.startFrame 1; setAttr usdFirstHalf.endFrame 24;
+connectAttr -na ring.message usdFirstHalf.objects;
+mantisSave("compute", "alembic_and_usd_caches");
+
+// Two cameras, two renders: every second frame from one, a single frame from the other.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20;
+polyCone -n "cone" -r 1.5 -h 3; move 0 1.5 0 cone;
+polySphere -n "ball"; move 3 1 1 ball;
+pointLight -n "bulb" -intensity 60; move 3 6 4 bulb;
+camera -n "wideCam"; move 12 6 12 wideCam; rotate -20 45 0 wideCam;
+camera -n "closeCam"; move 0 2 7 closeCam;
+playbackOptions -min 1 -max 24;
+createNode -n "wide" azRenderOut; setAttr -type "string" wide.camera "wideCam"; setAttr wide.useTimeSlider 0; setAttr wide.startFrame 1; setAttr wide.endFrame 24; setAttr wide.byFrame 2;
+createNode -n "still" azRenderOut; setAttr -type "string" still.camera "closeCam"; setAttr still.useTimeSlider 0; setAttr still.startFrame 12; setAttr still.endFrame 12;
+mantisSave("compute", "two_cameras_two_renders");
+
 // A render and a cache cut into tasks of 4 frames and run on this machine, three at a time. computePlan shotJob shows
 // what would run; the scene has to be saved somewhere the tasks can open it before computeRun.
 file -f -new;
@@ -300,6 +300,44 @@ for ($m in $clouds) {
     connectAttr ($d + ".message") ($job + ".dispatcher[0]");
 }
 mantisSave("compute", "three_clouds");
+
+// Three renders and a cache for one night: the cache runs here, two at a time, and the renders go to four machines
+// over ssh. The whole of it reads top down: objects and cameras, what is written, the jobs, where they run.
+file -f -new;
+polyPlane -n "ground" -w 30 -h 30;
+polyCylinder -n "column" -r 0.8 -h 6; move 0 3 0 column;
+polySphere -n "orb" -r 1.2; move 0 7.2 0 orb;
+setKeyframe -t 1 -v 0 orb.ry; setKeyframe -t 96 -v 360 orb.ry;
+setKeyframe -t 1 -v 7.2 orb.ty; setKeyframe -t 48 -v 8.5 orb.ty; setKeyframe -t 96 -v 7.2 orb.ty;
+playbackOptions -min 1 -max 96;
+directionalLight -n "moon" -intensity 1.5; rotate -60 20 0 moon;
+camera -n "wideCam"; move 16 9 16 wideCam; rotate -22 45 0 wideCam;
+camera -n "lowCam"; move 0 1.5 12 lowCam; rotate 12 0 0 lowCam;
+camera -n "topCam"; move 0 20 0 topCam; rotate -90 0 0 topCam;
+createNode -n "orbCache" azCacheOut; connectAttr -na orb.message orbCache.objects;
+createNode -n "wideRender" azRenderOut; setAttr -type "string" wideRender.camera "wideCam";
+createNode -n "lowRender" azRenderOut; setAttr -type "string" lowRender.camera "lowCam";
+createNode -n "topRender" azRenderOut; setAttr -type "string" topRender.camera "topCam"; setAttr topRender.useTimeSlider 0; setAttr topRender.startFrame 1; setAttr topRender.endFrame 96; setAttr topRender.byFrame 8;
+createNode -n "cacheJob" azJob; setAttr cacheJob.chunkSize 24; connectAttr -na orbCache.message cacheJob.outputs;
+createNode -n "here" azDispatcher; setAttr here.maxTasks 2; connectAttr here.message cacheJob.dispatcher[0];
+createNode -n "renderJob" azJob; setAttr renderJob.chunkSize 6;
+connectAttr -na wideRender.message renderJob.outputs; connectAttr -na lowRender.message renderJob.outputs; connectAttr -na topRender.message renderJob.outputs;
+createNode -n "renderMachines" azDispatcher; setAttr -type "string" renderMachines.mode "hosts"; setAttr -type "string" renderMachines.hosts "render01,render02,render03,render04";
+connectAttr renderMachines.message renderJob.dispatcher[0];
+mantisSave("compute", "a_night_of_renders");
+
+// Outputs, a job and a dispatcher with nothing between them, to wire by hand: drag from the dot under each output to
+// the job, then from the dispatcher to the job. The box and the camera are already set on the outputs, so they show.
+file -f -new;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+setKeyframe -t 1 -v 0 box.ry; setKeyframe -t 24 -v 90 box.ry;
+playbackOptions -min 1 -max 24;
+camera -n "shotCam"; move 8 5 8 shotCam; rotate -25 45 0 shotCam;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.objects;
+createNode -n "shotJob" azJob; setAttr shotJob.chunkSize 6;
+createNode -n "thisMachine" azDispatcher;
+mantisSave("compute", "to_wire_by_hand");
 
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.

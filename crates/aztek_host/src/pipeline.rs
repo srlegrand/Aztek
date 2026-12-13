@@ -1,4 +1,4 @@
-//! The Cache & Render and Compute contexts' own nodes and commands. They are Aztek's: the reference has neither.
+//! The Compute context's own nodes and commands. They are Aztek's: the reference has neither.
 //!
 //! An output node (`azRenderOut`, `azCacheOut`) holds what one render or cache writes; `outputRun` runs it here. A job
 //! (`azJob`) cuts the frames of the outputs wired into it into tasks, and its dispatcher (`azDispatcher`) says where the

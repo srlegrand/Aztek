@@ -2,9 +2,9 @@
 //! down. Nothing here is stored: a network is read off the dependency graph and the DAG, so a scene made the usual way
 //! (menus, shelves, scripts) shows the same as one built in the view, and files are unchanged.
 //!
-//! Contexts: `scene` (objects), `object` (what makes one object's geometry), `output` (caches and renders),
-//! `simulation` (dynamics), `rig` (skeletons, deformers, constraints, animation), `lighting` (lights, stages, the
-//! renderer's settings) and `compute` (jobs and where they run).
+//! Contexts: `scene` (objects), `object` (what makes one object's geometry), `simulation` (dynamics), `rig`
+//! (skeletons, deformers, constraints, animation), `lighting` (lights, stages, the renderer's settings), `compute`
+//! (renders and caches, the jobs that run them and where they run), `ml` (models) and `realtime` (the played graph).
 
 use aztek_scene::dag;
 use aztek_scene::graph::Graph;
@@ -19,7 +19,6 @@ use crate::core::Core;
 pub const CONTEXTS: &[(&str, &str)] = &[
     ("scene", "Scene"),
     ("object", "Object"),
-    ("output", "Cache & Render"),
     ("simulation", "Simulation"),
     ("rig", "Rig & Animation"),
     ("lighting", "Lighting"),
@@ -64,8 +63,8 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
             RIG_CONSTRAINTS.contains(&t.as_str()) || (!member(g, id, "simulation") && (is_any(g, id, RIG_TYPES) || is_anim_curve(g, id) || t == "skinCluster" || aztek_scene::deform::is_deformer(&t)))
         }
         "lighting" => is_any(g, id, LIGHT_TYPES),
-        "output" => is_any(g, id, OUTPUT_TYPES),
-        "compute" => is_any(g, id, COMPUTE_TYPES),
+        // What is written (renders, caches) and what runs it (jobs, dispatchers) are one context.
+        "compute" => is_any(g, id, OUTPUT_TYPES) || is_any(g, id, COMPUTE_TYPES),
         "ml" => is_any(g, id, ML_TYPES),
         "realtime" => crate::rt_graph::is_rt(&type_name(g, id)),
         _ => false,
@@ -76,7 +75,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
 pub fn home(g: &Graph, id: NodeId) -> &'static str {
     // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
     let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next() } else { None };
-    for c in ["realtime", "ml", "compute", "output", "simulation", "lighting", "rig"] {
+    for c in ["realtime", "ml", "compute", "simulation", "lighting", "rig"] {
         if member(g, id, c) || shape.is_some_and(|s| member(g, s, c)) {
             return CONTEXTS.iter().find(|(k, _)| *k == c).map(|(k, _)| *k).unwrap_or("scene");
         }
@@ -380,6 +379,26 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
             net.wire(Item::Anim(target), t);
         }
     }
+    // A render names its camera instead of taking a connection from it: drawn as a wire all the same, so a render
+    // shows what it looks through as a cache shows what it writes.
+    if context == "compute" {
+        let renders: Vec<NodeId> = net.items.iter().filter_map(|i| match i {
+            Item::Node(id) if type_name(g, *id) == crate::pipeline::RENDER_OUT => Some(*id),
+            _ => None,
+        }).collect();
+        for r in renders {
+            let name = crate::pipeline::string(g, r, "camera");
+            if name.is_empty() {
+                continue;
+            }
+            let Some(cam) = g.find(&name).ok().flatten().map(|c| as_object(g, c)) else { continue };
+            if dag::shape_of_type(g, cam, "camera").is_none() {
+                continue;
+            }
+            net.add_boundary(Item::Node(cam));
+            net.wire(Item::Node(cam), Item::Node(r));
+        }
+    }
     // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
     if context == "lighting" {
         let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
@@ -393,8 +412,10 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
     net
 }
 
-/// Layers top down by the longest way from a source; nodes with no wire at all go in rows beneath.
-fn layout(net: &Net) -> HashMap<Item, (f64, f64)> {
+/// Layers top down by the longest way from a source; nodes with no wire at all go in rows beneath. With `near`, a
+/// node nothing feeds sits in the row just above the first node it feeds instead of at the top: a dispatcher beside
+/// the outputs of the job it runs, not up among the objects.
+fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
     const DX: f64 = 190.0;
     const DY: f64 = 84.0;
     let mut depth: HashMap<&Item, usize> = net.items.iter().map(|i| (i, 0)).collect();
@@ -409,6 +430,17 @@ fn layout(net: &Net) -> HashMap<Item, (f64, f64)> {
         }
         if !moved {
             break;
+        }
+    }
+    if near {
+        let fed: HashSet<&Item> = net.wires.iter().map(|(_, b)| b).collect();
+        let mut lowest: HashMap<&Item, usize> = HashMap::new();
+        for (a, b) in net.wires.iter().filter(|(a, _)| !fed.contains(a)) {
+            let d = depth[b];
+            lowest.entry(a).and_modify(|m| *m = (*m).min(d)).or_insert(d);
+        }
+        for (a, d) in lowest {
+            depth.insert(a, d.saturating_sub(1));
         }
     }
     let wired: HashSet<&Item> = net.wires.iter().flat_map(|(a, b)| [a, b]).collect();
@@ -662,13 +694,13 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Area", "shadingNode -asLight aiAreaLight"),
     ("lighting", "Harold", "Sky Dome", "shadingNode -asLight aiSkyDomeLight"),
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
-    ("output", "Outputs", "Render", "createNode azRenderOut"),
-    ("output", "Outputs", "Cache", "createNode azCacheOut"),
     ("ml", "Models", "Model", "createNode azModel"),
     ("ml", "Run", "Run a Model", "createNode azInfer"),
     ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain"),
-    ("compute", "Compute", "Job", "createNode azJob"),
-    ("compute", "Compute", "Dispatcher", "createNode azDispatcher"),
+    ("compute", "Outputs", "Render", "createNode azRenderOut"),
+    ("compute", "Outputs", "Cache", "createNode azCacheOut"),
+    ("compute", "Jobs", "Job", "createNode azJob"),
+    ("compute", "Jobs", "Dispatcher", "createNode azDispatcher"),
 ];
 
 /// The network of one context, as the view draws it. arg is JSON: {"context": key, "root": node or ""}.
@@ -696,7 +728,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         "object" => Net::new(g),
         c => member_net(g, c),
     };
-    let places = layout(&net);
+    let places = layout(&net, context == "compute");
     let id_of = |i: &Item| match i {
         Item::Node(n) => g.path(*n),
         Item::Anim(n) => format!("{}:animation", g.path(*n)),
@@ -820,7 +852,7 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     let mut out: Vec<(String, String)> = Vec::new();
     let both_objects = dag::is_transform(g, a) && dag::is_transform(g, b);
     match context.as_str() {
-        "compute" | "output" | "ml" => {
+        "compute" | "ml" => {
             let is_output = |id: NodeId| ty(id) == crate::pipeline::RENDER_OUT || ty(id) == crate::pipeline::CACHE_OUT;
             if is_output(a) && ty(b) == crate::pipeline::JOB {
                 out.push(("Run in this job".into(), format!("connectAttr -na {from}.message {to}.outputs")));
@@ -881,7 +913,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
     s.register(
         CommandDef::<aztek_scene::session::Session>::new(
             "contextView",
-            "Shows a context in the Context View: scene, object, output, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
+            "Shows a context in the Context View: scene, object, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
             |s, a| {
                 let context = a.get("context").and_then(Value::as_str).unwrap_or("scene").to_string();
                 if !CONTEXTS.iter().any(|(k, _)| *k == context) {

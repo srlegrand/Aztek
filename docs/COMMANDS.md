@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1596 commands.
+1598 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -2262,6 +2262,7 @@ File > Archive Scene: the saved scene and every file it uses (references, file t
 | Flag | Short | Description |
 | --- | --- | --- |
 | `file` | `f` | Where the zip goes. |
+| `allSelected` | `all` | Archive every file, as the Archive Scene option box asks; Aztek archives all of them either way. |
 
 ## arclen
 
@@ -3870,6 +3871,7 @@ Arguments: objects
 | --- | --- | --- |
 | `position` | `pos` | Bake the pivot's place. |
 | `orientation` | `ori` | Bake the pivot's axes. |
+| `allSelected` | `all` | The Bake Custom Tool Pivot option box passes it; the selected (or named) objects are baked either way. |
 
 ## bakeDeformer
 
@@ -5260,7 +5262,7 @@ Arguments: the character (the current one when none)
 
 ## clipEditor
 
-Clips are not available here: warns, and opens the Dope Sheet.
+The Trax Editor: lists characters, track heights and clip style; edits frame and select clips.
 
 Arguments: [name]
 
@@ -5324,6 +5326,35 @@ Arguments: [name]
 | `history` | `ch` |  |
 | `dragSlider` | `ds` |  |
 
+## clipExport
+
+Write a character's clips to a file: as clip data (the sources, the clips and all their attributes, blends included), with -baked as sampled curves with no clip data, or with -single as one clip of the sampled result. .ma and .mb take all three; .fbx bakes the animation onto the member transforms.
+
+Arguments: path
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `character` | `ch` | The character; the current or selected one by default. |
+| `clips` | `cls` | The clips to write; -clip or -clipIndex names one. |
+| `clip` | `n` | The clip to write. |
+| `clipIndex` | `ci` | The clip to write, by index. |
+| `name` | `nm` | The single baked clip's name. |
+| `baked` | `b` | Sample the clips frame by frame, with no clip data. |
+| `single` | `sg` | Sample the clips into one new clip. |
+
+## clipImport
+
+Read an animation clip file onto a character: clip data (its sources and clips) or curves, mapped by node and attribute name. -toCharacters maps each character in the file to the scene's character of that name.
+
+Arguments: path
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `character` | `ch` | The character to import onto; the current or selected one by default. |
+| `toCharacters` | `tc` | Map each character in the file to the scene's character of that name. |
+| `name` | `n` | The imported clip's name. |
+| `at` | `at` | The frame to schedule it at (the current one by default). |
+
 ## clipMatching
 
 Line a clip up with another at a frame each: -cs clip frame, -cd clip frame, -mt and -mr which channels (translate by default).
@@ -5365,6 +5396,9 @@ Arguments: the scheduler, or its character
 | `mute` | `m` | Muted or not. |
 | `solo` | `so` | Soloed or not. |
 | `lock` | `l` | Locked or not. |
+| `group` | `grp` | Its group's name (a string) or order (a number); false takes it out of its group. |
+| `groupIndex` | `gri` | Its group's order among the character's groups. |
+| `groupName` | `gn` | Its group's name; an empty name takes it out of its group. |
 | `remove` | `rm` | Take it off the schedule. |
 | `instance` | `ins` | Schedule this source clip. |
 | `insertTrack` | `it` | Open a track here. |
@@ -6683,7 +6717,7 @@ Arguments: context
 
 ## contextView
 
-Shows a context in the Context View: scene, object, output, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
+Shows a context in the Context View: scene, object, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
 
 | Flag | Short | Description |
 | --- | --- | --- |
@@ -6935,6 +6969,7 @@ Arguments: meshes
 | `name` | `n` | Name of the new node. |
 | `solver` | `sv` | The solver to join (the newest, or a new one). |
 | `preset` | `p` | The material it starts as: silk, cotton (the default), leather, heavyDenim or rubber. |
+| `allSelected` | `all` | The Create nCloth option box passes it; the selected (or named) meshes become cloth either way. |
 
 ## createCurveWarp
 
@@ -6998,6 +7033,7 @@ Arguments: meshes
 | `name` | `n` | Name of the new node. |
 | `solver` | `sv` | The solver to join (the newest, or a new one). |
 | `preset` | `p` | The material it starts as: silk, cotton (the default), leather, heavyDenim or rubber. |
+| `allSelected` | `all` | The Create nCloth option box passes it; the selected (or named) meshes become cloth either way. |
 
 ## createNConstraint
 
@@ -12862,6 +12898,7 @@ Arguments: image plane
 | Flag | Short | Description |
 | --- | --- | --- |
 | `camera` | `c` | The camera it goes on. |
+| `allSelected` | `all` | The Create Image Plane option box passes it; a free plane is made either way. |
 | `name` | `n` | Its name. |
 | `fileName` | `fn` | The picture. |
 | `width` | `w` | Width of a free plane. |
@@ -16529,6 +16566,7 @@ Arguments: meshes
 | `name` | `n` | Name of the new node. |
 | `solver` | `sv` | The solver to join (the newest, or a new one). |
 | `preset` | `p` | The material it starts as: silk, cotton (the default), leather, heavyDenim or rubber. |
+| `allSelected` | `all` | The Create nCloth option box passes it; the selected (or named) meshes become cloth either way. |
 
 ## nParticle
 
@@ -19870,6 +19908,10 @@ Arguments: with -q and -e: the node, or an object it feeds
 
 Make face winding consistent; closed parts face outward.
 
+| Flag | Short | Description |
+| --- | --- | --- |
+| `allSelected` |  | The Polygon Conform option box passes it; the selected faces are conformed either way. |
+
 ## polyConformShape
 
 Conform the selected components to a fitted shape: line, circle, square or rectangle (per chain or loop, corners on the points nearest the fitted rectangle's), sphere, cylinder (fitted axis) or plane (flatten). Face interiors follow their borders for the loop shapes.
@@ -20347,6 +20389,7 @@ Create a Disc mesh. Returns [mesh, generator] (generator is None with generator=
 | `caching` | `cch` | Accepted. |
 | `nodeState` | `nds` | Accepted. |
 | `constructionHistory` | `ch` | False: no generator node, as generator=False. |
+| `allSelected` | `all` | The Polygon Disc option box passes it; the disc is made either way. |
 | `radius` | `r` | cm. |
 | `subdivisionsAxis` | `sa` | Segments around. |
 | `subdivisionsRings` | `sr` | Rings; 0 is one n-gon. |
@@ -21791,6 +21834,7 @@ Arguments: components or meshes (the selection when none)
 | `caching` | `cch` | Accepted; see the command reference. |
 | `nodeState` | `nds` | Accepted; see the command reference. |
 | `frozen` | `fzn` | Accepted; see the command reference. |
+| `allSelected` | `all` | The Pin UVs option box passes it; the selected UVs are pinned either way. |
 | `createHistory` | `ch` | Accepted: pins are written into the mesh, which carries them through its history. |
 | `query` | `q` | Query mode: answer the flags named from the node. |
 | `edit` | `e` | Edit mode: change the node's settings the flags name. |
@@ -22304,6 +22348,10 @@ Arguments: components or meshes (the selection when none)
 Turn UVs about the middle of their bounds, degrees counterclockwise.
 
 Arguments: angle, then UVs, faces or meshes
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `allSelected` | `all` | The Rotate UVs option box passes it; the selected UVs are rotated either way. |
 
 ## polyRotateUVsByVertex
 

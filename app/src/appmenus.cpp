@@ -400,12 +400,12 @@ QMenu* MainWindow::file_menu() {
         };
         // A scene under examples/mantis/<context> opens with the Context View on that context.
         auto context_of = [](const QString& folder) {
-            static const QHash<QString, QString> keys = {{"scene", "scene"}, {"object", "object"}, {"cache_and_render", "output"}, {"simulation", "simulation"}, {"rig_and_animation", "rig"},
+            static const QHash<QString, QString> keys = {{"scene", "scene"}, {"object", "object"}, {"simulation", "simulation"}, {"rig_and_animation", "rig"},
                                                          {"lighting", "lighting"}, {"compute", "compute"}, {"machine_learning", "ml"}, {"real_time", "realtime"}};
             return keys.value(folder);
         };
         auto folder_label = [label_of](const QString& name) {
-            static const QHash<QString, QString> named = {{"cache_and_render", "Cache && Render"}, {"rig_and_animation", "Rig && Animation"}, {"machine_learning", "Machine Learning"}, {"real_time", "Real-Time"}};
+            static const QHash<QString, QString> named = {{"rig_and_animation", "Rig && Animation"}, {"machine_learning", "Machine Learning"}, {"real_time", "Real-Time"}};
             return named.value(name, label_of(name));
         };
         auto add_scenes = [this, label_of](QMenu* menu, const QDir& dir, const QString& context) {

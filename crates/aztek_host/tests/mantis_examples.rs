@@ -12,7 +12,6 @@ static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 const FOLDERS: &[(&str, &str)] = &[
     ("scene", "scene"),
     ("object", "object"),
-    ("cache_and_render", "output"),
     ("simulation", "simulation"),
     ("rig_and_animation", "rig"),
     ("lighting", "lighting"),

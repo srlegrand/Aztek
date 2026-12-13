@@ -27,11 +27,10 @@ a time, each as a network that flows top down:
 | --- | --- | --- |
 | Scene | `scene` | Objects. A wire means one drives another (a constraint, a connection). Double click a group to go in. |
 | Object | `object` | What makes one object's geometry: its history, top down, ending in its shape. |
-| Cache & Render | `output` | Output nodes: renders and geometry caches, with what feeds them. |
 | Simulation | `simulation` | The dynamics: solver, cloth, particles, rigid bodies, fields, and what they act on. |
 | Rig & Animation | `rig` | Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as one node. |
 | Lighting | `lighting` | Lights, USD stages and the renderer's settings. |
-| Compute | `compute` | Jobs and the dispatchers that run them. |
+| Compute | `compute` | What the scene writes and what runs it: renders and geometry caches with the objects and cameras that feed them, the jobs they are cut into, and the dispatchers that run the jobs. |
 | Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
 | Real-Time | `realtime` | The graph that runs every step while it plays, and what in the scene it drives. |
 
@@ -80,21 +79,29 @@ such scene lands there: add it to `examples/tools/make_mantis_examples.mel`, whi
 `crates/aztek_host/tests/mantis_examples.rs` opens each one, checks it shows something in its context, and plays the
 Real-Time ones.
 
-## Cache & Render
-
-Two node types, made from the Context View or with `createNode`:
-
-- `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
-  `byFrame` with `useTimeSlider` off).
-- `azCacheOut`: the objects wired into `objects` (or named in `objectNames`, or every object) written over a frame
-  range to `file` as Alembic or USD (`format`).
-
-`outputRun node...` runs them here and returns the files written; `-frames "first last step"` overrides the range.
-
 ## Compute
 
+One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do
+a render farm manager's work from inside the scene: what is to be written, cut into tasks, sent where it runs, with a
+log for each task. Cache & Render was a context of its own until 13/12/2026; its nodes and commands are unchanged
+and are part of Compute. The network reads top down: objects and cameras at the edge, the outputs they feed, the jobs
+the outputs are wired into, with each job's dispatcher in the row above it, beside its outputs.
+
+![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](mantis-compute.png)
+
+Four node types, made from the context's Tab menu (Outputs: Render, Cache; Jobs: Job, Dispatcher) or with
+`createNode`:
+
+- `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
+  `byFrame` with `useTimeSlider` off). The camera it names shows above it, wired in; dragging a camera onto a render
+  sets it.
+- `azCacheOut`: the objects wired into `objects` (or named in `objectNames`, or every object) written over a frame
+  range to `file` as Alembic or USD (`format`).
 - `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames.
 - `azDispatcher`, wired into a job's `dispatcher[0]`: where the tasks run (`mode`).
+
+`outputRun node...` runs outputs here, with no job, and returns the files written; `-frames "first last step"` overrides
+the range. Run on an output's node does the same; Run on a job's node is `computeRun`.
 
 Every mode runs the same thing on the far side, `aztek --batch <scene> --command "computeTask -index i <job>"`, so what
 a task does never depends on who ran it.

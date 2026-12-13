@@ -34,8 +34,8 @@ QColor kind_color(const ContextNode& n) {
     if (t.startsWith("poly")) return QColor(62, 96, 140);
     if (n.home == "lighting") return QColor(150, 128, 56);
     if (n.home == "simulation") return QColor(58, 122, 128);
-    if (n.home == "output") return QColor(150, 78, 66);
-    if (n.home == "compute") return QColor(96, 86, 150);
+    // In Compute, what is written stands apart from the jobs and dispatchers that run it.
+    if (n.home == "compute") return (t == "azJob" || t == "azDispatcher") ? QColor(96, 86, 150) : QColor(150, 78, 66);
     if (n.home == "rig") return QColor(134, 84, 62);
     return QColor(88, 88, 94);
 }
