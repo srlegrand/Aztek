@@ -9,8 +9,8 @@ global proc textureWindowShelfButtonPMO(string $menu, string $button, string $ma
 	setParent -menu $menu;
 	menu -edit -deleteAllItems $menu;
 
-	string $label = uiRes("m_textureWindowShelfButtonPMO.kDelete");
-	string $tip = uiRes("m_textureWindowShelfButtonPMO.kDeleteAnnot");
+	string $label = "Delete";
+	string $tip = "Delete this shelf button";
 	string $run = $magic + "evalDeferred(\"deleteUI -control " + $button + ";textureWindowShelfTextBarRefresh\")";
 	menuItem -label $label -annotation $tip -command $run;
 }

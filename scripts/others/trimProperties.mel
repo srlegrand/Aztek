@@ -2,6 +2,9 @@
 
 global proc trimHistoryLink(string $parent, string $node)
 {
+	if ($parent == "") {
+		return;
+	}
 	setParent $parent;
 	if ($node == "") {
 		return;

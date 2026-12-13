@@ -2,8 +2,7 @@
 
 global proc int visorAddNewDiskFolderCallback(string $visor, string $path, string $type)
 {
-	string $kind[] = `file -query -type $path`;
-	if (size($kind) == 0 || $kind[0] != "directory") {
+	if (`file -query -exists $path` != 1) {
 		string $message = `format -s $path "The chosen path, ^1s, is not a directory."`;
 		confirmDialog -message $message -button "OK" -defaultButton "OK";
 		return 0;

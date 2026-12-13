@@ -27,10 +27,10 @@ global proc updateSoundMenu(string $args[])
 
 	string $sounds[] = `ls -type audio`;
 	if (size($sounds) == 0) {
-		menuItem -label (uiRes("m_updateSoundMenu.kNoSounds")) -enable false;
+		menuItem -label "No sounds in the scene" -enable false;
 	} else {
 		string $current = `timeControl -query -sound $gPlayBackSlider`;
-		string $annotation = uiRes("m_updateSoundMenu.kDeleteAnnot");
+		string $annotation = "Delete this sound";
 		for ($sound in $sounds) {
 			string $item = ($sound + "Item");
 			string $run = substitute("%s", $command, $sound);

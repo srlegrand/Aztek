@@ -8,7 +8,7 @@ global proc toggleMainWindowZoomInMode()
 	int $full = `optionVar -q workspacesInFullScreenUIMode`;
 
 	if ($full) {
-		inViewMessage -amg (uiRes("m_toggleMainWindowZoomInMode.kIvmFullScreenModeIsActive")) -fade -position topCenter;
+		inViewMessage -amg ("Full Screen mode is active.") -fade -position topCenter;
 		return;
 	}
 
@@ -41,7 +41,7 @@ global proc toggleMainWindowZoomInModeDefer(int $zoom, string $control)
 	optionVar -iv workspacesInZoomInUIMode (!$zoom);
 
 	if (!$zoom) {
-		inViewMessage -amg (uiRes("m_toggleMainWindowZoomInMode.kIvmZoomInModeOn")) -fade -position topCenter;
+		inViewMessage -amg ("Zoom In mode is on.") -fade -position topCenter;
 	}
 
 	if (`about -macOS`) {

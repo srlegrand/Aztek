@@ -22,8 +22,11 @@ global proc wrinkleWiresCreatedMsg()
 	}
 }
 
-proc wrinkleSetCallbacks(string $parent)
+global proc wrinkleSetCallbacks(string $parent)
 {
+	if ($parent == "") {
+		return;
+	}
 	setParent $parent;
 	if (!`control -exists wrinkleTypeRadio1`) {
 		return;
