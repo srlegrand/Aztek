@@ -1722,6 +1722,19 @@ const SCRIPTS: &[(&str, &str)] = &[
     ("others/AEshellDeformerTemplate.mel", include_str!("../../../../scripts/others/AEshellDeformerTemplate.mel")),
     ("others/AEstereoRigFrustumTemplate.mel", include_str!("../../../../scripts/others/AEstereoRigFrustumTemplate.mel")),
     ("others/AEstereoRigTransformTemplate.mel", include_str!("../../../../scripts/others/AEstereoRigTransformTemplate.mel")),
+    ("others/ikHandleProperties.mel", include_str!("../../../../scripts/others/ikHandleProperties.mel")),
+    ("others/keySetOptionBoxCommon.mel", include_str!("../../../../scripts/others/keySetOptionBoxCommon.mel")),
+    ("others/missingReferenceDialog.mel", include_str!("../../../../scripts/others/missingReferenceDialog.mel")),
+    ("others/movFileOptions.mel", include_str!("../../../../scripts/others/movFileOptions.mel")),
+    ("others/multiListerPanel.mel", include_str!("../../../../scripts/others/multiListerPanel.mel")),
+    ("others/nurbsCurveInformation.mel", include_str!("../../../../scripts/others/nurbsCurveInformation.mel")),
+    ("others/performAddAnimationOffset.mel", include_str!("../../../../scripts/others/performAddAnimationOffset.mel")),
+    ("others/performAddCombinationShape.mel", include_str!("../../../../scripts/others/performAddCombinationShape.mel")),
+    ("others/performAnimSweep.mel", include_str!("../../../../scripts/others/performAnimSweep.mel")),
+    ("others/performAnimTurntable.mel", include_str!("../../../../scripts/others/performAnimTurntable.mel")),
+    ("startup/initCommandLine.mel", include_str!("../../../../scripts/startup/initCommandLine.mel")),
+    ("startup/initHelpLine.mel", include_str!("../../../../scripts/startup/initHelpLine.mel")),
+    ("startup/initNurbsUI.mel", include_str!("../../../../scripts/startup/initNurbsUI.mel")),
 ];
 
 /// The folder the scripts show as coming from: scripts/ in the installation where it has one (the Linux packages put a
