@@ -247,6 +247,7 @@ private:
     void save_preferences();
     void show_tool_settings();
     void show_dope_sheet();
+    void show_trax_editor();
     void show_node_editor();
     void show_context_view();
     void show_hypershade();
@@ -275,6 +276,7 @@ private:
     QWidget* graph_window_ = nullptr;
     QWidget* uv_window_ = nullptr;
     QWidget* dope_window_ = nullptr;
+    QWidget* trax_window_ = nullptr;
     QWidget* node_window_ = nullptr;
     QWidget* context_window_ = nullptr;
     class RtPlayer* rt_player_ = nullptr;
