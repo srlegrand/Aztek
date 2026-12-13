@@ -3,7 +3,7 @@
 global proc shelf_Shelf2()
 {
     string $commands[] = {
-        
+
     };
     for ($command in $commands) {
         string $label = $command;
