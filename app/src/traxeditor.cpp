@@ -2,11 +2,18 @@
 #include "host.h"
 
 #include <QAction>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
 #include <QFrame>
+#include <QHBoxLayout>
 #include <QIcon>
 #include <QInputDialog>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QLineF>
 #include <QMenu>
@@ -17,8 +24,10 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPolygonF>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QSizePolicy>
+#include <QStandardItemModel>
 #include <QToolBar>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -26,6 +35,75 @@
 #include <functional>
 
 namespace az {
+
+namespace {
+// What the Trax Editor's clip browser asks: the file, its format and, for an export, the two ways to write the clip.
+struct ClipFile {
+    QString path;
+    QString format = "ma";
+    bool baked = false;
+};
+
+bool ask_clip_file(QWidget* parent, const QString& title, bool save, ClipFile& out) {
+    QDialog d(parent);
+    d.setWindowTitle(title);
+    auto* form = new QFormLayout(&d);
+    auto* format = new QComboBox(&d);
+    format->addItem("Ascii (*.ma)", "ma");
+    format->addItem("Binary (*.mb)", "mb");
+    format->addItem("FBX (*.fbx)", "fbx");
+    if (!save) {
+        // FBX animation import is not implemented yet (#2009): the entry stays, greyed.
+        if (auto* items = qobject_cast<QStandardItemModel*>(format->model()))
+            if (auto* fbx = items->item(2)) fbx->setEnabled(false);
+    }
+    auto* path = new QLineEdit(&d);
+    auto* browse = new QPushButton("Browse...", &d);
+    auto* row = new QWidget(&d);
+    auto* rowl = new QHBoxLayout(row);
+    rowl->setContentsMargins(0, 0, 0, 0);
+    rowl->addWidget(path);
+    rowl->addWidget(browse);
+    form->addRow("File:", row);
+    form->addRow("Format:", format);
+    QComboBox* mode = nullptr;
+    if (save) {
+        mode = new QComboBox(&d);
+        mode->addItem("Clip data (for later import)");
+        mode->addItem("Baked curves (no clip data)");
+        form->addRow("Write:", mode);
+    }
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    form->addRow(buttons);
+    auto extension = [format] { return format->currentData().toString(); };
+    auto choose = [&] {
+        const QString filter = extension() == "fbx" ? "FBX (*.fbx)" : extension() == "mb" ? "Binary (*.mb)" : "Ascii (*.ma)";
+        QString f = save ? QFileDialog::getSaveFileName(&d, title, path->text(), filter) : QFileDialog::getOpenFileName(&d, title, path->text(), filter);
+        if (!f.isEmpty()) {
+            if (QFileInfo(f).suffix().isEmpty()) f += "." + extension();
+            path->setText(f);
+        }
+    };
+    QObject::connect(browse, &QPushButton::clicked, &d, choose);
+    QObject::connect(format, &QComboBox::currentIndexChanged, &d, [&, mode] {
+        if (extension() == "fbx" && mode) {
+            mode->setCurrentIndex(1);
+            mode->setEnabled(false);
+        } else if (mode) {
+            mode->setEnabled(true);
+        }
+    });
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    if (d.exec() != QDialog::Accepted || path->text().trimmed().isEmpty()) return false;
+    QString f = path->text().trimmed();
+    if (QFileInfo(f).suffix().isEmpty()) f += "." + extension();
+    out.path = f;
+    out.format = extension();
+    out.baked = mode && mode->currentIndex() == 1;
+    return true;
+}
+} // namespace
 
 // The toolbar's icons: drawn here in the reference's visual language, not copied from it.
 static QIcon trax_icon(const QString& kind, bool dim) {
@@ -1370,12 +1448,27 @@ void TraxEditor::build_menus(QMenuBar* mb) {
         exec("sound", QJsonObject{{"file", f}});
         after_edit();
     });
-    for (const char* name : {"Import Animation Clip...", "Import Animation Clip to Characters...", "Export Animation Clip..."}) {
-        QAction* a = file->addAction(name);
-        a->setEnabled(false);
-        a->setToolTip(QString(name) + ": not implemented yet");
-        a->setStatusTip(a->toolTip());
-    }
+    auto import_clip = [this](bool to_characters) {
+        ClipFile f;
+        if (!ask_clip_file(this, to_characters ? "Import Animation Clip to Characters" : "Import Animation Clip", false, f)) return;
+        QJsonObject call{{"args", QJsonArray{f.path}}};
+        if (to_characters) call["toCharacters"] = true;
+        else if (!canvas_->current_character().isEmpty()) call["character"] = canvas_->current_character();
+        exec("clipImport", call);
+        after_edit();
+    };
+    file->addAction("Import Animation Clip...", [import_clip] { import_clip(false); });
+    file->addAction("Import Animation Clip to Characters...", [import_clip] { import_clip(true); });
+    file->addAction("Export Animation Clip...", [this] {
+        TraxPick p = canvas_->pick();
+        if (!p.ok) {
+            QMessageBox::information(this, "Export Animation Clip", "Select the clip to export first.");
+            return;
+        }
+        ClipFile f;
+        if (!ask_clip_file(this, "Export Animation Clip", true, f)) return;
+        exec("clipExport", QJsonObject{{"args", QJsonArray{f.path}}, {"character", p.path}, {"clip", p.clip.name}, {"baked", f.baked}});
+    });
 
     QMenu* edit = mb->addMenu("Edit");
     add_clip_actions(edit);

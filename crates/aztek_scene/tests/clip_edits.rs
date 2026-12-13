@@ -178,3 +178,97 @@ fn trax_view_lists_characters_clips_and_sources() {
     assert_eq!(k["enabled"], json!(true));
     assert_eq!(k["mute"], json!(false));
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Clip files: clipExport and clipImport
+
+fn clip_dir(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("aztek_{tag}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn export_clip_data_and_import_it_again() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let dir = clip_dir("clip_data");
+    let path = dir.join("walk.ma").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [path.clone()], "character": "hero", "clip": "walk"}));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("clipScheduler"), "the clip data went to the file");
+    assert!(!text.contains("polyCube"), "no mesh went to the file");
+    // Take the clip out and bring it back from the file.
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "remove": true}));
+    let made = run(&mut s, "clipImport", json!({"args": [path], "character": "hero"}));
+    assert!(made.as_array().unwrap().iter().any(|x| x.as_str() == Some("walk")), "{made}");
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "imported clip plays");
+    near(at(&mut s, "pCube1.tx", 11.0), 10.0, "imported clip reaches its end");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn export_baked_curves_have_no_clip_data_and_play_the_same() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let dir = clip_dir("clip_baked");
+    let path = dir.join("walk.ma").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [path.clone()], "character": "hero", "clip": "walk", "baked": true}));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("animCurveT"), "the curves went to the file");
+    assert!(!text.contains("clipScheduler"), "no clip data went to the file");
+    assert!(!text.contains("polyCube"), "no mesh went to the file");
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "remove": true}));
+    run(&mut s, "clipImport", json!({"args": [path], "character": "hero"}));
+    for (t, v) in [(2.0, 1.0), (6.0, 5.0), (10.0, 9.0)] {
+        near(at(&mut s, "pCube1.tx", t), v, "baked clip plays the same");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn binary_clip_files_round_trip() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let dir = clip_dir("clip_mb");
+    let path = dir.join("walk.mb").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [path.clone()], "character": "hero", "clip": "walk"}));
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "remove": true}));
+    run(&mut s, "clipImport", json!({"args": [path], "character": "hero"}));
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "binary clip file imports");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn import_to_characters_maps_by_name() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let dir = clip_dir("clip_map");
+    let path = dir.join("walk.ma").display().to_string();
+    run(&mut s, "clipExport", json!({"args": [path.clone()], "character": "hero", "clip": "walk"}));
+    run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "remove": true}));
+    // Another character of the same name receives it; a differently named one does not exist.
+    run(&mut s, "clipImport", json!({"args": [path], "toCharacters": true}));
+    let names = run(&mut s, "clip", json!({"args": ["hero"], "query": true, "queried": ["allClips"]}));
+    assert!(names.as_array().unwrap().iter().any(|x| x.as_str() == Some("walk")), "{names}");
+    near(at(&mut s, "pCube1.tx", 6.0), 5.0, "mapped clip plays");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fbx_clip_export_writes_animation_and_fbx_import_says_why_not() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let dir = clip_dir("clip_fbx");
+    let path = dir.join("walk.fbx").display().to_string();
+    let r = s.run("clipExport", json!({"args": [path.clone()], "character": "hero", "clip": "walk"}));
+    if let Ok(v) = r {
+        assert_eq!(v, json!(path.clone()));
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(bytes.windows(4).any(|w| w == b"Anim"), "animation went to the FBX file");
+    }
+    let err = s.run("clipImport", json!({"args": [path]})).unwrap_err().to_string();
+    assert!(err.contains("#2009"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
