@@ -7270,3 +7270,11 @@ system, NURBS tessellation, particle collision, 3D texture placement, ramp and p
 image format and Send To menus, the XGen cut menu, suite interaction settings and vertex count helpers. Tests are
 `crates/aztek_host/tests/procs_issue_1898.rs`. Rows whose host attributes are missing are dimmed only when the
 attribute exists, as `docs/SCRIPT_GAPS.md` records.
+
+## MEL multi-procedure scripts, batch 11 (#1902)
+
+13/12/2026. The sixteen files of #1902 are bundled: the stereo look-through menu, cone and dynamic attribute
+paint, the soccer ball and primitive drag tools, render layer and render node windows, the custom paint tool, blend
+shape post-deformer targets, attribute deletion, filter actions, menu search, Channel Box menus, hardware fog,
+HyperShade bins and the default run-time command helpers. Tests are `crates/aztek_host/tests/procs_issue_1902.rs`.
+The optional plug-ins and tool contexts are guarded, as `docs/SCRIPT_GAPS.md` records.
