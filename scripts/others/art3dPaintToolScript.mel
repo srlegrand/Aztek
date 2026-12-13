@@ -1,0 +1,45 @@
+// art3dPaintToolScript: the 3D paint tool entry points. The host has no 3D paint context command, so the tool name is
+// kept as the last 3D paint context, the selected object is restored, and the property window opens when asked.
+proc string art3dPaintMakeTool(string $toolName)
+{
+	int $there = 0;
+	if (`exists art3dPaintCtx`)
+		catchQuiet($there = `art3dPaintCtx -exists $toolName`);
+	if (!$there) {
+		string $current = "";
+		catchQuiet($current = `currentCtx`);
+		if ($current != "")
+			catchQuiet(`rememberCtxSettings $current`);
+		if (`exists art3dPaintCtx`)
+			catchQuiet(`art3dPaintCtx -image1 "art3dPaint.png" $toolName`);
+	}
+	optionVar -stringValue art3dPaintLastTool $toolName;
+	catchQuiet(`setToolTo $toolName`);
+	return $toolName;
+}
+
+global proc string art3dPaintToolScript(int $setToTool)
+{
+	global string $gArtSelectObject;
+	if (size($gArtSelectObject) > 0) {
+		if (`objExists $gArtSelectObject`)
+			select -replace $gArtSelectObject;
+		$gArtSelectObject = "";
+	}
+	string $tool = art3dPaintMakeTool("art3dPaintContext");
+	if ($setToTool == 3)
+		catchQuiet(`toolPropertyWindow`);
+	else if ($setToTool != 4)
+		warning "art3dPaintToolScript: the argument must be 3 to show the tool settings or 4 to enter the tool.";
+	return $tool;
+}
+
+global proc string art3dPaintHairAndToonToolScript(int $setToTool, string $toolName)
+{
+	string $tool = art3dPaintMakeTool($toolName);
+	if ($setToTool == 3)
+		catchQuiet(`toolPropertyWindow`);
+	else if ($setToTool != 4)
+		warning "art3dPaintHairAndToonToolScript: the argument must be 3 to show the tool settings or 4 to enter the tool.";
+	return $tool;
+}

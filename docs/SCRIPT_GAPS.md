@@ -1456,3 +1456,11 @@ the script uses it.
 - doHelpMenuItems, updateHelpMenuItems: the menu is filled with the documented rows, using a run-time command when the host has it and an English label and showHelp command otherwise; doContextHelpProc is called only when it is present, and the what's-new check box is refreshed wherever its name is.
 - doImportCacheArgList, importCacheFile: there is no cache attach command, so the browser request and the geometry are kept in option variables and doImportCacheFile does what it can; importCacheFile returns 1 when that procedure is there.
 - doImportClipArgList, clipEditorImportClip: the file is imported rather than referenced into a temporary namespace, the clips are copied onto the character with clip -copy and clip -paste, and the track and group choices are applied through clipSchedule; renaming a pasted clip after the file is not done.
+- SymmetrizeUVBrushProperties, SymmetrizeUVBrushValues: needs SymmetrizeUVContext (the page reads the axis, offset, increment and flood shells from optionVars and edits the context only when one exists)
+- Unfold3DBrushProperties, Unfold3DBrushValues: needs Unfold3DContext (the page reads its mode, size, pressure and surface angle from optionVars and edits the context only when one exists)
+- animPerf: needs DisplayShaded and ActivateViewport20 (playback is measured without changing the viewport)
+- art3dPaintToolScript, art3dPaintValues: needs art3dPaintCtx (the tool name is kept as the last context, the values live in art3dPaintValue_* optionVars, and the paintable attribute list comes from the selected shapes)
+- artAttrBlendShapeToolScript, artAttrBlendShapeValues: needs artAttrCtx -paintableAttrs and paintTargetWeights in the tool context (the target index reads the list and the selected attribute, and answers -1 when either is absent)
+- artAttrCacheFileMenu, artAttrCacheValues: needs cacheFile nodes the paint context can list (the menu fills from artAttrCtx -paintableAttrs when the host gives them, and stays empty otherwise)
+- artAttrColorPerVertexProperties: needs artAttrPaintVertexCtx (the page builds every control and the channel helper reads both colour channel groups)
+- artAttrNClothValues, artAttrNComponentValues: needs the nCloth and nComponent per-vertex paint attributes (the pages fill the attribute menus and the common attribute values, which the host holds)
