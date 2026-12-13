@@ -1,0 +1,25 @@
+// Common lambert material section, shared by the shader pages.
+
+global proc AEshaderBumpNew(string $attrName)
+{
+    attrNavigationControlGrp -label "Bump Mapping" -attribute $attrName
+        -dragCallback "AEdragCallback" bumpControl;
+}
+
+global proc AEshaderBumpReplace(string $attrName)
+{
+    if (`attrNavigationControlGrp -exists bumpControl`)
+        attrNavigationControlGrp -edit -attribute $attrName bumpControl;
+}
+
+global proc AElambertCommon(string $nodeName)
+{
+    editorTemplate -callCustom AEshaderTypeNew AEshaderTypeReplace "message";
+    editorTemplate -beginLayout "Common Material Attributes" -collapse 0;
+        for ($attr in {"color", "transparency", "ambientColor", "incandescence"})
+            editorTemplate -addControl $attr;
+        editorTemplate -callCustom "AEshaderBumpNew" "AEshaderBumpReplace" "normalCamera";
+        for ($attr in {"diffuse", "translucence", "translucenceDepth", "translucenceFocus"})
+            editorTemplate -addControl $attr;
+    editorTemplate -endLayout;
+}

@@ -1,0 +1,10 @@
+// Whether the legacy viewport is enabled.
+
+global proc int isLegacyViewportEnabled()
+{
+    if (!`exists ogs`)
+        return 0;
+    int $legacy = 0;
+    catch($legacy = `ogs -lve`);
+    return ($legacy == 1);
+}

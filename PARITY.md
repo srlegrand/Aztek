@@ -7254,3 +7254,57 @@ are `crates/aztek_host/tests/procs_issue_1872.rs`. Unchecked against the referen
 ## Locking, menus, paint settings and CPV textures (16/50)
 
 13/12/2026. The channel-control locking lists, the Polygons Edit Mesh and main Edit menus, the sprite wizard, the blend-shape and colour-per-vertex paint settings, the putty properties, blend-shape directory groups, the render-manipulator and UV-set menus, the Bullet menus, the Hypergraph control states, the clip menu commands, the XGen density and place marking menus, and the colour-per-vertex texture builder. Menus are built from the host's `menu`/`menuItem` commands with runtime-command fallbacks, the paint settings are guarded by the controls they edit, and absent node types fall back to optionVars or stand-in networks. The limits are in `docs/SCRIPT_GAPS.md`. Tests are `crates/aztek_host/tests/procs_issue_1907.rs`.
+## Single-procedure utility batch (#1878)
+
+12/12/2026. The 100-file single-procedure utility batch: the blend-shape target and
+directory helpers, blend and birail tool links, box zoom, Blue Pencil draw and
+transform sheets, the break/rigid/symmetry utilities, the camera and cache helpers,
+the scene, select, preference, mask and look-through menu builders, the channel-box
+layer action and the character, unknown-node and unknown-image checks. Each file
+carries its one global procedure, the menu builders write the same labels and
+commands as the reference, and the helpers guard a missing node or empty selection
+instead of failing the caller. Tests are
+`crates/aztek_host/tests/procs_issue_1878.rs`. Unchecked against the reference.
+
+## Startup and hidden-utility batch (#1884)
+
+12/12/2026. The 100-file startup and utility batch: the attribute-editor and
+Hypershade initializers, the workspace, resource and data-server setup, the hair
+curve display, the cache, key and keyframe-region sheets, the panel and viewport
+visibility queries, the joint-label, lasso, lattice and image-launch helpers, the
+localised label lookups, the curve and polygon builders and the scene assembly
+helpers. The option-var writers keep the reference names and defaults, the pure
+helpers return their documented values and the entry points tolerate a node that
+has no such attribute. Tests are
+`crates/aztek_host/tests/procs_issue_1884.rs`. Unchecked against the reference.
+
+## A–P option boxes and editor pages (#1892)
+
+12/12/2026. The 16-file multi-procedure batch: the 3D-paint callback file and the
+model-panel menu keep their existing implementation; the Alembic import, nCloth
+cache, custom NURBS display, Backburner, GPU cache, poly warp-image and UV toolkit
+selection boxes keep their reference option variables, build their controls, apply
+through the same command and reset to factory values; the bullet, dynamic and
+parent constraint, hardware texture, particle component, 2D placement and super
+shape pages record their rows and dim the fields that do not apply. Tests are
+`crates/aztek_host/tests/procs_issue_1892.rs`. Unchecked against the reference.
+
+## A–P attribute-editor pages (#1916)
+
+12/12/2026. The 16-file page batch: float math, geo connector, global stitch, hair
+constraint and tube shader, hyper view, IK spring rest pose, lambert common, layered
+shader and texture, line modifier, material override, nBase, offset curve and the
+particle mapper pages. Each page lays out its sections through `editorTemplate`,
+the custom controls keep their custom callbacks, and the dim callbacks follow the
+attribute each one reads. Tests are
+`crates/aztek_host/tests/procs_issue_1916.rs`. Unchecked against the reference.
+
+## Polygon and particle editor pages (#1930)
+
+12/12/2026. The 16-file page batch: the particle clip effects, sampler info and
+per-particle rows, the point-on-poly constraint, and the poly axis, bevel, blind
+data, boolean, collapse, connect, cylinder, duplicate-edge, edge-to-curve,
+edit-edge-flow and mirror pages. The pages record their controls, the callbacks dim
+the fields that do not apply and the per-particle row is removed when its attribute
+goes. Tests are `crates/aztek_host/tests/procs_issue_1930.rs`. Unchecked against the
+reference.
