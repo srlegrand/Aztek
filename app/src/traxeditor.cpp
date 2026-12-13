@@ -8,6 +8,7 @@
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QLineF>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -281,6 +282,13 @@ TraxClip TraxCanvas::preview(int ci, int ki) const {
         k.track = qMax(0, k.track + drag_tracks_);
         return k;
     }
+    if (mode_ == Mode::GroupScale && sel_.contains({ci, ki})) {
+        const TraxClip& o = chars_[ci].clips[ki];
+        k.start = scale_pivot_ + (o.start - scale_pivot_) * scale_factor_;
+        k.end = scale_pivot_ + (o.end - scale_pivot_) * scale_factor_;
+        k.scale = (k.end - k.start) / qMax(1e-6, o.sourceEnd - o.sourceStart);
+        return k;
+    }
     if (mode_ == Mode::None || grabbed_ != qMakePair(ci, ki)) return k;
     const TraxClip& o = chars_[ci].clips[ki];
     switch (mode_) {
@@ -455,6 +463,82 @@ void TraxCanvas::select_all() {
         for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) sel_.insert({ci, ki});
     sync_selection();
     update();
+}
+
+bool TraxCanvas::blended(const TraxClip& a, const TraxClip& b) const {
+    for (const QJsonValue& v : a.blends)
+        if (v.toObject()["clip"].toString() == b.name) return true;
+    for (const QJsonValue& v : b.blends)
+        if (v.toObject()["clip"].toString() == a.name) return true;
+    return false;
+}
+
+bool TraxCanvas::collides(int ci, int ki, double start, double end, int track) const {
+    const TraxClip& a = chars_[ci].clips[ki];
+    for (int j = 0; j < chars_[ci].clips.size(); ++j) {
+        if (j == ki || sel_.contains({ci, j})) continue;
+        const TraxClip& b = chars_[ci].clips[j];
+        if (b.track != track) continue;
+        if (end <= b.start || start >= b.end) continue;
+        if (blended(a, b)) continue;
+        return true;
+    }
+    return false;
+}
+
+bool TraxCanvas::move_valid(double df, int dtrack) const {
+    for (const auto& s : sel_) {
+        int ci = s.first, ki = s.second;
+        if (ci < 0 || ci >= chars_.size() || ki < 0 || ki >= chars_[ci].clips.size()) continue;
+        const TraxClip& k = chars_[ci].clips[ki];
+        int t = k.track + dtrack;
+        if (t < 0) return false;
+        if (collides(ci, ki, k.start + df, k.end + df, t)) return false;
+    }
+    return true;
+}
+
+bool TraxCanvas::scale_valid(double factor, double pivot) const {
+    if (factor <= 0.0) return false;
+    for (const auto& s : sel_) {
+        int ci = s.first, ki = s.second;
+        if (ci < 0 || ci >= chars_.size() || ki < 0 || ki >= chars_[ci].clips.size()) continue;
+        const TraxClip& k = chars_[ci].clips[ki];
+        double st = pivot + (k.start - pivot) * factor;
+        double en = pivot + (k.end - pivot) * factor;
+        if (en - st < 1.0 - 1e-9) return false;
+        if (collides(ci, ki, st, en, k.track)) return false;
+    }
+    return true;
+}
+
+bool TraxCanvas::selection_box(QRectF& box) const {
+    if (sel_.size() < 2) return false;
+    double minx = 1e18, maxx = -1e18, miny = 1e18, maxy = -1e18;
+    int n = 0;
+    for (const auto& s : sel_) {
+        int ci = s.first, ki = s.second;
+        if (ci < 0 || ci >= chars_.size() || ki < 0 || ki >= chars_[ci].clips.size()) continue;
+        if (collapsed(ci)) continue;
+        QRectF r = clip_rect(ci, preview(ci, ki));
+        minx = qMin(minx, r.left());
+        maxx = qMax(maxx, r.right());
+        miny = qMin(miny, r.top());
+        maxy = qMax(maxy, r.bottom());
+        ++n;
+    }
+    if (n < 2) return false;
+    box = QRectF(minx, miny, maxx - minx, maxy - miny);
+    return true;
+}
+
+int TraxCanvas::selection_handle(QPointF p, QRectF& box) const {
+    if (!selection_box(box)) return 0;
+    QPointF c = box.center();
+    if (QLineF(p, c).length() <= 9.0) return 1;
+    if (QRectF(box.left() - 14, c.y() - 12, 18, 24).contains(p)) return 2;
+    if (QRectF(box.right() - 4, c.y() - 12, 18, 24).contains(p)) return 3;
+    return 0;
 }
 
 void TraxCanvas::delete_selected() {
@@ -787,6 +871,23 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         }
     }
 
+    // The multiple selection's box: a white outline, a center dot and two side triangles.
+    QRectF box;
+    if (selection_box(box)) {
+        QPointF c = box.center();
+        p.setPen(QPen(Qt::white, 1.2));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(box);
+        p.setPen(Qt::NoPen);
+        p.setBrush(Qt::white);
+        QPolygonF left, right;
+        left << QPointF(box.left(), c.y()) << QPointF(box.left() - 9, c.y() - 7) << QPointF(box.left() - 9, c.y() + 7);
+        right << QPointF(box.right(), c.y()) << QPointF(box.right() + 9, c.y() - 7) << QPointF(box.right() + 9, c.y() + 7);
+        p.drawPolygon(left);
+        p.drawPolygon(right);
+        p.drawEllipse(c, 6, 6);
+    }
+
     // The playhead.
     double px = x_of(time_);
     p.fillRect(QRectF(px - 1, 0, 2, height()), QColor(220, 60, 60));
@@ -838,6 +939,25 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
                 else if (x >= 78 && x < 94) move_track(ci, t, 1);
                 return;
             }
+    }
+    if (e->button() == Qt::LeftButton && sel_.size() > 1) {
+        QRectF box;
+        int h = selection_handle(e->position(), box);
+        if (h == 1) {
+            mode_ = Mode::Move;
+            press_ = last_ = e->position();
+            return;
+        }
+        if (h == 2 || h == 3) {
+            QPointF c = box.center();
+            scale_pivot_ = h == 2 ? frame_at(box.right()) : frame_at(box.left());
+            scale_origin_ = h == 2 ? frame_at(box.left()) : frame_at(box.right());
+            scale_factor_ = 1.0;
+            mode_ = Mode::GroupScale;
+            press_ = last_ = e->position();
+            update();
+            return;
+        }
     }
     QPair<int, int> hit = clip_at(e->position());
     if (hit.first >= 0 && e->button() == Qt::LeftButton) {
@@ -891,8 +1011,29 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
         break;
     case Mode::Move: {
         double raw = (e->position().x() - press_.x()) / qMax(1e-9, tpp_);
-        drag_frames_ = snap_time_ ? std::round(raw) : raw;
-        drag_tracks_ = track_delta(int(std::round((e->position().y() - press_.y()) / row_h_)));
+        double want_f = snap_time_ ? std::round(raw) : raw;
+        int want_t = int(std::round((e->position().y() - press_.y()) / row_h_));
+        if (sel_.size() > 1) {
+            // A multiple selection stops at the last valid frame: it may not collide with a clip outside it
+            // unless the two are blended.
+            if (move_valid(want_f, want_t)) {
+                drag_frames_ = want_f;
+                drag_tracks_ = want_t;
+            }
+        } else {
+            drag_frames_ = want_f;
+            drag_tracks_ = track_delta(want_t);
+        }
+        update();
+        break;
+    }
+    case Mode::GroupScale: {
+        double edge = frame_at(e->position().x());
+        if (snap_time_) edge = std::round(edge);
+        double denom = scale_origin_ - scale_pivot_;
+        double want = qAbs(denom) > 1e-9 ? (edge - scale_pivot_) / denom : 1.0;
+        want = qMax(0.05, want);
+        if (scale_valid(want, scale_pivot_)) scale_factor_ = want;
         update();
         break;
     }
@@ -912,12 +1053,20 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
         break;
     }
     default: {
-        QPair<int, int> hit = clip_at(e->position());
-        if (hit.first >= 0) {
-            int corner = sel_.size() > 1 ? 0 : corner_at(hit.first, hit.second, e->position());
-            setCursor(corner ? Qt::SizeHorCursor : Qt::SizeAllCursor);
+        QRectF box;
+        int h = sel_.size() > 1 ? selection_handle(e->position(), box) : 0;
+        if (h == 1) {
+            setCursor(Qt::SizeAllCursor);
+        } else if (h == 2 || h == 3) {
+            setCursor(Qt::SizeHorCursor);
         } else {
-            unsetCursor();
+            QPair<int, int> hit = clip_at(e->position());
+            if (hit.first >= 0) {
+                int corner = sel_.size() > 1 ? 0 : corner_at(hit.first, hit.second, e->position());
+                setCursor(corner ? Qt::SizeHorCursor : Qt::SizeAllCursor);
+            } else {
+                unsetCursor();
+            }
         }
         break;
     }
@@ -927,11 +1076,13 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
 
 void TraxCanvas::mouseReleaseEvent(QMouseEvent*) {
     bool corner = mode_ == Mode::SourceStart || mode_ == Mode::SourceEnd || mode_ == Mode::TimelineStart || mode_ == Mode::TimelineEnd;
-    if ((mode_ == Mode::Move && (drag_frames_ != 0 || drag_tracks_ != 0)) || (corner && drag_frames_ != 0)) apply_edit();
+    bool scaled = mode_ == Mode::GroupScale && qAbs(scale_factor_ - 1.0) > 1e-9;
+    if ((mode_ == Mode::Move && (drag_frames_ != 0 || drag_tracks_ != 0)) || (corner && drag_frames_ != 0) || scaled) apply_edit();
     mode_ = Mode::None;
     grabbed_ = {-1, -1};
     drag_frames_ = 0;
     drag_tracks_ = 0;
+    scale_factor_ = 1;
     update();
 }
 

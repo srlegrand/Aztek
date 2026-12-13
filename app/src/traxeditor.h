@@ -100,6 +100,13 @@ private:
     bool track_free(int ci, int ki, int track, double df) const;
     void apply_edit();
     void sync_selection();
+    // The box around a multiple selection: its bounds, and the center dot (1) and side triangles (2 left, 3 right).
+    bool selection_box(QRectF& box) const;
+    int selection_handle(QPointF p, QRectF& box) const;
+    bool blended(const TraxClip& a, const TraxClip& b) const;
+    bool collides(int ci, int ki, double start, double end, int track) const;
+    bool move_valid(double df, int dtrack) const;
+    bool scale_valid(double factor, double pivot) const;
     void set_track_flag(int ci, int track, const QString& flag, bool on);
     void solo_track(int ci, int track);
     void mute_track(int ci, int track);
@@ -112,12 +119,13 @@ private:
     double time_ = 1, fps_ = 24, t0_ = 0, tpp_ = 2;
     int row_h_ = 26, header_h_ = 18, left_w_ = 110;
     bool framed_ = false;
-    enum class Mode { None, Move, SourceStart, SourceEnd, TimelineStart, TimelineEnd, Scrub, Pan };
+    enum class Mode { None, Move, SourceStart, SourceEnd, TimelineStart, TimelineEnd, GroupScale, Scrub, Pan };
     Mode mode_ = Mode::None;
     QPair<int, int> grabbed_{-1, -1};
     QPointF press_, last_;
     double drag_frames_ = 0;
     int drag_tracks_ = 0;
+    double scale_pivot_ = 0, scale_origin_ = 0, scale_factor_ = 1;
 };
 
 // The frame ruler under the tracks, in a strip of its own.
