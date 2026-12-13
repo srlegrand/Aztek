@@ -7573,3 +7573,14 @@ with their update. Each procedure takes the reference's name, arguments and defa
 they exist; the volume node types, input-device server, object-group plugs, cache file type and clip blend-node query the
 host lacks keep their state in option variables or the selected character's clips, as `docs/SCRIPT_GAPS.md` records.
 Tests are `crates/aztek_host/tests/procs_issue_1935.rs`. Unchecked against the reference.
+
+## MEL multi-procedure scripts, batch 41 (#1932)
+
+13/12/2026. The sixteen files of #1932 are bundled: the Symmetrize UV and Unfold 3D brush option pages and their
+values, the 3D brush callbacks and the non-manifold confirmation dialog, the before/after frame render callback lists,
+the playback frame-rate measurement, the 3D paint tool entry points and its values page, and the blend shape, cache,
+vertex colour, nCloth and nComponent attribute paint pages. Each procedure keeps the reference's name, arguments and
+defaults and builds the page controls or runs the host's commands where they exist. The host has no SymmetrizeUVContext,
+Unfold3DContext, art3dPaintCtx, artAttrPaintVertexCtx, cacheFile paint list or nCloth per-vertex attributes, so the
+affected values live in option variables and the context is read or edited only when one exists, as
+`docs/SCRIPT_GAPS.md` records. Tests are `crates/aztek_host/tests/procs_issue_1932.rs`. Unchecked against the reference.
