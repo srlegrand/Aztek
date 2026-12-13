@@ -360,7 +360,7 @@ fn the_hypergraph_menus_fill_popup_menus() {
 #[test]
 fn the_hypergraph_panel_and_bin_helpers_answer() {
     let mut c = Core::new();
-    ok(&mut c, "source \"hyperGraphGenerateNewPanelLabel\"; source \"hyperGraphReplacePanel\"; source \"hyperGraphWindow\"; source \"hyperGraphWindowList\"; source \"hyperShadeCreateNewBin\"; source \"getHyperGraphPanel\";");
+    ok(&mut c, "source \"hyperGraphGenerateNewPanelLabel\"; source \"hyperGraphReplacePanel\"; source \"hyperGraphWindow\"; source \"hyperGraphWindowList\"; source \"hyperShadeCreateNewBin\"; source \"addBinsToHyperShadeBinList\"; source \"getHyperGraphPanel\";");
     let label = text(&mut c, "hyperGraphGenerateNewPanelLabel(\"DAG\");");
     assert!(label.ends_with("1"), "{label}");
     let label = text(&mut c, "hyperGraphGenerateNewPanelLabel(\"DG\");");
@@ -372,8 +372,17 @@ fn the_hypergraph_panel_and_bin_helpers_answer() {
     ok(&mut c, "window binWindow; scrollLayout binScroll; gridLayout binGrid;");
     let bin = text(&mut c, "hyperShadeCreateNewBin(\"binGrid\", \"\");");
     assert_eq!(bin, "untitled bin");
+    // The bin goes to the render globals, the store addBinsToHyperShadeBinList writes and the bin UI reads.
+    assert_eq!(text(&mut c, "getAttr defaultRenderGlobals.hyperShadeBinList;"), "untitled bin");
     let again = text(&mut c, "hyperShadeCreateNewBin(\"binGrid\", \"\");");
     assert_ne!(again, bin);
+    assert_eq!(text(&mut c, "getAttr defaultRenderGlobals.hyperShadeBinList;"), "untitled bin;untitled bin 1");
+    // A bin addBinsToHyperShadeBinList wrote is in the same store, so the next name steps over it.
+    ok(&mut c, "addBinsToHyperShadeBinList({\"untitled bin 2\"});");
+    assert_eq!(text(&mut c, "getAttr defaultRenderGlobals.hyperShadeBinList;"), "untitled bin;untitled bin 1;untitled bin 2");
+    let third = text(&mut c, "hyperShadeCreateNewBin(\"binGrid\", \"\");");
+    assert_eq!(third, "untitled bin 3");
+    assert_eq!(text(&mut c, "getAttr defaultRenderGlobals.hyperShadeBinList;"), "untitled bin;untitled bin 1;untitled bin 2;untitled bin 3");
     assert!(!flag(&mut c, &format!("objExists \"{again}\";")));
 }
 
