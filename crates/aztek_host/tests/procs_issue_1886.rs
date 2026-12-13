@@ -126,7 +126,7 @@ const FILES: &[(&str, &[&str])] = &[
 #[test]
 fn ledger_rows_are_done_and_defined() {
     let rows = rows();
-    assert_eq!(rows.len(), 100, "ledger rows");
+    assert_eq!(rows.len(), 103, "ledger rows");
     let mut c = Core::new();
     for row in &rows {
         assert_eq!(row[4], "done", "{}", row[0]);
@@ -176,6 +176,14 @@ fn detach_skin_callback_enables_matching_controls() {
     assert_eq!(ok(&mut c, "checkBoxGrp -q -enable detachSkinRemoveColors;").as_bool(), Some(false));
     ok(&mut c, "radioButtonGrp -e -select 1 detachSkinHistory; detachSkinValuesChangedCallback();");
     assert_eq!(ok(&mut c, "checkBoxGrp -q -enable detachSkinRemoveColors;").as_bool(), Some(true));
+    ok(&mut c, "detachSkinSetup(\"\", 1);");
+    assert_eq!(done(&mut c, "radioButtonGrp -q -select detachSkinHistory;"), 1);
+    ok(&mut c, "radioButtonGrp -e -select 3 detachSkinHistory; checkBoxGrp -e -value1 0 detachSkinRemoveColors; detachSkinCallback(\"\", 0);");
+    assert_eq!(done(&mut c, "optionVar -q detachSkinHistory;"), 3);
+    assert_eq!(done(&mut c, "optionVar -q detachSkinRemoveColors;"), 0);
+    ok(&mut c, "detachSkinOptions();");
+    assert_eq!(ok(&mut c, "radioButtonGrp -exists detachSkinHistory;").as_bool(), Some(true));
+    assert_eq!(ok(&mut c, "checkBoxGrp -exists detachSkinRemoveColors;").as_bool(), Some(true));
 }
 
 #[test]
