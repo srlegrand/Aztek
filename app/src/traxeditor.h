@@ -46,6 +46,7 @@ public:
     void highlight_clip(const QString& name);
     void deselect_all();
     void set_row_height(int h);
+    void set_snap_time(bool on) { snap_time_ = on; }
     TraxPick pick() const;
     QVector<QPair<int, int>> selection() const;
     QString current_character() const;
@@ -74,6 +75,7 @@ protected:
     void resizeEvent(QResizeEvent*) override;
 private:
     int tracks_of(int ci) const;
+    bool collapsed(int ci) const { return collapsed_.contains(ci); }
     int character_height(int ci) const;
     int header_top(int ci) const;
     int track_top(int ci, int track) const;
@@ -94,6 +96,8 @@ private:
     void move_track(int ci, int track, int dir);
     QVector<TraxCharacter> chars_;
     QSet<QPair<int, int>> sel_;
+    QSet<int> collapsed_;
+    bool snap_time_ = true;
     double time_ = 1, fps_ = 24, t0_ = 0, tpp_ = 2;
     int row_h_ = 26, header_h_ = 18, left_w_ = 110;
     bool framed_ = false;

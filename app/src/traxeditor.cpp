@@ -11,6 +11,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPolygonF>
 #include <QScrollArea>
 #include <QToolBar>
@@ -34,8 +35,8 @@ int TraxCanvas::tracks_of(int ci) const {
 }
 
 int TraxCanvas::character_height(int ci) const {
-    // The header and one row per track.
-    return header_h_ + tracks_of(ci) * row_h_;
+    // The header and, unless it is collapsed, one row per track.
+    return header_h_ + (collapsed(ci) ? 0 : tracks_of(ci) * row_h_);
 }
 
 int TraxCanvas::header_top(int ci) const {
@@ -343,7 +344,17 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
         p.fillRect(QRectF(0, hy, width(), header_h_), c.current ? QColor(72, 126, 178) : QColor(60, 105, 150));
         p.fillRect(QRectF(0, hy, left_w_, header_h_), c.current ? QColor(82, 140, 196) : QColor(68, 115, 162));
         p.setPen(Qt::white);
-        p.drawText(QRectF(5, hy, left_w_ - 8, header_h_), Qt::AlignVCenter | Qt::AlignLeft, "v " + c.name);
+        p.drawText(QRectF(16, hy, left_w_ - 20, header_h_), Qt::AlignVCenter | Qt::AlignLeft, c.name);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(20, 40, 60));
+        QPolygonF tri;
+        if (collapsed(ci))
+            tri << QPointF(3, hy + 5) << QPointF(3, hy + header_h_ - 5) << QPointF(10, hy + header_h_ / 2);
+        else
+            tri << QPointF(3, hy + 5) << QPointF(11, hy + 5) << QPointF(7, hy + header_h_ - 5);
+        p.drawPolygon(tri);
+        p.setBrush(Qt::NoBrush);
+        if (!collapsed(ci))
         for (int t = 0; t < tracks_of(ci); ++t) {
             int ty = track_top(ci, t);
             p.fillRect(QRectF(0, ty, width(), row_h_), t % 2 ? QColor(63, 63, 63) : QColor(59, 59, 59));
@@ -392,8 +403,32 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
     p.setPen(QColor(212, 232, 212));
     p.drawText(QRectF(6, sy, left_w_ - 10, row_h_), Qt::AlignVCenter | Qt::AlignLeft, "Soundtrack");
 
+    // Blend links: a green curve from a clip to the one it blends with.
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(80, 190, 90), 1.5));
+    for (int ci = 0; ci < chars_.size(); ++ci) {
+        if (collapsed(ci)) continue;
+        for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) {
+            const TraxClip& a = chars_[ci].clips[ki];
+            for (const QJsonValue& bv : a.blends) {
+                QString other = bv.toObject()["clip"].toString();
+                for (int kj = 0; kj < chars_[ci].clips.size(); ++kj) {
+                    if (chars_[ci].clips[kj].name != other) continue;
+                    QRectF ra = clip_rect(ci, preview(ci, ki)), rb = clip_rect(ci, preview(ci, kj));
+                    QPointF pa(ra.left() < rb.left() ? ra.right() : ra.left(), ra.center().y());
+                    QPointF pb(rb.left() < ra.left() ? rb.right() : rb.left(), rb.center().y());
+                    QPainterPath path(pa);
+                    double mid = (pa.x() + pb.x()) / 2.0;
+                    path.cubicTo(QPointF(mid, pa.y()), QPointF(mid, pb.y()), pb);
+                    p.drawPath(path);
+                }
+            }
+        }
+    }
+
     // Clips.
-    for (int ci = 0; ci < chars_.size(); ++ci)
+    for (int ci = 0; ci < chars_.size(); ++ci) {
+        if (collapsed(ci)) continue;
         for (int ki = 0; ki < chars_[ci].clips.size(); ++ki) {
             TraxClip k = preview(ci, ki);
             QRectF r = clip_rect(ci, k);
@@ -414,6 +449,7 @@ void TraxCanvas::paintEvent(QPaintEvent*) {
             p.drawText(QRectF(r.left() + r.width() / 2, r.bottom() - 9, r.width() / 2 - 2, 9), Qt::AlignRight | Qt::AlignBottom, QString::number(qRound(k.end)));
             p.restore();
         }
+    }
 
     // The playhead.
     double px = x_of(time_);
@@ -441,6 +477,16 @@ void TraxCanvas::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (e->button() == Qt::LeftButton && e->position().x() < left_w_) {
+        // A click on a character header collapses or expands its tracks.
+        for (int ci = 0; ci < chars_.size(); ++ci) {
+            int hy = header_top(ci);
+            if (e->position().y() >= hy && e->position().y() < hy + header_h_) {
+                if (collapsed_.contains(ci)) collapsed_.remove(ci);
+                else collapsed_.insert(ci);
+                update();
+                return;
+            }
+        }
         for (int ci = 0; ci < chars_.size(); ++ci)
             for (int t = 0; t < tracks_of(ci); ++t) {
                 int ty = track_top(ci, t);
@@ -511,23 +557,28 @@ void TraxCanvas::mouseMoveEvent(QMouseEvent* e) {
         exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{std::round(frame_at(e->position().x()))}}});
         Host::get()->poke();
         break;
-    case Mode::Move:
-        drag_frames_ = std::round((e->position().x() - press_.x()) / qMax(1e-9, tpp_));
+    case Mode::Move: {
+        double raw = (e->position().x() - press_.x()) / qMax(1e-9, tpp_);
+        drag_frames_ = snap_time_ ? std::round(raw) : raw;
         drag_tracks_ = track_delta(int(std::round((e->position().y() - press_.y()) / row_h_)));
         update();
         break;
+    }
     case Mode::SourceStart:
     case Mode::SourceEnd: {
         double sc = grabbed_.first >= 0 ? chars_[grabbed_.first].clips[grabbed_.second].scale : 1.0;
-        drag_frames_ = std::round((e->position().x() - press_.x()) / qMax(1e-9, tpp_ * qMax(1e-6, sc)));
+        double raw = (e->position().x() - press_.x()) / qMax(1e-9, tpp_ * qMax(1e-6, sc));
+        drag_frames_ = snap_time_ ? std::round(raw) : raw;
         update();
         break;
     }
     case Mode::TimelineStart:
-    case Mode::TimelineEnd:
-        drag_frames_ = std::round((e->position().x() - press_.x()) / qMax(1e-9, tpp_));
+    case Mode::TimelineEnd: {
+        double raw = (e->position().x() - press_.x()) / qMax(1e-9, tpp_);
+        drag_frames_ = snap_time_ ? std::round(raw) : raw;
         update();
         break;
+    }
     default: {
         QPair<int, int> hit = clip_at(e->position());
         if (hit.first >= 0) {
@@ -1030,6 +1081,7 @@ void TraxEditor::refresh() {
     }
     int h = r["trackHeight"].toInt();
     if (h > 0) canvas_->set_row_height(h);
+    canvas_->set_snap_time(r["snapTime"].toBool());
     canvas_->set_data(chars, r["time"].toDouble(), r["fps"].toDouble());
 }
 
