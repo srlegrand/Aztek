@@ -1,0 +1,8 @@
+// AEfieldCommon: the magnitude and attenuation rows every field page shares.
+global proc AEfieldCommon(string $nodeName)
+{
+    editorTemplate -addControl "magnitude";
+    editorTemplate -addControl "attenuation";
+    editorTemplate -suppress "mentalRayControls";
+    editorTemplate -suppress "renderLayerInfo";
+}

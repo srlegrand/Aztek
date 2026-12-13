@@ -1,0 +1,9 @@
+// AEcontrolPointTemplate: Attribute Editor page.
+global proc AEcontrolPointTemplate(string $nodeName)
+{
+string $hidden1[] = {"controlPoints", "weights", "tweak", "relativeTweak", "currentUVSet", "currentColorSet", "uvSet", "displayColors", "displayColorChannel", "displayImmediate", "colorSet"};
+string $item1;
+for ($item1 in $hidden1)
+    editorTemplate -suppress $item1;
+if (`exists AEgeometryShapeTemplate`) AEgeometryShapeTemplate $nodeName;
+}

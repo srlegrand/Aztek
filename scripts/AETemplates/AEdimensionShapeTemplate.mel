@@ -1,0 +1,5 @@
+// AEdimensionShapeTemplate: Attribute Editor page.
+global proc AEdimensionShapeTemplate(string $nodeName)
+{
+if (`exists AEshapeTemplate`) AEshapeTemplate $nodeName;
+}

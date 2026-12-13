@@ -1,0 +1,10 @@
+// AEdagNodeTemplate: Attribute Editor page.
+global proc AEdagNodeTemplate(string $nodeName)
+{
+editorTemplate -beginScrollLayout;
+editorTemplate -beginLayout "Display";
+if (`exists AEdagNodeCommon`) AEdagNodeCommon $nodeName;
+editorTemplate -endLayout;
+if (`exists AEdagNodeInclude`) AEdagNodeInclude $nodeName;
+editorTemplate -endScrollLayout;
+}
