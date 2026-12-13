@@ -91,7 +91,7 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   editor), `viewport.*`, `widgets.*` (option boxes, time and range sliders, splash, About), `grapheditor.*`,
   `uveditor.*`, `dopesheet.*`, `nodeeditor.*`, `toolsettings.*`, `shapeeditor.cpp`, `runtime.cpp` (script-built windows),
   `animlayers.cpp` (Anim tab), `hikwindow.cpp` (Human IK), `markingmenu.*`, `icons.cpp` (icons drawn with QPainter), `style.qss`.
-- Mantis (this branch, docs/MANTIS.md): what goes past the reference, and never breaks it. `aztek_host/src/context_graph.rs`
+- Mantis (this branch, docs/MANTIS.md; docs/MANTIS_PLAN.md is what to work on next, in order): what goes past the reference, and never breaks it. `aztek_host/src/context_graph.rs`
   reads the Context View's networks off the scene (nine contexts), `app/src/contextview.cpp` draws them, the Mantis
   workspace docks it; `aztek_host/src/pipeline.rs` holds the output and compute nodes (`azRenderOut`, `azCacheOut`,
   `azJob`, `azDispatcher`) and their commands; `aztek_scene/src/mocap.rs` the motion capture passes; `crates/aztek_ml`

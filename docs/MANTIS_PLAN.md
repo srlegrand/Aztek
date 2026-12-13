@@ -1,0 +1,113 @@
+# Mantis: the plan
+
+What the mantis branch works on next, in order. srlegrand's notes of 13/12/2026 are the source; he changes this file
+when the order changes. docs/MANTIS.md says what is in.
+
+How an item is worked:
+
+- Take the first item not marked done or in progress. Mark it `(in progress, DD/MM/YYYY HH:MM UTC)` and push that
+  line before starting, so two runs do not take the same one. A mark older than 3 hours with no commits is free again.
+- An item too large for one run is cut into slices that each work on their own. Write the slices under the item.
+- Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
+  built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
+- Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
+- Done items move to Done at the bottom with the date and one line on what is left.
+- A new product name is srlegrand's to give. Where an item says "name: ask", build under a working name kept in one
+  place and list the question under Questions for srlegrand.
+
+## 1. Contexts
+
+1. Fold Cache & Render into Compute: one context, one tab. Its job is to replace a render farm manager. The nodes,
+   commands, examples folder (`cache_and_render` into `compute`), tests and docs follow.
+2. Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
+   Scene stays the level above it.
+3. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
+4. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
+5. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
+   object.
+6. A node's button (Run, Download) no longer sits under the node beside it.
+
+## 2. Compute
+
+1. No save before dispatch. A dispatch writes its own copy of the scene beside the project, leaves the user's file
+   and its unsaved state alone, and keeps the copy so the exact scene behind any render can be found.
+2. Optionally write that copy's path (and a hash) into the EXR's metadata.
+3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
+4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
+   container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
+
+## 3. Geometry
+
+1. One modelling node that holds a whole run of edits (extrude, bevel, cut, move, delete), beside the per-edit
+   nodes. The per-edit history the reference writes stays the default so files round-trip.
+
+## 4. The scene format
+
+1. Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+   cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
+   `.ma` and `.mb` stay read and written as now.
+
+## 5. Materials
+
+1. A Materials context: shading networks in the Context View, in step with the Hypershade, which stays.
+   Built with Real-Time in mind: the same network drives Harold and the viewport.
+
+## 6. Lighting
+
+1. Past a view of the lights: a USD lighting context. Layers and overrides as nodes, light linking, light
+   filters, collections and pattern-based assignment, render settings and render passes as prims, variants,
+   per-shot overrides on a shared sequence setup, a live Harold preview. Take the best of the node-based lighting
+   tools that exist; nothing copied.
+
+## 7. Harold in the viewport
+
+1. Harold renders in the viewport itself as a renderer choice in the panel's Renderer menu, progressive, with
+   the manipulators and selection still working over it.
+
+## 8. Compositing
+
+1. A Compositing context: read, merge, grade, transform, blur, keyer, shuffle of AOVs, write. Reads Harold's AOVs
+   straight from a render node. GPU first.
+
+## 9. The node language
+
+1. A small compiled language for writing nodes (name: ask). Compiled at run time, typed, parallel over elements
+   (points, pixels, particles, copies), no general scripting. New Context View nodes are written in it where they can
+   be. It runs in the Real-Time graph every step. Study what the existing languages of this kind do well before
+   designing; write up the design in docs/ before building.
+
+## 10. Machine Learning
+
+1. GPU first. Vulkan compute as the base that runs on NVIDIA, AMD, Intel and Apple; CUDA and Metal where speed
+   matters. Warn where a backend has known limits. Light jobs (the learned deformer) may stay on the processor.
+   Translation layers for CUDA are not the main route.
+2. More kinds of model run: GGUF, other text families, other picture models, depth, segmentation, speech.
+
+## 11. Real-Time
+
+1. Render settings and post effects for the played view.
+2. Sound in and out, MIDI in.
+3. Video in and out.
+4. Particles and physics driven from the graph.
+5. A scripting node (the node language, once it exists).
+
+## 12. Rig & Animation
+
+1. The ragdoll pass: mesh colliders and joint limits.
+
+## 13. Agents
+
+1. A design first, in docs/: an assistant inside Aztek that works through commands, with a choice of model
+   provider including ones run on the user's own machine. No code until srlegrand has read the design.
+
+## 14. Script checks
+
+1. PyMEL and cmdx still fail in `tools/compat/run.py`. PyMEL fails in its own code on Python 3.13; cmdx needs a
+   class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
+
+## Questions for srlegrand
+
+- The node language's name.
+
+## Done
+
