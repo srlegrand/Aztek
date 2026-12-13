@@ -1462,7 +1462,7 @@ the script uses it.
 - buildSelectAllMM: needs the FreezeTransformations, ResetTransformations and their Options run-time commands; makeIdentity -apply true does the freeze and the reset, and the two Options items warn instead of opening a window.
 - buildShadingMM: the points display is accepted by modelEditor -displayAppearance, but Aztek's panels do not draw a points mode, so that item leaves the panel as it is.
 - buildSetAnimLayerMenu: a layer's annotation is plain text ("Animation layer <name>"), because the host has no format -stringArg catalog entry to fill a format string with the layer name.
-- cacheClipData: needs clip -isolate and -ignoreSubcharacters and a clip library file; the cache copies the character's scheduled clips with clip -copy into the session clipboard and returns their names, so it cannot be limited to the listed channels. A cached clip is pasted with clip -paste.
+- cacheClipData: needs clip -isolate and -ignoreSubcharacters and a clip library file; the cache puts the character's scheduled clips on the session clipboard in one clip -copy call, since each call replaces the clipboard, and returns their names, so it cannot be limited to the listed channels. A cached clip is pasted with clip -paste.
 - cacheClipData: a channel's character is found from each character's member list, because listConnections -type character does not find the connection a character makes to its channels.
 - commonModellingProperties: needs the OptionsTemplate uiTemplate; it is pushed only when the host has it, so the controls take the host's own defaults.
 - commonSelectProperties: the host defines no $gActiveControlColor or $gDefaultFieldBgColor, so the file keeps its own pair of colours for the selection constraint row.

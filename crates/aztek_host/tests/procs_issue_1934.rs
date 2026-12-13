@@ -468,25 +468,33 @@ fn caching_clip_data_copies_the_characters_clips() {
     ok(&mut c, "source \"cacheClipData\"; polyCube -n cacheBox;");
     ok(&mut c, "setKeyframe -at translateX -t 1 -v 0 cacheBox; setKeyframe -at translateX -t 10 -v 5 cacheBox;");
     ok(&mut c, "character -name cacheChar cacheBox.tx;");
-    ok(&mut c, "clip -character cacheChar -name cacheClip -startTime 1 -endTime 10 cacheChar;");
+    ok(&mut c, "clip -character cacheChar -name walk -startTime 1 -endTime 5 cacheChar;");
+    ok(&mut c, "clip -character cacheChar -name run -startTime 6 -endTime 10 cacheChar;");
     assert_eq!(text(&mut c, "character -query -scheduler cacheChar;"), "cacheCharScheduler");
 
-    // The clips are copied and their names returned.
+    // Both clips are copied in one call, so a paste gets back every one of them.
     let made = strings(&mut c, "cacheClipData(\"cacheChar\", {\"cacheBox.tx\"});");
-    assert_eq!(made, vec!["cacheClip".to_string()]);
+    assert_eq!(made, vec!["walk".to_string(), "run".to_string()]);
     assert_eq!(int(&mut c, "optionVar -query ccCachedClipCount;"), 1);
-
-    // A cached clip is data that can be pasted onto a second character.
     ok(&mut c, "polyCube -n targetBox; character -name targetChar targetBox.tx;");
-    ok(&mut c, "clip -character targetChar -paste;");
-    let pasted = strings(&mut c, "clip -query -allClips targetChar;");
-    assert_eq!(pasted, vec!["cacheClip".to_string()]);
+    let pasted = strings(&mut c, "clip -character targetChar -paste;");
+    assert_eq!(pasted, made, "every cached clip pastes back");
 
-    // Nothing is cached without the attributes to cache, and a channel's character is found when none is named.
+    // Nothing is cached without the attributes to cache.
     assert_eq!(strings(&mut c, "cacheClipData(\"cacheChar\", {});"), Vec::<String>::new());
-    let by_attribute = strings(&mut c, "cacheClipData(\"\", {\"cacheBox.tx\"});");
-    assert_eq!(by_attribute, vec!["cacheClip".to_string()]);
+
+    // With no character named, the channels' characters are found and all their clips are copied together, so a paste
+    // still recovers every clip rather than only the last character's.
+    ok(&mut c, "polyCube -n otherBox; setKeyframe -at translateY -t 1 -v 0 otherBox; setKeyframe -at translateY -t 10 -v 2 otherBox;");
+    ok(&mut c, "character -name otherChar otherBox.ty;");
+    ok(&mut c, "clip -character otherChar -name jump -startTime 1 -endTime 4 otherChar;");
+    let both = strings(&mut c, "cacheClipData(\"\", {\"cacheBox.tx\", \"otherBox.ty\"});");
+    assert_eq!(both, vec!["walk".to_string(), "run".to_string(), "jump".to_string()]);
     assert_eq!(int(&mut c, "optionVar -query ccCachedClipCount;"), 2);
+    ok(&mut c, "polyCube -n bothTarget; character -name bothChar bothTarget.tx; character -edit -add bothChar bothTarget.ty;");
+    let pasted_both = strings(&mut c, "clip -character bothChar -paste;");
+    assert_eq!(pasted_both, both, "clips from two characters paste together");
+
     // A name that is in no character leaves the cache empty.
     assert_eq!(strings(&mut c, "cacheClipData(\"\", {\"targetBox.ty\"});"), Vec::<String>::new());
 }

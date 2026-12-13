@@ -3,8 +3,9 @@
 //
 // The host's clip command has no isolate mode and no clip library file, so a cache is a copy of the character's scheduled
 // clips in the session clipboard: `clip -copy` takes them, `clip -paste` puts them on another character, and the names
-// copied are returned. The reference restricts the cache to the listed channels; the host cannot split a clip by channel,
-// so every clip of the character is cached. That limit is in docs/SCRIPT_GAPS.md.
+// copied are returned. One copy takes every clip at once, because each copy call replaces the clipboard rather than adding
+// to it, so a paste gives back all the cached clips. The reference restricts the cache to the listed channels; the host
+// cannot split a clip by channel, so every clip of the character is cached. That limit is in docs/SCRIPT_GAPS.md.
 
 // How many caches this session has made, so the caller can tell two apart.
 proc int ccdCounter()
@@ -14,22 +15,33 @@ proc int ccdCounter()
 	return $n;
 }
 
-// The clips of one character that were copied, named as the clipboard took them.
-proc string[] ccdCopyClips(string $character)
+// The scheduled clips of one character, or none when it has no scheduler or no clips.
+proc string[] ccdClipsOf(string $character)
 {
 	string $result[];
-	int $scheduler = 0;
 	string $schedule = "";
 	catchQuiet($schedule = `character -query -scheduler $character`);
 	if ($schedule == "")
 		return $result;
+	catchQuiet($result = `clip -query -allClips $character`);
+	return $result;
+}
 
-	string $clips[] = {};
-	catchQuiet($clips = `clip -query -allClips $character`);
-	for ($clipName in $clips) {
-		if (`catchQuiet(eval("clip -character \"" + $character + "\" -copy \"" + $clipName + "\""))` == 0)
-			$result[size($result)] = $clipName;
-	}
+// Puts the named clips on the session clipboard in one copy, so a later paste gets every one of them. Returns the
+// names taken.
+proc string[] ccdCopyClips(string $clips[])
+{
+	string $result[];
+	int $count = size($clips);
+	if ($count == 0)
+		return $result;
+	string $cmd = "clip -copy";
+	for ($clipName in $clips)
+		$cmd += " \"" + $clipName + "\"";
+	if (`catchQuiet(eval($cmd))` != 0)
+		return $result;
+	for ($clipName in $clips)
+		$result[size($result)] = $clipName;
 	return $result;
 }
 
@@ -39,7 +51,7 @@ global proc string[] cacheClipDataForCharacter(string $character, string $attrs[
 	if (size($attrs) == 0 || !`objExists $character`)
 		return $result;
 
-	$result = ccdCopyClips($character);
+	$result = ccdCopyClips(ccdClipsOf($character));
 	if (size($result))
 		optionVar -intValue ccCachedClipCount (ccdCounter() + 1);
 	return $result;
@@ -74,32 +86,37 @@ proc string ccdCharacterOfAttr(string $attr)
 
 global proc string[] cacheClipData(string $character, string $attrs[])
 {
-	string $result[];
-
 	if ($character != "")
 		return cacheClipDataForCharacter($character, $attrs);
 
-	// No character named: each channel is cached with the character it belongs to, and the channels of one character
-	// are cached together.
+	// No character named: the characters owning the listed channels are found first, and their clips are all copied
+	// in one go, so the clipboard holds the clips of every one of them.
 	int $count = size($attrs);
 	string $owners[];
 	for ($i = 0; $i < $count; $i++)
 		$owners[$i] = ccdCharacterOfAttr($attrs[$i]);
 
-	int $done[];
-	for ($i = 0; $i < $count; $i++) {
-		if ($owners[$i] == "" || $done[$i])
+	string $wanted[];
+	for ($owner in $owners) {
+		if ($owner == "")
 			continue;
-		string $group[];
-		for ($j = $i; $j < $count; $j++) {
-			if ($owners[$j] == $owners[$i]) {
-				$group[size($group)] = $attrs[$j];
-				$done[$j] = 1;
-			}
-		}
-		string $made[] = cacheClipDataForCharacter($owners[$i], $group);
-		for ($m in $made)
-			$result[size($result)] = $m;
+		int $seen = 0;
+		for ($old in $wanted)
+			if ($old == $owner)
+				$seen = 1;
+		if (!$seen)
+			$wanted[size($wanted)] = $owner;
 	}
+
+	string $clips[];
+	for ($owner in $wanted) {
+		string $mine[] = ccdClipsOf($owner);
+		for ($clipName in $mine)
+			$clips[size($clips)] = $clipName;
+	}
+
+	string $result[] = ccdCopyClips($clips);
+	if (size($result))
+		optionVar -intValue ccCachedClipCount (ccdCounter() + 1);
 	return $result;
 }
