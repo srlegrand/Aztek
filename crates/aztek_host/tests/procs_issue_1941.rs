@@ -79,6 +79,23 @@ fn every_row_is_done_and_its_procedure_exists() {
     }
 }
 
+
+#[test]
+fn the_texture_shelf_menu_gets_its_delete_item() {
+    let mut c = Core::new();
+    ok(&mut c, "source \"textureWindowShelfButtonPMO\"; window -title \"shelf\" issue1941Shelf; menu -parent issue1941Shelf issue1941ShelfMenu;");
+    ok(&mut c, "textureWindowShelfButtonPMO(\"issue1941ShelfMenu\", \"issue1941Button\", \"\");");
+    let items: Vec<String> = ok(&mut c, "menu -query -itemArray issue1941ShelfMenu;")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(text(&mut c, &format!("menuItem -query -label {};", items[0])), "Delete");
+    ok(&mut c, "deleteUI issue1941Shelf;");
+}
+
 #[test]
 fn the_type_tools_are_quiet_when_the_plugin_is_absent() {
     let mut c = Core::new();
@@ -120,6 +137,15 @@ fn the_sound_menu_lists_audio_nodes_and_sets_the_slider() {
     ok(&mut c, "updateSoundMenu({\"soundMenu\", \"setSoundDisplay \\\"%s\\\" 1\"});");
     ok(&mut c, "setSoundDisplay(\"beep\", 1);");
     assert_eq!(text(&mut c, "timeControl -query -sound;"), "beep");
+    let items: Vec<String> = ok(&mut c, "menu -query -itemArray soundMenu;")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
+    assert!(!items.is_empty(), "the sound menu has entries");
+    let labels: Vec<String> = items.iter().map(|i| text(&mut c, &format!("menuItem -query -label {i};"))).collect();
+    assert!(labels.iter().any(|l| l == "beep"), "{labels:?}");
     ok(&mut c, "deleteUI soundMenuWin;");
     let _ = std::fs::remove_dir_all(&dir);
 }
