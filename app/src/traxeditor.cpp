@@ -409,16 +409,27 @@ void TraxCanvas::mouseReleaseEvent(QMouseEvent*) {
 }
 
 void TraxCanvas::apply_edit() {
-    for (auto it = sel_.begin(); it != sel_.end(); ++it) {
-        int ci = it->first, ki = it->second;
+    // Snapshot the edits before running any command: a command refreshes the panel, which replaces chars_ and sel_.
+    struct Edit {
+        QString path;
+        int index;
+        double start, sourceStart, sourceEnd, scale;
+        int track;
+        bool corner;
+    };
+    QVector<Edit> edits;
+    for (const auto& s : sel_) {
+        int ci = s.first, ki = s.second;
+        if (ci < 0 || ci >= chars_.size() || ki < 0 || ki >= chars_[ci].clips.size()) continue;
         TraxClip k = preview(ci, ki);
-        QJsonObject call{{"args", QJsonArray{chars_[ci].path}}, {"edit", true}, {"clipIndex", chars_[ci].clips[ki].index}};
-        call["start"] = k.start;
-        call["track"] = k.track;
-        if (mode_ != Mode::Move) {
-            call["sourceStart"] = k.sourceStart;
-            call["sourceEnd"] = k.sourceEnd;
-            call["scale"] = k.scale;
+        edits.append({chars_[ci].path, chars_[ci].clips[ki].index, k.start, k.sourceStart, k.sourceEnd, k.scale, k.track, mode_ != Mode::Move});
+    }
+    for (const Edit& e : edits) {
+        QJsonObject call{{"args", QJsonArray{e.path}}, {"edit", true}, {"clipIndex", e.index}, {"start", e.start}, {"track", e.track}};
+        if (e.corner) {
+            call["sourceStart"] = e.sourceStart;
+            call["sourceEnd"] = e.sourceEnd;
+            call["scale"] = e.scale;
         }
         exec("clipSchedule", call);
     }
@@ -444,14 +455,16 @@ void TraxCanvas::keyPressEvent(QKeyEvent* e) {
         sync_selection();
         update();
     } else if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) {
-        QVector<QPair<int, int>> picks;
-        for (const auto& s : sel_) picks.append(s);
-        for (const auto& s : picks) {
-            QJsonObject call{{"args", QJsonArray{chars_[s.first].path}}, {"edit", true}, {"clipIndex", chars_[s.first].clips[s.second].index}, {"remove", true}};
-            exec("clipSchedule", call);
-        }
+        QVector<QPair<QString, int>> picks;
+        for (const auto& s : sel_)
+            if (s.first >= 0 && s.first < chars_.size() && s.second >= 0 && s.second < chars_[s.first].clips.size())
+                picks.append({chars_[s.first].path, chars_[s.first].clips[s.second].index});
         sel_.clear();
         sync_selection();
+        for (const auto& p : picks) {
+            QJsonObject call{{"args", QJsonArray{p.first}}, {"edit", true}, {"clipIndex", p.second}, {"remove", true}};
+            exec("clipSchedule", call);
+        }
         emit edited();
     } else {
         QWidget::keyPressEvent(e);
