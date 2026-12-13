@@ -9,8 +9,8 @@
 // The controls every modelling page has: the frame that holds them and the callback hook a tool fills in.
 proc cmPropsCommonCallbacks(string $parent, string $ctxCmdName)
 {
-	if ($parent != "")
-		setParent $parent;
+	// The caller's layout when it is there, so a page is never built into the wrong one.
+	catchQuiet(`setParent $parent`);
 }
 
 global proc optionalCommonModellingSetCallbacks(string $parent, string $ctxCmdName,
@@ -19,8 +19,7 @@ global proc optionalCommonModellingSetCallbacks(string $parent, string $ctxCmdNa
 						string $showCurveRange,
 						string $showRebuild)
 {
-	if ($parent != "")
-		setParent $parent;
+	catchQuiet(`setParent $parent`);
 
 	if (`frameLayout -exists showOutputFrameLayout`) {
 		if ($showOutputStyle == "showOutputStyle") {
@@ -74,8 +73,7 @@ global proc optionalCommonModellingSetCallbacks(string $parent, string $ctxCmdNa
 global proc commonModellingProperties(string $parent, string $ctxCmdName)
 {
 	catchQuiet(`setUITemplate -pushTemplate OptionsTemplate`);
-	if ($parent != "")
-		setParent $parent;
+	catchQuiet(`setParent $parent`);
 
 	frameLayout -collapsable true -collapse false -label "Standard Options" commonModellingFrame;
 		columnLayout commonModellingLayout;
