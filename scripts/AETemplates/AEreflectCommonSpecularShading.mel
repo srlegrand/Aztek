@@ -1,0 +1,7 @@
+// AEreflectCommonSpecularShading: the specular colour and reflection rows.
+global proc AEreflectCommonSpecularShading(string $nodeName)
+{
+    editorTemplate -addControl "specularColor";
+    editorTemplate -addControl "reflectivity";
+    editorTemplate -addControl "reflectedColor";
+}

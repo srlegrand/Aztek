@@ -1,0 +1,6 @@
+// AErevolvedPrimitiveInclude: includes the revolve primitive rows.
+global proc AErevolvedPrimitiveInclude(string $nodeName)
+{
+    if (`exists AEprimitiveTemplate`) AEprimitiveTemplate $nodeName;
+    else if (`exists AEdependNodeTemplate`) AEdependNodeTemplate $nodeName;
+}

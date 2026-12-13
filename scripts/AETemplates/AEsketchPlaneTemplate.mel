@@ -1,0 +1,8 @@
+// AEsketchPlaneTemplate: Attribute Editor page.
+global proc AEsketchPlaneTemplate(string $nodeName)
+{
+editorTemplate -beginScrollLayout;
+if (`exists AEplaneTemplate`) AEplaneTemplate $nodeName;
+editorTemplate -addExtraControls;
+editorTemplate -endScrollLayout;
+}

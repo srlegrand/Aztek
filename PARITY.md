@@ -7239,3 +7239,7 @@ are `crates/aztek_host/tests/procs_issue_1872.rs`. Unchecked against the referen
 
 13/12/2026. The A–F single-procedure template batch (100 files): the clamp, clip, cloud, cluster, collision, colour, column, condition, contrast, control, copy, cos, crater, crease, cross-product, curve-from-surface, curve-info, dag-node, deform, delete, detach, determinant, dimension, disc, display-layer, distance, divide, dot-product, double-switch, drag and field pages. Each page lays out its reference sections and custom controls through `editorTemplate`, skips includes the host does not bundle, and returns the related node to open last where the page navigates. The missing include calls and the related-node fallbacks are in `docs/SCRIPT_GAPS.md`. Tests are `crates/aztek_host/tests/procs_issue_1871.rs`.
 
+## Attribute Editor Q–S templates (6/22)
+
+13/12/2026. The Q–S single-procedure template batch (100 files): the quad and quaternion switches and operators, radial and radius fields, RBF and record nodes, reflection, remap and render pages, result-curve time conversions, reverse and revolve, RGB to HSV, rock, rotate-vector, rotation-from-matrix, round, row, sampler, scale, set-range, shader-glow, shape, shell, sketch, skin, smooth, snapshot, snow, soft-mod, spline, spring, stereo-rig, stitch, stucco, sub-curve, subtract and sum pages. The pages build their reference rows and custom controls; the shared includes and related-node helpers are called only when this build has them. Tests are `crates/aztek_host/tests/procs_issue_1875.rs`.
+
