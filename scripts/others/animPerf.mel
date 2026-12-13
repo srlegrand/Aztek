@@ -1,5 +1,5 @@
-// animPerf: measures playback frames per second over the scene's playback range. The current viewport version leaves the
-// drawing mode alone; the other switches the view to smooth shaded first when the host has those commands.
+// animPerf: measures playback frames per second over the scene's playback range. Both shade the view; animPerf also
+// switches it to viewport 2.0 first when the host has those commands.
 proc float animPerfMeasure()
 {
 	float $startFrame = `playbackOptions -query -animationStartTime`;
