@@ -38,17 +38,17 @@ global proc polySymmetrizeUVBrushSetCallbacks(string $parent)
 	string $whichCtx = "";
 	catchQuiet($whichCtx = `currentCtx`);
 	if (`floatSliderGrp -exists brushSize`)
-		floatSliderGrp -edit -changeCommand ("SymmetrizeUVContext -edit -sizeuv #1 " + $whichCtx) brushSize;
+		floatSliderGrp -edit -changeCommand ("optionVar -floatValue polySymmetrizeUVSize #1; if (`exists SymmetrizeUVContext`) SymmetrizeUVContext -edit -sizeuv #1 " + $whichCtx) brushSize;
 	if (`radioButtonGrp -exists brushUVAxis`) {
 		radioButtonGrp -edit
-			-changeCommand1 ("optionVar -intValue polySymmetrizeUVAxis 0; SymmetrizeUVContext -edit -a 0 " + $whichCtx)
-			-changeCommand2 ("optionVar -intValue polySymmetrizeUVAxis 1; SymmetrizeUVContext -edit -a 1 " + $whichCtx)
+			-changeCommand1 ("optionVar -intValue polySymmetrizeUVAxis 0; if (`exists SymmetrizeUVContext`) SymmetrizeUVContext -edit -a 0 " + $whichCtx)
+			-changeCommand2 ("optionVar -intValue polySymmetrizeUVAxis 1; if (`exists SymmetrizeUVContext`) SymmetrizeUVContext -edit -a 1 " + $whichCtx)
 			brushUVAxis;
 	}
 	if (`floatFieldGrp -exists brushUVAxisPos`)
-		floatFieldGrp -edit -changeCommand ("optionVar -floatValue polySymmetrizeUVAxisOffset #1; SymmetrizeUVContext -edit -ap `optionVar -query polySymmetrizeUVAxisOffset` " + $whichCtx) brushUVAxisPos;
+		floatFieldGrp -edit -changeCommand ("optionVar -floatValue polySymmetrizeUVAxisOffset #1; if (`exists SymmetrizeUVContext`) SymmetrizeUVContext -edit -ap `optionVar -query polySymmetrizeUVAxisOffset` " + $whichCtx) brushUVAxisPos;
 	if (`floatFieldGrp -exists brushUVAxisIncrement`)
-		floatFieldGrp -edit -changeCommand ("optionVar -floatValue polySymmetrizeUVAxisIncrement #1; SymmetrizeUVContext -edit -ai `optionVar -query polySymmetrizeUVAxisIncrement` " + $whichCtx) brushUVAxisIncrement;
+		floatFieldGrp -edit -changeCommand ("optionVar -floatValue polySymmetrizeUVAxisIncrement #1; if (`exists SymmetrizeUVContext`) SymmetrizeUVContext -edit -ai `optionVar -query polySymmetrizeUVAxisIncrement` " + $whichCtx) brushUVAxisIncrement;
 	if (`checkBoxGrp -exists brushUVFloodShells`)
-		checkBoxGrp -edit -changeCommand1 ("optionVar -intValue polySymmetrizeUVFloodShells #1; SymmetrizeUVContext -edit -fs `optionVar -query polySymmetrizeUVFloodShells` " + $whichCtx) brushUVFloodShells;
+		checkBoxGrp -edit -changeCommand1 ("optionVar -intValue polySymmetrizeUVFloodShells #1; if (`exists SymmetrizeUVContext`) SymmetrizeUVContext -edit -fs `optionVar -query polySymmetrizeUVFloodShells` " + $whichCtx) brushUVFloodShells;
 }

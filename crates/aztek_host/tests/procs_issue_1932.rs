@@ -93,6 +93,14 @@ fn the_symmetrize_page_builds_and_its_callbacks_keep_the_axis() {
     let change = text(&mut c, "radioButtonGrp -q -changeCommand2 brushUVAxis;");
     assert!(change.contains("polySymmetrizeUVAxis 1"), "{change}");
 
+    // The callbacks run with no SymmetrizeUVContext: the option variable updates and the context is skipped.
+    let size_command = text(&mut c, "floatSliderGrp -q -changeCommand brushSize;").replace("#1", "0.6");
+    ok(&mut c, &size_command);
+    assert!((number(&mut c, "optionVar -q polySymmetrizeUVSize;") - 0.6).abs() < 1e-9);
+    let axis_command = text(&mut c, "radioButtonGrp -q -changeCommand2 brushUVAxis;");
+    ok(&mut c, &axis_command);
+    assert_eq!(num(&mut c, "optionVar -q polySymmetrizeUVAxis;"), 1);
+
     // The callbacks write the option variables the values page and option box share.
     ok(&mut c, "optionVar -intValue polySymmetrizeUVAxis 1; optionVar -floatValue polySymmetrizeUVAxisOffset 0.25; optionVar -intValue polySymmetrizeUVFloodShells 1;");
     ok(&mut c, "source SymmetrizeUVBrushValues;");
@@ -115,6 +123,10 @@ fn the_unfold_page_follows_the_mode_and_reads_its_three_sliders() {
     }
     let on1 = text(&mut c, "radioButtonGrp -q -onCommand1 mode;");
     assert!(on1.contains("Unfold3DContext -edit -unfold"), "{on1}");
+    // The brush callbacks run with no Unfold3DContext: the option variable updates and the context is skipped.
+    let size_command = text(&mut c, "floatSliderGrp -q -changeCommand brushSize;").replace("#1", "0.8");
+    ok(&mut c, &size_command);
+    assert!((number(&mut c, "optionVar -q unfold3DBrushSize;") - 0.8).abs() < 1e-9);
     let on2 = text(&mut c, "radioButtonGrp -q -onCommand2 mode;");
     assert!(on2.contains("Unfold3DContext -edit -optimize"), "{on2}");
 

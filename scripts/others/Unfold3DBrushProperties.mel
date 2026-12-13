@@ -35,14 +35,14 @@ global proc Unfold3DBrushSetCallbacks(string $parent)
 	catchQuiet($whichCtx = `currentCtx`);
 	if (`radioButtonGrp -exists mode`) {
 		radioButtonGrp -edit
-			-onCommand1 ("setToolTo " + $whichCtx + "; Unfold3DContext -edit -unfold " + $whichCtx)
-			-onCommand2 ("setToolTo " + $whichCtx + "; Unfold3DContext -edit -optimize " + $whichCtx)
+			-onCommand1 ("setToolTo " + $whichCtx + "; if (`exists Unfold3DContext`) Unfold3DContext -edit -unfold " + $whichCtx)
+			-onCommand2 ("setToolTo " + $whichCtx + "; if (`exists Unfold3DContext`) Unfold3DContext -edit -optimize " + $whichCtx)
 			mode;
 	}
 	if (`floatSliderGrp -exists brushSize`)
-		floatSliderGrp -edit -changeCommand ("Unfold3DContext -edit -sizeuv #1 " + $whichCtx) brushSize;
+		floatSliderGrp -edit -changeCommand ("optionVar -floatValue unfold3DBrushSize #1; if (`exists Unfold3DContext`) Unfold3DContext -edit -sizeuv #1 " + $whichCtx) brushSize;
 	if (`floatSliderGrp -exists brushPressure`)
-		floatSliderGrp -edit -changeCommand ("Unfold3DContext -edit -pressure #1 " + $whichCtx) brushPressure;
+		floatSliderGrp -edit -changeCommand ("optionVar -floatValue unfold3DBrushPressure #1; if (`exists Unfold3DContext`) Unfold3DContext -edit -pressure #1 " + $whichCtx) brushPressure;
 	if (`floatSliderGrp -exists surfangle`)
-		floatSliderGrp -edit -changeCommand ("Unfold3DContext -edit -sa #1 " + $whichCtx) surfangle;
+		floatSliderGrp -edit -changeCommand ("optionVar -floatValue unfold3DBrushStraightenAngle #1; if (`exists Unfold3DContext`) Unfold3DContext -edit -sa #1 " + $whichCtx) surfangle;
 }
