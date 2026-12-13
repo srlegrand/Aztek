@@ -7262,3 +7262,11 @@ camera film aperture, curve warp and display layer pages. Each option box keeps 
 command, Reset restores the defaults and the callbacks update their dependent rows. Tests are
 `crates/aztek_host/tests/procs_issue_1897.rs`. Missing host commands and plug-ins are guarded, as
 `docs/SCRIPT_GAPS.md` records.
+
+## MEL multi-procedure scripts, batch 7 (#1898)
+
+13/12/2026. The sixteen files of #1898 are bundled: the environment fog, fillet curve, FLT light, follicle, IK
+system, NURBS tessellation, particle collision, 3D texture placement, ramp and paint ramp pages, blend shape soloing,
+image format and Send To menus, the XGen cut menu, suite interaction settings and vertex count helpers. Tests are
+`crates/aztek_host/tests/procs_issue_1898.rs`. Rows whose host attributes are missing are dimmed only when the
+attribute exists, as `docs/SCRIPT_GAPS.md` records.
