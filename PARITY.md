@@ -284,7 +284,7 @@ resample, simplify), `simplify`, `bufferCurve`, `keyframeStats`, `mute`, `setAtt
 resample, buffer curves, stacked and normalized views, isolate, copy, paste, snap, retime hotkeys.
 
 Not yet: tangent handles dragged in the Graph Editor; ghosts drawn; `-cp` keys no control points, which have no
-channels of their own; the Trax Editor. Bank amount and the unweighted-to-weighted
+channels of their own; the Trax Editor's blend display and selection (its menus and track controls cover the clip commands Aztek has). Bank amount and the unweighted-to-weighted
 conversion of fixed tangents are our reading, not checked against the reference, as are the tangent formulas beyond what its
 documentation states. Clips play through a `clipChannel` node per channel, which the reference does not have.
 
@@ -331,7 +331,9 @@ Deform and skin weights, as of 06/11/2026. `blendShape`: `.weight[i]` with targe
 base and target weights (`.inputTarget[0].baseWeights[v]`, `.inputTargetGroup[t].targetWeights[v]`), `sculptTarget`, `invertShape`,
 Shape Editor. `sculpt`, `jiggle` (stepped a frame at a time, seen frames kept), `shrinkWrap`, `morph`, `wrinkle`, `proximityWrap`,
 `solidify`, `pointOnCurveDeformer` (`deformer -type pointOnCurve`), `textureDeformer` (procedural value plus `.texture`), `curveWarp`.
-`artAttrCtx`, `artSetToolAndSelectAttr`, the Paint Attribute tool with its Tool Settings page and Deform > Paint Weights. Skin:
+`artAttrCtx`, `artSetToolAndSelectAttr`, the Paint Attribute tool with its Tool Settings page and Deform > Paint Weights, which
+also paint a plug-in deformer's weights and the per-point maps it made paintable with `makePaintable -attrType multiFloat`
+(09/12/2026). Skin:
 `-bm 2` real heat diffusion with `-hmf`, `-sm 2` with `.blendWeights` and `skinPercent -dqb`, `deformerWeights` (XML, JSON; index,
 nearest, barycentric, bilinear, over), `weightHammerVerts`, `copySkinWeights -uv`, `transferBetweenInfluences`, `-ai -ug`,
 `substituteGeometry`, `-mjm`, `removeUnusedInfluences`, `-nw 2`, Hold shown in the paint tool. `pCubeShape1Orig` as a real
@@ -594,8 +596,8 @@ Less than the reference does, in these:
   columns) rather than those drawn; `-sortEnabled` and the cell colours are held only.
 - `hudSlider` has no `-sliderIncrement` stepping or frame. `selectionConnection -switch`, `-addScript` and `-removeScript` are
   held; the Outliner is the only editor that reads a connection or filter. `-filter` on the other editors is held only.
-- `poseEditor` and `posePanel` are a list of pose interpolator nodes, as there is no pose system. `clipEditor` warns and opens
-  the Dope Sheet. `keyframeOutliner` lists times and values. `nodeEditor` acts on `-rfs`, `-addNode` and `-rootNode`; the rest are
+- `poseEditor` and `posePanel` are a list of pose interpolator nodes, as there is no pose system. `clipEditor` opens the
+  Trax Editor. `keyframeOutliner` lists times and values. `nodeEditor` acts on `-rfs`, `-addNode` and `-rootNode`; the rest are
   held. `componentEditor` and `spreadSheetEditor` flags are held, and the widgets go by the selection.
 - `walkCtx`: dragging only, no WASD. `snapTogetherCtx` moves the object and does not turn it to match the normals.
   `createPolyCubeCtx` and `createPolyPlaneCtx` take their size from the mouse and ignore their other flags. `curveMoveEPCtx` is
@@ -717,7 +719,7 @@ Shallower than the reference:
 - `grid`: size, spacing, divisions and toggle reach the four model panels, as a line every spacing over divisions. Darker lines stay every 5, and new panels don't get the settings. Defaults are 12, 5, 5 as the views and Preferences have them; the reference's text says spacing and divisions of 10.
 - `commandEcho -st` echoes commands from Python only. `nodePreset` writes JSON and leaves out multis and hidden attributes; `-ctm` does nothing. `nodeCast` doesn't refuse referenced nodes.
 
-Stored with no effect, as their command text says: `weightsColor`, `ikfkDisplayMethod`, `xformConstraint`, `relationship`, `displayAffected`, `timeCode`, `makePaintable`, `uvLink`, `setAttrMapping`, `toggleAxis -o`, `grid`'s label, axis and division line flags, `help`'s popup settings, `hideDisplay` on effectors. Only `instanceable`, metadata on nodes, explicit UVs and the Bezier marker are saved in files; structures, scene metadata and the rest last for the session.
+Stored with no effect, as their command text says: `weightsColor`, `ikfkDisplayMethod`, `xformConstraint`, `relationship`, `displayAffected`, `timeCode`, `uvLink`, `setAttrMapping`, `toggleAxis -o`, `grid`'s label, axis and division line flags, `help`'s popup settings, `hideDisplay` on effectors. Only `instanceable`, metadata on nodes, explicit UVs and the Bezier marker are saved in files; structures, scene metadata and the rest last for the session. `makePaintable` is stored the same way, except that an active multiFloat entry puts a plug-in deformer's per-point map in the paint tool.
 
 Not done, and why:
 
@@ -5166,6 +5168,8 @@ scenes: the same picture but for line edges.
   Apply prunes only the selected points when the selection is a set of components.
 - 02/12/2026: the other option box procedures described above (Setup, Callback, Options, Enabling) are ledgered
   partial until they are checked in a running window, as docs/MEL_PARITY_ORCHESTRATION.md asks.
+- 10/12/2026: Delete Channels and Delete Static Channels require selected main attributes in Channel Box mode. An empty
+  selection warns and preserves the curves. The option boxes disable the shape and control-point choices in that mode.
 - 02/12/2026: performDeleteChannels and performDeleteStaticChannels with their option boxes (hierarchy, all channels or
   those selected in the channel box, driven keys, control points, shapes; optionVars of Aztek's own names), and
   doBakeSimulation (bakeResults -simulation over the time slider or a range). delete now reads

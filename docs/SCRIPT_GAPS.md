@@ -5,7 +5,7 @@ Aztek's commands. Where Aztek lacks a command, a flag or another procedure they 
 gap is listed here, one line each: the script, the procedure, and what it needs. Clear a line when Aztek gains it and
 the script uses it.
 
-- artAttrToolScript: artAttrToolScript: needs artAttrCtx -exists/-image1/-whichTool to make a named artAttrContext (enters the shell's ArtPaintAttrTool instead; Aztek's paint tool doesn't read makePaintable, so the filter also picks the type's weights with artAttrCtx -e -attrSelected)
+- artAttrToolScript: artAttrToolScript: needs artAttrCtx -exists/-image1/-whichTool to make a named artAttrContext (enters the shell's ArtPaintAttrTool instead; Aztek's paint tool reads makePaintable only for plug-in deformers' own maps and always offers a deformer's weights, so the filter also picks the type's weights with artAttrCtx -e -attrSelected)
 - artAttrSkinToolScript: artAttrSkinToolScript: needs artAttrSkinPaintCtx -exists/-image1/-whichTool (context is built in, so creation and its rememberCtxSettings call are skipped)
 - nextOrPreviousFrame: nextOrPreviousFrame: needs playbackOptions -stepLoop (and playbackOptions -q with an unknown flag returns -min instead of failing); sequenceManager -currentTime for the Sequencer branch
 - togglePlayback: togglePlayback: needs playButtonForward (falls back to play -forward true)
@@ -162,6 +162,8 @@ the script uses it.
 - supportRenderers: onscreenPlayblastSupported: needs getVP2RendererDevice (taken as supported)
 - performDuplicateClip: performDuplicateClip: needs doDuplicateClipArgList (the command is built and returned; running it warns that clip duplication isn't available)
 - doSetKeyframeArgList: doSetKeyframeArgList: needs setKeyframe -preserveCurveShape (keys set without it, with a warning when asked for)
+- performDeleteChannels, performDeleteStaticChannels: Channel Box mode reads the selected main attributes. Shape,
+  input and output picks are not covered by this path.
 - doSetKeyframeArgList: doSetKeyframeArgList: needs selectedChannelBoxObjects/selectedChannelBoxAttributes (channel box taken as empty, so its mode is off), keySetOptionBoxCommon
 - doSetKeyframeArgList: doSetKeyframeArgList: tokenizeList splits on whitespace only, so the typed times are split on spaces and commas with tokenize
 - fileDialogFilterTypes: buildWritableImageFileFilterList: needs an image format registry (the reference asks one through Python); Aztek's list is PNG, JPEG and TIFF
@@ -396,7 +398,7 @@ the script uses it.
 - createPrefWndUI: prefsCreateRendering, prefsCreateViewCube, prefsCreateSteeringWheel: needs setRenderLayerSystemInModalPanel and the steering wheel's own flags (optionVars stand in)
 - createPrefWndUI: fixOldVp2RenderingEnginePreference: called when the Display page builds or the preferred engine is read, not at script source; a top-level procedure call while the bundled script is sourced corrupts the interpreter here
 - dynApplyCallback: (file): reads the option-box controls by optionVar name; dynCreateLayout.mel now provides the layouts and records the create/add form flag, so the emitter add-to-object form is told apart from the create form. dynSetOptionVars.mel and dynSetOptionControls.mel are still missing, so an option box reads the controls that exist and the saved optionVars otherwise
-- ClipEdMenu: (file): needs clipEditor -query -listAllCharacters/-listCurrentCharacters/-allTrackHeights and -edit -frameAll/-frameRange/-clipStyle/-snapTime/-selectClip/-highlightedClip/-selectBlend/-highlightedBlend; the Clip Editor is Aztek's Dope Sheet stand-in, so the frame and character-list actions keep their state but no clip view follows them
+- ClipEdMenu: (file): clipEditor's -query -listAllCharacters/-listCurrentCharacters/-allTrackHeights and -edit -frameAll/-frameRange/-clipStyle/-snapTime/-selectClip/-highlightedClip/-selectBlend/-highlightedBlend are in; the panel does not draw blends yet, and the pivot, channel-offset, cache and source-selection actions keep the nearest state
 - ClipEdMenu: buildCacheClipMenuItems, selectCacheGeometry: needs cacheFile, cacheFileTrack, cacheFileMerge and geometry cache clips (the cache items warn; a gpuCache node is selected when one exists)
 - ClipEdMenu: clipUpdatePivots, copyClipChannelOffsets, createCharacterQuickSelect, selectSourceClip: needs clip pivots, clip channel offsets and clip objects in sets/the Visor (the schedule start is rewritten, the owning character is selected, and Quick Select Sets keep names only)
 - uvTkBuildTransformOptions: (file): needs the UV editor's pivot manipulator and a distribute-UVs command; the pivot is kept in uvTkPivot* optionVars and uvTkDoDistributeUVs warns
