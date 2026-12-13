@@ -129,6 +129,17 @@ fn the_unfold_page_follows_the_mode_and_reads_its_three_sliders() {
     assert!((number(&mut c, "optionVar -q unfold3DBrushSize;") - 0.8).abs() < 1e-9);
     let on2 = text(&mut c, "radioButtonGrp -q -onCommand2 mode;");
     assert!(on2.contains("Unfold3DContext -edit -optimize"), "{on2}");
+    // The mode radio keeps the choice in the option variable with no context to edit, and the values page restores it.
+    assert!(on1.starts_with("optionVar -intValue unfold3DBrushMode 1;"), "{on1}");
+    assert!(on2.starts_with("optionVar -intValue unfold3DBrushMode 0;"), "{on2}");
+    ok(&mut c, &on1);
+    assert_eq!(num(&mut c, "optionVar -q unfold3DBrushMode;"), 1);
+    ok(&mut c, "source Unfold3DBrushValues; Unfold3DBrushOptionValues(\"unfold3DContext\");");
+    assert_eq!(num(&mut c, "radioButtonGrp -q -select mode;"), 1);
+    ok(&mut c, &on2);
+    assert_eq!(num(&mut c, "optionVar -q unfold3DBrushMode;"), 0);
+    ok(&mut c, "Unfold3DBrushOptionValues(\"unfold3DContext\");");
+    assert_eq!(num(&mut c, "radioButtonGrp -q -select mode;"), 2);
 
     ok(&mut c, "source Unfold3DBrushValues; optionVar -intValue unfold3DBrushMode 1; optionVar -floatValue unfold3DBrushSize 0.7; optionVar -floatValue unfold3DBrushPressure 0.3; optionVar -floatValue unfold3DBrushStraightenAngle 0.9;");
     ok(&mut c, "Unfold3DBrushOptionValues(\"unfold3DContext\");");

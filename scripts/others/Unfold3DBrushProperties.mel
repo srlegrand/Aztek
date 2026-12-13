@@ -34,10 +34,15 @@ global proc Unfold3DBrushSetCallbacks(string $parent)
 	string $whichCtx = "";
 	catchQuiet($whichCtx = `currentCtx`);
 	if (`radioButtonGrp -exists mode`) {
-		radioButtonGrp -edit
-			-onCommand1 ("setToolTo " + $whichCtx + "; if (`exists Unfold3DContext`) Unfold3DContext -edit -unfold " + $whichCtx)
-			-onCommand2 ("setToolTo " + $whichCtx + "; if (`exists Unfold3DContext`) Unfold3DContext -edit -optimize " + $whichCtx)
-			mode;
+		// The choice is kept even when there is no context to edit; the tool is only set and the context only edited
+		// when a current context names one.
+		string $chooseUnfold = "optionVar -intValue unfold3DBrushMode 1;";
+		string $chooseOptimize = "optionVar -intValue unfold3DBrushMode 0;";
+		if ($whichCtx != "") {
+			$chooseUnfold += " setToolTo " + $whichCtx + "; if (`exists Unfold3DContext`) Unfold3DContext -edit -unfold " + $whichCtx;
+			$chooseOptimize += " setToolTo " + $whichCtx + "; if (`exists Unfold3DContext`) Unfold3DContext -edit -optimize " + $whichCtx;
+		}
+		radioButtonGrp -edit -onCommand1 $chooseUnfold -onCommand2 $chooseOptimize mode;
 	}
 	if (`floatSliderGrp -exists brushSize`)
 		floatSliderGrp -edit -changeCommand ("optionVar -floatValue unfold3DBrushSize #1; if (`exists Unfold3DContext`) Unfold3DContext -edit -sizeuv #1 " + $whichCtx) brushSize;
