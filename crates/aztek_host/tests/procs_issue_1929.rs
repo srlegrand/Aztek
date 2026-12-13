@@ -47,7 +47,7 @@ fn rows() -> Vec<String> {
 #[test]
 fn every_row_is_done_and_its_procedure_exists() {
     let rows = rows();
-    assert_eq!(rows.len(), 32, "the batch ledger rows");
+    assert_eq!(rows.len(), 33, "the batch ledger rows");
     let mut c = Core::new();
     for row in &rows {
         let f: Vec<&str> = row.split('\t').collect();
@@ -262,6 +262,49 @@ fn the_multi_input_rows_follow_the_connections() {
     ok(&mut c, &format!("AEmultiInputReplace(\"Input Curve\", \"{input}\");"));
     assert!(flag(&mut c, "rowLayout -exists row0;"));
     assert_eq!(text(&mut c, "textField -q -text inputCurve0;"), "multiCurveShape");
+}
+
+#[test]
+fn the_multi_input_popup_follows_the_connection() {
+    let mut c = Core::new();
+    ok(&mut c, "source AEmultiInputNew; window ae1929MultiPopupWindow; columnLayout ae1929MultiPopupColumn;");
+    ok(&mut c, "circle -n multiCurve -radius 1;");
+    let info = text(&mut c, "createNode curveInfo;");
+    let input = format!("{info}.inputCurve");
+    ok(&mut c, &format!("connectAttr multiCurveShape.worldSpace[0] {input};"));
+    ok(&mut c, &format!("AEmultiInputNew(\"Input Curve\", \"{input}\");"));
+    assert_eq!(text(&mut c, "textField -q -text inputCurve0;"), "multiCurveShape");
+    assert_eq!(text(&mut c, "menuItem -q -label goToConnectedMenuItem;"), "multiCurveShape");
+    assert_eq!(text(&mut c, "menuItem -q -command goToConnectedMenuItem;"), "showEditor multiCurveShape");
+
+    // Another curve takes over the same input: every part of the row names it after the replace.
+    ok(&mut c, "circle -n replacement -radius 2;");
+    ok(&mut c, &format!("connectAttr -force replacementShape.worldSpace[0] {input};"));
+    ok(&mut c, &format!("AEmultiInputReplace(\"Input Curve\", \"{input}\");"));
+    assert_eq!(text(&mut c, "textField -q -text inputCurve0;"), "replacementShape");
+    assert_eq!(text(&mut c, "menuItem -q -label goToConnectedMenuItem;"), "replacementShape");
+    assert_eq!(text(&mut c, "menuItem -q -command goToConnectedMenuItem;"), "showEditor replacementShape");
+}
+
+#[test]
+fn the_multi_input_rows_a_replace_makes_get_a_popup() {
+    let mut c = Core::new();
+    ok(&mut c, "source AEmultiInputNew; window ae1929MultiRowWindow; columnLayout ae1929MultiRowColumn;");
+    ok(&mut c, "circle -n firstCurve -radius 1;");
+    let loft = text(&mut c, "createNode loft;");
+    let input = format!("{loft}.inputCurve");
+    ok(&mut c, &format!("connectAttr firstCurveShape.worldSpace[0] {input}[0];"));
+    ok(&mut c, &format!("AEmultiInputNew(\"Input Curve\", \"{input}\");"));
+    assert_eq!(text(&mut c, "textField -q -text inputCurve0;"), "firstCurveShape");
+    // A second curve adds a row, and a replace is what makes it: its arrow has a popup of its own.
+    ok(&mut c, "circle -n secondCurve -radius 2;");
+    ok(&mut c, &format!("connectAttr secondCurveShape.worldSpace[0] {input}[1];"));
+    ok(&mut c, &format!("AEmultiInputReplace(\"Input Curve\", \"{input}\");"));
+    assert!(flag(&mut c, "rowLayout -exists row1;"));
+    assert_eq!(text(&mut c, "textField -q -text inputCurve1;"), "secondCurveShape");
+    assert_eq!(int(&mut c, "rowLayout -q -numberOfPopupMenus row1;"), 1);
+    assert_eq!(text(&mut c, "menuItem -q -label goToConnectedMenuItem;"), "secondCurveShape");
+    assert_eq!(text(&mut c, "menuItem -q -command goToConnectedMenuItem;"), "showEditor secondCurveShape");
 }
 
 #[test]
