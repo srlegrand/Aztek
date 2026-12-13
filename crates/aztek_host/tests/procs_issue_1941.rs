@@ -205,6 +205,20 @@ fn clips_are_valid_and_the_offset_can_be_keyed() {
     assert_eq!(int(&mut c, "verifyClipsAreValid(\"empty\", \"other\");"), 1);
 }
 
+
+#[test]
+fn clip_validation_keeps_the_offset_namespace() {
+    let mut c = Core::new();
+    ok(&mut c, "source \"verifyClipsAreValid\"; namespace -add rig;");
+    ok(&mut c, "polyCube -n rig:hero; character -n rig:rig rig:hero.tx rig:hero.ty;");
+    ok(&mut c, "setKeyframe -time 1 -value 0 rig:hero.tx; setKeyframe -time 11 -value 10 rig:hero.tx; clip -n walk -s 1 -end 11 rig:rig;");
+    // A root-level object of the same short name must not receive the offset keys.
+    ok(&mut c, "polyCube -n rig:offset; polyCube -n offset;");
+    assert_eq!(int(&mut c, "verifyClipsAreValid(\"rig:rig\", \"rig:offset\");"), 1);
+    assert!(int(&mut c, "keyframe -query -keyframeCount rig:offset.translateX;") > 0, "the namespaced offset is keyed");
+    assert_eq!(int(&mut c, "keyframe -query -keyframeCount offset.translateX;"), 0, "the root decoy is untouched");
+}
+
 #[test]
 fn the_visor_disk_folder_callback_accepts_a_directory() {
     let mut c = Core::new();
