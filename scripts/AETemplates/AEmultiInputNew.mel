@@ -1,6 +1,20 @@
 // AEmultiInputNew: every connected input as its own row, with a row per connection and the extra rows
 // removed when the node has fewer inputs.
 
+// AEmultiInputPopup: the row's arrow popup, naming the node the row shows and opening it. Both the row's first
+// build and every later replace go through it, so a row that changes node names the node it has now.
+global proc AEmultiInputPopup(string $node)
+{
+	string $row = `setParent -query`;
+	if (`popupMenu -exists ($row + "|goToConnectedMenu")`)
+		deleteUI ($row + "|goToConnectedMenu");
+	if ($node == "")
+		return;
+	popupMenu -button 3 goToConnectedMenu;
+	menuItem -label $node -command ("showEditor " + $node) goToConnectedMenuItem;
+	setParent -menu ..;
+}
+
 global proc AEmultiInputNew(string $attributeUIName, string $input)
 {
 	catchQuiet(`setUITemplate -pushTemplate attributeEditorTemplate`);
@@ -19,10 +33,8 @@ global proc AEmultiInputNew(string $attributeUIName, string $input)
 			symbolButton -image "inArrow.png" -enable 0 goToConnectedInput;
 		} else {
 			symbolButton -image "inArrow.png" -command ("showEditor " + $connections[$i]) goToConnectedInput;
-			popupMenu -button 3 goToConnectedMenu;
-			menuItem -label $connections[$i] -command ("showEditor " + $connections[$i]) goToConnectedMenuItem;
-			setParent -menu ..;
 		}
+		AEmultiInputPopup($connections[$i]);
 		setParent ..;
 	}
 	setParent ..;
@@ -57,6 +69,9 @@ global proc AEmultiInputReplace(string $attributeUIName, string $input)
 		} else {
 			symbolButton -edit -enable 1 -command ("showEditor " + $connections[$i]) goToConnectedInput;
 		}
+		setParent ("row" + $i);
+		AEmultiInputPopup($connections[$i]);
+		setParent ..;
 	}
 
 	// Rows the node no longer fills go away.

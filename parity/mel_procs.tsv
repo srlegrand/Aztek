@@ -1507,6 +1507,7 @@ AEmpBirailSrfTemplate		string $nodeName	AEmpBirailSrfTemplate.mel	done	scripts/A
 AEmultDLTemplate		string $nodeName	AEmultDLTemplate.mel	done	scripts/AETemplates/AEmultDLTemplate.mel; crates/aztek_host/tests/procs_issue_1873.rs
 AEmultMatrixTemplate		string $nodeName	AEmultMatrixTemplate.mel	done	scripts/AETemplates/AEmultMatrixTemplate.mel; crates/aztek_host/tests/procs_issue_1873.rs
 AEmultiInputNew		string $attributeUIName, string $input	AEmultiInputNew.mel	done	crates/aztek_host/tests/procs_issue_1929.rs
+AEmultiInputPopup		string $node	AEmultiInputNew.mel	done	crates/aztek_host/tests/procs_issue_1929.rs
 AEmultiInputReplace		string $attributeUIName, string $input	AEmultiInputNew.mel	done	crates/aztek_host/tests/procs_issue_1929.rs
 AEmultilisterLightTemplate		string $nodeName	AEmultilisterLightTemplate.mel	done	scripts/AETemplates/AEmultilisterLightTemplate.mel; crates/aztek_host/tests/procs_issue_1873.rs
 AEmultiplyDLTemplate		string $nodeName	AEmultiplyDLTemplate.mel	done	scripts/AETemplates/AEmultiplyDLTemplate.mel; crates/aztek_host/tests/procs_issue_1873.rs
