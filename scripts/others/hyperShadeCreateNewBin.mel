@@ -20,7 +20,11 @@ global proc string hyperShadeCreateNewBin(string $gridLayout, string $suggestedB
 {
 	if ($suggestedBinName == "")
 		$suggestedBinName = "untitled bin";
+	// The bins UI keeps its own hyperShadeBins optionVar; the page and addBinsToHyperShadeBinList use the
+	// render globals list. A new name has to be unique in both, and a created bin goes into both stores.
 	string $bins[] = `_hyperShadeBinNames()`;
+	if (`optionVar -exists hyperShadeBins`)
+		catchQuiet($bins = stringArrayCatenate($bins, `optionVar -query hyperShadeBins`));
 
 	string $name = $suggestedBinName;
 	int $index = 0;
@@ -35,7 +39,7 @@ global proc string hyperShadeCreateNewBin(string $gridLayout, string $suggestedB
 	if (`exists addBinsToHyperShadeBinList`)
 		addBinsToHyperShadeBinList({ $name });
 	else if (`attributeExists "hyperShadeBinList" "defaultRenderGlobals"`) {
-		string $all[] = $bins;
+		string $all[] = `_hyperShadeBinNames()`;
 		$all[size($all)] = $name;
 		string $list = "";
 		for ($bin in $all) {
@@ -46,5 +50,10 @@ global proc string hyperShadeCreateNewBin(string $gridLayout, string $suggestedB
 		}
 		catchQuiet(`setAttr -type "string" defaultRenderGlobals.hyperShadeBinList $list`);
 	}
+	// The bins UI's own copy, when that page is loaded.
+	if (`exists hbuAddBin`)
+		hbuAddBin($name);
+	else
+		optionVar -stringValueAppend hyperShadeBins $name;
 	return $name;
 }
