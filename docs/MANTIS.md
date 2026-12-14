@@ -463,10 +463,11 @@ Other kinds load and describe themselves and say plainly that nothing runs them 
 ### A run never takes Aztek down
 
 A run is done by a worker process, never in Aztek's own: the program `aztek-ml-worker`, beside `aztek`. Aztek starts
-one for a run, writes it the job (a line of JSON on its input), reads what it says (how far it is, then the result or
-the reason it failed) and lets it go when the run is over. Aztek stays free to work in while it goes. Batch mode and
-`mlRun -wait` use the same workers; `-wait` only stays until the worker is through. Each run has a worker of its own,
-so two nodes can run at once.
+one for a run, writes it the job (a line of JSON on its input) and reads what it says (how far it is, then the result
+or the reason it failed). Aztek stays free to work in while it goes. Batch mode and `mlRun -wait` use the same
+workers; `-wait` only stays until the worker is through. Runs started together each have a worker of their own, so
+two nodes can run at once. When a run ends well its worker stays with the model loaded for the next run (see below);
+a run that failed or was cancelled takes its worker with it.
 
 Whatever happens to a worker is the end of that run and nothing more. The node's `status` says how it ended (`done`,
 `cancelled`, or `failed:` and why), the Context View shows it under the node, and the Script Editor gets a line:
@@ -479,12 +480,13 @@ Whatever happens to a worker is the end of that run and nothing more. The node's
 | --- | --- |
 | The run needs more memory than is free | It is not started. The error and the node's `status` say how much it needs, how much is free, and for a picture what one of half the size needs. `mlRun -force` starts it all the same |
 | The machine runs out of memory during a run | The system ends the worker (on Linux the worker asks to be the first one ended). The run reads `failed: the system ended the worker ...` |
-| An error inside the run | The worker says so and goes on living; the run reads `failed: an error inside the run (...)` |
+| An error inside the run | The worker says so; the run reads `failed: an error inside the run (...)`. The worker is then let go, so the next run starts clean |
 | The worker stops for any other reason | The run reads `failed:` with the signal or exit code and the last thing the worker wrote |
 | The worker never answers | Nothing ends it by itself: a picture can take an hour. Cancel ends it |
 | Cancel on the node (its button while the run goes), or `mlRun -cancel node` | The worker is ended; `status` is `cancelled` and nothing is written |
 | The node is deleted, or another scene opened, while its run goes | The worker is ended and its result dropped; it never lands in a node of the same name in another scene |
-| Aztek closes or is ended | The worker's input closes and it ends at once: none is left behind |
+| Aztek closes or is ended | The worker's input closes and it ends at once, at work or kept idle: none is left behind |
+| The worker kept with a model loaded is gone when the next run comes (the system ended it, someone did) | No error: the run is done by a new worker, which loads the model again |
 | The worker program is missing or does not start | `mlRun` fails and says where it looked. `AZTEK_ML_WORKER` names another |
 
 After a run that failed or was cancelled the scene is as it was but for `status`: `text` keeps what it had, and a
@@ -499,23 +501,29 @@ How much memory a run needs is worked out from the model's files and the run's s
 set against the memory free, counting the limit of a container or farm job Aztek runs inside. What counts is the
 memory a run holds that cannot be given back: the weights as 32 bit numbers and what the network works in. A
 picture's share grows with the square of its area. Measured on 14/12/2026 with Stable Diffusion 1.5 on the processor
-(two cores, a guidance of 7.5 unless said), beside what the estimate gives:
+(two cores, a guidance of 7.5 unless said), with the model kept loaded between runs as the worker keeps it, beside
+what the estimate gives:
 
 | Run | Held at most | Estimate |
 | --- | --- | --- |
 | SmolLM2 135M, 24 pieces of text | 552 MB | 770 MB |
-| 128 by 128 | 3.39 GB | 3.5 GB |
-| 256 by 256 | 3.46 GB | 3.6 GB |
-| 384 by 384 | 4.11 GB | 4.2 GB |
-| 448 by 448 | 4.72 GB | 4.9 GB |
-| 512 by 512 | 5.51 GB | 5.9 GB |
-| 512 by 512, guidance 1 | 4.46 GB | 4.7 GB |
+| 128 by 128 | 3.74 GB | 4.0 GB |
+| 256 by 256 | 3.91 GB | 4.3 GB |
+| 384 by 384 | 4.50 GB | 4.9 GB |
+| 448 by 448 | 4.73 GB | 5.2 GB |
+| 512 by 512 | 5.63 GB | 5.9 GB |
+| 512 by 512, guidance 1 | 4.98 GB | 5.7 GB |
+
+Before a model was kept loaded each part of a picture model had the memory to itself, and the same runs held 3.39,
+3.46, 4.11, 4.72, 5.51 and 4.46 GB. Now the largest part stays from the first picture on and the two small parts
+come on top of it, so a picture holds up to 0.5 GB more at its most; at 448 by 448 and over, with guidance, it holds
+about what it did. Between runs the kept worker holds 3.3 GB.
 
 ![The picture model at work on a wall's texture at 384 by 384, after 512 by 512 was refused for want of memory: step 2 of 8, Cancel on the node, the refusal's numbers in the Script Editor](mantis-ml-picture-run.png)
 
-In that picture the machine had 5.4 GB free. Run on `bricks` at 512 by 512 was refused (`it needs about 5.9 GB of
-memory and 5.4 GB is free. A smaller picture needs less: 256 by 256 about 3.6 GB`); at 384 by 384 and 8 steps it was
-done in 221 seconds and held 4.1 GB at most.
+In that picture, taken before a model was kept loaded, the machine had 5.4 GB free. Run on `bricks` at 512 by 512 was
+refused (`it needs about 5.9 GB of memory and 5.4 GB is free. A smaller picture needs less: 256 by 256 about 3.6 GB`,
+which reads about 4.3 GB today); at 384 by 384 and 8 steps it was done in 221 seconds and held 4.1 GB at most.
 
 Sizes over 512 by 512 were not measured (the machine had 5.8 GB); the estimate for them follows the same curve. The
 estimate is a guard, not a wall: where it is wrong on the high side, `-force` runs the run, and a run that does
@@ -523,6 +531,49 @@ run out of memory ends as the table above says.
 
 `tools/ui_checks/model_run.py build/Aztek/AppRun` checks Run, Cancel, a worker ended from outside and a run left
 alone, under Xvfb. It needs no model from outside: `aztek-ml-worker --small-model folder` writes a very small one.
+
+### A model stays loaded between runs
+
+The worker of the last run that ended well is kept, idle, with its model loaded. The next run of the same model
+(the same folder, its files unchanged, from any node, in this scene or another opened since) goes to that worker and
+starts at once, and the line that says the run is done says so:
+
+    // mlRun: first: done in 4.0 s, 555 MB of memory at most //
+    // mlRun: second: done in 3.3 s, 541 MB of memory at most, the model was loaded already //
+
+The line under the model's node in the Context View starts with `loaded` while a worker holds it. `mlRun -loaded` names
+what is kept (`folder|kind|megabytes held|process id of the worker`, nothing when nothing is), and `mlRun -unload`,
+or Unload in the model node's right-click menu, ends the worker and gives its memory back.
+
+![Two questions on one model, run one after the other: the second run's line says the model was loaded already, and the model's node reads loaded](mantis-ml-model-kept.png)
+
+![The model node's right-click menu while a worker holds it: Read and Unload](mantis-ml-model-unload.png)
+
+In those pictures SmolLM2 135M answered `first` in 4.0 seconds and `second`, on the worker that was kept, in 3.3
+(two cores, 48 pieces of text each): a model that small loads in under a second, so little is won. With the 1.5
+picture model the first picture of 128 by 128 and 2 steps took 10 seconds and the second 7.5.
+
+One worker is kept. It is ended:
+
+| When | What happens |
+| --- | --- |
+| A run of another model starts | The kept worker is ended first, so its memory is free for the new model. The new run's worker is the one kept afterwards |
+| The machine's free memory falls under a mark (an eighth of its memory, no less than 512 MB and no more than 2 GB), looked at every two seconds | The kept worker is ended and a line in the Script Editor says so, with what it held and what was free |
+| The system ends it (on Linux a worker asks to be the first process ended when memory runs out, idle or not) | Nothing is said: nobody was waiting for it. The next run loads the model again |
+| `mlRun -unload`, or Unload on the model's node | It is ended. A run that is going is left alone |
+| The run it is given is cancelled or fails | It is ended, as any run's worker is |
+| Aztek closes | It ends with Aztek |
+
+What is kept of a text model is the whole model. Of a picture model it is the largest part, the network that takes
+the noise out (3.3 GB of the 1.5 model as it runs): the two small parts are read for each picture and let go again.
+What a kept worker holds counts as free for the next run's memory check: it is that run's own model, or it is let go
+for it. When a run is over the worker hands what it worked in back to the system (on Linux with the GNU C library it
+asks the allocator to), so that idle it holds its model and little else.
+
+A model whose files changed on disk (fetched again, replaced) is read again, never answered from what was loaded.
+
+`tools/ui_checks/model_keep.py build/Aztek/AppRun` checks it under Xvfb: two runs on one worker, Unload from the
+menu, a kept worker ended from outside, and no worker left when Aztek has closed.
 
 ### The learned deformer
 
