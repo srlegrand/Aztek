@@ -224,10 +224,11 @@ Four node types, made from the context's Tab menu (Outputs: Render, Cache; Jobs:
 
 - `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
   `byFrame` with `useTimeSlider` off). The camera it names shows above it, wired in; dragging a camera onto a render
-  sets it.
+  sets it. `sceneInMetadata` writes the scene it was rendered from into its images (below).
 - `azCacheOut`: the objects wired into `objects` (or named in `objectNames`, or every object) written over a frame
   range to `file` as Alembic or USD (`format`).
-- `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames.
+- `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames. A task's images are named as the
+  whole range names them, with the frame's number, also when the task is one frame.
 - `azDispatcher`, wired into a job's `dispatcher[0]`: where the tasks run (`mode`).
 
 `outputRun node...` runs outputs here, with no job, and returns the files written; `-frames "first last step"` overrides
@@ -272,6 +273,17 @@ first scene's folder with the scene's changes to it, and the task fails if it st
 named and files land exactly as they would from `outputRun` in the session. The copy is never written to. Opened by
 hand in the interface it is a plain scene, and such a reference is then missing.
 
+A render can name that copy in its images. With `sceneInMetadata` on (an `azRenderOut` attribute, off unless set),
+every EXR a run's task writes for that node carries two text attributes in its header: `aztek:scene`, the path of the
+run's copy of the scene as `run.json` has it (the path on the machine that started the run), and
+`aztek:sceneSha256`, the SHA-256 of the file the task opened. Any program that lists an EXR's header shows them.
+`imageScene file.exr` reads them back: the path, the hash, and how the file at that path stands now (`same` when its
+hash is still the image's, `changed` when it is not, `missing` when there is no file there); it returns nothing for
+an image that names no scene. The pixels are the same with the option on or off. It is a run's only: `outputRun` and
+Run on an output's node render from the session, where there is no copy, so they write no attribute and log a
+warning; so does a run whose dispatcher names a `scene` of its own. The 8 bit formats have no place for it and get a
+warning too.
+
 Three attributes of the dispatcher say where things are as the machines that run tasks see them: `program` (the
 aztek program; empty, this one's path), `remoteProject` (the project's folder, when it is mounted under another
 path there; the copy's path and the scene's name are translated) and `scene` (a file already there, to run in place
@@ -280,7 +292,7 @@ of a copy: no copy is written and what has changed in the session since is not i
 `computePlan -write folder job` writes the copy, `run.json` and the submission files into a folder, ready to submit
 by hand; it is not listed as a run.
 
-Tested here: local, the plans of every mode, and `computeTask`. The queue and cloud modes write what their tools
+Tested here: local, the plans of every mode, `computeTask`, and the scene named in an image by a real local run. The queue and cloud modes write what their tools
 document; nobody has submitted one to a live queue yet.
 
 ## Machine Learning

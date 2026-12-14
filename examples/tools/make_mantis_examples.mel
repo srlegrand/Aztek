@@ -573,6 +573,44 @@ connectAttr -na crateCache.message allOfIt.outputs; connectAttr -na ballCache.me
 createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message allOfIt.dispatcher[0];
 mantisSave("compute", "five_outputs_one_job");
 
+// A render that names its scene. beauty has sceneInMetadata on: computeRun stillJob renders three small frames from
+// the run's copy of the scene, and each EXR carries the copy's path and SHA-256 in its header. imageScene on one of
+// them (images/ in the project) gives the path, the hash and whether the copy is still the file that was rendered.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16;
+polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
+setKeyframe -t 1 -v 0 crate.ry; setKeyframe -t 3 -v 45 crate.ry;
+polySphere -n "ball"; move 3 1 1 ball;
+playbackOptions -min 1 -max 3;
+camera -n "shotCam"; move 9 6 9 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+setAttr defaultResolution.width 160; setAttr defaultResolution.height 90; setAttr defaultHaroldRenderOptions.AASamples 2;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam"; setAttr beauty.sceneInMetadata 1;
+createNode -n "stillJob" azJob; setAttr stillJob.chunkSize 1; connectAttr -na beauty.message stillJob.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 1; connectAttr thisMachine.message stillJob.dispatcher[0];
+mantisSave("compute", "a_render_that_names_its_scene");
+
+// Two renders of one frame in one job, to compare: traced writes the scene into its images, untraced does not.
+// After computeRun pairJob, imageScene gives three values for the first camera's image and none for the second's.
+// The render settings' file name prefix is <Scene>_<Camera>, so the two cameras write two files.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 1 0 ring;
+polyCone -n "cone" -r 1 -h 2; move 0 1 0 cone;
+playbackOptions -min 1 -max 24;
+camera -n "leftCam"; move -8 5 8 leftCam; rotate -25 -45 0 leftCam;
+camera -n "rightCam"; move 8 5 8 rightCam; rotate -25 45 0 rightCam;
+pointLight -n "bulb" -intensity 80; move 2 7 4 bulb;
+setAttr defaultResolution.width 160; setAttr defaultResolution.height 90; setAttr defaultHaroldRenderOptions.AASamples 2;
+setAttr -type "string" defaultRenderGlobals.imageFilePrefix "<Scene>_<Camera>";
+createNode -n "traced" azRenderOut; setAttr -type "string" traced.camera "leftCam"; setAttr traced.sceneInMetadata 1;
+setAttr traced.useTimeSlider 0; setAttr traced.startFrame 12; setAttr traced.endFrame 12;
+createNode -n "untraced" azRenderOut; setAttr -type "string" untraced.camera "rightCam";
+setAttr untraced.useTimeSlider 0; setAttr untraced.startFrame 12; setAttr untraced.endFrame 12;
+createNode -n "pairJob" azJob; connectAttr -na traced.message pairJob.outputs; connectAttr -na untraced.message pairJob.outputs;
+createNode -n "thisMachine" azDispatcher; connectAttr thisMachine.message pairJob.dispatcher[0];
+mantisSave("compute", "two_renders_one_names_its_scene");
+
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
 file -f -new;

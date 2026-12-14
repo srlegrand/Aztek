@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1598 commands.
+1599 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -12917,6 +12917,12 @@ Arguments: image plane
 | `twentyFourHourMax` | `tf` | Query: the timecode format's 24 hour maximum flag. |
 | `edit` | `e` | Change one. |
 | `query` | `q` | Read one. |
+
+## imageScene
+
+The scene an EXR was rendered from, when a render with sceneInMetadata wrote it in a job's run: the path of the run's copy of the scene, the copy's SHA-256 as the image has it, and how the file at that path stands now (same, changed, or missing). Nothing, for an image that names no scene. Aztek's own.
+
+Arguments: EXR file
 
 ## imfPlugins
 

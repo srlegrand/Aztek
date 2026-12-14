@@ -21,7 +21,6 @@ Nothing open.
 
 ## 2. Compute
 
-2. Optionally write that copy's path (and a hash) into the EXR's metadata. (in progress, 14/12/2026 12:38 UTC)
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
    Slices:
    - a. A script as an output: MEL or Python, run once or over frames. (in progress, 14/12/2026 13:38 UTC)
@@ -127,6 +126,15 @@ Nothing open.
 - Compute: a dispatcher's `scene` used to mean this scene's path on the far side. With a copy per run it now names a
   file already there that runs in place of a copy, and `remoteProject` (new) says where the far side sees the
   project. `computeRun -force` is gone, since nothing asks for a save. Right, or other names and meanings?
+- Compute: `sceneInMetadata` is off unless set, so no image changes until someone asks. Should a new render node
+  have it on?
+- Compute: the image names the copy by the path `run.json` has, the one on the machine that started the run, also
+  when `remoteProject` gives the farm another path. Right, or the farm's path, or both?
+- Compute: two renders in one job through different cameras write the same file under the default file name prefix
+  (`<Scene>`); the three renders of `five_outputs_one_job` do. A prefix with `<Camera>` in the render settings
+  avoids it. Should a render node name its files by its camera, or by its own name, when the prefix has neither?
+- `workspace` in Python: `cmds.workspace(path, openWorkspace=True)` leaves the project where it was, where the MEL
+  form `workspace -openWorkspace path` sets it. It is `main`'s command. A bug to fix there?
 - Compute: runs are kept for good (`compute/<job>/<time>/`, a copy of the scene each). Leave clearing to the user, or
   add a limit or a command that clears old runs?
 
@@ -180,3 +188,11 @@ Nothing open.
   that file with no word about unsaved changes here; a queue or cloud has to see the project's folder
   (`remoteProject`), nothing is uploaded; Deadline's line does not quote a path with spaces (as before); old runs
   are not cleared (see Questions).
+- 14/12/2026: Compute, the scene in the EXR's metadata. A render with `sceneInMetadata` on writes the path of the
+  run's copy of the scene and the SHA-256 of the file the task opened into the header of each EXR it writes in a
+  job's run (`aztek:scene`, `aztek:sceneSha256`); `imageScene file.exr` gives them back and says whether the copy is
+  the same, changed or missing. Found on the way and fixed: a task of one frame wrote its image with no frame number,
+  so the one-frame tasks of a job all wrote one file; a share of a longer range is now numbered as the whole range
+  is. Left: `outputRun` and a dispatcher with its own `scene` have no copy and write nothing (a warning says so);
+  the 8 bit formats carry nothing; renders through different cameras can still write one file (see Questions);
+  no other program was at hand to list the header, the bytes were read directly.
