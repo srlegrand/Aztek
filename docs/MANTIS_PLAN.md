@@ -28,6 +28,13 @@ How an item is worked:
    (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
    into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
    one. Check that in the interface and fix it; `outputFile` is for pictures.
+4. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
+   reference, with the reference's ways still working), each context and what it does today, how to build and run
+   this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
+   plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
+   Aztek with a link to main, the build steps that apply here, and the licence. Only on `mantis`: main's README and
+   `site/` are not touched. A merge from main keeps this branch's README. After this, every slice that changes what
+   Mantis does updates the README with it.
 
 ## 2. Compute
 
