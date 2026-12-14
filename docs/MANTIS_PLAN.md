@@ -19,7 +19,6 @@ How an item is worked:
 
 2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object. (in progress, 14/12/2026 09:38 UTC)
-3. A node's button (Run, Download) no longer sits under the node beside it. (in progress, 14/12/2026 10:38 UTC)
 
 ## 2. Compute
 
@@ -141,3 +140,10 @@ How an item is worked:
   a save (see Questions); undo by key did not reach the main window from a floating Context View under Xvfb, which
   has no window manager (to confirm on a desktop; Edit > Undo works); other contexts
   offer nothing from a port yet (Simulation is the next item).
+- 14/12/2026: Contexts, a node's button (Run, Download, Read) no longer sits under the node beside it. The button
+  reached 42 to 73 units past its node and the next node began 34 away. The host now places the button and counts it
+  in the room its node takes, in a wired row and in the rows of nodes with no wire; the view frames it with the
+  network and draws it over the nodes, so a node moved beside another does not hide it and the click stays the
+  button's. `tools/ui_checks/context_buttons.py` checks it. Left: the line of text under a node (a model's source, a
+  run's state) is not counted in the room, so two long ones side by side can meet; a click on a button zoomed far
+  out, where it is a pill with no word, was not tried by hand.
