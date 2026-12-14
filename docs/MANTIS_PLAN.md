@@ -18,6 +18,7 @@ How an item is worked:
 ## 1. Contexts
 
 1. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
+   (in progress, 14/12/2026 08:38 UTC)
 2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object.
 3. A node's button (Run, Download) no longer sits under the node beside it.
