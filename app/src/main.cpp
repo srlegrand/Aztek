@@ -54,7 +54,7 @@ protected:
 
 // The reference's dark interface: mid-grey panels, darker fields, blue highlight.
 void apply_style(QApplication& app) {
-    // Aztek Classic, the reference's look, unless another theme was chosen.
+    // Mantis, unless another theme was chosen. Classic, the reference's look, is in the Themes box.
     az::apply_saved_theme(app);
     az::install_tear_offs(app);
 }

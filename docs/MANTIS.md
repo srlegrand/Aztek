@@ -6,7 +6,7 @@ files, matched. Mantis adds to that and takes nothing away. Three rules hold for
 1. A script, plug-in or scene that works on `main` works the same on `mantis`. `tools/compat/run.py` checks this with
    open source scripts people use with the reference.
 2. Everything the reference does is still done the reference's way: the menus, shelves, editors, hotkeys and the General
-   workspace are unchanged. What Mantis adds is extra, and nobody has to open it.
+   workspace are unchanged. The look a first start shows is the Mantis theme; Classic is one pick away. What Mantis adds is extra, and nobody has to open it.
 3. What Mantis adds stores nothing of its own where a scene's own nodes can say it. A scene built in the Context View
    and one built from the menus are the same scene.
 
@@ -69,6 +69,19 @@ Outliner on its left and the Attribute Editor on its right, and the Context View
 one screen the Context View floats over the right half.
 
 ![Two screens: the view and the Attribute Editor on one, an object's Geometry network on the other](mantis-two-screens.png)
+
+## The Mantis theme
+
+Mantis, in the Themes box, is the theme a first start shows. It is Shaq a step lighter all through (charcoal panels,
+dark grey fields, the same type and corners) with orange for what is picked, and dark text on the orange. A tool
+that is on gets an orange frame and a thin wash, so its icon still reads. Classic, the reference's look, and every
+other theme are in the box as before, and a theme picked there is kept.
+
+Settings from a build without Mantis hold Classic whether it was picked or not, since every start saved the theme in
+use. The first start of a build with Mantis moves a saved Classic to Mantis, once; any other saved theme is left
+alone, and Classic picked after that stays. `tools/ui_checks/mantis_theme.py build/Aztek/AppRun` checks this under Xvfb.
+
+![The Mantis theme on a first start](mantis-theme.png)
 
 ## Examples
 

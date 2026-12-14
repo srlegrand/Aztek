@@ -210,6 +210,25 @@ QList<Theme> builtins() {
         t.padding = 4;
         l << t;
     }
+    // Mantis: the theme a first start shows. Shaq's layout a step lighter all through, charcoal instead of
+    // near-black, and orange instead of blue for what is picked, with dark text on it.
+    {
+        Theme t = hand("mantis", "Mantis",
+                       {{"window", "#303030"}, {"chrome", "#222222"}, {"base", "#1c1c1c"}, {"alt", "#272727"}, {"menu", "#282828"}, {"button", "#474747"}, {"hover", "#636363"},
+                        {"hi", "#f08a1c"}, {"hitext", "#161616"}, {"text", "#cccccc"}, {"bright", "#ffffff"}, {"dim", "#919191"}, {"disabled", "#686868"}, {"border", "#181818"},
+                        {"handle", "#474747"}, {"section", "#3c3c3c"}, {"sectiontext", "#ffffff"}, {"light", "#535353"}, {"shadow", "#141414"},
+                        {"field", "#1c1c1c"}, {"fieldtext", "#cccccc"}});
+        t.font = QStringList{"Roboto", "Inter", "Segoe UI", "Noto Sans", "DejaVu Sans", "Arial"};
+        t.point_size = 9;
+        t.fill = "flat";
+        t.radius = 4;
+        t.border = 1;
+        t.tabs = "boxed";
+        t.arrows = "triangle";
+        t.scrollbar = "thin";
+        t.padding = 4;
+        l << t;
+    }
     // Nicolas: near-black with a bold electric violet and gold, heavy section bars, crisp corners and bold menus.
     {
         Theme t = hand("violet", "Nicolas",
@@ -570,7 +589,7 @@ QList<Theme> builtins() {
         {"slate", {"glossy", "shadow", "inverse"}},      {"pewter", {"auto", "bevel", "gradient"}},      {"workstation", {"auto", "bevel", "auto"}},
         {"hourihan", {"auto", "groove", "gradient"}},     {"terminus", {"auto", "line", "inverse"}},          {"desktop98", {"auto", "bevel", "auto"}},
         {"sky", {"outline", "rounded", "accent"}},       {"solarized-light", {"inset", "line", "tab"}},  {"paper", {"chunky", "shadow", "underline"}},
-        {"lilac", {"pill", "rounded", "gradient"}},      {"shaq", {"auto", "line", "auto"}},             {"classic98", {"auto", "rounded", "auto"}},
+        {"lilac", {"pill", "rounded", "gradient"}},      {"shaq", {"auto", "line", "auto"}}, {"mantis", {"tint", "line", "auto"}},            {"classic98", {"auto", "rounded", "auto"}},
         {"ash", {"pill", "rounded", "tab"}},             {"macos", {"auto", "rounded", "auto"}}};
     // Flav (carbon) and Sebdvvv (studio96) as they first were: no button, frame or title style of their own.
     for (Theme& t : l) {
@@ -1132,8 +1151,14 @@ QString shapes(const Theme& t) {
         s += tool + " { border: none; border-radius: 11px; background: transparent; border-image: none; padding: 3px; }\n";
         s += tool + ":hover { background: @hover; }\n";
         s += tool + ":checked, " + tool + ":pressed { background: @hi; color: @hitext; }\n";
+    } else if (t.buttons == "tint") {
+        // Push buttons as the fill and bevel make them; a tool that is on keeps its icon readable: a frame in the
+        // highlight and a thin wash of it, not a block of it.
+        QColor wash = c["hi"];
+        wash.setAlpha(56);
+        s += tool + ":checked, " + tool + ":pressed { background: " + wash.name(QColor::HexArgb) + "; border: 1px solid @hi; color: @bright; }\n";
     }
-    if (t.buttons != "auto") {
+    if (t.buttons != "auto" && t.buttons != "tint") {
         // The Attribute Editor's and tool settings' section bars stay bars, and the feedback button its own colour.
         s += "QPushButton#feelButton { border-image: none; }\n";
     }
@@ -1345,7 +1370,7 @@ Theme random_theme() {
     t.tabs = pick({"boxed", "underline", "pill", "rounded"});
     t.arrows = pick({"chevron", "triangle", "boxed"});
     t.scrollbar = pick({"thin", "standard", "bevel"});
-    t.buttons = pick({"auto", "soft", "glossy", "outline", "inset", "chunky", "underline", "pill"});
+    t.buttons = pick({"auto", "soft", "glossy", "outline", "inset", "chunky", "underline", "pill", "tint"});
     t.frames = pick({"none", "line", "groove", "bevel", "thick", "rounded", "shadow"});
     t.titles = pick({"auto", "gradient", "underline", "accent", "inverse", "tab"});
     t.builtin = false;
@@ -1482,10 +1507,20 @@ Theme theme(const QString& id) {
     return l.front();
 }
 
+// The theme of a first start.
+const char* const kDefaultTheme = "mantis";
+
 QString current_theme() {
     // Ids saved by earlier builds.
     static const QHash<QString, QString> renamed{{"alias", "terminus"}, {"poweranimator", "hourihan"}};
-    const QString id = QSettings().value("prefs/theme", "classic").toString();
+    QSettings prefs;
+    // Mantis is the default. Every start saves the theme in use, so a saved Classic may never have been picked:
+    // the first start of a build that has Mantis moves it over, once. Classic picked after that stays.
+    if (!prefs.value("prefs/mantisThemeDefault", false).toBool()) {
+        prefs.setValue("prefs/mantisThemeDefault", true);
+        if (prefs.value("prefs/theme", "classic").toString() == "classic") prefs.setValue("prefs/theme", kDefaultTheme);
+    }
+    const QString id = prefs.value("prefs/theme", kDefaultTheme).toString();
     return renamed.value(id, id);
 }
 
