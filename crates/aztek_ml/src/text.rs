@@ -53,15 +53,19 @@ pub fn generate(dir: &Path, prompt: &str, settings: &TextSettings, each: &mut dy
     let weights = dir.join("model.safetensors");
     // The file is read in place: nothing else writes a model while it runs.
     let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[&weights], DType::F32, &device) }.or_else(err(&name))?;
+    // How many pieces of text the model can hold at once, the prompt and what it writes together.
+    let room;
     let mut net = match family.as_str() {
         "llama" => {
             let cfg: llama::LlamaConfig = serde_json::from_slice(&config).or_else(err(&format!("{name}: config.json")))?;
             let cfg = cfg.into_config(false);
+            room = cfg.max_position_embeddings;
             let cache = llama::Cache::new(true, DType::F32, &cfg, &device).or_else(err(&name))?;
             Net::Llama(llama::Llama::load(vb, &cfg).or_else(err(&name))?, cache)
         }
         "qwen2" => {
             let cfg: qwen2::Config = serde_json::from_slice(&config).or_else(err(&format!("{name}: config.json")))?;
+            room = cfg.max_position_embeddings;
             Net::Qwen2(qwen2::ModelForCausalLM::new(&cfg, vb).or_else(err(&name))?)
         }
         other => return Err(format!("{name}: this build runs {} text models, not {other}", crate::inspect::TEXT_ARCHITECTURES.join(" and "))),
@@ -82,12 +86,17 @@ pub fn generate(dir: &Path, prompt: &str, settings: &TextSettings, each: &mut dy
     if tokens.is_empty() {
         return Err(format!("{name}: the prompt is empty"));
     }
+    if tokens.len() >= room {
+        return Err(format!("{name}: the prompt is {} pieces of text long and the model holds {room} at most, the answer included", tokens.len()));
+    }
+    // The answer stops where the model's room ends.
+    let most = settings.max_tokens.min(room - tokens.len());
     let stops: Vec<u32> = ["<|im_end|>", "<|endoftext|>", "</s>", "<|eot_id|>"].iter().filter_map(|t| tokenizer.token_to_id(t)).collect();
     let mut sampler = LogitsProcessor::new(settings.seed, (settings.temperature > 0.0).then_some(settings.temperature), (settings.temperature > 0.0 && settings.top_p < 1.0).then_some(settings.top_p));
     let start = tokens.len();
     let mut written = String::new();
     let mut from = 0;
-    for _ in 0..settings.max_tokens {
+    for _ in 0..most {
         let logits = net.next(&tokens, from, &device).or_else(err(&name))?;
         let logits = if settings.repeat_penalty > 1.0 {
             let recent = &tokens[tokens.len().saturating_sub(64)..];

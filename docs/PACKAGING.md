@@ -53,6 +53,8 @@ crates (`exr`, `openusd`) with no C++ dependency.
 | `aztek-<version>-1-aarch64.pkg.tar.zst` | Arch Linux ARM container, using the ARM AppImage's bundle | `packaging/arch/build-arch.sh` | Rocky 9's, bundled | 3.13 bundled |
 
 Every package carries Python 3.13 and Qt. The ARM AppImage and Arch Linux ARM package ship without PySide6.
+Each also carries `aztek-ml-worker` beside `aztek`: the program model runs are done in, started by Aztek itself
+(docs/MANTIS.md). It has no command of its own in `/usr/bin`.
 
 ## Arch Linux
 

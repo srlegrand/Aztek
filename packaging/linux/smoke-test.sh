@@ -26,7 +26,7 @@ LIBDIR=""
 
 # What the program and its plugins load, the bundled ones found in the tree.
 if [ -n "$LIBDIR" ]; then
-  for f in "$ROOT/usr/bin/aztek" "$ROOT/usr/bin/harold" "$ROOT"/usr/plugins/*/*.so; do
+  for f in "$ROOT/usr/bin/aztek" "$ROOT/usr/bin/harold" "$ROOT/usr/bin/aztek-ml-worker" "$ROOT"/usr/plugins/*/*.so; do
     [ -e "$f" ] || continue
     if LD_LIBRARY_PATH="$LIBDIR" ldd "$f" | grep "not found"; then
       echo "unresolved libraries in $f"

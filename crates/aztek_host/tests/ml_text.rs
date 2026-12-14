@@ -2,7 +2,8 @@
 //!
 //! No model is downloaded. Each test writes a stand-in: a folder in the layout of a llama text model (`config.json`,
 //! `tokenizer.json`, `model.safetensors`) whose weights make it recite one given run of words whatever it is asked.
-//! It is a few hundred bytes and is run by the same code as a real model: the tokenizer, the network and the sampler.
+//! It is a few hundred bytes and is run by the same code as a real model: a worker process, the tokenizer, the network
+//! and the sampler. (`aztek_ml::tiny` writes a small model of random weights; this one's answer is known.)
 
 use aztek_host::Core;
 use std::path::{Path, PathBuf};
@@ -82,12 +83,31 @@ fn reciting_model(name: &str, words: &[&str], again: bool) -> PathBuf {
     dir
 }
 
+/// Sees to it that the worker program that does the runs is where the host looks for it: cargo builds it the first
+/// time a test here needs it, unless `AZTEK_ML_WORKER` names one.
+fn worker() {
+    static BUILT: std::sync::Once = std::sync::Once::new();
+    BUILT.call_once(|| {
+        if std::env::var_os("AZTEK_ML_WORKER").is_some() {
+            return;
+        }
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let mut build = std::process::Command::new(cargo);
+        build.args(["build", "-p", "aztek_ml", "--bin", "aztek-ml-worker"]);
+        if !cfg!(debug_assertions) {
+            build.arg("--release");
+        }
+        assert!(build.status().expect("cargo builds the worker").success(), "the worker program did not build");
+    });
+}
+
 fn slashes(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
 
-/// A model node and a question wired to it. The names are each test's own: work in the background goes by node name.
+/// A model node and a question wired to it.
 fn ask(c: &mut Core, model: &str, node: &str, dir: &Path) {
+    worker();
     c.mel_checked(&format!(
         "createNode -n {model} azModel; setAttr -type \"string\" {model}.file \"{}\"; createNode -n {node} azInfer; connectAttr {model}.message {node}.model[0]; \
          setAttr -type \"string\" {node}.prompt \"Name three kinds of joint in a character rig.\";",
@@ -223,23 +243,18 @@ fn a_text_run_asks_for_no_output_file_and_writes_none() {
 }
 
 #[test]
-fn a_node_deleted_while_it_runs_still_has_its_answer_said() {
+fn a_node_deleted_while_it_runs_has_no_answer_said() {
     // A model that never stops, so the run lasts as long as maxTokens lets it.
     let dir = reciting_model("deleted", JOINTS, true);
     let mut c = Core::new();
     ask(&mut c, "deletedModel", "deletedAsk", &dir);
-    c.mel_checked("setAttr deletedAsk.maxTokens 400;").unwrap();
+    c.mel_checked("setAttr deletedAsk.maxTokens 4000;").unwrap();
     lines(&mut c);
     assert_eq!(c.mel_checked("mlRun deletedAsk").unwrap(), "running");
     c.mel_checked("delete deletedAsk;").unwrap();
-    let mut polls = 0;
-    let said = idle_until(&mut c, |c| {
-        polls += 1;
-        c.mel_checked("mlPoll").unwrap().as_array().unwrap().is_empty()
-    });
-    assert!(polls > 0);
-    assert_eq!(said.iter().filter(|l| l.starts_with("// deletedAsk: Hinge, ball and universal. Hinge,")).count(), 1, "{said:?}");
-    // The scene is as the delete left it and Aztek goes on.
+    let said = idle_until(&mut c, |c| c.mel_checked("mlPoll").unwrap().as_array().unwrap().is_empty());
+    // The run was the node's: its worker is ended, and no answer of a node that is not there is printed.
+    assert!(!said.iter().any(|l| l.starts_with("// deletedAsk: ")), "{said:?}");
     assert_eq!(c.mel_checked("ls -type azInfer").unwrap().as_array().map_or(0, |a| a.len()), 0);
     c.mel_checked("polyCube -n afterTheRun;").unwrap();
 }

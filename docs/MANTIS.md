@@ -436,8 +436,8 @@ its `file` set to the model's folder as soon as the download is done, with no fu
 Download button gives way to Read: the host's idle step does it, so the Context View need not be open. `-wait` writes the same
 lines when it returns. `modelFetch -status name` still answers in one line.
 
-`azInfer`, wired to a model (`model[0]`), asks something of it: `mlRun node` runs it on a thread and the node shows
-how far it is; `-wait` blocks, for scripts. What runs today, on the processor:
+`azInfer`, wired to a model (`model[0]`), asks something of it: `mlRun node` runs it and the node shows how far it
+is; `-wait` blocks, for scripts. What runs today, on the processor:
 
 - text models of the llama and qwen2 families from safetensors: `prompt`, `system`, `maxTokens`, `temperature`, `seed`
   in, the answer in `text`;
@@ -451,15 +451,78 @@ line for each line of the answer, as well as going into `text`:
 
     // ask: A hinge joint bends on one axis, like an elbow or a knee. //
 
-A blank line of the answer is a line with the name alone, an answer of nothing reads `the model wrote nothing`, and a
-node deleted while its run went on still has its answer said, though nothing is written to the scene. Each run prints
-its answer once. A text run reads no `outputFile`, asks for no file and no folder, and writes none: `outputFile` is
-for pictures. One node whose `text` cannot be written (locked, say) is an error line and loses no other node its
-result.
+A blank line of the answer is a line with the name alone, and an answer of nothing reads `the model wrote nothing`.
+Each run prints its answer once, before the line that says the run is done. A text run reads no `outputFile`, asks
+for no file and no folder, and writes none: `outputFile` is for pictures. A node whose `text` cannot be written
+(locked, say) still has its answer in the Script Editor.
 
 ![Run on a question: the answer as a comment line in the Script Editor, with the node's name](mantis-text-answer.png)
 
 Other kinds load and describe themselves and say plainly that nothing runs them yet. GGUF files are read, not run.
+
+### A run never takes Aztek down
+
+A run is done by a worker process, never in Aztek's own: the program `aztek-ml-worker`, beside `aztek`. Aztek starts
+one for a run, writes it the job (a line of JSON on its input), reads what it says (how far it is, then the result or
+the reason it failed) and lets it go when the run is over. Aztek stays free to work in while it goes. Batch mode and
+`mlRun -wait` use the same workers; `-wait` only stays until the worker is through. Each run has a worker of its own,
+so two nodes can run at once.
+
+Whatever happens to a worker is the end of that run and nothing more. The node's `status` says how it ended (`done`,
+`cancelled`, or `failed:` and why), the Context View shows it under the node, and the Script Editor gets a line:
+
+    // mlRun: bricks: done in 312 s, 5.5 GB of memory at most //
+    // mlRun: longAnswer: cancelled //
+    // Error: mlRun: bricks: the run failed: the system ended the worker, which it does when the machine runs out of memory (5.3 GB is free now) //
+
+| What happens | What Aztek does |
+| --- | --- |
+| The run needs more memory than is free | It is not started. The error and the node's `status` say how much it needs, how much is free, and for a picture what one of half the size needs. `mlRun -force` starts it all the same |
+| The machine runs out of memory during a run | The system ends the worker (on Linux the worker asks to be the first one ended). The run reads `failed: the system ended the worker ...` |
+| An error inside the run | The worker says so and goes on living; the run reads `failed: an error inside the run (...)` |
+| The worker stops for any other reason | The run reads `failed:` with the signal or exit code and the last thing the worker wrote |
+| The worker never answers | Nothing ends it by itself: a picture can take an hour. Cancel ends it |
+| Cancel on the node (its button while the run goes), or `mlRun -cancel node` | The worker is ended; `status` is `cancelled` and nothing is written |
+| The node is deleted, or another scene opened, while its run goes | The worker is ended and its result dropped; it never lands in a node of the same name in another scene |
+| Aztek closes or is ended | The worker's input closes and it ends at once: none is left behind |
+| The worker program is missing or does not start | `mlRun` fails and says where it looked. `AZTEK_ML_WORKER` names another |
+
+After a run that failed or was cancelled the scene is as it was but for `status`: `text` keeps what it had, and a
+picture's file is either the whole new picture or the old one, never half of one (it is written beside its place and
+given its name once whole).
+
+![A run going in the Machine Learning context: the node's button reads Cancel and Aztek has made a cube meanwhile](mantis-ml-run-going.png)
+
+![A worker ended from outside: the node says why, the Script Editor has the error, and Aztek and the scene are still there](mantis-ml-run-worker-ended.png)
+
+How much memory a run needs is worked out from the model's files and the run's settings (`aztek_ml::estimate`) and
+set against the memory free, counting the limit of a container or farm job Aztek runs inside. What counts is the
+memory a run holds that cannot be given back: the weights as 32 bit numbers and what the network works in. A
+picture's share grows with the square of its area. Measured on 14/12/2026 with Stable Diffusion 1.5 on the processor
+(two cores, a guidance of 7.5 unless said), beside what the estimate gives:
+
+| Run | Held at most | Estimate |
+| --- | --- | --- |
+| SmolLM2 135M, 24 pieces of text | 552 MB | 770 MB |
+| 128 by 128 | 3.39 GB | 3.5 GB |
+| 256 by 256 | 3.46 GB | 3.6 GB |
+| 384 by 384 | 4.11 GB | 4.2 GB |
+| 448 by 448 | 4.72 GB | 4.9 GB |
+| 512 by 512 | 5.51 GB | 5.9 GB |
+| 512 by 512, guidance 1 | 4.46 GB | 4.7 GB |
+
+![The picture model at work on a wall's texture at 384 by 384, after 512 by 512 was refused for want of memory: step 2 of 8, Cancel on the node, the refusal's numbers in the Script Editor](mantis-ml-picture-run.png)
+
+In that picture the machine had 5.4 GB free. Run on `bricks` at 512 by 512 was refused (`it needs about 5.9 GB of
+memory and 5.4 GB is free. A smaller picture needs less: 256 by 256 about 3.6 GB`); at 384 by 384 and 8 steps it was
+done in 221 seconds and held 4.1 GB at most.
+
+Sizes over 512 by 512 were not measured (the machine had 5.8 GB); the estimate for them follows the same curve. The
+estimate is a guard, not a wall: where it is wrong on the high side, `-force` runs the run, and a run that does
+run out of memory ends as the table above says.
+
+`tools/ui_checks/model_run.py build/Aztek/AppRun` checks Run, Cancel, a worker ended from outside and a run left
+alone, under Xvfb. It needs no model from outside: `aztek-ml-worker --small-model folder` writes a very small one.
 
 ### The learned deformer
 

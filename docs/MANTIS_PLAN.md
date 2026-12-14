@@ -29,7 +29,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-3. Machine Learning: a run never takes Aztek down. (in progress, 14/12/2026 17:39 UTC) srlegrand ran the picture of `a_texture_from_words` on
+3. Machine Learning: a run never takes Aztek down. srlegrand ran the picture of `a_texture_from_words` on
    14/12/2026 and Aztek crashed; his guess is that it ran out of memory. Reproduce it: run that example's `bricks`
    under Xvfb and in batch, watch the memory used, and find what ends the program (out of memory, a panic in the
    run's thread, something else). Then make it so that no model run can end the program: a run that would need more
@@ -43,6 +43,14 @@ How an item is worked:
    between runs so a second run does not load it again, and is ended when its memory is wanted or Aztek closes.
    The commands and nodes stay as they are; only where the work happens changes. Batch mode uses the same
    workers. Tests end a worker half way and check Aztek and the scene.
+   Slices:
+   - a. A model run (`mlRun`, text and pictures) is done by a worker process, a run too large for the memory free
+     is refused with both numbers, Cancel ends the worker, and every way a worker can go wrong is a status and a
+     line: done 14/12/2026 (see Done).
+   - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
+     memory is wanted or Aztek closes. Today each run starts a worker that loads the model and ends with the run.
+   - c. Training (`mlDeformerTrain` and what comes after) in a worker.
+   - d. Downloads (`modelFetch`) in a worker, with Cancel.
 5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
    `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
@@ -205,6 +213,16 @@ How an item is worked:
 - Machine Learning: the small window at the end of a download is a plain one with OK that stops nothing and stays
   until it is closed, over the window in use. Right, or one that goes by itself after a few seconds?
 - Machine Learning: a download's lines come every two seconds. Right, or less often for the large models?
+- Machine Learning: `mlRun -force` starts a run the memory check refused. The worker makes that safe for Aztek, but
+  a machine short of memory can slow to a crawl before the system ends the worker. Keep `-force`, or no way round
+  the check?
+- Machine Learning: a worker that never answers is ended by Cancel and by nothing else, since a picture on the
+  processor can take an hour. Right, or a time limit on the node?
+- Machine Learning: the pictures in docs/ show the interface only. The brick texture the 1.5 model made in the check
+  (384 by 384) was not put in the repository: the model's licence (CreativeML OpenRAIL-M) is its publisher's. May
+  pictures a model made be shown in the docs and the README?
+- Machine Learning: on a machine with less than about 6 GB free, `a_texture_from_words` is now refused as it stands
+  (512 by 512 needs about 5.9 GB). Leave the example at 512, or make it 384 (about 4.2 GB)?
 - Machine Learning: a text run that wants an output file could not be made to happen. Read as it was, the code of
   a text run worked out a default picture path and wrote nothing; in the interface no window, error or line asks for
   a file with `outputFile` empty, set, or set where nothing can be written, with a project and with none. What did
@@ -324,18 +342,39 @@ How an item is worked:
   Aztek's, not in a worker process (item 3), and has no Cancel; `-wait` writes its lines when it returns, not
   while it runs; sizes are whole megabytes, so a model under 10 MB reads coarsely; the small window sits in the
   middle of the window in use and can cover the node; a connection that fails names its address twice in the error.
+- 14/12/2026: Machine Learning 3a, a run never takes Aztek down. What was found: `bricks` of `a_texture_from_words`
+  holds 5.5 GB at its most (512 by 512, measured), and the run was done inside Aztek, on a thread. On a machine
+  without that much free the system ends the process that holds the memory, with no word: that process was Aztek.
+  Seen here with the worker in Aztek's place, in batch and under Xvfb with the real model: with 5.4 GB free the
+  system ended the worker (its log names it) and Aztek went on. An error inside a run would have left the node
+  saying running for good, since nothing caught it (read off the code, not run). Now a run is done by a worker process (`aztek-ml-worker`, beside
+  `aztek`; `aztek_ml/src/worker.rs`, `aztek_host/src/ml_worker.rs`): Aztek stays free, the node and the Script Editor
+  say how the run ended (done with its time and memory, cancelled, failed and why), the button reads Cancel while
+  it goes (`mlRun -cancel`), and a node deleted, a scene closed or Aztek closing ends the worker. A run that needs
+  more memory than is free is not started and says how much it needs, how much is free and what a smaller picture
+  needs (`aztek_ml/src/estimate.rs`, fitted to eight measured runs; a container's limit counts); `-force` runs it all
+  the same. Batch and `-wait` use the same workers. Found on the way and fixed: two sessions in one program took each
+  other's runs for their own when their nodes had one name; a run's result could land in a node of the same name in
+  another scene opened meanwhile; a picture was written straight to its file, so a run ended while writing left half
+  a picture; a picture that could not be written (no such folder, an ending no format has) was found out after the
+  run and not before; a prompt longer than a model holds gave an error in the library's words. Three scenes more in
+  `examples/mantis/machine_learning/`; `tools/ui_checks/model_run.py` checks Run, Cancel and a worker ended from
+  outside. Left: slices b, c and d (the model is loaded again for every run; training and downloads are still done
+  inside Aztek); the earlier program was not run again to watch it fall, the cause is read off the same run measured
+  in a process of its own; sizes over 512 by 512 were not measured and their estimate follows the curve; the memory
+  free is read on Linux here, macOS and Windows go through the same library call and were not run; the most memory a
+  run held is said on Linux only; `-wait` stays for as long as its worker does, so a script that waits on a worker
+  that never answers waits for good; Windows and macOS builds of the worker were not made here (no workflow builds
+  this branch).
 - 14/12/2026: Machine Learning 4, a text answer is printed in the Script Editor. When a text run is done (Run beside
   the node, `mlRun`, with `-wait` or without) the answer is written as comment lines with the node's name
-  (`// ask: ... //`), a line for each of its lines, and goes into `text` as before; each run prints once, an answer
-  of nothing says so, and a node deleted while it ran still has its answer said. A text run reads no `outputFile`
-  and asks the project for no folder. Found on the way and fixed: one node that could not be written to (a locked
-  `text`) made the idle step drop every other result that was waiting. Tests in `crates/aztek_host/tests/ml_text.rs`
+  (`// ask: ... //`), a line for each of its lines, and goes into `text` as before; each run prints once, before
+  the line that says the run is done, and an answer of nothing says so. A text run reads no `outputFile` and asks the
+  project for no folder. Tests in `crates/aztek_host/tests/ml_text.rs`
   write a stand-in model, so they run with no download; `tools/ui_checks/text_answer.py` presses Download and Run on
   `ask_a_small_model` under Xvfb, with a project and with none. Three scenes more in
   `examples/mantis/machine_learning/`. Left: the run that wanted a file was not reproduced (see Questions); no real
   model answered in this run (the session's network does not reach the hub), the stand-in recites one sentence
-  through the real tokenizer, network and sampler; a run that fails in the background still writes no line in the
-  Script Editor, only the node's status (item 3); a long answer with no line ends is one long line; work is kept by
-  node name, so a node of the same name in a new scene is refused as already running until the first run ends; the
-  tests were run in the release build's folder (`build/cargo`), not as a debug build; that the new tests fail on the
+  through the real tokenizer, network and sampler; a long answer with no line ends is one long line; a node deleted while it runs has its
+  worker ended and its answer is not said (3a); the tests were run in the release build's folder (`build/cargo`), not as a debug build; that the new tests fail on the
   code as it was, was not run.

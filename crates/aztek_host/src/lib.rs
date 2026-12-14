@@ -23,6 +23,7 @@ pub mod mel;
 pub mod node_manip;
 pub mod option_boxes;
 pub mod ml;
+mod ml_worker;
 pub mod panel_cmds;
 pub mod pipeline;
 pub mod script_out;

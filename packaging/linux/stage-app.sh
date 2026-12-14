@@ -85,6 +85,7 @@ copy_needed() {
 export LD_LIBRARY_PATH="$QT/lib:$PYLIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 copy_needed "$OUT/usr/bin/aztek"
 [ -e "$OUT/usr/bin/harold" ] && copy_needed "$OUT/usr/bin/harold"
+[ -e "$OUT/usr/bin/aztek-ml-worker" ] && copy_needed "$OUT/usr/bin/aztek-ml-worker"
 for f in $(find "$OUT/usr/plugins" "$PYDEST/lib-dynload" -name '*.so'); do copy_needed "$f"; done
 # PySide6 and shiboken6 bring what they load too: a wheel's Qt libraries are the same as the bundle's and go, the rest
 # (OpenSSL, libffi) stay inside rather than being taken from whatever the machine has.

@@ -38,6 +38,8 @@ libloading = "0.8"
 ureq = { version = "2", default-features = false, features = ["tls", "native-certs"] }
 sha2 = "0.10"
 libm = "0.2"
+# The memory free before a model run is started.
+sysinfo.workspace = true
 # The viewport's text: glyphs drawn from a real font, readable on any screen.
 ab_glyph = "0.2"
 # The report window's short videos: H.264 in an MP4, small enough for a GitHub comment (#153).

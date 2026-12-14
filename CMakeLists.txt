@@ -92,6 +92,24 @@ add_custom_target(harold_program ALL
   COMMENT "cargo build -p aztek_render --bin harold")
 add_dependencies(harold_program aztek_host_build)
 
+# aztek-ml-worker, the process model runs are done in so that none can end Aztek. Built beside aztek, which starts it.
+if(WIN32)
+  set(ML_WORKER_BIN ${CARGO_TARGET_DIR}/${CARGO_PROFILE}/aztek-ml-worker.exe)
+  set(ML_WORKER_OUT ${CMAKE_BINARY_DIR}/aztek-ml-worker.exe)
+else()
+  set(ML_WORKER_BIN ${CARGO_TARGET_DIR}/${CARGO_PROFILE}/aztek-ml-worker)
+  set(ML_WORKER_OUT ${CMAKE_BINARY_DIR}/aztek-ml-worker)
+endif()
+add_custom_target(ml_worker_program ALL
+  COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${CARGO_TARGET_DIR}
+          ${CARGO} build -p aztek_ml --bin aztek-ml-worker ${CARGO_FLAG}
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ML_WORKER_BIN} ${ML_WORKER_OUT}
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  BYPRODUCTS ${ML_WORKER_OUT}
+  USES_TERMINAL
+  COMMENT "cargo build -p aztek_ml --bin aztek-ml-worker")
+add_dependencies(ml_worker_program harold_program)
+
 # aztekpy, the reference's mayapy: a console program that runs the aztek beside it as `aztek --python`.
 add_executable(aztekpy app/src/aztekpy.cpp)
 
@@ -257,9 +275,9 @@ if(NOT APPLE)
   install(TARGETS aztekpy RUNTIME DESTINATION bin)
 endif()
 if(APPLE)
-  install(PROGRAMS ${HAROLD_OUT} DESTINATION aztek.app/Contents/MacOS)
+  install(PROGRAMS ${HAROLD_OUT} ${ML_WORKER_OUT} DESTINATION aztek.app/Contents/MacOS)
 else()
-  install(PROGRAMS ${HAROLD_OUT} DESTINATION bin)
+  install(PROGRAMS ${HAROLD_OUT} ${ML_WORKER_OUT} DESTINATION bin)
 endif()
 # The bundled Python: its library, standard library and headers (for pip's builds), without Tcl/Tk and IDLE.
 if(AZTEK_PYTHON AND AZTEK_PYTHON_BUNDLE AND UNIX AND NOT APPLE)
