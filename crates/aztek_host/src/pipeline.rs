@@ -122,7 +122,7 @@ pub fn register_types() {
         let mut cache = vec![
             wires_in("objects", "obj", "The objects cached: wire each one's message here. None wired, objectNames is used."),
             text("objectNames", "on", "", "Names of the objects cached, space separated, when none is wired in. Empty and none wired: every object."),
-            AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("file", "f", "", "The file written. Empty: cache/<node>.abc or .usd in the project.") },
+            AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("file", "f", "", "The file written. A full path is used as written; a name or a relative path goes under the project's cache folder; empty is <node>.abc or .usd there.") },
             short(enum_attr("format", CACHE_FORMATS, 0, "The file's format."), "fmt"),
         ];
         cache.extend(frames());
@@ -240,7 +240,31 @@ pub(crate) fn number_text(f: f64) -> String {
     crate::mel::fmt_float(f)
 }
 
+/// The folder a file rule of the project names (`images`, `scene`, `diskCache`), full; `fallback` where the project
+/// has no such rule. A rule may name a folder outside the project by a full path.
+pub(crate) fn project_rule_dir(s: &mut Session, rule: &str, fallback: &str) -> PathBuf {
+    let root = project_dir(s, "");
+    let entry = s.run("workspace", json!({"fileRuleEntry": rule})).ok().and_then(|v| v.as_str().map(|t| t.trim().to_string())).filter(|t| !t.is_empty()).unwrap_or_else(|| fallback.to_string());
+    if full_path(&entry) {
+        PathBuf::from(entry)
+    } else {
+        root.join(entry)
+    }
+}
+
+/// Whether a path written on a node is a full one, to be used as written: one from a root, or one with a drive,
+/// on any system, so a scene made on another is not taken for a name under the project.
+pub(crate) fn full_path(written: &str) -> bool {
+    let b = written.as_bytes();
+    Path::new(written).is_absolute() || written.starts_with('/') || written.starts_with('\\') || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':')
+}
+
+/// A folder of the project. With no project opened it is the default project's, which is made again here if it
+/// was deleted since the start.
 pub(crate) fn project_dir(s: &mut Session, sub: &str) -> PathBuf {
+    if let Err(e) = crate::default_project::ensure(s) {
+        log::warn!("{e}");
+    }
     let root = s.run("workspace", json!({"query": true, "queried": ["rootDirectory"]})).ok().and_then(|v| v.as_str().map(str::to_string)).filter(|p| !p.is_empty());
     match (root, s.scene_path.as_deref().and_then(|p| Path::new(p).parent())) {
         (Some(r), _) => Path::new(&r).join(sub),
@@ -375,10 +399,14 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
         fail!("{name}: there is nothing to cache");
     }
     let usd = int(&s.graph, id, "format") == 1;
-    let mut file = string(&s.graph, id, "file");
+    // A full path is used as written; a name or a relative path goes under the project's cache folder, so a cache
+    // never lands in the folder the program was started from.
+    let mut file = string(&s.graph, id, "file").trim().to_string();
     if file.is_empty() {
         let leaf = s.graph.node(id).map(|n| n.name().to_string()).unwrap_or_default();
         file = project_dir(s, "cache").join(format!("{leaf}.{}", if usd { "usd" } else { "abc" })).to_string_lossy().into_owned();
+    } else if !full_path(&file) {
+        file = project_dir(s, "cache").join(&file).to_string_lossy().into_owned();
     }
     // A share of the frames goes to its own file, so tasks never write the same one.
     if frames.is_some() && frames != Some(frame_range(s, id)) {

@@ -671,7 +671,10 @@ fn rt_build(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     if name.is_empty() {
         fail!("rtBuild: the name has to have letters or digits in it");
     }
-    let dir = Path::new(output).join(&name);
+    // A full path is used as written; a name or a relative path is a folder of the project, so a build never lands
+    // in the folder the program was started from.
+    let output = output.trim();
+    let dir = if crate::pipeline::full_path(output) { PathBuf::from(output) } else { crate::pipeline::project_dir(s, "").join(output) }.join(&name);
     std::fs::create_dir_all(&dir).map_err(|e| CommandError::new(format!("rtBuild: {}: {e}", dir.display())))?;
     // The scene as it is now, whether or not it has been saved: written beside the launcher without touching the
     // scene's own file or name.
@@ -756,7 +759,7 @@ pub fn register(s: &mut Session) {
             rt_build,
         )
         .undoable(false)
-        .flag(f("output", "o", ArgType::String, "The folder the build's own folder is made in."))
+        .flag(f("output", "o", ArgType::String, "The folder the build's own folder is made in. A name or a relative path is a folder of the project."))
         .flag(f("name", "n", ArgType::String, "The build's name: its folder and its launcher. The scene's name without it."))
         .flag(f("noRuntime", "nr", ArgType::Bool, "Leave the program out: the launcher runs the aztek installed on the machine.")),
     );
