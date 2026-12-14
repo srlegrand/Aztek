@@ -776,7 +776,7 @@ mantisSave("machine_learning", "one_model_three_questions");
 // licence (CreativeML OpenRAIL-M) is the publisher's. outputFile is a bare name, so the picture goes to the project's
 // images folder (mlRun -outputPath bricks says where), and the wall's standard surface takes its base colour from a
 // file node that reads images/bricks.png in the project: Run on bricks puts the texture on the wall with nothing set
-// by hand. Until then the wall is the colour of a missing texture.
+// by hand. Until then the wall is the colour of a missing texture. wallCam looks at the wall, for a render.
 file -f -new;
 polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
 string $wallMat = `shadingNode -asShader standardSurface -n "wallSurface"`;
@@ -789,6 +789,7 @@ setAttr -type "string" ($wallFile + ".fileTextureName") "images/bricks.png";
 connectAttr ($wallFile + ".outColor") ($wallMat + ".baseColor");
 hyperShade -assign $wallMat "wall";
 directionalLight -n "sun" -intensity 2; rotate -35 20 0 sun;
+camera -n "wallCam"; move 0 4 18 wallCam;
 createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
 createNode -n "bricks" azInfer; setAttr -type "string" bricks.prompt "a seamless old red brick wall texture, flat lighting";
 setAttr -type "string" bricks.negativePrompt "blurry, text"; setAttr bricks.width 512; setAttr bricks.height 512; setAttr bricks.steps 20;
