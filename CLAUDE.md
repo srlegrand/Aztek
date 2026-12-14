@@ -107,7 +107,9 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   and commands; a run is done by a worker process, never in Aztek's own (`aztek_ml/src/worker.rs` and the program
   `aztek-ml-worker` built and installed beside `aztek`, started and watched by `aztek_host/src/ml_worker.rs`, which
   keeps the worker of the last run that ended well with its model loaded for the next one;
-  `aztek_ml/src/estimate.rs` is the memory a run needs, checked against what is free before it starts), `aztek_scene/src/deform_ml.rs` the learned deformer's node (`azMLDeformer`) and
+  `aztek_ml/src/estimate.rs` is the memory a run needs, checked against what is free before it starts); a picture, cache or
+  build given a bare name goes under the project (`ml::picture_file`), and with no project opened the project is the default one,
+  made whenever it is missing (`aztek_host/src/default_project.rs`); `aztek_scene/src/deform_ml.rs` the learned deformer's node (`azMLDeformer`) and
   what reads its poses off the scene, `crates/aztek_mldeform` its arithmetic with no scene in it (the model, the
   training, the files of poses and of the model), and `aztek_host/src/ml_train.rs` the command (`mlDeformerTrain`),
   which hands the training to a worker of its own and with `-background` leaves Aztek free while it goes;

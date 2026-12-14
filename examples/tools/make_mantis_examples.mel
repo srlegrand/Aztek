@@ -773,15 +773,64 @@ for ($k = 0; $k < 3; $k++) {
 mantisSave("machine_learning", "one_model_three_questions");
 
 // A picture from words, as a texture. The model is not in the catalog: its source names a repository to fetch, and its
-// licence (CreativeML OpenRAIL-M) is the publisher's.
+// licence (CreativeML OpenRAIL-M) is the publisher's. outputFile is a bare name, so the picture goes to the project's
+// images folder (mlRun -outputPath bricks says where), and the wall's standard surface takes its base colour from a
+// file node that reads images/bricks.png in the project: Run on bricks puts the texture on the wall with nothing set
+// by hand. Until then the wall is the colour of a missing texture. wallCam looks at the wall, for a render.
 file -f -new;
 polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
+string $wallMat = `shadingNode -asShader standardSurface -n "wallSurface"`;
+setAttr ($wallMat + ".specularRoughness") 0.7;
+string $wallFile = `shadingNode -asTexture -isColorManaged file -n "wallPicture"`;
+string $wallPlace = `shadingNode -asUtility place2dTexture -n "wallPlace"`;
+connectAttr ($wallPlace + ".outUV") ($wallFile + ".uvCoord");
+connectAttr ($wallPlace + ".outUvFilterSize") ($wallFile + ".uvFilterSize");
+setAttr -type "string" ($wallFile + ".fileTextureName") "images/bricks.png";
+connectAttr ($wallFile + ".outColor") ($wallMat + ".baseColor");
+hyperShade -assign $wallMat "wall";
+directionalLight -n "sun" -intensity 2; rotate -35 20 0 sun;
+camera -n "wallCam"; move 0 4 18 wallCam;
 createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
 createNode -n "bricks" azInfer; setAttr -type "string" bricks.prompt "a seamless old red brick wall texture, flat lighting";
 setAttr -type "string" bricks.negativePrompt "blurry, text"; setAttr bricks.width 512; setAttr bricks.height 512; setAttr bricks.steps 20;
 setAttr -type "string" bricks.outputFile "bricks.png";
 connectAttr diffusion.message bricks.model[0];
 mantisSave("machine_learning", "a_texture_from_words");
+
+// Where a picture goes, four ways. mlRun -outputPath on each says its file and runs nothing: a bare name and a
+// relative path go under the project's images folder, an empty outputFile is ml/<node>.png there, and only a full
+// path is used as written. None lands in the folder Aztek was started from.
+file -f -new;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+string $where[] = {"bareName", "moss.png", "inAFolder", "ground/moss.png", "noName", "", "fullPath", "/tmp/aztek-pictures/moss.png"};
+for ($k = 0; $k < 4; $k++) {
+    string $n = `createNode -n $where[$k * 2] azInfer`; setAttr -type "string" ($n + ".prompt") "moss on a wet stone, seen from above";
+    setAttr ($n + ".width") 256; setAttr ($n + ".height") 256; setAttr ($n + ".steps") 12;
+    setAttr -type "string" ($n + ".outputFile") $where[$k * 2 + 1];
+    connectAttr diffusion.message ($n + ".model[0]");
+}
+mantisSave("machine_learning", "where_a_picture_goes");
+
+// Two walls and two pictures by bare names: each wall's file node reads the picture its own node writes into the
+// project's images folder.
+file -f -new;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+string $kinds[] = {"brick", "a seamless old red brick wall texture, flat lighting", "plaster", "a seamless cracked white plaster wall texture, flat lighting"};
+for ($k = 0; $k < 2; $k++) {
+    string $kind = $kinds[$k * 2];
+    polyPlane -n ($kind + "Wall") -w 6 -h 6; rotate 90 0 0; move (($k * 2 - 1) * 3.5) 3 0;
+    string $m = `shadingNode -asShader standardSurface -n ($kind + "Surface")`;
+    string $f = `shadingNode -asTexture -isColorManaged file -n ($kind + "Picture")`;
+    setAttr -type "string" ($f + ".fileTextureName") ("images/" + $kind + ".png");
+    connectAttr ($f + ".outColor") ($m + ".baseColor");
+    hyperShade -assign $m ($kind + "Wall");
+    string $n = `createNode -n $kind azInfer`; setAttr -type "string" ($n + ".prompt") $kinds[$k * 2 + 1];
+    setAttr ($n + ".width") 384; setAttr ($n + ".height") 384; setAttr ($n + ".steps") 16;
+    setAttr -type "string" ($n + ".outputFile") ($kind + ".png");
+    connectAttr diffusion.message ($n + ".model[0]");
+}
+directionalLight -n "sun" -intensity 2; rotate -35 20 0 sun;
+mantisSave("machine_learning", "two_walls_two_pictures");
 
 // A learned deformer, trained: "slow" bulges through a cluster as the elbow bends, "fast" is plain skin with an
 // azMLDeformer that learned the difference over 29 frames. Scrub the time slider: the two match. Set mlDeformer1's

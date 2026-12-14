@@ -455,7 +455,7 @@ is; `-wait` blocks, for scripts. What runs today, on the processor:
 - text models of the llama and qwen2 families from safetensors: `prompt`, `system`, `maxTokens`, `temperature`, `seed`
   in, the answer in `text`;
 - Stable Diffusion 1.x in the diffusers folder layout: `prompt`, `negativePrompt`, `width`, `height`, `steps`,
-  `guidance`, `seed` in, a PNG at `outputFile`. No picture model is in the catalog: none small enough was found under
+  `guidance`, `seed` in, a PNG at `outputFile` (see Where a picture goes). No picture model is in the catalog: none small enough was found under
   a licence as open as the text models', so name a repository in `source` (its licence is then yours to read).
 
 A text answer is printed in the Script Editor. When a run that gives text is done, whether Run beside the node or
@@ -472,6 +472,46 @@ for no file and no folder, and writes none: `outputFile` is for pictures. A node
 ![Run on a question: the answer as a comment line in the Script Editor, with the node's name](mantis-text-answer.png)
 
 Other kinds load and describe themselves and say plainly that nothing runs them yet. GGUF files are read, not run.
+
+### Where a picture goes
+
+A picture never lands in the folder Aztek is installed in or was started from. What `outputFile` holds decides:
+
+- a full path (`/shots/wall/bricks.png`, `D:/shots/bricks.png`) is used as written;
+- a name or a relative path (`bricks.png`, `walls/bricks.png`) goes under the project's `images` folder, the one
+  its `images` file rule names, as the reference places a picture given a bare name;
+- nothing goes to `ml/<node>.png` in that folder.
+
+`mlRun -outputPath node` returns the full path and runs nothing. The folders on the way are made when the run starts.
+The other outputs follow the same rule: a cache (`azCacheOut`) given a name goes under the project's `cache` folder,
+a Real-Time build (`rtBuild -output`) given a name is a folder of the project, and a render given no folder goes to
+the project's `images`, from `aztek -render` too. A script output (`azScriptOut`) writes where its own code says.
+
+The example `a_texture_from_words` uses it: `bricks` writes `bricks.png`, and the wall's standard surface takes its
+base colour from a file node that reads `images/bricks.png` in the project, so Run on `bricks` puts the texture on
+the wall with nothing set by hand. When a picture's run is done, file nodes look at the disk again at once.
+
+![The wall of a_texture_from_words with the picture on it, read from the default project's images folder; the picture here is a stand-in drawn by the check, not a model's](mantis-picture-on-the-wall.png)
+
+![The same wall rendered by Harold through wallCam with aztek -render, started in an empty folder with no project named: the texture is found under the default project and the image is written to its images folder](mantis-picture-harold.png)
+
+`tools/ui_checks/picture_project.py` checks it under Xvfb: started in an empty folder with no project set, the
+project is the default one, the bare name goes to its `images`, the default project deleted under the running
+program is made again, a picture written there shows on the wall, and nothing is written where Aztek was started.
+
+### There is always a project
+
+With no project opened the project is the default one: `default` in the folder `internalVar -userWorkspaceDir`
+answers (`projects` in the user folder, or `MAYA_PROJECTS_DIR`), as the reference keeps one. `workspace -q -rd` gives
+it on a fresh start, in the application, in `--batch` and in `-render`; before, it gave the folder Aztek was started
+in. It is made with the reference's primary folders (`scenes`,
+`assets`, `images`, `sourceimages`, `renderData`, `clips`, `sound`, `scripts`, `data`, `movies`, `Time Editor`,
+`autosave`, `sceneAssembly`) and a `workspace.mel` naming them whenever it is not there: at every start, and again
+when something is about to be written under it and it, or part of it, was deleted meanwhile. What is there is left
+alone, a `workspace.mel` you changed included. `MAYA_PROJECT` and `workspace -openWorkspace` come before it, as
+before. If it cannot be made (the user folder cannot be written), a warning says so at start and Aztek goes on;
+the next thing written there fails with the folder's name. `aztek_host/src/default_project.rs` holds it, and
+`crates/aztek_host/tests/default_project.rs` the tests.
 
 ### A run never takes Aztek down
 

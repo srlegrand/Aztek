@@ -1155,11 +1155,18 @@ pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Opt
 }
 
 /// `resolve_texture_uncached`, asking the disk at most every two seconds per path: the viewport reads this on many frames.
+type TextureMemo = HashMap<(String, Option<String>, Option<String>), (std::time::Instant, Option<PathBuf>)>;
+static TEXTURE_MEMO: std::sync::Mutex<Option<TextureMemo>> = std::sync::Mutex::new(None);
+
+/// Forgets where textures were found, and that some were not: the next look is at the disk. For whoever has just
+/// written a picture a file node may be waiting for.
+pub fn forget_textures() {
+    *TEXTURE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 pub fn resolve_texture(written: &str, scene: Option<&str>, project: Option<&str>) -> Option<PathBuf> {
-    type Memo = HashMap<(String, Option<String>, Option<String>), (std::time::Instant, Option<PathBuf>)>;
-    static MEMO: std::sync::Mutex<Option<Memo>> = std::sync::Mutex::new(None);
     let key = (written.to_string(), scene.map(str::to_string), project.map(str::to_string));
-    let mut guard = MEMO.lock().unwrap();
+    let mut guard = TEXTURE_MEMO.lock().unwrap_or_else(|e| e.into_inner());
     let memo = guard.get_or_insert_with(HashMap::new);
     if let Some((when, found)) = memo.get(&key) {
         if when.elapsed().as_secs_f64() < 2.0 {

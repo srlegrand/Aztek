@@ -244,6 +244,10 @@ impl Core {
         self.saved_vars = self.s.option_vars.clone();
         let _ = self.exec_quiet("newScene", json!({}), CallSource::Ui);
         self.s.scene_path = None;
+        // There is always a project: the default one, until another is opened.
+        if let Err(e) = crate::default_project::start(&mut self.s) {
+            self.push(format!("// Warning: {e} //"), LineKind::Warning);
+        }
         self.settings = Settings::now();
         crate::host_general::grid_units_changed();
     }

@@ -18,7 +18,7 @@
 //! The learned deformer's training goes to a worker too (`ml_train.rs`).
 
 use crate::core::{Core, LineKind};
-use crate::pipeline::{find, float, int, number, project_dir, stored, string, text, whole, wired, wires_in};
+use crate::pipeline::{find, float, full_path, int, number, project_rule_dir, stored, string, text, whole, wired, wires_in};
 use crate::ml_worker;
 pub use crate::ml_worker::{free_memory, keep_while_free, kept, pretend_free_memory, unload, worker_env, Kept};
 use aztek_ml::worker::Job;
@@ -81,7 +81,7 @@ pub fn register_types() {
                 whole("height", "h", 512, 64.0, "For pictures: height in pixels."),
                 whole("steps", "st", 20, 1.0, "For pictures: passes of the sampler. More is slower and finer."),
                 number("guidance", "g", 7.5, "For pictures: how hard the prompt is followed. 1 not at all."),
-                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. Empty: images/ml/<node>.png in the project. A text model reads nothing here and writes no file.") },
+                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. A full path is used as written; a name or a relative path goes under the project's images folder; empty is ml/<node>.png there. mlRun -outputPath gives the full path. A text model reads nothing here and writes no file.") },
                 text("text", "t", "", "The text the model wrote, or the picture's file."),
                 stored("status", "sts", PlugType::String, PlugValue::String(String::new()), "How the last run went: running, done, cancelled, or failed and why."),
             ],
@@ -517,6 +517,23 @@ struct Run {
     needs: u64,
 }
 
+/// Where a node's picture is written. A full path in `outputFile` is used as written; a name or a relative path goes
+/// under the project's `images` folder, as the reference places a picture given a bare name; with nothing written it
+/// is `ml/<node>.png` there. So a picture never lands in the folder the program was started from. With no project
+/// opened the project is the default one.
+pub fn picture_file(s: &mut Session, id: NodeId) -> PathBuf {
+    let written = string(&s.graph, id, "outputFile").trim().replace('\\', "/");
+    if full_path(&written) {
+        return PathBuf::from(written);
+    }
+    let images = project_rule_dir(s, "images", "images");
+    if written.is_empty() {
+        let leaf = s.graph.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+        return images.join("ml").join(format!("{leaf}.png"));
+    }
+    images.join(written)
+}
+
 fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
     let node = s.graph.path(id);
     let Some(model) = wired(&s.graph, id, "model").into_iter().find(|&m| s.graph.node(m).is_some_and(|n| n.ty().name == MODEL)) else { fail!("{node}: no model is wired into it") };
@@ -534,11 +551,7 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
     let guidance = float(g, id, "guidance");
     let needs = if info.kind == "text" { estimate::text(&file) } else { estimate::image(&file, width, height, guidance > 1.0) };
     // Only a picture has a file: a text run reads no outputFile and asks the project for no folder.
-    let mut output = if info.kind == "image" { string(g, id, "outputFile") } else { String::new() };
-    if info.kind == "image" && output.is_empty() {
-        let leaf = g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
-        output = project_dir(s, "images").join("ml").join(format!("{leaf}.png")).to_string_lossy().into_owned();
-    }
+    let output = if info.kind == "image" { picture_file(s, id) } else { PathBuf::new() };
     let g = &s.graph;
     let job = Job {
         id: node.clone(),
@@ -554,7 +567,7 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
         steps: int(g, id, "steps").max(1) as usize,
         guidance,
         negative: string(g, id, "negativePrompt"),
-        output: PathBuf::from(output),
+        output,
         ..Default::default()
     };
     Ok(Run { node, job, needs })
@@ -642,6 +655,10 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
                         // answer is in the history whatever comes of that.
                         lines.extend(answer_lines(&node, &result).into_iter().map(|t| (t, LineKind::Info)));
                     }
+                    if !text {
+                        // A picture: a file node that reads it finds it at the next look, not two seconds on.
+                        aztek_scene::shading::forget_textures();
+                    }
                     set(s, "text", &result);
                     set(s, "status", "done");
                     let took = took(&key);
@@ -713,6 +730,9 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         },
     };
     let id = find(&s.graph, &name, &[INFER], "an azInfer node")?;
+    if a.bool("outputPath") {
+        return Ok(json!(picture_file(s, id).to_string_lossy().replace('\\', "/")));
+    }
     let key = run_key(&s.graph, id);
     if a.bool("cancel") {
         let node = s.graph.path(id);
@@ -838,7 +858,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "mlRun",
-            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. The worker of the last run that ended well stays with its model loaded, so the next run of that model does not load it again; it is ended when another model is run, when the machine runs short of memory, by -unload, and when Aztek closes. Aztek's own.",
+            "Runs an azInfer node: its model writes text into text, or a picture to outputFile (under the project's images folder unless a full path is written). A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. The worker of the last run that ended well stays with its model loaded, so the next run of that model does not load it again; it is ended when another model is run, when the machine runs short of memory, by -unload, and when Aztek closes. Aztek's own.",
             ml_run,
         )
         .positional("azInfer node")
@@ -846,6 +866,7 @@ pub fn register(s: &mut Session) {
         .flag(f("wait", "w", ArgType::Bool, "Stay until the run is done."))
         .flag(f("cancel", "c", ArgType::Bool, "End the node's run that is going. Its status becomes cancelled."))
         .flag(f("force", "f", ArgType::Bool, "Run even when the memory free looks too small for it."))
+        .flag(f("outputPath", "op", ArgType::Bool, "Runs nothing: returns the full path a picture of this node is written to."))
         .flag(f("loaded", "l", ArgType::Bool, "Names no node: the model kept loaded for the next run, as folder|kind|megabytes held|process id of its worker. Nothing when none is."))
         .flag(f("unload", "u", ArgType::Bool, "Names no node: ends the worker that keeps a model loaded and gives its memory back. Returns how many were ended. A run that is going is left alone.")),
     );

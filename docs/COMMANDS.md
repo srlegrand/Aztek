@@ -16044,7 +16044,7 @@ Writes into their nodes the downloads and runs that have finished in the backgro
 
 ## mlRun
 
-Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. The worker of the last run that ended well stays with its model loaded, so the next run of that model does not load it again; it is ended when another model is run, when the machine runs short of memory, by -unload, and when Aztek closes. Aztek's own.
+Runs an azInfer node: its model writes text into text, or a picture to outputFile (under the project's images folder unless a full path is written). A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. The worker of the last run that ended well stays with its model loaded, so the next run of that model does not load it again; it is ended when another model is run, when the machine runs short of memory, by -unload, and when Aztek closes. Aztek's own.
 
 Arguments: azInfer node
 
@@ -16053,6 +16053,7 @@ Arguments: azInfer node
 | `wait` | `w` | Stay until the run is done. |
 | `cancel` | `c` | End the node's run that is going. Its status becomes cancelled. |
 | `force` | `f` | Run even when the memory free looks too small for it. |
+| `outputPath` | `op` | Runs nothing: returns the full path a picture of this node is written to. |
 | `loaded` | `l` | Names no node: the model kept loaded for the next run, as folder\|kind\|megabytes held\|process id of its worker. Nothing when none is. |
 | `unload` | `u` | Names no node: ends the worker that keeps a model loaded and gives its memory back. Returns how many were ended. A run that is going is left alone. |
 
@@ -25236,7 +25237,7 @@ Writes a build that runs on its own into -output/<name>: the scene, a launcher n
 
 | Flag | Short | Description |
 | --- | --- | --- |
-| `output` | `o` | The folder the build's own folder is made in. |
+| `output` | `o` | The folder the build's own folder is made in. A name or a relative path is a folder of the project. |
 | `name` | `n` | The build's name: its folder and its launcher. The scene's name without it. |
 | `noRuntime` | `nr` | Leave the program out: the launcher runs the aztek installed on the machine. |
 

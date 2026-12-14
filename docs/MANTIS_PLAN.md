@@ -51,21 +51,7 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. (in progress, 14/12/2026 21:38 UTC) Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
-5. (in progress, 14/12/2026 20:40 UTC) Machine Learning: a picture never lands in the folder Aztek is installed in or
-   started from. Today an
-   `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
-   wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
-   the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
-   as written. With no project set, the project is the default one: `projects/default` in Aztek's user folder, as
-   the reference keeps one. It is made with the reference's folders whenever it is not there (at every start, and
-   again when it is needed and has been deleted meanwhile), not only on a first start, and is the project until
-   another is set, so there is always a project. Check what `workspace -q -rd` gives on a fresh start today and make it
-   so. Then check every other Mantis output that takes a file (renders, caches, script outputs, builds) against the
-   same rule, and the examples that set a bare name. `a_texture_from_words` shows the picture used: the wall gets a
-   standard surface in place of lambert1, with a `file` node wired into its base colour, and that `file` node reads
-   the path the picture is written to (the project's `images` folder, the same name as `outputFile`), so that
-   running `bricks` puts the texture on the wall with nothing set by hand. Check it in the viewport and in Harold.
-6. A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
+6. (in progress, 14/12/2026 22:40 UTC) A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
    dialog for a file that exists (`app/src/attreditor.cpp`), so for `outputFile` and the like the name of a file
    not yet written cannot be accepted: srlegrand typed `bricks.png` in the project's `images` folder on 14/12/2026
    and the button stayed grey. An attribute a node writes to opens a save dialog: any name is accepted, the
@@ -237,6 +223,17 @@ How an item is worked:
   the next picture?
 - Machine Learning: `mlRun -loaded` and `mlRun -unload` are flags of `mlRun` that name no node, and Unload is the
   entry in the model node's menu. Right names and place, or a command of their own?
+- The default project: with the reference's own user folder chosen as the user folder, the default project is that
+  folder's `projects/default`, the one the reference uses (what `internalVar -userWorkspaceDir` answers, plus
+  `default`). Right, or always in Aztek's own folder?
+- The default project: `aztek -render` given no `-rd` now writes to the project's `images` (the default project's
+  when none is named) where it wrote to `images` in the folder it was started in; the Render View's sequence passes
+  `-rd` and is as before. It is `main`'s command line. Right here, and take it to `main`?
+- The default project: `workspace -q -rd` on a fresh start gives the default project in the application, `--batch`
+  and `-render`. A session made by a test or an embedding (`Core::new` alone) still has the working folder, so
+  `main`'s tests are as they were. Should every session have it?
+- A cache given a bare name goes to `cache/` in the project, where an empty name already went. The reference has a
+  rule for it (`alembicCache`, `cache/alembic`). Follow the rule when the project has one?
 - Machine Learning: a text answer is printed after `mlRun -wait` too, so in the Script Editor it stands twice there:
   as the comment line with the node's name and as the command's `// Result:`. Keep both, or the result alone?
 
@@ -406,7 +403,30 @@ How an item is worked:
   it, not by filling a machine; the picture model was run from tests and by hand, not from the Run button under
   Xvfb; the line under a model's node is cut short after `loaded, text: 135M parame` and is crossed by the wires to
   its questions; Windows and macOS were not run (there the allocator is not asked to hand memory back, and what a
-  worker holds reads 0, so its memory is not counted as free); two Aztek programs open at once each keep a worker.
+  worker holds reads 0, so its memory is not counted as free); two Aztek programs open at once each keep a worker. The stability pass
+  (`tools/ui_checks/context_stability.py`) was run again over the 18 Machine Learning scenes with this in, with no
+  network: Aztek was still there at the end and every error line was a download with no network or a Run on a model
+  not fetched; no run reached a worker in it, since no model was there.
+- 14/12/2026: Machine Learning 5, a picture never lands in the folder Aztek is installed in or started from. On a
+  fresh start `workspace -q -rd` gave the folder Aztek was started in; it now gives the default project,
+  `projects/default` in the user folder, in the application, `--batch` and `-render`. It is made with the
+  reference's primary folders and a `workspace.mel` whenever it is not there: at every start, and again when
+  something is about to be written under it and it, or part of it, was deleted meanwhile; what is there is left
+  alone (`aztek_host/src/default_project.rs`). `outputFile`: a full path is used as written, a name or a relative
+  path goes under the folder the project's `images` rule names, empty is `ml/<node>.png` there; `mlRun -outputPath`
+  says the file and runs nothing. The other outputs, checked against the same rule: a cache given a name wrote where
+  Aztek was started and now goes under the project's `cache`; `rtBuild -output` given a name did the same and is
+  now a folder of the project; a render given no folder goes to the project's `images` (as before, the project now
+  being the default one). `a_texture_from_words` has a standard surface on the wall with a file node on its base
+  colour reading `images/bricks.png`; when a picture's run is done file nodes look at the disk at once. Tests in
+  `crates/aztek_host/tests/default_project.rs` (11, one through the program itself);
+  `tools/ui_checks/picture_project.py` checks it under Xvfb; two scenes more in
+  `examples/mantis/machine_learning/`. Left: no model made a picture in this run (the picture model is not in the
+  session), so the wall was checked in the viewport and in Harold with a stand-in picture written where the run
+  writes, and the node's `text` and `status` set as the end of a run sets them; a script output writes where its
+  own code says, a relative path in it is the script's; the Attribute Editor's folder button on `outputFile` is
+  item 6; a default project that cannot be made is a warning at start and was tried with a file in the way, not
+  with a disk that is full or read only; Windows and macOS were not run; see Questions.
 - 14/12/2026: Stability pass, Machine Learning. `tools/ui_checks/context_stability.py` opens every example scene
   of a context under Xvfb and presses what can be pressed (see docs/MANTIS.md). Over the 12 Machine Learning scenes,
   run twice, with no network: Aztek did not crash or hang, and every error line was one that should be there (a

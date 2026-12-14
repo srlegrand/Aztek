@@ -99,6 +99,11 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
     let Some(file) = file else { return usage() };
     crate::core::install_logger();
     let mut s = Session::new();
+    // As the application: with no project named the project is the default one, so textures written by a name under
+    // it are found and images given no folder go to its images, not to the folder the render was started in.
+    if let Err(e) = crate::default_project::start(&mut s) {
+        eprintln!("Harold: {e}");
+    }
     let t = std::time::Instant::now();
     match aztek_scene::ma_file::open_scene(&mut s, &file) {
         Ok(w) => eprintln!("Harold: opened {file} in {:.1}s ({} warnings)", t.elapsed().as_secs_f64(), w.len()),
