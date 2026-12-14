@@ -49,6 +49,8 @@ struct ContextNode {
     int display = -1, bypass = -1; // -1: the node has no such flag.
     QString dive_context, dive_root;
     bool dives = false;
+    // The scene's selection, as the host reads it: this node, or something beneath it (a group around what is selected).
+    bool selected = false, holds = false;
     QStringList select;
     // What the node offers at a click: label and MEL. The first is its button.
     QVector<QPair<QString, QString>> actions;
@@ -61,6 +63,8 @@ public:
     explicit ContextCanvas(ContextView* owner);
     void load(const QJsonObject& data, bool new_network);
     void frame_all();
+    // Frames what is selected (and the groups around a selection), or the whole network when nothing here is.
+    void frame_selection();
 protected:
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
@@ -81,6 +85,9 @@ private:
     QPointF port(const ContextNode& n, bool output) const;
     int node_at(QPointF at) const;
     void select_in_scene(bool add);
+    // Shift click: the node joins the scene's selection or leaves it; what is selected elsewhere stays.
+    void toggle_in_scene(const ContextNode& n);
+    void frame(const QRectF& all);
     void tool_menu(QPoint global);
     void dive(const ContextNode& n);
     void drop_wire(int from, int to, QPoint global);
@@ -102,6 +109,8 @@ private:
     QPointF press_, last_;
     int wire_from_ = -1;
     bool moved_ = false;
+    bool shift_press_ = false;
+    QString press_id_;
     QPointF new_at_;
     bool place_new_ = false;
 };

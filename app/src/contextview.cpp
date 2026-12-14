@@ -197,6 +197,8 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
             n.dive_root = o["dive"].toArray().at(1).toString();
         }
         for (const QJsonValue& s : o["select"].toArray()) n.select << s.toString();
+        n.selected = o["selected"].toBool();
+        n.holds = o["holds"].toBool();
         // A node made from the Tab menu lands where the menu was opened.
         if (place_new_ && !new_network && !before.contains(n.id) && !placed.contains(n.id)) {
             placed[n.id] = new_at_;
@@ -215,29 +217,42 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
     update();
 }
 
+// The scene's selection is the view's: the host says which nodes it lights, so the Outliner, the view and a script
+// all show here the moment they select.
 void ContextCanvas::sync_selection() {
-    QSet<QString> scene;
-    for (const QJsonValue& v : state()["selection"].toArray()) {
-        const QString full = v.toString().section('.', 0, 0);
-        scene.insert(full);
-        scene.insert(full.section('|', -1));
-    }
     sel_.clear();
     for (const ContextNode& n : nodes_)
-        for (const QString& s : n.select)
-            if (scene.contains(s) || scene.contains(s.section('|', -1))) {
-                sel_.insert(n.id);
-                break;
-            }
+        if (n.selected) sel_.insert(n.id);
 }
 
 void ContextCanvas::frame_all() {
-    if (nodes_.isEmpty() || width() < 50) return;
     QRectF all;
     for (const ContextNode& n : nodes_) {
         QRectF g(n.pos, QSizeF(kW, kH + 14));
         all = all.isNull() ? g : all.united(g);
     }
+    frame(all);
+}
+
+void ContextCanvas::frame_selection() {
+    QRectF picked;
+    for (const ContextNode& n : nodes_) {
+        if (!sel_.contains(n.id) && !n.holds) continue;
+        QRectF g(n.pos, QSizeF(kW, kH + 14));
+        picked = picked.isNull() ? g : picked.united(g);
+    }
+    if (picked.isNull()) {
+        touched_ = false;
+        frame_all();
+        return;
+    }
+    // The view is the user's from here: a refresh does not frame everything again.
+    touched_ = true;
+    frame(picked);
+}
+
+void ContextCanvas::frame(const QRectF& all) {
+    if (all.isNull() || width() < 50) return;
     // A panel with room to spare, a second screen say, shows a small network larger.
     zoom_ = qBound(0.2, qMin(width() / (all.width() + 80), height() / (all.height() + 80)), 1.6);
     pan_ = QPointF(width() / 2.0, height() / 2.0) - all.center() * zoom_;
@@ -335,6 +350,11 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(sel ? QColor(255, 255, 255) : QColor(22, 22, 24), sel ? 2 : 1, n.edge && !sel ? Qt::DashLine : Qt::SolidLine));
         p.drawPath(shape);
+        // A group around what is selected: a thin pale ring a little way out, as the Outliner tints a row above a selected one.
+        if (n.holds && !sel) {
+            p.setPen(QPen(QColor(255, 255, 255, 150), 1.2));
+            p.drawRoundedRect(r.adjusted(-3.5, -3.5, 3.5, 3.5), 5 * zoom_ + 3, 5 * zoom_ + 3);
+        }
         // The ports: in at the top, out at the bottom.
         p.setPen(QPen(QColor(22, 22, 24), 1));
         p.setBrush(QColor(206, 206, 206));
@@ -392,7 +412,15 @@ void ContextCanvas::select_in_scene(bool add) {
         if (!add) exec("select", QJsonObject{{"clear", true}});
         return;
     }
-    exec("select", QJsonObject{{"args", names}, {"replace", true}});
+    exec("select", QJsonObject{{"args", names}, {add ? "add" : "replace", true}});
+}
+
+void ContextCanvas::toggle_in_scene(const ContextNode& n) {
+    QJsonArray names;
+    for (const QString& s : n.select) names.append(s);
+    if (names.isEmpty()) return;
+    // Lit, all of it leaves the selection (a skeleton with one joint selected too); unlit, all of it joins.
+    exec("select", QJsonObject{{"args", names}, {n.selected ? "deselect" : "add", true}});
 }
 
 void ContextCanvas::mousePressEvent(QMouseEvent* e) {
@@ -447,12 +475,9 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
         wire_from_ = hit;
         return;
     }
-    const bool shift = e->modifiers() & Qt::ShiftModifier;
-    if (shift) {
-        if (!sel_.remove(n.id)) sel_.insert(n.id);
-    } else if (!sel_.contains(n.id)) {
-        sel_ = {n.id};
-    }
+    shift_press_ = e->modifiers() & Qt::ShiftModifier;
+    if (!shift_press_ && !sel_.contains(n.id)) sel_ = {n.id};
+    press_id_ = n.id;
     mode_ = Mode::Move;
     update();
 }
@@ -490,13 +515,32 @@ void ContextCanvas::mouseReleaseEvent(QMouseEvent* e) {
     mode_ = Mode::None;
     if (was == Mode::Marquee) {
         const QRectF area = QRectF(press_, e->position()).normalized();
-        if (!(e->modifiers() & Qt::ShiftModifier)) sel_.clear();
+        // With Shift the box adds to the scene's selection, whatever else is in it.
+        const bool add = e->modifiers() & Qt::ShiftModifier;
+        sel_.clear();
         if (area.width() > 3 || area.height() > 3)
             for (const ContextNode& n : nodes_)
                 if (area.intersects(box(n))) sel_.insert(n.id);
-        select_in_scene(false);
+        select_in_scene(add);
+        if (add) sync_selection();
+    } else if (was == Mode::Move && moved_) {
+        // A node dragged without being selected first is selected by the drag.
+        QSet<QString> lit;
+        for (const ContextNode& n : nodes_)
+            if (n.selected) lit.insert(n.id);
+        if (!shift_press_ && sel_ != lit) select_in_scene(false);
     } else if (was == Mode::Move && !moved_) {
-        select_in_scene(false);
+        if (shift_press_) {
+            for (const ContextNode& n : nodes_)
+                if (n.id == press_id_) {
+                    toggle_in_scene(n);
+                    break;
+                }
+        } else {
+            // A click on one of several selected nodes leaves that one selected.
+            if (!press_id_.isEmpty()) sel_ = {press_id_};
+            select_in_scene(false);
+        }
     } else if (was == Mode::Wire) {
         const int to = node_at(e->position());
         if (to >= 0 && to != wire_from_) drop_wire(wire_from_, to, e->globalPosition().toPoint());
@@ -602,6 +646,8 @@ void ContextCanvas::keyPressEvent(QKeyEvent* e) {
         owner_->up();
         break;
     case Qt::Key_F:
+        frame_selection();
+        break;
     case Qt::Key_A:
         touched_ = false;
         frame_all();
