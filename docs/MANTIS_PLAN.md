@@ -17,9 +17,9 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
-   object.
-2. A node's button (Run, Download) no longer sits under the node beside it.
+2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
+   object. (in progress, 14/12/2026 09:38 UTC)
+3. A node's button (Run, Download) no longer sits under the node beside it.
 
 ## 2. Compute
 
