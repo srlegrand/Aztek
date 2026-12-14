@@ -421,6 +421,21 @@ picks up where a broken download stopped, and reports progress on the node. The 
 chat models, all Apache-2.0 by their publishers' model cards read that day: SmolLM2 135M and 360M, Qwen2.5 0.5B and
 TinyLlama 1.1B.
 
+A download says how far it is. While it runs, whether a node's Download button or a script started it, the Script
+Editor gets a comment line about every two seconds with the model's name, what is here out of the whole model (all
+its files together) and the percentage, and the node shows the same under its name:
+
+    // modelFetch: SmolLM2 135M Instruct (smollm2-135m): 96 MB of 271 MB, 35% //
+    // modelFetch: SmolLM2 135M Instruct (smollm2-135m): downloaded, 271 MB in /home/me/aztek/models/HuggingFaceTB--SmolLM2-135M-Instruct //
+
+The lines keep coming until the end. The last one says it is downloaded and where, that it was already here (nothing
+is fetched twice), or, as an error line, that it failed and why; a download asked for again carries on from what is
+on disk and counts it. A server that gives no sizes gets the amount alone. When a download is done a small window says
+the model downloaded successfully; it stops nothing and goes with OK. A node that asked (`-node`, or its button) has
+its `file` set to the model's folder as soon as the download is done, with no further click or command, and its
+Download button gives way to Read: the host's idle step does it, so the Context View need not be open. `-wait` writes the same
+lines when it returns. `modelFetch -status name` still answers in one line.
+
 `azInfer`, wired to a model (`model[0]`), asks something of it: `mlRun node` runs it on a thread and the node shows
 how far it is; `-wait` blocks, for scripts. What runs today, on the processor:
 
