@@ -657,14 +657,38 @@ QWidget* file_field(const QJsonObject& a, QWidget* parent) {
         e->setProperty("editing", false);
         set_plug(plug, e->text(), "string");
     });
+    // A file the node writes is browsed for as a file to save, one it waits for under any name: neither need be
+    // there yet. The attribute's definition says which (fileMode); the host says where to start (fileBrowse).
+    const QString file_mode = a["fileMode"].toString("open");
     auto* browse = new QToolButton(w);
     browse->setIcon(icon("open", 16));
-    browse->setToolTip(image ? "Browse for an image" : "Browse for a file");
-    QObject::connect(browse, &QToolButton::clicked, browse, [browse, e, plug, image] {
-        // The browser opens where the written path points, when it points somewhere.
-        const QString start = e->text().isEmpty() ? QString() : QFileInfo(e->text()).absolutePath();
-        const QString path = image ? QFileDialog::getOpenFileName(browse, "Choose an image", start, kImageFilter)
-                                   : QFileDialog::getOpenFileName(browse, "Choose a file", start, "All Files (*)");
+    browse->setObjectName("fileBrowse");
+    browse->setToolTip(image ? "Browse for an image" : file_mode == "save" ? "Browse for the file to save to" : "Browse for a file");
+    QObject::connect(browse, &QToolButton::clicked, browse, [browse, e, plug, image, file_mode] {
+        const QJsonObject how = query("fileBrowse", plug).toObject();
+        // The browser opens in the folder the host names (where the file would go, for Aztek's own nodes), else
+        // where the written path points, when it points somewhere.
+        QString start = how["folder"].toString();
+        if (start.isEmpty() && !e->text().isEmpty()) start = QFileInfo(e->text()).absolutePath();
+        const QString filter = !how["filter"].toString().isEmpty() ? how["filter"].toString() : image ? QString(kImageFilter) : QString("All Files (*)");
+        QString path;
+        if (file_mode == "save" || file_mode == "any") {
+            const bool save = file_mode == "save";
+            QFileDialog d(browse, save ? "Save To" : "Choose a file", start, filter);
+            d.setObjectName("fileBrowseDialog");
+            d.setFileMode(QFileDialog::AnyFile);
+            d.setAcceptMode(save ? QFileDialog::AcceptSave : QFileDialog::AcceptOpen);
+            if (save) {
+                // Nothing is written by choosing: the node writes when it runs, so a file already there needs no asking.
+                d.setOption(QFileDialog::DontConfirmOverwrite, true);
+                d.setLabelText(QFileDialog::Accept, "Save");
+                if (!how["suffix"].toString().isEmpty()) d.setDefaultSuffix(how["suffix"].toString());
+                if (!how["name"].toString().isEmpty()) d.selectFile(how["name"].toString());
+            }
+            if (d.exec() == QDialog::Accepted && !d.selectedFiles().isEmpty()) path = d.selectedFiles().first();
+        } else {
+            path = QFileDialog::getOpenFileName(browse, image ? "Choose an image" : "Choose a file", start, filter);
+        }
         if (!path.isEmpty()) set_plug(plug, path, "string");
     });
     row->addWidget(e, 1);
