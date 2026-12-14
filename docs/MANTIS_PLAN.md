@@ -41,7 +41,15 @@ How an item is worked:
    standard surface in place of lambert1, with a `file` node wired into its base colour, and that `file` node reads
    the path the picture is written to (the project's `images` folder, the same name as `outputFile`), so that
    running `bricks` puts the texture on the wall with nothing set by hand. Check it in the viewport and in Harold.
-5. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
+5. A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
+   dialog for a file that exists (`app/src/attreditor.cpp`), so for `outputFile` and the like the name of a file
+   not yet written cannot be accepted: srlegrand typed `bricks.png` in the project's `images` folder on 14/12/2026
+   and the button stayed grey. An attribute a node writes to opens a save dialog: any name is accepted, the
+   button reads Save, the dialog starts in the folder the file would go to (the project's folder for that kind of
+   file) and the path it gives is set on the attribute. Attributes a node reads keep the open dialog. Say in the
+   attribute's definition which of the two it is, and go through every Mantis node's file attributes (`azInfer`,
+   the Compute outputs, caches, builds) and set each. Check with xdotool under Xvfb.
+6. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
    plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
