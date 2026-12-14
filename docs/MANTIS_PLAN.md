@@ -19,7 +19,7 @@ How an item is worked:
 
 2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object. (in progress, 14/12/2026 09:38 UTC)
-3. A node's button (Run, Download) no longer sits under the node beside it.
+3. A node's button (Run, Download) no longer sits under the node beside it. (in progress, 14/12/2026 10:38 UTC)
 
 ## 2. Compute
 
