@@ -17,7 +17,8 @@ How an item is worked:
 
 ## 1. Contexts
 
-Nothing open.
+1. Real-Time: Play and Build as buttons always in view at the top left of the Context View, not only in the Tab
+   and right-click menu. Play reads Stop while it plays. The menu entries stay.
 
 ## 2. Compute
 
