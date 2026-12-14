@@ -461,6 +461,18 @@ fn set_attr_one(s: &mut Session, a: &Args, prev: &aztek_ops::RunFn<Session>) -> 
         rest.flags.remove("caching");
         return set_attr_one(s, &rest, prev);
     }
+    // A component list, the count and then the items (`-type "componentList" 2 "f[0:3]" "f[5]"`), on an attr that
+    // keeps its components as text: an edit's inputComponents.
+    if a.get("type").and_then(Value::as_str) == Some("componentList") && a.positional.len() >= 2 {
+        let p = s.graph.plug(&name)?;
+        if s.graph.attr(&p).ty == PlugType::String {
+            let items: Vec<&str> = a.positional[1..].iter().filter_map(Value::as_str).collect();
+            let mut call = a.clone();
+            call.flags.insert("type".to_string(), json!("string"));
+            call.positional = vec![a.positional[0].clone(), json!(items.join(" "))];
+            return set_attr_one(s, &call, prev);
+        }
+    }
     if a.get("type").and_then(Value::as_str) == Some("nurbsCurve") {
         let Some(curve) = curve_from_values(&a.positional[1..]) else { fail!("setAttr: {name}: the values do not make a curve (degree, spans, form, rational, dimension, knots, CVs)") };
         let p = s.graph.plug(&name)?;
