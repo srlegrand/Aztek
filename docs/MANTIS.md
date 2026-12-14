@@ -654,12 +654,17 @@ were. With `-background` it returns the deformer's name at once and Aztek stays 
 - The line under it in the Context View says how far the training is (`training: pass 212 of 600`), and its button
   reads Cancel. `mlDeformerTrain -cancel node` does the same.
 - When the worker is through, the model lands in the deformer (one undo step), its `status` reads
-  `trained: 29 poses, 5 shapes, off by 0.0031`, and the Script Editor gets a line.
+  `trained: 29 poses, 1 shape, off by 0.002322`, the line under it `trained, off by 0.002322`, and the Script Editor
+  gets a line.
 
 Train Learned Deformer in the Machine Learning context's Tab menu trains in the background (select the fast mesh, the
 slow mesh and the root joint first).
 
-    // mlDeformerTrain: mlDeformer1: trained in 1.9 s, 12 MB of memory at most: 29 poses, 5 shapes, off by 0.0031 //
+![The Tab menu of the Machine Learning context with Train Learned Deformer under the pointer, the fast mesh, the slow mesh and the root joint selected](mantis-ml-train-menu.png)
+
+![A training going: the new deformer says pass 211 of 600, its button reads Cancel, and Aztek has made a cube meanwhile](mantis-ml-train-going.png)
+
+    // mlDeformerTrain: mlDeformer1: trained in 18 s, 14 MB of memory at most: 120 poses, 2 shapes, off by 5.17369e-05 //
     // mlDeformerTrain: mlDeformer1: cancelled. The deformer holds no model and its mesh goes through as it came //
     // Error: mlDeformerTrain: mlDeformer1: the training failed: the system ended the worker, which it does when the machine runs out of memory (5.3 GB is free now). The deformer holds no model and its mesh goes through as it came //
 
@@ -677,6 +682,14 @@ slow mesh and the root joint first).
 | A frame range and step that give fewer than 2 poses, or more than 100,000 | Said before any frame is read |
 | A scene saved while it trained is opened again | The deformer says `not trained: its training did not finish` and passes its mesh through |
 
+![A training's worker ended from outside: the deformer says why, the Script Editor has the error, and Aztek and the scene are still there](mantis-ml-train-worker-ended.png)
+
+![A training left alone: the model has landed, the deformer says how far off it is, and the Script Editor has the line](mantis-ml-train-trained.png)
+
+In those pictures (`a_training_to_cancel`, the worker slowed so that a training lasts) three trainings were started
+one after the other from the Tab menu: the first cancelled by its button, the second's worker ended from outside, the
+third left alone. Each made a deformer of its own on the fast mesh, after the one before.
+
 A deformer left without a model by a training that failed or was cancelled changes nothing: delete it, or undo the
 command that made it. The poses and the model pass through a folder of the training's own under `aztek-ml-train` in
 the system's folder for such files (`AZTEK_ML_TRAIN_DIR` names another), removed when the training ends whichever way;
@@ -684,7 +697,14 @@ one left by an Aztek that was ended meanwhile is cleared a day later, by the nex
 
 The memory a training needs is worked out from the poses, the points and the settings
 (`aztek_mldeform::memory_needed`): the poses are held twice, every pose is set against every other, and the shapes
-and the model come on top. A thousand poses of a hundred thousand points come to about 4.6 GB.
+and the model come on top. A thousand poses of a hundred thousand points come to about 4.6 GB. Measured on
+14/12/2026 on two cores: 200 poses of 55,402 points held 515 MB at most against an estimate of 617 MB and took 5.4
+seconds with 50 passes, after 0.7 seconds of reading the poses, during which Aztek waits; 120 poses of 1,970 points
+with 20,000 passes held 14 MB and took 18 seconds. A file given to `-file` as a full path is used as written; a name
+or a relative path goes under the project's `data` folder.
+
+`tools/ui_checks/model_train.py build/Aztek/AppRun` checks it under Xvfb: the entry in the Tab menu, a cube made while
+a training goes, Cancel, a worker ended from outside, and a training left alone whose model lands.
 
 ## Real-Time
 
