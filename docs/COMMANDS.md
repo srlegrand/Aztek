@@ -16014,7 +16014,7 @@ Arguments: the mlDeformer
 
 ## mlDeformerTrain
 
-Learns a slow deformation so it can run fast: mlDeformerTrain fastMesh slowMesh rootJoint. Both meshes have the same points; the slow one carries the expensive deformation. Every frame of the range is a pose to learn from. Leaves an azMLDeformer on the fast mesh. Returns its name, how far off it is on the poses it learned (root mean square, scene units), the poses and the shapes used. Aztek's own.
+Learns a slow deformation so it can run fast: mlDeformerTrain fastMesh slowMesh rootJoint. Both meshes have the same points; the slow one carries the expensive deformation. Every frame of the range is a pose to learn from. Leaves an azMLDeformer on the fast mesh. Returns its name, how far off it is on the poses it learned (root mean square, scene units), the poses and the shapes used. A worker process does the training, so no training can end Aztek: one that fails or is ended changes nothing and says why, and one that needs more memory than is free is not started and says both amounts. With -background the command returns the deformer's name at once and Aztek stays free: the deformer has no model until the training is done, its status and the script history say how it ended, and -cancel ends it. Aztek's own.
 
 Arguments: the fast mesh, the slow mesh, root joints
 
@@ -16034,6 +16034,9 @@ Arguments: the fast mesh, the slow mesh, root joints
 | `seed` | `sd` | Where the network's first weights come from (1). |
 | `name` | `n` | The deformer's name. |
 | `file` | `f` | Also write the model here, as a safetensors file. |
+| `background` | `bg` | Return at once and train while Aztek is worked in. The deformer is made at once and gets its model when the training is done. |
+| `cancel` | `c` | End the training going on for the deformer named. Its status becomes cancelled. |
+| `force` | `fo` | Train even when the memory free looks too small for it. |
 
 ## mlPoll
 

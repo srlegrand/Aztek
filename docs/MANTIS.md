@@ -599,6 +599,53 @@ scene file: no file beside the scene, nothing to install (`-file` also writes it
 node, the error left on the poses it learned, and how many poses and shapes it used.
 Everything in it is Aztek's own code; nothing is downloaded.
 
+### A training never takes Aztek down
+
+The training is done by a worker process, as a run is: the same program, `aztek-ml-worker`, with a worker of its own
+for each training. Aztek reads the scene (it steps through the frames and writes each pose to a file as it goes, so
+it never holds them all), hands the file to the worker, and reads the model the worker writes. The arithmetic is in
+a crate of its own with no scene in it (`aztek_mldeform`), which the scene and the worker both use; the same poses,
+settings and seed give the same model to the last bit wherever it is trained.
+
+The command stays until the training is done and returns what it always did, so scripts and batch runs are as they
+were. With `-background` it returns the deformer's name at once and Aztek stays free to work in:
+
+- The deformer is on the fast mesh at once, with no model: the mesh goes through it as it came.
+- The line under it in the Context View says how far the training is (`training: pass 212 of 600`), and its button
+  reads Cancel. `mlDeformerTrain -cancel node` does the same.
+- When the worker is through, the model lands in the deformer (one undo step), its `status` reads
+  `trained: 29 poses, 5 shapes, off by 0.0031`, and the Script Editor gets a line.
+
+Train Learned Deformer in the Machine Learning context's Tab menu trains in the background (select the fast mesh, the
+slow mesh and the root joint first).
+
+    // mlDeformerTrain: mlDeformer1: trained in 1.9 s, 12 MB of memory at most: 29 poses, 5 shapes, off by 0.0031 //
+    // mlDeformerTrain: mlDeformer1: cancelled. The deformer holds no model and its mesh goes through as it came //
+    // Error: mlDeformerTrain: mlDeformer1: the training failed: the system ended the worker, which it does when the machine runs out of memory (5.3 GB is free now). The deformer holds no model and its mesh goes through as it came //
+
+| What happens | What Aztek does |
+| --- | --- |
+| The training needs more memory than is free | It is not started. The error says how many poses of how many points, how much they need, how much is free, and what every second pose would need. `-force` trains all the same |
+| The machine runs out of memory, an error inside the training, the worker stops for any other reason | Waited for: the command fails with the reason and nothing in the scene has changed. In the background: the deformer's `status` reads `failed:` and why, and the Script Editor has an error line |
+| The worker never answers | In the background, Cancel ends it. Waited for, the command stays (see what is left, below) |
+| Cancel on the deformer, or `mlDeformerTrain -cancel node` | The worker is ended; `status` is `cancelled` and the deformer keeps no model |
+| The deformer is deleted or undone, or another scene opened, while it trains | The worker is ended and its model dropped |
+| Aztek closes or is ended | The worker's input closes and it ends at once |
+| A model is kept loaded by another worker | It stays loaded: a training ends no kept worker, and is not kept itself |
+| The worker program is missing or does not start | The command fails and says where it looked; nothing has changed |
+| The file asked for with `-file` cannot be written | Said before anything is trained |
+| A frame range and step that give fewer than 2 poses, or more than 100,000 | Said before any frame is read |
+| A scene saved while it trained is opened again | The deformer says `not trained: its training did not finish` and passes its mesh through |
+
+A deformer left without a model by a training that failed or was cancelled changes nothing: delete it, or undo the
+command that made it. The poses and the model pass through a folder of the training's own under `aztek-ml-train` in
+the system's folder for such files (`AZTEK_ML_TRAIN_DIR` names another), removed when the training ends whichever way;
+one left by an Aztek that was ended meanwhile is cleared a day later, by the next training.
+
+The memory a training needs is worked out from the poses, the points and the settings
+(`aztek_mldeform::memory_needed`): the poses are held twice, every pose is set against every other, and the shapes
+and the model come on top. A thousand poses of a hundred thousand points come to about 4.6 GB.
+
 ## Real-Time
 
 A graph of small nodes that is worked out every step while it plays. Each node gives one number, `out`, wired into
