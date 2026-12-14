@@ -406,7 +406,10 @@ How an item is worked:
   it, not by filling a machine; the picture model was run from tests and by hand, not from the Run button under
   Xvfb; the line under a model's node is cut short after `loaded, text: 135M parame` and is crossed by the wires to
   its questions; Windows and macOS were not run (there the allocator is not asked to hand memory back, and what a
-  worker holds reads 0, so its memory is not counted as free); two Aztek programs open at once each keep a worker.
+  worker holds reads 0, so its memory is not counted as free); two Aztek programs open at once each keep a worker. The stability pass
+  (`tools/ui_checks/context_stability.py`) was run again over the 18 Machine Learning scenes with this in, with no
+  network: Aztek was still there at the end and every error line was a download with no network or a Run on a model
+  not fetched; no run reached a worker in it, since no model was there.
 - 14/12/2026: Stability pass, Machine Learning. `tools/ui_checks/context_stability.py` opens every example scene
   of a context under Xvfb and presses what can be pressed (see docs/MANTIS.md). Over the 12 Machine Learning scenes,
   run twice, with no network: Aztek did not crash or hang, and every error line was one that should be there (a
