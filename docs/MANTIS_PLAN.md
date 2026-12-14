@@ -24,8 +24,7 @@ Nothing open.
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
    Slices:
    - a. A script as an output: done 14/12/2026 (see Done).
-   - b. A wait-for: an output that starts only when the ones wired into it are done, in every mode.
-     (in progress, 14/12/2026 14:40 UTC)
+   - b. A wait-for: done 14/12/2026 (see Done).
    - c. A file copy or publish of what other outputs wrote.
    - d. A USD export of the scene with the exporter's options.
    - e. A playblast.
@@ -138,6 +137,13 @@ Nothing open.
   form `workspace -openWorkspace path` sets it. It is `main`'s command. A bug to fix there?
 - Compute: runs are kept for good (`compute/<job>/<time>/`, a copy of the scene each). Leave clearing to the user, or
   add a limit or a command that clears old runs?
+- Compute: an output wired after one that is not in the same job is an error (`job: pack starts after geo, which is
+  not wired into job's outputs`). Right, or should the job run that one too, or take it as done?
+- Compute: Run on one output's node (`outputRun node`) runs that node and not the ones it is after. Right, or should
+  it run what it waits for first?
+- Compute: slurm, deadline, awsBatch, gcpBatch and kubernetes keep the order a stage at a time, so an output can be
+  held back by one in the row above that it is not wired after. Enough, or exact waiting for the tools that can
+  (Slurm, Deadline and AWS Batch take a list of ids)?
 
 ## Done
 
@@ -208,3 +214,19 @@ Nothing open.
   the box has no colouring and loses the caret when it applies; no `tools/ui_checks` script repeats the clicks
   (done with xdotool by hand); with hosts, mpi, the queues and the clouds only the plans were read, the command a
   task runs being the same.
+- 14/12/2026: Compute 3b, a wait-for. Every output has `after`: the outputs wired into it are done before it starts,
+  in a job and when `outputRun` runs them together. `azWaitOut` writes nothing and is the point several are waited
+  for at; it can also wait for `files`, up to `timeout` seconds. A job numbers its tasks so none comes before what
+  it waits for (`computePlan -after`), a failed task holds back only what waits for it, and every mode keeps the
+  order: local and hosts task by task, mpi an `mpirun` a stage (`computeTask -rank -stage`), slurm, deadline and
+  awsBatch a job a stage tied to the one before, azureBatch by `dependsOn` on each task, gcpBatch and kubernetes by
+  a script that waits for each stage. The Tab menu makes a Wait, a wire dropped from one output on another offers
+  Start ... after ..., and the waiting shows as wires. Four scenes in `examples/mantis/compute/`. Left: nothing was
+  submitted to a live queue (item 4), the submit scripts were run against stand-ins that note how they are called;
+  that `deadlinecommand` prints `JobID=` is from memory; the modes that go by stage hold a whole row back (see
+  Questions); the submit scripts are `sh`, so not for a Windows machine; an Azure task that waits for a great many
+  others can pass the 64,000 characters its ids may take; the gcpBatch and kubernetes scripts stay running until the
+  last stage is submitted; in the view the line under a wait-for is crossed by the wires that leave it to the right,
+  a node put by hand above what it waits for gets a wire that loops, the Attribute Editor shows `after` as a number
+  field, and a wire pulled from a port to nothing offers nothing in Compute; no `tools/ui_checks` script repeats the
+  clicks (done with xdotool by hand).
