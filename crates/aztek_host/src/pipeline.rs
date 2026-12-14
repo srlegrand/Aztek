@@ -1,6 +1,7 @@
 //! The Compute context's own nodes and commands. They are Aztek's: the reference has neither.
 //!
-//! An output node (`azRenderOut`, `azCacheOut`) holds what one render or cache writes; `outputRun` runs it here. A job
+//! An output node (`azRenderOut`, `azCacheOut`, `azScriptOut`) holds what one render, cache or script writes;
+//! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. A job
 //! (`azJob`) cuts the frames of the outputs wired into it into tasks, and its dispatcher (`azDispatcher`) says where the
 //! tasks run: this machine's cores, other machines over ssh, MPI ranks, a queue (Slurm, Deadline) or a cloud's batch
 //! service. Every way runs the same thing on the far side: `aztek --batch <scene> --command "computeTask -index i <job>"`,
@@ -29,6 +30,11 @@ use std::sync::Arc;
 
 pub const RENDER_OUT: &str = "azRenderOut";
 pub const CACHE_OUT: &str = "azCacheOut";
+pub const SCRIPT_OUT: &str = "azScriptOut";
+/// Every output node type: what a job's `outputs` takes and `outputRun` runs.
+pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT];
+/// First frame, last frame, step.
+pub type Frames = (f64, f64, f64);
 pub const JOB: &str = "azJob";
 pub const DISPATCHER: &str = "azDispatcher";
 
@@ -111,6 +117,9 @@ pub fn register_types() {
             short(enum_attr("format", CACHE_FORMATS, 0, "The file's format."), "fmt"),
         ];
         cache.extend(frames());
+        let mut script = crate::script_out::attrs();
+        script.extend(frames());
+        make(SCRIPT_OUT, "script", "A script to run as an output: MEL or Python, once, once in each task of a job, or at every frame. outputRun runs it; what it adds to azFiles is what it wrote.", script);
         make(CACHE_OUT, "database-export", "A geometry cache to write: objects over a frame range to an Alembic or USD file. outputRun writes it.", cache);
         make(
             JOB,
@@ -200,7 +209,7 @@ pub fn frame_range(s: &mut Session, id: NodeId) -> (f64, f64, f64) {
     (a, float(&s.graph, id, "endFrame").max(a), by)
 }
 
-fn frames_of(range: (f64, f64, f64)) -> Vec<f64> {
+pub(crate) fn frames_of(range: (f64, f64, f64)) -> Vec<f64> {
     let (a, b, by) = range;
     let n = ((b - a) / by + 1e-6).floor() as usize + 1;
     (0..n).map(|k| a + k as f64 * by).collect()
@@ -220,9 +229,13 @@ pub(crate) fn project_dir(s: &mut Session, sub: &str) -> PathBuf {
 }
 
 /// Runs one output node over frames (its own when None). Returns the files written.
-fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, f64)>) -> CmdResult<Vec<Value>> {
+pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, f64)>) -> CmdResult<Vec<Value>> {
     let ty = s.graph.node(id).map(|n| n.ty().name.clone()).unwrap_or_default();
     let name = s.graph.path(id);
+    if ty == SCRIPT_OUT {
+        // The application's commands never get here with a script: script_out::intercept takes them first.
+        fail!("{name}: a script output runs where the interpreters are, in the application or aztek --batch");
+    }
     let (a, b, by) = frames.unwrap_or_else(|| frame_range(s, id));
     if ty == RENDER_OUT {
         let camera = string(&s.graph, id, "camera");
@@ -300,7 +313,8 @@ fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, f64)>) -> C
     Ok(vec![json!(file)])
 }
 
-fn output_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+/// What outputRun is asked to run, in order: each output node, and the frames given in place of its own.
+pub(crate) fn output_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec<(NodeId, Option<Frames>)>> {
     let mut names: Vec<String> = a.positional.iter().filter_map(Value::as_str).map(str::to_string).collect();
     if names.is_empty() {
         names = s.graph.selection().iter().map(|&n| s.graph.path(n)).collect();
@@ -320,9 +334,16 @@ fn output_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         }
         None => None,
     };
-    let mut files = Vec::new();
+    let mut work = Vec::new();
     for n in names {
-        let id = find(&s.graph, &n, &[RENDER_OUT, CACHE_OUT], "an output node")?;
+        work.push((find(&s.graph, &n, OUTPUTS, "an output node")?, frames));
+    }
+    Ok(work)
+}
+
+fn output_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+    let mut files = Vec::new();
+    for (id, frames) in output_work(s, a)? {
         files.extend(run_output(s, id, frames)?);
     }
     Ok(json!(files))
@@ -346,10 +367,15 @@ pub fn tasks(s: &mut Session, job: NodeId) -> CmdResult<Vec<Task>> {
     }
     let mut out = Vec::new();
     for o in outputs {
-        if !s.graph.node(o).is_some_and(|n| n.ty().name == RENDER_OUT || n.ty().name == CACHE_OUT) {
+        if !s.graph.node(o).is_some_and(|n| OUTPUTS.contains(&n.ty().name.as_str())) {
             fail!("{}: {} is not an output node", s.graph.path(job), s.graph.path(o));
         }
         let range = frame_range(s, o);
+        // A script that runs once is one task, whatever its range and the job's chunk.
+        if crate::script_out::is_one_task(&s.graph, o) {
+            out.push(Task { output: s.graph.path(o), first: range.0, last: range.1, by: range.2 });
+            continue;
+        }
         for part in frames_of(range).chunks(chunk) {
             out.push(Task { output: s.graph.path(o), first: part[0], last: *part.last().unwrap(), by: range.2 });
         }
@@ -709,8 +735,8 @@ fn compute_plan(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     Ok(json!(out))
 }
 
-/// One task, or a rank's share of them, on whatever machine was handed it.
-fn compute_task(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+/// What computeTask is asked to run, in order: the output node and the frames of each task that is this call's.
+pub(crate) fn task_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec<(NodeId, Option<Frames>)>> {
     let job = job_arg(s, a, "computeTask")?;
     let all = tasks(s, job)?;
     let mine: Vec<usize> = if a.bool("rank") {
@@ -726,11 +752,19 @@ fn compute_task(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         }
         vec![i as usize]
     };
-    let mut files = Vec::new();
+    let mut work = Vec::new();
     for i in mine {
         let t = &all[i];
-        let id = find(&s.graph, &t.output, &[RENDER_OUT, CACHE_OUT], "an output node")?;
-        files.extend(run_output(s, id, Some((t.first, t.last, t.by)))?);
+        work.push((find(&s.graph, &t.output, OUTPUTS, "an output node")?, Some((t.first, t.last, t.by))));
+    }
+    Ok(work)
+}
+
+/// One task, or a rank's share of them, on whatever machine was handed it.
+fn compute_task(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+    let mut files = Vec::new();
+    for (id, frames) in task_work(s, a)? {
+        files.extend(run_output(s, id, frames)?);
     }
     Ok(json!(files))
 }
@@ -816,7 +850,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "outputRun",
-            "Runs output nodes (azRenderOut, azCacheOut) here: the ones named, or selected. Each runs over its own frames, or over -frames. Returns the files written. Aztek's own.",
+            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut) here: the ones named, or selected. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.",
             output_run,
         )
         .positional("output nodes")

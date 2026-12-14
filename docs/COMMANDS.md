@@ -17905,7 +17905,7 @@ Arguments: name
 
 ## outputRun
 
-Runs output nodes (azRenderOut, azCacheOut) here: the ones named, or selected. Each runs over its own frames, or over -frames. Returns the files written. Aztek's own.
+Runs output nodes (azRenderOut, azCacheOut, azScriptOut) here: the ones named, or selected. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.
 
 Arguments: output nodes
 

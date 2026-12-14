@@ -358,13 +358,14 @@ fn cache_and_render_is_no_longer_a_context_of_its_own() {
     c.mel_checked("delete beauty geo job farm;").unwrap();
     let after = network(&c, &json!({"context": "compute"}).to_string())["contexts"].as_array().unwrap().iter().find(|k| k[0] == "compute").unwrap()[2].as_u64().unwrap();
     assert_eq!(before - after, 4);
-    // Its Tab menu makes all four.
+    // Its Tab menu makes all five.
     let tools: Vec<(String, String)> = compute["tools"].as_array().unwrap().iter().map(|t| (t[0].as_str().unwrap().to_string(), t[2].as_str().unwrap().to_string())).collect();
     assert_eq!(
         tools,
         vec![
             ("Outputs".to_string(), "createNode azRenderOut".to_string()),
             ("Outputs".to_string(), "createNode azCacheOut".to_string()),
+            ("Outputs".to_string(), "createNode azScriptOut".to_string()),
             ("Jobs".to_string(), "createNode azJob".to_string()),
             ("Jobs".to_string(), "createNode azDispatcher".to_string()),
         ]

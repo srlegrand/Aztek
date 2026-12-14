@@ -25,6 +25,7 @@ pub mod option_boxes;
 pub mod ml;
 pub mod panel_cmds;
 pub mod pipeline;
+pub mod script_out;
 #[cfg(feature = "python")]
 mod python;
 mod native_plugin;
