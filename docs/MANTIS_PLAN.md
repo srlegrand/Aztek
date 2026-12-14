@@ -11,6 +11,18 @@ How an item is worked:
 - Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
   built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
+- Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
+  srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
+  it. Every slice is tried the wrong way as well as the right way before it lands (missing files, empty and huge
+  inputs, cancelling half way, running twice, no project, no network, low memory) and what breaks is fixed in
+  the same slice. Anything that can take long or use a lot of memory runs so that its failure cannot end the
+  program.
+- Mantis is a little apart from Aztek, not cut off from it (srlegrand, 14/12/2026). Heavy work (model runs,
+  training, solves, renders, caches, builds) is done by worker processes that Aztek starts and watches, as the
+  reference's own node-graph plug-in keeps its work apart from the application, so Aztek never freezes on it and
+  never falls with it. What ties it in stays: the nodes are in the scene and saved with it, the commands run it,
+  the Script Editor shows it, undo covers what it changes in the scene. Build new heavy work this way from the
+  start, and move what exists as its item comes up.
 - Done items move to Done at the bottom with the date and one line on what is left.
 - A new product name is srlegrand's to give. Where an item says "name: ask", build under a working name kept in one
   place and list the question under Questions for srlegrand.
@@ -24,10 +36,54 @@ How an item is worked:
    with no further click. The code sets it when a finished download is polled: check in the interface that this
    happens on its own after the Download button, and fix it if it does not. When it is done a small pop-up says
    the model downloaded successfully.
-3. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
+3. Machine Learning: a run never takes Aztek down. srlegrand ran the picture of `a_texture_from_words` on
+   14/12/2026 and Aztek crashed; his guess is that it ran out of memory. Reproduce it: run that example's `bricks`
+   under Xvfb and in batch, watch the memory used, and find what ends the program (out of memory, a panic in the
+   run's thread, something else). Then make it so that no model run can end the program: a run that would need more
+   memory than there is stops before it starts and says how much it needs and how much is free; a failure inside a
+   run is caught and becomes the node's status and a line in the Script Editor; the scene is as it was. A test for each way it failed.
+   Model work runs in a process of its own, not in Aztek's (srlegrand, 14/12/2026): every model run (`mlRun`,
+   text and pictures), every training (`mlDeformerTrain` and what comes after) and every download is done by a
+   worker process that Aztek starts, feeds and watches. Aztek stays free to work in while it goes; progress, the
+   result and any failure come back to the node, the Script Editor and the Context View; Cancel ends the worker;
+   a worker that dies or runs out of memory is a failed run and nothing more. One worker keeps a model loaded
+   between runs so a second run does not load it again, and is ended when its memory is wanted or Aztek closes.
+   The commands and nodes stay as they are; only where the work happens changes. Batch mode uses the same
+   workers. Tests end a worker half way and check Aztek and the scene.
+4. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
    (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
    into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
    one. Check that in the interface and fix it; `outputFile` is for pictures.
+5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
+   `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
+   wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
+   the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
+   as written. With no project set, the project is the default one: `projects/default` in Aztek's user folder, as
+   the reference keeps one. It is made with the reference's folders whenever it is not there (at every start, and
+   again when it is needed and has been deleted meanwhile), not only on a first start, and is the project until
+   another is set, so there is always a project. Check what `workspace -q -rd` gives on a fresh start today and make it
+   so. Then check every other Mantis output that takes a file (renders, caches, script outputs, builds) against the
+   same rule, and the examples that set a bare name. `a_texture_from_words` shows the picture used: the wall gets a
+   standard surface in place of lambert1, with a `file` node wired into its base colour, and that `file` node reads
+   the path the picture is written to (the project's `images` folder, the same name as `outputFile`), so that
+   running `bricks` puts the texture on the wall with nothing set by hand. Check it in the viewport and in Harold.
+6. A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
+   dialog for a file that exists (`app/src/attreditor.cpp`), so for `outputFile` and the like the name of a file
+   not yet written cannot be accepted: srlegrand typed `bricks.png` in the project's `images` folder on 14/12/2026
+   and the button stayed grey. An attribute a node writes to opens a save dialog: any name is accepted, the
+   button reads Save, the dialog starts in the folder the file would go to (the project's folder for that kind of
+   file) and the path it gives is set on the attribute. Attributes a node reads keep the open dialog. Say in the
+   attribute's definition which of the two it is, and go through every Mantis node's file attributes (`azInfer`,
+   the Compute outputs, caches, builds) and set each. Check with xdotool under Xvfb.
+7. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
+   reference, with the reference's ways still working), each context and what it does today, how to build and run
+   this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
+   plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
+   Aztek with a link to main, the build steps that apply here, and the licence. Only on `mantis`: main's README and
+   `site/` are not touched. A merge from main keeps this branch's README. After this, every slice that changes what
+   Mantis does updates the README with it. The README is very visual: every picture a run takes of Mantis is saved
+   in `docs/` (the `mantis-*.png` files) and shown in the README beside what it shows, with a caption, those
+   already in docs/MANTIS.md included. A newer picture of the same thing replaces the older one.
 
 ## 2. Compute
 
