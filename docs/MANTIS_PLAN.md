@@ -505,3 +505,8 @@ How an item is worked:
   takes a name not there for the waited-for file is not known; Render and Real-Time builds have no file attribute, so
   nothing changed there; `file -q -modified` is 1 straight after `file -modified 0` in batch, seen while testing and
   left alone (see the question on `select`); see Questions.
+- 14/12/2026: Stability pass, Lighting. `tools/ui_checks/context_stability.py` over the 3 scenes of
+  `examples/mantis/lighting/` under Xvfb: Aztek did not crash or hang and the Script Editor got no error line. Left:
+  the pass finds a node by its button and Lighting's nodes have none, so each scene got only the right click on
+  nothing (a menu of 9 entries, closed), Tab with its first entry, the box, Delete and undo; no node's own menu was
+  opened and no wire was dragged.
