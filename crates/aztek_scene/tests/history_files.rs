@@ -317,3 +317,34 @@ fn history_shared_by_two_meshes_is_written_once() {
     read_text(&mut back, &text, false);
     assert_eq!(whole(&mut back, "b"), whole(&mut s, "b"));
 }
+
+#[test]
+fn a_whole_mesh_component_list_goes_through_a_file() {
+    let mut s = Session::new();
+    modelled(&mut s);
+    run(&mut s, "setAttr", json!({"args": ["polyBevel1.inputComponents", 1, "e[*]"], "type": "componentList"}));
+    let (c1, _) = shape(&mut s, "box");
+    let (text, warnings) = write_text(&mut s, "whole.ma", None);
+    assert!(text.contains("setAttr \".ics\" -type \"componentList\" 1 \"e[*]\";"), "{warnings:?}");
+    let mut back = Session::new();
+    read_text(&mut back, &text, false);
+    assert_eq!(run(&mut back, "getAttr", json!({"args": ["polyBevel1.inputComponents"]})), json!("e[*]"));
+    assert_eq!(shape(&mut back, "box").0, c1);
+}
+
+#[test]
+fn saving_says_which_edit_leads_to_no_shape() {
+    let mut s = Session::new();
+    modelled(&mut s);
+    // The mesh fed straight from its cube: the edits after the cube hang loose.
+    run(&mut s, "connectAttr", json!({"args": ["polyCube1.outMesh", "boxShape.inMesh"], "force": true}));
+    let (_, warnings) = write_text(&mut s, "loose.ma", None);
+    for edit in ["polyBevel1", "polyExtrudeFace1"] {
+        assert!(warnings.iter().any(|w| w.contains(edit) && w.contains("leads to no shape")), "{edit}: {warnings:?}");
+    }
+    // A scene with nothing loose says nothing of it.
+    let mut whole = Session::new();
+    modelled(&mut whole);
+    let (_, warnings) = write_text(&mut whole, "whole.ma", None);
+    assert!(!warnings.iter().any(|w| w.contains("leads to no shape")), "{warnings:?}");
+}

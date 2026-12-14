@@ -159,3 +159,45 @@ fn deleting_a_node_in_the_middle_keeps_the_rest_of_the_history() {
     assert_eq!(names(&run(&mut s, "listHistory", json!({"args": [cube]}))), ["pCubeShape1", "polyExtrudeFace3", "polyExtrudeFace2", "polyExtrudeFace1", "polyCube1"]);
     assert_eq!(faces(&mut s, &cube), 18);
 }
+
+/// A cube with `n` subdivisions each way and every face it has extruded.
+fn extruded_cube(s: &mut Session, n: i64) -> String {
+    let cube = run(s, "polyCube", json!({}))[0].as_str().unwrap().to_string();
+    for a in ["subdivisionsWidth", "subdivisionsHeight", "subdivisionsDepth"] {
+        run(s, "setAttr", json!({"args": [format!("polyCube1.{a}"), n]}));
+    }
+    let all: Vec<i64> = (0..faces(s, &cube)).collect();
+    run(s, "selectComponents", json!({"args": [cube], "faces": all}));
+    run(s, "polyExtrude", json!({"thickness": 0.2, "keepFacesTogether": false}));
+    cube
+}
+
+#[test]
+fn an_edit_leaves_out_the_components_its_mesh_no_longer_has() {
+    // Faces 0 to 23 were extruded; with one subdivision the cube has six, and the edit works on those.
+    let mut s = Session::new();
+    let cube = extruded_cube(&mut s, 2);
+    for a in ["subdivisionsWidth", "subdivisionsHeight", "subdivisionsDepth"] {
+        run(&mut s, "setAttr", json!({"args": [format!("polyCube1.{a}"), 1]}));
+    }
+    let mut direct = Session::new();
+    let other = extruded_cube(&mut direct, 1);
+    assert_eq!(faces(&mut s, &cube), faces(&mut direct, &other));
+}
+
+#[test]
+fn a_component_list_of_a_star_is_every_component_the_mesh_has_now() {
+    let mut s = Session::new();
+    let cube = extruded_cube(&mut s, 1);
+    run(&mut s, "setAttr", json!({"args": ["polyExtrudeFace1.inputComponents", 1, "f[*]"], "type": "componentList"}));
+    assert_eq!(run(&mut s, "getAttr", json!({"args": ["polyExtrudeFace1.inputComponents"]})), json!("f[*]"));
+    for a in ["subdivisionsWidth", "subdivisionsHeight", "subdivisionsDepth"] {
+        run(&mut s, "setAttr", json!({"args": [format!("polyCube1.{a}"), 2]}));
+    }
+    let mut direct = Session::new();
+    let other = extruded_cube(&mut direct, 2);
+    assert_eq!(faces(&mut s, &cube), faces(&mut direct, &other));
+    // A list of several items is kept as it was given.
+    run(&mut s, "setAttr", json!({"args": ["polyExtrudeFace1.inputComponents", 2, "f[0:1]", "f[3]"], "type": "componentList"}));
+    assert_eq!(run(&mut s, "getAttr", json!({"args": ["polyExtrudeFace1.inputComponents"]})), json!("f[0:1] f[3]"));
+}

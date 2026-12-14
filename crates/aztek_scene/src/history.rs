@@ -122,6 +122,36 @@ pub fn parse_components(s: &str) -> Ids {
     out
 }
 
+/// Whether a component list means every component there is, whatever the mesh: the reference's `f[*]`.
+pub fn is_whole(s: &str) -> bool {
+    let mut items = s.split_whitespace().peekable();
+    items.peek().is_some() && items.all(|i| i.ends_with("[*]"))
+}
+
+/// The list that means every component of a kind (`f[*]`); None for a kind an edit does not work on.
+pub fn whole_components(kind: ComponentMode) -> Option<String> {
+    matches!(kind, ComponentMode::Vertex | ComponentMode::Edge | ComponentMode::Face).then(|| format!("{}[*]", prefix(kind)))
+}
+
+/// An edit's stored components as ids of the mesh it is given. `f[*]` is every face the mesh has now, however many
+/// that is. A component the mesh does not have is left out, as the reference leaves it: the input can change under
+/// an edit (fewer subdivisions upstream, a rewire), and an edit handed a face that is not there would read past the mesh.
+pub fn components_on(s: &str, kind: ComponentMode, mesh: &Mesh) -> Ids {
+    if is_whole(s) {
+        return components::all_ids(mesh, kind);
+    }
+    parse_components(s)
+        .into_iter()
+        .filter(|&i| match kind {
+            ComponentMode::Vertex => mesh.point_valid(i),
+            ComponentMode::Edge => mesh.edge_valid(i),
+            ComponentMode::Face => mesh.face_valid(i),
+            ComponentMode::VertexFace => mesh.corner_valid(i),
+            ComponentMode::Uv | ComponentMode::Object => true,
+        })
+        .collect()
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Running an edit
 
@@ -263,7 +293,7 @@ impl NodeBehavior for HistoryNode {
             return;
         }
         let args = args_of(d);
-        let ids = parse_components(d.string(INPUT_COMPONENTS));
+        let ids = components_on(d.string(INPUT_COMPONENTS), self.op.kind, &input);
         let spec = spec_of(d);
         let mut m = (*input).clone();
         let run = self.op.run;

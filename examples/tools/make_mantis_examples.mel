@@ -119,6 +119,47 @@ setKeyframe -t 1 -v 0 elbow.rz; setKeyframe -t 24 -v 60 elbow.rz;
 playbackOptions -min 1 -max 24;
 mantisSave("geometry", "a_skinned_arm_and_its_skeleton");
 
+// A history to drag from: pull the dot under polyCube1 out to nothing and pick an edit, and it lands before the smooth.
+file -f -new;
+polyCube -n "hero" -w 2 -h 2 -d 2; move 0 1 0 hero;
+polySmooth -dv 2 hero;
+mantisSave("geometry", "a_history_to_drag_from");
+
+// The same, after Bevel was picked from that drag: the bevel sits between the cube and the smooth, and the smooth
+// works on every face it is given (f[*]). These lines are the ones the drag runs.
+file -f -new;
+polyCube -n "hero" -w 2 -h 2 -d 2; move 0 1 0 hero;
+polySmooth -dv 2 hero;
+{ setAttr polySmoothFace1.inputComponents -type "componentList" 1 "f[*]"; connectAttr -f polyCube1.outMesh heroShape.inMesh; string $made[] = `polyBevel3 hero`; connectAttr -f ($made[0] + ".output") polySmoothFace1.inputPolymesh; connectAttr -f polySmoothFace1.output heroShape.inMesh; }
+mantisSave("geometry", "an_edit_put_in_the_middle");
+
+// Three nodes to rewire: drag from the dot under polyCube1 onto polyBevel1 and the bevel takes the cube's mesh; the
+// smooth that was between them is a loose end, greyed and still in sight for the session (a file does not keep one).
+// Drag from the bevel onto it, and from it onto the shape, to wire it back in the other order.
+file -f -new;
+polyCube -n "hero" -w 2 -h 2 -d 2; move 0 1 0 hero;
+polySmooth -dv 1 hero;
+polyBevel3 -o 0.1 hero;
+mantisSave("geometry", "edits_to_rewire");
+
+// The same after those three drags: the same two edits in the other order. These lines are the ones the drags run.
+file -f -new;
+polyCube -n "hero" -w 2 -h 2 -d 2; move 0 1 0 hero;
+polySmooth -dv 1 hero;
+polyBevel3 -o 0.1 hero;
+setAttr polyBevel1.inputComponents -type "componentList" 1 "e[*]"; connectAttr -f polyCube1.outMesh polyBevel1.inputPolymesh;
+setAttr polySmoothFace1.inputComponents -type "componentList" 1 "f[*]"; connectAttr -f polyBevel1.output polySmoothFace1.inputPolymesh;
+connectAttr -f polySmoothFace1.output heroShape.inMesh;
+mantisSave("geometry", "the_same_edits_in_the_other_order");
+
+// An edit put in under a deformer: the triangulate was dragged in before the smooth, and the bend still ends the network.
+file -f -new;
+polyCube -n "hero" -w 1 -h 4 -d 1 -sy 4; move 0 2 0 hero;
+polySmooth -dv 1 hero;
+select -r hero; nonLinear -type bend -n "lean"; setAttr lean.curvature 50;
+{ setAttr polySmoothFace1.inputComponents -type "componentList" 1 "f[*]"; connectAttr -f polyCube1.outMesh heroShape.inMesh; string $made[] = `polyTriangulate hero`; connectAttr -f ($made[0] + ".output") polySmoothFace1.inputPolymesh; connectAttr -f lean.output heroShape.inMesh; }
+mantisSave("geometry", "an_edit_under_a_deformer");
+
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor.
 file -f -new;

@@ -541,6 +541,7 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
             "nodeGraph" => query::node_graph(c, &arg),
             "contextNetwork" => context_graph::network(c, &arg),
             "contextConnect" => context_graph::connect_options(c, &arg),
+            "contextOffer" => context_graph::offers(c, &arg),
             "mlBusy" => serde_json::json!(ml::busy()),
             "rtState" => rt_graph::state(),
             "uiRequests" => core::take_ui_requests(),

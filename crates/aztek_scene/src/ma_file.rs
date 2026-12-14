@@ -5943,6 +5943,27 @@ fn closure(g: &Graph, roots: &[NodeId]) -> HashSet<NodeId> {
     keep
 }
 
+/// Whether the mesh a node gives out ends up in a shape, through any number of nodes.
+fn leads_to_a_shape(g: &Graph, from: NodeId) -> bool {
+    let mut stack = vec![from];
+    let mut seen: HashSet<NodeId> = HashSet::new();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        let Some(n) = g.node(id) else { continue };
+        if n.ty().dag {
+            return true;
+        }
+        for (i, a) in n.ty().attrs.iter().enumerate() {
+            if a.ty == PlugType::Mesh {
+                stack.extend(g.destinations(&PlugRef::new(id, i as i32)).into_iter().map(|d| d.node));
+            }
+        }
+    }
+    false
+}
+
 /// The scene as .ma text. `only` limits it to some objects (export selected). Returns the text and warnings.
 pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> (String, Vec<String>) {
     register_types();
@@ -6126,6 +6147,9 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
             // Written as the reference's connections and tweak nodes with their shape, and with each IK handle.
         } else if ty == crate::light_cmds::LINKER_TYPE || matches!(n.name(), "defaultLightSet" | "defaultObjectSet") || crate::cameras::is_default_camera(&w.s.graph, id) {
             // Every scene has these; the default cameras are written on their own.
+        } else if !w.history_written.contains(&id) && crate::history::op(ty).is_some() && !leads_to_a_shape(&w.s.graph, id) {
+            // An edit whose mesh reaches no shape (cut out of a history by a rewire) has no place in the file: said, not dropped in silence.
+            w.warnings.push(format!("{}: an edit that leads to no shape; not written", n.name()));
         } else if !n_is_baked(&t) {
             *unwritten.entry(ty.to_string()).or_default() += 1;
         }

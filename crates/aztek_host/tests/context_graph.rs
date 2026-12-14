@@ -1,6 +1,6 @@
 //! The Context View's networks, read off scenes made the usual way.
 
-use aztek_host::context_graph::network;
+use aztek_host::context_graph::{connect_options, network, offers};
 use aztek_host::Core;
 use serde_json::Value;
 
@@ -278,4 +278,164 @@ fn every_tool_of_every_context_runs() {
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// What dragging from a node's port to nothing offers in Geometry: (group, label, MEL).
+fn offered(c: &Core, root: &str, from: &str, side: &str) -> Vec<(String, String, String)> {
+    let v = offers(c, &serde_json::json!({"context": "geometry", "root": root, "from": from, "side": side}).to_string());
+    v.as_array().unwrap().iter().map(|t| (t[0].as_str().unwrap().to_string(), t[1].as_str().unwrap().to_string(), t[2].as_str().unwrap().to_string())).collect()
+}
+
+fn mel_of(list: &[(String, String, String)], label: &str) -> String {
+    list.iter().find(|t| t.1 == label).unwrap_or_else(|| panic!("no {label} in {:?}", list.iter().map(|t| &t.1).collect::<Vec<_>>())).2.clone()
+}
+
+/// What dropping a wire from one node on another offers in Geometry: (label, MEL).
+fn drops(c: &Core, root: &str, from: &str, to: &str) -> Vec<(String, String)> {
+    let v = connect_options(c, &serde_json::json!({"context": "geometry", "root": root, "from": from, "to": to}).to_string());
+    v.as_array().unwrap().iter().map(|t| (t[0].as_str().unwrap().to_string(), t[1].as_str().unwrap().to_string())).collect()
+}
+
+/// Points, edges and faces of a mesh, evaluated.
+fn counts(c: &mut Core, object: &str) -> String {
+    ["-v", "-e", "-f"].iter().map(|k| c.mel_checked(&format!("polyEvaluate {k} {object};")).unwrap().to_string()).collect::<Vec<_>>().join(" ")
+}
+
+fn built(mel: &str) -> Core {
+    let mut c = Core::new();
+    c.mel_checked(mel).unwrap();
+    counts(&mut c, "hero");
+    c
+}
+
+#[test]
+fn an_edit_dragged_from_the_port_under_a_node_lands_after_that_node() {
+    let mut c = built("polyCube -n hero; polySmooth hero;");
+    let list = offered(&c, "hero", "polyCube1", "out");
+    let bevel = mel_of(&list, "Bevel");
+    assert!(bevel.contains("connectAttr") && bevel.contains("polyBevel3 hero"), "{bevel}");
+    c.mel_checked(&format!("{bevel};")).unwrap();
+    let v = net(&c, "geometry", "hero");
+    assert!(wired(&v, "polyCube1", "polyBevel1") && wired(&v, "polyBevel1", "polySmoothFace1") && wired(&v, "polySmoothFace1", "heroShape"), "{}", v["wires"]);
+    assert!(!wired(&v, "polyCube1", "polySmoothFace1") && !wired(&v, "polyBevel1", "heroShape"), "{}", v["wires"]);
+    assert!(v["nodes"].as_array().unwrap().iter().all(|n| n["loose"] == false), "{}", v["nodes"]);
+    // The mesh is the one the same edits make when they are made in that order.
+    let mut direct = built("polyCube -n hero; polyBevel3 hero; polySmooth hero;");
+    assert_eq!(counts(&mut c, "hero"), counts(&mut direct, "hero"));
+    // The smooth worked on the whole cube, and goes on working on the whole of what it is given.
+    assert_eq!(c.mel_checked("getAttr polySmoothFace1.inputComponents;").unwrap(), "f[*]");
+    // Only edits are offered in the middle of a history: a deformer goes on its end.
+    assert!(list.iter().all(|t| t.0 == "Polygons"), "{list:?}");
+}
+
+#[test]
+fn an_edit_dragged_from_the_port_above_a_node_lands_before_that_node() {
+    let mut c = built("polyCube -n hero; polySmooth hero; polyTriangulate hero;");
+    let list = offered(&c, "hero", "polySmoothFace1", "in");
+    c.mel_checked(&format!("{};", mel_of(&list, "Bevel"))).unwrap();
+    let v = net(&c, "geometry", "hero");
+    assert!(wired(&v, "polyCube1", "polyBevel1") && wired(&v, "polyBevel1", "polySmoothFace1") && wired(&v, "polySmoothFace1", "polyTriangulate1") && wired(&v, "polyTriangulate1", "heroShape"), "{}", v["wires"]);
+    let mut direct = built("polyCube -n hero; polyBevel3 hero; polySmooth hero; polyTriangulate hero;");
+    assert_eq!(counts(&mut c, "hero"), counts(&mut direct, "hero"));
+}
+
+#[test]
+fn every_edit_put_in_the_middle_makes_what_the_same_order_makes() {
+    let labels: Vec<String> = offered(&built("polyCube -n hero; polySmooth hero;"), "hero", "polyCube1", "out").into_iter().map(|t| t.1).collect();
+    assert!(labels.len() >= 10, "{labels:?}");
+    for label in labels {
+        let mut c = built("polyCube -n hero; polySmooth hero;");
+        let before = c.log.len();
+        c.mel_checked(&format!("{};", mel_of(&offered(&c, "hero", "polyCube1", "out"), &label))).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let v = net(&c, "geometry", "hero");
+        let made = ids(&v).into_iter().find(|i| !["polyCube1", "polySmoothFace1", "heroShape"].contains(&i.as_str())).unwrap_or_else(|| panic!("{label}: no new node in {:?}", ids(&v)));
+        assert!(wired(&v, "polyCube1", &made) && wired(&v, &made, "polySmoothFace1") && wired(&v, "polySmoothFace1", "heroShape") && v["wires"].as_array().unwrap().len() == 3, "{label}: {}", v["wires"]);
+        // The same tool from the Tab menu, in that order.
+        let mut direct = built("polyCube -n hero;");
+        let plain = net(&direct, "geometry", "hero")["tools"].as_array().unwrap().iter().find(|t| t[1] == label.as_str()).unwrap()[2].as_str().unwrap().to_string();
+        direct.mel_checked(&format!("{plain}; polySmooth hero;")).unwrap();
+        assert_eq!(counts(&mut c, "hero"), counts(&mut direct, "hero"), "{label}");
+        let said: Vec<String> = c.log[before..].iter().filter(|l| matches!(l.kind as i32, 2 | 4)).map(|l| l.text.clone()).collect();
+        assert!(said.is_empty(), "{label}: {said:?}");
+    }
+}
+
+#[test]
+fn at_the_end_of_a_history_a_port_offers_what_the_tab_menu_does_and_the_plain_command() {
+    let c = built("polyCube -n hero; polySmooth hero;");
+    for (from, side) in [("polySmoothFace1", "out"), ("heroShape", "in")] {
+        let list = offered(&c, "hero", from, side);
+        let bevel = mel_of(&list, "Bevel");
+        assert_eq!(bevel, "polyBevel3 hero", "{from} {side}");
+        assert_eq!(mel_of(&list, "Bend"), "nonLinear -type bend hero");
+        assert!(list.iter().all(|t| t.1 != "Delete History"), "{list:?}");
+    }
+    // Nothing follows the shape in its own network, and nothing comes before the node that makes the mesh.
+    assert!(offered(&c, "hero", "heroShape", "out").is_empty());
+    assert!(offered(&c, "hero", "polyCube1", "in").is_empty());
+    // Other contexts offer nothing from a port yet.
+    assert_eq!(offers(&c, &serde_json::json!({"context": "scene", "root": "", "from": "hero", "side": "out"}).to_string()), serde_json::json!([]));
+}
+
+#[test]
+fn a_shape_with_no_history_takes_its_first_node_from_its_port() {
+    let mut c = built("polyCube -n hero; delete -ch hero;");
+    let list = offered(&c, "hero", "heroShape", "in");
+    assert_eq!(mel_of(&list, "Smooth"), "polySmooth hero");
+    c.mel_checked("polySmooth hero;").unwrap();
+    let v = net(&c, "geometry", "hero");
+    assert!(wired(&v, "polySmoothFace1", "heroShape"), "{}", v["wires"]);
+}
+
+#[test]
+fn an_edit_is_put_in_under_a_deformer_and_after_one_the_command_alone_is_enough() {
+    let mut c = built("polyCube -n hero; polySmooth hero; select -r hero; nonLinear -type bend;");
+    // After the deformer is where an edit's command puts its node, as in the reference.
+    let after = offered(&c, "hero", "bend1", "out");
+    assert_eq!(mel_of(&after, "Bevel"), "polyBevel3 hero");
+    assert_eq!(mel_of(&after, "Twist"), "nonLinear -type twist hero");
+    c.mel_checked(&format!("{};", mel_of(&offered(&c, "hero", "polyCube1", "out"), "Bevel"))).unwrap();
+    let v = net(&c, "geometry", "hero");
+    assert!(wired(&v, "polyCube1", "polyBevel1") && wired(&v, "polyBevel1", "polySmoothFace1") && wired(&v, "bend1", "heroShape") && !wired(&v, "polyCube1", "heroShape"), "{}", v["wires"]);
+    let mut direct = built("polyCube -n hero; polyBevel3 hero; polySmooth hero; select -r hero; nonLinear -type bend;");
+    assert_eq!(counts(&mut c, "hero"), counts(&mut direct, "hero"));
+}
+
+#[test]
+fn a_wire_dropped_on_a_node_feeds_it_and_what_it_cuts_out_stays_in_sight() {
+    let mut c = built("polyCube -n hero; polySmooth hero; polyBevel3 hero;");
+    // Already fed, or a loop: nothing to offer.
+    assert!(drops(&c, "hero", "polyCube1", "polySmoothFace1").is_empty());
+    assert!(drops(&c, "hero", "polyBevel1", "polySmoothFace1").is_empty());
+    assert!(drops(&c, "hero", "heroShape", "polyBevel1").is_empty());
+    let feed = drops(&c, "hero", "polyCube1", "polyBevel1");
+    assert_eq!(feed.len(), 1, "{feed:?}");
+    assert_eq!(feed[0].0, "Feed polyBevel1 from polyCube1");
+    c.mel_checked(&format!("{};", feed[0].1)).unwrap();
+    let v = net(&c, "geometry", "hero");
+    assert!(wired(&v, "polyCube1", "polyBevel1") && wired(&v, "polyBevel1", "heroShape") && wired(&v, "polyCube1", "polySmoothFace1"), "{}", v["wires"]);
+    assert_eq!(node(&v, "polySmoothFace1")["loose"], true);
+    assert_eq!(node(&v, "polySmoothFace1")["info"], "leads nowhere yet");
+    assert_eq!(node(&v, "polyBevel1")["loose"], false);
+    // The bevel was of every edge and still is: the mesh is a bevelled cube.
+    let mut direct = built("polyCube -n hero; polyBevel3 hero;");
+    assert_eq!(counts(&mut c, "hero"), counts(&mut direct, "hero"));
+    // The smooth wired back in after the bevel: the other order of the same two edits.
+    let back = drops(&c, "hero", "polyBevel1", "polySmoothFace1");
+    assert_eq!(back.len(), 1, "{back:?}");
+    c.mel_checked(&format!("{};", back[0].1)).unwrap();
+    let last = drops(&c, "hero", "polySmoothFace1", "heroShape");
+    c.mel_checked(&format!("{};", last[0].1)).unwrap();
+    let v = net(&c, "geometry", "hero");
+    assert!(wired(&v, "polyCube1", "polyBevel1") && wired(&v, "polyBevel1", "polySmoothFace1") && wired(&v, "polySmoothFace1", "heroShape") && !wired(&v, "polyBevel1", "heroShape"), "{}", v["wires"]);
+    assert!(v["nodes"].as_array().unwrap().iter().all(|n| n["loose"] == false), "{}", v["nodes"]);
+    let mut direct = built("polyCube -n hero; polyBevel3 hero; polySmooth hero;");
+    assert_eq!(counts(&mut c, "hero"), counts(&mut direct, "hero"));
+}
+
+#[test]
+fn a_node_fed_by_one_object_and_feeding_another_is_not_a_loose_end() {
+    let c = built("polySphere -n hero; polySphere -n other; blendShape -n mix hero other;");
+    let v = net(&c, "geometry", "hero");
+    assert!(!ids(&v).contains(&"mix".to_string()), "{:?}", ids(&v));
 }
