@@ -47,8 +47,9 @@ How an item is worked:
    - a. A model run (`mlRun`, text and pictures) is done by a worker process, a run too large for the memory free
      is refused with both numbers, Cancel ends the worker, and every way a worker can go wrong is a status and a
      line: done 14/12/2026 (see Done).
-   - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
-     memory is wanted or Aztek closes. Today each run starts a worker that loads the model and ends with the run.
+   - b. (in progress, 14/12/2026 19:45 UTC) One worker keeps a model loaded between runs so a second run does not
+     load it again, and is ended when its memory is wanted or Aztek closes. Today each run starts a worker that loads
+     the model and ends with the run.
    - c. Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
 5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
