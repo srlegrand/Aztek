@@ -29,13 +29,6 @@ How an item is worked:
 
 ## 1. Contexts
 
-2. (in progress, 14/12/2026 16:40 UTC) Machine Learning: a model download says how far it is. While `modelFetch` runs, started from a node's Download
-   button or from a script, its progress is printed in the Script Editor as comment lines: the model's name, what
-   has arrived out of the total, the percentage, and a line when it is done or has failed. Models are large, so
-   the lines keep coming until the end. Once the model is in the models folder the node's `file` points at it
-   with no further click. The code sets it when a finished download is polled: check in the interface that this
-   happens on its own after the Download button, and fix it if it does not. When it is done a small pop-up says
-   the model downloaded successfully.
 3. Machine Learning: a run never takes Aztek down. srlegrand ran the picture of `a_texture_from_words` on
    14/12/2026 and Aztek crashed; his guess is that it ran out of memory. Reproduce it: run that example's `bricks`
    under Xvfb and in batch, watch the memory used, and find what ends the program (out of memory, a panic in the
@@ -213,6 +206,9 @@ How an item is worked:
 - Compute: slurm, deadline, awsBatch, gcpBatch and kubernetes keep the order a stage at a time, so an output can be
   held back by one in the row above that it is not wired after. Enough, or exact waiting for the tools that can
   (Slurm, Deadline and AWS Batch take a list of ids)?
+- Machine Learning: the small window at the end of a download is a plain one with OK that stops nothing and stays
+  until it is closed, over the window in use. Right, or one that goes by itself after a few seconds?
+- Machine Learning: a download's lines come every two seconds. Right, or less often for the large models?
 
 ## Done
 
@@ -312,3 +308,17 @@ How an item is worked:
   in the smallest scene and four to five in `a_coin_game`, not measured on a GPU; the script check does not press
   Build... (it opens a dialog; pressed by hand with xdotool, the build was written); a scene just opened and one
   stopped can look different (see Questions).
+- 14/12/2026: Machine Learning, a download says how far it is. While `modelFetch` runs, from a node's Download
+  button or a script, the Script Editor gets a comment line about every two seconds (the model's name, what is here
+  out of all its files together, the percentage) and a last one: downloaded and where, already here, or as an error
+  line that it failed and why. The node's `file` is set as soon as the download is done with no further click: it
+  did not happen with the Context View closed (only the view asked), so the host's idle step now does it. A small
+  window says the model downloaded successfully. Found on the way and fixed: one model asked for by its catalog name
+  and by its repository was downloaded twice at once into the same files; a download waited for while the same one
+  ran in the background started a second. `tools/ui_checks/model_download.py` checks it under Xvfb against a
+  stand-in for the hub, and three scenes are in `examples/mantis/machine_learning/`. Left: nothing was downloaded
+  from the real hub by Aztek in this run (the session's network lets only its own tools out; that the hub answers a
+  size for a file before it is fetched was read with curl on 14/12/2026); the download still runs on a thread of
+  Aztek's, not in a worker process (item 3), and has no Cancel; `-wait` writes its lines when it returns, not
+  while it runs; sizes are whole megabytes, so a model under 10 MB reads coarsely; the small window sits in the
+  middle of the window in use and can cover the node; a connection that fails names its address twice in the error.
