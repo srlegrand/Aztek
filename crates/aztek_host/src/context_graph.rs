@@ -1187,11 +1187,11 @@ fn simulation_offers(g: &Graph, from: &str) -> Value {
             if collider.is_some_and(|c| solver.is_some() && aztek_scene::dyn_cmds::solver_of(g, c) == solver) {
                 continue;
             }
-            out.push(json!(["Collide with", label(mesh), format!("connectDynamic -c {} {from}", g.path(mesh))]));
+            out.push(json!(["Colliders", format!("Collide with {}", label(mesh)), format!("connectDynamic -c {} {from}", g.path(mesh))]));
         }
         if role.particles.is_some() {
             for mesh in meshes().into_iter().filter(|&m| SimRole::of(g, m).emitter.is_none_or(|e| !feeds(g, e, body))) {
-                out.push(json!(["Emit from the Surface of", label(mesh), format!("emitter -type surface -particles {from} {}", g.path(mesh))]));
+                out.push(json!(["Emit from a Surface", format!("Emit from the surface of {}", label(mesh)), format!("emitter -type surface -particles {from} {}", g.path(mesh))]));
             }
         }
     } else if let Some(field) = role.field {
@@ -1205,13 +1205,13 @@ fn simulation_offers(g: &Graph, from: &str) -> Value {
                 _ => None,
             };
             let object = as_object(g, moved.unwrap_or(body));
-            out.push(json!(["Acts on", label(object), format!("connectDynamic -f {from} {}", g.path(object))]));
+            out.push(json!(["Bodies", format!("{} acts on {}", label(a), label(object)), format!("connectDynamic -f {from} {}", g.path(object))]));
         }
     } else if let Some(emitter) = role.emitter {
         let emitter_name = object_name(emitter);
-        out.push(json!(["Emits into", "New Particles", format!("{{ string $made[] = `nParticle`; connectDynamic -em {emitter_name} $made[0]; }}")]));
+        out.push(json!(["Particles", "New Particles", format!("{{ string $made[] = `nParticle`; connectDynamic -em {emitter_name} $made[0]; }}")]));
         for particles in of_type(dy::PARTICLES).into_iter().filter(|&p| !feeds(g, emitter, p)).take(OFFER_MOST) {
-            out.push(json!(["Emits into", label(as_object(g, particles)), format!("connectDynamic -em {emitter_name} {}", object_name(particles))]));
+            out.push(json!(["Particles", format!("{} emits into {}", label(a), label(as_object(g, particles))), format!("connectDynamic -em {emitter_name} {}", object_name(particles))]));
         }
     } else if let Some(solver) = role.solver {
         out.push(json!(["Particles", "New Particles", format!("nParticle -solver {}", object_name(solver))]));

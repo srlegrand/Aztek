@@ -278,19 +278,19 @@ fn a_body_dropped_on_nothing_offers_fields_and_the_meshes_to_hit() {
     assert_eq!(dropped(&c, "cloth1", "out"), dropped(&c, "cloth1", "in"));
     for from in ["cloth1", "sheet"] {
         assert_eq!(in_group(&c, from, "New Field"), ["Gravity", "Air", "Drag", "Newton", "Radial", "Turbulence", "Uniform", "Vortex", "Volume Axis"], "{from}");
-        assert_eq!(in_group(&c, from, "Collide with"), ["ball", "floor"], "{from}");
-        assert!(in_group(&c, from, "Emitters").is_empty() && in_group(&c, from, "Emit from the Surface of").is_empty(), "{from}");
+        assert_eq!(in_group(&c, from, "Colliders"), ["Collide with ball", "Collide with floor"], "{from}");
+        assert!(in_group(&c, from, "Emitters").is_empty() && in_group(&c, from, "Emit from a Surface").is_empty(), "{from}");
     }
     assert_eq!(in_group(&c, "sheet", "Fields in the Scene"), ["breeze acts on sheet"]);
     // A new field is made acting on the cloth; the one in the scene is wired; the floor joins the cloth's solver.
     take_dropped(&mut c, "sheet", "New Field", "Turbulence");
     take_dropped(&mut c, "cloth1", "Fields in the Scene", "breeze acts on cloth1");
-    take_dropped(&mut c, "sheet", "Collide with", "floor");
+    take_dropped(&mut c, "sheet", "Colliders", "Collide with floor");
     let v = simulation(&c);
     assert!(wired(&v, "turbulenceField1", "cloth1") && wired(&v, "breeze", "cloth1") && wired(&v, "floor", "collider1") && wired(&v, "solver1", "collider1"), "{}", v["wires"]);
     // What is done is not offered again.
     assert!(in_group(&c, "sheet", "Fields in the Scene").is_empty(), "{:?}", in_group(&c, "sheet", "Fields in the Scene"));
-    assert_eq!(in_group(&c, "sheet", "Collide with"), ["ball"]);
+    assert_eq!(in_group(&c, "sheet", "Colliders"), ["Collide with ball"]);
 }
 
 #[test]
@@ -298,16 +298,16 @@ fn particles_dropped_on_nothing_offer_emitters_and_surfaces() {
     let mut c = Core::new();
     c.mel_checked("polySphere -n ball; select -cl; emitter -n spout; nParticle -n drops; select -r ball;").unwrap();
     assert_eq!(in_group(&c, "drops", "Emitters"), ["New Emitter", "spout emits into drops"]);
-    assert_eq!(in_group(&c, "drops", "Emit from the Surface of"), ["ball"]);
+    assert_eq!(in_group(&c, "drops", "Emit from a Surface"), ["Emit from the surface of ball"]);
     // A new emitter is a point, whatever is selected.
     take_dropped(&mut c, "drops", "Emitters", "New Emitter");
     assert_eq!(number(&mut c, "getAttr emitterShape1.emitterType;"), 1.0, "an omni emitter");
     take_dropped(&mut c, "drops", "Emitters", "spout emits into drops");
-    take_dropped(&mut c, "drops", "Emit from the Surface of", "ball");
+    take_dropped(&mut c, "drops", "Emit from a Surface", "Emit from the surface of ball");
     let v = simulation(&c);
     assert!(wired(&v, "emitter1", "drops") && wired(&v, "spout", "drops") && wired(&v, "ball", "emitter2") && wired(&v, "emitter2", "drops"), "{}", v["wires"]);
     assert_eq!(in_group(&c, "drops", "Emitters"), ["New Emitter"]);
-    assert!(in_group(&c, "drops", "Emit from the Surface of").is_empty());
+    assert!(in_group(&c, "drops", "Emit from a Surface").is_empty());
     // And they come out: after a second there are particles.
     c.mel_checked("playbackOptions -min 1 -max 48; currentTime 1;").unwrap();
     play(&mut c, 24);
@@ -318,12 +318,12 @@ fn particles_dropped_on_nothing_offer_emitters_and_surfaces() {
 fn a_field_an_emitter_and_a_solver_dropped_on_nothing_offer_what_they_can_reach() {
     let mut c = Core::new();
     c.mel_checked("polyPlane -n sheet -sx 4 -sy 4; createCloth sheet; polyCube -n box; rigidBody -active box; particle -n dust -p 0 1 0; select -cl; gravity -n pull; select -cl; emitter -n spout; select -cl;").unwrap();
-    assert_eq!(in_group(&c, "pull", "Acts on"), ["sheet", "dust", "box"]);
-    take_dropped(&mut c, "pull", "Acts on", "box");
+    assert_eq!(in_group(&c, "pull", "Bodies"), ["pull acts on sheet", "pull acts on dust", "pull acts on box"]);
+    take_dropped(&mut c, "pull", "Bodies", "pull acts on box");
     assert!(wired(&simulation(&c), "pull", "rigidBody1"));
-    assert_eq!(in_group(&c, "pull", "Acts on"), ["sheet", "dust"]);
-    assert_eq!(in_group(&c, "spout", "Emits into"), ["New Particles", "dust"]);
-    take_dropped(&mut c, "spout", "Emits into", "New Particles");
+    assert_eq!(in_group(&c, "pull", "Bodies"), ["pull acts on sheet", "pull acts on dust"]);
+    assert_eq!(in_group(&c, "spout", "Particles"), ["New Particles", "spout emits into dust"]);
+    take_dropped(&mut c, "spout", "Particles", "New Particles");
     assert!(wired(&simulation(&c), "spout", "nParticle1"), "{}", simulation(&c)["wires"]);
     c.mel_checked("createSolver;").unwrap();
     take_dropped(&mut c, "solver2", "Particles", "New Particles");
