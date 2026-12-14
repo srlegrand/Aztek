@@ -17,13 +17,10 @@ How an item is worked:
 
 ## 1. Contexts
 
-3. A node's button (Run, Download) no longer sits under the node beside it. (in progress, 14/12/2026 10:38 UTC)
+Nothing open.
 
 ## 2. Compute
 
-1. No save before dispatch. A dispatch writes its own copy of the scene beside the project, leaves the user's file
-   and its unsaved state alone, and keeps the copy so the exact scene behind any render can be found.
-   (in progress, 14/12/2026 11:38 UTC)
 2. Optionally write that copy's path (and a hash) into the EXR's metadata.
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
@@ -121,6 +118,11 @@ How an item is worked:
 - Seen while making the Simulation examples, in `main`'s solver and left alone: a silk flag nailed at two points
   under a uniform field of magnitude 8 stretches to four times its width, and a box pinned under a passive one hangs
   and swings some 90 units below where it was pinned. Wanted, or bugs to fix there?
+- Compute: a dispatcher's `scene` used to mean this scene's path on the far side. With a copy per run it now names a
+  file already there that runs in place of a copy, and `remoteProject` (new) says where the far side sees the
+  project. `computeRun -force` is gone, since nothing asks for a save. Right, or other names and meanings?
+- Compute: runs are kept for good (`compute/<job>/<time>/`, a copy of the scene each). Leave clearing to the user, or
+  add a limit or a command that clears old runs?
 
 ## Done
 
@@ -155,3 +157,20 @@ How an item is worked:
   body is not moved between solvers by a drag; cloth constraints on chosen points still start from a component
   selection; curves are not offered as emitters; no `tools/ui_checks` script repeats the drags (they were done with
   xdotool by hand).
+- 14/12/2026: Contexts, a node's button (Run, Download, Read) no longer sits under the node beside it. The button
+  reached 42 to 73 units past its node and the next node began 34 away. The host now places the button and counts it
+  in the room its node takes, in a wired row and in the rows of nodes with no wire; the view frames it with the
+  network and draws it over the nodes, so a node moved beside another does not hide it and the click stays the
+  button's. `tools/ui_checks/context_buttons.py` checks it. Left: the line of text under a node (a model's source, a
+  run's state) is not counted in the room, so two long ones side by side can meet; a click on a button zoomed far
+  out, where it is a pill with no word, was not tried by hand.
+- 14/12/2026: Compute, no save before dispatch. `computeRun` (and Run on a job) writes its own copy of the scene as
+  it is, unsaved work included, into `compute/<job>/<time>/` in the project with `run.json` (job, mode, times, the
+  copy's SHA-256, the scene it came from, the tasks and their exit codes) and a log per task; the scene's file, name
+  and unsaved state are untouched, and a scene never saved runs too. The folders are kept and `computePlan -runs`
+  lists them. A task that opens a copy works as the first scene: same project, same name for renders, references
+  beside the first scene found. `computePlan -write` writes copy, record and submission files to hand in. Left: a
+  reference written by name alone logs a warning before it is found; a dispatcher that names its own `scene` runs
+  that file with no word about unsaved changes here; a queue or cloud has to see the project's folder
+  (`remoteProject`), nothing is uploaded; Deadline's line does not quote a path with spaces (as before); old runs
+  are not cleared (see Questions).
