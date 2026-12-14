@@ -23,6 +23,12 @@ Nothing open.
 
 2. Optionally write that copy's path (and a hash) into the EXR's metadata. (in progress, 14/12/2026 12:38 UTC)
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
+   Slices:
+   - a. A script as an output: MEL or Python, run once or over frames. (in progress, 14/12/2026 13:38 UTC)
+   - b. A wait-for: an output that starts only when the ones wired into it are done, in every mode.
+   - c. A file copy or publish of what other outputs wrote.
+   - d. A USD export of the scene with the exporter's options.
+   - e. A playblast.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
 
