@@ -499,6 +499,43 @@ the wall with nothing set by hand. When a picture's run is done, file nodes look
 project is the default one, the bare name goes to its `images`, the default project deleted under the running
 program is made again, a picture written there shows on the wall, and nothing is written where Aztek was started.
 
+### Browsing for a file a node writes
+
+The folder button beside a file attribute in the Attribute Editor asks one of three things, and the attribute's
+definition says which:
+
+- a file its node writes (`flags::FILE_WRITTEN`): a file to save. Any name is taken, there or not, the button reads
+  Save, and a name typed with no ending gets the kind's own (`.png`, `.abc`, `.usd`). A file already there is taken
+  with no question, since choosing writes nothing: the node writes when it runs.
+- a file its node waits for (`flags::FILE_AWAITED`): any name is taken, there or not, and the button reads Open.
+- a file its node reads: a file that is there, to open, as before.
+
+Before, every one of them asked for a file that is there, so the name of a picture not yet made could not be
+accepted. The dialog starts in the folder the file would go to: what the attribute holds is worked out as the run
+works it out (above), and where that folder is not there yet, in the nearest one above it that is. The path the
+dialog gives is set on the attribute, in full. The project's folder for the kind (`images`, `cache`) is made if it
+is not there, as a run makes it; folders under it are not.
+
+| Node | Attribute | Asks for | Starts in | Offers |
+| --- | --- | --- | --- | --- |
+| `azInfer` | `outputFile` | a file to save | the project's `images` (or the written path's folder) | the name written, or `<node>.png`; PNG and JPEG |
+| `azCacheOut` | `file` | a file to save | the project's `cache` | the name written, or `<node>.abc` or `.usd` by `format` |
+| `azWaitOut` | `files` | any name | the project, or the first file's folder | |
+| `azModel` | `file` | a file to open | the project, or the written path's folder | safetensors and GGUF |
+| `azScriptOut` | `file` | a file to open | the project, or the written path's folder | MEL and Python |
+
+![Two screens: the folder button beside Output File of bricks in a_texture_from_words asks for a file to save, in the project's images folder, with bricks.png, which is not there yet, ready to accept](mantis-file-save-picture.png)
+
+![A cache with no file named: the dialog starts in the project's cache folder and offers the node's name as an Alembic file](mantis-file-save-cache.png)
+
+![Two screens: a wait-for's file is taken under any name, here one that is not there yet, and the button reads Open](mantis-file-waited-for.png)
+
+The reference's own nodes keep the dialog they had (a file node's image, an Alembic node's file): they read their
+files. A render writes where the render settings say and a Real-Time build asks for its folder when Build... is
+pressed, so neither has a file attribute. `aztek_host/src/file_browse.rs` answers the editor (`fileBrowse`),
+`crates/aztek_host/tests/file_browse.rs` holds the tests, and `tools/ui_checks/file_browse.py` presses the buttons
+under Xvfb with xdotool, types names and reads what was set.
+
 ### There is always a project
 
 With no project opened the project is the default one: `default` in the folder `internalVar -userWorkspaceDir`
