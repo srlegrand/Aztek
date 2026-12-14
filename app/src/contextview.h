@@ -46,6 +46,7 @@ private:
 struct ContextNode {
     QString id, name, label, type, home, info;
     bool edge = false;
+    bool loose = false; // Fed by the network and leading nowhere yet: cut out of a history by a rewire.
     int display = -1, bypass = -1; // -1: the node has no such flag.
     QString dive_context, dive_root;
     bool dives = false;
@@ -71,6 +72,7 @@ protected:
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
     void mouseDoubleClickEvent(QMouseEvent*) override;
+    void leaveEvent(QEvent*) override;
     void wheelEvent(QWheelEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
     bool focusNextPrevChild(bool) override { return false; } // Tab opens the menu.
@@ -89,6 +91,12 @@ private:
     void toggle_in_scene(const ContextNode& n);
     void frame(const QRectF& all);
     void tool_menu(QPoint global);
+    // A menu of things to make ([group, label, MEL]), narrowed as you type; what is made lands at `global`.
+    void make_menu(QPoint global, const QJsonArray& tools);
+    // Which port of which node is under the pointer: the node's index, or -1, and whether it is the one below.
+    int port_at(QPointF at, bool* output) const;
+    // A wire let go over nothing: what can be added at that port, if anything.
+    void drop_on_nothing(int from, bool output, QPoint global);
     void dive(const ContextNode& n);
     void drop_wire(int from, int to, QPoint global);
     void sync_selection();
@@ -108,6 +116,9 @@ private:
     enum class Mode { None, Pan, Move, Marquee, Wire } mode_ = Mode::None;
     QPointF press_, last_;
     int wire_from_ = -1;
+    bool wire_out_ = true; // The wire being dragged left a node's lower port; false, its upper one.
+    int hover_ = -1;       // The node whose port the pointer is over, and which port.
+    bool hover_out_ = true;
     bool moved_ = false;
     bool shift_press_ = false;
     QString press_id_;

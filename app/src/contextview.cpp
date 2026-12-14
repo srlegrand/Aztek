@@ -43,6 +43,17 @@ QColor kind_color(const ContextNode& n) {
 QString arg_text(const QJsonObject& o) {
     return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
+
+// What one pick or one drag runs is often several commands: they undo as one. The chunk is closed by a call of its
+// own, so it closes whatever the commands in it did.
+void run_as_one(const QString& label, const QString& src, bool* flag = nullptr) {
+    const bool many = src.contains(';');
+    if (many) exec_quiet("undoInfo", QJsonObject{{"openChunk", true}, {"chunkName", label}});
+    // Raised only now: opening the chunk may already have had the network read again.
+    if (flag) *flag = true;
+    mel(src + ";");
+    if (many) exec_quiet("undoInfo", QJsonObject{{"closeChunk", true}});
+}
 } // namespace
 
 ContextView::ContextView(QWidget* parent) : QWidget(parent) {
@@ -160,7 +171,7 @@ void ContextView::rebuild_bars(const QJsonObject& data) {
         crumbs_->addWidget(b);
     }
     crumbs_->addStretch(1);
-    auto* hint = new QLabel("Tab: add   Enter: in   U: up   F: frame", this);
+    auto* hint = new QLabel("Tab: add   Drag a port: wire or add   Enter: in   U: up   F: frame", this);
     hint->setObjectName("contextHint");
     hint->setEnabled(false);
     crumbs_->addWidget(hint);
@@ -189,6 +200,7 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
         n.info = o["info"].toString();
         for (const QJsonValue& a : o["actions"].toArray()) n.actions.append({a.toArray().at(0).toString(), a.toArray().at(1).toString()});
         n.edge = o["edge"].toBool();
+        n.loose = o["loose"].toBool();
         n.display = o["display"].isBool() ? int(o["display"].toBool()) : -1;
         n.bypass = o["bypass"].isBool() ? int(o["bypass"].toBool()) : -1;
         if (o["dive"].isArray()) {
@@ -208,6 +220,7 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
         nodes_.append(n);
     }
     place_new_ = false;
+    hover_ = -1; // The nodes are new ones: the pointer says which port it is over when it next moves.
     wires_.clear();
     for (const QJsonValue& v : data["wires"].toArray()) wires_.append({v.toArray().at(0).toString(), v.toArray().at(1).toString()});
     tools_ = data["tools"].toArray();
@@ -323,7 +336,11 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         const bool on = sel_.contains(w.first) || sel_.contains(w.second);
         wire(port(nodes_[by[w.first]], true), port(nodes_[by[w.second]], false), on ? QColor(232, 200, 110) : QColor(132, 150, 164), on ? 2.0 : 1.4);
     }
-    if (mode_ == Mode::Wire && wire_from_ >= 0 && wire_from_ < nodes_.size()) wire(port(nodes_[wire_from_], true), last_, QColor(255, 240, 150), 1.6);
+    if (mode_ == Mode::Wire && wire_from_ >= 0 && wire_from_ < nodes_.size()) {
+        // Wires flow down: one pulled from an upper port ends there.
+        if (wire_out_) wire(port(nodes_[wire_from_], true), last_, QColor(255, 240, 150), 1.6);
+        else wire(last_, port(nodes_[wire_from_], false), QColor(255, 240, 150), 1.6);
+    }
 
     QFont title = font();
     title.setPointSizeF(qMax(5.0, title.pointSizeF() * zoom_));
@@ -336,6 +353,8 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         const bool sel = sel_.contains(n.id);
         QColor body = kind_color(n);
         if (n.edge) body = QColor::fromHsv(body.hue(), body.saturation() / 3, body.value() * 2 / 3);
+        // A loose end is part of nothing yet: greyed, with a dashed outline.
+        if (n.loose) body = QColor::fromHsv(body.hue(), body.saturation() / 2, body.value() * 3 / 5);
         const bool off = n.bypass == 1 || n.display == 0;
         QPainterPath shape;
         shape.addRoundedRect(r, 5 * zoom_, 5 * zoom_);
@@ -348,7 +367,7 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         if (n.display >= 0) p.fillRect(flag_rect(n, true), n.display == 1 ? QColor(74, 156, 232) : QColor(0, 0, 0, 70));
         p.setClipping(false);
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(sel ? QColor(255, 255, 255) : QColor(22, 22, 24), sel ? 2 : 1, n.edge && !sel ? Qt::DashLine : Qt::SolidLine));
+        p.setPen(QPen(sel ? QColor(255, 255, 255) : QColor(22, 22, 24), sel ? 2 : 1, (n.edge || n.loose) && !sel ? Qt::DashLine : Qt::SolidLine));
         p.drawPath(shape);
         // A group around what is selected: a thin pale ring a little way out, as the Outliner tints a row above a selected one.
         if (n.holds && !sel) {
@@ -360,6 +379,13 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         p.setBrush(QColor(206, 206, 206));
         p.drawEllipse(port(n, false), kPort * zoom_, kPort * zoom_);
         p.drawEllipse(port(n, true), kPort * zoom_, kPort * zoom_);
+        // The port under the pointer, or the one a wire is being pulled from: larger and lit, so it reads as a handle.
+        const int index = int(&n - nodes_.constData());
+        const bool pulling = mode_ == Mode::Wire && wire_from_ == index;
+        if (pulling || (mode_ == Mode::None && hover_ == index)) {
+            p.setBrush(QColor(255, 240, 150));
+            p.drawEllipse(port(n, pulling ? wire_out_ : hover_out_), (kPort + 2) * zoom_, (kPort + 2) * zoom_);
+        }
         if (!text) continue;
         const QRectF inner = r.adjusted((n.bypass >= 0 ? kFlag : 6) * zoom_ + 3, 2, -((n.display >= 0 ? kFlag : 6) * zoom_ + 3), -2);
         p.setFont(title);
@@ -455,6 +481,15 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
         Host::get()->poke();
         return;
     }
+    // A port starts a wire: down from the lower one, up from the upper one.
+    bool out = true;
+    if (const int at = port_at(e->position(), &out); at >= 0) {
+        mode_ = Mode::Wire;
+        wire_from_ = at;
+        wire_out_ = out;
+        update();
+        return;
+    }
     if (hit < 0) {
         mode_ = Mode::Marquee;
         return;
@@ -467,12 +502,6 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
     }
     if (n.bypass >= 0 && flag_rect(n, false).contains(e->position())) {
         mel(QString("setAttr %1.nodeState %2;").arg(n.name).arg(n.bypass == 1 ? 0 : 1));
-        return;
-    }
-    // The out port starts a wire.
-    if (QLineF(port(n, true), e->position()).length() < 9 * qMax(1.0, zoom_)) {
-        mode_ = Mode::Wire;
-        wire_from_ = hit;
         return;
     }
     shift_press_ = e->modifiers() & Qt::ShiftModifier;
@@ -504,8 +533,14 @@ void ContextCanvas::mouseMoveEvent(QMouseEvent* e) {
     case Mode::Marquee:
     case Mode::Wire:
         break;
-    case Mode::None:
-        return;
+    case Mode::None: {
+        bool out = true;
+        const int at = port_at(e->position(), &out);
+        if (at == hover_ && (at < 0 || out == hover_out_)) return;
+        hover_ = at;
+        hover_out_ = out;
+        break;
+    }
     }
     update();
 }
@@ -543,25 +578,45 @@ void ContextCanvas::mouseReleaseEvent(QMouseEvent* e) {
         }
     } else if (was == Mode::Wire) {
         const int to = node_at(e->position());
-        if (to >= 0 && to != wire_from_) drop_wire(wire_from_, to, e->globalPosition().toPoint());
+        const int from = wire_from_;
         wire_from_ = -1;
+        hover_ = -1;
+        // A wire always runs from a lower port to an upper one, whichever end it was pulled from.
+        if (to >= 0 && to != from) drop_wire(wire_out_ ? from : to, wire_out_ ? to : from, e->globalPosition().toPoint());
+        else if (to < 0 && from >= 0 && (e->position() - press_).manhattanLength() > 12) drop_on_nothing(from, wire_out_, e->globalPosition().toPoint());
     }
     update();
 }
 
 void ContextCanvas::drop_wire(int from, int to, QPoint global) {
-    const QJsonArray options = query("contextConnect", arg_text(QJsonObject{{"context", owner_->context()}, {"from", nodes_[from].name}, {"to", nodes_[to].name}})).toArray();
+    const QJsonArray options = query("contextConnect", arg_text(QJsonObject{{"context", owner_->context()}, {"root", owner_->root()}, {"from", nodes_[from].name}, {"to", nodes_[to].name}})).toArray();
     if (options.isEmpty()) return;
     if (options.size() == 1) {
-        mel(options.at(0).toArray().at(1).toString() + ";");
+        run_as_one(options.at(0).toArray().at(0).toString(), options.at(0).toArray().at(1).toString());
         return;
     }
     QMenu menu(this);
     for (const QJsonValue& v : options) {
-        const QString src = v.toArray().at(1).toString();
-        menu.addAction(v.toArray().at(0).toString(), [src] { mel(src + ";"); });
+        const QString label = v.toArray().at(0).toString(), src = v.toArray().at(1).toString();
+        menu.addAction(label, [label, src] { run_as_one(label, src); });
     }
     menu.exec(global);
+}
+
+void ContextCanvas::drop_on_nothing(int from, bool output, QPoint global) {
+    const QJsonArray tools = query("contextOffer", arg_text(QJsonObject{{"context", owner_->context()}, {"root", owner_->root()}, {"from", nodes_[from].name}, {"side", output ? "out" : "in"}})).toArray();
+    if (!tools.isEmpty()) make_menu(global, tools);
+}
+
+int ContextCanvas::port_at(QPointF at, bool* output) const {
+    const double reach = 9 * qMax(1.0, zoom_);
+    for (int i = nodes_.size() - 1; i >= 0; --i)
+        for (const bool out : {true, false})
+            if (QLineF(port(nodes_[i], out), at).length() < reach) {
+                *output = out;
+                return i;
+            }
+    return -1;
 }
 
 void ContextCanvas::dive(const ContextNode& n) {
@@ -574,6 +629,12 @@ void ContextCanvas::mouseDoubleClickEvent(QMouseEvent* e) {
     if (hit >= 0) dive(nodes_[hit]);
 }
 
+void ContextCanvas::leaveEvent(QEvent*) {
+    if (hover_ < 0) return;
+    hover_ = -1;
+    update();
+}
+
 void ContextCanvas::wheelEvent(QWheelEvent* e) {
     const QPointF g = to_graph(e->position());
     zoom_ = qBound(0.15, zoom_ * std::exp(e->angleDelta().y() / 800.0), 2.5);
@@ -584,7 +645,11 @@ void ContextCanvas::wheelEvent(QWheelEvent* e) {
 
 // The Tab menu: what this context can make, narrowed as you type.
 void ContextCanvas::tool_menu(QPoint global) {
-    if (tools_.isEmpty()) return;
+    make_menu(global, tools_);
+}
+
+void ContextCanvas::make_menu(QPoint global, const QJsonArray& tools) {
+    if (tools.isEmpty()) return;
     new_at_ = to_graph(mapFromGlobal(global)) - QPointF(kW / 2, kH / 2);
     QMenu menu(this);
     menu.setObjectName("contextToolMenu");
@@ -596,16 +661,15 @@ void ContextCanvas::tool_menu(QPoint global) {
     menu.addAction(field_action);
     QList<QAction*> items, heads;
     QString group;
-    for (const QJsonValue& v : tools_) {
+    for (const QJsonValue& v : tools) {
         const QJsonArray t = v.toArray();
         if (t.at(0).toString() != group) {
             group = t.at(0).toString();
             heads << menu.addSection(group);
         }
-        const QString src = t.at(2).toString();
-        QAction* a = menu.addAction(t.at(1).toString(), [this, src] {
-            place_new_ = true;
-            mel(src + ";");
+        const QString label = t.at(1).toString(), src = t.at(2).toString();
+        QAction* a = menu.addAction(label, [this, label, src] {
+            run_as_one(label, src, &place_new_);
             Host::get()->poke();
         });
         a->setData(group);
