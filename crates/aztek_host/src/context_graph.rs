@@ -691,7 +691,10 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
     match type_name(g, id).as_str() {
         "azModel" => {
             let (kind, summary, source) = (text("kind"), text("summary"), text("source"));
-            return if !summary.is_empty() { format!("{kind}: {summary}") } else if !source.is_empty() { format!("{source}: not fetched") } else { "no model yet".into() };
+            // A model a worker keeps loaded says so: the next run of it starts at once.
+            // It comes first: the line is cut short where it is longer than its place.
+            let loaded = if crate::ml::loaded(g, id) { "loaded, " } else { "" };
+            return if !summary.is_empty() { format!("{loaded}{kind}: {summary}") } else if !source.is_empty() { format!("{source}: not fetched") } else { "no model yet".into() };
         }
         "azInfer" => {
             let (status, prompt) = (text("status"), text("prompt"));
@@ -751,6 +754,7 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
     let one = |label: &str, mel: String| json!([label, mel]);
     match type_name(g, id).as_str() {
         "azModel" if text("file").is_empty() && !text("source").is_empty() => vec![one("Download", format!("modelFetch -node {path}"))],
+        "azModel" if crate::ml::loaded(g, id) => vec![one("Read", format!("modelLoad {path}")), one("Unload", "mlRun -unload".to_string())],
         "azModel" if !text("file").is_empty() => vec![one("Read", format!("modelLoad {path}"))],
         // While its run goes, the button ends it.
         "azInfer" if crate::ml::running(g, id) => vec![one("Cancel", format!("mlRun -cancel {path}"))],

@@ -13,12 +13,13 @@
 //!
 //! A run is done by a worker process, never in Aztek's own (`ml_worker.rs`): a run that needs more memory than is
 //! free is refused before it starts, and one that fails, dies or is cancelled is a status on its node and a line in
-//! the script history, with the scene as it was.
+//! the script history, with the scene as it was. The worker of the last run that ended well is kept with its model
+//! loaded, so the next run of that model starts at once; `mlRun -loaded` names it and `mlRun -unload` lets it go.
 
 use crate::core::{Core, LineKind};
 use crate::pipeline::{find, float, int, number, project_dir, stored, string, text, whole, wired, wires_in};
 use crate::ml_worker;
-pub use crate::ml_worker::{free_memory, pretend_free_memory, worker_env};
+pub use crate::ml_worker::{free_memory, keep_while_free, kept, pretend_free_memory, unload, worker_env, Kept};
 use aztek_ml::worker::Job;
 use aztek_ml::{catalog, estimate, fetch, image_gen, inspect};
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, CommandError, FlagDef};
@@ -321,6 +322,15 @@ pub(crate) fn take_lines() -> Vec<(String, LineKind)> {
 /// say how far they are.
 pub(crate) fn idle(core: &mut Core) {
     say_progress();
+    // A model kept loaded that was let go with nobody asking says so, and what shows the kept model looks again.
+    let events = ml_worker::take_events();
+    if !events.is_empty() {
+        LINES.with(|l| l.borrow_mut().extend(events.into_iter().map(|t| (t, LineKind::Info))));
+    }
+    let changes = ml_worker::changes();
+    if KEPT_SEEN.with(|k| k.replace(changes)) != changes {
+        core.version += 1;
+    }
     let waiting = PENDING.with(|p| p.borrow().len());
     if waiting == 0 {
         return;
@@ -477,6 +487,11 @@ thread_local! {
     };
 }
 
+thread_local! {
+    // The count of changes to the kept workers this host last saw.
+    static KEPT_SEEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// What a run of a node goes by: this host, this scene, this node.
 fn run_key(g: &Graph, id: NodeId) -> String {
     format!("run:{}:{}:{}", HOST.with(|h| *h), g.scene_serial(), g.path(id))
@@ -554,16 +569,15 @@ fn answer_lines(node: &str, answer: &str) -> Vec<String> {
     answer.trim().lines().map(|line| if line.trim().is_empty() { format!("// {node}: //") } else { format!("// {node}: {} //", line.trim_end()) }).collect()
 }
 
-/// A run's time and memory as its last line says them: `in 41 s, 3.2 GB of memory at most`.
+/// A run's time and memory as its last line says them: `in 41 s, 3.2 GB of memory at most`, and after that whether
+/// the model was loaded already.
 fn took(key: &str) -> String {
     match ml_worker::take_note(key) {
-        Some((seconds, peak)) => {
+        Some(ml_worker::Note { seconds, peak, reused }) => {
             let time = if seconds < 10.0 { format!("{seconds:.1} s") } else { format!("{seconds:.0} s") };
-            if peak > 0 {
-                format!(" in {time}, {} of memory at most", estimate::said(peak))
-            } else {
-                format!(" in {time}")
-            }
+            let memory = if peak > 0 { format!(", {} of memory at most", estimate::said(peak)) } else { String::new() };
+            let loaded = if reused { ", the model was loaded already" } else { "" };
+            format!(" in {time}{memory}{loaded}")
         }
         None => String::new(),
     }
@@ -655,7 +669,27 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
     }
 }
 
+/// The models kept loaded, as `mlRun -loaded` gives them: `folder|kind|megabytes held|the worker's process id`.
+fn loaded_lines() -> Vec<String> {
+    kept().into_iter().map(|k| format!("{}|{}|{}|{}", k.model.to_string_lossy().replace('\\', "/"), k.kind, k.held.div_ceil(1024 * 1024), k.pid)).collect()
+}
+
+/// Whether a model node's file is the model a worker keeps loaded.
+pub fn loaded(g: &Graph, id: NodeId) -> bool {
+    if g.node(id).is_none_or(|n| n.ty().name != MODEL) {
+        return false;
+    }
+    let file = string(g, id, "file");
+    !file.is_empty() && kept().iter().any(|k| k.model == Path::new(&file))
+}
+
 fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+    if a.bool("loaded") {
+        return Ok(json!(loaded_lines()));
+    }
+    if a.bool("unload") {
+        return Ok(json!(unload()));
+    }
     let name = match a.positional.first().and_then(Value::as_str) {
         Some(n) => n.to_string(),
         None => match s.graph.selection().first() {
@@ -683,14 +717,18 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let run = read_run(s, id)?;
     // A run that would need more memory than there is stops here, before anything is started.
     if !a.bool("force") {
-        if let Some(free) = free_memory().filter(|&free| run.needs > free) {
+        // What a kept worker holds counts as free: it is this run's own model, loaded already, or another's, which
+        // is let go as this run starts.
+        let kept = ml_worker::would_free();
+        if let Some(free) = free_memory().filter(|&free| run.needs > free.saturating_add(kept)) {
             let smaller = if run.job.kind == "image" {
                 let (w, h) = (run.job.width / 2, run.job.height / 2);
                 format!(" A smaller picture needs less: {w} by {h} about {}.", estimate::said(estimate::image(&run.job.model, w, h, run.job.guidance > 1.0)))
             } else {
                 String::new()
             };
-            let why = format!("it needs about {} of memory and {} is free.{smaller} Nothing was started; mlRun -force runs it all the same", estimate::said(run.needs), estimate::said(free));
+            let with = if kept > 0 { format!(", {} more with what the model kept loaded holds", estimate::said(kept)) } else { String::new() };
+            let why = format!("it needs about {} of memory and {} is free{with}.{smaller} Nothing was started; mlRun -force runs it all the same", estimate::said(run.needs), estimate::said(free));
             set_work(&key, Work::Failed(why.clone()));
             let _ = s.run("setAttr", json!({"args": [format!("{}.status", run.node), format!("failed: {why}")], "type": "string"}));
             fail!("{}: {why}", run.node);
@@ -784,14 +822,16 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "mlRun",
-            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. Aztek's own.",
+            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. The worker of the last run that ended well stays with its model loaded, so the next run of that model does not load it again; it is ended when another model is run, when the machine runs short of memory, by -unload, and when Aztek closes. Aztek's own.",
             ml_run,
         )
         .positional("azInfer node")
         .undoable(false)
         .flag(f("wait", "w", ArgType::Bool, "Stay until the run is done."))
         .flag(f("cancel", "c", ArgType::Bool, "End the node's run that is going. Its status becomes cancelled."))
-        .flag(f("force", "f", ArgType::Bool, "Run even when the memory free looks too small for it.")),
+        .flag(f("force", "f", ArgType::Bool, "Run even when the memory free looks too small for it."))
+        .flag(f("loaded", "l", ArgType::Bool, "Names no node: the model kept loaded for the next run, as folder|kind|megabytes held|process id of its worker. Nothing when none is."))
+        .flag(f("unload", "u", ArgType::Bool, "Names no node: ends the worker that keeps a model loaded and gives its memory back. Returns how many were ended. A run that is going is left alone.")),
     );
     s.register(
         CommandDef::<Session>::new("mlPoll", "Writes into their nodes the downloads and runs that have finished in the background. Returns a line for each still going. Aztek's own.", |s, _| Ok(json!(poll(s)?))).undoable(false),
