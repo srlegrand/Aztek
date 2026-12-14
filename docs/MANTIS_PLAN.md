@@ -21,7 +21,7 @@ Nothing open.
 
 ## 2. Compute
 
-2. Optionally write that copy's path (and a hash) into the EXR's metadata.
+2. Optionally write that copy's path (and a hash) into the EXR's metadata. (in progress, 14/12/2026 12:38 UTC)
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
