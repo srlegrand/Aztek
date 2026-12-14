@@ -364,3 +364,13 @@ How an item is worked:
   run held is said on Linux only; `-wait` stays for as long as its worker does, so a script that waits on a worker
   that never answers waits for good; Windows and macOS builds of the worker were not made here (no workflow builds
   this branch).
+- 14/12/2026: Stability pass, Machine Learning. `tools/ui_checks/context_stability.py` opens every example scene
+  of a context under Xvfb and presses what can be pressed (see docs/MANTIS.md). Over the 12 Machine Learning scenes,
+  run twice, with no network: Aztek did not crash or hang, and every error line was one that should be there (a
+  download with no network, Run on a model not fetched, Run on a question with no model wired). Found and fixed:
+  the lines under two nodes side by side ran into each other when both were long (three failed downloads in
+  `models_to_choose_from`); a line now stops half way to the next node. Left: the pass finds a node by its button,
+  so the nodes of `a_learned_deformer_trained`, which have none, got only the right click on nothing, Tab, the box
+  and Delete; a wire dragged from under a node opened no menu in any scene, and whether the drag caught the port was
+  not confirmed by eye; an entry that opens the system's file dialog (Build...) is passed over; a download's error
+  still names its address twice.
