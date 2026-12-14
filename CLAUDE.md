@@ -106,7 +106,9 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   reads, fetches and runs models (candle, no scene dependency), `aztek_host/src/ml.rs` its nodes (`azModel`, `azInfer`)
   and commands; a run is done by a worker process, never in Aztek's own (`aztek_ml/src/worker.rs` and the program
   `aztek-ml-worker` built and installed beside `aztek`, started and watched by `aztek_host/src/ml_worker.rs`;
-  `aztek_ml/src/estimate.rs` is the memory a run needs, checked against what is free before it starts), `aztek_scene/src/deform_ml.rs` the learned deformer (`azMLDeformer`, `mlDeformerTrain`);
+  `aztek_ml/src/estimate.rs` is the memory a run needs, checked against what is free before it starts); a picture or cache
+  given a bare name goes under the project (`ml::picture_file`), and with no project opened the project is the default one,
+  made whenever it is missing (`aztek_host/src/default_project.rs`); `aztek_scene/src/deform_ml.rs` the learned deformer (`azMLDeformer`, `mlDeformerTrain`);
   `aztek_host/src/rt_graph.rs` the Real-Time graph (`azRt*` nodes, `rtPlay`, `rtStep`, `rtBuild`), `app/src/rtplay.cpp`
   its play loop and keys, `aztek --play` a build's window. `aztek_host/src/realtime.rs` is the viewport's renderer, not
   the graph. `tools/compat/run.py` runs open source scripts through batch mode: keep what passes passing.
