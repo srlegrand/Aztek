@@ -41,6 +41,20 @@ another does not hide its neighbour's button. Zoomed far out it is a pill with n
 host places it (`button` on each node of `contextNetwork`: x, y, width and height from the node's corner).
 `tools/ui_checks/context_buttons.py build/Aztek/AppRun` checks this under Xvfb.
 
+A context can also keep buttons of its own at the top left of the view, over the network: they stay where they are
+when the network is panned or zoomed, and a network is framed under them. They have the yellow and the round ends of
+a node's button at the size of any other button. Real-Time has two, Play (Stop while it plays) and Build...; the Tab
+and right-click menu keeps the same entries. The host names them (`bar` of `contextNetwork`: label and MEL for each),
+and they take no keys, so Tab, F and the rest stay the network's.
+`tools/ui_checks/context_play_buttons.py build/Aztek/AppRun` checks this under Xvfb.
+
+![Real-Time: Play and Build at the top left of the Context View](mantis-real-time-buttons.png)
+
+A wire is drawn through a unit conversion (a number driving a rotation): from what feeds the conversion to what it
+feeds. Another scene, opened or new, is framed as a new network even in the same context (`scene` of
+`contextNetwork` says which scene a network was read off), and where the last scene's nodes were dragged to is
+forgotten.
+
 The networks are read off the scene's dependency graph and hierarchy by `crates/aztek_host/src/context_graph.rs`
 (queries `contextNetwork`, `contextConnect` and `contextOffer`); the panel is `app/src/contextview.cpp`. A node that belongs to another
 context stands at the edge of a network, dashed: double click it to go to its own context.
@@ -443,10 +457,12 @@ deformer's offset, a material's colour channel. Nothing else changes: the scene 
 | Logic | `azRtCompare`, `azRtSwitch`, `azRtCounter`, `azRtLatch`, `azRtTimer`, `azRtDistance` |
 
 `rtPlay` starts it and `rtStop` (or Escape) ends it and puts the scene back as it was: values the graph wrote over,
-copies it made. While it plays the keys and the pointer are the graph's (`rtInput` says the same from a script) and
+copies it made. In the Context View, Play is a button at the top left of the Real-Time context, always in view; it
+reads Stop while the graph plays, whatever started it (the button, the menu, a script, the `RealTimePlay` runtime
+command). Build... stands beside it. While it plays the keys and the pointer are the graph's (`rtInput` says the same from a script) and
 `rtStep -dt seconds -count n` moves it on by hand, which is how the tests run it. Undo records nothing during play.
 
-`rtBuild -output folder` (Build... in the context's menu) writes a build: a folder with a launcher named for it, the
+`rtBuild -output folder` (the Build... button, or Build... in the context's menu) writes a build: a folder with a launcher named for it, the
 scene, and the program that plays it. The launcher runs `aztek --play scene.ma`: a bare window through the scene's
 first camera that is not `persp`, no menus or panels, the graph playing. `-noRuntime` leaves the program out for
 machines that have Aztek. A build is that folder, not one compiled file.
