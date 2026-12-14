@@ -36,7 +36,10 @@ How an item is worked:
    the reference keeps one. It is made on first start with the reference's folders and is the project until another
    is set, so there is always a project. Check what `workspace -q -rd` gives on a fresh start today and make it
    so. Then check every other Mantis output that takes a file (renders, caches, script outputs, builds) against the
-   same rule, and the examples that set a bare name.
+   same rule, and the examples that set a bare name. `a_texture_from_words` shows the picture used: the wall gets a
+   standard surface in place of lambert1, with a `file` node wired into its base colour, and that `file` node reads
+   the path the picture is written to (the project's `images` folder, the same name as `outputFile`), so that
+   running `bricks` puts the texture on the wall with nothing set by hand. Check it in the viewport and in Harold.
 5. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
