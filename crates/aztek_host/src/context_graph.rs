@@ -2,7 +2,7 @@
 //! down. Nothing here is stored: a network is read off the dependency graph and the DAG, so a scene made the usual way
 //! (menus, shelves, scripts) shows the same as one built in the view, and files are unchanged.
 //!
-//! Contexts: `scene` (objects), `object` (what makes one object's geometry), `simulation` (dynamics), `rig`
+//! Contexts: `scene` (objects), `geometry` (what makes one object's geometry), `simulation` (dynamics), `rig`
 //! (skeletons, deformers, constraints, animation), `lighting` (lights, stages, the renderer's settings), `compute`
 //! (renders and caches, the jobs that run them and where they run), `ml` (models) and `realtime` (the played graph).
 
@@ -18,7 +18,7 @@ use crate::core::Core;
 /// Key and label, in the order the view lists them.
 pub const CONTEXTS: &[(&str, &str)] = &[
     ("scene", "Scene"),
-    ("object", "Object"),
+    ("geometry", "Geometry"),
     ("simulation", "Simulation"),
     ("rig", "Rig & Animation"),
     ("lighting", "Lighting"),
@@ -83,7 +83,7 @@ pub fn home(g: &Graph, id: NodeId) -> &'static str {
     if dag::is_shape(g, id) || dag::is_transform(g, id) {
         return "scene";
     }
-    "object"
+    "geometry"
 }
 
 /// What a network draws as one node: a scene node, or several folded into one (a skeleton, a node's animation).
@@ -209,7 +209,7 @@ fn scene_net(g: &Graph, root: NodeId) -> Net<'_> {
 
 /// What makes an object's geometry: from its shapes back through every node that feeds them. Objects met on the way
 /// (a joint a skinCluster reads, a curve a deformer follows) stand at the edge.
-fn object_net(g: &Graph, root: NodeId) -> Net<'_> {
+fn geometry_net(g: &Graph, root: NodeId) -> Net<'_> {
     let mut net = Net::new(g);
     let shapes: Vec<NodeId> = if dag::is_shape(g, root) { vec![root] } else { dag::shapes(g, root, false) };
     let own_transform = as_object(g, root);
@@ -609,13 +609,13 @@ fn dive(g: &Graph, id: NodeId, context: &str) -> Option<(&'static str, String)> 
             Some(s) if is_any(g, s, LIGHT_TYPES) => (context != "lighting").then_some(("lighting", String::new())),
             Some(s) if is_any(g, s, SIM_TYPES) => (context != "simulation").then_some(("simulation", String::new())),
             Some(s) if is_any(g, s, &["camera"]) => None,
-            Some(_) => Some(("object", path)),
+            Some(_) => Some(("geometry", path)),
             None if g.children(id).iter().any(|&c| dag::is_transform(g, c)) => Some(("scene", path)),
             None => None,
         };
     }
     let h = home(g, id);
-    (h != context && h != "object" && h != "scene").then_some((h, String::new()))
+    (h != context && h != "geometry" && h != "scene").then_some((h, String::new()))
 }
 
 /// What the view's Tab menu makes in a context: group, label, MEL. `{root}` stands for the object the network is of.
@@ -633,26 +633,26 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("scene", "Objects", "Locator", "spaceLocator"),
     ("scene", "Objects", "Empty Group", "group -em"),
     ("scene", "Objects", "Group Selected", "group"),
-    ("object", "Polygons", "Smooth", "polySmooth {root}"),
-    ("object", "Polygons", "Bevel", "polyBevel3 {root}"),
-    ("object", "Polygons", "Extrude Faces", "polyExtrudeFacet -ltz 0.25 {root}.f[*]"),
-    ("object", "Polygons", "Triangulate", "polyTriangulate {root}"),
-    ("object", "Polygons", "Quadrangulate", "polyQuad {root}"),
-    ("object", "Polygons", "Reduce", "polyReduce -p 50 {root}"),
-    ("object", "Polygons", "Subdivide", "polySubdivideFacet {root}"),
-    ("object", "Polygons", "Mirror", "polyMirrorFace {root}"),
-    ("object", "Polygons", "Soften Edges", "polySoftEdge -a 180 {root}"),
-    ("object", "Polygons", "Reverse Normals", "polyNormal -nm 0 {root}"),
-    ("object", "Deform", "Bend", "nonLinear -type bend {root}"),
-    ("object", "Deform", "Twist", "nonLinear -type twist {root}"),
-    ("object", "Deform", "Flare", "nonLinear -type flare {root}"),
-    ("object", "Deform", "Sine", "nonLinear -type sine {root}"),
-    ("object", "Deform", "Squash", "nonLinear -type squash {root}"),
-    ("object", "Deform", "Wave", "nonLinear -type wave {root}"),
-    ("object", "Deform", "Lattice", "lattice -dv 2 5 2 -oc true {root}"),
-    ("object", "Deform", "Cluster", "cluster {root}"),
-    ("object", "Deform", "Delta Mush", "deltaMush {root}"),
-    ("object", "History", "Delete History", "delete -ch {root}"),
+    ("geometry", "Polygons", "Smooth", "polySmooth {root}"),
+    ("geometry", "Polygons", "Bevel", "polyBevel3 {root}"),
+    ("geometry", "Polygons", "Extrude Faces", "polyExtrudeFacet -ltz 0.25 {root}.f[*]"),
+    ("geometry", "Polygons", "Triangulate", "polyTriangulate {root}"),
+    ("geometry", "Polygons", "Quadrangulate", "polyQuad {root}"),
+    ("geometry", "Polygons", "Reduce", "polyReduce -p 50 {root}"),
+    ("geometry", "Polygons", "Subdivide", "polySubdivideFacet {root}"),
+    ("geometry", "Polygons", "Mirror", "polyMirrorFace {root}"),
+    ("geometry", "Polygons", "Soften Edges", "polySoftEdge -a 180 {root}"),
+    ("geometry", "Polygons", "Reverse Normals", "polyNormal -nm 0 {root}"),
+    ("geometry", "Deform", "Bend", "nonLinear -type bend {root}"),
+    ("geometry", "Deform", "Twist", "nonLinear -type twist {root}"),
+    ("geometry", "Deform", "Flare", "nonLinear -type flare {root}"),
+    ("geometry", "Deform", "Sine", "nonLinear -type sine {root}"),
+    ("geometry", "Deform", "Squash", "nonLinear -type squash {root}"),
+    ("geometry", "Deform", "Wave", "nonLinear -type wave {root}"),
+    ("geometry", "Deform", "Lattice", "lattice -dv 2 5 2 -oc true {root}"),
+    ("geometry", "Deform", "Cluster", "cluster {root}"),
+    ("geometry", "Deform", "Delta Mush", "deltaMush {root}"),
+    ("geometry", "History", "Delete History", "delete -ch {root}"),
     ("simulation", "Cloth", "Cloth from Selected", "createNCloth"),
     ("simulation", "Cloth", "Collider from Selected", "makeCollideNCloth"),
     ("simulation", "Particles", "Emitter", "emitter"),
@@ -717,15 +717,15 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
     let context = CONTEXTS.iter().map(|(k, _)| *k).find(|k| *k == context).unwrap_or("scene");
     let root_name = parsed.get("root").and_then(Value::as_str).unwrap_or("");
     let mut root = if root_name.is_empty() { NO_NODE } else { g.find(root_name).ok().flatten().unwrap_or(NO_NODE) };
-    // The object context needs an object: the first selected one, else the first there is.
-    if context == "object" && root == NO_NODE {
+    // The geometry context needs an object: the first selected one, else the first there is.
+    if context == "geometry" && root == NO_NODE {
         let has_geometry = |id: NodeId| dag::is_transform(g, id) && dag::shapes(g, id, false).into_iter().any(|s| !is_any(g, s, &["camera"]) && !is_any(g, s, LIGHT_TYPES));
         root = g.selection().iter().map(|&s| as_object(g, s)).find(|&s| has_geometry(s)).or_else(|| g.nodes().into_iter().find(|&id| has_geometry(id))).unwrap_or(NO_NODE);
     }
     let net = match context {
         "scene" => scene_net(g, root),
-        "object" if root != NO_NODE => object_net(g, root),
-        "object" => Net::new(g),
+        "geometry" if root != NO_NODE => geometry_net(g, root),
+        "geometry" => Net::new(g),
         c => member_net(g, c),
     };
     let places = layout(&net, context == "compute");
@@ -783,7 +783,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
             let inner = if k + 1 == last { context } else { "scene" };
             crumbs.push(json!([g.node(id).map(|n| n.name()).unwrap_or(""), inner, g.path(id)]));
         }
-        if context == "object" {
+        if context == "geometry" {
             crumbs[0] = json!(["Scene", "scene", ""]);
         }
     }
@@ -792,7 +792,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         .map(|(k, l)| {
             let n = match *k {
                 "scene" => scene_net(g, NO_NODE).items.len(),
-                "object" => usize::from(root != NO_NODE && context == "object"),
+                "geometry" => usize::from(root != NO_NODE && context == "geometry"),
                 c => g.nodes().into_iter().filter(|&id| member(g, id, c)).count(),
             };
             json!([k, l, n])
@@ -913,7 +913,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
     s.register(
         CommandDef::<aztek_scene::session::Session>::new(
             "contextView",
-            "Shows a context in the Context View: scene, object, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
+            "Shows a context in the Context View: scene, geometry, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
             |s, a| {
                 let context = a.get("context").and_then(Value::as_str).unwrap_or("scene").to_string();
                 if !CONTEXTS.iter().any(|(k, _)| *k == context) {
@@ -933,7 +933,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
         )
         .undoable(false)
         .flag(FlagDef::new("context", "c", ArgType::String, Value::Null, "The context's key."))
-        .flag(FlagDef::new("root", "r", ArgType::String, Value::Null, "The group (scene) or object (object) the network is of."))
+        .flag(FlagDef::new("root", "r", ArgType::String, Value::Null, "The group (scene) or object (geometry) the network is of."))
         .flag(FlagDef::new("nodes", "n", ArgType::Bool, Value::Null, "List the network's nodes."))
         .flag(FlagDef::new("wires", "w", ArgType::Bool, Value::Null, "List the network's wires.")),
     );

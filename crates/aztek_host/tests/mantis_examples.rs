@@ -11,7 +11,7 @@ static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 /// Each folder, the context it shows, and the fewest scenes it holds.
 const FOLDERS: &[(&str, &str)] = &[
     ("scene", "scene"),
-    ("object", "object"),
+    ("geometry", "geometry"),
     ("simulation", "simulation"),
     ("rig_and_animation", "rig"),
     ("lighting", "lighting"),
@@ -46,8 +46,8 @@ fn every_mantis_example_opens_into_its_context() {
             if !said.is_empty() {
                 problems.push(format!("{name}: {said:?}"));
             }
-            // The object context is of one object: the one named hero.
-            let root = if *context == "object" { "hero" } else { "" };
+            // The geometry context is of one object: the one named hero.
+            let root = if *context == "geometry" { "hero" } else { "" };
             let net = network(&c, &serde_json::json!({"context": context, "root": root}).to_string());
             let nodes = net["nodes"].as_array().map_or(0, Vec::len);
             if nodes < 1 {

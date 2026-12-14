@@ -6717,12 +6717,12 @@ Arguments: context
 
 ## contextView
 
-Shows a context in the Context View: scene, object, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
+Shows a context in the Context View: scene, geometry, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
 
 | Flag | Short | Description |
 | --- | --- | --- |
 | `context` | `c` | The context's key. |
-| `root` | `r` | The group (scene) or object (object) the network is of. |
+| `root` | `r` | The group (scene) or object (geometry) the network is of. |
 | `nodes` | `n` | List the network's nodes. |
 | `wires` | `w` | List the network's wires. |
 

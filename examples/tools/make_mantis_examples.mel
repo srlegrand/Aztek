@@ -53,7 +53,7 @@ group -n "street" car;
 polyPlane -n "road" -w 20 -h 6; parent road street;
 mantisSave("scene", "nested_groups_and_instances");
 
-// ============================================================================================================== Object
+// ============================================================================================================ Geometry
 // A history stack with a deformer after it: each edit a node, top down, ending in the shape.
 file -f -new;
 polyCube -n "hero" -w 2 -h 4 -d 2 -sx 2 -sy 4 -sz 2; move 0 2 0 hero;
@@ -61,7 +61,7 @@ polyExtrudeFacet -ltz 1.2 -ls 0.6 0.6 1 hero.f[8:11];
 polyBevel3 -o 0.12 -sg 2 hero.e[0:3];
 polySmooth -dv 1 hero;
 select -r hero; nonLinear -type twist -n "turn"; setAttr turn.endAngle 60;
-mantisSave("object", "history_then_a_deformer");
+mantisSave("geometry", "history_then_a_deformer");
 
 // Two sculpted copies blended into one mesh: branches of the network meeting in a blend shape.
 file -f -new;
@@ -72,7 +72,7 @@ blendShape -n "mix" tall lumpy hero;
 setKeyframe -t 1 -v 0 mix.tall; setKeyframe -t 24 -v 1 mix.tall; setKeyframe -t 48 -v 0 mix.tall;
 setKeyframe -t 1 -v 0 mix.lumpy; setKeyframe -t 24 -v 0 mix.lumpy; setKeyframe -t 48 -v 1 mix.lumpy;
 playbackOptions -min 1 -max 48;
-mantisSave("object", "two_branches_into_one");
+mantisSave("geometry", "two_branches_into_one");
 
 // Several deformers in a row on one mesh: bypass any of them with its yellow flag.
 file -f -new;
@@ -82,7 +82,18 @@ select -r hero; nonLinear -type sine -n "wobble"; setAttr wobble.amplitude 0.15;
 select -r hero; nonLinear -type flare -n "taper"; setAttr taper.endFlareX 0.3; setAttr taper.endFlareZ 0.3;
 setKeyframe -t 1 -v 0 wobble.offset; setKeyframe -t 48 -v 2 wobble.offset;
 playbackOptions -min 1 -max 48;
-mantisSave("object", "a_chain_of_deformers");
+mantisSave("geometry", "a_chain_of_deformers");
+
+// An object two groups down: the path above the network reads Scene, the groups, then the object.
+file -f -new;
+polyCube -n "hero" -w 3 -h 1 -d 2 -sx 3 -sz 2; move 0 0.5 0 hero;
+polyExtrudeFacet -ltz 0.8 -ls 0.7 0.7 1 hero.f[7];
+polySmooth -dv 1 hero;
+polyCylinder -n "post" -r 0.2 -h 3; move 2.5 1.5 0 post;
+group -n "bench" hero post;
+polyPlane -n "floor" -w 12 -h 12;
+group -n "park" bench floor;
+mantisSave("geometry", "inside_two_groups");
 
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor.

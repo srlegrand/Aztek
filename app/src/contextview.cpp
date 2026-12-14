@@ -136,7 +136,7 @@ void ContextView::rebuild_bars(const QJsonObject& data) {
             const int n = c.at(2).toInt();
             const int i = tab_bar_->addTab(c.at(1).toString().replace("&", "&&"));
             tab_bar_->setTabData(i, ckey);
-            tab_bar_->setTabToolTip(i, ckey == "object" ? "What makes the selected object's geometry" : QString("%1: %2 node%3").arg(c.at(1).toString()).arg(n).arg(n == 1 ? "" : "s"));
+            tab_bar_->setTabToolTip(i, ckey == "geometry" ? "What makes the selected object's geometry" : QString("%1: %2 node%3").arg(c.at(1).toString()).arg(n).arg(n == 1 ? "" : "s"));
             if (ckey == context_) tab_bar_->setCurrentIndex(i);
         }
     }
@@ -376,7 +376,7 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         p.setFont(font());
         p.setPen(QColor(170, 170, 170));
         const QString c = owner_->context();
-        const QString what = c == "object" ? "Select an object, then open Object, to see what makes its geometry."
+        const QString what = c == "geometry" ? "Select an object, then open Geometry, to see what makes its geometry."
                            : c == "scene" ? "The scene is empty. Press Tab to add an object."
                            : "Nothing here yet. Press Tab to add a node.";
         p.drawText(rect(), Qt::AlignCenter, what);

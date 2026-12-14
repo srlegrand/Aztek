@@ -10,7 +10,7 @@ files, matched. Mantis adds to that and takes nothing away. Three rules hold for
 3. What Mantis adds stores nothing of its own where a scene's own nodes can say it. A scene built in the Context View
    and one built from the menus are the same scene.
 
-![The Mantis workspace, with an object's history in the Context View](mantis-workspace.png)
+![The Mantis workspace, with an object's history in the Context View's Geometry tab](mantis-workspace.png)
 
 ## The MEL engine
 
@@ -26,7 +26,7 @@ a time, each as a network that flows top down:
 | Context | Key | What its network is |
 | --- | --- | --- |
 | Scene | `scene` | Objects. A wire means one drives another (a constraint, a connection). Double click a group to go in. |
-| Object | `object` | What makes one object's geometry: its history, top down, ending in its shape. |
+| Geometry | `geometry` | The inside of one object: what makes its geometry, its history, top down, ending in its shape. Scene is the level above it. Called Object until 13/12/2026. |
 | Simulation | `simulation` | The dynamics: solver, cloth, particles, rigid bodies, fields, and what they act on. |
 | Rig & Animation | `rig` | Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as one node. |
 | Lighting | `lighting` | Lights, USD stages and the renderer's settings. |
@@ -53,7 +53,7 @@ context stands at the edge of a network, dashed: double click it to go to its ow
 | Delete | Delete |
 
 Everything it does runs the command a menu or script would, so the Script Editor's history reads the same.
-`contextView -context rig` shows a context from a script; `contextView -nodes -context object -root pCube1` lists a
+`contextView -context rig` shows a context from a script; `contextView -nodes -context geometry -root pCube1` lists a
 network's nodes and `-wires` its wires.
 
 ## The Mantis workspace
@@ -68,7 +68,7 @@ Mantis - Two Screens, the second workspace in the box, is for a desk with two mo
 Outliner on its left and the Attribute Editor on its right, and the Context View alone on the other, filling it. With
 one screen the Context View floats over the right half.
 
-![Two screens: the view and the Attribute Editor on one, an object's network on the other](mantis-two-screens.png)
+![Two screens: the view and the Attribute Editor on one, an object's Geometry network on the other](mantis-two-screens.png)
 
 ## Examples
 

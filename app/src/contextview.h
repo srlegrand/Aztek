@@ -22,8 +22,8 @@ class ContextView : public QWidget {
     Q_OBJECT
 public:
     explicit ContextView(QWidget* parent = nullptr);
-    // Shows a context ("scene", "object", "output", "simulation", "rig", "lighting", "compute") and, for the scene
-    // and object contexts, the group or object it is of.
+    // Shows a context ("scene", "geometry", "simulation", "rig", "lighting", "compute", "ml", "realtime") and, for the scene
+    // and geometry contexts, the group or object it is of.
     void open(const QString& context, const QString& root = QString());
     QString context() const { return context_; }
     QString root() const { return root_; }

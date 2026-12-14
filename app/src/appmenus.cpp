@@ -400,7 +400,7 @@ QMenu* MainWindow::file_menu() {
         };
         // A scene under examples/mantis/<context> opens with the Context View on that context.
         auto context_of = [](const QString& folder) {
-            static const QHash<QString, QString> keys = {{"scene", "scene"}, {"object", "object"}, {"simulation", "simulation"}, {"rig_and_animation", "rig"},
+            static const QHash<QString, QString> keys = {{"scene", "scene"}, {"geometry", "geometry"}, {"simulation", "simulation"}, {"rig_and_animation", "rig"},
                                                          {"lighting", "lighting"}, {"compute", "compute"}, {"machine_learning", "ml"}, {"real_time", "realtime"}};
             return keys.value(folder);
         };
@@ -417,10 +417,10 @@ QMenu* MainWindow::file_menu() {
                     if (!confirm_unsaved()) return;
                     open_file(path);
                     if (context.isEmpty()) return;
-                    // The Object context is of one object: the mesh with the most history.
-                    if (context == "object")
+                    // The Geometry context is of one object: the mesh with the most history.
+                    if (context == "geometry")
                         mel("{ string $best = \"\"; int $most = 0; for ($m in `ls -type mesh -noIntermediate`) { string $h[] = `listHistory $m`; if (size($h) > $most) { $most = size($h); string $p[] = `listRelatives -parent $m`; $best = $p[0]; } } "
-                            "if ($best != \"\") contextView -context object -root $best; else contextView -context object; }");
+                            "if ($best != \"\") contextView -context geometry -root $best; else contextView -context geometry; }");
                     else
                         mel("contextView -context " + context + ";");
                 });
