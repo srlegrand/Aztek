@@ -31,7 +31,8 @@ fn safe(repo: &str, file: &str) -> Result<()> {
     Ok(())
 }
 
-/// Fetches one file. `progress` hears the bytes so far and the total (0 when the server did not say).
+/// Fetches one file. `progress` hears the bytes so far and the total (0 when the server did not say): first what a
+/// stopped download had left here, then after each piece read.
 pub fn fetch_file(models: &Path, repo: &str, file: &str, progress: &mut dyn FnMut(u64, u64)) -> Result<PathBuf> {
     safe(repo, file)?;
     let dest = folder_of(models, repo).join(file);
@@ -64,6 +65,8 @@ pub fn fetch_file(models: &Path, repo: &str, file: &str, progress: &mut dyn FnMu
     let total = if length == 0 { 0 } else if resumed { have + length } else { length };
     let mut out = std::fs::OpenOptions::new().create(true).write(true).append(resumed).truncate(!resumed).open(&part).map_err(|e| format!("{}: {e}", part.display()))?;
     let mut done = if resumed { have } else { 0 };
+    // Said once before anything is read: what was already here from a download that stopped.
+    progress(done, total);
     let mut reader = resp.into_reader();
     let mut buf = vec![0u8; 1 << 16];
     loop {
@@ -82,6 +85,14 @@ pub fn fetch_file(models: &Path, repo: &str, file: &str, progress: &mut dyn FnMu
     }
     std::fs::rename(&part, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
     Ok(dest)
+}
+
+/// How large a file is, asked of the server without fetching it. 0 when the server does not say or cannot be asked.
+pub fn size_of(repo: &str, file: &str) -> u64 {
+    if safe(repo, file).is_err() {
+        return 0;
+    }
+    agent().head(&url_of(repo, file)).call().ok().and_then(|r| r.header("Content-Length").and_then(|l| l.parse().ok())).unwrap_or(0)
 }
 
 /// Fetches a set of files of one repository. Returns the folder they are in.

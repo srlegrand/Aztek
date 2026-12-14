@@ -1028,6 +1028,14 @@ void MainWindow::handle_ui_request(const QString& r) {
     } else if (name == "minimizeApp") {
         // minimizeApp: the main window goes to the task bar; its tool windows go with it.
         showMinimized();
+    } else if (name == "modelFetched") {
+        // A model's download is done: a small window says so, over the window in use, and stops nothing.
+        QWidget* over = QApplication::activeWindow();
+        auto* box = new QMessageBox(QMessageBox::Information, "Model Download", payload + " downloaded successfully.", QMessageBox::Ok, over ? over : this);
+        box->setObjectName("modelFetchedBox");
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        box->setModal(false);
+        box->show();
     } else if (name == "launch") {
         // launch: a page, movie, PDF or folder in the application the system has for it.
         QUrl url = payload.contains("://") ? QUrl(payload) : QUrl::fromLocalFile(payload);

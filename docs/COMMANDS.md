@@ -16185,7 +16185,7 @@ Arguments: panel
 
 ## modelFetch
 
-Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background (-status says how far; mlPoll finishes it off); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file. Aztek's own.
+Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background and says in the script history how far it is and when it is done or has failed (-status gives that as an answer); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file once the model is here. Aztek's own.
 
 Arguments: model name
 

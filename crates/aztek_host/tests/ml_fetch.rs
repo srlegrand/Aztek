@@ -1,0 +1,321 @@
+//! A model's download: the lines it writes in the script history, the node's file set when it is here, and the word
+//! to the shell at the end.
+//!
+//! Nothing is fetched from outside: a small server in this file stands in for the hub (`AZTEK_MODEL_HOST`) and hands
+//! out files slowly, cut short, or with no size, as a real one can.
+
+use aztek_host::context_graph::network;
+use aztek_host::{ml, take_ui_requests_for_tests, Core};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// How one file is handed out.
+#[derive(Clone, Default)]
+struct Served {
+    bytes: Vec<u8>,
+    /// The pause after each piece sent.
+    pause: Duration,
+    /// The first time it is asked for, the connection drops after this many bytes.
+    cut: Option<usize>,
+    /// Sent with no Content-Length.
+    no_size: bool,
+}
+
+struct Hub {
+    port: u16,
+    files: Mutex<BTreeMap<String, Served>>,
+    /// How many times each path was fetched with GET.
+    gets: Mutex<BTreeMap<String, usize>>,
+    served: AtomicUsize,
+}
+
+const PIECE: usize = 16 * 1024;
+
+fn answer(hub: &Hub, mut stream: TcpStream) {
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut first = String::new();
+    if reader.read_line(&mut first).is_err() {
+        return;
+    }
+    let mut range = 0usize;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
+            break;
+        }
+        if let Some(r) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+            range = r.trim().trim_end_matches('-').parse().unwrap_or(0);
+        }
+    }
+    let mut parts = first.split_whitespace();
+    let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+    hub.served.fetch_add(1, Ordering::Relaxed);
+    // The list of a repository's files.
+    if let Some(repo) = path.strip_prefix("/api/models/").map(|p| p.split('?').next().unwrap_or(p)) {
+        let prefix = format!("/{repo}/resolve/main/");
+        let names: Vec<Value> = hub.files.lock().unwrap().iter().filter_map(|(p, f)| p.strip_prefix(&prefix).map(|n| json!({"rfilename": n, "size": f.bytes.len()}))).collect();
+        let body = json!({"siblings": names}).to_string();
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        return;
+    }
+    let Some(file) = hub.files.lock().unwrap().get(path).cloned() else {
+        let _ = write!(stream, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    };
+    let size = if file.no_size { String::new() } else { format!("Content-Length: {}\r\n", file.bytes.len().saturating_sub(range)) };
+    if method == "HEAD" {
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\n{size}Connection: close\r\n\r\n");
+        return;
+    }
+    let nth = {
+        let mut gets = hub.gets.lock().unwrap();
+        let n = gets.entry(path.to_string()).or_insert(0);
+        *n += 1;
+        *n
+    };
+    if range >= file.bytes.len() && range > 0 {
+        let _ = write!(stream, "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    }
+    let head = if range > 0 { format!("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {range}-{}/{}\r\n", file.bytes.len() - 1, file.bytes.len()) } else { "HTTP/1.1 200 OK\r\n".to_string() };
+    if write!(stream, "{head}{size}Connection: close\r\n\r\n").is_err() {
+        return;
+    }
+    let mut sent = 0;
+    for piece in file.bytes[range..].chunks(PIECE) {
+        if nth == 1 && file.cut.is_some_and(|c| sent >= c) {
+            // The line drops: the far side sees fewer bytes than it was promised.
+            return;
+        }
+        if stream.write_all(piece).and_then(|_| stream.flush()).is_err() {
+            return;
+        }
+        sent += piece.len();
+        std::thread::sleep(file.pause);
+    }
+}
+
+/// The one stand-in hub of this file, and the models folder its downloads go to.
+fn hub() -> &'static Arc<Hub> {
+    static HUB: OnceLock<Arc<Hub>> = OnceLock::new();
+    HUB.get_or_init(|| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let hub = Arc::new(Hub { port: listener.local_addr().unwrap().port(), files: Default::default(), gets: Default::default(), served: AtomicUsize::new(0) });
+        let models = std::env::temp_dir().join(format!("aztek-ml-fetch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&models);
+        std::env::set_var("AZTEK_MODELS", &models);
+        std::env::set_var("AZTEK_MODEL_HOST", format!("http://127.0.0.1:{}", hub.port));
+        ml::progress_every(Duration::from_millis(20));
+        let h = hub.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let h = h.clone();
+                std::thread::spawn(move || answer(&h, stream));
+            }
+        });
+        hub
+    })
+}
+
+fn models() -> PathBuf {
+    hub();
+    PathBuf::from(std::env::var("AZTEK_MODELS").unwrap())
+}
+
+fn serve(repo: &str, file: &str, served: Served) {
+    hub().files.lock().unwrap().insert(format!("/{repo}/resolve/main/{file}"), served);
+}
+
+fn bytes(n: usize) -> Vec<u8> {
+    (0..n).map(|i| (i % 251) as u8).collect()
+}
+
+/// A model of one file that takes about a second to come.
+fn slow(repo: &str, size: usize) {
+    serve(repo, "weights.safetensors", Served { bytes: bytes(size), pause: Duration::from_millis(25), ..Default::default() });
+}
+
+/// The history lines not read yet, as text.
+fn lines(c: &mut Core) -> Vec<String> {
+    c.take_log().as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap().to_string()).collect()
+}
+
+/// Idle steps, as the shell makes them, until `done` or half a minute. Returns every history line written meanwhile.
+fn idle_until(c: &mut Core, mut done: impl FnMut(&mut Core) -> bool) -> Vec<String> {
+    let start = Instant::now();
+    let mut all = Vec::new();
+    loop {
+        c.idle();
+        all.extend(lines(c));
+        if done(c) {
+            c.idle();
+            all.extend(lines(c));
+            return all;
+        }
+        assert!(start.elapsed().as_secs() < 30, "still waiting; said so far: {all:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn text(c: &mut Core, plug: &str) -> String {
+    c.mel_checked(&format!("getAttr {plug}")).unwrap().as_str().unwrap_or("").to_string()
+}
+
+/// The percentages of the lines that say how far a model is.
+fn percents(all: &[String], name: &str) -> Vec<u32> {
+    let start = format!("// modelFetch: {name}: ");
+    all.iter().filter_map(|l| l.strip_prefix(&start)?.strip_suffix("% //")?.rsplit(", ").next()?.parse().ok()).collect()
+}
+
+fn requests() -> Vec<String> {
+    take_ui_requests_for_tests().as_array().unwrap().iter().map(|r| r.as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn the_download_button_says_how_far_it_is_and_sets_the_file() {
+    slow("tester/slow-model", 40 * PIECE);
+    let folder = models().join("tester--slow-model");
+    let mut c = Core::new();
+    c.mel_checked("createNode -n m azModel; setAttr -type \"string\" m.source \"tester/slow-model\";").unwrap();
+    let net = |c: &Core| network(c, &json!({"context": "ml"}).to_string());
+    let button = net(&c)["nodes"][0]["actions"][0][1].as_str().unwrap().to_string();
+    assert_eq!(button, "modelFetch -node m");
+    requests();
+    assert_eq!(c.mel_checked(&button).unwrap(), "fetching");
+    // Nothing more is asked: no mlPoll, no -status. The idle steps alone bring it home.
+    let mut under_node = Vec::new();
+    let all = idle_until(&mut c, |c| {
+        under_node.push(net(c)["nodes"][0]["info"].as_str().unwrap().to_string());
+        !text(c, "m.file").is_empty()
+    });
+    assert_eq!(PathBuf::from(text(&mut c, "m.file")), folder);
+    assert!(folder.join("weights.safetensors").is_file());
+    let got = percents(&all, "tester/slow-model");
+    assert!(got.len() >= 4, "lines keep coming while it downloads: {all:?}");
+    assert!(got.windows(2).all(|w| w[0] < w[1]) && *got.last().unwrap() <= 100, "{got:?}");
+    assert!(all.iter().any(|l| l.contains(" of 655 KB, ")), "what has arrived out of the total: {all:?}");
+    let last = all.iter().rfind(|l| l.contains("modelFetch")).unwrap();
+    assert_eq!(*last, format!("// modelFetch: tester/slow-model: downloaded, 655 KB in {} //", folder.display()));
+    assert_eq!(all.iter().filter(|l| l.contains("downloaded")).count(), 1);
+    // The node said the same while it went, and Download has given way to Read now that it has a file.
+    assert!(under_node.iter().any(|t| t.contains(" of 655 KB, ")), "{under_node:?}");
+    assert_eq!(net(&c)["nodes"][0]["actions"][0], json!(["Read", "modelLoad m"]));
+    assert_eq!(c.mel_checked("modelFetch -status tester/slow-model").unwrap(), format!("here {}", folder.display()));
+    // The shell is told once, for its small window.
+    assert_eq!(requests(), vec!["modelFetched|tester/slow-model".to_string()]);
+    c.idle();
+    assert!(requests().is_empty() && !lines(&mut c).iter().any(|l| l.contains("// modelFetch:")));
+}
+
+#[test]
+fn a_script_hears_of_its_download_with_no_node() {
+    slow("tester/by-script", 30 * PIECE);
+    serve("tester/by-script", "config.json", Served { bytes: b"{}".to_vec(), ..Default::default() });
+    let mut c = Core::new();
+    requests();
+    assert_eq!(c.mel_checked("modelFetch tester/by-script").unwrap(), "fetching");
+    // Asked for twice while it goes: one download, one set of lines.
+    assert_eq!(c.mel_checked("modelFetch tester/by-script").unwrap(), "fetching");
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/by-script").unwrap().as_str().unwrap().starts_with("here "));
+    let got = percents(&all, "tester/by-script");
+    assert!(got.len() >= 3 && got.windows(2).all(|w| w[0] < w[1]), "{all:?}");
+    assert_eq!(all.iter().filter(|l| l.contains("downloaded, 492 KB in ")).count(), 1, "{all:?}");
+    assert_eq!(hub().gets.lock().unwrap()["/tester/by-script/resolve/main/weights.safetensors"], 1);
+    assert_eq!(requests(), vec!["modelFetched|tester/by-script".to_string()]);
+    let amount = ml::amount_of("tester/by-script").unwrap();
+    assert_eq!((amount.done, amount.total, amount.arrived), (30 * PIECE as u64 + 2, 30 * PIECE as u64 + 2, 30 * PIECE as u64 + 2));
+}
+
+#[test]
+fn a_download_that_fails_says_so_and_carries_on_when_asked_again() {
+    serve("tester/cut-short", "weights.safetensors", Served { bytes: bytes(20 * PIECE), pause: Duration::from_millis(10), cut: Some(8 * PIECE), ..Default::default() });
+    let folder = models().join("tester--cut-short");
+    let mut c = Core::new();
+    c.mel_checked("createNode -n m azModel; setAttr -type \"string\" m.source \"tester/cut-short\"; modelFetch -node m;").unwrap();
+    requests();
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status -node m").unwrap().as_str().unwrap().starts_with("failed "));
+    let failed: Vec<&String> = all.iter().filter(|l| l.starts_with("// Error: modelFetch: tester/cut-short: the download failed: ")).collect();
+    assert_eq!(failed.len(), 1, "{all:?}");
+    assert!(!all.iter().any(|l| l.contains("downloaded")), "{all:?}");
+    assert_eq!(text(&mut c, "m.file"), "");
+    assert!(text(&mut c, "m.summary").starts_with("fetch failed: "));
+    assert!(requests().is_empty(), "no window says it worked");
+    let part = std::fs::metadata(folder.join("weights.safetensors.part")).unwrap().len();
+    assert!(part > 0 && part < 20 * PIECE as u64, "{part}");
+    // Asked again, it takes up where it stopped: the first line already counts what was here.
+    c.mel_checked("modelFetch -node m;").unwrap();
+    let all = idle_until(&mut c, |c| !text(c, "m.file").is_empty());
+    assert!(all.iter().any(|l| l.contains("downloaded, 328 KB in ")), "{all:?}");
+    let amount = ml::amount_of("tester/cut-short").unwrap();
+    assert_eq!((amount.done, amount.arrived), (20 * PIECE as u64, 20 * PIECE as u64 - part));
+    assert_eq!(std::fs::read(folder.join("weights.safetensors")).unwrap(), bytes(20 * PIECE));
+    assert_eq!(requests(), vec!["modelFetched|tester/cut-short".to_string()]);
+}
+
+#[test]
+fn a_download_waited_for_writes_its_lines_and_one_already_here_says_so() {
+    slow("tester/waited", 24 * PIECE);
+    let folder = models().join("tester--waited");
+    let mut c = Core::new();
+    requests();
+    let got = c.mel_checked("modelFetch -wait tester/waited").unwrap();
+    assert_eq!(PathBuf::from(got.as_str().unwrap()), folder);
+    let all = lines(&mut c);
+    assert!(percents(&all, "tester/waited").len() >= 3, "{all:?}");
+    assert!(all.iter().any(|l| l.contains("tester/waited: downloaded, 393 KB in ")), "{all:?}");
+    assert_eq!(requests(), vec!["modelFetched|tester/waited".to_string()]);
+    // Once more, to a node: nothing comes over the wire, the line says it was here, the file is set, no window.
+    let asked = hub().gets.lock().unwrap()["/tester/waited/resolve/main/weights.safetensors"];
+    c.mel_checked("createNode -n m azModel; setAttr -type \"string\" m.source \"tester/waited\"; modelFetch -wait -node m;").unwrap();
+    let all = lines(&mut c);
+    assert!(all.contains(&format!("// modelFetch: tester/waited: already here, in {} //", folder.display())), "{all:?}");
+    assert!(!all.iter().any(|l| l.contains("downloaded")), "{all:?}");
+    assert_eq!(PathBuf::from(text(&mut c, "m.file")), folder);
+    assert_eq!(hub().gets.lock().unwrap()["/tester/waited/resolve/main/weights.safetensors"], asked);
+    assert!(requests().is_empty());
+}
+
+#[test]
+fn a_server_that_gives_no_size_still_gets_lines() {
+    serve("tester/no-size", "weights.safetensors", Served { bytes: bytes(30 * PIECE), pause: Duration::from_millis(25), no_size: true, ..Default::default() });
+    let mut c = Core::new();
+    c.mel_checked("modelFetch tester/no-size").unwrap();
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/no-size").unwrap().as_str().unwrap().starts_with("here "));
+    let going: Vec<&String> = all.iter().filter(|l| l.ends_with("KB, the server did not say out of how much //")).collect();
+    assert!(going.len() >= 3, "{all:?}");
+    assert!(all.iter().any(|l| l.contains("downloaded, 492 KB in ")), "{all:?}");
+}
+
+#[test]
+fn a_catalog_model_is_named_by_its_label() {
+    for (file, size) in [("config.json", 40), ("tokenizer.json", 3000), ("model.safetensors", 20 * PIECE)] {
+        serve("HuggingFaceTB/SmolLM2-360M-Instruct", file, Served { bytes: bytes(size), pause: Duration::from_millis(20), ..Default::default() });
+    }
+    let mut c = Core::new();
+    // Two nodes name the one model, one by its catalog name and one by its repository: one download, both served.
+    c.mel_checked(
+        "createNode -n m azModel; setAttr -type \"string\" m.source \"smollm2-360m\"; modelFetch -node m; \
+         createNode -n r azModel; setAttr -type \"string\" r.source \"HuggingFaceTB/SmolLM2-360M-Instruct\"; modelFetch -node r;",
+    )
+    .unwrap();
+    requests();
+    let all = idle_until(&mut c, |c| !text(c, "m.file").is_empty());
+    assert_eq!(text(&mut c, "r.file"), text(&mut c, "m.file"));
+    assert_eq!(hub().gets.lock().unwrap()["/HuggingFaceTB/SmolLM2-360M-Instruct/resolve/main/model.safetensors"], 1);
+    assert_eq!(all.iter().filter(|l| l.contains("downloaded")).count(), 1, "{all:?}");
+    assert!(percents(&all, "SmolLM2 360M Instruct (smollm2-360m)").len() >= 2, "{all:?}");
+    // The total is the three files together from the first line on.
+    assert!(all.iter().filter(|l| l.contains("% //")).all(|l| l.contains(" of 331 KB, ")), "{all:?}");
+    assert!(all.iter().any(|l| l.starts_with("// modelFetch: SmolLM2 360M Instruct (smollm2-360m): downloaded, 331 KB in ")), "{all:?}");
+    assert_eq!(requests(), vec!["modelFetched|SmolLM2 360M Instruct (smollm2-360m)".to_string()]);
+    // A name nobody has: one line that it failed, from the idle step.
+    c.mel_checked("modelFetch tester/not-there").unwrap();
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/not-there").unwrap().as_str().unwrap().starts_with("failed "));
+    assert_eq!(all.iter().filter(|l| l.starts_with("// Error: modelFetch: tester/not-there: the download failed: ")).count(), 1, "{all:?}");
+}

@@ -7,8 +7,10 @@
 //! user folder).
 //!
 //! Fetching and running take seconds to minutes, so both go on in the background and `mlPoll` brings back what has
-//! finished; `-wait` makes a command stay until its work is done, for scripts and batch runs.
+//! finished; `-wait` makes a command stay until its work is done, for scripts and batch runs. The host's idle step
+//! does what `mlPoll` does, and says in the script history how far each download asked for here is.
 
+use crate::core::{Core, LineKind};
 use crate::pipeline::{find, float, int, number, project_dir, stored, string, text, whole, wired, wires_in};
 use aztek_ml::{catalog, fetch, image_gen, inspect, text as text_gen};
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, CommandError, FlagDef};
@@ -17,9 +19,12 @@ use aztek_scene::node::{types, NodeType, Plain};
 use aztek_scene::plug::{flags, AttrDef, NodeId, PlugType, PlugValue};
 use aztek_scene::session::Session;
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 pub const MODEL: &str = "azModel";
 pub const INFER: &str = "azInfer";
@@ -125,18 +130,199 @@ fn plan_fetch(name: &str) -> Result<(String, Vec<String>), String> {
     }
 }
 
-fn fetch_now(name: &str) -> Result<PathBuf, String> {
+/// How far a download is, over all the files of its model.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Amount {
+    /// Bytes here so far, counting files that were already on disk.
+    pub done: u64,
+    /// Bytes of the whole model, 0 when the server did not say for every file.
+    pub total: u64,
+    /// Bytes that came over the wire in this download: 0 when everything was already here.
+    pub arrived: u64,
+}
+
+fn amounts() -> &'static Mutex<BTreeMap<String, Amount>> {
+    static A: OnceLock<Mutex<BTreeMap<String, Amount>>> = OnceLock::new();
+    A.get_or_init(Default::default)
+}
+
+/// What a download goes by: one for a model, whether it is asked for by its catalog name or by its repository, so
+/// two askers never write the same files at once.
+fn fetch_key(name: &str) -> String {
+    format!("fetch:{}", catalog::find(name).map_or(name, |e| e.id))
+}
+
+/// How far the download of a model's name is, if one was asked for.
+pub fn amount_of(name: &str) -> Option<Amount> {
+    amounts().lock().unwrap().get(&fetch_key(name)).copied()
+}
+
+/// An amount as it is said: `12 MB of 269 MB, 4%`, or the bytes alone when the total is not known.
+fn said(a: Amount) -> String {
+    if a.total > 0 {
+        format!("{} of {}, {}%", inspect::short_size(a.done), inspect::short_size(a.total), (a.done.min(a.total) as u128 * 100 / a.total as u128))
+    } else {
+        format!("{}, the server did not say out of how much", inspect::short_size(a.done))
+    }
+}
+
+/// Fetches a model's files. `tick` is called as bytes arrive, on the thread that fetches.
+fn fetch_now(name: &str, tick: &mut dyn FnMut()) -> Result<PathBuf, String> {
+    let key = fetch_key(name);
     let (repo, files) = plan_fetch(name)?;
-    let refs: Vec<&str> = files.iter().map(String::as_str).collect();
-    let key = format!("fetch:{name}");
-    let mut last = std::time::Instant::now();
-    fetch::fetch(&models_dir(), &repo, &refs, &mut |file, done, total| {
-        if last.elapsed().as_millis() > 200 || done == total {
-            last = std::time::Instant::now();
-            let share = if total > 0 { format!("{}%", done * 100 / total) } else { inspect::short_size(done) };
-            set_work(&key, Work::Going(format!("{} {share}", file.rsplit('/').next().unwrap_or(file))));
+    let models = models_dir();
+    let folder = fetch::folder_of(&models, &repo);
+    // What each file weighs: read off the disk when it is here, else asked of the server. One the server gives no size
+    // for leaves the total unknown.
+    let mut amount = Amount::default();
+    let mut known = true;
+    let mut here = Vec::new();
+    for file in &files {
+        let on_disk = std::fs::metadata(folder.join(file)).ok().filter(|m| m.is_file()).map(|m| m.len());
+        here.push(on_disk.is_some());
+        match on_disk {
+            Some(size) => {
+                amount.total += size;
+                amount.done += size;
+            }
+            None => match fetch::size_of(&repo, file) {
+                0 => known = false,
+                size => amount.total += size,
+            },
         }
-    })
+    }
+    if !known {
+        amount.total = 0;
+    }
+    amounts().lock().unwrap().insert(key.clone(), amount);
+    let mut last = Instant::now();
+    for (file, here) in files.iter().zip(here) {
+        if here {
+            continue;
+        }
+        let (before, came) = (amount.done, amount.arrived);
+        // The first call says what a download that stopped had left: here, but not arrived this time.
+        let mut start: Option<u64> = None;
+        let dest = fetch::fetch_file(&models, &repo, file, &mut |done, total| {
+            let start = *start.get_or_insert(done);
+            amount.done = before + done;
+            amount.arrived = came + done.saturating_sub(start);
+            if last.elapsed().as_millis() > 100 || done == total {
+                last = Instant::now();
+                amounts().lock().unwrap().insert(key.clone(), amount);
+                let leaf = file.rsplit('/').next().unwrap_or(file);
+                let text = if amount.total > 0 { said(amount) } else if total > 0 { format!("{leaf} {}%", done * 100 / total) } else { format!("{leaf} {}", inspect::short_size(done)) };
+                set_work(&key, Work::Going(text));
+                tick();
+            }
+        })?;
+        amount.done = before + std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+        amounts().lock().unwrap().insert(key.clone(), amount);
+    }
+    Ok(folder)
+}
+
+/// The time between two lines about one download, in milliseconds.
+static EVERY: AtomicU64 = AtomicU64::new(2000);
+
+/// How often a download says how far it is. Two seconds unless changed; tests ask for less.
+pub fn progress_every(time: Duration) {
+    EVERY.store(time.as_millis() as u64, Ordering::Relaxed);
+}
+
+/// A download this thread's session asked for, and what was last said of it.
+struct Watch {
+    key: String,
+    name: String,
+    last: Option<(Instant, u64)>,
+}
+
+thread_local! {
+    // Per thread, as the host is: the session that asked hears of its downloads and runs, and no other.
+    static WATCHES: RefCell<Vec<Watch>> = const { RefCell::new(Vec::new()) };
+    static LINES: RefCell<Vec<(String, LineKind)>> = const { RefCell::new(Vec::new()) };
+    static PENDING: RefCell<Vec<Pending>> = const { RefCell::new(Vec::new()) };
+}
+
+fn watch(key: &str, name: &str) {
+    WATCHES.with(|w| {
+        let mut w = w.borrow_mut();
+        if !w.iter().any(|x| x.key == key) {
+            w.push(Watch { key: key.to_string(), name: name.to_string(), last: None });
+        }
+    });
+}
+
+/// The name a model goes by in a line: the catalog's label with the name asked for, or the name alone.
+fn shown(name: &str) -> String {
+    match catalog::find(name) {
+        Some(e) => format!("{} ({})", e.label, e.id),
+        _ => name.to_string(),
+    }
+}
+
+/// Writes the lines that are due for the downloads this thread watches: how far each is, and its end.
+fn say_progress() {
+    let every = Duration::from_millis(EVERY.load(Ordering::Relaxed));
+    let mut lines = Vec::new();
+    let mut ended = Vec::new();
+    WATCHES.with(|w| {
+        w.borrow_mut().retain_mut(|x| {
+            let amount = amounts().lock().unwrap().get(&x.key).copied().unwrap_or_default();
+            match work_of(&x.key) {
+                Some(Work::Going(_)) => {
+                    let due = x.last.is_none_or(|(at, done)| done != amount.done && at.elapsed() >= every);
+                    if due && (amount.done > 0 || amount.total > 0) {
+                        x.last = Some((Instant::now(), amount.done));
+                        lines.push((format!("// modelFetch: {}: {} //", shown(&x.name), said(amount)), LineKind::Info));
+                    }
+                    true
+                }
+                Some(Work::Done(path)) => {
+                    if amount.arrived > 0 {
+                        lines.push((format!("// modelFetch: {}: downloaded, {} in {path} //", shown(&x.name), inspect::short_size(amount.done)), LineKind::Info));
+                        ended.push(shown(&x.name));
+                    } else {
+                        lines.push((format!("// modelFetch: {}: already here, in {path} //", shown(&x.name)), LineKind::Info));
+                    }
+                    false
+                }
+                Some(Work::Failed(e)) => {
+                    lines.push((format!("// Error: modelFetch: {}: the download failed: {e} //", shown(&x.name)), LineKind::Error));
+                    false
+                }
+                None => false,
+            }
+        })
+    });
+    LINES.with(|l| l.borrow_mut().extend(lines));
+    for name in ended {
+        // The shell says it in a small window.
+        crate::core::push_ui_request(format!("modelFetched|{name}"));
+    }
+}
+
+/// The lines about downloads not yet in the script history.
+pub(crate) fn take_lines() -> Vec<(String, LineKind)> {
+    LINES.with(|l| std::mem::take(&mut *l.borrow_mut()))
+}
+
+/// The host's idle step: what finished in the background goes into its nodes with no call to mlPoll, and downloads
+/// say how far they are.
+pub(crate) fn idle(core: &mut Core) {
+    say_progress();
+    let waiting = PENDING.with(|p| p.borrow().len());
+    if waiting == 0 {
+        return;
+    }
+    match poll(&mut core.s) {
+        Ok(_) => {
+            if PENDING.with(|p| p.borrow().len()) != waiting {
+                core.version += 1;
+            }
+        }
+        Err(e) => core.push(format!("// Error: {e} //"), LineKind::Error),
+    }
 }
 
 /// Fills a model node in from what its file is.
@@ -185,7 +371,7 @@ fn model_fetch(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     if name.is_empty() {
         fail!("modelFetch: the node's source is empty");
     }
-    let key = format!("fetch:{name}");
+    let key = fetch_key(&name);
     if a.bool("status") {
         return Ok(json!(match work_of(&key) {
             Some(Work::Going(t)) => format!("fetching {t}"),
@@ -194,27 +380,47 @@ fn model_fetch(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
             None => "not asked for".into(),
         }));
     }
-    if let Some(id) = node {
-        // The node waits for the files: mlPoll sets its file when they are here.
-        pending().lock().unwrap().push(Pending::Fetch { key: key.clone(), node: s.graph.path(id) });
+    let going = matches!(work_of(&key), Some(Work::Going(_)));
+    if going && a.bool("wait") {
+        fail!("modelFetch: {name} is already being downloaded in the background; mlPoll says how far it is");
     }
-    if a.bool("wait") {
+    if !going {
+        // A new download starts from nothing said: what an earlier one of this model left is forgotten.
         set_work(&key, Work::Going("starting".into()));
-        let r = fetch_now(&name);
+        amounts().lock().unwrap().insert(key.clone(), Amount::default());
+    }
+    if let Some(id) = node {
+        // The node waits for the files: the idle step (or mlPoll) sets its file when they are here.
+        let path = s.graph.path(id);
+        PENDING.with(|p| {
+            let mut p = p.borrow_mut();
+            if !p.iter().any(|x| matches!(x, Pending::Fetch { key: k, node: n } if *k == key && *n == path)) {
+                p.push(Pending::Fetch { key: key.clone(), node: path });
+            }
+        });
+    }
+    // The session that asks is told how far it is, in the script history.
+    watch(&key, &name);
+    if a.bool("wait") {
+        let r = fetch_now(&name, &mut say_progress);
         set_work(&key, match &r {
             Ok(p) => Work::Done(p.to_string_lossy().into_owned()),
             Err(e) => Work::Failed(e.clone()),
         });
+        if r.is_err() {
+            // The command's own error says it: no second line.
+            WATCHES.with(|w| w.borrow_mut().retain(|x| x.key != key));
+        }
+        say_progress();
         poll(s)?;
         return r.map(|p| json!(p.to_string_lossy())).map_err(CommandError::new);
     }
-    if !matches!(work_of(&key), Some(Work::Going(_))) {
-        set_work(&key, Work::Going("starting".into()));
+    if !going {
         let (k, n) = (key.clone(), name.clone());
         std::thread::Builder::new()
             .name("model-fetch".into())
             .spawn(move || {
-                let r = fetch_now(&n);
+                let r = fetch_now(&n, &mut || {});
                 set_work(&k, match r {
                     Ok(p) => Work::Done(p.to_string_lossy().into_owned()),
                     Err(e) => Work::Failed(e),
@@ -309,14 +515,9 @@ enum Pending {
     Run { key: String, node: String },
 }
 
-fn pending() -> &'static Mutex<Vec<Pending>> {
-    static P: OnceLock<Mutex<Vec<Pending>>> = OnceLock::new();
-    P.get_or_init(Default::default)
-}
-
 /// Writes what has finished into the nodes that wait for it. Returns one line for each piece of work still going.
 fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
-    let waiting: Vec<Pending> = std::mem::take(&mut *pending().lock().unwrap());
+    let waiting: Vec<Pending> = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut()));
     let mut still = Vec::new();
     let mut going = Vec::new();
     for p in waiting {
@@ -352,7 +553,7 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
             }
         }
     }
-    pending().lock().unwrap().extend(still);
+    PENDING.with(|p| p.borrow_mut().extend(still));
     Ok(going)
 }
 
@@ -372,7 +573,7 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     }
     set_work(&key, Work::Going("starting".into()));
     s.run("setAttr", json!({"args": [format!("{}.status", run.node), "running"], "type": "string"}))?;
-    pending().lock().unwrap().push(Pending::Run { key: key.clone(), node: run.node.clone() });
+    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone() }));
     if a.bool("wait") {
         let r = run_now(&run);
         set_work(&key, match &r {
@@ -399,7 +600,7 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
 pub fn status_of(g: &Graph, id: NodeId) -> Option<String> {
     let n = g.node(id)?;
     let (key, done) = match n.ty().name.as_str() {
-        MODEL => (format!("fetch:{}", string(g, id, "source")), "fetched"),
+        MODEL => (fetch_key(&string(g, id, "source")), "fetched"),
         INFER => (format!("run:{}", g.path(id)), "done"),
         _ => return None,
     };
@@ -412,7 +613,7 @@ pub fn status_of(g: &Graph, id: NodeId) -> Option<String> {
 
 /// Whether anything is going on in the background: the view keeps asking while it is.
 pub fn busy() -> bool {
-    works().lock().unwrap().values().any(|w| matches!(w, Work::Going(_))) || !pending().lock().unwrap().is_empty()
+    works().lock().unwrap().values().any(|w| matches!(w, Work::Going(_))) || PENDING.with(|p| !p.borrow().is_empty())
 }
 
 pub fn register(s: &mut Session) {
@@ -431,7 +632,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "modelFetch",
-            "Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background (-status says how far; mlPoll finishes it off); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file. Aztek's own.",
+            "Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background and says in the script history how far it is and when it is done or has failed (-status gives that as an answer); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file once the model is here. Aztek's own.",
             model_fetch,
         )
         .positional("model name")

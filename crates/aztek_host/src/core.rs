@@ -411,6 +411,7 @@ impl Core {
         crate::script_tools::idle(self);
         crate::ramp_controls::idle(self);
         crate::ui_small::idle(&mut self.s);
+        crate::ml::idle(self);
         crate::host_general::watch(&mut self.s);
         aztek_scene::messages::flush(&mut self.s);
         self.run_conditions();
@@ -456,6 +457,9 @@ impl Core {
             self.push(t, k);
         }
         for (t, k) in crate::native_plugin::take_deferred() {
+            self.push(t, k);
+        }
+        for (t, k) in crate::ml::take_lines() {
             self.push(t, k);
         }
         for t in aztek_scene::sys_misc::take_printed() {
