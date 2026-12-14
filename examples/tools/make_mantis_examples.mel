@@ -420,7 +420,7 @@ createNode -n "still" azRenderOut; setAttr -type "string" still.camera "closeCam
 mantisSave("compute", "two_cameras_two_renders");
 
 // A render and a cache cut into tasks of 4 frames and run on this machine, three at a time. computePlan shotJob shows
-// what would run; the scene has to be saved somewhere the tasks can open it before computeRun.
+// what would run; computeRun shotJob runs it from a copy of the scene, so nothing has to be saved first.
 file -f -new;
 polyPlane -n "ground" -w 24 -h 24;
 polyCube -n "tower" -h 4; move 0 2 0 tower;
@@ -502,6 +502,53 @@ createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.object
 createNode -n "shotJob" azJob; setAttr shotJob.chunkSize 6;
 createNode -n "thisMachine" azDispatcher;
 mantisSave("compute", "to_wire_by_hand");
+
+// A cache to run without saving: move the cone, key something, add an object and wire it into the cache, then press
+// Run on quickJob (or computeRun quickJob). The run writes its own copy of the scene as it is into
+// compute/quickjob/<time>/ in the project, with run.json and a log per task; this file and its unsaved state are left
+// alone. computePlan -runs quickJob lists the runs so far.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16;
+polyCone -n "cone" -r 1.5 -h 3; move 0 1.5 0 cone;
+setKeyframe -t 1 -v 0 cone.tx; setKeyframe -t 12 -v 5 cone.tx;
+polySphere -n "spare"; move -4 1 0 spare;
+playbackOptions -min 1 -max 12;
+createNode -n "coneCache" azCacheOut; connectAttr -na cone.message coneCache.objects;
+createNode -n "quickJob" azJob; setAttr quickJob.chunkSize 6; connectAttr -na coneCache.message quickJob.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message quickJob.dispatcher[0];
+mantisSave("compute", "run_without_saving");
+
+// A farm that sees the project under another path: remoteProject says where. computePlan farmJob names the run's copy
+// of the scene as the farm sees it (/mnt/shows/demo/compute/farmjob/<time>/...); computePlan -write folder farmJob
+// writes the copy, run.json and the sbatch file there, ready to submit by hand.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 60 -v 360 ring.ry;
+playbackOptions -min 1 -max 60;
+camera -n "shotCam"; move 0 3 10 shotCam;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "ringCache" azCacheOut; connectAttr -na ring.message ringCache.objects;
+createNode -n "farmJob" azJob; setAttr farmJob.chunkSize 10; connectAttr -na beauty.message farmJob.outputs; connectAttr -na ringCache.message farmJob.outputs;
+createNode -n "farm" azDispatcher; setAttr -type "string" farm.mode "slurm"; setAttr -type "string" farm.queue "render";
+setAttr -type "string" farm.program "/opt/aztek/aztek"; setAttr -type "string" farm.remoteProject "/mnt/shows/demo";
+connectAttr farm.message farmJob.dispatcher[0];
+mantisSave("compute", "a_farm_that_sees_another_path");
+
+// Two dispatchers, two ways to say which scene the tasks open. copyJob's leaves scene empty: every run copies the
+// scene as it is. fixedJob's names a published file that is already where the tasks run: no copy is written and
+// that file runs as it is, whatever has changed here since.
+file -f -new;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+setKeyframe -t 1 -v 0 box.ry; setKeyframe -t 24 -v 90 box.ry;
+playbackOptions -min 1 -max 24;
+createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.objects;
+createNode -n "copyJob" azJob; setAttr copyJob.chunkSize 12; connectAttr -na boxCache.message copyJob.outputs;
+createNode -n "copies" azDispatcher; connectAttr copies.message copyJob.dispatcher[0];
+createNode -n "fixedJob" azJob; setAttr fixedJob.chunkSize 12; connectAttr -na boxCache.message fixedJob.outputs;
+createNode -n "published" azDispatcher; setAttr -type "string" published.mode "hosts"; setAttr -type "string" published.hosts "render01,render02";
+setAttr -type "string" published.scene "/mnt/shows/demo/publish/box_v003.ma";
+connectAttr published.message fixedJob.dispatcher[0];
+mantisSave("compute", "a_copy_or_a_published_scene");
 
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
