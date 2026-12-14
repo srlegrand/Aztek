@@ -33,8 +33,9 @@ How an item is worked:
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
    the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
    as written. With no project set, the project is the default one: `projects/default` in Aztek's user folder, as
-   the reference keeps one. It is made on first start with the reference's folders and is the project until another
-   is set, so there is always a project. Check what `workspace -q -rd` gives on a fresh start today and make it
+   the reference keeps one. It is made with the reference's folders whenever it is not there (at every start, and
+   again when it is needed and has been deleted meanwhile), not only on a first start, and is the project until
+   another is set, so there is always a project. Check what `workspace -q -rd` gives on a fresh start today and make it
    so. Then check every other Mantis output that takes a file (renders, caches, script outputs, builds) against the
    same rule, and the examples that set a bare name. `a_texture_from_words` shows the picture used: the wall gets a
    standard surface in place of lambert1, with a `file` node wired into its base colour, and that `file` node reads
