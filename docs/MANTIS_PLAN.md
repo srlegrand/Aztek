@@ -52,7 +52,8 @@ How an item is worked:
      the model and ends with the run.
    - c. Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
-5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
+5. (in progress, 14/12/2026 20:40 UTC) Machine Learning: a picture never lands in the folder Aztek is installed in or
+   started from. Today an
    `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
    the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
