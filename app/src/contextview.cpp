@@ -16,6 +16,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QWidgetAction>
+#include <algorithm>
 #include <cmath>
 
 namespace az {
@@ -188,6 +189,7 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
     QSet<QString> before;
     for (const ContextNode& n : nodes_) before.insert(n.id);
     QHash<QString, QPointF>& placed = placed_[network_key_];
+    QList<int> made;
     nodes_.clear();
     for (const QJsonValue& v : data["nodes"].toArray()) {
         const QJsonObject o = v.toObject();
@@ -213,13 +215,16 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
         for (const QJsonValue& s : o["select"].toArray()) n.select << s.toString();
         n.selected = o["selected"].toBool();
         n.holds = o["holds"].toBool();
-        // A node made from the Tab menu lands where the menu was opened.
-        if (place_new_ && !new_network && !before.contains(n.id) && !placed.contains(n.id)) {
-            placed[n.id] = new_at_;
-            new_at_ += QPointF(0, kH + 30);
-        }
         n.pos = placed.value(n.id, QPointF(o["x"].toDouble(), o["y"].toDouble()));
+        if (place_new_ && !new_network && !before.contains(n.id) && !placed.contains(n.id)) made << nodes_.size();
         nodes_.append(n);
+    }
+    // A node made from a menu lands where the menu was opened. When the entry made several (a collider and the mesh it
+    // reads), they stack from there in the order the network flows, the one that feeds above the one fed.
+    std::stable_sort(made.begin(), made.end(), [this](int a, int b) { return nodes_[a].pos.y() < nodes_[b].pos.y(); });
+    for (const int i : made) {
+        nodes_[i].pos = placed[nodes_[i].id] = new_at_;
+        new_at_ += QPointF(0, kH + 30);
     }
     place_new_ = false;
     hover_ = -1; // The nodes are new ones: the pointer says which port it is over when it next moves.
@@ -672,7 +677,20 @@ void ContextCanvas::make_menu(QPoint global, const QJsonArray& tools) {
         const QJsonArray t = v.toArray();
         if (t.at(0).toString() != group) {
             group = t.at(0).toString();
-            heads << menu.addSection(group);
+            // The themes draw a section as a bare line, its name left out: the name is a label of its own under the line.
+            if (!items.isEmpty()) heads << menu.addSeparator();
+            auto* head = new QLabel(group, &menu);
+            head->setObjectName("contextMenuHead");
+            head->setEnabled(false);
+            head->setContentsMargins(12, 4, 12, 1);
+            QFont bold = head->font();
+            bold.setBold(true);
+            head->setFont(bold);
+            auto* head_action = new QWidgetAction(&menu);
+            head_action->setDefaultWidget(head);
+            head_action->setEnabled(false);
+            menu.addAction(head_action);
+            heads << head_action;
         }
         const QString label = t.at(1).toString(), src = t.at(2).toString();
         QAction* a = menu.addAction(label, [this, label, src] {

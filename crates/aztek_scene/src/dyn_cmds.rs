@@ -95,7 +95,7 @@ pub(crate) fn make_shape(g: &mut Graph, ty: &str, name: &str) -> CmdResult<(Node
 }
 
 /// A body or solver named, or the one under a named transform, or the body acting on a named mesh.
-pub(crate) fn resolve(g: &Graph, name: &str, ty: &[&str]) -> Option<NodeId> {
+pub fn resolve(g: &Graph, name: &str, ty: &[&str]) -> Option<NodeId> {
     let id = g.find(name).ok().flatten()?;
     let is = |id: NodeId| g.node(id).is_some_and(|n| ty.contains(&n.ty().name.as_str()));
     if is(id) {
