@@ -17,13 +17,11 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. (in progress, 13/12/2026 23:14 UTC) Rename Object to Geometry (the tab, the key, the examples folder, docs). Geometry is the inside of one object;
-   Scene stays the level above it.
-2. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
-3. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
-4. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
+1. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
+2. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
+3. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object.
-5. A node's button (Run, Download) no longer sits under the node beside it.
+4. A node's button (Run, Download) no longer sits under the node beside it.
 
 ## 2. Compute
 
@@ -116,3 +114,5 @@ How an item is worked:
   are unchanged; the examples are in `examples/mantis/compute/`. A render now shows the camera it names, and a
   dispatcher sits in the row above its job. Left: an object or camera that feeds no output yet does not show in
   Compute, so its first wire is made from the Attribute Editor or a script, not by dragging.
+- 14/12/2026: Contexts, Object renamed to Geometry: the tab, the key (`geometry`; `object` is no longer a key), the
+  examples folder (`examples/mantis/geometry/`, one scene more) and the docs. Left: nothing.
