@@ -18,7 +18,13 @@ How an item is worked:
 ## 1. Contexts
 
 1. Real-Time: Play and Build as buttons always in view at the top left of the Context View, not only in the Tab
-   and right-click menu. Play reads Stop while it plays. The menu entries stay.
+   and right-click menu. Play reads Stop while it plays. The menu entries stay. They look like the buttons beside
+   the nodes (Download, Read, Run): the same yellow and the same rounded corners, at a normal button size, not the
+   small size used beside a node. The buttons beside the nodes stay as they are.
+2. Machine Learning: a model download says how far it is. While `modelFetch` runs, started from a node's Download
+   button or from a script, its progress is printed in the Script Editor as comment lines: the model's name, what
+   has arrived out of the total, the percentage, and a line when it is done or has failed. Models are large, so
+   the lines keep coming until the end.
 
 ## 2. Compute
 
