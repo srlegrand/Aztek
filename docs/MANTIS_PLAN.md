@@ -17,7 +17,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-2. Machine Learning: a model download says how far it is. While `modelFetch` runs, started from a node's Download
+2. (in progress, 14/12/2026 16:40 UTC) Machine Learning: a model download says how far it is. While `modelFetch` runs, started from a node's Download
    button or from a script, its progress is printed in the Script Editor as comment lines: the model's name, what
    has arrived out of the total, the percentage, and a line when it is done or has failed. Models are large, so
    the lines keep coming until the end. Once the model is in the models folder the node's `file` points at it
