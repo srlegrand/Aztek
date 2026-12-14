@@ -458,6 +458,19 @@ is; `-wait` blocks, for scripts. What runs today, on the processor:
   `guidance`, `seed` in, a PNG at `outputFile`. No picture model is in the catalog: none small enough was found under
   a licence as open as the text models', so name a repository in `source` (its licence is then yours to read).
 
+A text answer is printed in the Script Editor. When a run that gives text is done, whether Run beside the node or
+`mlRun` started it, with `-wait` or without, the answer is written as comment lines that start with the node's name, a
+line for each line of the answer, as well as going into `text`:
+
+    // ask: A hinge joint bends on one axis, like an elbow or a knee. //
+
+A blank line of the answer is a line with the name alone, and an answer of nothing reads `the model wrote nothing`.
+Each run prints its answer once, before the line that says the run is done. A text run reads no `outputFile`, asks
+for no file and no folder, and writes none: `outputFile` is for pictures. A node whose `text` cannot be written
+(locked, say) still has its answer in the Script Editor.
+
+![Run on a question: the answer as a comment line in the Script Editor, with the node's name](mantis-text-answer.png)
+
 Other kinds load and describe themselves and say plainly that nothing runs them yet. GGUF files are read, not run.
 
 ### A run never takes Aztek down

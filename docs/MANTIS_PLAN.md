@@ -47,14 +47,11 @@ How an item is worked:
    - a. A model run (`mlRun`, text and pictures) is done by a worker process, a run too large for the memory free
      is refused with both numbers, Cancel ends the worker, and every way a worker can go wrong is a status and a
      line: done 14/12/2026 (see Done).
-   - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
-     memory is wanted or Aztek closes. Today each run starts a worker that loads the model and ends with the run.
+   - b. (in progress, 14/12/2026 19:45 UTC) One worker keeps a model loaded between runs so a second run does not
+     load it again, and is ended when its memory is wanted or Aztek closes. Today each run starts a worker that loads
+     the model and ends with the run.
    - c. Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
-4. Machine Learning: a text answer is printed in the Script Editor. (in progress, 14/12/2026 18:40 UTC) When an `azInfer` run that gives text is done
-   (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
-   into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
-   one. Check that in the interface and fix it; `outputFile` is for pictures.
 5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
    `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
@@ -227,6 +224,12 @@ How an item is worked:
   pictures a model made be shown in the docs and the README?
 - Machine Learning: on a machine with less than about 6 GB free, `a_texture_from_words` is now refused as it stands
   (512 by 512 needs about 5.9 GB). Leave the example at 512, or make it 384 (about 4.2 GB)?
+- Machine Learning: a text run that wants an output file could not be made to happen. Read as it was, the code of
+  a text run worked out a default picture path and wrote nothing; in the interface no window, error or line asks for
+  a file with `outputFile` empty, set, or set where nothing can be written, with a project and with none. What did
+  Aztek show on 14/12/2026 when `ask_a_small_model` wanted one (a dialog, an error line, the node's status)?
+- Machine Learning: a text answer is printed after `mlRun -wait` too, so in the Script Editor it stands twice there:
+  as the comment line with the node's name and as the command's `// Result:`. Keep both, or the result alone?
 
 ## Done
 
@@ -364,6 +367,18 @@ How an item is worked:
   run held is said on Linux only; `-wait` stays for as long as its worker does, so a script that waits on a worker
   that never answers waits for good; Windows and macOS builds of the worker were not made here (no workflow builds
   this branch).
+- 14/12/2026: Machine Learning 4, a text answer is printed in the Script Editor. When a text run is done (Run beside
+  the node, `mlRun`, with `-wait` or without) the answer is written as comment lines with the node's name
+  (`// ask: ... //`), a line for each of its lines, and goes into `text` as before; each run prints once, before
+  the line that says the run is done, and an answer of nothing says so. A text run reads no `outputFile` and asks the
+  project for no folder. Tests in `crates/aztek_host/tests/ml_text.rs`
+  write a stand-in model, so they run with no download; `tools/ui_checks/text_answer.py` presses Download and Run on
+  `ask_a_small_model` under Xvfb, with a project and with none. Three scenes more in
+  `examples/mantis/machine_learning/`. Left: the run that wanted a file was not reproduced (see Questions); no real
+  model answered in this run (the session's network does not reach the hub), the stand-in recites one sentence
+  through the real tokenizer, network and sampler; a long answer with no line ends is one long line; a node deleted while it runs has its
+  worker ended and its answer is not said (3a); the tests were run in the release build's folder (`build/cargo`), not as a debug build; that the new tests fail on the
+  code as it was, was not run.
 - 14/12/2026: Stability pass, Machine Learning. `tools/ui_checks/context_stability.py` opens every example scene
   of a context under Xvfb and presses what can be pressed (see docs/MANTIS.md). Over the 12 Machine Learning scenes,
   run twice, with no network: Aztek did not crash or hang, and every error line was one that should be there (a

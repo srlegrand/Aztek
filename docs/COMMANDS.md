@@ -16041,7 +16041,7 @@ Writes into their nodes the downloads and runs that have finished in the backgro
 
 ## mlRun
 
-Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. Aztek's own.
+Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. Aztek's own.
 
 Arguments: azInfer node
 

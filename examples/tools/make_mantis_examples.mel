@@ -848,6 +848,34 @@ createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "Say which of the
 connectAttr byRepository.message ask.model[0];
 mantisSave("machine_learning", "a_model_named_by_its_repository");
 
+// An answer in the Script Editor. Open the Script Editor, press Download on the model if it is not here yet, then Run
+// on the question: when the run is done the answer is printed as a comment line that starts with the node's name
+// (// ask: ... //) and is in the node's text as well. No file is asked for: outputFile is for pictures.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "What is a blend shape? Answer in one sentence."; setAttr ask.maxTokens 48;
+connectAttr smol.message ask.model[0];
+mantisSave("machine_learning", "an_answer_in_the_script_editor");
+
+// An answer of several lines: each line of it is a comment line of its own in the Script Editor, each with the node's
+// name, and a blank line of the answer is a line with the name alone.
+file -f -new;
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+createNode -n "poem" azInfer; setAttr -type "string" poem.prompt "Write a poem of four short lines about a door hinge."; setAttr poem.maxTokens 80;
+setAttr -type "string" poem.system "You answer with the poem and nothing else.";
+connectAttr qwen.message poem.model[0];
+mantisSave("machine_learning", "an_answer_of_several_lines");
+
+// Two answers told apart: two questions on one model, named for who asks. Press Run on both: the lines in the Script
+// Editor start with forTheRigger or forTheAnimator, so answers that come one after the other are not mixed up.
+file -f -new;
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+createNode -n "forTheRigger" azInfer; setAttr -type "string" forTheRigger.prompt "In one sentence, what is a joint orient?"; setAttr forTheRigger.maxTokens 48;
+createNode -n "forTheAnimator" azInfer; setAttr -type "string" forTheAnimator.prompt "In one sentence, what is a breakdown pose?"; setAttr forTheAnimator.maxTokens 48;
+connectAttr qwen.message forTheRigger.model[0];
+connectAttr qwen.message forTheAnimator.model[0];
+mantisSave("machine_learning", "two_answers_told_apart");
+
 // A run to cancel. Download the model, press Run on the question, and while the node says how many characters are
 // written press the same button, which now reads Cancel. A worker process does the run: Cancel ends the worker, the
 // node says cancelled and the Script Editor has a line. Aztek stays free to work in all the while.

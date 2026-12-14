@@ -66,7 +66,7 @@ pub fn register_types() {
         make(
             INFER,
             "sparkles",
-            "Runs the model wired into it: a text model writes into text, an image model writes a picture to outputFile. mlRun runs it.",
+            "Runs the model wired into it: a text model writes into text and the answer is printed in the Script Editor, an image model writes a picture to outputFile. mlRun runs it.",
             vec![
                 wires_in("model", "mdl", "The azModel run: wire its message to model[0]."),
                 text("prompt", "p", "", "What is asked of the model."),
@@ -79,7 +79,7 @@ pub fn register_types() {
                 whole("height", "h", 512, 64.0, "For pictures: height in pixels."),
                 whole("steps", "st", 20, 1.0, "For pictures: passes of the sampler. More is slower and finer."),
                 number("guidance", "g", 7.5, "For pictures: how hard the prompt is followed. 1 not at all."),
-                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. Empty: images/ml/<node>.png in the project.") },
+                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. Empty: images/ml/<node>.png in the project. A text model reads nothing here and writes no file.") },
                 text("text", "t", "", "The text the model wrote, or the picture's file."),
                 stored("status", "sts", PlugType::String, PlugValue::String(String::new()), "How the last run went: running, done, cancelled, or failed and why."),
             ],
@@ -511,8 +511,9 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
     let (width, height) = (int(g, id, "width").max(64) as usize, int(g, id, "height").max(64) as usize);
     let guidance = float(g, id, "guidance");
     let needs = if info.kind == "text" { estimate::text(&file) } else { estimate::image(&file, width, height, guidance > 1.0) };
-    let mut output = string(g, id, "outputFile");
-    if output.is_empty() {
+    // Only a picture has a file: a text run reads no outputFile and asks the project for no folder.
+    let mut output = if info.kind == "image" { string(g, id, "outputFile") } else { String::new() };
+    if info.kind == "image" && output.is_empty() {
         let leaf = g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
         output = project_dir(s, "images").join("ml").join(format!("{leaf}.png")).to_string_lossy().into_owned();
     }
@@ -540,7 +541,17 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
 enum Pending {
     Fetch { key: String, node: String },
     /// `scene` is the scene the run was started in; `quiet` a run whose command says its end itself (`-wait`).
-    Run { key: String, node: String, scene: u64, quiet: bool },
+    /// `text`: the run gives text, which is printed in the script history when it is done.
+    Run { key: String, node: String, scene: u64, quiet: bool, text: bool },
+}
+
+/// A text answer as it is printed in the script history: a comment line for each of its lines, each with the node's
+/// name, so several answers that come one after another can be told apart.
+fn answer_lines(node: &str, answer: &str) -> Vec<String> {
+    if answer.trim().is_empty() {
+        return vec![format!("// {node}: the model wrote nothing //")];
+    }
+    answer.trim().lines().map(|line| if line.trim().is_empty() { format!("// {node}: //") } else { format!("// {node}: {} //", line.trim_end()) }).collect()
 }
 
 /// A run's time and memory as its last line says them: `in 41 s, 3.2 GB of memory at most`.
@@ -603,7 +614,12 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
                         let _ = load_into(s, id);
                     }
                 }
-                Pending::Run { quiet, .. } => {
+                Pending::Run { quiet, text, .. } => {
+                    if text {
+                        // Said whoever asked, a script that waited included, and before the node is written to: the
+                        // answer is in the history whatever comes of that.
+                        lines.extend(answer_lines(&node, &result).into_iter().map(|t| (t, LineKind::Info)));
+                    }
                     set(s, "text", &result);
                     set(s, "status", "done");
                     let took = took(&key);
@@ -686,7 +702,7 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         fail!("{}: {e}", run.node);
     }
     let wait = a.bool("wait");
-    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone(), scene: s.graph.scene_serial(), quiet: wait }));
+    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone(), scene: s.graph.scene_serial(), quiet: wait, text: run.job.kind == "text" }));
     s.run("setAttr", json!({"args": [format!("{}.status", run.node), "running"], "type": "string"}))?;
     if !wait {
         return Ok(json!("running"));
@@ -768,7 +784,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "mlRun",
-            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. Aztek's own.",
+            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. Aztek's own.",
             ml_run,
         )
         .positional("azInfer node")
