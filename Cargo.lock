@@ -323,6 +323,7 @@ dependencies = [
  "aztek_core",
  "aztek_geo",
  "aztek_ml",
+ "aztek_mldeform",
  "aztek_ops",
  "aztek_render",
  "aztek_scene",
@@ -355,6 +356,7 @@ dependencies = [
 name = "aztek_ml"
 version = "1.0.0"
 dependencies = [
+ "aztek_mldeform",
  "candle-core",
  "candle-nn",
  "candle-transformers",
@@ -364,6 +366,14 @@ dependencies = [
  "serde_json",
  "tokenizers 0.22.2",
  "ureq",
+]
+
+[[package]]
+name = "aztek_mldeform"
+version = "1.0.0"
+dependencies = [
+ "glam 0.29.3",
+ "serde_json",
 ]
 
 [[package]]
@@ -400,6 +410,7 @@ dependencies = [
  "aztek_core",
  "aztek_dyn",
  "aztek_geo",
+ "aztek_mldeform",
  "aztek_ops",
  "aztek_render",
  "aztek_undo",
