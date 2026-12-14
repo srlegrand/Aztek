@@ -51,7 +51,7 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. (in progress, 14/12/2026 21:38 UTC) Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
-6. A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
+6. (in progress, 14/12/2026 22:40 UTC) A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
    dialog for a file that exists (`app/src/attreditor.cpp`), so for `outputFile` and the like the name of a file
    not yet written cannot be accepted: srlegrand typed `bricks.png` in the project's `images` folder on 14/12/2026
    and the button stayed grey. An attribute a node writes to opens a save dialog: any name is accepted, the
