@@ -10,6 +10,9 @@
 //! wanted (a run of another model starts, the machine's free memory falls under a mark, `mlRun -unload`), when its
 //! run is cancelled or fails, and when Aztek closes, since its input closes with Aztek. A kept worker that is gone
 //! when the next run comes (the system may end it at any time) is no error: the run starts a worker of its own.
+//!
+//! A training (`ml_train.rs`) has a worker of its own from start to end: it is given to no kept worker, ends none,
+//! and is not kept when it is done, since it holds no model.
 
 use crate::ml::{set_work, work_of, Work};
 use aztek_ml::worker::{Job, Said, PROGRAM};
@@ -21,6 +24,9 @@ use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+/// The kind of job that trains a model instead of running one.
+const TRAIN: &str = "train";
 
 /// What a worker is started with: the same model run with another of these is another worker's work.
 #[derive(Clone, PartialEq)]
@@ -419,6 +425,12 @@ fn spawn(made: &Made, kind: &str, model: &std::path::Path, run: RunOf) -> Result
                 Said::Done { result, seconds, peak, reused, held, .. } => {
                     notes().lock().unwrap().insert(key.clone(), Note { seconds, peak, reused });
                     set_work(&key, Work::Done(result));
+                    if w.kind == TRAIN {
+                        // A training's worker holds nothing worth keeping, and a model kept by another stays.
+                        w.run = None;
+                        w.end();
+                        continue;
+                    }
                     // The worker stays, idle, with its model loaded; any kept before it goes: one is kept.
                     w.run = None;
                     w.held = held;
@@ -492,7 +504,7 @@ pub(crate) fn start(key: &str, job: &Job) -> Result<(), String> {
     let line = serde_json::to_string(job).map_err(|e| format!("the run could not be written down: {e}"))?;
     let run = RunOf { key: key.to_string(), id: job.id.clone(), line, unheard: false };
     notes().lock().unwrap().remove(key);
-    {
+    if job.kind != TRAIN {
         let mut all = workers().lock().unwrap();
         let mut given = false;
         for w in all.values_mut().filter(|w| w.idle()) {

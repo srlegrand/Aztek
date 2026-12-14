@@ -21,8 +21,27 @@ fn apart(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
+/// The learned deformer is trained by the worker program: sees to it that it is where the host looks for it, beside
+/// the test programs' folder, unless `AZTEK_ML_WORKER` names one.
+fn worker() {
+    static BUILT: std::sync::Once = std::sync::Once::new();
+    BUILT.call_once(|| {
+        if std::env::var_os("AZTEK_ML_WORKER").is_some() {
+            return;
+        }
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let mut build = std::process::Command::new(cargo);
+        build.args(["build", "-p", "aztek_ml", "--bin", "aztek-ml-worker"]);
+        if !cfg!(debug_assertions) {
+            build.arg("--release");
+        }
+        assert!(build.status().expect("cargo builds the worker").success(), "the worker program did not build");
+    });
+}
+
 /// Two copies of one skinned tube. The slow one also has a cluster that bulges it as the joint bends.
 fn tubes(c: &mut Core) {
+    worker();
     c.mel_checked(
         "select -cl; joint -n root -p 0 -2 0; joint -n mid -p 0 0 0; joint -n tip -p 0 2 0; \
          polyCylinder -n fast -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip fast; \

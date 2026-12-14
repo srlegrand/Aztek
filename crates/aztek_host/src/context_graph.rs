@@ -700,6 +700,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             let (status, prompt) = (text("status"), text("prompt"));
             return if !status.is_empty() { status } else if prompt.is_empty() { "no prompt yet".into() } else { "not run yet".into() };
         }
+        "azMLDeformer" => return crate::ml_train::line(g, id),
         "azScriptOut" => return crate::script_out::summary(g, id),
         "azWaitOut" => {
             // What it waits for: the outputs wired in, and the files it names.
@@ -759,6 +760,8 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         // While its run goes, the button ends it.
         "azInfer" if crate::ml::running(g, id) => vec![one("Cancel", format!("mlRun -cancel {path}"))],
         "azInfer" => vec![one("Run", format!("mlRun {path}"))],
+        // While it trains, the button ends the training.
+        "azMLDeformer" if crate::ml_train::running(g, id) => vec![one("Cancel", format!("mlDeformerTrain -cancel {path}"))],
         "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" => vec![one("Run", format!("outputRun {path}"))],
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
@@ -891,7 +894,7 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
     ("ml", "Models", "Model", "createNode azModel"),
     ("ml", "Run", "Run a Model", "createNode azInfer"),
-    ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain"),
+    ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain -background"),
     ("compute", "Outputs", "Render", "createNode azRenderOut"),
     ("compute", "Outputs", "Cache", "createNode azCacheOut"),
     ("compute", "Outputs", "Script", "createNode azScriptOut"),

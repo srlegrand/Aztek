@@ -159,7 +159,6 @@ impl Session {
         crate::deform_lattice::register(&mut s.commands);
         crate::deform_soft::register(&mut s.commands);
         crate::deform_mush::register(&mut s.commands);
-        crate::deform_ml::register(&mut s.commands);
         crate::deform_wrap::register(&mut s.commands);
         crate::deform_wire::register(&mut s.commands);
         crate::deform_blend::register(&mut s.commands);
