@@ -17,8 +17,6 @@ How an item is worked:
 
 ## 1. Contexts
 
-2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
-   object. (in progress, 14/12/2026 09:38 UTC)
 3. A node's button (Run, Download) no longer sits under the node beside it.
 
 ## 2. Compute
@@ -117,6 +115,11 @@ How an item is worked:
   Quadrangulate). Fixed on this branch in `aztek_scene/src/history.rs`, which is `main`'s file: take it to `main`?
 - A loose end (an edit cut out of a history) is not written to `.ma` and not read from one; saving now warns. The
   reader and writer are `main`'s. Should files keep loose ends?
+- A mesh the dynamics do nothing with stands at the edge of the Simulation network while it is selected, so it can be
+  dragged; unselected it is only in the menus a port opens. Keep it so, or show every mesh, or none?
+- Seen while making the Simulation examples, in `main`'s solver and left alone: a silk flag nailed at two points
+  under a uniform field of magnitude 8 stretches to four times its width, and a box pinned under a passive one hangs
+  and swings some 90 units below where it was pinned. Wanted, or bugs to fix there?
 
 ## Done
 
@@ -141,3 +144,13 @@ How an item is worked:
   a save (see Questions); undo by key did not reach the main window from a floating Context View under Xvfb, which
   has no window manager (to confirm on a desktop; Edit > Undo works); other contexts
   offer nothing from a port yet (Simulation is the next item).
+- 14/12/2026: Contexts, Simulation: dragging offers fields, colliders and emitters as well as constraints. A wire
+  pulled from a node's dot to nothing opens a menu: for a body, a new field of each kind, the scene's fields, the
+  meshes to hit, and for particles emitters and surfaces to emit from; for a field the bodies, for an emitter the
+  particles, for a plain mesh what it can become. A wire dropped on a node offers what the two can be to each other
+  (a field acting, an emitter feeding, a collider, a mesh joining a solver, a pin, hinge or spring between rigid
+  bodies), then the rig's constraints as before. A constraint and a passive rigid body now show the objects they
+  name. The menus name their groups, and several nodes made by one entry stack in the order they flow. Left: a
+  body is not moved between solvers by a drag; cloth constraints on chosen points still start from a component
+  selection; curves are not offered as emitters; no `tools/ui_checks` script repeats the drags (they were done with
+  xdotool by hand).

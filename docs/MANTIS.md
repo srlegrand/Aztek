@@ -43,7 +43,7 @@ context stands at the edge of a network, dashed: double click it to go to its ow
 
 | Do | How |
 | --- | --- |
-| Add a node | Tab or right click: a menu of what the context makes; type to narrow it, Enter takes the first. In Geometry, drag from a node's dot to nothing: the menu is of what can go there (see Ports) |
+| Add a node | Tab or right click: a menu of what the context makes; type to narrow it, Enter takes the first. In Geometry and Simulation, drag from a node's dot to nothing: the menu is of what can go there (see Ports, and Dragging in Simulation) |
 | Go into a node / up | Double click, Enter or I / U, the arrow, or the path above the network |
 | Select | Click, Shift click (the node joins the selection or leaves it), drag a box (Shift adds). The scene's selection follows, so the Attribute Editor shows the node and the Outliner its row |
 | Hide or show an object | The blue flag on a node's right (its `visibility`) |
@@ -105,7 +105,7 @@ Feeding a node from somewhere else can cut nodes out of the history. They stay i
 with a dashed outline and "leads nowhere yet" under them, so they can be wired back or deleted. A loose end lasts for
 the session: a scene file holds the history that reaches a shape, and saving says which edits it left out.
 
-Limits: only Geometry offers nodes from a port so far (Simulation is next in the plan). A node the Tab menu makes
+Limits: Geometry and Simulation offer nodes from a port; the other contexts do not yet. A node the Tab menu makes
 from the whole object still records the components of that moment, as on `main`; it becomes `f[*]` only when
 something is about to change above it. An edit moved to another feed by hand works on the ids it was made with.
 Edits and meshes have these ports; a deformer's own inputs (a lattice, a handle) are wired by its command.
@@ -116,13 +116,32 @@ network's nodes and `-wires` its wires.
 
 ### Dragging in Simulation
 
-A drag from the dot under one node to another node offers what the two can be to each other in the dynamics, then
-the rig's constraints as before. Each offer runs the command the Dynamics menus run. A field, an emitter, a collider
-and a solver mean the same whichever end the drag starts from; a constraint holds the first node to the second.
+In Simulation a wire is not a mesh: it says one node acts on another. A drag does one of two things (since
+14/12/2026), each by the command the Dynamics menus run, so the Script Editor reads the same.
+
+From a dot to nothing, a menu of what can be added to that node and what in the scene it can be wired to. The dot
+above and the dot under a node give the same menu.
+
+| Dragged from | The menu |
+| --- | --- |
+| Cloth, particles or a rigid body (the body's node or its object) | New Field: one of each kind, made acting on it (`gravity`, `air`, `drag`, `newton`, `radial`, `turbulence`, `uniform`, `vortex`, `volumeAxis`). Fields in the Scene: those that do not act on it yet. Colliders: each mesh it can be made to hit (`connectDynamic -c`) |
+| Particles, as well | Emitters: a new one (a point, whatever is selected) and those that do not feed them yet. Emit from a Surface: each mesh (`emitter -type surface -particles`) |
+| A rigid body, as well | Constraints: Nail where it is (`dynamicConstraint -type nail`) |
+| A field | Bodies: each one it does not act on yet (`connectDynamic -f`) |
+| An emitter | Particles: new ones fed by it, and those it does not feed yet (`connectDynamic -em`) |
+| A solver | Particles: new ones in it (`nParticle -solver`) |
+| A mesh the dynamics do nothing with yet | Make it: Cloth, Collider, Active or Passive Rigid Body. Particles: emitted from its surface |
+
+The meshes listed are the scene's, the ones the network does not show included, 40 at most; the Search box narrows
+them. A collider is left out when it is already in the body's solver, where everything meets.
+
+From one node onto another, what the two can be to each other, then the rig's constraints as before. A field, an
+emitter, a collider and a solver mean the same whichever end the drag starts from; a constraint holds the node
+dragged from to the node dropped on.
 
 | Between | Offer | Runs |
 | --- | --- | --- |
-| A field and cloth, particles or a rigid body (the body's node or its object) | `wind acts on flag`; once wired, `Stop wind acting on flag` | `connectDynamic -f`, with `-d` to stop |
+| A field and cloth, particles or a rigid body | `wind acts on flag`; once wired, `Stop wind acting on flag` | `connectDynamic -f`, with `-d` to stop |
 | A field and a mesh the dynamics do nothing with yet | `Make flag cloth, wind acting on it`, or a rigid body | `createCloth` or `rigidBody -active`, then `connectDynamic -f` |
 | An emitter and particles | `spout emits into drops`; once wired, `Stop spout emitting into drops` | `connectDynamic -em`, with `-d` to stop |
 | A mesh and particles | `Emit drops from the surface of ball` | `emitter -type surface -particles` |
@@ -130,19 +149,25 @@ and a solver mean the same whichever end the drag starts from; a constraint hold
 | A plain mesh and a solver | `Make crate cloth in moon`, a collider, an active or a passive rigid body | `createCloth`, `collider` or `rigidBody` with `-solver` |
 | Two rigid bodies | `Pin weight to anchor`, Hinge, Spring | `dynamicConstraint -type pin`, `hinge` or `spring` |
 
-Everything in one solver meets already, so a collider that is in the body's solver is not offered again. A mesh that
-already emits is offered as the emitter it has, not a second one.
+![Particles dragged out to nothing on the second screen: fields, emitters, and the meshes to hit or emit from](mantis-simulation-drag.png)
 
-Two things show in the network that are not connections in the scene, drawn so the nodes can be seen and dragged: a
-dynamic constraint is wired from each object it names (`members`, `targets`), and a passive rigid body from the
-object it reads, as a mesh feeds its collider.
+Three things show in the network that are not connections in the scene, so that the nodes can be seen and dragged:
 
-![A wind dragged onto a flag in the Simulation context: the menu the drop shows](mantis-simulation-drag.png)
+- A dynamic constraint is wired from each object it names (`members`, `targets`).
+- A passive rigid body is wired from the object it reads, as a mesh is to its collider.
+- A mesh the dynamics do nothing with has no place in the network. While it is selected in the scene it stands at
+  the edge, dashed, and can be dragged from or dropped on; once wired it stays.
+
+The groups of the Tab menu and of these menus are named in the menu (the themes drew them as bare lines).
+
+Limits: a body is not moved from one solver to another by a drag. The pin, hinge and spring are the ones
+`dynamicConstraint` makes between whole bodies; constraints on chosen points of cloth still start from a selection
+of components and the Constraints menu. Curves are not offered as emitters.
 
 The examples to try it on are in File > Examples > Mantis > Simulation: `a_wind_to_wire_to_a_flag`,
 `particles_an_emitter_and_a_floor_to_wire`, `two_rigid_bodies_to_pin` and `meshes_to_drop_on_two_solvers`, with
 `a_flag_in_the_wind`, `particles_wired_by_dragging` and `a_spring_and_a_pin` as the same scenes after the drags.
-`crates/aztek_host/tests/context_simulation.rs` runs every offer.
+`crates/aztek_host/tests/context_simulation.rs` runs every offer and every entry.
 
 ## The Mantis workspace
 
