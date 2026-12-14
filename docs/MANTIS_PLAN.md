@@ -17,7 +17,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. Real-Time: Play and Build as buttons always in view at the top left of the Context View, not only in the Tab
+1. (in progress, 14/12/2026 15:38 UTC) Real-Time: Play and Build as buttons always in view at the top left of the Context View, not only in the Tab
    and right-click menu. Play reads Stop while it plays. The menu entries stay. They look like the buttons beside
    the nodes (Download, Read, Run): the same yellow and the same rounded corners, at a normal button size, not the
    small size used beside a node. The buttons beside the nodes stay as they are.
