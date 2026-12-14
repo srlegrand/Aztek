@@ -29,7 +29,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-3. Machine Learning: a run never takes Aztek down. srlegrand ran the picture of `a_texture_from_words` on
+3. Machine Learning: a run never takes Aztek down. (in progress, 14/12/2026 17:39 UTC) srlegrand ran the picture of `a_texture_from_words` on
    14/12/2026 and Aztek crashed; his guess is that it ran out of memory. Reproduce it: run that example's `bricks`
    under Xvfb and in batch, watch the memory used, and find what ends the program (out of memory, a panic in the
    run's thread, something else). Then make it so that no model run can end the program: a run that would need more
