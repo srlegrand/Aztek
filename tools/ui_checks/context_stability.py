@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""A stability pass over one context of the Context View, under Xvfb: every example scene of the context is opened
+and what can be pressed is pressed with the pointer and the keys (the buttons beside the nodes, a right click on each
+node and every entry of the menu it opens, Tab and its first entry, a wire dragged from under a node to nothing and
+onto another node, Delete, undo). It passes when Aztek is still there at the end, and prints every error line the
+Script Editor got on the way, by scene, for a person to read: an error can be right (a model not downloaded yet).
+Nothing is fetched from outside: downloads are pointed at an address nothing answers on, as with no network.
+Usage: xvfb-run -a -s "-screen 0 3840x1080x24" context_stability.py build/Aztek/AppRun machine_learning ml [folder for pictures]."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+app = Path(sys.argv[1]).resolve()
+folder, context = sys.argv[2], sys.argv[3]
+pictures = Path(sys.argv[4]).resolve() if len(sys.argv) > 4 else None
+examples = Path(__file__).resolve().parents[2] / "examples/mantis"
+
+with tempfile.TemporaryDirectory(prefix="aztek_context_stability_") as directory:
+    work = Path(directory)
+    probe = work / "probe.py"
+    probe.write_text("""
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+from maya import cmds
+
+window = next(w for w in QApplication.topLevelWidgets() if w.objectName() == "MayaWindow")
+examples = Path(os.environ["AZTEK_CONTEXT_EXAMPLES"])
+keep = os.environ.get("AZTEK_CONTEXT_PICTURES")
+BUTTON = (232, 200, 110)
+
+
+def settle(seconds=0.5):
+    end = time.time() + seconds
+    while time.time() < end:
+        QApplication.processEvents()
+        time.sleep(0.02)
+
+
+def canvas():
+    return next(c for c in window.findChildren(QWidget, "contextCanvas") if c.isVisible())
+
+
+def screen(name):
+    # The whole display: both halves of a two-screen desk, and any small window on top.
+    if keep:
+        QApplication.primaryScreen().grabWindow(0).save(str(Path(keep) / (name + ".png")))
+
+
+def buttons():
+    # Each button as (left, top, right, bottom) in the canvas's own units, left to right.
+    image = canvas().grab().toImage().convertToFormat(QImage.Format_RGB888)
+    data, line, want = bytes(image.constBits()), image.bytesPerLine(), bytes(BUTTON)
+    boxes = []
+    for y in range(image.height()):
+        row = data[y * line:y * line + image.width() * 3]
+        x = 0
+        while x < image.width():
+            if row[x * 3:x * 3 + 3] == want:
+                start = x
+                while x < image.width() and row[x * 3:x * 3 + 3] == want:
+                    x += 1
+                for box in boxes:
+                    if start <= box[2] + 4 and x - 1 >= box[0] - 4 and box[1] - 2 <= y <= box[3] + 2:
+                        box[0], box[1], box[2], box[3] = min(box[0], start), min(box[1], y), max(box[2], x - 1), max(box[3], y)
+                        break
+                else:
+                    boxes.append([start, y, x - 1, y])
+            else:
+                x += 1
+    ratio = image.width() / max(1, canvas().width())
+    return sorted(tuple(v / ratio for v in box) for box in boxes if box[2] - box[0] > 12 and box[3] - box[1] > 6)
+
+
+def xdotool(*words):
+    subprocess.run(["xdotool", *[str(w) for w in words]], check=True)
+
+
+def click(widget, x, y):
+    # A real click from the pointer, at a place in a widget.
+    from PySide6.QtCore import QPoint
+    at = widget.mapToGlobal(QPoint(int(x), int(y)))
+    xdotool("mousemove", at.x(), at.y())
+    settle(0.2)
+    xdotool("click", 1)
+    settle(0.3)
+
+
+def place(widget, x, y, w, h):
+    # A window put where it is wanted, as a hand would with no window manager to ask.
+    xdotool("windowmove", int(widget.winId()), x, y)
+    xdotool("windowsize", int(widget.winId()), w, h)
+    settle(0.5)
+
+
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QDialog, QMenu
+
+check = {"scenes": {}}
+seen = {"dialogs": [], "popup": None, "since": 0.0}
+
+
+def popup():
+    return QApplication.activePopupWidget()
+
+
+def janitor():
+    # A menu or a small window waits for an answer inside the press that opened it, so nothing after that press runs
+    # until it is closed. This runs on a timer all through the pass and closes, as a person would, any small window
+    # that is up and any menu left up for more than two seconds.
+    for w in QApplication.topLevelWidgets():
+        if w.isVisible() and isinstance(w, QDialog) and w is not canvas().window() and w is not window:
+            seen["dialogs"].append(w.windowTitle() or w.objectName())
+            w.close()
+    p = popup()
+    if p is None:
+        seen["popup"] = None
+    elif seen["popup"] is not p:
+        seen["popup"], seen["since"] = p, time.time()
+    elif time.time() - seen["since"] > 2.0:
+        p.close()
+
+
+sweep = QTimer()
+sweep.timeout.connect(janitor)
+sweep.start(250)
+
+
+def key(name):
+    xdotool("key", name)
+    settle(0.4)
+
+
+def while_up(what, after=0.7):
+    # Does something to the menu a press is about to open, while it is up: what(menu, note). The note says what
+    # was met, for the press's caller to read once the menu has closed.
+    note = {"menu": False, "entries": []}
+
+    def fire():
+        m = popup()
+        if isinstance(m, QMenu):
+            note["menu"] = True
+            note["entries"] = [a.text() for a in m.actions() if not a.isSeparator() and a.isEnabled()]
+            what(m, note)
+        elif m is not None:
+            note["menu"] = True
+            what(m, note)
+    QTimer.singleShot(int(after * 1000), fire)
+    return note
+
+
+def press_entry(i):
+    # Presses the i-th entry of the menu with the pointer.
+    def press(menu, note):
+        if not isinstance(menu, QMenu):
+            return
+        entries = [a for a in menu.actions() if not a.isSeparator() and a.isEnabled()]
+        if i >= len(entries) or "Build" in entries[i].text():
+            # Past the end, or an entry that opens the system's file dialog (left for a hand): the menu is closed.
+            menu.close()
+            return
+        note["pressed"] = entries[i].text()
+        g = menu.mapToGlobal(menu.actionGeometry(entries[i]).center())
+        xdotool("mousemove", g.x(), g.y())
+        xdotool("click", 1)
+    return press
+
+
+def close_it(menu, note):
+    menu.close()
+
+
+def at(x, y):
+    from PySide6.QtCore import QPoint
+    p = canvas().mapToGlobal(QPoint(int(x), int(y)))
+    return p.x(), p.y()
+
+
+def right_click(x, y):
+    gx, gy = at(x, y)
+    xdotool("mousemove", gx, gy)
+    settle(0.2)
+    xdotool("click", 3)
+    settle(1.2)
+
+
+def drag(x0, y0, x1, y1):
+    a, b = at(x0, y0), at(x1, y1)
+    xdotool("mousemove", a[0], a[1])
+    settle(0.2)
+    xdotool("mousedown", 1)
+    for step in range(1, 7):
+        xdotool("mousemove", a[0] + (b[0] - a[0]) * step // 6, a[1] + (b[1] - a[1]) * step // 6)
+        settle(0.05)
+    xdotool("mouseup", 1)
+    settle(1.2)
+
+
+def one_scene(path):
+    done = {"pressed": 0, "menus": 0, "entries": [], "notes": []}
+    seen["dialogs"] = []
+    cmds.file(str(path), o=True, f=True)
+    cmds.contextView(context=os.environ["AZTEK_STABILITY_CONTEXT"])
+    settle(1.0)
+    c = canvas()
+    xdotool("windowfocus", int(c.window().winId()))
+    # An empty corner takes the focus, then everything is framed.
+    click(c, c.width() - 40, c.height() - 40)
+    key("a")
+    found = buttons()
+    done["buttons"] = len(found)
+    # Every button beside a node, pressed twice: the second press meets whatever the first began.
+    for b in found:
+        for _ in range(2):
+            near = [n for n in buttons() if abs(n[1] - b[1]) < 6 and abs(n[0] - b[0]) < 40]
+            if not near:
+                break
+            click(c, (near[0][0] + near[0][2]) / 2, (near[0][1] + near[0][3]) / 2)
+            done["pressed"] += 1
+            settle(0.6)
+    settle(1.0)
+    # A right click on each node (it stands left of its button), and every entry of its menu, one opening each.
+    for b in buttons()[:8]:
+        x, y = b[0] - 60, (b[1] + b[3]) / 2
+        note = while_up(close_it)
+        right_click(x, y)
+        if note["menu"]:
+            done["menus"] += 1
+        for i in range(min(len(note["entries"]), 12)):
+            n = while_up(press_entry(i))
+            right_click(x, y)
+            if "pressed" in n:
+                done["entries"].append(n["pressed"])
+            settle(0.6)
+    # A right click on nothing, and Tab with its first entry.
+    note = while_up(close_it)
+    right_click(c.width() - 60, c.height() - 60)
+    done["empty_menu"] = len(note["entries"])
+    click(c, c.width() - 40, c.height() - 40)
+    note = while_up(lambda m, n: xdotool("key", "Return"))
+    key("Tab")
+    settle(1.0)
+    done["tab_menu"] = note["menu"]
+    # A wire pulled from under the first node to nothing, with the first entry of what is offered, then a wire
+    # dropped on the next node.
+    now = buttons()
+    if now:
+        b = now[0]
+        x, y = b[0] - 135, b[3] + 22
+        note = while_up(press_entry(0))
+        drag(x, y, x + 260, y + 200)
+        done["drag_offers"] = note["entries"][:6]
+        if len(now) > 1:
+            n = now[1]
+            note = while_up(press_entry(0))
+            drag(x, y, n[0] - 60, (n[1] + n[3]) / 2)
+            done["drop_offers"] = note["entries"][:6]
+    # A box over everything, Delete, and undo by the command until the scene has its nodes again.
+    click(c, c.width() - 40, c.height() - 40)
+    drag(20, 60, c.width() - 80, c.height() - 80)
+    key("Delete")
+    settle(0.5)
+    for _ in range(40):
+        try:
+            cmds.undo()
+        except Exception:
+            break
+    settle(0.5)
+    done["dialogs"] = sorted(set(seen["dialogs"]))
+    if keep:
+        screen("stability_" + path.stem)
+    # Whatever was started is ended with the scene.
+    cmds.file(new=True, force=True)
+    settle(0.5)
+    return done
+
+
+try:
+    cmds.workspaceLayoutManager(setCurrent="Mantis - Two Screens")
+    settle(1.0)
+    if QApplication.primaryScreen().size().width() >= 3840:
+        place(window, 0, 0, 1920, 1080)
+        place(canvas().window(), 1920, 0, 1920, 1080)
+    for path in sorted((examples / os.environ["AZTEK_STABILITY_FOLDER"]).glob("*.ma")):
+        print("// stability: " + path.stem + " //", file=sys.stderr, flush=True)
+        check["scenes"][path.stem] = one_scene(path)
+        Path(os.environ["AZTEK_CONTEXT_PROBE"]).write_text(json.dumps(check))
+    check["finished"] = True
+except Exception:
+    import traceback
+    check["failed"] = traceback.format_exc()
+Path(os.environ["AZTEK_CONTEXT_PROBE"]).write_text(json.dumps(check))
+cmds.file(new=True, force=True)
+window.close()
+QApplication.instance().quit()
+""")
+    result = work / "result.json"
+    env = dict(os.environ, XDG_CONFIG_HOME=str(work / "config"), AZTEK_PREFS=str(work / "prefs"), AZTEK_APP_DIR=str(work / "aztek"),
+               AZTEK_CONTEXT_PROBE=str(result), AZTEK_CONTEXT_EXAMPLES=str(examples), AZTEK_ECHO="1",
+               AZTEK_STABILITY_FOLDER=folder, AZTEK_STABILITY_CONTEXT=context,
+               AZTEK_MODELS=str(work / "models"), AZTEK_MODEL_HOST="http://127.0.0.1:9")
+    if pictures:
+        pictures.mkdir(parents=True, exist_ok=True)
+        env["AZTEK_CONTEXT_PICTURES"] = str(pictures)
+    scenes = sorted((examples / folder).glob("*.ma"))
+    assert scenes, "no scenes in %s" % (examples / folder)
+    done = subprocess.run([str(app), "--script", str(probe)], env=env, cwd=str(work), timeout=120 * len(scenes) + 300, stderr=subprocess.PIPE, text=True)
+    got = json.loads(result.read_text()) if result.exists() else {"scenes": {}}
+    # The error lines, under the scene they came in.
+    scene, errors, fell = "before the first scene", {}, []
+    for line in done.stderr.splitlines():
+        if line.startswith("// stability: "):
+            scene = line[len("// stability: "):-3]
+        elif line.startswith("// Error") or line.startswith("# Error"):
+            errors.setdefault(scene, [])
+            if line not in errors[scene]:
+                errors[scene].append(line)
+        elif "panicked at" in line or "Segmentation fault" in line or "core dumped" in line:
+            fell.append("%s: %s" % (scene, line))
+    for name in [s.stem for s in scenes]:
+        did = got["scenes"].get(name)
+        print("%s: %s" % (name, json.dumps(did) if did else "NOT REACHED"))
+        for line in errors.get(name, []):
+            print("    " + line[:300])
+    assert not fell, "Aztek stopped on an error inside it: %r" % fell
+    assert done.returncode == 0, "Aztek ended with code %s in %s" % (done.returncode, scene)
+    assert "failed" not in got, got["failed"]
+    assert got.get("finished") and len(got["scenes"]) == len(scenes), "the pass stopped in %s" % scene
+print("Stability pass over %s (%d scenes) ended with Aztek still there." % (folder, len(scenes)))

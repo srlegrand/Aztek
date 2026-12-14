@@ -51,7 +51,8 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
-5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
+5. (in progress, 14/12/2026 20:40 UTC) Machine Learning: a picture never lands in the folder Aztek is installed in or
+   started from. Today an
    `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
    the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
@@ -406,3 +407,13 @@ How an item is worked:
   Xvfb; the line under a model's node is cut short after `loaded, text: 135M parame` and is crossed by the wires to
   its questions; Windows and macOS were not run (there the allocator is not asked to hand memory back, and what a
   worker holds reads 0, so its memory is not counted as free); two Aztek programs open at once each keep a worker.
+- 14/12/2026: Stability pass, Machine Learning. `tools/ui_checks/context_stability.py` opens every example scene
+  of a context under Xvfb and presses what can be pressed (see docs/MANTIS.md). Over the 12 Machine Learning scenes,
+  run twice, with no network: Aztek did not crash or hang, and every error line was one that should be there (a
+  download with no network, Run on a model not fetched, Run on a question with no model wired). Found and fixed:
+  the lines under two nodes side by side ran into each other when both were long (three failed downloads in
+  `models_to_choose_from`); a line now stops half way to the next node. Left: the pass finds a node by its button,
+  so the nodes of `a_learned_deformer_trained`, which have none, got only the right click on nothing, Tab, the box
+  and Delete; a wire dragged from under a node opened no menu in any scene, and whether the drag caught the port was
+  not confirmed by eye; an entry that opens the system's file dialog (Build...) is passed over; a download's error
+  still names its address twice.

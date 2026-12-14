@@ -41,6 +41,19 @@ another does not hide its neighbour's button. Zoomed far out it is a pill with n
 host places it (`button` on each node of `contextNetwork`: x, y, width and height from the node's corner).
 `tools/ui_checks/context_buttons.py build/Aztek/AppRun` checks this under Xvfb.
 
+The line under a node (a model's source, a run's state, why a download failed) may reach past its node on both
+sides, but only half way to the next node in its row: two long lines side by side are each cut short with an
+ellipsis and never run into each other.
+
+![Three downloads that failed with no network: each node's line is cut short before the next one's](mantis-ml-node-lines.png)
+
+`tools/ui_checks/context_stability.py build/Aztek/AppRun machine_learning ml` is a stability pass over one context:
+it opens every example scene of the folder under Xvfb and presses what can be pressed with the pointer and the keys
+(each node's button twice, a right click on each node and every entry of its menu, Tab and its first entry, a wire
+dragged from under a node to nothing and onto the next node, a box over everything and Delete, undo), with downloads
+pointed at an address nothing answers on. It passes when Aztek is still there at the end, and prints the error
+lines the Script Editor got, by scene, to be read by a person.
+
 A context can also keep buttons of its own at the top left of the view, over the network: they stay where they are
 when the network is panned or zoomed, and a network is framed under them. They have the yellow and the round ends of
 a node's button at the size of any other button. Real-Time has two, Play (Stop while it plays) and Build...; the Tab

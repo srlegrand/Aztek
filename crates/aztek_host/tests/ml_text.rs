@@ -312,7 +312,8 @@ fn a_locked_answer_does_not_lose_another_nodes_result() {
     c.mel_checked("createNode -n openAsk azInfer; connectAttr lockedModel.message openAsk.model[0]; setAttr -type \"string\" openAsk.prompt \"And again?\"; setAttr -lock true lockedAsk.text;").unwrap();
     lines(&mut c);
     c.mel_checked("mlRun lockedAsk; mlRun openAsk;").unwrap();
-    let said = idle_until(&mut c, |c| text(c, "openAsk.status") == "done");
+    // Two workers run side by side and either can be through first: both are waited for.
+    let said = idle_until(&mut c, |c| text(c, "openAsk.status") == "done" && text(c, "lockedAsk.status") != "running");
     // Both answers are said; the one that could not be written is an error line, and the other node has its text.
     assert!(said.contains(&"// lockedAsk: Hinge, ball and universal. //".to_string()), "{said:?}");
     assert!(said.contains(&"// openAsk: Hinge, ball and universal. //".to_string()), "{said:?}");

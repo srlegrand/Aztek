@@ -488,9 +488,18 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
                 turns_right = turns_right || to > n.pos.x();
                 turns_left = turns_left || to <= n.pos.x();
             }
-            const qreal y = r.bottom() + 5 * zoom_, clear = 11 * zoom_, half = r.width() / 2 + 60 * zoom_ - clear;
+            // The line may reach past its node on both sides, but only half way to the next node in the row, so two
+            // long lines side by side never run into each other.
+            qreal reach = r.width() / 2 + 60 * zoom_;
+            for (const auto& m : nodes_) {
+                if (m.id == n.id) continue;
+                const QRectF o = box(m);
+                if (qAbs(o.center().y() - r.center().y()) < r.height())
+                    reach = qMin(reach, qMax(r.width() / 2, qAbs(o.center().x() - r.center().x()) / 2 - 4 * zoom_));
+            }
+            const qreal y = r.bottom() + 5 * zoom_, clear = 11 * zoom_, half = reach - clear;
             if (!feeds)
-                p.drawText(QRectF(r.left() - 60 * zoom_, y, r.width() + 120 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(r.width() + 120 * zoom_)));
+                p.drawText(QRectF(r.center().x() - reach, y, 2 * reach, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(2 * reach)));
             else if (turns_right && !turns_left)
                 p.drawText(QRectF(r.center().x() - clear - half, y, half, 14 * zoom_), Qt::AlignRight | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(half)));
             else
