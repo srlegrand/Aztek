@@ -611,6 +611,67 @@ createNode -n "pairJob" azJob; connectAttr -na traced.message pairJob.outputs; c
 createNode -n "thisMachine" azDispatcher; connectAttr thisMachine.message pairJob.dispatcher[0];
 mantisSave("compute", "two_renders_one_names_its_scene");
 
+// A script as an output. report holds MEL that writes data/scene_report.txt in the project: the frame range it was
+// given and every mesh with its face count. Run on its node runs it here (outputRun report) and gives the file back,
+// because the script added it to $azFiles.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20;
+polyCube -n "crate" -w 2 -h 2 -d 2 -sx 2 -sy 2; move 0 1 0 crate;
+polySphere -n "ball"; move 3 1 0 ball;
+playbackOptions -min 1 -max 24;
+createNode -n "report" azScriptOut;
+setAttr -type "string" report.script "global string $azFiles[]; global float $azFirstFrame; global float $azLastFrame;\nstring $dir = `workspace -q -rootDirectory` + \"data\";\nsysFile -makeDir $dir;\nstring $path = $dir + \"/scene_report.txt\";\nint $f = `fopen $path \"w\"`;\nfprint $f (\"frames \" + $azFirstFrame + \" to \" + $azLastFrame + \"\\n\");\nstring $meshes[] = `ls -type mesh`;\nstring $m;\nfor ($m in $meshes) { int $n[] = `polyEvaluate -face $m`; fprint $f ($m + \": \" + $n[0] + \" faces\\n\"); }\nfclose $f;\n$azFiles[size($azFiles)] = $path;\n";
+mantisSave("compute", "a_script_as_an_output");
+
+// A Python script at every frame. track has runs on eachFrame: outputRun track sets the time to each of frames 1, 5, 9
+// and 13 in turn and the script writes the ball's place there to data/ball.NNNN.csv. The time is put back after.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20;
+polySphere -n "ball"; move 0 1 0 ball;
+setKeyframe -t 1 -v 0 ball.tx; setKeyframe -t 13 -v 6 ball.tx; setKeyframe -t 1 -v 1 ball.ty; setKeyframe -t 7 -v 4 ball.ty; setKeyframe -t 13 -v 1 ball.ty;
+playbackOptions -min 1 -max 13;
+createNode -n "track" azScriptOut; setAttr track.language 1; setAttr track.runs 2;
+setAttr track.useTimeSlider 0; setAttr track.startFrame 1; setAttr track.endFrame 13; setAttr track.byFrame 4;
+setAttr -type "string" track.script "import os\nimport maya.cmds as cmds\nfolder = os.path.join(cmds.workspace(q=True, rootDirectory=True), 'data')\nos.makedirs(folder, exist_ok=True)\npath = os.path.join(folder, 'ball.%04d.csv' % azFrame)\nwith open(path, 'w') as f:\n    f.write('%g,%g,%g\\n' % tuple(cmds.xform('ball', q=True, ws=True, t=True)))\nazFiles.append(path)\n";
+mantisSave("compute", "a_python_script_at_every_frame");
+
+// A cache, a render and a script in one job: what a shot hands on. The script (once) writes data/scene_report.txt
+// beside what the other two write. It does not wait for them: the tasks of a job run in no fixed order.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16;
+polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
+setKeyframe -t 1 -v 0 crate.ry; setKeyframe -t 6 -v 90 crate.ry;
+playbackOptions -min 1 -max 6;
+camera -n "shotCam"; move 9 6 9 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+setAttr defaultResolution.width 160; setAttr defaultResolution.height 90; setAttr defaultHaroldRenderOptions.AASamples 2;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
+createNode -n "report" azScriptOut;
+setAttr -type "string" report.script "global string $azFiles[]; global float $azFirstFrame; global float $azLastFrame;\nstring $dir = `workspace -q -rootDirectory` + \"data\";\nsysFile -makeDir $dir;\nstring $path = $dir + \"/scene_report.txt\";\nint $f = `fopen $path \"w\"`;\nfprint $f (\"frames \" + $azFirstFrame + \" to \" + $azLastFrame + \"\\n\");\nstring $meshes[] = `ls -type mesh`;\nstring $m;\nfor ($m in $meshes) { int $n[] = `polyEvaluate -face $m`; fprint $f ($m + \": \" + $n[0] + \" faces\\n\"); }\nfclose $f;\n$azFiles[size($azFiles)] = $path;\n";
+createNode -n "handOn" azJob; setAttr handOn.chunkSize 3;
+connectAttr -na crateCache.message handOn.outputs; connectAttr -na beauty.message handOn.outputs; connectAttr -na report.message handOn.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message handOn.dispatcher[0];
+mantisSave("compute", "a_cache_a_render_and_a_script");
+
+// One script, three ways to run it, in one job of 8 frame tasks over 24 frames. computePlan -tasks threeWays lists
+// seven tasks: one for atOnce (once: the whole range), three for perTask (eachTask: once in each share) and three
+// for perFrame (eachFrame: at every frame of each share). computeRun threeWays runs them on this machine, each in a
+// process of its own, and data/ in the project holds 1 + 3 + 24 files.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+playbackOptions -min 1 -max 24;
+createNode -n "atOnce" azScriptOut; setAttr atOnce.runs 0;
+createNode -n "perTask" azScriptOut; setAttr perTask.runs 1;
+createNode -n "perFrame" azScriptOut; setAttr perFrame.runs 2;
+setAttr -type "string" atOnce.script "global string $azFiles[]; global string $azOutput; global float $azFirstFrame; global float $azLastFrame; global float $azFrame;\nstring $dir = `workspace -q -rootDirectory` + \"data\";\nsysFile -makeDir $dir;\nstring $path = $dir + \"/\" + $azOutput + \".\" + $azFirstFrame + \"-\" + $azLastFrame + \".\" + $azFrame + \".txt\";\nint $f = `fopen $path \"w\"`;\nfprint $f ($azOutput + \" ran for frames \" + $azFirstFrame + \" to \" + $azLastFrame + \" at frame \" + `currentTime -q` + \"\\n\");\nfclose $f;\n$azFiles[size($azFiles)] = $path;\n";
+setAttr -type "string" perTask.script "global string $azFiles[]; global string $azOutput; global float $azFirstFrame; global float $azLastFrame; global float $azFrame;\nstring $dir = `workspace -q -rootDirectory` + \"data\";\nsysFile -makeDir $dir;\nstring $path = $dir + \"/\" + $azOutput + \".\" + $azFirstFrame + \"-\" + $azLastFrame + \".\" + $azFrame + \".txt\";\nint $f = `fopen $path \"w\"`;\nfprint $f ($azOutput + \" ran for frames \" + $azFirstFrame + \" to \" + $azLastFrame + \" at frame \" + `currentTime -q` + \"\\n\");\nfclose $f;\n$azFiles[size($azFiles)] = $path;\n";
+setAttr -type "string" perFrame.script "global string $azFiles[]; global string $azOutput; global float $azFirstFrame; global float $azLastFrame; global float $azFrame;\nstring $dir = `workspace -q -rootDirectory` + \"data\";\nsysFile -makeDir $dir;\nstring $path = $dir + \"/\" + $azOutput + \".\" + $azFirstFrame + \"-\" + $azLastFrame + \".\" + $azFrame + \".txt\";\nint $f = `fopen $path \"w\"`;\nfprint $f ($azOutput + \" ran for frames \" + $azFirstFrame + \" to \" + $azLastFrame + \" at frame \" + `currentTime -q` + \"\\n\");\nfclose $f;\n$azFiles[size($azFiles)] = $path;\n";
+createNode -n "threeWays" azJob; setAttr threeWays.chunkSize 8;
+connectAttr -na atOnce.message threeWays.outputs; connectAttr -na perTask.message threeWays.outputs; connectAttr -na perFrame.message threeWays.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message threeWays.dispatcher[0];
+mantisSave("compute", "one_script_three_ways");
+
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
 file -f -new;
