@@ -437,3 +437,14 @@ How an item is worked:
   and Delete; a wire dragged from under a node opened no menu in any scene, and whether the drag caught the port was
   not confirmed by eye; an entry that opens the system's file dialog (Build...) is passed over; a download's error
   still names its address twice.
+- 14/12/2026: Stability pass, Compute, a part only. `tools/ui_checks/context_stability.py` over
+  `examples/mantis/compute/` reached 4 of its 22 scenes in 30 minutes on two processor cores with software drawing
+  and was ended by hand in the fifth. In the four (`a_cache_a_render_and_a_script`, `a_copy_or_a_published_scene`,
+  `a_farm_that_sees_another_path`, `a_job_on_this_machine`) Aztek did not crash, and every error line was one that
+  should be there (a job whose dispatcher names a scene or a project on a far side that is not on this machine:
+  its tasks fail with exit 127). The runs wrote under the default project's `compute` folder, nothing where Aztek
+  was started. Found and not fixed: in the fifth, `a_night_of_renders`, Aztek used more than one core with no task
+  process beside it for 12 minutes and the pass got no further; it was not told apart whether that is a long render
+  done inside Aztek or a hang. Either way the interface does not answer meanwhile, which is against the rule that
+  heavy work is done by workers: a run started by Run on a node should not hold the interface. Left: the other 18
+  scenes; the pass needs a limit on how long one press may take, and smaller renders in the scenes it presses.
