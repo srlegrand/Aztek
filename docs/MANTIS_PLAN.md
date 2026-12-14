@@ -34,7 +34,9 @@ How an item is worked:
    plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
    Aztek with a link to main, the build steps that apply here, and the licence. Only on `mantis`: main's README and
    `site/` are not touched. A merge from main keeps this branch's README. After this, every slice that changes what
-   Mantis does updates the README with it.
+   Mantis does updates the README with it. The README is very visual: every picture a run takes of Mantis is saved
+   in `docs/` (the `mantis-*.png` files) and shown in the README beside what it shows, with a caption, those
+   already in docs/MANTIS.md included. A newer picture of the same thing replaces the older one.
 
 ## 2. Compute
 
