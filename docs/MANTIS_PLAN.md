@@ -17,11 +17,9 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
-   (in progress, 14/12/2026 08:38 UTC)
-2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
+1. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object.
-3. A node's button (Run, Download) no longer sits under the node beside it.
+2. A node's button (Run, Download) no longer sits under the node beside it.
 
 ## 2. Compute
 
@@ -109,6 +107,16 @@ How an item is worked:
 - Compute lists the nodes every scene starts with (`defaultHaroldFilter`, the two default drivers,
   `defaultRenderLayer`), as Cache & Render did, so the context is never empty. Keep them, or show them only once
   something is wired to them?
+- A generator's mesh leaves by `outMesh` here (`polyCube1.outMesh`); the reference calls it `output`, and
+  `connectAttr polyCube1.output ...` fails. It is `main`'s code. Fix it there, or here?
+- An edit made on a whole object records the ids it had (`f[0:5]`) where the reference records `f[*]`: raise a
+  cube's subdivisions under a smooth and the new faces are not smoothed. Mantis now reads and keeps `f[*]` and the
+  Context View sets it when it rewires; should the commands record it from the start (it changes what `getAttr`
+  gives on `main`)?
+- An edit handed component ids its mesh no longer has stopped the program (a cube's subdivisions lowered under a
+  Quadrangulate). Fixed on this branch in `aztek_scene/src/history.rs`, which is `main`'s file: take it to `main`?
+- A loose end (an edit cut out of a history) is not written to `.ma` and not read from one; saving now warns. The
+  reader and writer are `main`'s. Should files keep loose ends?
 
 ## Done
 
@@ -126,3 +134,10 @@ How an item is worked:
   selected. `tools/ui_checks/context_selection.py` checks both directions. Left: the view does not pan by itself to
   a selected node that is out of sight (F does it); a shape selected with the Outliner's shapes hidden has no row
   to light there.
+- 14/12/2026: Contexts, Geometry: drag from a port to connect or to add a node. A wire pulled from the dot under a
+  node, or the one above it, to nothing opens a menu of the edits that can go there, and the one picked lands in
+  that place in the history; at the end of the history the menu is the Tab menu's. A wire dropped on a node feeds
+  it. Nodes a rewire cuts out stay in sight as loose ends. One drag is one undo. Left: a loose end does not survive
+  a save (see Questions); undo by key did not reach the main window from a floating Context View under Xvfb, which
+  has no window manager (to confirm on a desktop; Edit > Undo works); other contexts
+  offer nothing from a port yet (Simulation is the next item).

@@ -38,17 +38,17 @@ A node that can do something on its own has a button beside it (Download, Read, 
 node lists everything it offers.
 
 The networks are read off the scene's dependency graph and hierarchy by `crates/aztek_host/src/context_graph.rs`
-(queries `contextNetwork` and `contextConnect`); the panel is `app/src/contextview.cpp`. A node that belongs to another
+(queries `contextNetwork`, `contextConnect` and `contextOffer`); the panel is `app/src/contextview.cpp`. A node that belongs to another
 context stands at the edge of a network, dashed: double click it to go to its own context.
 
 | Do | How |
 | --- | --- |
-| Add a node | Tab or right click: a menu of what the context makes; type to narrow it, Enter takes the first |
+| Add a node | Tab or right click: a menu of what the context makes; type to narrow it, Enter takes the first. In Geometry, drag from a node's dot to nothing: the menu is of what can go there (see Ports) |
 | Go into a node / up | Double click, Enter or I / U, the arrow, or the path above the network |
 | Select | Click, Shift click (the node joins the selection or leaves it), drag a box (Shift adds). The scene's selection follows, so the Attribute Editor shows the node and the Outliner its row |
 | Hide or show an object | The blue flag on a node's right (its `visibility`) |
 | Bypass a node | The yellow flag on a node's left (its `nodeState`: has no effect) |
-| Connect | Drag from the dot under a node to another node; where it can mean several things, a menu asks |
+| Connect | Drag from the dot under a node to another node, or from the dot above a node up to the one that should feed it; where it can mean several things, a menu asks |
 | Move nodes, pan, zoom | Drag; middle drag or Alt drag; wheel. F frames what is selected (everything when nothing here is), A frames everything, L lays the network out again |
 | Delete | Delete |
 
@@ -73,6 +73,42 @@ of one name under different groups are told apart (`selected` and `holds` on eac
 A click on a skeleton's node selects all its joints; on an animation node, its curves. A node of the dependency
 graph that is not an object (a `polyCube1`, a skinCluster) has a row in the Outliner only with its Display > DAG
 Objects Only off, as in the reference.
+
+### Ports
+
+A node has a dot above it, where its input comes in, and a dot under it, where its output leaves. The dot under the
+pointer lights. A wire can be pulled from either; it always ends up running from a lower dot to an upper one.
+
+In Geometry a wire is the mesh itself, and a drag does one of two things (since 14/12/2026):
+
+| Drag | What it does |
+| --- | --- |
+| From the dot under a node to nothing | A menu of the edits that can follow that node. The one picked lands straight after it, in the middle of the history when that is where the node is, and where the wire was let go |
+| From the dot above a node to nothing | The same, for the edit that comes before that node |
+| From the last node's lower dot, or the shape's upper one | The end of the history: everything the Tab menu has (edits and deformers), run as the plain command |
+| From one node onto another | Feed: the node dropped on takes its mesh from the node dragged from (`connectAttr -f`). Not offered where it would make a loop or is already so |
+
+![An edit dragged out of polyCube1's port: Bevel lands between the cube and the smooth](mantis-ports.png)
+
+An edit's command puts its node at the end of the history and works out its components on the mesh it finds there. So
+for a place in the middle the view makes that place the end while the command runs, then puts the wires back: the
+lines in the Script Editor are `connectAttr -f` either side of the usual command, and a script can run them as they are.
+
+An edit made on a whole object keeps the list of the components the object had then (`f[0:5]`). When the mesh above
+such an edit is about to change, by an edit put in before it or another feed, the view first turns that list into
+`f[*]`, every face the mesh has whatever their number, so a smooth after a new bevel still smooths all of it. An edit
+made on some components keeps them. `setAttr -type "componentList"` sets such a list from a script, `.ma` keeps
+`f[*]` (`.mb` is not checked yet), and an id the mesh no longer has is left out (it used to stop the program: fewer subdivisions on a cube
+under a Quadrangulate did it).
+
+Feeding a node from somewhere else can cut nodes out of the history. They stay in the network as loose ends, greyed,
+with a dashed outline and "leads nowhere yet" under them, so they can be wired back or deleted. A loose end lasts for
+the session: a scene file holds the history that reaches a shape, and saving says which edits it left out.
+
+Limits: only Geometry offers nodes from a port so far (Simulation is next in the plan). A node the Tab menu makes
+from the whole object still records the components of that moment, as on `main`; it becomes `f[*]` only when
+something is about to change above it. An edit moved to another feed by hand works on the ids it was made with.
+Edits and meshes have these ports; a deformer's own inputs (a lattice, a handle) are wired by its command.
 
 Everything it does runs the command a menu or script would, so the Script Editor's history reads the same.
 `contextView -context rig` shows a context from a script; `contextView -nodes -context geometry -root pCube1` lists a
