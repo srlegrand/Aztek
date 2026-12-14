@@ -58,7 +58,7 @@ pub fn register_types() {
         make(
             INFER,
             "sparkles",
-            "Runs the model wired into it: a text model writes into text, an image model writes a picture to outputFile. mlRun runs it.",
+            "Runs the model wired into it: a text model writes into text and the answer is printed in the Script Editor, an image model writes a picture to outputFile. mlRun runs it.",
             vec![
                 wires_in("model", "mdl", "The azModel run: wire its message to model[0]."),
                 text("prompt", "p", "", "What is asked of the model."),
@@ -71,7 +71,7 @@ pub fn register_types() {
                 whole("height", "h", 512, 64.0, "For pictures: height in pixels."),
                 whole("steps", "st", 20, 1.0, "For pictures: passes of the sampler. More is slower and finer."),
                 number("guidance", "g", 7.5, "For pictures: how hard the prompt is followed. 1 not at all."),
-                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. Empty: images/ml/<node>.png in the project.") },
+                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. Empty: images/ml/<node>.png in the project. A text model reads nothing here and writes no file.") },
                 text("text", "t", "", "The text the model wrote, or the picture's file."),
                 stored("status", "sts", PlugType::String, PlugValue::String(String::new()), "How the last run went."),
             ],
@@ -484,8 +484,9 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
     let seed = int(g, id, "seed").max(0) as u64;
     let text = text_gen::TextSettings { max_tokens: int(g, id, "maxTokens").clamp(1, 8192) as usize, temperature: float(g, id, "temperature").max(0.0), seed, system: string(g, id, "system"), ..Default::default() };
     let image = image_gen::ImageSettings { width: int(g, id, "width").max(64) as usize, height: int(g, id, "height").max(64) as usize, steps: int(g, id, "steps").max(1) as usize, guidance: float(g, id, "guidance"), seed, negative: string(g, id, "negativePrompt") };
-    let mut output = string(g, id, "outputFile");
-    if output.is_empty() {
+    // Only a picture has a file: a text run reads no outputFile and asks the project for no folder.
+    let mut output = if info.kind == "image" { string(g, id, "outputFile") } else { String::new() };
+    if info.kind == "image" && output.is_empty() {
         let leaf = g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
         output = project_dir(s, "images").join("ml").join(format!("{leaf}.png")).to_string_lossy().into_owned();
     }
@@ -513,7 +514,17 @@ fn run_now(run: &Run) -> Result<String, String> {
 /// What waits on background work to be written into the scene.
 enum Pending {
     Fetch { key: String, node: String },
-    Run { key: String, node: String },
+    /// `text`: the run gives text, which is printed in the script history when it is done.
+    Run { key: String, node: String, text: bool },
+}
+
+/// A text answer as it is printed in the script history: a comment line for each of its lines, each with the node's
+/// name, so several answers that come one after another can be told apart.
+fn answer_lines(node: &str, answer: &str) -> Vec<String> {
+    if answer.trim().is_empty() {
+        return vec![format!("// {node}: the model wrote nothing //")];
+    }
+    answer.trim().lines().map(|line| if line.trim().is_empty() { format!("// {node}: //") } else { format!("// {node}: {} //", line.trim_end()) }).collect()
 }
 
 /// Writes what has finished into the nodes that wait for it. Returns one line for each piece of work still going.
@@ -521,9 +532,17 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
     let waiting: Vec<Pending> = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut()));
     let mut still = Vec::new();
     let mut going = Vec::new();
+    // A node that cannot be written to (locked, say) does not lose the others their results: the first error is
+    // returned once everything that finished has been dealt with.
+    let mut wrong: Option<CommandError> = None;
+    let mut set = |s: &mut Session, args: Value| {
+        if let Err(e) = s.run("setAttr", args) {
+            wrong.get_or_insert(e);
+        }
+    };
     for p in waiting {
         let (key, node) = match &p {
-            Pending::Fetch { key, node } | Pending::Run { key, node } => (key.clone(), node.clone()),
+            Pending::Fetch { key, node } | Pending::Run { key, node, .. } => (key.clone(), node.clone()),
         };
         let exists = s.graph.find(&node).ok().flatten().is_some();
         match work_of(&key) {
@@ -532,29 +551,42 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
                 still.push(p);
             }
             None => still.push(p),
+            // The node is gone: nothing is written to the scene, but an answer that was waited for is still said.
+            Some(Work::Done(result)) if !exists => {
+                if matches!(p, Pending::Run { text: true, .. }) {
+                    LINES.with(|l| l.borrow_mut().extend(answer_lines(&node, &result).into_iter().map(|t| (t, LineKind::Info))));
+                }
+            }
             _ if !exists => {}
             Some(Work::Done(result)) => match p {
                 Pending::Fetch { .. } => {
-                    s.run("setAttr", json!({"args": [format!("{node}.file"), result], "type": "string"}))?;
+                    set(s, json!({"args": [format!("{node}.file"), result], "type": "string"}));
                     if let Ok(Some(id)) = s.graph.find(&node) {
                         let _ = load_into(s, id);
                     }
                 }
-                Pending::Run { .. } => {
-                    s.run("setAttr", json!({"args": [format!("{node}.text"), result], "type": "string"}))?;
-                    s.run("setAttr", json!({"args": [format!("{node}.status"), "done"], "type": "string"}))?;
+                Pending::Run { text, .. } => {
+                    if text {
+                        // Said before the node is written to: the answer is in the history whatever comes of that.
+                        LINES.with(|l| l.borrow_mut().extend(answer_lines(&node, &result).into_iter().map(|t| (t, LineKind::Info))));
+                    }
+                    set(s, json!({"args": [format!("{node}.text"), result], "type": "string"}));
+                    set(s, json!({"args": [format!("{node}.status"), "done"], "type": "string"}));
                 }
             },
             Some(Work::Failed(e)) => {
                 if matches!(p, Pending::Run { .. }) {
-                    s.run("setAttr", json!({"args": [format!("{node}.status"), format!("failed: {e}")], "type": "string"}))?;
+                    set(s, json!({"args": [format!("{node}.status"), format!("failed: {e}")], "type": "string"}));
                 } else {
-                    s.run("setAttr", json!({"args": [format!("{node}.summary"), format!("fetch failed: {e}")], "type": "string"}))?;
+                    set(s, json!({"args": [format!("{node}.summary"), format!("fetch failed: {e}")], "type": "string"}));
                 }
             }
         }
     }
     PENDING.with(|p| p.borrow_mut().extend(still));
+    if let Some(e) = wrong {
+        return Err(e);
+    }
     Ok(going)
 }
 
@@ -574,7 +606,7 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     }
     set_work(&key, Work::Going("starting".into()));
     s.run("setAttr", json!({"args": [format!("{}.status", run.node), "running"], "type": "string"}))?;
-    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone() }));
+    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone(), text: run.kind == "text" }));
     if a.bool("wait") {
         let r = run_now(&run);
         set_work(&key, match &r {
@@ -655,7 +687,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "mlRun",
-            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. It goes on in the background and mlPoll brings the result back; -wait stays until it is done and returns it. Aztek's own.",
+            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. It goes on in the background and mlPoll brings the result back; -wait stays until it is done and returns it. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. Aztek's own.",
             ml_run,
         )
         .positional("azInfer node")

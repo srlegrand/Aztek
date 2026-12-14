@@ -16041,7 +16041,7 @@ Writes into their nodes the downloads and runs that have finished in the backgro
 
 ## mlRun
 
-Runs an azInfer node: its model writes text into text, or a picture to outputFile. It goes on in the background and mlPoll brings the result back; -wait stays until it is done and returns it. Aztek's own.
+Runs an azInfer node: its model writes text into text, or a picture to outputFile. It goes on in the background and mlPoll brings the result back; -wait stays until it is done and returns it. A text answer is also printed in the script history, a comment line for each of its lines with the node's name. Aztek's own.
 
 Arguments: azInfer node
 
