@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Machine learning for Aztek: reading model files, fetching models, running and training them. No scene dependency."
 
 [dependencies]
+aztek_mldeform = { path = "../aztek_mldeform" }
 candle-core = "0.11"
 candle-nn = "0.11"
 candle-transformers = "0.11"

@@ -11,6 +11,10 @@
 //! own, and so does a job that failed. A text model is kept whole; of a picture model the largest part is kept
 //! (`image_gen::ImageModel`).
 //!
+//! A training (`train`) is a job as any other: it reads the poses Aztek wrote to a file, works the learned deformer's
+//! model out (`aztek_mldeform`) and writes it to another file. It keeps nothing loaded, and leaves a model kept from
+//! a run before as it is.
+//!
 //! The worker lives as long as its input is open. When the input closes while a job runs (Aztek cancelled it by
 //! closing or killing, or Aztek itself is gone) the worker ends at once, so none is ever left behind.
 
@@ -31,9 +35,9 @@ pub const PROGRAM: &str = if cfg!(windows) { "aztek-ml-worker.exe" } else { "azt
 pub struct Job {
     /// Whatever the asker knows the run by: it comes back on every line about it.
     pub id: String,
-    /// `text` or `image`.
+    /// `text`, `image` or `train`.
     pub kind: String,
-    /// The model's folder.
+    /// The model's folder. A training has none.
     pub model: PathBuf,
     pub prompt: String,
     pub seed: u64,
@@ -47,8 +51,14 @@ pub struct Job {
     pub steps: usize,
     pub guidance: f64,
     pub negative: String,
-    /// The picture's file.
+    /// The picture's file, or the file a training writes its model to.
     pub output: PathBuf,
+    // For a training (`seed` above is where the network's first weights come from).
+    /// The file of poses to learn from, as `aztek_mldeform::SamplesWriter` writes it.
+    pub samples: PathBuf,
+    pub shapes: usize,
+    pub hidden: usize,
+    pub epochs: usize,
 }
 
 /// One line from the worker.
@@ -57,7 +67,7 @@ pub struct Job {
 pub enum Said {
     /// How far a job is, in words fit to show.
     Going { id: String, text: String },
-    /// A job's result: the text written, or the picture's file. `seconds` is how long it took and `peak` the most
+    /// A job's result: the text written, the picture's file, or for a training a line of JSON (`trained`). `seconds` is how long it took and `peak` the most
     /// memory the worker held during it that it could not have given back, in bytes (0 where the system does not
     /// say). `reused`: the model was loaded already, by the job before. `held`: what the worker holds now that the job
     /// is over, the model it keeps loaded for the next one, in bytes (0 where the system does not say).
@@ -161,6 +171,25 @@ fn stamp(job: &Job) -> String {
     stamp
 }
 
+/// What a training gives back as its result, a line of JSON: the model's file, how far off the model is on the poses
+/// it learned from (root mean square, in the scene's units), the poses read and the shapes kept.
+pub fn trained(file: &std::path::Path, error: f64, poses: usize, shapes: usize) -> String {
+    serde_json::json!({"file": file.to_string_lossy(), "error": error, "poses": poses, "shapes": shapes}).to_string()
+}
+
+/// Trains a learned deformer's model from a file of poses and writes it to the job's output.
+fn train(job: &Job, going: &mut dyn FnMut(String)) -> crate::Result<String> {
+    // Said first of all, so that whoever asked knows the job has arrived.
+    going("reading the poses".into());
+    let samples = aztek_mldeform::read_samples(&job.samples)?;
+    let settings = aztek_mldeform::TrainSettings { shapes: job.shapes.clamp(1, 256), hidden: job.hidden.clamp(1, 1024), epochs: job.epochs.clamp(1, 100_000), seed: job.seed };
+    let poses = samples.inputs.len();
+    let (model, error) = aztek_mldeform::train_going(&samples.inputs, &samples.deltas, samples.joints, &settings, going)?;
+    going("writing the model".into());
+    model.save(&job.output).map_err(|e| format!("{}: {e}", job.output.display()))?;
+    Ok(trained(&job.output, error, poses, model.shapes.len()))
+}
+
 /// Does one job here and now with nothing kept before or after, saying how far it is through `going`. Returns the
 /// text written or the picture's file.
 pub fn run(job: &Job, going: &mut dyn FnMut(String)) -> crate::Result<String> {
@@ -171,8 +200,12 @@ pub fn run(job: &Job, going: &mut dyn FnMut(String)) -> crate::Result<String> {
 /// the job ended well; a job that failed leaves nothing there. Returns the text written or the picture's file, and
 /// whether the model was loaded already.
 pub fn run_kept(job: &Job, kept: &mut Option<Kept>, going: &mut dyn FnMut(String)) -> crate::Result<(String, bool)> {
+    if job.kind == "train" {
+        // No model is loaded for it, and one kept stays as it is.
+        return train(job, going).map(|result| (result, false));
+    }
     if !matches!(job.kind.as_str(), "text" | "image") {
-        return Err(format!("{}: not a kind of run the worker knows (text, image)", job.kind));
+        return Err(format!("{}: not a kind of run the worker knows (text, image, train)", job.kind));
     }
     if job.kind == "image" {
         image_gen::can_write(&job.output)?;
