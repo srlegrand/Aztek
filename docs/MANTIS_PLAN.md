@@ -49,7 +49,7 @@ How an item is worked:
      line: done 14/12/2026 (see Done).
    - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
-   - c. Training (`mlDeformerTrain` and what comes after) in a worker.
+   - c. (in progress, 14/12/2026 21:38 UTC) Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
 5. (in progress, 14/12/2026 20:40 UTC) Machine Learning: a picture never lands in the folder Aztek is installed in or
    started from. Today an
