@@ -420,7 +420,8 @@ fn model_fetch(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         std::thread::Builder::new()
             .name("model-fetch".into())
             .spawn(move || {
-                let r = fetch_now(&n, &mut || {});
+                // Whatever goes wrong in the download ends as a failed download, never as work left going for good.
+                let r = std::panic::catch_unwind(|| fetch_now(&n, &mut || {})).unwrap_or_else(|_| Err("the download stopped on an error inside Aztek".into()));
                 set_work(&k, match r {
                     Ok(p) => Work::Done(p.to_string_lossy().into_owned()),
                     Err(e) => Work::Failed(e),

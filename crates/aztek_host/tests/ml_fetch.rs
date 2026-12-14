@@ -319,3 +319,45 @@ fn a_catalog_model_is_named_by_its_label() {
     let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/not-there").unwrap().as_str().unwrap().starts_with("failed "));
     assert_eq!(all.iter().filter(|l| l.starts_with("// Error: modelFetch: tester/not-there: the download failed: ")).count(), 1, "{all:?}");
 }
+
+#[test]
+fn a_node_deleted_or_a_scene_closed_half_way_harms_nothing() {
+    slow("tester/node-goes", 30 * PIECE);
+    slow("tester/scene-goes", 30 * PIECE);
+    let mut c = Core::new();
+    c.mel_checked("createNode -n m azModel; setAttr -type \"string\" m.source \"tester/node-goes\"; modelFetch -node m;").unwrap();
+    idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/node-goes").unwrap().as_str().unwrap().contains('%'));
+    c.mel_checked("delete m;").unwrap();
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/node-goes").unwrap().as_str().unwrap().starts_with("here "));
+    assert_eq!(all.iter().filter(|l| l.contains("tester/node-goes: downloaded, 492 KB in ")).count(), 1, "{all:?}");
+    assert!(!all.iter().any(|l| l.contains("Error")), "{all:?}");
+    // The delete is undone after the download: the node is back as it was, and asking again finds the model here.
+    c.mel_checked("undo;").unwrap();
+    assert_eq!(text(&mut c, "m.file"), "");
+    c.mel_checked("modelFetch -node m;").unwrap();
+    let all = idle_until(&mut c, |c| !text(c, "m.file").is_empty());
+    assert!(all.iter().any(|l| l.contains("tester/node-goes: already here, in ")), "{all:?}");
+    // A new scene half way through another download: it ends as any other, and nothing is written into the new scene.
+    c.mel_checked("createNode -n n azModel; setAttr -type \"string\" n.source \"tester/scene-goes\"; modelFetch -node n;").unwrap();
+    idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/scene-goes").unwrap().as_str().unwrap().contains('%'));
+    c.mel_checked("file -f -new;").unwrap();
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/scene-goes").unwrap().as_str().unwrap().starts_with("here "));
+    assert!(all.iter().any(|l| l.contains("tester/scene-goes: downloaded, ")) && !all.iter().any(|l| l.contains("Error")), "{all:?}");
+    assert_eq!(c.mel_checked("ls -type azModel").unwrap().as_array().map_or(0, Vec::len), 0);
+}
+
+#[test]
+fn a_models_folder_that_cannot_be_written_is_a_failed_download() {
+    serve("tester/nowhere", "weights.safetensors", Served { bytes: bytes(PIECE), ..Default::default() });
+    // A file stands where the model's folder would be made.
+    std::fs::create_dir_all(models()).unwrap();
+    std::fs::write(models().join("tester--nowhere"), b"in the way").unwrap();
+    let mut c = Core::new();
+    c.mel_checked("createNode -n m azModel; setAttr -type \"string\" m.source \"tester/nowhere\"; modelFetch -node m;").unwrap();
+    requests();
+    let all = idle_until(&mut c, |c| c.mel_checked("modelFetch -status tester/nowhere").unwrap().as_str().unwrap().starts_with("failed "));
+    assert_eq!(all.iter().filter(|l| l.starts_with("// Error: modelFetch: tester/nowhere: the download failed: ")).count(), 1, "{all:?}");
+    assert_eq!(text(&mut c, "m.file"), "");
+    assert!(requests().is_empty());
+    assert!(c.mel_checked("modelFetch -wait tester/nowhere").is_err());
+}
