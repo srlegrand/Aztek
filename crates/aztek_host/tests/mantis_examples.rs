@@ -79,6 +79,11 @@ fn every_mantis_example_opens_into_its_context() {
                 problems.push(format!("{name}: {on}"));
             }
             if *context == "realtime" {
+                // Play and Build stand at the top of the view for every one of them.
+                let bar: Vec<&str> = net["bar"].as_array().into_iter().flatten().filter_map(|b| b[0].as_str()).collect();
+                if bar != ["Play", "Build..."] {
+                    problems.push(format!("{name}: the buttons at the top are {bar:?}"));
+                }
                 if let Err(e) = c.mel_checked("rtPlay; rtInput -key d -down; rtInput -key space -down; rtStep -dt 0.02 -count 60; rtStop; rtInput -clear;") {
                     problems.push(format!("{name}: {e}"));
                 }

@@ -820,8 +820,9 @@ for ($k = 0; $k < 5; $k++) {
 mantisSave("machine_learning", "one_model_five_questions");
 
 // =========================================================================================================== Real-Time
-// A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Tab > Play, or
-// rtPlay; Escape stops. Build... writes it as a folder that runs on its own.
+// A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Play at the top
+// left of the Context View (or Tab > Play, or rtPlay); Stop there or Escape stops. Build... writes it as a folder that
+// runs on its own.
 file -f -new;
 polyPlane -n "ground" -w 30 -h 30 -sx 1 -sy 1;
 polyCube -n "player" -w 1 -h 1 -d 1; move 0 0.5 6 player;
@@ -879,5 +880,36 @@ createNode -n "meterHeight" azRtMath; setAttr meterHeight.operation 0; setAttr m
 directionalLight -n "sun" -intensity 2; rotate -50 30 0 sun;
 camera -n "playCam"; move 0 10 20 playCam; rotate -24 0 0 playCam;
 mantisSave("real_time", "pointer_space_and_a_score");
+
+// The least there is to play: a wave lifts a ball and lets it down, and a clock turns it. Made for the Play button:
+// press it, the ball moves and the button reads Stop; press that and the ball is back where the file has it.
+file -f -new;
+polyPlane -n "ground" -w 12 -h 12;
+polySphere -n "ball" -r 1; move 0 1 0 ball;
+createNode -n "rise" azRtWave; setAttr rise.frequency 0.5; setAttr rise.amplitude 2; setAttr rise.offset 3; connectAttr rise.out ball.ty;
+createNode -n "clock" azRtTime; setAttr clock.scale 90; connectAttr clock.out ball.ry;
+directionalLight -n "sun" -intensity 2; rotate -50 30 0 sun;
+camera -n "ballCam"; move 0 5 14 ballCam; rotate -12 0 0 ballCam;
+// Played and stopped once, so the file holds the graph where it starts and opens looking as it does after Stop.
+rtPlay; rtStop;
+mantisSave("real_time", "press_play_a_ball_rises");
+
+// A graph wider than it is tall: eight bars, each on a wave of its own speed, all shifted by one clock. The network
+// is framed under the Play and Build buttons, which stay where they are when it is panned or zoomed.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 8;
+createNode -n "clock" azRtTime; setAttr clock.scale 0.25;
+for ($k = 0; $k < 8; $k++) {
+    string $bar = "bar" + ($k + 1);
+    polyCube -n $bar -w 1 -h 1 -d 1; move (($k - 3.5) * 2) 0.5 0 $bar;
+    string $w = `createNode -n ("wave" + ($k + 1)) azRtWave`; setAttr ($w + ".frequency") (0.3 + 0.15 * $k); setAttr ($w + ".amplitude") 1.5; setAttr ($w + ".offset") 2.5;
+    connectAttr clock.out ($w + ".phase");
+    connectAttr ($w + ".out") ($bar + ".sy");
+}
+directionalLight -n "sun" -intensity 2; rotate -50 30 0 sun;
+camera -n "barsCam"; move 0 6 18 barsCam; rotate -14 0 0 barsCam;
+// Played and stopped once, so the file holds the graph where it starts and opens looking as it does after Stop.
+rtPlay; rtStop;
+mantisSave("real_time", "eight_bars_on_one_clock");
 
 file -f -new;
