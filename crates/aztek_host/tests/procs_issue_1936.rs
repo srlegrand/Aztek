@@ -142,6 +142,23 @@ fn duplicate_references_take_the_stored_reference_options() {
     assert!(command.contains("/tmp/scene.ma"), "{command}");
     // No selection means nothing to duplicate, and that is not an error.
     ok(&mut c, "select -clear; duplicateReference(0, \"\");");
+
+    // A real reference is duplicated and its new nodes are selected.
+    let dir = std::env::temp_dir().join(format!("aztek_issue1936_ref_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("referenced.ma");
+    ok(&mut c, "polyCube -n issue1936RefCube;");
+    ok(&mut c, &format!("file -rename \"{}\"; file -save -type mayaAscii; file -new -force;", file.display()));
+    ok(&mut c, &format!("file -reference -namespace issue1936Ref \"{}\";", file.display()));
+    ok(&mut c, "select -replace issue1936Ref:issue1936RefCube;");
+    ok(&mut c, "duplicateReference(0, \"\");");
+    let selected = ok(&mut c, "ls -selection;");
+    assert!(
+        selected.as_array().is_some_and(|a| !a.is_empty()),
+        "the duplicated reference's nodes are selected: {selected:?}"
+    );
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]
@@ -150,6 +167,12 @@ fn soft_body_creation_checks_the_selection_before_reporting_the_missing_command(
     ok(&mut c, "source dynCreateSoft; polyCube -n issue1936SoftCube; select -r issue1936SoftCube;");
     let message = err(&mut c, "dynCreateSoft(0, 0, 0, 0.5, 1);");
     assert!(message.contains("no Soft body command"), "{message}");
+    // The duplicate is made before the missing command is reported, and is left in the scene.
+    let transforms = ok(&mut c, "ls -type transform;");
+    assert!(
+        transforms.as_array().is_some_and(|a| a.iter().any(|v| v.as_str().is_some_and(|n| n != "issue1936SoftCube" && n.contains("issue1936SoftCube")))),
+        "the duplicate is left in the scene: {transforms:?}"
+    );
     ok(&mut c, "select -clear;");
     assert!(err(&mut c, "dynCreateSoft(0, 0, 0, 0.5, 1);").contains("nothing selected"));
     ok(&mut c, "createNode transform -n issue1936NotGeometry; select -r issue1936NotGeometry;");
@@ -169,6 +192,8 @@ fn the_skin_weight_map_writes_a_master_file_and_the_exported_weights() {
     let body = std::fs::read_to_string(&master).expect("the master weight map is written");
     assert!(body.contains("issue1936SkinCube"), "{body}");
     assert!(body.contains("issue1936Joint1") && body.contains("issue1936Joint2"), "{body}");
+    let line = body.lines().find(|l| l.contains("issue1936Joint1")).unwrap();
+    assert_eq!(line.split('\t').count(), 3, "{line}");
     let map = dir.join("hero").join("hero_0.xml");
     assert!(map.is_file(), "the weights file is written: {}", map.display());
     assert!(std::fs::read_to_string(&map).unwrap().contains("deformerWeight"));
@@ -266,6 +291,18 @@ fn render_pass_presets_list_and_name_their_nodes() {
     assert_eq!(text(&mut c, "renderPassDefaultName(\"Beauty\", \"fallback\");"), "beauty");
     assert_eq!(text(&mut c, "renderPassDefaultName(\"Ambient Occlusion\", \"fallback\");"), "AO");
     assert_eq!(text(&mut c, "renderPassDefaultName(\"Custom Depth\", \"fallback\");"), "customDepth");
+    for (label, node) in [
+        ("Incandescence Camera Normal", "incidenceCN"),
+        ("Incandescence Camera Normal Material", "incidenceCNMat"),
+        ("Normal Camera", "normalCam"),
+        ("Normal Camera Material", "normalCamMaterial"),
+        ("Normal Object", "normalObj"),
+        ("Normal Object Material", "normalObjMaterial"),
+        ("Normal World", "normalWorld"),
+        ("Normal World Material", "normalWorldMaterial"),
+    ] {
+        assert_eq!(text(&mut c, &format!("renderPassDefaultName(\"{label}\", \"fallback\");")), node, "{label}");
+    }
     assert_eq!(text(&mut c, "renderPassDefaultName(\"Not A Pass\", \"fallback\");"), "fallback");
     let first = list[0].as_str().unwrap();
     assert_ne!(text(&mut c, &format!("renderPassDefaultName(\"{first}\", \"fallback\");")), "");
@@ -275,11 +312,13 @@ fn render_pass_presets_list_and_name_their_nodes() {
 fn the_image_size_dialog_writes_the_choice() {
     let mut c = Core::new();
     ok(&mut c, "source glImageSizeWin;");
+    ok(&mut c, "global string $gImageFormatData[]; $gImageFormatData = {\"400 300 1 1\", \"1600 900 1 1\"};");
     assert_eq!(num(&mut c, "glImageSizeWin();"), 1);
     assert!(flag(&mut c, "window -exists glImageSizeWin;"));
-    assert!(num(&mut c, "textScrollList -q -numberOfItems xNtList;") >= 5);
-    ok(&mut c, "textScrollList -edit -selectIndexedItem 3 xNtList; okayRS(\"glImageSizeWin\");");
-    assert_eq!(text(&mut c, "optionVar -q glImageSizeWinResolution;"), "320 240 1 1");
+    assert_eq!(num(&mut c, "textScrollList -q -numberOfItems xNtList;"), 2);
+    assert_eq!(ok(&mut c, "textScrollList -q -allItems xNtList;"), serde_json::json!(["400 300 1 1", "1600 900 1 1"]));
+    ok(&mut c, "textScrollList -edit -selectIndexedItem 2 xNtList; okayRS(\"glImageSizeWin\");");
+    assert_eq!(text(&mut c, "optionVar -q glImageSizeWinResolution;"), "1600 900 1 1");
     ok(&mut c, "deleteUI -window glImageSizeWin;");
 }
 

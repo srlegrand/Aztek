@@ -32,10 +32,18 @@ proc createWinRS(string $win)
 	textScrollList -font "fixedWidthFont" -allowMultiSelection false xNtList;
 	formLayout -edit -attachForm xNtList left 4 -attachForm xNtList top 4 -attachForm xNtList right 4
 		-attachControl xNtList bottom 8 xNtCancelB ($win + "|workLyt");
-	string $formats[] = {"128 128 1 1", "256 256 1 1", "320 240 1 1", "512 512 1 1", "640 480 1 1",
-		"720 486 1 1", "800 600 1 1", "1024 768 1 1", "1280 720 1 1", "1920 1080 1 1"};
-	for ($format in $formats)
-		textScrollList -edit -append $format xNtList;
+	// The installed image formats come from imageFormats.mel's $gImageFormatData; this host does not ship that
+	// file, so a short static list stands in.
+	global string $gImageFormatData[];
+	if (size($gImageFormatData) > 0) {
+		for ($format in $gImageFormatData)
+			textScrollList -edit -append $format xNtList;
+	} else {
+		string $formats[] = {"128 128 1 1", "256 256 1 1", "320 240 1 1", "512 512 1 1", "640 480 1 1",
+			"720 486 1 1", "800 600 1 1", "1024 768 1 1", "1280 720 1 1", "1920 1080 1 1"};
+		for ($format in $formats)
+			textScrollList -edit -append $format xNtList;
+	}
 }
 
 proc registerRS(string $win)

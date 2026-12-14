@@ -11,6 +11,19 @@ proc string renderPassKey(string $ui)
 	$key = `tolower $key`;
 	$key = `substituteAllString $key " " ""`;
 	$key = `substituteAllString $key "_" ""`;
+	// The displayed names and the reference's preset keys differ for these eight; both name the same pass.
+	if ($key == "incandescencecameranormal")
+		$key = "incidencecamnorm";
+	else if ($key == "incandescencecameranormalmaterial")
+		$key = "incidencecamnormmaterial";
+	else if ($key == "normalcamera")
+		$key = "normalcam";
+	else if ($key == "normalcameramaterial")
+		$key = "normalcammaterial";
+	else if ($key == "normalobject")
+		$key = "normalobj";
+	else if ($key == "normalobjectmaterial")
+		$key = "normalobjmaterial";
 	return $key;
 }
 
@@ -33,9 +46,9 @@ proc string renderPassPresetLabel(string $key)
 		"blank", "cameradepth", "cameradepthremapped", "coverage", "customcolor", "customdepth",
 		"customlabel", "customvector", "diffuse", "diffusewithoutshadows", "diffusematerialcolor",
 		"directirradiance", "directirradiancewithoutshadows", "incidencelightnormal",
-		"incidencecameranormal", "incidencecameranormalmaterial", "incandescence", "indirect",
-		"lightvolume", "matte", "normalized2dmotionvector", "normalcamera", "normalcameramaterial",
-		"normalobject", "normalobjectmaterial", "normalworld", "normalworldmaterial", "objectvolume",
+		"incidencecamnorm", "incidencecamnormmaterial", "incandescence", "indirect",
+		"lightvolume", "matte", "normalized2dmotionvector", "normalcam", "normalcammaterial",
+		"normalobj", "normalobjmaterial", "normalworld", "normalworldmaterial", "objectvolume",
 		"opacity", "glowsource", "reflectedmaterialcolor", "refractionmaterialcolor", "rawshadow",
 		"reflection", "refraction", "scatter", "scenevolume", "shadow", "specular",
 		"specularwithoutshadows", "translucence", "translucencewithoutshadows", "uvpass",
@@ -64,9 +77,9 @@ global proc string renderPassDefaultName(string $ui, string $passID)
 		"blank", "cameradepth", "cameradepthremapped", "coverage", "customcolor", "customdepth",
 		"customlabel", "customvector", "diffuse", "diffusewithoutshadows", "diffusematerialcolor",
 		"directirradiance", "directirradiancewithoutshadows", "incidencelightnormal",
-		"incidencecameranormal", "incidencecameranormalmaterial", "incandescence", "indirect",
-		"lightvolume", "matte", "normalized2dmotionvector", "normalcamera", "normalcameramaterial",
-		"normalobject", "normalobjectmaterial", "normalworld", "normalworldmaterial", "objectvolume",
+		"incidencecamnorm", "incidencecamnormmaterial", "incandescence", "indirect",
+		"lightvolume", "matte", "normalized2dmotionvector", "normalcam", "normalcammaterial",
+		"normalobj", "normalobjmaterial", "normalworld", "normalworldmaterial", "objectvolume",
 		"opacity", "glowsource", "reflectedmaterialcolor", "refractionmaterialcolor", "rawshadow",
 		"reflection", "refraction", "scatter", "scenevolume", "shadow", "specular",
 		"specularwithoutshadows", "translucence", "translucencewithoutshadows", "uvpass",
@@ -87,9 +100,9 @@ global proc string[] getRenderPassPresets()
 		"blank", "cameraDepth", "cameraDepthRemapped", "coverage", "customColor", "customDepth",
 		"customLabel", "customVector", "diffuse", "diffuseWithoutShadows", "diffuseMaterialColor",
 		"directIrradiance", "directIrradianceWithoutShadows", "incidenceLightNorm",
-		"incidenceCameraNormal", "incidenceCameraNormalMaterial", "incandescence", "indirect",
-		"lightVolume", "matte", "normalized2DMotionVector", "normalCamera", "normalCameraMaterial",
-		"normalObject", "normalObjectMaterial", "normalWorld", "normalWorldMaterial", "objectVolume",
+		"incidenceCamNorm", "incidenceCamNormMaterial", "incandescence", "indirect",
+		"lightVolume", "matte", "normalized2DMotionVector", "normalCam", "normalCamMaterial",
+		"normalObj", "normalObjMaterial", "normalWorld", "normalWorldMaterial", "objectVolume",
 		"opacity", "glowSource", "reflectedMaterialColor", "refractionMaterialColor", "rawShadow",
 		"reflection", "refraction", "scatter", "sceneVolume", "shadow", "specular",
 		"specularWithoutShadows", "translucence", "translucenceWithoutShadows", "UVPass",

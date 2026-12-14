@@ -1,5 +1,6 @@
 // exportSkinMap: writes one weight map per selected skin. The host has no paint-context map file, so each skin's weights
-// go out through deformerWeights in one XML file, and the master .weightMap lists every influence against that file.
+// go out through deformerWeights in one XML file, and the master .weightMap lists every influence against that file. The
+// file type argument is accepted for the reference's interface and is not used: the maps are always XML.
 proc int exportSkinMapIsLattice(string $object)
 {
 	string $points[] = {};

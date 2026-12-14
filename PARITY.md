@@ -7586,3 +7586,46 @@ commands where they exist. The host has no effectors' pinning attribute, proxy s
 paint maps, nucleus nodes, particle collision inputs or hwRenderGlobals, so those paths keep their state in option
 variables, use deformerWeights for the weight files, or report the missing command, as `docs/SCRIPT_GAPS.md` records.
 Tests are `crates/aztek_host/tests/procs_issue_1936.rs`. Unchecked against the reference.
+## MEL multi-procedure scripts, batch 43 (#1934)
+
+13/12/2026. The sixteen files of #1934 are bundled: the polygon, quality, select-all, component-mask, selection-mask,
+object-mask and shading marking menus, the animation layer radio menu and its layer pick, clip data caching, the bump to
+projection normal links, the common modelling and common selection property sheets, and the polygon and XGen tool menus.
+The menus build the reference's items and positions and run them through the host's selection, display and primitive
+commands; the property sheets build their controls and wire them to the context command. Masks, projections and brush
+tools the host lacks keep their place, read as off and warn or answer 0, and the layer, clip and modelling fallbacks are
+in `docs/SCRIPT_GAPS.md`. Tests are `crates/aztek_host/tests/procs_issue_1934.rs`. The UI check could not run: this host
+has no Xvfb and no built app. Unchecked against the reference.
+## MEL multi-procedure scripts, batch 50 (#1941)
+
+13/12/2026. The sixteen files of #1941 are bundled: the texture window shelf menu and text bar, the Type plug-in
+initialisation, SVG file registration and move tool, the AE filter and shell animation keys, bin membership after a
+shading connection, the sound menu and slider display, the full-screen and zoom-in window modes, the retired typed
+layer bar, the trim, shadow-map, UV create, clip validation, Visor disk-folder, wrinkle and transform-manipulator
+procedures. Each procedure takes the reference's name, arguments and defaults and runs the host's commands where they
+exist. The Type plug-in, its contexts and node attributes, the Visor, the trim and wrinkle contexts, the Tool Settings
+location in batch mode and the per-clip relative query are guarded or kept in option variables, as docs/SCRIPT_GAPS.md
+records. Tests are `crates/aztek_host/tests/procs_issue_1941.rs`. Unchecked against the reference.
+
+## MEL multi-procedure scripts, batch 41 (#1932)
+
+13/12/2026. The sixteen files of #1932 are bundled: the Symmetrize UV and Unfold 3D brush option pages and their
+values, the 3D brush callbacks and the non-manifold confirmation dialog, the before/after frame render callback lists,
+the playback frame-rate measurement, the 3D paint tool entry points and its values page, and the blend shape, cache,
+vertex colour, nCloth and nComponent attribute paint pages. Each procedure keeps the reference's name, arguments and
+defaults and builds the page controls or runs the host's commands where they exist. The host has no SymmetrizeUVContext,
+Unfold3DContext, art3dPaintCtx, artAttrPaintVertexCtx, cacheFile paint list or nCloth per-vertex attributes, so the
+affected values live in option variables and the context is read or edited only when one exists, as
+`docs/SCRIPT_GAPS.md` records. Tests are `crates/aztek_host/tests/procs_issue_1932.rs`. Unchecked against the reference.
+
+## MEL multi-procedure scripts, batch 47 (#1938)
+
+13/12/2026. The fifteen files of #1938 are bundled (the batch's two performBindSkin procedures were finished by #1841):
+the joint tool page, the frame checker and paint program launchers, the animation panel elements, the preferred render
+globals preset, the factory workspace labels, the main pane and outliner state callbacks, the Type extrude material
+window and its attach, the Render menu, the menu bar marking menu, the modeling toolkit page, the move key page, the
+dynamic constraint membership tool and the OpenFlight menu. Each page builds its controls and reads its context, the
+menus are posted and rebuilt, and the launchers and state helpers keep their strings and settings. A host without the
+frame checker, paint program, Type plug-in, tool kit or renderer procedures keeps the state and reports the gap, as
+`docs/SCRIPT_GAPS.md` records. Tests are `crates/aztek_host/tests/procs_issue_1938.rs`. The UI check could not run: this
+host has no Xvfb and no built app. Unchecked against the reference.

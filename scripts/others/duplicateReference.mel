@@ -49,7 +49,7 @@ global proc duplicateReference(int $fromReferenceEditor, string $sceneEditor)
 		if ($made == "")
 			continue;
 		string $nodes[] = {};
-		catchQuiet($nodes = `reference -filename $made -query -node`);
+		catchQuiet($nodes = `referenceQuery $made -nodes`);
 		if (size($nodes) > 0)
 			catchQuiet(`select -replace (`ls -dag $nodes`)`);
 	}
