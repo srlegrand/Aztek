@@ -493,6 +493,8 @@ the wall with nothing set by hand. When a picture's run is done, file nodes look
 
 ![The wall of a_texture_from_words with the picture on it, read from the default project's images folder; the picture here is a stand-in drawn by the check, not a model's](mantis-picture-on-the-wall.png)
 
+![The same wall rendered by Harold through wallCam with aztek -render, started in an empty folder with no project named: the texture is found under the default project and the image is written to its images folder](mantis-picture-harold.png)
+
 `tools/ui_checks/picture_project.py` checks it under Xvfb: started in an empty folder with no project set, the
 project is the default one, the bare name goes to its `images`, the default project deleted under the running
 program is made again, a picture written there shows on the wall, and nothing is written where Aztek was started.
