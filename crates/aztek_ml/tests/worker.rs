@@ -119,16 +119,97 @@ fn a_worker_does_its_jobs_in_order_and_ends_when_its_input_closes() {
     let (one, going) = w.end("one");
     assert!(going >= 1);
     match one {
-        Said::Done { id, result, seconds, peak } => {
+        Said::Done { id, result, seconds, peak, reused, held } => {
             assert_eq!((id.as_str(), result.as_str()), ("one", want.as_str()));
             assert!(seconds >= 0.0);
             assert!(peak > 0 || !cfg!(target_os = "linux"), "Linux says how much memory it held");
+            assert!(!reused, "the first job loads its model");
+            assert!(held > 0 || !cfg!(target_os = "linux"), "and says what it holds afterwards");
         }
         other => panic!("{other:?}"),
     }
     assert!(matches!(w.end("two").0, Said::Done { ref id, ref result, .. } if id == "two" && result.split_whitespace().count() == 5));
     drop(w.input.take());
     assert_eq!(w.ended_within(Duration::from_secs(10)).and_then(|s| s.code()), Some(0));
+}
+
+/// The end of a job that ended well: its answer, and whether its model was loaded already.
+fn done(w: &mut Worker, id: &str) -> (String, bool) {
+    match w.end(id).0 {
+        Said::Done { result, reused, .. } => (result, reused),
+        other => panic!("{id}: {other:?}"),
+    }
+}
+
+#[test]
+fn a_worker_keeps_its_model_loaded_for_the_next_job() {
+    let d = dir("kept");
+    let other = dir("kept-other");
+    tiny::write_text_model(&d, 7).unwrap();
+    tiny::write_text_model(&other, 8).unwrap();
+    let fresh = worker::run(&job("x", &d, 24), &mut |_| {}).unwrap();
+    let fresh_other = worker::run(&job("x", &other, 24), &mut |_| {}).unwrap();
+    assert_ne!(fresh, fresh_other);
+    let mut w = start("");
+    w.ask(&job("first", &d, 24));
+    assert_eq!(done(&mut w, "first"), (fresh.clone(), false));
+    // The same model again: not loaded again, and the answer is the one a model just loaded gives. What the model
+    // read for the first job is forgotten: a shorter and a longer job, and another prompt between them.
+    w.ask(&job("second", &d, 24));
+    assert_eq!(done(&mut w, "second"), (fresh.clone(), true));
+    w.ask(&Job { prompt: "the sky is blue".into(), ..job("between", &d, 9) });
+    let (between, reused) = done(&mut w, "between");
+    assert!(reused);
+    assert_eq!(between, worker::run(&Job { prompt: "the sky is blue".into(), ..job("x", &d, 9) }, &mut |_| {}).unwrap());
+    w.ask(&job("third", &d, 24));
+    assert_eq!(done(&mut w, "third"), (fresh.clone(), true));
+    // Another model: the first is let go, so one model is held and not two.
+    w.ask(&job("other", &other, 24));
+    assert_eq!(done(&mut w, "other"), (fresh_other.clone(), false));
+    w.ask(&job("back", &d, 24));
+    assert_eq!(done(&mut w, "back"), (fresh.clone(), false));
+    // A job that fails leaves nothing loaded: the next one starts clean.
+    w.ask(&Job { prompt: String::new(), ..job("empty", &d, 4) });
+    assert!(matches!(w.end("empty").0, Said::Failed { .. }));
+    w.ask(&job("after", &d, 24));
+    assert_eq!(done(&mut w, "after"), (fresh.clone(), false));
+    // The model's files changed under the same name: it is another model, and is read again.
+    std::thread::sleep(Duration::from_millis(20));
+    tiny::write_text_model(&d, 8).unwrap();
+    w.ask(&job("changed", &d, 24));
+    assert_eq!(done(&mut w, "changed"), (fresh_other, false));
+    // The files gone: an error that says so, not the model that was there.
+    std::fs::remove_file(d.join("model.safetensors")).unwrap();
+    w.ask(&job("gone", &d, 24));
+    assert!(matches!(w.end("gone").0, Said::Failed { .. }));
+    drop(w.input.take());
+    assert_eq!(w.ended_within(Duration::from_secs(10)).and_then(|s| s.code()), Some(0), "idle with a model loaded, it ends when its input closes");
+}
+
+#[test]
+fn an_error_inside_a_job_leaves_no_model_half_used() {
+    let d = dir("kept-panic");
+    tiny::write_text_model(&d, 7).unwrap();
+    let mut kept = None;
+    let (first, reused) = worker::run_kept(&job("a", &d, 12), &mut kept, &mut |_| {}).unwrap();
+    assert!(!reused && kept.is_some());
+    // The job stops on an error half way, as the worker's own loop catches it.
+    let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut count = 0;
+        worker::run_kept(&job("b", &d, 12), &mut kept, &mut |_| {
+            count += 1;
+            if count == 4 {
+                panic!("half way");
+            }
+        })
+    }));
+    assert!(stopped.is_err());
+    assert!(kept.is_none(), "the model that was in use is not kept");
+    let (again, reused) = worker::run_kept(&job("c", &d, 12), &mut kept, &mut |_| {}).unwrap();
+    assert_eq!((again, reused), (first, false));
+    // A kind the worker does not know leaves what is kept alone.
+    assert!(worker::run_kept(&Job { kind: "song".into(), ..job("d", &d, 4) }, &mut kept, &mut |_| {}).is_err());
+    assert!(kept.is_some());
 }
 
 #[test]
@@ -221,6 +302,9 @@ fn a_larger_picture_needs_more_memory() {
     // Sizes are taken as the run takes them: a width out of range is the nearest the network takes.
     assert_eq!(estimate::image(nowhere, 100_000, 512, true), estimate::image(nowhere, 2048, 512, true));
     assert_eq!(estimate::image(nowhere, 0, 0, true), estimate::image(nowhere, 64, 64, true));
+    // A small picture is held most while it is turned into pixels, which following the prompt has no part in.
+    assert_eq!(estimate::image(nowhere, 256, 256, false), small);
+    assert!(estimate::image(nowhere, 384, 384, true) > small);
     let d = dir("estimate");
     tiny::write_text_model(&d, 7).unwrap();
     assert!(estimate::text(&d) > estimate::text(nowhere), "a model's own size counts");

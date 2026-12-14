@@ -79,12 +79,51 @@ pub fn rounded(v: usize) -> usize {
     (v.clamp(64, 2048) / 8) * 8
 }
 
-/// Makes one picture. `each` hears the step just done and the number of steps, and returns false to stop.
-/// Returns the picture as RGB bytes, row by row, with its width and height.
+/// A picture model's largest part read into memory, ready for more than one picture: the worker keeps one between
+/// runs. It is the network that removes the noise, most of the model and of the time a model takes to load, and it
+/// is the same for every size of picture. The two small parts (the prompt's reader and the one that turns the result
+/// into pixels) are read for each picture and let go again. They now come on top of the largest part where before
+/// each had the memory to itself: a picture holds up to 0.5 GB more at its most than it did, one of 448 pixels a
+/// side or more that follows its prompt about what it did (`estimate::image` counts it).
+pub struct ImageModel {
+    dir: PathBuf,
+    unet: stable_diffusion::unet_2d::UNet2DConditionModel,
+}
+
+fn not_a_model(dir: &Path) -> String {
+    format!("{}: not a Stable Diffusion 1.x model this build runs: it needs unet, vae, text_encoder and tokenizer folders", dir.display())
+}
+
+impl ImageModel {
+    /// Reads the model in `dir`.
+    pub fn load(dir: &Path) -> Result<ImageModel> {
+        if !can_run(dir) {
+            return Err(not_a_model(dir));
+        }
+        let config = StableDiffusionConfig::v1_5(None, None, None);
+        let unet = config.build_unet(part_weights(dir, "unet").unwrap(), &Device::Cpu, 4, false, DType::F32).or_else(err(&dir.display().to_string()))?;
+        Ok(ImageModel { dir: dir.to_path_buf(), unet })
+    }
+
+    /// Makes one picture. `each` hears the step just done and the number of steps, and returns false to stop.
+    /// Returns the picture as RGB bytes, row by row, with its width and height.
+    pub fn generate(&self, prompt: &str, settings: &ImageSettings, each: &mut dyn FnMut(usize, usize) -> bool) -> Result<(Vec<u8>, usize, usize)> {
+        picture(&self.dir, Some(&self.unet), prompt, settings, each)
+    }
+}
+
+/// Makes one picture with the model in `dir`, read for this one run and let go part by part as the run goes.
+/// `each` hears the step just done and the number of steps, and returns false to stop. Returns the picture as RGB
+/// bytes, row by row, with its width and height.
 pub fn generate(dir: &Path, prompt: &str, settings: &ImageSettings, each: &mut dyn FnMut(usize, usize) -> bool) -> Result<(Vec<u8>, usize, usize)> {
+    picture(dir, None, prompt, settings, each)
+}
+
+/// One picture, with the largest part handed in (`kept`) or read here and let go before the last part is read.
+fn picture(dir: &Path, kept: Option<&stable_diffusion::unet_2d::UNet2DConditionModel>, prompt: &str, settings: &ImageSettings, each: &mut dyn FnMut(usize, usize) -> bool) -> Result<(Vec<u8>, usize, usize)> {
     let name = dir.display().to_string();
     if !can_run(dir) {
-        return Err(format!("{name}: not a Stable Diffusion 1.x model this build runs: it needs unet, vae, text_encoder and tokenizer folders"));
+        return Err(not_a_model(dir));
     }
     let (width, height) = (rounded(settings.width), rounded(settings.height));
     let steps = settings.steps.clamp(1, 200);
@@ -102,7 +141,13 @@ pub fn generate(dir: &Path, prompt: &str, settings: &ImageSettings, each: &mut d
             cond
         }
     };
-    let unet = config.build_unet(part_weights(dir, "unet").unwrap(), &device, 4, false, DType::F32).or_else(err(&name))?;
+    // The prompt's reader is gone: what it held goes back before the steps take their own.
+    crate::give_back();
+    let own = match kept {
+        Some(_) => None,
+        None => Some(config.build_unet(part_weights(dir, "unet").unwrap(), &device, 4, false, DType::F32).or_else(err(&name))?),
+    };
+    let unet = kept.or(own.as_ref()).expect("one or the other is there");
     let mut scheduler = config.build_scheduler(steps).or_else(err(&name))?;
     let noise = Tensor::from_vec(normal_noise(settings.seed, 4 * (height / 8) * (width / 8)), (1, 4, height / 8, width / 8), &device).or_else(err(&name))?;
     let mut latents = (noise * scheduler.init_noise_sigma()).or_else(err(&name))?;
@@ -122,13 +167,17 @@ pub fn generate(dir: &Path, prompt: &str, settings: &ImageSettings, each: &mut d
             return Err("stopped".into());
         }
     }
-    drop(unet);
+    drop(own);
+    drop(text);
+    crate::give_back();
     let vae = config.build_vae(part_weights(dir, "vae").unwrap(), &device, DType::F32).or_else(err(&name))?;
     let picture = vae.decode(&(latents / 0.18215).or_else(err(&name))?).or_else(err(&name))?;
     let picture = ((picture / 2.0).or_else(err(&name))? + 0.5).or_else(err(&name))?.clamp(0f32, 1f32).or_else(err(&name))?;
     let picture = (picture.i(0).or_else(err(&name))? * 255.0).or_else(err(&name))?.to_dtype(DType::U8).or_else(err(&name))?;
     let (_, h, w) = picture.dims3().or_else(err(&name))?;
     let bytes = picture.permute((1, 2, 0)).and_then(|p| p.flatten_all()).and_then(|p| p.to_vec1::<u8>()).or_else(err(&name))?;
+    drop((picture, vae));
+    crate::give_back();
     Ok((bytes, w, h))
 }
 

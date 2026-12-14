@@ -47,10 +47,9 @@ How an item is worked:
    - a. A model run (`mlRun`, text and pictures) is done by a worker process, a run too large for the memory free
      is refused with both numbers, Cancel ends the worker, and every way a worker can go wrong is a status and a
      line: done 14/12/2026 (see Done).
-   - b. (in progress, 14/12/2026 19:45 UTC) One worker keeps a model loaded between runs so a second run does not
-     load it again, and is ended when its memory is wanted or Aztek closes. Today each run starts a worker that loads
-     the model and ends with the run.
-   - c. Training (`mlDeformerTrain` and what comes after) in a worker.
+   - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
+     memory is wanted or Aztek closes: done 14/12/2026 (see Done).
+   - c. (in progress, 14/12/2026 21:38 UTC) Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
 5. (in progress, 14/12/2026 20:40 UTC) Machine Learning: a picture never lands in the folder Aztek is installed in or
    started from. Today an
@@ -224,11 +223,20 @@ How an item is worked:
   (384 by 384) was not put in the repository: the model's licence (CreativeML OpenRAIL-M) is its publisher's. May
   pictures a model made be shown in the docs and the README?
 - Machine Learning: on a machine with less than about 6 GB free, `a_texture_from_words` is now refused as it stands
-  (512 by 512 needs about 5.9 GB). Leave the example at 512, or make it 384 (about 4.2 GB)?
+  (512 by 512 needs about 5.9 GB). Leave the example at 512, or make it 384 (about 4.9 GB, now that the model's
+  largest part stays loaded through a run)?
 - Machine Learning: a text run that wants an output file could not be made to happen. Read as it was, the code of
   a text run worked out a default picture path and wrote nothing; in the interface no window, error or line asks for
   a file with `outputFile` empty, set, or set where nothing can be written, with a project and with none. What did
   Aztek show on 14/12/2026 when `ask_a_small_model` wanted one (a dialog, an error line, the node's status)?
+- Machine Learning: the worker kept with a model loaded stays for as long as nothing wants its memory (3.3 GB for
+  the 1.5 picture model), however long nobody runs anything. Right, or let it go after some minutes idle?
+- Machine Learning: with the picture model's largest part kept through a run, a picture holds up to 0.5 GB more at
+  its most than it did, and the estimates rose with it (384 by 384 from 4.2 to 4.9 GB, 256 by 256 from 3.6 to 4.3).
+  Right, or should a run let the largest part go before the last one when memory is short, and load it again for
+  the next picture?
+- Machine Learning: `mlRun -loaded` and `mlRun -unload` are flags of `mlRun` that name no node, and Unload is the
+  entry in the model node's menu. Right names and place, or a command of their own?
 - Machine Learning: a text answer is printed after `mlRun -wait` too, so in the Script Editor it stands twice there:
   as the comment line with the node's name and as the command's `// Result:`. Keep both, or the result alone?
 
@@ -380,6 +388,28 @@ How an item is worked:
   through the real tokenizer, network and sampler; a long answer with no line ends is one long line; a node deleted while it runs has its
   worker ended and its answer is not said (3a); the tests were run in the release build's folder (`build/cargo`), not as a debug build; that the new tests fail on the
   code as it was, was not run.
+- 14/12/2026: Machine Learning 3b, a model stays loaded between runs. The worker of the last run that ended well is
+  kept, idle, with its model in it, and the next run of the same model (from any node, in any scene opened since)
+  goes to it: its line ends `the model was loaded already`, the model's node reads `loaded` in the Context View,
+  `mlRun -loaded` names what is kept and `mlRun -unload` (Unload in the model node's menu) lets it go. One worker is
+  kept. It is ended when a run of another model starts, when the machine's free memory falls under a mark (a line
+  says so), when its run is cancelled or fails, and with Aztek; one the system ended meanwhile is no error, the run
+  goes to a new worker. A text model is kept whole, a picture model's largest part (3.3 GB of the 1.5 model). What
+  the kept worker holds counts as free in the next run's memory check. Found on the way and fixed: in Aztek's own
+  program a write to a worker that had ended would have ended Aztek (a closed pipe's signal, which a Rust test
+  program sets aside and Aztek's did not), caught by a test that goes through the program; a worker kept 400 to 600
+  MB of freed memory, now handed back after each run; the memory estimate was fitted again to runs with the model
+  kept (docs/MANTIS.md has the table). Three scenes more in `examples/mantis/machine_learning/`;
+  `crates/aztek_host/tests/ml_keep.rs` and `tools/ui_checks/model_keep.py` check it, the test with the real 1.5
+  model too where `AZTEK_TEST_MODELS` has it. Left: slices c and d; a picture holds up to 0.5 GB more at its most
+  than before and the kept worker has no time limit (see Questions); the free memory mark was tried only by setting
+  it, not by filling a machine; the picture model was run from tests and by hand, not from the Run button under
+  Xvfb; the line under a model's node is cut short after `loaded, text: 135M parame` and is crossed by the wires to
+  its questions; Windows and macOS were not run (there the allocator is not asked to hand memory back, and what a
+  worker holds reads 0, so its memory is not counted as free); two Aztek programs open at once each keep a worker. The stability pass
+  (`tools/ui_checks/context_stability.py`) was run again over the 18 Machine Learning scenes with this in, with no
+  network: Aztek was still there at the end and every error line was a download with no network or a Run on a model
+  not fetched; no run reached a worker in it, since no model was there.
 - 14/12/2026: Stability pass, Machine Learning. `tools/ui_checks/context_stability.py` opens every example scene
   of a context under Xvfb and presses what can be pressed (see docs/MANTIS.md). Over the 12 Machine Learning scenes,
   run twice, with no network: Aztek did not crash or hang, and every error line was one that should be there (a

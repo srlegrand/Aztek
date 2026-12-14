@@ -19,3 +19,14 @@ pub type Result<T> = std::result::Result<T, String>;
 pub(crate) fn err<T, E: std::fmt::Display>(what: &str) -> impl FnOnce(E) -> Result<T> + '_ {
     move |e| Err(format!("{what}: {e}"))
 }
+
+/// Hands memory that was freed back to the system, where the allocator would otherwise keep it for later: after a
+/// part of a model is let go, so that the next part does not come on top of it, and at the end of a run, so that a
+/// worker kept idle holds its model and little else. Does something with the GNU C library on Linux; elsewhere the
+/// allocator is left to itself.
+pub fn give_back() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}

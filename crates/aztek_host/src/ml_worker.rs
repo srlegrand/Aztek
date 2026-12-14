@@ -4,6 +4,12 @@
 //! ends it, it stops on an error, it never answers and is cancelled) is a failed or cancelled run and nothing more:
 //! Aztek goes on, and the scene is as it was. `aztek_ml::worker` is the other side and says what the two write to
 //! each other.
+//!
+//! A worker whose run ended well is kept, idle, with its model loaded: the next run of the same model goes to it and
+//! starts at once. One worker is kept, the one of the last run that ended well. It is ended when its memory is
+//! wanted (a run of another model starts, the machine's free memory falls under a mark, `mlRun -unload`), when its
+//! run is cancelled or fails, and when Aztek closes, since its input closes with Aztek. A kept worker that is gone
+//! when the next run comes (the system may end it at any time) is no error: the run starts a worker of its own.
 
 use crate::ml::{set_work, work_of, Work};
 use aztek_ml::worker::{Job, Said, PROGRAM};
@@ -12,28 +18,187 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
-/// A worker at work on one run.
-struct Running {
-    child: Child,
-    /// Held open for as long as the run is wanted: the worker ends when it closes.
+/// What a worker is started with: the same model run with another of these is another worker's work.
+#[derive(Clone, PartialEq)]
+struct Made {
+    program: PathBuf,
+    env: Vec<(String, String)>,
+}
+
+/// The run a worker is at work on.
+#[derive(Clone)]
+struct RunOf {
+    key: String,
+    /// The job's id: the worker's lines about it carry it.
+    id: String,
+    /// The job as it was written to the worker, should it have to be given to another.
+    line: String,
+    /// It was given to a worker kept from an earlier run, which has said nothing about it yet. A kept worker can be
+    /// gone before it hears of its next job; the job then goes to a new one.
+    unheard: bool,
+}
+
+/// A worker: at work on one run, or idle and kept for the model it holds.
+struct Worker {
+    /// Taken out when the worker has ended and is waited for.
+    child: Option<Child>,
+    pid: u32,
+    /// Held open for as long as the worker is wanted: it ends when this closes.
     input: Option<ChildStdin>,
+    made: Made,
+    /// The kind and folder of the model it was last given.
+    kind: String,
+    model: PathBuf,
+    run: Option<RunOf>,
     cancelled: bool,
+    /// On its way out: not to be given anything more.
+    leaving: bool,
+    /// What it holds while idle, in bytes, as it said at the end of its last run.
+    held: u64,
 }
 
-fn running() -> &'static Mutex<BTreeMap<String, Running>> {
-    static R: OnceLock<Mutex<BTreeMap<String, Running>>> = OnceLock::new();
-    R.get_or_init(Default::default)
+impl Worker {
+    fn idle(&self) -> bool {
+        self.run.is_none() && !self.leaving
+    }
+    /// Lets the worker go: its input closes and it is ended. Whoever reads its output sees it end and waits for it.
+    fn end(&mut self) {
+        self.leaving = true;
+        drop(self.input.take());
+        if let Some(child) = self.child.as_mut() {
+            let _ = child.kill();
+        }
+    }
 }
 
-/// What is known of a run that ended well, beside its result: how long it took and the most memory it held.
-fn notes() -> &'static Mutex<BTreeMap<String, (f64, u64)>> {
-    static N: OnceLock<Mutex<BTreeMap<String, (f64, u64)>>> = OnceLock::new();
+fn workers() -> &'static Mutex<BTreeMap<u64, Worker>> {
+    static W: OnceLock<Mutex<BTreeMap<u64, Worker>>> = OnceLock::new();
+    W.get_or_init(Default::default)
+}
+
+/// Counts up whenever the kept workers change, so that whoever shows them knows to look again.
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn changes() -> u64 {
+    CHANGES.load(Ordering::Relaxed)
+}
+
+/// What happened to a kept worker with nobody asking, as lines for the script history.
+fn events() -> &'static Mutex<Vec<String>> {
+    static E: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+    E.get_or_init(Default::default)
+}
+
+pub(crate) fn take_events() -> Vec<String> {
+    std::mem::take(&mut *events().lock().unwrap())
+}
+
+/// A model kept loaded by an idle worker.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    pub kind: String,
+    pub model: PathBuf,
+    /// What the worker holds, in bytes (0 where the system does not say).
+    pub held: u64,
+    pub pid: u32,
+}
+
+/// The models kept loaded: one at most, but for the moment between a run ending and the worker before it going.
+pub fn kept() -> Vec<Kept> {
+    workers().lock().unwrap().values().filter(|w| w.idle()).map(|w| Kept { kind: w.kind.clone(), model: w.model.clone(), held: w.held, pid: w.pid }).collect()
+}
+
+/// Ends the workers that are idle with a model loaded and gives their memory back. Returns how many there were.
+pub fn unload() -> usize {
+    let mut all = workers().lock().unwrap();
+    let mut count = 0;
+    for w in all.values_mut().filter(|w| w.idle()) {
+        w.end();
+        count += 1;
+    }
+    if count > 0 {
+        CHANGES.fetch_add(1, Ordering::Relaxed);
+    }
+    count
+}
+
+/// The memory a run would get back from the idle workers: the one that holds its model already has what the run
+/// needs of it, and any other is ended as the run starts.
+pub(crate) fn would_free() -> u64 {
+    workers().lock().unwrap().values().filter(|w| w.idle()).map(|w| w.held).sum()
+}
+
+/// The free memory under which a kept worker is let go, and how often it is looked at. `None`: an eighth of the
+/// machine's memory, no less than 512 MB and no more than 2 GB.
+fn low_mark() -> &'static Mutex<(Option<u64>, Duration)> {
+    static L: OnceLock<Mutex<(Option<u64>, Duration)>> = OnceLock::new();
+    L.get_or_init(|| Mutex::new((None, Duration::from_secs(2))))
+}
+
+/// Sets the free memory under which a kept worker is let go and how often it is looked at; `None` is the usual
+/// mark. For the tests, which cannot fill a machine's memory.
+pub fn keep_while_free(mark: Option<u64>, every: Duration) {
+    *low_mark().lock().unwrap() = (mark, every.max(Duration::from_millis(10)));
+}
+
+/// What the system says is free, whatever a test told its own thread.
+fn free_now() -> Option<u64> {
+    let mut s = sysinfo::System::new();
+    s.refresh_memory();
+    let mut free = s.available_memory();
+    if let Some(inside) = container_free() {
+        free = free.min(inside);
+    }
+    Some(free).filter(|&b| b > 0)
+}
+
+/// Starts, once, the watch that lets kept workers go when the machine's memory is wanted elsewhere.
+fn watch_memory() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = std::thread::Builder::new().name("ml-worker-memory".into()).spawn(|| loop {
+            let every = low_mark().lock().unwrap().1;
+            std::thread::sleep(every);
+            let mark = low_mark().lock().unwrap().0;
+            if !workers().lock().unwrap().values().any(|w| w.idle()) {
+                continue;
+            }
+            let mark = mark.unwrap_or_else(|| {
+                let mut s = sysinfo::System::new();
+                s.refresh_memory();
+                (s.total_memory() / 8).clamp(512 << 20, 2 << 30)
+            });
+            let Some(free) = free_now().filter(|&free| free < mark) else { continue };
+            let mut all = workers().lock().unwrap();
+            for w in all.values_mut().filter(|w| w.idle()) {
+                let held = if w.held > 0 { format!(", which held {}", aztek_ml::estimate::said(w.held)) } else { String::new() };
+                events().lock().unwrap().push(format!("// mlRun: the model kept loaded ({}){held} was let go: {} of memory was free //", w.model.display(), aztek_ml::estimate::said(free)));
+                w.end();
+                CHANGES.fetch_add(1, Ordering::Relaxed);
+            }
+        });
+    });
+}
+
+/// What is known of a run that ended well, beside its result: how long it took, the most memory its worker held, and
+/// whether the model was loaded already.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Note {
+    pub seconds: f64,
+    pub peak: u64,
+    pub reused: bool,
+}
+
+fn notes() -> &'static Mutex<BTreeMap<String, Note>> {
+    static N: OnceLock<Mutex<BTreeMap<String, Note>>> = OnceLock::new();
     N.get_or_init(Default::default)
 }
 
-pub(crate) fn take_note(key: &str) -> Option<(f64, u64)> {
+pub(crate) fn take_note(key: &str) -> Option<Note> {
     notes().lock().unwrap().remove(key)
 }
 
@@ -65,13 +230,7 @@ pub fn free_memory() -> Option<u64> {
     if let Some(bytes) = FREE.with(|f| *f.borrow()) {
         return Some(bytes);
     }
-    let mut s = sysinfo::System::new();
-    s.refresh_memory();
-    let mut free = s.available_memory();
-    if let Some(inside) = container_free() {
-        free = free.min(inside);
-    }
-    Some(free).filter(|&b| b > 0)
+    free_now()
 }
 
 /// What is free under the memory limits this process runs inside (a container's, a job's on a farm): the smallest
@@ -118,7 +277,7 @@ fn container_free() -> Option<u64> {
 
 /// The process ids of the workers at work on the runs whose keys start with `prefix`.
 pub(crate) fn ids(prefix: &str) -> Vec<u32> {
-    running().lock().unwrap().iter().filter(|(k, _)| k.starts_with(prefix)).map(|(_, r)| r.child.id()).collect()
+    workers().lock().unwrap().values().filter(|w| w.run.as_ref().is_some_and(|r| r.key.starts_with(prefix))).map(|w| w.pid).collect()
 }
 
 /// Where the worker program is: named by `AZTEK_ML_WORKER`, else beside the program that runs (where a build and an
@@ -169,39 +328,55 @@ fn why(status: Option<ExitStatus>, words: &str) -> String {
     }
 }
 
-/// Starts a worker on a job. From here on `work_of(key)` says how the run is: going with what the worker last said,
-/// done with its result, failed with the reason, or cancelled. Returns once the worker has the job; the run goes on
-/// by itself.
-pub(crate) fn start(key: &str, job: &Job) -> Result<(), String> {
-    let program = program()?;
-    let line = serde_json::to_string(job).map_err(|e| format!("the run could not be written down: {e}"))?;
-    let mut command = Command::new(&program);
+/// Writing to a worker that has ended must be an error to read, not the end of Aztek: on Unix a write to a closed
+/// pipe sends the writer a signal that ends it unless the signal is set aside. A Rust program sets it aside as it
+/// starts; Aztek's own program is not one. Done once, and only where nobody has set a handler of their own.
+fn writes_fail_quietly() {
+    #[cfg(unix)]
+    {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| unsafe {
+            let mut now: libc::sigaction = std::mem::zeroed();
+            if libc::sigaction(libc::SIGPIPE, std::ptr::null(), &mut now) == 0 && now.sa_sigaction == libc::SIG_DFL {
+                libc::signal(libc::SIGPIPE, libc::SIG_IGN);
+            }
+        });
+    }
+}
+
+fn env_now() -> Vec<(String, String)> {
+    ENV.with(|e| e.borrow().clone())
+}
+
+/// Starts a new worker with a run as its first job, and the threads that listen to it for as long as it lives.
+fn spawn(made: &Made, kind: &str, model: &std::path::Path, run: RunOf) -> Result<(), String> {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let mut command = Command::new(&made.program);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    ENV.with(|e| {
-        for (n, v) in e.borrow().iter() {
-            command.env(n, v);
-        }
-    });
+    for (n, v) in &made.env {
+        command.env(n, v);
+    }
     #[cfg(windows)]
     {
         // No console window flashes up beside Aztek.
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
-    let mut child = command.spawn().map_err(|e| format!("the worker program could not be started ({}): {e}", program.display()))?;
+    let mut child = command.spawn().map_err(|e| format!("the worker program could not be started ({}): {e}", made.program.display()))?;
     let (Some(mut input), Some(output), Some(errors)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else {
         let _ = child.kill();
         let _ = child.wait();
         return Err("the worker program could not be spoken to".into());
     };
-    if let Err(e) = writeln!(input, "{line}").and_then(|_| input.flush()) {
+    if let Err(e) = writeln!(input, "{}", run.line).and_then(|_| input.flush()) {
         let _ = child.kill();
         let _ = child.wait();
         return Err(format!("the worker program ended as it started: {e}"));
     }
-    set_work(key, Work::Going("starting".into()));
-    notes().lock().unwrap().remove(key);
-    running().lock().unwrap().insert(key.to_string(), Running { child, input: Some(input), cancelled: false });
+    let serial = NEXT.fetch_add(1, Ordering::Relaxed);
+    let key = run.key.clone();
+    let pid = child.id();
+    workers().lock().unwrap().insert(serial, Worker { child: Some(child), pid, input: Some(input), made: made.clone(), kind: kind.to_string(), model: model.to_path_buf(), run: Some(run), cancelled: false, leaving: false, held: 0 });
     // What the worker writes as errors is kept, the end of it at least: it is the reason when it stops.
     let words = Arc::new(Mutex::new(String::new()));
     let kept = words.clone();
@@ -221,75 +396,132 @@ pub(crate) fn start(key: &str, job: &Job) -> Result<(), String> {
             }
         }
     });
-    let (k, id) = (key.to_string(), job.id.clone());
     let watch = std::thread::Builder::new().name("ml-worker".into()).spawn(move || {
-        let mut end: Option<Work> = None;
         for line in BufReader::new(output).lines() {
             let Ok(line) = line else { break };
-            // Anything that is not a line about this job means nothing.
+            // Anything that is not a line about the job in hand means nothing.
             let Ok(said) = serde_json::from_str::<Said>(&line) else { continue };
-            if said.id() != id {
+            let mut all = workers().lock().unwrap();
+            let Some(w) = all.get_mut(&serial) else { break };
+            // A run cancelled meanwhile stays cancelled: its worker is being ended, and that is waited for below.
+            if w.cancelled || w.leaving {
                 continue;
             }
+            let Some(run) = w.run.as_mut().filter(|r| r.id == said.id()) else { continue };
+            run.unheard = false;
+            let key = run.key.clone();
             match said {
                 Said::Going { text, .. } => {
-                    // A run cancelled meanwhile stays cancelled.
-                    if matches!(work_of(&k), Some(Work::Going(_))) && running().lock().unwrap().get(&k).is_some_and(|r| !r.cancelled) {
-                        set_work(&k, Work::Going(text));
+                    if matches!(work_of(&key), Some(Work::Going(_))) {
+                        set_work(&key, Work::Going(text));
                     }
                 }
-                Said::Done { result, seconds, peak, .. } => {
-                    notes().lock().unwrap().insert(k.clone(), (seconds, peak));
-                    end = Some(Work::Done(result));
-                    break;
+                Said::Done { result, seconds, peak, reused, held, .. } => {
+                    notes().lock().unwrap().insert(key.clone(), Note { seconds, peak, reused });
+                    set_work(&key, Work::Done(result));
+                    // The worker stays, idle, with its model loaded; any kept before it goes: one is kept.
+                    w.run = None;
+                    w.held = held;
+                    for (_, other) in all.iter_mut().filter(|(n, w)| **n != serial && w.idle()) {
+                        other.end();
+                    }
+                    CHANGES.fetch_add(1, Ordering::Relaxed);
+                    drop(all);
+                    watch_memory();
                 }
                 Said::Failed { error, .. } => {
-                    end = Some(Work::Failed(error));
-                    break;
+                    // A run that failed leaves a worker nobody should build on: it goes, and the next run starts
+                    // clean.
+                    set_work(&key, Work::Failed(error));
+                    w.run = None;
+                    w.end();
                 }
             }
         }
-        // The run is over, however it went: the worker is let go and waited for, so none is left behind.
-        let gone = running().lock().unwrap().remove(&k);
-        let (status, cancelled) = match gone {
-            Some(mut r) => {
-                drop(r.input.take());
-                if end.is_none() || r.cancelled {
-                    let _ = r.child.kill();
-                }
-                (r.child.wait().ok(), r.cancelled)
-            }
-            None => (None, false),
-        };
+        // The worker's output has closed: it has ended or is ending, however that came about. It is waited for, so
+        // none is left behind, and a run it was at work on ends with it.
+        let child = workers().lock().unwrap().get_mut(&serial).and_then(|w| {
+            drop(w.input.take());
+            w.child.take()
+        });
+        let status = child.and_then(|mut child| {
+            let _ = child.kill();
+            child.wait().ok()
+        });
         if let Ok(l) = listen {
             let _ = l.join();
         }
-        let work = match end {
-            _ if cancelled => Work::Cancelled,
-            Some(w) => w,
-            None => Work::Failed(why(status, &last_words(&words.lock().unwrap()))),
-        };
-        set_work(&k, work);
+        let mut all = workers().lock().unwrap();
+        let Some(w) = all.remove(&serial) else { return };
+        CHANGES.fetch_add(1, Ordering::Relaxed);
+        let Some(run) = w.run else { return };
+        if w.cancelled {
+            set_work(&run.key, Work::Cancelled);
+        } else if run.unheard {
+            // A kept worker that was gone before it heard of this run: the run goes to a new one.
+            drop(all);
+            let (key, again) = (run.key.clone(), RunOf { unheard: false, ..run });
+            if let Err(e) = spawn(&w.made, &w.kind, &w.model, again) {
+                set_work(&key, Work::Failed(e));
+            }
+        } else {
+            set_work(&run.key, Work::Failed(why(status, &last_words(&words.lock().unwrap()))));
+        }
     });
     if let Err(e) = watch {
         // Nothing watches the worker: it is ended here, and the run with it.
-        if let Some(mut r) = running().lock().unwrap().remove(key) {
-            let _ = r.child.kill();
-            let _ = r.child.wait();
+        if let Some(mut w) = workers().lock().unwrap().remove(&serial) {
+            w.end();
+            if let Some(mut child) = w.child.take() {
+                let _ = child.wait();
+            }
         }
-        set_work(key, Work::Failed(format!("the worker could not be watched: {e}")));
+        set_work(&key, Work::Failed(format!("the worker could not be watched: {e}")));
         return Err(format!("the worker could not be watched: {e}"));
     }
     Ok(())
 }
 
+/// Hands a job to a worker. From here on `work_of(key)` says how the run is: going with what the worker last said,
+/// done with its result, failed with the reason, or cancelled. Returns once a worker has the job; the run goes on by
+/// itself. The worker kept from the last run takes it when it holds the job's model; a worker kept with another
+/// model is ended first, so that its memory is free for this run.
+pub(crate) fn start(key: &str, job: &Job) -> Result<(), String> {
+    writes_fail_quietly();
+    let made = Made { program: program()?, env: env_now() };
+    let line = serde_json::to_string(job).map_err(|e| format!("the run could not be written down: {e}"))?;
+    let run = RunOf { key: key.to_string(), id: job.id.clone(), line, unheard: false };
+    notes().lock().unwrap().remove(key);
+    {
+        let mut all = workers().lock().unwrap();
+        let mut given = false;
+        for w in all.values_mut().filter(|w| w.idle()) {
+            let same = !given && w.made == made && w.kind == job.kind && w.model == job.model;
+            if same && w.input.as_mut().is_some_and(|input| writeln!(input, "{}", run.line).and_then(|_| input.flush()).is_ok()) {
+                set_work(key, Work::Going("starting".into()));
+                w.run = Some(RunOf { unheard: true, ..run.clone() });
+                given = true;
+            } else {
+                // Another model's worker, or one that has ended meanwhile.
+                w.end();
+            }
+            CHANGES.fetch_add(1, Ordering::Relaxed);
+        }
+        if given {
+            return Ok(());
+        }
+    }
+    // Said before the worker is there, so that its first line finds the run going.
+    set_work(key, Work::Going("starting".into()));
+    spawn(&made, &job.kind, &job.model, run)
+}
+
 /// Ends the worker of a run that is going. The run then reads as cancelled. False when no worker is at work on it.
 pub(crate) fn cancel(key: &str) -> bool {
-    let mut all = running().lock().unwrap();
-    let Some(r) = all.get_mut(key) else { return false };
-    r.cancelled = true;
-    drop(r.input.take());
-    let _ = r.child.kill();
+    let mut all = workers().lock().unwrap();
+    let Some(w) = all.values_mut().find(|w| w.run.as_ref().is_some_and(|r| r.key == key)) else { return false };
+    w.cancelled = true;
+    w.end();
     // Said at once: whoever asks next hears cancelled, not the last thing the worker said.
     set_work(key, Work::Cancelled);
     true
@@ -297,17 +529,17 @@ pub(crate) fn cancel(key: &str) -> bool {
 
 /// Waits until the worker of a run that was ended is gone, a few seconds at most. False when it is still there.
 pub(crate) fn wait_gone(key: &str) -> bool {
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     while is_running(key) {
         if start.elapsed().as_secs() >= 5 {
             return false;
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(Duration::from_millis(5));
     }
     true
 }
 
 /// Whether a worker is at work on a run.
 pub(crate) fn is_running(key: &str) -> bool {
-    running().lock().unwrap().contains_key(key)
+    workers().lock().unwrap().values().any(|w| w.run.as_ref().is_some_and(|r| r.key == key))
 }
