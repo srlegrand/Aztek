@@ -27,6 +27,28 @@ fn scenes(folder: &str) -> Vec<PathBuf> {
     all
 }
 
+/// The first node or button laid out on top of another node or button, if any: `[x, y, w, h]` of each must be apart.
+fn sitting_on_another(net: &serde_json::Value) -> Option<String> {
+    use aztek_host::context_graph::{NODE_H, NODE_W};
+    let mut all: Vec<(String, [f64; 4])> = Vec::new();
+    for n in net["nodes"].as_array().into_iter().flatten() {
+        let (id, x, y) = (n["id"].as_str().unwrap_or(""), n["x"].as_f64().unwrap_or(0.0), n["y"].as_f64().unwrap_or(0.0));
+        all.push((id.to_string(), [x, y, NODE_W, NODE_H]));
+        if let Some(b) = n["button"].as_array() {
+            let v: Vec<f64> = b.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
+            all.push((format!("the button of {id}"), [x + v[0], y + v[1], v[2], v[3]]));
+        }
+    }
+    for (i, (a, p)) in all.iter().enumerate() {
+        for (b, q) in &all[i + 1..] {
+            if p[0] < q[0] + q[2] && q[0] < p[0] + p[2] && p[1] < q[1] + q[3] && q[1] < p[1] + p[3] {
+                return Some(format!("{a} sits on {b}"));
+            }
+        }
+    }
+    None
+}
+
 #[test]
 fn every_mantis_example_opens_into_its_context() {
     let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
@@ -52,6 +74,9 @@ fn every_mantis_example_opens_into_its_context() {
             let nodes = net["nodes"].as_array().map_or(0, Vec::len);
             if nodes < 1 {
                 problems.push(format!("{name}: {nodes} nodes in the {context} context"));
+            }
+            if let Some(on) = sitting_on_another(&net) {
+                problems.push(format!("{name}: {on}"));
             }
             if *context == "realtime" {
                 if let Err(e) = c.mel_checked("rtPlay; rtInput -key d -down; rtInput -key space -down; rtStep -dt 0.02 -count 60; rtStop; rtInput -clear;") {
