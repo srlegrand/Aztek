@@ -53,6 +53,20 @@ group -n "street" car;
 polyPlane -n "road" -w 20 -h 6; parent road street;
 mantisSave("scene", "nested_groups_and_instances");
 
+// Two objects of one name in two groups, and a crate two groups down: select one in the Outliner and only its node
+// lights, with a pale ring on each group around it.
+file -f -new;
+polyCube -n "box" -w 1.5 -h 1.5 -d 1.5; move -4 0.75 0 box;
+group -n "left" box;
+polyCube -n "box" -w 1.5 -h 1.5 -d 1.5; move 4 0.75 0;
+group -n "right" "|box";
+polySphere -n "marble" -r 0.5; move 4 2 0 marble; parent marble right;
+polyCube -n "crate" -w 1 -h 1 -d 1; move 0 0.5 3 crate;
+group -n "shelf" crate;
+group -n "store" shelf;
+polyPlane -n "floor" -w 14 -h 10;
+mantisSave("scene", "two_boxes_of_one_name");
+
 // ============================================================================================================ Geometry
 // A history stack with a deformer after it: each edit a node, top down, ending in the shape.
 file -f -new;
@@ -94,6 +108,16 @@ group -n "bench" hero post;
 polyPlane -n "floor" -w 12 -h 12;
 group -n "park" bench floor;
 mantisSave("geometry", "inside_two_groups");
+
+// A skinned arm: its skeleton stands at the edge as one node, lit when any of its joints is selected.
+file -f -new;
+polyCylinder -n "hero" -r 0.5 -h 6 -sx 12 -sy 8; move 0 3 0 hero;
+select -cl;
+joint -n "shoulder" -p 0 0 0; joint -n "elbow" -p 0 3 0; joint -n "wrist" -p 0 6 0;
+skinCluster shoulder elbow wrist hero;
+setKeyframe -t 1 -v 0 elbow.rz; setKeyframe -t 24 -v 60 elbow.rz;
+playbackOptions -min 1 -max 24;
+mantisSave("geometry", "a_skinned_arm_and_its_skeleton");
 
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor.
