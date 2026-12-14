@@ -25,6 +25,7 @@ Nothing open.
    Slices:
    - a. A script as an output: done 14/12/2026 (see Done).
    - b. A wait-for: an output that starts only when the ones wired into it are done, in every mode.
+     (in progress, 14/12/2026 14:40 UTC)
    - c. A file copy or publish of what other outputs wrote.
    - d. A USD export of the scene with the exporter's options.
    - e. A playblast.
