@@ -407,7 +407,23 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
         p.drawText(bottom, Qt::AlignVCenter | Qt::AlignHCenter, QFontMetrics(small).elidedText(n.type, Qt::ElideRight, int(bottom.width())));
         if (!n.info.isEmpty()) {
             p.setPen(QColor(168, 168, 172));
-            p.drawText(QRectF(r.left() - 60 * zoom_, r.bottom() + 5 * zoom_, r.width() + 120 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(r.width() + 120 * zoom_)));
+            // A wire leaves from the middle of the underside, where the line would be: with one, the line starts
+            // beside it, on the side the wire does not turn to.
+            bool feeds = false, turns_right = false, turns_left = false;
+            for (const auto& w : wires_) {
+                if (w.first != n.id || !by.contains(w.second)) continue;
+                feeds = true;
+                const qreal to = nodes_[by[w.second]].pos.x();
+                turns_right = turns_right || to > n.pos.x();
+                turns_left = turns_left || to <= n.pos.x();
+            }
+            const qreal y = r.bottom() + 5 * zoom_, clear = 11 * zoom_, half = r.width() / 2 + 60 * zoom_ - clear;
+            if (!feeds)
+                p.drawText(QRectF(r.left() - 60 * zoom_, y, r.width() + 120 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(r.width() + 120 * zoom_)));
+            else if (turns_right && !turns_left)
+                p.drawText(QRectF(r.center().x() - clear - half, y, half, 14 * zoom_), Qt::AlignRight | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(half)));
+            else
+                p.drawText(QRectF(r.center().x() + clear, y, half, 14 * zoom_), Qt::AlignLeft | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(half)));
         }
     }
     // The buttons: what a node does at a click (Run, Download). Drawn after every node, so a node moved beside
