@@ -23,6 +23,7 @@ How an item is worked:
 
 1. No save before dispatch. A dispatch writes its own copy of the scene beside the project, leaves the user's file
    and its unsaved state alone, and keeps the copy so the exact scene behind any render can be found.
+   (in progress, 14/12/2026 11:38 UTC)
 2. Optionally write that copy's path (and a hash) into the EXR's metadata.
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
