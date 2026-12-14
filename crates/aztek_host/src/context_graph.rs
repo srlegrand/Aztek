@@ -33,7 +33,7 @@ const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "paren
 const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
 /// Bookkeeping nodes that hang off what a network shows and say nothing in it.
 const QUIET_TYPES: &[&str] = &["objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition"];
-const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
+const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
 const COMPUTE_TYPES: &[&str] = &["azJob", "azDispatcher"];
 const ML_TYPES: &[&str] = &["azModel", "azInfer", "azMLDeformer"];
 /// The cameras every scene starts with: not listed as objects.
@@ -694,6 +694,18 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             return if !status.is_empty() { status } else if prompt.is_empty() { "no prompt yet".into() } else { "not run yet".into() };
         }
         "azScriptOut" => return crate::script_out::summary(g, id),
+        "azWaitOut" => {
+            // What it waits for: the outputs wired in, and the files it names.
+            let outputs = crate::pipeline::after_of(g, id).len();
+            let files = text("files").split([';', '\n']).filter(|f| !f.trim().is_empty()).count();
+            let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+            return match (outputs, files) {
+                (0, 0) => "waits for nothing yet".into(),
+                (o, 0) => format!("waits for {}", plural(o, "output")),
+                (0, f) => format!("waits for {}", plural(f, "file")),
+                (o, f) => format!("waits for {}, {}", plural(o, "output"), plural(f, "file")),
+            };
+        }
         _ => {}
     }
     match context {
@@ -737,7 +749,7 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         "azModel" if text("file").is_empty() && !text("source").is_empty() => vec![one("Download", format!("modelFetch -node {path}"))],
         "azModel" if !text("file").is_empty() => vec![one("Read", format!("modelLoad {path}"))],
         "azInfer" => vec![one("Run", format!("mlRun {path}"))],
-        "azRenderOut" | "azCacheOut" | "azScriptOut" => vec![one("Run", format!("outputRun {path}"))],
+        "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" => vec![one("Run", format!("outputRun {path}"))],
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
     }
@@ -873,6 +885,7 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("compute", "Outputs", "Render", "createNode azRenderOut"),
     ("compute", "Outputs", "Cache", "createNode azCacheOut"),
     ("compute", "Outputs", "Script", "createNode azScriptOut"),
+    ("compute", "Outputs", "Wait", "createNode azWaitOut"),
     ("compute", "Jobs", "Job", "createNode azJob"),
     ("compute", "Jobs", "Dispatcher", "createNode azDispatcher"),
 ];
@@ -1412,6 +1425,23 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             let is_output = |id: NodeId| crate::pipeline::OUTPUTS.contains(&ty(id).as_str());
             if is_output(a) && ty(b) == crate::pipeline::JOB {
                 out.push(("Run in this job".into(), format!("connectAttr -na {from}.message {to}.outputs")));
+            }
+            // One output onto another: the second starts when the first is done. Not offered where it is so already,
+            // or where the first already waits for the second, straight or through others.
+            if is_output(a) && is_output(b) {
+                let mut reached = vec![a];
+                let mut at = 0;
+                while at < reached.len() {
+                    for n in crate::pipeline::after_of(g, reached[at]) {
+                        if !reached.contains(&n) {
+                            reached.push(n);
+                        }
+                    }
+                    at += 1;
+                }
+                if !reached.contains(&b) && !crate::pipeline::after_of(g, b).contains(&a) {
+                    out.push((format!("Start {to} after {from}"), format!("connectAttr -na {from}.message {to}.{}", crate::pipeline::AFTER)));
+                }
             }
             if ty(a) == crate::ml::MODEL && ty(b) == crate::ml::INFER {
                 out.push(("Run this model".into(), format!("connectAttr -f {from}.message {to}.model[0]")));

@@ -1,7 +1,11 @@
 //! The Compute context's own nodes and commands. They are Aztek's: the reference has neither.
 //!
 //! An output node (`azRenderOut`, `azCacheOut`, `azScriptOut`) holds what one render, cache or script writes;
-//! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. A job
+//! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. Any
+//! output can wait for others: the ones wired into its `after` are done before it starts, in a job and under
+//! `outputRun`. A wait-for (`azWaitOut`) writes nothing: it is the point several outputs are waited for at, and it can
+//! wait for files to be there. `work` gives a job's tasks with what each waits for and the stages they fall into;
+//! every dispatcher mode keeps that order its own way (`Plan::lines`, `Plan::submission`). A job
 //! (`azJob`) cuts the frames of the outputs wired into it into tasks, and its dispatcher (`azDispatcher`) says where the
 //! tasks run: this machine's cores, other machines over ssh, MPI ranks, a queue (Slurm, Deadline) or a cloud's batch
 //! service. Every way runs the same thing on the far side: `aztek --batch <scene> --command "computeTask -index i <job>"`,
@@ -31,8 +35,11 @@ use std::sync::Arc;
 pub const RENDER_OUT: &str = "azRenderOut";
 pub const CACHE_OUT: &str = "azCacheOut";
 pub const SCRIPT_OUT: &str = "azScriptOut";
+pub const WAIT_OUT: &str = "azWaitOut";
 /// Every output node type: what a job's `outputs` takes and `outputRun` runs.
-pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT];
+pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT];
+/// The attr of every output that takes the outputs to be done before it starts.
+pub const AFTER: &str = "after";
 /// First frame, last frame, step.
 pub type Frames = (f64, f64, f64);
 pub const JOB: &str = "azJob";
@@ -101,6 +108,7 @@ pub fn register_types() {
                 AttrDef { min_value: Some(0.001), ..number("byFrame", "bf", 1.0, "Frames between the ones written.") },
             ]
         };
+        let after = || wires_in(AFTER, "aft", "The outputs to be done before this one starts, in a job and when outputRun runs them together: wire each one's message here.");
         let make = |name: &str, icon: &str, doc: &str, attrs: Vec<AttrDef>| {
             let _ = types::register_type(NodeType { name: name.into(), icon: icon.into(), doc: doc.into(), own_attrs: attrs, create: Some(Arc::new(|| Box::new(Plain))), ..Default::default() });
         };
@@ -109,6 +117,7 @@ pub fn register_types() {
             short(bool_attr("sceneInMetadata", false, "In a job's run, write the path of the run's copy of the scene and the copy's SHA-256 into each EXR's header (aztek:scene, aztek:sceneSha256). imageScene reads them back."), "sim"),
         ];
         render.extend(frames());
+        render.push(after());
         make(RENDER_OUT, "photo", "A render to run: Harold through one camera over a frame range, written where the render settings say. outputRun runs it; a job spreads its frames over machines.", render);
         let mut cache = vec![
             wires_in("objects", "obj", "The objects cached: wire each one's message here. None wired, objectNames is used."),
@@ -117,8 +126,20 @@ pub fn register_types() {
             short(enum_attr("format", CACHE_FORMATS, 0, "The file's format."), "fmt"),
         ];
         cache.extend(frames());
+        cache.push(after());
         let mut script = crate::script_out::attrs();
         script.extend(frames());
+        script.push(after());
+        make(
+            WAIT_OUT,
+            "hourglass",
+            "A wait-for: an output that writes nothing and is done when the outputs wired into its after are done and the files it names are there. Outputs wired after it start then.",
+            vec![
+                after(),
+                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("files", "fls", "", "Files that must be there too, separated by ; when several. A path that is not absolute is taken from the project's folder.") },
+                AttrDef { min_value: Some(0.0), ..number("timeout", "to", 0.0, "Seconds to wait for files that are not there yet, looking twice a second. 0: they are there when it starts, or it fails.") },
+            ],
+        );
         make(SCRIPT_OUT, "script", "A script to run as an output: MEL or Python, once, once in each task of a job, or at every frame. outputRun runs it; what it adds to azFiles is what it wrote.", script);
         make(CACHE_OUT, "database-export", "A geometry cache to write: objects over a frame range to an Alembic or USD file. outputRun writes it.", cache);
         make(
@@ -228,6 +249,77 @@ pub(crate) fn project_dir(s: &mut Session, sub: &str) -> PathBuf {
     }
 }
 
+/// The files a wait-for names: `files` cut at ; and at line ends, each taken from the project's folder when it is
+/// not absolute.
+pub(crate) fn wait_files(s: &mut Session, id: NodeId) -> Vec<PathBuf> {
+    let named = string(&s.graph, id, "files");
+    let names: Vec<&str> = named.split([';', '\n']).map(str::trim).filter(|f| !f.is_empty()).collect();
+    if names.is_empty() {
+        return Vec::new();
+    }
+    let project = project_dir(s, "");
+    names.into_iter().map(|f| if Path::new(f).is_absolute() { PathBuf::from(f) } else { project.join(f) }).collect()
+}
+
+/// What a wait-for does when its turn comes: the outputs it is after are done by then (the job's order saw to it),
+/// so only its files are left to wait for, up to `timeout` seconds.
+fn wait_for_files(s: &mut Session, id: NodeId, name: &str) -> CmdResult<()> {
+    let files = wait_files(s, id);
+    let timeout = float(&s.graph, id, "timeout").max(0.0);
+    let started = std::time::Instant::now();
+    loop {
+        let Some(missing) = files.iter().find(|f| !f.exists()) else { return Ok(()) };
+        if started.elapsed().as_secs_f64() >= timeout {
+            if timeout > 0.0 {
+                fail!("{name}: after {} s there is still no {}", number_text(timeout), slashed(missing));
+            }
+            fail!("{name}: there is no {}", slashed(missing));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500).min(std::time::Duration::from_secs_f64((timeout - started.elapsed().as_secs_f64()).max(0.01))));
+    }
+}
+
+/// The outputs wired into an output's `after`.
+pub(crate) fn after_of(g: &Graph, id: NodeId) -> Vec<NodeId> {
+    wired(g, id, AFTER).into_iter().filter(|&n| g.node(n).is_some_and(|x| OUTPUTS.contains(&x.ty().name.as_str()))).collect()
+}
+
+/// How far down the waiting each output is: 0 for one that waits for nothing among `outputs`, else one more than the
+/// furthest of the ones it is after. An output after itself, straight or round a ring, is an error that names it.
+/// With `strict`, so is one after an output that is not among `outputs`; without, that one is taken as done.
+fn levels(g: &Graph, outputs: &[NodeId], strict: Option<&str>) -> CmdResult<Vec<usize>> {
+    // 0: not looked at, 1: being worked out, 2: known.
+    fn level(g: &Graph, outputs: &[NodeId], strict: Option<&str>, i: usize, state: &mut [u8], known: &mut [usize]) -> CmdResult<usize> {
+        if state[i] == 2 {
+            return Ok(known[i]);
+        }
+        if state[i] == 1 {
+            fail!("{}: it waits for itself: the outputs wired into after come back round to it", g.path(outputs[i]));
+        }
+        state[i] = 1;
+        let mut found = 0;
+        for dep in after_of(g, outputs[i]) {
+            match outputs.iter().position(|&o| o == dep) {
+                Some(j) => found = found.max(level(g, outputs, strict, j, state, known)? + 1),
+                None => {
+                    if let Some(job) = strict {
+                        fail!("{job}: {} starts after {}, which is not wired into {job}'s outputs", g.path(outputs[i]), g.path(dep));
+                    }
+                }
+            }
+        }
+        state[i] = 2;
+        known[i] = found;
+        Ok(found)
+    }
+    let mut state = vec![0u8; outputs.len()];
+    let mut known = vec![0usize; outputs.len()];
+    for i in 0..outputs.len() {
+        level(g, outputs, strict, i, &mut state, &mut known)?;
+    }
+    Ok(known)
+}
+
 /// Runs one output node over frames (its own when None). Returns the files written.
 pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, f64)>) -> CmdResult<Vec<Value>> {
     let ty = s.graph.node(id).map(|n| n.ty().name.clone()).unwrap_or_default();
@@ -235,6 +327,10 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
     if ty == SCRIPT_OUT {
         // The application's commands never get here with a script: script_out::intercept takes them first.
         fail!("{name}: a script output runs where the interpreters are, in the application or aztek --batch");
+    }
+    if ty == WAIT_OUT {
+        wait_for_files(s, id, &name)?;
+        return Ok(Vec::new());
     }
     let (a, b, by) = frames.unwrap_or_else(|| frame_range(s, id));
     if ty == RENDER_OUT {
@@ -334,11 +430,16 @@ pub(crate) fn output_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec
         }
         None => None,
     };
-    let mut work = Vec::new();
+    let mut ids = Vec::new();
     for n in names {
-        work.push((find(&s.graph, &n, OUTPUTS, "an output node")?, frames));
+        ids.push(find(&s.graph, &n, OUTPUTS, "an output node")?);
     }
-    Ok(work)
+    // In the order asked, but never before one of the others that it is after. One it is after that was not asked
+    // for is not run: it is taken as done.
+    let level = levels(&s.graph, &ids, None)?;
+    let mut order: Vec<usize> = (0..ids.len()).collect();
+    order.sort_by_key(|&i| level[i]);
+    Ok(order.into_iter().map(|i| (ids[i], frames)).collect())
 }
 
 fn output_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
@@ -358,29 +459,75 @@ pub struct Task {
     pub by: f64,
 }
 
-/// A job's tasks, in order: each output's frames in chunks.
-pub fn tasks(s: &mut Session, job: NodeId) -> CmdResult<Vec<Task>> {
+/// A job's tasks and the order they keep.
+pub struct Work {
+    /// The tasks, in the order they are numbered: never one before a task it waits for.
+    pub tasks: Vec<Task>,
+    /// For each task, the tasks to be done before it starts: every task of every output its output is after.
+    pub after: Vec<Vec<usize>>,
+    /// The tasks as stages, first and last number of each: the outputs that wait for nothing, then the ones that
+    /// wait only for those, and so on. A stage done, the next can start; a job with no waiting is one stage.
+    pub stages: Vec<(usize, usize)>,
+}
+
+/// A job's tasks: each output's frames in chunks, the outputs in the order wired except that one that waits comes
+/// after the ones it waits for.
+pub fn work(s: &mut Session, job: NodeId) -> CmdResult<Work> {
     let chunk = int(&s.graph, job, "chunkSize").max(1) as usize;
     let outputs = wired(&s.graph, job, "outputs");
+    let name = s.graph.path(job);
     if outputs.is_empty() {
-        fail!("{}: no output is wired into its outputs", s.graph.path(job));
+        fail!("{name}: no output is wired into its outputs");
     }
-    let mut out = Vec::new();
-    for o in outputs {
+    for &o in &outputs {
         if !s.graph.node(o).is_some_and(|n| OUTPUTS.contains(&n.ty().name.as_str())) {
-            fail!("{}: {} is not an output node", s.graph.path(job), s.graph.path(o));
+            fail!("{name}: {} is not an output node", s.graph.path(o));
         }
-        let range = frame_range(s, o);
-        // A script that runs once is one task, whatever its range and the job's chunk.
-        if crate::script_out::is_one_task(&s.graph, o) {
-            out.push(Task { output: s.graph.path(o), first: range.0, last: range.1, by: range.2 });
-            continue;
+    }
+    let level = levels(&s.graph, &outputs, Some(&name))?;
+    let mut order: Vec<usize> = (0..outputs.len()).collect();
+    order.sort_by_key(|&i| level[i]);
+    let mut out = Work { tasks: Vec::new(), after: Vec::new(), stages: Vec::new() };
+    // The numbers of each output's tasks, by the output's place in `outputs`.
+    let mut numbers: Vec<Vec<usize>> = vec![Vec::new(); outputs.len()];
+    for &i in &order {
+        let o = outputs[i];
+        let mut waits: Vec<usize> = after_of(&s.graph, o).into_iter().filter_map(|d| outputs.iter().position(|&x| x == d)).flat_map(|j| numbers[j].clone()).collect();
+        waits.sort_unstable();
+        waits.dedup();
+        let path = s.graph.path(o);
+        let first_task = out.tasks.len();
+        if s.graph.node(o).is_some_and(|n| n.ty().name == WAIT_OUT) {
+            // A wait-for has no frames: one task.
+            out.tasks.push(Task { output: path, first: 0.0, last: 0.0, by: 1.0 });
+        } else {
+            let range = frame_range(s, o);
+            // A script that runs once is one task, whatever its range and the job's chunk.
+            if crate::script_out::is_one_task(&s.graph, o) {
+                out.tasks.push(Task { output: path, first: range.0, last: range.1, by: range.2 });
+            } else {
+                for part in frames_of(range).chunks(chunk) {
+                    out.tasks.push(Task { output: path.clone(), first: part[0], last: *part.last().unwrap(), by: range.2 });
+                }
+            }
         }
-        for part in frames_of(range).chunks(chunk) {
-            out.push(Task { output: s.graph.path(o), first: part[0], last: *part.last().unwrap(), by: range.2 });
+        numbers[i].extend(first_task..out.tasks.len());
+        for _ in first_task..out.tasks.len() {
+            out.after.push(waits.clone());
+        }
+        let last_task = out.tasks.len() - 1;
+        if level[i] + 1 == out.stages.len() {
+            out.stages[level[i]].1 = last_task;
+        } else {
+            out.stages.push((first_task, last_task));
         }
     }
     Ok(out)
+}
+
+/// A job's tasks, in order.
+pub fn tasks(s: &mut Session, job: NodeId) -> CmdResult<Vec<Task>> {
+    Ok(work(s, job)?.tasks)
 }
 
 fn dispatcher_of(g: &Graph, job: NodeId) -> Option<NodeId> {
@@ -410,6 +557,9 @@ pub struct Plan {
     /// The project's folder here, and as the machines that run tasks see it.
     pub project: String,
     pub remote_project: String,
+    /// For each task, the tasks to be done before it starts, and the tasks as stages (`Work`).
+    pub after: Vec<Vec<usize>>,
+    pub stages: Vec<(usize, usize)>,
 }
 
 fn slashed(p: &Path) -> String {
@@ -500,6 +650,11 @@ impl Plan {
             "references": s.extras.references.entries.iter().filter(|e| e.loaded).map(|e| e.rfn.clone()).collect::<Vec<_>>(),
             "tasks": tasks.iter().map(|t| format!("{} {} {} {}", t.output, number_text(t.first), number_text(t.last), number_text(t.by))).collect::<Vec<_>>(),
         });
+        // Only a job with waiting in it says so: for each task the tasks it waits for, and the stages.
+        if self.stages.len() > 1 {
+            record["after"] = json!(self.after);
+            record["stages"] = json!(self.stages.iter().map(|&(a, b)| [a, b]).collect::<Vec<_>>());
+        }
         match &self.copy {
             Some(copy) => {
                 let path = slashed(copy);
@@ -538,11 +693,128 @@ impl Plan {
             "mpi" => {
                 let ranks = if self.max_tasks > 0 { self.max_tasks } else { self.hosts.len().max(1) }.min(self.count.max(1));
                 let hosts = if self.hosts.is_empty() { String::new() } else { format!(" --host {}", quoted(&self.hosts.join(","))) };
-                let mel = format!("computeTask -rank {}", self.job);
-                vec![format!("mpirun -np {ranks}{hosts} {} --batch {} --command \"{mel}\"", quoted(&self.program), quoted(&self.scene))]
+                let line = |mel: String| format!("mpirun -np {ranks}{hosts} {} --batch {} --command \"{mel}\"", quoted(&self.program), quoted(&self.scene));
+                if self.stages.len() > 1 {
+                    // The ranks of one mpirun cannot wait for each other: a stage each, one after the other.
+                    return (0..self.stages.len()).map(|k| line(format!("computeTask -rank -stage {k} {}", self.job))).collect();
+                }
+                vec![line(format!("computeTask -rank {}", self.job))]
             }
             _ => (0..self.count).map(|i| self.task_command(&i.to_string())).collect(),
         }
+    }
+
+    /// For each of `lines`, the lines to have ended well before it starts: a task's own for local and hosts, the
+    /// stage before for mpi's.
+    pub fn lines_after(&self) -> Vec<Vec<usize>> {
+        match self.mode.as_str() {
+            "local" | "hosts" => self.after.clone(),
+            "mpi" if self.stages.len() > 1 => (0..self.stages.len()).map(|k| if k == 0 { Vec::new() } else { vec![k - 1] }).collect(),
+            _ => vec![Vec::new()],
+        }
+    }
+
+    /// A task's number for a queue that counts a stage's tasks from 0 in `variable`.
+    fn numbered_from(variable: &str, first: usize) -> String {
+        if first == 0 {
+            variable.to_string()
+        } else {
+            format!("$(({variable} + {first}))")
+        }
+    }
+
+    /// The submission of a job whose outputs wait for each other, for the queues and clouds that take a stage at a
+    /// time: the files of each stage, and a shell script that submits them so that each starts when the one before
+    /// it has ended well. Azure Batch is not here: its tasks name the tasks they wait for.
+    fn staged_submission(&self) -> (Vec<(String, String)>, String) {
+        let name = self.name();
+        let mut files: Vec<(String, String)> = Vec::new();
+        let mut script = format!("#!/bin/sh\n# {}: {} stages, each submitted to start when the one before it has ended well.\nset -e\n", self.job, self.stages.len());
+        let location = if self.queue.is_empty() { "us-central1".to_string() } else { self.queue.clone() };
+        let namespace = if self.queue.is_empty() { String::new() } else { format!(" -n {}", quoted(&self.queue)) };
+        match self.mode.as_str() {
+            "gcpBatch" => script.push_str(&format!(
+                "# Batch has no order between jobs: the state of each is asked for until it has ended.\nended() {{\n  while :; do\n    state=$(gcloud batch jobs describe \"$1\" --location {loc} --format='value(status.state)')\n    case \"$state\" in\n      SUCCEEDED) return 0 ;;\n      FAILED|CANCELLED|CANCELLATION_IN_PROGRESS|DELETION_IN_PROGRESS) echo \"$1: $state\" >&2; return 1 ;;\n    esac\n    sleep 15\n  done\n}}\n",
+                loc = quoted(&location)
+            )),
+            "kubernetes" => script.push_str(&format!(
+                "# A Job waits for no other Job: each is watched until it is complete or has failed.\nended() {{\n  until kubectl wait{namespace} --for=condition=complete --timeout=0 \"job/$1\" >/dev/null 2>&1; do\n    if kubectl wait{namespace} --for=condition=failed --timeout=0 \"job/$1\" >/dev/null 2>&1; then echo \"$1: failed\" >&2; return 1; fi\n    sleep 10\n  done\n}}\n"
+            )),
+            _ => {}
+        }
+        let stages = self.stages.len();
+        for (k, &(first, last)) in self.stages.iter().enumerate() {
+            let stage = format!("{name}-{k}");
+            let size = last - first + 1;
+            match self.mode.as_str() {
+                "slurm" => {
+                    let partition = if self.queue.is_empty() { String::new() } else { format!("#SBATCH --partition={}\n", self.queue) };
+                    let limit = if self.max_tasks > 0 { format!("%{}", self.max_tasks) } else { String::new() };
+                    let text = format!("#!/bin/sh\n#SBATCH --job-name={stage}\n#SBATCH --array={first}-{last}{limit}\n{partition}#SBATCH --output={name}-%a.log\n{}\n", self.task_command("$SLURM_ARRAY_TASK_ID"));
+                    files.push((format!("{stage}.sbatch"), text));
+                    // --parsable prints the job's id, and after a ; the cluster's name when there is one.
+                    let waits = if k == 0 { String::new() } else { " --dependency=afterok:${id%%;*} --kill-on-invalid-dep=yes".to_string() };
+                    script.push_str(&format!("id=$(sbatch --parsable{waits} {stage}.sbatch)\n"));
+                }
+                "deadline" => {
+                    let pool = if self.queue.is_empty() { String::new() } else { format!(" -pool {}", quoted(&self.queue)) };
+                    let arguments = format!("--batch {} --command \"computeTask -index <STARTFRAME> {}\"", self.scene, self.job);
+                    let waits = if k == 0 { String::new() } else { " -prop JobDependencies=$id".to_string() };
+                    script.push_str(&format!(
+                        "id=$(deadlinecommand -SubmitCommandLineJob -executable {} -arguments {} -frames {first}-{last} -chunksize 1 -name {stage}{pool}{waits} | sed -n 's/^JobID=//p')\n[ -n \"$id\" ] || {{ echo \"{stage}: no job id came back\" >&2; exit 1; }}\n",
+                        quoted(&self.program),
+                        quoted(&arguments)
+                    ));
+                }
+                "awsBatch" => {
+                    let index = Self::numbered_from("${AWS_BATCH_JOB_ARRAY_INDEX:-0}", first);
+                    let mut job = json!({"jobName": stage, "jobQueue": self.queue, "jobDefinition": self.image, "containerOverrides": {"command": ["sh", "-c", self.task_command(&index)]}});
+                    if size > 1 {
+                        job["arrayProperties"] = json!({"size": size});
+                    }
+                    files.push((format!("{stage}.aws.json"), format!("{}\n", serde_json::to_string_pretty(&job).unwrap_or_default())));
+                    let waits = if k == 0 { String::new() } else { " --depends-on jobId=$id".to_string() };
+                    script.push_str(&format!("id=$(aws batch submit-job --cli-input-json file://{stage}.aws.json{waits} --query jobId --output text)\n"));
+                }
+                "gcpBatch" => {
+                    let index = Self::numbered_from("BATCH_TASK_INDEX", first);
+                    let index = if first == 0 { format!("${index}") } else { index };
+                    let mut runnable = json!({"script": {"text": self.task_command(&index)}});
+                    if !self.image.is_empty() {
+                        runnable = json!({"container": {"imageUri": self.image, "entrypoint": "/bin/sh", "commands": ["-c", self.task_command(&index)]}});
+                    }
+                    let mut group = json!({"taskCount": size, "taskSpec": {"runnables": [runnable]}});
+                    if self.max_tasks > 0 {
+                        group["parallelism"] = json!(self.max_tasks);
+                    }
+                    let job = json!({"taskGroups": [group], "logsPolicy": {"destination": "CLOUD_LOGGING"}});
+                    files.push((format!("{stage}.gcp.json"), format!("{}\n", serde_json::to_string_pretty(&job).unwrap_or_default())));
+                    script.push_str(&format!("gcloud batch jobs submit {stage} --location {} --config {stage}.gcp.json\n", quoted(&location)));
+                    if k + 1 < stages {
+                        script.push_str(&format!("ended {stage}\n"));
+                    }
+                }
+                "kubernetes" => {
+                    let parallel = if self.max_tasks > 0 { self.max_tasks.min(size) } else { size };
+                    let space = if self.queue.is_empty() { String::new() } else { format!("  namespace: {}\n", self.queue) };
+                    let index = Self::numbered_from("JOB_COMPLETION_INDEX", first);
+                    let index = if first == 0 { format!("${index}") } else { index };
+                    let command = serde_json::to_string(&self.task_command(&index)).unwrap_or_default();
+                    let text = format!(
+                        "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: {stage}\n{space}spec:\n  completions: {size}\n  parallelism: {parallel}\n  completionMode: Indexed\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n        - name: aztek\n          image: {}\n          command: [\"/bin/sh\", \"-c\", {command}]\n",
+                        serde_json::to_string(&self.image).unwrap_or_default()
+                    );
+                    files.push((format!("{stage}.k8s.yaml"), text));
+                    script.push_str(&format!("kubectl apply -f {stage}.k8s.yaml\n"));
+                    if k + 1 < stages {
+                        script.push_str(&format!("ended {stage}\n"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        files.push((format!("{name}.submit.sh"), script));
+        (files, format!("sh {name}.submit.sh"))
     }
 
     /// The files a queue or cloud mode submits: name and text, then the command that submits them.
@@ -550,6 +822,9 @@ impl Plan {
         let n = self.count;
         let name = self.name();
         let last = n.saturating_sub(1);
+        if self.stages.len() > 1 && matches!(self.mode.as_str(), "slurm" | "deadline" | "awsBatch" | "gcpBatch" | "kubernetes") {
+            return self.staged_submission();
+        }
         match self.mode.as_str() {
             "slurm" => {
                 let partition = if self.queue.is_empty() { String::new() } else { format!("#SBATCH --partition={}\n", self.queue) };
@@ -572,7 +847,16 @@ impl Plan {
                 (vec![(format!("{name}.aws.json"), format!("{}\n", serde_json::to_string_pretty(&job).unwrap_or_default()))], format!("aws batch submit-job --cli-input-json file://{name}.aws.json"))
             }
             "azureBatch" => {
-                let tasks: Vec<Value> = (0..n).map(|i| json!({"id": format!("{name}-{i}"), "commandLine": format!("/bin/sh -c {}", quoted(&self.task_command(&i.to_string())))})).collect();
+                // A task names the tasks it waits for; the Batch job has to have been made with usesTaskDependencies.
+                let tasks: Vec<Value> = (0..n)
+                    .map(|i| {
+                        let mut task = json!({"id": format!("{name}-{i}"), "commandLine": format!("/bin/sh -c {}", quoted(&self.task_command(&i.to_string())))});
+                        if let Some(waits) = self.after.get(i).filter(|w| !w.is_empty()) {
+                            task["dependsOn"] = json!({"taskIds": waits.iter().map(|w| format!("{name}-{w}")).collect::<Vec<_>>()});
+                        }
+                        task
+                    })
+                    .collect();
                 (vec![(format!("{name}.azure.json"), format!("{}\n", serde_json::to_string_pretty(&json!(tasks)).unwrap_or_default()))], format!("az batch task create --job-id {} --json-file {name}.azure.json", quoted(&self.image)))
             }
             "gcpBatch" => {
@@ -649,7 +933,8 @@ pub(crate) fn open_scene(core: &mut crate::Core, path: &str) -> Result<(), Strin
 
 /// What a run of the job into `run_dir` hands out. Nothing is written.
 pub fn plan(s: &mut Session, job: NodeId, run_dir: &Path) -> CmdResult<Plan> {
-    let count = tasks(s, job)?.len();
+    let Work { tasks: all, after, stages } = work(s, job)?;
+    let count = all.len();
     let d = dispatcher_of(&s.graph, job);
     let g = &s.graph;
     let mode = d.map(|d| MODES.get(int(g, d, "mode") as usize).copied().unwrap_or("local")).unwrap_or("local").to_string();
@@ -678,7 +963,7 @@ pub fn plan(s: &mut Session, job: NodeId, run_dir: &Path) -> CmdResult<Plan> {
     }
     let max_tasks = d.map(|d| int(g, d, "maxTasks").max(0) as usize).unwrap_or(0);
     let project = slashed(&project_dir(s, ""));
-    let mut p = Plan { job: name, mode, count, program, scene, hosts, max_tasks, queue, image, copy, project, remote_project };
+    let mut p = Plan { job: name, mode, count, program, scene, hosts, max_tasks, queue, image, copy, project, remote_project, after, stages };
     if let Some(copy) = &p.copy {
         p.scene = p.far(&slashed(copy));
     }
@@ -700,6 +985,9 @@ fn compute_plan(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let job = job_arg(s, a, "computePlan")?;
     if a.bool("tasks") {
         return Ok(json!(tasks(s, job)?.into_iter().map(|t| format!("{} {} {} {}", t.output, number_text(t.first), number_text(t.last), number_text(t.by))).collect::<Vec<_>>()));
+    }
+    if a.bool("after") {
+        return Ok(json!(work(s, job)?.after.into_iter().map(|w| w.iter().map(usize::to_string).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>()));
     }
     if a.bool("runs") {
         return Ok(json!(runs_of(s, job)));
@@ -738,13 +1026,21 @@ fn compute_plan(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
 /// What computeTask is asked to run, in order: the output node and the frames of each task that is this call's.
 pub(crate) fn task_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec<(NodeId, Option<Frames>)>> {
     let job = job_arg(s, a, "computeTask")?;
-    let all = tasks(s, job)?;
+    let Work { tasks: all, stages, .. } = work(s, job)?;
+    // With -stage, a rank's share is of that stage's tasks only.
+    let within = match a.get("stage").and_then(Value::as_i64) {
+        Some(k) => match usize::try_from(k).ok().and_then(|k| stages.get(k)) {
+            Some(&(first, last)) => first..=last,
+            None => fail!("computeTask: {} has stages 0 to {}", s.graph.path(job), stages.len().saturating_sub(1)),
+        },
+        None => 0..=all.len().saturating_sub(1),
+    };
     let mine: Vec<usize> = if a.bool("rank") {
         // Under mpirun every rank is this same command: each takes the tasks whose number falls to it.
         let env = |names: &[&str]| names.iter().find_map(|n| std::env::var(n).ok()).and_then(|v| v.parse::<usize>().ok());
         let rank = env(&["OMPI_COMM_WORLD_RANK", "PMIX_RANK", "PMI_RANK"]).unwrap_or(0);
         let size = env(&["OMPI_COMM_WORLD_SIZE", "PMI_SIZE"]).unwrap_or(1).max(1);
-        (0..all.len()).filter(|i| i % size == rank).collect()
+        within.filter(|i| i % size == rank).collect()
     } else {
         let Some(i) = a.get("index").and_then(Value::as_i64) else { fail!("computeTask: give -index or -rank") };
         if i < 0 || i as usize >= all.len() {
@@ -785,17 +1081,49 @@ fn image_scene(_s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     Ok(json!([scene, sha256, state]))
 }
 
-/// Runs command lines through the shell, `at_once` at a time. Gives each one's exit code, in order.
-fn run_pool(lines: &[String], at_once: usize, log_dir: &Path) -> Vec<i32> {
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let codes = std::sync::Mutex::new(vec![-1; lines.len()]);
+/// Runs command lines through the shell, `at_once` at a time, each only once the lines in its `after` have ended
+/// with 0. Gives each one's exit code, in order; None for a line never started because one it waits for failed or
+/// was not started itself.
+fn run_pool(lines: &[String], after: &[Vec<usize>], at_once: usize, log_dir: &Path) -> Vec<Option<i32>> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum State {
+        Waiting,
+        Running,
+        Ended(i32),
+        NotStarted,
+    }
+    let states = std::sync::Mutex::new(vec![State::Waiting; lines.len()]);
+    let changed = std::sync::Condvar::new();
+    let waits = |i: usize| after.get(i).map(Vec::as_slice).unwrap_or(&[]);
     std::thread::scope(|scope| {
         for _ in 0..at_once.clamp(1, lines.len().max(1)) {
             scope.spawn(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if i >= lines.len() {
+                // The next line that can start; lines that can never start are marked on the way.
+                let i = {
+                    let mut st = states.lock().unwrap();
+                    loop {
+                        for i in 0..st.len() {
+                            if st[i] == State::Waiting && waits(i).iter().any(|&w| matches!(st.get(w), Some(State::NotStarted)) || matches!(st.get(w), Some(State::Ended(c)) if *c != 0)) {
+                                st[i] = State::NotStarted;
+                                changed.notify_all();
+                            }
+                        }
+                        let ready = (0..st.len()).find(|&i| st[i] == State::Waiting && waits(i).iter().all(|&w| matches!(st.get(w), Some(State::Ended(0)) | None)));
+                        if let Some(i) = ready {
+                            st[i] = State::Running;
+                            break Some(i);
+                        }
+                        // Nothing can start: over when nothing is running either, since only an end changes that.
+                        if !st.iter().any(|s| *s == State::Running) {
+                            break None;
+                        }
+                        st = changed.wait(st).unwrap();
+                    }
+                };
+                let Some(i) = i else {
+                    changed.notify_all();
                     break;
-                }
+                };
                 let log = std::fs::File::create(log_dir.join(format!("task-{i}.log")));
                 let mut c = if cfg!(windows) { std::process::Command::new("cmd") } else { std::process::Command::new("sh") };
                 c.arg(if cfg!(windows) { "/C" } else { "-c" }).arg(&lines[i]).stdin(std::process::Stdio::null());
@@ -805,11 +1133,20 @@ fn run_pool(lines: &[String], at_once: usize, log_dir: &Path) -> Vec<i32> {
                     }
                 }
                 let code = c.status().ok().and_then(|st| st.code()).unwrap_or(-1);
-                codes.lock().unwrap()[i] = code;
+                states.lock().unwrap()[i] = State::Ended(code);
+                changed.notify_all();
             });
         }
     });
-    codes.into_inner().unwrap()
+    states
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .map(|s| match s {
+            State::Ended(code) => Some(code),
+            _ => None,
+        })
+        .collect()
 }
 
 fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
@@ -834,11 +1171,19 @@ fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
             (vec![format!("cd {} && {submit}", quoted(&logs.to_string_lossy()))], 1)
         }
     };
-    let codes = run_pool(&lines, at_once, &logs);
+    let codes = run_pool(&lines, &p.lines_after(), at_once, &logs);
     record["finished"] = json!(time_now().1);
     record["exitCodes"] = json!(codes);
     write_record(&logs, &record)?;
-    let failed: Vec<String> = codes.iter().enumerate().filter(|(_, c)| **c != 0).map(|(i, c)| format!("{i} (exit {c})")).collect();
+    let failed: Vec<String> = codes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| match c {
+            Some(0) => None,
+            Some(c) => Some(format!("{i} (exit {c})")),
+            None => Some(format!("{i} (not started: what it waits for failed)")),
+        })
+        .collect();
     if !failed.is_empty() {
         fail!("{}: {} of {} failed: {}. Logs: {}", p.job, failed.len(), codes.len(), failed.join(", "), logs.display());
     }
@@ -850,7 +1195,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "outputRun",
-            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut) here: the ones named, or selected. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.",
+            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.",
             output_run,
         )
         .positional("output nodes")
@@ -866,6 +1211,7 @@ pub fn register(s: &mut Session) {
         .positional("job")
         .undoable(false)
         .flag(FlagDef::new("tasks", "t", ArgType::Bool, Value::Null, "The tasks instead: \"output first last step\" each."))
+        .flag(FlagDef::new("after", "a", ArgType::Bool, Value::Null, "For each task instead, the numbers of the tasks to be done before it starts, space separated; empty for one that waits for nothing."))
         .flag(FlagDef::new("runs", "r", ArgType::Bool, Value::Null, "The job's runs so far instead, oldest first: each one's folder, which holds run.json, the copy of the scene it ran and a log per task."))
         .flag(FlagDef::new("write", "w", ArgType::String, Value::Null, "A folder to write the copy of the scene, run.json and the submission files into, ready to submit by hand; returns the submission files' paths, then the command.")),
     );
@@ -892,6 +1238,7 @@ pub fn register(s: &mut Session) {
             .positional("job")
             .undoable(false)
             .flag(FlagDef::new("index", "i", ArgType::Int, Value::Null, "Which task, from 0."))
-            .flag(FlagDef::new("rank", "r", ArgType::Bool, Value::Null, "This MPI rank's tasks: every task whose number, divided by the number of ranks, leaves this rank.")),
+            .flag(FlagDef::new("rank", "r", ArgType::Bool, Value::Null, "This MPI rank's tasks: every task whose number, divided by the number of ranks, leaves this rank."))
+            .flag(FlagDef::new("stage", "s", ArgType::Int, Value::Null, "With -rank, only the tasks of this stage, from 0: a job whose outputs wait for each other runs a stage at a time.")),
     );
 }

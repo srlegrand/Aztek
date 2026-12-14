@@ -6507,6 +6507,7 @@ Arguments: job
 | Flag | Short | Description |
 | --- | --- | --- |
 | `tasks` | `t` | The tasks instead: "output first last step" each. |
+| `after` | `a` | For each task instead, the numbers of the tasks to be done before it starts, space separated; empty for one that waits for nothing. |
 | `runs` | `r` | The job's runs so far instead, oldest first: each one's folder, which holds run.json, the copy of the scene it ran and a log per task. |
 | `write` | `w` | A folder to write the copy of the scene, run.json and the submission files into, ready to submit by hand; returns the submission files' paths, then the command. |
 
@@ -6526,6 +6527,7 @@ Arguments: job
 | --- | --- | --- |
 | `index` | `i` | Which task, from 0. |
 | `rank` | `r` | This MPI rank's tasks: every task whose number, divided by the number of ranks, leaves this rank. |
+| `stage` | `s` | With -rank, only the tasks of this stage, from 0: a job whose outputs wait for each other runs a stage at a time. |
 
 ## condition
 
@@ -17905,7 +17907,7 @@ Arguments: name
 
 ## outputRun
 
-Runs output nodes (azRenderOut, azCacheOut, azScriptOut) here: the ones named, or selected. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.
+Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.
 
 Arguments: output nodes
 
