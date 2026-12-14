@@ -12,6 +12,10 @@
 //! tasks open. The user's file, its name and its unsaved state are left alone, and the folder is kept: the scene behind
 //! any render is the one in its run's folder. A task that opens a copy works as if it were the scene the copy was
 //! taken from (`open_scene`): same project, same name, same folder to find references and textures from.
+//!
+//! A render with `sceneInMetadata` on names that copy in every EXR a run's task writes: the copy's path and its
+//! SHA-256, as two text attributes of the header (`SCENE_ATTRIBUTE`, `HASH_ATTRIBUTE`). `imageScene` reads them back
+//! and says whether the copy is still the file that was rendered.
 
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, CommandError, FlagDef};
 use aztek_scene::attr_defs::{bool_attr, enum_attr};
@@ -33,6 +37,27 @@ pub const MODES: &[&str] = &["local", "hosts", "mpi", "slurm", "deadline", "awsB
 pub const CACHE_FORMATS: &[&str] = &["alembic", "usd"];
 /// The file in a run's folder that says what the run was: job, mode, time, the scene's copy and its hash, the tasks.
 pub const RUN_FILE: &str = "run.json";
+/// The EXR header attributes a render with `sceneInMetadata` writes: the run's copy of the scene, and its SHA-256.
+pub const SCENE_ATTRIBUTE: &str = "aztek:scene";
+pub const HASH_ATTRIBUTE: &str = "aztek:sceneSha256";
+
+/// The run's copy this process opened as its scene, if it did: what `open_scene` found, for the tasks that follow.
+struct RunCopy {
+    /// The copy's path as run.json has it: where the machine that started the run sees it.
+    path: String,
+    /// The SHA-256 of the file that was opened.
+    sha256: String,
+    /// The name the scene carries since: the scene the copy was taken from. A scene of another name is not the copy.
+    run_as: Option<String>,
+}
+
+static RUN_COPY: std::sync::Mutex<Option<RunCopy>> = std::sync::Mutex::new(None);
+
+/// The copy and hash to name in a render of this session's scene, when the scene is a run's copy.
+fn run_copy_of(s: &Session) -> Option<(String, String)> {
+    let held = RUN_COPY.lock().unwrap_or_else(|e| e.into_inner());
+    held.as_ref().filter(|c| c.run_as == s.scene_path).map(|c| (c.path.clone(), c.sha256.clone()))
+}
 
 
 pub(crate) fn stored(name: &str, short: &str, ty: PlugType, d: PlugValue, doc: &str) -> AttrDef {
@@ -73,7 +98,10 @@ pub fn register_types() {
         let make = |name: &str, icon: &str, doc: &str, attrs: Vec<AttrDef>| {
             let _ = types::register_type(NodeType { name: name.into(), icon: icon.into(), doc: doc.into(), own_attrs: attrs, create: Some(Arc::new(|| Box::new(Plain))), ..Default::default() });
         };
-        let mut render = vec![text("camera", "cam", "", "The camera rendered through; empty, the render settings' camera.")];
+        let mut render = vec![
+            text("camera", "cam", "", "The camera rendered through; empty, the render settings' camera."),
+            short(bool_attr("sceneInMetadata", false, "In a job's run, write the path of the run's copy of the scene and the copy's SHA-256 into each EXR's header (aztek:scene, aztek:sceneSha256). imageScene reads them back."), "sim"),
+        ];
         render.extend(frames());
         make(RENDER_OUT, "photo", "A render to run: Harold through one camera over a frame range, written where the render settings say. outputRun runs it; a job spreads its frames over machines.", render);
         let mut cache = vec![
@@ -196,18 +224,32 @@ fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, f64)>) -> C
     let ty = s.graph.node(id).map(|n| n.ty().name.clone()).unwrap_or_default();
     let name = s.graph.path(id);
     let (a, b, by) = frames.unwrap_or_else(|| frame_range(s, id));
-    let listed = |v: Value| match v {
-        Value::Array(items) => items,
-        Value::Null => Vec::new(),
-        one => vec![one],
-    };
     if ty == RENDER_OUT {
         let camera = string(&s.graph, id, "camera");
-        let mut call = json!({"seq": format!("{} {} {}", number_text(a), number_text(b), number_text(by))});
-        if !camera.is_empty() {
-            call["args"] = json!([camera]);
+        // A share of a range of several frames is numbered even when the share is one frame, so the tasks of a job
+        // never write the same file.
+        let whole = frames_of(frame_range(s, id)).len();
+        let request = aztek_scene::harold::Request { camera: (!camera.is_empty()).then_some(camera), numbered: whole > 1, ..Default::default() };
+        let share = frames_of((a, b, by));
+        // A task of a run names the run's copy of the scene in each EXR, when the node asks for it. Run here, from
+        // the session, there is no copy to name.
+        let mut named = Vec::new();
+        if int(&s.graph, id, "sceneInMetadata") != 0 {
+            match run_copy_of(s) {
+                Some((path, sha256)) => named = vec![(SCENE_ATTRIBUTE.to_string(), path), (HASH_ATTRIBUTE.to_string(), sha256)],
+                None => log::warn!("{name}: sceneInMetadata is on, but this is not a job's run: there is no copy of the scene to name, and none is named in the images"),
+            }
         }
-        return Ok(listed(s.run("hrender", call)?));
+        let before = std::mem::replace(&mut s.extras.harold.exr_attributes, named);
+        let result = aztek_scene::harold::commands::render_frames(s, &request, &share);
+        let named = std::mem::replace(&mut s.extras.harold.exr_attributes, before);
+        let files: Vec<Value> = result.map_err(|e| CommandError::new(format!("{name}: {e}")))?.into_iter().map(Value::from).collect();
+        if !named.is_empty() {
+            if let Some(other) = files.iter().filter_map(Value::as_str).find(|f| !f.to_ascii_lowercase().ends_with(".exr")) {
+                log::warn!("{name}: sceneInMetadata is on, but {other} is not an EXR and names no scene");
+            }
+        }
+        return Ok(files);
     }
     // A cache: the objects wired in, else the ones named, else every object.
     let mut objects: Vec<String> = wired(&s.graph, id, "objects").into_iter().map(|n| s.graph.full_path(n)).collect();
@@ -555,7 +597,14 @@ fn run_of_copy(path: &str) -> Option<Value> {
 /// folder; one that still can't be found fails the task. The copy is not written to. Any other file opens as it
 /// always did.
 pub(crate) fn open_scene(core: &mut crate::Core, path: &str) -> Result<(), String> {
+    let held = |copy: Option<RunCopy>| *RUN_COPY.lock().unwrap_or_else(|e| e.into_inner()) = copy;
+    held(None);
     let Some(record) = run_of_copy(path) else { return core.open(path) };
+    // The hash is taken from the file as it is opened, so an image never names a scene other than the one rendered.
+    let sha256 = sha256_hex(&std::fs::read(path).map_err(|e| format!("{path}: {e}"))?);
+    if record["sha256"].as_str().is_some_and(|was| was != sha256) {
+        log::warn!("{path}: this copy is not the file its run wrote (its SHA-256 was {}, and is {sha256})", record["sha256"].as_str().unwrap_or(""));
+    }
     let text = |key: &str| record["runAs"][key].as_str().unwrap_or("").to_string();
     let (scene, project) = (text("scene"), text("project"));
     if !project.is_empty() {
@@ -563,6 +612,7 @@ pub(crate) fn open_scene(core: &mut crate::Core, path: &str) -> Result<(), Strin
     }
     core.open(path)?;
     core.s.scene_path = (!scene.is_empty()).then_some(scene);
+    held(Some(RunCopy { path: record["scene"].as_str().unwrap_or(path).replace('\\', "/"), sha256, run_as: core.s.scene_path.clone() }));
     for wanted in record["references"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         if core.s.extras.references.entries.iter().any(|e| e.rfn == wanted && !e.loaded) {
             core.s.run("file", json!({"loadReference": wanted})).map_err(|e| format!("{wanted}: {e}"))?;
@@ -685,6 +735,22 @@ fn compute_task(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     Ok(json!(files))
 }
 
+/// The scene an image was rendered from: what a render with sceneInMetadata wrote into the EXR's header, and how the
+/// copy it names stands now.
+fn image_scene(_s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+    let Some(file) = a.positional.first().and_then(Value::as_str) else { fail!("imageScene: name an EXR file") };
+    let found = aztek_render::output::exr_attributes(Path::new(file)).map_err(|e| CommandError::new(format!("imageScene: {e}")))?;
+    let get = |name: &str| found.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone());
+    let Some(scene) = get(SCENE_ATTRIBUTE) else { return Ok(json!(Vec::<String>::new())) };
+    let sha256 = get(HASH_ATTRIBUTE).unwrap_or_default();
+    let state = match std::fs::read(&scene) {
+        Ok(bytes) if sha256_hex(&bytes) == sha256 => "same",
+        Ok(_) => "changed",
+        Err(_) => "missing",
+    };
+    Ok(json!([scene, sha256, state]))
+}
+
 /// Runs command lines through the shell, `at_once` at a time. Gives each one's exit code, in order.
 fn run_pool(lines: &[String], at_once: usize, log_dir: &Path) -> Vec<i32> {
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -776,6 +842,15 @@ pub fn register(s: &mut Session) {
             compute_run,
         )
         .positional("job")
+        .undoable(false),
+    );
+    s.register(
+        CommandDef::<Session>::new(
+            "imageScene",
+            "The scene an EXR was rendered from, when a render with sceneInMetadata wrote it in a job's run: the path of the run's copy of the scene, the copy's SHA-256 as the image has it, and how the file at that path stands now (same, changed, or missing). Nothing, for an image that names no scene. Aztek's own.",
+            image_scene,
+        )
+        .positional("EXR file")
         .undoable(false),
     );
     s.register(

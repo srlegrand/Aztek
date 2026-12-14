@@ -151,3 +151,98 @@ fn a_compute_run_s_copy_opens_as_the_scene_it_was_taken_from() {
     assert_eq!(std::fs::read(&copy).unwrap(), before);
     assert!(!root.join("handoff").join("cache").exists() && !elsewhere.join("cache").exists());
 }
+
+/// Every .exr under a folder.
+fn exrs(dir: &std::path::Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            found.extend(exrs(&p));
+        } else if p.extension().is_some_and(|x| x == "exr") {
+            found.push(p);
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn a_run_s_render_names_the_copy_of_the_scene_it_came_from() {
+    // Two renders in a job, one asked to name its scene, and work not saved when the run is written.
+    let root = dir().join("compute_metadata");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("shots")).unwrap();
+    let p = root.to_string_lossy().replace('\\', "/");
+    let hand_off = format!(
+        "file -f -new;\nworkspace -openWorkspace \"{p}\";\npolyCube -n box;\ncamera -n shotCam;\nmove 0 0 6 shotCam;\n\
+         setAttr defaultResolution.width 16;\nsetAttr defaultResolution.height 12;\nsetAttr defaultHaroldRenderOptions.AASamples 1;\n\
+         createNode -n named azRenderOut;\nsetAttr -type \"string\" named.camera \"shotCam\";\nsetAttr named.useTimeSlider 0;\nsetAttr named.startFrame 2;\nsetAttr named.endFrame 2;\n\
+         setAttr named.sceneInMetadata 1;\n\
+         createNode -n plain azRenderOut;\nsetAttr -type \"string\" plain.camera \"shotCam\";\nsetAttr plain.useTimeSlider 0;\nsetAttr plain.startFrame 2;\nsetAttr plain.endFrame 2;\n\
+         createNode -n job azJob;\nconnectAttr -na named.message job.outputs;\nconnectAttr -na plain.message job.outputs;\n\
+         file -rename \"{p}/shots/shot.ma\";\nfile -f -save -type \"mayaAscii\";\npolySphere -n notSaved;\n\
+         computePlan -write \"{p}/handoff\" job;\n"
+    );
+    assert_eq!(status(&["--script", &script("metadata_hand_off.mel", &hand_off)]), 0);
+    let copy = root.join("handoff").join("shot.ma");
+    let copy_text = copy.to_string_lossy().replace('\\', "/");
+    let record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("handoff").join("run.json")).unwrap()).unwrap();
+    let hash = record["sha256"].as_str().unwrap().to_string();
+    assert_eq!(record["scene"], serde_json::json!(copy_text));
+    let images = root.join("images");
+
+    // The render not asked to name its scene writes an image with nothing added.
+    assert_eq!(status(&[&copy_text, "--command", "computeTask -index 1 job"]), 0);
+    let plain = exrs(&images);
+    assert_eq!(plain.len(), 1, "{plain:?}");
+    assert_eq!(aztek_render::output::exr_attributes(&plain[0]).unwrap(), Vec::new());
+    let _ = std::fs::remove_dir_all(&images);
+
+    // The one asked to names the copy it was rendered from and the copy's hash, and imageScene finds it unchanged.
+    let check = format!(
+        "string $files[] = `computeTask -index 0 job`;\nstring $from[] = `imageScene $files[0]`;\n\
+         if (size($from) != 3) error (\"imageScene gave \" + size($from) + \" values\");\n\
+         if ($from[0] != \"{copy_text}\") error (\"the image names \" + $from[0]);\n\
+         if ($from[1] != \"{hash}\") error (\"the image's hash is \" + $from[1]);\n\
+         if ($from[2] != \"same\") error (\"the copy is \" + $from[2]);\n\
+         if (`file -q -sceneName` != \"{p}/shots/shot.ma\") error (\"the scene is \" + `file -q -sceneName`);\n"
+    );
+    assert_eq!(status(&[&copy_text, "--script", &script("metadata_far_side.mel", &check)]), 0);
+    let named = exrs(&images);
+    assert_eq!(named.len(), 1, "{named:?}");
+    assert_eq!(
+        aztek_render::output::exr_attributes(&named[0]).unwrap(),
+        vec![("aztek:scene".to_string(), copy_text.clone()), ("aztek:sceneSha256".to_string(), hash.clone())]
+    );
+
+    // Opened by its own name, the first scene is not a run's copy: the same node names nothing.
+    let _ = std::fs::remove_dir_all(&images);
+    let here = format!("workspace -openWorkspace \"{p}\";");
+    assert_eq!(status(&["--command", &here, &format!("{p}/shots/shot.ma"), "--command", "outputRun named"]), 0);
+    let direct = exrs(&images);
+    assert_eq!(direct.len(), 1, "{direct:?}");
+    assert_eq!(aztek_render::output::exr_attributes(&direct[0]).unwrap(), Vec::new());
+
+    // A copy written to since is told apart, and so is one that is gone. The image is kept out of the way of the
+    // render above.
+    let kept = root.join("kept.exr");
+    std::fs::remove_file(&kept).ok();
+    assert_eq!(status(&[&copy_text, "--command", "computeTask -index 0 job"]), 0);
+    std::fs::copy(&exrs(&images)[0], &kept).unwrap();
+    let kept_text = kept.to_string_lossy().replace('\\', "/");
+    let state = |want: &str| format!("string $from[] = `imageScene \"{kept_text}\"`;\nif ($from[2] != \"{want}\") error (\"the copy is \" + $from[2]);\n");
+    assert_eq!(status(&["--script", &script("metadata_same.mel", &state("same"))]), 0);
+    let mut bytes = std::fs::read(&copy).unwrap();
+    bytes.extend_from_slice(b"// touched\n");
+    std::fs::write(&copy, &bytes).unwrap();
+    assert_eq!(status(&["--script", &script("metadata_changed.mel", &state("changed"))]), 0);
+    // A task that opens the changed copy writes the hash of what it opened, not the one run.json has.
+    let _ = std::fs::remove_dir_all(&images);
+    assert_eq!(status(&[&copy_text, "--command", "computeTask -index 0 job"]), 0);
+    let after = aztek_render::output::exr_attributes(&exrs(&images)[0]).unwrap();
+    assert_eq!(after[0].1, copy_text);
+    assert!(after[1].1 != hash && after[1].1.len() == 64, "{after:?}");
+    std::fs::remove_file(&copy).unwrap();
+    assert_eq!(status(&["--script", &script("metadata_missing.mel", &state("missing"))]), 0);
+}

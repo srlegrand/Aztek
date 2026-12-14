@@ -409,6 +409,71 @@ fn a_render_shows_the_camera_it_names() {
     assert_eq!(nodes(&mut c).iter().filter(|n| *n == "shotCam").count(), 1);
 }
 
+/// A small picture's worth of render settings and a render node of one frame, in a project of its own.
+fn render_scene(c: &mut Core, name: &str) -> std::path::PathBuf {
+    let dir = project(name);
+    c.mel_checked(&format!(
+        "workspace -openWorkspace \"{}\"; polyCube -n box; camera -n shotCam; move 0 0 6 shotCam; \
+         setAttr defaultResolution.width 16; setAttr defaultResolution.height 12; setAttr defaultHaroldRenderOptions.AASamples 1; \
+         createNode -n beauty azRenderOut; setAttr -type \"string\" beauty.camera \"shotCam\"; \
+         setAttr beauty.useTimeSlider 0; setAttr beauty.startFrame 3; setAttr beauty.endFrame 3;",
+        slash(&dir)
+    ))
+    .unwrap();
+    dir
+}
+
+#[test]
+fn a_render_run_from_the_session_names_no_scene() {
+    let mut c = Core::new();
+    let dir = render_scene(&mut c, "names-no-scene");
+    // Off until asked for, and kept by the scene's file.
+    assert_eq!(c.mel_checked("getAttr beauty.sceneInMetadata").unwrap(), json!(false));
+    assert_eq!(c.mel_checked("getAttr beauty.sim").unwrap(), json!(false));
+    c.mel_checked("setAttr beauty.sceneInMetadata 1;").unwrap();
+    // outputRun has no copy of the scene to name: the image is written, and names nothing.
+    let files = strings(&c.mel_checked("outputRun beauty").unwrap());
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(files[0].ends_with(".exr"), "{files:?}");
+    assert_eq!(aztek_render::output::exr_attributes(std::path::Path::new(&files[0])).unwrap(), Vec::new());
+    assert_eq!(strings(&c.mel_checked(&format!("imageScene \"{}\"", slash(std::path::Path::new(&files[0])))).unwrap()), Vec::<String>::new());
+    // What it was handed for the render does not stay behind for the next one.
+    assert!(c.s.extras.harold.exr_attributes.is_empty());
+    assert!(c.mel_checked("imageScene").is_err());
+    assert!(c.mel_checked(&format!("imageScene \"{}/no-such.exr\"", slash(&dir))).is_err());
+
+    let scene = slash(&dir.join("shot.ma"));
+    c.mel_checked(&format!("file -rename \"{scene}\"; file -type \"mayaAscii\"; file -save;")).unwrap();
+    assert!(std::fs::read_to_string(dir.join("shot.ma")).unwrap().contains("setAttr \".sceneInMetadata\" yes;"), "the attribute is in the file");
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o \"{scene}\";")).unwrap();
+    assert_eq!(c.mel_checked("getAttr beauty.sceneInMetadata").unwrap(), json!(true));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_tasks_of_a_render_never_write_the_same_file() {
+    let mut c = Core::new();
+    let dir = render_scene(&mut c, "one-frame-shares");
+    // One frame in all: the file has no number, as a still has none.
+    let still = strings(&c.mel_checked("outputRun beauty").unwrap());
+    // Three frames cut into tasks of one: each share is a file of its own, numbered as the whole range would be.
+    c.mel_checked("setAttr beauty.endFrame 5; createNode -n job azJob; setAttr job.chunkSize 1; connectAttr -na beauty.message job.outputs;").unwrap();
+    assert_eq!(strings(&c.mel_checked("computePlan -tasks job").unwrap()), vec!["beauty 3 3 1", "beauty 4 4 1", "beauty 5 5 1"]);
+    let mut shares = Vec::new();
+    for i in 0..3 {
+        let files = strings(&c.mel_checked(&format!("computeTask -index {i} job")).unwrap());
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert!(std::path::Path::new(&files[0]).is_file(), "{files:?}");
+        shares.extend(files);
+    }
+    let whole = strings(&c.mel_checked("outputRun beauty").unwrap());
+    assert_eq!(shares, whole, "the shares are the files the whole range writes");
+    assert!(shares[0] != shares[1] && shares[1] != shares[2] && !shares.contains(&still[0]), "{shares:?} {still:?}");
+    assert!(shares[0].contains("0003") && shares[2].contains("0005"), "{shares:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn outputs_and_jobs_come_back_from_a_saved_scene() {
     let mut c = Core::new();
