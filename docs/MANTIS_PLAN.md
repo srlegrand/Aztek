@@ -43,7 +43,7 @@ How an item is worked:
    between runs so a second run does not load it again, and is ended when its memory is wanted or Aztek closes.
    The commands and nodes stay as they are; only where the work happens changes. Batch mode uses the same
    workers. Tests end a worker half way and check Aztek and the scene.
-4. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
+4. Machine Learning: a text answer is printed in the Script Editor. (in progress, 14/12/2026 18:40 UTC) When an `azInfer` run that gives text is done
    (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
    into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
    one. Check that in the interface and fix it; `outputFile` is for pictures.
