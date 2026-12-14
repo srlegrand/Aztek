@@ -50,6 +50,8 @@ RtPlayer::RtPlayer(QObject* parent) : QObject(parent) {
     connect(timer_, &QTimer::timeout, this, [this] {
         // The time that really passed, capped: a stall does not throw things across the scene.
         const double dt = qBound(0.0, clock_.restart() / 1000.0, 0.1);
+        // rtStop from a script ends the graph before the window hears of it: no step is asked of a stopped graph.
+        if (!exec_quiet("rtPlaying").toBool()) return;
         exec_quiet("rtStep", QJsonObject{{"dt", dt}});
         Host::get()->poke();
     });

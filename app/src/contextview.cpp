@@ -10,6 +10,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPushButton>
 #include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
@@ -82,6 +83,13 @@ ContextView::ContextView(QWidget* parent) : QWidget(parent) {
     l->addWidget(crumb_row);
     canvas_ = new ContextCanvas(this);
     l->addWidget(canvas_, 1);
+    buttons_ = new QWidget(canvas_);
+    buttons_->setObjectName("contextButtons");
+    auto* row = new QHBoxLayout(buttons_);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(6);
+    buttons_->move(10, 10);
+    buttons_->hide();
     setMinimumSize(320, 220);
     connect(Host::get(), &Host::sceneChanged, this, [this] {
         if (isVisible()) refresh();
@@ -118,6 +126,7 @@ void ContextView::refresh() {
     context_ = data["context"].toString();
     root_ = data["root"].toString();
     rebuild_bars(data);
+    rebuild_buttons(data["bar"].toArray());
     canvas_->load(data, was != context_ + "\n" + root_);
     if (data["busy"].toBool() && isVisible()) {
         if (!busy_->isActive()) busy_->start();
@@ -178,6 +187,51 @@ void ContextView::rebuild_bars(const QJsonObject& data) {
     crumbs_->addWidget(hint);
 }
 
+void ContextView::rebuild_buttons(const QJsonArray& bar) {
+    // Made again only when a label or what it runs changed (Play turning into Stop): the network is read many times a
+    // second while something is dragged or the graph plays, and a button made again under the pointer loses its click.
+    const QString key = QString::fromUtf8(QJsonDocument(bar).toJson(QJsonDocument::Compact));
+    if (key == buttons_key_) return;
+    buttons_key_ = key;
+    auto* row = static_cast<QHBoxLayout*>(buttons_->layout());
+    while (QLayoutItem* it = row->takeAt(0)) {
+        if (QWidget* w = it->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete it;
+    }
+    // The look of the button beside a node (the same yellow, ends as round), at the size of any other button.
+    const int tall = fontMetrics().height() + 12;
+    const QString look = QString("QPushButton { border-image: none; background: rgb(232, 200, 110); color: rgb(30, 30, 30); border: 1px solid rgb(22, 22, 24);"
+                                 " border-radius: %1px; padding: 0px 16px; min-height: %2px; max-height: %2px; }"
+                                 "QPushButton:hover { background: rgb(244, 216, 132); }"
+                                 "QPushButton:pressed { background: rgb(204, 174, 90); }")
+                             .arg(tall / 2)
+                             .arg(tall - 2);
+    for (const QJsonValue& v : bar) {
+        const QString label = v.toArray().at(0).toString(), src = v.toArray().at(1).toString();
+        auto* b = new QPushButton(QString(label).replace("&", "&&"), buttons_);
+        b->setObjectName("contextButton");
+        // The keys stay the network's (Tab, F) and, while it plays, the graph's.
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setCursor(Qt::ArrowCursor);
+        b->setStyleSheet(look);
+        connect(b, &QPushButton::clicked, this, [src] {
+            mel(src + ";");
+            Host::get()->poke();
+        });
+        row->addWidget(b);
+        // Shown here and not when the events are next read: the row is sized by the buttons in it now.
+        b->show();
+    }
+    buttons_->setVisible(!bar.isEmpty());
+    row->activate();
+    buttons_->resize(row->sizeHint());
+    buttons_->raise();
+    canvas_->set_top_room(bar.isEmpty() ? 0 : buttons_->y() + buttons_->height());
+}
+
 ContextCanvas::ContextCanvas(ContextView* owner) : QWidget(owner), owner_(owner) {
     setObjectName("contextCanvas");
     setFocusPolicy(Qt::StrongFocus);
@@ -186,6 +240,15 @@ ContextCanvas::ContextCanvas(ContextView* owner) : QWidget(owner), owner_(owner)
 
 void ContextCanvas::load(const QJsonObject& data, bool new_network) {
     network_key_ = data["context"].toString() + "\n" + data["root"].toString();
+    // Another scene (opened, or a new one): a new network even in the same context, framed as one wherever the last
+    // was panned to, and nothing of where the last scene's nodes were dragged is kept for nodes of the same names.
+    if (const QString scene = data["scene"].toVariant().toString(); scene != scene_) {
+        if (!scene_.isEmpty()) {
+            placed_.clear();
+            new_network = true;
+        }
+        scene_ = scene;
+    }
     QSet<QString> before;
     for (const ContextNode& n : nodes_) before.insert(n.id);
     QHash<QString, QPointF>& placed = placed_[network_key_];
@@ -267,11 +330,19 @@ void ContextCanvas::frame_selection() {
     frame(picked);
 }
 
+void ContextCanvas::set_top_room(int pixels) {
+    if (pixels == top_room_) return;
+    top_room_ = pixels;
+    if (framed_ && !touched_) frame_all();
+}
+
 void ContextCanvas::frame(const QRectF& all) {
     if (all.isNull() || width() < 50) return;
+    // Framed under the context's buttons, so none of the network starts beneath them.
+    const double room = qMax(50.0, double(height() - top_room_));
     // A panel with room to spare, a second screen say, shows a small network larger.
-    zoom_ = qBound(0.2, qMin(width() / (all.width() + 80), height() / (all.height() + 80)), 1.6);
-    pan_ = QPointF(width() / 2.0, height() / 2.0) - all.center() * zoom_;
+    zoom_ = qBound(0.2, qMin(width() / (all.width() + 80), room / (all.height() + 80)), 1.6);
+    pan_ = QPointF(width() / 2.0, height() - room / 2.0) - all.center() * zoom_;
     framed_ = true;
     update();
 }

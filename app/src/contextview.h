@@ -33,12 +33,17 @@ public:
 private:
     friend class ContextCanvas;
     void rebuild_bars(const QJsonObject& data);
+    // The buttons a context keeps at the top left of the network, whatever is panned or zoomed (Real-Time's Play and
+    // Build): the host says which (`bar` of `contextNetwork`).
+    void rebuild_buttons(const QJsonArray& bar);
     QString context_ = "scene", root_;
     QTabBar* tab_bar_ = nullptr;
     QHBoxLayout* crumbs_ = nullptr;
     ContextCanvas* canvas_ = nullptr;
     QJsonArray crumb_data_;
     QString bars_key_;
+    QWidget* buttons_ = nullptr;
+    QString buttons_key_;
     // Ticks while work goes on in the background (a download, a model running), to show how far it is.
     QTimer* busy_ = nullptr;
 };
@@ -69,6 +74,8 @@ public:
     void frame_all();
     // Frames what is selected (and the groups around a selection), or the whole network when nothing here is.
     void frame_selection();
+    // Room kept free at the top when the network is framed: the context's buttons stand there.
+    void set_top_room(int pixels);
 protected:
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
@@ -114,9 +121,11 @@ private:
     // Where the user put nodes, by network (context and root) and node: kept for the session.
     QHash<QString, QHash<QString, QPointF>> placed_;
     QString network_key_;
+    QString scene_; // Which scene the network was read off (`scene` of `contextNetwork`).
     QPointF pan_{40, 30};
     double zoom_ = 1.0;
     bool framed_ = false;
+    int top_room_ = 0;
     bool touched_ = false; // The user panned or zoomed: the view is theirs until a new network or F.
     enum class Mode { None, Pan, Move, Marquee, Wire } mode_ = Mode::None;
     QPointF press_, last_;

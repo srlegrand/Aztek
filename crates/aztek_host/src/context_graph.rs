@@ -440,15 +440,19 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
         }
     }
     let members: HashSet<Item> = net.seen.clone();
+    // A unit conversion between two nodes (a number driving an angle) is a node of no network: the wire is drawn from
+    // what feeds it to what it feeds.
+    let through: HashMap<NodeId, NodeId> = conns.iter().filter(|(d, _)| is_any(g, d.node, &["unitConversion"])).map(|(d, s)| (d.node, s.node)).collect();
     for (d, s) in &conns {
-        let (ms, md) = (member(g, s.node, context), member(g, d.node, context));
+        let from = through.get(&s.node).copied().unwrap_or(s.node);
+        let (ms, md) = (member(g, from, context), member(g, d.node, context));
         if !ms && !md {
             continue;
         }
-        if (!ms && is_any(g, s.node, QUIET_TYPES)) || (!md && is_any(g, d.node, QUIET_TYPES)) {
+        if (!ms && is_any(g, from, QUIET_TYPES)) || (!md && is_any(g, d.node, QUIET_TYPES)) {
             continue;
         }
-        let (a, b) = (item_of(s.node), item_of(d.node));
+        let (a, b) = (item_of(from), item_of(d.node));
         for (item, is_member) in [(&a, ms), (&b, md)] {
             if !is_member && !members.contains(item) {
                 net.add_boundary(item.clone());
@@ -1046,9 +1050,16 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         })
         .collect();
     let mut tools = tools;
+    // What a context keeps at the top left of the view whatever the network shows: label and MEL. The menu has the
+    // same entries.
+    let mut bar: Vec<Value> = Vec::new();
     if context == "realtime" {
-        tools.push(json!(["Play", if crate::rt_graph::playing() { "Stop" } else { "Play" }, if crate::rt_graph::playing() { "rtStop" } else { "rtPlay" }]));
-        tools.push(json!(["Play", "Build...", "{ string $d[] = `fileDialog2 -fileMode 3 -caption \"Build into\" -okCaption \"Build\"`; if (size($d)) print (`rtBuild -output $d[0]`); }"]));
+        let (label, mel) = if crate::rt_graph::playing() { ("Stop", "rtStop") } else { ("Play", "rtPlay") };
+        bar.push(json!([label, mel]));
+        bar.push(json!(["Build...", "{ string $d[] = `fileDialog2 -fileMode 3 -caption \"Build into\" -okCaption \"Build\"`; if (size($d)) print (`rtBuild -output $d[0]`); }"]));
+        for b in &bar {
+            tools.push(json!(["Play", b[0], b[1]]));
+        }
         let group = |t: &str| match t {
             "azRtTime" | "azRtKey" | "azRtAxis" | "azRtMouse" => "Inputs",
             "azRtWave" | "azRtPulse" | "azRtRandom" | "azRtClone" => "Generators",
@@ -1067,7 +1078,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
             tools.push(json!(["Download a Model", format!("{} ({}, {} MB)", e.label, e.licence, e.megabytes), mel]));
         }
     }
-    json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools, "busy": crate::ml::busy()})
+    json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools, "bar": bar, "busy": crate::ml::busy(), "scene": g.scene_serial()})
 }
 
 /// What a node of the Simulation network is to the dynamics: the node itself, the shape under it, or what acts on

@@ -254,6 +254,74 @@ fn every_context_answers_and_counts() {
     assert_eq!(net(&c, "nope", "")["context"], "scene");
 }
 
+/// A number wired into an angle goes through a unit conversion, which is no node of the network: the wire is drawn
+/// from the number to the object all the same.
+#[test]
+fn a_number_driving_a_rotation_is_wired_to_the_object_it_turns() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; createNode azRtTime -n clock; connectAttr clock.out box.ry; createNode azRtWave -n rise; connectAttr rise.out box.ty;").unwrap();
+    assert_eq!(c.mel_checked("ls -type unitConversion;").unwrap().as_array().map(Vec::len), Some(1), "the scene has the conversion the reference makes");
+    let v = net(&c, "realtime", "");
+    assert!(wired(&v, "rise", "box"), "{:?}", v["wires"]);
+    assert!(wired(&v, "clock", "box"), "{:?}", v["wires"]);
+    assert_eq!(v["wires"].as_array().unwrap().len(), 2, "{:?}", v["wires"]);
+    assert!(!ids(&v).iter().any(|i| i.contains("unitConversion")), "{:?}", ids(&v));
+}
+
+/// The view frames a newly opened scene's network as a new one: the host says which scene a network was read off.
+#[test]
+fn a_network_says_which_scene_it_is_of() {
+    let mut c = Core::new();
+    c.mel_checked("createNode azRtTime -n clock;").unwrap();
+    let first = net(&c, "realtime", "")["scene"].clone();
+    assert!(first.is_u64(), "{first:?}");
+    c.mel_checked("createNode azRtWave -n rise; select -r clock;").unwrap();
+    assert_eq!(net(&c, "realtime", "")["scene"], first, "the same scene, whatever is made or selected in it");
+    c.mel_checked("file -f -new; createNode azRtTime -n clock;").unwrap();
+    assert_ne!(net(&c, "realtime", "")["scene"], first, "a new scene, though its node has the old one's name");
+}
+
+/// What stands at the top left of a context whatever the network shows: (label, MEL).
+fn bar(v: &Value) -> Vec<(String, String)> {
+    v["bar"].as_array().unwrap().iter().map(|b| (b[0].as_str().unwrap().to_string(), b[1].as_str().unwrap().to_string())).collect()
+}
+
+/// One test, since playing is one state for the whole program.
+#[test]
+fn real_time_keeps_play_and_build_at_the_top_and_play_reads_stop_while_it_plays() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; createNode azRtTime -n clock; connectAttr clock.out box.ty;").unwrap();
+    let v = net(&c, "realtime", "");
+    let at_rest = bar(&v);
+    assert_eq!(at_rest.iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["Play", "Build..."]);
+    assert_eq!(at_rest[0].1, "rtPlay");
+    assert!(at_rest[1].1.contains("rtBuild"), "{}", at_rest[1].1);
+    // The menu keeps its entries, and they run what the buttons run.
+    let entry = |v: &Value, label: &str| v["tools"].as_array().unwrap().iter().find(|t| t[0] == "Play" && t[1] == label).map(|t| t[2].as_str().unwrap().to_string());
+    assert_eq!(entry(&v, "Play"), Some(at_rest[0].1.clone()));
+    assert_eq!(entry(&v, "Build..."), Some(at_rest[1].1.clone()));
+
+    c.mel_checked(&format!("{};", at_rest[0].1)).unwrap();
+    let v = net(&c, "realtime", "");
+    let playing = bar(&v);
+    assert_eq!((playing[0].0.as_str(), playing[0].1.as_str()), ("Stop", "rtStop"));
+    assert_eq!(playing[1], at_rest[1], "Build stays as it is while the graph plays");
+    assert_eq!(entry(&v, "Stop"), Some("rtStop".to_string()));
+    assert_eq!(entry(&v, "Play"), None);
+
+    c.mel_checked(&format!("{};", playing[0].1)).unwrap();
+    assert_eq!(bar(&net(&c, "realtime", "")), at_rest);
+
+    // An empty graph has the buttons too, and no other context has any.
+    let empty = Core::new();
+    assert_eq!(bar(&net(&empty, "realtime", "")).len(), 2);
+    for (key, _) in aztek_host::context_graph::CONTEXTS {
+        if *key != "realtime" {
+            assert!(bar(&net(&empty, key, "")).is_empty(), "{key}");
+        }
+    }
+}
+
 /// Every entry of the Tab menu runs: on a scene that has what it asks for selected.
 #[test]
 fn every_tool_of_every_context_runs() {
