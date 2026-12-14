@@ -16033,7 +16033,7 @@ Arguments: the fast mesh, the slow mesh, root joints
 | `epochs` | `ep` | Passes over the poses (600). |
 | `seed` | `sd` | Where the network's first weights come from (1). |
 | `name` | `n` | The deformer's name. |
-| `file` | `f` | Also write the model here, as a safetensors file. |
+| `file` | `f` | Also write the model here, as a safetensors file. A name or a relative path goes under the project's data folder. |
 | `background` | `bg` | Return at once and train while Aztek is worked in. The deformer is made at once and gets its model when the training is done. |
 | `cancel` | `c` | End the training going on for the deformer named. Its status becomes cancelled. |
 | `force` | `fo` | Train even when the memory free looks too small for it. |

@@ -177,7 +177,9 @@ fn train_cmd(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         return Ok(json!("cancelled"));
     }
     let background = a.bool("background");
-    let file = a.get("file").and_then(Value::as_str).filter(|f| !f.is_empty()).map(PathBuf::from);
+    // A full path is used as written; a name or a relative path goes under the project's `data` folder, never where
+    // Aztek was started. With no project opened the project is the default one.
+    let file = a.get("file").and_then(Value::as_str).map(|f| f.trim().replace('\\', "/")).filter(|f| !f.is_empty()).map(|f| if crate::pipeline::full_path(&f) { PathBuf::from(f) } else { crate::pipeline::project_dir(s, "data").join(f) });
     if let Some(file) = &file {
         can_write(file).map_err(CommandError::new)?;
     }

@@ -326,5 +326,5 @@ pub fn flags(def: CommandDef<Session>) -> CommandDef<Session> {
         .flag(f("epochs", "ep", ArgType::Int, "Passes over the poses (600)."))
         .flag(f("seed", "sd", ArgType::Int, "Where the network's first weights come from (1)."))
         .flag(f("name", "n", ArgType::String, "The deformer's name."))
-        .flag(f("file", "f", ArgType::String, "Also write the model here, as a safetensors file."))
+        .flag(f("file", "f", ArgType::String, "Also write the model here, as a safetensors file. A name or a relative path goes under the project's data folder."))
 }

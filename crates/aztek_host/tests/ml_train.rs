@@ -490,3 +490,27 @@ fn a_scene_saved_while_it_trained_opens_with_a_deformer_that_says_so() {
     assert!(apart(point(&mut c, "fast.vtx[20]"), with) < 1e-12);
     let _ = std::fs::remove_file(scene);
 }
+
+#[test]
+fn a_model_file_given_a_bare_name_goes_under_the_project() {
+    let _one = alone();
+    let home = std::env::temp_dir().join(format!("aztek-ml-train-project-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::env::remove_var("MAYA_PROJECT");
+    std::env::set_var("MAYA_PROJECTS_DIR", home.join("projects"));
+    let mut c = tubes();
+    // As the application starts a session: with no project opened, the default one.
+    aztek_host::default_project::start(&mut c.s).unwrap();
+    assert_eq!(c.mel_checked("workspace -q -rd").unwrap().as_str().unwrap().trim_end_matches('/'), mel_path(&home.join("projects").join("default")));
+    c.mel_checked("mlDeformerTrain -file \"arm.safetensors\" fast slow root").unwrap();
+    c.mel_checked("mlDeformerTrain -background -name later -file \"rigs/arm_later.safetensors\" fast slow root").unwrap();
+    until_quiet(&mut c);
+    let data = home.join("projects").join("default").join("data");
+    assert!(data.join("arm.safetensors").is_file() && data.join("rigs").join("arm_later.safetensors").is_file(), "{:?}", std::fs::read_dir(&data).map(|d| d.flatten().map(|e| e.path()).collect::<Vec<_>>()));
+    // Nothing where the program was started.
+    let here = std::env::current_dir().unwrap();
+    assert!(!here.join("arm.safetensors").exists() && !here.join("rigs").exists());
+    std::env::remove_var("MAYA_PROJECTS_DIR");
+    gone(&[]);
+    let _ = std::fs::remove_dir_all(home);
+}
