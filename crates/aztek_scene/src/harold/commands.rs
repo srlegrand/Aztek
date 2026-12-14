@@ -65,6 +65,9 @@ pub struct State {
     pub snapshots: Vec<Snapshot>,
     pub last_paths: Vec<String>,
     pub log: Vec<String>,
+    /// Text attributes for the header of every EXR written from here, name and value: empty unless whoever asks for
+    /// the render has something to say about it (a compute run names the scene it rendered).
+    pub exr_attributes: Vec<(String, String)>,
     /// Display settings of the render view.
     pub exposure: f32,
     pub gamma: f32,
@@ -205,7 +208,7 @@ pub fn write_current(s: &mut Session, path: &str) -> Result<Vec<String>, String>
             extra.push(("denoised".to_string(), px));
         }
     }
-    aztek_render::output::write_film(&film, p, fmt, false, &extra)
+    aztek_render::output::write_film_with(&film, p, fmt, false, &extra, &s.extras.harold.exr_attributes)
 }
 
 /// Renders frames to completion and writes them, as batch rendering does. Returns the files written.
@@ -230,7 +233,7 @@ pub fn render_frames(s: &mut Session, req: &Request, frames: &[f64]) -> Result<V
         for w in &warnings {
             log::warn!("Harold: {w}");
         }
-        let frame = if frames.len() > 1 || common.animation { Some(fr) } else { None };
+        let frame = if frames.len() > 1 || common.animation || req.numbered { Some(fr) } else { None };
         let path = settings::output_path(&common, &scene, &cam, "masterLayer", None, frame, &dir.display().to_string());
         let fmt = aztek_render::output::Format::from_name(&common.format).unwrap_or(aztek_render::output::Format::Exr);
         let mut extra = Vec::new();
@@ -240,7 +243,7 @@ pub fn render_frames(s: &mut Session, req: &Request, frames: &[f64]) -> Result<V
             let n = film.index_of("N").map(|i| film.pixels(i));
             extra.push(("denoised".to_string(), aztek_render::denoise::denoise(film.width, film.height, &c, al.as_deref(), n.as_deref(), &Default::default())));
         }
-        let files = aztek_render::output::write_film(&film, Path::new(&path), fmt, common.half, &extra)?;
+        let files = aztek_render::output::write_film_with(&film, Path::new(&path), fmt, common.half, &extra, &s.extras.harold.exr_attributes)?;
         s.extras.harold.log.push(format!("frame {fr}: {:.2}s, {:.1} M rays/s, {}", status.elapsed.as_secs_f64(), status.rays_per_second / 1e6, files.join(", ")));
         written.extend(files);
     }
@@ -308,6 +311,7 @@ fn request_from(a: &Args) -> Request {
         interactive: false,
         aovs: Vec::new(),
         uv_sets: HashMap::new(),
+        numbered: false,
     }
 }
 

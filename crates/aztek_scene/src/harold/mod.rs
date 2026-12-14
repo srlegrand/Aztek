@@ -48,6 +48,9 @@ pub struct Request {
     pub aovs: Vec<String>,
     /// Per object path, the UV set its render mesh carries. An object not named here keeps its current set.
     pub uv_sets: HashMap<String, String>,
+    /// Frames written to files carry their number even when one frame is asked for and the render settings' animation
+    /// is off: the frame is one of a sequence that several renders write between them.
+    pub numbered: bool,
 }
 
 /// One mesh as translated: the evaluated mesh it came from, and its subdivision, so the next translation can tell

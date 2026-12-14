@@ -112,6 +112,12 @@ fn write_ldr_bytes(path: &Path, w: u32, h: u32, mut bytes: Vec<u8>, fmt: Format,
 
 /// Writes AOVs as channels of one EXR. `half` stores 16 bit floats.
 pub fn write_exr(path: &Path, w: u32, h: u32, layers: &[(String, Vec<Vec4>)], half: bool) -> Result<(), String> {
+    write_exr_with(path, w, h, layers, half, &[])
+}
+
+/// As `write_exr`, with text attributes of the caller's own in the file's header: name and value each, the value as
+/// UTF-8. A name the header already uses is left as it is.
+pub fn write_exr_with(path: &Path, w: u32, h: u32, layers: &[(String, Vec<Vec4>)], half: bool, attributes: &[(String, String)]) -> Result<(), String> {
     use exr::prelude::*;
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -128,14 +134,47 @@ pub fn write_exr(path: &Path, w: u32, h: u32, layers: &[(String, Vec<Vec4>)], ha
         }
     }
     let channels = AnyChannels::sort(channels.into());
-    let layer = Layer::new((w as usize, h as usize), LayerAttributes::named("harold"), Encoding::FAST_LOSSLESS, channels);
+    let mut own = LayerAttributes::named("harold");
+    for (name, value) in attributes {
+        if name.is_empty() || name.len() > 31 || !name.is_ascii() {
+            return Err(format!("{}: {name:?} is not a header attribute's name (1 to 31 ASCII characters, what every reader takes)", path.display()));
+        }
+        own.other.entry(Text::from_slice_unchecked(name.as_bytes())).or_insert_with(|| AttributeValue::Text(Text::from_slice_unchecked(value.as_bytes())));
+    }
+    let layer = Layer::new((w as usize, h as usize), own, Encoding::FAST_LOSSLESS, channels);
     let image = Image::from_layer(layer);
     image.write().to_file(path).map_err(|e| e.to_string())
+}
+
+/// The text attributes in an EXR's header that are not the format's own, by name: what `write_exr_with` was handed,
+/// and whatever another program wrote the same way.
+pub fn exr_attributes(path: &Path) -> Result<Vec<(String, String)>, String> {
+    use exr::meta::attribute::AttributeValue;
+    let meta = exr::meta::MetaData::read_from_file(path, false).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut found: Vec<(String, String)> = Vec::new();
+    for header in &meta.headers {
+        for (name, value) in header.own_attributes.other.iter().chain(header.shared_attributes.other.iter()) {
+            if let AttributeValue::Text(text) = value {
+                let name = String::from_utf8_lossy(name.bytes()).into_owned();
+                if !found.iter().any(|(n, _)| *n == name) {
+                    found.push((name, String::from_utf8_lossy(text.bytes()).into_owned()));
+                }
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
 }
 
 /// Writes a film: every AOV into one EXR, or for 8 bit formats the beauty to `path` and each AOV beside it with its
 /// name before the extension.
 pub fn write_film(film: &Film, path: &Path, fmt: Format, half: bool, extra: &[(String, Vec<Vec4>)]) -> Result<Vec<String>, String> {
+    write_film_with(film, path, fmt, half, extra, &[])
+}
+
+/// As `write_film`, with text attributes for an EXR's header (`write_exr_with`). The 8 bit formats have no place for
+/// them and are written as `write_film` writes them.
+pub fn write_film_with(film: &Film, path: &Path, fmt: Format, half: bool, extra: &[(String, Vec<Vec4>)], attributes: &[(String, String)]) -> Result<Vec<String>, String> {
     let mut layers: Vec<(String, Vec<Vec4>)> = film.aovs.iter().enumerate().map(|(i, (n, _))| (n.clone(), film.pixels(i))).collect();
     layers.extend(extra.iter().cloned());
     // The output transform, when on, takes the beauty and its denoised copy to display values.
@@ -147,7 +186,7 @@ pub fn write_film(film: &Film, path: &Path, fmt: Format, half: bool, extra: &[(S
         }
     }
     if fmt == Format::Exr {
-        write_exr(path, film.width, film.height, &layers, half)?;
+        write_exr_with(path, film.width, film.height, &layers, half, attributes)?;
         return Ok(vec![path.display().to_string()]);
     }
     let mut written = Vec::new();
