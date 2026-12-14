@@ -732,6 +732,32 @@ connectAttr -na approve.message release.outputs; connectAttr -na approved.messag
 createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message release.dispatcher[0];
 mantisSave("compute", "a_wait_for_a_file");
 
+// Caches not written yet, to browse for. The folder button beside File on each asks for a file to save and starts in
+// the project's cache folder: noName offers noName.abc, asUsd its run.usd with USD files listed, and inAFolder
+// shots/run.abc, whose folder is not there yet, so the dialog starts in the nearest one that is.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 24 -v 360 ring.ry;
+playbackOptions -min 1 -max 24;
+createNode -n "noName" azCacheOut; connectAttr -na ring.message noName.objects;
+createNode -n "asUsd" azCacheOut; setAttr asUsd.format 1; setAttr -type "string" asUsd.file "run.usd"; connectAttr -na ring.message asUsd.objects;
+createNode -n "inAFolder" azCacheOut; setAttr -type "string" inAFolder.file "shots/run.abc"; connectAttr -na ring.message inAFolder.objects;
+mantisSave("compute", "caches_not_yet_written");
+
+// A file written, a file waited for and a file read, one of each. ringCache writes cache/ring.abc: its folder button
+// asks for a file to save. ringWritten waits for that file: its button takes any name, there or not. report runs
+// scripts/report.py from the project: its button asks for a file that is there, to open.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 12 -v 180 ring.ry;
+playbackOptions -min 1 -max 12;
+createNode -n "ringCache" azCacheOut; setAttr -type "string" ringCache.file "ring.abc"; connectAttr -na ring.message ringCache.objects;
+createNode -n "ringWritten" azWaitOut; setAttr -type "string" ringWritten.files "cache/ring.abc"; setAttr ringWritten.timeout 10;
+connectAttr -na ringCache.message ringWritten.after;
+createNode -n "report" azScriptOut; setAttr report.language 1; setAttr -type "string" report.file "scripts/report.py";
+connectAttr -na ringWritten.message report.after;
+mantisSave("compute", "a_file_written_waited_for_and_read");
+
 // The same waiting on three farms. A cache in three tasks, a wait-for after it and a script after that, wired into
 // three jobs whose dispatchers are MPI, Slurm and Kubernetes. Show Plan on each job's node prints how that farm keeps
 // the order: an mpirun a stage, an sbatch array a stage with --dependency=afterok, a Job a stage with a script that
@@ -831,6 +857,17 @@ for ($k = 0; $k < 2; $k++) {
 }
 directionalLight -n "sun" -intensity 2; rotate -35 20 0 sun;
 mantisSave("machine_learning", "two_walls_two_pictures");
+
+// A picture with no file named yet. Select plaster and open the Attribute Editor: the folder button beside Output File
+// asks for a file to save, so a name not there yet is taken. It starts in the project's images folder (in images/ml
+// once a run has made it) and offers plaster.png, the name the picture has when none is written.
+file -f -new;
+polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+createNode -n "plaster" azInfer; setAttr -type "string" plaster.prompt "a seamless cracked white plaster wall texture, flat lighting";
+setAttr plaster.width 384; setAttr plaster.height 384; setAttr plaster.steps 20;
+connectAttr diffusion.message plaster.model[0];
+mantisSave("machine_learning", "a_picture_with_no_file_yet");
 
 // A learned deformer, trained: "slow" bulges through a cluster as the elbow bends, "fast" is plain skin with an
 // azMLDeformer that learned the difference over 29 frames. Scrub the time slider: the two match. Set mlDeformer1's
