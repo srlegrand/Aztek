@@ -28,6 +28,10 @@ How an item is worked:
    with no further click. The code sets it when a finished download is polled: check in the interface that this
    happens on its own after the Download button, and fix it if it does not. When it is done a small pop-up says
    the model downloaded successfully.
+3. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
+   (Run beside the node, or `infer`), the answer is printed as comment lines with the node's name, as well as going
+   into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
+   one. Check that in the interface and fix it; `outputFile` is for pictures.
 
 ## 2. Compute
 
