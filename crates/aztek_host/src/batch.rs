@@ -123,7 +123,8 @@ fn run_with(args: &[String], user_folder: bool) -> i32 {
     }
     for step in &steps {
         let status = match step {
-            Step::Scene(path) => match crate::with(|h| h.core.open(path)) {
+            // A compute run's copy of a scene opens as the scene it was taken from.
+            Step::Scene(path) => match crate::with(|h| crate::pipeline::open_scene(&mut h.core, path)) {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("aztek --batch: {path}: {e}");

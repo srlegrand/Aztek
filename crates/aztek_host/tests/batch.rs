@@ -111,3 +111,43 @@ fn a_new_scene_has_its_render_globals() {
     let body = "file -f -new;\npolyCube;\nfile -f -new;\nstring $r = `getAttr defaultRenderGlobals.currentRenderer`;\nif ($r == \"\") error \"no renderer named\";\n";
     assert_eq!(status(&["--script", &script("new_scene.mel", body)]), 0);
 }
+
+#[test]
+fn a_compute_run_s_copy_opens_as_the_scene_it_was_taken_from() {
+    // A project whose shot references a file beside it by name alone, with work not saved when the run is written.
+    let root = dir().join("compute_project");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("shots")).unwrap();
+    let elsewhere = dir().join("compute_elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let p = root.to_string_lossy().replace('\\', "/");
+    let hand_off = format!(
+        "file -f -new;\nworkspace -openWorkspace \"{p}\";\npolyCube -n seat;\nfile -rename \"{p}/shots/chair.ma\";\nfile -f -save -type \"mayaAscii\";\n\
+         file -f -new;\nfile -rename \"{p}/shots/shot.ma\";\nfile -r -ns \"chair\" \"chair.ma\";\nsetAttr chair:seat.translateY 3;\npolyCube -n box;\nplaybackOptions -min 1 -max 3;\n\
+         createNode -n geo azCacheOut;\nconnectAttr -na box.message geo.objects;\ncreateNode -n job azJob;\nconnectAttr -na geo.message job.outputs;\n\
+         file -f -save -type \"mayaAscii\";\npolySphere -n notSaved;\nconnectAttr -na notSaved.message geo.objects;\n\
+         computePlan -write \"{p}/handoff\" job;\n\
+         if (`file -q -sceneName` != \"{p}/shots/shot.ma\") error (\"the scene was renamed to \" + `file -q -sceneName`);\n\
+         if (!`file -q -modified`) error \"the scene was marked saved\";\n"
+    );
+    assert_eq!(status(&["--script", &script("hand_off.mel", &hand_off)]), 0);
+    let copy = root.join("handoff").join("shot.ma");
+    let before = std::fs::read(&copy).unwrap();
+    assert!(!std::fs::read_to_string(root.join("shots").join("shot.ma")).unwrap().contains("notSaved"));
+
+    // The far side: another process, another project in force, handed only the copy and the task.
+    let check = format!(
+        "if (`file -q -sceneName` != \"{p}/shots/shot.ma\") error (\"the scene is \" + `file -q -sceneName`);\n\
+         if (`workspace -q -rootDirectory` != \"{p}/\") error (\"the project is \" + `workspace -q -rootDirectory`);\n\
+         if (!`objExists \"chair:seat\"`) error \"the reference beside the first scene was not found\";\n\
+         if (`getAttr chair:seat.translateY` != 3) error \"the scene's change to the reference was lost\";\n\
+         if (!`objExists notSaved`) error \"the work not saved is not in the copy\";\n\
+         if (!`filetest -f \"{p}/cache/geo.abc\"`) error \"the cache was not written in the project\";\n"
+    );
+    let _ = std::fs::remove_dir_all(root.join("cache"));
+    let away = format!("workspace -openWorkspace \"{}\";", elsewhere.to_string_lossy().replace('\\', "/"));
+    assert_eq!(status(&["--command", &away, &copy.to_string_lossy(), "--command", "computeTask -index 0 job", "--script", &script("far_side.mel", &check)]), 0);
+    // Nothing wrote to the copy, and nothing landed beside it or in the other project.
+    assert_eq!(std::fs::read(&copy).unwrap(), before);
+    assert!(!root.join("handoff").join("cache").exists() && !elsewhere.join("cache").exists());
+}

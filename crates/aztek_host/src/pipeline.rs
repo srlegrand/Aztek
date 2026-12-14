@@ -6,6 +6,12 @@
 //! service. Every way runs the same thing on the far side: `aztek --batch <scene> --command "computeTask -index i <job>"`,
 //! so what a task does never depends on who ran it. `computePlan` shows the command lines or writes the submission
 //! files; `computeRun` runs them.
+//!
+//! A run never asks for a save. It writes its own copy of the scene as it is now, unsaved changes and all, into the
+//! run's folder (`compute/<job>/<time>/` in the project) with `run.json` beside it, and that copy is the scene the
+//! tasks open. The user's file, its name and its unsaved state are left alone, and the folder is kept: the scene behind
+//! any render is the one in its run's folder. A task that opens a copy works as if it were the scene the copy was
+//! taken from (`open_scene`): same project, same name, same folder to find references and textures from.
 
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, CommandError, FlagDef};
 use aztek_scene::attr_defs::{bool_attr, enum_attr};
@@ -25,6 +31,8 @@ pub const DISPATCHER: &str = "azDispatcher";
 /// Where a dispatcher sends tasks, in its `mode` attr's order.
 pub const MODES: &[&str] = &["local", "hosts", "mpi", "slurm", "deadline", "awsBatch", "azureBatch", "gcpBatch", "kubernetes"];
 pub const CACHE_FORMATS: &[&str] = &["alembic", "usd"];
+/// The file in a run's folder that says what the run was: job, mode, time, the scene's copy and its hash, the tasks.
+pub const RUN_FILE: &str = "run.json";
 
 
 pub(crate) fn stored(name: &str, short: &str, ty: PlugType, d: PlugValue, doc: &str) -> AttrDef {
@@ -95,7 +103,8 @@ pub fn register_types() {
                 whole("maxTasks", "mt", 0, 0.0, "Tasks running at once (local, hosts) or ranks (mpi). 0: one per core, or per host."),
                 text("hosts", "hs", "", "Machines, comma separated: for hosts and for mpi's --host."),
                 text("program", "prg", "", "The aztek program on the machines that run tasks. Empty: this one's path."),
-                text("scene", "scn", "", "The scene file as the machines that run tasks see it. Empty: this scene's path."),
+                text("scene", "scn", "", "A scene file already where the tasks run, to run in place of a copy of this scene. Empty: each run writes its own copy of the scene as it is and runs that."),
+                text("remoteProject", "rpj", "", "The project's folder as the machines that run tasks see it, when it is not the same path as here. Empty: the same."),
                 text("queue", "q", "", "The queue, partition, pool or job queue submitted to, as the mode's tool names it."),
                 text("image", "img", "", "The container image tasks run in: awsBatch's job definition, azureBatch's job id, gcpBatch's and kubernetes' image."),
             ],
@@ -328,9 +337,122 @@ pub struct Plan {
     pub max_tasks: usize,
     pub queue: String,
     pub image: String,
+    /// Where this run's copy of the scene is written, here. None: the dispatcher names a scene of its own.
+    pub copy: Option<PathBuf>,
+    /// The project's folder here, and as the machines that run tasks see it.
+    pub project: String,
+    pub remote_project: String,
+}
+
+fn slashed(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+/// A job's name as a file or queue name.
+fn folder_name(job: &str) -> String {
+    job.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect::<String>().trim_matches('-').to_string()
+}
+
+/// Days since 01/01/1970 as year, month, day.
+fn civil(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2), month as u32, (doy - (153 * mp + 2) / 5 + 1) as u32)
+}
+
+/// The time now, UTC: as a folder name that sorts by time, and as ISO 8601.
+fn time_now() -> (String, String) {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let (y, m, d) = civil(secs.div_euclid(86_400));
+    let t = secs.rem_euclid(86_400);
+    let (h, mi, sec) = (t / 3600, t % 3600 / 60, t % 60);
+    (format!("{y:04}{m:02}{d:02}-{h:02}{mi:02}{sec:02}"), format!("{y:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{sec:02}Z"))
+}
+
+/// The folder of a job's runs: `compute/<job>/` in the project.
+fn runs_dir(s: &mut Session, job: NodeId) -> PathBuf {
+    let name = folder_name(&s.graph.path(job));
+    project_dir(s, "compute").join(name)
+}
+
+/// A folder for a run that starts now, named by the time; a second run within the second gets a number after it.
+fn new_run_dir(s: &mut Session, job: NodeId) -> PathBuf {
+    let base = runs_dir(s, job);
+    let stamp = time_now().0;
+    let mut dir = base.join(&stamp);
+    let mut n = 2;
+    while dir.exists() {
+        dir = base.join(format!("{stamp}-{n}"));
+        n += 1;
+    }
+    dir
+}
+
+/// A job's runs so far, oldest first: the folders that hold a run.json.
+fn runs_of(s: &mut Session, job: NodeId) -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(runs_dir(s, job)).map(|r| r.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join(RUN_FILE).is_file()).map(|p| slashed(&p)).collect()).unwrap_or_default();
+    found.sort();
+    found
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 impl Plan {
+    /// A path here as the machines that run tasks see it: under the project, the project's folder is swapped.
+    pub fn far(&self, here: &str) -> String {
+        let here = here.replace('\\', "/");
+        let root = format!("{}/", self.project.trim_end_matches('/'));
+        match here.strip_prefix(&root) {
+            Some(rest) if !self.remote_project.is_empty() && root.len() > 1 => format!("{}/{rest}", self.remote_project.trim_end_matches('/')),
+            _ => here,
+        }
+    }
+
+    /// Writes the run's copy of the scene and its run.json into `dir`, and gives the record back. The scene's own
+    /// file, name and unsaved state are not touched.
+    pub fn write_run(&self, s: &mut Session, dir: &Path, tasks: &[Task]) -> CmdResult<Value> {
+        std::fs::create_dir_all(dir).map_err(|e| CommandError::new(format!("{}: {e}", dir.display())))?;
+        let source = s.scene_path.clone().unwrap_or_default().replace('\\', "/");
+        let unsaved = s.is_modified();
+        let mut record = json!({
+            "job": self.job,
+            "mode": self.mode,
+            "started": time_now().1,
+            "source": source,
+            "unsavedChanges": unsaved,
+            "project": self.project,
+            "references": s.extras.references.entries.iter().filter(|e| e.loaded).map(|e| e.rfn.clone()).collect::<Vec<_>>(),
+            "tasks": tasks.iter().map(|t| format!("{} {} {} {}", t.output, number_text(t.first), number_text(t.last), number_text(t.by))).collect::<Vec<_>>(),
+        });
+        match &self.copy {
+            Some(copy) => {
+                let path = slashed(copy);
+                // Written as an export is: the scene keeps its name, its type and its unsaved state.
+                aztek_scene::ma_file::write_file(s, &path, aztek_scene::ma_file::Format::Ma, None).map_err(CommandError::new)?;
+                let bytes = std::fs::read(copy).map_err(|e| CommandError::new(format!("{path}: {e}")))?;
+                record["scene"] = json!(path);
+                record["sceneCopied"] = json!(true);
+                record["sha256"] = json!(sha256_hex(&bytes));
+                // What a task takes itself to be once it has opened the copy.
+                record["runAs"] = json!({"scene": self.far(&source), "project": if self.remote_project.is_empty() { self.project.clone() } else { self.remote_project.clone() }});
+            }
+            None => {
+                record["scene"] = json!(self.scene);
+                record["sceneCopied"] = json!(false);
+            }
+        }
+        write_record(dir, &record)?;
+        Ok(record)
+    }
+
     /// The command a machine runs for task `index` (a number, or a shell expression that gives one).
     pub fn task_command(&self, index: &str) -> String {
         let mel = format!("computeTask -index {index} {}", self.job);
@@ -338,7 +460,7 @@ impl Plan {
     }
 
     fn name(&self) -> String {
-        self.job.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect::<String>().trim_matches('-').to_string()
+        folder_name(&self.job)
     }
 
     /// The command lines that run the job, for the modes that are command lines: local, hosts, mpi.
@@ -413,7 +535,44 @@ impl Plan {
     }
 }
 
-pub fn plan(s: &mut Session, job: NodeId) -> CmdResult<Plan> {
+fn write_record(dir: &Path, record: &Value) -> CmdResult<()> {
+    let path = dir.join(RUN_FILE);
+    std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(record).unwrap_or_default())).map_err(|e| CommandError::new(format!("{}: {e}", path.display())))
+}
+
+/// The record of the run a scene file is the copy of: the run.json beside it, when it names this file.
+fn run_of_copy(path: &str) -> Option<Value> {
+    let p = Path::new(path);
+    let record: Value = serde_json::from_str(&std::fs::read_to_string(p.parent()?.join(RUN_FILE)).ok()?).ok()?;
+    let named = record["scene"].as_str().map(Path::new).and_then(Path::file_name)?;
+    (record["sceneCopied"] == true && Some(named) == p.file_name()).then_some(record)
+}
+
+/// Opens a scene for a batch. A run's copy opens as the scene it was taken from: the project is the run's, and once
+/// it is open the scene carries the first scene's name, so a render is named, and files are found and written, as if
+/// the task ran where the run was started. A reference that was loaded when the run started and was not found from
+/// the copy's folder (one written by name alone, beside the first scene) is loaded then, from the first scene's
+/// folder; one that still can't be found fails the task. The copy is not written to. Any other file opens as it
+/// always did.
+pub(crate) fn open_scene(core: &mut crate::Core, path: &str) -> Result<(), String> {
+    let Some(record) = run_of_copy(path) else { return core.open(path) };
+    let text = |key: &str| record["runAs"][key].as_str().unwrap_or("").to_string();
+    let (scene, project) = (text("scene"), text("project"));
+    if !project.is_empty() {
+        let _ = core.s.run("workspace", json!({"openWorkspace": project}));
+    }
+    core.open(path)?;
+    core.s.scene_path = (!scene.is_empty()).then_some(scene);
+    for wanted in record["references"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if core.s.extras.references.entries.iter().any(|e| e.rfn == wanted && !e.loaded) {
+            core.s.run("file", json!({"loadReference": wanted})).map_err(|e| format!("{wanted}: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// What a run of the job into `run_dir` hands out. Nothing is written.
+pub fn plan(s: &mut Session, job: NodeId, run_dir: &Path) -> CmdResult<Plan> {
     let count = tasks(s, job)?.len();
     let d = dispatcher_of(&s.graph, job);
     let g = &s.graph;
@@ -423,14 +582,14 @@ pub fn plan(s: &mut Session, job: NodeId) -> CmdResult<Plan> {
     if program.is_empty() {
         program = std::env::var("AZTEK_BIN").ok().filter(|p| !p.is_empty()).or_else(|| std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned())).unwrap_or_else(|| "aztek".into());
     }
-    let mut scene = get("scene");
-    if scene.is_empty() {
-        scene = s.scene_path.clone().unwrap_or_default();
-    }
+    let scene = get("scene");
+    let remote_project = get("remoteProject");
     let name = g.path(job);
-    if scene.is_empty() {
-        fail!("{name}: save the scene first: the machines that run its tasks open the file");
-    }
+    // No scene of the dispatcher's own: the run's copy, named as the scene is.
+    let copy = scene.is_empty().then(|| {
+        let stem = s.scene_path.as_deref().and_then(|p| Path::new(p).file_stem()).map(|x| x.to_string_lossy().into_owned()).filter(|x| !x.is_empty()).unwrap_or_else(|| "untitled".into());
+        std::path::absolute(run_dir).unwrap_or_else(|_| run_dir.to_path_buf()).join(format!("{stem}.ma"))
+    });
     let hosts: Vec<String> = get("hosts").split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
     if mode == "hosts" && hosts.is_empty() {
         fail!("{name}: its dispatcher's hosts is empty");
@@ -441,7 +600,13 @@ pub fn plan(s: &mut Session, job: NodeId) -> CmdResult<Plan> {
             fail!("{name}: its dispatcher's {what} is empty");
         }
     }
-    Ok(Plan { job: name, mode, count, program, scene, hosts, max_tasks: d.map(|d| int(g, d, "maxTasks").max(0) as usize).unwrap_or(0), queue, image })
+    let max_tasks = d.map(|d| int(g, d, "maxTasks").max(0) as usize).unwrap_or(0);
+    let project = slashed(&project_dir(s, ""));
+    let mut p = Plan { job: name, mode, count, program, scene, hosts, max_tasks, queue, image, copy, project, remote_project };
+    if let Some(copy) = &p.copy {
+        p.scene = p.far(&slashed(copy));
+    }
+    Ok(p)
 }
 
 fn job_arg(s: &Session, a: &aztek_ops::Args, command: &str) -> CmdResult<NodeId> {
@@ -460,13 +625,26 @@ fn compute_plan(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     if a.bool("tasks") {
         return Ok(json!(tasks(s, job)?.into_iter().map(|t| format!("{} {} {} {}", t.output, number_text(t.first), number_text(t.last), number_text(t.by))).collect::<Vec<_>>()));
     }
-    let p = plan(s, job)?;
+    if a.bool("runs") {
+        return Ok(json!(runs_of(s, job)));
+    }
+    // With -write the folder given is the run's: the copy of the scene goes there and the lines name it. Without,
+    // the lines name the copy a run started now would write.
+    let write = a.get("write").and_then(Value::as_str).map(str::to_string);
+    let dir = match &write {
+        Some(d) => PathBuf::from(d),
+        None => new_run_dir(s, job),
+    };
+    let p = plan(s, job, &dir)?;
+    if write.is_some() {
+        let all = tasks(s, job)?;
+        p.write_run(s, &dir, &all)?;
+    }
     if matches!(p.mode.as_str(), "local" | "hosts" | "mpi") {
         return Ok(json!(p.lines()));
     }
     let (files, submit) = p.submission();
-    if let Some(dir) = a.get("write").and_then(Value::as_str) {
-        std::fs::create_dir_all(dir).map_err(|e| CommandError::new(format!("computePlan: {dir}: {e}")))?;
+    if let Some(dir) = write.as_deref() {
         let mut out = Vec::new();
         for (name, text) in &files {
             let path = Path::new(dir).join(name);
@@ -536,13 +714,11 @@ fn run_pool(lines: &[String], at_once: usize, log_dir: &Path) -> Vec<i32> {
 
 fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let job = job_arg(s, a, "computeRun")?;
-    let p = plan(s, job)?;
-    // The far side opens the file: what it holds has to be what is here.
-    if s.run("file", json!({"query": true, "queried": ["modified"]})).ok().and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|i| i != 0))).unwrap_or(false) && !a.bool("force") {
-        fail!("{}: the scene has changes that are not saved: save it, or give -force to run the file as it is on disk", p.job);
-    }
-    let logs = project_dir(s, "compute").join(p.name());
-    std::fs::create_dir_all(&logs).map_err(|e| CommandError::new(format!("computeRun: {}: {e}", logs.display())))?;
+    let logs = new_run_dir(s, job);
+    let p = plan(s, job, &logs)?;
+    let all = tasks(s, job)?;
+    // The far side opens the run's own copy of the scene as it is now: nothing has to be saved, and nothing is.
+    let mut record = p.write_run(s, &logs, &all)?;
     let (lines, at_once) = match p.mode.as_str() {
         "local" => {
             let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
@@ -559,11 +735,14 @@ fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         }
     };
     let codes = run_pool(&lines, at_once, &logs);
+    record["finished"] = json!(time_now().1);
+    record["exitCodes"] = json!(codes);
+    write_record(&logs, &record)?;
     let failed: Vec<String> = codes.iter().enumerate().filter(|(_, c)| **c != 0).map(|(i, c)| format!("{i} (exit {c})")).collect();
     if !failed.is_empty() {
         fail!("{}: {} of {} failed: {}. Logs: {}", p.job, failed.len(), codes.len(), failed.join(", "), logs.display());
     }
-    Ok(json!(logs.to_string_lossy()))
+    Ok(json!(slashed(&logs)))
 }
 
 pub fn register(s: &mut Session) {
@@ -581,23 +760,23 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "computePlan",
-            "What running a job (azJob) would do, without doing it: the command lines for local, hosts and mpi; for a queue or cloud mode the submission file's text, then the command that submits it. Aztek's own.",
+            "What running a job (azJob) would do, without doing it: the command lines for local, hosts and mpi; for a queue or cloud mode the submission file's text, then the command that submits it. The scene they name is the copy a run started now would write. Aztek's own.",
             compute_plan,
         )
         .positional("job")
         .undoable(false)
         .flag(FlagDef::new("tasks", "t", ArgType::Bool, Value::Null, "The tasks instead: \"output first last step\" each."))
-        .flag(FlagDef::new("write", "w", ArgType::String, Value::Null, "A folder to write the submission files into; returns their paths, then the command.")),
+        .flag(FlagDef::new("runs", "r", ArgType::Bool, Value::Null, "The job's runs so far instead, oldest first: each one's folder, which holds run.json, the copy of the scene it ran and a log per task."))
+        .flag(FlagDef::new("write", "w", ArgType::String, Value::Null, "A folder to write the copy of the scene, run.json and the submission files into, ready to submit by hand; returns the submission files' paths, then the command.")),
     );
     s.register(
         CommandDef::<Session>::new(
             "computeRun",
-            "Runs a job (azJob) through its dispatcher and waits: processes here, over ssh, under mpirun, or the queue's or cloud's own submit command. Returns the folder of logs. Aztek's own.",
+            "Runs a job (azJob) through its dispatcher and waits: processes here, over ssh, under mpirun, or the queue's or cloud's own submit command. Nothing has to be saved and nothing is: the run writes its own copy of the scene as it is now into its folder, compute/<job>/<time>/ in the project, and the tasks open that. Returns the folder, which keeps the copy, run.json and a log per task. Aztek's own.",
             compute_run,
         )
         .positional("job")
-        .undoable(false)
-        .flag(FlagDef::new("force", "f", ArgType::Bool, Value::Null, "Run the file as it is on disk although the scene has unsaved changes.")),
+        .undoable(false),
     );
     s.register(
         CommandDef::<Session>::new("computeTask", "One task of a job, as the machine handed it runs it: -index n, or under mpirun -rank for this rank's share. Returns the files written. Aztek's own.", compute_task)

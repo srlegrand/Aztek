@@ -121,14 +121,193 @@ fn a_task_runs_its_share_and_a_rank_takes_every_nth() {
 }
 
 #[test]
-fn a_job_needs_a_saved_scene_and_an_output() {
+fn a_job_needs_an_output_but_no_saved_scene() {
     let mut c = Core::new();
-    c.mel_checked("createNode -n job azJob;").unwrap();
+    let dir = project("unsaved");
+    c.mel_checked(&format!("workspace -openWorkspace \"{}\"; createNode -n job azJob;", slash(&dir))).unwrap();
     let e = c.mel_checked("computePlan job").unwrap_err();
     assert!(e.contains("no output is wired"), "{e}");
-    c.mel_checked("createNode -n out azRenderOut; connectAttr -na out.message job.outputs;").unwrap();
-    let e = c.mel_checked("computePlan job").unwrap_err();
-    assert!(e.contains("save the scene first"), "{e}");
+    c.mel_checked("createNode -n out azRenderOut; connectAttr -na out.message job.outputs; playbackOptions -min 1 -max 10;").unwrap();
+    // A scene that was never saved has no file to open: the plan names the copy a run would write.
+    let lines = strings(&c.mel_checked("computePlan job").unwrap());
+    assert_eq!(lines.len(), 1);
+    let scene = lines[0].split(" --batch ").nth(1).unwrap().split(" --command ").next().unwrap().to_string();
+    assert!(scene.starts_with(&format!("{}/compute/job/", slash(&dir))) && scene.ends_with("/untitled.ma"), "{scene}");
+    // A plan writes nothing.
+    assert!(!dir.join("compute").exists());
+    assert_eq!(c.mel_checked("file -q -sceneName").unwrap(), json!(""));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn slash(p: &std::path::Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+fn project(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("aztek-pipeline-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A stand-in for the program on the far side: it notes how it was called and says all went well.
+#[cfg(unix)]
+fn stand_in(dir: &std::path::Path) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join("far-side.sh");
+    std::fs::write(&path, "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done\n").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    slash(&path)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_run_writes_its_own_copy_and_leaves_the_scene_alone() {
+    let mut c = Core::new();
+    let dir = job_scene(&mut c);
+    let shot = dir.join("shot.ma");
+    c.mel_checked(&format!("workspace -openWorkspace \"{}\"; setAttr -type \"string\" farm.program \"{}\"; file -save;", slash(&dir), stand_in(&dir))).unwrap();
+    let on_disk = std::fs::read(&shot).unwrap();
+    // Work that is not saved: a new object, and the cache now takes it too.
+    c.mel_checked("polySphere -n notSavedYet; connectAttr -na notSavedYet.message cacheOut.objects;").unwrap();
+    assert_eq!(c.mel_checked("file -q -modified").unwrap(), json!(true));
+
+    let run = c.mel_checked("computeRun job").unwrap().as_str().unwrap().to_string();
+    let run = std::path::Path::new(&run);
+    assert_eq!(run.parent().unwrap(), dir.join("compute").join("job"), "{}", run.display());
+
+    // The user's file, its name and its unsaved state are as they were.
+    assert_eq!(std::fs::read(&shot).unwrap(), on_disk);
+    assert_eq!(c.mel_checked("file -q -modified").unwrap(), json!(true));
+    assert_eq!(c.mel_checked("file -q -sceneName").unwrap(), json!(slash(&shot)));
+
+    // The copy holds the scene as it was when the run started, the unsaved work included, and stays.
+    let copy = run.join("shot.ma");
+    let text = std::fs::read_to_string(&copy).unwrap();
+    assert!(text.contains("notSavedYet") && !String::from_utf8_lossy(&on_disk).contains("notSavedYet"));
+    let record: Value = serde_json::from_str(&std::fs::read_to_string(run.join("run.json")).unwrap()).unwrap();
+    assert_eq!(record["job"], "job");
+    assert_eq!(record["mode"], "local");
+    assert_eq!(record["scene"], json!(slash(&copy)));
+    assert_eq!(record["sceneCopied"], true);
+    assert_eq!(record["source"], json!(slash(&shot)));
+    assert_eq!(record["unsavedChanges"], true);
+    assert_eq!(record["runAs"]["scene"], json!(slash(&shot)));
+    assert_eq!(record["runAs"]["project"].as_str().unwrap().trim_end_matches('/'), slash(&dir));
+    assert_eq!(strings(&record["tasks"]), vec!["cacheOut 1 8 1", "cacheOut 9 16 1", "cacheOut 17 20 1"]);
+    assert_eq!(record["exitCodes"], json!([0, 0, 0]));
+    let started = record["started"].as_str().unwrap();
+    assert!(started.len() == 20 && started.ends_with('Z') && &started[10..11] == "T", "{started}");
+    // The hash is the copy's, so a render that carries it can be matched to its scene.
+    let hash = record["sha256"].as_str().unwrap();
+    assert_eq!(hash.len(), 64);
+    let sum = std::process::Command::new("sha256sum").arg(&copy).output();
+    if let Ok(out) = sum {
+        if out.status.success() {
+            assert!(String::from_utf8_lossy(&out.stdout).starts_with(hash));
+        }
+    }
+
+    // Every task was handed the copy, not the user's file.
+    for i in 0..3 {
+        let log = std::fs::read_to_string(run.join(format!("task-{i}.log"))).unwrap();
+        let words: Vec<&str> = log.lines().collect();
+        assert_eq!(words, vec!["--batch", slash(&copy).as_str(), "--command", format!("computeTask -index {i} job").as_str()], "{log}");
+    }
+
+    // A second run is a second folder with its own copy; the first is still there.
+    c.mel_checked("polyCone -n later;").unwrap();
+    let second = c.mel_checked("computeRun job").unwrap().as_str().unwrap().to_string();
+    assert_ne!(std::path::Path::new(&second), run);
+    assert!(std::fs::read_to_string(std::path::Path::new(&second).join("shot.ma")).unwrap().contains("later"));
+    assert!(!std::fs::read_to_string(&copy).unwrap().contains("later"));
+    assert_eq!(strings(&c.mel_checked("computePlan -runs job").unwrap()), vec![slash(run), second]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_scene_never_saved_runs_from_its_copy() {
+    let mut c = Core::new();
+    let dir = project("never-saved");
+    c.mel_checked(&format!(
+        "workspace -openWorkspace \"{}\"; polyCube -n box; playbackOptions -min 1 -max 4; createNode -n geo azCacheOut; createNode -n job azJob; connectAttr -na geo.message job.outputs; \
+         createNode -n farm azDispatcher; connectAttr farm.message job.dispatcher[0]; setAttr -type \"string\" farm.program \"{}\";",
+        slash(&dir),
+        stand_in(&dir)
+    ))
+    .unwrap();
+    let run = c.mel_checked("computeRun job").unwrap().as_str().unwrap().to_string();
+    let run = std::path::Path::new(&run);
+    assert!(std::fs::read_to_string(run.join("untitled.ma")).unwrap().contains("box"));
+    let record: Value = serde_json::from_str(&std::fs::read_to_string(run.join("run.json")).unwrap()).unwrap();
+    assert_eq!(record["source"], "");
+    assert_eq!(record["runAs"]["scene"], "");
+    // Still a scene with no name and no file.
+    assert_eq!(c.mel_checked("file -q -sceneName").unwrap(), json!(""));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_task_is_named_and_the_run_is_kept() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut c = Core::new();
+    let dir = job_scene(&mut c);
+    let bad = dir.join("fails.sh");
+    std::fs::write(&bad, "#!/bin/sh\necho no licence >&2\nexit 3\n").unwrap();
+    std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0o755)).unwrap();
+    c.mel_checked(&format!("workspace -openWorkspace \"{}\"; setAttr -type \"string\" farm.program \"{}\"; setAttr job.chunkSize 20;", slash(&dir), slash(&bad))).unwrap();
+    let e = c.mel_checked("computeRun job").unwrap_err();
+    assert!(e.contains("1 of 1 failed: 0 (exit 3)"), "{e}");
+    let runs = strings(&c.mel_checked("computePlan -runs job").unwrap());
+    assert_eq!(runs.len(), 1);
+    let run = std::path::Path::new(&runs[0]);
+    let record: Value = serde_json::from_str(&std::fs::read_to_string(run.join("run.json")).unwrap()).unwrap();
+    assert_eq!(record["exitCodes"], json!([3]));
+    assert!(run.join("shot.ma").is_file());
+    assert!(std::fs::read_to_string(run.join("task-0.log")).unwrap().contains("no licence"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_far_side_can_see_the_project_somewhere_else() {
+    let mut c = Core::new();
+    let dir = job_scene(&mut c);
+    c.mel_checked(&format!("workspace -openWorkspace \"{}\"; setAttr -type \"string\" farm.program \"/opt/aztek/aztek\"; setAttr -type \"string\" farm.remoteProject \"/mnt/shows/demo\";", slash(&dir))).unwrap();
+    let lines = strings(&c.mel_checked("computePlan job").unwrap());
+    assert!(lines[0].starts_with("/opt/aztek/aztek --batch /mnt/shows/demo/compute/job/") && lines[0].contains("/shot.ma --command "), "{}", lines[0]);
+    // Written out by hand into a folder of the project: the copy is there, and the record says what a task takes
+    // itself to be.
+    let submit = dir.join("submit");
+    c.mel_checked(&format!("setAttr farm.mode 3; computePlan -write \"{}\" job;", slash(&submit))).unwrap();
+    assert!(submit.join("shot.ma").is_file());
+    let script = std::fs::read_to_string(submit.join("job.sbatch")).unwrap();
+    assert!(script.contains("--batch /mnt/shows/demo/submit/shot.ma --command"), "{script}");
+    let record: Value = serde_json::from_str(&std::fs::read_to_string(submit.join("run.json")).unwrap()).unwrap();
+    assert_eq!(record["scene"], json!(slash(&submit.join("shot.ma"))));
+    assert_eq!(record["runAs"], json!({"scene": "/mnt/shows/demo/shot.ma", "project": "/mnt/shows/demo"}));
+    // Written by hand is not a run of the job.
+    assert!(strings(&c.mel_checked("computePlan -runs job").unwrap()).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_dispatcher_with_a_scene_of_its_own_copies_nothing() {
+    let mut c = Core::new();
+    let dir = job_scene(&mut c);
+    c.mel_checked(&format!("workspace -openWorkspace \"{}\"; setAttr -type \"string\" farm.program \"{}\"; setAttr -type \"string\" farm.scene \"/mnt/shows/demo/shot_v3.ma\"; setAttr job.chunkSize 20;", slash(&dir), stand_in(&dir))).unwrap();
+    assert!(strings(&c.mel_checked("computePlan job").unwrap())[0].contains(" --batch /mnt/shows/demo/shot_v3.ma "));
+    let run = c.mel_checked("computeRun job").unwrap().as_str().unwrap().to_string();
+    let run = std::path::Path::new(&run);
+    assert!(!run.join("shot.ma").exists());
+    let record: Value = serde_json::from_str(&std::fs::read_to_string(run.join("run.json")).unwrap()).unwrap();
+    assert_eq!(record["scene"], "/mnt/shows/demo/shot_v3.ma");
+    assert_eq!(record["sceneCopied"], false);
+    assert!(record.get("sha256").is_none());
+    assert!(std::fs::read_to_string(run.join("task-0.log")).unwrap().contains("/mnt/shows/demo/shot_v3.ma"));
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
