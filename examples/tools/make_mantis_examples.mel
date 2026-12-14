@@ -848,6 +848,39 @@ createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "Say which of the
 connectAttr byRepository.message ask.model[0];
 mantisSave("machine_learning", "a_model_named_by_its_repository");
 
+// A run to cancel. Download the model, press Run on the question, and while the node says how many characters are
+// written press the same button, which now reads Cancel. A worker process does the run: Cancel ends the worker, the
+// node says cancelled and the Script Editor has a line. Aztek stays free to work in all the while.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "longAnswer" azInfer; setAttr -type "string" longAnswer.prompt "Write a long story about a lighthouse keeper and a storm."; setAttr longAnswer.maxTokens 2000;
+connectAttr smol.message longAnswer.model[0];
+mantisSave("machine_learning", "a_run_to_cancel");
+
+// A picture too large for the memory. 2048 by 2048 needs far more memory than most machines have: Run does not start
+// it, and the error says how much it needs, how much is free and what a smaller picture needs. Nothing is started and
+// the scene is as it was. mlRun -force huge runs it all the same; if the system then ends the worker, that is the
+// node's status and Aztek goes on.
+file -f -new;
+polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+createNode -n "huge" azInfer; setAttr -type "string" huge.prompt "a seamless old red brick wall texture, flat lighting";
+setAttr huge.width 2048; setAttr huge.height 2048; setAttr huge.steps 20;
+connectAttr diffusion.message huge.model[0];
+mantisSave("machine_learning", "a_picture_too_large_for_the_memory");
+
+// One picture at three sizes. The memory a picture needs grows fast with its size: on a machine where the largest
+// is refused, a smaller one runs. Each run is a worker of its own, so two can go at once if the memory is there.
+file -f -new;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+int $sizes[] = {256, 384, 512};
+for ($k = 0; $k < 3; $k++) {
+    string $n = `createNode -n ("moss" + $sizes[$k]) azInfer`; setAttr -type "string" ($n + ".prompt") "moss on a wet stone, seen from above";
+    setAttr ($n + ".width") $sizes[$k]; setAttr ($n + ".height") $sizes[$k]; setAttr ($n + ".steps") 12;
+    connectAttr diffusion.message ($n + ".model[0]");
+}
+mantisSave("machine_learning", "one_picture_at_three_sizes");
+
 // =========================================================================================================== Real-Time
 // A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Play at the top
 // left of the Context View (or Tab > Play, or rtPlay); Stop there or Escape stops. Build... writes it as a folder that
