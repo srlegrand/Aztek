@@ -60,6 +60,8 @@ Copy-Item "$dir\aztek.exe" $dist -Force
 if (Test-Path "$dir\aztekpy.exe") { Copy-Item "$dir\aztekpy.exe" $dist -Force }
 # Harold's command-line renderer, for .hss scene files.
 Copy-Item "$dir\harold.exe" $dist -Force
+# The worker model runs are done in, beside the program that starts it.
+Copy-Item "$dir\aztek-ml-worker.exe" $dist -Force
 & "$Qt\bin\windeployqt.exe" --no-translations --no-compiler-runtime "$dist\aztek.exe" | Out-Null
 if ($LASTEXITCODE) { throw "windeployqt failed" }
 if ($env:VCToolsRedistDir) {

@@ -147,6 +147,8 @@ install_name_tool -add_rpath "@executable_path/../Resources/python/lib/python3.1
 
 # Harold's command-line renderer, beside the program, and the example scenes, where File > Examples looks.
 cp -f "$DIR/harold" "$APP/Contents/MacOS/"
+# The worker model runs are done in, beside the program that starts it.
+cp -f "$DIR/aztek-ml-worker" "$APP/Contents/MacOS/"
 rm -rf "$APP/Contents/Resources/examples"
 cp -R examples "$APP/Contents/Resources/examples"
 # Ad hoc, or with a Developer ID when AZTEK_SIGN_IDENTITY names one (packaging/macos/sign.sh).
