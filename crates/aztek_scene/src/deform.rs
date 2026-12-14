@@ -721,7 +721,7 @@ pub(crate) fn group(g: &Graph, n: NodeId) -> Vec<NodeId> {
 }
 
 /// The mesh a chain node feeds, following the chain down.
-pub(crate) fn mesh_fed_by(g: &Graph, n: NodeId) -> Option<NodeId> {
+pub fn mesh_fed_by(g: &Graph, n: NodeId) -> Option<NodeId> {
     let mut at = n;
     for _ in 0..4096 {
         let out = g.node(at)?.ty().attr_index("output").unwrap_or(OUT);

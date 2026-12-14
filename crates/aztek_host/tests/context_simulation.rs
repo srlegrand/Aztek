@@ -1,7 +1,7 @@
 //! Dragging from one node to another in the Context View's Simulation network: fields, emitters, colliders, solvers
 //! and rigid constraints, each run as the command the Dynamics menus run.
 
-use aztek_host::context_graph::{connect_options, network};
+use aztek_host::context_graph::{connect_options, network, offers as port_offers};
 use aztek_host::Core;
 use serde_json::{json, Value};
 
@@ -252,4 +252,120 @@ fn a_selected_plain_mesh_stands_at_the_edge_so_it_can_be_dragged() {
     take(&mut c, "floor", "dust", "dust collides with floor");
     c.mel_checked("select -cl;").unwrap();
     assert!(shown(&c).contains(&"floor".to_string()), "{:?}", shown(&c));
+}
+
+/// What a drag from a node's port to nothing offers: group, label and MEL.
+fn dropped(c: &Core, from: &str, side: &str) -> Vec<(String, String, String)> {
+    let v = port_offers(c, &json!({"context": "simulation", "root": "", "from": from, "side": side}).to_string());
+    v.as_array().unwrap().iter().map(|o| (o[0].as_str().unwrap().to_string(), o[1].as_str().unwrap().to_string(), o[2].as_str().unwrap().to_string())).collect()
+}
+
+fn in_group(c: &Core, from: &str, group: &str) -> Vec<String> {
+    dropped(c, from, "out").into_iter().filter(|(g, ..)| g == group).map(|(_, l, _)| l).collect()
+}
+
+fn take_dropped(c: &mut Core, from: &str, group: &str, label: &str) {
+    let all = dropped(c, from, "in");
+    let Some((.., mel)) = all.iter().find(|(g, l, _)| g == group && l == label) else { panic!("no `{group} > {label}` from {from}: {:?}", all.iter().map(|(g, l, _)| format!("{g} > {l}")).collect::<Vec<_>>()) };
+    c.mel_checked(&format!("{mel};")).unwrap_or_else(|e| panic!("{mel}: {e}"));
+}
+
+#[test]
+fn a_body_dropped_on_nothing_offers_fields_and_the_meshes_to_hit() {
+    let mut c = Core::new();
+    c.mel_checked("polyPlane -n floor; polySphere -n ball; polyPlane -n sheet -sx 4 -sy 4; createCloth sheet; select -cl; air -n breeze; select -cl;").unwrap();
+    // From the cloth's node or the object it moves, from either dot.
+    assert_eq!(dropped(&c, "cloth1", "out"), dropped(&c, "cloth1", "in"));
+    for from in ["cloth1", "sheet"] {
+        assert_eq!(in_group(&c, from, "New Field"), ["Gravity", "Air", "Drag", "Newton", "Radial", "Turbulence", "Uniform", "Vortex", "Volume Axis"], "{from}");
+        assert_eq!(in_group(&c, from, "Collide with"), ["ball", "floor"], "{from}");
+        assert!(in_group(&c, from, "Emitters").is_empty() && in_group(&c, from, "Emit from the Surface of").is_empty(), "{from}");
+    }
+    assert_eq!(in_group(&c, "sheet", "Fields in the Scene"), ["breeze acts on sheet"]);
+    // A new field is made acting on the cloth; the one in the scene is wired; the floor joins the cloth's solver.
+    take_dropped(&mut c, "sheet", "New Field", "Turbulence");
+    take_dropped(&mut c, "cloth1", "Fields in the Scene", "breeze acts on cloth1");
+    take_dropped(&mut c, "sheet", "Collide with", "floor");
+    let v = simulation(&c);
+    assert!(wired(&v, "turbulenceField1", "cloth1") && wired(&v, "breeze", "cloth1") && wired(&v, "floor", "collider1") && wired(&v, "solver1", "collider1"), "{}", v["wires"]);
+    // What is done is not offered again.
+    assert!(in_group(&c, "sheet", "Fields in the Scene").is_empty(), "{:?}", in_group(&c, "sheet", "Fields in the Scene"));
+    assert_eq!(in_group(&c, "sheet", "Collide with"), ["ball"]);
+}
+
+#[test]
+fn particles_dropped_on_nothing_offer_emitters_and_surfaces() {
+    let mut c = Core::new();
+    c.mel_checked("polySphere -n ball; select -cl; emitter -n spout; nParticle -n drops; select -r ball;").unwrap();
+    assert_eq!(in_group(&c, "drops", "Emitters"), ["New Emitter", "spout emits into drops"]);
+    assert_eq!(in_group(&c, "drops", "Emit from the Surface of"), ["ball"]);
+    // A new emitter is a point, whatever is selected.
+    take_dropped(&mut c, "drops", "Emitters", "New Emitter");
+    assert_eq!(number(&mut c, "getAttr emitterShape1.emitterType;"), 1.0, "an omni emitter");
+    take_dropped(&mut c, "drops", "Emitters", "spout emits into drops");
+    take_dropped(&mut c, "drops", "Emit from the Surface of", "ball");
+    let v = simulation(&c);
+    assert!(wired(&v, "emitter1", "drops") && wired(&v, "spout", "drops") && wired(&v, "ball", "emitter2") && wired(&v, "emitter2", "drops"), "{}", v["wires"]);
+    assert_eq!(in_group(&c, "drops", "Emitters"), ["New Emitter"]);
+    assert!(in_group(&c, "drops", "Emit from the Surface of").is_empty());
+    // And they come out: after a second there are particles.
+    c.mel_checked("playbackOptions -min 1 -max 48; currentTime 1;").unwrap();
+    play(&mut c, 24);
+    assert!(number(&mut c, "nParticle -q -count drops;") > 10.0);
+}
+
+#[test]
+fn a_field_an_emitter_and_a_solver_dropped_on_nothing_offer_what_they_can_reach() {
+    let mut c = Core::new();
+    c.mel_checked("polyPlane -n sheet -sx 4 -sy 4; createCloth sheet; polyCube -n box; rigidBody -active box; particle -n dust -p 0 1 0; select -cl; gravity -n pull; select -cl; emitter -n spout; select -cl;").unwrap();
+    assert_eq!(in_group(&c, "pull", "Acts on"), ["sheet", "dust", "box"]);
+    take_dropped(&mut c, "pull", "Acts on", "box");
+    assert!(wired(&simulation(&c), "pull", "rigidBody1"));
+    assert_eq!(in_group(&c, "pull", "Acts on"), ["sheet", "dust"]);
+    assert_eq!(in_group(&c, "spout", "Emits into"), ["New Particles", "dust"]);
+    take_dropped(&mut c, "spout", "Emits into", "New Particles");
+    assert!(wired(&simulation(&c), "spout", "nParticle1"), "{}", simulation(&c)["wires"]);
+    c.mel_checked("createSolver;").unwrap();
+    take_dropped(&mut c, "solver2", "Particles", "New Particles");
+    assert_eq!(c.mel_checked("listConnections -s 1 -d 0 -shapes 1 nParticleShape2.solver;").unwrap(), json!(["solverShape2"]));
+}
+
+#[test]
+fn a_plain_mesh_dropped_on_nothing_offers_what_it_can_become() {
+    let mut c = Core::new();
+    c.mel_checked("polySphere -n ball; select -cl;").unwrap();
+    assert_eq!(in_group(&c, "ball", "Make it"), ["Cloth", "Collider", "Active Rigid Body", "Passive Rigid Body"]);
+    take_dropped(&mut c, "ball", "Particles", "Emit Particles from its Surface");
+    let v = simulation(&c);
+    assert!(wired(&v, "ball", "emitter1") && wired(&v, "emitter1", "nParticle1"), "{}", v["wires"]);
+    // A collider has nothing to add; a rigid body can be nailed, and then does not fall.
+    c.mel_checked("polyCube -n wall; collider wall; polyCube -n box; move 0 100 0 box; rigidBody -active box; select -cl; playbackOptions -min 1 -max 48; currentTime 1;").unwrap();
+    assert!(dropped(&c, "wall", "out").is_empty() && dropped(&c, "collider1", "out").is_empty());
+    take_dropped(&mut c, "box", "Constraints", "Nail where it is");
+    play(&mut c, 24);
+    let y = number(&mut c, "getAttr box.ty;");
+    assert!(y > 95.0, "the nailed box is at {y}");
+}
+
+/// Every entry a port offers runs, from every node of a scene with one of everything.
+#[test]
+fn every_entry_of_every_port_runs() {
+    let scene = "playbackOptions -min 1 -max 24; polyPlane -n sheet -sx 4 -sy 4; createCloth sheet; polyCube -n box; rigidBody -active box; polyCube -n slab; rigidBody -passive slab; polyPlane -n floor; collider floor; polySphere -n plain; particle -n dust -p 0 1 0; select -cl; emitter -n spout; select -cl; gravity -n pull; select -cl; createSolver; select -cl; currentTime 1;";
+    let mut c = Core::new();
+    c.mel_checked(scene).unwrap();
+    let ids: Vec<String> = simulation(&c)["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap().to_string()).chain(["plain".to_string()]).collect();
+    let mut failed = Vec::new();
+    let mut ran = 0;
+    for from in &ids {
+        for (group, label, mel) in dropped(&c, from, "out") {
+            let mut c = Core::new();
+            c.mel_checked(scene).unwrap();
+            ran += 1;
+            if let Err(e) = c.mel_checked(&format!("{mel}; currentTime 2; currentTime 3;")) {
+                failed.push(format!("{from}: {group} > {label}: `{mel}`: {e}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+    assert!(ran > 60, "{ran} entries");
 }

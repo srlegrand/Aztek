@@ -114,6 +114,36 @@ Everything it does runs the command a menu or script would, so the Script Editor
 `contextView -context rig` shows a context from a script; `contextView -nodes -context geometry -root pCube1` lists a
 network's nodes and `-wires` its wires.
 
+### Dragging in Simulation
+
+A drag from the dot under one node to another node offers what the two can be to each other in the dynamics, then
+the rig's constraints as before. Each offer runs the command the Dynamics menus run. A field, an emitter, a collider
+and a solver mean the same whichever end the drag starts from; a constraint holds the first node to the second.
+
+| Between | Offer | Runs |
+| --- | --- | --- |
+| A field and cloth, particles or a rigid body (the body's node or its object) | `wind acts on flag`; once wired, `Stop wind acting on flag` | `connectDynamic -f`, with `-d` to stop |
+| A field and a mesh the dynamics do nothing with yet | `Make flag cloth, wind acting on it`, or a rigid body | `createCloth` or `rigidBody -active`, then `connectDynamic -f` |
+| An emitter and particles | `spout emits into drops`; once wired, `Stop spout emitting into drops` | `connectDynamic -em`, with `-d` to stop |
+| A mesh and particles | `Emit drops from the surface of ball` | `emitter -type surface -particles` |
+| A mesh (plain, or a collider of another solver) and a body | `drops collides with floor` | `connectDynamic -c` |
+| A plain mesh and a solver | `Make crate cloth in moon`, a collider, an active or a passive rigid body | `createCloth`, `collider` or `rigidBody` with `-solver` |
+| Two rigid bodies | `Pin weight to anchor`, Hinge, Spring | `dynamicConstraint -type pin`, `hinge` or `spring` |
+
+Everything in one solver meets already, so a collider that is in the body's solver is not offered again. A mesh that
+already emits is offered as the emitter it has, not a second one.
+
+Two things show in the network that are not connections in the scene, drawn so the nodes can be seen and dragged: a
+dynamic constraint is wired from each object it names (`members`, `targets`), and a passive rigid body from the
+object it reads, as a mesh feeds its collider.
+
+![A wind dragged onto a flag in the Simulation context: the menu the drop shows](mantis-simulation-drag.png)
+
+The examples to try it on are in File > Examples > Mantis > Simulation: `a_wind_to_wire_to_a_flag`,
+`particles_an_emitter_and_a_floor_to_wire`, `two_rigid_bodies_to_pin` and `meshes_to_drop_on_two_solvers`, with
+`a_flag_in_the_wind`, `particles_wired_by_dragging` and `a_spring_and_a_pin` as the same scenes after the drags.
+`crates/aztek_host/tests/context_simulation.rs` runs every offer.
+
 ## The Mantis workspace
 
 The first workspace in the Workspace box, and the one a first start shows: the view, the Outliner on its left, and on

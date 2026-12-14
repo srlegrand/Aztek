@@ -1134,6 +1134,99 @@ fn simulation_options(g: &Graph, a: NodeId, b: NodeId, from: &str, to: &str, out
     }
 }
 
+/// The most of one kind of thing (meshes, fields, bodies) a menu lists; the Search box narrows what is there.
+const OFFER_MOST: usize = 40;
+
+/// What dragging from a node of the Simulation network and letting go over nothing offers ([group, label, MEL]): what
+/// can be added to that node, and what in the scene it can be wired to, the plain meshes included that the network
+/// does not show. The same from either dot.
+///
+/// - cloth, particles or a rigid body: a new field of each kind acting on it, the scene's fields that do not yet,
+///   and the meshes it can collide with; particles also a new emitter, the scene's emitters and the meshes to emit
+///   from; a rigid body a nail.
+/// - a field: the bodies it does not act on yet. An emitter: new particles, and the particles it does not feed yet.
+/// - a solver: new particles in it.
+/// - a mesh the dynamics do nothing with (it shows while selected): cloth, a collider, a rigid body, or particles off
+///   its surface.
+fn simulation_offers(g: &Graph, from: &str) -> Value {
+    use aztek_scene::dynamics as dy;
+    let Some(a) = g.find(from).ok().flatten() else { return json!([]) };
+    let role = SimRole::of(g, a);
+    let label = |id: NodeId| g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+    let of_type = |t: &str| -> Vec<NodeId> { g.nodes().into_iter().filter(|&id| type_name(g, id) == t).collect() };
+    // What a dynamics node is named by in a command and in a menu: its object when it is a shape.
+    let object_name = |id: NodeId| g.path(as_object(g, id));
+    // Meshes that are no body: what can be hit or emitted from. One entry per object, by name.
+    let meshes = || -> Vec<NodeId> {
+        let mut all: Vec<NodeId> = g.nodes().into_iter().filter(|&id| dag::is_transform(g, id) && dag::shape_of_type(g, id, "mesh").is_some() && id != as_object(g, a)).filter(|&id| SimRole::of(g, id).body().is_none()).collect();
+        all.sort_by_key(|&id| g.path(id));
+        all.truncate(OFFER_MOST);
+        all
+    };
+    let mut out: Vec<Value> = Vec::new();
+    if let Some(body) = role.body() {
+        for (command, name) in FIELD_OFFERS {
+            out.push(json!(["New Field", name, format!("{command} {from}")]));
+        }
+        for field in of_type(dy::FIELD).into_iter().filter(|&f| !feeds(g, f, body)).take(OFFER_MOST) {
+            out.push(json!(["Fields in the Scene", format!("{} acts on {}", label(as_object(g, field)), label(a)), format!("connectDynamic -f {} {from}", object_name(field))]));
+        }
+        if role.particles.is_some() {
+            // With a mesh selected the emitter command would emit from it: a new emitter here is a point.
+            out.push(json!(["Emitters", "New Emitter", format!("{{ select -cl; emitter -type omni -particles {from}; }}")]));
+            for emitter in of_type(dy::EMITTER).into_iter().filter(|&e| !feeds(g, e, body)).take(OFFER_MOST) {
+                out.push(json!(["Emitters", format!("{} emits into {}", label(as_object(g, emitter)), label(a)), format!("connectDynamic -em {} {from}", object_name(emitter))]));
+            }
+        }
+        if role.rigid.is_some() {
+            out.push(json!(["Constraints", "Nail where it is", format!("dynamicConstraint -type nail {from}")]));
+        }
+        let solver = aztek_scene::dyn_cmds::solver_of(g, body);
+        for mesh in meshes() {
+            let collider = SimRole::of(g, mesh).collider;
+            if collider.is_some_and(|c| solver.is_some() && aztek_scene::dyn_cmds::solver_of(g, c) == solver) {
+                continue;
+            }
+            out.push(json!(["Collide with", label(mesh), format!("connectDynamic -c {} {from}", g.path(mesh))]));
+        }
+        if role.particles.is_some() {
+            for mesh in meshes().into_iter().filter(|&m| SimRole::of(g, m).emitter.is_none_or(|e| !feeds(g, e, body))) {
+                out.push(json!(["Emit from the Surface of", label(mesh), format!("emitter -type surface -particles {from} {}", g.path(mesh))]));
+            }
+        }
+    } else if let Some(field) = role.field {
+        let mut bodies: Vec<NodeId> = [dy::CLOTH, dy::PARTICLES, dy::RIGID].iter().flat_map(|t| of_type(t)).filter(|&b| !feeds(g, field, b)).collect();
+        bodies.truncate(OFFER_MOST);
+        for body in bodies {
+            // A body goes by the object it moves: the mesh a cloth feeds, the object a rigid body is of.
+            let moved = match type_name(g, body).as_str() {
+                dy::CLOTH => aztek_scene::deform::mesh_fed_by(g, body),
+                dy::RIGID => g.find(&crate::pipeline::string(g, body, "object")).ok().flatten(),
+                _ => None,
+            };
+            let object = as_object(g, moved.unwrap_or(body));
+            out.push(json!(["Acts on", label(object), format!("connectDynamic -f {from} {}", g.path(object))]));
+        }
+    } else if let Some(emitter) = role.emitter {
+        let emitter_name = object_name(emitter);
+        out.push(json!(["Emits into", "New Particles", format!("{{ string $made[] = `nParticle`; connectDynamic -em {emitter_name} $made[0]; }}")]));
+        for particles in of_type(dy::PARTICLES).into_iter().filter(|&p| !feeds(g, emitter, p)).take(OFFER_MOST) {
+            out.push(json!(["Emits into", label(as_object(g, particles)), format!("connectDynamic -em {emitter_name} {}", object_name(particles))]));
+        }
+    } else if let Some(solver) = role.solver {
+        out.push(json!(["Particles", "New Particles", format!("nParticle -solver {}", object_name(solver))]));
+    } else if role.plain_mesh() {
+        for (what, command) in [("Cloth", "createCloth"), ("Collider", "collider"), ("Active Rigid Body", "rigidBody -active"), ("Passive Rigid Body", "rigidBody -passive")] {
+            out.push(json!(["Make it", what, format!("{command} {from}")]));
+        }
+        out.push(json!(["Particles", "Emit Particles from its Surface", format!("{{ string $made[] = `nParticle`; emitter -type surface -particles $made[0] {from}; }}")]));
+    }
+    json!(out)
+}
+
+/// The field commands a body's port offers, and what the menu calls them.
+const FIELD_OFFERS: &[(&str, &str)] = &[("gravity", "Gravity"), ("air", "Air"), ("drag", "Drag"), ("newton", "Newton"), ("radial", "Radial"), ("turbulence", "Turbulence"), ("uniform", "Uniform"), ("vortex", "Vortex"), ("volumeAxis", "Volume Axis")];
+
 /// The plug a node's mesh leaves by: the one already wired into the network, else the one its type gives.
 fn out_plug(g: &Graph, wires: &[(PlugRef, PlugRef)], inside: &HashSet<NodeId>, id: NodeId) -> Option<PlugRef> {
     wires.iter().find(|(s, d)| s.node == id && inside.contains(&d.node)).map(|(s, _)| *s).or(mesh_ports(g, id).1)
@@ -1203,6 +1296,9 @@ pub fn offers(core: &Core, arg: &str) -> Value {
     let g = &core.s.graph;
     let parsed: Value = serde_json::from_str(arg).unwrap_or(json!({}));
     let text = |k: &str| parsed.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    if text("context") == "simulation" {
+        return simulation_offers(g, &text("from"));
+    }
     if text("context") != "geometry" {
         return json!([]);
     }
