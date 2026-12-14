@@ -1,12 +1,17 @@
 //! Machine learning for Aztek, with no scene in it: reading what a model file is (`inspect`), the models offered for
 //! download and fetching them (`catalog`, `fetch`), and running them (`text`, `image`). Tensors and inference are
-//! candle's, on the CPU.
+//! candle's, on the CPU. Runs are done in a process of their own (`worker`, the program `aztek-ml-worker`), so that none
+//! can end Aztek; `estimate` says how much memory a run needs before it starts, and `tiny` writes a very small model
+//! for checks that need one to run.
 
 pub mod catalog;
+pub mod estimate;
 pub mod fetch;
 pub mod image_gen;
 pub mod inspect;
 pub mod text;
+pub mod tiny;
+pub mod worker;
 
 /// What went wrong, in words fit to show.
 pub type Result<T> = std::result::Result<T, String>;

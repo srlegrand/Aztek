@@ -74,6 +74,11 @@ fn embed(tokenizer: &Tokenizer, clip: &stable_diffusion::clip::ClipTextTransform
     clip.forward(&tokens).or_else(err("prompt"))
 }
 
+/// A size the network takes: a multiple of 8, no smaller than it can make sense of and no larger than 2048.
+pub fn rounded(v: usize) -> usize {
+    (v.clamp(64, 2048) / 8) * 8
+}
+
 /// Makes one picture. `each` hears the step just done and the number of steps, and returns false to stop.
 /// Returns the picture as RGB bytes, row by row, with its width and height.
 pub fn generate(dir: &Path, prompt: &str, settings: &ImageSettings, each: &mut dyn FnMut(usize, usize) -> bool) -> Result<(Vec<u8>, usize, usize)> {
@@ -81,9 +86,7 @@ pub fn generate(dir: &Path, prompt: &str, settings: &ImageSettings, each: &mut d
     if !can_run(dir) {
         return Err(format!("{name}: not a Stable Diffusion 1.x model this build runs: it needs unet, vae, text_encoder and tokenizer folders"));
     }
-    // Sizes the network takes: multiples of 8, and no smaller than it can make sense of.
-    let round = |v: usize| (v.clamp(64, 2048) / 8) * 8;
-    let (width, height) = (round(settings.width), round(settings.height));
+    let (width, height) = (rounded(settings.width), rounded(settings.height));
     let steps = settings.steps.clamp(1, 200);
     let device = Device::Cpu;
     let config = StableDiffusionConfig::v1_5(None, Some(height), Some(width));
@@ -160,4 +163,36 @@ pub fn save(path: &Path, rgb: &[u8], width: usize, height: usize) -> Result<()> 
     }
     let img = image::RgbImage::from_raw(width as u32, height as u32, rgb.to_vec()).ok_or("the picture's size and bytes disagree")?;
     img.save(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Writes a picture so that the file named is either the whole picture or not there: it is written under another
+/// name beside it and given its name once it is whole. A run ended half way leaves no half picture.
+pub fn save_whole(path: &Path, rgb: &[u8], width: usize, height: usize) -> Result<()> {
+    let leaf = path.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.is_empty()).ok_or_else(|| format!("{}: not a file name", path.display()))?;
+    // The ending stays last: it says which format is written.
+    let part = path.with_file_name(format!(".part-{}-{leaf}", std::process::id()));
+    let done = save(&part, rgb, width, height).and_then(|_| std::fs::rename(&part, path).map_err(|e| format!("{}: {e}", path.display())));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
+}
+
+/// Whether a picture can be written at `path`, found out before the minutes a picture takes and not after: its
+/// folder is made if it is not there, and a small file is written in it and taken away again.
+pub fn can_write(path: &Path) -> Result<()> {
+    let leaf = path.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.is_empty()).ok_or_else(|| format!("{}: not a file name", path.display()))?;
+    let known = path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["png", "jpg", "jpeg"].contains(&e.to_ascii_lowercase().as_str()));
+    if !known {
+        return Err(format!("{}: a picture is written as .png or .jpg", path.display()));
+    }
+    if path.is_dir() {
+        return Err(format!("{}: is a folder, not a file", path.display()));
+    }
+    let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: the folder cannot be made: {e}", dir.display()))?;
+    let probe = dir.join(format!(".part-{}-{leaf}", std::process::id()));
+    std::fs::write(&probe, b"").map_err(|e| format!("{}: nothing can be written in this folder: {e}", dir.display()))?;
+    let _ = std::fs::remove_file(&probe);
+    Ok(())
 }

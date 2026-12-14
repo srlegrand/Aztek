@@ -192,6 +192,11 @@ fn folder_size(dir: &Path) -> u64 {
     total
 }
 
+/// How many numbers a safetensors file holds, read from its header.
+pub fn parameters_of(path: &Path) -> Option<u64> {
+    safetensors_header(path).ok().map(|h| h.parameters)
+}
+
 /// Reads what a model is: a safetensors or GGUF file, or a folder holding a model.
 pub fn inspect(path: &Path) -> Result<ModelInfo> {
     if path.is_dir() {

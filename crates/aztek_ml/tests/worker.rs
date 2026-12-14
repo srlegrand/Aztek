@@ -1,0 +1,247 @@
+//! The worker program by itself: jobs in, lines out, and how it ends. A very small model written here stands in for
+//! a real one.
+
+use aztek_ml::worker::{self, Job, Said};
+use aztek_ml::{estimate, image_gen, inspect, tiny};
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
+
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("aztek-ml-worker-own-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn job(id: &str, model: &std::path::Path, tokens: usize) -> Job {
+    Job { id: id.into(), kind: "text".into(), model: model.into(), prompt: "a wall of red bricks".into(), seed: 1, max_tokens: tokens, ..Default::default() }
+}
+
+struct Worker {
+    child: Child,
+    input: Option<ChildStdin>,
+    output: BufReader<ChildStdout>,
+}
+
+fn start(fault: &str) -> Worker {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_aztek-ml-worker"));
+    c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    if !fault.is_empty() {
+        c.env("AZTEK_ML_WORKER_FAULT", fault);
+    }
+    let mut child = c.spawn().unwrap();
+    let (input, output) = (child.stdin.take(), BufReader::new(child.stdout.take().unwrap()));
+    Worker { child, input, output }
+}
+
+impl Worker {
+    fn send(&mut self, line: &str) {
+        let input = self.input.as_mut().unwrap();
+        writeln!(input, "{line}").unwrap();
+        input.flush().unwrap();
+    }
+    fn ask(&mut self, job: &Job) {
+        self.send(&serde_json::to_string(job).unwrap());
+    }
+    /// The next line that is a `Said`; `None` when the worker's output has closed.
+    fn hear(&mut self) -> Option<Said> {
+        loop {
+            let mut line = String::new();
+            if self.output.read_line(&mut line).unwrap() == 0 {
+                return None;
+            }
+            if let Ok(said) = serde_json::from_str::<Said>(&line) {
+                return Some(said);
+            }
+        }
+    }
+    /// The end of a job: its last line, and how many lines said how far it was.
+    fn end(&mut self, id: &str) -> (Said, usize) {
+        let mut going = 0;
+        loop {
+            match self.hear().expect("the worker ended before the job did") {
+                Said::Going { id: i, .. } if i == id => going += 1,
+                Said::Going { .. } => {}
+                said => return (said, going),
+            }
+        }
+    }
+    fn ended_within(&mut self, time: Duration) -> Option<std::process::ExitStatus> {
+        let start = Instant::now();
+        loop {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return Some(status);
+            }
+            if start.elapsed() > time {
+                let _ = self.child.kill();
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+#[test]
+fn the_small_model_is_a_text_model_that_runs() {
+    let d = dir("tiny");
+    tiny::write_text_model(&d, 7).unwrap();
+    let info = inspect::inspect(&d).unwrap();
+    assert_eq!((info.kind.as_str(), info.architecture.as_str(), info.runnable), ("text", "llama", true));
+    let mut said = Vec::new();
+    let a = worker::run(&job("a", &d, 16), &mut |t| said.push(t)).unwrap();
+    assert_eq!(a.split_whitespace().count(), 16, "{a}");
+    assert!(a.split_whitespace().all(|w| tiny::WORDS.contains(&w)), "{a}");
+    assert!(said.last().is_some_and(|t| t.starts_with("writing, ")), "{said:?}");
+    // A prompt longer than the model holds is said in words, and an answer stops where the model's room ends.
+    let long = worker::run(&Job { prompt: "wall ".repeat(20000), ..job("a", &d, 16) }, &mut |_| {}).unwrap_err();
+    assert!(long.contains("the prompt is 20000 pieces of text long and the model holds 8256 at most"), "{long}");
+    let full = worker::run(&Job { prompt: "wall ".repeat(8250), ..job("a", &d, 16) }, &mut |_| {}).unwrap();
+    assert_eq!(full.split_whitespace().count(), 6, "{full}");
+    // Words it does not know, and no words at all.
+    assert!(worker::run(&Job { prompt: "zzz \u{0} \u{1F600}".into(), ..job("a", &d, 4) }, &mut |_| {}).is_ok());
+    // The same seed, the same model, the same words; another seed, another model.
+    assert_eq!(worker::run(&job("a", &d, 16), &mut |_| {}).unwrap(), a);
+    let other = dir("tiny-other");
+    tiny::write_text_model(&other, 8).unwrap();
+    assert_ne!(std::fs::read(other.join("model.safetensors")).unwrap(), std::fs::read(d.join("model.safetensors")).unwrap());
+}
+
+#[test]
+fn a_worker_does_its_jobs_in_order_and_ends_when_its_input_closes() {
+    let d = dir("order");
+    tiny::write_text_model(&d, 7).unwrap();
+    let want = worker::run(&job("x", &d, 12), &mut |_| {}).unwrap();
+    let mut w = start("");
+    w.ask(&job("one", &d, 12));
+    w.ask(&job("two", &d, 5));
+    let (one, going) = w.end("one");
+    assert!(going >= 1);
+    match one {
+        Said::Done { id, result, seconds, peak } => {
+            assert_eq!((id.as_str(), result.as_str()), ("one", want.as_str()));
+            assert!(seconds >= 0.0);
+            assert!(peak > 0 || !cfg!(target_os = "linux"), "Linux says how much memory it held");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(w.end("two").0, Said::Done { ref id, ref result, .. } if id == "two" && result.split_whitespace().count() == 5));
+    drop(w.input.take());
+    assert_eq!(w.ended_within(Duration::from_secs(10)).and_then(|s| s.code()), Some(0));
+}
+
+#[test]
+fn what_cannot_be_done_is_said_and_the_worker_goes_on() {
+    let d = dir("refused");
+    tiny::write_text_model(&d, 7).unwrap();
+    let mut w = start("");
+    w.send("this is not a job");
+    assert!(matches!(w.hear(), Some(Said::Failed { ref id, ref error }) if id.is_empty() && error.starts_with("a job that could not be read")));
+    w.ask(&job("gone", &d.join("not-there"), 4));
+    assert!(matches!(w.end("gone").0, Said::Failed { ref id, ref error } if id == "gone" && error.contains("config.json")));
+    w.ask(&Job { kind: "song".into(), ..job("song", &d, 4) });
+    assert!(matches!(w.end("song").0, Said::Failed { ref error, .. } if error.starts_with("song: not a kind of run")));
+    w.ask(&Job { prompt: String::new(), ..job("empty", &d, 4) });
+    assert!(matches!(w.end("empty").0, Said::Failed { ref error, .. } if error.contains("the prompt is empty")));
+    // A picture that could not be written is refused before any of the work, not after it.
+    std::fs::write(d.join("a-file"), b"x").unwrap();
+    w.ask(&Job { kind: "image".into(), output: d.join("a-file/out.png"), ..job("nowhere", &d, 4) });
+    assert!(matches!(w.end("nowhere").0, Said::Failed { ref error, .. } if error.contains("the folder cannot be made")), "a folder under a file");
+    w.ask(&Job { kind: "image".into(), output: d.join("out.exr"), ..job("format", &d, 4) });
+    assert!(matches!(w.end("format").0, Said::Failed { ref error, .. } if error.contains("a picture is written as .png or .jpg")));
+    w.ask(&Job { kind: "image".into(), output: d.clone(), ..job("folder", &d, 4) });
+    assert!(matches!(w.end("folder").0, Said::Failed { .. }), "a folder named as the file");
+    w.ask(&Job { kind: "image".into(), ..job("unnamed", &d, 4) });
+    assert!(matches!(w.end("unnamed").0, Said::Failed { ref error, .. } if error.contains("not a file name")));
+    // A picture asked of a folder that holds no picture model.
+    w.ask(&Job { kind: "image".into(), output: d.join("out.png"), ..job("picture", &d, 4) });
+    assert!(matches!(w.end("picture").0, Said::Failed { ref error, .. } if error.contains("not a Stable Diffusion 1.x model")));
+    assert!(!d.join("out.png").exists());
+    assert!(std::fs::read_dir(&d).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with(".part-")), "no probe file left");
+    // And after all that, a job that can be done is done.
+    w.ask(&job("fine", &d, 4));
+    assert!(matches!(w.end("fine").0, Said::Done { .. }));
+}
+
+#[test]
+fn an_error_inside_a_job_ends_the_job_and_not_the_worker() {
+    let d = dir("panic");
+    tiny::write_text_model(&d, 7).unwrap();
+    let mut w = start("panic");
+    w.ask(&job("one", &d, 8));
+    assert!(matches!(w.end("one").0, Said::Failed { ref error, .. } if error == "an error inside the run (a fault asked for by AZTEK_ML_WORKER_FAULT)"));
+    w.ask(&job("two", &d, 8));
+    assert!(matches!(w.end("two").0, Said::Failed { .. }), "the fault strikes each job, and each is answered");
+    drop(w.input.take());
+    assert_eq!(w.ended_within(Duration::from_secs(10)).and_then(|s| s.code()), Some(0));
+}
+
+#[test]
+fn a_worker_whose_input_closes_half_way_ends_at_once() {
+    let d = dir("closed");
+    tiny::write_text_model(&d, 7).unwrap();
+    for fault in ["slow", "hang"] {
+        let mut w = start(fault);
+        w.ask(&job("long", &d, 8000));
+        if fault == "slow" {
+            assert!(matches!(w.hear(), Some(Said::Going { .. })));
+        } else {
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        // Whoever asked is gone: the pipe closes, as it does when Aztek ends for any reason.
+        drop(w.input.take());
+        assert!(w.ended_within(Duration::from_secs(10)).is_some(), "{fault}: the worker stayed behind");
+    }
+}
+
+#[test]
+fn a_picture_is_whole_or_not_there() {
+    let d = dir("picture");
+    let file = d.join("deep/er/out.png");
+    image_gen::save_whole(&file, &[255u8; 4 * 4 * 3], 4, 4).unwrap();
+    assert_eq!(&std::fs::read(&file).unwrap()[1..4], b"PNG");
+    assert_eq!(std::fs::read_dir(file.parent().unwrap()).unwrap().count(), 1, "nothing left beside it");
+    // Bytes that are not the picture's size, a name with an ending no format has, a folder that is a file.
+    assert!(image_gen::save_whole(&d.join("short.png"), &[0u8; 5], 4, 4).is_err());
+    assert!(image_gen::save_whole(&d.join("what.nothing"), &[0u8; 48], 4, 4).is_err());
+    assert!(image_gen::save_whole(&file.join("under-a-file.png"), &[0u8; 48], 4, 4).is_err());
+    assert!(image_gen::save_whole(std::path::Path::new(""), &[0u8; 48], 4, 4).is_err());
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "no part files left: {:?}", std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().path()).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_larger_picture_needs_more_memory() {
+    let nowhere = std::path::Path::new("/no/such/model");
+    let small = estimate::image(nowhere, 256, 256, true);
+    let usual = estimate::image(nowhere, 512, 512, true);
+    let large = estimate::image(nowhere, 1024, 1024, true);
+    assert!(small < usual && usual < large, "{small} {usual} {large}");
+    assert!(estimate::image(nowhere, 512, 512, false) < usual, "following the prompt takes a second pass");
+    // Sizes are taken as the run takes them: a width out of range is the nearest the network takes.
+    assert_eq!(estimate::image(nowhere, 100_000, 512, true), estimate::image(nowhere, 2048, 512, true));
+    assert_eq!(estimate::image(nowhere, 0, 0, true), estimate::image(nowhere, 64, 64, true));
+    let d = dir("estimate");
+    tiny::write_text_model(&d, 7).unwrap();
+    assert!(estimate::text(&d) > estimate::text(nowhere), "a model's own size counts");
+    assert_eq!(estimate::said(64 * 1024 * 1024), "64 MB");
+    assert_eq!(estimate::said(3 * 1024 * 1024 * 1024 + 512 * 1024 * 1024), "3.5 GB");
+}
+
+#[test]
+fn asked_on_its_command_line_it_writes_the_small_model_and_nothing_else() {
+    let d = dir("by-hand");
+    let out = Command::new(env!("CARGO_BIN_EXE_aztek-ml-worker")).arg("--small-model").arg(d.join("m")).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(inspect::inspect(&d.join("m")).unwrap().runnable);
+    assert_eq!(std::fs::read(d.join("m/model.safetensors")).unwrap(), {
+        tiny::write_text_model(&d.join("same"), 7).unwrap();
+        std::fs::read(d.join("same/model.safetensors")).unwrap()
+    });
+    // A folder that cannot be made, and words it does not know: an error and a code, no worker left reading.
+    std::fs::write(d.join("a-file"), b"x").unwrap();
+    assert_eq!(Command::new(env!("CARGO_BIN_EXE_aztek-ml-worker")).arg("--small-model").arg(d.join("a-file/under")).output().unwrap().status.code(), Some(1));
+    let out = Command::new(env!("CARGO_BIN_EXE_aztek-ml-worker")).arg("--help").stdin(Stdio::null()).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("started by Aztek"));
+}
