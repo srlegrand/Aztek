@@ -165,6 +165,94 @@ for ($k = 0; $k < 3; $k++) {
 }
 mantisSave("simulation", "rigid_bodies_on_cloth");
 
+// A flag nailed to a pole, and a wind that acts on nothing yet. In the Simulation context, drag from the dot under
+// wind to flag and take "wind acts on flag"; the same drag again takes it off.
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyCylinder -n "pole" -r 4 -h 400; move 0 200 0 pole;
+polyPlane -n "flag" -w 200 -h 120 -sx 24 -sy 14 -ax 0 0 1; move 104 330 0 flag;
+currentTime 1;
+createCloth -n "flagCloth" -preset "cotton" flag;
+dynamicConstraint -n "flagNails" -type "nail" "flag.vtx[0]" "flag.vtx[350]";
+select -cl;
+uniform -n "wind" -dx 1 -dy 0 -dz 0.3 -m 0.05;
+move -150 330 0 wind;
+mantisSave("simulation", "a_wind_to_wire_to_a_flag");
+
+// The same flag after the drag: the wind is wired to the cloth and blows it out from the pole.
+connectDynamic -f wind flag;
+mantisSave("simulation", "a_flag_in_the_wind");
+
+// Particles with nothing feeding them, an emitter that feeds nothing, a floor and a ball that are plain meshes, and a
+// turbulence that acts on nothing. Drag spout to drops ("spout emits into drops"), floor to drops ("drops collides
+// with floor"), ball to drops ("Emit drops from the surface of ball") and swirl to drops ("swirl acts on drops").
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyPlane -n "floor" -w 1200 -h 1200;
+polySphere -n "ball" -r 40; move 200 40 0 ball;
+select -cl;
+emitter -type "omni" -r 150 -spd 300 -n "spout";
+move 0 300 0 spout;
+nParticle -n "drops";
+setAttr dropsShape.particleRenderType 4;
+setAttr dropsShape.radius 3;
+setAttr dropsShape.bounce 0.4;
+setAttr dropsShape.lifespanMode 1;
+setAttr dropsShape.lifespan 3;
+select -cl;
+turbulence -n "swirl" -m 4;
+mantisSave("simulation", "particles_an_emitter_and_a_floor_to_wire");
+
+// The same scene after the four drags.
+connectDynamic -em spout drops;
+connectDynamic -c floor drops;
+emitter -type surface -particles drops ball;
+connectDynamic -f swirl drops;
+mantisSave("simulation", "particles_wired_by_dragging");
+
+// Two rigid bodies and nothing between them: the weight falls. Drag from weight to anchor and take "Pin weight to
+// anchor", Hinge or Spring; the constraint's node shows both bodies wired into it.
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyCube -n "anchor" -w 100 -h 20 -d 100; move 0 300 0 anchor;
+polyCube -n "weight" -w 40 -h 40 -d 40; move 0 260 0 weight;
+polyPlane -n "floor" -w 1200 -h 1200;
+currentTime 1;
+rigidBody -passive anchor;
+rigidBody -active -m 5 weight;
+collider floor;
+mantisSave("simulation", "two_rigid_bodies_to_pin");
+
+// A weight on a spring under a passive anchor, and a second one pinned to it: what the drags make.
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyCube -n "anchor" -w 240 -h 20 -d 100; move 0 300 0 anchor;
+polyCube -n "sprung" -w 40 -h 40 -d 40; move -70 200 0 sprung;
+polyCube -n "pinned" -w 40 -h 40 -d 40; move 70 270 0 pinned;
+polyPlane -n "floor" -w 1200 -h 1200;
+currentTime 1;
+rigidBody -passive anchor;
+rigidBody -active -m 5 sprung;
+rigidBody -active -m 5 pinned;
+collider floor;
+dynamicConstraint -n "spring" -type spring sprung anchor;
+dynamicConstraint -n "pin" -type pin pinned anchor;
+mantisSave("simulation", "a_spring_and_a_pin");
+
+// Two solvers, one with the moon's gravity, and three meshes that are nothing to the dynamics yet. Drag a mesh to a
+// solver and pick what it is to be there: cloth, a collider, an active or a passive rigid body.
+file -f -new;
+playbackOptions -min 1 -max 120;
+createSolver;
+createSolver;
+rename solver1 "earth";
+rename solver2 "moon";
+setAttr moonShape.gravity 1.62;
+polyPlane -n "ground" -w 1200 -h 1200;
+polyCube -n "crate" -w 60 -h 60 -d 60; move -150 200 0 crate;
+polyPlane -n "cloth" -w 200 -h 200 -sx 20 -sy 20; move 150 200 0 cloth;
+mantisSave("simulation", "meshes_to_drop_on_two_solvers");
+
 // ===================================================================================================== Rig & Animation
 // A skinned arm with an IK handle and keys: skeleton, skin, IK and animation as nodes.
 file -f -new;
