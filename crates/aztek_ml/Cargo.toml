@@ -18,6 +18,10 @@ serde_json = { workspace = true }
 ureq = { version = "2", features = ["native-certs"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
+# Asks the allocator to hand freed memory back to the system (src/lib.rs, give_back).
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc = "0.2"
+
 # The worker Aztek hands model runs to, so that none can end Aztek (src/worker.rs). Built and installed beside aztek.
 [[bin]]
 name = "aztek-ml-worker"

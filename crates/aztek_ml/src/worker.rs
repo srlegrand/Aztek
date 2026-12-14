@@ -6,6 +6,11 @@
 //! output that is not a `Said` means nothing and is passed over. The worker runs one job at a time, in the order
 //! they come.
 //!
+//! The model of the last job that ended well stays loaded: the next job that asks for the same model, with its files
+//! unchanged, starts at once and says so (`reused`). A job for another model lets the first go before it loads its
+//! own, and so does a job that failed. A text model is kept whole; of a picture model the largest part is kept
+//! (`image_gen::ImageModel`).
+//!
 //! The worker lives as long as its input is open. When the input closes while a job runs (Aztek cancelled it by
 //! closing or killing, or Aztek itself is gone) the worker ends at once, so none is ever left behind.
 
@@ -54,8 +59,18 @@ pub enum Said {
     Going { id: String, text: String },
     /// A job's result: the text written, or the picture's file. `seconds` is how long it took and `peak` the most
     /// memory the worker held during it that it could not have given back, in bytes (0 where the system does not
-    /// say).
-    Done { id: String, result: String, seconds: f64, peak: u64 },
+    /// say). `reused`: the model was loaded already, by the job before. `held`: what the worker holds now that the job
+    /// is over, the model it keeps loaded for the next one, in bytes (0 where the system does not say).
+    Done {
+        id: String,
+        result: String,
+        seconds: f64,
+        peak: u64,
+        #[serde(default)]
+        reused: bool,
+        #[serde(default)]
+        held: u64,
+    },
     /// A job that did not work, and why.
     Failed { id: String, error: String },
 }
@@ -120,32 +135,87 @@ fn fault(first: bool) {
     }
 }
 
-/// Does one job here and now, saying how far it is through `going`. Returns the text written or the picture's file.
+/// A model kept loaded between jobs, and what it was read from.
+pub struct Kept {
+    stamp: String,
+    model: Model,
+}
+
+enum Model {
+    Text(Box<text::TextModel>),
+    Image(Box<image_gen::ImageModel>),
+}
+
+/// What a kept model is known by: its kind, its folder, and the size and time of each file it was read from. A model
+/// fetched again or changed on disk is another model, and is read again.
+fn stamp(job: &Job) -> String {
+    let files: Vec<PathBuf> = match job.kind.as_str() {
+        "text" => ["config.json", "tokenizer.json", "model.safetensors"].iter().map(|f| job.model.join(f)).collect(),
+        _ => image_gen::part_weights(&job.model, "unet").into_iter().collect(),
+    };
+    let mut stamp = format!("{}|{}", job.kind, job.model.display());
+    for f in files {
+        let (size, time) = std::fs::metadata(&f).map(|m| (m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()))).unwrap_or((0, 0));
+        stamp.push_str(&format!("|{size}:{time}"));
+    }
+    stamp
+}
+
+/// Does one job here and now with nothing kept before or after, saying how far it is through `going`. Returns the
+/// text written or the picture's file.
 pub fn run(job: &Job, going: &mut dyn FnMut(String)) -> crate::Result<String> {
-    match job.kind.as_str() {
-        "text" => {
+    run_kept(job, &mut None, going).map(|(result, _)| result)
+}
+
+/// Does one job with the model `kept` holds when it is the job's model, and leaves the job's model in `kept` when
+/// the job ended well; a job that failed leaves nothing there. Returns the text written or the picture's file, and
+/// whether the model was loaded already.
+pub fn run_kept(job: &Job, kept: &mut Option<Kept>, going: &mut dyn FnMut(String)) -> crate::Result<(String, bool)> {
+    if !matches!(job.kind.as_str(), "text" | "image") {
+        return Err(format!("{}: not a kind of run the worker knows (text, image)", job.kind));
+    }
+    if job.kind == "image" {
+        image_gen::can_write(&job.output)?;
+    }
+    let stamp = stamp(job);
+    // Taken out for the length of the job: whatever stops the job, an error inside it included, nothing half used
+    // is left to be used again.
+    let mut have = kept.take().filter(|k| k.stamp == stamp);
+    let reused = have.is_some();
+    // Said first of all, so that whoever asked knows the job has arrived.
+    going(if reused { "the model is loaded already" } else { "loading the model" }.into());
+    if have.is_none() {
+        // Another model's memory was given back above, before this one's is taken.
+        let model = match job.kind.as_str() {
+            "text" => Model::Text(Box::new(text::TextModel::load(&job.model)?)),
+            _ => Model::Image(Box::new(image_gen::ImageModel::load(&job.model)?)),
+        };
+        have = Some(Kept { stamp, model });
+    }
+    let mut have = have.expect("loaded just now or before");
+    let result = match &mut have.model {
+        Model::Text(model) => {
             let settings = text::TextSettings { max_tokens: job.max_tokens.clamp(1, 8192), temperature: job.temperature.max(0.0), seed: job.seed, system: job.system.clone(), ..Default::default() };
             let mut so_far = 0usize;
-            text::generate(&job.model, &job.prompt, &settings, &mut |piece| {
+            model.generate(&job.prompt, &settings, &mut |piece| {
                 so_far += piece.len();
                 going(format!("writing, {so_far} characters"));
                 true
-            })
+            })?
         }
-        "image" => {
+        Model::Image(model) => {
             let settings = image_gen::ImageSettings { width: job.width.max(64), height: job.height.max(64), steps: job.steps.max(1), guidance: job.guidance, seed: job.seed, negative: job.negative.clone() };
-            image_gen::can_write(&job.output)?;
-            going("loading the model".into());
-            let (rgb, w, h) = image_gen::generate(&job.model, &job.prompt, &settings, &mut |i, n| {
+            let (rgb, w, h) = model.generate(&job.prompt, &settings, &mut |i, n| {
                 going(format!("step {i} of {n}"));
                 true
             })?;
             going("writing the picture".into());
             image_gen::save_whole(&job.output, &rgb, w, h)?;
-            Ok(job.output.to_string_lossy().into_owned())
+            job.output.to_string_lossy().into_owned()
         }
-        other => Err(format!("{other}: not a kind of run the worker knows (text, image)")),
-    }
+    };
+    *kept = Some(have);
+    Ok((result, reused))
 }
 
 fn panic_words(payload: Box<dyn std::any::Any + Send>) -> String {
@@ -189,6 +259,7 @@ pub fn serve() -> i32 {
         marked.fetch_max(memory_held(), Ordering::Relaxed);
         std::thread::sleep(std::time::Duration::from_millis(25));
     });
+    let mut kept: Option<Kept> = None;
     while let Ok(job) = jobs.recv() {
         busy.store(true, Ordering::SeqCst);
         peak.store(0, Ordering::Relaxed);
@@ -205,9 +276,11 @@ pub fn serve() -> i32 {
             }
         };
         // An error inside the run that nothing foresaw ends the job, not the worker.
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&job, &mut going)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_kept(&job, &mut kept, &mut going)));
+        // What the job worked in goes back to the system before the worker says what it holds and waits for the next.
+        crate::give_back();
         say(&match result {
-            Ok(Ok(result)) => Said::Done { id: job.id.clone(), result, seconds: start.elapsed().as_secs_f64(), peak: peak.load(Ordering::Relaxed).max(memory_held()) },
+            Ok(Ok((result, reused))) => Said::Done { id: job.id.clone(), result, seconds: start.elapsed().as_secs_f64(), peak: peak.load(Ordering::Relaxed).max(memory_held()), reused, held: memory_held() },
             Ok(Err(error)) => Said::Failed { id: job.id.clone(), error },
             Err(payload) => Said::Failed { id: job.id.clone(), error: format!("an error inside the run ({})", panic_words(payload)) },
         });
