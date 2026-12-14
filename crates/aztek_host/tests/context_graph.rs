@@ -138,6 +138,109 @@ fn lights_feed_the_lighting_context() {
     assert_eq!(node(&v, "sun")["display"], true);
 }
 
+fn lit(v: &Value) -> Vec<String> {
+    v["nodes"].as_array().unwrap().iter().filter(|n| n["selected"] == true).map(|n| n["id"].as_str().unwrap().to_string()).collect()
+}
+
+fn holding(v: &Value) -> Vec<String> {
+    v["nodes"].as_array().unwrap().iter().filter(|n| n["holds"] == true).map(|n| n["id"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn the_selection_lights_its_node_and_the_group_it_is_inside() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; polySphere -n ball; group -n inner box; group -n outer inner; select -r ball;").unwrap();
+    let v = net(&c, "scene", "");
+    assert_eq!(lit(&v), vec!["ball".to_string()]);
+    assert!(holding(&v).is_empty());
+    // Something two groups down: the group shown holds it, and each level on the way says the same.
+    c.mel_checked("select -r box;").unwrap();
+    let v = net(&c, "scene", "");
+    assert!(lit(&v).is_empty(), "{:?}", lit(&v));
+    assert_eq!(holding(&v), vec!["outer".to_string()]);
+    assert_eq!(holding(&net(&c, "scene", "outer")), vec!["inner".to_string()]);
+    let inside = net(&c, "scene", "inner");
+    assert_eq!(lit(&inside), vec!["box".to_string()]);
+    assert!(holding(&inside).is_empty());
+    // A node is never both.
+    c.mel_checked("select -r outer box;").unwrap();
+    let v = net(&c, "scene", "");
+    assert_eq!(lit(&v), vec!["outer".to_string()]);
+    assert!(holding(&v).is_empty());
+    c.mel_checked("select -cl;").unwrap();
+    let v = net(&c, "scene", "");
+    assert!(lit(&v).is_empty() && holding(&v).is_empty());
+}
+
+#[test]
+fn two_objects_of_one_name_are_told_apart() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; group -n left box; polyCube -n box; group -n right |box; select -r left|box;").unwrap();
+    assert_eq!(lit(&net(&c, "scene", "left")), vec!["left|box".to_string()]);
+    assert!(lit(&net(&c, "scene", "right")).is_empty());
+    let top = net(&c, "scene", "");
+    assert_eq!(holding(&top), vec!["left".to_string()]);
+}
+
+#[test]
+fn a_selected_shape_or_component_lights_its_object() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; polySphere -n ball; select -r boxShape;").unwrap();
+    let v = net(&c, "scene", "");
+    assert_eq!(lit(&v), vec!["box".to_string()]);
+    assert!(holding(&v).is_empty());
+    c.mel_checked("select -r ball.vtx[0:3];").unwrap();
+    assert_eq!(lit(&net(&c, "scene", "")), vec!["ball".to_string()]);
+}
+
+#[test]
+fn an_object_selected_lights_the_shape_its_own_network_ends_in() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; polySmooth box; nonLinear -type bend box; select -r box;").unwrap();
+    let v = net(&c, "geometry", "box");
+    assert_eq!(lit(&v), vec!["boxShape".to_string()], "the shape, and not the copy a deformer reads");
+    c.mel_checked("select -r polySmoothFace1;").unwrap();
+    assert_eq!(lit(&net(&c, "geometry", "box")), vec!["polySmoothFace1".to_string()]);
+    // Another object selected lights nothing in this one.
+    c.mel_checked("polyCube -n other; select -r other;").unwrap();
+    assert!(lit(&net(&c, "geometry", "box")).is_empty());
+}
+
+#[test]
+fn any_joint_selected_lights_its_skeleton_in_the_rig_and_at_an_objects_edge() {
+    let mut c = Core::new();
+    c.mel_checked("polyCylinder -n arm -h 4 -sy 4; select -cl; joint -n root -p 0 -2 0; joint -n mid -p 0 0 0; joint -n tip -p 0 2 0; skinCluster root mid tip arm; select -r mid;").unwrap();
+    assert_eq!(lit(&net(&c, "rig", "")), vec!["root".to_string()]);
+    let v = net(&c, "geometry", "arm");
+    assert_eq!(lit(&v), vec!["root".to_string()]);
+    // Clicking it selects the skeleton whole, the same in both.
+    let picked: Vec<&str> = node(&v, "root")["select"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert_eq!(picked, vec!["root", "mid", "tip"], "{picked:?}");
+    // The skinned object, at the rig's edge.
+    c.mel_checked("select -r arm;").unwrap();
+    assert_eq!(lit(&net(&c, "rig", "")), vec!["arm".to_string()]);
+}
+
+#[test]
+fn a_selected_curve_lights_the_animation_node_and_the_object_lights_itself() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; setKeyframe -t 1 box.tx box.ty; select -r box_translateX;").unwrap();
+    assert_eq!(lit(&net(&c, "rig", "")), vec!["box:animation".to_string()]);
+    c.mel_checked("select -r box;").unwrap();
+    assert_eq!(lit(&net(&c, "rig", "")), vec!["box".to_string()]);
+}
+
+#[test]
+fn every_context_marks_what_is_selected() {
+    let mut c = Core::new();
+    c.mel_checked("polyPlane -n sheet; createNCloth; gravity -n pull; directionalLight -n sun; createNode azRenderOut -n shot; createNode azJob -n farm; createNode azModel -n model; createNode azRtTime -n clock;").unwrap();
+    for (context, pick, want) in [("simulation", "pull", "pull"), ("lighting", "sun", "sun"), ("lighting", "sunShape", "sun"), ("compute", "shot", "shot"), ("compute", "farm", "farm"), ("ml", "model", "model"), ("realtime", "clock", "clock"), ("simulation", "sheet", "sheet")] {
+        c.mel_checked(&format!("select -r {pick};")).unwrap();
+        let v = net(&c, context, "");
+        assert_eq!(lit(&v), vec![want.to_string()], "{context}: {pick} of {:?}", ids(&v));
+    }
+}
+
 #[test]
 fn every_context_answers_and_counts() {
     let mut c = Core::new();

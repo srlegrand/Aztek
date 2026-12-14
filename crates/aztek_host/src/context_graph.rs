@@ -259,6 +259,16 @@ fn geometry_net(g: &Graph, root: NodeId) -> Net<'_> {
     for id in edges {
         let shown = if is_any(g, id, &["joint"]) { skeleton_root(g, id) } else { as_object(g, id) };
         net.add_boundary(Item::Node(shown));
+        // A skeleton at the edge is its joints, as in the rig: any of them selected lights it.
+        if is_any(g, shown, &["joint"]) {
+            let joints: Vec<NodeId> = g.descendants(shown).into_iter().filter(|&d| is_any(g, d, &["joint", "ikEffector"])).collect();
+            let folded = net.folded.entry(Item::Node(shown)).or_default();
+            for j in joints {
+                if !folded.contains(&j) {
+                    folded.push(j);
+                }
+            }
+        }
     }
     let shown_of = |id: NodeId| -> Option<Item> {
         if inside.contains(&id) {
@@ -703,9 +713,50 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("compute", "Jobs", "Dispatcher", "createNode azDispatcher"),
 ];
 
+/// The scene's selection as a network shows it. Worked out on the nodes themselves, never on names: two objects of one
+/// name under different groups are two nodes.
+struct Marks<'a> {
+    g: &'a Graph,
+    selected: HashSet<NodeId>,
+    /// Every node with something selected beneath it in the hierarchy.
+    above: HashSet<NodeId>,
+    /// The object a geometry network is of: selected, it lights the shape its network ends in.
+    own: NodeId,
+}
+
+impl<'a> Marks<'a> {
+    fn new(g: &'a Graph, context: &str, root: NodeId) -> Self {
+        let selected: HashSet<NodeId> = g.selection().iter().copied().collect();
+        let mut above = HashSet::new();
+        for &id in &selected {
+            let mut at = g.parent(id);
+            while at != NO_NODE && above.insert(at) {
+                at = g.parent(at);
+            }
+        }
+        let own = if context == "geometry" && root != NO_NODE { as_object(g, root) } else { NO_NODE };
+        Marks { g, selected, above, own }
+    }
+
+    /// A node is lit when it is selected, when anything folded into it is (a skeleton's joints), when it stands for an
+    /// object and one of the object's shapes is, or when it is the shape an object's own network ends in and the object is.
+    fn is_selected(&self, id: NodeId, folded: &[NodeId]) -> bool {
+        let g = self.g;
+        if self.selected.contains(&id) || folded.iter().any(|f| self.selected.contains(f)) {
+            return true;
+        }
+        if dag::is_transform(g, id) && id != self.own && g.children(id).iter().any(|&c| dag::is_shape(g, c) && self.selected.contains(&c)) {
+            return true;
+        }
+        self.own != NO_NODE && self.selected.contains(&self.own) && dag::shapes(g, self.own, false).contains(&id)
+    }
+}
+
 /// The network of one context, as the view draws it. arg is JSON: {"context": key, "root": node or ""}.
 /// Gives {context, root, crumbs: [[label, context, root]], contexts: [[key, label, count]], nodes: [{id, name, label,
-/// type, edge, home, info, display, bypass, dive: [context, root], select: [names], x, y}], wires: [[from id, to id]]}.
+/// type, edge, home, info, display, bypass, selected, holds, dive: [context, root], select: [names], x, y}],
+/// wires: [[from id, to id]]}. `selected` says the scene's selection is this node or is folded into it; `holds` says
+/// the selection is somewhere beneath it (a group with a selected object inside).
 pub fn network(core: &Core, arg: &str) -> Value {
     network_of(&core.s.graph, arg)
 }
@@ -729,6 +780,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         c => member_net(g, c),
     };
     let places = layout(&net, context == "compute");
+    let marks = Marks::new(g, context, root);
     let id_of = |i: &Item| match i {
         Item::Node(n) => g.path(*n),
         Item::Anim(n) => format!("{}:animation", g.path(*n)),
@@ -744,6 +796,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     let curves: Vec<String> = folded.iter().map(|&c| g.path(c)).collect();
                     json!({"id": id_of(item), "name": g.path(*n), "label": format!("{} animation", g.node(*n).map(|x| x.name()).unwrap_or("")), "type": "animation",
                         "edge": false, "home": "rig", "info": format!("{} curve{}", curves.len(), if curves.len() == 1 { "" } else { "s" }),
+                        "selected": folded.iter().any(|c| marks.selected.contains(c)), "holds": false,
                         "display": Value::Null, "bypass": Value::Null, "dive": Value::Null, "select": curves, "x": x, "y": y})
                 }
                 Item::Node(n) => {
@@ -759,9 +812,10 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     let mut select = vec![g.path(*n)];
                     select.extend(folded.iter().map(|&c| g.path(c)));
                     select.dedup();
+                    let selected = marks.is_selected(*n, &folded);
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
                         "edge": edge, "home": home(g, *n), "info": info(g, *n, if edge { home(g, *n) } else { context }), "actions": actions(g, *n),
-                        "display": display, "bypass": bypass,
+                        "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
                         "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }
             }
