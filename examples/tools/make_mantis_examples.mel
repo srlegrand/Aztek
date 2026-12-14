@@ -898,7 +898,8 @@ connectAttr diffusion.message huge.model[0];
 mantisSave("machine_learning", "a_picture_too_large_for_the_memory");
 
 // One picture at three sizes. The memory a picture needs grows fast with its size: on a machine where the largest
-// is refused, a smaller one runs. Each run is a worker of its own, so two can go at once if the memory is there.
+// is refused, a smaller one runs. Runs started together each have a worker of their own, so two can go at once if
+// the memory is there; run one after the other, the second finds the model loaded.
 file -f -new;
 createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
 int $sizes[] = {256, 384, 512};
@@ -908,6 +909,45 @@ for ($k = 0; $k < 3; $k++) {
     connectAttr diffusion.message ($n + ".model[0]");
 }
 mantisSave("machine_learning", "one_picture_at_three_sizes");
+
+// A model kept loaded. Download the model, press Run on first and, when it is done, on second: the second run's line
+// in the Script Editor ends with "the model was loaded already", since the worker of the first run stayed with the
+// model in it. The model's node says loaded under its name; right-click it and Unload lets the worker go and gives
+// its memory back (mlRun -unload), and mlRun -loaded names what is kept.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "first" azInfer; setAttr -type "string" first.prompt "What is a pole vector? Answer in one sentence."; setAttr first.maxTokens 48;
+createNode -n "second" azInfer; setAttr -type "string" second.prompt "What is a twist joint? Answer in one sentence."; setAttr second.maxTokens 48;
+connectAttr smol.message first.model[0];
+connectAttr smol.message second.model[0];
+mantisSave("machine_learning", "a_model_kept_loaded");
+
+// Two models, one kept. One worker is kept: Run on fromSmol leaves SmolLM2 loaded, Run on fromQwen then lets it go
+// and leaves Qwen loaded in its place, so the word loaded moves from one model's node to the other. Running both at
+// once gives each a worker while it runs, and one is kept afterwards.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+createNode -n "fromSmol" azInfer; setAttr -type "string" fromSmol.prompt "Name one use of a lattice deformer."; setAttr fromSmol.maxTokens 40;
+createNode -n "fromQwen" azInfer; setAttr -type "string" fromQwen.prompt "Name one use of a lattice deformer."; setAttr fromQwen.maxTokens 40;
+connectAttr smol.message fromSmol.model[0];
+connectAttr qwen.message fromQwen.model[0];
+mantisSave("machine_learning", "two_models_one_kept");
+
+// Three textures, the model loaded once. The picture model's largest part (3.4 GB as it runs) is read by the first
+// run and stays in its worker: rust, moss and plaster run one after the other, and the second and third start their
+// steps at once. Small pictures (256 by 256, 12 steps) so that each is a few minutes on the processor. With outputFile
+// empty the pictures go to images/ml/ in the project, each under its node's name.
+file -f -new;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+string $looks[] = {"rust", "moss", "plaster"};
+string $words[] = {"a seamless texture of rusted iron plate, flat lighting", "a seamless texture of moss on wet stone, flat lighting", "a seamless texture of cracked white plaster, flat lighting"};
+for ($k = 0; $k < 3; $k++) {
+    string $n = `createNode -n $looks[$k] azInfer`; setAttr -type "string" ($n + ".prompt") $words[$k];
+    setAttr ($n + ".width") 256; setAttr ($n + ".height") 256; setAttr ($n + ".steps") 12; setAttr ($n + ".seed") ($k + 1);
+    connectAttr diffusion.message ($n + ".model[0]");
+}
+mantisSave("machine_learning", "three_textures_one_load");
 
 // =========================================================================================================== Real-Time
 // A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Play at the top
