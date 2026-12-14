@@ -17,10 +17,6 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. (in progress, 14/12/2026 15:38 UTC) Real-Time: Play and Build as buttons always in view at the top left of the Context View, not only in the Tab
-   and right-click menu. Play reads Stop while it plays. The menu entries stay. They look like the buttons beside
-   the nodes (Download, Read, Run): the same yellow and the same rounded corners, at a normal button size, not the
-   small size used beside a node. The buttons beside the nodes stay as they are.
 2. Machine Learning: a model download says how far it is. While `modelFetch` runs, started from a node's Download
    button or from a script, its progress is printed in the Script Editor as comment lines: the model's name, what
    has arrived out of the total, the percentage, and a line when it is done or has failed. Models are large, so
@@ -147,6 +143,9 @@ How an item is worked:
 - Compute: two renders in one job through different cameras write the same file under the default file name prefix
   (`<Scene>`); the three renders of `five_outputs_one_job` do. A prefix with `<Camera>` in the render settings
   avoids it. Should a render node name its files by its camera, or by its own name, when the prefix has neither?
+- Real-Time: a scene just opened shows what each `out` held when the file was saved; after a Stop the graph is worked
+  out once at time 0, so the same scene can look different before its first Play and after it. Should opening a
+  scene work the graph out once too (it would write values on open), or is saving after a Play and Stop the way?
 - `workspace` in Python: `cmds.workspace(path, openWorkspace=True)` leaves the project where it was, where the MEL
   form `workspace -openWorkspace path` sets it. It is `main`'s command. A bug to fix there?
 - Compute: runs are kept for good (`compute/<job>/<time>/`, a copy of the scene each). Leave clearing to the user, or
@@ -244,3 +243,16 @@ How an item is worked:
   a node put by hand above what it waits for gets a wire that loops, the Attribute Editor shows `after` as a number
   field, and a wire pulled from a port to nothing offers nothing in Compute; no `tools/ui_checks` script repeats the
   clicks (done with xdotool by hand).
+- 14/12/2026: Contexts 1, Real-Time's Play and Build as buttons. They stand at the top left of the Context View in
+  the Real-Time context, over the network and still when it is panned or zoomed, in the yellow and with the round
+  ends of a node's button at the size of any other button; Play reads Stop while the graph plays, whatever started
+  it. The menu keeps its entries. The host names them (`bar` of `contextNetwork`), and a network is framed under
+  them. Found on the way and fixed: a number wired into a rotation showed no wire (a unit conversion stands between);
+  another scene opened in the same context was left wherever the last one had been panned to, and took the places
+  its nodes had been dragged to where names matched; `rtStop` from a script or the button could log `rtStep: nothing
+  is playing` once. Two scenes more in `examples/mantis/real_time/`; `tools/ui_checks/context_play_buttons.py`
+  checks it. Left: the buttons did not light under the pointer before the first click in the window under Xvfb, which
+  has no window manager (to confirm on a desktop); with software drawing Stop showed about a second after the click
+  in the smallest scene and four to five in `a_coin_game`, not measured on a GPU; the script check does not press
+  Build... (it opens a dialog; pressed by hand with xdotool, the build was written); a scene just opened and one
+  stopped can look different (see Questions).
