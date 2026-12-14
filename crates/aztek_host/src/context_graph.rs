@@ -8,7 +8,7 @@
 
 use aztek_scene::dag;
 use aztek_scene::graph::Graph;
-use aztek_scene::plug::{NodeId, NO_NODE};
+use aztek_scene::plug::{flags, NodeId, PlugRef, PlugType, PlugValue, NO_NODE};
 use aztek_scene::transform::DagNode;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -102,11 +102,13 @@ struct Net<'a> {
     wires: Vec<(Item, Item)>,
     /// Scene nodes folded into an item, by item: what selecting it selects.
     folded: HashMap<Item, Vec<NodeId>>,
+    /// Nodes fed by the network that lead nowhere yet: cut out of an object's history by a rewire, say.
+    loose: HashSet<Item>,
 }
 
 impl<'a> Net<'a> {
     fn new(g: &'a Graph) -> Self {
-        Net { g, items: Vec::new(), seen: HashSet::new(), boundary: HashSet::new(), wires: Vec::new(), folded: HashMap::new() }
+        Net { g, items: Vec::new(), seen: HashSet::new(), boundary: HashSet::new(), wires: Vec::new(), folded: HashMap::new(), loose: HashSet::new() }
     }
 
     fn add(&mut self, item: Item) {
@@ -207,6 +209,62 @@ fn scene_net(g: &Graph, root: NodeId) -> Net<'_> {
     net
 }
 
+/// Every connection that carries a mesh, as (from, to).
+fn mesh_wires(g: &Graph) -> Vec<(PlugRef, PlugRef)> {
+    g.connections().into_iter().filter(|(d, s)| g.attr(s).ty == PlugType::Mesh && g.attr(d).ty == PlugType::Mesh).map(|(d, s)| (s, d)).collect()
+}
+
+/// Whether a mesh leaving this node ends up in a shape or an object, through any number of nodes.
+fn reaches_a_shape(g: &Graph, meshes: &[(PlugRef, PlugRef)], from: NodeId) -> bool {
+    let mut stack = vec![from];
+    let mut seen: HashSet<NodeId> = HashSet::new();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        if dag::is_shape(g, id) || dag::is_transform(g, id) {
+            return true;
+        }
+        stack.extend(meshes.iter().filter(|(s, _)| s.node == id).map(|(_, d)| d.node));
+    }
+    false
+}
+
+/// Whether a mesh leaving `from` flows into `to`, through any number of nodes.
+fn mesh_reaches(meshes: &[(PlugRef, PlugRef)], from: NodeId, to: NodeId) -> bool {
+    let mut stack = vec![from];
+    let mut seen: HashSet<NodeId> = HashSet::new();
+    while let Some(id) = stack.pop() {
+        if id == to {
+            return true;
+        }
+        if seen.insert(id) {
+            stack.extend(meshes.iter().filter(|(s, _)| s.node == id).map(|(_, d)| d.node));
+        }
+    }
+    false
+}
+
+/// The plug a node takes its mesh in by and the one it gives it out by, where it has them: an edit's
+/// `inputPolymesh` and `output`, a mesh's `inMesh` and `outMesh`.
+fn mesh_ports(g: &Graph, id: NodeId) -> (Option<PlugRef>, Option<PlugRef>) {
+    let Some(n) = g.node(id) else { return (None, None) };
+    let find = |names: &[&str]| {
+        names.iter().find_map(|name| {
+            let i = n.ty().attr_index(name)?;
+            let a = &n.ty().attrs[i];
+            (a.ty == PlugType::Mesh && !a.has(flags::ARRAY)).then(|| PlugRef::new(id, i as i32))
+        })
+    };
+    (find(&["inputPolymesh", "inMesh"]), find(&["output", "outMesh"]))
+}
+
+/// The nodes of an object's own geometry network, the ones at its edge left out.
+fn geometry_inside(g: &Graph, root: NodeId) -> HashSet<NodeId> {
+    let net = geometry_net(g, root);
+    net.items.iter().filter(|i| !net.boundary.contains(i)).filter_map(|i| if let Item::Node(n) = i { Some(*n) } else { None }).collect()
+}
+
 /// What makes an object's geometry: from its shapes back through every node that feeds them. Objects met on the way
 /// (a joint a skinCluster reads, a curve a deformer follows) stand at the edge.
 fn geometry_net(g: &Graph, root: NodeId) -> Net<'_> {
@@ -248,11 +306,34 @@ fn geometry_net(g: &Graph, root: NodeId) -> Net<'_> {
             }
         }
     }
+    // Loose ends: nodes a mesh of this network flows into that lead to no shape. A rewire leaves them (the old branch
+    // when a node is fed from somewhere else), and they stay in sight so they can be wired back or deleted.
+    let meshes = mesh_wires(g);
+    let mut loose: Vec<NodeId> = Vec::new();
+    loop {
+        let found: Vec<NodeId> = meshes
+            .iter()
+            .filter(|(s, d)| inside.contains(&s.node) && !inside.contains(&d.node))
+            .map(|(_, d)| d.node)
+            .filter(|&n| !dag::is_transform(g, n) && !dag::is_shape(g, n) && !is_any(g, n, QUIET_TYPES) && !reaches_a_shape(g, &meshes, n))
+            .collect();
+        if found.is_empty() {
+            break;
+        }
+        for n in found {
+            if inside.insert(n) {
+                loose.push(n);
+            }
+        }
+    }
     // Sources first, as they were made: the node ids rise with creation.
     let mut ordered: Vec<NodeId> = inside.iter().copied().collect();
     ordered.sort();
     for id in ordered {
         net.add(Item::Node(id));
+    }
+    for n in loose {
+        net.loose.insert(Item::Node(n));
     }
     let mut edges: Vec<NodeId> = edge.into_iter().collect();
     edges.sort();
@@ -754,8 +835,8 @@ impl<'a> Marks<'a> {
 
 /// The network of one context, as the view draws it. arg is JSON: {"context": key, "root": node or ""}.
 /// Gives {context, root, crumbs: [[label, context, root]], contexts: [[key, label, count]], nodes: [{id, name, label,
-/// type, edge, home, info, display, bypass, selected, holds, dive: [context, root], select: [names], x, y}],
-/// wires: [[from id, to id]]}. `selected` says the scene's selection is this node or is folded into it; `holds` says
+/// type, edge, loose, home, info, display, bypass, selected, holds, dive: [context, root], select: [names], x, y}],
+/// wires: [[from id, to id]]}. `loose` says the node is fed by the network and leads nowhere yet. `selected` says the scene's selection is this node or is folded into it; `holds` says
 /// the selection is somewhere beneath it (a group with a selected object inside).
 pub fn network(core: &Core, arg: &str) -> Value {
     network_of(&core.s.graph, arg)
@@ -813,8 +894,10 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     select.extend(folded.iter().map(|&c| g.path(c)));
                     select.dedup();
                     let selected = marks.is_selected(*n, &folded);
+                    let loose = net.loose.contains(item);
+                    let info = if loose { "leads nowhere yet".to_string() } else { info(g, *n, if edge { home(g, *n) } else { context }) };
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
-                        "edge": edge, "home": home(g, *n), "info": info(g, *n, if edge { home(g, *n) } else { context }), "actions": actions(g, *n),
+                        "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n),
                         "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
                         "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }
@@ -891,8 +974,133 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
     json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools, "busy": crate::ml::busy()})
 }
 
+/// The plug a node's mesh leaves by: the one already wired into the network, else the one its type gives.
+fn out_plug(g: &Graph, wires: &[(PlugRef, PlugRef)], inside: &HashSet<NodeId>, id: NodeId) -> Option<PlugRef> {
+    wires.iter().find(|(s, d)| s.node == id && inside.contains(&d.node)).map(|(s, _)| *s).or(mesh_ports(g, id).1)
+}
+
+/// The edits from these nodes on down that work on every component of the mesh they have now, each with the `setAttr`
+/// that says so (`f[*]`). An edit made on a whole object keeps the list of what the object had then; when the mesh
+/// above it is about to change (a node put in before it, another feed), that list would leave the new faces out, so
+/// it is first turned into the one that means all of them. An edit made on some components keeps them.
+fn keep_whole(g: &Graph, wires: &[(PlugRef, PlugRef)], from: &[NodeId]) -> Vec<String> {
+    use aztek_scene::history;
+    let mut out = Vec::new();
+    let mut stack = from.to_vec();
+    let mut seen: HashSet<NodeId> = HashSet::new();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        stack.extend(wires.iter().filter(|(s, _)| s.node == id).map(|(_, d)| d.node));
+        let Some(n) = g.node(id) else { continue };
+        let Some(op) = history::op(&n.ty().name) else { continue };
+        let Some(whole) = history::whole_components(op.kind) else { continue };
+        let stored = n.data().string(history::INPUT_COMPONENTS);
+        if history::is_whole(stored) {
+            continue;
+        }
+        let Some(PlugValue::Mesh(Some(mesh))) = g.peek(&PlugRef::new(id, history::INPUT_POLYMESH as i32)) else { continue };
+        let mut ids = history::parse_components(stored);
+        ids.sort_unstable();
+        ids.dedup();
+        if !ids.is_empty() && ids == aztek_scene::components::all_ids(&mesh, op.kind) {
+            out.push(format!("setAttr {}.inputComponents -type \"componentList\" 1 \"{whole}\"", g.path(id)));
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The geometry tools that make an edit node: the ones that can be put anywhere in an object's history.
+const EDIT_GROUP: &str = "Polygons";
+
+/// A tool run so that its new node lands between `src` and what `dsts` are. An edit's command puts its node at the
+/// end of the history (`base`, fed by `was`) and works out its components on the mesh it finds there, so the place
+/// asked for is made the end while the command runs: the edit sees the mesh it will sit on, then the wires go back.
+/// The edits after it that worked on their whole mesh are first told to go on doing so (`keep_whole`).
+fn insert_mel(g: &Graph, wires: &[(PlugRef, PlugRef)], tool: &str, src: PlugRef, dsts: &[PlugRef], base: PlugRef, was: PlugRef) -> String {
+    let mut lines = keep_whole(g, wires, &dsts.iter().map(|d| d.node).collect::<Vec<_>>());
+    if was != src {
+        lines.push(format!("connectAttr -f {} {}", g.plug_name(&src), g.plug_name(&base)));
+    }
+    lines.push(format!("string $made[] = `{tool}`"));
+    for d in dsts.iter().filter(|d| **d != base) {
+        lines.push(format!("connectAttr -f ($made[0] + \".output\") {}", g.plug_name(d)));
+    }
+    if !dsts.contains(&base) {
+        lines.push(format!("connectAttr -f {} {}", g.plug_name(&was), g.plug_name(&base)));
+    }
+    format!("{{ {}; }}", lines.join("; "))
+}
+
+/// What dragging from a node's port and letting go over nothing offers: the nodes that can be added there, as the
+/// Tab menu lists them ([group, label, MEL]). In Geometry, from the dot under a node it is the edits that can follow
+/// it, from the dot above it the ones that can come before it, each landing in that place in the history and not at
+/// its end; at the shape's own input it is everything the Tab menu has. Empty where nothing can be added.
+/// arg is JSON: {"context": key, "root": object, "from": node, "side": "out" or "in"}.
+pub fn offers(core: &Core, arg: &str) -> Value {
+    let g = &core.s.graph;
+    let parsed: Value = serde_json::from_str(arg).unwrap_or(json!({}));
+    let text = |k: &str| parsed.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    if text("context") != "geometry" {
+        return json!([]);
+    }
+    let (Some(root), Some(a)) = (g.find(&text("root")).ok().flatten(), g.find(&text("from")).ok().flatten()) else { return json!([]) };
+    let object = as_object(g, root);
+    let Some(shape) = dag::shapes(g, object, false).into_iter().next() else { return json!([]) };
+    let inside = geometry_inside(g, root);
+    if !inside.contains(&a) {
+        return json!([]);
+    }
+    let wires = mesh_wires(g);
+    let root_path = g.path(object);
+    let plain = |mel: &str| mel.replace("{root}", &root_path);
+    let tools = || TOOLS.iter().filter(|(c, group, ..)| *c == "geometry" && *group != "History");
+    // The place asked for: what feeds it and what it feeds.
+    let (src, dsts): (PlugRef, Vec<PlugRef>) = if text("side") == "in" {
+        let Some(a_in) = mesh_ports(g, a).0 else { return json!([]) };
+        match wires.iter().find(|(_, d)| *d == a_in) {
+            Some((s, _)) => (*s, vec![a_in]),
+            // A shape with no history yet: its first node is made the usual way.
+            None if a == shape => return json!(tools().map(|(_, group, label, mel)| json!([group, label, plain(mel)])).collect::<Vec<_>>()),
+            None => return json!([]),
+        }
+    } else {
+        // Nothing follows the shape inside its own network.
+        if a == shape {
+            return json!([]);
+        }
+        let Some(out) = out_plug(g, &wires, &inside, a) else { return json!([]) };
+        (out, wires.iter().filter(|(s, d)| *s == out && inside.contains(&d.node)).map(|(_, d)| *d).collect())
+    };
+    let at_end = mesh_ports(g, shape).0.is_some_and(|p| dsts == [p]);
+    // Where an edit's command puts its node by itself: there the command alone is enough.
+    let (base, was) = aztek_scene::modifiers::chain_base(g, shape);
+    let lands_here = dsts == [base] && was == Some(src);
+    // A place the shape's own output feeds cannot be made the end of its history: that would be a loop.
+    let among_edits = !mesh_reaches(&wires, base.node, src.node);
+    let out: Vec<Value> = tools()
+        .filter_map(|(_, group, label, mel)| {
+            let mel = plain(mel);
+            if *group == EDIT_GROUP {
+                match was {
+                    _ if lands_here => Some(json!([group, label, mel])),
+                    Some(was) if among_edits => Some(json!([group, label, insert_mel(g, &wires, &mel, src, &dsts, base, was)])),
+                    _ => None,
+                }
+            } else if at_end {
+                Some(json!([group, label, mel]))
+            } else {
+                None
+            }
+        })
+        .collect();
+    json!(out)
+}
+
 /// What dragging a wire from one node to another can mean in a context: label and MEL, the likeliest first. Empty when
-/// it means nothing there. arg is JSON: {"context": key, "from": node, "to": node}.
+/// it means nothing there. arg is JSON: {"context": key, "root": object (geometry), "from": node, "to": node}.
 pub fn connect_options(core: &Core, arg: &str) -> Value {
     let g = &core.s.graph;
     let parsed: Value = serde_json::from_str(arg).unwrap_or(json!({}));
@@ -942,6 +1150,23 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             } else if dag::is_transform(g, a) && ty(b) == "azRtDistance" {
                 out.push(("Measure from this object".into(), format!("connectAttr -f {from}.message {to}.from[0]")));
                 out.push(("Measure to this object".into(), format!("connectAttr -f {from}.message {to}.to[0]")));
+            }
+        }
+        "geometry" => {
+            // Inside one object, a wire is the mesh itself: the node dropped on takes its mesh from the node dragged from.
+            let Some(root) = g.find(&text("root")).ok().flatten() else { return json!([]) };
+            let inside = geometry_inside(g, root);
+            if !inside.contains(&a) || !inside.contains(&b) {
+                return json!([]);
+            }
+            let wires = mesh_wires(g);
+            let (Some(a_out), Some(b_in)) = (out_plug(g, &wires, &inside, a), mesh_ports(g, b).0) else { return json!([]) };
+            let name = |id: NodeId| g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+            let fed_already = wires.contains(&(a_out, b_in));
+            if !fed_already && !mesh_reaches(&wires, b, a) {
+                let mut lines = keep_whole(g, &wires, &[b]);
+                lines.push(format!("connectAttr -f {} {}", g.plug_name(&a_out), g.plug_name(&b_in)));
+                out.push((format!("Feed {} from {}", name(b), name(a)), lines.join("; ")));
             }
         }
         "scene" | "rig" | "lighting" | "simulation" if both_objects => {
