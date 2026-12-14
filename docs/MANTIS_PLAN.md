@@ -28,7 +28,16 @@ How an item is worked:
    (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
    into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
    one. Check that in the interface and fix it; `outputFile` is for pictures.
-4. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
+4. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
+   `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
+   wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
+   the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
+   as written. With no project set, the project is the default one: `projects/default` in Aztek's user folder, as
+   the reference keeps one. It is made on first start with the reference's folders and is the project until another
+   is set, so there is always a project. Check what `workspace -q -rd` gives on a fresh start today and make it
+   so. Then check every other Mantis output that takes a file (renders, caches, script outputs, builds) against the
+   same rule, and the examples that set a bare name.
+5. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
    plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
