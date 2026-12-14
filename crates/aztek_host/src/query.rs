@@ -533,6 +533,9 @@ fn node_attrs(g: &Graph, id: NodeId) -> Value {
             "color": a.flags & flags::COLOR != 0,
             "pair": !a.child_names[0].is_empty() && a.child_names[2].is_empty(),
             "file": a.flags & flags::FILE != 0,
+            // Source code in one of Aztek's own nodes (azScriptOut's script): the editor gives it a box of several
+            // lines. The reference's nodes that hold code keep the rows they have.
+            "code": a.flags & flags::CODE != 0 && n.ty().name.starts_with("az"),
             // A path naming an image: its browse button looks for images and the row says where it was found (#344).
             "image": a.flags & flags::IMAGE != 0,
             // What a texture can drive: the colours and the numbers of materials, textures, utilities and lights, as the

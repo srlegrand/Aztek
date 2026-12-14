@@ -25,6 +25,8 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
+#include <QFontDatabase>
+#include <QKeyEvent>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
@@ -593,6 +595,49 @@ QWidget* color_field(const QJsonObject& a, QWidget* parent) {
     return w;
 }
 
+// A script held in a string attribute of one of Aztek's own nodes: a box of several lines in a fixed-width font. What
+// is typed is set when the box loses the focus or on Ctrl+Enter; Enter alone is a new line and Tab is a tab.
+class CodeApply : public QObject {
+public:
+    using QObject::QObject;
+    static void apply(QPlainTextEdit* box) {
+        if (!box->property("editing").toBool()) return;
+        box->setProperty("editing", false);
+        set_plug(box->property("plugKey").toString(), box->toPlainText(), "string");
+    }
+    bool eventFilter(QObject* o, QEvent* e) override {
+        auto* box = qobject_cast<QPlainTextEdit*>(o);
+        if (!box) return false;
+        if (e->type() == QEvent::FocusOut) apply(box);
+        if (e->type() == QEvent::KeyPress) {
+            auto* k = static_cast<QKeyEvent*>(e);
+            if ((k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter) && (k->modifiers() & Qt::ControlModifier)) {
+                apply(box);
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+QWidget* code_field(const QJsonObject& a, QWidget* parent) {
+    auto* box = new QPlainTextEdit(a["value"].toString(), parent);
+    box->setObjectName("aeCode");
+    QFont f = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    f.setPixelSize(11);
+    box->setFont(f);
+    box->setLineWrapMode(QPlainTextEdit::NoWrap);
+    box->setTabStopDistance(4 * QFontMetricsF(f).horizontalAdvance(' '));
+    box->setFixedHeight(150);
+    box->setMinimumWidth(295);
+    box->setProperty("plugKey", a["plug"].toString());
+    box->setProperty("editing", false);
+    QObject::connect(box, &QPlainTextEdit::textChanged, box, [box] { box->setProperty("editing", true); });
+    static auto* applier = new CodeApply(qApp);
+    box->installEventFilter(applier);
+    return box;
+}
+
 // A path held in a string attribute: what is written and a browse button beside it (#344). An image's row also says
 // where the file was found.
 QWidget* file_field(const QJsonObject& a, QWidget* parent) {
@@ -685,6 +730,7 @@ QWidget* attr_field(const QJsonObject& a, QWidget* parent) {
     if (a["attr"].toString() == "overrideColor") return color_index_field(a, parent);
     if (type == "vec3" && a["color"].toBool()) return color_field(a, parent);
     if (type == "string" && a["file"].toBool() && !ro) return file_field(a, parent);
+    if (type == "string" && a["code"].toBool() && !ro) return code_field(a, parent);
     if (type == "string" && a["attr"].toString() == "layerSetName" && !ro) {
         // A psdFileTex's Link to Layer Set: the document's layer sets, or all of it (#108).
         const QString node = plug.left(plug.lastIndexOf('.'));
@@ -2062,6 +2108,7 @@ QWidget* ae_field(const AeRow& r, const QJsonObject& a, const QString& style, QW
     bool ro = read_only(a);
     // A path gets its browse button in a template's rows too, not only in the plain list (#344).
     if (type == "string" && a["file"].toBool() && !ro) return file_field(a, parent);
+    if (type == "string" && a["code"].toBool() && !ro) return code_field(a, parent);
     if ((r.kind == "combo" || r.kind == "widecombo") && type != "enum") {
         auto* box = new QComboBox(parent);
         QString source = !r.extra.isEmpty() ? r.extra : r.fallback;
