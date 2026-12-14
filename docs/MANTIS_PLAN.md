@@ -24,7 +24,9 @@ How an item is worked:
 2. Machine Learning: a model download says how far it is. While `modelFetch` runs, started from a node's Download
    button or from a script, its progress is printed in the Script Editor as comment lines: the model's name, what
    has arrived out of the total, the percentage, and a line when it is done or has failed. Models are large, so
-   the lines keep coming until the end.
+   the lines keep coming until the end. Once the model is in the models folder the node's `file` points at it
+   with no further click. The code sets it when a finished download is polled: check in the interface that this
+   happens on its own after the Download button, and fix it if it does not.
 
 ## 2. Compute
 
