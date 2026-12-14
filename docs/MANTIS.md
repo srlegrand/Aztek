@@ -219,7 +219,7 @@ the outputs are wired into, with each job's dispatcher in the row above it, besi
 
 ![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](mantis-compute.png)
 
-Four node types, made from the context's Tab menu (Outputs: Render, Cache; Jobs: Job, Dispatcher) or with
+Five node types, made from the context's Tab menu (Outputs: Render, Cache, Script; Jobs: Job, Dispatcher) or with
 `createNode`:
 
 - `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
@@ -227,12 +227,48 @@ Four node types, made from the context's Tab menu (Outputs: Render, Cache; Jobs:
   sets it. `sceneInMetadata` writes the scene it was rendered from into its images (below).
 - `azCacheOut`: the objects wired into `objects` (or named in `objectNames`, or every object) written over a frame
   range to `file` as Alembic or USD (`format`).
+- `azScriptOut`: a script run as an output, MEL or Python (see A script as an output, below).
 - `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames. A task's images are named as the
   whole range names them, with the frame's number, also when the task is one frame.
 - `azDispatcher`, wired into a job's `dispatcher[0]`: where the tasks run (`mode`).
 
 `outputRun node...` runs outputs here, with no job, and returns the files written; `-frames "first last step"` overrides
 the range. Run on an output's node does the same; Run on a job's node is `computeRun`.
+
+### A script as an output
+
+`azScriptOut` holds a script in `script`, in the `language` chosen (`mel` or `python`), or names a `file` that runs in
+its place (`.py` is Python, any other MEL; a path that is not absolute is taken from the project's folder). It has a
+frame range as the other outputs have, and `runs` says how often it runs over it:
+
+| `runs` | In a job | Under `outputRun` |
+| --- | --- | --- |
+| `once` | One task over the whole range, whatever the job's `chunkSize` | One run |
+| `eachTask` | The range is cut into tasks as a render's is; one run in each, over its share | One run |
+| `eachFrame` | The same tasks; in each, one run at every frame of the share, the time set to it | One run at every frame |
+
+The script is told what it runs for by variables set before each run. In Python they are in `__main__`; in MEL they
+are globals, declared with `global` before use as any global is.
+
+| Python | MEL | |
+| --- | --- | --- |
+| `azOutput` | `$azOutput` | The node's name |
+| `azFirstFrame`, `azLastFrame`, `azByFrame` | `$azFirstFrame`, `$azLastFrame`, `$azByFrame` | The frames of this run: the range, or the task's share of it |
+| `azFrame` | `$azFrame` | The frame of this run with `eachFrame`; otherwise the first frame, and the time is left alone |
+| `azFiles` | `$azFiles[]` | Empty before each run. The script adds the paths of what it wrote |
+
+What the script adds to `azFiles` is what the output wrote: `outputRun` and `computeTask` return it, as they return a
+render's images. A path named there that does not exist is warned about. An error in the script (a MEL `error`, a
+Python exception) fails the output with the node's name before the message; in a job it fails the task, whose log has
+the error. With `eachFrame` the first frame that fails ends the run, and under `outputRun` the time is put back where
+it was.
+
+In a job a script runs in the task's own process, in the run's copy of the scene: it sees the scene as it was when
+the run started, unsaved work included, and what it changes in the scene is gone when the task ends. What is to last
+is written to files. The tasks of a job run in no fixed order, so a script in a job does not wait for the job's
+renders or caches (a wait-for is the next slice of the plan).
+
+The line under the node says the language or the file's name and how often it runs (`Python, each frame`).
 
 Every mode runs the same thing on the far side, `aztek --batch <scene> --command "computeTask -index i <job>"`, so what
 a task does never depends on who ran it.
@@ -292,7 +328,8 @@ of a copy: no copy is written and what has changed in the session since is not i
 `computePlan -write folder job` writes the copy, `run.json` and the submission files into a folder, ready to submit
 by hand; it is not listed as a run.
 
-Tested here: local, the plans of every mode, `computeTask`, and the scene named in an image by a real local run. The queue and cloud modes write what their tools
+Tested here: local, the plans of every mode, `computeTask`, the scene named in an image by a real local run, and a script and a cache in one job run by the built
+program, each task a process. The queue and cloud modes write what their tools
 document; nobody has submitted one to a live queue yet.
 
 ## Machine Learning
