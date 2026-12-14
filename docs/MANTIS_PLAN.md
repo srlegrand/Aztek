@@ -43,10 +43,6 @@ How an item is worked:
    between runs so a second run does not load it again, and is ended when its memory is wanted or Aztek closes.
    The commands and nodes stay as they are; only where the work happens changes. Batch mode uses the same
    workers. Tests end a worker half way and check Aztek and the scene.
-4. Machine Learning: a text answer is printed in the Script Editor. (in progress, 14/12/2026 18:40 UTC) When an `azInfer` run that gives text is done
-   (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
-   into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
-   one. Check that in the interface and fix it; `outputFile` is for pictures.
 5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
    `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
@@ -209,6 +205,12 @@ How an item is worked:
 - Machine Learning: the small window at the end of a download is a plain one with OK that stops nothing and stays
   until it is closed, over the window in use. Right, or one that goes by itself after a few seconds?
 - Machine Learning: a download's lines come every two seconds. Right, or less often for the large models?
+- Machine Learning: a text run that wants an output file could not be made to happen. Read as it was, the code of
+  a text run worked out a default picture path and wrote nothing; in the interface no window, error or line asks for
+  a file with `outputFile` empty, set, or set where nothing can be written, with a project and with none. What did
+  Aztek show on 14/12/2026 when `ask_a_small_model` wanted one (a dialog, an error line, the node's status)?
+- Machine Learning: a text answer is printed after `mlRun -wait` too, so in the Script Editor it stands twice there:
+  as the comment line with the node's name and as the command's `// Result:`. Keep both, or the result alone?
 
 ## Done
 
@@ -322,3 +324,18 @@ How an item is worked:
   Aztek's, not in a worker process (item 3), and has no Cancel; `-wait` writes its lines when it returns, not
   while it runs; sizes are whole megabytes, so a model under 10 MB reads coarsely; the small window sits in the
   middle of the window in use and can cover the node; a connection that fails names its address twice in the error.
+- 14/12/2026: Machine Learning 4, a text answer is printed in the Script Editor. When a text run is done (Run beside
+  the node, `mlRun`, with `-wait` or without) the answer is written as comment lines with the node's name
+  (`// ask: ... //`), a line for each of its lines, and goes into `text` as before; each run prints once, an answer
+  of nothing says so, and a node deleted while it ran still has its answer said. A text run reads no `outputFile`
+  and asks the project for no folder. Found on the way and fixed: one node that could not be written to (a locked
+  `text`) made the idle step drop every other result that was waiting. Tests in `crates/aztek_host/tests/ml_text.rs`
+  write a stand-in model, so they run with no download; `tools/ui_checks/text_answer.py` presses Download and Run on
+  `ask_a_small_model` under Xvfb, with a project and with none. Three scenes more in
+  `examples/mantis/machine_learning/`. Left: the run that wanted a file was not reproduced (see Questions); no real
+  model answered in this run (the session's network does not reach the hub), the stand-in recites one sentence
+  through the real tokenizer, network and sampler; a run that fails in the background still writes no line in the
+  Script Editor, only the node's status (item 3); a long answer with no line ends is one long line; work is kept by
+  node name, so a node of the same name in a new scene is refused as already running until the first run ends; the
+  tests were run in the release build's folder (`build/cargo`), not as a debug build; that the new tests fail on the
+  code as it was, was not run.
