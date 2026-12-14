@@ -109,7 +109,10 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   keeps the worker of the last run that ended well with its model loaded for the next one;
   `aztek_ml/src/estimate.rs` is the memory a run needs, checked against what is free before it starts); a picture, cache or
   build given a bare name goes under the project (`ml::picture_file`), and with no project opened the project is the default one,
-  made whenever it is missing (`aztek_host/src/default_project.rs`); a file attribute says whether its node writes the file (`flags::FILE_WRITTEN`: the Attribute Editor's folder button asks for a file to save), waits for it (`flags::FILE_AWAITED`: any name) or reads it (a file to open), and `aztek_host/src/file_browse.rs` says where the dialog starts (`tools/ui_checks/file_browse.py`); `aztek_scene/src/deform_ml.rs` the learned deformer (`azMLDeformer`, `mlDeformerTrain`);
+  made whenever it is missing (`aztek_host/src/default_project.rs`); a file attribute says whether its node writes the file (`flags::FILE_WRITTEN`: the Attribute Editor's folder button asks for a file to save), waits for it (`flags::FILE_AWAITED`: any name) or reads it (a file to open), and `aztek_host/src/file_browse.rs` says where the dialog starts (`tools/ui_checks/file_browse.py`); `aztek_scene/src/deform_ml.rs` the learned deformer's node (`azMLDeformer`) and
+  what reads its poses off the scene, `crates/aztek_mldeform` its arithmetic with no scene in it (the model, the
+  training, the files of poses and of the model), and `aztek_host/src/ml_train.rs` the command (`mlDeformerTrain`),
+  which hands the training to a worker of its own and with `-background` leaves Aztek free while it goes;
   `aztek_host/src/rt_graph.rs` the Real-Time graph (`azRt*` nodes, `rtPlay`, `rtStep`, `rtBuild`), `app/src/rtplay.cpp`
   its play loop and keys, `aztek --play` a build's window. `aztek_host/src/realtime.rs` is the viewport's renderer, not
   the graph. `tools/compat/run.py` runs open source scripts through batch mode: keep what passes passing.

@@ -49,8 +49,8 @@ How an item is worked:
      line: done 14/12/2026 (see Done).
    - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
-   - c. (in progress, 14/12/2026 21:38 UTC) Training (`mlDeformerTrain` and what comes after) in a worker.
-   - d. Downloads (`modelFetch`) in a worker, with Cancel.
+   - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
+   - d. (in progress, 14/12/2026 23:40 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
 7. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
@@ -194,7 +194,16 @@ How an item is worked:
 - Machine Learning: a download's lines come every two seconds. Right, or less often for the large models?
 - Machine Learning: `mlRun -force` starts a run the memory check refused. The worker makes that safe for Aztek, but
   a machine short of memory can slow to a crawl before the system ends the worker. Keep `-force`, or no way round
-  the check?
+  the check? `mlDeformerTrain -force` is the same question.
+- Machine Learning: `mlDeformerTrain` stays until the training is done, as it always did, and `-background` leaves
+  Aztek free; `mlRun` is the other way round (free unless `-wait`). Train Learned Deformer in the Tab menu trains in
+  the background. Keep it so, or should the command be free by default too (it would then return the deformer's name
+  alone, and scripts that read the error and the counts would need `-wait`)?
+- Machine Learning: a training that fails or is cancelled in the background leaves its deformer on the mesh with no
+  model, saying so (it was made by the command, as one undo step, and passes the mesh through). Right, or should the
+  deformer be taken off again when its training ends badly?
+- Machine Learning: `mlDeformerTrain -file` given a name or a relative path writes under the project's `data` folder,
+  by the rule of item 5. The right folder for a model, or another (a `models` folder of the project)?
 - Machine Learning: a worker that never answers is ended by Cancel and by nothing else, since a picture on the
   processor can take an hour. Right, or a time limit on the node?
 - Machine Learning: the pictures in docs/ show the interface only. The brick texture the 1.5 model made in the check
@@ -438,6 +447,46 @@ How an item is worked:
   and Delete; a wire dragged from under a node opened no menu in any scene, and whether the drag caught the port was
   not confirmed by eye; an entry that opens the system's file dialog (Build...) is passed over; a download's error
   still names its address twice.
+- 14/12/2026: Stability pass, Compute, a part only. `tools/ui_checks/context_stability.py` over
+  `examples/mantis/compute/` reached 4 of its 22 scenes in 30 minutes on two processor cores with software drawing
+  and was ended by hand in the fifth. In the four (`a_cache_a_render_and_a_script`, `a_copy_or_a_published_scene`,
+  `a_farm_that_sees_another_path`, `a_job_on_this_machine`) Aztek did not crash, and every error line was one that
+  should be there (a job whose dispatcher names a scene or a project on a far side that is not on this machine:
+  its tasks fail with exit 127). The runs wrote under the default project's `compute` folder, nothing where Aztek
+  was started. Found and not fixed: in the fifth, `a_night_of_renders`, Aztek used more than one core with no task
+  process beside it for 12 minutes and the pass got no further; it was not told apart whether that is a long render
+  done inside Aztek or a hang. Either way the interface does not answer meanwhile, which is against the rule that
+  heavy work is done by workers: a run started by Run on a node should not hold the interface. Left: the other 18
+  scenes; the pass needs a limit on how long one press may take, and smaller renders in the scenes it presses.
+- 14/12/2026: Machine Learning 3c, a training is done by a worker. `mlDeformerTrain` reads the poses off the scene
+  (a pose after another to a file, so Aztek never holds them all), hands the file to a worker of its own
+  (`aztek-ml-worker`, a job of kind `train`) and reads back the model the worker writes. The arithmetic moved to a
+  crate with no scene (`aztek_mldeform`), which the scene and the worker both use: the same model to the last bit
+  wherever it is trained. The command waits and returns what it always did; `-background` returns at once with the
+  deformer on the mesh and no model yet, the line under it says how far the training is, its button reads Cancel
+  (`mlDeformerTrain -cancel node`), and the model lands as one undo step with a line in the Script Editor. Train
+  Learned Deformer in the Tab menu trains in the background. A training too large for the memory free is refused
+  with both numbers (`-force` trains all the same); a worker that fails, is ended by the system or is cancelled is
+  an error or a status and a line, with the scene as it was; a deformer deleted or undone, a scene closed or Aztek
+  closing ends the worker; a model kept loaded by another worker stays loaded. `-file` given a bare name goes under
+  the project's `data`. Found on the way and fixed: a deformer went on using a model that had been taken away again
+  (an undo of its landing); poses that are all the same gave a shape made of rounding; a training that failed while
+  it read the frames left the current frame where it had got to; a range and step giving a thousand million poses
+  were read until someone gave up (2 to 100,000 now, said before a frame is read); a model's file is written whole
+  or not at all; a pose with a number that is none (a point at infinity) is refused. Tests in
+  `crates/aztek_mldeform/tests/model.rs` (6), `crates/aztek_ml/tests/worker.rs` (3 more) and
+  `crates/aztek_host/tests/ml_train.rs` (12); `tools/ui_checks/model_train.py` does it from the Tab menu under Xvfb
+  with xdotool; three scenes more in `examples/mantis/machine_learning/`. Left: slice d; nothing comes after
+  `mlDeformerTrain` yet to move with it; the frames are read inside Aztek and cannot be cancelled (0.7 seconds for
+  200 frames of 55,402 points here; a heavy rig takes as long as playing its range); waited for, a training keeps
+  the command and the interface until it ends, as before, and only `-background` has Cancel; a deformer left
+  without a model is not trained again in place, the next training puts another after it; in the Context View
+  every joint is wired to every deformer, so three deformers on one mesh are a tangle, the network of
+  `a_training_to_cancel` is laid out one way before the first training and another after, and a long reason for a
+  failure is cut short under the node (the status and the Script Editor have it whole); the memory estimate was
+  set against one measured training (515 MB held, 617 estimated); a deformer renamed while it trains was not tried;
+  a folder of poses left by an Aztek that was ended while it trained stays a day; Windows and macOS were not run;
+  that every new test fails on the code as it was, was seen for the undo of a model's landing only; see Questions.
 - 14/12/2026: Contexts 6, a file a node writes is browsed for as a file to save. The folder button beside a file
   attribute always asked for a file that is there, so `bricks.png`, not yet made, could not be accepted. An
   attribute's definition now says whether its node writes the file (`flags::FILE_WRITTEN`), waits for it

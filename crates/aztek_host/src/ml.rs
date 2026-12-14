@@ -15,6 +15,7 @@
 //! free is refused before it starts, and one that fails, dies or is cancelled is a status on its node and a line in
 //! the script history, with the scene as it was. The worker of the last run that ended well is kept with its model
 //! loaded, so the next run of that model starts at once; `mlRun -loaded` names it and `mlRun -unload` lets it go.
+//! The learned deformer's training goes to a worker too (`ml_train.rs`).
 
 use crate::core::{Core, LineKind};
 use crate::pipeline::{find, float, full_path, int, number, project_rule_dir, stored, string, text, whole, wired, wires_in};
@@ -331,13 +332,14 @@ pub(crate) fn idle(core: &mut Core) {
     if KEPT_SEEN.with(|k| k.replace(changes)) != changes {
         core.version += 1;
     }
-    let waiting = PENDING.with(|p| p.borrow().len());
+    let count = || PENDING.with(|p| p.borrow().len()) + crate::ml_train::pending();
+    let waiting = count();
     if waiting == 0 {
         return;
     }
     match poll(&mut core.s) {
         Ok(_) => {
-            if PENDING.with(|p| p.borrow().len()) != waiting {
+            if count() != waiting {
                 core.version += 1;
             }
         }
@@ -493,6 +495,11 @@ thread_local! {
 }
 
 /// What a run of a node goes by: this host, this scene, this node.
+/// This thread's host, as the keys of its work name it.
+pub(crate) fn host() -> u64 {
+    HOST.with(|h| *h)
+}
+
 fn run_key(g: &Graph, id: NodeId) -> String {
     format!("run:{}:{}:{}", HOST.with(|h| *h), g.scene_serial(), g.path(id))
 }
@@ -561,6 +568,7 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
         guidance,
         negative: string(g, id, "negativePrompt"),
         output,
+        ..Default::default()
     };
     Ok(Run { node, job, needs })
 }
@@ -584,7 +592,7 @@ fn answer_lines(node: &str, answer: &str) -> Vec<String> {
 
 /// A run's time and memory as its last line says them: `in 41 s, 3.2 GB of memory at most`, and after that whether
 /// the model was loaded already.
-fn took(key: &str) -> String {
+pub(crate) fn took(key: &str) -> String {
     match ml_worker::take_note(key) {
         Some(ml_worker::Note { seconds, peak, reused }) => {
             let time = if seconds < 10.0 { format!("{seconds:.1} s") } else { format!("{seconds:.0} s") };
@@ -679,6 +687,13 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
         }
     }
     PENDING.with(|p| p.borrow_mut().extend(still));
+    // The trainings that have ended go into their deformers the same way.
+    let (more, training, tripped) = crate::ml_train::poll(s);
+    lines.extend(more);
+    going.extend(training);
+    if let Some(e) = tripped {
+        wrong.get_or_insert(e);
+    }
     LINES.with(|l| l.borrow_mut().extend(lines));
     match wrong {
         Some(e) => Err(e),
@@ -801,11 +816,12 @@ pub fn status_of(g: &Graph, id: NodeId) -> Option<String> {
 
 /// Whether anything is going on in the background: the view keeps asking while it is.
 pub fn busy() -> bool {
-    works().lock().unwrap().values().any(|w| matches!(w, Work::Going(_))) || PENDING.with(|p| !p.borrow().is_empty())
+    works().lock().unwrap().values().any(|w| matches!(w, Work::Going(_))) || PENDING.with(|p| !p.borrow().is_empty()) || crate::ml_train::pending() > 0
 }
 
 pub fn register(s: &mut Session) {
     register_types();
+    crate::ml_train::register(s);
     let f = |l: &str, sh: &str, t: ArgType, d: &str| FlagDef::new(l, sh, t, Value::Null, d);
     s.register(
         CommandDef::<Session>::new(

@@ -329,3 +329,83 @@ fn asked_on_its_command_line_it_writes_the_small_model_and_nothing_else() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("started by Aztek"));
 }
+
+/// A file of poses for a training: `count` poses of one joint and three points that move with it.
+fn poses(file: &std::path::Path, count: usize) {
+    let mut w = aztek_mldeform::SamplesWriter::create(file, 1, 6, 9).unwrap();
+    for i in 0..count {
+        let a = i as f64 / count as f64;
+        w.push(&[a.cos(), a.sin(), 0.0, -a.sin(), a.cos(), 0.0], &[a.sin(), 0.0, 0.0, 0.0, a * a, 0.0, 0.0, 0.0, a]).unwrap();
+    }
+    w.finish().unwrap();
+}
+
+fn training(id: &str, d: &std::path::Path, epochs: usize) -> Job {
+    Job { id: id.into(), kind: "train".into(), samples: d.join("poses.bin"), output: d.join("model.safetensors"), seed: 1, shapes: 16, hidden: 16, epochs, ..Default::default() }
+}
+
+#[test]
+fn a_training_reads_its_poses_and_writes_its_model() {
+    let d = dir("train");
+    poses(&d.join("poses.bin"), 20);
+    let mut w = start("");
+    w.ask(&training("t", &d, 200));
+    let (said, going) = w.end("t");
+    let Said::Done { result, reused, .. } = said else { panic!("{said:?}") };
+    assert!(going >= 1 && !reused);
+    let v: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!((v["poses"].as_u64(), v["file"].as_str()), (Some(20), d.join("model.safetensors").to_str()));
+    assert!(v["error"].as_f64().unwrap() < 0.05 && v["shapes"].as_u64().unwrap() >= 1, "{v}");
+    let model = aztek_mldeform::Model::load(&d.join("model.safetensors")).unwrap();
+    assert_eq!((model.joints, model.points), (1, 3));
+    // The same job in this process gives the same model: the worker adds nothing of its own.
+    let d2 = dir("train-here");
+    poses(&d2.join("poses.bin"), 20);
+    worker::run(&training("t", &d2, 200), &mut |_| {}).unwrap();
+    assert_eq!(aztek_mldeform::Model::load(&d2.join("model.safetensors")).unwrap(), model);
+    // What cannot be trained is said, and the worker goes on to the next job.
+    w.ask(&Job { samples: d.join("missing.bin"), ..training("none", &d, 10) });
+    assert!(matches!(w.end("none").0, Said::Failed { ref error, .. } if error.contains("missing.bin")));
+    std::fs::write(d.join("short.bin"), b"AZMLDS1\n and then nothing that fits").unwrap();
+    w.ask(&Job { samples: d.join("short.bin"), ..training("short", &d, 10) });
+    assert!(matches!(w.end("short").0, Said::Failed { ref error, .. } if error.contains("not a file of poses")));
+    poses(&d.join("one.bin"), 1);
+    w.ask(&Job { samples: d.join("one.bin"), ..training("one", &d, 10) });
+    assert!(matches!(w.end("one").0, Said::Failed { ref error, .. } if error.contains("two poses")));
+    w.ask(&Job { output: d.clone(), ..training("folder", &d, 10) });
+    assert!(matches!(w.end("folder").0, Said::Failed { .. }));
+    w.ask(&training("again", &d, 10));
+    assert!(matches!(w.end("again").0, Said::Done { .. }));
+    drop(w.input.take());
+    assert!(w.ended_within(Duration::from_secs(10)).is_some());
+}
+
+#[test]
+fn a_training_leaves_the_model_kept_loaded_as_it_is() {
+    let d = dir("train-kept");
+    tiny::write_text_model(&d.join("model"), 7).unwrap();
+    poses(&d.join("poses.bin"), 12);
+    let mut w = start("");
+    w.ask(&job("a", &d.join("model"), 4));
+    assert!(!done(&mut w, "a").1);
+    w.ask(&training("t", &d, 20));
+    assert!(matches!(w.end("t").0, Said::Done { .. }));
+    w.ask(&job("b", &d.join("model"), 4));
+    assert!(done(&mut w, "b").1, "the text model was still loaded after the training");
+}
+
+#[test]
+fn a_training_ended_half_way_leaves_no_model_and_no_half_of_one() {
+    let d = dir("train-cut");
+    poses(&d.join("poses.bin"), 12);
+    let mut w = start("slow");
+    w.ask(&training("t", &d, 100_000));
+    // Under way: it has said how far it is more than once.
+    for _ in 0..3 {
+        assert!(matches!(w.hear(), Some(Said::Going { .. })));
+    }
+    drop(w.input.take());
+    assert!(w.ended_within(Duration::from_secs(10)).is_some(), "the worker went on after its input closed");
+    let left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(left, vec!["poses.bin".to_string()]);
+}

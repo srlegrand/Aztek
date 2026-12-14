@@ -885,6 +885,68 @@ mlDeformerTrain fast slow root;
 move 3 0 0 slow;
 mantisSave("machine_learning", "a_learned_deformer_trained");
 
+// A training long enough to watch and to cancel: an arm of four joints and 1970 points that bends two ways and bulges
+// in two places over 120 frames. firstTry is a deformer whose training was cancelled: it holds no model and the mesh
+// goes through it as it came. Select fast, slow and shoulder in that order and pick Train Learned Deformer from the
+// Tab menu of the Machine Learning context, or for a longer one run
+//   mlDeformerTrain -background -epochs 20000 fast slow shoulder;
+// and work on while it goes: a worker process trains, the new deformer's line says how far it is and its button
+// reads Cancel (mlDeformerTrain -cancel mlDeformer1 does the same).
+file -f -new;
+select -cl; joint -n "shoulder" -p 0 -4 0; joint -n "elbow" -p 0 -1 0; joint -n "wrist" -p 0 2 0; joint -n "hand" -p 0 4 0;
+polyCylinder -n "fast" -h 8 -sy 40 -sx 48 -r 0.6; skinCluster shoulder elbow wrist hand fast;
+polyCylinder -n "slow" -h 8 -sy 40 -sx 48 -r 0.6; skinCluster shoulder elbow wrist hand slow;
+select -r slow.vtx[480:863]; cluster -n "biceps";
+select -r slow.vtx[1104:1487]; cluster -n "forearm";
+playbackOptions -min 1 -max 120;
+setKeyframe -t 1 -v 0 elbow.rz; setKeyframe -t 40 -v 80 elbow.rz; setKeyframe -t 80 -v 20 elbow.rz; setKeyframe -t 120 -v 0 elbow.rz;
+setKeyframe -t 1 -v 0 wrist.rx; setKeyframe -t 60 -v 45 wrist.rx; setKeyframe -t 120 -v 0 wrist.rx;
+setKeyframe -t 1 -v 0 bicepsHandle.tx; setKeyframe -t 40 -v 0.5 bicepsHandle.tx; setKeyframe -t 80 -v 0.12 bicepsHandle.tx; setKeyframe -t 120 -v 0 bicepsHandle.tx;
+setKeyframe -t 1 -v 0 forearmHandle.tz; setKeyframe -t 60 -v 0.4 forearmHandle.tz; setKeyframe -t 120 -v 0 forearmHandle.tz;
+mlDeformerTrain -background -epochs 100000 -name "firstTry" fast slow shoulder;
+mlDeformerTrain -cancel firstTry;
+mlPoll;
+move 4 0 0 slow;
+mantisSave("machine_learning", "a_training_to_cancel");
+
+// A deformer whose training was cancelled: it is on fast with no model, its line in the Context View says cancelled,
+// and fast moves as plain skin. Delete mlDeformer1 or leave it, it changes nothing, and train again:
+//   mlDeformerTrain -background fast slow root;
+file -f -new;
+select -cl; joint -n "root" -p 0 -2 0; joint -n "mid" -p 0 0 0; joint -n "tip" -p 0 2 0;
+polyCylinder -n "fast" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip fast;
+polyCylinder -n "slow" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip slow;
+select -r slow.vtx[16:39]; cluster -n "bulge";
+playbackOptions -min 1 -max 29;
+setKeyframe -t 1 -v 0 mid.rz; setKeyframe -t 15 -v 70 mid.rz; setKeyframe -t 29 -v 0 mid.rz;
+setKeyframe -t 1 -v 0 bulgeHandle.tx; setKeyframe -t 15 -v 0.8 bulgeHandle.tx; setKeyframe -t 29 -v 0 bulgeHandle.tx;
+keyTangent -itt linear -ott linear mid.rz bulgeHandle.tx;
+mlDeformerTrain -background -epochs 100000 fast slow root;
+mlDeformerTrain -cancel mlDeformer1;
+mlPoll;
+move 3 0 0 slow;
+mantisSave("machine_learning", "a_training_cancelled");
+
+// Two deformers trained from the same poses, one with all it is given by default and one with a single shape and a
+// narrow network: fine follows slow closely, rough only in the main. Their lines say how far off each is.
+file -f -new;
+select -cl; joint -n "root" -p 0 -2 0; joint -n "mid" -p 0 0 0; joint -n "tip" -p 0 2 0;
+polyCylinder -n "fine" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip fine;
+polyCylinder -n "rough" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip rough;
+polyCylinder -n "slow" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip slow;
+select -r slow.vtx[16:39]; cluster -n "bulge";
+select -r slow.vtx[40:55]; cluster -n "twist";
+playbackOptions -min 1 -max 29;
+setKeyframe -t 1 -v 0 mid.rz; setKeyframe -t 15 -v 70 mid.rz; setKeyframe -t 29 -v 0 mid.rz;
+setKeyframe -t 1 -v 0 tip.rx; setKeyframe -t 22 -v 40 tip.rx; setKeyframe -t 29 -v 0 tip.rx;
+setKeyframe -t 1 -v 0 bulgeHandle.tx; setKeyframe -t 15 -v 0.8 bulgeHandle.tx; setKeyframe -t 29 -v 0 bulgeHandle.tx;
+setKeyframe -t 1 -v 0 twistHandle.tz; setKeyframe -t 22 -v 0.5 twistHandle.tz; setKeyframe -t 29 -v 0 twistHandle.tz;
+keyTangent -itt linear -ott linear mid.rz bulgeHandle.tx;
+mlDeformerTrain -name "fineDeformer" fine slow root;
+mlDeformerTrain -name "roughDeformer" -shapes 1 -hidden 8 -epochs 200 rough slow root;
+move 3 0 0 slow; move -3 0 0 rough;
+mantisSave("machine_learning", "two_deformers_fine_and_rough");
+
 // Three models not fetched yet and two questions wired to none of them: a row of nodes with nothing between them,
 // each with its button (Download, Run) clear of the node beside it. Drag from a model to a question to choose one.
 file -f -new;
