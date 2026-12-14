@@ -17,7 +17,7 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
+1. (in progress, 14/12/2026 06:58 UTC) Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
 2. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
 3. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object.
