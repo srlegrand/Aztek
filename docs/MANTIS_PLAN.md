@@ -17,6 +17,12 @@ How an item is worked:
   inputs, cancelling half way, running twice, no project, no network, low memory) and what breaks is fixed in
   the same slice. Anything that can take long or use a lot of memory runs so that its failure cannot end the
   program.
+- Mantis is a little apart from Aztek, not cut off from it (srlegrand, 14/12/2026). Heavy work (model runs,
+  training, solves, renders, caches, builds) is done by worker processes that Aztek starts and watches, as the
+  reference's own node-graph plug-in keeps its work apart from the application, so Aztek never freezes on it and
+  never falls with it. What ties it in stays: the nodes are in the scene and saved with it, the commands run it,
+  the Script Editor shows it, undo covers what it changes in the scene. Build new heavy work this way from the
+  start, and move what exists as its item comes up.
 - Done items move to Done at the bottom with the date and one line on what is left.
 - A new product name is srlegrand's to give. Where an item says "name: ask", build under a working name kept in one
   place and list the question under Questions for srlegrand.
@@ -35,8 +41,15 @@ How an item is worked:
    under Xvfb and in batch, watch the memory used, and find what ends the program (out of memory, a panic in the
    run's thread, something else). Then make it so that no model run can end the program: a run that would need more
    memory than there is stops before it starts and says how much it needs and how much is free; a failure inside a
-   run is caught and becomes the node's status and a line in the Script Editor; the scene is as it was. If a run
-   has to be in its own process for that to hold, put it there. A test for each way it failed.
+   run is caught and becomes the node's status and a line in the Script Editor; the scene is as it was. A test for each way it failed.
+   Model work runs in a process of its own, not in Aztek's (srlegrand, 14/12/2026): every model run (`mlRun`,
+   text and pictures), every training (`mlDeformerTrain` and what comes after) and every download is done by a
+   worker process that Aztek starts, feeds and watches. Aztek stays free to work in while it goes; progress, the
+   result and any failure come back to the node, the Script Editor and the Context View; Cancel ends the worker;
+   a worker that dies or runs out of memory is a failed run and nothing more. One worker keeps a model loaded
+   between runs so a second run does not load it again, and is ended when its memory is wanted or Aztek closes.
+   The commands and nodes stay as they are; only where the work happens changes. Batch mode uses the same
+   workers. Tests end a worker half way and check Aztek and the scene.
 4. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
    (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
    into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
