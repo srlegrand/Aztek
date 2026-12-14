@@ -17,11 +17,10 @@ How an item is worked:
 
 ## 1. Contexts
 
-1. (in progress, 14/12/2026 06:58 UTC) Check that selecting in the Outliner highlights the node in the Context View, and the other way round. Fix if not.
-2. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
-3. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
+1. Geometry: drag from a port to connect or to add a node. Today nodes are only added from the Tab menu.
+2. Simulation: dragging offers fields, colliders and emitters as well as constraints, so a field can be wired to an
    object.
-4. A node's button (Run, Download) no longer sits under the node beside it.
+3. A node's button (Run, Download) no longer sits under the node beside it.
 
 ## 2. Compute
 
@@ -104,6 +103,8 @@ How an item is worked:
 ## Questions for srlegrand
 
 - The node language's name.
+- Selecting anything marks the scene as changed (`file -q -modified` is 1 after a `select`, and closing asks to
+  save). Seen on this branch; `select` is `main`'s code. Is it what the reference does, or a bug to fix there?
 - Compute lists the nodes every scene starts with (`defaultHaroldFilter`, the two default drivers,
   `defaultRenderLayer`), as Cache & Render did, so the context is never empty. Keep them, or show them only once
   something is wired to them?
@@ -116,3 +117,11 @@ How an item is worked:
   Compute, so its first wire is made from the Attribute Editor or a script, not by dragging.
 - 14/12/2026: Contexts, Object renamed to Geometry: the tab, the key (`geometry`; `object` is no longer a key), the
   examples folder (`examples/mantis/geometry/`, one scene more) and the docs. Left: nothing.
+- 14/12/2026: Contexts, the Outliner and the Context View show one selection. It did work for a plain object, both
+  ways; four things were wrong and are fixed. Two objects of one name under different groups both lit; a selected
+  shape or component lit nothing; an object inside a group lit nothing at the levels above it (the group now carries
+  a pale ring); a joint lit its skeleton in Rig & Animation but not at the edge of a skinned object's Geometry
+  network. Shift click now adds to or takes from the scene's selection instead of replacing it, and F frames what is
+  selected. `tools/ui_checks/context_selection.py` checks both directions. Left: the view does not pan by itself to
+  a selected node that is out of sight (F does it); a shape selected with the Outliner's shapes hidden has no row
+  to light there.

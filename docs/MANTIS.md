@@ -45,12 +45,34 @@ context stands at the edge of a network, dashed: double click it to go to its ow
 | --- | --- |
 | Add a node | Tab or right click: a menu of what the context makes; type to narrow it, Enter takes the first |
 | Go into a node / up | Double click, Enter or I / U, the arrow, or the path above the network |
-| Select | Click, Shift click, drag a box. The scene's selection follows, so the Attribute Editor shows the node |
+| Select | Click, Shift click (the node joins the selection or leaves it), drag a box (Shift adds). The scene's selection follows, so the Attribute Editor shows the node and the Outliner its row |
 | Hide or show an object | The blue flag on a node's right (its `visibility`) |
 | Bypass a node | The yellow flag on a node's left (its `nodeState`: has no effect) |
 | Connect | Drag from the dot under a node to another node; where it can mean several things, a menu asks |
-| Move nodes, pan, zoom | Drag; middle drag or Alt drag; wheel. F frames, L lays the network out again |
+| Move nodes, pan, zoom | Drag; middle drag or Alt drag; wheel. F frames what is selected (everything when nothing here is), A frames everything, L lays the network out again |
 | Delete | Delete |
+
+### Selection
+
+The view has no selection of its own: it shows the scene's. Whatever selects (the Outliner, the view, a script, the
+Context View itself) lights the same nodes here, with a white outline, and a click here selects in the scene, so the
+Outliner's row and the Attribute Editor follow. The host works it out on the nodes, not their names, so two objects
+of one name under different groups are told apart (`selected` and `holds` on each node of `contextNetwork`).
+
+| Selected in the scene | Lit in the Context View |
+| --- | --- |
+| A node the network shows | That node |
+| A shape, or components of it | Its object, where the object stands for the shape (every network but the object's own) |
+| An object, in its own Geometry network | The shape the network ends in |
+| A joint or an effector of a chain | The skeleton's node, in Rig & Animation and at the edge of a skinned object's Geometry network |
+| An animation curve | The animation node of what it drives |
+| Something inside a group | A pale ring around the group, at every level above it, as the Outliner tints the rows above a selected one |
+
+![A box selected in the Outliner: the group around it carries the ring in the Context View](mantis-selection.png)
+
+A click on a skeleton's node selects all its joints; on an animation node, its curves. A node of the dependency
+graph that is not an object (a `polyCube1`, a skinCluster) has a row in the Outliner only with its Display > DAG
+Objects Only off, as in the reference.
 
 Everything it does runs the command a menu or script would, so the Script Editor's history reads the same.
 `contextView -context rig` shows a context from a script; `contextView -nodes -context geometry -root pCube1` lists a
