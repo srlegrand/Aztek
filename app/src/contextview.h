@@ -55,6 +55,9 @@ struct ContextNode {
     QStringList select;
     // What the node offers at a click: label and MEL. The first is its button.
     QVector<QPair<QString, QString>> actions;
+    // Where the button sits, from the node's corner, in the network's units. The host places it and keeps the next
+    // node in the row clear of it.
+    QRectF button;
     QPointF pos;
 };
 
@@ -83,6 +86,8 @@ private:
     QRectF box(const ContextNode& n) const;
     QRectF flag_rect(const ContextNode& n, bool right) const;
     QRectF action_rect(const ContextNode& n) const;
+    // What a node takes up in the network: the node, the line under it and its button.
+    QRectF extent(const ContextNode& n) const;
     int action_at(QPointF at) const;
     QPointF port(const ContextNode& n, bool output) const;
     int node_at(QPointF at) const;

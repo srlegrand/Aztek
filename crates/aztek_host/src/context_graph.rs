@@ -506,9 +506,23 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
 /// Layers top down by the longest way from a source; nodes with no wire at all go in rows beneath. With `near`, a
 /// node nothing feeds sits in the row just above the first node it feeds instead of at the top: a dispatcher beside
 /// the outputs of the job it runs, not up among the objects.
+///
+/// A node with a button takes the room of the button too, so the next node in its row starts past it.
 fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
     const DX: f64 = 190.0;
     const DY: f64 = 84.0;
+    // From one node's left side to the next one's: the usual step, or the node, its button and a gap if that is more.
+    let step: HashMap<&Item, f64> = net
+        .items
+        .iter()
+        .map(|i| {
+            let reach = match i {
+                Item::Node(n) => button(net.g, *n).map_or(0.0, |b| b[0] + b[2] + BUTTON_CLEAR),
+                Item::Anim(_) => 0.0,
+            };
+            (i, DX.max(reach))
+        })
+        .collect();
     let mut depth: HashMap<&Item, usize> = net.items.iter().map(|i| (i, 0)).collect();
     for _ in 0..net.items.len().min(64) {
         let mut moved = false;
@@ -555,8 +569,9 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
     let spread = |row: &mut Vec<(&Item, f64)>| {
         row.sort_by(|a, b| a.1.total_cmp(&b.1));
         for k in 1..row.len() {
-            if row[k].1 < row[k - 1].1 + DX {
-                row[k].1 = row[k - 1].1 + DX;
+            let least = row[k - 1].1 + step[row[k - 1].0];
+            if row[k].1 < least {
+                row[k].1 = least;
             }
         }
     };
@@ -568,7 +583,7 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
             .enumerate()
             .map(|(k, i)| {
                 let above: Vec<f64> = feeds.get(*i).into_iter().flatten().filter_map(|p| xs.get(*p).copied()).collect();
-                (*i, if above.is_empty() { k as f64 * DX } else { above.iter().sum::<f64>() / above.len() as f64 })
+                (*i, if above.is_empty() { row[..k].iter().map(|p| step[*p]).sum() } else { above.iter().sum::<f64>() / above.len() as f64 })
             })
             .collect();
         spread(&mut wanted);
@@ -595,8 +610,12 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
         y += DY;
     }
     const PER_ROW: usize = 6;
-    for (k, i) in loose.iter().enumerate() {
-        out.insert((*i).clone(), ((k % PER_ROW) as f64 * DX, y + (k / PER_ROW) as f64 * DY));
+    for (r, row) in loose.chunks(PER_ROW).enumerate() {
+        let mut x = 0.0;
+        for i in row {
+            out.insert((*i).clone(), (x, y + r as f64 * DY));
+            x += step[*i];
+        }
     }
     out
 }
@@ -673,6 +692,20 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
     }
+}
+
+/// A node as the Context View draws it, in the network's units (`kW` and `kH` in `app/src/contextview.cpp`).
+pub const NODE_W: f64 = 156.0;
+pub const NODE_H: f64 = 40.0;
+/// The least room between a button and the node after it in a row.
+const BUTTON_CLEAR: f64 = 14.0;
+
+/// Where a node's button sits, from the node's top left corner: `[x, y, width, height]`, to the right of the node and
+/// as wide as its label. None for a node with no button. The layout keeps the next node in the row clear of it.
+fn button(g: &Graph, id: NodeId) -> Option<[f64; 4]> {
+    let first = actions(g, id).into_iter().next()?;
+    let label = first[0].as_str().unwrap_or("").chars().count() as f64;
+    Some([NODE_W + 7.0, NODE_H / 2.0 - 9.0, 16.0 + 6.2 * label, 18.0])
 }
 
 /// What a node shows as: its shape's type for an object (mesh, camera, a light), `group` for an empty transform.
@@ -897,7 +930,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     let loose = net.loose.contains(item);
                     let info = if loose { "leads nowhere yet".to_string() } else { info(g, *n, if edge { home(g, *n) } else { context }) };
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
-                        "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n),
+                        "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n), "button": button(g, *n),
                         "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
                         "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }
