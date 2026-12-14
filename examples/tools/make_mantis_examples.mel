@@ -636,7 +636,8 @@ setAttr -type "string" track.script "import os\nimport maya.cmds as cmds\nfolder
 mantisSave("compute", "a_python_script_at_every_frame");
 
 // A cache, a render and a script in one job: what a shot hands on. The script (once) writes data/scene_report.txt
-// beside what the other two write. It does not wait for them: the tasks of a job run in no fixed order.
+// beside what the other two write. It does not wait for them: nothing is wired into its after, and the tasks of
+// such a job run in no fixed order (a_script_after_a_cache has one that waits).
 file -f -new;
 polyPlane -n "ground" -w 16 -h 16;
 polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
@@ -671,6 +672,87 @@ createNode -n "threeWays" azJob; setAttr threeWays.chunkSize 8;
 connectAttr -na atOnce.message threeWays.outputs; connectAttr -na perTask.message threeWays.outputs; connectAttr -na perFrame.message threeWays.outputs;
 createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message threeWays.dispatcher[0];
 mantisSave("compute", "one_script_three_ways");
+
+// A script that waits for a cache. crateCache is cut into three tasks of 4 frames; listParts has crateCache wired
+// into its after, so in the job it starts only when all three are written, and data/cache_parts.txt lists the three
+// files. computePlan -tasks afterCache shows the order, computePlan -after afterCache what each task waits for.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16;
+polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
+setKeyframe -t 1 -v 0 crate.ry; setKeyframe -t 12 -v 180 crate.ry;
+playbackOptions -min 1 -max 12;
+createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
+createNode -n "listParts" azScriptOut; setAttr listParts.language 1;
+setAttr -type "string" listParts.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nparts = sorted(f for f in os.listdir(os.path.join(root, 'cache')) if f.startswith('crateCache.'))\nos.makedirs(os.path.join(root, 'data'), exist_ok=True)\npath = os.path.join(root, 'data', 'cache_parts.txt')\nwith open(path, 'w') as f:\n    f.write('\\n'.join(parts) + '\\n')\nazFiles.append(path)\n";
+connectAttr -na crateCache.message listParts.after;
+createNode -n "afterCache" azJob; setAttr afterCache.chunkSize 4;
+connectAttr -na listParts.message afterCache.outputs; connectAttr -na crateCache.message afterCache.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 3; connectAttr thisMachine.message afterCache.dispatcher[0];
+mantisSave("compute", "a_script_after_a_cache");
+
+// A wait-for between two rows of outputs. A render and two caches are wired into allWritten's after, and two scripts
+// are wired after allWritten: both start when everything above is done, with five wires where six would be needed
+// without it. Each script writes data/<its name>.txt listing what was in cache/ and images/ when it started.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16;
+polyCube -n "crate" -w 2 -h 2 -d 2; move -2 1 0 crate;
+polySphere -n "ball"; move 2 1 0 ball;
+setKeyframe -t 1 -v 0 crate.ry; setKeyframe -t 6 -v 90 crate.ry; setKeyframe -t 1 -v 1 ball.ty; setKeyframe -t 6 -v 3 ball.ty;
+playbackOptions -min 1 -max 6;
+camera -n "shotCam"; move 9 6 9 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+setAttr defaultResolution.width 160; setAttr defaultResolution.height 90; setAttr defaultHaroldRenderOptions.AASamples 2;
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
+createNode -n "ballCache" azCacheOut; setAttr ballCache.format 1; connectAttr -na ball.message ballCache.objects;
+createNode -n "allWritten" azWaitOut;
+connectAttr -na beauty.message allWritten.after; connectAttr -na crateCache.message allWritten.after; connectAttr -na ballCache.message allWritten.after;
+createNode -n "report" azScriptOut; setAttr report.language 1; setAttr -type "string" report.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nos.makedirs(os.path.join(root, 'data'), exist_ok=True)\npath = os.path.join(root, 'data', azOutput + '.txt')\nfound = []\nfor folder in ('cache', 'images'):\n    full = os.path.join(root, folder)\n    if os.path.isdir(full):\n        found += [folder + '/' + f for f in sorted(os.listdir(full))]\nwith open(path, 'w') as f:\n    f.write(azOutput + ' started with these written:\\n' + '\\n'.join(found) + '\\n')\nazFiles.append(path)\n";
+createNode -n "handOver" azScriptOut; setAttr handOver.language 1; setAttr -type "string" handOver.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nos.makedirs(os.path.join(root, 'data'), exist_ok=True)\npath = os.path.join(root, 'data', azOutput + '.txt')\nfound = []\nfor folder in ('cache', 'images'):\n    full = os.path.join(root, folder)\n    if os.path.isdir(full):\n        found += [folder + '/' + f for f in sorted(os.listdir(full))]\nwith open(path, 'w') as f:\n    f.write(azOutput + ' started with these written:\\n' + '\\n'.join(found) + '\\n')\nazFiles.append(path)\n";
+connectAttr -na allWritten.message report.after; connectAttr -na allWritten.message handOver.after;
+createNode -n "shot" azJob; setAttr shot.chunkSize 3;
+connectAttr -na beauty.message shot.outputs; connectAttr -na crateCache.message shot.outputs; connectAttr -na ballCache.message shot.outputs;
+connectAttr -na allWritten.message shot.outputs; connectAttr -na report.message shot.outputs; connectAttr -na handOver.message shot.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message shot.dispatcher[0];
+mantisSave("compute", "a_wait_for_between_two_rows");
+
+// A wait-for that waits for a file. approved names data/approved.txt and gives it 30 seconds; publish is wired after
+// it. Run on approved fails while the file is not there. approve, which nothing waits for by a wire, writes the file:
+// in the job it runs beside approved, which finds the file a moment later, and publish then writes
+// data/published.txt. Take approve out of the job and the run fails after 30 seconds, publish never started.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+playbackOptions -min 1 -max 6;
+createNode -n "approve" azScriptOut; setAttr approve.language 1; setAttr -type "string" approve.script "import os\nimport maya.cmds as cmds\nfolder = os.path.join(cmds.workspace(q=True, rootDirectory=True), 'data')\nos.makedirs(folder, exist_ok=True)\npath = os.path.join(folder, 'approved.txt')\nwith open(path, 'w') as f:\n    f.write('approved\\n')\nazFiles.append(path)\n";
+createNode -n "approved" azWaitOut; setAttr -type "string" approved.files "data/approved.txt"; setAttr approved.timeout 30;
+createNode -n "publish" azScriptOut; setAttr publish.language 1; setAttr -type "string" publish.script "import os\nimport maya.cmds as cmds\nfolder = os.path.join(cmds.workspace(q=True, rootDirectory=True), 'data')\npath = os.path.join(folder, 'published.txt')\nwith open(path, 'w') as f:\n    f.write('published after: ' + open(os.path.join(folder, 'approved.txt')).read())\nazFiles.append(path)\n";
+connectAttr -na approved.message publish.after;
+createNode -n "release" azJob;
+connectAttr -na approve.message release.outputs; connectAttr -na approved.message release.outputs; connectAttr -na publish.message release.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message release.dispatcher[0];
+mantisSave("compute", "a_wait_for_a_file");
+
+// The same waiting on three farms. A cache in three tasks, a wait-for after it and a script after that, wired into
+// three jobs whose dispatchers are MPI, Slurm and Kubernetes. Show Plan on each job's node prints how that farm keeps
+// the order: an mpirun a stage, an sbatch array a stage with --dependency=afterok, a Job a stage with a script that
+// waits for each. Nothing here is submitted; the plans are text.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 12 -v 6 box.tx;
+playbackOptions -min 1 -max 12;
+createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.objects;
+createNode -n "cached" azWaitOut; connectAttr -na boxCache.message cached.after;
+createNode -n "note" azScriptOut; setAttr -type "string" note.script "print(\"the cache is written\\n\");"; connectAttr -na cached.message note.after;
+createNode -n "onMpi" azJob; setAttr onMpi.chunkSize 4;
+createNode -n "onSlurm" azJob; setAttr onSlurm.chunkSize 4;
+createNode -n "onKubernetes" azJob; setAttr onKubernetes.chunkSize 4;
+string $j;
+for ($j in {"onMpi", "onSlurm", "onKubernetes"}) { connectAttr -na boxCache.message ($j + ".outputs"); connectAttr -na cached.message ($j + ".outputs"); connectAttr -na note.message ($j + ".outputs"); }
+createNode -n "mpi" azDispatcher; setAttr mpi.mode 2; setAttr mpi.maxTasks 3; setAttr -type "string" mpi.hosts "render01,render02,render03"; connectAttr mpi.message onMpi.dispatcher[0];
+createNode -n "slurm" azDispatcher; setAttr slurm.mode 3; setAttr -type "string" slurm.queue "render"; connectAttr slurm.message onSlurm.dispatcher[0];
+createNode -n "kubernetes" azDispatcher; setAttr kubernetes.mode 8; setAttr -type "string" kubernetes.image "registry.example/aztek:latest"; setAttr -type "string" kubernetes.queue "render"; connectAttr kubernetes.message onKubernetes.dispatcher[0];
+mantisSave("compute", "waiting_on_three_farms");
+playbackOptions -min 1 -max 24;
 
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
