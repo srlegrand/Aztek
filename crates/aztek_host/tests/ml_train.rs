@@ -167,7 +167,9 @@ fn a_training_is_done_by_a_worker_and_gives_what_it_always_gave() {
     assert_eq!(c.mel_checked("currentTime -q").unwrap().as_f64(), Some(4.0));
     let status = text(&mut c, "mlDeformer1.status");
     assert!(status.starts_with("trained: 29 poses, ") && status.contains("off by "), "{status}");
-    assert_eq!(shown(&c, "mlDeformer1")["info"], status);
+    // The line under the node says how far off it is first: it is cut where it is longer than its place.
+    let line = shown(&c, "mlDeformer1")["info"].as_str().unwrap().to_string();
+    assert!(line.starts_with("trained, off by 0.00") && status.ends_with(line.trim_start_matches("trained, ")), "{line} / {status}");
     assert!(shown(&c, "mlDeformer1")["actions"].as_array().unwrap().is_empty(), "no button once it is trained");
     assert!(off(&mut c) < 0.03);
     gone(&[]);

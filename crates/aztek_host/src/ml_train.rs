@@ -161,7 +161,12 @@ pub fn line(g: &Graph, id: NodeId) -> String {
         // Said by a scene saved while it trained, or by a training whose end is on its way to the node.
         "training" if !has => "not trained: its training did not finish".into(),
         "" | "training" => if has { "trained" } else { "no model yet" }.into(),
-        _ => status,
+        // The line is cut where it is longer than its place: how far off the model is comes before the counts, which
+        // the status keeps.
+        _ => match status.strip_prefix("trained: ").and_then(|rest| rest.rsplit_once("off by ")) {
+            Some((_, error)) => format!("trained, off by {error}"),
+            None => status,
+        },
     }
 }
 
