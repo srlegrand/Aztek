@@ -201,6 +201,8 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
         n.home = o["home"].toString();
         n.info = o["info"].toString();
         for (const QJsonValue& a : o["actions"].toArray()) n.actions.append({a.toArray().at(0).toString(), a.toArray().at(1).toString()});
+        if (const QJsonArray b = o["button"].toArray(); b.size() == 4 && !n.actions.isEmpty())
+            n.button = QRectF(b.at(0).toDouble(), b.at(1).toDouble(), b.at(2).toDouble(), b.at(3).toDouble());
         n.edge = o["edge"].toBool();
         n.loose = o["loose"].toBool();
         n.display = o["display"].isBool() ? int(o["display"].toBool()) : -1;
@@ -245,10 +247,7 @@ void ContextCanvas::sync_selection() {
 
 void ContextCanvas::frame_all() {
     QRectF all;
-    for (const ContextNode& n : nodes_) {
-        QRectF g(n.pos, QSizeF(kW, kH + 14));
-        all = all.isNull() ? g : all.united(g);
-    }
+    for (const ContextNode& n : nodes_) all = all.isNull() ? extent(n) : all.united(extent(n));
     frame(all);
 }
 
@@ -256,8 +255,7 @@ void ContextCanvas::frame_selection() {
     QRectF picked;
     for (const ContextNode& n : nodes_) {
         if (!sel_.contains(n.id) && !n.holds) continue;
-        QRectF g(n.pos, QSizeF(kW, kH + 14));
-        picked = picked.isNull() ? g : picked.united(g);
+        picked = picked.isNull() ? extent(n) : picked.united(extent(n));
     }
     if (picked.isNull()) {
         touched_ = false;
@@ -297,15 +295,18 @@ QPointF ContextCanvas::port(const ContextNode& n, bool output) const {
     return QPointF(r.center().x(), output ? r.bottom() : r.top());
 }
 
+QRectF ContextCanvas::extent(const ContextNode& n) const {
+    const QRectF g(n.pos, QSizeF(kW, kH + 14));
+    return n.button.isNull() ? g : g.united(n.button.translated(n.pos));
+}
+
 QRectF ContextCanvas::action_rect(const ContextNode& n) const {
-    const QRectF r = box(n);
-    const double w = (16 + 6.2 * n.actions.value(0).first.size()) * zoom_;
-    return QRectF(r.right() + 7 * zoom_, r.center().y() - 9 * zoom_, w, 18 * zoom_);
+    return QRectF(to_screen(n.pos + n.button.topLeft()), n.button.size() * zoom_);
 }
 
 int ContextCanvas::action_at(QPointF at) const {
     for (int i = nodes_.size() - 1; i >= 0; --i)
-        if (!nodes_[i].actions.isEmpty() && action_rect(nodes_[i]).contains(at)) return i;
+        if (!nodes_[i].button.isNull() && action_rect(nodes_[i]).contains(at)) return i;
     return -1;
 }
 
@@ -408,15 +409,21 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
             p.setPen(QColor(168, 168, 172));
             p.drawText(QRectF(r.left() - 60 * zoom_, r.bottom() + 5 * zoom_, r.width() + 120 * zoom_, 14 * zoom_), Qt::AlignHCenter | Qt::AlignTop, QFontMetrics(small).elidedText(n.info, Qt::ElideRight, int(r.width() + 120 * zoom_)));
         }
-        // The node's button: what it does at a click (Run, Download).
-        if (!n.actions.isEmpty()) {
-            const QRectF b = action_rect(n);
-            p.setPen(QPen(QColor(22, 22, 24), 1));
-            p.setBrush(QColor(232, 200, 110));
-            p.drawRoundedRect(b, b.height() / 2, b.height() / 2);
-            p.setPen(QColor(30, 30, 30));
-            p.drawText(b, Qt::AlignCenter, n.actions.first().first);
-        }
+    }
+    // The buttons: what a node does at a click (Run, Download). Drawn after every node, so a node moved beside
+    // another never hides its neighbour's button; a click there is the button's too. Far out it is a pill with no
+    // word in it, still there to click.
+    p.setFont(small);
+    for (const ContextNode& n : nodes_) {
+        if (n.button.isNull()) continue;
+        const QRectF b = action_rect(n);
+        if (!b.intersects(rect())) continue;
+        p.setPen(QPen(QColor(22, 22, 24), 1));
+        p.setBrush(QColor(232, 200, 110));
+        p.drawRoundedRect(b, b.height() / 2, b.height() / 2);
+        if (zoom_ <= 0.6) continue;
+        p.setPen(QColor(30, 30, 30));
+        p.drawText(b, Qt::AlignCenter, n.actions.first().first);
     }
     if (mode_ == Mode::Marquee) {
         p.setPen(QPen(Qt::white, 1, Qt::DashLine));

@@ -550,6 +550,29 @@ setAttr -type "string" published.scene "/mnt/shows/demo/publish/box_v003.ma";
 connectAttr published.message fixedJob.dispatcher[0];
 mantisSave("compute", "a_copy_or_a_published_scene");
 
+// Five outputs in one row, all into one job: three renders and two caches, each with its Run button to its right and
+// the next node starting past it.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20;
+polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
+polySphere -n "ball"; move 3 1 0 ball;
+setKeyframe -t 1 -v 3 ball.tx; setKeyframe -t 24 -v 7 ball.tx;
+playbackOptions -min 1 -max 24;
+camera -n "frontCam"; move 0 3 12 frontCam;
+camera -n "sideCam"; move 12 3 0 sideCam; rotate 0 90 0 sideCam;
+camera -n "topCam"; move 0 14 0 topCam; rotate -90 0 0 topCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+createNode -n "frontRender" azRenderOut; setAttr -type "string" frontRender.camera "frontCam";
+createNode -n "sideRender" azRenderOut; setAttr -type "string" sideRender.camera "sideCam";
+createNode -n "topRender" azRenderOut; setAttr -type "string" topRender.camera "topCam";
+createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
+createNode -n "ballCache" azCacheOut; setAttr ballCache.format 1; connectAttr -na ball.message ballCache.objects;
+createNode -n "allOfIt" azJob; setAttr allOfIt.chunkSize 8;
+connectAttr -na frontRender.message allOfIt.outputs; connectAttr -na sideRender.message allOfIt.outputs; connectAttr -na topRender.message allOfIt.outputs;
+connectAttr -na crateCache.message allOfIt.outputs; connectAttr -na ballCache.message allOfIt.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message allOfIt.dispatcher[0];
+mantisSave("compute", "five_outputs_one_job");
+
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
 file -f -new;
@@ -594,6 +617,26 @@ keyTangent -itt linear -ott linear mid.rz bulgeHandle.tx;
 mlDeformerTrain fast slow root;
 move 3 0 0 slow;
 mantisSave("machine_learning", "a_learned_deformer_trained");
+
+// Three models not fetched yet and two questions wired to none of them: a row of nodes with nothing between them,
+// each with its button (Download, Run) clear of the node beside it. Drag from a model to a question to choose one.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+createNode -n "smolLarger" azModel; setAttr -type "string" smolLarger.source "smollm2-360m";
+createNode -n "askShort" azInfer; setAttr -type "string" askShort.prompt "Name a colour."; setAttr askShort.maxTokens 8;
+createNode -n "askLong" azInfer; setAttr -type "string" askLong.prompt "Explain what a blend shape is to a new animator."; setAttr askLong.maxTokens 160;
+mantisSave("machine_learning", "models_to_choose_from");
+
+// One model and five questions in a row under it: the model sits over the middle of the row.
+file -f -new;
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+string $five[] = {"Name a river.", "Name a mountain.", "Name a desert.", "Name a sea.", "Name a forest."};
+for ($k = 0; $k < 5; $k++) {
+    string $n = `createNode -n ("ask" + ($k + 1)) azInfer`; setAttr -type "string" ($n + ".prompt") $five[$k]; setAttr ($n + ".maxTokens") 12;
+    connectAttr qwen.message ($n + ".model[0]");
+}
+mantisSave("machine_learning", "one_model_five_questions");
 
 // =========================================================================================================== Real-Time
 // A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Tab > Play, or

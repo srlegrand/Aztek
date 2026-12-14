@@ -439,3 +439,114 @@ fn a_node_fed_by_one_object_and_feeding_another_is_not_a_loose_end() {
     let v = net(&c, "geometry", "hero");
     assert!(!ids(&v).contains(&"mix".to_string()), "{:?}", ids(&v));
 }
+
+fn made(mel: &str) -> Core {
+    let mut c = Core::new();
+    c.mel_checked(mel).unwrap();
+    c
+}
+
+/// A node's rectangle and its button's, if it has one, in the network's units.
+fn rects(n: &Value) -> ([f64; 4], Option<[f64; 4]>) {
+    use aztek_host::context_graph::{NODE_H, NODE_W};
+    let (x, y) = (n["x"].as_f64().unwrap(), n["y"].as_f64().unwrap());
+    let b = n["button"].as_array().map(|b| [x + b[0].as_f64().unwrap(), y + b[1].as_f64().unwrap(), b[2].as_f64().unwrap(), b[3].as_f64().unwrap()]);
+    ([x, y, NODE_W, NODE_H], b)
+}
+
+fn touch(a: [f64; 4], b: [f64; 4]) -> bool {
+    a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+}
+
+/// Every pair of things that sit on one another: two nodes, a button and another node, or two buttons.
+fn overlaps(v: &Value) -> Vec<String> {
+    let all: Vec<(&str, [f64; 4], Option<[f64; 4]>)> = v["nodes"].as_array().unwrap().iter().map(|n| (n["id"].as_str().unwrap(), rects(n).0, rects(n).1)).collect();
+    let mut found = Vec::new();
+    for (i, a) in all.iter().enumerate() {
+        for (j, b) in all.iter().enumerate() {
+            if i < j && touch(a.1, b.1) {
+                found.push(format!("{} on {}", a.0, b.0));
+            }
+            if i != j && a.2.is_some_and(|button| touch(button, b.1)) {
+                found.push(format!("the button of {} on {}", a.0, b.0));
+            }
+            if i < j && a.2.zip(b.2).is_some_and(|(p, q)| touch(p, q)) {
+                found.push(format!("the button of {} on the button of {}", a.0, b.0));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn a_button_sits_beside_its_node_and_a_node_without_one_has_none() {
+    use aztek_host::context_graph::{NODE_H, NODE_W};
+    let c = made("createNode -n smol azModel; setAttr -type \"string\" smol.source \"smollm2-135m\"; createNode -n ask azInfer; connectAttr smol.message ask.model[0]; createNode -n empty azModel;");
+    let v = net(&c, "ml", "");
+    let b = node(&v, "smol")["button"].as_array().expect("a model to fetch has a Download button").iter().map(|x| x.as_f64().unwrap()).collect::<Vec<_>>();
+    assert!(b[0] > NODE_W && b[1] > 0.0 && b[1] + b[3] < NODE_H, "to the right of the node, within its height: {b:?}");
+    // The longer the word, the wider the button.
+    let run = node(&v, "ask")["button"][2].as_f64().unwrap();
+    assert!(b[2] > run, "Download {} against Run {run}", b[2]);
+    // A model with no source has nothing to do yet.
+    assert!(node(&v, "empty")["button"].is_null() && node(&v, "empty")["actions"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn outputs_in_one_row_keep_clear_of_each_others_buttons() {
+    let c = made(
+        "polyCube -n box; camera -n shotCam; camera -n sideCam;
+         createNode -n wide azRenderOut; setAttr -type \"string\" wide.camera \"shotCam\";
+         createNode -n close azRenderOut; setAttr -type \"string\" close.camera \"sideCam\";
+         createNode -n boxCache azCacheOut; connectAttr -na box.message boxCache.objects;
+         createNode -n night azJob; connectAttr -na wide.message night.outputs; connectAttr -na close.message night.outputs; connectAttr -na boxCache.message night.outputs;
+         createNode -n here azDispatcher; connectAttr here.message night.dispatcher[0];",
+    );
+    let v = net(&c, "compute", "");
+    for id in ["wide", "close", "boxCache", "night"] {
+        assert!(node(&v, id)["button"].is_array(), "{id} has a Run button");
+    }
+    assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+    // The three outputs are one row, left to right, each starting past the button before it.
+    let mut row: Vec<&Value> = ["wide", "close", "boxCache"].iter().map(|id| node(&v, id)).collect();
+    assert!(row.iter().all(|n| n["y"] == row[0]["y"]), "one row");
+    row.sort_by(|a, b| a["x"].as_f64().unwrap().total_cmp(&b["x"].as_f64().unwrap()));
+    for pair in row.windows(2) {
+        let end = rects(pair[0]).1.map(|b| b[0] + b[2]).unwrap();
+        assert!(pair[1]["x"].as_f64().unwrap() > end, "{} starts at {} and the button before it ends at {end}", pair[1]["id"], pair[1]["x"]);
+    }
+}
+
+#[test]
+fn nodes_with_no_wire_keep_clear_of_each_others_buttons() {
+    // Models not fetched yet and questions not wired to one: rows of loose nodes, each with a button.
+    let mut mel = String::new();
+    for k in 0..8 {
+        mel += &format!("createNode -n model{k} azModel; setAttr -type \"string\" model{k}.source \"smollm2-135m\"; createNode -n ask{k} azInfer;");
+    }
+    let v = net(&made(&mel), "ml", "");
+    assert_eq!(v["nodes"].as_array().unwrap().iter().filter(|n| n["button"].is_array()).count(), 16);
+    assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+}
+
+#[test]
+fn one_model_feeding_many_keeps_their_buttons_apart_and_stays_over_their_middle() {
+    let mut mel = String::from("createNode -n qwen azModel; setAttr -type \"string\" qwen.source \"qwen2.5-0.5b\";");
+    for k in 0..5 {
+        mel += &format!("createNode -n ask{k} azInfer; connectAttr qwen.message ask{k}.model[0];");
+    }
+    let v = net(&made(&mel), "ml", "");
+    assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+    let xs: Vec<f64> = (0..5).map(|k| node(&v, &format!("ask{k}"))["x"].as_f64().unwrap()).collect();
+    let middle = xs.iter().sum::<f64>() / 5.0;
+    assert!((node(&v, "qwen")["x"].as_f64().unwrap() - middle).abs() < 1e-6, "the model sits over the middle of what it feeds");
+}
+
+#[test]
+fn a_row_with_no_buttons_is_spaced_as_before() {
+    let c = made("polyCube -n a; polyCube -n b; polyCube -n c; parentConstraint a b; parentConstraint a c;");
+    let v = net(&c, "scene", "");
+    let (b, c2) = (node(&v, "b")["x"].as_f64().unwrap(), node(&v, "c")["x"].as_f64().unwrap());
+    assert_eq!((b - c2).abs(), 190.0);
+    assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+}

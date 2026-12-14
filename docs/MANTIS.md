@@ -34,8 +34,12 @@ a time, each as a network that flows top down:
 | Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
 | Real-Time | `realtime` | The graph that runs every step while it plays, and what in the scene it drives. |
 
-A node that can do something on its own has a button beside it (Download, Read, Run, Show Plan); a right click on the
-node lists everything it offers.
+A node that can do something on its own has a button to its right (Download, Read, Run); a right click on the node
+lists everything it offers (a job's Show Plan). The button is part of the room its node takes: the next node in the
+row starts past it, the view frames it with the network, and it is drawn over the nodes, so a node moved beside
+another does not hide its neighbour's button. Zoomed far out it is a pill with no word, still there to click. The
+host places it (`button` on each node of `contextNetwork`: x, y, width and height from the node's corner).
+`tools/ui_checks/context_buttons.py build/Aztek/AppRun` checks this under Xvfb.
 
 The networks are read off the scene's dependency graph and hierarchy by `crates/aztek_host/src/context_graph.rs`
 (queries `contextNetwork`, `contextConnect` and `contextOffer`); the panel is `app/src/contextview.cpp`. A node that belongs to another
