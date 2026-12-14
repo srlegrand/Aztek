@@ -819,6 +819,35 @@ for ($k = 0; $k < 5; $k++) {
 }
 mantisSave("machine_learning", "one_model_five_questions");
 
+// A download to watch. Open the Script Editor, then press Download on the model: every two seconds or so a line says
+// how much of the 271 MB is here, and the last says where it went. A small window says it downloaded, the node's
+// file is set and its button turns to Read, with nothing more to press. Then Run on the question.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "What is a model's download made of?"; setAttr ask.maxTokens 60;
+connectAttr smol.message ask.model[0];
+mantisSave("machine_learning", "a_download_to_watch");
+
+// Two downloads at once: press both Download buttons. Each line in the Script Editor names its model, and each node
+// says how far its own is.
+file -f -new;
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "smolLarger" azModel; setAttr -type "string" smolLarger.source "smollm2-360m";
+createNode -n "askSmall" azInfer; setAttr -type "string" askSmall.prompt "Name a tool a rigger uses."; setAttr askSmall.maxTokens 24;
+createNode -n "askLarger" azInfer; setAttr -type "string" askLarger.prompt "Name a tool a rigger uses."; setAttr askLarger.maxTokens 24;
+connectAttr smol.message askSmall.model[0];
+connectAttr smolLarger.message askLarger.model[0];
+mantisSave("machine_learning", "two_downloads_at_once");
+
+// A model named by its repository, not by its catalog name. It is one the catalog has, so the lines of its download
+// carry the catalog's label; two nodes that name one model share one download and both get their file.
+file -f -new;
+createNode -n "byRepository" azModel; setAttr -type "string" byRepository.source "Qwen/Qwen2.5-0.5B-Instruct";
+createNode -n "byName" azModel; setAttr -type "string" byName.source "qwen2.5-0.5b";
+createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "Say which of the two nodes you came from."; setAttr ask.maxTokens 24;
+connectAttr byRepository.message ask.model[0];
+mantisSave("machine_learning", "a_model_named_by_its_repository");
+
 // =========================================================================================================== Real-Time
 // A small game: A and D steer the cube, reaching the ball takes it, a ring of copies moves as a wave. Play at the top
 // left of the Context View (or Tab > Play, or rtPlay); Stop there or Escape stops. Build... writes it as a folder that
