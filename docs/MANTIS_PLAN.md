@@ -11,6 +11,12 @@ How an item is worked:
 - Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
   built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
+- Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
+  srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
+  it. Every slice is tried the wrong way as well as the right way before it lands (missing files, empty and huge
+  inputs, cancelling half way, running twice, no project, no network, low memory) and what breaks is fixed in
+  the same slice. Anything that can take long or use a lot of memory runs so that its failure cannot end the
+  program.
 - Done items move to Done at the bottom with the date and one line on what is left.
 - A new product name is srlegrand's to give. Where an item says "name: ask", build under a working name kept in one
   place and list the question under Questions for srlegrand.
@@ -24,11 +30,18 @@ How an item is worked:
    with no further click. The code sets it when a finished download is polled: check in the interface that this
    happens on its own after the Download button, and fix it if it does not. When it is done a small pop-up says
    the model downloaded successfully.
-3. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
+3. Machine Learning: a run never takes Aztek down. srlegrand ran the picture of `a_texture_from_words` on
+   14/12/2026 and Aztek crashed; his guess is that it ran out of memory. Reproduce it: run that example's `bricks`
+   under Xvfb and in batch, watch the memory used, and find what ends the program (out of memory, a panic in the
+   run's thread, something else). Then make it so that no model run can end the program: a run that would need more
+   memory than there is stops before it starts and says how much it needs and how much is free; a failure inside a
+   run is caught and becomes the node's status and a line in the Script Editor; the scene is as it was. If a run
+   has to be in its own process for that to hold, put it there. A test for each way it failed.
+4. Machine Learning: a text answer is printed in the Script Editor. When an `azInfer` run that gives text is done
    (Run beside the node, or `mlRun`), the answer is printed as comment lines with the node's name, as well as going
    into `text`. A text run asks for no output file: srlegrand ran `ask_a_small_model` on 14/12/2026 and it wanted
    one. Check that in the interface and fix it; `outputFile` is for pictures.
-4. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
+5. Machine Learning: a picture never lands in the folder Aztek is installed in or started from. Today an
    `outputFile` with no folder (`bricks.png`, as the examples set it) is used as written, so the picture is written
    wherever the program runs; only an empty `outputFile` goes to the project. A name or relative path goes under
    the current project's `images` folder, as the reference places a picture given a bare name; a full path is used
@@ -41,7 +54,7 @@ How an item is worked:
    standard surface in place of lambert1, with a `file` node wired into its base colour, and that `file` node reads
    the path the picture is written to (the project's `images` folder, the same name as `outputFile`), so that
    running `bricks` puts the texture on the wall with nothing set by hand. Check it in the viewport and in Harold.
-5. A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
+6. A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
    dialog for a file that exists (`app/src/attreditor.cpp`), so for `outputFile` and the like the name of a file
    not yet written cannot be accepted: srlegrand typed `bricks.png` in the project's `images` folder on 14/12/2026
    and the button stayed grey. An attribute a node writes to opens a save dialog: any name is accepted, the
@@ -49,7 +62,7 @@ How an item is worked:
    file) and the path it gives is set on the attribute. Attributes a node reads keep the open dialog. Say in the
    attribute's definition which of the two it is, and go through every Mantis node's file attributes (`azInfer`,
    the Compute outputs, caches, builds) and set each. Check with xdotool under Xvfb.
-6. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
+7. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
    plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
