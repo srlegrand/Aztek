@@ -8,11 +8,19 @@
 //!
 //! Fetching and running take seconds to minutes, so both go on in the background and `mlPoll` brings back what has
 //! finished; `-wait` makes a command stay until its work is done, for scripts and batch runs. The host's idle step
-//! does what `mlPoll` does, and says in the script history how far each download asked for here is.
+//! does what `mlPoll` does, and says in the script history how far each download asked for here is and how each run
+//! ended.
+//!
+//! A run is done by a worker process, never in Aztek's own (`ml_worker.rs`): a run that needs more memory than is
+//! free is refused before it starts, and one that fails, dies or is cancelled is a status on its node and a line in
+//! the script history, with the scene as it was.
 
 use crate::core::{Core, LineKind};
 use crate::pipeline::{find, float, int, number, project_dir, stored, string, text, whole, wired, wires_in};
-use aztek_ml::{catalog, fetch, image_gen, inspect, text as text_gen};
+use crate::ml_worker;
+pub use crate::ml_worker::{free_memory, pretend_free_memory, worker_env};
+use aztek_ml::worker::Job;
+use aztek_ml::{catalog, estimate, fetch, image_gen, inspect};
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, CommandError, FlagDef};
 use aztek_scene::graph::Graph;
 use aztek_scene::node::{types, NodeType, Plain};
@@ -73,7 +81,7 @@ pub fn register_types() {
                 number("guidance", "g", 7.5, "For pictures: how hard the prompt is followed. 1 not at all."),
                 AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. Empty: images/ml/<node>.png in the project.") },
                 text("text", "t", "", "The text the model wrote, or the picture's file."),
-                stored("status", "sts", PlugType::String, PlugValue::String(String::new()), "How the last run went."),
+                stored("status", "sts", PlugType::String, PlugValue::String(String::new()), "How the last run went: running, done, cancelled, or failed and why."),
             ],
         );
     });
@@ -85,6 +93,8 @@ pub enum Work {
     Going(String),
     Done(String),
     Failed(String),
+    /// Ended because it was asked to end.
+    Cancelled,
 }
 
 fn works() -> &'static Mutex<BTreeMap<String, Work>> {
@@ -92,7 +102,7 @@ fn works() -> &'static Mutex<BTreeMap<String, Work>> {
     W.get_or_init(Default::default)
 }
 
-fn set_work(key: &str, w: Work) {
+pub(crate) fn set_work(key: &str, w: Work) {
     works().lock().unwrap().insert(key.to_string(), w);
 }
 
@@ -291,7 +301,7 @@ fn say_progress() {
                     lines.push((format!("// Error: modelFetch: {}: the download failed: {e} //", shown(&x.name)), LineKind::Error));
                     false
                 }
-                None => false,
+                Some(Work::Cancelled) | None => false,
             }
         })
     });
@@ -377,6 +387,7 @@ fn model_fetch(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
             Some(Work::Going(t)) => format!("fetching {t}"),
             Some(Work::Done(p)) => format!("here {p}"),
             Some(Work::Failed(e)) => format!("failed {e}"),
+            Some(Work::Cancelled) => "cancelled".into(),
             None => "not asked for".into(),
         }));
     }
@@ -457,15 +468,31 @@ fn info_lines(info: &inspect::ModelInfo) -> Value {
     json!(out)
 }
 
-/// What a run needs, read off the nodes before the work leaves for the background.
+thread_local! {
+    // One for each thread that runs a host, as the things above are: two sessions in one program (the tests) never
+    // take each other's runs for their own, whatever their nodes are called.
+    static HOST: u64 = {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    };
+}
+
+/// What a run of a node goes by: this host, this scene, this node.
+fn run_key(g: &Graph, id: NodeId) -> String {
+    format!("run:{}:{}:{}", HOST.with(|h| *h), g.scene_serial(), g.path(id))
+}
+
+/// The process ids of the workers at work for this thread's host: the tests end one from outside, as the system
+/// would, and check that none is left behind.
+pub fn worker_ids() -> Vec<u32> {
+    ml_worker::ids(&format!("run:{}:", HOST.with(|h| *h)))
+}
+
+/// What a run needs, read off the nodes before the work leaves for a worker: the job, and the memory it needs.
 struct Run {
     node: String,
-    model: PathBuf,
-    kind: String,
-    prompt: String,
-    text: text_gen::TextSettings,
-    image: image_gen::ImageSettings,
-    output: PathBuf,
+    job: Job,
+    needs: u64,
 }
 
 fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
@@ -481,39 +508,54 @@ fn read_run(s: &mut Session, id: NodeId) -> CmdResult<Run> {
     if prompt.trim().is_empty() {
         fail!("{node}: its prompt is empty");
     }
-    let seed = int(g, id, "seed").max(0) as u64;
-    let text = text_gen::TextSettings { max_tokens: int(g, id, "maxTokens").clamp(1, 8192) as usize, temperature: float(g, id, "temperature").max(0.0), seed, system: string(g, id, "system"), ..Default::default() };
-    let image = image_gen::ImageSettings { width: int(g, id, "width").max(64) as usize, height: int(g, id, "height").max(64) as usize, steps: int(g, id, "steps").max(1) as usize, guidance: float(g, id, "guidance"), seed, negative: string(g, id, "negativePrompt") };
+    let (width, height) = (int(g, id, "width").max(64) as usize, int(g, id, "height").max(64) as usize);
+    let guidance = float(g, id, "guidance");
+    let needs = if info.kind == "text" { estimate::text(&file) } else { estimate::image(&file, width, height, guidance > 1.0) };
     let mut output = string(g, id, "outputFile");
     if output.is_empty() {
         let leaf = g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
         output = project_dir(s, "images").join("ml").join(format!("{leaf}.png")).to_string_lossy().into_owned();
     }
-    Ok(Run { node, model: file, kind: info.kind, prompt, text, image, output: PathBuf::from(output) })
-}
-
-fn run_now(run: &Run) -> Result<String, String> {
-    let key = format!("run:{}", run.node);
-    if run.kind == "text" {
-        let mut so_far = 0usize;
-        return text_gen::generate(&run.model, &run.prompt, &run.text, &mut |piece| {
-            so_far += piece.len();
-            set_work(&key, Work::Going(format!("writing, {so_far} characters")));
-            true
-        });
-    }
-    let (rgb, w, h) = image_gen::generate(&run.model, &run.prompt, &run.image, &mut |i, n| {
-        set_work(&key, Work::Going(format!("step {i} of {n}")));
-        true
-    })?;
-    image_gen::save(&run.output, &rgb, w, h)?;
-    Ok(run.output.to_string_lossy().into_owned())
+    let g = &s.graph;
+    let job = Job {
+        id: node.clone(),
+        kind: info.kind,
+        model: file,
+        prompt,
+        seed: int(g, id, "seed").max(0) as u64,
+        max_tokens: int(g, id, "maxTokens").clamp(1, 8192) as usize,
+        temperature: float(g, id, "temperature").max(0.0),
+        system: string(g, id, "system"),
+        width,
+        height,
+        steps: int(g, id, "steps").max(1) as usize,
+        guidance,
+        negative: string(g, id, "negativePrompt"),
+        output: PathBuf::from(output),
+    };
+    Ok(Run { node, job, needs })
 }
 
 /// What waits on background work to be written into the scene.
 enum Pending {
     Fetch { key: String, node: String },
-    Run { key: String, node: String },
+    /// `scene` is the scene the run was started in; `quiet` a run whose command says its end itself (`-wait`).
+    Run { key: String, node: String, scene: u64, quiet: bool },
+}
+
+/// A run's time and memory as its last line says them: `in 41 s, 3.2 GB of memory at most`.
+fn took(key: &str) -> String {
+    match ml_worker::take_note(key) {
+        Some((seconds, peak)) => {
+            let time = if seconds < 10.0 { format!("{seconds:.1} s") } else { format!("{seconds:.0} s") };
+            if peak > 0 {
+                format!(" in {time}, {} of memory at most", estimate::said(peak))
+            } else {
+                format!(" in {time}")
+            }
+        }
+        None => String::new(),
+    }
 }
 
 /// Writes what has finished into the nodes that wait for it. Returns one line for each piece of work still going.
@@ -521,11 +563,32 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
     let waiting: Vec<Pending> = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut()));
     let mut still = Vec::new();
     let mut going = Vec::new();
+    let mut lines = Vec::new();
+    // Every piece of work is looked at, whatever one of them trips on: none is forgotten half way.
+    let mut wrong: Option<CommandError> = None;
     for p in waiting {
         let (key, node) = match &p {
-            Pending::Fetch { key, node } | Pending::Run { key, node } => (key.clone(), node.clone()),
+            Pending::Fetch { key, node } | Pending::Run { key, node, .. } => (key.clone(), node.clone()),
         };
         let exists = s.graph.find(&node).ok().flatten().is_some();
+        if let Pending::Run { scene, .. } = &p {
+            // A run belongs to the scene and node it was started for. Another scene opened, or the node deleted, and
+            // nobody waits for it: its worker is ended and what it had is dropped.
+            if *scene != s.graph.scene_serial() || !exists {
+                let going = matches!(work_of(&key), Some(Work::Going(_)));
+                ml_worker::cancel(&key);
+                ml_worker::take_note(&key);
+                if *scene == s.graph.scene_serial() && going {
+                    lines.push((format!("// mlRun: {node}: cancelled, the node is gone //"), LineKind::Info));
+                }
+                continue;
+            }
+        }
+        let mut set = |s: &mut Session, attr: &str, value: &str| {
+            if let Err(e) = s.run("setAttr", json!({"args": [format!("{node}.{attr}"), value], "type": "string"})) {
+                wrong.get_or_insert(e);
+            }
+        };
         match work_of(&key) {
             Some(Work::Going(t)) => {
                 going.push(format!("{node}: {t}"));
@@ -535,27 +598,45 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
             _ if !exists => {}
             Some(Work::Done(result)) => match p {
                 Pending::Fetch { .. } => {
-                    s.run("setAttr", json!({"args": [format!("{node}.file"), result], "type": "string"}))?;
+                    set(s, "file", &result);
                     if let Ok(Some(id)) = s.graph.find(&node) {
                         let _ = load_into(s, id);
                     }
                 }
-                Pending::Run { .. } => {
-                    s.run("setAttr", json!({"args": [format!("{node}.text"), result], "type": "string"}))?;
-                    s.run("setAttr", json!({"args": [format!("{node}.status"), "done"], "type": "string"}))?;
+                Pending::Run { quiet, .. } => {
+                    set(s, "text", &result);
+                    set(s, "status", "done");
+                    let took = took(&key);
+                    if !quiet {
+                        lines.push((format!("// mlRun: {node}: done{took} //"), LineKind::Info));
+                    }
                 }
             },
-            Some(Work::Failed(e)) => {
-                if matches!(p, Pending::Run { .. }) {
-                    s.run("setAttr", json!({"args": [format!("{node}.status"), format!("failed: {e}")], "type": "string"}))?;
-                } else {
-                    s.run("setAttr", json!({"args": [format!("{node}.summary"), format!("fetch failed: {e}")], "type": "string"}))?;
+            Some(Work::Failed(e)) => match p {
+                Pending::Run { quiet, .. } => {
+                    set(s, "status", &format!("failed: {e}"));
+                    if !quiet {
+                        lines.push((format!("// Error: mlRun: {node}: the run failed: {e} //"), LineKind::Error));
+                    }
+                }
+                Pending::Fetch { .. } => set(s, "summary", &format!("fetch failed: {e}")),
+            },
+            Some(Work::Cancelled) => {
+                if let Pending::Run { quiet, .. } = p {
+                    set(s, "status", "cancelled");
+                    if !quiet {
+                        lines.push((format!("// mlRun: {node}: cancelled //"), LineKind::Info));
+                    }
                 }
             }
         }
     }
     PENDING.with(|p| p.borrow_mut().extend(still));
-    Ok(going)
+    LINES.with(|l| l.borrow_mut().extend(lines));
+    match wrong {
+        Some(e) => Err(e),
+        None => Ok(going),
+    }
 }
 
 fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
@@ -567,34 +648,65 @@ fn ml_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         },
     };
     let id = find(&s.graph, &name, &[INFER], "an azInfer node")?;
-    let run = read_run(s, id)?;
-    let key = format!("run:{}", run.node);
+    let key = run_key(&s.graph, id);
+    if a.bool("cancel") {
+        let node = s.graph.path(id);
+        if !matches!(work_of(&key), Some(Work::Going(_))) || !ml_worker::cancel(&key) {
+            fail!("{node}: it is not running");
+        }
+        // The worker is ended; the node hears of it as of any other end, at the next idle step or mlPoll.
+        return Ok(json!("cancelled"));
+    }
     if matches!(work_of(&key), Some(Work::Going(_))) {
-        fail!("{}: it is already running", run.node);
+        fail!("{}: it is already running", s.graph.path(id));
     }
-    set_work(&key, Work::Going("starting".into()));
+    // A run just ended may have its worker on the way out still: it is let go first.
+    if !ml_worker::wait_gone(&key) {
+        fail!("{}: its last run is still being ended; ask again in a moment", s.graph.path(id));
+    }
+    let run = read_run(s, id)?;
+    // A run that would need more memory than there is stops here, before anything is started.
+    if !a.bool("force") {
+        if let Some(free) = free_memory().filter(|&free| run.needs > free) {
+            let smaller = if run.job.kind == "image" {
+                let (w, h) = (run.job.width / 2, run.job.height / 2);
+                format!(" A smaller picture needs less: {w} by {h} about {}.", estimate::said(estimate::image(&run.job.model, w, h, run.job.guidance > 1.0)))
+            } else {
+                String::new()
+            };
+            let why = format!("it needs about {} of memory and {} is free.{smaller} Nothing was started; mlRun -force runs it all the same", estimate::said(run.needs), estimate::said(free));
+            set_work(&key, Work::Failed(why.clone()));
+            let _ = s.run("setAttr", json!({"args": [format!("{}.status", run.node), format!("failed: {why}")], "type": "string"}));
+            fail!("{}: {why}", run.node);
+        }
+    }
+    if let Err(e) = ml_worker::start(&key, &run.job) {
+        set_work(&key, Work::Failed(e.clone()));
+        let _ = s.run("setAttr", json!({"args": [format!("{}.status", run.node), format!("failed: {e}")], "type": "string"}));
+        fail!("{}: {e}", run.node);
+    }
+    let wait = a.bool("wait");
+    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone(), scene: s.graph.scene_serial(), quiet: wait }));
     s.run("setAttr", json!({"args": [format!("{}.status", run.node), "running"], "type": "string"}))?;
-    PENDING.with(|p| p.borrow_mut().push(Pending::Run { key: key.clone(), node: run.node.clone() }));
-    if a.bool("wait") {
-        let r = run_now(&run);
-        set_work(&key, match &r {
-            Ok(t) => Work::Done(t.clone()),
-            Err(e) => Work::Failed(e.clone()),
-        });
-        poll(s)?;
-        return r.map(|t| json!(t)).map_err(CommandError::new);
+    if !wait {
+        return Ok(json!("running"));
     }
-    std::thread::Builder::new()
-        .name("ml-run".into())
-        .spawn(move || {
-            let r = run_now(&run);
-            set_work(&key, match r {
-                Ok(t) => Work::Done(t),
-                Err(e) => Work::Failed(e),
-            });
-        })
-        .map_err(|e| CommandError::new(format!("mlRun: {e}")))?;
-    Ok(json!("running"))
+    // The same worker does it; the command only stays until the worker is through.
+    while matches!(work_of(&key), Some(Work::Going(_))) {
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    let end = work_of(&key);
+    poll(s)?;
+    match end {
+        Some(Work::Done(result)) => Ok(json!(result)),
+        Some(Work::Failed(e)) => fail!("{}: the run failed: {e}", run.node),
+        _ => fail!("{}: the run was cancelled", run.node),
+    }
+}
+
+/// Whether a node's run is going: its button then offers to cancel it.
+pub fn running(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| n.ty().name == INFER) && matches!(work_of(&run_key(g, id)), Some(Work::Going(_))) && ml_worker::is_running(&run_key(g, id))
 }
 
 /// What the Context View shows under a node of this context while work for it goes on.
@@ -602,13 +714,14 @@ pub fn status_of(g: &Graph, id: NodeId) -> Option<String> {
     let n = g.node(id)?;
     let (key, done) = match n.ty().name.as_str() {
         MODEL => (fetch_key(&string(g, id, "source")), "fetched"),
-        INFER => (format!("run:{}", g.path(id)), "done"),
+        INFER => (run_key(g, id), "done"),
         _ => return None,
     };
     match work_of(&key)? {
         Work::Going(t) => Some(t),
         Work::Done(_) => Some(done.to_string()),
         Work::Failed(e) => Some(format!("failed: {e}")),
+        Work::Cancelled => Some("cancelled".into()),
     }
 }
 
@@ -655,12 +768,14 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "mlRun",
-            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. It goes on in the background and mlPoll brings the result back; -wait stays until it is done and returns it. Aztek's own.",
+            "Runs an azInfer node: its model writes text into text, or a picture to outputFile. A worker process does the run, so Aztek stays free and no run can end it: the node's status and the script history say how it ended (done, cancelled, or failed and why). A run that needs more memory than is free is not started and says both amounts. -wait stays until it is done and returns the result; mlPoll brings a background run's result back. Aztek's own.",
             ml_run,
         )
         .positional("azInfer node")
         .undoable(false)
-        .flag(f("wait", "w", ArgType::Bool, "Stay until the run is done.")),
+        .flag(f("wait", "w", ArgType::Bool, "Stay until the run is done."))
+        .flag(f("cancel", "c", ArgType::Bool, "End the node's run that is going. Its status becomes cancelled."))
+        .flag(f("force", "f", ArgType::Bool, "Run even when the memory free looks too small for it.")),
     );
     s.register(
         CommandDef::<Session>::new("mlPoll", "Writes into their nodes the downloads and runs that have finished in the background. Returns a line for each still going. Aztek's own.", |s, _| Ok(json!(poll(s)?))).undoable(false),

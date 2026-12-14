@@ -752,6 +752,8 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
     match type_name(g, id).as_str() {
         "azModel" if text("file").is_empty() && !text("source").is_empty() => vec![one("Download", format!("modelFetch -node {path}"))],
         "azModel" if !text("file").is_empty() => vec![one("Read", format!("modelLoad {path}"))],
+        // While its run goes, the button ends it.
+        "azInfer" if crate::ml::running(g, id) => vec![one("Cancel", format!("mlRun -cancel {path}"))],
         "azInfer" => vec![one("Run", format!("mlRun {path}"))],
         "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" => vec![one("Run", format!("outputRun {path}"))],
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
