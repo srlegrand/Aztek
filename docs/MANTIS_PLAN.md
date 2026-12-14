@@ -23,7 +23,7 @@ Nothing open.
 
 3. More output nodes than Render and Cache: playblast, USD export, a script, a wait-for, a file copy or publish.
    Slices:
-   - a. A script as an output: MEL or Python, run once or over frames. (in progress, 14/12/2026 13:38 UTC)
+   - a. A script as an output: done 14/12/2026 (see Done).
    - b. A wait-for: an output that starts only when the ones wired into it are done, in every mode.
    - c. A file copy or publish of what other outputs wrote.
    - d. A USD export of the scene with the exporter's options.
@@ -196,3 +196,14 @@ Nothing open.
   is. Left: `outputRun` and a dispatcher with its own `scene` have no copy and write nothing (a warning says so);
   the 8 bit formats carry nothing; renders through different cameras can still write one file (see Questions);
   no other program was at hand to list the header, the bytes were read directly.
+- 14/12/2026: Compute 3a, a script as an output. `azScriptOut` holds MEL or Python (`script` with `language`, or a
+  `file`) and a frame range; `runs` is once (one task in a job), eachTask (once in each share of the frames) or
+  eachFrame (at every frame, the time set to it). The script reads `azOutput`, `azFirstFrame`, `azLastFrame`,
+  `azByFrame` and `azFrame` and adds what it wrote to `azFiles`, which `outputRun` and `computeTask` return. The
+  Tab menu makes one, its node has Run and says its language and how often it runs, and the Attribute Editor gives
+  the script a box of several lines. The line under a node now stands beside a wire that leaves it. Four scenes in
+  `examples/mantis/compute/`. Left: a script in a job does not wait for the job's other tasks (slice b); MEL
+  variables a script declares at the top level stay from one run to the next in a session, as in the Script Editor;
+  the box has no colouring and loses the caret when it applies; no `tools/ui_checks` script repeats the clicks
+  (done with xdotool by hand); with hosts, mpi, the queues and the clouds only the plans were read, the command a
+  task runs being the same.
