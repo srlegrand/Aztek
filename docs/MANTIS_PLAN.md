@@ -26,7 +26,8 @@ How an item is worked:
    has arrived out of the total, the percentage, and a line when it is done or has failed. Models are large, so
    the lines keep coming until the end. Once the model is in the models folder the node's `file` points at it
    with no further click. The code sets it when a finished download is polled: check in the interface that this
-   happens on its own after the Download button, and fix it if it does not.
+   happens on its own after the Download button, and fix it if it does not. When it is done a small pop-up says
+   the model downloaded successfully.
 
 ## 2. Compute
 
