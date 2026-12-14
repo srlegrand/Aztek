@@ -409,6 +409,54 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
             net.wire(Item::Node(cam), Item::Node(r));
         }
     }
+    // A constraint names what it holds and what it holds them to instead of taking connections from them: drawn as
+    // wires all the same, so a pin shows the two bodies it joins.
+    if context == "simulation" {
+        let constraints: Vec<NodeId> = net.items.iter().filter_map(|i| match i {
+            Item::Node(id) if type_name(g, *id) == aztek_scene::dynamics::CONSTRAINT => Some(*id),
+            _ => None,
+        }).collect();
+        for c in constraints {
+            for attr in ["members", "targets"] {
+                for word in crate::pipeline::string(g, c, attr).split_whitespace() {
+                    let object = word.split('.').next().unwrap_or(word);
+                    let Some(held) = g.find(object).ok().flatten().map(|n| as_object(g, n)) else { continue };
+                    if held == c {
+                        continue;
+                    }
+                    net.add_boundary(Item::Node(held));
+                    net.wire(Item::Node(held), Item::Node(c));
+                }
+            }
+        }
+    }
+    // A rigid body names its object. An active one drives it and is wired to it by that; a passive one only reads
+    // where it is, with no connection: drawn as the object feeding the body, as a mesh feeds its collider.
+    if context == "simulation" {
+        let rigid: Vec<NodeId> = net.items.iter().filter_map(|i| match i {
+            Item::Node(id) if type_name(g, *id) == aztek_scene::dynamics::RIGID => Some(*id),
+            _ => None,
+        }).collect();
+        for r in rigid {
+            let Some(object) = g.find(&crate::pipeline::string(g, r, "object")).ok().flatten().map(|n| as_object(g, n)) else { continue };
+            let (o, body) = (Item::Node(object), Item::Node(r));
+            if object == r || net.wires.contains(&(body.clone(), o.clone())) || net.wires.contains(&(o.clone(), body.clone())) {
+                continue;
+            }
+            net.add_boundary(o.clone());
+            net.wire(o, body);
+        }
+    }
+    // A mesh the dynamics do nothing with yet has no place in the network, so there would be nothing to drag a field,
+    // particles or a solver to. Selected in the scene, it stands at the edge.
+    if context == "simulation" {
+        for &id in g.selection().iter() {
+            let object = as_object(g, id);
+            if dag::is_transform(g, object) && dag::shape_of_type(g, object, "mesh").is_some() {
+                net.add_boundary(Item::Node(object));
+            }
+        }
+    }
     // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
     if context == "lighting" {
         let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
@@ -891,6 +939,118 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
     json!({"context": context, "root": root_path, "crumbs": crumbs, "contexts": counts, "nodes": nodes, "wires": wires, "tools": tools, "busy": crate::ml::busy()})
 }
 
+/// What a node of the Simulation network is to the dynamics: the node itself, the shape under it, or what acts on
+/// its mesh. An object can be several (a mesh that is cloth and emits).
+struct SimRole {
+    field: Option<NodeId>,
+    emitter: Option<NodeId>,
+    particles: Option<NodeId>,
+    cloth: Option<NodeId>,
+    rigid: Option<NodeId>,
+    collider: Option<NodeId>,
+    solver: Option<NodeId>,
+    mesh: bool,
+}
+
+impl SimRole {
+    fn of(g: &Graph, id: NodeId) -> Self {
+        use aztek_scene::dynamics as dy;
+        let path = g.path(id);
+        let find = |t: &str| aztek_scene::dyn_cmds::resolve(g, &path, &[t]);
+        let mesh = if dag::is_transform(g, id) { dag::shape_of_type(g, id, "mesh").is_some() } else { type_name(g, id) == "mesh" };
+        SimRole { field: find(dy::FIELD), emitter: find(dy::EMITTER), particles: find(dy::PARTICLES), cloth: find(dy::CLOTH), rigid: find(dy::RIGID), collider: find(dy::COLLIDER), solver: find(dy::SOLVER), mesh }
+    }
+
+    /// What fields act on and colliders are hit by.
+    fn body(&self) -> Option<NodeId> {
+        self.cloth.or(self.particles).or(self.rigid)
+    }
+
+    /// A mesh the dynamics do nothing with yet.
+    fn plain_mesh(&self) -> bool {
+        self.mesh && self.body().is_none() && self.collider.is_none()
+    }
+}
+
+/// Whether any attribute of `from` is wired into `to`.
+fn feeds(g: &Graph, from: NodeId, to: NodeId) -> bool {
+    g.connections().iter().any(|(d, s)| s.node == from && d.node == to)
+}
+
+/// What a drag means between two nodes of the Simulation network: a field acting on a body, an emitter feeding
+/// particles, a mesh the bodies hit or the particles leave, a mesh joining a solver, a constraint between two rigid
+/// bodies. Each is the command the Dynamics menus run. A field, an emitter, a collider and a solver mean the same
+/// whichever end the drag starts from; a constraint holds the first to the second.
+fn simulation_options(g: &Graph, a: NodeId, b: NodeId, from: &str, to: &str, out: &mut Vec<(String, String)>) {
+    let label = |id: NodeId| g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+    let (ra, rb) = (SimRole::of(g, a), SimRole::of(g, b));
+    let ends = [(a, from, &ra, b, to, &rb), (b, to, &rb, a, from, &ra)];
+    // A field and what it moves.
+    for (x, _, rx, y, yn, ry) in ends {
+        let Some(field) = rx.field else { continue };
+        let field_name = g.path(dag::transform_of(g, field));
+        if let Some(body) = ry.body() {
+            if feeds(g, field, body) {
+                out.push((format!("Stop {} acting on {}", label(x), label(y)), format!("connectDynamic -d -f {field_name} {yn}")));
+            } else {
+                out.push((format!("{} acts on {}", label(x), label(y)), format!("connectDynamic -f {field_name} {yn}")));
+            }
+        } else if ry.plain_mesh() {
+            out.push((format!("Make {} cloth, {} acting on it", label(y), label(x)), format!("{{ createCloth {yn}; connectDynamic -f {field_name} {yn}; }}")));
+            out.push((format!("Make {} a rigid body, {} acting on it", label(y), label(x)), format!("{{ rigidBody -active {yn}; connectDynamic -f {field_name} {yn}; }}")));
+        }
+    }
+    // An emitter and the particles it feeds.
+    for (x, _, rx, y, yn, ry) in ends {
+        let (Some(emitter), Some(particles)) = (rx.emitter, ry.particles) else { continue };
+        if rx.particles == Some(particles) {
+            continue;
+        }
+        let emitter_name = g.path(dag::transform_of(g, emitter));
+        if feeds(g, emitter, particles) {
+            out.push((format!("Stop {} emitting into {}", label(x), label(y)), format!("connectDynamic -d -em {emitter_name} {yn}")));
+        } else {
+            out.push((format!("{} emits into {}", label(x), label(y)), format!("connectDynamic -em {emitter_name} {yn}")));
+        }
+    }
+    // A mesh the bodies hit. Everything in one solver meets already, so nothing is offered for a collider that is in
+    // the body's solver.
+    for (x, xn, rx, y, yn, ry) in ends {
+        let Some(body) = ry.body() else { continue };
+        if !rx.mesh || rx.body().is_some() {
+            continue;
+        }
+        let solver = aztek_scene::dyn_cmds::solver_of(g, body);
+        if rx.collider.is_some_and(|c| solver.is_some() && aztek_scene::dyn_cmds::solver_of(g, c) == solver) {
+            continue;
+        }
+        out.push((format!("{} collides with {}", label(y), label(x)), format!("connectDynamic -c {xn} {yn}")));
+    }
+    // A mesh the particles leave from.
+    for (x, xn, rx, y, yn, ry) in ends {
+        if ry.particles.is_some() && rx.mesh && rx.particles.is_none() && rx.emitter.is_none() {
+            out.push((format!("Emit {} from the surface of {}", label(y), label(x)), format!("emitter -type surface -particles {yn} {xn}")));
+        }
+    }
+    // A mesh and a solver: what the mesh is to be in it.
+    for (x, xn, rx, y, _, ry) in ends {
+        let Some(solver) = ry.solver else { continue };
+        if !rx.plain_mesh() {
+            continue;
+        }
+        let solver_name = g.path(dag::transform_of(g, solver));
+        for (what, cmd) in [("cloth", "createCloth"), ("a collider", "collider"), ("an active rigid body", "rigidBody -active"), ("a passive rigid body", "rigidBody -passive")] {
+            out.push((format!("Make {} {what} in {}", label(x), label(y)), format!("{cmd} -solver {solver_name} {xn}")));
+        }
+    }
+    // Two rigid bodies: the first held to the second.
+    if ra.rigid.is_some() && rb.rigid.is_some() && ra.rigid != rb.rigid {
+        for (what, kind) in [("Pin", "pin"), ("Hinge", "hinge"), ("Spring", "spring")] {
+            out.push((format!("{what} {} to {}", label(a), label(b)), format!("dynamicConstraint -type {kind} {from} {to}")));
+        }
+    }
+}
+
 /// What dragging a wire from one node to another can mean in a context: label and MEL, the likeliest first. Empty when
 /// it means nothing there. arg is JSON: {"context": key, "from": node, "to": node}.
 pub fn connect_options(core: &Core, arg: &str) -> Value {
@@ -905,6 +1065,9 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     let ty = |id: NodeId| type_name(g, id);
     let mut out: Vec<(String, String)> = Vec::new();
     let both_objects = dag::is_transform(g, a) && dag::is_transform(g, b);
+    if context == "simulation" {
+        simulation_options(g, a, b, &from, &to, &mut out);
+    }
     match context.as_str() {
         "compute" | "ml" => {
             let is_output = |id: NodeId| ty(id) == crate::pipeline::RENDER_OUT || ty(id) == crate::pipeline::CACHE_OUT;
