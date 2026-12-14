@@ -219,7 +219,7 @@ the outputs are wired into, with each job's dispatcher in the row above it, besi
 
 ![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](mantis-compute.png)
 
-Five node types, made from the context's Tab menu (Outputs: Render, Cache, Script; Jobs: Job, Dispatcher) or with
+Six node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait; Jobs: Job, Dispatcher) or with
 `createNode`:
 
 - `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
@@ -228,9 +228,13 @@ Five node types, made from the context's Tab menu (Outputs: Render, Cache, Scrip
 - `azCacheOut`: the objects wired into `objects` (or named in `objectNames`, or every object) written over a frame
   range to `file` as Alembic or USD (`format`).
 - `azScriptOut`: a script run as an output, MEL or Python (see A script as an output, below).
+- `azWaitOut`: a wait-for. It writes nothing; it is done when the outputs wired into it are done and the files it
+  names are there (see Outputs that wait, below).
 - `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames. A task's images are named as the
   whole range names them, with the frame's number, also when the task is one frame.
 - `azDispatcher`, wired into a job's `dispatcher[0]`: where the tasks run (`mode`).
+
+Every output has `after`: the outputs wired into it are done before it starts (Outputs that wait, below).
 
 `outputRun node...` runs outputs here, with no job, and returns the files written; `-frames "first last step"` overrides
 the range. Run on an output's node does the same; Run on a job's node is `computeRun`.
@@ -265,10 +269,68 @@ it was.
 
 In a job a script runs in the task's own process, in the run's copy of the scene: it sees the scene as it was when
 the run started, unsaved work included, and what it changes in the scene is gone when the task ends. What is to last
-is written to files. The tasks of a job run in no fixed order, so a script in a job does not wait for the job's
-renders or caches (a wait-for is the next slice of the plan).
+is written to files. The tasks of a job run in no fixed order unless something is wired to wait: a script that needs
+the job's renders or caches written first has them wired into its `after` (next section).
 
 The line under the node says the language or the file's name and how often it runs (`Python, each frame`).
+
+### Outputs that wait
+
+Any output can wait for others. Wire an output's `message` into another's `after` (`connectAttr -na cache1.message
+script1.after`, or drag a wire from one output's node onto the other and pick Start ... after ...) and the second
+starts only when the first is done. The wire shows in the network, and the output that waits stands below what it
+waits for. A drag that would make a ring is not offered, and a ring made by script is an error that names an output
+in it.
+
+![A render and two caches wired into a wait-for, and two scripts wired after it](mantis-compute-wait.png)
+
+`azWaitOut` is the point several outputs are waited for at. It has `after` as the others have and writes nothing:
+wire three outputs into it and two after it, and the two start when the three are done, with five wires in place of
+six. It can also wait for files nothing in the scene writes: `files` names them (separated by `;`, a path that is not
+absolute taken from the project's folder), and `timeout` is how many seconds it looks for them, twice a second,
+before it fails; at 0 they are there when it starts or it fails at once. The line under its node says what it waits
+for (`waits for 2 outputs, 1 file`).
+
+In a job:
+
+- The tasks are numbered so that none comes before a task it waits for: outputs that wait for nothing first, in the
+  order wired, then the ones that wait only for those, and so on. Each of these rows is a stage. `computePlan -tasks
+  job` lists the tasks in that order and `computePlan -after job` gives, for each, the numbers of the tasks it waits
+  for: every task of every output its output is after.
+- A wait-for is one task. A task that fails is a failed task as before; the tasks that wait for it are not started,
+  nor the ones that wait for those. `computeRun` names them (`3 (not started: what it waits for failed)`) and
+  `run.json` has `null` for their exit codes. The tasks nothing ties to the failure still run.
+- An output that waits for one not wired into the same job is an error: the job says which.
+- `run.json` of a job with waiting has `after` and `stages` as well.
+
+Each mode keeps the order with what it has:
+
+| Mode | How a task waits |
+| --- | --- |
+| `local`, `hosts` | The runner starts a task when the tasks it waits for have ended with 0, task by task: an output held back holds nothing else back |
+| `mpi` | An `mpirun` a stage, one after the other (`computeTask -rank -stage n`), since the ranks of one cannot wait for each other |
+| `slurm` | An `sbatch` array a stage (`job-0.sbatch`, `job-1.sbatch`, ...), numbered as the tasks are; `job.submit.sh` submits each with `--dependency=afterok:` the one before and `--kill-on-invalid-dep=yes` |
+| `deadline` | A job a stage; `job.submit.sh` gives each `-prop JobDependencies=` the id of the one before |
+| `awsBatch` | A job a stage, an array where the stage has several tasks; `job.submit.sh` submits each with `--depends-on jobId=` the one before |
+| `azureBatch` | One file as before; each task names the tasks it waits for in `dependsOn.taskIds`, task by task. The Batch job has to have been made with `usesTaskDependencies` |
+| `gcpBatch` | A job a stage; Batch has no order between jobs, so `job.submit.sh` asks for each one's state until it has succeeded before it submits the next, and stays running until the last is submitted |
+| `kubernetes` | An indexed Job a stage; `job.submit.sh` applies each and watches it (`kubectl wait`) until it is complete before the next |
+
+A job with no waiting in it is one stage, and every mode submits it exactly as before: one file, one command. For the
+modes that go by stage, a stage waits for the whole stage before it, so an output can be held back by one it is not
+wired after when both stand in the same row; local, hosts and Azure Batch go task by task and do not have this.
+
+Under `outputRun`, the outputs named run in the order given, except that one wired after another of them runs after
+it. One that is not named is not run and not waited for: Run on a single node runs that node, whatever it is after.
+A wait-for run this way looks for its files and nothing else.
+
+Tested here: the order of tasks and what each waits for, the local runner with a stand-in program (order, tasks at
+once, a failure and what it holds back), a real local run by the built program (a cache in three tasks, a script
+after it, a wait-for after the script and for the file it writes, a script after that), `computeTask -rank -stage`,
+and every `job.submit.sh` run by `sh` against stand-ins for `sbatch`, `deadlinecommand`, `aws`, `gcloud` and
+`kubectl` that note how they are called. None was submitted to a live queue. The options are the ones each tool's
+manual gives, read on 14/12/2026, with one exception: that `deadlinecommand` prints the new job's id as a line
+`JobID=...` is from memory, not from its manual, which only says the id is printed.
 
 Every mode runs the same thing on the far side, `aztek --batch <scene> --command "computeTask -index i <job>"`, so what
 a task does never depends on who ran it.
@@ -277,7 +339,7 @@ a task does never depends on who ran it.
 | --- | --- |
 | `local` | Processes on this machine, `maxTasks` at once (0: one per core) |
 | `hosts` | `ssh` to the machines in `hosts`, in turn |
-| `mpi` | One `mpirun`; each rank takes the tasks whose number falls to it (`computeTask -rank`), so Open MPI or any other launcher spreads the job with nothing linked in |
+| `mpi` | One `mpirun` (one a stage when outputs wait); each rank takes the tasks whose number falls to it (`computeTask -rank`), so Open MPI or any other launcher spreads the job with nothing linked in |
 | `slurm` | An `sbatch` array script (`queue` is the partition) |
 | `deadline` | `deadlinecommand -SubmitCommandLineJob`, a frame per task (`queue` is the pool) |
 | `awsBatch` | An AWS Batch array job (`queue` the job queue, `image` the job definition) |
