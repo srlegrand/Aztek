@@ -110,17 +110,21 @@ fn effector_pinning_round_trips_and_a_mixed_selection_reads_minus_one() {
 #[test]
 fn attribute_duplication_copies_the_default_range_name_and_keyable_state() {
     let mut c = Core::new();
-    ok(&mut c, "source duplicateAttr; createNode transform -n issue1936AttrSrc; createNode transform -n issue1936AttrDst;");
+    ok(&mut c, "source duplicateAttr; createNode transform -n issue1936AttrSrc; createNode transform -n issue1936AttrB; createNode transform -n issue1936AttrC;");
     ok(&mut c, "addAttr -longName weight -niceName \"Paint Weight\" -defaultValue 0.5 -minValue 0 -maxValue 1 issue1936AttrSrc;");
-    ok(&mut c, "duplicateAttrMain({\"issue1936AttrSrc\", \"issue1936AttrDst\"}, {\"weight\"});");
-    assert_eq!(num(&mut c, "attributeExists weight issue1936AttrDst;"), 1);
-    assert!((number(&mut c, "addAttr -q -defaultValue issue1936AttrDst.weight;") - 0.5).abs() < 1e-9);
-    assert!((number(&mut c, "addAttr -q -minValue issue1936AttrDst.weight;") - 0.0).abs() < 1e-9);
-    assert!((number(&mut c, "addAttr -q -maxValue issue1936AttrDst.weight;") - 1.0).abs() < 1e-9);
-    assert_eq!(text(&mut c, "addAttr -q -niceName issue1936AttrDst.weight;"), "Paint Weight");
-    assert_eq!(ok(&mut c, "getAttr -keyable issue1936AttrDst.weight;"), serde_json::json!(true));
-    // Running it again leaves the attribute alone instead of failing on a duplicate name.
-    ok(&mut c, "duplicateAttrMain({\"issue1936AttrSrc\", \"issue1936AttrDst\"}, {\"weight\"});");
+    ok(&mut c, "setAttr -keyable false issue1936AttrSrc.weight; addAttr -longName weight -attributeType double issue1936AttrB;");
+    ok(&mut c, "duplicateAttrMain({\"issue1936AttrSrc\", \"issue1936AttrB\", \"issue1936AttrC\"}, {\"weight\"});");
+    // Both destinations get the attribute, and its keyable state follows the source, not a default.
+    assert_eq!(num(&mut c, "attributeExists weight issue1936AttrB;"), 1);
+    assert_eq!(num(&mut c, "attributeExists weight issue1936AttrC;"), 1);
+    assert!((number(&mut c, "addAttr -q -defaultValue issue1936AttrC.weight;") - 0.5).abs() < 1e-9);
+    assert!((number(&mut c, "addAttr -q -minValue issue1936AttrC.weight;") - 0.0).abs() < 1e-9);
+    assert!((number(&mut c, "addAttr -q -maxValue issue1936AttrC.weight;") - 1.0).abs() < 1e-9);
+    assert_eq!(text(&mut c, "addAttr -q -niceName issue1936AttrC.weight;"), "Paint Weight");
+    assert_eq!(ok(&mut c, "getAttr -keyable issue1936AttrC.weight;"), serde_json::json!(false));
+    assert_eq!(ok(&mut c, "getAttr -keyable issue1936AttrB.weight;"), serde_json::json!(false));
+    // Running it again leaves the attributes alone instead of failing on a duplicate name.
+    ok(&mut c, "duplicateAttrMain({\"issue1936AttrSrc\", \"issue1936AttrB\", \"issue1936AttrC\"}, {\"weight\"});");
 }
 
 #[test]
