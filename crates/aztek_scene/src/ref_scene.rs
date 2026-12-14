@@ -1400,8 +1400,11 @@ fn namespace_info(s: &mut Session, a: &Args) -> CmdResult {
 /// The project: its root, the folder file browsers start in, its file rules and variables, as `workspace` keeps them.
 #[derive(Default, Clone, Debug)]
 pub struct Workspace {
-    /// The project's root; None until one is opened, when the working folder stands in.
+    /// The project's root; None until one is opened, when the default project stands in, or the working folder
+    /// where the host named none.
     pub root: Option<String>,
+    /// The default project, which is the project until another is opened. The host names it at start.
+    pub default_root: Option<String>,
     /// -directory: where file browsers start.
     pub directory: Option<String>,
     /// File rules and variables, in the order they were set.
@@ -1419,7 +1422,18 @@ fn slash(p: &str) -> String {
 
 impl Workspace {
     pub fn root(&self) -> String {
-        self.root.clone().or_else(|| aztek_core::env::get("MAYA_PROJECT")).map(|r| slash(&r)).unwrap_or_else(|| std::env::current_dir().map(|d| slash(&d.display().to_string())).unwrap_or_default())
+        self.root.clone().or_else(|| aztek_core::env::get("MAYA_PROJECT")).or_else(|| self.default_root.clone()).map(|r| slash(&r)).unwrap_or_else(|| std::env::current_dir().map(|d| slash(&d.display().to_string())).unwrap_or_default())
+    }
+    /// Whether the default project is the one in force: none was opened and the environment names none.
+    pub fn is_default(&self) -> bool {
+        self.root.is_none() && aztek_core::env::get("MAYA_PROJECT").is_none() && self.default_root.is_some()
+    }
+    /// Names the default project and reads its workspace.mel when it is the project in force.
+    pub fn set_default_root(&mut self, root: &str) {
+        self.default_root = Some(slash(root).trim_end_matches('/').to_string());
+        if self.is_default() {
+            self.read();
+        }
     }
     fn set(list: &mut Vec<(String, String)>, k: &str, v: &str) {
         match list.iter_mut().find(|(n, _)| n == k) {

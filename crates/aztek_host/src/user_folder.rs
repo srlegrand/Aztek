@@ -997,6 +997,16 @@ fn user_folder_cmd(_s: &mut Session, a: &Args) -> CmdResult {
     Ok(describe(&c, &applied))
 }
 
+/// The folder projects are kept in, which `internalVar -userWorkspaceDir` answers: `MAYA_PROJECTS_DIR`, or
+/// `projects` in the user folder in use. Asking does not put a user folder in force.
+pub fn projects_dir() -> PathBuf {
+    if let Some(d) = aztek_core::env::get("MAYA_PROJECTS_DIR").filter(|d| !d.trim().is_empty()) {
+        return PathBuf::from(expand(&d));
+    }
+    let root = APPLIED.lock().unwrap().as_ref().map(|a| a.root.clone()).unwrap_or_else(|| root_of(&load_choice()));
+    root.join("projects")
+}
+
 fn internal_var(_s: &mut Session, a: &Args) -> CmdResult {
     let ap = applied();
     let base = if ap.version.is_empty() { ap.root.clone() } else { ap.root.join(&ap.version) };
@@ -1019,10 +1029,7 @@ fn internal_var(_s: &mut Session, a: &Args) -> CmdResult {
     } else if on("userPresetsDir") {
         base.join("presets")
     } else if on("userWorkspaceDir") {
-        match aztek_core::env::get("MAYA_PROJECTS_DIR") {
-            Some(d) => PathBuf::from(expand(&d)),
-            None => ap.root.join("projects"),
-        }
+        projects_dir()
     } else if on("userTmpDir") {
         std::env::temp_dir()
     } else if on("mayaInstallDir") {

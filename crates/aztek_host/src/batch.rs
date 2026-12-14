@@ -119,6 +119,10 @@ fn run_with(args: &[String], user_folder: bool) -> i32 {
     crate::aztek_init();
     if user_folder {
         crate::user_folder::apply(&crate::user_folder::load_choice());
+        // As the application: the default project is the project until a script or a scene opens another.
+        if let Err(e) = crate::with(|h| crate::default_project::start(&mut h.core.s)) {
+            eprintln!("// Warning: {e} //");
+        }
         crate::aztek_startup_scripts();
     }
     for step in &steps {

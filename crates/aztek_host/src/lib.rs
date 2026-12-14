@@ -14,6 +14,7 @@ pub mod camera;
 pub mod context_graph;
 mod core;
 pub mod ctx_cmds;
+pub mod default_project;
 pub mod feedback;
 mod gpu;
 mod voxel_gpu;
