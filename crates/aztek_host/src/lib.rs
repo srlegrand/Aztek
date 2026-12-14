@@ -16,6 +16,7 @@ mod core;
 pub mod ctx_cmds;
 pub mod default_project;
 pub mod feedback;
+pub mod file_browse;
 mod gpu;
 mod voxel_gpu;
 mod gl;
@@ -609,6 +610,7 @@ pub extern "C" fn aztek_query(what: *const c_char, arg: *const c_char) -> *mut c
             "shading" => query::shading(c),
             "uvTexture" => query::uv_texture(c),
             "texturePath" => query::texture_path(c, &arg),
+            "fileBrowse" => file_browse::browse(c, &arg),
             "attributeEditor" => aztek_usd::panels::attribute_editor(&mut c.s, &arg).unwrap_or_else(|| query::attribute_editor(c, &arg)),
             "layers" => query::layers(c),
             "references" => aztek_scene::references::ui_list(&mut c.s),

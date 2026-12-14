@@ -80,7 +80,7 @@ pub fn register_types() {
                 whole("height", "h", 512, 64.0, "For pictures: height in pixels."),
                 whole("steps", "st", 20, 1.0, "For pictures: passes of the sampler. More is slower and finer."),
                 number("guidance", "g", 7.5, "For pictures: how hard the prompt is followed. 1 not at all."),
-                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("outputFile", "of", "", "For pictures: the file written. A full path is used as written; a name or a relative path goes under the project's images folder; empty is ml/<node>.png there. mlRun -outputPath gives the full path. A text model reads nothing here and writes no file.") },
+                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE | flags::FILE_WRITTEN, ..text("outputFile", "of", "", "For pictures: the file written. A full path is used as written; a name or a relative path goes under the project's images folder; empty is ml/<node>.png there. mlRun -outputPath gives the full path. A text model reads nothing here and writes no file.") },
                 text("text", "t", "", "The text the model wrote, or the picture's file."),
                 stored("status", "sts", PlugType::String, PlugValue::String(String::new()), "How the last run went: running, done, cancelled, or failed and why."),
             ],

@@ -122,7 +122,7 @@ pub fn register_types() {
         let mut cache = vec![
             wires_in("objects", "obj", "The objects cached: wire each one's message here. None wired, objectNames is used."),
             text("objectNames", "on", "", "Names of the objects cached, space separated, when none is wired in. Empty and none wired: every object."),
-            AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("file", "f", "", "The file written. A full path is used as written; a name or a relative path goes under the project's cache folder; empty is <node>.abc or .usd there.") },
+            AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE | flags::FILE_WRITTEN, ..text("file", "f", "", "The file written. A full path is used as written; a name or a relative path goes under the project's cache folder; empty is <node>.abc or .usd there.") },
             short(enum_attr("format", CACHE_FORMATS, 0, "The file's format."), "fmt"),
         ];
         cache.extend(frames());
@@ -136,7 +136,7 @@ pub fn register_types() {
             "A wait-for: an output that writes nothing and is done when the outputs wired into its after are done and the files it names are there. Outputs wired after it start then.",
             vec![
                 after(),
-                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE, ..text("files", "fls", "", "Files that must be there too, separated by ; when several. A path that is not absolute is taken from the project's folder.") },
+                AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE | flags::FILE_AWAITED, ..text("files", "fls", "", "Files that must be there too, separated by ; when several. A path that is not absolute is taken from the project's folder.") },
                 AttrDef { min_value: Some(0.0), ..number("timeout", "to", 0.0, "Seconds to wait for files that are not there yet, looking twice a second. 0: they are there when it starts, or it fails.") },
             ],
         );
@@ -273,6 +273,22 @@ pub(crate) fn project_dir(s: &mut Session, sub: &str) -> PathBuf {
     }
 }
 
+/// The file a cache node writes when it writes the whole of its range. A full path is used as written; a name or a
+/// relative path goes under the project's cache folder, so a cache never lands in the folder the program was started
+/// from; with nothing written it is `<node>.abc` or `.usd` there.
+pub(crate) fn cache_file(s: &mut Session, id: NodeId) -> PathBuf {
+    let usd = int(&s.graph, id, "format") == 1;
+    let file = string(&s.graph, id, "file").trim().to_string();
+    if file.is_empty() {
+        let leaf = s.graph.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+        project_dir(s, "cache").join(format!("{leaf}.{}", if usd { "usd" } else { "abc" }))
+    } else if full_path(&file) {
+        PathBuf::from(file)
+    } else {
+        project_dir(s, "cache").join(&file)
+    }
+}
+
 /// The files a wait-for names: `files` cut at ; and at line ends, each taken from the project's folder when it is
 /// not absolute.
 pub(crate) fn wait_files(s: &mut Session, id: NodeId) -> Vec<PathBuf> {
@@ -399,15 +415,7 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
         fail!("{name}: there is nothing to cache");
     }
     let usd = int(&s.graph, id, "format") == 1;
-    // A full path is used as written; a name or a relative path goes under the project's cache folder, so a cache
-    // never lands in the folder the program was started from.
-    let mut file = string(&s.graph, id, "file").trim().to_string();
-    if file.is_empty() {
-        let leaf = s.graph.node(id).map(|n| n.name().to_string()).unwrap_or_default();
-        file = project_dir(s, "cache").join(format!("{leaf}.{}", if usd { "usd" } else { "abc" })).to_string_lossy().into_owned();
-    } else if !full_path(&file) {
-        file = project_dir(s, "cache").join(&file).to_string_lossy().into_owned();
-    }
+    let mut file = cache_file(s, id).to_string_lossy().into_owned();
     // A share of the frames goes to its own file, so tasks never write the same one.
     if frames.is_some() && frames != Some(frame_range(s, id)) {
         let p = Path::new(&file);

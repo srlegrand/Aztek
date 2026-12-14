@@ -533,6 +533,8 @@ fn node_attrs(g: &Graph, id: NodeId) -> Value {
             "color": a.flags & flags::COLOR != 0,
             "pair": !a.child_names[0].is_empty() && a.child_names[2].is_empty(),
             "file": a.flags & flags::FILE != 0,
+            // How a path is browsed for: save for a file the node writes, any for one it waits for, open for the rest.
+            "fileMode": crate::file_browse::mode(a.flags),
             // Source code in one of Aztek's own nodes (azScriptOut's script): the editor gives it a box of several
             // lines. The reference's nodes that hold code keep the rows they have.
             "code": a.flags & flags::CODE != 0 && n.ty().name.starts_with("az"),

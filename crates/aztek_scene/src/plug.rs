@@ -278,6 +278,10 @@ pub mod flags {
     pub const ANY_VALUE: u32 = 1 << 21;
     /// Added to every node of a type by addExtension rather than to one node: scene files leave its definition out.
     pub const EXTENSION: u32 = 1 << 22;
+    /// With FILE: a file the node writes, so one that need not be there yet. Editors browse for it as a file to save.
+    pub const FILE_WRITTEN: u32 = 1 << 23;
+    /// With FILE: a file the node reads that need not be there yet, one it waits for. Editors take any name for it.
+    pub const FILE_AWAITED: u32 = 1 << 24;
 }
 
 #[derive(Clone, Debug)]
