@@ -127,10 +127,10 @@ fn a_job_needs_an_output_but_no_saved_scene() {
     c.mel_checked(&format!("workspace -openWorkspace \"{}\"; createNode -n job azJob;", slash(&dir))).unwrap();
     let e = c.mel_checked("computePlan job").unwrap_err();
     assert!(e.contains("no output is wired"), "{e}");
-    c.mel_checked("createNode -n out azRenderOut; connectAttr -na out.message job.outputs; playbackOptions -min 1 -max 10;").unwrap();
+    c.mel_checked("createNode -n out azRenderOut; connectAttr -na out.message job.outputs; playbackOptions -min 1 -max 20;").unwrap();
     // A scene that was never saved has no file to open: the plan names the copy a run would write.
     let lines = strings(&c.mel_checked("computePlan job").unwrap());
-    assert_eq!(lines.len(), 1);
+    assert_eq!(lines.len(), 2);
     let scene = lines[0].split(" --batch ").nth(1).unwrap().split(" --command ").next().unwrap().to_string();
     assert!(scene.starts_with(&format!("{}/compute/job/", slash(&dir))) && scene.ends_with("/untitled.ma"), "{scene}");
     // A plan writes nothing.
@@ -139,6 +139,7 @@ fn a_job_needs_an_output_but_no_saved_scene() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+// The time slider's range is one for the whole process, and tests run side by side: every test here keeps it 1 to 20.
 fn slash(p: &std::path::Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
@@ -231,7 +232,7 @@ fn a_scene_never_saved_runs_from_its_copy() {
     let mut c = Core::new();
     let dir = project("never-saved");
     c.mel_checked(&format!(
-        "workspace -openWorkspace \"{}\"; polyCube -n box; playbackOptions -min 1 -max 4; createNode -n geo azCacheOut; createNode -n job azJob; connectAttr -na geo.message job.outputs; \
+        "workspace -openWorkspace \"{}\"; polyCube -n box; playbackOptions -min 1 -max 20; createNode -n geo azCacheOut; createNode -n job azJob; connectAttr -na geo.message job.outputs; \
          createNode -n farm azDispatcher; connectAttr farm.message job.dispatcher[0]; setAttr -type \"string\" farm.program \"{}\";",
         slash(&dir),
         stand_in(&dir)
