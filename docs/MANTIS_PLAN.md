@@ -51,14 +51,6 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. (in progress, 14/12/2026 21:38 UTC) Training (`mlDeformerTrain` and what comes after) in a worker.
    - d. Downloads (`modelFetch`) in a worker, with Cancel.
-6. (in progress, 14/12/2026 22:40 UTC) A file a node writes is browsed for as a file to save. The folder button beside a file attribute always opens a
-   dialog for a file that exists (`app/src/attreditor.cpp`), so for `outputFile` and the like the name of a file
-   not yet written cannot be accepted: srlegrand typed `bricks.png` in the project's `images` folder on 14/12/2026
-   and the button stayed grey. An attribute a node writes to opens a save dialog: any name is accepted, the
-   button reads Save, the dialog starts in the folder the file would go to (the project's folder for that kind of
-   file) and the path it gives is set on the attribute. Attributes a node reads keep the open dialog. Say in the
-   attribute's definition which of the two it is, and go through every Mantis node's file attributes (`azInfer`,
-   the Compute outputs, caches, builds) and set each. Check with xdotool under Xvfb.
 7. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
@@ -234,6 +226,15 @@ How an item is worked:
   `main`'s tests are as they were. Should every session have it?
 - A cache given a bare name goes to `cache/` in the project, where an empty name already went. The reference has a
   rule for it (`alembicCache`, `cache/alembic`). Follow the rule when the project has one?
+- File attributes: a file already there is taken by the save dialog with no question about replacing it, since
+  choosing writes nothing and the node writes when it runs. Right, or ask?
+- File attributes: a model's `file` can be a folder that holds a model, and its folder button opens files only, so a
+  folder has to be typed. A second button for a folder, or leave it?
+- File attributes: a wait-for's folder button puts the one file chosen in place of everything `files` held. Right, or
+  add it to the list when the list is not empty?
+- File attributes: the reference's own nodes were left as they were, the ones that write included (the render
+  settings' log file, `aiOptions.log_filename`, still asks for a file that is there). They are `main`'s. Mark those
+  there as written too?
 - Machine Learning: a text answer is printed after `mlRun -wait` too, so in the Script Editor it stands twice there:
   as the comment line with the node's name and as the command's `// Result:`. Keep both, or the result alone?
 
@@ -437,3 +438,21 @@ How an item is worked:
   and Delete; a wire dragged from under a node opened no menu in any scene, and whether the drag caught the port was
   not confirmed by eye; an entry that opens the system's file dialog (Build...) is passed over; a download's error
   still names its address twice.
+- 14/12/2026: Contexts 6, a file a node writes is browsed for as a file to save. The folder button beside a file
+  attribute always asked for a file that is there, so `bricks.png`, not yet made, could not be accepted. An
+  attribute's definition now says whether its node writes the file (`flags::FILE_WRITTEN`), waits for it
+  (`flags::FILE_AWAITED`) or reads it. Written (`azInfer.outputFile`, `azCacheOut.file`): a dialog to save, any name
+  taken, the button reading Save, a name with no ending given the kind's, starting in the folder the file would go
+  to with the name it would have. Waited for (`azWaitOut.files`): any name, the button reading Open. Read
+  (`azModel.file`, `azScriptOut.file`, the reference's nodes): the open dialog as before, for Aztek's own nodes
+  starting in the project with the kinds of file listed. The path the dialog gives is set in full. Found on the way
+  and fixed: the default project has no `cache` folder until a cache is written, so a cache was browsed for in the
+  project's top folder and a name accepted there went beside `workspace.mel` and not where a bare name goes; the
+  kind's folder is now made when the button is pressed. `aztek_host/src/file_browse.rs`; tests in
+  `crates/aztek_host/tests/file_browse.rs`; `tools/ui_checks/file_browse.py` presses the buttons with xdotool under
+  Xvfb (the case of 14/12/2026, a typed name, no ending, cancelled, a file already there, a folder not there, the
+  project deleted with the editor open). Three scenes more in `examples/mantis/`. Left: tried with Qt's own dialog
+  only, which is what Xvfb gives; a desktop's own dialog (GTK, KDE, Windows, macOS) was not run, and whether each
+  takes a name not there for the waited-for file is not known; Render and Real-Time builds have no file attribute, so
+  nothing changed there; `file -q -modified` is 1 straight after `file -modified 0` in batch, seen while testing and
+  left alone (see the question on `select`); see Questions.
