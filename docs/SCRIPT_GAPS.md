@@ -1541,3 +1541,17 @@ the script uses it.
 - initRenderSequence: the alternate output location's window is rebuilt only when its name is in $gRenderSequenceOptionsWindow; the SceneOpened job is the host's scriptJob event.
 - initToolSettings: the host's toolPropertyWindow takes its location, icon, field, reset button and help button but no refresh flag, so each is edited on its own and the destination is kept in optionVar toolSettingsDestination.
 - insertPipelineSubMenu: the Cache menu and its items are the host's menu and menuItem commands; an item's tear-off, submenu and post-menu state is read back when it can be, so the order is rebuilt without losing the other plug-ins' menus.
+- reparamSurfaces: needs a surface rebuild that matches a knot vector (the host rebuilds with keepRange 0, so the supported range is 0 to 1; another range is reported and the surface is left unchanged)
+- resetAE: needs the reference's scripted Attribute Editor (the native editor has no scripted window to delete and rebuild, so resetAEGlobalVariables and the editor commands are used when present and the globals are cleared otherwise)
+- runMovie: needs a system movie player (launch -movie opens the found file when one is installed; a missing player is reported)
+- saveAttrPreset: needs listAttr's multi/read/write/visible/hasData filters and container published attributes (the keyable attributes are written with startAttrPreset, blendAttr and endAttrPreset, and containers are not walked)
+- saveHypergraphSettings: needs scriptedPanelType -saveStateCallback (panels are recorded and an empty state string is kept when the callback is absent)
+- sculptMeshCacheValues_ResetTool: needs sculptMeshCacheCtx (the factory values are kept in sculptMeshCache_* option variables and written to the context only when it exists)
+- selectAllCurveKnots: needs curveInfo's knot list (the curve's local geometry is connected to a curveInfo and its knots are read; the temporary node is deleted)
+- setRendererInModelPanel: needs modelEditor -rendererOverrideName (the renderer name is set and an override is kept in a modelPanelOverride_* option variable)
+- setupNParticleConnections: needs nParticle attributes and a nucleus (the style is kept in NParticleStyle and each missing attribute is skipped; addActiveToNSystem is called only when a nucleus exists)
+- shelfLabel: needs the shelfLabel resource catalog (without it both directions return the label they are given)
+- shelf_Rendering: needs getRunTimeCommandAnnotation, currentRenderer and renderer (labels are used for annotations and the renderer-specific update is skipped when those commands are absent)
+- soloSelectedMaterial: needs drawdb/shader classifications and the soloShader shading-engine attribute (the host's shader classification is used, the attribute is added when missing, and removeMaterialSoloing clears it)
+- texSculptCacheContextMM, texSculptCacheContextValues: needs texSculptCacheContext (the last brush is kept in texSculptLastUVBrushMode, the page values in texSculpt_* option variables, and the context is edited only when it exists)
+- texTweakUVValues: needs texTweakUVContext -t (the host's -tolerance spelling is used, with the value kept in texTweakUVTolerance)

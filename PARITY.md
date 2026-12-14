@@ -7655,3 +7655,14 @@ node, the IK solver node types, the paint context's map load, the window state q
 their state in option variables and report themselves, as `docs/SCRIPT_GAPS.md` records. Tests are
 `crates/aztek_host/tests/procs_issue_1937.rs`. The UI check could not run: this host has no Xvfb and no built app.
 Unchecked against the reference.
+## MEL multi-procedure scripts, batch 49 (#1940)
+
+14/12/2026. The sixteen files of #1940 are bundled: NURBS surface reparameterization, the Attribute Editor reset,
+quick-start movie lookup, attribute preset creation and saving, Hypergraph panel state, the sculpt tool reset, curve
+knot selection, brush preset blend holding, panel renderer choice, nParticle setup, shelf label translation, the
+Rendering shelf, material soloing, and the UV sculpt and UV tweak tool pages and marking menu. Each procedure keeps the
+reference's name, arguments and defaults and uses the host's commands where they exist. The host has no knot-matching
+rebuild, scripted Attribute Editor, movie player, container presets, scripted Hypergraph panels, sculpt or UV sculpt
+contexts, nParticle attributes or renderer registry, so those paths keep their state in option variables, use the
+available rebuild and native editor commands, or report the missing command, as `docs/SCRIPT_GAPS.md` records. Tests
+are `crates/aztek_host/tests/procs_issue_1940.rs`. Unchecked against the reference.
