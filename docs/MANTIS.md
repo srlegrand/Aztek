@@ -244,10 +244,37 @@ a task does never depends on who ran it.
 | `gcpBatch` | A Google Cloud Batch job (`image` the container, `queue` the location) |
 | `kubernetes` | An indexed Job (`image` the container, `queue` the namespace) |
 
-`program` and `scene` say where the aztek program and the scene file are as the machines that run tasks see them.
 `computePlan job` shows what would run (command lines, or the submission file and the command that submits it;
-`-write folder` writes the files; `-tasks` lists the tasks). `computeRun job` runs it and waits, with a log per task in
-the project's `compute/<job>/`. The scene has to be saved: the far side opens the file.
+`-tasks` lists the tasks). `computeRun job` runs it and waits.
+
+Nothing has to be saved before a run, and a run saves nothing. Each run has a folder of its own,
+`compute/<job>/<time>/` in the project (the job's name in lower case; the time is UTC, `YYYYMMDD-HHMMSS`), and writes into it:
+
+- a copy of the scene as it is at that moment, unsaved work included, named as the scene is (`untitled.ma` for a
+  scene never saved). The tasks open this copy. The scene's own file, its name and its unsaved state are left alone;
+- `run.json`: the job, the mode, when it started and finished, the copy's path and its SHA-256, the file the scene
+  came from (`source`) and whether it had unsaved changes, the references loaded, the tasks, and each task's exit
+  code;
+- a log per task.
+
+The folders are kept, so the exact scene behind a render or a cache is the copy in its run's folder; `computePlan
+-runs job` lists a job's runs, oldest first. Nothing removes them: clearing old runs is by hand.
+
+A task that opens a run's copy works as if it had opened the scene the copy was taken from (`aztek --batch` does this
+for any file that has a `run.json` beside it naming it): the project is the run's, the scene carries the first
+scene's name, and textures are looked for from the first scene's folder. A reference written by name alone, beside
+the first scene, is not found from the copy's folder: the task's log has a warning for it, then it is loaded from the
+first scene's folder with the scene's changes to it, and the task fails if it still can't be found. So a render is
+named and files land exactly as they would from `outputRun` in the session. The copy is never written to. Opened by
+hand in the interface it is a plain scene, and such a reference is then missing.
+
+Three attributes of the dispatcher say where things are as the machines that run tasks see them: `program` (the
+aztek program; empty, this one's path), `remoteProject` (the project's folder, when it is mounted under another
+path there; the copy's path and the scene's name are translated) and `scene` (a file already there, to run in place
+of a copy: no copy is written and what has changed in the session since is not in it).
+
+`computePlan -write folder job` writes the copy, `run.json` and the submission files into a folder, ready to submit
+by hand; it is not listed as a run.
 
 Tested here: local, the plans of every mode, and `computeTask`. The queue and cloud modes write what their tools
 document; nobody has submitted one to a live queue yet.

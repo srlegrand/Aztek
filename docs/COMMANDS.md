@@ -6500,24 +6500,21 @@ Arguments: a mesh, or its components
 
 ## computePlan
 
-What running a job (azJob) would do, without doing it: the command lines for local, hosts and mpi; for a queue or cloud mode the submission file's text, then the command that submits it. Aztek's own.
+What running a job (azJob) would do, without doing it: the command lines for local, hosts and mpi; for a queue or cloud mode the submission file's text, then the command that submits it. The scene they name is the copy a run started now would write. Aztek's own.
 
 Arguments: job
 
 | Flag | Short | Description |
 | --- | --- | --- |
 | `tasks` | `t` | The tasks instead: "output first last step" each. |
-| `write` | `w` | A folder to write the submission files into; returns their paths, then the command. |
+| `runs` | `r` | The job's runs so far instead, oldest first: each one's folder, which holds run.json, the copy of the scene it ran and a log per task. |
+| `write` | `w` | A folder to write the copy of the scene, run.json and the submission files into, ready to submit by hand; returns the submission files' paths, then the command. |
 
 ## computeRun
 
-Runs a job (azJob) through its dispatcher and waits: processes here, over ssh, under mpirun, or the queue's or cloud's own submit command. Returns the folder of logs. Aztek's own.
+Runs a job (azJob) through its dispatcher and waits: processes here, over ssh, under mpirun, or the queue's or cloud's own submit command. Nothing has to be saved and nothing is: the run writes its own copy of the scene as it is now into its folder, compute/<job>/<time>/ in the project, and the tasks open that. Returns the folder, which keeps the copy, run.json and a log per task. Aztek's own.
 
 Arguments: job
-
-| Flag | Short | Description |
-| --- | --- | --- |
-| `force` | `f` | Run the file as it is on disk although the scene has unsaved changes. |
 
 ## computeTask
 
