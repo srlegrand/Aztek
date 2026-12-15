@@ -66,7 +66,7 @@ How an item is worked:
    Slices:
    - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun`: done 15/12/2026 (see Done).
    - b. Slurm on the local machine: done 15/12/2026 (see Done).
-   - c. Kubernetes with kind, where its images can be fetched here; otherwise say so.
+   - c. Kubernetes with kind, where its images can be fetched here; otherwise say so (in progress, 15/12/2026 07:38 UTC).
 
 ## 3. Geometry
 
