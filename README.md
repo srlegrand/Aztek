@@ -396,7 +396,7 @@ Animation), and four games (Real-Time). Compute and Machine Learning keep two of
 have larger ones. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 
-The small scenes each context was built and tested with, 106 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 107 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
