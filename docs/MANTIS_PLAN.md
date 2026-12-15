@@ -68,7 +68,7 @@ How an item is worked:
    - a. Shading, textures and light: a shared set of procedural textures, real images and HDRIs that may be
      redistributed (credits kept in `docs/` beside them), and a
      helper in `examples/tools/make_mantis_examples.mel` that gives an object a standard surface with a colour or a
-     `file` or procedural texture on base colour. Every existing example that is grey gets one.
+     `file` or procedural texture on base colour. Every existing example that is grey gets one. (in progress, 15/12/2026 08:45 UTC)
    - b. Rig & Animation: complex rigs for the reference (skinned characters, constraints, control rigs) loaded with
      `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
