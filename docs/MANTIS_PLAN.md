@@ -109,7 +109,7 @@ How an item is worked:
      - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
        so the chess pieces draw, import and render with their textures: done 15/12/2026 (see Done).
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
-       and Frame Selected frame a stage.
+       and Frame Selected frame a stage. (in progress, 15/12/2026 15:40 UTC)
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
        Disney's Moana Island (tens of gigabytes). Pixar's Kitchen Set waits on the question below.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
