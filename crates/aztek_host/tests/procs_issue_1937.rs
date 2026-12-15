@@ -268,6 +268,42 @@ fn a_weight_map_master_file_puts_the_weights_on_the_skin() {
 }
 
 #[test]
+fn a_missing_weight_map_leaves_the_bind_untouched() {
+    let mut c = Core::new();
+    ok(&mut c, "source \"importSkinMap\";");
+    ok(&mut c, "polyCube -name guardMesh; joint -name guardJ1 -position 0 1 0; joint -name guardJ2 -position 1 1 0;");
+    ok(&mut c, "select -r guardJ1 guardJ2 guardMesh; skinCluster -name guardCluster;");
+
+    // A known bind: some weight of each joint on the first vertex, and the cluster normalizing.
+    ok(&mut c, "setAttr guardCluster.normalizeWeights 1;");
+    ok(&mut c, "skinPercent -tv guardJ1 0.4 guardCluster guardMesh.vtx[0];");
+    ok(&mut c, "skinPercent -tv guardJ2 0.6 guardCluster guardMesh.vtx[0];");
+    assert!((float(&mut c, "skinPercent -query -t guardJ1 guardCluster guardMesh.vtx[0];") - 0.4).abs() < 1e-6);
+
+    // The first map is there and the second is not.
+    std::fs::create_dir_all("/tmp/opencode/issue1937guard").unwrap();
+    std::fs::write("/tmp/opencode/issue1937guard/guardJ1.map", "0 0.9\n1 0.9\n").unwrap();
+    std::fs::write(
+        "/tmp/opencode/issue1937guard.master",
+        "guardMesh guardJ1 guardJ1.map\nguardMesh guardJ2 guardJ2Missing.map\n",
+    )
+    .unwrap();
+    ok(&mut c, "select -r guardMesh;");
+    let err = c
+        .mel_checked("importSkinWeightMap(0, \"/tmp/opencode/issue1937guard.master\", \"map\");")
+        .unwrap_err();
+    assert!(err.contains("missing or not a text table"), "{err}");
+
+    // Nothing moved: the weights, the normalization mode and the selection are as they were.
+    assert!((float(&mut c, "skinPercent -query -t guardJ1 guardCluster guardMesh.vtx[0];") - 0.4).abs() < 1e-6);
+    assert!((float(&mut c, "skinPercent -query -t guardJ2 guardCluster guardMesh.vtx[0];") - 0.6).abs() < 1e-6);
+    assert_eq!(int(&mut c, "getAttr guardCluster.normalizeWeights;"), 1);
+    assert_eq!(strings(&mut c, "ls -selection;"), vec!["guardMesh".to_string()]);
+    // No map was counted.
+    assert!(!flag(&mut c, "optionVar -exists importSkinMapApplied;"));
+}
+
+#[test]
 fn the_create_node_settings_are_made_and_refreshed() {
     let mut c = Core::new();
     ok(&mut c, "source \"initCreateNodeOptionVars\";");
