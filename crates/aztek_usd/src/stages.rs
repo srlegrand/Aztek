@@ -244,6 +244,7 @@ pub fn entry_of(g: &mut Graph, shape: NodeId) -> Result<Rc<Entry>, String> {
 pub fn forget_all() {
     BY_NODE.with(|m| m.borrow_mut().clear());
     BY_FILE.with(|m| m.borrow_mut().clear());
+    crate::scene_cache::forget_all();
 }
 
 /// A stage opened by a script, not shown by a proxy unless one opens the same file. Opening a file twice gives one stage.

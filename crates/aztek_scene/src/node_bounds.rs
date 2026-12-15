@@ -8,6 +8,25 @@ use crate::mesh_nodes::MeshNode;
 use crate::plug::NodeId;
 use crate::transform::Transform;
 
+/// Object-space bounds a crate outside the scene works out for its own shape type, such as a USD stage's proxy.
+/// None when it has nothing to bound.
+pub type ShapeBoundsFn = fn(&mut Graph, NodeId) -> Option<(DVec3, DVec3)>;
+
+static SHAPE_BOUNDS: std::sync::RwLock<Vec<(String, ShapeBoundsFn)>> = std::sync::RwLock::new(Vec::new());
+
+/// Lets a shape type (and the types made from it) say its own bounds. Registering a type again replaces its function.
+pub fn register_shape_bounds(type_name: &str, f: ShapeBoundsFn) {
+    let mut v = SHAPE_BOUNDS.write().unwrap_or_else(|e| e.into_inner());
+    v.retain(|(t, _)| t != type_name);
+    v.push((type_name.to_string(), f));
+}
+
+fn shape_bounds_fn(g: &Graph, id: NodeId) -> Option<ShapeBoundsFn> {
+    let n = g.node(id)?;
+    let v = SHAPE_BOUNDS.read().unwrap_or_else(|e| e.into_inner());
+    v.iter().find(|(t, _)| n.ty().is_a(t)).map(|(_, f)| *f)
+}
+
 /// Object-space bounds of a node's own geometry: a mesh's points, or a point provider's components (a curve's points
 /// and handles). A transform has its shapes' bounds. Invalid for nodes with none, such as groups and locators. Reads
 /// evaluated values.
@@ -19,6 +38,15 @@ pub fn object_bounds(g: &mut Graph, id: NodeId) -> Bounds {
             if s.valid() {
                 b.extend(s.min);
                 b.extend(s.max);
+            }
+        }
+        return b;
+    }
+    if let Some(f) = shape_bounds_fn(g, id) {
+        if let Some((lo, hi)) = f(g, id) {
+            if lo.is_finite() && hi.is_finite() && lo.cmple(hi).all() {
+                b.extend(lo);
+                b.extend(hi);
             }
         }
         return b;

@@ -20,6 +20,7 @@ pub mod prim_cmds;
 pub mod prims;
 pub mod proxy;
 pub mod render;
+pub mod scene_cache;
 pub mod py_api;
 pub mod stages;
 pub mod translate;
