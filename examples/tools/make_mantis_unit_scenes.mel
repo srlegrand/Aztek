@@ -162,6 +162,34 @@ select -r hero; nonLinear -type bend -n "lean"; setAttr lean.curvature 50;
 mantisSave("geometry", "an_edit_under_a_deformer");
 
 // ========================================================================================================== Simulation
+// A sheet of cloth dropped on a ball and a floor (an example until 15/12/2026).
+file -f -new;
+playbackOptions -min 1 -max 96;
+polyPlane -n "floor" -w 1200 -h 1200;
+polySphere -n "ball" -r 60; move 0 60 0 ball;
+polyPlane -n "sheet" -w 300 -h 300 -sx 30 -sy 30; move 0 180 0 sheet;
+currentTime 1;
+createCloth -n "sheetCloth" -preset "cotton" sheet;
+collider -n "ballCollider" ball;
+collider -n "floorCollider" floor;
+mantisSave("simulation", "cloth_on_a_ball");
+
+// Boxes dropped on a sheet held at its corners: rigid bodies and cloth in the one solve (an example until 15/12/2026).
+file -f -new;
+playbackOptions -min 1 -max 120;
+polyPlane -n "hammock" -w 400 -h 400 -sx 30 -sy 30;
+currentTime 1;
+createCloth -n "hammockCloth" -preset "heavyDenim" hammock;
+setAttr hammockCloth.damp 0.5;
+dynamicConstraint -type "nail" "hammock.vtx[0]" "hammock.vtx[30]" "hammock.vtx[930]" "hammock.vtx[960]";
+for ($k = 0; $k < 3; $k++) {
+    string $box[] = `polyCube -n ("box" + ($k + 1)) -w 60 -h 60 -d 60`;
+    move (($k - 1) * 100) (150 + $k * 80) 0 $box[0];
+    rotate 0 ($k * 25) 0 $box[0];
+    rigidBody -active -si 1 -m 20 -b 0.1 $box[0];
+}
+mantisSave("simulation", "rigid_bodies_on_cloth");
+
 // Particles from an emitter, pulled down and blown about, bouncing on a floor.
 file -f -new;
 playbackOptions -min 1 -max 120;

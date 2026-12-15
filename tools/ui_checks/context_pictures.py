@@ -18,11 +18,12 @@ pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 examples = Path(__file__).resolve().parents[2] / "examples/mantis"
 only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
 
-# Context key, example scene, node to select, name of the picture.
+# Context key, example scene, node to select, name of the picture, and the frame to show where it is not the first.
 SHOTS = [
     ("scene", "scene/a_village_street.ma", "load", "mantis-context-scene"),
     ("geometry", "../../tests/unit_scenes/geometry/two_branches_into_one.ma", "mix", "mantis-context-geometry"),
     ("simulation", "../../tests/unit_scenes/simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
+    ("simulation", "simulation/washing_day_in_a_gale.ma", "gale", "mantis-example-washing-day", 60),
     ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
     ("compute", "compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
@@ -97,7 +98,7 @@ def run():
     # The wrong ways first: every context on an empty scene, and one that is not there.
     cmds.file(new=True, force=True)
     empty = {}
-    for key, _scene, _select, _name in shots:
+    for key, *_rest in shots:
         cmds.contextView(context=key)
         settle(0.3)
         empty[key] = len(cmds.contextView(nodes=True, context=key) or [])
@@ -109,8 +110,11 @@ def run():
         check["unknown"] = "refused: %s" % e
     settle(0.3)
     for round in (1, 2):
-        for key, scene, select, name in shots:
+        for key, scene, select, name, *frame in shots:
             cmds.file(str(examples / scene), o=True, f=True)
+            # A simulation is stepped frame by frame up to the frame shown.
+            for t in range(2, (frame[0] if frame else 1) + 1):
+                cmds.currentTime(t)
             # The examples are shaded and textured: the view shows the images, through the scene's camera where it has one.
             for panel in set(cmds.getPanel(type="modelPanel") or []) & set(cmds.getPanel(visiblePanels=True) or []):
                 cmds.modelEditor(panel, edit=True, displayTextures=True)
@@ -165,8 +169,8 @@ QApplication.instance().quit()
     for shot in got["shots"]:
         assert shot["nodes"] > 0, "the context shows nothing: %r" % shot
         assert shot["selected"], "the node to show was selected: %r" % shot
-    firsts = {s["context"]: s["nodes"] for s in got["shots"] if s["round"] == 1}
-    seconds = {s["context"]: s["nodes"] for s in got["shots"] if s["round"] == 2}
+    firsts = {s["scene"]: s["nodes"] for s in got["shots"] if s["round"] == 1}
+    seconds = {s["scene"]: s["nodes"] for s in got["shots"] if s["round"] == 2}
     assert firsts == seconds, "the same scene opened twice shows the same nodes: %r %r" % (firsts, seconds)
     assert not errors, "errors in the Script Editor:\n" + "\n".join(errors)
-    print("Context pictures passed: %d contexts, each opened twice." % len(firsts))
+    print("Context pictures passed: %d scenes, each opened twice." % len(firsts))

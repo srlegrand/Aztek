@@ -125,7 +125,7 @@ createNode shadingEngine -n "box2SG";
 	setAttr ".ihi" 0;
 	setAttr ".ro" yes;
 createNode file -n "box2Image";
-	setAttr ".ftn" -type "string" "sourceimages/wood.jpg";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/wood.jpg";
 createNode place2dTexture -n "box2ImagePlace";
 createNode standardSurface -n "box3Surface";
 	setAttr ".bc" -type "float3" 0.1 0.55 0.6 ;
