@@ -72,6 +72,8 @@ public:
     void run_startup(const QString& script, const QString& screenshot);
     // The window as a build shows it: the view and nothing else, the real-time graph playing.
     void enter_player();
+    // A window that is one view of this size and nothing else: a playblast worker's (--view-only).
+    void enter_view_only(QSize view);
     // The window's size and panels as they were last closed; before the window is shown (#225).
     void restore_saved_window();
     void open_file(const QString& path);
@@ -170,6 +172,9 @@ private:
     bool no_prompts_ = false;
     // Started with --play: the window of a build.
     bool player_ = false;
+    // --view-only: the view's size, or empty. Like a player, it leaves the saved window and session alone.
+    QSize view_only_;
+    void start_view_only();
     void start_player();
     bool hotkey(QKeyEvent* k, bool press, bool only_hotbox = false);
     // runtime.cpp: named actions, the hotkey table and its editor.

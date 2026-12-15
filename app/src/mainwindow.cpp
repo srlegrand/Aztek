@@ -2240,6 +2240,32 @@ void MainWindow::enter_player() {
     no_prompts_ = true;
 }
 
+void MainWindow::enter_view_only(QSize view) {
+    view_only_ = view;
+    no_prompts_ = true;
+}
+
+// A playblast worker's window: every bar, menu and panel away, one view, sized so the view is the size asked for. The
+// script that follows sets the camera and writes the frames.
+void MainWindow::start_view_only() {
+    for (QMenuBar* m : findChildren<QMenuBar*>()) m->hide();
+    if (statusBar()) statusBar()->hide();
+    for (QToolBar* t : findChildren<QToolBar*>()) t->hide();
+    for (QDockWidget* d : findChildren<QDockWidget*>()) d->hide();
+    panels_->set_layout(0);
+    setWindowTitle("Aztek playblast");
+    for (ViewportWidget* v : panels_->views()) {
+        if (!v->isVisible()) continue;
+        v->set("viewCubeVisible", "false");
+        // What the window holds besides the view is added back on.
+        QApplication::processEvents();
+        const QSize extra = size() - v->size();
+        resize(view_only_ + extra);
+        QApplication::processEvents();
+        break;
+    }
+}
+
 // The window as a build shows it: every bar, menu and panel away, the view through the scene's own camera when it has
 // one, and the graph playing.
 void MainWindow::start_player() {
@@ -2833,7 +2859,7 @@ void MainWindow::closeEvent(QCloseEvent* e) {
         return;
     }
     // A build's bare window is not the editor's layout: it leaves the saved one alone.
-    if (player_) {
+    if (player_ || !view_only_.isEmpty()) {
         e->accept();
         return;
     }
@@ -2855,13 +2881,15 @@ void MainWindow::restore_saved_window() {
 }
 
 void MainWindow::run_startup(const QString& script, const QString& screenshot) {
-    no_prompts_ = !screenshot.isEmpty() || player_;
+    // A build's window and a worker's are not the editor: no prompts, no layout, and the session's state is left alone.
+    const bool bare = player_ || !view_only_.isEmpty();
+    no_prompts_ = !screenshot.isEmpty() || bare;
     QSettings s;
     // The saved geometry and panels were restored before the window was shown (#225).
     exec_quiet("constructionHistory", QJsonObject{{"state", s.value("prefs/constructionHistory", true).toBool()}});
     const QString workspace = s.value("workspaces_current", kDefaultWorkspace).toString();
     const QString saved_workspace = s.value("window/workspace").toString();
-    if (screenshot.isEmpty() && !player_ && (workspace != "General" || s.contains("workspaces/General")
+    if (screenshot.isEmpty() && !bare && (workspace != "General" || s.contains("workspaces/General")
                                || (!saved_workspace.isEmpty() && saved_workspace != workspace))) {
         // Workspace editors must exist before Qt can put their docks back where the user left them.
         apply_workspace(workspace);
@@ -2869,13 +2897,14 @@ void MainWindow::run_startup(const QString& script, const QString& screenshot) {
             restore_layout(s.value("window/state").toByteArray());
     }
     // Last time ended without closing: offer the newest autosave. Not when a script or a screenshot drives the run.
-    const bool crashed = s.value("session/running", false).toBool();
-    s.setValue("session/running", true);
+    const bool crashed = !bare && s.value("session/running", false).toBool();
+    if (!bare) s.setValue("session/running", true);
     // The welcome screen follows, unless it was turned off or a scene is open by then: after an unclean end as well,
     // which had kept it from ever showing for those whose Aztek doesn't get to close itself.
-    const bool welcome = script.isEmpty() && screenshot.isEmpty() && !player_ && state()["file"].toString().isEmpty();
+    const bool welcome = script.isEmpty() && screenshot.isEmpty() && !bare && state()["file"].toString().isEmpty();
     if (player_) QTimer::singleShot(0, this, [this] { start_player(); });
-    if (crashed && script.isEmpty() && screenshot.isEmpty() && !player_) {
+    if (!view_only_.isEmpty()) start_view_only();
+    if (crashed && script.isEmpty() && screenshot.isEmpty() && !bare) {
         QTimer::singleShot(800, this, [this, welcome] {
             QString latest = ask("autoSave", QJsonObject{{"query", true}, {"queried", QJsonArray{"latestFile"}}}).toString();
             if (!latest.isEmpty() && QMessageBox::question(this, "Recover", "Aztek did not close properly last time.\n\nOpen the newest autosave?\n" + latest,
@@ -2887,7 +2916,7 @@ void MainWindow::run_startup(const QString& script, const QString& screenshot) {
         });
     }
     // New versions: asked about once, then checked in the background. Not when a script or a screenshot drives the run.
-    if (script.isEmpty() && screenshot.isEmpty() && !player_)
+    if (script.isEmpty() && screenshot.isEmpty() && !bare)
         QTimer::singleShot(2500, this, [this] { updates_at_startup(this, [this] { return close(); }); });
     if (welcome && !crashed) QTimer::singleShot(600, this, [this] { show_welcome(true); });
     if (!script.isEmpty()) {
