@@ -59,7 +59,7 @@ How an item is worked:
    - a. A script as an output: done 14/12/2026 (see Done).
    - b. A wait-for: done 14/12/2026 (see Done).
    - c. (in progress, 15/12/2026 01:40 UTC) A file copy or publish of what other outputs wrote.
-   - d. (in progress, 15/12/2026 02:45 UTC) A USD export of the scene with the exporter's options.
+   - d. A USD export of the scene with the exporter's options: done 15/12/2026 (see Done).
    - e. A playblast.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
@@ -519,3 +519,16 @@ How an item is worked:
 - 15/12/2026: Context View, a wire that runs back up. A node driving one above it (`shown` hides `coin` in
   `a_coin_game`) had its wire drawn straight up through the nodes between, where it hid behind them. It now goes out
   beside them. Seen in the README's Real-Time picture.
+- 15/12/2026: Compute 3d, a USD export as an output. `azUsdOut` writes the scene, or the objects wired into it or
+  named, through the USD exporter, with the exporter's options as attributes of its own names and defaults and an
+  `options` string in the export dialog's form for the rest (it wins; an unknown name is a warning, `file` and
+  `selection` an error). `animation` off is one static sample at the current time, on the node's frames into one file;
+  in a job it is one task. A name goes under the project's `scenes`, where the export dialog starts. The file is
+  written beside its place and moved over it whole, so a failed export leaves the old file and nothing else. Tab
+  menu USD Export, Run on its node, a line under it, Export this object when an object is dropped on it, a save
+  dialog on its folder button. Tests in `crates/aztek_host/tests/usd_out.rs` (8); `tools/ui_checks/usd_export.py`
+  under Xvfb; six scenes in `examples/mantis/compute/`; a job of a cache, the export and a script run on this
+  machine in batch. Left: the export runs inside Aztek on Run, as Render and Cache do, so a large one holds the
+  interface while it writes (a 250,000 face sphere took 0.1 s here); a task's process ended half way leaves its
+  `.writing-` file beside the target (the target itself is untouched); `frameSample` and the other list options go
+  through `options` only; the Attribute Editor names the first `Default U S D Format`; low memory was not tried.
