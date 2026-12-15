@@ -309,6 +309,31 @@ fn paste_skips_locked_destinations() {
 }
 
 #[test]
+fn paste_with_layer_keeps_clipboard_positions() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n b;");
+    for (plug, value) in [("b.tx", 2.0), ("b.ty", 7.0), ("b.sx", 1.0), ("b.sy", 1.0)] {
+        c.s.run("setKeyframe", json!({"args": [plug], "time": 1.0, "value": value})).unwrap();
+    }
+    ok(&mut c, "animLayer L1;");
+    c.s.run("copyKey", json!({"args": ["b.tx", "b.ty"]})).unwrap();
+    let value = |core: &mut Core, plug: &str| core.s.run("getAttr", json!({"args": [plug], "time": 1.0})).unwrap().as_f64().unwrap();
+    let paste = |core: &mut Core, plugs: Value| {
+        core.s.run("pasteKey", json!({"args": plugs, "option": "merge", "animLayer": "BaseAnimation"})).unwrap()
+    };
+    assert_eq!(paste(&mut c, json!(["b.scaleX", "b.scaleY"])), json!(2));
+    assert_eq!(value(&mut c, "b.sx"), 2.0);
+    assert_eq!(value(&mut c, "b.sy"), 7.0);
+    for plug in ["b.sx", "b.sy"] {
+        c.s.run("setKeyframe", json!({"args": [plug], "time": 1.0, "value": 1.0})).unwrap();
+    }
+    ok(&mut c, "setAttr -l on b.sx;");
+    assert_eq!(paste(&mut c, json!(["b.scaleX", "b.scaleY"])), json!(1));
+    assert_eq!(value(&mut c, "b.sx"), 1.0);
+    assert_eq!(value(&mut c, "b.sy"), 7.0);
+}
+
+#[test]
 fn sets_after_filters_leave_the_deformer() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n b; cluster -n cl b.vtx[0];");
