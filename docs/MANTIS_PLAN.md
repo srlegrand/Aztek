@@ -105,8 +105,8 @@ How an item is worked:
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
      section 11 has it.
-     - d2. A second game, a breakout: a paddle, a ball that bounces off walls, paddle and bricks, rows of bricks that
-       score and go, lives, a win and a loss, R to start again. (in progress, 15/12/2026 11:45 UTC)
+     - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
+       track or a maze.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -797,6 +797,16 @@ How an item is worked:
   over Real-Time and fixed: a graph kept playing through `file -o` and `file -new` (the next scene got the old play's
   put-back and had undo off), and a save while playing wrote the play's copies into the file. Left: with no GPU here a
   frame takes seconds and the game plays in slow motion, so its speed was not judged.
+- 15/12/2026: Richer examples 8d2, the second game. `knock_down_the_wall` in `examples/mantis/real_time/`: a breakout
+  in a castle courtyard, made of the graph alone. A and D move a cart, an iron ball turns at the walls, the cart and
+  21 bricks, a brick touched falls and scores, the ball speeds up with the score, three misses lose, every brick down
+  wins, R starts again; cobbles, brick, planks, rust and a clear sky from the shared CC0 images, a noise, a checker,
+  ramps and plain colours. `rt_graph.rs` plays it (a cart after the ball wins with no miss; left alone it is lost; R;
+  steps of 0 to 1000 seconds keep the ball in the court; Stop) and `tools/ui_checks/breakout_game.py` plays it in the
+  interface and as a build. Found and fixed while making it: R put the bricks back one step before the ball was served,
+  so the ball knocked one down from where the last game left it; the serve and a shared reach are now worked out before
+  the ball and the bricks. Left: a ball turns by its axis only (no angle from where it meets the cart); a ball between
+  two bricks can take both; with no GPU the build plays in slow motion, so its speed was not judged.
 - 15/12/2026: Stability pass, Real-Time, all 6 scenes. `tools/ui_checks/context_stability.py` under Xvfb (Play, Build...,
   each node's menu, Tab, drags, Delete, undo): Aztek did not crash or hang and no error line came up. It found that a
   graph left playing went on through the next scene opened, so every scene after the first was passed while playing

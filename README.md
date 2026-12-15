@@ -325,6 +325,17 @@ the same anywhere.
 ![The game as a build: a bare window through gameCam, the crate of planks on the grass, the hearts, the fruit falling between the trees](docs/mantis-fruit-game-build.png)
 *The same game as a build, played by its launcher in a window of its own, with the textures it carried.*
 
+`knock_down_the_wall` is the second game, a breakout in a castle courtyard. A and D move a cart; an iron ball rolls
+off the side walls, the cart and a wall of 21 bricks, each brick it touches falls and scores, and the ball speeds up
+with the score. Three misses lose it, every brick down wins it, R starts again. Cobbles, brick, planks and rust are
+photographs, the towers a noise, a row of bricks a checker, the roofs and the score bar ramps, lit by a clear sky.
+
+![Two screens: knock_down_the_wall playing through gameCam on the left, four bricks down, with its graph of 236 nodes in the Context View on the right](docs/mantis-wall-game.png)
+*The breakout playing on the left, its graph on the right.*
+
+![The breakout as a build: a bare window through gameCam, the courtyard, the wall of bricks, the cart and the ball](docs/mantis-wall-game-build.png)
+*The breakout as a build, in a window of its own.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -342,7 +353,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 5
-for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 6 for Real-Time. They live in
+for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 7 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
