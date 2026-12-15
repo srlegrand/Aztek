@@ -388,6 +388,20 @@ What they found, and what is fixed:
   exports 250 and 1,000 props named alike (`Prop_<i>|Geom|Prop`, twelve materials and a display colour) and fails
   when four times the props take more than nine times as long: before, export took 39 times as long. The unit scene
   `tests/unit_scenes/usd/props_named_alike_shade_and_round_trip.usda` holds 120 of them.
+- Fixed (8c7, 15/12/2026): a single-sided mesh (Double Sided off, which USD's `doubleSided` is unless a file says
+  otherwise) was drawn by the Vulkan viewport from behind only, so an imported production stage drew nothing from the
+  side its faces were turned to, and the panel's Backface Culling left out the front faces of every mesh. Every
+  culling pipeline took a clockwise winding on screen for the front, where the projection and Vulkan's downward
+  framebuffer keep a face toward the eye counter-clockwise, as the OpenGL views already had it. One setting now holds
+  it for every pipeline (`FRONT_FACE` in `aztek_host/src/render.rs`). Glass's second interface, drawn from the back
+  faces, was drawing the front faces for the same reason. A mirrored shape (an odd number of negative scales) winds
+  the other way, so culling it would leave out its front faces in either view: it is drawn from both sides, so it is
+  never lost; culling it the right way round is plan item 8c8.
+  `crates/aztek_host/tests/viewport_culling.rs` draws the unit scene
+  `tests/unit_scenes/viewport/single_and_double_sided.ma` (written by the `.mel` beside it) in the real program with
+  Vulkan and with OpenGL, from in front and from behind, Backface Culling off and on, and checks which of a
+  single-sided and a double-sided plane and open box are drawn and that the mirrored plane is. Before the fix the
+  Vulkan view had twelve of the sixteen wrong (every single-sided case, and every case with Backface Culling on).
 - A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
   warning line. A garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.

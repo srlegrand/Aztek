@@ -115,14 +115,14 @@ How an item is worked:
      - c5. Pixar's Kitchen Set in the tests (srlegrand, 15/12/2026: tests only, never in the repository, never
        pictured): done 15/12/2026 (see Done).
      - c6. Importing and exporting many small meshes cost more with every mesh: done 15/12/2026 (see Done).
-     - c7. A single-sided mesh (`doubleSided` 0) is not drawn in the viewport from the side its normals face (from
-       behind was not looked at). USD's `doubleSided` is false unless a file says otherwise, so a production stage imported into
-       nodes (the Kitchen Set, the unit scene `props_named_alike_shade_and_round_trip.usda`) draws nothing. Seen
-       15/12/2026: `polyPlane -ax 0 0 1` with `doubleSided` 0, face normal (0, 0, 1) by `polyInfo -fn`, seen from the
-       default camera, is not drawn; the same plane double-sided is. Every culling pipeline in
-       `aztek_host/src/render.rs` (`main`'s file) is built with `FrontFace::CLOCKWISE`, so the cull is likely the wrong
-       way round; the back face pass (`CullModeFlags::FRONT`) shares the setting and needs checking with it. Fix with a
-       test that draws single-sided and double-sided planes and boxes from both sides, Backface Culling on and off. (in progress, 15/12/2026 19:38 UTC)
+     - c7. A single-sided mesh (`doubleSided` 0) was not drawn by the Vulkan viewport from the side its normals face:
+       done 15/12/2026 (see Done).
+     - c8. Cull a mirrored shape (an odd number of negative scales, so its faces wind the other way on screen) the
+       right way round: pipelines, or a front face set per draw, that wind the other way for it, in Vulkan and OpenGL.
+       Until then such a shape with Double Sided off or under Backface Culling is drawn from both sides (`cull_back`
+       in `aztek_host/src/viewport.rs`). `viewport_culling.rs` checks it is drawn from in front; add from behind. Seen
+       15/12/2026, not looked into: in a playblast with the default lighting, the inside of the double-sided open box
+       of the same unit scene (a back face) is black with Vulkan and lit in its colour with OpenGL.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -417,6 +417,14 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Contexts, 8c7: single-sided meshes are drawn from the side they face. Every Vulkan culling pipeline
+  took a clockwise winding on screen for the front; the projection's y and the framebuffer's both run down, so a face
+  toward the eye stays counter-clockwise, as OpenGL's views had it. One `FRONT_FACE` in `aztek_host/src/render.rs`
+  holds it now; glass's back-face pass was drawing front faces for the same reason. A mirrored shape is drawn from
+  both sides under culling so it is never lost. Test: `aztek_host/tests/viewport_culling.rs`, the real program with
+  Vulkan and OpenGL on the unit scene `tests/unit_scenes/viewport/single_and_double_sided.ma`, both sides, Backface
+  Culling off and on; before the fix twelve of its sixteen cells were wrong with Vulkan. Left: mirrored shapes culled
+  the right way round (c8).
 - 15/12/2026: Contexts, 8c6: many small meshes cost each the same. Profiled with `perf`: each imported mesh's
   `sets -forceElement` asked every shading group for its members by name, and a name walks every node of the same
   short name; export asked every group again for each shape. Groups and sets are now kept by the graph until a node
