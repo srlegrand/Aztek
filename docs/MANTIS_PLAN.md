@@ -605,3 +605,8 @@ How an item is worked:
   size asked for; references written with a relative path are found from the copy's hidden folder, not tried;
   Windows and macOS were not run; drawing speed is software drawing's here (24 frames at 640 by 360 in about 9 s in
   batch, 14 s from the button), not measured on a GPU.
+- 15/12/2026: Stability pass, Compute, the four playblast scenes. `tools/ui_checks/context_stability.py` over them under
+  Xvfb (every button pressed twice, Run on the job, each node's menu and its entries, Tab, the box, Delete, undo):
+  Aztek did not crash or hang, no dialog came up, and the only error lines were the three `playblasts_that_fail` is
+  there for. Left: the other Compute scenes not passed since the USD ones; a wire dragged from a port in Compute
+  offers nothing yet.
