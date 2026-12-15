@@ -35,6 +35,51 @@ fn source_of(c: &Ctx, a: &Attribute) -> Option<(Prim, String)> {
     Some((c.stage.prim(prim).ok()?, prop.to_string()))
 }
 
+/// What feeds a shader input, as UsdShade resolves it: a connection followed through node graph outputs and the
+/// interface inputs of materials and node graphs (MaterialX documents read as layers connect every shader input to
+/// its material's interface) until it reaches a shader's output, or the attribute holding the value.
+enum Feed {
+    Shader(Prim, String),
+    Value(Attribute),
+}
+
+fn feed(c: &Ctx, a: &Attribute) -> Feed {
+    let mut cur = a.clone();
+    // A bound on the hops, so a connection that loops back is read as no connection.
+    for _ in 0..32 {
+        let Some(first) = cur.connections().ok().and_then(|t| t.first().cloned()) else { return Feed::Value(cur) };
+        let Some((prim_path, prop)) = first.split_property() else { return Feed::Value(cur) };
+        let Ok(prim) = c.stage.prim(prim_path) else { return Feed::Value(cur) };
+        let ty = prim.type_name().ok().flatten().map(|t| t.as_str().to_string()).unwrap_or_default();
+        if ty != "NodeGraph" && ty != "Material" {
+            return Feed::Shader(prim, prop.to_string());
+        }
+        cur = prim.attribute(prop);
+    }
+    Feed::Value(a.clone())
+}
+
+/// The shader feeding an input, if one does.
+fn shader_feeding(c: &Ctx, a: &Attribute) -> Option<(Prim, String)> {
+    match feed(c, a) {
+        Feed::Shader(p, out) => Some((p, out)),
+        Feed::Value(_) => None,
+    }
+}
+
+/// The attribute holding an input's value, through interface inputs; None when a shader feeds it.
+fn value_attr(c: &Ctx, a: &Attribute) -> Option<Attribute> {
+    match feed(c, a) {
+        Feed::Value(v) => Some(v),
+        Feed::Shader(..) => None,
+    }
+}
+
+/// Image readers: UsdPreviewSurface's and MaterialX's.
+fn is_image(id: &str) -> bool {
+    id == "UsdUVTexture" || id.starts_with("ND_image_") || id.starts_with("ND_tiledimage_")
+}
+
 fn v3f_of(a: &Attribute) -> Option<DVec3> {
     let v = a.get_at::<gf::Vec3f>(at(None)).ok().flatten()?;
     Some(DVec3::new(v.x as f64, v.y as f64, v.z as f64))
@@ -51,7 +96,7 @@ fn shader_id(p: &Prim) -> String {
 /// The surface shader a Material's output reaches.
 fn surface_shader(c: &Ctx, mat: &Prim) -> Option<Prim> {
     for name in ["outputs:surface", "outputs:arnold:surface", "outputs:displayColor:surface", "outputs:mtlx:surface"] {
-        if let Some((p, _)) = source_of(c, &mat.attribute(name)) {
+        if let Some((p, _)) = shader_feeding(c, &mat.attribute(name)) {
             return Some(p);
         }
     }
@@ -70,11 +115,18 @@ fn make_texture(c: &mut Ctx, tex: &Prim) -> Result<Option<NodeId>, String> {
     shading::connect_placement(&mut c.s.graph, place, file).map_err(|e| e.to_string())?;
     let g = &mut c.s.graph;
     set_attr(g, file, "fileTextureName", PlugValue::String(path));
-    let space = token_of(tex, "inputs:sourceColorSpace").unwrap_or_default();
-    set_attr(g, file, "colorSpace", PlugValue::String(if space == "raw" { "Raw".into() } else { "sRGB".into() }));
-    for (input, wrap, mirror) in [("inputs:wrapS", "wrapU", "mirrorU"), ("inputs:wrapT", "wrapV", "mirrorV")] {
-        match token_of(tex, input).as_deref() {
-            Some("black" | "clamp") => set_attr(g, place, wrap, PlugValue::Bool(false)),
+    let mtlx = shader_id(tex).starts_with("ND_");
+    let srgb = if mtlx {
+        // A MaterialX image is in its document's space (linear) unless its file names another.
+        tex.attribute("inputs:file").color_space().ok().flatten().is_some_and(|t| openusd_texture_is_srgb(t.as_str()))
+    } else {
+        token_of(tex, "inputs:sourceColorSpace").unwrap_or_default() != "raw"
+    };
+    set_attr(g, file, "colorSpace", PlugValue::String(if srgb { "sRGB".into() } else { "Raw".into() }));
+    let modes = if mtlx { [("inputs:uaddressmode", "wrapU", "mirrorU"), ("inputs:vaddressmode", "wrapV", "mirrorV")] } else { [("inputs:wrapS", "wrapU", "mirrorU"), ("inputs:wrapT", "wrapV", "mirrorV")] };
+    for (input, wrap, mirror) in modes {
+        match token_of(tex, input).or_else(|| tex.attribute(input).get_at::<String>(at(None)).ok().flatten()).as_deref() {
+            Some("black" | "clamp" | "constant") => set_attr(g, place, wrap, PlugValue::Bool(false)),
             Some("mirror") => set_attr(g, place, mirror, PlugValue::Bool(true)),
             _ => {}
         }
@@ -102,10 +154,16 @@ fn make_texture(c: &mut Ctx, tex: &Prim) -> Result<Option<NodeId>, String> {
     Ok(Some(file))
 }
 
-/// The input's texture source, if it connects to a UsdUVTexture.
+/// A MaterialX colour space name that is sRGB encoded.
+fn openusd_texture_is_srgb(space: &str) -> bool {
+    let l = space.to_ascii_lowercase();
+    l.contains("srgb") && !l.starts_with("lin")
+}
+
+/// The input's texture source, if it connects to an image reader.
 fn texture_input(c: &Ctx, a: &Attribute) -> Option<Prim> {
-    let (p, _) = source_of(c, a)?;
-    (shader_id(&p) == "UsdUVTexture").then_some(p)
+    let (p, _) = shader_feeding(c, a)?;
+    is_image(&shader_id(&p)).then_some(p)
 }
 
 fn connect(c: &mut Ctx, from: &str, to: &str) -> Result<(), String> {
@@ -117,12 +175,13 @@ fn material_type(c: &Ctx, sh: &Prim) -> String {
     if !c.o.preferred_material.is_empty() && c.o.preferred_material != "none" {
         return c.o.preferred_material.clone();
     }
-    let spec = sh.attribute("inputs:useSpecularWorkflow").get_at::<i32>(at(None)).ok().flatten() == Some(1);
+    let val = |name: &str| value_attr(c, &sh.attribute(name));
+    let spec = val("inputs:useSpecularWorkflow").and_then(|a| a.get_at::<i32>(at(None)).ok().flatten()) == Some(1);
     if spec {
         return "blinn".into();
     }
-    let metallic = float_of(&sh.attribute("inputs:metallic")).is_some() || sh.attribute("inputs:metallic").has_authored_connections().unwrap_or(false);
-    let rough = float_of(&sh.attribute("inputs:roughness"));
+    let metallic = val("inputs:metallic").as_ref().and_then(float_of).is_some() || shader_feeding(c, &sh.attribute("inputs:metallic")).is_some();
+    let rough = val("inputs:roughness").as_ref().and_then(float_of);
     if metallic || rough.is_some_and(|r| r < 1.0) {
         return "standardSurface".into();
     }
@@ -161,6 +220,9 @@ fn build_material(c: &mut Ctx, path: &sdf::Path) -> Result<Option<String>, Strin
         connect(c, &format!("{shader_name}.outColor"), &format!("{sg}.surfaceShader"))?;
         return Ok(Some(sg));
     }
+    if shader_id(&sh).starts_with("ND_standard_surface") {
+        return standard_surface(c, &mat_name, &sh).map(Some);
+    }
     let ty = material_type(c, &sh);
     let name = node_name(sh.path().name().unwrap_or("surface"));
     let made = c.s.run("shadingNode", json!({"args": [ty.clone()], "asShader": true, "name": name})).map_err(|e| e.to_string())?;
@@ -177,7 +239,7 @@ fn build_material(c: &mut Ctx, path: &sdf::Path) -> Result<Option<String>, Strin
             let f = c.s.graph.path(file);
             connect(c, &format!("{f}.outColor"), &format!("{shader_name}.{color_attr}"))?;
         }
-    } else if let Some(v) = v3f_of(&d) {
+    } else if let Some(v) = value_attr(c, &d).as_ref().and_then(v3f_of) {
         set_attr(&mut c.s.graph, sn, color_attr, PlugValue::Vec3(v));
     }
     let op = sh.attribute("inputs:opacity");
@@ -188,15 +250,20 @@ fn build_material(c: &mut Ctx, path: &sdf::Path) -> Result<Option<String>, Strin
                 connect(c, &format!("{f}.outTransparency"), &format!("{shader_name}.transparency"))?;
             }
         }
-    } else if let Some(v) = float_of(&op) {
+    } else if let Some(v) = value_attr(c, &op).as_ref().and_then(float_of) {
         if standard {
             set_attr(&mut c.s.graph, sn, "opacity", PlugValue::Vec3(DVec3::splat(v)));
         } else {
             set_attr(&mut c.s.graph, sn, "transparency", PlugValue::Vec3(DVec3::splat(1.0 - v)));
         }
     }
+    let val = |c: &Ctx, name: &str| value_attr(c, &sh.attribute(name));
+    let emissive = val(c, "inputs:emissiveColor").as_ref().and_then(v3f_of);
+    let roughness = val(c, "inputs:roughness").as_ref().and_then(float_of);
+    let specular = val(c, "inputs:specularColor").as_ref().and_then(v3f_of);
+    let metallic = val(c, "inputs:metallic").as_ref().and_then(float_of);
     let g = &mut c.s.graph;
-    if let Some(v) = v3f_of(&sh.attribute("inputs:emissiveColor")) {
+    if let Some(v) = emissive {
         if standard {
             set_attr(g, sn, "emissionColor", PlugValue::Vec3(v));
             set_attr(g, sn, "emission", PlugValue::Float(1.0));
@@ -204,7 +271,7 @@ fn build_material(c: &mut Ctx, path: &sdf::Path) -> Result<Option<String>, Strin
             set_attr(g, sn, "incandescence", PlugValue::Vec3(v));
         }
     }
-    if let Some(r) = float_of(&sh.attribute("inputs:roughness")) {
+    if let Some(r) = roughness {
         match ty.as_str() {
             "blinn" => set_attr(g, sn, "eccentricity", PlugValue::Float(r)),
             "standardSurface" => set_attr(g, sn, "specularRoughness", PlugValue::Float(r)),
@@ -212,15 +279,89 @@ fn build_material(c: &mut Ctx, path: &sdf::Path) -> Result<Option<String>, Strin
             _ => {}
         }
     }
-    if let Some(v) = v3f_of(&sh.attribute("inputs:specularColor")) {
+    if let Some(v) = specular {
         set_attr(g, sn, "specularColor", PlugValue::Vec3(v));
     }
     if standard {
-        if let Some(m) = float_of(&sh.attribute("inputs:metallic")) {
+        if let Some(m) = metallic {
             set_attr(g, sn, "metalness", PlugValue::Float(m));
         }
     }
     Ok(Some(sg))
+}
+
+/// A MaterialX standard_surface (`ND_standard_surface_surfaceshader`) as a standardSurface, whose attributes are its
+/// inputs' names in camel case: values set, images read by file nodes, a normal map through a bump2d in tangent space.
+/// What feeds an input from another kind of node is listed in the import's warnings and left at its value.
+fn standard_surface(c: &mut Ctx, mat_name: &str, sh: &Prim) -> Result<String, String> {
+    let name = node_name(sh.path().name().unwrap_or("surface"));
+    let made = c.s.run("shadingNode", json!({"args": ["standardSurface"], "asShader": true, "name": name})).map_err(|e| e.to_string())?;
+    let shader_name = result_name(&made);
+    let sn = find(c, &shader_name).ok_or("no shader")?;
+    let sg = make_group(c, mat_name)?;
+    connect(c, &format!("{shader_name}.outColor"), &format!("{sg}.surfaceShader"))?;
+    // One file node for each image, shared by the inputs it feeds (the chess pieces' colour feeds three).
+    let mut files: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut inputs: Vec<Attribute> = sh.authored_attributes().unwrap_or_default();
+    inputs.sort_by_key(|a| a.name().to_string());
+    for a in inputs {
+        let full = a.name().to_string();
+        let Some(input) = full.strip_prefix("inputs:") else { continue };
+        let attr = if input == "normal" { "normalCamera".to_string() } else { camel(input) };
+        if plug_of(&c.s.graph, sn, &attr).is_none() {
+            continue;
+        }
+        match feed(c, &a) {
+            Feed::Value(v) => {
+                if let Some(pv) = crate::import::value_to_plug(&v) {
+                    // MaterialX's colour3 opacity and the node's: both three numbers; a float given for one is spread.
+                    let pv = match (pv, get_v3(&mut c.s.graph, sn, &attr).is_some()) {
+                        (PlugValue::Float(f), true) => PlugValue::Vec3(DVec3::splat(f)),
+                        (pv, _) => pv,
+                    };
+                    set_attr(&mut c.s.graph, sn, &attr, pv);
+                }
+            }
+            Feed::Shader(src, _) => {
+                let id = shader_id(&src);
+                if attr == "normalCamera" && id.starts_with("ND_normalmap") {
+                    let Some((img, _)) = shader_feeding(c, &src.attribute("inputs:in")).filter(|(p, _)| is_image(&shader_id(p))) else {
+                        c.warnings.push(format!("{}: a normal map not read from an image", src.path()));
+                        continue;
+                    };
+                    let Some(file) = image_file(c, &img, &mut files)? else { continue };
+                    let made = c.s.run("shadingNode", json!({"args": ["bump2d"], "asUtility": true})).map_err(|e| e.to_string())?;
+                    let bump = result_name(&made);
+                    let _ = c.s.run("setAttr", json!({"args": [format!("{bump}.bumpInterp"), 1]}));
+                    if let Some(scale) = value_attr(c, &src.attribute("inputs:scale")).as_ref().and_then(float_of) {
+                        let _ = c.s.run("setAttr", json!({"args": [format!("{bump}.bumpDepth"), scale]}));
+                    }
+                    connect(c, &format!("{file}.outAlpha"), &format!("{bump}.bumpValue"))?;
+                    connect(c, &format!("{bump}.outNormal"), &format!("{shader_name}.normalCamera"))?;
+                } else if is_image(&id) {
+                    let Some(file) = image_file(c, &src, &mut files)? else { continue };
+                    let colour = get_v3(&mut c.s.graph, sn, &attr).is_some();
+                    let plug = if colour { "outColor" } else { "outColorR" };
+                    connect(c, &format!("{file}.{plug}"), &format!("{shader_name}.{attr}"))?;
+                } else {
+                    c.warnings.push(format!("{}: {input} is fed by {id}, which is not read", sh.path()));
+                }
+            }
+        }
+    }
+    Ok(sg)
+}
+
+/// The file node reading an image shader, made once for every input it feeds.
+fn image_file(c: &mut Ctx, img: &Prim, files: &mut std::collections::HashMap<String, String>) -> Result<Option<String>, String> {
+    let key = img.path().as_str().to_string();
+    if let Some(f) = files.get(&key) {
+        return Ok(Some(f.clone()));
+    }
+    let Some(file) = make_texture(c, img)? else { return Ok(None) };
+    let f = c.s.graph.path(file);
+    files.insert(key, f.clone());
+    Ok(Some(f))
 }
 
 /// The node type for a shader id from the reference renderer's USD: arnold:flat is aiFlat, arnold:standard_surface

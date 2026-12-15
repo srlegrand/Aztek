@@ -966,7 +966,7 @@ pub fn import(s: &mut Session, o: &ImportOpts) -> Result<Vec<NodeId>, String> {
         return Err(format!("mayaUSDImport: no file {}", o.file));
     }
     let session_file = variant_session(o, &o.prim_path)?;
-    let mut b = Stage::builder().schema_registry(openusd_schemas::schema_registry()).resolver(crate::extras::AztekResolver::new()).load(InitialLoadSet::LoadAll);
+    let mut b = Stage::builder().schema_registry(openusd_schemas::schema_registry()).resolver(crate::extras::AztekResolver::new()).format(&openusd_mtlx::MTLX).load(InitialLoadSet::LoadAll);
     if let Some(f) = &session_file {
         b = b.session_layer(f.to_string_lossy().into_owned());
     }

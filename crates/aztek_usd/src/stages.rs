@@ -157,6 +157,7 @@ pub fn open_entry(file: &str, session_text: &str, load_payloads: bool) -> Result
     let b = Stage::builder()
         .schema_registry(openusd_schemas::schema_registry())
         .resolver(crate::extras::AztekResolver::new())
+        .format(&openusd_mtlx::MTLX)
         .load(if load_payloads { InitialLoadSet::LoadAll } else { InitialLoadSet::LoadNone })
         .session_layer(session_file.to_string_lossy().into_owned());
     let stage = if file.is_empty() {

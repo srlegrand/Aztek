@@ -447,6 +447,7 @@ dependencies = [
  "log",
  "moho",
  "openusd",
+ "openusd-mtlx",
  "openusd-schemas",
  "serde_json",
 ]

@@ -659,10 +659,16 @@ impl Scene {
             member_container(&nodes, &up)
         };
         let mut l = Look::default();
-        if let Some(c) = color(param(&node, "diffuseColor")) {
+        // UsdPreviewSurface's names, else MaterialX standard_surface's.
+        let standard = param(&node, "base_color").is_some() || upstream(&node, "base_color").is_some() || text(member_value(&node, moho::tokens::material::NODE_IDENTIFIER)).is_some_and(|t| t.starts_with("ND_standard_surface"));
+        let (colour_input, rough_input, metal_input) = if standard { ("base_color", "specular_roughness", "metalness") } else { ("diffuseColor", "roughness", "metallic") };
+        if let Some(c) = color(param(&node, colour_input)) {
             l.color = c;
+        } else if standard {
+            // standard_surface's own default.
+            l.color = [0.8, 0.8, 0.8];
         }
-        if let Some(tex) = upstream(&node, "diffuseColor") {
+        if let Some(tex) = upstream(&node, colour_input) {
             let file = match param(&tex, "file") {
                 Some(Value::AssetPath(a)) => a.resolved_path().map(str::to_string).or_else(|| (!a.authored_path.is_empty()).then(|| a.authored_path.clone())),
                 Some(Value::String(s)) => Some(s),
@@ -675,13 +681,20 @@ impl Scene {
                 l.texture_space = space.filter(|x| x != "auto").unwrap_or_default();
             }
         }
-        if let Some(o) = number(param(&node, "opacity")) {
+        if standard {
+            // The base weight scales the colour, a texture's too; its default is 0.8.
+            let base = number(param(&node, "base")).unwrap_or(0.8) as f32;
+            l.color = l.color.map(|x| x * base);
+        }
+        if let Some(o) = number(param(&node, "opacity")).or_else(|| color(param(&node, "opacity")).map(|c| ((c[0] + c[1] + c[2]) / 3.0) as f64)) {
             l.opacity = o as f32;
         }
-        if let Some(r) = number(param(&node, "roughness")) {
+        if let Some(r) = number(param(&node, rough_input)) {
             l.roughness = r as f32;
+        } else if standard {
+            l.roughness = 0.2;
         }
-        if let Some(m) = number(param(&node, "metallic")) {
+        if let Some(m) = number(param(&node, metal_input)) {
             l.metallic = m as f32;
         }
         let i = self.look_value(l);
