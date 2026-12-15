@@ -295,6 +295,12 @@ impl NodeBehavior for HistoryNode {
         let args = args_of(d);
         let ids = components_on(d.string(INPUT_COMPONENTS), self.op.kind, &input);
         let spec = spec_of(d);
+        // An input grown past what the edit can make room for (an edit upstream changed): the input passes through.
+        if let Err(e) = crate::mesh_budget::check(self.op.node_type, self.op.command, &args, &input, self.op.kind, &ids) {
+            log::warn!("{}: {e}", self.op.node_type);
+            d.set_output(OUTPUT, PlugValue::Mesh(Some(input)));
+            return;
+        }
         let mut m = (*input).clone();
         let run = self.op.run;
         match apply_edit(&mut m, spec.as_ref(), &ids, self.op.kind, &mut |m, s, sym| run(&args, m, s, sym)) {

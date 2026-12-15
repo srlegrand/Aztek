@@ -221,6 +221,7 @@ pub(crate) fn run_op_with(s: &mut Session, node_type: &str, a: &Args, prep: &mut
             let cage = crate::modifiers::cage(g, node).map(|m| (*m).clone()).unwrap_or_default();
             let mut args = folded.clone();
             prep(g, node, &cage, &ids, &mut args)?;
+            crate::mesh_budget::check(op.node_type, op.command, &args, &cage, op.kind, &ids)?;
             let run = op.run;
             let (a1, op1) = (&args, &*op);
             let got = apply_targets(g, op.kind, BTreeMap::from([(node, ids)]), &mut |m, sel, sym| run(a1, m, sel, sym), Some((op1, a1)), follow)?;

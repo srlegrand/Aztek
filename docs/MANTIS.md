@@ -356,8 +356,9 @@ What they found, and what is fixed:
 - Fixed: `xform -q` on a shape (a proxy shape's bounding box, here) read the transform's `matrix` slot, which a shape
   uses for something else, and the panic ended Aztek. A shape's own matrix is the identity
   (`xform_query_on_a_shape_does_not_end_the_program` in `aztek_scene/tests/bake_pivot.rs`).
-- Not yet: the chess pieces' materials are MaterialX documents referenced as layers (`King_mat.mtlx`), which are not
-  read, so the pieces draw and import untextured (plan item 8c2).
+- Fixed (8c2, 15/12/2026): the chess pieces' materials are MaterialX documents referenced as layers
+  (`@./King_mat.mtlx@</MaterialX/Materials>`), which were not read, so the pieces drew and imported untextured. See
+  MaterialX documents as layers below.
 - Fixed: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stayed at zero, so `exactWorldBoundingBox`,
   `xform -q -boundingBox` and the box of a stage's transform were empty. A stage now has the box of what it draws:
   at the proxy's time, under its `primPath`, without its `excludePrimPaths`, hidden prims or purposes it does not
@@ -367,15 +368,87 @@ What they found, and what is fixed:
   `a_stage_has_the_box_of_its_import` in `production_scenes.rs` (each scene's stage box against the box of the
   same file imported into nodes) and `tools/ui_checks/usd_frame.py` (F, A and View Fit on the chess set from a
   camera thrown away, and F on a stage whose file is missing).
+- A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
+  warning line. A garbage `.usdc`, an empty
+  `.usda` and a missing file are errors that name the file, and Aztek goes on.
+
+#### MaterialX documents as layers
+
+A reference, payload or sublayer naming a `.mtlx` file reads it as a USD layer, as the reference's usdMtlx plug-in
+does: each `surfacematerial` is a `Material` at `/MaterialX/Materials/<name>`, its shader a `Shader` whose `info:id`
+is the MaterialX node definition (`ND_standard_surface_surfaceshader`), its node graphs `NodeGraph`s, and the shader's
+inputs connected through the material's interface inputs. The reading is the `openusd-mtlx` crate's, registered with
+every stage Aztek opens (a proxy's and `mayaUSDImport`'s). The image paths stay relative to the `.mtlx`.
+
+- Drawn and rendered: a material whose surface is a `standard_surface` shows its `base_color` image or colour, scaled
+  by `base` (0.8 unless set), with its `specular_roughness`, `metalness` and `opacity`. The viewport and Harold read
+  the same look. A UsdPreviewSurface as before.
+- Imported: a `standard_surface` becomes a `standardSurface`, each input set on the attribute of its name in camel
+  case (`specular_roughness` is `specularRoughness`). An input fed by an image is a `file` node with a
+  `place2dTexture`, one for each image however many inputs it feeds, in sRGB when the document says
+  `srgb_texture` and Raw otherwise, `uaddressmode` and `vaddressmode` on the placement's wrap and mirror; a colour
+  input reads its `outColor`, a number its `outColorR`. A `normalmap` fed by an image is a `bump2d` in tangent space
+  (`bumpInterp` 1) on `normalCamera`, its `scale` on `bumpDepth`. An input fed by any other node is listed in the
+  import's warnings and left at its value. Inputs of UsdPreviewSurface that come through a material's interface (a
+  UsdPreviewSurface written as MaterialX) are read the same way.
+- Tried the wrong way (`crates/aztek_usd/tests/materialx.rs`): a document that is missing, cut off half way, empty,
+  not XML at all, or that includes itself, and one whose images are not there. In each the stage opens and draws both
+  meshes, the import makes them, and nothing ends. A document that is not there gives `USD: <file> is not found` and
+  one that cannot be read `USD: MaterialX document <file> not read: <why>` in the Script Editor; before, both were
+  passed over in silence. Any layer, reference or payload a stage names that is not there now gives the first line,
+  once for each file. The same document imported twice makes two networks named apart.
+- The Open Chess Set: 15 looks, 13 of them textured, drawn in 0.41 s (a debug build); imported, 22 standardSurface networks, 19
+  reading their colour image (the pawns' glass tops are a colour and a transmission), every one with its normal map.
+- Not read: MaterialX nodes other than images and normal maps feeding a `standard_surface` (a `mix`, a `noise`), other
+  surface shaders (`open_pbr_surface`, `gltf_pbr`), displacement, and `<look>` assignments, which usdMtlx does not
+  read either. An image's `texcoord`, `uvtiling` and `uvoffset` are not carried to the placement.
+- The unit scene `tests/unit_scenes/usd/materialx_layer/` (a pedestal with three images and a normal map, a floor of
+  values) is opened by the tests.
+
+![The Open Chess Set as a proxy, the pieces drawn with their MaterialX textures](mantis-usd-chess.png)
+*The Open Chess Set (CC BY 4.0, the Academy Software Foundation; artwork by Moeen Sayed and Mujtaba Sayed, contributed
+by SideFX) as one proxy: every piece and the board drawn with the colour images its MaterialX document names. The
+pawns' glass tops draw white: the viewport and Harold's look of a stage do not read transmission.*
+
+![The Open Chess Set rendered by Harold from the proxy, with a sky dome and a directional light](mantis-usd-chess-harold.png)
+*The same proxy rendered by Harold at 960 by 540 with a sky dome and a directional light, in 66 s on two cores with no
+GPU (`render persp` in Aztek with no window).*
 
 ![The Open Chess Set as a stage and a cube set apart, both framed by A from a camera thrown far off](mantis-usd-frame-all.png)
 *`tools/ui_checks/usd_frame.py`: A frames the chess set's stage and a cube beside it, from a camera thrown far off.*
-- A scene whose referenced files are missing imports with nothing in it and no warning; a garbage `.usdc`, an empty
-  `.usda` and a missing file are errors that name the file, and Aztek goes on.
 
 ![Four proxies of the USD Mini Car Kit, each with its own stage, the vehicle variant set to tractor, ambulance, formula and van, textured from the kit's images](mantis-usd-vehicles.png)
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four proxies, `shareStage` off so each holds its own
 variant (tractor, ambulance, formula, van).*
+
+## A mesh edit never takes Aztek down
+
+Smoothing, dividing, extruding, bevelling and mirroring multiply a mesh's corners, so a few in a row, or one with many
+divisions, could ask for more memory than the machine has, and the system ended Aztek (found in the stability pass
+over Geometry on 15/12/2026, which pressed every edit of a node's menu again and again on one mesh). Before such an
+edit is made, `crates/aztek_scene/src/mesh_budget.rs` works out the corners it would make from its settings and the
+faces it works on (a corner costs about 200 bytes, and room is wanted for six copies of the result: the history's,
+the deformers' after it, the view's buffers, what the edit works with on the way) and compares them with the memory
+free, the process's control group limit included:
+
+- A command that would not fit is refused with both figures and makes no node. Four levels of smoothing on a sphere
+  of 400 faces with 64 MB free: `polySmooth: the result would have about 99840 faces and need about 457 MB of memory,
+  and 64 MB is free; nothing was changed`.
+- Past what a mesh's 32-bit indices can hold (`polySubdivideFacet -dv 30` on a cube) it is refused whatever is free.
+- A history node asked for too much later (its divisions raised in the Channel Box, its input grown upstream) passes
+  its input through with a warning, so the scene still draws; lowering the setting or freeing memory brings the edit
+  back.
+- An edit that adds no faces (Quadrangulate, Reduce) still makes a whole new mesh, so it is checked too: a mesh grown
+  past a sixth of the memory free can be looked at but not edited until memory is freed. Edits whose result needs
+  less than 64 MB are not checked. Only faces narrow the estimate: an edit on ten faces of a large mesh is made when
+  one on the whole of it would not be.
+
+Tests in `crates/aztek_scene/tests/mesh_budget.rs`, the stability pass's case among them.
+
+The same pass then selected everything in a node's history and pressed Delete: the deformers, their handles and the
+Orig shape they read. Closing the chain removed the Orig shape before its turn came, and reading the gone node ended
+Aztek. Now what is already gone is passed over (`deleting_deformers_with_their_orig_shape_selected_does_not_end_the_program`
+in `deform_handles.rs`).
 
 ## Compute
 

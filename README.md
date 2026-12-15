@@ -99,7 +99,8 @@ Objects. A wire means one drives another: a constraint, a connection. Double cli
 The inside of one object: what makes its geometry, its history top down, ending in its shape. Drag from the dot under
 a node to nothing and pick an edit: it lands straight after that node, in the middle of the history if that is where
 the node is. Drag from one node onto another and the second takes its mesh from the first. Edits cut out of the
-history stay as greyed loose ends, to be wired back or deleted.
+history stay as greyed loose ends, to be wired back or deleted. An edit whose result would not fit in the memory free
+(smoothing a mesh of a million faces again, say) is refused with both figures instead of letting the system end Aztek.
 
 ![The Geometry context: two deformed spheres blended into a third through a blend shape](docs/mantis-context-geometry.png)
 *`two_branches_into_one`: inside `hero`, its own sphere and two deformed copies meet in a blend shape, `mix`.*
@@ -403,16 +404,28 @@ imported into nodes, written by the Compute context's USD export and imported ag
 [docs/MANTIS_USD_SCENES.md](docs/MANTIS_USD_SCENES.md), timing, memory and what they found in
 [docs/MANTIS.md](docs/MANTIS.md). The chess set's 723,568 faces import in a third of a second and export in a fifth.
 
+The chess set's materials are MaterialX documents referenced as layers. Aztek reads them as the reference's USD
+plug-in does: the viewport and Harold draw each piece with its images, and an import makes `standardSurface`
+networks with file textures and normal maps. A material document that is missing or broken is named in a warning
+line, and the rest of the stage still opens.
+
+![The Open Chess Set rendered by Harold, black and white pieces on a marble board, textured from their MaterialX documents](docs/mantis-usd-chess-harold.png)
+*The Open Chess Set (CC BY 4.0, the Academy Software Foundation; artwork by Moeen Sayed and Mujtaba Sayed) as one
+proxy, rendered by Harold with its MaterialX textures.*
+
+![The Open Chess Set as a proxy in the viewport, every piece and the board textured](docs/mantis-usd-chess.png)
+*The same proxy in the viewport.*
+
 ![Four proxies of the USD Mini Car Kit side by side, the variant set to tractor, ambulance, formula and van, textured from the kit's images](docs/mantis-usd-vehicles.png)
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four stages, each with its own vehicle variant.*
 
 A stage has the box of what it draws, so `exactWorldBoundingBox`, `boundingBoxMin` and `boundingBoxMax`, F (Frame
 Selected), A (Frame All) and View Fit take it in, at the stage's time and under its prim path and purposes. Each
-scene's stage box is the box of the same file imported into nodes.
+scene's stage box is the box of the same file imported into nodes, once the import's change of units is allowed for.
 
 ![The Open Chess Set as a USD stage, framed by F from a camera thrown far off, its box drawn round it](docs/mantis-usd-frame-selected.png)
-*The Open Chess Set (CC BY 4.0, the Academy Software Foundation) as a stage, selected and framed with F from a camera
-thrown far off; the box round it is the stage's.*
+*The Open Chess Set as a stage, selected and framed with F from a camera thrown far off; the box round it is the
+stage's.*
 
 ## Checking it
 

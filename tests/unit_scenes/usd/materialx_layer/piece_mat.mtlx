@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<materialx version="1.38" colorspace="lin_rec709">
+  <nodegraph name="NG_Piece">
+    <image name="colour_image" type="color3">
+      <input name="file" type="filename" value="tex/piece_colour.png" colorspace="srgb_texture" />
+    </image>
+    <image name="rough_image" type="float">
+      <input name="file" type="filename" value="tex/piece_rough.png" />
+    </image>
+    <image name="normal_image" type="vector3">
+      <input name="file" type="filename" value="tex/piece_normal.png" />
+    </image>
+    <normalmap name="normal_map" type="vector3">
+      <input name="in" type="vector3" nodename="normal_image" />
+    </normalmap>
+    <output name="colour_out" type="color3" nodename="colour_image" />
+    <output name="rough_out" type="float" nodename="rough_image" />
+    <output name="normal_out" type="vector3" nodename="normal_map" />
+  </nodegraph>
+  <standard_surface name="Piece_SS" type="surfaceshader">
+    <input name="base" type="float" value="1.0" />
+    <input name="base_color" type="color3" nodegraph="NG_Piece" output="colour_out" />
+    <input name="subsurface_color" type="color3" nodegraph="NG_Piece" output="colour_out" />
+    <input name="specular_roughness" type="float" nodegraph="NG_Piece" output="rough_out" />
+    <input name="metalness" type="float" value="0.25" />
+    <input name="coat_color" type="color3" value="0.2, 0.4, 0.6" />
+    <input name="normal" type="vector3" nodegraph="NG_Piece" output="normal_out" />
+  </standard_surface>
+  <surfacematerial name="M_Piece" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="Piece_SS" />
+  </surfacematerial>
+  <standard_surface name="Plain_SS" type="surfaceshader">
+    <input name="base_color" type="color3" value="0.9, 0.1, 0.05" />
+    <input name="specular_roughness" type="float" value="0.6" />
+  </standard_surface>
+  <surfacematerial name="M_Plain" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="Plain_SS" />
+  </surfacematerial>
+</materialx>

@@ -48,7 +48,9 @@ Copyright (c) 2015 Chad Vernon. Licence: MIT, full text in `crates/aztek_host/te
 
 USD stages are read and written through the `openusd` and `openusd-schemas` crates (https://github.com/mxpv/openusd), at
 git revision 9ba06114fdb6a43e33f534cc0f8fa4aa1292ee2c, the one Moho pins, so both read the same stages. Built into the
-program unmodified. Copyright (c) 2024 Maksym Pavlenko. Licence: MIT.
+program unmodified. Copyright (c) 2024 Maksym Pavlenko. Licence: MIT. Its `openusd-mtlx` crate, which reads MaterialX
+documents referenced by a stage as layers, is MIT as well and embeds MaterialX's own node definition libraries, which
+are Apache-2.0 (Copyright Contributors to the MaterialX Project); their licence text is in the crate's `libraries/LICENSE`.
 
 ## Moho
 

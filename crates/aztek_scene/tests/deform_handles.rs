@@ -115,3 +115,27 @@ connectAttr "twist1Handle.wm" "twist1.ma";
     assert!((ea - 90.0).abs() < 1e-6, "{ea}");
     assert_eq!(ty(&mut s, "twist1HandleShape"), json!("deformTwist"));
 }
+
+/// Deleting the deformers and the Orig shape they read, all selected together (the stability pass over Geometry
+/// selected everything in a node's history and pressed Delete): closing the chain removed the Orig shape before it came
+/// to its turn, and reading the gone node ended Aztek. The deformers, their handles and the Orig shape go; the mesh
+/// stays, undeformed; undo brings them back.
+#[test]
+fn deleting_deformers_with_their_orig_shape_selected_does_not_end_the_program() {
+    let mut s = Session::new();
+    run(&mut s, "polyCylinder", json!({"name": "hero", "height": 4, "subdivisionsHeight": 8}));
+    let faces = run(&mut s, "polyEvaluate", json!({"args": ["hero"], "face": true}));
+    run(&mut s, "nonLinear", json!({"args": ["hero"], "type": "bend"}));
+    run(&mut s, "nonLinear", json!({"args": ["hero"], "type": "twist"}));
+    assert_eq!(run(&mut s, "objExists", json!({"args": ["heroShapeOrig"]})), json!(true));
+    run(&mut s, "select", json!({"args": ["heroShapeOrig", "bend1", "twist1", "bend1Handle", "twist1Handle"], "replace": true}));
+    run(&mut s, "delete", json!({}));
+    for gone in ["bend1", "twist1", "bend1Handle", "twist1Handle", "heroShapeOrig"] {
+        assert_eq!(run(&mut s, "objExists", json!({"args": [gone]})), json!(false), "{gone}");
+    }
+    assert_eq!(run(&mut s, "polyEvaluate", json!({"args": ["hero"], "face": true})), faces);
+    s.undo();
+    for back in ["bend1", "twist1", "bend1Handle", "heroShapeOrig"] {
+        assert_eq!(run(&mut s, "objExists", json!({"args": [back]})), json!(true), "{back}");
+    }
+}
