@@ -21,6 +21,9 @@ How an item is worked:
   repo (`tools/` fetches it into a folder git ignores) and is still used for tests and for the README's screenshots,
   which make the page far better to look at; tests skip when it is absent. What fails to load or looks wrong is
   fixed in the same slice or listed under Questions for srlegrand with the file's name.
+  Small scenes made to test one thing are unit scenes, not examples (srlegrand, 15/12/2026): they go in
+  `tests/unit_scenes/<context>/`, not in `examples/mantis/`. Keep every one of them, add hundreds more, and run them
+  on each build. An example is one larger scene in which many things happen, and there are few of them.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
 - Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
   srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
@@ -77,6 +80,21 @@ How an item is worked:
      built in the Real-Time graph, each with a screenshot.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
+9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
+   grown into a long list of what read as unit tests, behind a menu with submenus, which is not nice to use.
+   Slices:
+   - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
+     script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
+     `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
+     themselves, so adding a scene needs no edit to a test.
+   - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
+     (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
+     hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
+   - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
+     real shading and textures (item 8), things moving or running. Fewer examples than there are contexts times
+     three, each worth opening.
+   - d. File > Examples: replace the menu with submenus by something flat and light (see the question under
+     Questions for srlegrand). The examples the README shows come first.
 
 ## 2. Compute
 
@@ -164,6 +182,10 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+
+- File > Examples without submenus (15/12/2026). A proposal: one Examples window, a grid of pictures with a title
+  and one line each, grouped by context with a filter, opened from File > Examples. Or a single flat list of the few
+  rich examples in the menu itself. Which one? Until you say, build the window.
 - Compute: `computeRun` in a queue or cloud mode returns once the queue has the jobs; `exitCodes` in `run.json` is the
   submission's, and the tasks' own ends are only in the queue (`sacct` for Slurm). Should it, or a `-wait` flag, stay
   until the cluster is done (`sbatch --wait`) and record each task's exit code, as a local run does?
