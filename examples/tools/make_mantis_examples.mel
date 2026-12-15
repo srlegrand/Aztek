@@ -1058,6 +1058,26 @@ createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "Say which of the
 connectAttr byRepository.message ask.model[0];
 mantisSave("machine_learning", "a_model_named_by_its_repository");
 
+// A download to cancel. Press Download on the model: a worker process fetches it, and while it goes the node's button
+// reads Cancel. Press Cancel: the worker ends, the Script Editor says it was cancelled and the node's summary says so.
+// Press Download again: it carries on from what had come, and the line counts it.
+file -f -new;
+createNode -n "tiny" azModel; setAttr -type "string" tiny.source "tinyllama-1.1b";
+createNode -n "ask" azInfer; setAttr -type "string" ask.prompt "Name three kinds of joint in a rig."; setAttr ask.maxTokens 40;
+connectAttr tiny.message ask.model[0];
+mantisSave("machine_learning", "a_download_to_cancel");
+
+// Two downloads, one cancelled. Press both Download buttons, then Cancel on one: it ends, and the other goes on to
+// the end in its own worker.
+file -f -new;
+createNode -n "qwen" azModel; setAttr -type "string" qwen.source "qwen2.5-0.5b";
+createNode -n "smolLarger" azModel; setAttr -type "string" smolLarger.source "smollm2-360m";
+createNode -n "askQwen" azInfer; setAttr -type "string" askQwen.prompt "Name a kind of light."; setAttr askQwen.maxTokens 16;
+createNode -n "askSmol" azInfer; setAttr -type "string" askSmol.prompt "Name a kind of light."; setAttr askSmol.maxTokens 16;
+connectAttr qwen.message askQwen.model[0];
+connectAttr smolLarger.message askSmol.model[0];
+mantisSave("machine_learning", "two_downloads_one_cancelled");
+
 // An answer in the Script Editor. Open the Script Editor, press Download on the model if it is not here yet, then Run
 // on the question: when the run is done the answer is printed as a comment line that starts with the node's name
 // (// ask: ... //) and is in the node's text as well. No file is asked for: outputFile is for pictures.
