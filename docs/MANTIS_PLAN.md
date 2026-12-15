@@ -108,6 +108,8 @@ How an item is worked:
      section 11 has it.
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
+     - d3. A third game, a maze: a player led through walls to a goal, with pickups, a timer and a way to lose. (in
+       progress, 15/12/2026 13:45 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
