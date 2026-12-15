@@ -95,7 +95,9 @@ How an item is worked:
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
-     built in the Real-Time graph, each with a screenshot. (in progress, 15/12/2026 09:50 UTC)
+     built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
+     Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
+     section 11 has it.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -737,3 +739,14 @@ How an item is worked:
   every Job ended (6 complete, 3 failed as meant), and the only error lines were the ones those scenes are there for
   (a cache that cannot be written, a namespace and an image that are not there; `mpirun` and `sbatch` not installed
   for `mpi_slurm_and_kubernetes`, whose Kubernetes dispatcher names no image). A pass takes about 11 minutes here.
+- 15/12/2026: Richer examples 8d, the first game. `catch_the_falling_fruit` in `examples/mantis/real_time/`: A and D
+  move a crate, three fruits fall from places picked at random, caught ones score and speed the fruit up, three on the
+  grass end it (hearts go, a flag springs up), R starts again; grass, planks and bark from CC0 photographs (Poly Haven,
+  credited in `textures/CREDITS.md`), ramps, a noise and a checker, a sky image of a citrus orchard. `rt_graph.rs` plays
+  it (a player that follows the lowest fruit catches five or more; left alone it ends; R starts it again) and
+  `tools/ui_checks/fruit_game.py` plays it in the interface and as a build. Found and fixed: a build left out the
+  pictures its scene reads, so a built game was grey anywhere else (`rtBuild` now copies them into `textures/`, tiled
+  names and name clashes too, and warns of one it cannot find); the player window showed no textures and was titled
+  `scene`; in a loop the graph works nodes out in the order they were made, so the game's end, made before the
+  counters, came back one step after R (the example now makes its sums after the counters). Left: with no GPU here a
+  frame takes seconds and the game plays in slow motion, so its speed was not judged.

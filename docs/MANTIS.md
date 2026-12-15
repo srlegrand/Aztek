@@ -1080,8 +1080,34 @@ command). Build... stands beside it. While it plays the keys and the pointer are
 
 `rtBuild -output folder` (the Build... button, or Build... in the context's menu) writes a build: a folder with a launcher named for it, the
 scene, and the program that plays it. The launcher runs `aztek --play scene.ma`: a bare window through the scene's
-first camera that is not `persp`, no menus or panels, the graph playing. `-noRuntime` leaves the program out for
-machines that have Aztek. A build is that folder, not one compiled file.
+first camera that is not `persp`, textured, no menus or panels, the graph playing, titled with the build's name. `-noRuntime` leaves the program out for
+machines that have Aztek. A build is that folder, not one compiled file. Every picture the scene reads (a `file`
+node's or an `aiImage`'s, every tile of a `<UDIM>` or `<uvtile>` name) is copied into `textures/` in the build and the
+build's scene names the copy, so the build looks the same on a machine that has none of the files; two different
+pictures of one name go into a folder named for the node. A picture that cannot be found keeps its path and is a
+warning in the Script Editor. The open scene keeps its own paths.
+
+### A complete game
+
+`examples/mantis/real_time/catch_the_falling_fruit.ma` is a whole game made of the graph alone, in an orchard. A and D
+move a crate of planks; an apple, an orange and a pear fall from the trees, each from a place picked at random; one in
+the crate counts and falls again from a new place, and the fruit falls faster with each one caught. Three on the
+grass and the game is over: the fruit and the crate stop, the three hearts are gone, and a chequered flag springs up.
+R starts it again. A bar grows with the score on a spring, the crowns sway on a noise, and a line of leaves drifts
+over the grass. It is shaded throughout: grass, planks and bark from photographs, a ramp on the leaves and on the bar,
+a noise in the orange's peel, a checker on the flag, plain colours on the rest, lit by a sky image of a citrus orchard
+and a sun. The four images are CC0 from Poly Haven, credited in `examples/mantis/real_time/textures/CREDITS.md`.
+`rt_graph.rs` plays it: a player that follows the lowest fruit catches at least five, three left to fall end it, and R
+starts it again.
+
+![Two screens: the game playing through gameCam on the left, its graph on the right](mantis-fruit-game.png)
+
+![The game as a build, in a window of its own, with the textures it carried](mantis-fruit-game-build.png)
+
+`tools/ui_checks/fruit_game.py` plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
+back as it was, tries the wrong ways (Play twice, Stop with nothing playing, Build while playing, Build where a file
+stands in the folder's place), then builds it and runs the launcher on its own. With no GPU the view draws in software
+and a frame takes seconds, so a game plays in slow motion there: a step is at most a tenth of a second of play.
 
 What is here is the base: inputs, signals, logic, copies and a way to ship. Not in yet: its own renderer settings and
 post effects, sound and MIDI in, video in and out, particles and physics driven from the graph, and a scripting node.

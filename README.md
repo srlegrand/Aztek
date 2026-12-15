@@ -312,6 +312,19 @@ folder with a launcher that plays the scene in a bare window.
 ![Real-Time: Play and Build at the top left of the Context View](docs/mantis-real-time-buttons.png)
 *Play and Build... stay at the top left of the view however the network is panned or zoomed.*
 
+`catch_the_falling_fruit` is a whole game made of the graph alone. A and D move a crate under an orchard; an apple,
+an orange and a pear fall from places picked at random, each one caught scores and makes the fruit faster, three on
+the grass end the game (the hearts go, a chequered flag springs up) and R starts again. Grass, planks and bark are
+photographs, the leaves and the score bar are ramps, the orange's peel is a noise and the flag a checker, lit by a sky
+image of a citrus orchard (CC0, from Poly Haven). Build... writes it with its pictures beside it, so the build looks
+the same anywhere.
+
+![Two screens: catch_the_falling_fruit playing through gameCam on the left, four caught and the score bar up, with its graph of 74 nodes in the Context View on the right](docs/mantis-fruit-game.png)
+*The game playing on the left, its graph on the right: steering, three fruits that fall, are caught or land, the counters, the lives and the flag.*
+
+![The game as a build: a bare window through gameCam, the crate of planks on the grass, the hearts, the fruit falling between the trees](docs/mantis-fruit-game-build.png)
+*The same game as a build, played by its launcher in a window of its own, with the textures it carried.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -329,7 +342,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
-for Rig & Animation, 3 for Lighting, 44 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+for Rig & Animation, 3 for Lighting, 47 for Compute, 26 for Machine Learning and 6 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
