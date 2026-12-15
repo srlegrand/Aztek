@@ -443,3 +443,102 @@ fn saving_while_the_graph_plays_saves_the_scene_as_it_rests() {
     assert!(!std::fs::read_to_string(dir.join("all.ma")).unwrap().contains("many_copies"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The breakout's cart goes under the ball, as a player would.
+fn follow_the_ball(c: &mut Core, seconds: f64) {
+    let steps = (seconds / 0.02) as usize;
+    for _ in 0..steps {
+        let dx = num(c, "getAttr ball.tx") - num(c, "getAttr cart.tx");
+        let keys = if dx > 0.3 { "rtInput -key a -up; rtInput -key d -down;" } else if dx < -0.3 { "rtInput -key d -up; rtInput -key a -down;" } else { "rtInput -key a -up; rtInput -key d -up;" };
+        c.mel_checked(&format!("{keys} rtStep -dt 0.02;")).unwrap();
+    }
+    c.mel_checked("rtInput -clear;").unwrap();
+}
+
+fn bricks_standing(c: &mut Core) -> usize {
+    let mut n = 0;
+    for row in 1..=3 {
+        for col in 1..=7 {
+            if c.mel_checked(&format!("getAttr brick{row}_{col}.v")).unwrap() == true {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
+fn ball_in_the_court(c: &mut Core) {
+    let (x, z) = (num(c, "getAttr ball.tx"), num(c, "getAttr ball.tz"));
+    assert!(x.abs() <= 5.65 + 1e-9 && (-6.65 - 1e-9..=4.4 + 1e-9).contains(&z), "the ball left the court: {x} {z}");
+}
+
+#[test]
+fn the_breakout_knocks_bricks_down_is_lost_and_won_and_starts_again() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let scene = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mantis/real_time/knock_down_the_wall.ma");
+    let mut c = fresh();
+    let before = c.log.len();
+    c.mel_checked(&format!("file -f -o \"{}\";", scene.to_string_lossy().replace('\\', "/"))).unwrap();
+    let warned: Vec<String> = c.log[before..].iter().map(|l| l.text.clone()).filter(|t| t.contains("Warning") || t.contains("Error")).collect();
+    assert!(warned.is_empty(), "{warned:?}");
+    for f in ["courtyardImage", "backWallImage", "brick1_1Image", "cartBedImage", "ballImage", "clearSkyImage"] {
+        let p = c.mel_checked(&format!("getAttr {f}.fileTextureName")).unwrap();
+        assert!(scene.parent().unwrap().parent().unwrap().join(p.as_str().unwrap()).is_file(), "{f}: {p}");
+    }
+    // It opens at rest: every brick up, the ball on the cart, the banners out of sight.
+    assert_eq!(bricks_standing(&mut c), 21);
+    assert!((num(&mut c, "getAttr ball.tz") - 4.3).abs() < 1e-6);
+    assert!(num(&mut c, "getAttr winBanner.ty") < -4.0 && num(&mut c, "getAttr loseBanner.ty") < -4.0);
+    c.mel_checked("rtPlay;").unwrap();
+    // Played well, the ball never gets past the cart and the wall comes down: the score is the bricks down.
+    follow_the_ball(&mut c, 30.0);
+    let score = num(&mut c, "getAttr score.out");
+    assert!(score >= 8.0, "knocked down {score}");
+    assert_eq!(num(&mut c, "getAttr misses.out"), 0.0);
+    assert_eq!(21 - bricks_standing(&mut c), score as usize);
+    assert!(num(&mut c, "getAttr scoreBar.sy") > 1.0);
+    ball_in_the_court(&mut c);
+    let mut seconds = 30.0;
+    while num(&mut c, "getAttr gameWon.out") == 0.0 && seconds < 300.0 {
+        follow_the_ball(&mut c, 10.0);
+        ball_in_the_court(&mut c);
+        seconds += 10.0;
+    }
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 1.0, "not won in {seconds} seconds: {} standing", bricks_standing(&mut c));
+    assert_eq!(bricks_standing(&mut c), 0);
+    c.mel_checked("rtStep -dt 0.02 -count 150;").unwrap();
+    assert!(num(&mut c, "getAttr winBanner.ty").abs() < 0.3);
+    let (x, z) = (num(&mut c, "getAttr ball.tx"), num(&mut c, "getAttr ball.tz"));
+    c.mel_checked("rtStep -dt 0.02 -count 20;").unwrap();
+    assert_eq!((num(&mut c, "getAttr ball.tx"), num(&mut c, "getAttr ball.tz")), (x, z), "won, the ball stands still");
+    // R starts it again: the wall is back, no score.
+    c.mel_checked("rtInput -key r -down; rtStep -dt 0.02; rtInput -key r -up; rtStep -dt 0.02 -count 5;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 0.0);
+    assert_eq!(num(&mut c, "getAttr score.out"), 0.0);
+    assert_eq!(bricks_standing(&mut c), 21);
+    // Left alone, the ball is missed three times and it is over: the lives go, the dark banner comes up, nothing moves.
+    c.mel_checked("rtStep -dt 0.02 -count 3000;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 1.0);
+    assert!(num(&mut c, "getAttr misses.out") >= 3.0);
+    for l in ["life1", "life2", "life3"] {
+        assert_eq!(c.mel_checked(&format!("getAttr {l}.v")).unwrap(), false, "{l}");
+    }
+    assert!(num(&mut c, "getAttr loseBanner.ty").abs() < 0.3);
+    let (x, z, cart) = (num(&mut c, "getAttr ball.tx"), num(&mut c, "getAttr ball.tz"), num(&mut c, "getAttr cart.tx"));
+    c.mel_checked("rtInput -key d -down; rtStep -dt 0.02 -count 50; rtInput -clear;").unwrap();
+    assert_eq!((num(&mut c, "getAttr ball.tx"), num(&mut c, "getAttr ball.tz"), num(&mut c, "getAttr cart.tx")), (x, z, cart), "over, nothing moves");
+    // The wrong ways: R held down for a while, steps far too long, a step of no time. The ball stays in the court.
+    c.mel_checked("rtInput -key r -down; rtStep -dt 0.02 -count 30; rtInput -key r -up;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0);
+    assert_eq!(bricks_standing(&mut c), 21);
+    for dt in ["0", "0.5", "5", "1000"] {
+        c.mel_checked(&format!("rtStep -dt {dt} -count 3;")).unwrap();
+        ball_in_the_court(&mut c);
+    }
+    // Stop puts the scene back as it was saved.
+    c.mel_checked("rtStop;").unwrap();
+    assert_eq!(bricks_standing(&mut c), 21);
+    assert!((num(&mut c, "getAttr ball.tz") - 4.3).abs() < 1e-6);
+    assert_eq!(num(&mut c, "getAttr cart.tx"), 0.0);
+    assert_eq!(c.mel_checked("getAttr life3.v").unwrap(), true);
+}

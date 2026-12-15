@@ -250,7 +250,12 @@ impl NetBuilder<'_> {
                 let ty = if ty == "psdFileTex" { "file".to_string() } else { ty };
                 let file_attr = if ty == "file" { "fileTextureName" } else { "filename" };
                 let key = if self.ignore_textures { None } else { self.texture_key(id, file_attr) };
-                let place = if ty == "file" { self.place(id) } else { Place2d { repeat: Vec2::new(self.num(id, "sscale", 1.0), self.num(id, "tscale", 1.0)), offset: Vec2::new(self.num(id, "soffset", 0.0), self.num(id, "toffset", 0.0)), ..Default::default() } };
+                // A file reads its placement from its own attributes, which the reference's full wiring feeds from the
+                // place2dTexture. Wired by outUV alone, the place2dTexture's outUV is already placed: its placement
+                // is the file's.
+                let own_wired = attr(self.g, id, "repeatUV").and_then(|p| self.g.source(&p)).is_some();
+                let fed_by_place = attr(self.g, id, "uvCoord").and_then(|p| self.g.source(&p)).is_some_and(|s| self.g.node(s.node).is_some_and(|n| n.ty().name == "place2dTexture"));
+                let place = if ty == "file" { if fed_by_place && !own_wired { self.place_from_input(id) } else { self.place(id) } } else { Place2d { repeat: Vec2::new(self.num(id, "sscale", 1.0), self.num(id, "tscale", 1.0)), offset: Vec2::new(self.num(id, "soffset", 0.0), self.num(id, "toffset", 0.0)), ..Default::default() } };
                 let uv = self.uv_input(id);
                 let g = &mut *self.g;
                 let (default, gain, offset) = if ty == "file" { (get_v(g, id, "defaultColor", Vec3::splat(0.5)), get_v(g, id, "colorGain", Vec3::ONE), get_v(g, id, "colorOffset", Vec3::ZERO)) } else { (get_v(g, id, "missingTextureColor", Vec3::ZERO), get_v(g, id, "multiply", Vec3::ONE), get_v(g, id, "offset", Vec3::ZERO)) };

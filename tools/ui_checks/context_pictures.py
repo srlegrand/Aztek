@@ -4,7 +4,8 @@ the left and the Context View filling 1920x1080 on the right (workspace Mantis -
 of its example scenes, selects a node so the Attribute Editor has something to show, and frames the network with A.
 It fails when a scene does not open, its context shows no node, or a key or click leaves an error in the Script
 Editor. The wrong ways: every context shown twice, a context shown on an empty scene, and an unknown context.
-Usage: xvfb-run -a -s "-screen 0 3840x1080x24" context_pictures.py build/Aztek/AppRun [folder for pictures]."""
+Usage: xvfb-run -a -s "-screen 0 3840x1080x24" context_pictures.py build/Aztek/AppRun [folder for pictures] [contexts],
+where contexts is a comma list of context keys (rig,lighting) to take those pictures alone."""
 import json
 import os
 from pathlib import Path
@@ -15,18 +16,23 @@ import tempfile
 app = Path(sys.argv[1]).resolve()
 pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 examples = Path(__file__).resolve().parents[2] / "examples/mantis"
+only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
 
 # Context key, example scene, node to select, name of the picture.
 SHOTS = [
     ("scene", "scene/a_village_street.ma", "load", "mantis-context-scene"),
     ("geometry", "geometry/two_branches_into_one.ma", "mix", "mantis-context-geometry"),
     ("simulation", "simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
-    ("rig", "rig_and_animation/a_leg_with_controls.ma", "legIk", "mantis-context-rig"),
+    ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
     ("compute", "compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("ml", "machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
     ("realtime", "real_time/a_coin_game.ma", "ring", "mantis-context-realtime"),
 ]
+if only:
+    unknown = only - {s[0] for s in SHOTS}
+    assert not unknown, "no picture for the contexts %s" % sorted(unknown)
+    SHOTS = [s for s in SHOTS if s[0] in only]
 
 with tempfile.TemporaryDirectory(prefix="aztek_context_pictures_") as directory:
     work = Path(directory)

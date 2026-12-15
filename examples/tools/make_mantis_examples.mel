@@ -588,6 +588,182 @@ directionalLight -n "sun" -intensity 1.5; rotate -50 30 0 sun;
 camera -n "shotCam"; move 6 5 12 shotCam; rotate -15 25 0 shotCam;
 mantisSave("rig_and_animation", "a_tail_that_swings");
 
+// A little robot walks down a lane between crates towards a lamp post: three steps of a walk, 72 frames. Each leg is
+// a mesh skinned to hip, knee and ankle, turned by an RP IK handle under a foot control with a pole vector in front
+// of the knee; the torso is skinned to the spine, the arms to shoulder, elbow and wrist and swing against the legs.
+// The hips control carries the body forward and bobs at each contact; a planted foot stays where it was put.
+file -f -new;
+playbackOptions -min 1 -max 72;
+float $S = 1.2;
+select -cl;
+joint -n "hips" -p 0 4.4 0; joint -n "spine" -p 0 5.4 0; joint -n "chest" -p 0 6.6 0; joint -n "neck" -p 0 7.6 0; joint -n "headJnt" -p 0 8.4 0;
+for ($sd in {"l", "r"}) {
+    float $x = ($sd == "l") ? 0.7 : -0.7;
+    float $ax = ($sd == "l") ? 1.5 : -1.5;
+    select -r hips; joint -n ($sd + "Hip") -p $x 4.2 0; joint -n ($sd + "Knee") -p $x 2.35 0.25; joint -n ($sd + "Ankle") -p $x 0.5 0;
+    select -r chest; joint -n ($sd + "Shoulder") -p $ax 7.2 0; joint -n ($sd + "Elbow") -p ($ax * 1.1) 5.75 -0.15; joint -n ($sd + "Wrist") -p ($ax * 1.15) 4.4 0;
+}
+// The body: skinned parts and parts carried by a joint.
+polyCube -n "torso" -w 2.2 -h 2.6 -d 1.4 -sx 4 -sy 8 -sz 3; move 0 6.3 0 torso;
+skinCluster -n "torsoSkin" -mi 2 hips spine chest neck torso;
+polyCube -n "pelvis" -w 1.9 -h 0.8 -d 1.2; move 0 4.5 0 pelvis; parent pelvis hips;
+polySphere -n "head" -r 0.75 -sx 20 -sy 14; scale 1.25 1 1 head; move 0 8.7 0 head; parent head headJnt;
+polySphere -n "lEye" -r 0.16; move 0.35 8.85 0.68 lEye; parent lEye headJnt;
+polySphere -n "rEye" -r 0.16; move -0.35 8.85 0.68 rEye; parent rEye headJnt;
+polyCylinder -n "antenna" -r 0.05 -h 0.8; move 0 9.7 0 antenna; parent antenna headJnt;
+polySphere -n "antennaTip" -r 0.14; move 0 10.15 0 antennaTip; parent antennaTip headJnt;
+for ($sd in {"l", "r"}) {
+    float $x = ($sd == "l") ? 0.7 : -0.7;
+    float $ax = ($sd == "l") ? 1.5 : -1.5;
+    polyCylinder -n ($sd + "Leg") -r 0.32 -h 3.8 -sx 16 -sy 16; move $x 2.35 0.1 ($sd + "Leg");
+    skinCluster -n ($sd + "LegSkin") -mi 2 ($sd + "Hip") ($sd + "Knee") ($sd + "Ankle") ($sd + "Leg");
+    polyCylinder -n ($sd + "Arm") -r 0.24 -h 2.9 -sx 12 -sy 12; rotate 0 0 (($sd == "l") ? 5 : -5) ($sd + "Arm"); move ($ax * 1.08) 5.8 0 ($sd + "Arm");
+    skinCluster -n ($sd + "ArmSkin") -mi 2 ($sd + "Shoulder") ($sd + "Elbow") ($sd + "Wrist") ($sd + "Arm");
+    polySphere -n ($sd + "Hand") -r 0.34; move ($ax * 1.17) 4.05 0 ($sd + "Hand"); parent ($sd + "Hand") ($sd + "Wrist");
+    // The foot: a control on the ground carrying the IK handle and the shoe, so the shoe stays flat.
+    circle -n ($sd + "FootCtl") -nr 0 1 0 -r 0.75; move $x 0 0 ($sd + "FootCtl");
+    polyCube -n ($sd + "Shoe") -w 0.8 -h 0.45 -d 1.6; move $x 0.22 0.3 ($sd + "Shoe"); parent ($sd + "Shoe") ($sd + "FootCtl");
+    ikHandle -n ($sd + "LegIk") -sj ($sd + "Hip") -ee ($sd + "Ankle") -sol ikRPsolver;
+    parent ($sd + "LegIk") ($sd + "FootCtl");
+}
+circle -n "hipsCtl" -nr 0 1 0 -r 1.7; move 0 4.4 0 hipsCtl;
+parentConstraint -mo hipsCtl hips;
+for ($sd in {"l", "r"}) {
+    spaceLocator -n ($sd + "KneeAim"); move (($sd == "l") ? 0.7 : -0.7) 2.35 3 ($sd + "KneeAim");
+    parent ($sd + "KneeAim") hipsCtl;
+    poleVectorConstraint ($sd + "KneeAim") ($sd + "LegIk");
+}
+// The walk: a step is 12 frames. The left foot is down from 1 to 13 and swings from 13 to 25, the right the other way.
+for ($c = 0; $c < 3; $c++) {
+    int $t0 = 1 + 24 * $c;
+    float $z = 2 * $S * $c;
+    setKeyframe -t $t0 -v $z lFootCtl.tz;            setKeyframe -t $t0 -v 0 lFootCtl.ty;
+    setKeyframe -t ($t0 + 12) -v $z lFootCtl.tz;     setKeyframe -t ($t0 + 12) -v 0 lFootCtl.ty;
+    setKeyframe -t ($t0 + 18) -v ($z + $S) lFootCtl.tz; setKeyframe -t ($t0 + 18) -v 0.5 lFootCtl.ty;
+    setKeyframe -t ($t0 + 24) -v ($z + 2 * $S) lFootCtl.tz; setKeyframe -t ($t0 + 24) -v 0 lFootCtl.ty;
+    setKeyframe -t $t0 -v ($z - $S) rFootCtl.tz;     setKeyframe -t $t0 -v 0 rFootCtl.ty;
+    setKeyframe -t ($t0 + 6) -v $z rFootCtl.tz;      setKeyframe -t ($t0 + 6) -v 0.5 rFootCtl.ty;
+    setKeyframe -t ($t0 + 12) -v ($z + $S) rFootCtl.tz; setKeyframe -t ($t0 + 12) -v 0 rFootCtl.ty;
+    setKeyframe -t ($t0 + 24) -v ($z + $S) rFootCtl.tz; setKeyframe -t ($t0 + 24) -v 0 rFootCtl.ty;
+    // Arms against the legs, the chest turning a little with them.
+    setKeyframe -t $t0 -v 22 lShoulder.rx;  setKeyframe -t ($t0 + 12) -v -22 lShoulder.rx;
+    setKeyframe -t $t0 -v -22 rShoulder.rx; setKeyframe -t ($t0 + 12) -v 22 rShoulder.rx;
+    setKeyframe -t $t0 -v 6 chest.ry;       setKeyframe -t ($t0 + 12) -v -6 chest.ry;
+}
+setKeyframe -t 73 -v 22 lShoulder.rx; setKeyframe -t 73 -v -22 rShoulder.rx; setKeyframe -t 73 -v 6 chest.ry;
+// The body moves on at one speed, lowest at each contact and highest over the planted foot.
+setKeyframe -t 1 -v (-$S / 2) hipsCtl.tz;
+setKeyframe -t 73 -v (-$S / 2 + 72 * $S / 12) hipsCtl.tz;
+for ($hf = 1; $hf <= 73; $hf += 6) setKeyframe -t $hf -v ((($hf - 1) % 12 == 0) ? 3.8 : 3.95) hipsCtl.ty;
+keyTangent -itt linear -ott linear lFootCtl.tz rFootCtl.tz hipsCtl.tz;
+keyTangent -itt flat -ott flat lFootCtl.ty rFootCtl.ty;
+// The lane.
+polyPlane -n "lane" -w 12 -h 30; move 0 0 6 lane;
+polyCube -n "wall" -w 1 -h 4 -d 30; move -6.5 2 6 wall;
+polyCube -n "crate1" -w 1.4 -h 1.4 -d 1.4; move 3.6 0.7 1 crate1; rotate 0 20 0 crate1;
+polyCube -n "crate2" -w 1.2 -h 1.2 -d 1.2; move 3.4 0.6 3 crate2; rotate 0 -10 0 crate2;
+polyCube -n "crate3" -w 1 -h 1 -d 1; move 3.5 1.9 1.2 crate3; rotate 0 35 0 crate3;
+polyCylinder -n "barrel" -r 0.6 -h 1.4 -sx 20; move -4.8 0.7 7 barrel;
+polyCylinder -n "lampPole" -r 0.12 -h 6 -sx 12; move 3 3 12 lampPole;
+polySphere -n "lampGlobe" -r 0.45; move 3 6.2 12 lampGlobe;
+pointLight -n "lamp" -intensity 40 -rgb 1 0.8 0.5; move 3 6.2 12 lamp;
+mantisImage("lane", "cobbles.jpg", 4, 0.8);
+mantisColor("torso", 0.9, 0.45, 0.08, 0.35, 0.6);
+mantisColor("pelvis", 0.15, 0.18, 0.22, 0.4, 0.8);
+mantisPattern("head", "noise", {0.85, 0.85, 0.8}, {0.45, 0.5, 0.55}, 3, 0.3);
+string $glow = mantisColor("lEye", 0.2, 0.9, 1.0, 0.2, 0);
+setAttr ($glow + ".emission") 1; setAttr ($glow + ".emissionColor") -type double3 0.2 0.9 1.0;
+sets -e -forceElement lEyeSG rEye;
+mantisColor("antenna", 0.15, 0.15, 0.15, 0.3, 1);
+mantisColor("antennaTip", 1, 0.2, 0.1, 0.3, 0);
+for ($sd in {"l", "r"}) {
+    mantisPattern($sd + "Leg", "grid", {0.12, 0.12, 0.14}, {0.9, 0.45, 0.08}, 4, 0.4);
+    mantisPattern($sd + "Arm", "grid", {0.12, 0.12, 0.14}, {0.9, 0.45, 0.08}, 4, 0.4);
+    mantisColor($sd + "Shoe", 0.12, 0.2, 0.45, 0.5, 0);
+    mantisColor($sd + "Hand", 0.15, 0.18, 0.22, 0.4, 0.8);
+}
+mantisColor("lampPole", 0.1, 0.12, 0.1, 0.4, 1);
+string $globe = mantisColor("lampGlobe", 1, 0.85, 0.5, 0.2, 0);
+setAttr ($globe + ".emission") 1; setAttr ($globe + ".emissionColor") -type double3 1 0.8 0.45;
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 1.4; rotate -45 -35 0 sun;
+mantisImage("wall", "brick.jpg", 10, 0.85);
+camera -n "shotCam" -focalLength 28; move 13 6.5 14 shotCam; rotate -8.4 49.8 0 shotCam;
+mantisSave("rig_and_animation", "a_robot_that_walks");
+
+// A car drives down a street and swerves round a crate fallen in its lane. carCtl carries the car: its tz drives the
+// wheels' spin by an expression (distance over radius), its steer attribute turns the front wheels and leans the body
+// out of the turn, and keys on tx, ry and steer make the swerve.
+file -f -new;
+playbackOptions -min 1 -max 96;
+circle -n "carCtl" -nr 0 1 0 -r 4.2;
+addAttr -ln "steer" -at double -min -35 -max 35 -k 1 carCtl;
+group -em -n "bodyLean"; parent bodyLean carCtl;
+polyCube -n "chassis" -w 3.2 -h 0.9 -d 6.4 -sx 4 -sy 2 -sz 8; move 0 1.05 0 chassis;
+polyCube -n "cabin" -w 2.7 -h 0.95 -d 3.1; move 0 1.97 -0.5 cabin;
+polyCube -n "roof" -w 2.8 -h 0.12 -d 3.2; move 0 2.5 -0.5 roof;
+polyCube -n "frontBumper" -w 3.3 -h 0.32 -d 0.3; move 0 0.75 3.3 frontBumper;
+polyCube -n "rearBumper" -w 3.3 -h 0.32 -d 0.3; move 0 0.75 -3.3 rearBumper;
+polySphere -n "lHeadlight" -r 0.22; move 1.1 1.15 3.2 lHeadlight;
+polySphere -n "rHeadlight" -r 0.22; move -1.1 1.15 3.2 rHeadlight;
+parent chassis cabin roof frontBumper rearBumper lHeadlight rHeadlight bodyLean;
+string $wheels[] = {"fl", "fr", "rl", "rr"};
+float $wx[] = {1.65, -1.65, 1.65, -1.65};
+float $wz[] = {2.1, 2.1, -2.1, -2.1};
+for ($i = 0; $i < 4; $i++) {
+    string $wn = $wheels[$i];
+    group -em -n ($wn + "Steer"); move $wx[$i] 0.6 $wz[$i] ($wn + "Steer"); parent ($wn + "Steer") carCtl;
+    group -em -n ($wn + "Spin"); parent -r ($wn + "Spin") ($wn + "Steer");
+    polyCylinder -n ($wn + "Tyre") -r 0.6 -h 0.45 -sx 24; rotate 0 0 90 ($wn + "Tyre"); parent -r ($wn + "Tyre") ($wn + "Spin");
+    polyCylinder -n ($wn + "Hub") -r 0.36 -h 0.5 -sx 6; rotate 0 0 90 ($wn + "Hub"); parent -r ($wn + "Hub") ($wn + "Spin");
+}
+expression -n "wheelSpin" -s "flSpin.rx = carCtl.tz / 0.6 * 57.29578;\nfrSpin.rx = flSpin.rx;\nrlSpin.rx = flSpin.rx;\nrrSpin.rx = flSpin.rx;";
+expression -n "steering" -s "flSteer.ry = carCtl.steer;\nfrSteer.ry = carCtl.steer;\nbodyLean.rz = -carCtl.steer * 0.15;";
+setKeyframe -t 1 -v -14 carCtl.tz; setKeyframe -t 96 -v 20 carCtl.tz;
+keyTangent -itt linear -ott linear carCtl.tz;
+setKeyframe -t 26 -v 0 carCtl.tx; setKeyframe -t 38 -v -1.9 carCtl.tx; setKeyframe -t 59 -v -1.9 carCtl.tx; setKeyframe -t 71 -v 0 carCtl.tx;
+setKeyframe -t 26 -v 0 carCtl.ry; setKeyframe -t 32 -v -14 carCtl.ry; setKeyframe -t 38 -v 0 carCtl.ry;
+setKeyframe -t 59 -v 0 carCtl.ry; setKeyframe -t 65 -v 14 carCtl.ry; setKeyframe -t 71 -v 0 carCtl.ry;
+setKeyframe -t 24 -v 0 carCtl.steer; setKeyframe -t 29 -v -16 carCtl.steer; setKeyframe -t 32 -v 0 carCtl.steer;
+setKeyframe -t 35 -v 16 carCtl.steer; setKeyframe -t 39 -v 0 carCtl.steer;
+setKeyframe -t 57 -v 0 carCtl.steer; setKeyframe -t 62 -v 16 carCtl.steer; setKeyframe -t 65 -v 0 carCtl.steer;
+setKeyframe -t 68 -v -16 carCtl.steer; setKeyframe -t 72 -v 0 carCtl.steer;
+keyTangent -itt flat -ott flat carCtl.tx carCtl.ry carCtl.steer;
+// The street.
+polyPlane -n "road" -w 10 -h 50; move 0 0 4 road;
+polyCube -n "lKerb" -w 2 -h 0.25 -d 50; move 6 0.12 4 lKerb;
+polyCube -n "rKerb" -w 2 -h 0.25 -d 50; move -6 0.12 4 rKerb;
+for ($i = 0; $i < 6; $i++) {
+    polyPlane -n ("roadLine" + ($i + 1)) -w 0.18 -h 2.5; move 0 0.02 (-14 + $i * 7) ("roadLine" + ($i + 1));
+}
+polyCube -n "lHouse" -w 6 -h 7 -d 14; move 10 3.5 2 lHouse;
+polyCube -n "rHouse" -w 6 -h 9 -d 12; move -10 4.5 8 rHouse;
+polyCube -n "crate" -w 1 -h 1 -d 1; move 0.9 0.5 3 crate; rotate 0 25 0 crate;
+polyCylinder -n "barrel1" -r 0.45 -h 1.1 -sx 16; move 5.8 0.8 -2 barrel1;
+polyCylinder -n "barrel2" -r 0.45 -h 1.1 -sx 16; move 6.4 0.8 -1.2 barrel2;
+mantisImage("road", "cobbles.jpg", 6, 0.85);
+mantisColor("lKerb", 0.42, 0.4, 0.37, 0.8, 0);
+sets -e -forceElement lKerbSG rKerb;
+mantisColor("roadLine1", 0.95, 0.93, 0.85, 0.6, 0);
+for ($i = 2; $i <= 6; $i++) sets -e -forceElement roadLine1SG ("roadLine" + $i);
+mantisColor("chassis", 0.75, 0.06, 0.05, 0.25, 0.4);
+sets -e -forceElement chassisSG roof;
+mantisColor("cabin", 0.08, 0.14, 0.22, 0.05, 0.2);
+mantisColor("frontBumper", 0.8, 0.8, 0.82, 0.2, 1);
+sets -e -forceElement frontBumperSG rearBumper;
+string $beam = mantisColor("lHeadlight", 1, 0.95, 0.75, 0.1, 0);
+setAttr ($beam + ".emission") 1; setAttr ($beam + ".emissionColor") -type double3 1 0.95 0.75;
+sets -e -forceElement lHeadlightSG rHeadlight;
+mantisColor("flTyre", 0.05, 0.05, 0.05, 0.9, 0);
+mantisPattern("flHub", "checker", {0.9, 0.9, 0.9}, {0.15, 0.15, 0.15}, 2, 0.3);
+for ($w in {"fr", "rl", "rr"}) { sets -e -forceElement flTyreSG ($w + "Tyre"); sets -e -forceElement flHubSG ($w + "Hub"); }
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 1.5; rotate -50 40 0 sun;
+mantisImage("lHouse", "brick.jpg", 14, 0.85);
+mantisImage("rHouse", "brick.jpg", 14, 0.85);
+camera -n "shotCam" -focalLength 30; move 7 9 22 shotCam; rotate -21.8 19.3 0 shotCam;
+mantisSave("rig_and_animation", "a_car_that_drives");
+
 // ============================================================================================================ Lighting
 // Key, fill and rim lights on a subject.
 file -f -new;
@@ -1994,3 +2170,192 @@ camera -n "gameCam" -focalLength 30; move 0 6.5 15.5 gameCam; rotate -14 0 0 gam
 // first pass reads the fruit where it was made, on the ground under the crate, and counts it caught.
 rtPlay; rtStop; rtPlay; rtStop;
 mantisSave("real_time", "catch_the_falling_fruit");
+
+// A second complete game, a breakout at a castle: knock down the wall. A and D move a cart along the cobbles; an iron
+// ball rolls between the side walls, off the cart and off the bricks of a garden wall, and each brick it touches falls
+// and scores. The ball rolls faster with the score. Missed three times and it is over, with a dark banner; every brick
+// down and it is won, with a chequered one. R starts again. Textured and shaded: cobbles, brick, planks and rust from
+// photographs, a checker and a noise, ramps on the score bar and the towers' roofs, plain colours on the rest, lit by
+// a clear sky image and a sun (all from sourceimages/, CC0; docs/MANTIS_ASSETS.md).
+file -f -new;
+// The courtyard: cobbles, brick walls at the sides and the back, two towers with roofs.
+polyPlane -n "courtyard" -w 30 -h 30 -sx 1 -sy 1; move 0 0 -2 courtyard;
+mantisImage("courtyard", "cobbles.jpg", 6, 0.85);
+polyCube -n "leftWall" -w 0.8 -h 1.4 -d 13.4; move -6.4 0.7 -1.1 leftWall;
+polyCube -n "rightWall" -w 0.8 -h 1.4 -d 13.4; move 6.4 0.7 -1.1 rightWall;
+polyCube -n "backWall" -w 13.6 -h 3 -d 0.8; move 0 1.5 -7.4 backWall;
+mantisImage("backWall", "brick.jpg", 3, 0.85);
+sets -e -forceElement backWallSG leftWall rightWall;
+for ($k = 0; $k < 2; $k++) {
+    float $x = ($k == 0) ? -7.6 : 7.6;
+    string $t = ("tower" + ($k + 1)); string $r = ("roof" + ($k + 1));
+    polyCylinder -n $t -r 1.3 -h 5 -sx 20; move $x 2.5 -7.6 $t;
+    polyCone -n $r -r 1.6 -h 2.4 -sx 20; move $x 6.2 -7.6 $r;
+}
+mantisPattern("tower1", "noise", {0.72, 0.68, 0.6}, {0.38, 0.35, 0.32}, 2, 0.8);
+setAttr tower1Pattern.frequency 12;
+sets -e -forceElement tower1SG tower2;
+rtGameRamp({"roof1", "roof2"}, "roof", 0.25, 0.05, 0.05, 0.6, 0.12, 0.08);
+// The wall to knock down: three rows of seven bricks. The front row is brick, the middle row painted in a plain
+// colour, the back row a checker of the castle's colours.
+string $rowLook[] = {"brickRow", "paintedRow", "bannerRow"};
+for ($row = 0; $row < 3; $row++) {
+    string $members[];
+    clear $members;
+    for ($col = 0; $col < 7; $col++) {
+        string $b = ("brick" + ($row + 1) + "_" + ($col + 1));
+        polyCube -n $b -w 1.4 -h 0.8 -d 0.9; move (($col - 3) * 1.5) 0.4 (-4 - $row) $b;
+        $members[size($members)] = $b;
+    }
+    if ($row == 0) {
+        mantisImage($members[0], "brick.jpg", 1, 0.85);
+        for ($k = 1; $k < 7; $k++) sets -e -forceElement brick1_1SG $members[$k];
+    } else if ($row == 1) {
+        string $m = mantisSurface($members, $rowLook[$row], 0.4, 0);
+        setAttr ($m + ".baseColor") -type double3 0.12 0.35 0.65;
+    } else {
+        mantisPattern($members[0], "checker", {0.95, 0.8, 0.2}, {0.55, 0.06, 0.08}, 2, 0.5);
+        for ($k = 1; $k < 7; $k++) sets -e -forceElement brick3_1SG $members[$k];
+    }
+}
+// The cart the player moves: a bed of planks on two wheels.
+polyCube -n "cartBed" -w 2.6 -h 0.35 -d 0.6; move 0 0.45 0 cartBed;
+mantisImage("cartBed", "planks.jpg", 1, 0.7);
+string $wheels[];
+for ($k = 0; $k < 4; $k++) {
+    string $w = ("cartWheel" + ($k + 1));
+    polyCylinder -n $w -r 0.28 -h 0.12 -sx 16; rotate 90 0 0 $w; move (($k % 2) ? 1.0 : -1.0) 0.28 (($k < 2) ? 0.34 : -0.34) $w;
+    $wheels[$k] = $w;
+}
+mantisColor("cartWheel1", 0.3, 0.18, 0.08, 0.7, 0);
+for ($k = 1; $k < 4; $k++) sets -e -forceElement cartWheel1SG $wheels[$k];
+group -n "cart" cartBed cartWheel1 cartWheel2 cartWheel3 cartWheel4; move 0 0 5 cart;
+// The iron ball.
+polySphere -n "ball" -r 0.35 -sx 20 -sy 14; move 0 0.35 4.3 ball;
+mantisImage("ball", "rust.jpg", 1, 0.45);
+// Three balls by the wall for the lives, a bar for the score, a banner for a win and one for a loss.
+for ($k = 1; $k <= 3; $k++) {
+    polySphere -n ("life" + $k) -r 0.22 -sx 12 -sy 8; move 7.6 0.22 (5.6 - $k * 0.6) ("life" + $k);
+}
+string $lifeLook = mantisSurface({"life1", "life2", "life3"}, "lifeBall", 0.35, 0.3);
+setAttr ($lifeLook + ".baseColor") -type double3 0.75 0.75 0.78;
+polyCube -n "scoreBar" -w 0.5 -h 1 -d 0.5; xform -os -piv 0 -0.5 0 scoreBar; move -7.6 0.5 4 scoreBar; scale 1 0.02 1 scoreBar;
+rtGameRamp({"scoreBar"}, "scoreBar", 0.1, 0.3, 0.7, 1, 0.8, 0.15);
+string $bannerName[] = {"winBanner", "loseBanner"};
+for ($k = 0; $k < 2; $k++) {
+    string $pole = ($bannerName[$k] + "Pole"); string $cloth = ($bannerName[$k] + "Cloth");
+    polyCylinder -n $pole -r 0.07 -h 4 -sx 8; move 0 2 0 $pole;
+    polyPlane -n $cloth -w 2.4 -h 1.4 -sx 1 -sy 1; rotate 90 0 0 $cloth; move 1.2 3.2 0 $cloth;
+    group -n $bannerName[$k] $pole $cloth; move (($k == 0) ? -3 : 1) -5 -7.9 $bannerName[$k];
+}
+mantisColor("winBannerPole", 0.8, 0.8, 0.82, 0.3, 1);
+sets -e -forceElement winBannerPoleSG loseBannerPole;
+mantisPattern("winBannerCloth", "checker", {0.95, 0.8, 0.2}, {0.55, 0.06, 0.08}, 3, 0.8);
+mantisColor("loseBannerCloth", 0.08, 0.08, 0.1, 0.9, 0);
+// The light: the sky image and a sun.
+mantisDome("clearSky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.2; rotate -55 -25 0 sun;
+
+// The rules. R starts again; the game stops when it is lost or won.
+createNode -n "restart" azRtKey; setAttr -type "string" restart.key "r";
+createNode -n "steer" azRtAxis; setAttr -type "string" steer.negative "a"; setAttr -type "string" steer.positive "d";
+createNode -n "gameOver" azRtLatch; connectAttr restart.out gameOver.reset;
+createNode -n "gameWon" azRtLatch; connectAttr restart.out gameWon.reset;
+createNode -n "stopped" azRtMath; setAttr stopped.operation 5; connectAttr gameOver.out stopped.a; connectAttr gameWon.out stopped.b;
+createNode -n "alive" azRtMath; setAttr alive.operation 1; setAttr alive.a 1; connectAttr stopped.out alive.b;
+// A miss or R serves the ball again from the cart (missed is wired in below). Made before the ball and the bricks, so
+// they see a serve in the step it happens, and no brick counts a touch from where the ball was before it.
+createNode -n "serve" azRtMath; setAttr serve.operation 5; connectAttr restart.out serve.b;
+createNode -n "reachNow" azRtRemap; setAttr reachNow.outMin 0.95; setAttr reachNow.outMax 0; connectAttr serve.out reachNow.input;
+// The cart: A and D, between the walls.
+createNode -n "steerAlive" azRtMath; setAttr steerAlive.operation 2; connectAttr steer.out steerAlive.a; connectAttr alive.out steerAlive.b;
+createNode -n "cartSpeed" azRtMath; setAttr cartSpeed.operation 2; setAttr cartSpeed.b 9; connectAttr steerAlive.out cartSpeed.a;
+createNode -n "cartX" azRtIntegrate; setAttr cartX.limit 1; setAttr cartX.min -4.7; setAttr cartX.max 4.7; connectAttr cartSpeed.out cartX.rate; connectAttr cartX.out cart.tx;
+// The ball's speed: faster with each brick down (hurry is wired from the score below), nothing once it is over.
+createNode -n "hurry" azRtMath; setAttr hurry.operation 2; setAttr hurry.b 0.04;
+createNode -n "pace" azRtMath; setAttr pace.a 1; connectAttr hurry.out pace.b;
+createNode -n "paceAlive" azRtMath; setAttr paceAlive.operation 2; connectAttr pace.out paceAlive.a; connectAttr alive.out paceAlive.b;
+// Across: the ball turns at each side wall. Its direction is the number of turns so far, odd or even.
+createNode -n "turnsX" azRtCounter;
+createNode -n "oddX" azRtMath; setAttr oddX.operation 7; setAttr oddX.b 2; connectAttr turnsX.out oddX.a;
+createNode -n "signX" azRtRemap; setAttr signX.outMin 1; setAttr signX.outMax -1; connectAttr oddX.out signX.input;
+createNode -n "speedX" azRtMath; setAttr speedX.operation 2; setAttr speedX.b 3.2; connectAttr signX.out speedX.a;
+createNode -n "velocityX" azRtMath; setAttr velocityX.operation 2; connectAttr speedX.out velocityX.a; connectAttr paceAlive.out velocityX.b;
+createNode -n "ballX" azRtIntegrate; setAttr ballX.limit 1; setAttr ballX.min -5.65; setAttr ballX.max 5.65; connectAttr velocityX.out ballX.rate; connectAttr cartX.out ballX.start; connectAttr ballX.out ball.tx;
+createNode -n "ballXBack" azRtMath; setAttr ballXBack.operation 2; setAttr ballXBack.b -1; connectAttr ballX.out ballXBack.a;
+createNode -n "ballXSize" azRtMath; setAttr ballXSize.operation 5; connectAttr ballX.out ballXSize.a; connectAttr ballXBack.out ballXSize.b;
+createNode -n "sideWall" azRtCompare; setAttr sideWall.test 1; setAttr sideWall.b 5.63; connectAttr ballXSize.out sideWall.a; connectAttr sideWall.out turnsX.input;
+// Along: the ball turns at the back wall, at the cart and at a brick; at count 0 it goes away from the cart.
+createNode -n "turnsZ" azRtCounter;
+createNode -n "oddZ" azRtMath; setAttr oddZ.operation 7; setAttr oddZ.b 2; connectAttr turnsZ.out oddZ.a;
+createNode -n "signZ" azRtRemap; setAttr signZ.outMin -1; setAttr signZ.outMax 1; connectAttr oddZ.out signZ.input;
+createNode -n "speedZ" azRtMath; setAttr speedZ.operation 2; setAttr speedZ.b 4.4; connectAttr signZ.out speedZ.a;
+createNode -n "velocityZ" azRtMath; setAttr velocityZ.operation 2; connectAttr speedZ.out velocityZ.a; connectAttr paceAlive.out velocityZ.b;
+createNode -n "ballZ" azRtIntegrate; setAttr ballZ.limit 1; setAttr ballZ.min -6.65; setAttr ballZ.max 4.4; setAttr ballZ.start 4.3; connectAttr velocityZ.out ballZ.rate; connectAttr ballZ.out ball.tz;
+// The ball rolls the way it goes.
+createNode -n "rollZ" azRtMath; setAttr rollZ.operation 2; setAttr rollZ.b -163.7; connectAttr ballX.out rollZ.a; connectAttr rollZ.out ball.rz;
+createNode -n "rollX" azRtMath; setAttr rollX.operation 2; setAttr rollX.b 163.7; connectAttr ballZ.out rollX.a; connectAttr rollX.out ball.rx;
+createNode -n "backWallHit" azRtCompare; setAttr backWallHit.b -6.63; connectAttr ballZ.out backWallHit.a;
+createNode -n "atCart" azRtCompare; setAttr atCart.test 1; setAttr atCart.b 4.38; connectAttr ballZ.out atCart.a;
+createNode -n "offCart" azRtMath; setAttr offCart.operation 1; connectAttr ballX.out offCart.a; connectAttr cartX.out offCart.b;
+createNode -n "offCartBack" azRtMath; setAttr offCartBack.operation 2; setAttr offCartBack.b -1; connectAttr offCart.out offCartBack.a;
+createNode -n "offCartSize" azRtMath; setAttr offCartSize.operation 5; connectAttr offCart.out offCartSize.a; connectAttr offCartBack.out offCartSize.b;
+createNode -n "overCart" azRtCompare; setAttr overCart.b 1.6; connectAttr offCartSize.out overCart.a;
+createNode -n "cartHit" azRtMath; setAttr cartHit.operation 2; connectAttr atCart.out cartHit.a; connectAttr overCart.out cartHit.b;
+createNode -n "missed" azRtMath; setAttr missed.operation 1; connectAttr atCart.out missed.a; connectAttr cartHit.out missed.b;
+// A miss puts the ball back on the cart, going away from it.
+connectAttr missed.out serve.a;
+connectAttr serve.out ballX.reset; connectAttr serve.out ballZ.reset; connectAttr serve.out turnsZ.reset; connectAttr restart.out turnsX.reset;
+createNode -n "misses" azRtCounter; connectAttr missed.out misses.input; connectAttr restart.out misses.reset;
+createNode -n "outOfLives" azRtCompare; setAttr outOfLives.test 1; setAttr outOfLives.b 2.5; connectAttr misses.out outOfLives.a; connectAttr outOfLives.out gameOver.set;
+for ($k = 1; $k <= 3; $k++) {
+    string $live = `createNode -n ("lifeLeft" + $k) azRtCompare`; setAttr ($live + ".b") (3.5 - $k); connectAttr misses.out ($live + ".a");
+    connectAttr ($live + ".out") ("life" + $k + ".v");
+}
+// Each brick: the ball within reach of one still standing knocks it down. Its reach is nothing once it is down, and
+// nothing in the step the ball is served.
+string $hits[]; string $downs[];
+for ($row = 1; $row <= 3; $row++) {
+    for ($col = 1; $col <= 7; $col++) {
+        string $b = ("brick" + $row + "_" + $col);
+        string $gap = `createNode -n ($b + "Gap") azRtDistance`; connectAttr ball.message ($gap + ".from[0]"); connectAttr ($b + ".message") ($gap + ".to[0]");
+        string $down = `createNode -n ($b + "Down") azRtLatch`; connectAttr restart.out ($down + ".reset");
+        string $reach = `createNode -n ($b + "Reach") azRtRemap`; connectAttr reachNow.out ($reach + ".outMin"); setAttr ($reach + ".outMax") 0; connectAttr ($down + ".out") ($reach + ".input");
+        string $hit = `createNode -n ($b + "Hit") azRtCompare`; connectAttr ($gap + ".out") ($hit + ".a"); connectAttr ($reach + ".out") ($hit + ".b");
+        connectAttr ($hit + ".out") ($down + ".set");
+        string $up = `createNode -n ($b + "Standing") azRtCompare`; setAttr ($up + ".b") 0.5; connectAttr ($down + ".out") ($up + ".a");
+        connectAttr ($up + ".out") ($b + ".v");
+        $hits[size($hits)] = $hit; $downs[size($downs)] = $down;
+    }
+}
+// Any brick hit turns the ball; the score is the bricks down. Made after the bricks, so they are worked out first.
+string $anyHit = $hits[0]; string $score = $downs[0];
+for ($k = 1; $k < size($hits); $k++) {
+    string $h = `createNode -n ("anyHit" + $k) azRtMath`; setAttr ($h + ".operation") 5; connectAttr ($anyHit + ".out") ($h + ".a"); connectAttr ($hits[$k] + ".out") ($h + ".b");
+    $anyHit = $h;
+    string $s = `createNode -n ("score" + $k) azRtMath`; connectAttr ($score + ".out") ($s + ".a"); connectAttr ($downs[$k] + ".out") ($s + ".b");
+    $score = $s;
+}
+rename $anyHit "brickHit"; rename $score "score";
+createNode -n "turnZ" azRtMath; setAttr turnZ.operation 5; connectAttr backWallHit.out turnZ.a; connectAttr cartHit.out turnZ.b;
+createNode -n "turnZAll" azRtMath; setAttr turnZAll.operation 5; connectAttr turnZ.out turnZAll.a; connectAttr brickHit.out turnZAll.b;
+connectAttr turnZAll.out turnsZ.input;
+connectAttr score.out hurry.a;
+createNode -n "allDown" azRtCompare; setAttr allDown.test 1; setAttr allDown.b 20.5; connectAttr score.out allDown.a; connectAttr allDown.out gameWon.set;
+// The bar grows with the score on a spring; a banner springs up at the end, chequered for a win and dark for a loss.
+createNode -n "barHeight" azRtMath; setAttr barHeight.operation 5; setAttr barHeight.b 0.02;
+createNode -n "barScale" azRtMath; setAttr barScale.operation 2; setAttr barScale.b 0.2; connectAttr score.out barScale.a; connectAttr barScale.out barHeight.a;
+createNode -n "barSpring" azRtSpring; setAttr barSpring.stiffness 90; setAttr barSpring.damping 7; connectAttr barHeight.out barSpring.input; connectAttr barSpring.out scoreBar.sy;
+createNode -n "winHeight" azRtRemap; setAttr winHeight.outMin -5; setAttr winHeight.outMax 0; connectAttr gameWon.out winHeight.input;
+createNode -n "winSpring" azRtSpring; setAttr winSpring.stiffness 60; setAttr winSpring.damping 5; connectAttr winHeight.out winSpring.input; connectAttr winSpring.out winBanner.ty;
+createNode -n "loseHeight" azRtRemap; setAttr loseHeight.outMin -5; setAttr loseHeight.outMax 0; connectAttr gameOver.out loseHeight.input;
+createNode -n "loseSpring" azRtSpring; setAttr loseSpring.stiffness 60; setAttr loseSpring.damping 5; connectAttr loseHeight.out loseSpring.input; connectAttr loseSpring.out loseBanner.ty;
+// The banners stir in the wind, and the wheels turn as the cart goes.
+createNode -n "wind" azRtWave; setAttr wind.shape 4; setAttr wind.frequency 0.5; setAttr wind.amplitude 6;
+connectAttr wind.out winBannerCloth.rz; connectAttr wind.out loseBannerCloth.rz;
+createNode -n "wheelTurn" azRtMath; setAttr wheelTurn.operation 2; setAttr wheelTurn.b -204.6; connectAttr cartX.out wheelTurn.a;
+for ($k = 1; $k <= 4; $k++) connectAttr wheelTurn.out ("cartWheel" + $k + ".rz");
+camera -n "gameCam" -focalLength 30; move 0 11.5 15.5 gameCam; rotate -36 0 0 gameCam;
+// Worked out at the start, so the scene opens with the ball on the cart and the banners out of sight.
+rtPlay; rtStop;
+mantisSave("real_time", "knock_down_the_wall");

@@ -1376,6 +1376,33 @@ fn pole_vector_constraint_drives_the_pole() {
     assert!(s.run("poleVectorConstraint", json!({"args": ["pv", "joint1"]})).is_err());
 }
 
+/// Saved and opened again, a pole vector constraint still drives its handle: the file has its target's position and its
+/// output into the handle's pole vector, as the reference writes them. It lost both, so moving the pole did nothing.
+#[test]
+fn a_pole_vector_constraint_drives_its_handle_after_a_save() {
+    let mut s = Session::new();
+    arm(&mut s);
+    run(&mut s, "ikHandle", json!({"startJoint": "joint1", "endEffector": "joint3"}));
+    run(&mut s, "move", json!({"args": ["ikHandle1"], "to": [3, 0, 0]}));
+    loc(&mut s, "pv", [1.0, 5.0, 0.0]);
+    run(&mut s, "poleVectorConstraint", json!({"args": ["pv", "ikHandle1"]}));
+    let (text, _) = aztek_scene::ma_file::write_text(&mut s, "pole.ma", None);
+    assert!(text.contains("connectAttr \"pv.t\" \"ikHandle1|ikHandle1_poleVectorConstraint1.tg[0].tt\";"), "{text}");
+    assert!(text.contains("connectAttr \"ikHandle1|ikHandle1_poleVectorConstraint1.ctx\" \"ikHandle1.pvx\";"), "{text}");
+    let dir = std::env::temp_dir().join(format!("aztek_pole_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("pole.ma");
+    std::fs::write(&path, &text).unwrap();
+    let mut again = Session::new();
+    aztek_scene::ma_file::open_scene(&mut again, path.to_str().unwrap()).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    near(attr3(&mut again, "ikHandle1.poleVector"), [1.0, 5.0, 0.0]);
+    run(&mut again, "move", json!({"args": ["pv"], "to": [1, 0, 5]}));
+    near(attr3(&mut again, "ikHandle1.poleVector"), [1.0, 0.0, 5.0]);
+    assert!(at(&mut again, "joint2")[2] > 0.1, "the elbow follows the pole after the file: {:?}", at(&mut again, "joint2"));
+    near(at(&mut again, "joint3"), [3.0, 0.0, 0.0]);
+}
+
 #[test]
 fn skeleton_edits_carry_the_handles() {
     let mut s = Session::new();

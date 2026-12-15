@@ -127,8 +127,14 @@ one node. The context's menu has motion capture clean-up: `mocapTPose` zeroes a 
 `mocapCollide` is a ragdoll pass where bones become capsules the capture drives, held apart from each other and the
 floor, bone lengths and twist kept.
 
-![The Rig & Animation context: a leg's skeleton, its IK handle, its controls and their constraints](docs/mantis-context-rig.png)
-*`a_leg_with_controls`: the leg's three joints as one node, its IK handle, the controls and pole vector that drive it through constraints, and the foot's animation as one node.*
+![The Rig & Animation context: the walking robot's IK handles, controls, animation, skinned meshes and constraints](docs/mantis-context-rig.png)
+*`a_robot_that_walks`: the legs' IK handles under their foot controls, each control's animation as one node, the skinned legs, arms and torso with their skin clusters, the hips' parent constraint and the knees' pole vectors.*
+
+![A robot walking down a cobbled lane past crates and a lamp post, in Harold](docs/mantis-render-a-robot-that-walks.png)
+*`a_robot_that_walks` at frame 19, in Harold: skinned legs on IK with planted feet, arms swinging against them; grid, noise, plain and glowing surfaces, cobble, brick and wood images under the sky HDRI.*
+
+![A red car swerving round a crate on a cobbled street between brick houses, in Harold](docs/mantis-render-a-car-that-drives.png)
+*`a_car_that_drives` at frame 40, in Harold: wheels turned by the distance driven, the front ones steering, the body leaning out of the swerve round the crate.*
 
 ### Lighting
 
@@ -325,6 +331,17 @@ the same anywhere.
 ![The game as a build: a bare window through gameCam, the crate of planks on the grass, the hearts, the fruit falling between the trees](docs/mantis-fruit-game-build.png)
 *The same game as a build, played by its launcher in a window of its own, with the textures it carried.*
 
+`knock_down_the_wall` is the second game, a breakout in a castle courtyard. A and D move a cart; an iron ball rolls
+off the side walls, the cart and a wall of 21 bricks, each brick it touches falls and scores, and the ball speeds up
+with the score. Three misses lose it, every brick down wins it, R starts again. Cobbles, brick, planks and rust are
+photographs, the towers a noise, a row of bricks a checker, the roofs and the score bar ramps, lit by a clear sky.
+
+![Two screens: knock_down_the_wall playing through gameCam on the left, four bricks down, with its graph of 236 nodes in the Context View on the right](docs/mantis-wall-game.png)
+*The breakout playing on the left, its graph on the right.*
+
+![The breakout as a build: a bare window through gameCam, the courtyard, the wall of bricks, the cart and the ball](docs/mantis-wall-game-build.png)
+*The breakout as a build, in a window of its own.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -341,8 +358,8 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
-View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 5
-for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 6 for Real-Time. They live in
+View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 7
+for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 7 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

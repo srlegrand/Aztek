@@ -286,6 +286,37 @@ instance with no shading group of its own with its source's material (it rendere
 on an image a file node names that is not found from the scene's folder, and on a folder whose scenes do not have,
 between them, plain colours, procedural textures and images.
 
+### Rigs that move
+
+Two rigs of our own in `examples/mantis/rig_and_animation/`, built by `make_mantis_examples.mel` (since 15/12/2026):
+
+- `a_robot_that_walks`: a robot walks three steps down a lane between crates towards a lamp post, 72 frames. Each
+  leg is a mesh skinned to hip, knee and ankle and turned by an RP IK handle under a foot control (the shoe rides on
+  the control, so it stays flat), with a pole vector in front of the knee; the torso is skinned to four spine joints,
+  the arms to shoulder, elbow and wrist, and the head, eyes, antenna, hands and pelvis ride on their joints. The hips
+  control carries the body on at one speed, lowest at each contact; a foot that is down stays where it was put (linear
+  keys on its travel, flat on its lift); the arms swing against the legs and the chest turns with them.
+- `a_car_that_drives`: a car drives down a street and swerves round a crate fallen in its lane, 96 frames. `carCtl`
+  carries the car: an expression turns the four wheels by the distance over the radius (`carCtl.tz / 0.6` in degrees),
+  a second turns the front wheels by `carCtl.steer` and leans the body out of the turn, and keys on `tx`, `ry` and
+  `steer` make the swerve. Each wheel is a steer group over a spin group over the tyre and a six-sided hub, whose
+  checker shows the turning.
+
+`crates/aztek_host/tests/mantis_rigs.rs` checks what they claim, frame by frame: each ankle on its control, the knees
+bent towards their pole vectors, no foot sliding while down, the skinned legs going down the lane with the body, the
+arm swing; the wheels' spin against the distance, the steering and lean, every tyre point on the road, the car clear of
+the crate at every frame, and all of it again from a saved and reopened file.
+
+Harold now repeats a file texture as its place2dTexture says when the two are wired by `outUV` alone, as these
+helpers wire them; it read the file node's own placement only, so every image on the examples rendered once across
+each face (until 15/12/2026). The reference's full set of placement connections renders as before.
+
+Saving lost a pole vector constraint's hold on its handle (until 15/12/2026): the file had neither its target's
+position nor its output into the handle's pole vector, so on opening, moving the pole moved no knee. The writer now
+writes both, as the reference does, and the robot's test moves a knee aim in the example and in a copy saved again.
+
+![The Rig & Animation context of the walking robot: its legs' IK handles, the foot and hips controls and their animation, the skinned meshes and their skin clusters, the constraints](mantis-context-rig.png)
+
 ### Open production USD scenes
 
 Four scenes from the Academy Software Foundation's USD Assets Working Group are read, drawn, switched, imported,
@@ -1195,7 +1226,24 @@ starts it again.
 
 ![The game as a build, in a window of its own, with the textures it carried](mantis-fruit-game-build.png)
 
-`tools/ui_checks/fruit_game.py` plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
+`examples/mantis/real_time/knock_down_the_wall.ma` is a second game, a breakout in a castle courtyard, again made of
+the graph alone (236 nodes). A and D move a cart of planks along the cobbles. An iron ball rolls between brick walls,
+turns at the side walls, at the back wall, at the cart and at each brick it touches; a touched brick falls and scores,
+and the ball rolls faster with the score. A ball the cart misses is served again from the cart and a life goes; three
+and it is over (a dark banner rises behind the wall). All 21 bricks down and it is won (a chequered banner). R starts
+again. The ball's direction on each axis is the count of its turns, odd or even (`azRtCounter`, a modulo and a
+remap); its position is an `azRtIntegrate` held between the walls; each brick is a distance, a latch, a reach that is
+nothing once it is down or while the ball is served, and a compare. Cobbles, brick, planks and rust are photographs,
+the towers a noise, the back row of bricks a checker, the roofs and the score bar ramps, the middle row and the rest
+plain colours, lit by a clear sky image and a sun.
+`rt_graph.rs` plays it: a cart that follows the ball misses nothing and wins inside 70 seconds of play; left alone it is
+lost; R puts the wall back; steps of 0 to 1000 seconds keep the ball in the court; Stop puts the scene back.
+
+![Two screens: the breakout playing through gameCam on the left, its graph on the right](mantis-wall-game.png)
+
+![The breakout as a build, in a window of its own](mantis-wall-game-build.png)
+
+`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
 back as it was, tries the wrong ways (Play twice, Stop with nothing playing, Build while playing, Build where a file
 stands in the folder's place), then builds it and runs the launcher on its own. With no GPU the view draws in software
 and a frame takes seconds, so a game plays in slow motion there: a step is at most a tenth of a second of play.

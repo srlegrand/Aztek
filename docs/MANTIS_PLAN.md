@@ -96,7 +96,7 @@ How an item is worked:
      - b1. Our own rigs that move, built by `make_mantis_examples.mel`: a walking character (a body of many skinned
        parts, IK legs with foot controls and pole vectors, a spine and arms, a keyed walk) and a car (four wheels
        that turn with the distance travelled, steering, a body that leans), shaded and textured, checked with
-       `load_ma` and `rig_diff`. (in progress, 15/12/2026 10:45 UTC)
+       `load_ma` and `rig_diff`: done 15/12/2026 (see Done).
      - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
      - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
@@ -114,8 +114,10 @@ How an item is worked:
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
      section 11 has it.
-     - d2. A second game, a breakout: a paddle, a ball that bounces off walls, paddle and bricks, rows of bricks that
-       score and go, lives, a win and a loss, R to start again. (in progress, 15/12/2026 11:45 UTC)
+     - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
+       track or a maze.
+     - d3. A third game, a maze: a player led through walls to a goal, with pickups, a timer and a way to lose. (in
+       progress, 15/12/2026 13:45 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -260,6 +262,22 @@ How an item is worked:
   strength still speckled, while its background reads dim. The HDRI was left out of the examples. Harold's dome
   sampling of small, very bright spots, or the HDRI as it is?
 - The node language's name.
+- `file -f -new` keeps the playback range of the scene before (seen writing the examples: a Lighting scene saved after
+  a 96 frame Rig & Animation one is 1 to 96). The reference starts a new scene on the range its preferences give. It
+  is `main`'s code: fix it there?
+- `exactWorldBoundingBox` turns the object's own box into world space instead of taking the points, so a rotated
+  mesh's box is larger than the mesh (a spinning tyre's reached 0.17 below the road); its `-calculateExactly` help says
+  bounds are always exact. `main`'s code: make it take the points, as the reference's name says?
+- A pole vector constraint did not survive a save: the writer wrote it as a scale constraint's targets (`.s`, `.pm`)
+  and no output, so on opening the reader cut it from the handle and moving the pole did nothing (every rig with a
+  pole vector, `a_leg_with_controls` among the examples). Fixed on this branch in `aztek_scene/src/ma_file.rs`
+  (`main`'s file): its targets' positions and `ctx`/`cty`/`ctz` into the handle's `pvx`/`pvy`/`pvz`, as the
+  reference writes them, with a test in `aztek_scene/tests/rig_more.rs`. Take it to `main`? The geometry, normal,
+  pointOnPoly and tangent constraints go through the same writer under kinds it does not name and were not checked.
+- Harold read a file texture's placement from the file node alone, so a place2dTexture wired by `outUV` alone (as
+  `make_mantis_examples.mel` wires it) did not repeat the image. Fixed on this branch in
+  `aztek_scene/src/harold/network.rs` (`main`'s file), with a test in `aztek_scene/tests/harold.rs`: take it to
+  `main`? The viewport was not checked for the same.
 - Selecting anything marks the scene as changed (`file -q -modified` is 1 after a `select`, and closing asks to
   save). Seen on this branch; `select` is `main`'s code. Is it what the reference does, or a bug to fix there?
 - Compute lists the nodes every scene starts with (`defaultHaroldFilter`, the two default drivers,
@@ -810,11 +828,45 @@ How an item is worked:
   over Real-Time and fixed: a graph kept playing through `file -o` and `file -new` (the next scene got the old play's
   put-back and had undo off), and a save while playing wrote the play's copies into the file. Left: with no GPU here a
   frame takes seconds and the game plays in slow motion, so its speed was not judged.
+- 15/12/2026: Richer examples 8d2, the second game. `knock_down_the_wall` in `examples/mantis/real_time/`: a breakout
+  in a castle courtyard, made of the graph alone. A and D move a cart, an iron ball turns at the walls, the cart and
+  21 bricks, a brick touched falls and scores, the ball speeds up with the score, three misses lose, every brick down
+  wins, R starts again; cobbles, brick, planks, rust and a clear sky from the shared CC0 images, a noise, a checker,
+  ramps and plain colours. `rt_graph.rs` plays it (a cart after the ball wins with no miss; left alone it is lost; R;
+  steps of 0 to 1000 seconds keep the ball in the court; Stop) and `tools/ui_checks/breakout_game.py` plays it in the
+  interface and as a build. Found and fixed while making it: R put the bricks back one step before the ball was served,
+  so the ball knocked one down from where the last game left it; the serve and a shared reach are now worked out before
+  the ball and the bricks. Left: a ball turns by its axis only (no angle from where it meets the cart); a ball between
+  two bricks can take both; with no GPU the build plays in slow motion, so its speed was not judged.
 - 15/12/2026: Stability pass, Real-Time, all 6 scenes. `tools/ui_checks/context_stability.py` under Xvfb (Play, Build...,
   each node's menu, Tab, drags, Delete, undo): Aztek did not crash or hang and no error line came up. It found that a
   graph left playing went on through the next scene opened, so every scene after the first was passed while playing
   (right clicks and Tab are the graph's then, so no menus opened); fixed above, with tests. A pass takes about 25
   minutes here, the view drawing in software. Left: a second pass now that each scene opens stopped.
+- 15/12/2026: Contexts 8b1, our own rigs that move. `a_robot_that_walks` (a robot of skinned legs on RP IK under foot
+  controls with pole vectors, a skinned torso and arms, parts riding on joints, a hips control; three steps of a walk
+  with planted feet and swinging arms) and `a_car_that_drives` (wheels spun by an expression from the distance, front
+  wheels steered and the body leant by a `steer` attribute, a keyed swerve round a crate), both shaded and textured, in
+  `examples/mantis/rig_and_animation/`. `crates/aztek_host/tests/mantis_rigs.rs` checks the motion frame by frame and
+  again after a save and reopen. `load_ma` opens each with no warning and nothing stuck (its stored and bind checks flag
+  every rotated transform and posed joint, the default cameras too, as they do for `a_tail_that_swings`); `rig_diff`
+  of each against a copy saved again finds 0 transforms apart under a pose. Found and fixed: a pole vector constraint
+  was lost on save, so after opening the pole moved nothing (`rig_diff` showed the constraint only in the first file);
+  Harold ignored a place2dTexture wired to a file by `outUV` alone (both under Questions). The examples were written
+  again with the fixed writer. Left: rigs by others (b2,
+  blocked on downloads) and mGear (b3); the walk was looked at in single frames and Harold renders, not played at speed
+  (software drawing); the walk has no heel roll or toe bend; the car's wheels turn by `tz`, so a turn of the whole road
+  would need the distance along the path.
+- 15/12/2026: Stability pass, Real-Time again, all 7 scenes (the breakout too), each now opened stopped. Aztek did not
+  crash or hang and no error line came up; a pass took about 29 minutes. Left: in `knock_down_the_wall` the pass
+  pressed Play, Build... and Tab (23 empty-space clicks) but found no node to right-click or drag from, since its 236
+  nodes are framed small; on the other six a node's menu offered only Play and Tab opened nothing, so drags were not
+  tried there either. The probe's reading of those menus is to look at next.
+- 15/12/2026: Stability pass, Rig & Animation, all 7 scenes with the robot and the car.
+  `tools/ui_checks/context_stability.py` under Xvfb: Aztek did not crash or hang and no dialog came up. The error lines
+  are the same as in the pass of the 4 scenes, in every scene: the menu's entries with nothing fit selected
+  (`ikHandle`, `skinCluster`, the five constraints) and `delete: BaseAnimation goes when the last layer does`. Left: as
+  in that pass (entries past the 12th not pressed, no drag offers in this context). It took about 28 minutes here.
 - 15/12/2026: Contexts, 8c1: open production USD scenes. `tools/mantis_usd_scenes.py` fetches four of the USD Assets
   Working Group's scenes (CC BY 4.0 and CC0) into the ignored `tests/production/usd/`; `aztek_usd`'s
   `production_scenes.rs` and `tools/mantis_usd_check.py` (the Compute USD export in Aztek with no window) read, draw,
