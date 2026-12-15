@@ -63,6 +63,11 @@ How an item is worked:
    - e. A playblast: done 15/12/2026 (see Done).
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
+   Slices:
+   - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun` (in progress, 15/12/2026 05:45 UTC).
+   - b. Slurm on the local machine: `slurmctld` and `slurmd` on this host, a job in `slurm` mode submitted by its
+     `job.submit.sh` and run.
+   - c. Kubernetes with kind, where its images can be fetched here; otherwise say so.
 
 ## 3. Geometry
 
@@ -574,6 +579,11 @@ How an item is worked:
   more in `examples/mantis/machine_learning/`. Left: a download still goes on when its node is deleted or another
   scene is opened (as before); no real hub was reached from here (no network to it), the stand-in servers were used;
   low memory and a full disk were not tried by hand beyond a folder that cannot be written. Item 3 is done.
+- 15/12/2026: Stability pass, Machine Learning, all 26 scenes, after downloads moved to workers.
+  `tools/ui_checks/context_stability.py` under Xvfb with downloads pointed at an address nothing answers on: Aztek did
+  not crash or hang, no dialog came up, and every error line was one the scene is there for (a model not downloaded,
+  a question wired to no model, a training with nothing selected). Found and fixed: a download's error named the
+  server's address twice. Left: nothing new.
 - 15/12/2026: Compute 3e, a playblast as an output. `azPlayblastOut` holds the reference's playblast's options
   (`camera`, `file`, `format` image or movie, `compression`, `width`, `height`, `percent`, `quality`,
   `showOrnaments`, `framePadding`) over its frames, and `stallTimeout`. It never draws in the process that runs it:

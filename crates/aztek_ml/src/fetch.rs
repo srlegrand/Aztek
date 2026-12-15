@@ -60,7 +60,8 @@ pub fn fetch_file(models: &Path, repo: &str, file: &str, progress: &mut dyn FnMu
             std::fs::rename(&part, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
             return Ok(dest);
         }
-        Err(e) => return Err(format!("{url}: {e}")),
+        // The error names the address itself.
+        Err(e) => return Err(e.to_string()),
     };
     let resumed = resp.status() == 206;
     let length: u64 = resp.header("Content-Length").and_then(|l| l.parse().ok()).unwrap_or(0);
