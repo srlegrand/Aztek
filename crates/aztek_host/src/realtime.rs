@@ -211,7 +211,7 @@ impl Realtime {
             let rs = vk::PipelineRasterizationStateCreateInfo::default()
                 .polygon_mode(vk::PolygonMode::FILL)
                 .cull_mode(vk::CullModeFlags::NONE)
-                .front_face(vk::FrontFace::CLOCKWISE)
+                .front_face(crate::render::FRONT_FACE)
                 .line_width(1.0)
                 .depth_bias_enable(true)
                 .depth_bias_constant_factor(1.5)

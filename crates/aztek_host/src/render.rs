@@ -5,6 +5,12 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::gpu::{Buffer, Gpu};
 
+/// Which way a front face winds in the framebuffer. A polygon winds counter-clockwise round its normal, as the
+/// reference's do; the projection turns y down for Vulkan and the framebuffer's y runs down as well, so the picture
+/// stands upright and a face toward the eye still winds counter-clockwise on screen. Every culling pipeline goes by
+/// this, as OpenGL's views do (gl.rs), so Double Sided off and Backface Culling leave out the faces turned away.
+pub(crate) const FRONT_FACE: vk::FrontFace = vk::FrontFace::COUNTER_CLOCKWISE;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct ShadedVertex {
@@ -1220,7 +1226,7 @@ impl VkRenderer {
                 let rs = vk::PipelineRasterizationStateCreateInfo::default()
                     .polygon_mode(vk::PolygonMode::FILL)
                     .cull_mode(if kind == Kind::ShadedCull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                    .front_face(vk::FrontFace::CLOCKWISE)
+                    .front_face(FRONT_FACE)
                     .line_width(1.0);
                 // With anti-aliasing on, lines are smoothed too: wireframes, curves, the grid and the manipulators.
                 // Rectangles the samples cover in part where the device has them: the pieces of a line (the grid's run
@@ -1304,7 +1310,7 @@ impl VkRenderer {
                     let rs = vk::PipelineRasterizationStateCreateInfo::default()
                         .polygon_mode(vk::PolygonMode::FILL)
                         .cull_mode(if cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                        .front_face(vk::FrontFace::CLOCKWISE)
+                        .front_face(FRONT_FACE)
                         .line_width(1.0);
                     let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                     let ds = vk::PipelineDepthStencilStateCreateInfo::default()
@@ -1376,7 +1382,7 @@ impl VkRenderer {
                     let rs = vk::PipelineRasterizationStateCreateInfo::default()
                         .polygon_mode(vk::PolygonMode::FILL)
                         .cull_mode(if cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                        .front_face(vk::FrontFace::CLOCKWISE)
+                        .front_face(FRONT_FACE)
                         .line_width(1.0);
                     let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                     let ds = vk::PipelineDepthStencilStateCreateInfo::default()
@@ -1419,7 +1425,7 @@ impl VkRenderer {
                         let rs = vk::PipelineRasterizationStateCreateInfo::default()
                             .polygon_mode(vk::PolygonMode::FILL)
                             .cull_mode(vk::CullModeFlags::NONE)
-                            .front_face(vk::FrontFace::CLOCKWISE)
+                            .front_face(FRONT_FACE)
                             .line_width(1.0);
                         let info = info.color_blend_state(&cb).multisample_state(&ms).rasterization_state(&rs).render_pass(gpu.planar_pass);
                         let p = d.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None).map_err(|e| e.1).unwrap()[0];
@@ -1447,7 +1453,7 @@ impl VkRenderer {
                 let rs = vk::PipelineRasterizationStateCreateInfo::default()
                     .polygon_mode(vk::PolygonMode::FILL)
                     .cull_mode(vk::CullModeFlags::FRONT)
-                    .front_face(vk::FrontFace::CLOCKWISE)
+                    .front_face(FRONT_FACE)
                     .line_width(1.0);
                 let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
                 let ds = vk::PipelineDepthStencilStateCreateInfo::default().depth_test_enable(true).depth_write_enable(true).depth_compare_op(vk::CompareOp::GREATER_OR_EQUAL);
@@ -1493,7 +1499,7 @@ impl VkRenderer {
                 let rs = vk::PipelineRasterizationStateCreateInfo::default()
                     .polygon_mode(vk::PolygonMode::FILL)
                     .cull_mode(vk::CullModeFlags::NONE)
-                    .front_face(vk::FrontFace::CLOCKWISE)
+                    .front_face(FRONT_FACE)
                     .line_width(1.0);
                 let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                 // Tested against what's drawn, written to nothing: the faded edges stay see-through.
