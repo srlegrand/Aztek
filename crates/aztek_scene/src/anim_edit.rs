@@ -463,12 +463,13 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
     let (base, fit) = paste_mode(&a.string("option", "insert"))?;
     // Where to paste: the targets' channels, or with -an keys the curves of the active keys.
     let use_keys = a.named().is_empty() && a.string("animation", "keysOrObjects") == "keys";
-    let mut targets: Vec<(PlugRef, Option<NodeId>)> = if use_keys {
+    // Each target keeps its original position for clipboard matching, even when a layer or lock removes it.
+    let mut targets: Vec<(usize, PlugRef, Option<NodeId>)> = if use_keys {
         let mut b = a.clone();
         b.flags.insert("selected".into(), json!(true));
-        curves_for(s, &b, "pasteKey")?.into_iter().map(|(p, c)| (p, Some(c))).collect()
+        curves_for(s, &b, "pasteKey")?.into_iter().enumerate().map(|(i, (p, c))| (i, p, Some(c))).collect()
     } else {
-        anim::targets(s, a, "pasteKey")?.into_iter().map(|p| (p, None)).collect()
+        anim::targets(s, a, "pasteKey")?.into_iter().enumerate().map(|(i, p)| (i, p, None)).collect()
     };
     if targets.is_empty() {
         if use_keys || a.has("animLayer") {
@@ -484,7 +485,7 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
             _ => fail!("pasteKey: no animation layer named {name}"),
         };
         let mut kept = Vec::new();
-        for (p, _) in targets {
+        for (i, p, _) in targets {
             if s.graph.is_locked(&p) {
                 continue;
             }
@@ -505,7 +506,7 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
                 None => (crate::anim_layers::base_layer(g) == Some(layer) && crate::anim_layers::chain(g, &p).is_empty()).then(|| anim::curve_of(g, &p)).flatten(),
             };
             if let Some(c) = found {
-                kept.push((p, Some(c)));
+                kept.push((i, p, Some(c)));
             }
         }
         targets = kept;
@@ -528,7 +529,8 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
     let mut pasted_curves = 0;
     let mut pasted_keys: Vec<(NodeId, f64)> = Vec::new();
     let mut quat_curves: Vec<(NodeId, i64)> = Vec::new();
-    for (i, (p, layer_curve)) in targets.iter().enumerate() {
+    for (i, p, layer_curve) in targets.iter() {
+        let i = *i;
         // A locked channel refuses pasted keys; skip it without shifting the clipboard mapping of later targets.
         if s.graph.is_locked(p) {
             continue;

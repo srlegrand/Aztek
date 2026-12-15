@@ -161,6 +161,27 @@ fn paste_leaves_locked_channels_alone() {
 }
 
 #[test]
+fn paste_layer_keeps_clipboard_positions() {
+    let mut s = Session::new();
+    cube(&mut s);
+    for (plug, value) in [("pCube1.tx", 2.0), ("pCube1.ty", 7.0), ("pCube1.sx", 1.0), ("pCube1.sy", 1.0)] {
+        key(&mut s, plug, 1.0, value);
+    }
+    run(&mut s, "animLayer", json!({"args": ["L1"]}));
+    run(&mut s, "copyKey", json!({"args": ["pCube1.tx", "pCube1.ty"]}));
+    let layer = "BaseAnimation";
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.sx", "pCube1.sy"], "option": "merge", "animLayer": layer})), json!(2));
+    near(at(&mut s, "pCube1.sx", 1.0), 2.0, 1e-9, "first layer target");
+    near(at(&mut s, "pCube1.sy", 1.0), 7.0, 1e-9, "second layer target");
+    key(&mut s, "pCube1.sx", 1.0, 1.0);
+    key(&mut s, "pCube1.sy", 1.0, 1.0);
+    run(&mut s, "setAttr", json!({"args": ["pCube1.sx"], "lock": true}));
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.sx", "pCube1.sy"], "option": "merge", "animLayer": layer})), json!(1));
+    near(at(&mut s, "pCube1.sx", 1.0), 1.0, 1e-9, "locked first layer target");
+    near(at(&mut s, "pCube1.sy", 1.0), 7.0, 1e-9, "second layer target keeps its clipboard entry");
+}
+
+#[test]
 fn angles_are_in_value_per_second_and_locks_join_them() {
     let mut s = Session::new();
     cube(&mut s);
