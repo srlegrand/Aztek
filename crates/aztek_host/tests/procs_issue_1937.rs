@@ -341,6 +341,44 @@ fn an_out_of_range_weight_map_leaves_the_bind_untouched() {
 }
 
 #[test]
+fn malformed_weight_tokens_leave_the_bind_untouched() {
+    let mut c = Core::new();
+    ok(&mut c, "source \"importSkinMap\";");
+    ok(&mut c, "polyCube -name tokenMesh; joint -name tokenJ1 -position 0 1 0; joint -name tokenJ2 -position 1 1 0;");
+    ok(&mut c, "select -r tokenJ1 tokenJ2 tokenMesh; skinCluster -name tokenCluster;");
+
+    // A known bind: 0.4 and 0.6 on vertex 0, with the cluster normalizing.
+    ok(&mut c, "setAttr tokenCluster.normalizeWeights 1;");
+    ok(&mut c, "skinPercent -tv tokenJ1 0.4 tokenCluster tokenMesh.vtx[0];");
+    ok(&mut c, "skinPercent -tv tokenJ2 0.6 tokenCluster tokenMesh.vtx[0];");
+    assert!((float(&mut c, "skinPercent -query -t tokenJ1 tokenCluster tokenMesh.vtx[0];") - 0.4).abs() < 1e-6);
+
+    std::fs::create_dir_all("/tmp/opencode/issue1937tokens").unwrap();
+    std::fs::write("/tmp/opencode/issue1937tokens/tokenJ1.map", "0 0.9\n").unwrap();
+    std::fs::write(
+        "/tmp/opencode/issue1937tokens.master",
+        "tokenMesh tokenJ1 tokenJ1.map\ntokenMesh tokenJ2 tokenJ2.map\n",
+    )
+    .unwrap();
+    for token in [".", "0.1.2"] {
+        std::fs::write("/tmp/opencode/issue1937tokens/tokenJ2.map", format!("0 {token}\n")).unwrap();
+        ok(&mut c, "select -r tokenMesh;");
+        let err = c
+            .mel_checked("importSkinWeightMap(0, \"/tmp/opencode/issue1937tokens.master\", \"map\");")
+            .unwrap_err();
+        assert!(err.contains("missing or not a text table"), "{token}: {err}");
+
+        // Nothing moved: the weights, the normalization mode and the selection are as they were.
+        assert!((float(&mut c, "skinPercent -query -t tokenJ1 tokenCluster tokenMesh.vtx[0];") - 0.4).abs() < 1e-6, "{token}");
+        assert!((float(&mut c, "skinPercent -query -t tokenJ2 tokenCluster tokenMesh.vtx[0];") - 0.6).abs() < 1e-6, "{token}");
+        assert_eq!(int(&mut c, "getAttr tokenCluster.normalizeWeights;"), 1, "{token}");
+        assert_eq!(strings(&mut c, "ls -selection;"), vec!["tokenMesh".to_string()], "{token}");
+        // No map was counted.
+        assert!(!flag(&mut c, "optionVar -exists importSkinMapApplied;"), "{token}");
+    }
+}
+
+#[test]
 fn the_create_node_settings_are_made_and_refreshed() {
     let mut c = Core::new();
     ok(&mut c, "source \"initCreateNodeOptionVars\";");
