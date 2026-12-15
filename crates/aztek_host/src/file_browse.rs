@@ -3,7 +3,7 @@
 //! the folder the file would go to. The attribute's definition says which it is (`flags::FILE_WRITTEN`,
 //! `flags::FILE_AWAITED`); this says where to start and what to offer.
 
-use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, COPY_OUT, SCRIPT_OUT, USD_OUT, WAIT_OUT};
+use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, COPY_OUT, PLAYBLAST_OUT, SCRIPT_OUT, USD_OUT, WAIT_OUT};
 use crate::Core;
 use aztek_scene::plug::{flags, PlugType};
 use serde_json::{json, Value};
@@ -80,6 +80,18 @@ pub fn browse(core: &mut Core, plug: &str) -> Value {
                 made(dir);
             }
             (Some(file), format!("USD (*.usd *.usda *.usdc *.usdz);;{all}"), "usd")
+        }
+        (PLAYBLAST_OUT, "file") => {
+            // An image sequence is named without its frame and ending; a movie has its ending.
+            let base = crate::playblast_out::base(s, id);
+            if let Some(dir) = base.parent() {
+                made(dir);
+            }
+            if int(&s.graph, id, "format") == 1 {
+                (Some(base), format!("Movies (*.mov *.mp4 *.avi);;{all}"), "mov")
+            } else {
+                (Some(base), all.to_string(), "")
+            }
         }
         (COPY_OUT, "destination") => {
             // The folder copied to is made when it is browsed for, as a run makes it, so the dialog starts in it.

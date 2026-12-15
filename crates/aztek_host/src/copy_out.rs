@@ -308,7 +308,7 @@ fn last_written(dir: &Path) -> Option<std::time::SystemTime> {
 /// way (a task stopped, the program killed) cannot remove its own hidden folder or file. One is taken as left behind
 /// when the process that made it is not running on this machine and nothing in it has been written for ten minutes,
 /// so a copy going on from another machine into the same folder is left alone.
-fn clear_left_behind(dest: &Path, prefix: &str) {
+pub(crate) fn clear_left_behind(dest: &Path, prefix: &str) {
     for e in std::fs::read_dir(dest).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         let Some(pid) = name.strip_prefix(prefix) else { continue };

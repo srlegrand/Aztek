@@ -32,6 +32,7 @@ pub mod pipeline;
 pub mod script_out;
 pub mod copy_out;
 pub mod usd_out;
+pub mod playblast_out;
 #[cfg(feature = "python")]
 mod python;
 mod native_plugin;
