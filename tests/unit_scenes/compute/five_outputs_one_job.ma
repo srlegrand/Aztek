@@ -1,5 +1,5 @@
 //Maya ASCII 2024 scene
-//Name: .five_outputs_one_job.ma.tmp
+//Name: five_outputs_one_job.ma
 //Codeset: UTF-8
 requires maya "2024";
 requires "mtoa" "1.0";
@@ -111,7 +111,7 @@ createNode shadingEngine -n "groundSG";
 	setAttr ".ihi" 0;
 	setAttr ".ro" yes;
 createNode file -n "groundImage";
-	setAttr ".ftn" -type "string" "sourceimages/cobbles.jpg";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/cobbles.jpg";
 createNode place2dTexture -n "groundImagePlace";
 	setAttr ".re" -type "float2" 4 4 ;
 createNode standardSurface -n "crateSurface";
@@ -120,7 +120,7 @@ createNode shadingEngine -n "crateSG";
 	setAttr ".ihi" 0;
 	setAttr ".ro" yes;
 createNode file -n "crateImage";
-	setAttr ".ftn" -type "string" "sourceimages/wood.jpg";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/wood.jpg";
 createNode place2dTexture -n "crateImagePlace";
 createNode standardSurface -n "ballSurface";
 	setAttr ".bc" -type "float3" 0.8 0.22 0.12 ;
@@ -249,4 +249,4 @@ connectAttr "groundShape.iog" "groundSG.dsm" -na;
 connectAttr "groundSurface.msg" ":defaultShaderList1.s" -na;
 connectAttr "sun.iog" ":defaultLightSet.dsm" -na;
 connectAttr "sunShape.ltd" ":lightList1.l" -na;
-// End of .five_outputs_one_job.ma.tmp
+// End of five_outputs_one_job.ma

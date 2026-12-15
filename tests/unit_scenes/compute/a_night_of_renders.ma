@@ -1,5 +1,5 @@
 //Maya ASCII 2024 scene
-//Name: .a_night_of_renders.ma.tmp
+//Name: a_night_of_renders.ma
 //Codeset: UTF-8
 requires maya "2024";
 requires "mtoa" "1.0";
@@ -122,7 +122,7 @@ createNode shadingEngine -n "groundSG";
 	setAttr ".ihi" 0;
 	setAttr ".ro" yes;
 createNode file -n "groundImage";
-	setAttr ".ftn" -type "string" "sourceimages/cobbles.jpg";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/cobbles.jpg";
 createNode place2dTexture -n "groundImagePlace";
 	setAttr ".re" -type "float2" 4 4 ;
 createNode standardSurface -n "columnSurface";
@@ -257,4 +257,4 @@ connectAttr "orbPatternPlace.msg" ":defaultRenderUtilityList1.u" -na;
 connectAttr "orbSG.pa" ":renderPartition.st" -na;
 connectAttr "orbShape.iog" "orbSG.dsm" -na;
 connectAttr "orbSurface.msg" ":defaultShaderList1.s" -na;
-// End of .a_night_of_renders.ma.tmp
+// End of a_night_of_renders.ma

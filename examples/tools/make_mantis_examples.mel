@@ -451,53 +451,138 @@ camera -n "shotCam"; move 0 3.6 6.5 shotCam; rotate -12 0 0 shotCam;
 mantisSave("lighting", "a_still_life");
 
 // ============================================================================================================= Compute
-// Three renders and a cache for one night: the cache runs here, two at a time, and the renders go to four machines
-// over ssh. The whole of it reads top down: objects and cameras, what is written, the jobs, where they run.
+// A windmill on a hill, to be written overnight. The sails turn, a cart rolls down the lane past the fence with the
+// miller walking beside it, gulls circle the cap. tonight runs here, two tasks at a time: the moving parts cached, the
+// set written to USD, a playblast for the dailies once the cache is written, notes on what was written, and the
+// playblast and the notes published for editorial. finals goes to four render machines: the shot and a close look at
+// the sails every fourth frame, then a wait for data/approved.txt, then the renders delivered.
 file -f -new;
-polyPlane -n "ground" -w 30 -h 30;
-polyCylinder -n "column" -r 0.8 -h 6; move 0 3 0 column;
-polySphere -n "orb" -r 1.2; move 0 7.2 0 orb;
-setKeyframe -t 1 -v 0 orb.ry; setKeyframe -t 96 -v 360 orb.ry;
-setKeyframe -t 1 -v 7.2 orb.ty; setKeyframe -t 48 -v 8.5 orb.ty; setKeyframe -t 96 -v 7.2 orb.ty;
 playbackOptions -min 1 -max 96;
-directionalLight -n "moon" -intensity 1.5; rotate -60 20 0 moon;
-camera -n "wideCam"; move 16 9 16 wideCam; rotate -22 45 0 wideCam;
-camera -n "lowCam"; move 0 1.5 12 lowCam; rotate 12 0 0 lowCam;
-camera -n "topCam"; move 0 20 0 topCam; rotate -90 0 0 topCam;
-createNode -n "orbCache" azCacheOut; connectAttr -na orb.message orbCache.objects;
-createNode -n "wideRender" azRenderOut; setAttr -type "string" wideRender.camera "wideCam";
-createNode -n "lowRender" azRenderOut; setAttr -type "string" lowRender.camera "lowCam";
-createNode -n "topRender" azRenderOut; setAttr -type "string" topRender.camera "topCam"; setAttr topRender.useTimeSlider 0; setAttr topRender.startFrame 1; setAttr topRender.endFrame 96; setAttr topRender.byFrame 8;
-createNode -n "cacheJob" azJob; setAttr cacheJob.chunkSize 24; connectAttr -na orbCache.message cacheJob.outputs;
-createNode -n "here" azDispatcher; setAttr here.maxTasks 2; connectAttr here.message cacheJob.dispatcher[0];
-createNode -n "renderJob" azJob; setAttr renderJob.chunkSize 6;
-connectAttr -na wideRender.message renderJob.outputs; connectAttr -na lowRender.message renderJob.outputs; connectAttr -na topRender.message renderJob.outputs;
+polyPlane -n "hillGround" -w 60 -h 60 -sx 12 -sy 12;
+polyPlane -n "laneFloor" -w 44 -h 3 -sx 8 -sy 1; move 0 0.02 6 laneFloor;
+// The mill: a brick tower, a cap, a door, a hub and four sails of a wooden spar and a canvas each.
+polyCylinder -n "millTower" -r 2 -h 9 -sx 16; move 0 4.5 -6 millTower;
+polyCone -n "millCap" -r 2.6 -h 2.6 -sx 16; move 0 10.3 -6 millCap;
+polyCube -n "millDoor" -w 1.2 -h 2.1 -d 0.3; move 0 1.05 -4.05 millDoor;
+polyCylinder -n "millHub" -r 0.45 -h 1.2 -sx 12; rotate 90 0 0 millHub; move 0 8.4 -3.5 millHub;
+polyCube -n "sailSpar1" -w 0.22 -h 6.2 -d 0.18; move 0 11.5 -2.85 sailSpar1;
+polyCube -n "sailCanvas1" -w 1.5 -h 4.8 -d 0.05; move 0.9 12.1 -2.8 sailCanvas1;
+mantisImage("sailSpar1", "wood.jpg", 1, 0.7);
+mantisImage("sailCanvas1", "fabric.jpg", 2, 0.9);
+group -n "sail1" sailSpar1 sailCanvas1;
+xform -piv 0 8.4 -2.85 sail1;
+duplicate -n "sail2" sail1; rotate 0 0 90 sail2;
+duplicate -n "sail3" sail1; rotate 0 0 180 sail3;
+duplicate -n "sail4" sail1; rotate 0 0 270 sail4;
+group -n "sails" sail1 sail2 sail3 sail4;
+xform -piv 0 8.4 -2.85 sails;
+setKeyframe -t 1 -v 0 sails.rz; setKeyframe -t 96 -v -360 sails.rz;
+keyTangent -itt linear -ott linear sails.rz;
+group -n "mill" millTower millCap millDoor millHub sails;
+// A barn of planks with a red roof in two halves, and a fence of posts and a rail along the lane.
+polyCube -n "barnWall" -w 7 -h 4 -d 5; move 13 2 -5 barnWall;
+polyCube -n "barnRoofL" -w 4.4 -h 0.2 -d 5.6; rotate 0 0 32 barnRoofL; move 11.2 5.2 -5 barnRoofL;
+polyCube -n "barnRoofR" -w 4.4 -h 0.2 -d 5.6; rotate 0 0 -32 barnRoofR; move 14.8 5.2 -5 barnRoofR;
+polyCube -n "barnDoor" -w 2.4 -h 3 -d 0.1; move 13 1.5 -2.45 barnDoor;
+mantisImage("barnWall", "planks.jpg", 2, 0.8);
+mantisColor("barnRoofL", 0.6, 0.1, 0.07, 0.6, 0);
+mantisColor("barnRoofR", 0.6, 0.1, 0.07, 0.6, 0);
+mantisPattern("barnDoor", "grid", {0.85, 0.82, 0.75}, {0.35, 0.18, 0.08}, 3, 0.7);
+group -n "barn" barnWall barnRoofL barnRoofR barnDoor;
+polyCylinder -n "fencePost1" -r 0.1 -h 1.2 -sx 8; move -18 0.6 8 fencePost1;
+mantisImage("fencePost1", "wood.jpg", 1, 0.8);
+for ($k = 2; $k <= 10; $k++) { duplicate -n ("fencePost" + $k) fencePost1; move (-18 + ($k - 1) * 4) 0.6 8 ("fencePost" + $k); }
+polyCube -n "fenceRail" -w 36 -h 0.12 -d 0.08; move 0 0.95 8 fenceRail;
+mantisImage("fenceRail", "wood.jpg", 8, 0.8);
+group -n "fence" fencePost1 fencePost2 fencePost3 fencePost4 fencePost5 fencePost6 fencePost7 fencePost8 fencePost9 fencePost10 fenceRail;
+// Three trees copied from one, dressed first so the copies keep the look.
+polyCylinder -n "treeTrunk" -r 0.3 -h 3 -sx 10; move -12 1.5 -8 treeTrunk;
+polySphere -n "treeLeaves" -r 1.8 -sx 14 -sy 10; move -12 4 -8 treeLeaves;
+mantisImage("treeTrunk", "bark.jpg", 1, 0.9);
+mantisPattern("treeLeaves", "noise", {0.3, 0.6, 0.18}, {0.07, 0.22, 0.05}, 2, 0.8);
+group -n "tree1" treeTrunk treeLeaves;
+duplicate -n "tree2" tree1; move -16 0 -3 tree2; scale 0.8 0.8 0.8 tree2;
+duplicate -n "tree3" tree1; move 20 0 -12 tree3; scale 1.2 1.2 1.2 tree3;
+group -n "trees" tree1 tree2 tree3;
+// The cart: a board, two wheels that turn with the ground covered (32 units on wheels of radius 0.6 is 3056
+// degrees), three sacks of flour on it, and the miller walking beside it, held there by a parent constraint (made
+// where the cart starts, at -18).
+polyCube -n "cartBoard" -w 3 -h 0.3 -d 1.6; move 0 1 6 cartBoard;
+polyCylinder -n "cartWheelL" -r 0.6 -h 0.2 -sx 16; rotate 90 0 0 cartWheelL; move 0 0.6 6.9 cartWheelL;
+polyCylinder -n "cartWheelR" -r 0.6 -h 0.2 -sx 16; rotate 90 0 0 cartWheelR; move 0 0.6 5.1 cartWheelR;
+polySphere -n "sack1" -r 0.45 -sx 10 -sy 8; scale 1 0.7 0.8 sack1; move -0.8 1.45 6 sack1;
+polySphere -n "sack2" -r 0.45 -sx 10 -sy 8; scale 1 0.7 0.8 sack2; move 0.1 1.45 6 sack2;
+polySphere -n "sack3" -r 0.45 -sx 10 -sy 8; scale 1 0.7 0.8 sack3; move -0.35 1.95 6 sack3;
+mantisImage("cartBoard", "planks.jpg", 1, 0.8);
+mantisImage("cartWheelL", "rust.jpg", 1, 0.6);
+mantisImage("cartWheelR", "rust.jpg", 1, 0.6);
+mantisImage("sack1", "fabric.jpg", 1, 0.9);
+mantisColor("sack2", 0.85, 0.78, 0.6, 0.9, 0);
+mantisPattern("sack3", "checker", {0.8, 0.75, 0.6}, {0.55, 0.45, 0.3}, 4, 0.9);
+group -n "cart" cartBoard cartWheelL cartWheelR sack1 sack2 sack3;
+setKeyframe -t 1 -v -18 cart.tx; setKeyframe -t 96 -v 14 cart.tx;
+setKeyframe -t 1 -v 0 cartWheelL.rz; setKeyframe -t 96 -v -3056 cartWheelL.rz;
+setKeyframe -t 1 -v 0 cartWheelR.rz; setKeyframe -t 96 -v -3056 cartWheelR.rz;
+keyTangent -itt linear -ott linear cart.tx cartWheelL.rz cartWheelR.rz;
+polyCylinder -n "millerBody" -r 0.3 -h 1.3 -sx 10; move -17 0.65 4.3 millerBody;
+polySphere -n "millerHead" -r 0.25 -sx 10 -sy 8; move -17 1.55 4.3 millerHead;
+polyCylinder -n "millerHat" -r 0.35 -h 0.12 -sx 12; move -17 1.78 4.3 millerHat;
+mantisColor("millerBody", 0.2, 0.3, 0.55, 0.8, 0);
+mantisColor("millerHead", 0.9, 0.7, 0.55, 0.6, 0);
+mantisColor("millerHat", 0.12, 0.1, 0.08, 0.8, 0);
+group -n "miller" millerBody millerHead millerHat;
+parentConstraint -mo cart miller;
+// Gulls circling the cap.
+polySphere -n "gull1" -r 0.3 -sx 8 -sy 6; scale 2.2 0.4 0.8 gull1; move 6 13 -6 gull1;
+polySphere -n "gull2" -r 0.3 -sx 8 -sy 6; scale 2.2 0.4 0.8 gull2; move -4 14.5 -2 gull2;
+polySphere -n "gull3" -r 0.3 -sx 8 -sy 6; scale 2.2 0.4 0.8 gull3; move -2 12.5 -11 gull3;
+mantisColor("gull1", 0.95, 0.95, 0.95, 0.5, 0);
+mantisColor("gull2", 0.95, 0.95, 0.95, 0.5, 0);
+mantisColor("gull3", 0.95, 0.95, 0.95, 0.5, 0);
+group -n "gulls" gull1 gull2 gull3;
+xform -piv 0 0 -6 gulls;
+setKeyframe -t 1 -v 0 gulls.ry; setKeyframe -t 96 -v 360 gulls.ry;
+keyTangent -itt linear -ott linear gulls.ry;
+mantisImage("hillGround", "grass.jpg", 6, 0.9);
+mantisImage("laneFloor", "cobbles.jpg", 8, 0.85);
+mantisImage("millTower", "brick.jpg", 4, 0.85);
+mantisPattern("millCap", "checker", {0.25, 0.12, 0.08}, {0.4, 0.2, 0.12}, 8, 0.7);
+mantisImage("millDoor", "wood.jpg", 1, 0.8);
+mantisImage("millHub", "rust.jpg", 1, 0.5);
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.5; rotate -40 -30 0 sun;
+camera -n "shotCam"; move 26 9 38 shotCam; rotate -6 32 0 shotCam;
+camera -n "sailCam"; move 3 10 4 sailCam; rotate -10 25 0 sailCam;
+// tonight, here: the cache in four tasks of 24 frames, the set to USD, the playblast after the cache, notes after all
+// three, and the publish of the playblast and the notes last.
+createNode -n "millCache" azCacheOut; connectAttr -na sails.message millCache.objects; connectAttr -na cart.message millCache.objects;
+createNode -n "setToUsd" azUsdOut; setAttr setToUsd.defaultUSDFormat 1; setAttr -type "string" setToUsd.file "mill_set.usda";
+connectAttr -na mill.message setToUsd.objects; connectAttr -na barn.message setToUsd.objects; connectAttr -na fence.message setToUsd.objects; connectAttr -na trees.message setToUsd.objects; connectAttr -na hillGround.message setToUsd.objects; connectAttr -na laneFloor.message setToUsd.objects;
+createNode -n "dailies" azPlayblastOut; setAttr -type "string" dailies.camera "shotCam"; setAttr -type "string" dailies.file "dailies/mill";
+setAttr dailies.width 640; setAttr dailies.height 360; setAttr dailies.showOrnaments 0; setAttr dailies.useTimeSlider 0; setAttr dailies.startFrame 1; setAttr dailies.endFrame 96; setAttr dailies.byFrame 4;
+connectAttr -na millCache.message dailies.after;
+createNode -n "notes" azScriptOut; setAttr notes.language 1;
+setAttr -type "string" notes.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nfound = []\nfor folder in ('cache', 'scenes', 'movies'):\n    for here, dirs, files in os.walk(os.path.join(root, folder)):\n        found += sorted(os.path.relpath(os.path.join(here, f), root).replace(os.sep, '/') for f in files if not f.endswith('.ma'))\nos.makedirs(os.path.join(root, 'data'), exist_ok=True)\npath = os.path.join(root, 'data', 'notes.txt')\nwith open(path, 'w') as f:\n    f.write('the mill, frames %g to %g\\n' % (azFirstFrame, azLastFrame))\n    f.write(''.join(line + '\\n' for line in found))\nazFiles.append(path)\n";
+connectAttr -na millCache.message notes.after; connectAttr -na setToUsd.message notes.after; connectAttr -na dailies.message notes.after;
+createNode -n "toEditorial" azCopyOut; setAttr -type "string" toEditorial.destination "publish/dailies";
+connectAttr -na dailies.message toEditorial.after; connectAttr -na notes.message toEditorial.after;
+createNode -n "tonight" azJob; setAttr tonight.chunkSize 24;
+connectAttr -na millCache.message tonight.outputs; connectAttr -na setToUsd.message tonight.outputs; connectAttr -na dailies.message tonight.outputs;
+connectAttr -na notes.message tonight.outputs; connectAttr -na toEditorial.message tonight.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message tonight.dispatcher[0];
+// finals, on four machines over ssh: the shot in tasks of 8 frames, the sails close every fourth frame, a wait for
+// someone to write data/approved.txt (up to ten minutes), then the renders delivered into one folder.
+createNode -n "beauty" azRenderOut; setAttr -type "string" beauty.camera "shotCam";
+createNode -n "sailsClose" azRenderOut; setAttr -type "string" sailsClose.camera "sailCam"; setAttr sailsClose.useTimeSlider 0; setAttr sailsClose.startFrame 1; setAttr sailsClose.endFrame 96; setAttr sailsClose.byFrame 4;
+createNode -n "approved" azWaitOut; setAttr -type "string" approved.files "data/approved.txt"; setAttr approved.timeout 600;
+connectAttr -na beauty.message approved.after; connectAttr -na sailsClose.message approved.after;
+createNode -n "delivery" azCopyOut; setAttr delivery.versioned 0; setAttr -type "string" delivery.destination "delivery/mill";
+connectAttr -na beauty.message delivery.after; connectAttr -na sailsClose.message delivery.after; connectAttr -na approved.message delivery.after;
+createNode -n "finals" azJob; setAttr finals.chunkSize 8;
+connectAttr -na beauty.message finals.outputs; connectAttr -na sailsClose.message finals.outputs; connectAttr -na approved.message finals.outputs; connectAttr -na delivery.message finals.outputs;
 createNode -n "renderMachines" azDispatcher; setAttr -type "string" renderMachines.mode "hosts"; setAttr -type "string" renderMachines.hosts "render01,render02,render03,render04";
-connectAttr renderMachines.message renderJob.dispatcher[0];
-mantisSave("compute", "a_night_of_renders");
-
-// Five outputs in one row, all into one job: three renders and two caches, each with its Run button to its right and
-// the next node starting past it.
-file -f -new;
-polyPlane -n "ground" -w 20 -h 20;
-polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
-polySphere -n "ball"; move 3 1 0 ball;
-setKeyframe -t 1 -v 3 ball.tx; setKeyframe -t 24 -v 7 ball.tx;
-playbackOptions -min 1 -max 24;
-camera -n "frontCam"; move 0 3 12 frontCam;
-camera -n "sideCam"; move 12 3 0 sideCam; rotate 0 90 0 sideCam;
-camera -n "topCam"; move 0 14 0 topCam; rotate -90 0 0 topCam;
-directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
-createNode -n "frontRender" azRenderOut; setAttr -type "string" frontRender.camera "frontCam";
-createNode -n "sideRender" azRenderOut; setAttr -type "string" sideRender.camera "sideCam";
-createNode -n "topRender" azRenderOut; setAttr -type "string" topRender.camera "topCam";
-createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
-createNode -n "ballCache" azCacheOut; setAttr ballCache.format 1; connectAttr -na ball.message ballCache.objects;
-createNode -n "allOfIt" azJob; setAttr allOfIt.chunkSize 8;
-connectAttr -na frontRender.message allOfIt.outputs; connectAttr -na sideRender.message allOfIt.outputs; connectAttr -na topRender.message allOfIt.outputs;
-connectAttr -na crateCache.message allOfIt.outputs; connectAttr -na ballCache.message allOfIt.outputs;
-createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message allOfIt.dispatcher[0];
-mantisSave("compute", "five_outputs_one_job");
+connectAttr renderMachines.message finals.dispatcher[0];
+mantisSave("compute", "the_mill_overnight");
 
 // ==================================================================================================== Machine Learning
 // A picture from words, as a texture. The model is not in the catalog: its source names a repository to fetch, and its
