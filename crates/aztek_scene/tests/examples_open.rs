@@ -1,5 +1,6 @@
 //! Every scene in `examples/` opens without a warning and plays: a frame from the middle and the last frame evaluate.
-//! Those in `examples/mantis/` use node types the host adds: `aztek_host/tests/mantis_examples.rs` opens them.
+//! Those in `examples/mantis/` and the unit scenes in `tests/unit_scenes/` use node types the host adds:
+//! `aztek_host/tests/mantis_examples.rs` opens them.
 
 use aztek_scene::ma_file::open_scene;
 use aztek_scene::Session;

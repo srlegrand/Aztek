@@ -17,7 +17,7 @@ import tempfile
 
 app = Path(sys.argv[1]).resolve()
 pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
-examples = Path(__file__).resolve().parents[2] / "examples/mantis/compute"
+examples = Path(__file__).resolve().parents[2] / "tests/unit_scenes/compute"
 
 shared = Path(os.environ.get("AZTEK_K8S_DIR", "/var/tmp/aztek-k8s"))
 shared.mkdir(parents=True, exist_ok=True)

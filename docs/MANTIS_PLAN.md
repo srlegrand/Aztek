@@ -8,8 +8,9 @@ How an item is worked:
 - Take the first item not marked done or in progress. Mark it `(in progress, DD/MM/YYYY HH:MM UTC)` and push that
   line before starting, so two runs do not take the same one. A mark older than 3 hours with no commits is free again.
 - An item too large for one run is cut into slices that each work on their own. Write the slices under the item.
-- Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
-  built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
+- Each slice lands with tests, with every scene it was built or tested with kept (small ones as unit scenes in
+  `tests/unit_scenes/<context>/`, larger ones as examples in `examples/mantis/<context>/`), a look at it in the
+  interface, and docs/MANTIS.md saying what it does.
 - Examples are complex and finished, not bare (srlegrand, 15/12/2026). Keep the current examples, and with every
   new iteration also build more complex ones: many parts, real models, a rig that moves, a scene with a story.
   Not one cube, square or sphere standing alone. No example is grey: each has a mix of shaders with plain colours
@@ -133,7 +134,7 @@ How an item is worked:
    - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
-     themselves, so adding a scene needs no edit to a test. (in progress, 15/12/2026 18:58 UTC)
+     themselves, so adding a scene needs no edit to a test.: done 15/12/2026 (see Done).
    - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
@@ -403,6 +404,22 @@ How an item is worked:
   background?
 
 ## Done
+
+- 15/12/2026: Contexts, 9a: small scenes are unit scenes. 104 of the 119 scenes in `examples/mantis/` moved to
+  `tests/unit_scenes/<context>/`, none dropped; File > Examples > Mantis keeps 15: `a_village_street`,
+  `a_market_stall`, `a_courtyard_at_noon`, `a_still_life`, `a_robot_that_walks`, `a_car_that_drives` and the three
+  games, and two small ones each for Simulation (`rigid_bodies_on_cloth`, `cloth_on_a_ball`), Compute
+  (`a_night_of_renders`, `five_outputs_one_job`) and Machine Learning (`a_texture_from_words`,
+  `two_deformers_fine_and_rough`), which have no larger scene yet. The script is split in three:
+  `make_mantis_examples.mel`, `make_mantis_unit_scenes.mel` and `mantis_scene_procs.mel`, which both source. A unit
+  scene names the examples' images from three folders down, so they are kept once. Both scripts were run again: the
+  scenes came out as they were but for the playback range a few inherit from the scene written before them (the
+  `file -f -new` question below). `mantis_examples.rs` opens every example and every unit scene, finds new folders by
+  the contexts' labels, reports each failing scene by name, and checks that every image a scene names is found (opening
+  a scene with a missing image or with no scene in it at all says nothing, so the test looks itself; tried with both).
+  `context_stability.py` passes over a context's examples and then its unit scenes; the other UI checks open the
+  scenes where they now are. Left: 9b to 9d; the README's context pictures of Geometry, Simulation, Machine Learning
+  and Real-Time are still taken from scenes that are now unit scenes, to be taken again from examples.
 
 - 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
   `tools/ui_checks/context_stability.py` under Xvfb: a right click on each node and every entry of its menu (the first

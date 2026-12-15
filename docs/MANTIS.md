@@ -240,16 +240,25 @@ alone, and Classic picked after that stays. `tools/ui_checks/mantis_theme.py bui
 
 ## Examples
 
-File > Examples > Mantis holds scenes for every context, a submenu each, several per context. Opening one shows its
-context in the Context View. They are the scenes the contexts were built and tested with, and the rule is that every
-such scene lands there: add it to `examples/tools/make_mantis_examples.mel`, which writes them all
-(`./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel`), and
-`crates/aztek_host/tests/mantis_examples.rs` opens each one, checks it shows something in its context, and plays the
-Real-Time ones.
+File > Examples > Mantis holds a few larger scenes for every context, a submenu each, in which many things happen.
+Opening one shows its context in the Context View. The small scenes the contexts were built and tested with, each
+showing one thing, are unit scenes (since 15/12/2026): they are in `tests/unit_scenes/<context>/`, not in the menu,
+and the tests open every one of them on each run. Every scene a context is built or tested with lands in one or the
+other. Two scripts write them, sharing their procedures in `examples/tools/mantis_scene_procs.mel`:
+
+    ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
+    ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_unit_scenes.mel
+
+`crates/aztek_host/tests/mantis_examples.rs` opens each example and each unit scene, checks that it opens without a
+warning, shows something in the context its folder is named for, has no node on another, and plays the Real-Time
+ones, and reports every failing scene by name. A folder is named for a context by its label (`Rig & Animation` is
+`rig_and_animation`), so a new folder or scene needs no change to the test; every context has at least one example.
+Simulation, Compute and Machine Learning have no larger scene of their own yet, so two of their small ones stay in
+the menu until item 9c of the plan gives them one.
 
 ### No example is grey
 
-`make_mantis_examples.mel` gives every mesh a look before it saves a scene. Its helpers:
+`mantisSave` gives every mesh a look before it saves a scene. The helpers, in `mantis_scene_procs.mel`:
 
 - `mantisColor(obj, r, g, b, roughness, metalness)`: a standard surface of a plain colour.
 - `mantisImage(obj, image, repeat, roughness)`: an image from `examples/mantis/sourceimages/` on base colour, through a
@@ -269,7 +278,8 @@ sunset, a citrus orchard). `docs/MANTIS_ASSETS.md` credits them and
 `tools/mantis_assets.py` fetches them again and checks each against the MD5 Poly Haven gives. A file node writes
 `sourceimages/<file>`; a scene in `examples/mantis/<context>/` finds it in the `sourceimages` folder one level up, by
 the same search the reference does, also where File > Examples has unpacked the examples into the user's data folder
-and in a Compute run's copy of the scene (which looks from where the first scene was).
+and in a Compute run's copy of the scene (which looks from where the first scene was). A unit scene names the same
+images from three folders down (`../../../examples/mantis/sourceimages/<file>`), so they are kept once.
 
 The scenes built for it: `a_village_street` (Scene: two houses grouped wall, roof and door, three trees copied from
 one, a cart whose load a parent constraint holds, lamps; the cart drives down the street over 72 frames),
@@ -568,7 +578,7 @@ are as they were. The line under the node says what is written, where and how (`
 
 Tests in `crates/aztek_host/tests/usd_out.rs`; `tools/ui_checks/usd_export.py` presses the Run buttons of
 `usd_exports_with_options` (twice each) and of `usd_exports_that_fail`, and makes one from the Tab menu, under Xvfb
-with xdotool. Six scenes in `examples/mantis/compute/`.
+with xdotool. Six unit scenes in `tests/unit_scenes/compute/`.
 
 ![Two screens: three USD exports of one scene, each with its own options, run from their buttons; underWorld selected, its options in the Attribute Editor](mantis-compute-usd.png)
 
@@ -626,7 +636,7 @@ its window meanwhile.
 Tests in `crates/aztek_host/tests/playblast_out.rs` (most with a stand-in for the drawing process that writes,
 fails, dies, hangs or writes some frames; one with the real program); `tools/ui_checks/playblast.py` presses the Run
 buttons of `a_playblast_through_a_camera` (twice) and of `playblasts_that_fail`, and makes one from the Tab menu,
-under Xvfb with xdotool. Four scenes in `examples/mantis/compute/`.
+under Xvfb with xdotool. Four unit scenes in `tests/unit_scenes/compute/`.
 
 ![Two screens: a playblast through shotCam, the camera wired above it, after Run wrote its 24 frames](mantis-compute-playblast.png)
 
@@ -1012,7 +1022,7 @@ reads them there, whichever process or machine wrote them, in the order of their
 
 `outputRun` and `computeTask` return the copies. The line under the node says what it copies and where to
 (`publishes 2 outputs to publish/dailies`, `copies 1 output to delivery`). The destination's folder button asks for a
-folder and starts in it, making it if it is not there. Five scenes in `examples/mantis/compute/` (`a_publish_of_a_cache_and_notes`,
+folder and starts in it, making it if it is not there. Five unit scenes in `tests/unit_scenes/compute/` (`a_publish_of_a_cache_and_notes`,
 `a_copy_into_one_folder`, `a_publish_as_the_last_task_of_a_job`, `a_publish_after_a_wait_for`, `copies_of_named_files`).
 `aztek_host/src/copy_out.rs` holds it; `crates/aztek_host/tests/copy_out.rs` the tests, and
 `tools/ui_checks/copy_out.py` presses Run, the node's menu and the destination's folder button under Xvfb with xdotool.

@@ -21,13 +21,13 @@ only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
 # Context key, example scene, node to select, name of the picture.
 SHOTS = [
     ("scene", "scene/a_village_street.ma", "load", "mantis-context-scene"),
-    ("geometry", "geometry/two_branches_into_one.ma", "mix", "mantis-context-geometry"),
-    ("simulation", "simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
+    ("geometry", "../../tests/unit_scenes/geometry/two_branches_into_one.ma", "mix", "mantis-context-geometry"),
+    ("simulation", "../../tests/unit_scenes/simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
     ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
     ("compute", "compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
-    ("ml", "machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
-    ("realtime", "real_time/a_coin_game.ma", "ring", "mantis-context-realtime"),
+    ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
+    ("realtime", "../../tests/unit_scenes/real_time/a_coin_game.ma", "ring", "mantis-context-realtime"),
 ]
 if only:
     unknown = only - {s[0] for s in SHOTS}

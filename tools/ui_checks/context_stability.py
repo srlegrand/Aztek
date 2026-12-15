@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A stability pass over one context of the Context View, under Xvfb: every example scene of the context is opened
+"""A stability pass over one context of the Context View, under Xvfb: every scene of the context, its examples
+(`examples/mantis/<folder>`) and then its unit scenes (`tests/unit_scenes/<folder>`), is opened
 and what can be pressed is pressed with the pointer and the keys (the buttons beside the nodes, a right click on each
 node and every entry of the menu it opens, Tab and its first entry, a wire dragged from under a node to nothing and
 onto another node, Delete, undo). It passes when Aztek is still there at the end, and prints every error line the
@@ -18,6 +19,7 @@ app = Path(sys.argv[1]).resolve()
 folder, context = sys.argv[2], sys.argv[3]
 pictures = Path(sys.argv[4]).resolve() if len(sys.argv) > 4 else None
 examples = Path(__file__).resolve().parents[2] / "examples/mantis"
+units = Path(__file__).resolve().parents[2] / "tests/unit_scenes"
 
 with tempfile.TemporaryDirectory(prefix="aztek_context_stability_") as directory:
     work = Path(directory)
@@ -343,7 +345,8 @@ try:
         place(canvas().window(), 1920, 0, 1920, 1080)
     # Script outputs run in __main__, where this runs too: a name of this pass's own that a scene's script will not
     # take for itself (an example's script sets `path`).
-    for _stability_scene in sorted((examples / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma")):
+    _stability_scenes = [p for root in (examples, Path(os.environ["AZTEK_STABILITY_UNITS"])) for p in sorted((root / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma"))]
+    for _stability_scene in _stability_scenes:
         print("// stability: " + _stability_scene.stem + " //", file=sys.stderr, flush=True)
         check["scenes"][_stability_scene.stem] = one_scene(_stability_scene)
         Path(os.environ["AZTEK_CONTEXT_PROBE"]).write_text(json.dumps(check))
@@ -359,7 +362,7 @@ QApplication.instance().quit()
     result = work / "result.json"
     env = dict(os.environ, XDG_CONFIG_HOME=str(work / "config"), AZTEK_PREFS=str(work / "prefs"), AZTEK_APP_DIR=str(work / "aztek"),
                AZTEK_CONTEXT_PROBE=str(result), AZTEK_CONTEXT_EXAMPLES=str(examples), AZTEK_ECHO="1",
-               AZTEK_STABILITY_FOLDER=folder, AZTEK_STABILITY_CONTEXT=context,
+               AZTEK_STABILITY_FOLDER=folder, AZTEK_STABILITY_CONTEXT=context, AZTEK_STABILITY_UNITS=str(units),
                AZTEK_MODELS=str(work / "models"), AZTEK_MODEL_HOST="http://127.0.0.1:9")
     if pictures:
         pictures.mkdir(parents=True, exist_ok=True)
@@ -367,8 +370,8 @@ QApplication.instance().quit()
     # AZTEK_STABILITY_SCENES narrows the scenes by name (a glob, `mocap_*`). Every entry of every node's menu is
     # pressed, which takes minutes a scene on a slow machine: a scene is allowed 10 minutes. What Aztek writes goes to
     # a file as it comes, so a pass that runs out of time still says where it was.
-    scenes = sorted((examples / folder).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma"))
-    assert scenes, "no scenes in %s" % (examples / folder)
+    scenes = [p for root in (examples, units) for p in sorted((root / folder).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma"))]
+    assert scenes, "no scenes in %s or %s" % (examples / folder, units / folder)
     log = work / "aztek.log"
     with open(log, "w") as out:
         try:
