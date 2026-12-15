@@ -231,3 +231,43 @@ fn vehicles() {
     assert_eq!(selection(&query(&mut s, &root), &set), first);
     round_trip(name, &file);
 }
+
+/// The box of a stage, from what it draws, against the box of the same file imported into nodes: they agree to a
+/// hundredth of the scene's size. Each scene's box and the time it took are printed.
+#[test]
+fn a_stage_has_the_box_of_its_import() {
+    let files = [
+        ("OpenChessSet", "OpenChessSet/chess_set.usda"),
+        ("StandardShaderBall", "StandardShaderBall/standard_shader_ball_scene.usda"),
+        ("Teapot", "Teapot/Teapot.usd"),
+        ("Vehicles", "Vehicles/USD_Mini_Car_Kit/assets/vehicles/vehicleVariants.usda"),
+    ];
+    for (name, rel) in files {
+        let Some(file) = scene_file(rel) else { continue };
+        let mut a = session();
+        let shape = a.run("mayaUsd_createStageFromFile", json!({"args": [file.clone()]})).unwrap().as_str().unwrap().to_string();
+        let t = Instant::now();
+        let stage: Vec<f64> = a.run("exactWorldBoundingBox", json!({"args": [shape.clone()]})).unwrap().as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        note(name, "stage's box", t);
+        // A second ask reads nothing again.
+        let t = Instant::now();
+        let again: Vec<f64> = a.run("exactWorldBoundingBox", json!({"args": [shape]})).unwrap().as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        assert_eq!(stage, again, "{name}: asked twice, two boxes");
+        assert!(t.elapsed() < Duration::from_secs(2), "{name}: the second ask read the stage again ({:?})", t.elapsed());
+        let mut b = session();
+        b.run("mayaUSDImport", json!({"file": file})).unwrap();
+        let m = meshes(&mut b);
+        let nodes: Vec<f64> = b.run("exactWorldBoundingBox", json!({"args": m})).unwrap().as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        // The import turns the stage's units into the scene's centimetres (a stage in metres comes in a hundred times
+        // larger); the proxy draws the stage in its own units, as the reference's does. So the boxes agree but for that.
+        let size = (0..3).map(|i| nodes[i + 3] - nodes[i]).fold(0.0f64, f64::max);
+        let stage_size = (0..3).map(|i| stage[i + 3] - stage[i]).fold(0.0f64, f64::max);
+        assert!(size > 0.0 && stage_size > 0.0, "{name}: no size: stage {stage:?}, import {nodes:?}");
+        let k = size / stage_size;
+        println!("{name}: stage {stage:.3?}, import {nodes:.3?}, import / stage {k:.3}");
+        assert!((k - 1.0).abs() < 0.01 || (k - 100.0).abs() < 1.0, "{name}: the import is {k} times the stage");
+        for i in 0..6 {
+            assert!((stage[i] * k - nodes[i]).abs() <= size * 0.01, "{name}: the stage's box {stage:?} is not the import's {nodes:?}");
+        }
+    }
+}
