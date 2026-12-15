@@ -658,8 +658,8 @@ fn key_tangent(s: &mut Session, a: &Args) -> CmdResult {
     }
     let rel = a.bool("relative");
     let fl = |n: &str| a.get(n).and_then(Value::as_f64);
-    let in_flags = [fl("inAngle"), fl("ix"), fl("iy"), fl("inWeight")];
-    let out_flags = [fl("outAngle"), fl("ox"), fl("oy"), fl("outWeight")];
+    let in_raw = [fl("inAngle"), fl("ix"), fl("iy"), fl("inWeight")];
+    let out_raw = [fl("outAngle"), fl("ox"), fl("oy"), fl("outWeight")];
     let weight_lock = a.get("weightLock").and_then(bool_value);
     let lock = a.get("lock").and_then(bool_value);
     let unify = a.bool("unify");
@@ -667,6 +667,10 @@ fn key_tangent(s: &mut Session, a: &Args) -> CmdResult {
     let mut n = 0;
     for (_, c) in &curves {
         let vu = aztek_ops::units::factor(anim::curve_unit(&s.graph, *c));
+        // Tangent x/y values arrive in the current units from scripts and the interface.
+        let scale_y = |v: Option<f64>| v.map(|x| if aztek_ops::units::user_call() { x * vu } else { x });
+        let in_flags = [in_raw[0], in_raw[1], scale_y(in_raw[2]), in_raw[3]];
+        let out_flags = [out_raw[0], out_raw[1], scale_y(out_raw[2]), out_raw[3]];
         let mut k = anim::keys_of(&s.graph, *c);
         if let Some(w) = weighted {
             if w != k.weighted {

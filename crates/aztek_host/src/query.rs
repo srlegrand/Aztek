@@ -266,6 +266,8 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
                 5 => anim::Infinity::Oscillate,
                 _ => anim::Infinity::Constant,
             };
+            let unit_kind = aztek_scene::anim::curve_unit(g, c);
+            let unit = aztek_ops::units::factor(unit_kind);
             let keys: Vec<Value> = (0..k.keys.len())
                 .map(|i| {
                     let (si, so) = k.slopes(i);
@@ -274,7 +276,6 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
                     let f = anim::fps() / 3.0;
                     let (ix, iy) = k.tangent_xy(i, false);
                     let (ox, oy) = k.tangent_xy(i, true);
-                    let unit = aztek_ops::units::factor(aztek_scene::anim::curve_unit(g, c));
                     let (key_v, si, so, iy, oy) = (key.v / unit, si / unit, so / unit, iy / unit, oy / unit);
                     json!([key.t, key_v, si, so, key.itt.name(), key.ott.name(), key.breakdown, ix * f, iy / 3.0, ox * f, oy / 3.0, key.tan_lock, key.weight_lock])
                 })
@@ -282,7 +283,8 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
             let mut samples = Vec::new();
             let mut t = start;
             while t <= end + 1e-9 {
-                samples.push(json!([t, k.eval(t, inf(pre), inf(post))]));
+                // Samples are in the same current unit as the keys, as the reference's Graph Editor shows them.
+                samples.push(json!([t, aztek_ops::units::to_user(unit_kind, k.eval(t, inf(pre), inf(post)))]));
                 t += step;
             }
             let a = g.attr(&p);
@@ -298,7 +300,7 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
                 held.weighted = k.weighted;
                 let mut t = start;
                 while !held.keys.is_empty() && t <= end + 1e-9 {
-                    buffer.push(json!([t, held.eval(t, inf(pre), inf(post))]));
+                    buffer.push(json!([t, aztek_ops::units::to_user(unit_kind, held.eval(t, inf(pre), inf(post)))]));
                     t += step;
                 }
             }
