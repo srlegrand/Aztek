@@ -430,7 +430,9 @@ How an item is worked:
   both sides under culling so it is never lost. Test: `aztek_host/tests/viewport_culling.rs`, the real program with
   Vulkan and OpenGL on the unit scene `tests/unit_scenes/viewport/single_and_double_sided.ma`, both sides, Backface
   Culling off and on; before the fix twelve of its sixteen cells were wrong with Vulkan. Left: mirrored shapes culled
-  the right way round (c8).
+  the right way round (c8). Found on the way: `file -save` wrote the name of the file it writes first (`.name.ma.tmp`) in the
+  header's `//Name:` line; it names the scene's file now (`a_saved_file_names_itself_in_its_header` in
+  `aztek_scene/tests/ma_file.rs`). 129 scenes in the repository still carry the old line until they are written again.
 - 15/12/2026: Stability pass, Lighting, all 5 scenes (2 examples, 3 unit scenes; the first pass over this context).
   `tools/ui_checks/context_stability.py lighting lighting` under Xvfb on a 3840x1080 screen: a right click on each node
   and every entry of its menu, Tab and its first entry, wires dragged, a box over everything, Delete, undo. Aztek did
