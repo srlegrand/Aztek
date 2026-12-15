@@ -134,7 +134,7 @@ How an item is worked:
    - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
-     themselves, so adding a scene needs no edit to a test.
+     themselves, so adding a scene needs no edit to a test. (in progress, 15/12/2026 18:58 UTC)
    - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
