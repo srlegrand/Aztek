@@ -418,6 +418,14 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Stability pass, Lighting, all 5 scenes (2 examples, 3 unit scenes; the first pass over this context).
+  `tools/ui_checks/context_stability.py lighting lighting` under Xvfb on a 3840x1080 screen: a right click on each node
+  and every entry of its menu, Tab and its first entry, wires dragged, a box over everything, Delete, undo. Aztek did
+  not crash or hang, no dialog came up and the Script Editor got no error line. Seen, not changed: as in Simulation, a
+  right click on a node offers the context's whole Tab menu (the light types) and nothing about that node; the undo at
+  the end says "There are no more commands to undo", so the pass undoes more steps than it made. The scenes have no
+  buttons, so none was pressed. It took 18 minutes here (software drawing on two cores).
+
 - 15/12/2026: Contexts, 9a: small scenes are unit scenes. 104 of the 119 scenes in `examples/mantis/` moved to
   `tests/unit_scenes/<context>/`, none dropped; File > Examples > Mantis keeps 16: `a_village_street`,
   `a_market_stall`, `a_courtyard_at_noon`, `a_still_life`, `a_robot_that_walks`, `a_car_that_drives` and the four
