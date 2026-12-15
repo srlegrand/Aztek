@@ -60,7 +60,7 @@ How an item is worked:
    - b. A wait-for: done 14/12/2026 (see Done).
    - c. A file copy or publish of what other outputs wrote: done 15/12/2026 (see Done).
    - d. A USD export of the scene with the exporter's options: done 15/12/2026 (see Done).
-   - e. A playblast (in progress, 15/12/2026 04:38 UTC).
+   - e. A playblast: done 15/12/2026 (see Done).
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
    Slices:
@@ -139,6 +139,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- `playblast -showOrnaments 0` (`main`'s command) still draws the heads-up displays, the camera's name among them:
+  the shell's playblast never reads the flag. The playblast output hides them itself in its own window. Fix the
+  command on `main`?
+- Compute: Run on a playblast's node holds the interface until its drawing process is done, as Run on a render or a
+  cache does, and has no Cancel (closing the process's window should fail the run; not tried). Should outputs run in the
+  background with a Cancel on their node, as a model run does?
 
 - The node language's name.
 - Selecting anything marks the scene as changed (`file -q -modified` is 1 after a `select`, and closing asks to
@@ -583,6 +589,32 @@ How an item is worked:
   not crash or hang, no dialog came up, and every error line was one the scene is there for (a model not downloaded,
   a question wired to no model, a training with nothing selected). Found and fixed: a download's error named the
   server's address twice. Left: nothing new.
+- 15/12/2026: Compute 3e, a playblast as an output. `azPlayblastOut` holds the reference's playblast's options
+  (`camera`, `file`, `format` image or movie, `compression`, `width`, `height`, `percent`, `quality`,
+  `showOrnaments`, `framePadding`) over its frames, and `stallTimeout`. It never draws in the process that runs it:
+  that writes a copy of the scene as it is into a hidden folder beside the frames and starts Aztek again as
+  `aztek --view-only WxH --script ...` (new: a window that is one view of that size and nothing else, with no
+  prompts, leaving the saved window and session state alone), which opens the copy, looks through the camera, writes
+  the frames and quits; the frames are moved into place once all are there. A process that fails, dies, hangs past
+  `stallTimeout` or writes some frames is one error line, the old frames and the scene untouched; a camera that is not
+  one, a size out of bounds or a movie with no ffmpeg is said before anything starts; with no display it runs under
+  `xvfb-run`, and with neither it says so. In a job it is one task. Tab menu Playblast, Run on its node, its camera
+  wired above it, Playblast through this camera on a camera dropped on it, a save dialog on its folder button. Found
+  on the way, read off the code and changed: `--play` set the session as running and never cleared it, so the next
+  start would offer an autosave (not run); it and the playblast's window now leave it alone. Tests in `crates/aztek_host/tests/playblast_out.rs`
+  (8: six with a stand-in process, two with the real program under `xvfb-run`, one a movie from a job's task in
+  `aztek --batch` with no display); `tools/ui_checks/playblast.py` under Xvfb with xdotool; four scenes in
+  `examples/mantis/compute/`. Left: Run holds the interface while the frames are drawn and has no Cancel (see
+  Questions); the drawing process's window shows on the desktop meanwhile; a view larger than the screen under a
+  window manager was not tried (Xvfb has none), and where the window comes out smaller the pictures are scaled to the
+  size asked for; references written with a relative path are found from the copy's hidden folder, not tried;
+  Windows and macOS were not run; drawing speed is software drawing's here (24 frames at 640 by 360 in about 9 s in
+  batch, 14 s from the button), not measured on a GPU.
+- 15/12/2026: Stability pass, Compute, the four playblast scenes. `tools/ui_checks/context_stability.py` over them under
+  Xvfb (every button pressed twice, Run on the job, each node's menu and its entries, Tab, the box, Delete, undo):
+  Aztek did not crash or hang, no dialog came up, and the only error lines were the three `playblasts_that_fail` is
+  there for. Left: the other Compute scenes not passed since the USD ones; a wire dragged from a port in Compute
+  offers nothing yet.
 - 15/12/2026: Compute 4a, `mpi` run live. Open MPI 4.1.6 installed on this machine and its own `mpirun` run the jobs
   (`crates/aztek_host/tests/live_mpi.rs`, run when `AZTEK_BIN` is set and `mpirun` is found): two ranks over a stage
   of two scripts and a five-part cache, a second `mpirun` for the stage after, the unsaved work in each task's copy;

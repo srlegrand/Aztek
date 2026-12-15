@@ -33,7 +33,7 @@ const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "paren
 const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
 /// Bookkeeping nodes that hang off what a network shows and say nothing in it.
 const QUIET_TYPES: &[&str] = &["objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition"];
-const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
+const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "azPlayblastOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
 const COMPUTE_TYPES: &[&str] = &["azJob", "azDispatcher"];
 const ML_TYPES: &[&str] = &["azModel", "azInfer", "azMLDeformer"];
 /// The cameras every scene starts with: not listed as objects.
@@ -474,11 +474,11 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
             net.wire(Item::Anim(target), t);
         }
     }
-    // A render names its camera instead of taking a connection from it: drawn as a wire all the same, so a render
-    // shows what it looks through as a cache shows what it writes.
+    // A render or a playblast names its camera instead of taking a connection from it: drawn as a wire all the same,
+    // so it shows what it looks through as a cache shows what it writes.
     if context == "compute" {
         let renders: Vec<NodeId> = net.items.iter().filter_map(|i| match i {
-            Item::Node(id) if type_name(g, *id) == crate::pipeline::RENDER_OUT => Some(*id),
+            Item::Node(id) if [crate::pipeline::RENDER_OUT, crate::pipeline::PLAYBLAST_OUT].contains(&type_name(g, *id).as_str()) => Some(*id),
             _ => None,
         }).collect();
         for r in renders {
@@ -704,6 +704,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "azScriptOut" => return crate::script_out::summary(g, id),
         "azCopyOut" => return crate::copy_out::summary(g, id),
         "azUsdOut" => return crate::usd_out::summary(g, id),
+        "azPlayblastOut" => return crate::playblast_out::summary(g, id),
         "azWaitOut" => {
             // What it waits for: the outputs wired in, and the files it names.
             let outputs = crate::pipeline::after_of(g, id).len();
@@ -766,7 +767,7 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         "azInfer" => vec![one("Run", format!("mlRun {path}"))],
         // While it trains, the button ends the training.
         "azMLDeformer" if crate::ml_train::running(g, id) => vec![one("Cancel", format!("mlDeformerTrain -cancel {path}"))],
-        "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" | "azUsdOut" => vec![one("Run", format!("outputRun {path}"))],
+        "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" | "azUsdOut" | "azPlayblastOut" => vec![one("Run", format!("outputRun {path}"))],
         // Run copies what was written; the second runs what it copies first, all of it, then copies.
         "azCopyOut" => {
             let mut run = vec![one("Run", format!("outputRun {path}"))];
@@ -914,6 +915,7 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("compute", "Outputs", "Wait", "createNode azWaitOut"),
     ("compute", "Outputs", "Copy", "createNode azCopyOut"),
     ("compute", "Outputs", "USD Export", "createNode azUsdOut"),
+    ("compute", "Outputs", "Playblast", "createNode azPlayblastOut"),
     ("compute", "Jobs", "Job", "createNode azJob"),
     ("compute", "Jobs", "Dispatcher", "createNode azDispatcher"),
 ];
@@ -1492,6 +1494,9 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::RENDER_OUT && dag::shape_of_type(g, a, "camera").is_some() {
                 out.push(("Render through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));
+            }
+            if dag::is_transform(g, a) && ty(b) == crate::pipeline::PLAYBLAST_OUT && dag::shape_of_type(g, a, "camera").is_some() {
+                out.push(("Playblast through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));
             }
         }
         "realtime" => {

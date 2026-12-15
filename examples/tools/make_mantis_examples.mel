@@ -952,6 +952,60 @@ mantisSave("compute", "more_ranks_than_hosts");
 
 playbackOptions -min 1 -max 24;
 
+// A playblast through a camera. dailies writes movies/dailies.0001.png to .0024.png, 640 by 360, through shotCam,
+// the ball bouncing across the ground. Run on it starts Aztek again in a window that is one view of that size,
+// which draws the frames and quits; the scene here is not touched.
+file -f -new;
+polyPlane -n "ground" -w 14 -h 8;
+polySphere -n "ball" -r 0.5;
+setKeyframe -t 1 -v 4 ball.ty; setKeyframe -t 7 -v 0.5 ball.ty; setKeyframe -t 13 -v 3 ball.ty; setKeyframe -t 19 -v 0.5 ball.ty; setKeyframe -t 24 -v 2 ball.ty;
+setKeyframe -t 1 -v -5 ball.tx; setKeyframe -t 24 -v 5 ball.tx;
+camera -n "shotCam"; move 0 3 16 shotCam; rotate -8 0 0 shotCam;
+playbackOptions -min 1 -max 24;
+createNode -n "dailies" azPlayblastOut; setAttr -type "string" dailies.camera "shotCam"; setAttr dailies.width 640; setAttr dailies.height 360;
+mantisSave("compute", "a_playblast_through_a_camera");
+
+// The same shot as a movie and as jpgs at half size. asMovie writes movies/review.mov through ffmpeg (needs it on the
+// PATH); halfSize writes movies/half/half.0001.jpg and on, every second frame, at 50 percent of 1280 by 720 with no
+// heads-up display or grid.
+file -f -new;
+polyPlane -n "ground" -w 14 -h 8;
+polyCube -n "crate"; move 0 0.5 0 crate;
+setKeyframe -t 1 -v 0 crate.ry; setKeyframe -t 24 -v 180 crate.ry;
+camera -n "turntable"; move 0 2.5 9 turntable; rotate -12 0 0 turntable;
+playbackOptions -min 1 -max 24;
+createNode -n "asMovie" azPlayblastOut; setAttr asMovie.format 1; setAttr -type "string" asMovie.file "review"; setAttr -type "string" asMovie.camera "turntable"; setAttr asMovie.width 640; setAttr asMovie.height 360;
+createNode -n "halfSize" azPlayblastOut; setAttr halfSize.compression 1; setAttr -type "string" halfSize.file "half/half"; setAttr -type "string" halfSize.camera "turntable";
+setAttr halfSize.percent 50; setAttr halfSize.showOrnaments 0; setAttr halfSize.useTimeSlider 0; setAttr halfSize.startFrame 1; setAttr halfSize.endFrame 24; setAttr halfSize.byFrame 2;
+mantisSave("compute", "a_playblast_as_a_movie_and_as_jpgs");
+
+// A playblast in a job, published. boxCache writes the box's cache, blast is wired after it and draws frames 1 to 12
+// as one task, and dailies, after blast, copies the frames into a new vNNN folder of publish/dailies with a
+// manifest. Run on the job does the three on this machine, in that order; the playblast's task starts its own
+// window, under xvfb-run when there is no display.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v -3 box.tx; setKeyframe -t 12 -v 3 box.tx;
+camera -n "cam1"; move 0 2 10 cam1; rotate -8 0 0 cam1;
+playbackOptions -min 1 -max 12;
+createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.objects;
+createNode -n "blast" azPlayblastOut; setAttr -type "string" blast.camera "cam1"; setAttr blast.width 480; setAttr blast.height 270; connectAttr -na boxCache.message blast.after;
+createNode -n "dailies" azCopyOut; setAttr -type "string" dailies.destination "publish/dailies"; connectAttr -na blast.message dailies.after;
+createNode -n "review" azJob; setAttr review.chunkSize 6;
+connectAttr -na boxCache.message review.outputs; connectAttr -na blast.message review.outputs; connectAttr -na dailies.message review.outputs;
+mantisSave("compute", "a_playblast_in_a_job_published");
+
+// Playblasts that fail, to see how they say so. Run on each writes an error line in the Script Editor, starts
+// nothing and leaves the scene as it was: noCamera looks through a camera that is not there, notACamera through the
+// ball, tooWide asks for a view 9000 pixels wide.
+file -f -new;
+polySphere -n "ball";
+createNode -n "noCamera" azPlayblastOut; setAttr -type "string" noCamera.camera "shotCam";
+createNode -n "notACamera" azPlayblastOut; setAttr -type "string" notACamera.camera "ball";
+createNode -n "tooWide" azPlayblastOut; setAttr tooWide.width 9000;
+mantisSave("compute", "playblasts_that_fail");
+playbackOptions -min 1 -max 24;
+
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
 file -f -new;

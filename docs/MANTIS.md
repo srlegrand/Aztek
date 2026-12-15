@@ -257,8 +257,8 @@ the outputs are wired into, with each job's dispatcher in the row above it, besi
 
 ![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](mantis-compute.png)
 
-Eight node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait, Copy, USD Export; Jobs: Job,
-Dispatcher) or with `createNode`:
+Nine node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait, Copy, USD Export, Playblast;
+Jobs: Job, Dispatcher) or with `createNode`:
 
 - `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
   `byFrame` with `useTimeSlider` off). The camera it names shows above it, wired in; dragging a camera onto a render
@@ -272,6 +272,8 @@ Dispatcher) or with `createNode`:
   publish, below).
 - `azUsdOut`: a USD export of the scene, or of the objects wired in, with the USD exporter's options (see A USD export
   as an output, below).
+- `azPlayblastOut`: a playblast through a camera, as an image sequence or a movie, drawn by Aztek started again in a
+  window of its own (see A playblast as an output, below).
 - `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames. A task's images are named as the
   whole range names them, with the frame's number, also when the task is one frame.
 - `azDispatcher`, wired into a job's `dispatcher[0]`: where the tasks run (`mode`).
@@ -359,6 +361,66 @@ with xdotool. Six scenes in `examples/mantis/compute/`.
 ![Two screens: three USD exports of one scene, each with its own options, run from their buttons; underWorld selected, its options in the Attribute Editor](mantis-compute-usd.png)
 
 ![Two screens: three USD exports that fail; the error line of missing, which names an object that is not in the scene](mantis-compute-usd-fail.png)
+
+### A playblast as an output
+
+`azPlayblastOut` writes the frames of its range as a view draws them through a camera, with the options of the
+reference's `playblast` held on the node, so a review movie or a sequence for an edit is set once and made the same
+each time, here or in a job.
+
+- `camera`: the camera looked through. Empty: the scene's first perspective camera that is not one every scene starts
+  with, else `persp`. A camera dragged onto the node in the Context View offers Playblast through this camera; the
+  camera named shows above the node, wired in, as a render's does.
+- `file`: a full path is used as written; a name or a relative path goes under the folder the project's `movie` rule
+  names (`movies`), where the reference's playblast writes; empty is `<node>` there. An image sequence is
+  `<file>.####.<ext>`; an ending of a picture's kind written on the name is dropped. A movie is `<file>.mov` when the
+  name has no ending.
+- `format`: `image` (a sequence) or `movie` (through ffmpeg, which must be on the PATH or the run fails before
+  anything starts). `compression`: `png`, `jpg`, `bmp` or `tif`; `quality` for a jpg.
+- `width`, `height`: the view's size in pixels (1280 by 720; 1 to 8192 each), and `percent` of it written.
+- `showOrnaments`: the heads-up display, the grid and the other ornaments in the pictures (on, as the reference's).
+- `framePadding`: the digits of a frame's number (4).
+- The frames: the time slider's, or `startFrame`, `endFrame`, `byFrame` with `useTimeSlider` off; `outputRun -frames`
+  overrides them.
+- `stallTimeout`: seconds the drawing may go without a new frame, its start included, before it is ended (300; 0
+  never).
+
+A playblast is drawn by a view, and a view needs a window. The process that runs the node does not draw: it writes a
+copy of the scene as it is, unsaved work included, into a hidden folder beside where the frames go
+(`.<file>.playblast-<process>`), and starts Aztek again as `aztek --view-only WIDTHxHEIGHT --script ...`: a window that
+is one view of that size and nothing else, with no menus, splash, welcome or questions, which leaves the saved window
+and the session's state alone. It opens the copy in the project, looks through the camera, writes the frames with the
+reference's `playblast` and quits. The frames are moved into place only once every one is there. So:
+
+- A drawing that fails, hangs, is ended from outside or runs out of memory ends that process, not the one that ran
+  the node, and the run fails with one error line that says how (the playblast failed and why, it was ended from
+  outside, it wrote 2 of 24 frames, it wrote no frame in 300 seconds). The frames that were there are as they were,
+  and nothing else is left. The scene here, its time and its unsaved state are untouched whatever happens.
+- With no display (`aztek --batch` on a farm, where `DISPLAY` is not set) the window is made under `xvfb-run` when it
+  is on the PATH; with neither the run fails, saying so, before anything is written.
+- What can be known before a window opens is said first, with nothing started: a camera that is not there or is not
+  a camera, a size out of bounds, a movie with no ffmpeg.
+- A hidden folder left by a process ended half way is removed by the next run, once its process is gone and nothing
+  in it has been written for ten minutes.
+
+In a job the node is one task over its range, whatever `chunkSize` is: the window starts once and a movie is one
+file. It can wait for other outputs and be waited for, and a copy wired after it publishes its frames. The line under
+the node says what is written, through which camera, the size and the frames (`dailies.#.png through shotCam, 640x360,
+the time slider's frames`).
+
+Run on the node, the interface waits for the drawing process, as it waits for a render or a cache; the process shows
+its window meanwhile.
+
+Tests in `crates/aztek_host/tests/playblast_out.rs` (most with a stand-in for the drawing process that writes,
+fails, dies, hangs or writes some frames; one with the real program); `tools/ui_checks/playblast.py` presses the Run
+buttons of `a_playblast_through_a_camera` (twice) and of `playblasts_that_fail`, and makes one from the Tab menu,
+under Xvfb with xdotool. Four scenes in `examples/mantis/compute/`.
+
+![Two screens: a playblast through shotCam, the camera wired above it, after Run wrote its 24 frames](mantis-compute-playblast.png)
+
+![Frames 1, 7, 13 and 19 of a_playblast_through_a_camera, drawn in aztek --batch through xvfb-run](mantis-compute-playblast-frames.png)
+
+![Two screens: three playblasts that fail; notACamera selected](mantis-compute-playblast-fail.png)
 
 ### Outputs that wait
 
@@ -686,6 +748,7 @@ is not there, as a run makes it; folders under it are not.
 | `azInfer` | `outputFile` | a file to save | the project's `images` (or the written path's folder) | the name written, or `<node>.png`; PNG and JPEG |
 | `azCacheOut` | `file` | a file to save | the project's `cache` | the name written, or `<node>.abc` or `.usd` by `format` |
 | `azUsdOut` | `file` | a file to save | the project's `scenes` (or the written path's folder) | the name written, or `<node>.usd`; USD files |
+| `azPlayblastOut` | `file` | a file to save | the project's `movies` (or the written path's folder) | the name written, or `<node>`; a movie's kinds for a movie |
 | `azWaitOut` | `files` | any name | the project, or the first file's folder | |
 | `azModel` | `file` | a file to open | the project, or the written path's folder | safetensors and GGUF |
 | `azScriptOut` | `file` | a file to open | the project, or the written path's folder | MEL and Python |

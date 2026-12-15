@@ -3,7 +3,8 @@
 //! An output node (`azRenderOut`, `azCacheOut`, `azScriptOut`) holds what one render, cache or script writes;
 //! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. A copy
 //! or publish of what other outputs wrote (`azCopyOut`) is in `copy_out.rs`, a USD export of the scene (`azUsdOut`) in
-//! `usd_out.rs`. Any
+//! `usd_out.rs`, a playblast (`azPlayblastOut`), drawn by Aztek started again in a window of its own, in
+//! `playblast_out.rs`. Any
 //! output can wait for others: the ones wired into its `after` are done before it starts, in a job and under
 //! `outputRun`. A wait-for (`azWaitOut`) writes nothing: it is the point several outputs are waited for at, and it can
 //! wait for files to be there. `work` gives a job's tasks with what each waits for and the stages they fall into;
@@ -40,8 +41,9 @@ pub const SCRIPT_OUT: &str = "azScriptOut";
 pub const WAIT_OUT: &str = "azWaitOut";
 pub const COPY_OUT: &str = "azCopyOut";
 pub const USD_OUT: &str = "azUsdOut";
+pub const PLAYBLAST_OUT: &str = "azPlayblastOut";
 /// Every output node type: what a job's `outputs` takes and `outputRun` runs.
-pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT, COPY_OUT, USD_OUT];
+pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT, COPY_OUT, USD_OUT, PLAYBLAST_OUT];
 /// The attr of every output that takes the outputs to be done before it starts.
 pub const AFTER: &str = "after";
 /// First frame, last frame, step.
@@ -164,6 +166,10 @@ pub fn register_types() {
         usd.extend(frames());
         usd.push(after());
         make(USD_OUT, "file-export", "A USD export of the scene, or of the objects wired in, with the exporter's options as attributes: one static sample, or the frames of the range into one file. outputRun writes it; in a job it is one task.", usd);
+        let mut blast = crate::playblast_out::attrs();
+        blast.extend(frames());
+        blast.push(after());
+        make(PLAYBLAST_OUT, "movie", "A playblast: the frames of the range as the view draws them through a camera, as an image sequence or a movie. outputRun writes it, the drawing done by Aztek started again in a window of its own; in a job it is one task.", blast);
         make(SCRIPT_OUT, "script", "A script to run as an output: MEL or Python, once, once in each task of a job, or at every frame. outputRun runs it; what it adds to azFiles is what it wrote.", script);
         make(CACHE_OUT, "database-export", "A geometry cache to write: objects over a frame range to an Alembic or USD file. outputRun writes it.", cache);
         make(
@@ -402,6 +408,9 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
     if ty == USD_OUT {
         return crate::usd_out::run(s, id, frames);
     }
+    if ty == PLAYBLAST_OUT {
+        return crate::playblast_out::run(s, id, frames);
+    }
     let (a, b, by) = frames.unwrap_or_else(|| frame_range(s, id));
     if ty == RENDER_OUT {
         let camera = string(&s.graph, id, "camera");
@@ -576,8 +585,9 @@ pub fn work(s: &mut Session, job: NodeId) -> CmdResult<Work> {
             out.tasks.push(Task { output: path, first: a, last: b, by });
         } else {
             let range = frame_range(s, o);
-            // A script that runs once is one task, whatever its range and the job's chunk.
-            if crate::script_out::is_one_task(&s.graph, o) {
+            // A script that runs once is one task, whatever its range and the job's chunk; so is a playblast, whose
+            // drawing process starts once and whose movie is one file.
+            if crate::script_out::is_one_task(&s.graph, o) || s.graph.node(o).is_some_and(|n| n.ty().name == PLAYBLAST_OUT) {
                 out.tasks.push(Task { output: path, first: range.0, last: range.1, by: range.2 });
             } else {
                 for part in frames_of(range).chunks(chunk) {
@@ -1285,7 +1295,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "outputRun",
-            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut, azCopyOut, azUsdOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles; for a copy, the copies. Aztek's own.",
+            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut, azCopyOut, azUsdOut, azPlayblastOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles; for a copy, the copies. Aztek's own.",
             output_run,
         )
         .positional("output nodes")

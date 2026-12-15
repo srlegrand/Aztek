@@ -164,18 +164,20 @@ int main(int argc, char** argv) {
     QCommandLineOption shot("screenshot", "Save a screenshot of the window after start-up and quit.", "png");
     QCommandLineOption viewport("viewport-screenshot", "Save the first visible viewport after start-up and quit.", "png");
     QCommandLineOption batch("batch", "No window: run the scene and scripts given, then exit with their status.");
+    QCommandLineOption view_only("view-only", "A window that is one view of this size (WIDTHxHEIGHT) and nothing else, leaving the saved window and session alone: the process a playblast output writes its frames in.", "size");
     QCommandLineOption play("play", "Play a scene's real-time graph in a window that shows the view and nothing else, as a build does.", "scene");
     args.addOption(script);
     args.addOption(shot);
     args.addOption(viewport);
     args.addOption(batch);
     args.addOption(play);
+    args.addOption(view_only);
     args.addPositionalArgument("scene", "Scene to open.");
     args.process(app);
 
     // The splash while the core and the viewports start, as the reference shows one.
     QSplashScreen* splash = nullptr;
-    if (!args.isSet(shot)) {
+    if (!args.isSet(shot) && !args.isSet(view_only)) {
         splash = new QSplashScreen(az::splash_pixmap());
         splash->show();
         // Drawn before the core starts and holds the event loop: a splash mapped but not yet painted showed what was
@@ -192,12 +194,18 @@ int main(int argc, char** argv) {
     aztek_set_main_window(static_cast<QMainWindow*>(&w));
     // The saved size and panels before the window is shown. Restoring them after show resized the window under the splash,
     // and under XWayland on a scaled screen the parts drawn at the old size stayed on screen (#225).
-    if (!args.isSet(shot) && !args.isSet(viewport)) w.restore_saved_window();
+    if (!args.isSet(shot) && !args.isSet(viewport) && !args.isSet(view_only)) w.restore_saved_window();
+    if (args.isSet(view_only)) {
+        const QStringList wh = args.value(view_only).toLower().split('x');
+        const int vw = wh.value(0).toInt(), vh = wh.value(1).toInt();
+        w.enter_view_only(QSize(vw > 0 ? vw : 960, vh > 0 ? vh : 540));
+        w.resize(QSize(vw > 0 ? vw : 960, vh > 0 ? vh : 540) + QSize(40, 120));
+    }
     // A viewport capture is compared with a render frame: a fixed window keeps its size the same every time.
     if (args.isSet(viewport)) w.resize(1280, 800);
     // Keep the viewport hidden while the first-run dialog processes events. On macOS, presenting a frame here can
     // block the dialog while Metal waits for a drawable. Script and screenshot runs skip the prompt.
-    if (!args.isSet(script) && !args.isSet(shot) && !args.isSet(viewport) && !args.isSet(play)) az::ask_user_folder_at_first_start(&w, splash);
+    if (!args.isSet(script) && !args.isSet(shot) && !args.isSet(viewport) && !args.isSet(play) && !args.isSet(view_only)) az::ask_user_folder_at_first_start(&w, splash);
     w.show();
     // A parity capture is one view, made before the start-up script so the script's lookThru reaches it.
     if (args.isSet(viewport)) w.panels()->set_layout(0);
