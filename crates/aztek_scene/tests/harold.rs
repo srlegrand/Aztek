@@ -1201,3 +1201,37 @@ fn an_instance_renders_with_its_sources_material() {
     assert!((c.x - 1.0).abs() < 0.02 && (c.y - 0.5).abs() < 0.02 && (c.z - 2.0).abs() < 0.04, "after a save and an open: {c}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A file texture placed by a place2dTexture repeats as the placement says, whether the place2dTexture is wired by
+/// outUV alone or by the reference's full set of placement connections; a file with no place2dTexture keeps its own.
+#[test]
+fn a_file_texture_repeats_by_its_place2d_texture() {
+    use aztek_render::shader::Node;
+    let image = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/mantis/sourceimages/brick.jpg");
+    for wiring in ["outUV", "full", "none"] {
+        let mut s = scene();
+        let plane = run(&mut s, "polyPlane", json!({"width": 4, "height": 4}))[0].as_str().unwrap().to_string();
+        let m = run(&mut s, "shadingNode", json!({"args": ["standardSurface"], "asShader": true})).as_str().unwrap().to_string();
+        assign(&mut s, &plane, &m);
+        let file = run(&mut s, "shadingNode", json!({"args": ["file"], "asTexture": true})).as_str().unwrap().to_string();
+        set(&mut s, &format!("{file}.fileTextureName"), json!(image));
+        run(&mut s, "connectAttr", json!({"args": [format!("{file}.outColor"), format!("{m}.baseColor")], "force": true}));
+        if wiring == "none" {
+            set(&mut s, &format!("{file}.repeatUV"), json!([3.0, 2.0]));
+        } else {
+            let p = run(&mut s, "shadingNode", json!({"args": ["place2dTexture"], "asUtility": true})).as_str().unwrap().to_string();
+            set(&mut s, &format!("{p}.repeatUV"), json!([8.0, 5.0]));
+            set(&mut s, &format!("{p}.rotateUV"), json!(30.0));
+            run(&mut s, "connectAttr", json!({"args": [format!("{p}.outUV"), format!("{file}.uvCoord")], "force": true}));
+            if wiring == "full" {
+                for a in ["repeatUV", "rotateUV", "offset", "coverage", "translateFrame", "rotateFrame", "mirrorU", "mirrorV", "wrapU", "wrapV", "stagger", "noiseUV"] {
+                    run(&mut s, "connectAttr", json!({"args": [format!("{p}.{a}"), format!("{file}.{a}")], "force": true}));
+                }
+            }
+        }
+        let scene = translated(&mut s);
+        let place = scene.network.nodes.iter().find_map(|n| if let Node::File { place, .. } = n { Some(place.clone()) } else { None }).unwrap_or_else(|| panic!("{wiring}: no file in the network"));
+        let want = if wiring == "none" { (3.0, 2.0, 0.0) } else { (8.0, 5.0, 30.0) };
+        assert!((place.repeat.x - want.0).abs() < 1e-4 && (place.repeat.y - want.1).abs() < 1e-4 && (place.rotate_uv - want.2).abs() < 1e-3, "{wiring}: repeat {:?}, rotate {}", place.repeat, place.rotate_uv);
+    }
+}
