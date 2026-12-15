@@ -189,6 +189,16 @@ process and is one error line here. With no display, as on a farm, it is drawn u
 ![Two screens: three playblasts that fail; notACamera selected](docs/mantis-compute-playblast-fail.png)
 *`playblasts_that_fail`: a camera that is not there, an object that is not a camera, a view too wide; each Run is an error line with the node's name, and nothing is started or written.*
 
+The `mpi` mode has been run live with Open MPI's own `mpirun` on one machine (15/12/2026): ranks share each stage
+from its first task, a stage that waits runs in an `mpirun` after the one before, and with more ranks than hosts each
+host is named with its share of slots.
+
+![Two screens: open_mpi_on_this_machine after Run on mpiJob under a real mpirun; the Script Editor's result line names the run's folder](docs/mantis-compute-mpi.png)
+*`open_mpi_on_this_machine` after Run on `mpiJob`: two ranks wrote the cache's four parts and the notes, then a second `mpirun` ran `stack`, which waits for the cache.*
+
+![Two screens: more_ranks_than_hosts after Run on rankJob; the error line says the run failed and where its logs are](docs/mantis-compute-mpi-hosts.png)
+*`more_ranks_than_hosts`: eight ranks on two hosts are written `render01:4,render02:4`; run here, where those hosts do not exist, the job fails with an error line and the scene is as it was.*
+
 Slurm has been run live, on a cluster of one machine that `sudo tools/slurm/local-cluster.sh start` stands up. Run on a
 job in `slurm` mode submits an array a stage from the run's folder and returns once the cluster has them; the Script
 Editor and `run.json` name the jobs, and each task's log lands beside the run's copy of the scene. A stage that fails
@@ -200,9 +210,9 @@ cancels the ones after it, and a submission the cluster refuses is an error line
 ![Two screens: a Slurm job sent to a partition the cluster does not have; the error line at the bottom names it](docs/mantis-compute-slurm-refused.png)
 *`a_slurm_partition_that_is_not_there`: the cluster refuses the submission and the error line says why; nothing is left queued.*
 
-`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner and Slurm are tested with
-real runs; the other queue and cloud modes write what their tools document, and none of them has been submitted to a
-live queue yet.
+`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner, `mpi` and `slurm` are
+tested with real runs; the other queue and cloud modes write what their tools document, and none of them has been
+submitted to a live queue yet.
 
 ### Machine Learning
 
@@ -306,7 +316,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
-for Rig & Animation, 3 for Lighting, 42 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+for Rig & Animation, 3 for Lighting, 44 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
@@ -321,7 +331,7 @@ for Rig & Animation, 3 for Lighting, 42 for Compute, 24 for Machine Learning and
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: live submissions to Open MPI and Kubernetes in
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: live submissions to Kubernetes in
 Compute; one modelling node that
 holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;

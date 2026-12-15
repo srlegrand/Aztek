@@ -64,7 +64,7 @@ How an item is worked:
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
    Slices:
-   - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun` (in progress, 15/12/2026 05:45 UTC).
+   - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun`: done 15/12/2026 (see Done).
    - b. Slurm on the local machine: done 15/12/2026 (see Done).
    - c. Kubernetes with kind, where its images can be fetched here; otherwise say so.
 
@@ -252,6 +252,11 @@ How an item is worked:
   there as written too?
 - Machine Learning: a text answer is printed after `mlRun -wait` too, so in the Script Editor it stands twice there:
   as the comment line with the node's name and as the command's `// Result:`. Keep both, or the result alone?
+
+- Compute: Open MPI will not start as root unless `OMPI_ALLOW_RUN_AS_ROOT=1` and `OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1`
+  are set (farms in containers often run as root). Aztek passes nothing for it, so they are set where Aztek starts.
+  Leave it so, or should an `mpi` dispatcher pass `--allow-run-as-root` when Aztek runs as root (it is Open MPI's
+  own flag; other launchers would refuse it)?
 
 ## Done
 
@@ -614,6 +619,20 @@ How an item is worked:
   Aztek did not crash or hang, no dialog came up, and the only error lines were the three `playblasts_that_fail` is
   there for. Left: the other Compute scenes not passed since the USD ones; a wire dragged from a port in Compute
   offers nothing yet.
+- 15/12/2026: Compute 4a, `mpi` run live. Open MPI 4.1.6 installed on this machine and its own `mpirun` run the jobs
+  (`crates/aztek_host/tests/live_mpi.rs`, run when `AZTEK_BIN` is set and `mpirun` is found): two ranks over a stage
+  of two scripts and a five-part cache, a second `mpirun` for the stage after, the unsaved work in each task's copy;
+  four ranks on `localhost`; a failing rank; no `mpirun` (exit 127). Found and fixed: more ranks than hosts was
+  refused by `mpirun` (a host named alone has one slot), so hosts are now written with their share (`render01:4`)
+  unless their slots are given; a rank's share of a stage was counted from task 0 of the job, so a stage of one task
+  at an odd number went to rank 1 and a stage of two could fall to one rank while the other idled; it is now counted
+  from the stage's first task. `tools/ui_checks/mpi_run.py` runs it from the interface by xdotool. Two scenes:
+  `open_mpi_on_this_machine`, `more_ranks_than_hosts`. Left: Kubernetes (4c) live.
+- 15/12/2026: Stability pass, Compute, the two `mpi` scenes. `tools/ui_checks/context_stability.py` over
+  `open_mpi_on_this_machine` and `more_ranks_than_hosts` under Xvfb with a real `mpirun`: Aztek did not crash or hang
+  and no dialog came up; the only error lines were `rankJob`'s, whose hosts do not exist here (exit 255), which is
+  what that scene shows. The `a_script*` scenes were started and ended by hand for time, not for a fault. Left: the
+  other Compute scenes not yet passed.
 - 15/12/2026: Compute 4b, Slurm on the local machine. `tools/slurm/local-cluster.sh` makes this machine a cluster of
   one (Ubuntu's Slurm 23.11 needs `slurmdbd` and MariaDB, or every job is held as InvalidAccount); a two stage job ran
   live from `computeRun` and from the job's Run button. Found and fixed: a staged submission printed no ids and left

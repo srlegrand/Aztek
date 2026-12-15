@@ -189,7 +189,7 @@ pub fn register_types() {
             vec![
                 short(enum_attr("mode", MODES, 0, "local: processes on this machine. hosts: over ssh on the machines named. mpi: one mpirun, a rank per share of the tasks. The rest write what the queue or cloud's own tool submits."), "md"),
                 whole("maxTasks", "mt", 0, 0.0, "Tasks running at once (local, hosts) or ranks (mpi). 0: one per core, or per host."),
-                text("hosts", "hs", "", "Machines, comma separated: for hosts and for mpi's --host."),
+                text("hosts", "hs", "", "Machines, comma separated: for hosts and for mpi's --host (a host's slots as host:n; with more ranks than hosts and none given, each gets its share)."),
                 text("program", "prg", "", "The aztek program on the machines that run tasks. Empty: this one's path."),
                 text("scene", "scn", "", "A scene file already where the tasks run, to run in place of a copy of this scene. Empty: each run writes its own copy of the scene as it is and runs that."),
                 text("remoteProject", "rpj", "", "The project's folder as the machines that run tasks see it, when it is not the same path as here. Empty: the same."),
@@ -776,7 +776,15 @@ impl Plan {
             "hosts" => (0..self.count).map(|i| format!("ssh {} {}", quoted(&self.hosts[i % self.hosts.len()]), quoted(&self.task_command(&i.to_string())))).collect(),
             "mpi" => {
                 let ranks = if self.max_tasks > 0 { self.max_tasks } else { self.hosts.len().max(1) }.min(self.count.max(1));
-                let hosts = if self.hosts.is_empty() { String::new() } else { format!(" --host {}", quoted(&self.hosts.join(","))) };
+                // mpirun gives a host named alone one slot and refuses more ranks than slots, so with more ranks
+                // than hosts each host is named with its share (`render01:2`), unless its slots are written already.
+                let named = if ranks > self.hosts.len() && !self.hosts.is_empty() {
+                    let each = ranks.div_ceil(self.hosts.len());
+                    self.hosts.iter().map(|h| if h.contains(':') { h.clone() } else { format!("{h}:{each}") }).collect::<Vec<_>>()
+                } else {
+                    self.hosts.clone()
+                };
+                let hosts = if named.is_empty() { String::new() } else { format!(" --host {}", quoted(&named.join(","))) };
                 let line = |mel: String| format!("mpirun -np {ranks}{hosts} {} --batch {} --command \"{mel}\"", quoted(&self.program), quoted(&self.scene));
                 if self.stages.len() > 1 {
                     // The ranks of one mpirun cannot wait for each other: a stage each, one after the other.
@@ -1127,7 +1135,10 @@ pub(crate) fn task_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec<(
         let env = |names: &[&str]| names.iter().find_map(|n| std::env::var(n).ok()).and_then(|v| v.parse::<usize>().ok());
         let rank = env(&["OMPI_COMM_WORLD_RANK", "PMIX_RANK", "PMI_RANK"]).unwrap_or(0);
         let size = env(&["OMPI_COMM_WORLD_SIZE", "PMI_SIZE"]).unwrap_or(1).max(1);
-        within.filter(|i| i % size == rank).collect()
+        // Counted from the stage's first task, so a stage smaller than the ranks still starts on rank 0, 1, ...
+        // and two tasks of one stage never fall to one rank while another has none.
+        let first = *within.start();
+        within.filter(|i| (i - first) % size == rank).collect()
     } else {
         let Some(i) = a.get("index").and_then(Value::as_i64) else { fail!("computeTask: give -index or -rank") };
         if i < 0 || i as usize >= all.len() {

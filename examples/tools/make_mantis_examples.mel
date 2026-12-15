@@ -917,6 +917,39 @@ createNode -n "notUsd" azUsdOut; setAttr -type "string" notUsd.file "set.txt";
 createNode -n "missing" azUsdOut; setAttr -type "string" missing.objectNames "box lamp";
 createNode -n "ownFile" azUsdOut; setAttr -type "string" ownFile.options "file=/tmp/elsewhere.usd";
 mantisSave("compute", "usd_exports_that_fail");
+
+// Open MPI on this machine. computeRun mpiJob starts one mpirun a stage: two ranks share the cache's four tasks and
+// the note, each rank writing which one it was into data/; the stack waits for the cache and runs in a second
+// mpirun. As root, Open MPI wants OMPI_ALLOW_RUN_AS_ROOT=1 and OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 set before Aztek starts.
+file -f -new;
+polyCube -n "crate"; move 0 0.5 0 crate;
+setKeyframe -t 1 -v 0 crate.tx; setKeyframe -t 20 -v 6 crate.tx;
+playbackOptions -min 1 -max 20;
+createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
+createNode -n "whichRank" azScriptOut;
+setAttr -type "string" whichRank.script "global string $azOutput; global string $azFiles[];\nstring $dir = `workspace -q -rootDirectory` + \"data\";\nsysFile -makeDir $dir;\nstring $path = $dir + \"/\" + $azOutput + \"_rank.txt\";\nint $f = `fopen $path \"w\"`;\nfprint $f (\"rank \" + `getenv \"OMPI_COMM_WORLD_RANK\"` + \" of \" + `getenv \"OMPI_COMM_WORLD_SIZE\"` + \"\\n\");\nfclose $f;\n$azFiles[size($azFiles)] = $path;";
+createNode -n "stack" azScriptOut; setAttr -type "string" stack.script (`getAttr whichRank.script`);
+connectAttr -na crateCache.message stack.after;
+createNode -n "mpiJob" azJob; setAttr mpiJob.chunkSize 5;
+connectAttr -na whichRank.message mpiJob.outputs; connectAttr -na crateCache.message mpiJob.outputs; connectAttr -na stack.message mpiJob.outputs;
+createNode -n "openMpi" azDispatcher; setAttr -type "string" openMpi.mode "mpi"; setAttr openMpi.maxTasks 2;
+connectAttr openMpi.message mpiJob.dispatcher[0];
+mantisSave("compute", "open_mpi_on_this_machine");
+
+// More ranks than machines. Eight ranks on two hosts: computePlan rankJob shows --host render01:4,render02:4, since
+// mpirun gives a host named alone one slot and would refuse the rest. A host written with its slots (render03:6)
+// keeps them: set farmMpi.hosts to "render03:6,render04:2" and look again.
+file -f -new;
+polySphere -n "ball" -r 1; move 0 1 0 ball;
+setKeyframe -t 1 -v 1 ball.ty; setKeyframe -t 40 -v 6 ball.ty; setKeyframe -t 80 -v 1 ball.ty;
+playbackOptions -min 1 -max 80;
+createNode -n "ballCache" azCacheOut; connectAttr -na ball.message ballCache.objects;
+createNode -n "rankJob" azJob; setAttr rankJob.chunkSize 10; connectAttr -na ballCache.message rankJob.outputs;
+createNode -n "farmMpi" azDispatcher; setAttr -type "string" farmMpi.mode "mpi"; setAttr farmMpi.maxTasks 8;
+setAttr -type "string" farmMpi.hosts "render01, render02";
+connectAttr farmMpi.message rankJob.dispatcher[0];
+mantisSave("compute", "more_ranks_than_hosts");
+
 playbackOptions -min 1 -max 24;
 
 // A playblast through a camera. dailies writes movies/dailies.0001.png to .0024.png, 640 by 360, through shotCam,

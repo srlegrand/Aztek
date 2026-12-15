@@ -456,7 +456,7 @@ Each mode keeps the order with what it has:
 | Mode | How a task waits |
 | --- | --- |
 | `local`, `hosts` | The runner starts a task when the tasks it waits for have ended with 0, task by task: an output held back holds nothing else back |
-| `mpi` | An `mpirun` a stage, one after the other (`computeTask -rank -stage n`), since the ranks of one cannot wait for each other |
+| `mpi` | An `mpirun` a stage, one after the other (`computeTask -rank -stage n`), since the ranks of one cannot wait for each other. The tasks of a stage are shared out counting from its first, so a stage of one task runs on rank 0 and a stage of two on ranks 0 and 1 |
 | `slurm` | An `sbatch` array a stage (`job-0.sbatch`, `job-1.sbatch`, ...), numbered as the tasks are; `job.submit.sh` submits each with `--dependency=afterok:` the one before and `--kill-on-invalid-dep=yes`, prints each id as it comes back (`job-0: submitted as 12`), and cancels the stages already queued if a later one is refused |
 | `deadline` | A job a stage; `job.submit.sh` gives each `-prop JobDependencies=` the id of the one before |
 | `awsBatch` | A job a stage, an array where the stage has several tasks; `job.submit.sh` submits each with `--depends-on jobId=` the one before |
@@ -488,7 +488,7 @@ a task does never depends on who ran it.
 | --- | --- |
 | `local` | Processes on this machine, `maxTasks` at once (0: one per core) |
 | `hosts` | `ssh` to the machines in `hosts`, in turn |
-| `mpi` | One `mpirun` (one a stage when outputs wait); each rank takes the tasks whose number falls to it (`computeTask -rank`), so Open MPI or any other launcher spreads the job with nothing linked in |
+| `mpi` | One `mpirun` (one a stage when outputs wait); each rank takes the tasks whose number falls to it (`computeTask -rank`), so Open MPI or any other launcher spreads the job with nothing linked in. With more ranks than `hosts`, each host is named with its share of slots (`render01:4`), since `mpirun` gives a host named alone one slot |
 | `slurm` | An `sbatch` array script (`queue` is the partition); tried live on a cluster of one machine, see below |
 | `deadline` | `deadlinecommand -SubmitCommandLineJob`, a frame per task (`queue` is the pool) |
 | `awsBatch` | An AWS Batch array job (`queue` the job queue, `image` the job definition) |
@@ -540,8 +540,30 @@ of a copy: no copy is written and what has changed in the session since is not i
 by hand; it is not listed as a run.
 
 Tested here: local, the plans of every mode, `computeTask`, the scene named in an image by a real local run, and a script and a cache in one job run by the built
-program, each task a process. Slurm has been submitted to a live cluster (below). The other queue and cloud modes
-write what their tools document; none of them has been submitted to a live queue yet.
+program, each task a process. The queue and cloud modes write what their tools document.
+
+Run live (15/12/2026):
+
+- `mpi`, under Open MPI 4.1.6's own `mpirun` on this machine (`crates/aztek_host/tests/live_mpi.rs`, with
+  `AZTEK_BIN` set and `mpirun` on the PATH): two ranks sharing a stage of two scripts and a cache in four tasks, a
+  second `mpirun` for the stage after, the unsaved work in every task's copy; four ranks on one host given
+  `localhost`; a rank whose script fails, which fails its `mpirun` and keeps the next stage from starting; no
+  `mpirun` at all, which is a failed run (exit 127) and leaves the session as it was. Open MPI refuses to start as
+  root unless `OMPI_ALLOW_RUN_AS_ROOT=1` and `OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1` are set; Aztek passes no flag of
+  its own for it, so the variables are set where Aztek is started. When one rank fails, `mpirun` ends the others, so
+  the tasks still to come in that stage are not run either. With no `hosts`, the ranks go where `mpirun` puts them
+  (an allocation it is given, or this machine's cores); more ranks than this machine's cores need `hosts` set to
+  `localhost`.
+- `slurm`, against a Slurm cluster of this one machine: see "Slurm, live" below.
+- `deadline`, `awsBatch`, `azureBatch`, `gcpBatch` and `kubernetes` have only been generated and run against
+  stand-ins for their tools; none has been submitted to a live queue or cloud.
+
+`tools/ui_checks/mpi_run.py` does it from the interface under Xvfb on two screens, with xdotool: Run from the job's
+menu in `open_mpi_on_this_machine`, twice, then Show Plan and Run in `more_ranks_than_hosts`, whose hosts do not exist
+here, which fails with an error line and leaves Aztek and the scene as they were. A run started from the interface
+holds it until the job ends, as `computeRun` does for every mode.
+
+![Two screens: open_mpi_on_this_machine after Run on mpiJob under a real mpirun](mantis-compute-mpi.png)
 
 ### Slurm, live
 
