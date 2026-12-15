@@ -175,8 +175,19 @@ per task, and a render can name that copy in its images.
 ![Two screens: three USD exports that fail; the error line of missing, which names an object that is not in the scene](docs/mantis-compute-usd-fail.png)
 *`usd_exports_that_fail`: each Run gives an error line with the node's name, writes nothing and leaves the scene as it was.*
 
+The `mpi` mode has been run live with Open MPI's own `mpirun` on one machine (15/12/2026): ranks share each stage
+from its first task, a stage that waits runs in an `mpirun` after the one before, and with more ranks than hosts each
+host is named with its share of slots. The other queue and cloud modes are still only generated and tried against
+stand-ins for their tools.
+
+![Two screens: open_mpi_on_this_machine after Run on mpiJob under a real mpirun; the Script Editor's result line names the run's folder](docs/mantis-compute-mpi.png)
+*`open_mpi_on_this_machine` after Run on `mpiJob`: two ranks wrote the cache's four parts and the notes, then a second `mpirun` ran `stack`, which waits for the cache.*
+
+![Two screens: more_ranks_than_hosts after Run on rankJob; the error line says the run failed and where its logs are](docs/mantis-compute-mpi-hosts.png)
+*`more_ranks_than_hosts`: eight ranks on two hosts are written `render01:4,render02:4`; run here, where those hosts do not exist, the job fails with an error line and the scene is as it was.*
+
 `outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner is tested with real runs;
-the queue and cloud modes write what their tools document, and none has been submitted to a live queue yet.
+`mpi` has run under a real `mpirun`; the queue and cloud modes write what their tools document, and none has been submitted to a live queue yet.
 
 ### Machine Learning
 
@@ -280,7 +291,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
-for Rig & Animation, 3 for Lighting, 35 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+for Rig & Animation, 3 for Lighting, 37 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
@@ -296,7 +307,7 @@ for Rig & Animation, 3 for Lighting, 35 for Compute, 24 for Machine Learning and
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: more outputs in
-Compute (a playblast) and live submissions to a queue; one modelling node that
+Compute (a playblast) and live submissions to Slurm and Kubernetes; one modelling node that
 holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
