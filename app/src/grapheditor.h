@@ -71,6 +71,9 @@ public:
     static QString tool();
     // The selected keys as frames, curve by curve.
     QList<QPair<QString, double>> selected_times() const;
+    // Keeps a selection across a command that moves keys, by naming where the picked keys end up.
+    void begin_pending_selection(const QVector<QPair<QString, double>>& times);
+    void end_pending_selection();
     // Frames to sample curves over, and the step.
     std::array<double, 3> sample_window() const;
 
@@ -183,6 +186,8 @@ private:
     QVector<QPair<QString, double>> pending_sel_times_;
     QVector<QPair<QString, double>> drag_sel_times_;
     QList<QPair<QString, int>> drag_key_indices_;
+    double drag_anchor_t_ = 0, drag_anchor_v_ = 0;
+    bool drag_anchor_valid_ = false;
 };
 
 class ChannelPanel;
@@ -211,6 +216,7 @@ private:
     void refresh_playback_range();
     void apply_theme(int theme);
     void set_view_mode(CurveDisplay d);
+    QStringList scene_selection_names() const;
     void delete_keys_in_view(const std::function<bool(const CurveView&, int)>& pred);
     void add_inbetween(int dir);
     void lock_selected(bool lock);
@@ -236,7 +242,11 @@ private:
     QSet<QString> auto_expanded_shapes_;
     bool suppress_scene_refresh_ = false;
     QStringList recent_searches_;
-    QStringList bookmarked_objects_, bookmarked_curves_;
+    QStringList bookmarked_objects_;
+    QList<QPair<QString, QString>> bookmarked_curves_;
+    QStringList override_nodes_;
+    bool bookmark_override_ = false;
+    QStringList last_scene_selection_;
     // View options.
     bool auto_frame_ = true, auto_frame_time_ = false;
     bool show_buffer_ = false, show_play_shades_ = true, lock_play_shades_ = false;

@@ -51,9 +51,14 @@ fn the_clock() {
     run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "weightedTangents": true}));
     run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "lock": false, "weightLock": false}));
     run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "ox": 1.0, "oy": 1.0}));
-    let vec_xy = run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "query": true, "time": 1, "queried": ["ox", "oy"]}));
+    let vec_xy = run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "query": true, "time": 1, "queried": ["ox", "oy", "outWeight"]}));
     assert!((vec_xy[0].as_f64().unwrap() - 1.0).abs() < 1e-3, "{vec_xy}");
     assert!((vec_xy[1].as_f64().unwrap() - 1.0).abs() < 1e-3, "{vec_xy}");
+    assert!((vec_xy[2].as_f64().unwrap() - 2f64.sqrt()).abs() < 1e-3, "{vec_xy}");
+    run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "outAngle": 45.0, "outWeight": 3.0}));
+    let weight = run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "query": true, "time": 1, "queried": ["outWeight", "outAngle"]}));
+    assert!((weight[0].as_f64().unwrap() - 3.0).abs() < 1e-3, "{weight}");
+    assert!((weight[1].as_f64().unwrap() - 45.0).abs() < 1e-6, "{weight}");
     run(&mut s, "currentUnit", json!({"linear": "cm"}));
 
     // Times with a unit, and -e -u.

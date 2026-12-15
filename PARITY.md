@@ -7698,6 +7698,14 @@ Alt+Z/Y, Alt+/, Ctrl+F, F1) are registered actions. `keyTangent` query vectors a
 current units, tangent-length lock preserves the weighted handle length while its direction turns, and the query cache
 entries carry curve type, lock and mute state directly.
 
+A second review pass fixed weighted tangent weight queries/edits in current units, time and value snapping to the
+resulting anchor key position, Snap Time to Selection against non-dragged keys only, selection preservation across
+stats/Scale/Snap/inbetween time edits, bookmarks loading and selecting objects or curves with Auto Load on or off
+(full-path labels and saved owning nodes), handle hit-testing following the tangent/key display visibility, stale
+mixed-tangent toolbar state, Prefer Selected Curves on curve picking, Isolate Curve visibility updates from canvas key
+selection, object-row selection respecting active filters/search, the Animation Layers Filter > Show Layer Weight
+toggle, and the outliner following the light theme.
+
 Menu entries whose command or operation is not available in Aztek are disabled and carry the tooltip
 `Not implemented yet`: Preferences, Scene Time Warp, Set Curve Colors..., lattice/scale/retime/sculpting tools, Bake
 Channel, Clamp Curves, Offset Curves, Reorder Rotation, Spreadsheet, Mute/Unmute Key, Ripple Delete, Show Upstream Curves,

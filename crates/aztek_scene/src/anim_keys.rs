@@ -638,7 +638,15 @@ fn edited(t: Tan, k: &Keys, i: usize, out: bool, flags: [Option<f64>; 4], rel: b
         }
     }
     if let Some(w) = weight {
-        t.weight = if rel { t.weight + w } else { w }.max(0.0);
+        // Weight is the length of the user-visible (seconds, value) tangent vector. Convert a user length to the stored
+        // mixed-unit norm for the current direction, and back for relative edits.
+        let dir = if k.weighted && aztek_ops::units::user_call() {
+            let a = (t.slope / vu * anim::fps()).atan();
+            (a.cos().powi(2) + (vu * a.sin()).powi(2)).sqrt()
+        } else {
+            1.0
+        };
+        t.weight = if rel { (t.weight / dir + w).max(0.0) * dir } else { w.max(0.0) * dir };
     }
     t
 }
@@ -837,8 +845,8 @@ fn key_tangent_query(s: &Session, a: &Args, curves: &[(PlugRef, NodeId)], pick: 
                 out.push(match q.as_str() {
                     "inAngle" => json!(angle_of(si, vu)),
                     "outAngle" => json!(angle_of(so, vu)),
-                    "inWeight" => json!(ix.hypot(iy)),
-                    "outWeight" => json!(ox.hypot(oy)),
+                    "inWeight" => json!(uix.hypot(uiy)),
+                    "outWeight" => json!(uox.hypot(uoy)),
                     "ix" => json!(uix),
                     "iy" => json!(uiy),
                     "ox" => json!(uox),
