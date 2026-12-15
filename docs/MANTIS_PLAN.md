@@ -118,12 +118,11 @@ How an item is worked:
      - c6. Importing and exporting many small meshes cost more with every mesh: done 15/12/2026 (see Done).
      - c7. A single-sided mesh (`doubleSided` 0) was not drawn by the Vulkan viewport from the side its normals face:
        done 15/12/2026 (see Done).
-     - c8. (in progress, 15/12/2026 21:40 UTC) Cull a mirrored shape (an odd number of negative scales, so its faces
-       wind the other way on screen) the right way round: pipelines, or a front face set per draw, that wind the other way for it, in Vulkan and OpenGL.
-       Until then such a shape with Double Sided off or under Backface Culling is drawn from both sides (`cull_back`
-       in `aztek_host/src/viewport.rs`). `viewport_culling.rs` checks it is drawn from in front; add from behind. Seen
-       15/12/2026, not looked into: in a playblast with the default lighting, the inside of the double-sided open box
-       of the same unit scene (a back face) is black with Vulkan and lit in its colour with OpenGL.
+     - c8. A mirrored shape (an odd number of negative scales) culled the right way round: done 15/12/2026 (see Done).
+       Seen 15/12/2026, not looked into: in a playblast with the default lighting, the inside of the double-sided open
+       box of `single_and_double_sided.ma` (a back face) is black with Vulkan and lit in its colour with OpenGL; and
+       the OpenGL view draws a material's procedural or file texture as its flat colour (`mirrored_shapes_culled.ma`'s
+       checker), since its material binding takes no textures.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -153,7 +152,7 @@ How an item is worked:
        and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`: done 15/12/2026
        (see Done).
      - c2. Compute: the same: done 15/12/2026 (see Done).
-     - c3. Machine Learning: the same.
+     - c3. (in progress, 15/12/2026 23:45 UTC) Machine Learning: the same.
    - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
@@ -428,6 +427,23 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Stability pass, Scene, all 5 scenes (1 example, 4 unit scenes; the second pass over this context).
+  `context_stability.py scene scene` under Xvfb: Aztek was still there at the end and the Script Editor got no error
+  line; 8, 5, 1, 4 and 4 menus opened, Tab, drags and drops made in each. It took about 50 minutes in software
+  drawing. Found, not fixed: after the pass, in `a_village_street`, nodes lie on top of one another in the Context
+  View, so the lines under group1, group2, group4 and group5 read as two counts written over each other ("4 inside"
+  over "3 inside"); the titles hide it, being alike. Each node draws its own line once (`contextview.cpp`), so two
+  nodes share a place: likely the layout of a node made or reparented by a drop ("Parent under group1") or by Tab's
+  Empty Group, not looked into further.
+- 15/12/2026: Contexts, 8c8: a mirrored shape (an odd number of negative scales in its world matrix) with Double Sided
+  off or under Backface Culling is drawn from the side it faces and left out from behind, where it was drawn from both
+  sides. Vulkan has culling pipelines whose front faces wind clockwise (`Kind::*Mirrored` in
+  `aztek_host/src/render.rs`), OpenGL sets its front face per draw, and `cull_back` in `viewport.rs` picks them by the
+  sign of the world matrix's determinant. Tests: `aztek_host/tests/viewport_culling.rs` on a new unit scene
+  `tests/unit_scenes/viewport/mirrored_shapes_culled.ma` (mirrored by a parent, a half turn by two negative scales,
+  mirrored in Z, mirrored with a checker texture, mirrored twice), both views, both sides, Backface Culling off and
+  on, and the mirrored plane of `single_and_double_sided.ma` now checked from behind; `cull_tests` in `viewport.rs`.
+  Left: the two things seen beside it, under 8c8.
 - 15/12/2026: Contexts, 9c1: `washing_day_in_a_gale`, Simulation's larger example. Three cotton sheets pegged at three
   points on a line blow out in a uniform field, four rigid crates fall onto a heavy denim tarp nailed over a cart (a
   collider), rain from an omni emitter is blown by a turbulence and the gale and bounces on the cobbles and the cart,

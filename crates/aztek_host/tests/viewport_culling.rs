@@ -7,7 +7,7 @@
 //! and on (green, x -2), a box open on its +Z side with Double Sided off (blue, x 2) and on (yellow, x 6). Seen from
 //! +Z a plane shows its front, and through an open box's mouth the inside of its back wall is a back face. Above the
 //! red plane (y 3.5) the same plane mirrored by a scale of -1 in X (orange), which winds the other way: it is drawn
-//! from +Z all the same, as the reference draws it.
+//! from +Z all the same and left out from -Z, as the reference draws it.
 //!
 //! Needs `AZTEK_BIN` (the staged program) and a display or xvfb-run; without them the tests say so and pass.
 
@@ -20,15 +20,16 @@ fn real_program() -> Option<String> {
     aztek_host::panel_cmds::find_program("xvfb-run").map(|_| bin)
 }
 
-fn scene() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/unit_scenes/viewport/single_and_double_sided.ma").canonicalize().unwrap()
+fn scene(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/unit_scenes/viewport/{name}.ma")).canonicalize().unwrap()
 }
 
 const W: u32 = 320;
 const H: u32 = 200;
 
-/// One picture of the scene through `camera`, Backface Culling as `cull`, drawn with `viewport` ("vulkan" or "opengl").
-fn draw(bin: &str, camera: &str, cull: bool, viewport: &str, out: &Path) -> image::RgbImage {
+/// One picture of the unit scene `name` through `camera`, Backface Culling as `cull`, drawn with `viewport` ("vulkan" or
+/// "opengl").
+fn draw(bin: &str, name: &str, camera: &str, cull: bool, viewport: &str, out: &Path) -> image::RgbImage {
     let dir = out.parent().unwrap();
     std::fs::create_dir_all(dir).unwrap();
     let stem = out.file_stem().unwrap().to_string_lossy().into_owned();
@@ -42,7 +43,7 @@ fn draw(bin: &str, camera: &str, cull: bool, viewport: &str, out: &Path) -> imag
              maya.mel.eval('headsUpDisplay -e -layoutVisibility 0')\n\
              cmds.playblast(filename={target:?}, format='image', compression='png', widthHeight=[{W}, {H}], percent=100, frame=[1], framePadding=1, showOrnaments=False, viewer=False, forceOverwrite=True, throwOnError=True)\n\
              sys.stdout.flush()\ncmds.quit(force=True, exitCode=0)\n",
-            scene = scene().to_string_lossy().replace('\\', "/"),
+            scene = scene(name).to_string_lossy().replace('\\', "/"),
             camera = camera,
             cull = if cull { "True" } else { "False" },
             target = target.to_string_lossy().replace('\\', "/"),
@@ -56,7 +57,7 @@ fn draw(bin: &str, camera: &str, cull: bool, viewport: &str, out: &Path) -> imag
     let written = dir.join(format!("{stem}.1.png"));
     assert!(
         written.is_file(),
-        "{viewport} {camera} cull {cull}: no picture; {}\n{}",
+        "{viewport} {name} {camera} cull {cull}: no picture; {}\n{}",
         String::from_utf8_lossy(&run.stdout),
         String::from_utf8_lossy(&run.stderr)
     );
@@ -110,15 +111,16 @@ fn check(viewport: &str) {
     ];
     let mut wrong = Vec::new();
     for (camera, cull, want) in cases {
-        let img = draw(&bin, camera, cull, viewport, &dir.join(format!("{camera}_{}.png", if cull { "cull" } else { "both" })));
+        let img = draw(&bin, "single_and_double_sided", camera, cull, viewport, &dir.join(format!("{camera}_{}.png", if cull { "cull" } else { "both" })));
         let got: Vec<bool> = [-6.0, -2.0, 2.0, 6.0].iter().map(|x| drawn_at(&img, *x, 0.0, camera == "behind")).collect();
         if got != want {
             wrong.push(format!("{camera}, Backface Culling {cull}: drawn {got:?}, wanted {want:?}"));
         }
-        // The mirrored plane is never lost from the side it faces. (From behind it is drawn as well for now: a mirrored
-        // shape is drawn from both sides until pipelines that wind the other way exist, plan item 8c8.)
-        if camera == "front" && !drawn_at(&img, -6.0, 3.5, false) {
-            wrong.push(format!("{camera}, Backface Culling {cull}: the mirrored plane is not drawn"));
+        // The mirrored plane winds the other way on screen and is culled the right way round all the same: drawn from
+        // the side it faces (+Z), and left out from behind, its Double Sided being off.
+        let mirrored = drawn_at(&img, -6.0, 3.5, camera == "behind");
+        if mirrored != (camera == "front") {
+            wrong.push(format!("{camera}, Backface Culling {cull}: the mirrored plane drawn {mirrored}"));
         }
         if camera == "front" && !cull {
             // The planes in their own colours, lit from the front. (The inside of the double-sided box is a back face,
@@ -141,4 +143,41 @@ fn single_sided_shapes_show_their_front_faces_only_with_vulkan() {
 #[test]
 fn single_sided_shapes_show_their_front_faces_only_with_opengl() {
     check("opengl");
+}
+
+/// The unit scene `mirrored_shapes_culled.ma` (plan item 8c8): planes made facing +Z with Double Sided off, mirrored by a
+/// parent's scale (x -6), half turned by two negative scales (x -2), mirrored in Z so they face -Z (x 2), mirrored in X
+/// with a checker texture (x 6), and above the first, mirrored by the parent and again by itself (y 3.5). Each is drawn
+/// from the side it faces only, Backface Culling off or on.
+fn check_mirrored(viewport: &str) {
+    let Some(bin) = real_program() else {
+        eprintln!("viewport_culling mirrored ({viewport}): no AZTEK_BIN with xvfb-run; not run");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("aztek-viewport-mirrored-{}-{viewport}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut wrong = Vec::new();
+    for camera in ["front", "behind"] {
+        for cull in [false, true] {
+            let img = draw(&bin, "mirrored_shapes_culled", camera, cull, viewport, &dir.join(format!("{camera}_{}.png", if cull { "cull" } else { "both" })));
+            let behind = camera == "behind";
+            let got: Vec<bool> = [(-6.0, 0.0), (-2.0, 0.0), (2.0, 0.0), (6.0, 0.0), (-6.0, 3.5)].iter().map(|(x, y)| drawn_at(&img, *x, *y, behind)).collect();
+            let want = if behind { vec![false, false, true, false, false] } else { vec![true, true, false, true, true] };
+            if got != want {
+                wrong.push(format!("{camera}, Backface Culling {cull}: drawn {got:?}, wanted {want:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{viewport}: {} (pictures in {})", wrong.join("; "), dir.display());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn mirrored_shapes_show_the_side_they_face_with_vulkan() {
+    check_mirrored("vulkan");
+}
+
+#[test]
+fn mirrored_shapes_show_the_side_they_face_with_opengl() {
+    check_mirrored("opengl");
 }

@@ -436,6 +436,8 @@ fn state(kind: Kind) -> State {
         Kind::MaterialCull => s(3, Layout::Material, glow::TRIANGLES, true, true, true),
         Kind::MaterialBlend => s(3, Layout::Material, glow::TRIANGLES, true, false, false),
         Kind::MaterialBlendCull => s(3, Layout::Material, glow::TRIANGLES, true, false, true),
+        // A mirrored shape's kinds: the same states, its front faces wound clockwise (`Kind::clockwise`).
+        Kind::ShadedCullMirrored | Kind::MaterialCullMirrored | Kind::MaterialBlendCullMirrored => state(kind.unmirrored()),
     }
 }
 
@@ -586,8 +588,8 @@ impl GlRenderer {
             if st.cull {
                 gl.enable(glow::CULL_FACE);
                 gl.cull_face(glow::BACK);
-                // Front faces wind counter-clockwise on screen, as the reference's do.
-                gl.front_face(glow::CCW);
+                // Front faces wind counter-clockwise on screen, as the reference's do; a mirrored shape's the other way.
+                gl.front_face(if kind.clockwise() { glow::CW } else { glow::CCW });
             } else {
                 gl.disable(glow::CULL_FACE);
             }
@@ -759,11 +761,12 @@ mod tests {
 
     #[test]
     fn every_kind_has_a_state() {
-        for k in [Kind::Shaded, Kind::Tint, Kind::Lines, Kind::LinesOnTop, Kind::Points, Kind::PointsOnTop, Kind::ShadedCull, Kind::ColorTris, Kind::ColorTrisOnTop, Kind::Material, Kind::MaterialCull, Kind::MaterialBlend, Kind::MaterialBlendCull, Kind::SmoothLines] {
+        for k in [Kind::Shaded, Kind::Tint, Kind::Lines, Kind::LinesOnTop, Kind::Points, Kind::PointsOnTop, Kind::ShadedCull, Kind::ColorTris, Kind::ColorTrisOnTop, Kind::Material, Kind::MaterialCull, Kind::MaterialBlend, Kind::MaterialBlendCull, Kind::SmoothLines, Kind::ShadedCullMirrored, Kind::MaterialCullMirrored, Kind::MaterialBlendCullMirrored] {
             let s = state(k);
+            assert_eq!(s.cull, k.culls(), "{:?}", s.layout);
             assert!(s.program < 4);
             // As the Vulkan pipelines: only solid surfaces, lines and coloured triangles write depth.
-            assert_eq!(s.write, matches!(k, Kind::Shaded | Kind::ShadedCull | Kind::Lines | Kind::ColorTris | Kind::Material | Kind::MaterialCull), "{:?}", s.layout);
+            assert_eq!(s.write, matches!(k.unmirrored(), Kind::Shaded | Kind::ShadedCull | Kind::Lines | Kind::ColorTris | Kind::Material | Kind::MaterialCull), "{:?}", s.layout);
         }
     }
 }

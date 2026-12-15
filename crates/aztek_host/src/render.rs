@@ -8,7 +8,8 @@ use crate::gpu::{Buffer, Gpu};
 /// Which way a front face winds in the framebuffer. A polygon winds counter-clockwise round its normal, as the
 /// reference's do; the projection turns y down for Vulkan and the framebuffer's y runs down as well, so the picture
 /// stands upright and a face toward the eye still winds counter-clockwise on screen. Every culling pipeline goes by
-/// this, as OpenGL's views do (gl.rs), so Double Sided off and Backface Culling leave out the faces turned away.
+/// this, as OpenGL's views do (gl.rs), so Double Sided off and Backface Culling leave out the faces turned away; a
+/// mirrored shape's pipelines go the other way (`Kind::front_face`).
 pub(crate) const FRONT_FACE: vk::FrontFace = vk::FrontFace::COUNTER_CLOCKWISE;
 
 #[repr(C)]
@@ -988,7 +989,7 @@ pub(crate) fn compile(src: &str, stage: naga::ShaderStage) -> Vec<u32> {
     naga::back::spv::write_vec(&module, &info, &opts, Some(&pipe)).expect("spv")
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Shaded,
     /// Shaded, alpha blended, no depth write: selected-face tint.
@@ -1013,6 +1014,52 @@ pub enum Kind {
     MaterialBlendCull,
     /// Lines as bands of triangles that fade at their edges: smooth at any sample count (#203). SmoothLineVertex.
     SmoothLines,
+    /// ShadedCull, MaterialCull and MaterialBlendCull for a mirrored shape (an odd number of negative scales): its
+    /// faces wind the other way on screen, so its front faces are the ones that wind clockwise (plan item 8c8).
+    ShadedCullMirrored,
+    MaterialCullMirrored,
+    MaterialBlendCullMirrored,
+}
+
+impl Kind {
+    /// The culling kind for a mirrored shape; a kind that culls nothing is its own.
+    pub fn mirrored(self) -> Kind {
+        match self {
+            Kind::ShadedCull => Kind::ShadedCullMirrored,
+            Kind::MaterialCull => Kind::MaterialCullMirrored,
+            Kind::MaterialBlendCull => Kind::MaterialBlendCullMirrored,
+            k => k,
+        }
+    }
+
+    /// The kind a mirrored kind was made from: the same draw, wound counter-clockwise.
+    pub fn unmirrored(self) -> Kind {
+        match self {
+            Kind::ShadedCullMirrored => Kind::ShadedCull,
+            Kind::MaterialCullMirrored => Kind::MaterialCull,
+            Kind::MaterialBlendCullMirrored => Kind::MaterialBlendCull,
+            k => k,
+        }
+    }
+
+    /// Whether the kind leaves out back faces.
+    pub fn culls(self) -> bool {
+        matches!(self.unmirrored(), Kind::ShadedCull | Kind::MaterialCull | Kind::MaterialBlendCull)
+    }
+
+    /// Whether a front face winds clockwise on screen for this kind: the mirrored ones.
+    pub fn clockwise(self) -> bool {
+        self != self.unmirrored()
+    }
+
+    /// Which way the kind's front faces wind in the framebuffer.
+    pub fn front_face(self) -> vk::FrontFace {
+        if self.clockwise() {
+            vk::FrontFace::CLOCKWISE
+        } else {
+            FRONT_FACE
+        }
+    }
 }
 
 pub struct VkRenderer {
@@ -1189,8 +1236,8 @@ impl VkRenderer {
             let lfs = module(LINE_FS, naga::ShaderStage::Fragment);
             let feats = gpu.shared.features;
             let mut pipelines = Vec::new();
-            for kind in [Kind::Shaded, Kind::Tint, Kind::Lines, Kind::LinesOnTop, Kind::Points, Kind::PointsOnTop, Kind::ShadedCull, Kind::ColorTris, Kind::ColorTrisOnTop] {
-                let shaded = matches!(kind, Kind::Shaded | Kind::Tint | Kind::ShadedCull);
+            for kind in [Kind::Shaded, Kind::Tint, Kind::Lines, Kind::LinesOnTop, Kind::Points, Kind::PointsOnTop, Kind::ShadedCull, Kind::ShadedCullMirrored, Kind::ColorTris, Kind::ColorTrisOnTop] {
+                let shaded = matches!(kind.unmirrored(), Kind::Shaded | Kind::Tint | Kind::ShadedCull);
                 let (vs, fs) = if shaded { (svs, sfs) } else { (lvs, lfs) };
                 let stages = [
                     vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::VERTEX).module(vs).name(c"main"),
@@ -1216,7 +1263,7 @@ impl VkRenderer {
                 let binding = [vk::VertexInputBindingDescription::default().stride(stride).input_rate(vk::VertexInputRate::VERTEX)];
                 let vin = vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&binding).vertex_attribute_descriptions(&attrs);
                 let topo = match kind {
-                    Kind::Shaded | Kind::Tint | Kind::ShadedCull | Kind::ColorTris | Kind::ColorTrisOnTop => vk::PrimitiveTopology::TRIANGLE_LIST,
+                    Kind::Shaded | Kind::Tint | Kind::ShadedCull | Kind::ShadedCullMirrored | Kind::ColorTris | Kind::ColorTrisOnTop => vk::PrimitiveTopology::TRIANGLE_LIST,
                     Kind::Lines | Kind::LinesOnTop => vk::PrimitiveTopology::LINE_LIST,
                     Kind::Points | Kind::PointsOnTop => vk::PrimitiveTopology::POINT_LIST,
                     _ => unreachable!("made below"),
@@ -1225,8 +1272,8 @@ impl VkRenderer {
                 let vp = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
                 let rs = vk::PipelineRasterizationStateCreateInfo::default()
                     .polygon_mode(vk::PolygonMode::FILL)
-                    .cull_mode(if kind == Kind::ShadedCull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                    .front_face(FRONT_FACE)
+                    .cull_mode(if kind.culls() { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
+                    .front_face(kind.front_face())
                     .line_width(1.0);
                 // With anti-aliasing on, lines are smoothed too: wireframes, curves, the grid and the manipulators.
                 // Rectangles the samples cover in part where the device has them: the pieces of a line (the grid's run
@@ -1289,7 +1336,7 @@ impl VkRenderer {
                 material_layout = d.create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default().set_layouts(&sets).push_constant_ranges(&range), None).unwrap();
                 let vs = module(MATERIAL_VS, naga::ShaderStage::Vertex);
                 let fs = module(MATERIAL_FS, naga::ShaderStage::Fragment);
-                for kind in [Kind::Material, Kind::MaterialCull, Kind::MaterialBlend, Kind::MaterialBlendCull] {
+                for kind in [Kind::Material, Kind::MaterialCull, Kind::MaterialBlend, Kind::MaterialBlendCull, Kind::MaterialCullMirrored, Kind::MaterialBlendCullMirrored] {
                     let stages = [
                         vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::VERTEX).module(vs).name(c"main"),
                         vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::FRAGMENT).module(fs).name(c"main"),
@@ -1306,16 +1353,15 @@ impl VkRenderer {
                     let vin = vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&bindings).vertex_attribute_descriptions(&attrs);
                     let ia = vk::PipelineInputAssemblyStateCreateInfo::default().topology(vk::PrimitiveTopology::TRIANGLE_LIST);
                     let vp = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
-                    let cull = matches!(kind, Kind::MaterialCull | Kind::MaterialBlendCull);
                     let rs = vk::PipelineRasterizationStateCreateInfo::default()
                         .polygon_mode(vk::PolygonMode::FILL)
-                        .cull_mode(if cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                        .front_face(FRONT_FACE)
+                        .cull_mode(if kind.culls() { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
+                        .front_face(kind.front_face())
                         .line_width(1.0);
                     let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                     let ds = vk::PipelineDepthStencilStateCreateInfo::default()
                         .depth_test_enable(true)
-                        .depth_write_enable(matches!(kind, Kind::Material | Kind::MaterialCull))
+                        .depth_write_enable(matches!(kind.unmirrored(), Kind::Material | Kind::MaterialCull))
                         .depth_compare_op(vk::CompareOp::GREATER_OR_EQUAL);
                     let blend = scene_blend(false, false);
                     let cb = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend);
@@ -1361,7 +1407,7 @@ impl VkRenderer {
                 rt_layout = d.create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default().set_layouts(&sets).push_constant_ranges(&range), None).unwrap();
                 let vs = module(REALTIME_VS, naga::ShaderStage::Vertex);
                 let fs = module(REALTIME_FS, naga::ShaderStage::Fragment);
-                for kind in [Kind::Material, Kind::MaterialCull, Kind::MaterialBlend, Kind::MaterialBlendCull] {
+                for kind in [Kind::Material, Kind::MaterialCull, Kind::MaterialBlend, Kind::MaterialBlendCull, Kind::MaterialCullMirrored, Kind::MaterialBlendCullMirrored] {
                     let stages = [
                         vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::VERTEX).module(vs).name(c"main"),
                         vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::FRAGMENT).module(fs).name(c"main"),
@@ -1378,16 +1424,15 @@ impl VkRenderer {
                     let vin = vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&bindings).vertex_attribute_descriptions(&attrs);
                     let ia = vk::PipelineInputAssemblyStateCreateInfo::default().topology(vk::PrimitiveTopology::TRIANGLE_LIST);
                     let vp = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
-                    let cull = matches!(kind, Kind::MaterialCull | Kind::MaterialBlendCull);
                     let rs = vk::PipelineRasterizationStateCreateInfo::default()
                         .polygon_mode(vk::PolygonMode::FILL)
-                        .cull_mode(if cull { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
-                        .front_face(FRONT_FACE)
+                        .cull_mode(if kind.culls() { vk::CullModeFlags::BACK } else { vk::CullModeFlags::NONE })
+                        .front_face(kind.front_face())
                         .line_width(1.0);
                     let ms = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(gpu.samples);
                     let ds = vk::PipelineDepthStencilStateCreateInfo::default()
                         .depth_test_enable(true)
-                        .depth_write_enable(matches!(kind, Kind::Material | Kind::MaterialCull))
+                        .depth_write_enable(matches!(kind.unmirrored(), Kind::Material | Kind::MaterialCull))
                         .depth_compare_op(vk::CompareOp::GREATER_OR_EQUAL);
                     let blend = scene_blend(true, true);
                     let cb = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend);
@@ -1567,7 +1612,9 @@ impl VkRenderer {
     }
 
     /// Binds a Realtime material for the ground plane's reflection pass (#302).
+    /// Its pipelines draw both sides, so a mirrored kind takes the one it was made from.
     pub fn bind_realtime_planar(&self, gpu: &Gpu, kind: Kind, color: vk::DescriptorSet, alpha: vk::DescriptorSet, lights: vk::DescriptorSet, env: vk::DescriptorSet, shadow: vk::DescriptorSet) {
+        let kind = kind.unmirrored();
         let p = self.rt_planar_pipelines.iter().find(|(k, _)| *k == kind).unwrap().1;
         unsafe {
             gpu.device.cmd_bind_pipeline(gpu.cmd, vk::PipelineBindPoint::GRAPHICS, p);
