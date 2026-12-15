@@ -304,6 +304,43 @@ fn a_missing_weight_map_leaves_the_bind_untouched() {
 }
 
 #[test]
+fn an_out_of_range_weight_map_leaves_the_bind_untouched() {
+    let mut c = Core::new();
+    ok(&mut c, "source \"importSkinMap\";");
+    ok(&mut c, "polyCube -name rangeMesh; joint -name rangeJ1 -position 0 1 0; joint -name rangeJ2 -position 1 1 0;");
+    ok(&mut c, "select -r rangeJ1 rangeJ2 rangeMesh; skinCluster -name rangeCluster;");
+
+    // A known bind: 0.4 and 0.6 on vertex 0, with the cluster normalizing.
+    ok(&mut c, "setAttr rangeCluster.normalizeWeights 1;");
+    ok(&mut c, "skinPercent -tv rangeJ1 0.4 rangeCluster rangeMesh.vtx[0];");
+    ok(&mut c, "skinPercent -tv rangeJ2 0.6 rangeCluster rangeMesh.vtx[0];");
+    assert!((float(&mut c, "skinPercent -query -t rangeJ1 rangeCluster rangeMesh.vtx[0];") - 0.4).abs() < 1e-6);
+
+    // The first map is valid; the second names vertex 99, which the cube does not have.
+    std::fs::create_dir_all("/tmp/opencode/issue1937range").unwrap();
+    std::fs::write("/tmp/opencode/issue1937range/rangeJ1.map", "0 0.9\n").unwrap();
+    std::fs::write("/tmp/opencode/issue1937range/rangeJ2.map", "99 0.1\n").unwrap();
+    std::fs::write(
+        "/tmp/opencode/issue1937range.master",
+        "rangeMesh rangeJ1 rangeJ1.map\nrangeMesh rangeJ2 rangeJ2.map\n",
+    )
+    .unwrap();
+    ok(&mut c, "select -r rangeMesh;");
+    let err = c
+        .mel_checked("importSkinWeightMap(0, \"/tmp/opencode/issue1937range.master\", \"map\");")
+        .unwrap_err();
+    assert!(err.contains("99") && err.contains("does not exist"), "{err}");
+
+    // Nothing moved: the weights, the normalization mode and the selection are as they were.
+    assert!((float(&mut c, "skinPercent -query -t rangeJ1 rangeCluster rangeMesh.vtx[0];") - 0.4).abs() < 1e-6);
+    assert!((float(&mut c, "skinPercent -query -t rangeJ2 rangeCluster rangeMesh.vtx[0];") - 0.6).abs() < 1e-6);
+    assert_eq!(int(&mut c, "getAttr rangeCluster.normalizeWeights;"), 1);
+    assert_eq!(strings(&mut c, "ls -selection;"), vec!["rangeMesh".to_string()]);
+    // No map was counted.
+    assert!(!flag(&mut c, "optionVar -exists importSkinMapApplied;"));
+}
+
+#[test]
 fn the_create_node_settings_are_made_and_refreshed() {
     let mut c = Core::new();
     ok(&mut c, "source \"initCreateNodeOptionVars\";");
