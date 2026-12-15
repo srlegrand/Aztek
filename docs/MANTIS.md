@@ -328,6 +328,11 @@ set that swaps whole vehicles). `python3 tools/mantis_usd_scenes.py` fetches the
 `tests/production/usd/`, which git ignores; their credits and licences are in
 [MANTIS_USD_SCENES.md](MANTIS_USD_SCENES.md). The checks skip a scene that is not there.
 
+Pixar's Kitchen Set is fetched by the same script into `tests/production/pixar/` and used by the tests only: its
+licence allows testing USD on the machine that has it, and no picture of it is made (srlegrand, 15/12/2026). The test
+draws its 1,788 props, unloads a prop's payload and undoes it, checks the instanced version draws the same, and imports
+and exports both.
+
 - `crates/aztek_usd/tests/production_scenes.rs`: each scene as a proxy, drawn whole as the viewport reads it; the
   chess king's shading variant and the teapot's model variant switched through `usdPrim` and undone; every vehicle of
   the kit drawn in turn; then `mayaUSDImport` into nodes, `mayaUSDExport` to `.usdc` and to `.usda`, and each imported
@@ -346,6 +351,7 @@ the step, the application's own included):
 | Standard Shader Ball | 12 meshes, 7,998 faces | 0.05 s | 0.01 s, 169 KB | 0.02 s | 177 MB |
 | Teapot | 1 mesh, 1,236 faces (12,144 triangles for the Fancy variant) | 0.01 s | under 0.01 s, 31 KB | under 0.01 s | 158 MB |
 | USD Mini Car Kit | 6 meshes, 1,988 faces; seven vehicles | 0.02 s | 0.01 s, 126 KB | 0.01 s | 167 MB |
+| Pixar's Kitchen Set (tests only) | 1,788 meshes, 275,656 faces, 536,949 triangles drawn | 8.6 s | 8.0 s, 7.5 MB | 6.1 s | 1.2 GB |
 
 What they found, and what is fixed:
 

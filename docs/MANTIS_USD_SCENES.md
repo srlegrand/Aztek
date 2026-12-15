@@ -14,7 +14,10 @@ four may be copied, shown and handed on with the credit below.
 
 Pictures of these scenes in `docs/mantis-usd-*.png` carry the same credit in their captions.
 
-Not used: Pixar's Kitchen Set. Its licence allows personal, non-commercial testing of USD only, forbids handing it
-or anything made from it on, and forbids using it to make images or online content, so it is neither fetched nor
-shown (see Questions for srlegrand in docs/MANTIS_PLAN.md). Disney's Moana Island is tens of gigabytes and is left
-for a machine that can hold it.
+Tests only: Pixar's Kitchen Set (`Kitchen_set.usd` and `Kitchen_set_instanced.usd`, the zip of 21/07/2022 from
+https://openusd.org/files/Kitchen_set.zip, checked by its SHA-256), fetched by the same script into
+`tests/production/pixar/`, which git ignores. Copyright Disney/Pixar, modelled by Christina Faraj after concept art by
+Paul Felix. Its licence allows personal, non-commercial testing of USD only, and forbids handing it or anything made
+from it on and using it to make images or online content. So it is used by the tests on the machine that fetched it
+(srlegrand, 15/12/2026), and no file, screenshot, render or README picture of it is ever made or kept. Disney's Moana
+Island is tens of gigabytes and is left for a machine that can hold it.
