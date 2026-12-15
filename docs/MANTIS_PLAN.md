@@ -404,6 +404,15 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb: a right click on each node and every entry of its menu (the first
+  12), Tab and its first entry, a wire dragged from under a node to nothing and dropped on the next, a box over
+  everything, Delete, undo. Aztek did not crash or hang and no dialog came up; memory stayed under 0.9 GB. The only error
+  lines, in every scene, are the menu's entries pressed with nothing fit selected (`createCloth`, `collider`,
+  `rigidBody`: select a mesh). Seen, not changed: a right click on a node offers the context's whole Tab menu (cloth,
+  colliders, emitters, fields) and nothing about that node, where other contexts list what the node itself offers.
+  The scenes have no buttons, so none was pressed. It took 67 minutes here (software drawing on two cores).
+
 - 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
   `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
   image, and `mayaUSDImport` makes a `standardSurface` with file nodes and a tangent space `bump2d` for its normal map.
