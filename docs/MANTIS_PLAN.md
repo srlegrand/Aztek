@@ -122,7 +122,7 @@ How an item is worked:
        default camera, is not drawn; the same plane double-sided is. Every culling pipeline in
        `aztek_host/src/render.rs` (`main`'s file) is built with `FrontFace::CLOCKWISE`, so the cull is likely the wrong
        way round; the back face pass (`CullModeFlags::FRONT`) shares the setting and needs checking with it. Fix with a
-       test that draws single-sided and double-sided planes and boxes from both sides, Backface Culling on and off.
+       test that draws single-sided and double-sided planes and boxes from both sides, Backface Culling on and off. (in progress, 15/12/2026 19:38 UTC)
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
