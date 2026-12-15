@@ -187,8 +187,10 @@ protected:
     void mouseReleaseEvent(QMouseEvent*) override;
     void wheelEvent(QWheelEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
+    void mouseDoubleClickEvent(QMouseEvent*) override;
     void leaveEvent(QEvent*) override;
     void contextMenuEvent(QContextMenuEvent*) override;
+    bool eventFilter(QObject*, QEvent*) override;
 private:
     double x_of(double t) const { return (t - t0_) / tpp_; }
     double t_of(double x) const { return t0_ + x * tpp_; }
@@ -197,6 +199,9 @@ private:
     struct KeyHit { int row = -1; double t = 0; };
     KeyHit key_at(QPointF pos) const;
     QJsonArray selected_refs() const;
+    void begin_key_edit(int row, double t);
+    void commit_key_edit();
+    void cancel_key_edit();
     QVector<DopeRow> rows_;
     QHash<QString, QVector<DopeKey>> keys_;
     QSet<QPair<QString, double>> sel_;
@@ -218,6 +223,10 @@ private:
     double scale_factor_ = 1;
     double last_insert_t_ = 0;
     int hover_row_ = -1;
+    QLineEdit* key_edit_ = nullptr;
+    QString key_edit_curve_;
+    double key_edit_t_ = 0;
+    bool key_edit_cancel_ = false;
 };
 
 class DopeSheet : public QWidget {

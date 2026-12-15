@@ -7678,7 +7678,8 @@ lock toggles, key markers and context menus. Its contents select like the Graph 
 taking part in selection; and the time ruler, playhead, grid, row shading, key ticks, selected-key highlight, key
 values, marquee, move, scale, insert, scrub, pin/pan, dolly/zoom and snapping on the canvas. Consecutive keys on a
 curve with the same value are joined by a one-pixel line in the key colour across the row centre, as the reference
-shows them. Keys can be
+shows them. Zoomed in far enough that keys show their values, double-clicking a key's value edits it inline; Enter or
+focus loss applies the value through `editKeys`, and Escape cancels. Keys can be
 cut, copied, pasted, deleted, snapped, scaled, converted to or from breakdowns, offset, baked, inbetweened, ripple
 deleted, simplified and selected by unsnapped time; lock/mute, frame fields, selection attributes and search work
 through the host commands. The outliner context menus carry the reference's Hide In Outliner, Reference, Scene

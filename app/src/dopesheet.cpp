@@ -720,6 +720,7 @@ DopeCanvas::DopeCanvas(QWidget* parent) : QWidget(parent) {
 }
 
 void DopeCanvas::set_data(const QVector<DopeRow>& rows, const QHash<QString, QVector<DopeKey>>& keys, double time) {
+    if (key_edit_ && key_edit_->isVisible()) cancel_key_edit();
     rows_ = rows;
     keys_ = keys;
     time_ = time;
@@ -1317,6 +1318,115 @@ void DopeCanvas::wheelEvent(QWheelEvent* e) {
     tpp_ = qBound(1e-4, tpp_ * f, 1000.0);
     t0_ = t - x * tpp_;
     update();
+}
+
+void DopeCanvas::mouseDoubleClickEvent(QMouseEvent* e) {
+    if (e->button() != Qt::LeftButton) { QWidget::mouseDoubleClickEvent(e); return; }
+    if (!show_key_values_) return;
+    KeyHit hit = key_at(e->position());
+    if (hit.row < 0 || hit.row >= rows_.size()) return;
+    const DopeRow& r = rows_[hit.row];
+    const bool isChannel = r.kind == DopeRow::Kind::ChannelRow || r.kind == DopeRow::Kind::ChannelSetChannel;
+    if (!isChannel || r.curves.isEmpty()) return;
+    const double kw = qMax(2.0, 1.0 / qMax(1e-9, tpp_) - 1.0);
+    if (kw < 32.0) return;
+    mode_ = Mode::None;
+    collapse_click_ = false;
+    click_target_.clear();
+    begin_key_edit(hit.row, hit.t);
+    e->accept();
+}
+
+void DopeCanvas::begin_key_edit(int row, double t) {
+    if (key_edit_ && key_edit_->isVisible()) commit_key_edit();
+    if (row < 0 || row >= rows_.size()) return;
+    const DopeRow& r = rows_[row];
+    if (r.curves.isEmpty()) return;
+    const QString curve = r.curves.value(0);
+    const auto& list = keys_.value(curve);
+    int idx = -1;
+    for (int i = 0; i < list.size(); ++i)
+        if (std::abs(list[i].t - t) < 1e-6) { idx = i; break; }
+    if (idx < 0) return;
+    if (!key_edit_) {
+        key_edit_ = new QLineEdit(this);
+        key_edit_->setObjectName("dopeKeyValueEdit");
+        key_edit_->setAlignment(Qt::AlignCenter);
+        key_edit_->setStyleSheet(
+            "QLineEdit#dopeKeyValueEdit { background: #2b2b2b; color: #f0f0f0; border: 1px solid #5aa8d8; border-radius: 2px; padding: 0px 2px; selection-background-color: #4b86ad; }");
+        key_edit_->installEventFilter(this);
+        connect(key_edit_, &QLineEdit::returnPressed, this, [this] {
+            commit_key_edit();
+            setFocus();
+        });
+        connect(key_edit_, &QLineEdit::editingFinished, this, [this] {
+            if (!key_edit_ || !key_edit_->isVisible()) return;
+            if (key_edit_cancel_) { key_edit_cancel_ = false; return; }
+            commit_key_edit();
+        });
+    }
+    key_edit_curve_ = curve;
+    key_edit_t_ = list[idx].t;
+    key_edit_cancel_ = false;
+    const double kw = qMax(2.0, 1.0 / qMax(1e-9, tpp_) - 1.0);
+    const double x = x_of(t);
+    const double y = row_top(row);
+    const double w = qBound(48.0, kw, 120.0);
+    const double h = 19.0;
+    double gx = x + 0.5 + (kw - w) * 0.5;
+    gx = qBound(0.0, gx, qMax(0.0, width() - w));
+    double gy = y + (kRowH - h) * 0.5;
+    gy = qBound(double(kRulerH), gy, qMax(double(kRulerH), height() - h));
+    key_edit_->setText(format_number(list[idx].v));
+    key_edit_->setGeometry(int(std::round(gx)), int(std::round(gy)), int(w), int(h));
+    key_edit_->show();
+    key_edit_->raise();
+    key_edit_->setFocus();
+    key_edit_->selectAll();
+}
+
+void DopeCanvas::commit_key_edit() {
+    if (!key_edit_ || !key_edit_->isVisible()) return;
+    const QString text = key_edit_->text().trimmed();
+    const QString curve = key_edit_curve_;
+    const double t = key_edit_t_;
+    key_edit_->hide();
+    key_edit_curve_.clear();
+    key_edit_t_ = 0;
+    key_edit_cancel_ = false;
+    bool ok = false;
+    const double v = text.toDouble(&ok);
+    if (!ok || curve.isEmpty()) return;
+    const auto& list = keys_.value(curve);
+    int idx = -1;
+    for (int i = 0; i < list.size(); ++i)
+        if (std::abs(list[i].t - t) < 1e-6) { idx = i; break; }
+    if (idx < 0) return;
+    if (std::abs(list[idx].v - v) < 1e-12) return;
+    QJsonArray refs;
+    refs.append(QJsonArray{curve, idx});
+    exec("editKeys", QJsonObject{{"keys", refs}, {"value", v}});
+    emit edited();
+}
+
+void DopeCanvas::cancel_key_edit() {
+    if (!key_edit_) return;
+    key_edit_cancel_ = true;
+    key_edit_curve_.clear();
+    key_edit_t_ = 0;
+    key_edit_->hide();
+    key_edit_cancel_ = false;
+}
+
+bool DopeCanvas::eventFilter(QObject* watched, QEvent* ev) {
+    if (watched == key_edit_ && ev->type() == QEvent::KeyPress) {
+        auto* ke = static_cast<QKeyEvent*>(ev);
+        if (ke->key() == Qt::Key_Escape) {
+            cancel_key_edit();
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, ev);
 }
 
 void DopeCanvas::keyPressEvent(QKeyEvent* e) {
