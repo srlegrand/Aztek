@@ -50,7 +50,7 @@ How an item is worked:
    - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
-   - d. (in progress, 15/12/2026 03:45 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
+   - d. Downloads (`modelFetch`) in a worker, with Cancel: done 15/12/2026 (see Done).
 
 ## 2. Compute
 
@@ -534,3 +534,18 @@ How an item is worked:
   Left: a dispatcher with a `scene` of its own has no run folder, so there a copy finds only the files it names;
   a copy's frames are not filtered (it copies everything its outputs wrote last); other places in `python.rs` that
   keep a Python object or error past `attach` (plug-in commands and data) were not changed.
+- 15/12/2026: Machine Learning 3d, downloads in a worker. `modelFetch` hands a download to a worker of its own
+  (`aztek-ml-worker`, a job of kind `fetch`): the listing of a repository, the sizes and the files are all fetched
+  there, and each line the worker writes carries the amount beside the words, so the Script Editor's lines, the line
+  under the node and `-status` read as before. The worker keeps no model loaded and ends none that is kept. While a
+  download goes the node's button reads Cancel (`modelFetch -cancel -node node`, or `-cancel name`): the worker is
+  ended, the `.part` stays, the node's summary reads `fetch cancelled`, one line says it carries on when asked again,
+  and asked again it does. A worker ended from outside, an error inside it, an abort or an exit is a failed download
+  with one error line and the node's summary; with `-wait` the command's error says it once; a missing worker program
+  is the command's error; a worker that never answers is ended by Cancel. The download code moved from the host to
+  `aztek_ml::fetch` (`plan`, `fetch_model`). Tests: `crates/aztek_ml/tests/worker.rs` (1 more),
+  `crates/aztek_host/tests/ml_fetch.rs` (5 more, the 8 there before unchanged and passing through the worker);
+  `tools/ui_checks/model_download.py` presses Download, Cancel and Download again under Xvfb with xdotool; two scenes
+  more in `examples/mantis/machine_learning/`. Left: a download still goes on when its node is deleted or another
+  scene is opened (as before); no real hub was reached from here (no network to it), the stand-in servers were used;
+  low memory and a full disk were not tried by hand beyond a folder that cannot be written. Item 3 is done.
