@@ -568,3 +568,8 @@ How an item is worked:
   more in `examples/mantis/machine_learning/`. Left: a download still goes on when its node is deleted or another
   scene is opened (as before); no real hub was reached from here (no network to it), the stand-in servers were used;
   low memory and a full disk were not tried by hand beyond a folder that cannot be written. Item 3 is done.
+- 15/12/2026: Stability pass, Machine Learning, all 26 scenes, after downloads moved to workers.
+  `tools/ui_checks/context_stability.py` under Xvfb with downloads pointed at an address nothing answers on: Aztek did
+  not crash or hang, no dialog came up, and every error line was one the scene is there for (a model not downloaded,
+  a question wired to no model, a training with nothing selected). Found and fixed: a download's error named the
+  server's address twice. Left: nothing new.
