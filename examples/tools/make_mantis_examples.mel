@@ -1046,6 +1046,56 @@ createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects;
 createNode -n "job" azJob; connectAttr -na geo.message job.outputs;
 createNode -n "cluster" azDispatcher; setAttr -type "string" cluster.mode "slurm"; setAttr -type "string" cluster.queue "noSuchPartition"; connectAttr cluster.message job.dispatcher[0];
 mantisSave("compute", "a_slurm_partition_that_is_not_there");
+
+// A job for a Kubernetes cluster, the one tools/kind/local-cluster.sh stands up on this machine with kind (sudo ...
+// start, then image). A box cached in three tasks and a Python script after the cache: two stages, so Run on the job
+// makes an indexed Job for the cache, waits until it is complete, then makes the script's. Each Job is named by the
+// job and the run (job-20261215-093000-0), so every run is Jobs of its own. The tasks run in aztek-task:local with
+// the program's folder and the project's mounted (<program>, <project>): the project has to be in a folder the
+// cluster's node mounts (/var/tmp/aztek-k8s and this repository by default). Each task's log is beside the run's
+// copy of the scene (job-0.log ...) and in kubectl logs.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 10 -v 9 box.tx;
+playbackOptions -min 1 -max 10;
+createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects;
+createNode -n "pack" azScriptOut; setAttr pack.language 1;
+setAttr -type "string" pack.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nparts = sorted(f for f in os.listdir(os.path.join(root, 'cache')) if f.startswith('geo.'))\npath = os.path.join(root, 'data', 'packed.txt')\nos.makedirs(os.path.dirname(path), exist_ok=True)\nwith open(path, 'w') as f:\n    f.write(' '.join(parts) + '\\n')\nazFiles.append(path)\n";
+connectAttr -na geo.message pack.after;
+createNode -n "job" azJob; setAttr job.chunkSize 4; connectAttr -na geo.message job.outputs; connectAttr -na pack.message job.outputs;
+createNode -n "cluster" azDispatcher; setAttr -type "string" cluster.mode "kubernetes"; setAttr -type "string" cluster.image "aztek-task:local";
+setAttr -type "string" cluster.mounts "<program>, <project>"; connectAttr cluster.message job.dispatcher[0];
+mantisSave("compute", "a_job_for_a_local_kubernetes");
+
+// The same job when the cache cannot be written: its three pods fail, the Job fails, and the script's Job is never
+// made. Run fails with "a task failed, so the stages after it were not submitted"; kubectl get jobs shows the one.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 10 -v 9 box.tx;
+playbackOptions -min 1 -max 10;
+createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects; setAttr -type "string" geo.file "/proc/aztek-cannot-write/geo.abc";
+createNode -n "pack" azScriptOut; setAttr -type "string" pack.script "print(\"never reached\\n\");"; connectAttr -na geo.message pack.after;
+createNode -n "job" azJob; setAttr job.chunkSize 4; connectAttr -na geo.message job.outputs; connectAttr -na pack.message job.outputs;
+createNode -n "cluster" azDispatcher; setAttr -type "string" cluster.mode "kubernetes"; setAttr -type "string" cluster.image "aztek-task:local";
+setAttr -type "string" cluster.mounts "<program>, <project>"; connectAttr cluster.message job.dispatcher[0];
+mantisSave("compute", "a_kubernetes_job_that_fails_half_way");
+
+// Two ways a cluster turns a job away. onNoNamespace names a namespace the cluster does not have: Run fails at once
+// with kubectl's own words. onNoImage names an image the node does not have and cannot fetch: the Job is made, its
+// pod waits to pull the image, and Run deletes the Job and says why rather than waiting for ever.
+file -f -new;
+polyCube -n "box";
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 10 -v 9 box.tx;
+playbackOptions -min 1 -max 10;
+createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects;
+createNode -n "pack" azScriptOut; setAttr -type "string" pack.script "print(\"done\\n\");"; connectAttr -na geo.message pack.after;
+createNode -n "onNoNamespace" azJob; connectAttr -na geo.message onNoNamespace.outputs; connectAttr -na pack.message onNoNamespace.outputs;
+createNode -n "onNoImage" azJob; connectAttr -na geo.message onNoImage.outputs; connectAttr -na pack.message onNoImage.outputs;
+createNode -n "noNamespace" azDispatcher; setAttr -type "string" noNamespace.mode "kubernetes"; setAttr -type "string" noNamespace.image "aztek-task:local";
+setAttr -type "string" noNamespace.queue "no-such-namespace"; setAttr -type "string" noNamespace.mounts "<program>, <project>"; connectAttr noNamespace.message onNoNamespace.dispatcher[0];
+createNode -n "noImage" azDispatcher; setAttr -type "string" noImage.mode "kubernetes"; setAttr -type "string" noImage.image "aztek-no-such-image:0";
+setAttr -type "string" noImage.mounts "<program>, <project>"; connectAttr noImage.message onNoImage.dispatcher[0];
+mantisSave("compute", "kubernetes_turns_a_job_away");
 playbackOptions -min 1 -max 24;
 
 
