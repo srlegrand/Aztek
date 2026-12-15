@@ -485,3 +485,18 @@ fn a_download_is_a_job_that_says_how_far_it_is_in_numbers() {
     drop(w.input.take());
     assert!(w.ended_within(Duration::from_secs(5)).is_some_and(|s| s.success()));
 }
+
+#[test]
+fn a_server_that_cannot_be_reached_is_named_once_in_the_error() {
+    let models = dir("fetch-nowhere");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_aztek-ml-worker"));
+    // Nothing answers on port 9 here, as with no network.
+    c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).env("AZTEK_MODEL_HOST", "http://127.0.0.1:9");
+    let mut child = c.spawn().unwrap();
+    let mut w = Worker { input: child.stdin.take(), output: BufReader::new(child.stdout.take().unwrap()), child };
+    w.ask(&Job { id: "x".into(), kind: "fetch".into(), name: "smollm2-135m".into(), models, ..Default::default() });
+    let Said::Failed { error, .. } = w.end("x").0 else { panic!("it cannot have worked") };
+    assert_eq!(error.matches("http://127.0.0.1:9/").count(), 1, "{error}");
+    drop(w.input.take());
+    assert!(w.ended_within(Duration::from_secs(5)).is_some());
+}
