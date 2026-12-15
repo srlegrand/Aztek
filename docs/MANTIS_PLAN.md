@@ -414,6 +414,14 @@ How an item is worked:
 - 15/12/2026: Contexts, 8d4: a fourth game, a maze, `out_of_the_hedge_maze` (245 nodes): hedges that hold through the
   limits of two running totals, three keys and a gate, a ghost, and a day that ends. Left: sound, once section 11 has
   it.
+- 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb: a right click on each node and every entry of its menu (the first
+  12), Tab and its first entry, a wire dragged from under a node to nothing and dropped on the next, a box over
+  everything, Delete, undo. Aztek did not crash or hang and no dialog came up; memory stayed under 0.9 GB. The only error
+  lines, in every scene, are the menu's entries pressed with nothing fit selected (`createCloth`, `collider`,
+  `rigidBody`: select a mesh). Seen, not changed: a right click on a node offers the context's whole Tab menu (cloth,
+  colliders, emitters, fields) and nothing about that node, where other contexts list what the node itself offers.
+  The scenes have no buttons, so none was pressed. It took 67 minutes here (software drawing on two cores).
 
 - 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
   `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
@@ -934,3 +942,11 @@ How an item is worked:
   in `production_scenes.rs` (a stage in metres is a hundredth of its import, which turns it into centimetres), and
   under Xvfb with `tools/ui_checks/usd_frame.py` (F, A, View Fit from a camera thrown far off, F on a missing file).
   Left: a box asked for reads the whole stage at once, so on a very large stage it waits as View Fit already did.
+- 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb (every entry of every node's menu, Tab and its first entry, a wire
+  dragged to nothing and onto another node, Delete, undo). Aztek did not crash or hang and no dialog came up. The
+  only error lines, three in each scene, are the menu's Cloth, Collider and Active from Selected pressed with nothing
+  selected (`createCloth`, `collider`, `rigidBody`: select a mesh), which is right. Left: the context has no buttons
+  beside its nodes, so none were pressed; in `a_spring_and_a_pin` after the pass the nodes of the top row lay over one
+  another (`particle1` and `dragField1`, `particle2` and `dragField2`, `turbulenceField3` over `floor`), so names are
+  hidden until the view is laid out again. It took about 80 minutes here.
