@@ -1165,3 +1165,39 @@ fn lambert_family_draws_in_the_viewport_as_harold_renders_it() {
         assert!(!p.base_in_color, "{name}: the colour is weighted by the Realtime renderer");
     }
 }
+
+/// An instance with no shading group of its own renders with its source's material, as the viewport draws it and as
+/// a saved file keeps it (the writer writes an instance through its source). It rendered with none.
+#[test]
+fn an_instance_renders_with_its_sources_material() {
+    let mut s = scene();
+    let plane = run(&mut s, "polyPlane", json!({"width": 40, "height": 40}))[0].as_str().unwrap().to_string();
+    small(&mut s, 1);
+    set(&mut s, "topShape.orthographicWidth", json!(0.2));
+    let m = run(&mut s, "shadingNode", json!({"args": ["aiStandardSurface"], "asShader": true})).as_str().unwrap().to_string();
+    run(&mut s, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": "glowSG"}));
+    run(&mut s, "connectAttr", json!({"args": [format!("{m}.outColor"), "glowSG.surfaceShader"], "force": true}));
+    run(&mut s, "sets", json!({"args": [plane.clone()], "edit": true, "forceElement": "glowSG"}));
+    set(&mut s, &format!("{m}.emission"), json!(2.0));
+    set(&mut s, &format!("{m}.emission_color"), json!([0.5, 0.25, 1.0]));
+    set(&mut s, &format!("{m}.base"), json!(0.0));
+    set(&mut s, &format!("{m}.specular"), json!(0.0));
+    set(&mut s, "defaultRenderGlobals.enableDefaultLight", json!(false));
+    run(&mut s, "instance", json!({"args": [plane.clone()], "name": "copyOfIt"}));
+    // The source goes out of the camera's sight; only the instance is under it.
+    set(&mut s, &format!("{plane}.translateX"), json!(500.0));
+    let (film, _) = render(&mut s, "top");
+    let c = centre(&film);
+    assert!((c.x - 1.0).abs() < 0.02 && (c.y - 0.5).abs() < 0.02 && (c.z - 2.0).abs() < 0.04, "{c}");
+    // Saved and opened again: the instance is read back as a shape of its own with no group, and still glows.
+    let dir = std::env::temp_dir().join(format!("aztek-instance-material-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("instance.ma");
+    run(&mut s, "file", json!({"args": [path.display().to_string()], "save": true}));
+    let mut t = scene();
+    run(&mut t, "file", json!({"args": [path.display().to_string()], "open": true, "force": true}));
+    let (film, _) = render(&mut t, "top");
+    let c = centre(&film);
+    assert!((c.x - 1.0).abs() < 0.02 && (c.y - 0.5).abs() < 0.02 && (c.z - 2.0).abs() < 0.04, "after a save and an open: {c}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

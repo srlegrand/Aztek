@@ -287,9 +287,16 @@ fn motion_times(frame: f64, m: &settings::Motion) -> Vec<f64> {
     (0..m.steps).map(|k| frame + m.start + (m.end - m.start) * k as f64 / (m.steps - 1) as f64).collect()
 }
 
-/// Shading groups of a shape and their materials' ids.
+/// Shading groups of a shape and their materials' ids. An instance with no group of its own draws what its source
+/// draws, as the viewport and the file writer have it.
 fn shader_table(mb: &mut materials::MatBuilder, shape: NodeId) -> (Vec<u32>, Vec<(NodeId, Option<Vec<u32>>)>) {
-    let groups = crate::shading::membership_of(mb.nb.g, shape);
+    let mut groups = crate::shading::membership_of(mb.nb.g, shape);
+    if groups.is_empty() {
+        let source = crate::instancing::source(mb.nb.g, shape);
+        if source != NO_NODE && source != shape {
+            groups = crate::shading::membership_of(mb.nb.g, source);
+        }
+    }
     let mut ids = Vec::new();
     for (sg, _) in &groups {
         let mat = crate::shading::material_of_group(mb.nb.g, *sg);
