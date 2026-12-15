@@ -726,3 +726,10 @@ How an item is worked:
   cluster that stops answering left Run waiting for ever, so both now end the run with the reason; the tasks' logs
   were only in `kubectl logs`, so each is also written beside the run's copy. Left: nothing of the item; the other
   queue and cloud modes stay generated only.
+- 15/12/2026: Stability pass, Compute, the four Kubernetes scenes, with a live kind cluster.
+  `tools/ui_checks/context_stability.py` over `a_job_for_a_local_kubernetes`, `a_kubernetes_job_that_fails_half_way`,
+  `kubernetes_turns_a_job_away` and `mpi_slurm_and_kubernetes` under Xvfb (every button pressed twice, Run on the
+  jobs, each node's menu and its entries, Tab, drags, Delete, undo): Aztek did not crash or hang, no dialog came up,
+  every Job ended (6 complete, 3 failed as meant), and the only error lines were the ones those scenes are there for
+  (a cache that cannot be written, a namespace and an image that are not there; `mpirun` and `sbatch` not installed
+  for `mpi_slurm_and_kubernetes`, whose Kubernetes dispatcher names no image). A pass takes about 11 minutes here.
