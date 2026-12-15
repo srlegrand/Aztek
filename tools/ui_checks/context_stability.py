@@ -341,9 +341,11 @@ try:
     if QApplication.primaryScreen().size().width() >= 3840:
         place(window, 0, 0, 1920, 1080)
         place(canvas().window(), 1920, 0, 1920, 1080)
-    for path in sorted((examples / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma")):
-        print("// stability: " + path.stem + " //", file=sys.stderr, flush=True)
-        check["scenes"][path.stem] = one_scene(path)
+    # Script outputs run in __main__, where this runs too: a name of this pass's own that a scene's script will not
+    # take for itself (an example's script sets `path`).
+    for _stability_scene in sorted((examples / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma")):
+        print("// stability: " + _stability_scene.stem + " //", file=sys.stderr, flush=True)
+        check["scenes"][_stability_scene.stem] = one_scene(_stability_scene)
         Path(os.environ["AZTEK_CONTEXT_PROBE"]).write_text(json.dumps(check))
     check["finished"] = True
 except Exception:

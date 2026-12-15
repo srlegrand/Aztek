@@ -547,3 +547,9 @@ How an item is worked:
   interface while it writes (a 250,000 face sphere took 0.1 s here); a task's process ended half way leaves its
   `.writing-` file beside the target (the target itself is untouched); `frameSample` and the other list options go
   through `options` only; the Attribute Editor names the first `Default U S D Format`; low memory was not tried.
+- 15/12/2026: Stability pass, Compute, the six USD export scenes. `tools/ui_checks/context_stability.py` over them under
+  Xvfb (every button pressed twice, each node's menu and its entries, Tab, the box, Delete, undo): Aztek did not crash
+  or hang, no dialog came up, and the only error lines were the three `usd_exports_that_fail` is there for. Found and
+  fixed in the harness: a scene's Python script output runs in `__main__`, where the pass runs too, and the
+  `a_usd_export_in_a_job` script's `path` replaced the pass's own loop variable, which ended the pass (not Aztek).
+  Left: the other 29 Compute scenes; a wire dragged from a port in Compute offers nothing yet.
