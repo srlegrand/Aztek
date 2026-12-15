@@ -181,10 +181,10 @@ QApplication.instance().quit()
 
     # The build, on its own: its textures beside it, the launcher run with this bundle as `aztek`.
     game = builds / "catch_the_falling_fruit"
-    for name in ("aerial_grass_rock_diff_1k.jpg", "brown_planks_05_diff_1k.jpg", "bark_brown_02_diff_1k.jpg", "citrus_orchard_puresky_1k.hdr"):
+    for name in ("grass.jpg", "planks.jpg", "bark.jpg", "sky_orchard.hdr"):
         assert (game / "textures" / name).is_file(), name
     text = (game / "scene.ma").read_text()
-    assert '"textures/aerial_grass_rock_diff_1k.jpg"' in text
+    assert '"textures/grass.jpg"' in text
     shim = work / "bin"
     shim.mkdir()
     (shim / "aztek").write_text('#!/bin/sh\nexec "%s" "$@"\n' % app)

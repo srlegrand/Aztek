@@ -71,7 +71,7 @@ How an item is worked:
    - a. Shading, textures and light: a shared set of procedural textures, real images and HDRIs that may be
      redistributed (credits kept in `docs/` beside them), and a
      helper in `examples/tools/make_mantis_examples.mel` that gives an object a standard surface with a colour or a
-     `file` or procedural texture on base colour. Every existing example that is grey gets one. (in progress, 15/12/2026 08:45 UTC)
+     `file` or procedural texture on base colour. Every existing example that is grey gets one.: done 15/12/2026 (see Done)
    - b. Rig & Animation: complex rigs for the reference (skinned characters, constraints, control rigs) loaded with
      `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View. Rigs
      built with mGear count too, since it stays supported: build biped and quadruped rigs from the guide templates
@@ -92,6 +92,13 @@ How an item is worked:
      put in the ignored folder by hand.
      On 15/12/2026 Highend3d gave its pages but the download of Cyclops (Rig) wants an account (Join / Login), so
      a run cannot fetch it; see Questions for srlegrand.
+     Slices of 8b:
+     - b1. Our own rigs that move, built by `make_mantis_examples.mel`: a walking character (a body of many skinned
+       parts, IK legs with foot controls and pole vectors, a spine and arms, a keyed walk) and a car (four wheels
+       that turn with the distance travelled, steering, a body that leans), shaded and textured, checked with
+       `load_ma` and `rig_diff`. (in progress, 15/12/2026 10:45 UTC)
+     - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
+     - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
@@ -221,6 +228,19 @@ How an item is worked:
   cache does, and has no Cancel (closing the process's window should fail the run; not tried). Should outputs run in the
   background with a Cancel on their node, as a model run does?
 
+- Seen while making the shaded examples (15/12/2026), all in `main`'s code and worked round in the examples:
+  `polyPyramid` (and `polyPrism`, made the same way) comes out with soft edges, so Harold and the viewport shade its
+  sides black where they turn from the light; the reference's are hard, as far as known. `checker` and `noise` have no
+  `uvFilterSize`, so a place2dTexture's `outUvFilterSize` cannot be wired to them as the reference wires it. The 2D
+  `cloth` texture cannot be made: its type name is the dynamics' `cloth`. Fix them on `main`?
+- An instance's own shading group is not saved: the writer writes an instance through its source, so a material
+  given to one instance alone is lost on save (`sets -e -forceElement` on an instance's path also changes nothing).
+  Harold rendered an instance read from a file with no material at all; fixed on this branch in
+  `aztek_scene/src/harold/mod.rs` (`main`'s file) so it renders with its source's, as the viewport draws it. Take
+  the fix to `main`, and should an instance keep a material of its own?
+- Harold with Poly Haven's `studio_small_09` HDRI on a dome: everything it lights is white, and at a twentieth of the
+  strength still speckled, while its background reads dim. The HDRI was left out of the examples. Harold's dome
+  sampling of small, very bright spots, or the HDRI as it is?
 - The node language's name.
 - Selecting anything marks the scene as changed (`file -q -modified` is 1 after a `select`, and closing asks to
   save). Seen on this branch; `select` is `main`'s code. Is it what the reference does, or a bug to fix there?
@@ -717,6 +737,26 @@ How an item is worked:
   earlier stages queued when a later one was refused, `computeRun` reported a refused submission as only an exit code,
   and info lines (Slurm, playblast, copy) never reached the Script Editor. Left: the tasks' own exit codes are not
   brought back (question above).
+- 15/12/2026: Stability pass, Scene, the five scenes with their new looks. `tools/ui_checks/context_stability.py` over
+  them under Xvfb: Aztek was still there at the end and the Script Editor got no error line. Right clicks, Tab, drags
+  from ports and drops were made in each (8, 5, 1, 4 and 4 menus); the Scene context has no node buttons to press.
+  Left: with textures on in software drawing the pass took about 20 minutes, not measured on a GPU.
+- 15/12/2026: Contexts 8a, no example is grey. Seven CC0 images from Poly Haven (six colour maps at 1k: brick, wood,
+  cobbles, fabric, rusty metal, forest ground; a clear sky HDRI at 1k) in `examples/mantis/sourceimages/`, credited
+  in `docs/MANTIS_ASSETS.md` and fetched again, MD5 checked, by `tools/mantis_assets.py`. `make_mantis_examples.mel`
+  has `mantisColor`, `mantisImage`, `mantisPattern` (checker, grid, noise, fractal) and `mantisDome`, and
+  `mantisSave` dresses every mesh left grey from its name or from a row that mixes the three kinds; all 111 examples
+  were written again with it (114 with the Kubernetes scenes merged in). Five new scenes: `a_village_street` (Scene), `a_market_stall` (Geometry),
+  `a_courtyard_at_noon` and `a_still_life` (Lighting), and `a_tail_that_swings` (Rig & Animation), a skinned tail
+  of five joints keyed in a wave. `no_mantis_example_is_grey` in `mantis_examples.rs` fails on a grey mesh, an image
+  not found from the scene and a folder without all three kinds. Found and fixed: Harold rendered an instance read
+  from a file with no material (a test in `aztek_scene/tests/harold.rs`). `context_pictures.py` now shows the
+  examples textured through their camera; the README has the eight context pictures again and four Harold renders.
+  Left: the instance, pyramid, texture and HDRI findings under Questions; a pyramid's black underside is worked
+  round with `polySoftEdge -a 0`; the viewport does not draw the sky dome's HDRI behind the scene; the Compute,
+  Machine Learning, Simulation and Real-Time examples were dressed by name and row only, with no scene built for
+  their look (slices b to e); the Machine Learning examples whose wall waits for a model's picture stay that colour
+  until it runs; renders were looked at for the four new scenes only.
 - 15/12/2026: Stability pass, Compute, the three Slurm scenes, with a live cluster. `tools/ui_checks/context_stability.py`
   over `a_job_for_a_local_slurm`, `a_slurm_job_that_fails_half_way` and `a_slurm_partition_that_is_not_there` under
   Xvfb (every button pressed twice, Run on the jobs, each node's menu and its entries, Tab, drags, Delete, undo): Aztek
@@ -742,7 +782,7 @@ How an item is worked:
 - 15/12/2026: Richer examples 8d, the first game. `catch_the_falling_fruit` in `examples/mantis/real_time/`: A and D
   move a crate, three fruits fall from places picked at random, caught ones score and speed the fruit up, three on the
   grass end it (hearts go, a flag springs up), R starts again; grass, planks and bark from CC0 photographs (Poly Haven,
-  credited in `textures/CREDITS.md`), ramps, a noise and a checker, a sky image of a citrus orchard. `rt_graph.rs` plays
+  in the shared `sourceimages/`, credited in docs/MANTIS_ASSETS.md), ramps, a noise and a checker, a sky image of a citrus orchard. `rt_graph.rs` plays
   it (a player that follows the lowest fruit catches five or more; left alone it ends; R starts it again) and
   `tools/ui_checks/fruit_game.py` plays it in the interface and as a build. Found and fixed: a build left out the
   pictures its scene reads, so a built game was grey anywhere else (`rtBuild` now copies them into `textures/`, tiled

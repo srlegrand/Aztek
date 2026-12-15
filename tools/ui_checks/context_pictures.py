@@ -18,11 +18,11 @@ examples = Path(__file__).resolve().parents[2] / "examples/mantis"
 
 # Context key, example scene, node to select, name of the picture.
 SHOTS = [
-    ("scene", "scene/groups_and_a_constraint.ma", "props", "mantis-context-scene"),
+    ("scene", "scene/a_village_street.ma", "load", "mantis-context-scene"),
     ("geometry", "geometry/two_branches_into_one.ma", "mix", "mantis-context-geometry"),
     ("simulation", "simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
     ("rig", "rig_and_animation/a_leg_with_controls.ma", "legIk", "mantis-context-rig"),
-    ("lighting", "lighting/key_fill_and_rim.ma", "key", "mantis-context-lighting"),
+    ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
     ("compute", "compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("ml", "machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
     ("realtime", "real_time/a_coin_game.ma", "ring", "mantis-context-realtime"),
@@ -105,6 +105,11 @@ def run():
     for round in (1, 2):
         for key, scene, select, name in shots:
             cmds.file(str(examples / scene), o=True, f=True)
+            # The examples are shaded and textured: the view shows the images, through the scene's camera where it has one.
+            for panel in set(cmds.getPanel(type="modelPanel") or []) & set(cmds.getPanel(visiblePanels=True) or []):
+                cmds.modelEditor(panel, edit=True, displayTextures=True)
+                if cmds.objExists("shotCam"):
+                    cmds.lookThru(panel, "shotCam")
             cmds.contextView(context=key)
             settle(1.0)
             nodes = cmds.contextView(nodes=True, context=key) or []

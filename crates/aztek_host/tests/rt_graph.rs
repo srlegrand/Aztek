@@ -345,10 +345,10 @@ fn the_fruit_game_scores_ends_and_starts_again() {
     c.mel_checked(&format!("file -f -o \"{}\";", scene.to_string_lossy().replace('\\', "/"))).unwrap();
     let warned: Vec<String> = c.log[before..].iter().map(|l| l.text.clone()).filter(|t| t.contains("Warning") || t.contains("Error")).collect();
     assert!(warned.is_empty(), "{warned:?}");
-    // Every picture it reads is in the repository beside it.
-    for f in ["grassPicture", "barkPicture", "planksPicture", "skyPicture"] {
+    // Every picture it reads is in the repository, in the examples' shared sourceimages.
+    for f in ["grassImage", "trunk1Image", "crateImage", "orchardSkyImage"] {
         let p = c.mel_checked(&format!("getAttr {f}.fileTextureName")).unwrap();
-        assert!(scene.parent().unwrap().join(p.as_str().unwrap()).is_file(), "{f}: {p}");
+        assert!(scene.parent().unwrap().parent().unwrap().join(p.as_str().unwrap()).is_file(), "{f}: {p}");
     }
     c.mel_checked("rtPlay;").unwrap();
     // Played well, fruit is caught and the bar grows.

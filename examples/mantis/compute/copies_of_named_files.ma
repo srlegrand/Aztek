@@ -71,7 +71,7 @@ createNode aiAOVDriver -s -n "defaultArnoldDriver";
 createNode aiAOVDriver -s -n "defaultArnoldDisplayDriver";
 createNode haroldBakeSettings -s -n "haroldBakeSettings";
 createNode script -n "sceneConfigurationScriptNode";
-	setAttr ".b" -type "string" "playbackOptions -min 1 -max 10 -ast 1 -aet 200 ";
+	setAttr ".b" -type "string" "playbackOptions -min 1 -max 10 -ast 1 -aet 240 ";
 	setAttr ".st" 6;
 select -ne :time1;
 	setAttr ".o" 1;
