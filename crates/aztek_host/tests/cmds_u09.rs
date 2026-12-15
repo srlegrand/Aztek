@@ -276,6 +276,29 @@ fn locked_channel_keeps_keys_in_a_mixed_selection() {
 }
 
 #[test]
+fn paste_skips_locked_destinations() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n b;");
+    c.s.run("setKeyframe", json!({"args": ["b.tx"], "time": 1.0, "value": 1.0})).unwrap();
+    c.s.run("setKeyframe", json!({"args": ["b.ty"], "time": 1.0, "value": 7.0})).unwrap();
+    c.s.run("setKeyframe", json!({"args": ["b.tz"], "time": 1.0, "value": 3.0})).unwrap();
+    c.s.run("copyKey", json!({"args": ["b.ty"]})).unwrap();
+    ok(&mut c, "setAttr -l on b.tx;");
+    let paste = |core: &mut Core, plugs: Value| {
+        core.s.run("pasteKey", json!({"args": plugs, "option": "merge", "timeOffset": 0.0, "valueOffset": 0.0})).unwrap()
+    };
+    let value = |core: &mut Core, plug: &str| core.s.run("getAttr", json!({"args": [plug], "time": 1.0})).unwrap().as_f64().unwrap();
+    assert_eq!(paste(&mut c, json!(["b.translateX"])), json!(0));
+    assert_eq!(value(&mut c, "b.tx"), 1.0);
+    // All targets locked: nothing is pasted, and another channel is left alone.
+    ok(&mut c, "setAttr -l on b.ty;");
+    assert_eq!(paste(&mut c, json!(["b.translateX", "b.translateY"])), json!(0));
+    assert_eq!(value(&mut c, "b.tx"), 1.0);
+    assert_eq!(value(&mut c, "b.ty"), 7.0);
+    assert_eq!(value(&mut c, "b.tz"), 3.0);
+}
+
+#[test]
 fn sets_after_filters_leave_the_deformer() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n b; cluster -n cl b.vtx[0];");

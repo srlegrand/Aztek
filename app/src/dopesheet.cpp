@@ -2348,15 +2348,19 @@ void DopeSheet::import_channel_sets() {
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
     if (err.error != QJsonParseError::NoError || !doc.isArray()) return;
     QHash<QString, QString> renamed;
+    QVector<QPair<QJsonObject, QString>> imported;
     suppress_scene_refresh_ = true;
     begin_undo();
+    // Create every set first so nested sets and renamed collisions resolve to the imported objects, whatever order
+    // they appear in the file or which names already exist in the scene.
     for (const QJsonValue& sv : doc.array()) {
         const QJsonObject so = sv.toObject();
-        QString name = so["name"].toString();
+        const QString name = so["name"].toString();
         const QJsonValue made = exec_quiet("sets", QJsonObject{{"empty", true}, {"name", name.isEmpty() ? "channelSet#" : name}, {"text", "customChannelSet"}});
         const QString madeId = made.toString();
         if (madeId.isEmpty()) continue;
-        renamed.insert(name, madeId);
+        if (!name.isEmpty()) renamed.insert(name, madeId);
+        imported.append({so, madeId});
         if (so.contains("colorIndex"))
             exec_quiet("sets", QJsonObject{{"edit", true}, {"channelSetColorIndex", so["colorIndex"].toInt(0)}, {"args", QJsonArray{madeId}}});
         else if (so.contains("colorRGB")) {
@@ -2364,6 +2368,11 @@ void DopeSheet::import_channel_sets() {
             if (rgb.size() >= 3)
                 exec_quiet("sets", QJsonObject{{"edit", true}, {"channelSetColorIndex", -1}, {"channelSetColor", QJsonArray{rgb[0].toDouble(0.5), rgb[1].toDouble(0.5), rgb[2].toDouble(0.5)}}, {"args", QJsonArray{madeId}}});
         }
+    }
+    for (const auto& entry : imported) {
+        const QJsonObject& so = entry.first;
+        const QString& madeId = entry.second;
+        const QString name = so["name"].toString();
         bool ok = true;
         for (const QJsonValue& mv : so["members"].toArray()) {
             QString m = mv.toString();
