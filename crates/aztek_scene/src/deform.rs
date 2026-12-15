@@ -995,6 +995,8 @@ pub(crate) fn expand_delete(g: &mut Graph, ids: Vec<NodeId>) -> CmdResult<Vec<No
             crate::deform_sets::drop_unused_orig(g, m)?;
         }
     }
+    // What closing the chain removed already (an Orig shape no deformer reads now, named in the selection too) is gone.
+    out.retain(|&x| g.node(x).is_some());
     // Children go with their parents.
     let all = out.clone();
     out.retain(|&x| !all.iter().any(|&y| y != x && g.descendants(y).contains(&x)));
