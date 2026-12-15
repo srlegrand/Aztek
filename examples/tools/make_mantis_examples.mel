@@ -778,6 +778,84 @@ createNode -n "mpi" azDispatcher; setAttr mpi.mode 2; setAttr mpi.maxTasks 3; se
 createNode -n "slurm" azDispatcher; setAttr slurm.mode 3; setAttr -type "string" slurm.queue "render"; connectAttr slurm.message onSlurm.dispatcher[0];
 createNode -n "kubernetes" azDispatcher; setAttr kubernetes.mode 8; setAttr -type "string" kubernetes.image "registry.example/aztek:latest"; setAttr -type "string" kubernetes.queue "render"; connectAttr kubernetes.message onKubernetes.dispatcher[0];
 mantisSave("compute", "waiting_on_three_farms");
+
+// A scene to USD. setToUsd writes the whole scene, one static sample at the current time, as text to scenes/set.usda
+// in the project: Run on its node. Its attributes are the USD exporter's options by the same names.
+file -f -new;
+polyPlane -n "ground" -w 16 -h 16 -sx 2 -sy 2;
+polyCube -n "tower" -h 4; move 0 2 0 tower;
+polyCone -n "roof" -r 1.2 -h 1.5; move 0 4.75 0 roof;
+group -n "building" tower roof;
+polySphere -n "ball" -r 1; move 4 1 0 ball;
+camera -n "shotCam"; move 14 8 14 shotCam; rotate -25 45 0 shotCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+shadingNode -asShader standardSurface -n "brick"; setAttr brick.baseColor -type double3 0.7 0.3 0.2;
+sets -renderable true -noSurfaceShader true -empty -name "brickSG"; connectAttr brick.outColor brickSG.surfaceShader; sets -e -forceElement brickSG tower;
+createNode -n "setToUsd" azUsdOut; setAttr setToUsd.defaultUSDFormat 1; setAttr -type "string" setToUsd.file "set.usda";
+mantisSave("compute", "a_scene_to_usd");
+
+// An animated export of one object. ballAnim writes the ball, wired into its objects, over the time slider's frames
+// into one binary file, scenes/ball.usd. A second node, ballStill, writes the same ball as it stands, the static way.
+file -f -new;
+polyPlane -n "ground" -w 12 -h 12;
+polySphere -n "ball" -r 0.5;
+setKeyframe -t 1 -v 4 ball.ty; setKeyframe -t 7 -v 0.5 ball.ty; setKeyframe -t 13 -v 3 ball.ty; setKeyframe -t 19 -v 0.5 ball.ty; setKeyframe -t 24 -v 2 ball.ty;
+setKeyframe -t 1 -v -5 ball.tx; setKeyframe -t 24 -v 5 ball.tx;
+playbackOptions -min 1 -max 24;
+createNode -n "ballAnim" azUsdOut; setAttr ballAnim.animation 1; setAttr -type "string" ballAnim.file "ball.usd"; connectAttr -na ball.message ballAnim.objects;
+createNode -n "ballStill" azUsdOut; setAttr -type "string" ballStill.file "ballStill.usda"; connectAttr -na ball.message ballStill.objects;
+mantisSave("compute", "an_animated_usd_export");
+
+// Three exports of one scene with different options. merged is the exporter as it comes. apart keeps each shape a
+// prim of its own and the materials under Mtl. underWorld puts everything under an Xform named world, as kind
+// component, with Z up and no materials, the last three through its options string as the export dialog writes them.
+file -f -new;
+polyCube -n "crate"; move 0 0.5 0 crate;
+polyCylinder -n "barrel" -r 0.4 -h 1.2; move 1.5 0.6 0 barrel;
+shadingNode -asShader standardSurface -n "wood"; setAttr wood.baseColor -type double3 0.5 0.35 0.2;
+sets -renderable true -noSurfaceShader true -empty -name "woodSG"; connectAttr wood.outColor woodSG.surfaceShader; sets -e -forceElement woodSG crate barrel;
+createNode -n "merged" azUsdOut; setAttr merged.defaultUSDFormat 1; setAttr -type "string" merged.file "options/merged.usda";
+createNode -n "apart" azUsdOut; setAttr apart.defaultUSDFormat 1; setAttr apart.mergeTransformAndShape 0; setAttr -type "string" apart.materialsScopeName "Mtl"; setAttr -type "string" apart.file "options/apart.usda";
+createNode -n "underWorld" azUsdOut; setAttr underWorld.defaultUSDFormat 1; setAttr -type "string" underWorld.rootPrim "world"; setAttr underWorld.rootPrimType 1;
+setAttr -type "string" underWorld.options "kind=component;upAxis=z;exportMaterials=0;shadingMode=none"; setAttr -type "string" underWorld.file "options/underWorld.usda";
+mantisSave("compute", "usd_exports_with_options");
+
+// A skinned arm to USD with its skeleton. armToUsd writes the arm and its joints through UsdSkel (exportSkels and
+// exportSkin auto) over frames 1 to 20, the elbow bending.
+file -f -new;
+polyCylinder -n "arm" -r 0.3 -h 4 -sy 8 -ax 1 0 0; move 2 0 0 arm;
+select -cl; joint -n "shoulder" -p 0 0 0; joint -n "elbow" -p 2 0 0; joint -n "wrist" -p 4 0 0;
+skinCluster -n "armSkin" shoulder arm;
+setKeyframe -t 1 -v 0 elbow.rz; setKeyframe -t 20 -v 90 elbow.rz;
+playbackOptions -min 1 -max 20;
+createNode -n "armToUsd" azUsdOut; setAttr armToUsd.animation 1; setAttr armToUsd.exportSkels 1; setAttr armToUsd.exportSkin 1; setAttr armToUsd.defaultUSDFormat 1; setAttr -type "string" armToUsd.file "arm.usda";
+mantisSave("compute", "a_skinned_arm_to_usd");
+
+// A USD export in a job, after a cache. boxCache writes cache/boxCache.1-6.abc and .7-12.abc, a task each; stage is wired after it and writes
+// the animated scene to scenes/stage.usd as one task; notes, after stage, writes data/notes.txt naming what is there.
+// Run on the job runs the three on this machine, two at a time, in that order.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 12 -v 6 box.tx;
+playbackOptions -min 1 -max 12;
+createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.objects;
+createNode -n "stage" azUsdOut; setAttr stage.animation 1; connectAttr -na boxCache.message stage.after;
+createNode -n "notes" azScriptOut; setAttr notes.language 1; setAttr -type "string" notes.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nos.makedirs(os.path.join(root, 'data'), exist_ok=True)\npath = os.path.join(root, 'data', 'notes.txt')\ncache = os.path.join(root, 'cache')\nfound = ['cache/' + f for f in sorted(os.listdir(cache))] if os.path.isdir(cache) else []\nfound += [f for f in ('scenes/stage.usd',) if os.path.isfile(os.path.join(root, f))]\nwith open(path, 'w') as f:\n    f.write('written before notes: ' + ', '.join(found) + '\\n')\nazFiles.append(path)\n";
+connectAttr -na stage.message notes.after;
+createNode -n "shot" azJob; setAttr shot.chunkSize 6;
+connectAttr -na boxCache.message shot.outputs; connectAttr -na stage.message shot.outputs; connectAttr -na notes.message shot.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message shot.dispatcher[0];
+mantisSave("compute", "a_usd_export_in_a_job");
+
+// USD exports that fail, to see how they say so. Run on each writes an error line in the Script Editor and leaves
+// the scene as it was: notUsd names a file that is no USD (set.txt), missing names an object that is not in the
+// scene, ownFile sets its file through the options string.
+file -f -new;
+polyCube -n "box";
+createNode -n "notUsd" azUsdOut; setAttr -type "string" notUsd.file "set.txt";
+createNode -n "missing" azUsdOut; setAttr -type "string" missing.objectNames "box lamp";
+createNode -n "ownFile" azUsdOut; setAttr -type "string" ownFile.options "file=/tmp/elsewhere.usd";
+mantisSave("compute", "usd_exports_that_fail");
 playbackOptions -min 1 -max 24;
 
 // ==================================================================================================== Machine Learning
