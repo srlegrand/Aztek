@@ -126,6 +126,30 @@ bool channel_kind_matches(const DopeObjectData& o, const DopeCurveData& c, const
     return false;
 }
 
+bool is_section_header_kind(DopeRow::Kind k) {
+    return k == DopeRow::Kind::Summary || k == DopeRow::Kind::SceneSummary ||
+           k == DopeRow::Kind::ChannelSetsHeader || k == DopeRow::Kind::ObjectSelectionHeader;
+}
+
+struct RowSection {
+    int header = -1;
+    int first = -1;
+    int last = -1;
+    bool valid = false;
+};
+
+RowSection row_section(const QVector<DopeRow>& rows, int row) {
+    if (row < 0 || row >= rows.size()) return {};
+    int header = -1;
+    for (int i = row; i >= 0; --i)
+        if (is_section_header_kind(rows[i].kind)) { header = i; break; }
+    if (header < 0) return {};
+    int last = rows.size() - 1;
+    for (int i = header + 1; i < rows.size(); ++i)
+        if (is_section_header_kind(rows[i].kind)) { last = i - 1; break; }
+    return {header, header + 1, last, header + 1 <= last};
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -528,8 +552,35 @@ void DopeOutliner::paintEvent(QPaintEvent*) {
     }
 }
 
+int DopeOutliner::section_start(int row) const {
+    for (int i = qMin(row, rows_.size() - 1); i >= 0; --i)
+        if (is_section_header_kind(rows_[i].kind)) return i;
+    return -1;
+}
+
+int DopeOutliner::section_end(int header) const {
+    for (int i = header + 1; i < rows_.size(); ++i)
+        if (is_section_header_kind(rows_[i].kind)) return i - 1;
+    return rows_.size() - 1;
+}
+
+int DopeOutliner::clamp_drag_row(int raw_row, double y) const {
+    const int header = section_start(drag_origin_);
+    if (header < 0) return drag_origin_;
+    const int first = header + 1;
+    const int last = section_end(header);
+    if (first > last) return drag_origin_;
+    if (raw_row < 0) return y < row_rect(drag_origin_).top() ? first : last;
+    if (raw_row <= header) return first;
+    if (raw_row > last) return last;
+    if (is_section_header_kind(rows_[raw_row].kind)) return raw_row < drag_origin_ ? first : last;
+    return raw_row;
+}
+
 void DopeOutliner::mousePressEvent(QMouseEvent* e) {
     if (e->button() != Qt::LeftButton) return;
+    dragging_ = false;
+    setFocus();
     int r = row_at(int(e->position().y()));
     if (r < 0) {
         emit emptyClicked();
@@ -538,6 +589,12 @@ void DopeOutliner::mousePressEvent(QMouseEvent* e) {
     DopeRow row;
     DopePart part = part_at(r, e->position().toPoint(), &row);
     emit rowClicked(r, e->modifiers(), part);
+    if (part == DopePart::Body && !is_section_header_kind(row.kind)) {
+        dragging_ = true;
+        drag_origin_ = r;
+        drag_current_ = r;
+        drag_mods_ = e->modifiers();
+    }
 }
 
 void DopeOutliner::mouseMoveEvent(QMouseEvent* e) {
@@ -546,9 +603,36 @@ void DopeOutliner::mouseMoveEvent(QMouseEvent* e) {
         hover_row_ = r;
         update();
     }
+    if (dragging_ && (e->buttons() & Qt::LeftButton)) {
+        // Scroll while dragging near the top or bottom of the outliner.
+        int maxScroll = qMax(0, contentHeight() - (height() - 25));
+        if (maxScroll > 0) {
+            int delta = 0;
+            if (e->position().y() < 27) delta = -25;
+            else if (e->position().y() > height() - 8) delta = 25;
+            if (delta != 0) {
+                int next = qBound(0, scroll_ + delta, maxScroll);
+                if (next != scroll_) {
+                    scroll_ = next;
+                    emit scrollChanged(scroll_);
+                    update();
+                    r = row_at(int(e->position().y()));
+                }
+            }
+        }
+        int target = clamp_drag_row(r, e->position().y());
+        if (target >= 0 && target != drag_current_) {
+            drag_current_ = target;
+            emit rowsDragged(drag_origin_, drag_current_, drag_mods_);
+        }
+    }
 }
 
-void DopeOutliner::mouseReleaseEvent(QMouseEvent*) {}
+void DopeOutliner::mouseReleaseEvent(QMouseEvent*) {
+    dragging_ = false;
+    drag_origin_ = -1;
+    drag_current_ = -1;
+}
 
 void DopeOutliner::mouseDoubleClickEvent(QMouseEvent* e) {
     if (e->button() != Qt::LeftButton) return;
@@ -856,9 +940,16 @@ void DopeCanvas::paintEvent(QPaintEvent*) {
         double y = row_top(i);
         if (y + kRowH < kRulerH || y > height()) continue;
         QMap<double, Agg> marks;
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(QPen(r.color, 1.0));
+        const double lineY = std::floor(y) + 12.5;
         for (const QString& c : r.curves) {
-            for (const DopeKey& k : keys_.value(c)) {
-                bool selected = sel_.contains({c, k.t});
+            const auto& list = keys_.value(c);
+            QVector<QPair<double, double>> pts;
+            pts.reserve(list.size());
+            for (const DopeKey& k : list) {
+                const bool selected = sel_.contains({c, k.t});
                 double shown = k.t;
                 if (selected) {
                     if (mode_ == Mode::Move) shown += drag_frames_;
@@ -866,6 +957,7 @@ void DopeCanvas::paintEvent(QPaintEvent*) {
                 }
                 // Quantise preview times so keys from several curves at the same frame still merge.
                 shown = std::round(shown * 1000.0) / 1000.0;
+                pts.append({shown, k.v});
                 auto it = marks.find(shown);
                 if (it == marks.end()) marks.insert(shown, Agg{selected, k.v});
                 else {
@@ -873,7 +965,21 @@ void DopeCanvas::paintEvent(QPaintEvent*) {
                     if (r.kind == DopeRow::Kind::ChannelRow || r.kind == DopeRow::Kind::ChannelSetChannel) it->value = k.v;
                 }
             }
+            if (pts.size() < 2) continue;
+            std::sort(pts.begin(), pts.end(), [](const QPair<double, double>& a, const QPair<double, double>& b) {
+                return a.first < b.first;
+            });
+            for (int j = 1; j < pts.size(); ++j) {
+                if (std::abs(pts[j].second - pts[j - 1].second) > 1e-6) continue;
+                double x1 = x_of(pts[j - 1].first) + 0.5 + keyW * 0.5;
+                double x2 = x_of(pts[j].first) + 0.5 + keyW * 0.5;
+                if (x2 < 0 || x1 > width()) continue;
+                x1 = qMax(x1, -2.0);
+                x2 = qMin(x2, width() + 2.0);
+                if (x2 > x1) p.drawLine(QPointF(x1, lineY), QPointF(x2, lineY));
+            }
         }
+        p.restore();
         const bool isChannel = r.kind == DopeRow::Kind::ChannelRow || r.kind == DopeRow::Kind::ChannelSetChannel;
         for (auto it = marks.begin(); it != marks.end(); ++it) {
             double x = x_of(it.key());
@@ -1464,8 +1570,13 @@ DopeSheet::DopeSheet(QWidget* parent) : QWidget(parent) {
         outliner_->set_hover_row(row);
     });
     connect(outliner_, &DopeOutliner::rowClicked, this, &DopeSheet::on_row_clicked);
+    connect(outliner_, &DopeOutliner::rowsDragged, this, &DopeSheet::on_rows_dragged);
     connect(outliner_, &DopeOutliner::rowContextMenu, this, &DopeSheet::on_row_context);
     connect(outliner_, &DopeOutliner::emptyClicked, this, [this] {
+        row_anchor_key_.clear();
+        shift_adds_range_ = false;
+        shift_range_base_.clear();
+        selection_drag_base_.clear();
         selected_rows_.clear();
         outliner_->set_selected_rows({});
         outliner_->set_active_curves({});
@@ -2263,6 +2374,11 @@ void DopeSheet::rebuild_rows() {
     QSet<QString> pruned;
     for (const QString& k : selected_rows_) if (liveRows.contains(k)) pruned.insert(k);
     selected_rows_ = pruned;
+    if (!row_anchor_key_.isEmpty() && !liveRows.contains(row_anchor_key_)) {
+        row_anchor_key_.clear();
+        shift_adds_range_ = false;
+        shift_range_base_.clear();
+    }
 
     outliner_->set_rows(rows_);
     outliner_->set_selected_rows(selected_rows_);
@@ -2367,21 +2483,20 @@ void DopeSheet::on_row_clicked(int row, Qt::KeyboardModifiers mods, DopePart par
         emit outliner_->plusClicked();
         return;
     }
-    if (part == DopePart::HeaderToggle) {
-        if (r.kind == DopeRow::Kind::ChannelSetsHeader) channel_sets_expanded_ = !channel_sets_expanded_;
-        else if (r.kind == DopeRow::Kind::ObjectSelectionHeader) object_section_expanded_ = !object_section_expanded_;
-        else if (r.kind == DopeRow::Kind::Summary || r.kind == DopeRow::Kind::SceneSummary) summary_expanded_ = !summary_expanded_;
-        else if (r.kind == DopeRow::Kind::SummaryGroup) {
-            if (collapsed_summary_groups_.contains(r.path)) collapsed_summary_groups_.remove(r.path);
-            else collapsed_summary_groups_.insert(r.path);
+    if (is_section_header_kind(r.kind)) {
+        // Section headers only collapse and expand; they take no part in row selection.
+        if (part == DopePart::SummaryToggle || part == DopePart::HeaderToggle || part == DopePart::Body) {
+            if (r.kind == DopeRow::Kind::ChannelSetsHeader) channel_sets_expanded_ = !channel_sets_expanded_;
+            else if (r.kind == DopeRow::Kind::ObjectSelectionHeader) object_section_expanded_ = !object_section_expanded_;
+            else summary_expanded_ = !summary_expanded_;
+            rebuild_rows();
         }
-        rebuild_rows();
         return;
     }
-    if (r.kind == DopeRow::Kind::ChannelSetsHeader || r.kind == DopeRow::Kind::ObjectSelectionHeader) {
-        if (part == DopePart::Body) {
-            if (r.kind == DopeRow::Kind::ChannelSetsHeader) channel_sets_expanded_ = !channel_sets_expanded_;
-            else object_section_expanded_ = !object_section_expanded_;
+    if (part == DopePart::HeaderToggle) {
+        if (r.kind == DopeRow::Kind::SummaryGroup) {
+            if (collapsed_summary_groups_.contains(r.path)) collapsed_summary_groups_.remove(r.path);
+            else collapsed_summary_groups_.insert(r.path);
             rebuild_rows();
         }
         return;
@@ -2442,23 +2557,117 @@ void DopeSheet::on_row_clicked(int row, Qt::KeyboardModifiers mods, DopePart par
         return;
     }
     if (part != DopePart::Body) return;
+    if (r.key.isEmpty() || is_section_header_kind(r.kind)) return;
+    const RowSection sec = row_section(rows_, row);
+    if (!sec.valid) return;
+    selection_drag_base_ = selected_rows_;
+    select_row_click(row, mods);
+    apply_row_selection_to_keys();
+}
+
+int DopeSheet::anchor_row() const {
+    if (row_anchor_key_.isEmpty()) return -1;
+    for (int i = 0; i < rows_.size(); ++i)
+        if (rows_[i].key == row_anchor_key_ && !is_section_header_kind(rows_[i].kind)) return i;
+    return -1;
+}
+
+QSet<QString> DopeSheet::row_run(int a, int b) const {
+    QSet<QString> out;
+    if (rows_.isEmpty()) return out;
+    a = qBound(0, a, rows_.size() - 1);
+    b = qBound(0, b, rows_.size() - 1);
+    const int lo = qMin(a, b), hi = qMax(a, b);
+    // A run stays inside the section it starts in; section headers are never part of it.
+    RowSection sec = row_section(rows_, lo);
+    if (!sec.valid) sec = row_section(rows_, hi);
+    if (!sec.valid) return out;
+    for (int i = qMax(lo, sec.first); i <= qMin(hi, sec.last); ++i)
+        if (!is_section_header_kind(rows_[i].kind) && !rows_[i].key.isEmpty()) out.insert(rows_[i].key);
+    return out;
+}
+
+void DopeSheet::select_row_click(int row, Qt::KeyboardModifiers mods) {
+    if (row < 0 || row >= rows_.size()) return;
+    const DopeRow& r = rows_[row];
+    if (r.key.isEmpty() || is_section_header_kind(r.kind)) return;
+    const QSet<QString> before = selected_rows_;
+    const QSet<QString> picked{r.key};
     const bool shift = mods & Qt::ShiftModifier;
     const bool ctrl = mods & Qt::ControlModifier;
-    if (shift && row_anchor_ >= 0 && row_anchor_ < rows_.size()) {
-        QSet<QString> range;
-        int a = qMin(row_anchor_, row), b = qMax(row_anchor_, row);
-        for (int i = a; i <= b; ++i) range.insert(rows_[i].key);
-        if (ctrl) selected_rows_ += range;
-        else selected_rows_ = range;
+    if (shift) {
+        const int a = anchor_row();
+        const RowSection sec = row_section(rows_, row);
+        const RowSection asec = a >= 0 ? row_section(rows_, a) : RowSection{};
+        if (a >= 0 && sec.valid && asec.valid && sec.header == asec.header) {
+            const QSet<QString> run = row_run(qMin(a, row), qMax(a, row));
+            if (shift_adds_range_) {
+                selected_rows_ = shift_range_base_;
+                selected_rows_ += run;
+            } else if (ctrl) {
+                selected_rows_ += run;
+            } else {
+                selected_rows_ = run;
+            }
+        } else if (ctrl) {
+            selected_rows_ += picked;
+        } else {
+            selected_rows_ = picked;
+            row_anchor_key_ = r.key;
+            shift_adds_range_ = false;
+            shift_range_base_.clear();
+        }
     } else if (ctrl) {
         if (selected_rows_.contains(r.key)) selected_rows_.remove(r.key);
         else selected_rows_.insert(r.key);
-        row_anchor_ = row;
+        row_anchor_key_ = r.key;
+        shift_adds_range_ = true;
+        shift_range_base_ = selected_rows_;
     } else {
-        selected_rows_ = {r.key};
-        row_anchor_ = row;
+        selected_rows_ = picked;
+        row_anchor_key_ = r.key;
+        shift_adds_range_ = false;
+        shift_range_base_.clear();
     }
-    apply_row_selection_to_keys();
+    if (selected_rows_ != before) update_visibility();
+}
+
+void DopeSheet::on_rows_dragged(int origin_row, int current_row, Qt::KeyboardModifiers mods) {
+    if (origin_row < 0 || origin_row >= rows_.size()) return;
+    const RowSection sec = row_section(rows_, origin_row);
+    if (!sec.valid) return;
+    const int current = qBound(sec.first, current_row, sec.last);
+    const bool shift = mods & Qt::ShiftModifier;
+    const bool ctrl = mods & Qt::ControlModifier;
+    QSet<QString> result;
+    if (ctrl && !shift) {
+        result = selection_drag_base_;
+        const QSet<QString> run = row_run(qMin(origin_row, current), qMax(origin_row, current));
+        for (const QString& key : run) {
+            if (result.contains(key)) result.remove(key);
+            else result.insert(key);
+        }
+    } else if (shift) {
+        int a = anchor_row();
+        RowSection asec = a >= 0 ? row_section(rows_, a) : RowSection{};
+        if (a < 0 || !asec.valid || asec.header != sec.header) a = origin_row;
+        const QSet<QString> run = row_run(qMin(a, current), qMax(a, current));
+        if (shift_adds_range_) {
+            result = shift_range_base_;
+            result += run;
+        } else if (ctrl) {
+            result = selection_drag_base_;
+            result += run;
+        } else {
+            result = run;
+        }
+    } else {
+        result = row_run(qMin(origin_row, current), qMax(origin_row, current));
+    }
+    if (result != selected_rows_) {
+        selected_rows_ = result;
+        apply_row_selection_to_keys();
+    }
 }
 
 void DopeSheet::edit_cut(bool options) {
@@ -3469,7 +3678,8 @@ void DopeSheet::show_canvas_context(const QPoint& globalPos) {
 void DopeSheet::on_row_context(int row, const QPoint& globalPos) {
     DopeRow clicked;
     if (row >= 0 && row < rows_.size()) clicked = rows_[row];
-    if (clicked.data && !selected_rows_.contains(clicked.key)) on_row_clicked(row, Qt::NoModifier, DopePart::Body);
+    if (clicked.data && !is_section_header_kind(clicked.kind) && !selected_rows_.contains(clicked.key))
+        on_row_clicked(row, Qt::NoModifier, DopePart::Body);
     QSet<QString> target = row_selected_curves();
     if (target.isEmpty() && clicked.data) for (const QString& c : clicked.curves) target.insert(c);
     if (target.isEmpty()) target = selected_key_curves();

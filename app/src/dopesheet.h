@@ -111,6 +111,7 @@ public:
     void edit_set_name(const QString& id);
 signals:
     void rowClicked(int row, Qt::KeyboardModifiers mods, DopePart part);
+    void rowsDragged(int originRow, int currentRow, Qt::KeyboardModifiers mods);
     void rowContextMenu(int row, const QPoint& globalPos);
     void emptyClicked();
     void plusClicked();
@@ -137,6 +138,13 @@ private:
     int scroll_ = 0;
     int hover_row_ = -1;
     bool show_mute_info_ = false;
+    bool dragging_ = false;
+    int drag_origin_ = -1;
+    int drag_current_ = -1;
+    Qt::KeyboardModifiers drag_mods_;
+    int section_start(int row) const;
+    int section_end(int header) const;
+    int clamp_drag_row(int raw_row, double y) const;
     QLineEdit* edit_ = nullptr;
     QString edit_id_;
     bool edit_cancel_ = false;
@@ -245,7 +253,11 @@ private:
     QList<QPair<QString, int>> selected_refs() const;
     bool sync_selection();
     void on_row_clicked(int row, Qt::KeyboardModifiers mods, DopePart part);
+    void on_rows_dragged(int origin_row, int current_row, Qt::KeyboardModifiers mods);
     void on_row_context(int row, const QPoint& globalPos);
+    int anchor_row() const;
+    QSet<QString> row_run(int a, int b) const;
+    void select_row_click(int row, Qt::KeyboardModifiers mods);
     void apply_row_selection_to_keys();
     void lock_selected(bool lock);
     void mute_selected(bool mute);
@@ -318,7 +330,10 @@ private:
     QHash<QString, QVector<DopeKey>> keys_;
     QVector<DopeChannelSetData> sets_;
     QSet<QString> selected_rows_;
-    int row_anchor_ = -1;
+    QString row_anchor_key_;
+    bool shift_adds_range_ = false;
+    QSet<QString> shift_range_base_;
+    QSet<QString> selection_drag_base_;
     QStringList loaded_nodes_;
     QString search_text_;
 

@@ -7673,8 +7673,12 @@ List, Show and Help menus with their submenus, option boxes, check states and sh
 Ctrl+Z/Ctrl+Y, Ctrl+F, F1); the toolbar icons drawn in the reference's visual language, Frame and Value fields,
 frame/view buttons, hierarchy, autoload/load, time snap and the open Graph/Dope Sheet/Time Editor buttons; the resizable
 outliner with Summary, Channel Sets and Object Selection sections, object/channel rows, channel-set renaming, mute and
-lock toggles, key markers and context menus; and the time ruler, playhead, grid, row shading, key ticks, selected-key
-highlight, key values, marquee, move, scale, insert, scrub, pin/pan, dolly/zoom and snapping on the canvas. Keys can be
+lock toggles, key markers and context menus. Its contents select like the Graph Editor outliner inside each section
+(plain, Ctrl and Shift clicks, Ctrl+Shift ranges and click-drag runs), with section headers collapsing rather than
+taking part in selection; and the time ruler, playhead, grid, row shading, key ticks, selected-key highlight, key
+values, marquee, move, scale, insert, scrub, pin/pan, dolly/zoom and snapping on the canvas. Consecutive keys on a
+curve with the same value are joined by a one-pixel line in the key colour across the row centre, as the reference
+shows them. Keys can be
 cut, copied, pasted, deleted, snapped, scaled, converted to or from breakdowns, offset, baked, inbetweened, ripple
 deleted, simplified and selected by unsnapped time; lock/mute, frame fields, selection attributes and search work
 through the host commands. The outliner context menus carry the reference's Hide In Outliner, Reference, Scene
