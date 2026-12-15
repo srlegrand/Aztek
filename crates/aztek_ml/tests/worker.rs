@@ -409,3 +409,79 @@ fn a_training_ended_half_way_leaves_no_model_and_no_half_of_one() {
     let left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(left, vec!["poses.bin".to_string()]);
 }
+
+/// A stand-in for the hub that serves one file of `size` bytes slowly and answers the size when asked.
+fn small_hub(size: usize) -> String {
+    use std::io::Read;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            std::thread::spawn(move || {
+                let mut stream = stream;
+                let mut head = Vec::new();
+                let mut byte = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
+                    head.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&head).to_string();
+                if head.contains("/api/models/") {
+                    let body = format!("{{\"siblings\":[{{\"rfilename\":\"weights.safetensors\",\"size\":{size}}}]}}");
+                    let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                    return;
+                }
+                if !head.contains("/resolve/main/weights.safetensors") {
+                    let _ = write!(stream, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    return;
+                }
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n");
+                if head.starts_with("HEAD") {
+                    return;
+                }
+                for piece in vec![7u8; size].chunks(8192) {
+                    if stream.write_all(piece).is_err() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+#[test]
+fn a_download_is_a_job_that_says_how_far_it_is_in_numbers() {
+    let host = small_hub(40 * 8192);
+    let models = dir("fetch-models");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_aztek-ml-worker"));
+    c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).env("AZTEK_MODEL_HOST", &host);
+    let mut child = c.spawn().unwrap();
+    let mut w = Worker { input: child.stdin.take(), output: BufReader::new(child.stdout.take().unwrap()), child };
+    // A name that is no model, then a model: the first fails and the worker goes on to the second.
+    w.ask(&Job { id: "bad".into(), kind: "fetch".into(), name: "not a model".into(), models: models.clone(), ..Default::default() });
+    match w.end("bad").0 {
+        Said::Failed { error, .. } => assert!(error.contains("not in modelCatalog"), "{error}"),
+        other => panic!("{other:?}"),
+    }
+    w.ask(&Job { id: "get".into(), kind: "fetch".into(), name: "tester/tiny".into(), models: models.clone(), ..Default::default() });
+    let mut amounts = Vec::new();
+    let end = loop {
+        match w.hear().expect("the worker ended before the download did") {
+            Said::Going { amount, .. } => amounts.push(amount.expect("a download's lines carry the numbers")),
+            said => break said,
+        }
+    };
+    let Said::Done { result, .. } = end else { panic!("{end:?}") };
+    let (folder, amount) = aztek_ml::fetch::read_fetched(&result).unwrap();
+    assert_eq!(folder, models.join("tester--tiny"));
+    assert_eq!((amount.done, amount.total, amount.arrived), (40 * 8192, 40 * 8192, 40 * 8192));
+    assert_eq!(std::fs::read(folder.join("weights.safetensors")).unwrap(), vec![7u8; 40 * 8192]);
+    assert!(amounts.len() >= 3 && amounts.windows(2).all(|p| p[0].done <= p[1].done), "{amounts:?}");
+    // Asked again, nothing comes over the wire.
+    w.ask(&Job { id: "again".into(), kind: "fetch".into(), name: "tester/tiny".into(), models: models.clone(), ..Default::default() });
+    let Said::Done { result, .. } = w.end("again").0 else { panic!() };
+    assert_eq!(aztek_ml::fetch::read_fetched(&result).unwrap().1.arrived, 0);
+    drop(w.input.take());
+    assert!(w.ended_within(Duration::from_secs(5)).is_some_and(|s| s.success()));
+}

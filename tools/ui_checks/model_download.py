@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Check a model's download from the Context View's Download button, under Xvfb: the Script Editor's lines while it
-runs, the node's file set with no further click, the button gone, and the small window at the end.
+"""Check a model's download from the Context View's Download button, under Xvfb: a worker process does it, the
+Script Editor's lines while it runs, the button reading Cancel meanwhile and ending it, Download again carrying on from
+what had come, the node's file set with no further click, the button gone, and the small window at the end.
 Nothing comes from outside: a server in this script stands in for the hub and hands out a made-up model slowly.
 Usage: xvfb-run -a -s "-screen 0 3840x1080x24" model_download.py build/Aztek/AppRun [folder for pictures]."""
 import http.server
@@ -45,7 +46,14 @@ class Hub(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return None
         data = FILES[name]
-        self.send_response(200)
+        # A download that stopped asks for the rest, as a real hub serves it.
+        start = int(re.fullmatch(r"bytes=(\d+)-", self.headers.get("Range", "bytes=0-")).group(1))
+        if start:
+            self.send_response(206)
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, len(data) - 1, len(data)))
+            data = data[start:]
+        else:
+            self.send_response(200)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         return data
@@ -57,14 +65,18 @@ class Hub(http.server.BaseHTTPRequestHandler):
         data = self.body()
         if data is None:
             return
-        asked.append(self.path)
+        asked.append((self.path, self.headers.get("Range", "")))
         piece = 32 * 1024
         pause = SECONDS * piece / len(FILES["model.safetensors"])
-        for at in range(0, len(data), piece):
-            self.wfile.write(data[at:at + piece])
-            self.wfile.flush()
-            if len(data) > piece:
-                time.sleep(pause)
+        try:
+            for at in range(0, len(data), piece):
+                self.wfile.write(data[at:at + piece])
+                self.wfile.flush()
+                if len(data) > piece:
+                    time.sleep(pause)
+        except (BrokenPipeError, ConnectionResetError):
+            # Cancel ended the worker that was reading.
+            pass
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hub)
@@ -184,6 +196,23 @@ def run():
     # Download is the wider of the two buttons, on the model; Run is on the question.
     download = max(before, key=lambda b: b[2] - b[0])
     click(canvas(), (download[0] + download[2]) / 2, (download[1] + download[3]) / 2)
+    # A few seconds in, the model's button reads Cancel: pressed, the worker ends and what came is kept.
+    settle(4.0)
+    check["workers_going"] = sorted(set(int(p) for p in subprocess.run(["pgrep", "-f", "aztek-ml-worker"], capture_output=True, text=True).stdout.split()))
+    going = buttons()
+    check["buttons_going"] = [round(b[2] - b[0]) for b in going]
+    check["going_before_cancel"] = cmds.modelFetch("smollm2-135m", status=True)
+    screen("model_download_2_cancel")
+    cancel = max(going, key=lambda b: b[2] - b[0])
+    click(canvas(), (cancel[0] + cancel[2]) / 2, (cancel[1] + cancel[3]) / 2)
+    settle(2.0)
+    check["cancelled"] = cmds.modelFetch("smollm2-135m", status=True)
+    check["summary_cancelled"] = cmds.getAttr("smol.summary") or ""
+    check["workers_after_cancel"] = sorted(set(int(p) for p in subprocess.run(["pgrep", "-f", "aztek-ml-worker"], capture_output=True, text=True).stdout.split()))
+    check["buttons_cancelled"] = [round(b[2] - b[0]) for b in buttons()]
+    screen("model_download_2b_cancelled")
+    again = max(buttons(), key=lambda b: b[2] - b[0])
+    click(canvas(), (again[0] + again[2]) / 2, (again[1] + again[3]) / 2)
     start = time.time()
     check["said"] = []
     shot = False
@@ -191,7 +220,7 @@ def run():
     while time.time() - start < 90:
         settle(0.5)
         check["said"].append(cmds.modelFetch("smollm2-135m", status=True))
-        if not shot and time.time() - start > 5:
+        if not shot and time.time() - start > 2:
             screen("model_download_2_going")
             shot = True
         if cmds.getAttr("smol.file"):
@@ -242,12 +271,22 @@ QApplication.instance().quit()
     assert len(got["buttons_before"]) == 2 and got["file_before"] == "", "a model not fetched and a question, each with its button: %r" % got
     assert len(going) >= 3 and going == sorted(going), "lines keep coming while it downloads, the amount rising: %r" % said
     assert said[-1] == "// modelFetch: %s: downloaded, 6 MB in %s //" % (name, folder), "the last line says it is here: %r" % said[-3:]
+    assert len(got["workers_going"]) == 1, "one worker process does the download: %r" % got
+    assert got["going_before_cancel"].startswith("fetching "), "it was going when Cancel was pressed: %r" % got
+    assert got["cancelled"] == "cancelled" and got["summary_cancelled"] == "fetch cancelled", "Cancel ended it: %r" % got
+    assert not set(got["workers_going"]) & set(got["workers_after_cancel"]), "and its worker with it: %r" % got
+    assert got["buttons_going"][0] != got["buttons_before"][0] or got["buttons_going"] != got["buttons_before"], "the button changed to Cancel: %r" % got
+    assert got["buttons_cancelled"] == got["buttons_before"], "Download came back after the cancel: %r" % got
+    assert said.count("// modelFetch: %s: cancelled; asked again, it carries on from where it stopped //" % name) == 1, "one line says it was cancelled: %r" % said
+    assert not any("Error" in l for l in said), "no error line: %r" % said
     assert got["file_after"] == str(folder), "the node's file is set with no further click: %r" % got
     assert got["summary"].startswith("2M parameters, 6 MB, "), "and the node has read what it is: %r" % got["summary"]
     assert len(got["buttons_after"]) == 2 and max(got["buttons_after"]) < max(got["buttons_before"]) - 8, "Download has given way to the shorter Read: %r" % got
     assert got["boxes"] == [["Model Download", name + " downloaded successfully.", False]], "one small window says so: %r" % got["boxes"]
     assert got["boxes_after_ok"] == 0, "and OK closes it: %r" % got
     assert any(s.startswith("fetching ") for s in got["said"]), "modelFetch -status answered meanwhile: %r" % got["said"][:5]
-    assert sorted(p.rsplit("/", 1)[-1] for p in asked) == sorted(FILES), "each file fetched once: %r" % asked
+    weights = [r for p, r in asked if p.endswith("/model.safetensors")]
+    assert len(weights) == 2 and weights[0] == "" and weights[1].startswith("bytes=") and weights[1] != "bytes=0-", "the weights asked for twice, the second time from where it stopped: %r" % asked
+    assert sorted(p.rsplit("/", 1)[-1] for p, r in asked if not p.endswith("/model.safetensors")) == ["config.json", "tokenizer.json"], "the small files once: %r" % asked
     assert "mlPoll" not in "".join(l for l in done.stderr.splitlines() if not l.startswith("//")), "no mlPoll shows in the history"
-print("Model download passed: %d lines in %s s." % (len(said), got["took"]))
+print("Model download passed: %d lines, cancelled once, done in %s s after Download again." % (len(said), got["took"]))

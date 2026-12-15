@@ -3,6 +3,10 @@
 //!
 //! Nothing is fetched from outside: a small server in this file stands in for the hub (`AZTEK_MODEL_HOST`) and hands
 //! out files slowly, cut short, or with no size, as a real one can.
+//!
+//! A download is done by a worker process (`aztek-ml-worker`), which cargo builds the first time a test here needs it
+//! unless `AZTEK_ML_WORKER` names one. The tests end it half way in every way it can end: cancelled, ended from
+//! outside as the system ends one, an error inside it, a worker that never answers, a worker program that is missing.
 
 use aztek_host::context_graph::network;
 use aztek_host::{ml, take_ui_requests_for_tests, Core};
@@ -103,6 +107,7 @@ fn answer(hub: &Hub, mut stream: TcpStream) {
 
 /// The one stand-in hub of this file, and the models folder its downloads go to.
 fn hub() -> &'static Arc<Hub> {
+    worker();
     static HUB: OnceLock<Arc<Hub>> = OnceLock::new();
     HUB.get_or_init(|| {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -121,6 +126,23 @@ fn hub() -> &'static Arc<Hub> {
         });
         hub
     })
+}
+
+/// Sees to it that the worker program is where the host looks for it: beside the test programs' folder.
+fn worker() {
+    static BUILT: std::sync::Once = std::sync::Once::new();
+    BUILT.call_once(|| {
+        if std::env::var_os("AZTEK_ML_WORKER").is_some() {
+            return;
+        }
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let mut build = std::process::Command::new(cargo);
+        build.args(["build", "-p", "aztek_ml", "--bin", "aztek-ml-worker"]);
+        if !cfg!(debug_assertions) {
+            build.arg("--release");
+        }
+        assert!(build.status().expect("cargo builds the worker").success(), "the worker program did not build");
+    });
 }
 
 fn models() -> PathBuf {
@@ -360,4 +382,142 @@ fn a_models_folder_that_cannot_be_written_is_a_failed_download() {
     assert_eq!(text(&mut c, "m.file"), "");
     assert!(requests().is_empty());
     assert!(c.mel_checked("modelFetch -wait tester/nowhere").is_err());
+}
+
+fn status(c: &mut Core, name: &str) -> String {
+    c.mel_checked(&format!("modelFetch -status {name}")).unwrap().as_str().unwrap().to_string()
+}
+
+/// Waits until no worker is at work on a download and the processes named are gone.
+fn no_fetch_worker(name: &str, pids: &[u32]) {
+    let start = Instant::now();
+    let there = |pid: &u32| cfg!(target_os = "linux") && std::path::Path::new(&format!("/proc/{pid}")).exists();
+    while !ml::fetch_worker_ids(name).is_empty() || pids.iter().any(there) {
+        assert!(start.elapsed() < Duration::from_secs(10), "a download's worker is still there: {:?} {pids:?}", ml::fetch_worker_ids(name));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A slow model of `pieces` pieces on a node `m`, its download started and some of it here.
+fn under_way(repo: &str, pieces: usize) -> Core {
+    slow(repo, pieces * PIECE);
+    let mut c = Core::new();
+    c.mel_checked(&format!("createNode -n m azModel; setAttr -type \"string\" m.source \"{repo}\"; modelFetch -node m;")).unwrap();
+    // Some of it has come over the wire, so there is a part on disk.
+    idle_until(&mut c, |_| ml::amount_of(repo).is_some_and(|a| a.arrived > 0));
+    c
+}
+
+fn button(c: &Core) -> Value {
+    network(c, &json!({"context": "ml"}).to_string())["nodes"][0]["actions"][0].clone()
+}
+
+#[test]
+fn a_download_is_done_by_a_worker_process_that_ends_with_it() {
+    let mut c = under_way("tester/by-worker", 40);
+    let pids = ml::fetch_worker_ids("tester/by-worker");
+    assert_eq!(pids.len(), 1, "one worker for one download");
+    assert_ne!(pids[0], std::process::id(), "not Aztek's own process");
+    // Asked for again while it goes: the same worker, no second one.
+    c.mel_checked("modelFetch tester/by-worker").unwrap();
+    assert_eq!(ml::fetch_worker_ids("tester/by-worker"), pids);
+    idle_until(&mut c, |c| !text(c, "m.file").is_empty());
+    no_fetch_worker("tester/by-worker", &pids);
+}
+
+#[test]
+fn a_download_cancelled_keeps_what_came_and_carries_on_when_asked_again() {
+    let mut c = under_way("tester/cancelled", 60);
+    let folder = models().join("tester--cancelled");
+    // While it goes, the node's button ends it.
+    assert_eq!(button(&c), json!(["Cancel", "modelFetch -cancel -node m"]));
+    let pids = ml::fetch_worker_ids("tester/cancelled");
+    requests();
+    assert_eq!(c.mel_checked("modelFetch -cancel -node m").unwrap(), "cancelled");
+    assert_eq!(status(&mut c, "tester/cancelled"), "cancelled");
+    no_fetch_worker("tester/cancelled", &pids);
+    let all = idle_until(&mut c, |c| text(c, "m.summary") == "fetch cancelled");
+    assert_eq!(all.iter().filter(|l| l.as_str() == "// modelFetch: tester/cancelled: cancelled; asked again, it carries on from where it stopped //").count(), 1, "{all:?}");
+    assert!(!all.iter().any(|l| l.contains("Error") || l.contains("downloaded")), "{all:?}");
+    assert_eq!(text(&mut c, "m.file"), "");
+    assert!(requests().is_empty(), "no window says it worked");
+    assert_eq!(button(&c), json!(["Download", "modelFetch -node m"]));
+    // Cancelled twice, or with nothing going: an error that says so, and nothing else changes.
+    assert!(c.mel_checked("modelFetch -cancel -node m").unwrap_err().to_string().contains("is not being downloaded"));
+    assert!(c.mel_checked("modelFetch -cancel tester/never-asked").is_err());
+    let part = std::fs::metadata(folder.join("weights.safetensors.part")).unwrap().len();
+    assert!(part > 0 && part < 60 * PIECE as u64, "{part}");
+    // Asked again, it takes up where it stopped.
+    c.mel_checked("modelFetch -node m").unwrap();
+    idle_until(&mut c, |c| !text(c, "m.file").is_empty());
+    let amount = ml::amount_of("tester/cancelled").unwrap();
+    assert_eq!((amount.done, amount.arrived), (60 * PIECE as u64, 60 * PIECE as u64 - part));
+    assert_eq!(std::fs::read(folder.join("weights.safetensors")).unwrap(), bytes(60 * PIECE));
+}
+
+#[test]
+fn a_download_whose_worker_is_ended_from_outside_is_a_failed_download_and_nothing_more() {
+    let mut c = under_way("tester/killed", 60);
+    let pids = ml::fetch_worker_ids("tester/killed");
+    // As the system ends a process when the machine runs out of memory.
+    assert!(std::process::Command::new("kill").args(["-9", &pids[0].to_string()]).status().unwrap().success());
+    let all = idle_until(&mut c, |c| status(c, "tester/killed").starts_with("failed "));
+    assert_eq!(all.iter().filter(|l| l.starts_with("// Error: modelFetch: tester/killed: the download failed: the system ended the worker")).count(), 1, "{all:?}");
+    no_fetch_worker("tester/killed", &pids);
+    c.idle();
+    assert!(text(&mut c, "m.summary").starts_with("fetch failed: "));
+    // Aztek goes on, and the download carries on when asked again.
+    c.mel_checked("modelFetch -node m").unwrap();
+    idle_until(&mut c, |c| !text(c, "m.file").is_empty());
+    assert_eq!(std::fs::read(models().join("tester--killed/weights.safetensors")).unwrap(), bytes(60 * PIECE));
+}
+
+#[test]
+fn every_way_a_download_worker_can_go_wrong_is_a_failed_download() {
+    for (fault, said) in [("panic", "an error inside the run"), ("abort", "the worker ran out of memory"), ("exit", "the worker stopped on an error inside it (code 3)")] {
+        let repo = format!("tester/fault-{fault}");
+        slow(&repo, 8 * PIECE);
+        ml::worker_env("AZTEK_ML_WORKER_FAULT", fault);
+        let mut c = Core::new();
+        c.mel_checked(&format!("createNode -n m azModel; setAttr -type \"string\" m.source \"{repo}\"; modelFetch -node m;")).unwrap();
+        let all = idle_until(&mut c, |c| status(c, &repo).starts_with("failed "));
+        assert!(status(&mut c, &repo).contains(said), "{fault}: {}", status(&mut c, &repo));
+        assert_eq!(all.iter().filter(|l| l.starts_with(&format!("// Error: modelFetch: {repo}: the download failed: "))).count(), 1, "{fault}: {all:?}");
+        c.idle();
+        assert!(text(&mut c, "m.summary").starts_with("fetch failed: "), "{fault}");
+        assert_eq!(text(&mut c, "m.file"), "");
+        // Waited for, the command's error says it and no line says it twice.
+        let e = c.mel_checked(&format!("modelFetch -wait {repo}")).unwrap_err().to_string();
+        assert!(e.contains("the download failed") && e.contains(said), "{fault}: {e}");
+        let after = lines(&mut c);
+        assert!(after.iter().filter(|l| l.contains("the download failed")).count() <= 1, "{fault}: {after:?}");
+    }
+    // A worker that never answers: Cancel ends it.
+    slow("tester/fault-hang", 8 * PIECE);
+    ml::worker_env("AZTEK_ML_WORKER_FAULT", "hang");
+    let mut c = Core::new();
+    c.mel_checked("modelFetch tester/fault-hang").unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(status(&mut c, "tester/fault-hang").starts_with("fetching "));
+    let pids = ml::fetch_worker_ids("tester/fault-hang");
+    assert_eq!(c.mel_checked("modelFetch -cancel tester/fault-hang").unwrap(), "cancelled");
+    no_fetch_worker("tester/fault-hang", &pids);
+    ml::worker_env("AZTEK_ML_WORKER_FAULT", "");
+}
+
+#[test]
+fn a_missing_worker_program_is_an_error_that_says_so() {
+    serve("tester/no-worker", "weights.safetensors", Served { bytes: bytes(PIECE), ..Default::default() });
+    ml::worker_env("AZTEK_ML_WORKER", "/nowhere/aztek-ml-worker");
+    let mut c = Core::new();
+    c.mel_checked("createNode -n m azModel; setAttr -type \"string\" m.source \"tester/no-worker\";").unwrap();
+    let e = c.mel_checked("modelFetch -node m").unwrap_err().to_string();
+    assert!(e.contains("the worker program AZTEK_ML_WORKER names is not there"), "{e}");
+    assert!(status(&mut c, "tester/no-worker").starts_with("failed "));
+    assert!(text(&mut c, "m.summary").starts_with("fetch failed: "));
+    assert!(c.mel_checked("modelFetch -wait tester/no-worker").is_err());
+    assert!(!matches!(ml::work_of("fetch:tester/no-worker"), Some(ml::Work::Going(_))), "nothing is left going");
+    ml::worker_env("AZTEK_ML_WORKER", "");
+    c.mel_checked("modelFetch -wait -node m").unwrap();
+    assert!(!text(&mut c, "m.file").is_empty());
 }
