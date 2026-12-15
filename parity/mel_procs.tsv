@@ -3470,9 +3470,9 @@ aiffFO_changeImportAudioAtSpecifiedOffset		int $on	aiffFileOptions.mel	done	scri
 aiffFO_changeImportAudioAtStart		int $on	aiffFileOptions.mel	done	scripts/others/aiffFileOptions.mel
 aiffFO_changeInheritFileAudioOffset		int $on	aiffFileOptions.mel	done	scripts/others/aiffFileOptions.mel
 aiffFileOptions	int	string $parent, string $action, string $initialOptions, string $resultCallback	aiffFileOptions.mel	done	scripts/others/aiffFileOptions.mel
-aimConstraintCallback		string $parent, int $doIt	performAimConstraint.mel	partial	scripts/others/performAimConstraint.mel; the option box is not checked in a running window
-aimConstraintEnabling		string $parent	performAimConstraint.mel	partial	scripts/others/performAimConstraint.mel; the option box is not checked in a running window
-aimConstraintSetup		string $parent, int $forceFactorySettings	performAimConstraint.mel	partial	scripts/others/performAimConstraint.mel; the option box is not checked in a running window
+aimConstraintCallback		string $parent, int $doIt	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
+aimConstraintEnabling		string $parent	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
+aimConstraintSetup		string $parent, int $forceFactorySettings	performAimConstraint.mel	done	scripts/others/performAimConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
 alignCallback		string $parent, int $doIt, string $goToTool	performAlign.mel	done	scripts/others/performAlign.mel
 alignCurveCallback		string $parent, int $doIt, string $goToTool	performAlign.mel	done	scripts/others/performAlign.mel
 alignCurveProperties			alignCurveToolScript.mel	done	scripts/others/alignCurveToolScript.mel
@@ -5759,10 +5759,10 @@ copyKeyWidgetsEnable		string $selectionConnection	performCopyKeyArgList.mel	done
 copyOverScalarValues		string $sourceNode, string $destinationNode	performSurfaceSampling.mel	n/a	out of scope (CLAUDE.md): the bundled baking renderer; rendering is Harold
 copyShots			SequenceEdMenu.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
 copyShotsAvailable	int		SequenceEdMenu.mel	n/a	out of scope (decided 02/12/2026): the Time Editor, shots and the sequencer
-copySkinWeightsCallback		string $parent, int $doIt	performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
-copySkinWeightsOptions			performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
-copySkinWeightsSetOptionVarsFromUI		string $parent	performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
-copySkinWeightsSetup		string $parent, int $forceFactorySettings	performCopySkinWeights.mel	partial	scripts/others/performCopySkinWeights.mel; the option box is not checked in a running window
+copySkinWeightsCallback		string $parent, int $doIt	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+copySkinWeightsOptions			performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+copySkinWeightsSetOptionVarsFromUI		string $parent	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+copySkinWeightsSetup		string $parent, int $forceFactorySettings	performCopySkinWeights.mel	done	scripts/others/performCopySkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 copyTemplateBrushToSelected	string		copyTemplateBrushToSelected.mel	n/a	out of scope (CLAUDE.md): paint effects and toon lines
 copyTextToClipboard		string $text	missingReferenceDialog.mel	done	scripts/others/missingReferenceDialog.mel; crates/aztek_host/tests/procs_issue_1909.rs
 copyUVsToUVSetsPopupMenu		string $menuItem, string $prefix	uvTkBuildUVSetsOptions.mel	done	scripts/others/uvTkBuildUVSetsOptions.mel; crates/aztek_host/tests/procs_uv_tk_build_uv_sets_options.rs
@@ -10161,12 +10161,12 @@ mirrorDeformerWeightsCallback		string $parent, int $doIt	performMirrorDeformerWe
 mirrorDeformerWeightsOptions			performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
 mirrorDeformerWeightsSelectedDeformer	string		performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
 mirrorDeformerWeightsSetup		string $parent, int $forceFactorySettings	performMirrorDeformerWeights.mel	done	scripts/others/performMirrorDeformerWeights.mel
-mirrorJointCallback		string $parent, int $doIt	performMirrorJoint.mel	partial	scripts/others/performMirrorJoint.mel; the option box is not checked in a running window
-mirrorJointSetup		string $parent, int $forceFactorySettings	performMirrorJoint.mel	partial	scripts/others/performMirrorJoint.mel; the option box is not checked in a running window
+mirrorJointCallback		string $parent, int $doIt	performMirrorJoint.mel	done	scripts/others/performMirrorJoint.mel; crates/aztek_host/tests/procs_02_12e.rs
+mirrorJointSetup		string $parent, int $forceFactorySettings	performMirrorJoint.mel	done	scripts/others/performMirrorJoint.mel; crates/aztek_host/tests/procs_02_12e.rs
 mirrorNurbsGeometry	string		mirrorNurbsGeometry.mel	done	crates/aztek_host/tests/procs_issue_1885.rs
-mirrorSkinWeightsCallback		string $parent, int $doIt	performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
-mirrorSkinWeightsOptions			performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
-mirrorSkinWeightsSetup		string $parent, int $forceFactorySettings	performMirrorSkinWeights.mel	partial	scripts/others/performMirrorSkinWeights.mel; the option box is not checked in a running window
+mirrorSkinWeightsCallback		string $parent, int $doIt	performMirrorSkinWeights.mel	done	scripts/others/performMirrorSkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+mirrorSkinWeightsOptions			performMirrorSkinWeights.mel	done	scripts/others/performMirrorSkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+mirrorSkinWeightsSetup		string $parent, int $forceFactorySettings	performMirrorSkinWeights.mel	done	scripts/others/performMirrorSkinWeights.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 missingPlaceHolderNamespaceDialog	string	string $rootPlaceHolderNS, string $ns	missingPlaceHolderNamespaceDialog.mel	done	crates/aztek_host/tests/procs_issue_1922.rs
 missingReferenceDialog	string	string $filename	missingReferenceDialog.mel	done	scripts/others/missingReferenceDialog.mel; crates/aztek_host/tests/procs_issue_1909.rs
 missingReferenceDialogDismissCmd		string $baseString	missingReferenceDialog.mel	done	scripts/others/missingReferenceDialog.mel; crates/aztek_host/tests/procs_issue_1909.rs
@@ -10385,9 +10385,9 @@ normalBasedProjectionOptions			performNormalBasedProjection.mel	done	scripts/oth
 normalBasedProjectionOptionsUI	string		performNormalBasedProjection.mel	done	scripts/others/performNormalBasedProjection.mel; crates/aztek_host/tests/procs_issue_1897.rs
 normalBasedProjectionSetOptionVars		int $forceFactorySettings	performNormalBasedProjection.mel	done	scripts/others/performNormalBasedProjection.mel; crates/aztek_host/tests/procs_issue_1897.rs
 normalBasedProjectionUpdateUVSetField			performNormalBasedProjection.mel	done	scripts/others/performNormalBasedProjection.mel; crates/aztek_host/tests/procs_issue_1897.rs
-normalConstraintCallback		string $parent, int $doIt	performNormalConstraint.mel	partial	scripts/others/performNormalConstraint.mel; the option box is not checked in a running window
-normalConstraintEnabling		string $parent	performNormalConstraint.mel	partial	scripts/others/performNormalConstraint.mel; the option box is not checked in a running window
-normalConstraintSetup		string $parent, int $forceFactorySettings	performNormalConstraint.mel	partial	scripts/others/performNormalConstraint.mel; the option box is not checked in a running window
+normalConstraintCallback		string $parent, int $doIt	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
+normalConstraintEnabling		string $parent	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
+normalConstraintSetup		string $parent, int $forceFactorySettings	performNormalConstraint.mel	done	scripts/others/performNormalConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
 normalize	int	float $v[]	normalize.mel	done	native command
 normalizeCurve		string $curveName	normalizeCurve.mel	done	crates/aztek_host/tests/procs_issue_1885.rs
 normalizeCurves		string $animCurveEd	normalizeCurves.mel	done	crates/aztek_host/tests/procs_issue_1885.rs
@@ -10446,16 +10446,16 @@ nurbsBooleanUnionProperties			nurbsBooleanUnionProperties.mel	done	scripts/other
 nurbsBooleanUnionValues		string $toolName	nurbsBooleanUnionValues.mel	done	scripts/others/nurbsBooleanUnionValues.mel
 nurbsCircleCallback		string $parent, int $doIt	performNurbsCircle.mel	done	scripts/others/performNurbsCircle.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 nurbsCircleSetup		string $parent, int $forceFactorySettings	performNurbsCircle.mel	done	scripts/others/performNurbsCircle.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
-nurbsConeCallback		string $parent, int $doIt	performNurbsCone.mel	partial	scripts/others/performNurbsCone.mel; the option box is not checked in a running window
-nurbsConeSetup		string $parent, int $forceFactorySettings	performNurbsCone.mel	partial	scripts/others/performNurbsCone.mel; the option box is not checked in a running window
+nurbsConeCallback		string $parent, int $doIt	performNurbsCone.mel	done	scripts/others/performNurbsCone.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+nurbsConeSetup		string $parent, int $forceFactorySettings	performNurbsCone.mel	done	scripts/others/performNurbsCone.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 nurbsConvertMM		string $parent	nurbsConvertMM.mel	done	crates/aztek_host/tests/procs_issue_1885.rs
-nurbsCubeCallback		string $parent, int $doIt	performNurbsCube.mel	partial	scripts/others/performNurbsCube.mel; the option box is not checked in a running window
-nurbsCubeSetup		string $parent, int $forceFactorySettings	performNurbsCube.mel	partial	scripts/others/performNurbsCube.mel; the option box is not checked in a running window
+nurbsCubeCallback		string $parent, int $doIt	performNurbsCube.mel	done	scripts/others/performNurbsCube.mel; crates/aztek_host/tests/procs_nurbs_cube_options.rs; NURBS Cube options checked under Xvfb
+nurbsCubeSetup		string $parent, int $forceFactorySettings	performNurbsCube.mel	done	scripts/others/performNurbsCube.mel; crates/aztek_host/tests/procs_nurbs_cube_options.rs; NURBS Cube options checked under Xvfb
 nurbsCurveInformation			nurbsCurveInformation.mel	done	scripts/others/nurbsCurveInformation.mel; crates/aztek_host/tests/procs_issue_1909.rs
 nurbsCurveKnots	float[]		nurbsCurveKnots.mel	done	scripts/others/nurbsCurveKnots.mel; crates/aztek_host/tests/procs_04_12_knots_bevel.rs
 nurbsCurveTightBox		int $samplesPerSpan	nurbsCurveTightBox.mel	done	crates/aztek_host/tests/procs_issue_1885.rs
-nurbsCylinderCallback		string $parent, int $doIt	performNurbsCylinder.mel	partial	scripts/others/performNurbsCylinder.mel; the option box is not checked in a running window
-nurbsCylinderSetup		string $parent, int $forceFactorySettings	performNurbsCylinder.mel	partial	scripts/others/performNurbsCylinder.mel; the option box is not checked in a running window
+nurbsCylinderCallback		string $parent, int $doIt	performNurbsCylinder.mel	done	scripts/others/performNurbsCylinder.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
+nurbsCylinderSetup		string $parent, int $forceFactorySettings	performNurbsCylinder.mel	done	scripts/others/performNurbsCylinder.mel; crates/aztek_host/tests/procs_02_12e.rs; option box checked under Xvfb
 nurbsPlaneCallback		string $parent, int $doIt	performNurbsPlane.mel	done	scripts/others/performNurbsPlane.mel; crates/aztek_host/tests/procs_issue_1856.rs
 nurbsPlaneSetup		string $parent, int $forceFactorySettings	performNurbsPlane.mel	done	scripts/others/performNurbsPlane.mel; crates/aztek_host/tests/procs_issue_1856.rs
 nurbsPrimitiveCap	int	int $whichones, int $history, int $extraTransform	nurbsPrimitiveCap.mel	done	crates/aztek_host/tests/procs_issue_1885.rs
@@ -14339,9 +14339,9 @@ synchronizeScriptEditorOption		int $newVal, string $menuItemSuffix	scriptEditorP
 takeBrowser		string $deviceEditorName	takeBrowser.mel	n/a	out of scope (decided 02/12/2026): input devices
 takeBrowserReadTake		string $path, string $fileType	takeBrowser.mel	n/a	out of scope (decided 02/12/2026): input devices
 tangentCVWin			tangentCVWin.mel	done	scripts/others/tangentCVWin.mel; crates/aztek_host/tests/procs_issue_1897.rs
-tangentConstraintCallback		string $parent, int $doIt	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
-tangentConstraintEnabling		string $parent	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
-tangentConstraintSetup		string $parent, int $forceFactorySettings	performTangentConstraint.mel	partial	scripts/others/performTangentConstraint.mel; the option box is not checked in a running window
+tangentConstraintCallback		string $parent, int $doIt	performTangentConstraint.mel	done	scripts/others/performTangentConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
+tangentConstraintEnabling		string $parent	performTangentConstraint.mel	done	scripts/others/performTangentConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
+tangentConstraintSetup		string $parent, int $forceFactorySettings	performTangentConstraint.mel	done	scripts/others/performTangentConstraint.mel; crates/aztek_host/tests/procs_02_12e.rs
 tangentContinuityControls		string $nodeName	AEalignCommon.mel	done	scripts/AETemplates/AEalignCommon.mel; crates/aztek_host/tests/procs_ae_align_common.rs
 targetIdToTargetName	string	string $targetId	createShapePanelMenu.mel	done	scripts/others/createShapePanelMenu.mel; crates/aztek_host/tests/procs_create_shape_panel_menu.rs
 targetWeldContextOptionsPopup			targetWeldContextOptionsPopup.mel	done	scripts/others/targetWeldContextOptionsPopup.mel; crates/aztek_host/tests/procs_issue_1890.rs

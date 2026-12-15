@@ -701,6 +701,9 @@ Shallower than the reference, most noticeable first:
 
 ### Remaining rigging, animation, NURBS and general commands (07/11/2026)
 
+- 11/12/2026: checked NURBS Cube Options under Xvfb. The box shows width, length and height. It converts length
+  and height to command ratios and leaves saved ratio values compatible.
+
 Flags and short names come from the reference's 2024 command documentation; no copy of the reference was run. In `rig_extra.rs`, `anim_extra.rs`, `model_extra.rs`, `general_cmds.rs`, `nurbs_ops.rs` and `aztek_host/src/host_general.rs`.
 
 Working as the reference describes them: `combinationShape` with its node (the smooth method's formula is our own, the reference doesn't document it), `blendTwoAttr`, `instanceable` (`instance` refuses, not `duplicate -ilf`), `effector`, `ikSystemInfo`, `jointDisplayScale` and `ikHandleDisplayScale` (the views read them), `expandedSelection`, `dataStructure`, `addMetadata`, `editMetadata`, `getMetadata`, `nodeCast`, `sysFile`, `getFileList`, `stringArrayIntersector`, `condition` (also through `isTrue` and `scriptJob -ct`), `disable`, `getProcArguments`, `clear` and `print` and `warning` from `cmds`, `hotkeyCheck` (keys bound with `hotkey`, not the shell's built-in table), `help` (from each command's registered text).
@@ -5147,14 +5150,20 @@ scenes: the same picture but for line edges.
 - Script-built controls: radioButtonGrp's -annotation1 to -annotation4 and -labelAnnotation, textField's
   -disableButtons, -disableClearButton, -disableHistoryButton and -drawInactiveFrame, componentEditor's
   -justifyHeaders and -showNamespaces, kept and queried. Not checked in a running window: whether the shell shows them.
+- 10/12/2026: Aim, Normal and Tangent Constraint store the world-up mode by name and still read older numeric preferences.
+  Their option boxes enable the vector and object fields according to the selected mode. Aim Constraint switches
+  between All and individual constraint axes.
 - 02/12/2026: performAimConstraint, performNormalConstraint and performTangentConstraint, with their option boxes
   (Setup, Callback and Enabling, which turns the world up vector and object fields on for the world up type) keeping
   the aim, up and world up settings, weight, and for aim the offset and axes, in optionVars of Aztek's own names. The
   world up type is Scene up, Object up, Object rotation up, Vector or None. Not checked in a running window.
+- 10/12/2026: Mirror Joint uses the reference preference names for the plane and function. Existing Aztek settings
+  initialize missing values. Reset selects XY and Behavior in the MEL option box.
 - 02/12/2026: performBindSkin (newSkinCluster, then geomBind for a geodesic voxel bind), performDetachSkin and
   doDetachSkin (delete, keep or bake the history, joint colours off), and performMirrorJoint (plane, behaviour or
   orientation, search and replace), with their option boxes and optionVars of Aztek's own names. Bind Skin leaves out
-  Colorize skeleton and Allow multiple bind poses. Not checked in a running window.
+  Colorize skeleton and Allow multiple bind poses. 11/12/2026: checked the Unbind Skin option box under Xvfb.
+  The three history choices and joint colors control are readable, and Apply with Keep History retains the skin node.
 - 02/12/2026: performNurbsCircle, performNurbsSphere, performNurbsCube, performNurbsCylinder, performNurbsCone,
   performNurbsPlane, performNurbsTorus and performNurbsSquare with their option boxes: axis, sweeps, radius, ratios,
   degree, sections, spans and patches in optionVars of Aztek's own names. Left out: the pivot, the Free and Active
@@ -5166,8 +5175,12 @@ scenes: the same picture but for line edges.
   doSmoothSkinWeightsArgList and doRemoveUnusedInfluencesArgList, whose argument lists are Aztek's own (written in
   each file). Copy and Mirror leave out UV space. 11/12/2026: checked the Prune Small Weights option box under Xvfb.
   Apply prunes only the selected points when the selection is a set of components.
+- 11/12/2026: checked Mirror Skin Weights under Xvfb. Both checkbox labels fit, and changing the direction copies
+  the weights from the chosen side when Apply is pressed.
 - 02/12/2026: the other option box procedures described above (Setup, Callback, Options, Enabling) are ledgered
   partial until they are checked in a running window, as docs/MEL_PARITY_ORCHESTRATION.md asks.
+- 11/12/2026: checked Copy Skin Weights under Xvfb. The Normalize label fits, and Apply copies the source weights
+  to the selected destination with the chosen options.
 - 10/12/2026: Delete Channels and Delete Static Channels require selected main attributes in Channel Box mode. An empty
   selection warns and preserves the curves. The option boxes disable the shape and control-point choices in that mode.
 - 02/12/2026: performDeleteChannels and performDeleteStaticChannels with their option boxes (hierarchy, all channels or
@@ -5512,11 +5525,15 @@ scenes: the same picture but for line edges.
   timeCode, and PolySelectTraverse onto polySelectConstraint's propagation. Wedge is partial: Aztek's selection holds
   one kind of component, so faces and their hinge edge can't be selected together. Option box optionVar names are
   Aztek's own; unchecked against the reference.
+- 11/12/2026: checked the NURBS Cone option box under Xvfb. Both sweep fields accept 0 to 360 degrees.
+  Apply uses the chosen sweep and Reset restores the full sweep.
 - 03/12/2026: performTextureDeformer with its option box (strength, offset, direction, point space and, for a
   vector direction, its space, strength and offset; switchDirection greys the vector settings), and the image plane
   procedures createImagePlane, cameraImagePlaneUpdate, importImagePlane and importMovieImagePlane with their
   createImported callbacks. `imagePlane -e -camera` now moves a plane onto a camera (off the one it was on). The
   texture deformer box has no Advanced tab yet.
+- 11/12/2026: checked the NURBS Cylinder option box under Xvfb. Both sweep fields accept 0 to 360 degrees.
+  Apply uses the chosen sweep and Reset restores the full sweep.
 - 03/12/2026: the NURBS commands' tool scripts, each with its ToolSetup, Values and Properties: attach curves and
   surfaces, open/close curves and surfaces, detach curves and surfaces, duplicate surface curves and NURBS patches,
   extend curves and surfaces, curve fillet, fit B-spline, freeform and circular fillet, global stitch, insert knot and
