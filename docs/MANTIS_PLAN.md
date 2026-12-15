@@ -51,7 +51,7 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
    - d. (in progress, 14/12/2026 23:40 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
-7. This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
+7. (in progress, 15/12/2026 00:45 UTC) This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
    reference, with the reference's ways still working), each context and what it does today, how to build and run
    this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
    plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
