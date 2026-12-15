@@ -728,6 +728,10 @@ How an item is worked:
   earlier stages queued when a later one was refused, `computeRun` reported a refused submission as only an exit code,
   and info lines (Slurm, playblast, copy) never reached the Script Editor. Left: the tasks' own exit codes are not
   brought back (question above).
+- 15/12/2026: Stability pass, Scene, the five scenes with their new looks. `tools/ui_checks/context_stability.py` over
+  them under Xvfb: Aztek was still there at the end and the Script Editor got no error line. Right clicks, Tab, drags
+  from ports and drops were made in each (8, 5, 1, 4 and 4 menus); the Scene context has no node buttons to press.
+  Left: with textures on in software drawing the pass took about 20 minutes, not measured on a GPU.
 - 15/12/2026: Contexts 8a, no example is grey. Seven CC0 images from Poly Haven (six colour maps at 1k: brick, wood,
   cobbles, fabric, rusty metal, forest ground; a clear sky HDRI at 1k) in `examples/mantis/sourceimages/`, credited
   in `docs/MANTIS_ASSETS.md` and fetched again, MD5 checked, by `tools/mantis_assets.py`. `make_mantis_examples.mel`
