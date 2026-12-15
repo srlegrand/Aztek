@@ -701,6 +701,9 @@ Shallower than the reference, most noticeable first:
 
 ### Remaining rigging, animation, NURBS and general commands (07/11/2026)
 
+- 11/12/2026: checked NURBS Cube Options under Xvfb. The box shows width, length and height. It converts length
+  and height to command ratios and leaves saved ratio values compatible.
+
 Flags and short names come from the reference's 2024 command documentation; no copy of the reference was run. In `rig_extra.rs`, `anim_extra.rs`, `model_extra.rs`, `general_cmds.rs`, `nurbs_ops.rs` and `aztek_host/src/host_general.rs`.
 
 Working as the reference describes them: `combinationShape` with its node (the smooth method's formula is our own, the reference doesn't document it), `blendTwoAttr`, `instanceable` (`instance` refuses, not `duplicate -ilf`), `effector`, `ikSystemInfo`, `jointDisplayScale` and `ikHandleDisplayScale` (the views read them), `expandedSelection`, `dataStructure`, `addMetadata`, `editMetadata`, `getMetadata`, `nodeCast`, `sysFile`, `getFileList`, `stringArrayIntersector`, `condition` (also through `isTrue` and `scriptJob -ct`), `disable`, `getProcArguments`, `clear` and `print` and `warning` from `cmds`, `hotkeyCheck` (keys bound with `hotkey`, not the shell's built-in table), `help` (from each command's registered text).
@@ -5147,14 +5150,20 @@ scenes: the same picture but for line edges.
 - Script-built controls: radioButtonGrp's -annotation1 to -annotation4 and -labelAnnotation, textField's
   -disableButtons, -disableClearButton, -disableHistoryButton and -drawInactiveFrame, componentEditor's
   -justifyHeaders and -showNamespaces, kept and queried. Not checked in a running window: whether the shell shows them.
+- 10/12/2026: Aim, Normal and Tangent Constraint store the world-up mode by name and still read older numeric preferences.
+  Their option boxes enable the vector and object fields according to the selected mode. Aim Constraint switches
+  between All and individual constraint axes.
 - 02/12/2026: performAimConstraint, performNormalConstraint and performTangentConstraint, with their option boxes
   (Setup, Callback and Enabling, which turns the world up vector and object fields on for the world up type) keeping
   the aim, up and world up settings, weight, and for aim the offset and axes, in optionVars of Aztek's own names. The
   world up type is Scene up, Object up, Object rotation up, Vector or None. Not checked in a running window.
+- 10/12/2026: Mirror Joint uses the reference preference names for the plane and function. Existing Aztek settings
+  initialize missing values. Reset selects XY and Behavior in the MEL option box.
 - 02/12/2026: performBindSkin (newSkinCluster, then geomBind for a geodesic voxel bind), performDetachSkin and
   doDetachSkin (delete, keep or bake the history, joint colours off), and performMirrorJoint (plane, behaviour or
   orientation, search and replace), with their option boxes and optionVars of Aztek's own names. Bind Skin leaves out
-  Colorize skeleton and Allow multiple bind poses. Not checked in a running window.
+  Colorize skeleton and Allow multiple bind poses. 11/12/2026: checked the Unbind Skin option box under Xvfb.
+  The three history choices and joint colors control are readable, and Apply with Keep History retains the skin node.
 - 02/12/2026: performNurbsCircle, performNurbsSphere, performNurbsCube, performNurbsCylinder, performNurbsCone,
   performNurbsPlane, performNurbsTorus and performNurbsSquare with their option boxes: axis, sweeps, radius, ratios,
   degree, sections, spans and patches in optionVars of Aztek's own names. Left out: the pivot, the Free and Active
@@ -5166,8 +5175,12 @@ scenes: the same picture but for line edges.
   doSmoothSkinWeightsArgList and doRemoveUnusedInfluencesArgList, whose argument lists are Aztek's own (written in
   each file). Copy and Mirror leave out UV space. 11/12/2026: checked the Prune Small Weights option box under Xvfb.
   Apply prunes only the selected points when the selection is a set of components.
+- 11/12/2026: checked Mirror Skin Weights under Xvfb. Both checkbox labels fit, and changing the direction copies
+  the weights from the chosen side when Apply is pressed.
 - 02/12/2026: the other option box procedures described above (Setup, Callback, Options, Enabling) are ledgered
   partial until they are checked in a running window, as docs/MEL_PARITY_ORCHESTRATION.md asks.
+- 11/12/2026: checked Copy Skin Weights under Xvfb. The Normalize label fits, and Apply copies the source weights
+  to the selected destination with the chosen options.
 - 10/12/2026: Delete Channels and Delete Static Channels require selected main attributes in Channel Box mode. An empty
   selection warns and preserves the curves. The option boxes disable the shape and control-point choices in that mode.
 - 02/12/2026: performDeleteChannels and performDeleteStaticChannels with their option boxes (hierarchy, all channels or
@@ -5512,11 +5525,15 @@ scenes: the same picture but for line edges.
   timeCode, and PolySelectTraverse onto polySelectConstraint's propagation. Wedge is partial: Aztek's selection holds
   one kind of component, so faces and their hinge edge can't be selected together. Option box optionVar names are
   Aztek's own; unchecked against the reference.
+- 11/12/2026: checked the NURBS Cone option box under Xvfb. Both sweep fields accept 0 to 360 degrees.
+  Apply uses the chosen sweep and Reset restores the full sweep.
 - 03/12/2026: performTextureDeformer with its option box (strength, offset, direction, point space and, for a
   vector direction, its space, strength and offset; switchDirection greys the vector settings), and the image plane
   procedures createImagePlane, cameraImagePlaneUpdate, importImagePlane and importMovieImagePlane with their
   createImported callbacks. `imagePlane -e -camera` now moves a plane onto a camera (off the one it was on). The
   texture deformer box has no Advanced tab yet.
+- 11/12/2026: checked the NURBS Cylinder option box under Xvfb. Both sweep fields accept 0 to 360 degrees.
+  Apply uses the chosen sweep and Reset restores the full sweep.
 - 03/12/2026: the NURBS commands' tool scripts, each with its ToolSetup, Values and Properties: attach curves and
   surfaces, open/close curves and surfaces, detach curves and surfaces, duplicate surface curves and NURBS patches,
   extend curves and surfaces, curve fillet, fit B-spline, freeform and circular fillet, global stitch, insert knot and
@@ -7706,3 +7723,62 @@ outliner display options with nothing behind them in Aztek) are present and disa
 reference: it removes keys in the selected range and slides later keys back to the range start. Option boxes are
 separately clickable and open options dialogs (Cut, Copy, Paste, Delete, Snap, Scale, Bake, Offset and tool settings).
 `.ma` writing still omits component members of object sets with a warning.
+
+## Graph Editor interface rework (15/12/2026)
+
+The Graph Editor window now follows the reference's interface: the full Edit, View, Select, Curves, Keys, Tangents, List,
+Show and Help menus, with the reference's submenus, separators, check and radio states, shortcuts and option-box marks;
+a toolbar of 37 buttons whose icons are drawn from scratch in `app/src/graph_icons.cpp` (key tools, frame controls,
+tangent types, default in/out tangents, buffer curve, tangent locks, auto-load, drag constraint, time and value snap,
+absolute/stacked/normalized views and infinity buttons), with the time and value fields and the reference's tooltips;
+and a painted left outliner listing the selected objects and their animated channels from the live `animCurves` query.
+
+The left panel has the Search field with recent searches, object headers with separate attribute and shape
+expand/collapse controls, curve icons that pin a channel, per-channel lock and mute icons, the reference's italic
+TRS-coloured channel labels, row hover tooltips, selection that filters the displayed curves, and the outliner's
+right-click menu. The outliner has a minimum expanded width that fits the padlock and mute buttons beside a channel
+name, snaps closed when dragged narrower, and keeps a visible grip handle on the separator for clicking or dragging it
+back open. Attribute rows select in multiples with the Outliner convention: Ctrl+click toggles, Shift+click selects
+the run from the last click, Ctrl+Shift+click adds the run, a Ctrl+click followed by Shift+click adds the new run to
+the existing selection, and click-dragging selects a run of rows (with Ctrl toggling the dragged run). An empty
+outliner selection shows no curves in the graph; selecting an object or attribute displays its curves (plus pinned
+channels). Clicking an empty outliner area clears all selections, including keyframe and curve selections. A small dot
+between a channel's pin and its name marks every curve that currently has a selected keyframe. Clicking a drawn curve
+selects all keyframes on that curve, showing the dot automatically. Lock and mute edit the scene (`setAttr -lock` and `muteChannel`); lock/mute aggregate state shows on
+the object row. The canvas gained the reference's dark ruler, yellow playhead, grid, key and tangent drawing, live
+view options for buffer curves, play-range shades, infinity display, curve names, key view, tangent display, time ruler
+placement, themes and selection masks, view undo/redo, frame playback range, center current time, drag constraints
+and time/value snapping. Toolbar, menu and panel state stay in sync.
+
+All animated attributes share the same curve model and view: `animCurves` produces `CurveView` records for every
+curve, and the canvas draws, frames, snaps, drags and tangent-edits them through the same paths. Unit conversion for
+keys, sampled curves, buffer curves, key offsets and tangent handles goes through the curve's own unit, so angle,
+linear and unitless channels behave alike (rotation keys no longer float away from their curves or jump when moved).
+
+Selection follows curves and frames rather than key indexes, so inserting, deleting, reordering or dragging keys keeps the
+same keys picked; hiding a curve drops its keys and curve selection. Auto-load-off refreshes the editor's own loaded
+objects, Isolate Curve keeps only the isolated selection, and Fixed tangents freeze their current slope through
+`keyTangent`. Stacked and normalized maps refresh when visibility changes, Invert Shown applies the object and attribute
+filters independently, Ctrl+click on an object header toggles the whole group, Show Animated Shapes shows all, one or
+no animated shape rows, bookmarks load and select their objects or curves, and selection changes no longer re-query the
+scene. Dragging handles and the time ruler keep their priority over the move/insert tools; curve hit-testing respects
+infinity clipping; the splitter reopens after a narrow resize; and the menu shortcuts (A/F/G/T, 1/2/3, H/J, Ctrl+Z/Y,
+Alt+Z/Y, Alt+/, Ctrl+F, F1) are registered actions. `keyTangent` query vectors and `filterCurve` tolerances use the
+current units, tangent-length lock preserves the weighted handle length while its direction turns, and the query cache
+entries carry curve type, lock and mute state directly.
+
+A second review pass fixed weighted tangent weight queries/edits in current units, time and value snapping to the
+resulting anchor key position, Snap Time to Selection against non-dragged keys only, selection preservation across
+stats/Scale/Snap/inbetween time edits, bookmarks loading and selecting objects or curves with Auto Load on or off
+(full-path labels and saved owning nodes), handle hit-testing following the tangent/key display visibility, stale
+mixed-tangent toolbar state, Prefer Selected Curves on curve picking, Isolate Curve visibility updates from canvas key
+selection, object-row selection respecting active filters/search, the Animation Layers Filter > Show Layer Weight
+toggle, and the outliner following the light theme.
+
+Menu entries whose command or operation is not available in Aztek are disabled and carry the tooltip
+`Not implemented yet`: Preferences, Scene Time Warp, Set Curve Colors..., lattice/scale/retime/sculpting tools, Bake
+Channel, Clamp Curves, Offset Curves, Reorder Rotation, Spreadsheet, Mute/Unmute Key, Ripple Delete, Show Upstream Curves,
+Show Results, Clip Time, Lock Play Range Shades, Channel Sets, Color Preferences, Show Auxiliary Nodes/Auxiliary Nodes,
+Select Attributes/Create/Delete Entry, Find Menu, Highlight What's New and Node and Attribute Reference, plus the
+outliner context submenus not yet built. Verified against the live Maya 2026 Graph Editor on the sample scene and by
+building the `aztek` app target; the app has no automated C++ interface test for this window.
