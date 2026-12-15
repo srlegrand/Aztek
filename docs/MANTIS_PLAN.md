@@ -90,10 +90,12 @@ How an item is worked:
      - A listing that says CC BY 4.0 for a film character (the BB-8 rigs) does not settle the character's own rights.
      If the run cannot download from these sites, list under Questions for srlegrand which files srlegrand is to
      put in the ignored folder by hand.
+     On 15/12/2026 Highend3d gave its pages but the download of Cyclops (Rig) wants an account (Join / Login), so
+     a run cannot fetch it; see Questions for srlegrand.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
-     built in the Real-Time graph, each with a screenshot.
+     built in the Real-Time graph, each with a screenshot. (in progress, 15/12/2026 09:50 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -203,6 +205,8 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Rigs for item 8b: Highend3d lets a page be read but a download needs an account. Put Cyclops (Rig) and
+  Mannequin_rig (both listed CC BY 4.0) in the folder git ignores by hand, or give the run an account to use?
 - Compute: `computeRun` in a queue or cloud mode returns once the queue has the jobs; `exitCodes` in `run.json` is the
   submission's, and the tasks' own ends are only in the queue (`sacct` for Slurm). Should it, or a `-wait` flag, stay
   until the cluster is done (`sbatch --wait`) and record each task's exit code, as a local run does?
