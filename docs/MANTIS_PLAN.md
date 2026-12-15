@@ -468,8 +468,15 @@ How an item is worked:
   in-process twice, a render whose camera was deleted (fails, says why, undo brings it back), and with `AZTEK_BIN`
   runs all of `tonight` for real (eight tasks in about 19 seconds here, exit codes all 0, 24 frames and the notes
   published). Found: the playblast draws untextured and keeps the grid (see Questions). Left: `finals` was planned
-  only, there are no render machines here; Run on its renders was not pressed in the stability pass beyond what the
-  pass does (below).
+  only, there are no render machines here.
+- 15/12/2026: Stability pass, Compute, `the_mill_overnight` alone (`AZTEK_STABILITY_SCENES=the_mill_overnight`), under
+  Xvfb on two cores with software drawing. Run on `millCache`, `tonight` (twice), `notes`, `dailies`, `setToUsd` and
+  `finals` all came back; `toEditorial` alone said that `dailies` had not run yet and how to run them together;
+  `finals` failed its 15 render tasks with exit 127 (no machines named render01 to render04 here) and named the two it
+  did not start. Aztek did not crash. The pass then ran out of its 15 minutes on the next press, Run on a render of
+  the shot, which renders 96 frames with Harold inside Aztek and holds the interface meanwhile: the case already in
+  Questions (outputs run in the background with a Cancel). Not fixed in this run. Seen: the error counts the two tasks
+  not started among the failed ("17 of 17 failed"); a wording to look at with the background runs.
 - 15/12/2026: Stability pass, Simulation again, with the new example: `context_stability.py simulation simulation`
   under Xvfb pressed through 6 of the 11 scenes (`washing_day_in_a_gale`, `a_flag_in_the_wind`, `a_spring_and_a_pin`,
   `a_wind_to_wire_to_a_flag`, `cloth_on_a_ball`, `meshes_to_drop_on_two_solvers`) before the run's own 50 minute
