@@ -639,3 +639,9 @@ How an item is worked:
   earlier stages queued when a later one was refused, `computeRun` reported a refused submission as only an exit code,
   and info lines (Slurm, playblast, copy) never reached the Script Editor. Left: the tasks' own exit codes are not
   brought back (question above).
+- 15/12/2026: Stability pass, Compute, the three Slurm scenes, with a live cluster. `tools/ui_checks/context_stability.py`
+  over `a_job_for_a_local_slurm`, `a_slurm_job_that_fails_half_way` and `a_slurm_partition_that_is_not_there` under
+  Xvfb (every button pressed twice, Run on the jobs, each node's menu and its entries, Tab, drags, Delete, undo): Aztek
+  did not crash or hang, no dialog came up, nothing was left queued, and the only error lines were the ones those
+  scenes are there for (a cache that cannot be written, run here; a partition the cluster does not have). Left: the
+  other Compute scenes not passed since the USD ones.
