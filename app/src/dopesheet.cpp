@@ -44,6 +44,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <functional>
 
@@ -127,8 +128,8 @@ bool channel_kind_matches(const DopeObjectData& o, const DopeCurveData& c, const
 }
 
 bool is_section_header_kind(DopeRow::Kind k) {
-    return k == DopeRow::Kind::Summary || k == DopeRow::Kind::SceneSummary ||
-           k == DopeRow::Kind::ChannelSetsHeader || k == DopeRow::Kind::ObjectSelectionHeader;
+    return k == DopeRow::Kind::Summary || k == DopeRow::Kind::ChannelSetsHeader ||
+           k == DopeRow::Kind::ObjectSelectionHeader;
 }
 
 struct RowSection {
@@ -140,6 +141,8 @@ struct RowSection {
 
 RowSection row_section(const QVector<DopeRow>& rows, int row) {
     if (row < 0 || row >= rows.size()) return {};
+    // The scene summary is an independent selectable row, not one of the collapsible section headers.
+    if (rows[row].kind == DopeRow::Kind::SceneSummary) return {row, row, row, true};
     int header = -1;
     for (int i = row; i >= 0; --i)
         if (is_section_header_kind(rows[i].kind)) { header = i; break; }
@@ -266,6 +269,9 @@ DopeOutliner::DopeOutliner(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
     setFocusPolicy(Qt::ClickFocus);
     setMinimumWidth(120);
+    drag_timer_ = new QTimer(this);
+    drag_timer_->setInterval(60);
+    connect(drag_timer_, &QTimer::timeout, this, [this] { update_drag_target(); });
 }
 
 void DopeOutliner::set_rows(const QVector<DopeRow>& rows) {
@@ -349,8 +355,13 @@ DopePart DopeOutliner::part_at(int row, const QPoint& pos, DopeRow* out) const {
         if (x < 150 && nearY()) return DopePart::HeaderToggle;
         return DopePart::Body;
     }
-    if (r.kind == DopeRow::Kind::Summary || r.kind == DopeRow::Kind::SceneSummary) {
+    if (r.kind == DopeRow::Kind::Summary) {
         if (x >= 26 && x <= 48 && nearY()) return DopePart::SummaryToggle;
+        return DopePart::Body;
+    }
+    if (r.kind == DopeRow::Kind::SceneSummary) return DopePart::Body;
+    if (r.kind == DopeRow::Kind::ChannelSetRow) {
+        if (x >= 24 && x <= 44 && nearY()) return DopePart::HeaderToggle;
         return DopePart::Body;
     }
     if (r.kind == DopeRow::Kind::SummaryGroup) {
@@ -460,8 +471,8 @@ void DopeOutliner::paintEvent(QPaintEvent*) {
         const double cy = rr.top() + 12;
         if (r.kind == DopeRow::Kind::Summary) {
             draw_tri(37, cy, r.attrsExpanded);
-        } else if (r.kind == DopeRow::Kind::SceneSummary) {
-            draw_tri(37, cy, false);
+        } else if (r.kind == DopeRow::Kind::ChannelSetRow) {
+            draw_tri(34, cy, r.attrsExpanded);
         } else if (r.kind == DopeRow::Kind::SummaryGroup) {
             if (r.hasAttrs) draw_tri(r.textX - 14, cy, r.attrsExpanded);
         } else if (r.kind == DopeRow::Kind::ChannelSetsHeader) {
@@ -577,9 +588,38 @@ int DopeOutliner::clamp_drag_row(int raw_row, double y) const {
     return raw_row;
 }
 
+void DopeOutliner::update_drag_target() {
+    if (!dragging_) {
+        if (drag_timer_) drag_timer_->stop();
+        drag_dir_ = 0;
+        return;
+    }
+    const int maxScroll = qMax(0, contentHeight() - (height() - 25));
+    if (drag_dir_ != 0 && maxScroll > 0) {
+        const int next = qBound(0, scroll_ + drag_dir_ * 25, maxScroll);
+        if (next != scroll_) {
+            scroll_ = next;
+            emit scrollChanged(scroll_);
+            update();
+        }
+    }
+    const int r = row_at(int(drag_y_));
+    if (r != hover_row_) {
+        hover_row_ = r;
+        update();
+    }
+    const int target = clamp_drag_row(r, drag_y_);
+    if (target >= 0 && target != drag_current_) {
+        drag_current_ = target;
+        emit rowsDragged(drag_origin_, drag_current_, drag_mods_);
+    }
+}
+
 void DopeOutliner::mousePressEvent(QMouseEvent* e) {
     if (e->button() != Qt::LeftButton) return;
     dragging_ = false;
+    drag_dir_ = 0;
+    if (drag_timer_) drag_timer_->stop();
     setFocus();
     int r = row_at(int(e->position().y()));
     if (r < 0) {
@@ -594,37 +634,28 @@ void DopeOutliner::mousePressEvent(QMouseEvent* e) {
         drag_origin_ = r;
         drag_current_ = r;
         drag_mods_ = e->modifiers();
+        drag_y_ = e->position().y();
     }
 }
 
 void DopeOutliner::mouseMoveEvent(QMouseEvent* e) {
+    if (dragging_ && (e->buttons() & Qt::LeftButton)) {
+        drag_y_ = e->position().y();
+        int dir = 0;
+        if (drag_y_ < 27) dir = -1;
+        else if (drag_y_ > height() - 8) dir = 1;
+        if (dir != drag_dir_) {
+            drag_dir_ = dir;
+            if (drag_dir_ != 0 && drag_timer_ && !drag_timer_->isActive()) drag_timer_->start();
+            else if (drag_dir_ == 0 && drag_timer_) drag_timer_->stop();
+        }
+        update_drag_target();
+        return;
+    }
     int r = row_at(int(e->position().y()));
     if (r != hover_row_) {
         hover_row_ = r;
         update();
-    }
-    if (dragging_ && (e->buttons() & Qt::LeftButton)) {
-        // Scroll while dragging near the top or bottom of the outliner.
-        int maxScroll = qMax(0, contentHeight() - (height() - 25));
-        if (maxScroll > 0) {
-            int delta = 0;
-            if (e->position().y() < 27) delta = -25;
-            else if (e->position().y() > height() - 8) delta = 25;
-            if (delta != 0) {
-                int next = qBound(0, scroll_ + delta, maxScroll);
-                if (next != scroll_) {
-                    scroll_ = next;
-                    emit scrollChanged(scroll_);
-                    update();
-                    r = row_at(int(e->position().y()));
-                }
-            }
-        }
-        int target = clamp_drag_row(r, e->position().y());
-        if (target >= 0 && target != drag_current_) {
-            drag_current_ = target;
-            emit rowsDragged(drag_origin_, drag_current_, drag_mods_);
-        }
     }
 }
 
@@ -632,6 +663,8 @@ void DopeOutliner::mouseReleaseEvent(QMouseEvent*) {
     dragging_ = false;
     drag_origin_ = -1;
     drag_current_ = -1;
+    drag_dir_ = 0;
+    if (drag_timer_) drag_timer_->stop();
 }
 
 void DopeOutliner::mouseDoubleClickEvent(QMouseEvent* e) {
@@ -642,6 +675,8 @@ void DopeOutliner::mouseDoubleClickEvent(QMouseEvent* e) {
 }
 
 void DopeOutliner::wheelEvent(QWheelEvent* e) {
+    drag_dir_ = 0;
+    if (drag_timer_) drag_timer_->stop();
     int maxScroll = qMax(0, contentHeight() - (height() - 25));
     if (maxScroll <= 0) return;
     int next = qBound(0, scroll_ - int(e->angleDelta().y() / 120.0 * 25 * 3), maxScroll);
@@ -685,6 +720,8 @@ bool DopeOutliner::event(QEvent* ev) {
 }
 
 void DopeOutliner::leaveEvent(QEvent*) {
+    drag_dir_ = 0;
+    if (drag_timer_) drag_timer_->stop();
     if (hover_row_ != -1) {
         hover_row_ = -1;
         update();
@@ -720,7 +757,6 @@ DopeCanvas::DopeCanvas(QWidget* parent) : QWidget(parent) {
 }
 
 void DopeCanvas::set_data(const QVector<DopeRow>& rows, const QHash<QString, QVector<DopeKey>>& keys, double time) {
-    if (key_edit_ && key_edit_->isVisible()) cancel_key_edit();
     rows_ = rows;
     keys_ = keys;
     time_ = time;
@@ -737,6 +773,7 @@ void DopeCanvas::set_data(const QVector<DopeRow>& rows, const QHash<QString, QVe
         if (!ok) it = sel_.erase(it);
         else ++it;
     }
+    if (key_edit_ && key_edit_->isVisible()) reposition_key_edit();
     update();
 }
 
@@ -1317,6 +1354,7 @@ void DopeCanvas::wheelEvent(QWheelEvent* e) {
     double t = t_of(x);
     tpp_ = qBound(1e-4, tpp_ * f, 1000.0);
     t0_ = t - x * tpp_;
+    if (key_edit_ && key_edit_->isVisible()) reposition_key_edit();
     update();
 }
 
@@ -1335,6 +1373,44 @@ void DopeCanvas::mouseDoubleClickEvent(QMouseEvent* e) {
     click_target_.clear();
     begin_key_edit(hit.row, hit.t);
     e->accept();
+}
+
+bool DopeCanvas::place_key_edit(int row, double t) {
+    if (!key_edit_ || row < 0 || row >= rows_.size()) return false;
+    const auto& list = keys_.value(key_edit_curve_);
+    int idx = -1;
+    for (int i = 0; i < list.size(); ++i)
+        if (std::abs(list[i].t - t) < 1e-6) { idx = i; break; }
+    if (idx < 0) return false;
+    const double kw = qMax(2.0, 1.0 / qMax(1e-9, tpp_) - 1.0);
+    const double x = x_of(t);
+    const double y = row_top(row);
+    const double textW = double(key_edit_->fontMetrics().horizontalAdvance(key_edit_->text())) + 18.0;
+    const double w = qBound(56.0, qMax(kw, textW), qMin(220.0, double(qMax(56, width() - 2))));
+    const double h = 19.0;
+    double gx = x + 0.5 + (kw - w) * 0.5;
+    gx = qBound(0.0, gx, qMax(0.0, width() - w));
+    double gy = y + (kRowH - h) * 0.5;
+    gy = qBound(double(kRulerH), gy, qMax(double(kRulerH), height() - h));
+    key_edit_->setGeometry(int(std::round(gx)), int(std::round(gy)), int(w), int(h));
+    return true;
+}
+
+void DopeCanvas::reposition_key_edit() {
+    if (!key_edit_ || !key_edit_->isVisible()) return;
+    if (key_edit_row_key_.isEmpty()) {
+        cancel_key_edit();
+        return;
+    }
+    for (int i = 0; i < rows_.size(); ++i) {
+        const DopeRow& r = rows_[i];
+        if (r.key != key_edit_row_key_) continue;
+        if (r.kind != DopeRow::Kind::ChannelRow && r.kind != DopeRow::Kind::ChannelSetChannel) break;
+        if (!r.curves.contains(key_edit_curve_)) break;
+        if (place_key_edit(i, key_edit_t_)) return;
+        break;
+    }
+    cancel_key_edit();
 }
 
 void DopeCanvas::begin_key_edit(int row, double t) {
@@ -1365,20 +1441,20 @@ void DopeCanvas::begin_key_edit(int row, double t) {
             commit_key_edit();
         });
     }
+    key_edit_row_key_ = r.key;
     key_edit_curve_ = curve;
     key_edit_t_ = list[idx].t;
     key_edit_cancel_ = false;
-    const double kw = qMax(2.0, 1.0 / qMax(1e-9, tpp_) - 1.0);
-    const double x = x_of(t);
-    const double y = row_top(row);
-    const double w = qBound(48.0, kw, 120.0);
-    const double h = 19.0;
-    double gx = x + 0.5 + (kw - w) * 0.5;
-    gx = qBound(0.0, gx, qMax(0.0, width() - w));
-    double gy = y + (kRowH - h) * 0.5;
-    gy = qBound(double(kRulerH), gy, qMax(double(kRulerH), height() - h));
-    key_edit_->setText(format_number(list[idx].v));
-    key_edit_->setGeometry(int(std::round(gx)), int(std::round(gy)), int(w), int(h));
+    // Lossless round-trip text: the shortest exact double shows in the editor and an unchanged Enter writes nothing.
+    char buf[64];
+    const auto conv = std::to_chars(buf, buf + sizeof(buf), list[idx].v);
+    key_edit_->setText(conv.ec == std::errc() ? QString::fromLatin1(buf, int(conv.ptr - buf)) : QString::number(list[idx].v, 'g', 17));
+    if (!place_key_edit(row, key_edit_t_)) {
+        key_edit_row_key_.clear();
+        key_edit_curve_.clear();
+        key_edit_t_ = 0;
+        return;
+    }
     key_edit_->show();
     key_edit_->raise();
     key_edit_->setFocus();
@@ -1391,6 +1467,7 @@ void DopeCanvas::commit_key_edit() {
     const QString curve = key_edit_curve_;
     const double t = key_edit_t_;
     key_edit_->hide();
+    key_edit_row_key_.clear();
     key_edit_curve_.clear();
     key_edit_t_ = 0;
     key_edit_cancel_ = false;
@@ -1402,7 +1479,7 @@ void DopeCanvas::commit_key_edit() {
     for (int i = 0; i < list.size(); ++i)
         if (std::abs(list[i].t - t) < 1e-6) { idx = i; break; }
     if (idx < 0) return;
-    if (std::abs(list[idx].v - v) < 1e-12) return;
+    if (list[idx].v == v) return;
     QJsonArray refs;
     refs.append(QJsonArray{curve, idx});
     exec("editKeys", QJsonObject{{"keys", refs}, {"value", v}});
@@ -1412,6 +1489,7 @@ void DopeCanvas::commit_key_edit() {
 void DopeCanvas::cancel_key_edit() {
     if (!key_edit_) return;
     key_edit_cancel_ = true;
+    key_edit_row_key_.clear();
     key_edit_curve_.clear();
     key_edit_t_ = 0;
     key_edit_->hide();
@@ -1423,6 +1501,7 @@ bool DopeCanvas::eventFilter(QObject* watched, QEvent* ev) {
         auto* ke = static_cast<QKeyEvent*>(ev);
         if (ke->key() == Qt::Key_Escape) {
             cancel_key_edit();
+            setFocus();
             return true;
         }
     }
@@ -1662,6 +1741,10 @@ DopeSheet::DopeSheet(QWidget* parent) : QWidget(parent) {
     connect(canvas_, &DopeCanvas::edited, this, [this] { refresh(); });
     connect(canvas_, &DopeCanvas::selectionChanged, this, [this] {
         if (syncing_selection_) return;
+        row_anchor_key_.clear();
+        shift_adds_range_ = false;
+        shift_range_base_.clear();
+        selection_drag_base_.clear();
         selected_rows_.clear();
         outliner_->set_selected_rows({});
         canvas_->set_selected_rows({});
@@ -1816,12 +1899,15 @@ QJsonArray DopeSheet::target_plugs() const {
     QSet<QString> curves = target_curves();
     QJsonArray out;
     QSet<QString> seen;
+    auto add_curve = [&](const DopeCurveData& c) {
+        if (!curves.contains(c.curve) || c.plug.isEmpty() || seen.contains(c.plug)) return;
+        seen.insert(c.plug);
+        out.append(c.plug);
+    };
     for (const DopeObjectData& o : objects_) {
-        for (const DopeCurveData& c : o.curves) {
-            if (!curves.contains(c.curve) || c.plug.isEmpty() || seen.contains(c.plug)) continue;
-            seen.insert(c.plug);
-            out.append(c.plug);
-        }
+        for (const DopeCurveData& c : o.curves) add_curve(c);
+        for (const auto& sc : o.shapeCurves)
+            for (const DopeCurveData& c : sc) add_curve(c);
     }
     return out;
 }
@@ -1879,6 +1965,14 @@ QJsonObject DopeSheet::run_curves(const QString& range) const {
             if (!s.isEmpty() && !nodes.contains(s)) nodes << s;
         }
     }
+    // Include the shapes of the loaded/selected objects so shape animation reaches the Shape rows.
+    const QStringList base = nodes;
+    for (const QString& s : base) {
+        for (const QJsonValue& v : ask("listRelatives", QJsonObject{{"args", QJsonArray{s}}, {"shapes", true}, {"fullPath", true}}).toArray()) {
+            const QString sp = v.toString();
+            if (!sp.isEmpty() && !nodes.contains(sp)) nodes << sp;
+        }
+    }
     if (hierarchy_below_ && !nodes.isEmpty()) {
         QStringList expanded;
         for (const QString& s : nodes) {
@@ -1890,16 +1984,11 @@ QJsonObject DopeSheet::run_curves(const QString& range) const {
         }
         nodes = expanded;
     }
-    if (!auto_load_) {
-        if (nodes.isEmpty()) {
-            QJsonObject tmp = query("animCurves", range).toObject();
-            return QJsonObject{{"time", tmp["time"]}, {"objects", QJsonArray()}};
-        }
-        return query("animCurves", range + ";nodes=" + nodes.join(',')).toObject();
+    if (nodes.isEmpty()) {
+        QJsonObject tmp = query("animCurves", range).toObject();
+        return QJsonObject{{"time", tmp["time"]}, {"objects", QJsonArray()}};
     }
-    if (hierarchy_below_ && !nodes.isEmpty())
-        return query("animCurves", range + ";nodes=" + nodes.join(',')).toObject();
-    return query("animCurves", range).toObject();
+    return query("animCurves", range + ";nodes=" + nodes.join(',')).toObject();
 }
 
 void DopeSheet::refresh() {
@@ -1908,6 +1997,7 @@ void DopeSheet::refresh() {
     time_ = r["time"].toDouble(1);
     objects_.clear();
     keys_.clear();
+    QVector<DopeObjectData> loaded;
     for (const QJsonValue& ov : r["objects"].toArray()) {
         const QJsonObject oo = ov.toObject();
         DopeObjectData obj;
@@ -1924,9 +2014,6 @@ void DopeSheet::refresh() {
             c.attrName = c.channel;
             const int lpar = c.channel.indexOf(" (");
             if (lpar >= 0) c.attrName = c.channel.left(lpar);
-            c.attrShort = c.shortChannel.isEmpty() ? c.attrName : c.shortChannel;
-            const int sp = c.attrShort.indexOf(" (");
-            if (sp >= 0) c.attrShort = c.attrShort.left(sp);
             c.component = co["component"].toInt(-1);
             c.curveType = co["curveType"].toString();
             if (c.curveType.isEmpty()) c.curveType = ask("nodeType", QJsonObject{{"args", QJsonArray{c.curve}}}).toString();
@@ -1938,12 +2025,12 @@ void DopeSheet::refresh() {
                 k.t = ka.at(0).toDouble();
                 k.v = ka.at(1).toDouble();
                 k.breakdown = ka.size() > 6 ? ka.at(6).toBool() : false;
-                k.tick = ka.size() > 13 ? ka.at(13).toBool() : false;
                 c.keys.append(k);
             }
             keys_.insert(c.curve, c.keys);
             obj.curves.append(c);
         }
+        if (obj.curves.isEmpty()) continue;
         // Metadata for this object once.
         obj.type = ask("nodeType", QJsonObject{{"args", QJsonArray{obj.path}}}).toString();
         if (obj.type.isEmpty()) obj.type = "transform";
@@ -1951,7 +2038,6 @@ void DopeSheet::refresh() {
         obj.dag = dagList.isArray() && dagList.toArray().contains(obj.path);
         for (const QJsonValue& sv : ask("listRelatives", QJsonObject{{"args", QJsonArray{obj.path}}, {"shapes", true}, {"fullPath", true}}).toArray()) {
             const QString sp = sv.toString();
-            obj.shapes << sp;
             QString st = ask("nodeType", QJsonObject{{"args", QJsonArray{sp}}}).toString();
             if (st.isEmpty()) st = "mesh";
             obj.shapeTypes << st;
@@ -1968,8 +2054,32 @@ void DopeSheet::refresh() {
         obj.keyableAttrs = list_attrs("keyable");
         obj.visibleAttrs = list_attrs("visible");
         obj.userDefinedAttrs = list_attrs("userDefined");
-        objects_.append(obj);
+        loaded.append(obj);
     }
+    // Shape nodes that came back from an explicit node query become Shape rows of their parent object.
+    QHash<QString, int> by_path;
+    for (int i = 0; i < loaded.size(); ++i) by_path.insert(loaded[i].path, i);
+    QSet<int> merged;
+    auto is_shape_type = [](const QString& t) {
+        return t == "mesh" || t.startsWith("nurbs") || t.contains("subdiv") || t == "lattice" || t == "camera" || t == "locator";
+    };
+    for (int i = 0; i < loaded.size(); ++i) {
+        DopeObjectData& shape = loaded[i];
+        if (!is_shape_type(shape.type)) continue;
+        const QJsonArray parents = ask("listRelatives", QJsonObject{{"args", QJsonArray{shape.path}}, {"parent", true}, {"fullPath", true}}).toArray();
+        int parent = -1;
+        for (const QJsonValue& pv : parents) {
+            const auto it = by_path.constFind(pv.toString());
+            if (it != by_path.constEnd() && it.value() != i) { parent = it.value(); break; }
+        }
+        if (parent < 0) continue;
+        DopeObjectData& po = loaded[parent];
+        po.shapeCurves.insert(shape.path, shape.curves);
+        if (!po.animatedShapes.contains(shape.path)) po.animatedShapes << shape.path;
+        merged.insert(i);
+    }
+    for (int i = 0; i < loaded.size(); ++i)
+        if (!merged.contains(i)) objects_.append(loaded[i]);
     refresh_playback_range();
     load_channel_sets();
     rebuild_rows();
@@ -2026,9 +2136,13 @@ void DopeSheet::end_undo() { exec_quiet("undoInfo", QJsonObject{{"closeChunk", t
 void DopeSheet::load_channel_sets() {
     sets_.clear();
     QHash<QString, QString> plug_to_curve;
-    for (const DopeObjectData& o : objects_)
+    for (const DopeObjectData& o : objects_) {
         for (const DopeCurveData& c : o.curves)
             if (!c.plug.isEmpty()) plug_to_curve.insert(c.plug, c.curve);
+        for (const auto& sc : o.shapeCurves)
+            for (const DopeCurveData& c : sc)
+                if (!c.plug.isEmpty()) plug_to_curve.insert(c.plug, c.curve);
+    }
     auto add_set = [&](const QString& name) {
         if (name.isEmpty()) return;
         QStringList members;
@@ -2241,9 +2355,8 @@ void DopeSheet::rebuild_rows() {
         if (!object_matches_filters(o) || hidden_objects_.contains(o.path)) continue;
         for (const DopeCurveData* c : display_curves(o)) displayed.append(c);
     }
-    QStringList allCurves;
-    for (const DopeObjectData* op : order)
-        for (const DopeCurveData& c : op->curves) allCurves << c.curve;
+    QStringList displayedCurves;
+    for (const DopeCurveData* c : displayed) displayedCurves << c->curve;
 
     auto make_header = [&](const QString& key, const QString& label, DopeRow::Kind kind, bool expanded) {
         DopeRow r;
@@ -2267,7 +2380,7 @@ void DopeSheet::rebuild_rows() {
         rows_.append(r);
     };
 
-    if (show_scene_summary_) make_summary("sceneSummary", "Scene Summary", DopeRow::Kind::SceneSummary, allCurves);
+    if (show_scene_summary_) make_summary("sceneSummary", "Scene Summary", DopeRow::Kind::SceneSummary, displayedCurves);
     if (show_summary_) {
         QStringList cs;
         for (const DopeCurveData* c : displayed) cs << c->curve;
@@ -2353,6 +2466,7 @@ void DopeSheet::rebuild_rows() {
                 row.color = s.color;
                 row.depth = 1;
                 row.data = true;
+                row.attrsExpanded = !collapsed_sets_.contains(s.id);
                 row.textX = 49;
                 for (const DopeCurveData* c : displayed)
                     if (s.curves.contains(c->curve)) row.curves << c->curve;
@@ -2390,7 +2504,6 @@ void DopeSheet::rebuild_rows() {
                         sc.kind = DopeRow::Kind::ChannelSetChannel;
                         sc.key = "setch:" + s.id + ":" + c->curve;
                         sc.label = channel_label(*c);
-                        sc.curve = c->curve;
                         sc.node = o.path;
                         sc.path = o.path;
                         sc.plug = c->plug;
@@ -2442,7 +2555,6 @@ void DopeSheet::rebuild_rows() {
                     cr.kind = DopeRow::Kind::ChannelRow;
                     cr.key = "ch:" + o.path + ":" + c->curve;
                     cr.label = channel_label(*c);
-                    cr.curve = c->curve;
                     cr.node = o.path;
                     cr.path = o.path;
                     cr.plug = c->plug;
@@ -2473,6 +2585,13 @@ void DopeSheet::rebuild_rows() {
                     sr.depth = 3;
                     sr.italic = true;
                     sr.textX = 105;
+                    const auto sc = o.shapeCurves.value(sp);
+                    for (const DopeCurveData& c : sc) {
+                        sr.curves << c.curve;
+                        sr.locked = sr.locked || c.locked;
+                        sr.muted = sr.muted || c.muted;
+                    }
+                    sr.data = !sr.curves.isEmpty();
                     rows_.append(sr);
                 }
             }
@@ -2514,6 +2633,8 @@ void DopeSheet::update_fields() {
     if (keys.isEmpty()) {
         frame_field_->clear();
         value_field_->clear();
+        frame_field_->setModified(false);
+        value_field_->setModified(false);
         return;
     }
     double bestT = -1e300;
@@ -2530,8 +2651,17 @@ void DopeSheet::update_fields() {
             }
         }
     }
-    if (!found) { frame_field_->clear(); value_field_->clear(); return; }
-    if (!frame_field_->hasFocus()) frame_field_->setText(format_number(bestT));
+    if (!found) {
+        frame_field_->clear();
+        value_field_->clear();
+        frame_field_->setModified(false);
+        value_field_->setModified(false);
+        return;
+    }
+    if (!frame_field_->hasFocus()) {
+        frame_field_->setText(format_number(bestT));
+        frame_field_->setModified(false);
+    }
     if (!value_field_->hasFocus()) {
         QString vt = QString::number(bestV, 'f', 3);
         while (vt.contains('.') && (vt.endsWith('0') || vt.endsWith('.'))) {
@@ -2540,6 +2670,7 @@ void DopeSheet::update_fields() {
         }
         if (vt == "-0") vt = "0";
         value_field_->setText(vt);
+        value_field_->setModified(false);
     }
 }
 
@@ -2598,7 +2729,7 @@ void DopeSheet::on_row_clicked(int row, Qt::KeyboardModifiers mods, DopePart par
         if (part == DopePart::SummaryToggle || part == DopePart::HeaderToggle || part == DopePart::Body) {
             if (r.kind == DopeRow::Kind::ChannelSetsHeader) channel_sets_expanded_ = !channel_sets_expanded_;
             else if (r.kind == DopeRow::Kind::ObjectSelectionHeader) object_section_expanded_ = !object_section_expanded_;
-            else summary_expanded_ = !summary_expanded_;
+            else if (r.kind == DopeRow::Kind::Summary) summary_expanded_ = !summary_expanded_;
             rebuild_rows();
         }
         return;
@@ -2607,6 +2738,10 @@ void DopeSheet::on_row_clicked(int row, Qt::KeyboardModifiers mods, DopePart par
         if (r.kind == DopeRow::Kind::SummaryGroup) {
             if (collapsed_summary_groups_.contains(r.path)) collapsed_summary_groups_.remove(r.path);
             else collapsed_summary_groups_.insert(r.path);
+            rebuild_rows();
+        } else if (r.kind == DopeRow::Kind::ChannelSetRow) {
+            if (collapsed_sets_.contains(r.path)) collapsed_sets_.remove(r.path);
+            else collapsed_sets_.insert(r.path);
             rebuild_rows();
         }
         return;
@@ -2946,7 +3081,7 @@ void DopeSheet::build_transformation_tools(QMenu* menu) {
     add_tool("Select Tool", "select_tool", "select", false);
     add_tool("Select Keys", "select_keys", "select_keys", false);
     add_tool("Insert Keys", "insert_keys", "insert", true);
-    add_tool("Move Nearest Picked Key", "move_nearest", "move", true);
+    add_tool("Move Nearest Picked Key", "move_nearest", "move_nearest", true);
     add_tool("Move Keys Tool", "move_keys", "move", true);
     add_tool("Scale Keys Tool", "scale_keys", "scale", true);
 }
@@ -3340,7 +3475,6 @@ void DopeSheet::build_menus(QVBoxLayout* v) {
             rebuild_rows();
         });
     }
-    if (!tool_bar_) act_.shapes_group = shapeGroup;
 
     // ---------------- Show ----------------
     QMenu* show = menu("Show");
@@ -3433,6 +3567,7 @@ void DopeSheet::build_toolbar(QVBoxLayout* v) {
     tool_bar_->addWidget(frame_field_);
     tool_bar_->addWidget(value_field_);
     connect(frame_field_, &QLineEdit::returnPressed, this, [this] {
+        if (!frame_field_->isModified()) return;
         bool ok = false;
         const double x = frame_field_->text().toDouble(&ok);
         if (!ok) return;
@@ -3454,6 +3589,7 @@ void DopeSheet::build_toolbar(QVBoxLayout* v) {
         refresh();
     });
     connect(value_field_, &QLineEdit::returnPressed, this, [this] {
+        if (!value_field_->isModified()) return;
         bool ok = false;
         const double x = value_field_->text().toDouble(&ok);
         if (!ok) return;
@@ -3506,7 +3642,7 @@ void DopeSheet::build_toolbar(QVBoxLayout* v) {
     tool_bar_->addWidget(spacer);
     add_icon("open_graph", "Open the Graph Editor", "Open the Graph Editor", [] { exec("GraphEditor"); });
     {
-        QAction* a = tool_bar_->addAction(dope_icon("open_dope", true), "");
+        QAction* a = tool_bar_->addAction(dope_icon("open_dope"), "");
         a->setText("Open the Dope Sheet");
         a->setToolTip("Open the Dope Sheet");
         a->setStatusTip("Open the Dope Sheet");
@@ -3831,13 +3967,16 @@ void DopeSheet::on_row_context(int row, const QPoint& globalPos) {
     });
     {
         QMenu* hideMenu = sub_menu(&menu, "Hide In Outliner");
+        const bool canHide = clicked.kind == DopeRow::Kind::ObjectRow || clicked.kind == DopeRow::Kind::ChannelSetObject ||
+                             !clicked.curves.isEmpty();
         plain_action(hideMenu, "Hide", [this, clicked] {
-            if (clicked.kind == DopeRow::Kind::ObjectRow) hidden_objects_.insert(clicked.path);
-            else if (clicked.kind == DopeRow::Kind::ChannelRow || clicked.kind == DopeRow::Kind::ChannelSetChannel) {
+            if (clicked.kind == DopeRow::Kind::ObjectRow || clicked.kind == DopeRow::Kind::ChannelSetObject) {
+                hidden_objects_.insert(clicked.path);
+            } else {
                 for (const QString& c : clicked.curves) hidden_curves_.insert(c);
             }
             rebuild_rows();
-        })->setEnabled(clicked.data);
+        })->setEnabled(canHide);
         plain_action(hideMenu, "Unhide", [this] {
             hidden_objects_.clear();
             hidden_curves_.clear();

@@ -19,6 +19,7 @@ class QAction;
 class QActionGroup;
 class QLineEdit;
 class QMenu;
+class QTimer;
 class QMenuBar;
 class QToolBar;
 class QVBoxLayout;
@@ -32,7 +33,6 @@ struct DopeKey {
     double t = 0;
     double v = 0;
     bool breakdown = false;
-    bool tick = false;
 };
 
 struct DopeRow {
@@ -55,7 +55,6 @@ struct DopeRow {
     QString label;
     QString path;      // object path, shape path, curve name or channel-set id
     QString node;      // owning object/node
-    QString curve;     // animation curve node for a channel row
     QString plug;
     QString attrName;
     QStringList curves;
@@ -75,7 +74,7 @@ struct DopeRow {
 };
 
 struct DopeCurveData {
-    QString curve, channel, shortChannel, plug, node, attrName, attrShort, curveType;
+    QString curve, channel, shortChannel, plug, node, attrName, curveType;
     int component = -1;
     QVector<DopeKey> keys;
     bool locked = false;
@@ -84,8 +83,9 @@ struct DopeCurveData {
 struct DopeObjectData {
     QString path, name, type;
     bool dag = true;
-    QStringList shapes, shapeTypes, animatedShapes;
+    QStringList shapeTypes, animatedShapes;
     QVector<DopeCurveData> curves;
+    QHash<QString, QVector<DopeCurveData>> shapeCurves;
     QSet<QString> keyableAttrs, visibleAttrs, userDefinedAttrs;
 };
 struct DopeChannelSetData {
@@ -142,6 +142,10 @@ private:
     int drag_origin_ = -1;
     int drag_current_ = -1;
     Qt::KeyboardModifiers drag_mods_;
+    double drag_y_ = 0;
+    int drag_dir_ = 0;
+    QTimer* drag_timer_ = nullptr;
+    void update_drag_target();
     int section_start(int row) const;
     int section_end(int header) const;
     int clamp_drag_row(int raw_row, double y) const;
@@ -199,6 +203,8 @@ private:
     struct KeyHit { int row = -1; double t = 0; };
     KeyHit key_at(QPointF pos) const;
     QJsonArray selected_refs() const;
+    bool place_key_edit(int row, double t);
+    void reposition_key_edit();
     void begin_key_edit(int row, double t);
     void commit_key_edit();
     void cancel_key_edit();
@@ -224,6 +230,7 @@ private:
     double last_insert_t_ = 0;
     int hover_row_ = -1;
     QLineEdit* key_edit_ = nullptr;
+    QString key_edit_row_key_;
     QString key_edit_curve_;
     double key_edit_t_ = 0;
     bool key_edit_cancel_ = false;
@@ -318,9 +325,6 @@ private:
         QAction* load_selected = nullptr;
         QAction* add_selected = nullptr;
         QAction* invert_shown = nullptr;
-        QAction* show_dag_only = nullptr;
-        QAction* show_shapes = nullptr;
-        QActionGroup* shapes_group = nullptr;
         QAction* select_tool = nullptr;
         QAction* move_tool = nullptr;
         QAction* scale_tool = nullptr;

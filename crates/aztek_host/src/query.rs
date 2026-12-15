@@ -256,9 +256,9 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
             }
         }
     } else {
+        // An explicit list names the nodes to query as written: shapes stay shapes, so shape animation curves are found.
         for name in &explicit {
             if let Ok(Some(id)) = g.find(name) {
-                let id = if g.node(id).is_some_and(|n| n.ty().dag && !n.ty().is_a("transform")) { aztek_scene::dag::transform_of(g, id) } else { id };
                 if !nodes.contains(&id) {
                     nodes.push(id);
                 }
