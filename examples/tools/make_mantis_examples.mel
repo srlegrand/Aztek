@@ -779,6 +779,67 @@ createNode -n "slurm" azDispatcher; setAttr slurm.mode 3; setAttr -type "string"
 createNode -n "kubernetes" azDispatcher; setAttr kubernetes.mode 8; setAttr -type "string" kubernetes.image "registry.example/aztek:latest"; setAttr -type "string" kubernetes.queue "render"; connectAttr kubernetes.message onKubernetes.dispatcher[0];
 mantisSave("compute", "waiting_on_three_farms");
 
+// A publish of a cache and a script's notes. Run With What It Copies (right-click dailies) runs the cache and the
+// script, then puts what both wrote into publish/dailies/v001 with a manifest.json that gives each file's source,
+// size and SHA-256. Run on dailies after that publishes them again into v002: nothing published is written to again.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 12 -v 6 box.tx;
+playbackOptions -min 1 -max 12;
+createNode -n "boxCache" azCacheOut; connectAttr -na box.message boxCache.objects;
+createNode -n "notes" azScriptOut; setAttr notes.language 1;
+setAttr -type "string" notes.script "import os\nimport maya.cmds as cmds\nfolder = os.path.join(cmds.workspace(q=True, rootDirectory=True), 'data')\nos.makedirs(folder, exist_ok=True)\npath = os.path.join(folder, 'notes.txt')\nwith open(path, 'w') as f:\n    f.write('frames %g to %g\\n' % (azFirstFrame, azLastFrame))\nazFiles.append(path)\n";
+createNode -n "dailies" azCopyOut; connectAttr -na boxCache.message dailies.after; connectAttr -na notes.message dailies.after;
+mantisSave("compute", "a_publish_of_a_cache_and_notes");
+
+// A plain copy into one folder. handOff is not versioned: what the cache wrote goes into delivery/ in the project,
+// replacing the file there, and is put in place only once all of it is copied.
+file -f -new;
+polySphere -n "ball"; move 0 1 0 ball;
+setKeyframe -t 1 -v 1 ball.ty; setKeyframe -t 12 -v 4 ball.ty; setKeyframe -t 24 -v 1 ball.ty;
+playbackOptions -min 1 -max 24;
+createNode -n "ballCache" azCacheOut; setAttr ballCache.format 1; connectAttr -na ball.message ballCache.objects;
+createNode -n "handOff" azCopyOut; setAttr handOff.versioned 0; setAttr -type "string" handOff.destination "delivery";
+connectAttr -na ballCache.message handOff.after;
+mantisSave("compute", "a_copy_into_one_folder");
+
+// A publish as the last task of a job. The cache is cut into three tasks, the script is one; publishJob's last task
+// is the publish, which starts when the four before it have ended well and finds what they wrote in the run's folder
+// (written/), whichever process wrote it.
+file -f -new;
+polyTorus -n "ring" -r 2 -sr 0.5; move 0 2 0 ring;
+setKeyframe -t 1 -v 0 ring.ry; setKeyframe -t 12 -v 180 ring.ry;
+playbackOptions -min 1 -max 12;
+createNode -n "ringCache" azCacheOut; connectAttr -na ring.message ringCache.objects;
+createNode -n "stamp" azScriptOut; setAttr stamp.language 1;
+setAttr -type "string" stamp.script "import os, time\nimport maya.cmds as cmds\npath = os.path.join(cmds.workspace(q=True, rootDirectory=True), 'data', 'stamp.txt')\nos.makedirs(os.path.dirname(path), exist_ok=True)\nopen(path, 'w').write(time.strftime('%d/%m/%Y %H:%M:%S\\n'))\nazFiles.append(path)\n";
+createNode -n "release" azCopyOut; connectAttr -na ringCache.message release.after; connectAttr -na stamp.message release.after;
+createNode -n "publishJob" azJob; setAttr publishJob.chunkSize 4;
+connectAttr -na release.message publishJob.outputs; connectAttr -na ringCache.message publishJob.outputs; connectAttr -na stamp.message publishJob.outputs;
+createNode -n "here" azDispatcher; setAttr here.maxTasks 2; connectAttr here.message publishJob.dispatcher[0];
+mantisSave("compute", "a_publish_as_the_last_task_of_a_job");
+
+// A publish after a wait-for. approved waits for the cache and for data/approved.txt, which someone writes by hand;
+// shipIt publishes both, and every data/*.txt besides (approved.txt once), keeping their folders under the project.
+file -f -new;
+polyCone -n "cone"; move 0 1 0 cone;
+setKeyframe -t 1 -v 0 cone.ry; setKeyframe -t 10 -v 90 cone.ry;
+playbackOptions -min 1 -max 10;
+createNode -n "coneCache" azCacheOut; connectAttr -na cone.message coneCache.objects;
+createNode -n "approved" azWaitOut; setAttr -type "string" approved.files "data/approved.txt"; setAttr approved.timeout 60;
+connectAttr -na coneCache.message approved.after;
+createNode -n "shipIt" azCopyOut; setAttr shipIt.keepFolders 1; setAttr -type "string" shipIt.files "data/*.txt";
+connectAttr -na approved.message shipIt.after;
+mantisSave("compute", "a_publish_after_a_wait_for");
+
+// Files named, not written here: plates/*.exr and an edit decision list, copied into a version each run, beside two
+// copies still to be wired (one publish, one plain copy) to try wiring by hand.
+file -f -new;
+createNode -n "plates" azCopyOut; setAttr -type "string" plates.files "plates/*.exr; editorial/cut.edl"; setAttr -type "string" plates.destination "publish/plates";
+createNode -n "toWire" azCopyOut;
+createNode -n "toWirePlain" azCopyOut; setAttr toWirePlain.versioned 0;
+createNode -n "someCache" azCacheOut;
+mantisSave("compute", "copies_of_named_files");
 // A scene to USD. setToUsd writes the whole scene, one static sample at the current time, as text to scenes/set.usda
 // in the project: Run on its node. Its attributes are the USD exporter's options by the same names.
 file -f -new;

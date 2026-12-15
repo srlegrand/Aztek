@@ -3,17 +3,20 @@
 //! the folder the file would go to. The attribute's definition says which it is (`flags::FILE_WRITTEN`,
 //! `flags::FILE_AWAITED`); this says where to start and what to offer.
 
-use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, SCRIPT_OUT, USD_OUT, WAIT_OUT};
+use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, COPY_OUT, SCRIPT_OUT, USD_OUT, WAIT_OUT};
 use crate::Core;
 use aztek_scene::plug::{flags, PlugType};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// How an attribute with these flags is browsed for: `save` for a file its node writes, `any` for a file its node
-/// reads that need not be there yet, `open` for any other file, and nothing for an attribute that holds no path.
+/// How an attribute with these flags is browsed for: `folder` for a folder, `save` for a file its node writes, `any`
+/// for a file its node reads that need not be there yet, `open` for any other file, and nothing for an attribute that
+/// holds no path.
 pub fn mode(f: u32) -> &'static str {
     if f & flags::FILE == 0 {
         ""
+    } else if f & flags::FOLDER != 0 {
+        "folder"
     } else if f & flags::FILE_WRITTEN != 0 {
         "save"
     } else if f & flags::FILE_AWAITED != 0 {
@@ -78,6 +81,12 @@ pub fn browse(core: &mut Core, plug: &str) -> Value {
             }
             (Some(file), format!("USD (*.usd *.usda *.usdc *.usdz);;{all}"), "usd")
         }
+        (COPY_OUT, "destination") => {
+            // The folder copied to is made when it is browsed for, as a run makes it, so the dialog starts in it.
+            let dest = crate::copy_out::destination(s, id);
+            made(&dest);
+            (Some(dest), String::new(), "")
+        }
         (t, _) if t.starts_with("az") => {
             // Aztek's own nodes take a path that is not a full one from the project's folder.
             let project = project_dir(s, "");
@@ -101,7 +110,7 @@ pub fn browse(core: &mut Core, plug: &str) -> Value {
     let (mut folder, mut name) = (String::new(), String::new());
     if let Some(file) = file {
         // A path that is a folder (the project with nothing written, a path ending in a slash) is where to start.
-        let is_folder = file.is_dir() || written.ends_with('/');
+        let is_folder = mode == "folder" || file.is_dir() || written.ends_with('/');
         let above = if is_folder { Some(file.as_path()) } else { file.parent() };
         folder = above.and_then(standing).map(|d| d.to_string_lossy().replace('\\', "/")).unwrap_or_default();
         // No slash at the end, the root's own apart.

@@ -257,7 +257,7 @@ the outputs are wired into, with each job's dispatcher in the row above it, besi
 
 ![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](mantis-compute.png)
 
-Seven node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait, USD Export; Jobs: Job,
+Eight node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait, Copy, USD Export; Jobs: Job,
 Dispatcher) or with `createNode`:
 
 - `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
@@ -268,6 +268,8 @@ Dispatcher) or with `createNode`:
 - `azScriptOut`: a script run as an output, MEL or Python (see A script as an output, below).
 - `azWaitOut`: a wait-for. It writes nothing; it is done when the outputs wired into it are done and the files it
   names are there (see Outputs that wait, below).
+- `azCopyOut`: a copy or publish of what the outputs wired into it wrote, and of files it names (see A copy or a
+  publish, below).
 - `azUsdOut`: a USD export of the scene, or of the objects wired in, with the USD exporter's options (see A USD export
   as an output, below).
 - `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames. A task's images are named as the
@@ -556,11 +558,71 @@ the wall with nothing set by hand. When a picture's run is done, file nodes look
 project is the default one, the bare name goes to its `images`, the default project deleted under the running
 program is made again, a picture written there shows on the wall, and nothing is written where Aztek was started.
 
+### A copy or a publish
+
+![Two screens: a_publish_of_a_cache_and_notes after Run With What It Copies and Run on dailies, which published v001 and v002](mantis-compute-publish.png)
+
+`azCopyOut` copies what other outputs wrote. Wire outputs into its `after` (or drag a wire from an output's node onto
+it and pick Start ... after ...) and it starts when they are done and copies what each wrote the last time it ran:
+a render's images, a cache's file, what a script added to `azFiles`. A wait-for wired in passes on what it waited
+for: the files it names and what the outputs wired into it wrote. `files` names more files (separated by `;`, a path
+that is not absolute taken from the project's folder); `*` and `?` in a file's name match any letters and any one
+letter, so `plates/*.exr` is every EXR in `plates`.
+
+Everything goes to `destination`, a folder: a full path as written, a relative path from the project's folder, and
+empty is `publish/<node>` in the project. With `versioned` on (the default) it is a publish:
+
+- Each run goes into a new folder in the destination, `v001`, `v002` and so on, after the highest there, made by hand
+  or not. Nothing published before is written to again.
+- Beside the files is `manifest.json`: the output, the version, when, the scene, and for each file its `source`, its
+  place in the version (`file`), its size in bytes and its SHA-256.
+- The version is put together under a hidden name (`.<node>.part-<process>`) and named `vNNN` only once every file
+  is in and the manifest written. A run that fails, or a task that is ended half way, leaves no version; a failed run
+  removes its hidden folder. One ended half way cannot, so the next run of the node removes it: a hidden folder whose
+  process is not running on this machine and in which nothing has been written for ten minutes (a publish going on
+  from another machine into the same folder is left alone). Two runs that reach the same number at once both end
+  well, one a number further on.
+
+With `versioned` off it is a plain copy into the destination itself: a file of the same name is replaced, nothing
+else is written, and each file is copied beside its place under a hidden name and only put in place once all of them
+are copied, so a run that fails while copying replaces none.
+
+`keepFolders` keeps each file's folders under the project's folder (`plates/a.0001.exr` stays in `plates/`); off,
+every file goes into the one folder by its name. A file from outside the project goes by its name either way.
+
+It is an error, and nothing is copied, when:
+
+- an output wired in has not run in this scene and its files are not known (a cache's file that is there from an
+  earlier session is taken where it writes): the message says to run them together (`outputRun geo pub`), in a job,
+  or to name its files.
+- a file named is not there, or a pattern matches nothing, or there is nothing to copy at all.
+- two files would land on the same name (two `a.exr` from two folders with `keepFolders` off): both are named.
+- a file would be copied onto itself, or onto a folder of its name, or the destination cannot be made.
+
+What an output wrote is kept in the session by the scene (`File > New` and opening a scene forget it) and, in a job's
+run, in the run's folder: each task writes `written/<output>/<first>_<last>_<by>.json` with the files it wrote, whole
+under another name first so it is never read half written. The copy, one task after every task of what it copies,
+reads them there, whichever process or machine wrote them, in the order of their frames. A dispatcher that names a
+`scene` of its own has no run folder the tasks know, so there a copy finds only the files it names.
+
+`outputRun` and `computeTask` return the copies. The line under the node says what it copies and where to
+(`publishes 2 outputs to publish/dailies`, `copies 1 output to delivery`). The destination's folder button asks for a
+folder and starts in it, making it if it is not there. Five scenes in `examples/mantis/compute/` (`a_publish_of_a_cache_and_notes`,
+`a_copy_into_one_folder`, `a_publish_as_the_last_task_of_a_job`, `a_publish_after_a_wait_for`, `copies_of_named_files`).
+`aztek_host/src/copy_out.rs` holds it; `crates/aztek_host/tests/copy_out.rs` the tests, and
+`tools/ui_checks/copy_out.py` presses Run, the node's menu and the destination's folder button under Xvfb with xdotool.
+
+Run on the node copies what was written; its menu (right-click) also has Run With What It Copies, which runs every
+output it waits for, straight or through a wait-for, then copies.
+
+![Two screens: a publish as the last task of a job, after computeRun published the cache's three parts and the stamp](mantis-compute-publish-job.png)
+
 ### Browsing for a file a node writes
 
-The folder button beside a file attribute in the Attribute Editor asks one of three things, and the attribute's
+The folder button beside a file attribute in the Attribute Editor asks one of four things, and the attribute's
 definition says which:
 
+- a folder (`flags::FOLDER`): a folder, there or made when browsed for.
 - a file its node writes (`flags::FILE_WRITTEN`): a file to save. Any name is taken, there or not, the button reads
   Save, and a name typed with no ending gets the kind's own (`.png`, `.abc`, `.usd`). A file already there is taken
   with no question, since choosing writes nothing: the node writes when it runs.
@@ -581,6 +643,8 @@ is not there, as a run makes it; folders under it are not.
 | `azWaitOut` | `files` | any name | the project, or the first file's folder | |
 | `azModel` | `file` | a file to open | the project, or the written path's folder | safetensors and GGUF |
 | `azScriptOut` | `file` | a file to open | the project, or the written path's folder | MEL and Python |
+| `azCopyOut` | `destination` | a folder | the destination, made if it is not there | |
+| `azCopyOut` | `files` | any name | the project, or the first file's folder | |
 
 ![Two screens: the folder button beside Output File of bricks in a_texture_from_words asks for a file to save, in the project's images folder, with bricks.png, which is not there yet, ready to accept](mantis-file-save-picture.png)
 

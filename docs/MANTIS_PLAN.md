@@ -58,7 +58,7 @@ How an item is worked:
    Slices:
    - a. A script as an output: done 14/12/2026 (see Done).
    - b. A wait-for: done 14/12/2026 (see Done).
-   - c. (in progress, 15/12/2026 01:40 UTC) A file copy or publish of what other outputs wrote.
+   - c. A file copy or publish of what other outputs wrote: done 15/12/2026 (see Done).
    - d. A USD export of the scene with the exporter's options: done 15/12/2026 (see Done).
    - e. A playblast.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
@@ -519,6 +519,21 @@ How an item is worked:
 - 15/12/2026: Context View, a wire that runs back up. A node driving one above it (`shown` hides `coin` in
   `a_coin_game`) had its wire drawn straight up through the nodes between, where it hid behind them. It now goes out
   beside them. Seen in the README's Real-Time picture.
+- 15/12/2026: Compute 3c, a copy or publish. `azCopyOut` copies what the outputs wired into its `after` wrote (through
+  a wait-for too) and the files it names (`*` and `?` in a name) into `destination`: with `versioned` on, a new
+  `vNNN` folder each run with a `manifest.json` (source, size, SHA-256), put together under a hidden name and named
+  only once whole; off, files replaced in one folder, put in place only once all are copied. What each output wrote
+  is noted in the session and, in a job, in the run's `written/` folder, so a copy that is the job's last task finds
+  what other processes wrote. Leftovers of a run killed half way are removed by the next run. Run on the node copies;
+  its menu has Run With What It Copies. The destination's folder button asks for a folder (`flags::FOLDER`). Five
+  scenes in `examples/mantis/compute/`; `tools/ui_checks/copy_out.py` presses it all with xdotool. Found on the way and
+  fixed first: Aztek crashed (SIGSEGV) when a node's menu in the Context View ran a Python script output while a
+  script waited in `processEvents`: PySide lets go of the GIL behind pyo3's back, and pyo3 then ran Python with no
+  thread state. `python::attach` now takes the thread's state back when the interpreter says it is not held, and an
+  exception is read into text while Python is held (`attach_str`); `tests/python_detached.rs` crashed before the fix.
+  Left: a dispatcher with a `scene` of its own has no run folder, so there a copy finds only the files it names;
+  a copy's frames are not filtered (it copies everything its outputs wrote last); other places in `python.rs` that
+  keep a Python object or error past `attach` (plug-in commands and data) were not changed.
 - 15/12/2026: Compute 3d, a USD export as an output. `azUsdOut` writes the scene, or the objects wired into it or
   named, through the USD exporter, with the exporter's options as attributes of its own names and defaults and an
   `options` string in the export dialog's form for the rest (it wins; an unknown name is a warning, `file` and

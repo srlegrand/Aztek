@@ -35,6 +35,44 @@ thread_local! {
     static COMMANDS: RefCell<Vec<CommandDef<Session>>> = const { RefCell::new(Vec::new()) };
 }
 
+/// `Python::attach`, safe when Python was let go of by code pyo3 does not see. PySide lets go of the GIL around a
+/// nested event loop (`processEvents`, a menu's or a dialog's `exec`) with the C API alone, so a script run from the
+/// host can be below a Qt event that calls the host again: pyo3 still counts the outer attach and would run Python
+/// with no thread state, which ended Aztek (a node's menu in the Context View, picked while a script waited in
+/// `processEvents`, ran a script output; 15/12/2026). Here the thread's state is taken back first when the
+/// interpreter says this thread does not hold it, and given back after.
+pub(crate) fn attach<F, R>(f: F) -> R
+where
+    F: for<'py> FnOnce(Python<'py>) -> R,
+{
+    // SAFETY: both only read the interpreter's state; Py_IsInitialized is safe to call at any time, and
+    // PyGILState_Check only once it is.
+    let detached = unsafe { pyo3::ffi::Py_IsInitialized() != 0 && pyo3::ffi::PyGILState_Check() == 0 };
+    if !detached {
+        return Python::attach(f);
+    }
+    // SAFETY: the interpreter is running and this thread does not hold the GIL: Ensure takes it (restoring the
+    // thread's own state when it has one) and Release puts things back as they were, after f, even if f unwinds.
+    struct Given(pyo3::ffi::PyGILState_STATE);
+    impl Drop for Given {
+        fn drop(&mut self) {
+            unsafe { pyo3::ffi::PyGILState_Release(self.0) };
+        }
+    }
+    let _held = Given(unsafe { pyo3::ffi::PyGILState_Ensure() });
+    Python::attach(f)
+}
+
+/// `attach` for Python that gives a result or an exception, the exception read into its text while Python is still
+/// held: reading it after (a `PyErr` shown with `{e}`) needs Python too, and where a nested event loop let go of it
+/// there is none.
+pub(crate) fn attach_str<F, T>(f: F) -> Result<T, String>
+where
+    F: for<'py> FnOnce(Python<'py>) -> PyResult<T>,
+{
+    attach(|py| f(py).map_err(|e| e.to_string()))
+}
+
 static MAIN: OnceLock<ThreadId> = OnceLock::new();
 /// The Python object holding the plugin entry points; set when aztek.api.OpenAztek is imported.
 static HOOKS: OnceLock<Py<PyAny>> = OnceLock::new();
@@ -147,7 +185,7 @@ fn replay(g: &mut Graph, inst: &Py<PyAny>, method: &str) {
     s.commands.set_previewing(true);
     std::mem::swap(g, &mut s.graph);
     nested(&mut s, || {
-        Python::attach(|py| {
+        attach(|py| {
             if let Err(e) = hook_call(py, "command_replay", (inst.clone_ref(py), method)) {
                 DEFERRED.lock().unwrap().push((format!("# Error: {e} #"), LineKind::Error));
             }
@@ -160,7 +198,7 @@ fn run_plugin_command(s: &mut Session, name: &str, a: &Args) -> CmdResult {
     let input = json!({"args": a.positional, "flags": a.flags}).to_string();
     let was_on = s.graph.undo_stack().enabled();
     let (out, undo) = nested(s, || {
-        Python::attach(|py| -> (Result<String, String>, Option<Py<PyAny>>) {
+        attach(|py| -> (Result<String, String>, Option<Py<PyAny>>) {
             let Some(hooks) = HOOKS.get() else { return (Err("the Python API is not loaded".into()), None) };
             let hooks = hooks.bind(py);
             let made = hooks.call_method1("command_new", (name,)).and_then(|t| t.extract::<(Py<PyAny>, bool)>());
@@ -181,7 +219,7 @@ fn run_plugin_command(s: &mut Session, name: &str, a: &Args) -> CmdResult {
     });
     let r = answer(out)?;
     if let Some(inst) = undo {
-        let redo_inst = Python::attach(|py| inst.clone_ref(py));
+        let redo_inst = attach(|py| inst.clone_ref(py));
         s.graph.undo_stack_mut().record(FnAction::new(move |g: &mut Graph| replay(g, &inst, "undoIt"), move |g: &mut Graph| replay(g, &redo_inst, "redoIt")));
     }
     Ok(r)
@@ -222,7 +260,7 @@ fn register_command(py: Python<'_>, name: &str, owner: &str, flags: &str) -> PyR
 fn set_usd_resolve_hook(func: Option<Py<PyAny>>) {
     match func {
         Some(f) => aztek_usd::extras::set_resolve_hook(Some(Arc::new(move |asset: &str| {
-            Python::attach(|py| f.call1(py, (asset,)).ok().and_then(|r| r.extract::<Option<String>>(py).ok()).flatten())
+            attach(|py| f.call1(py, (asset,)).ok().and_then(|r| r.extract::<Option<String>>(py).ok()).flatten())
         }))),
         None => aztek_usd::extras::set_resolve_hook(None),
     }
@@ -275,7 +313,7 @@ fn register_translator(name: &str, owner: &str, extension: &str, read: bool, wri
     HOOKED.call_once(|| {
         aztek_scene::ma_file::set_translator_hook(Arc::new(|s: &mut Session, name: &str, mode: &str, path: &str, options: &str| {
             let (name, mode, path, options) = (name.to_string(), mode.to_string(), path.to_string(), options.to_string());
-            answer(nested(s, || Python::attach(|py| hook_call(py, "translate", (name.as_str(), mode.as_str(), path.as_str(), options.as_str())))))
+            answer(nested(s, || attach(|py| hook_call(py, "translate", (name.as_str(), mode.as_str(), path.as_str(), options.as_str())))))
         }));
     });
     aztek_scene::ma_file::register_plugin_translator(aztek_scene::ma_file::PluginTranslator {
@@ -313,7 +351,7 @@ impl aztek_scene::plug::Data for PyData {
         &self.kind
     }
     fn to_json(&self) -> Value {
-        let text = Python::attach(|py| hook_call(py, "data_write", (self.obj.clone_ref(py),))).unwrap_or_default();
+        let text = attach(|py| hook_call(py, "data_write", (self.obj.clone_ref(py),))).unwrap_or_default();
         json!({"kind": self.kind, "pluginData": true, "text": text})
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -345,7 +383,7 @@ fn register_data(name: &str) {
         name,
         Arc::new(move |j: &Value| {
             let text = j.get("text").and_then(Value::as_str).unwrap_or("").to_string();
-            Python::attach(|py| -> Result<aztek_scene::plug::DataPtr, String> {
+            attach(|py| -> Result<aztek_scene::plug::DataPtr, String> {
                 let hooks = HOOKS.get().ok_or("the Python API is not loaded")?;
                 let obj = hooks.bind(py).call_method1("data_read", (kind.as_str(), text.as_str())).map_err(|e| e.to_string())?;
                 if obj.is_none() {
@@ -381,7 +419,7 @@ pub(crate) fn fire_message(s: &mut Session, id: i64, payload: &str) -> Option<Va
     if ensure().is_err() || HOOKS.get().is_none() {
         return None;
     }
-    let out = nested(s, || Python::attach(|py| hook_call(py, "message", (id, payload))));
+    let out = nested(s, || attach(|py| hook_call(py, "message", (id, payload))));
     match out {
         Ok(t) if !t.is_empty() => serde_json::from_str(&t).ok(),
         Ok(_) => None,
@@ -398,7 +436,7 @@ pub(crate) fn ik_solve(ty: &str, input: &Value) -> Option<Vec<glam::DVec3>> {
         return None;
     }
     let was = IN_COMPUTE.with(|c| c.replace(true));
-    let out = Python::attach(|py| hook_call(py, "ik_solve", (ty, input.to_string())));
+    let out = attach(|py| hook_call(py, "ik_solve", (ty, input.to_string())));
     IN_COMPUTE.with(|c| c.set(was));
     let out = match out {
         Ok(t) => t,
@@ -542,7 +580,7 @@ fn compute(type_name: &str, id: NodeId, name: &str, time: f64, d: &mut NodeData)
         input = v.to_string();
     }
     let was = IN_COMPUTE.with(|c| c.replace(true));
-    let out = Python::attach(|py| hook_call(py, "compute", (type_name, id, name, time, input.as_str())));
+    let out = attach(|py| hook_call(py, "compute", (type_name, id, name, time, input.as_str())));
     IN_COMPUTE.with(|c| c.set(was));
     // What was handed over for this compute goes back.
     DATA_HANDOFF.lock().unwrap().retain(|(k, _)| !keys.contains(k));
@@ -570,7 +608,7 @@ pub(crate) fn plugin_command(s: &mut Session, method: &'static str, a: &Args) ->
     ensure().map_err(CommandError::new)?;
     let input = json!({"args": a.positional, "flags": a.flags}).to_string();
     answer(nested(s, || {
-        Python::attach(|py| {
+        attach(|py| {
             py.import("aztek.api.OpenAztek").map_err(|e| e.to_string())?;
             hook_call(py, method, (input.as_str(),))
         })
@@ -584,7 +622,7 @@ pub fn register_commands(s: &mut Session) {
         CommandDef::<Session>::new("aztekPython", "Run Python from inside a command, as schema translators do.", |s, a| {
             ensure().map_err(CommandError::new)?;
             let code = CString::new(a.pos_str(0).unwrap_or("")).map_err(|e| CommandError::new(e.to_string()))?;
-            let r: Result<(), String> = nested(s, || Python::attach(|py| py.run(&code, None, None).map_err(|e| e.to_string())));
+            let r: Result<(), String> = nested(s, || attach(|py| py.run(&code, None, None).map_err(|e| e.to_string())));
             r.map_err(CommandError::new)?;
             Ok(Value::Null)
         })
@@ -965,9 +1003,9 @@ fn ensure() -> Result<(), String> {
             if home.is_some() {
                 // Read once, at start-up: kept, it would point the system's own Python, run from a script, at this one.
                 std::env::remove_var("PYTHONHOME");
-                let _ = Python::attach(|py| py.run(c"import os; os.environ.pop('PYTHONHOME', None)", None, None));
+                let _ = attach(|py| py.run(c"import os; os.environ.pop('PYTHONHOME', None)", None, None));
             }
-            let r = Python::attach(|py| -> PyResult<()> {
+            let r = attach_str(|py| -> PyResult<()> {
                 let code = std::ffi::CString::new(include_str!("../python/bootstrap.py")).unwrap();
                 py.run(&code, None, None)?;
                 // Aztek's own packages, where aztekpy's pip puts them: on the path of every session, ahead of the
@@ -1019,7 +1057,7 @@ pub fn packages_folder() -> std::path::PathBuf {
     if let Some(d) = std::env::var_os("AZTEK_PYTHON_PACKAGES").filter(|d| !d.is_empty()) {
         return d.into();
     }
-    let v = Python::attach(|py| py.version_info().major.to_string() + "." + &py.version_info().minor.to_string());
+    let v = attach(|py| py.version_info().major.to_string() + "." + &py.version_info().minor.to_string());
     crate::user_folder::own_folder().join("python").join(v).join("site-packages")
 }
 
@@ -1032,7 +1070,7 @@ pub fn python_main(exe: &str, args: &[String]) -> i32 {
         return 1;
     }
     let dir = packages_folder();
-    Python::attach(|py| -> PyResult<i32> {
+    attach_str(|py| -> PyResult<i32> {
         let main = py.import("__main__")?;
         main.getattr("_aztek_pymain")?.call1((args.to_vec(), exe, dir.to_string_lossy().to_string()))?.extract()
     })
@@ -1051,7 +1089,7 @@ pub(crate) fn started() -> bool {
 pub(crate) fn eval_from_mel(core: &mut Core, src: &str) -> Result<Value, String> {
     let saved = NESTED.with(|c| c.replace(core as *mut Core));
     let r = ensure().and_then(|()| {
-        Python::attach(|py| -> PyResult<String> {
+        attach_str(|py| -> PyResult<String> {
             let main = py.import("__main__")?;
             main.getattr("_aztek_eval")?.call1((src,))?.extract()
         })
@@ -1065,7 +1103,7 @@ pub(crate) fn eval_from_mel(core: &mut Core, src: &str) -> Result<Value, String>
 fn call_main(core: &mut Core, func: &str, args: impl for<'py> pyo3::call::PyCallArgs<'py>) -> Result<(), String> {
     let saved = NESTED.with(|c| c.replace(core as *mut Core));
     let r = ensure().and_then(|()| {
-        Python::attach(|py| -> PyResult<()> {
+        attach_str(|py| -> PyResult<()> {
             py.import("__main__")?.getattr(func)?.call1(args)?;
             Ok(())
         })
@@ -1085,7 +1123,7 @@ pub(crate) fn fire_value(core: &mut Core, id: i64, args: &[Value]) -> Result<Val
     let saved = NESTED.with(|c| c.replace(core as *mut Core));
     let text = Value::Array(args.to_vec()).to_string();
     let r = ensure().and_then(|()| {
-        Python::attach(|py| -> PyResult<String> { py.import("__main__")?.getattr("_aztek_fire_value")?.call1((id, text))?.extract() }).map_err(|e| e.to_string())
+        attach_str(|py| -> PyResult<String> { py.import("__main__")?.getattr("_aztek_fire_value")?.call1((id, text))?.extract() }).map_err(|e| e.to_string())
     });
     NESTED.with(|c| c.set(saved));
     serde_json::from_str(&r?).map_err(|e| e.to_string())
@@ -1096,7 +1134,7 @@ pub(crate) fn fire_value_kw(core: &mut Core, id: i64, kwargs: &Value) -> Result<
     let saved = NESTED.with(|c| c.replace(core as *mut Core));
     let text = kwargs.to_string();
     let r = ensure().and_then(|()| {
-        Python::attach(|py| -> PyResult<String> { py.import("__main__")?.getattr("_aztek_fire_value_kw")?.call1((id, text))?.extract() }).map_err(|e| e.to_string())
+        attach_str(|py| -> PyResult<String> { py.import("__main__")?.getattr("_aztek_fire_value_kw")?.call1((id, text))?.extract() }).map_err(|e| e.to_string())
     });
     NESTED.with(|c| c.set(saved));
     serde_json::from_str(&r?).map_err(|e| e.to_string())
@@ -1128,7 +1166,7 @@ pub fn run_status(src: &str) -> i32 {
         let _ = with_core(|core| core.push(format!("# Error: {e} #"), LineKind::Error));
         return 1;
     }
-    let r = Python::attach(|py| -> PyResult<i32> {
+    let r = attach_str(|py| -> PyResult<i32> {
         let main = py.import("__main__")?;
         match main.getattr("_aztek_run")?.call1((src,)) {
             Ok(_) => Ok(main.getattr("_aztek_run_failed")?.is_truthy()? as i32),
@@ -1164,7 +1202,7 @@ pub fn run(src: &str) {
         let _ = with_core(|core| core.push(format!("# Error: {e} #"), LineKind::Error));
         return;
     }
-    let r = Python::attach(|py| -> PyResult<()> {
+    let r = attach_str(|py| -> PyResult<()> {
         let main = py.import("__main__")?;
         main.getattr("_aztek_run")?.call1((src,))?;
         Ok(())
@@ -1182,7 +1220,7 @@ pub fn run(src: &str) {
 /// host, since importing the modules may run commands.
 pub fn completion_modules() -> Result<String, String> {
     ensure().and_then(|()| {
-        Python::attach(|py| -> PyResult<String> { py.import("__main__")?.getattr("_aztek_completion_modules")?.call0()?.extract() })
+        attach_str(|py| -> PyResult<String> { py.import("__main__")?.getattr("_aztek_completion_modules")?.call0()?.extract() })
             .map_err(|e| e.to_string())
     })
 }
@@ -1191,7 +1229,7 @@ pub fn completion_modules() -> Result<String, String> {
 /// first completed; the bootstrap keeps the answer.
 pub fn completion_class(module: &str, class: &str) -> Result<String, String> {
     ensure().and_then(|()| {
-        Python::attach(|py| -> PyResult<String> {
+        attach_str(|py| -> PyResult<String> {
             py.import("__main__")?.getattr("_aztek_completion_class")?.call1((module, class))?.extract()
         })
         .map_err(|e| e.to_string())

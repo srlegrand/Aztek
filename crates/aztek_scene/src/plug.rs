@@ -282,6 +282,8 @@ pub mod flags {
     pub const FILE_WRITTEN: u32 = 1 << 23;
     /// With FILE: a file the node reads that need not be there yet, one it waits for. Editors take any name for it.
     pub const FILE_AWAITED: u32 = 1 << 24;
+    /// With FILE: a folder, not a file. Editors browse for a folder.
+    pub const FOLDER: u32 = 1 << 25;
 }
 
 #[derive(Clone, Debug)]

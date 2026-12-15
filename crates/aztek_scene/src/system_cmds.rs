@@ -64,6 +64,9 @@ pub struct Extras {
     pub db: crate::db_cmds::DbState,
     /// The custom evaluators and the deformer evaluator's settings.
     pub eval: crate::eval_cmds::EvalState,
+    /// What each output node of the Compute context wrote the last time it ran in this scene, by the node's path: what
+    /// a copy (azCopyOut) after it copies.
+    pub outputs_written: BTreeMap<String, Vec<String>>,
 }
 
 /// What a query asks for: the first flag -q names.
