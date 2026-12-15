@@ -260,7 +260,7 @@ pub(crate) fn run(s: &mut Session, id: NodeId, frames: Option<Frames>) -> CmdRes
     // The process answers to nothing of this one's: not the script history echo, not a batch's flags.
     cmd.env_remove("AZTEK_ECHO");
     let mut child = cmd.spawn().map_err(|e| CommandError::new(format!("{name}: {program} could not be started to draw the frames: {e}")))?;
-    log::info!("{name}: drawing {} frame{} through {camera} at {size} in a process of its own", list.len(), if list.len() == 1 { "" } else { "s" });
+    aztek_scene::sys_misc::print(format!("// {name}: drawing {} frame{} through {camera} at {size} in a process of its own //", list.len(), if list.len() == 1 { "" } else { "s" }));
     let stall = float(&s.graph, id, "stallTimeout");
     let stall = (stall > 0.0).then(|| Duration::from_secs_f64(stall));
     let mut seen = 0usize;

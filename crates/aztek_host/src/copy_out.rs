@@ -317,7 +317,7 @@ pub(crate) fn clear_left_behind(dest: &Path, prefix: &str) {
         if !running && still {
             let removed = if e.path().is_dir() { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
             match removed {
-                Ok(()) => log::info!("{}: removed what a run ended half way left", slashed(&e.path())),
+                Ok(()) => aztek_scene::sys_misc::print(format!("// {}: removed what a run ended half way left //", slashed(&e.path()))),
                 Err(err) => log::warn!("{}: {err}", slashed(&e.path())),
             }
         }

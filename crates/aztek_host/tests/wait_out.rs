@@ -286,10 +286,18 @@ fn the_queues_and_clouds_submit_a_stage_after_the_one_before() {
     let first = read(&written, "job-0.sbatch");
     assert!(first.contains("#SBATCH --array=0-2%2") && first.contains("#SBATCH --partition=gpu") && first.contains("computeTask -index $SLURM_ARRAY_TASK_ID job"), "{first}");
     assert!(read(&written, "job-3.sbatch").contains("#SBATCH --array=5-5%2"));
-    // A submission that fails stops the script: nothing after it is submitted.
-    let (_, calls, ran) = submit_with_stand_ins(&mut c, &dir, &[("sbatch", "[ -f count ] && exit 1; echo 7 > count; echo 7")]);
+    // Each id is said as it comes back, so the run can name the jobs.
+    let said = String::from_utf8_lossy(&ran.stdout);
+    assert_eq!(said.lines().collect::<Vec<_>>(), vec!["job-0: submitted as 101", "job-1: submitted as 102", "job-2: submitted as 103", "job-3: submitted as 104"]);
+    // A submission that fails stops the script: nothing after it is submitted, and the stages already queued are
+    // cancelled again, so a half submitted job is not left running.
+    let (_, calls, ran) = submit_with_stand_ins(&mut c, &dir, &[("sbatch", "[ -f count ] && exit 1; echo 7 > count; echo '7;cluster'"), ("scancel", "")]);
     assert!(!ran.status.success());
-    assert_eq!(calls.lines().count(), 2, "{calls}");
+    assert_eq!(calls.lines().collect::<Vec<_>>(), vec!["sbatch --parsable job-0.sbatch", "sbatch --parsable --dependency=afterok:7 --kill-on-invalid-dep=yes job-1.sbatch", "scancel 7"], "{calls}");
+    // The first submission refused: nothing to cancel.
+    let (_, calls, ran) = submit_with_stand_ins(&mut c, &dir, &[("sbatch", "exit 1"), ("scancel", "")]);
+    assert!(!ran.status.success());
+    assert_eq!(calls.lines().collect::<Vec<_>>(), vec!["sbatch --parsable job-0.sbatch"], "{calls}");
 
     // Deadline: a job a stage over its tasks' numbers, the next given the id of the one before as its dependency.
     c.mel_checked("setAttr farm.mode 4;").unwrap();

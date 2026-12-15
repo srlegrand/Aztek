@@ -824,6 +824,8 @@ impl Plan {
             "kubernetes" => script.push_str(&format!(
                 "# A Job waits for no other Job: each is watched until it is complete or has failed.\nended() {{\n  until kubectl wait{namespace} --for=condition=complete --timeout=0 \"job/$1\" >/dev/null 2>&1; do\n    if kubectl wait{namespace} --for=condition=failed --timeout=0 \"job/$1\" >/dev/null 2>&1; then echo \"$1: failed\" >&2; return 1; fi\n    sleep 10\n  done\n}}\n"
             )),
+            // A stage refused leaves none of the stages before it queued: they are cancelled again.
+            "slurm" => script.push_str("ids=\ntrap '[ $? -eq 0 ] || [ -z \"$ids\" ] || scancel $ids' EXIT\n"),
             _ => {}
         }
         let stages = self.stages.len();
@@ -837,8 +839,8 @@ impl Plan {
                     let text = format!("#!/bin/sh\n#SBATCH --job-name={stage}\n#SBATCH --array={first}-{last}{limit}\n{partition}#SBATCH --output={name}-%a.log\n{}\n", self.task_command("$SLURM_ARRAY_TASK_ID"));
                     files.push((format!("{stage}.sbatch"), text));
                     // --parsable prints the job's id, and after a ; the cluster's name when there is one.
-                    let waits = if k == 0 { String::new() } else { " --dependency=afterok:${id%%;*} --kill-on-invalid-dep=yes".to_string() };
-                    script.push_str(&format!("id=$(sbatch --parsable{waits} {stage}.sbatch)\n"));
+                    let waits = if k == 0 { String::new() } else { " --dependency=afterok:$id --kill-on-invalid-dep=yes".to_string() };
+                    script.push_str(&format!("id=$(sbatch --parsable{waits} {stage}.sbatch)\nid=${{id%%;*}}\nids=\"$ids $id\"\necho \"{stage}: submitted as $id\"\n"));
                 }
                 "deadline" => {
                     let pool = if self.queue.is_empty() { String::new() } else { format!(" -pool {}", quoted(&self.queue)) };
@@ -1238,6 +1240,16 @@ fn run_pool(lines: &[String], after: &[Vec<usize>], at_once: usize, log_dir: &Pa
         .collect()
 }
 
+/// The job ids in what a Slurm submission printed: `sbatch`'s own "Submitted batch job N", or a staged
+/// submission's "name: submitted as N" a stage.
+fn slurm_ids(said: &str) -> Vec<String> {
+    said.lines()
+        .filter_map(|l| l.trim().strip_prefix("Submitted batch job ").or_else(|| l.split_once(": submitted as ").map(|(_, id)| id)))
+        .map(|id| id.split(|c: char| c == ';' || c.is_whitespace()).next().unwrap_or("").to_string())
+        .filter(|id| !id.is_empty())
+        .collect()
+}
+
 fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let job = job_arg(s, a, "computeRun")?;
     let logs = new_run_dir(s, job);
@@ -1261,9 +1273,29 @@ fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         }
     };
     let codes = run_pool(&lines, &p.lines_after(), at_once, &logs);
+    let queued = !matches!(p.mode.as_str(), "local" | "hosts" | "mpi");
+    // A queue or cloud mode has run one thing here, its submission; what it printed is task-0.log.
+    let said = if queued { std::fs::read_to_string(logs.join("task-0.log")).unwrap_or_default() } else { String::new() };
     record["finished"] = json!(time_now().1);
     record["exitCodes"] = json!(codes);
+    if p.mode == "slurm" {
+        // The ids the cluster gave, a stage each, to follow them with squeue or sacct.
+        record["submitted"] = json!(slurm_ids(&said));
+    }
     write_record(&logs, &record)?;
+    if queued && codes.first().copied().flatten() != Some(0) {
+        let code = codes.first().copied().flatten().map_or("did not start".to_string(), |c| format!("exit {c}"));
+        let words: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let tail = words[words.len().saturating_sub(3)..].join(" ");
+        let tail = if tail.is_empty() { String::new() } else { format!(": {tail}") };
+        fail!("{}: the submission failed ({code}){tail}. Logs: {}", p.job, logs.display());
+    }
+    if p.mode == "slurm" {
+        if let Some(ids) = record["submitted"].as_array().filter(|ids| !ids.is_empty()) {
+            let ids: Vec<&str> = ids.iter().filter_map(Value::as_str).collect();
+            aztek_scene::sys_misc::print(format!("// {}: submitted to Slurm as job{} {}; it runs there, and squeue -j {} follows it //", p.job, if ids.len() == 1 { "" } else { "s" }, ids.join(", "), ids.join(",")));
+        }
+    }
     let failed: Vec<String> = codes
         .iter()
         .enumerate()
