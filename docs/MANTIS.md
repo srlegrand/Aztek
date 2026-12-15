@@ -1115,7 +1115,10 @@ deformer's offset, a material's colour channel. Nothing else changes: the scene 
 copies it made. In the Context View, Play is a button at the top left of the Real-Time context, always in view; it
 reads Stop while the graph plays, whatever started it (the button, the menu, a script, the `RealTimePlay` runtime
 command). Build... stands beside it. While it plays the keys and the pointer are the graph's (`rtInput` says the same from a script) and
-`rtStep -dt seconds -count n` moves it on by hand, which is how the tests run it. Undo records nothing during play.
+`rtStep -dt seconds -count n` moves it on by hand, which is how the tests run it. Undo records nothing during play. Opening a scene or
+making a new one while the graph plays stops it first, on the scene it plays in, so nothing of the play carries over
+and undo is on again. Saving or exporting while it plays stops it too, with a line in the Script Editor, so the file
+holds the scene as it rests and not the copies and values of the play.
 
 `rtBuild -output folder` (the Build... button, or Build... in the context's menu) writes a build: a folder with a launcher named for it, the
 scene, and the program that plays it. The launcher runs `aztek --play scene.ma`: a bare window through the scene's

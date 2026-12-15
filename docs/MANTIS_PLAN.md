@@ -214,6 +214,9 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Real-Time: saving while the graph plays now stops it first, so the file holds the scene at rest and not the play's
+  copies (they were saved into the file before, and the next play made more on top). Autosave stops a game too. Keep
+  it so, or write the scene at rest and let the play go on?
 - Rigs for item 8b: Highend3d lets a page be read but a download needs an account. Put Cyclops (Rig) and
   Mannequin_rig (both listed CC BY 4.0) in the folder git ignores by hand, or give the run an account to use?
 - Compute: `computeRun` in a queue or cloud mode returns once the queue has the jobs; `exitCodes` in `run.json` is the
@@ -788,5 +791,12 @@ How an item is worked:
   pictures its scene reads, so a built game was grey anywhere else (`rtBuild` now copies them into `textures/`, tiled
   names and name clashes too, and warns of one it cannot find); the player window showed no textures and was titled
   `scene`; in a loop the graph works nodes out in the order they were made, so the game's end, made before the
-  counters, came back one step after R (the example now makes its sums after the counters). Left: with no GPU here a
+  counters, came back one step after R (the example now makes its sums after the counters). Found in the stability pass
+  over Real-Time and fixed: a graph kept playing through `file -o` and `file -new` (the next scene got the old play's
+  put-back and had undo off), and a save while playing wrote the play's copies into the file. Left: with no GPU here a
   frame takes seconds and the game plays in slow motion, so its speed was not judged.
+- 15/12/2026: Stability pass, Real-Time, all 6 scenes. `tools/ui_checks/context_stability.py` under Xvfb (Play, Build...,
+  each node's menu, Tab, drags, Delete, undo): Aztek did not crash or hang and no error line came up. It found that a
+  graph left playing went on through the next scene opened, so every scene after the first was passed while playing
+  (right clicks and Tab are the graph's then, so no menus opened); fixed above, with tests. A pass takes about 25
+  minutes here, the view drawing in software. Left: a second pass now that each scene opens stopped.
