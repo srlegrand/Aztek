@@ -422,6 +422,14 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Stability pass, Scene, all 5 scenes (1 example, 4 unit scenes; the second pass over this context).
+  `context_stability.py scene scene` under Xvfb: Aztek was still there at the end and the Script Editor got no error
+  line; 8, 5, 1, 4 and 4 menus opened, Tab, drags and drops made in each. It took about 50 minutes in software
+  drawing. Found, not fixed: after the pass, in `a_village_street`, nodes lie on top of one another in the Context
+  View, so the lines under group1, group2, group4 and group5 read as two counts written over each other ("4 inside"
+  over "3 inside"); the titles hide it, being alike. Each node draws its own line once (`contextview.cpp`), so two
+  nodes share a place: likely the layout of a node made or reparented by a drop ("Parent under group1") or by Tab's
+  Empty Group, not looked into further.
 - 15/12/2026: Contexts, 8c8: a mirrored shape (an odd number of negative scales in its world matrix) with Double Sided
   off or under Backface Culling is drawn from the side it faces and left out from behind, where it was drawn from both
   sides. Vulkan has culling pipelines whose front faces wind clockwise (`Kind::*Mirrored` in
