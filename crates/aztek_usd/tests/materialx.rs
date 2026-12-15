@@ -273,3 +273,37 @@ fn the_unit_scene_reads() {
     assert!(source(&mut s, "Piece_SS.baseColor").is_some());
     assert!(source(&mut s, "Piece_SS.normalCamera").is_some());
 }
+
+/// Warning lines, as Aztek's log gives them to the Script Editor.
+static LINES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+struct Lines;
+
+impl log::Log for Lines {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.level() <= log::Level::Warn
+    }
+    fn log(&self, r: &log::Record) {
+        LINES.lock().unwrap().push(r.args().to_string());
+    }
+    fn flush(&self) {}
+}
+
+static LOGGER: Lines = Lines;
+
+/// A document that is not there, or not MaterialX, is said in a warning line naming the file, not passed over in
+/// silence with the stage looking empty of materials.
+#[test]
+fn a_materialx_layer_that_cannot_be_read_is_said() {
+    let _ = log::set_logger(&LOGGER);
+    log::set_max_level(log::LevelFilter::Warn);
+    for (tag, text, said) in [("saymissing", None, "is not found"), ("saybroken", Some("<materialx><nodegraph"), "not read")] {
+        let (d, usda) = scene(tag, "piece_mat.mtlx", text);
+        let mut s = session();
+        let shape = s.run("mayaUsd_createStageFromFile", json!({"args": [usda]})).unwrap().as_str().unwrap().to_string();
+        draw(&mut s, &shape);
+        let lines = LINES.lock().unwrap().clone();
+        assert!(lines.iter().any(|l| l.contains(&format!("aztek_usd_mtlx_{}_{tag}", std::process::id())) && l.contains("piece_mat.mtlx") && l.contains(said)), "{tag}: {lines:?}");
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

@@ -202,6 +202,48 @@ thread_local! {
     static HOOK: RefCell<Option<ResolveHook>> = const { RefCell::new(None) };
 }
 
+/// Layers a stage names that were not found, each said once: a reference to a file that is not there composes as
+/// nothing, and without the line the stage would only look empty.
+fn warn_missing(asset: &str) {
+    thread_local! {
+        static SAID: RefCell<std::collections::HashSet<String>> = RefCell::new(std::collections::HashSet::new());
+    }
+    let ext = std::path::Path::new(asset).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !["usd", "usda", "usdc", "usdz", "mtlx", "abc", "obj", "fbx", "glb", "gltf"].contains(&ext.as_str()) {
+        return;
+    }
+    if SAID.with(|c| c.borrow_mut().insert(asset.to_string())) {
+        log::warn!("USD: {asset} is not found");
+    }
+}
+
+/// The `.mtlx` file format (`openusd-mtlx`, as the reference's usdMtlx reads MaterialX), saying in a warning line which
+/// document could not be read and why. The layer is left out of the stage, which goes on without it.
+pub struct Mtlx;
+
+pub static MTLX: Mtlx = Mtlx;
+
+impl openusd::sdf::FileFormat for Mtlx {
+    fn format_id(&self) -> openusd::tf::Token {
+        openusd_mtlx::MTLX.format_id()
+    }
+    fn extensions(&self) -> &[&str] {
+        openusd_mtlx::MTLX.extensions()
+    }
+    fn caps(&self) -> openusd::sdf::FileFormatCaps {
+        openusd_mtlx::MTLX.caps()
+    }
+    fn read_bytes(&self, bytes: openusd::ar::AssetBuffer, source_name: &str) -> Result<openusd::sdf::LayerData, openusd::sdf::FormatError> {
+        openusd_mtlx::MTLX.read_bytes(bytes, source_name).inspect_err(|e| log::warn!("USD: MaterialX document {source_name} not read: {e}"))
+    }
+    fn read(&self, resolver: &dyn openusd::ar::Resolver, resolved: &openusd::ar::ResolvedPath) -> Result<openusd::sdf::LayerData, openusd::sdf::FormatError> {
+        openusd_mtlx::MTLX.read(resolver, resolved).inspect_err(|e| log::warn!("USD: MaterialX document {resolved} not read: {e}"))
+    }
+    fn write(&self, data: &dyn openusd::sdf::AbstractData, sink: &mut dyn openusd::sdf::WriteSeek) -> Result<(), openusd::sdf::FormatError> {
+        openusd_mtlx::MTLX.write(data, sink)
+    }
+}
+
 pub fn set_resolve_hook(h: Option<ResolveHook>) {
     HOOK.with(|c| *c.borrow_mut() = h);
 }
@@ -246,7 +288,11 @@ impl Resolver for AztekResolver {
         let found = match self.mapped(asset_path) {
             Some(m) => self.inner.resolve(&m),
             None => self.inner.resolve(asset_path),
-        }?;
+        };
+        let Some(found) = found else {
+            warn_missing(asset_path);
+            return None;
+        };
         // An Alembic file reads as the USD layer made from it (abc_layer, #100).
         let p: &std::path::Path = &found;
         if p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["abc", "obj", "fbx", "glb", "gltf"].iter().any(|x| e.eq_ignore_ascii_case(x))) {
