@@ -663,7 +663,7 @@ QWidget* file_field(const QJsonObject& a, QWidget* parent) {
     auto* browse = new QToolButton(w);
     browse->setIcon(icon("open", 16));
     browse->setObjectName("fileBrowse");
-    browse->setToolTip(image ? "Browse for an image" : file_mode == "save" ? "Browse for the file to save to" : "Browse for a file");
+    browse->setToolTip(image ? "Browse for an image" : file_mode == "folder" ? "Browse for a folder" : file_mode == "save" ? "Browse for the file to save to" : "Browse for a file");
     QObject::connect(browse, &QToolButton::clicked, browse, [browse, e, plug, image, file_mode] {
         const QJsonObject how = query("fileBrowse", plug).toObject();
         // The browser opens in the folder the host names (where the file would go, for Aztek's own nodes), else
@@ -672,7 +672,9 @@ QWidget* file_field(const QJsonObject& a, QWidget* parent) {
         if (start.isEmpty() && !e->text().isEmpty()) start = QFileInfo(e->text()).absolutePath();
         const QString filter = !how["filter"].toString().isEmpty() ? how["filter"].toString() : image ? QString(kImageFilter) : QString("All Files (*)");
         QString path;
-        if (file_mode == "save" || file_mode == "any") {
+        if (file_mode == "folder") {
+            path = QFileDialog::getExistingDirectory(browse, "Choose a folder", start);
+        } else if (file_mode == "save" || file_mode == "any") {
             const bool save = file_mode == "save";
             QFileDialog d(browse, save ? "Save To" : "Choose a file", start, filter);
             d.setObjectName("fileBrowseDialog");

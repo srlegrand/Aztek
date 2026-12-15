@@ -1,7 +1,8 @@
 //! The Compute context's own nodes and commands. They are Aztek's: the reference has neither.
 //!
 //! An output node (`azRenderOut`, `azCacheOut`, `azScriptOut`) holds what one render, cache or script writes;
-//! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. Any
+//! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. A copy
+//! or publish of what other outputs wrote (`azCopyOut`) is in `copy_out.rs`. Any
 //! output can wait for others: the ones wired into its `after` are done before it starts, in a job and under
 //! `outputRun`. A wait-for (`azWaitOut`) writes nothing: it is the point several outputs are waited for at, and it can
 //! wait for files to be there. `work` gives a job's tasks with what each waits for and the stages they fall into;
@@ -36,8 +37,9 @@ pub const RENDER_OUT: &str = "azRenderOut";
 pub const CACHE_OUT: &str = "azCacheOut";
 pub const SCRIPT_OUT: &str = "azScriptOut";
 pub const WAIT_OUT: &str = "azWaitOut";
+pub const COPY_OUT: &str = "azCopyOut";
 /// Every output node type: what a job's `outputs` takes and `outputRun` runs.
-pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT];
+pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT, COPY_OUT];
 /// The attr of every output that takes the outputs to be done before it starts.
 pub const AFTER: &str = "after";
 /// First frame, last frame, step.
@@ -58,6 +60,8 @@ pub const HASH_ATTRIBUTE: &str = "aztek:sceneSha256";
 struct RunCopy {
     /// The copy's path as run.json has it: where the machine that started the run sees it.
     path: String,
+    /// The run's folder as this machine sees it: the one the copy was opened from.
+    folder: PathBuf,
     /// The SHA-256 of the file that was opened.
     sha256: String,
     /// The name the scene carries since: the scene the copy was taken from. A scene of another name is not the copy.
@@ -65,6 +69,12 @@ struct RunCopy {
 }
 
 static RUN_COPY: std::sync::Mutex<Option<RunCopy>> = std::sync::Mutex::new(None);
+
+/// The run's folder, as this machine sees it, when this session's scene is a run's copy: a task of a job's run.
+pub(crate) fn run_folder(s: &Session) -> Option<PathBuf> {
+    let held = RUN_COPY.lock().unwrap_or_else(|e| e.into_inner());
+    held.as_ref().filter(|c| c.run_as == s.scene_path).map(|c| c.folder.clone())
+}
 
 /// The copy and hash to name in a render of this session's scene, when the scene is a run's copy.
 fn run_copy_of(s: &Session) -> Option<(String, String)> {
@@ -139,6 +149,14 @@ pub fn register_types() {
                 AttrDef { flags: flags::INPUT | flags::STORABLE | flags::FILE | flags::FILE_AWAITED, ..text("files", "fls", "", "Files that must be there too, separated by ; when several. A path that is not absolute is taken from the project's folder.") },
                 AttrDef { min_value: Some(0.0), ..number("timeout", "to", 0.0, "Seconds to wait for files that are not there yet, looking twice a second. 0: they are there when it starts, or it fails.") },
             ],
+        );
+        let mut copy = vec![after()];
+        copy.extend(crate::copy_out::attrs());
+        make(
+            COPY_OUT,
+            "copy",
+            "A copy or publish of what the outputs wired into its after wrote, and of the files it names: into a new version's folder with a manifest each run (versioned), or into one folder. outputRun runs it; in a job it is one task.",
+            copy,
         );
         make(SCRIPT_OUT, "script", "A script to run as an output: MEL or Python, once, once in each task of a job, or at every frame. outputRun runs it; what it adds to azFiles is what it wrote.", script);
         make(CACHE_OUT, "database-export", "A geometry cache to write: objects over a frame range to an Alembic or USD file. outputRun writes it.", cache);
@@ -372,6 +390,9 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
         wait_for_files(s, id, &name)?;
         return Ok(Vec::new());
     }
+    if ty == COPY_OUT {
+        return crate::copy_out::run(s, id);
+    }
     let (a, b, by) = frames.unwrap_or_else(|| frame_range(s, id));
     if ty == RENDER_OUT {
         let camera = string(&s.graph, id, "camera");
@@ -480,8 +501,12 @@ pub(crate) fn output_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec
 
 fn output_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let mut files = Vec::new();
+    let mut ran = Vec::new();
     for (id, frames) in output_work(s, a)? {
-        files.extend(run_output(s, id, frames)?);
+        let found = run_output(s, id, frames)?;
+        crate::copy_out::note(s, id, frames, &found, !ran.contains(&id));
+        ran.push(id);
+        files.extend(found);
     }
     Ok(json!(files))
 }
@@ -533,8 +558,8 @@ pub fn work(s: &mut Session, job: NodeId) -> CmdResult<Work> {
         waits.dedup();
         let path = s.graph.path(o);
         let first_task = out.tasks.len();
-        if s.graph.node(o).is_some_and(|n| n.ty().name == WAIT_OUT) {
-            // A wait-for has no frames: one task.
+        if s.graph.node(o).is_some_and(|n| n.ty().name == WAIT_OUT || n.ty().name == COPY_OUT) {
+            // A wait-for or a copy has no frames: one task.
             out.tasks.push(Task { output: path, first: 0.0, last: 0.0, by: 1.0 });
         } else {
             let range = frame_range(s, o);
@@ -620,7 +645,7 @@ fn civil(days: i64) -> (i64, u32, u32) {
 }
 
 /// The time now, UTC: as a folder name that sorts by time, and as ISO 8601.
-fn time_now() -> (String, String) {
+pub(crate) fn time_now() -> (String, String) {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let (y, m, d) = civil(secs.div_euclid(86_400));
     let t = secs.rem_euclid(86_400);
@@ -958,7 +983,8 @@ pub(crate) fn open_scene(core: &mut crate::Core, path: &str) -> Result<(), Strin
     }
     core.open(path)?;
     core.s.scene_path = (!scene.is_empty()).then_some(scene);
-    held(Some(RunCopy { path: record["scene"].as_str().unwrap_or(path).replace('\\', "/"), sha256, run_as: core.s.scene_path.clone() }));
+    let folder = Path::new(path).parent().map(Path::to_path_buf).unwrap_or_default();
+    held(Some(RunCopy { path: record["scene"].as_str().unwrap_or(path).replace('\\', "/"), folder, sha256, run_as: core.s.scene_path.clone() }));
     for wanted in record["references"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         if core.s.extras.references.entries.iter().any(|e| e.rfn == wanted && !e.loaded) {
             core.s.run("file", json!({"loadReference": wanted})).map_err(|e| format!("{wanted}: {e}"))?;
@@ -1095,8 +1121,12 @@ pub(crate) fn task_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec<(
 /// One task, or a rank's share of them, on whatever machine was handed it.
 fn compute_task(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let mut files = Vec::new();
+    let mut ran = Vec::new();
     for (id, frames) in task_work(s, a)? {
-        files.extend(run_output(s, id, frames)?);
+        let found = run_output(s, id, frames)?;
+        crate::copy_out::note(s, id, frames, &found, !ran.contains(&id));
+        ran.push(id);
+        files.extend(found);
     }
     Ok(json!(files))
 }
@@ -1231,7 +1261,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "outputRun",
-            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.",
+            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut, azCopyOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles; for a copy, the copies. Aztek's own.",
             output_run,
         )
         .positional("output nodes")

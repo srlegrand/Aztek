@@ -148,10 +148,15 @@ pub(crate) fn intercept(core: &mut Core, name: &str, call: &Value) -> Option<Res
         return None;
     }
     let mut files = Vec::new();
+    let mut ran = Vec::new();
     for (id, frames) in work {
         let found = if is_script(core, id) { run(core, id, frames) } else { pipeline::run_output(&mut core.s, id, frames).map_err(|e| e.to_string()) };
         match found {
-            Ok(found) => files.extend(found),
+            Ok(found) => {
+                crate::copy_out::note(&mut core.s, id, frames, &found, !ran.contains(&id));
+                ran.push(id);
+                files.extend(found);
+            }
             Err(e) => return Some(Err(e)),
         }
     }
