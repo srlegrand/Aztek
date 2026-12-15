@@ -79,3 +79,20 @@ fn pivot_orients_to_the_surface_under_it() {
     at(&mut s, [3.0, 3.0, 3.0]);
     assert!(near(z_axis(&mut s), [t, t, t]));
 }
+
+/// xform queried on a shape read the transform's `matrix` slot, which on a shape holds another attribute, and the
+/// panic ended the program (a USD proxy shape asked for its bounding box). A shape's own matrix is the identity; the
+/// flags only a transform answers fail as before.
+#[test]
+fn xform_query_on_a_shape_does_not_end_the_program() {
+    let mut s = Session::new();
+    s.run("polyCube", json!({"name": "box"})).unwrap();
+    s.run("move", json!({"args": [1.0, 2.0, 3.0, "box"]})).unwrap();
+    let m = s.run("xform", json!({"args": ["boxShape"], "query": true, "matrix": true})).unwrap();
+    assert_eq!(m, json!([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]));
+    let w = s.run("xform", json!({"args": ["boxShape"], "query": true, "matrix": true, "worldSpace": true})).unwrap();
+    assert_eq!(&w.as_array().unwrap()[12..15], &[json!(1.0), json!(2.0), json!(3.0)]);
+    for flag in ["boundingBox", "translation", "rotatePivot"] {
+        assert!(s.run("xform", json!({"args": ["boxShape"], "query": true, "worldSpace": true, flag: true})).is_err(), "{flag}");
+    }
+}
