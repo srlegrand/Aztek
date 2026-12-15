@@ -1,0 +1,233 @@
+//! Open production USD scenes from the USD Assets Working Group, fetched by `tools/mantis_usd_scenes.py` into
+//! `tests/production/usd/` (git ignores it). Each is opened as a stage and drawn, its variants switched through
+//! `usdPrim`, imported into nodes, exported and imported again. A scene that was not fetched is skipped.
+//!
+//! The time and the memory each step took are printed: `cargo test --release -p aztek_usd --test production_scenes
+//! -- --nocapture --test-threads 1` gives the figures docs/MANTIS.md notes.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use aztek_scene::session::Session;
+use aztek_usd::draw::{Filter, Scene};
+use serde_json::{json, Value};
+
+fn scene_file(rel: &str) -> Option<String> {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/production/usd").join(rel);
+    if p.is_file() {
+        Some(p.canonicalize().unwrap().to_string_lossy().into_owned())
+    } else {
+        eprintln!("skipped: {} is absent (python3 tools/mantis_usd_scenes.py fetches it)", p.display());
+        None
+    }
+}
+
+fn session() -> Session {
+    let mut s = Session::new();
+    aztek_scene::cameras::make_defaults(&mut s.graph);
+    aztek_usd::install(&mut s);
+    s
+}
+
+fn temp(tag: &str, name: &str) -> String {
+    let dir = std::env::temp_dir().join(format!("aztek_usd_production_{}_{tag}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name).to_string_lossy().into_owned()
+}
+
+/// The resident memory now and at its peak, in MB, from the kernel's own count.
+fn memory() -> (u64, u64) {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let field = |name: &str| {
+        status
+            .lines()
+            .find(|l| l.starts_with(name))
+            .and_then(|l| l.split_whitespace().nth(1))
+            .and_then(|v| v.parse::<u64>().ok())
+            .map_or(0, |kb| kb / 1024)
+    };
+    (field("VmRSS:"), field("VmHWM:"))
+}
+
+fn note(scene: &str, step: &str, t: Instant) {
+    let (rss, peak) = memory();
+    println!("{scene}: {step} in {:.2} s, {rss} MB resident, peak {peak} MB", t.elapsed().as_secs_f64());
+}
+
+/// Reads the whole stage for drawing, as the viewport does, and returns (items, triangles drawn, looks, textured looks).
+fn draw_all(e: &aztek_usd::stages::Entry) -> (usize, usize, usize, usize) {
+    let mut scene = Scene::default();
+    let filter = Filter::default();
+    let start = Instant::now();
+    while !scene.update(&e.stage, e.version.get(), &e.changes.borrow(), &filter, 1.0, Duration::from_millis(50)) {
+        assert!(start.elapsed() < Duration::from_secs(600), "drawing the stage did not finish in ten minutes");
+    }
+    let tris = scene.items.iter().map(|i| scene.geoms[i.geom].indices.len() / 3).sum();
+    let textured = scene.looks.iter().filter(|l| l.texture.is_some()).count();
+    (scene.items.len(), tris, scene.looks.len(), textured)
+}
+
+fn stage_of(s: &mut Session, shape: &str) -> std::rc::Rc<aztek_usd::stages::Entry> {
+    let id = s.graph.find(shape).unwrap().unwrap();
+    aztek_usd::stages::entry_of(&mut s.graph, id).unwrap()
+}
+
+fn meshes(s: &mut Session) -> Vec<String> {
+    let v = s.run("ls", json!({"type": "mesh", "noIntermediate": true})).unwrap();
+    v.as_array().unwrap().iter().map(|m| m.as_str().unwrap().to_string()).collect()
+}
+
+fn faces(s: &mut Session, meshes: &[String]) -> i64 {
+    meshes.iter().map(|m| s.run("polyEvaluate", json!({"args": [m], "face": true})).unwrap().as_i64().unwrap_or(0)).sum()
+}
+
+/// Imports `file` into a new scene, exports it to `.usdc` and `.usda`, and imports each back: the meshes and their
+/// faces come back as they went out. Returns (meshes, faces) of the first import.
+fn round_trip(name: &str, file: &str) -> (usize, i64) {
+    let mut a = session();
+    let t = Instant::now();
+    a.run("mayaUSDImport", json!({"file": file})).unwrap();
+    note(name, "imported into nodes", t);
+    let m = meshes(&mut a);
+    let f = faces(&mut a, &m);
+    assert!(!m.is_empty(), "{name}: the import made no meshes");
+    assert!(f > 0, "{name}: the import's meshes have no faces");
+    let materials = a.run("ls", json!({"materials": true})).unwrap_or(Value::Null).as_array().map_or(0, |v| v.len());
+    println!("{name}: {} meshes, {f} faces, {materials} materials", m.len());
+    for ext in ["usdc", "usda"] {
+        let out = temp(name, &format!("{name}.{ext}"));
+        let t = Instant::now();
+        a.run("mayaUSDExport", json!({"file": out, "exportUVs": true, "exportMaterials": true})).unwrap();
+        note(name, &format!("exported to .{ext} ({} KB)", std::fs::metadata(&out).unwrap().len() / 1024), t);
+        let mut b = session();
+        let t = Instant::now();
+        b.run("mayaUSDImport", json!({"file": out})).unwrap();
+        note(name, &format!("imported back from .{ext}"), t);
+        let m2 = meshes(&mut b);
+        assert_eq!(m2.len(), m.len(), "{name}: .{ext} brought back another number of meshes");
+        assert_eq!(faces(&mut b, &m2), f, "{name}: .{ext} brought back another number of faces");
+    }
+    (m.len(), f)
+}
+
+fn query(s: &mut Session, prim: &str) -> Value {
+    s.run("usdPrim", json!({"args": [prim], "query": true})).unwrap()
+}
+
+fn selection(info: &Value, set: &str) -> String {
+    info["variantSets"]
+        .as_array()
+        .and_then(|sets| sets.iter().find(|v| v["name"] == json!(set)))
+        .map(|v| v["selection"].as_str().unwrap_or("").to_string())
+        .unwrap_or_default()
+}
+
+#[test]
+fn open_chess_set() {
+    let Some(file) = scene_file("OpenChessSet/chess_set.usda") else { return };
+    let name = "OpenChessSet";
+    let mut s = session();
+    let t = Instant::now();
+    let shape = s.run("mayaUsd_createStageFromFile", json!({"args": [file]})).unwrap().as_str().unwrap().to_string();
+    note(name, "proxy made", t);
+    let e = stage_of(&mut s, &shape);
+    let t = Instant::now();
+    let (items, tris, looks, textured) = draw_all(&e);
+    note(name, &format!("drawn: {items} items, {tris} triangles, {looks} looks ({textured} textured)"), t);
+    // A board and 32 pieces, each a mesh at least. Their materials are MaterialX documents referenced as layers
+    // (`King_mat.mtlx`), which are not read yet: docs/MANTIS_PLAN.md, 8c2. Until then the pieces draw untextured.
+    assert!(items >= 33, "{name}: {items} items drawn");
+    assert!(tris > 1_000_000, "{name}: {tris} triangles drawn");
+    let _ = (looks, textured);
+
+    // The pieces are references with a shading variant: switching one goes through usdPrim and undoes.
+    let king = format!("{shape},/ChessSet/Black/King");
+    let info = query(&mut s, &king);
+    assert_eq!(selection(&info, "shadingVariant"), "Black", "{info}");
+    s.run("usdPrim", json!({"args": [king], "setVariant": ["shadingVariant", "White"]})).unwrap();
+    assert_eq!(selection(&query(&mut s, &king), "shadingVariant"), "White");
+    s.undo();
+    assert_eq!(selection(&query(&mut s, &king), "shadingVariant"), "Black");
+
+    let (m, f) = round_trip(name, &file);
+    assert!(m >= 33 && f > 5_000, "{name}: {m} meshes, {f} faces");
+}
+
+#[test]
+fn standard_shader_ball() {
+    let Some(file) = scene_file("StandardShaderBall/standard_shader_ball_scene.usda") else { return };
+    let name = "StandardShaderBall";
+    let mut s = session();
+    let t = Instant::now();
+    let shape = s.run("mayaUsd_createStageFromFile", json!({"args": [file]})).unwrap().as_str().unwrap().to_string();
+    note(name, "proxy made", t);
+    let e = stage_of(&mut s, &shape);
+    let t = Instant::now();
+    let (items, tris, looks, textured) = draw_all(&e);
+    note(name, &format!("drawn: {items} items, {tris} triangles, {looks} looks ({textured} textured)"), t);
+    assert!(items >= 3 && tris > 10_000, "{name}: {items} items, {tris} triangles");
+    round_trip(name, &file);
+}
+
+#[test]
+fn teapot() {
+    let Some(file) = scene_file("Teapot/Teapot.usd") else { return };
+    let name = "Teapot";
+    let mut s = session();
+    let t = Instant::now();
+    let shape = s.run("mayaUsd_createStageFromFile", json!({"args": [file]})).unwrap().as_str().unwrap().to_string();
+    note(name, "proxy made", t);
+    let e = stage_of(&mut s, &shape);
+    let t = Instant::now();
+    let (items, tris, looks, textured) = draw_all(&e);
+    note(name, &format!("drawn: {items} items, {tris} triangles, {looks} looks ({textured} textured)"), t);
+    assert!(items >= 1 && tris > 1_000, "{name}: {items} items, {tris} triangles");
+    assert_eq!(textured, 0, "{name}: the Utah teapot, shown first, has no texture");
+    // The Fancy teapot's material reads its colour from a picture, through a node graph between it and the shader.
+    let teapot = format!("{shape},/Teapot");
+    assert_eq!(selection(&query(&mut s, &teapot), "modelVariant"), "Utah");
+    s.run("usdPrim", json!({"args": [teapot.clone()], "setVariant": ["modelVariant", "Fancy"]})).unwrap();
+    let (items, tris, looks, textured) = draw_all(&e);
+    println!("{name}: Fancy drawn: {items} items, {tris} triangles, {looks} looks ({textured} textured)");
+    assert!(textured >= 1, "{name}: the Fancy teapot's look is not textured");
+    s.undo();
+    assert_eq!(selection(&query(&mut s, &teapot), "modelVariant"), "Utah");
+    round_trip(name, &file);
+}
+
+#[test]
+fn vehicles() {
+    let Some(file) = scene_file("Vehicles/USD_Mini_Car_Kit/assets/vehicles/vehicleVariants.usda") else { return };
+    let name = "Vehicles";
+    let mut s = session();
+    let t = Instant::now();
+    let shape = s.run("mayaUsd_createStageFromFile", json!({"args": [file]})).unwrap().as_str().unwrap().to_string();
+    note(name, "proxy made", t);
+    let e = stage_of(&mut s, &shape);
+    let (items, tris, _, _) = draw_all(&e);
+    assert!(items >= 1 && tris > 100, "{name}: {items} items, {tris} triangles");
+
+    // Every option of the vehicle's variant set draws something, and the set comes back to where it was on undo.
+    let top = s.run("usdPrim", json!({"args": [format!("{shape},/")], "query": true, "children": true})).unwrap();
+    let root = format!("{shape},{}", top[0]["path"].as_str().expect("a root prim"));
+    let info = query(&mut s, &root);
+    let sets = info["variantSets"].as_array().cloned().unwrap_or_default();
+    assert!(!sets.is_empty(), "{name}: no variant set on {root}: {info}");
+    let set = sets[0]["name"].as_str().unwrap().to_string();
+    let first = sets[0]["selection"].as_str().unwrap().to_string();
+    let options: Vec<String> = sets[0]["options"].as_array().unwrap().iter().map(|o| o.as_str().unwrap().to_string()).collect();
+    assert!(options.len() >= 2, "{name}: {options:?}");
+    let mut drawn = Vec::new();
+    for o in &options {
+        s.run("usdPrim", json!({"args": [root.clone()], "setVariant": [set.clone(), o.clone()]})).unwrap();
+        let (items, tris, _, _) = draw_all(&e);
+        assert!(items >= 1 && tris > 100, "{name}: {set}={o} draws {items} items, {tris} triangles");
+        drawn.push(format!("{o} {tris}"));
+    }
+    println!("{name}: {set} = {}", drawn.join(", "));
+    for _ in &options {
+        s.undo();
+    }
+    assert_eq!(selection(&query(&mut s, &root), &set), first);
+    round_trip(name, &file);
+}

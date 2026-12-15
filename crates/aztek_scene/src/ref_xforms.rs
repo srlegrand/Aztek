@@ -83,9 +83,11 @@ fn xform_query(g: &mut Graph, id: NodeId, a: &Args) -> CmdResult {
     let frame = n.matrix(Transform::PARENT_MATRIX);
     // -parentSpace: pivots and bounding boxes in the parent's space, through the object's own matrix.
     let ps = a.bool("parentSpace") && !ws;
-    let local_m = n.matrix(Transform::MATRIX);
+    // A shape has no matrix of its own (the attribute at a transform's `matrix` is something else on a shape): it
+    // sits where its transform puts it, so its own is the identity.
+    let local_m = if transform { n.matrix(Transform::MATRIX) } else { glam::DMat4::IDENTITY };
     if a.has("matrix") {
-        return Ok(to_json(&PlugValue::Matrix(if ws { world } else { n.matrix(Transform::MATRIX) })));
+        return Ok(to_json(&PlugValue::Matrix(if ws { world } else { local_m })));
     }
     if !transform {
         fail!("xform: {} is not a transform", g.path(id));

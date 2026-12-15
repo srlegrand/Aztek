@@ -84,8 +84,9 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   `stages.rs` (open stages by node, undo through the scene's stack), `proxy.rs` (`mayaUsdProxyShape`), `prims.rs` and
   `prim_cmds.rs` (prims named `proxy,/path`, `usdPrim`, `usdAttr`, wrapping `select`, `move` and the like), `layers.rs`,
   `translate.rs` (pull, merge), `draw.rs` (what a stage draws, no GPU), `panels.rs`, `py_api.rs` (`usdPy`), `extras.rs`.
-  Tests write their own `.usda`. The host draws through `usd_view.rs`; `python/pxr_shim.py` is the `pxr` module;
-  `app/src/usdui.cpp` is the interface. See `docs/USD.md`.
+  Tests write their own `.usda`; `tests/production_scenes.rs` also reads the open scenes `tools/mantis_usd_scenes.py`
+  fetches into the ignored `tests/production/usd/`, and skips them when absent. The host draws through `usd_view.rs`;
+  `python/pxr_shim.py` is the `pxr` module; `app/src/usdui.cpp` is the interface. See `docs/USD.md`.
 - `crates/aztek_host` static library the UI links: C ABI (`lib.rs`, header `app/src/aztek.h`), `core.rs` (Core:
   exec with MEL echo, exec_silent for previews, retract_preview, query/edit routing, UI runtime commands like
   GraphEditor, MoveTool), `mel.rs` (MEL parsing, the reference command and flag aliases), `query.rs` (JSON snapshots for the

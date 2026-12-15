@@ -102,8 +102,16 @@ How an item is worked:
        Not taken on 15/12/2026: the scheduled run's GitHub access does not reach srlegrand/mgear, where the mGear
        built for Aztek is released, so Help > Install > mGear could not be tried from it.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
-     and re-import them, and run the Compute USD export on them. Timing and memory noted for each. (in progress,
-     15/12/2026 12:45 UTC)
+     and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
+     Slices of 8c:
+     - c1. The USD Assets Working Group's Open Chess Set, Standard Shader Ball, Teapot and Mini Car Kit: done
+       15/12/2026 (see Done).
+     - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
+       so the chess pieces draw, import and render with their textures.
+     - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
+       and Frame Selected frame a stage.
+     - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
+       Disney's Moana Island (tens of gigabytes). Pixar's Kitchen Set waits on the question below.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -220,6 +228,10 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- USD scenes for 8c: Pixar's Kitchen Set (openusd.org/files/Kitchen_set.zip) is under Pixar's own agreement: a
+  revocable licence for personal, non-commercial testing of USD only, no handing on, no derivative works, and no use
+  in making images or online content. So it is not fetched by `tools/mantis_usd_scenes.py`, not tested and not shown
+  in the README. Use it at all (tests only, on your machine), or leave it out?
 - Real-Time: saving while the graph plays now stops it first, so the file holds the scene at rest and not the play's
   copies (they were saved into the file before, and the next play made more on top). Autosave stops a game too. Keep
   it so, or write the scene at rest and let the play go on?
@@ -856,6 +868,12 @@ How an item is worked:
   are the same as in the pass of the 4 scenes, in every scene: the menu's entries with nothing fit selected
   (`ikHandle`, `skinCluster`, the five constraints) and `delete: BaseAnimation goes when the last layer does`. Left: as
   in that pass (entries past the 12th not pressed, no drag offers in this context). It took about 28 minutes here.
+- 15/12/2026: Contexts, 8c1: open production USD scenes. `tools/mantis_usd_scenes.py` fetches four of the USD Assets
+  Working Group's scenes (CC BY 4.0 and CC0) into the ignored `tests/production/usd/`; `aztek_usd`'s
+  `production_scenes.rs` and `tools/mantis_usd_check.py` (the Compute USD export in Aztek with no window) read, draw,
+  switch variants, import, export and import them again, with timing and memory in docs/MANTIS.md. Fixed: instance
+  sources of one name were written as one (every chess pawn's top came back as its body); `xform -q` on a shape ended
+  Aztek. Left: MaterialX layers (c2), proxy bounds (c3), larger scenes (c4).
 - 15/12/2026: Contexts 8d3, a third game, a race: `examples/mantis/real_time/three_laps_round_the_lake.ma`, 103 nodes
   of the graph. Three start lights, a car driven by W, S, A and D whose heading becomes a direction through two
   standing sine waves, grip from where it is (asphalt, grass, lake), laps counted at the line after the far side, a
@@ -866,4 +884,3 @@ How an item is worked:
   next lights. Left: no sound (section 11), the track is a circle (the graph has no distance to a curve), the rival
   does not race back at you; in the build under Xvfb the lights had not gone out when the picture was taken (software
   drawing plays in slow motion).
-

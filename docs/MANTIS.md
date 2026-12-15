@@ -318,6 +318,55 @@ writes both, as the reference does, and the robot's test moves a knee aim in the
 
 ![The Rig & Animation context of the walking robot: its legs' IK handles, the foot and hips controls and their animation, the skinned meshes and their skin clusters, the constraints](mantis-context-rig.png)
 
+### Open production USD scenes
+
+Four scenes from the Academy Software Foundation's USD Assets Working Group are read, drawn, switched, imported,
+exported and imported again on each check: the Open Chess Set (references, inherits, a point instancer of pawns, a
+shading variant on every piece), the Standard Shader Ball (sublayers, many materials, EXR maps), the Teapot (payloads,
+a model variant that swaps the Utah teapot for a textured one behind a node graph) and the USD Mini Car Kit (a variant
+set that swaps whole vehicles). `python3 tools/mantis_usd_scenes.py` fetches them at a fixed revision into
+`tests/production/usd/`, which git ignores; their credits and licences are in
+[MANTIS_USD_SCENES.md](MANTIS_USD_SCENES.md). The checks skip a scene that is not there.
+
+- `crates/aztek_usd/tests/production_scenes.rs`: each scene as a proxy, drawn whole as the viewport reads it; the
+  chess king's shading variant and the teapot's model variant switched through `usdPrim` and undone; every vehicle of
+  the kit drawn in turn; then `mayaUSDImport` into nodes, `mayaUSDExport` to `.usdc` and to `.usda`, and each imported
+  again with as many meshes and faces as went out.
+- `tools/mantis_usd_check.py build/Aztek/AppRun`: the Compute context's USD export (`azUsdOut`, with materials and
+  UVs) run on each imported scene in Aztek with no window, the file imported again and counted, then the scene as a
+  stage written by an `azUsdOut` with `exportStagesAsRefs` into a layout that references it. One Aztek per scene, so
+  each one's memory is its own.
+
+Timing and memory on 15/12/2026, a release build on two cores with no GPU, one Aztek per scene (resident memory after
+the step, the application's own included):
+
+| Scene | Size | Import into nodes | `azUsdOut` (`.usdc`) | Import back | Peak |
+|---|---|---|---|---|---|
+| Open Chess Set | 49 meshes, 723,568 faces, 1.4 million triangles drawn | 0.33 s | 0.19 s, 12 MB | 0.34 s | 455 MB |
+| Standard Shader Ball | 12 meshes, 7,998 faces | 0.05 s | 0.01 s, 169 KB | 0.02 s | 177 MB |
+| Teapot | 1 mesh, 1,236 faces (12,144 triangles for the Fancy variant) | 0.01 s | under 0.01 s, 31 KB | under 0.01 s | 158 MB |
+| USD Mini Car Kit | 6 meshes, 1,988 faces; seven vehicles | 0.02 s | 0.01 s, 126 KB | 0.01 s | 167 MB |
+
+What they found, and what is fixed:
+
+- Fixed: two instanced shapes of one name under different parents (every imported chess piece's `RenderShape`) were
+  written as one instance source, so every pawn's top came back as its body (723,568 faces out, 1,015,426 back). A
+  source whose name is taken is now named from the path of the first prim that instances it, as the reference names
+  its sources from the DAG path (`instance_sources_of_one_name_stay_apart` in `tests/export.rs`).
+- Fixed: `xform -q` on a shape (a proxy shape's bounding box, here) read the transform's `matrix` slot, which a shape
+  uses for something else, and the panic ended Aztek. A shape's own matrix is the identity
+  (`xform_query_on_a_shape_does_not_end_the_program` in `aztek_scene/tests/bake_pivot.rs`).
+- Not yet: the chess pieces' materials are MaterialX documents referenced as layers (`King_mat.mtlx`), which are not
+  read, so the pieces draw and import untextured (plan item 8c2).
+- Not yet: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stay at zero, so `exactWorldBoundingBox` and View Fit
+  do not frame a stage (plan item 8c3).
+- A scene whose referenced files are missing imports with nothing in it and no warning; a garbage `.usdc`, an empty
+  `.usda` and a missing file are errors that name the file, and Aztek goes on.
+
+![Four proxies of the USD Mini Car Kit, each with its own stage, the vehicle variant set to tractor, ambulance, formula and van, textured from the kit's images](mantis-usd-vehicles.png)
+*The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four proxies, `shareStage` off so each holds its own
+variant (tractor, ambulance, formula, van).*
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do
