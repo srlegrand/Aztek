@@ -33,7 +33,7 @@ const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "paren
 const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
 /// Bookkeeping nodes that hang off what a network shows and say nothing in it.
 const QUIET_TYPES: &[&str] = &["objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition"];
-const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
+const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azUsdOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
 const COMPUTE_TYPES: &[&str] = &["azJob", "azDispatcher"];
 const ML_TYPES: &[&str] = &["azModel", "azInfer", "azMLDeformer"];
 /// The cameras every scene starts with: not listed as objects.
@@ -702,6 +702,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         }
         "azMLDeformer" => return crate::ml_train::line(g, id),
         "azScriptOut" => return crate::script_out::summary(g, id),
+        "azUsdOut" => return crate::usd_out::summary(g, id),
         "azWaitOut" => {
             // What it waits for: the outputs wired in, and the files it names.
             let outputs = crate::pipeline::after_of(g, id).len();
@@ -762,7 +763,7 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         "azInfer" => vec![one("Run", format!("mlRun {path}"))],
         // While it trains, the button ends the training.
         "azMLDeformer" if crate::ml_train::running(g, id) => vec![one("Cancel", format!("mlDeformerTrain -cancel {path}"))],
-        "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" => vec![one("Run", format!("outputRun {path}"))],
+        "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" | "azUsdOut" => vec![one("Run", format!("outputRun {path}"))],
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
     }
@@ -899,6 +900,7 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("compute", "Outputs", "Cache", "createNode azCacheOut"),
     ("compute", "Outputs", "Script", "createNode azScriptOut"),
     ("compute", "Outputs", "Wait", "createNode azWaitOut"),
+    ("compute", "Outputs", "USD Export", "createNode azUsdOut"),
     ("compute", "Jobs", "Job", "createNode azJob"),
     ("compute", "Jobs", "Dispatcher", "createNode azDispatcher"),
 ];
@@ -1471,6 +1473,9 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::CACHE_OUT {
                 out.push(("Cache this object".into(), format!("connectAttr -na {from}.message {to}.objects")));
+            }
+            if dag::is_transform(g, a) && ty(b) == crate::pipeline::USD_OUT && !crate::pipeline::wired(g, b, "objects").contains(&a) {
+                out.push(("Export this object".into(), format!("connectAttr -na {from}.message {to}.objects")));
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::RENDER_OUT && dag::shape_of_type(g, a, "camera").is_some() {
                 out.push(("Render through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));

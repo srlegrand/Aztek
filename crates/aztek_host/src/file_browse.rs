@@ -3,7 +3,7 @@
 //! the folder the file would go to. The attribute's definition says which it is (`flags::FILE_WRITTEN`,
 //! `flags::FILE_AWAITED`); this says where to start and what to offer.
 
-use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, SCRIPT_OUT, WAIT_OUT};
+use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, SCRIPT_OUT, USD_OUT, WAIT_OUT};
 use crate::Core;
 use aztek_scene::plug::{flags, PlugType};
 use serde_json::{json, Value};
@@ -70,6 +70,13 @@ pub fn browse(core: &mut Core, plug: &str) -> Value {
             } else {
                 (file, format!("Alembic (*.abc);;{all}"), "abc")
             }
+        }
+        (USD_OUT, "file") => {
+            let file = crate::usd_out::usd_file(s, id);
+            if let Some(dir) = file.parent() {
+                made(dir);
+            }
+            (Some(file), format!("USD (*.usd *.usda *.usdc *.usdz);;{all}"), "usd")
         }
         (t, _) if t.starts_with("az") => {
             // Aztek's own nodes take a path that is not a full one from the project's folder.

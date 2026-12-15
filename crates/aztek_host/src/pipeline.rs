@@ -1,6 +1,7 @@
 //! The Compute context's own nodes and commands. They are Aztek's: the reference has neither.
 //!
-//! An output node (`azRenderOut`, `azCacheOut`, `azScriptOut`) holds what one render, cache or script writes;
+//! An output node (`azRenderOut`, `azCacheOut`, `azScriptOut`, `azUsdOut`) holds what one render, cache, script or USD
+//! export writes (the USD export is in `usd_out.rs`);
 //! `outputRun` runs it here. A script output is in `script_out.rs`, which runs it where the interpreters are. Any
 //! output can wait for others: the ones wired into its `after` are done before it starts, in a job and under
 //! `outputRun`. A wait-for (`azWaitOut`) writes nothing: it is the point several outputs are waited for at, and it can
@@ -36,8 +37,9 @@ pub const RENDER_OUT: &str = "azRenderOut";
 pub const CACHE_OUT: &str = "azCacheOut";
 pub const SCRIPT_OUT: &str = "azScriptOut";
 pub const WAIT_OUT: &str = "azWaitOut";
+pub const USD_OUT: &str = "azUsdOut";
 /// Every output node type: what a job's `outputs` takes and `outputRun` runs.
-pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT];
+pub const OUTPUTS: &[&str] = &[RENDER_OUT, CACHE_OUT, SCRIPT_OUT, WAIT_OUT, USD_OUT];
 /// The attr of every output that takes the outputs to be done before it starts.
 pub const AFTER: &str = "after";
 /// First frame, last frame, step.
@@ -140,6 +142,10 @@ pub fn register_types() {
                 AttrDef { min_value: Some(0.0), ..number("timeout", "to", 0.0, "Seconds to wait for files that are not there yet, looking twice a second. 0: they are there when it starts, or it fails.") },
             ],
         );
+        let mut usd = crate::usd_out::attrs();
+        usd.extend(frames());
+        usd.push(after());
+        make(USD_OUT, "file-export", "A USD export of the scene, or of the objects wired in, with the exporter's options as attributes: one static sample, or the frames of the range into one file. outputRun writes it; in a job it is one task.", usd);
         make(SCRIPT_OUT, "script", "A script to run as an output: MEL or Python, once, once in each task of a job, or at every frame. outputRun runs it; what it adds to azFiles is what it wrote.", script);
         make(CACHE_OUT, "database-export", "A geometry cache to write: objects over a frame range to an Alembic or USD file. outputRun writes it.", cache);
         make(
@@ -372,6 +378,9 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
         wait_for_files(s, id, &name)?;
         return Ok(Vec::new());
     }
+    if ty == USD_OUT {
+        return crate::usd_out::run(s, id, frames);
+    }
     let (a, b, by) = frames.unwrap_or_else(|| frame_range(s, id));
     if ty == RENDER_OUT {
         let camera = string(&s.graph, id, "camera");
@@ -538,8 +547,12 @@ pub fn work(s: &mut Session, job: NodeId) -> CmdResult<Work> {
             out.tasks.push(Task { output: path, first: 0.0, last: 0.0, by: 1.0 });
         } else {
             let range = frame_range(s, o);
-            // A script that runs once is one task, whatever its range and the job's chunk.
-            if crate::script_out::is_one_task(&s.graph, o) {
+            // A USD export writes one file: one task, over its range or at the current time.
+            if s.graph.node(o).is_some_and(|n| n.ty().name == USD_OUT) {
+                let (a, b, by) = crate::usd_out::task_frames(s, o);
+                out.tasks.push(Task { output: path, first: a, last: b, by });
+            } else if crate::script_out::is_one_task(&s.graph, o) {
+                // A script that runs once is one task, whatever its range and the job's chunk.
                 out.tasks.push(Task { output: path, first: range.0, last: range.1, by: range.2 });
             } else {
                 for part in frames_of(range).chunks(chunk) {
@@ -598,7 +611,7 @@ pub struct Plan {
     pub stages: Vec<(usize, usize)>,
 }
 
-fn slashed(p: &Path) -> String {
+pub(crate) fn slashed(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
 
@@ -1231,7 +1244,7 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "outputRun",
-            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.",
+            "Runs output nodes (azRenderOut, azCacheOut, azScriptOut, azWaitOut, azUsdOut) here: the ones named, or selected, in the order given except that one wired after another of them runs after it. Each runs over its own frames, or over -frames. Returns the files written; for a script, the ones it added to azFiles. Aztek's own.",
             output_run,
         )
         .positional("output nodes")
