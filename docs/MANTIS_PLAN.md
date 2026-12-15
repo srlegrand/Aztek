@@ -813,3 +813,8 @@ How an item is worked:
   graph left playing went on through the next scene opened, so every scene after the first was passed while playing
   (right clicks and Tab are the graph's then, so no menus opened); fixed above, with tests. A pass takes about 25
   minutes here, the view drawing in software. Left: a second pass now that each scene opens stopped.
+- 15/12/2026: Stability pass, Real-Time again, all 7 scenes (the breakout too), each now opened stopped. Aztek did not
+  crash or hang and no error line came up; a pass took about 29 minutes. Left: in `knock_down_the_wall` the pass
+  pressed Play, Build... and Tab (23 empty-space clicks) but found no node to right-click or drag from, since its 236
+  nodes are framed small; on the other six a node's menu offered only Play and Tab opened nothing, so drags were not
+  tried there either. The probe's reading of those menus is to look at next.
