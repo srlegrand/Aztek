@@ -148,6 +148,11 @@ How an item is worked:
    - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
      real shading and textures (item 8), things moving or running. Fewer examples than there are contexts times
      three, each worth opening.
+     Slices of 9c:
+     - c1. Simulation: one larger scene of its own (cloth, rigid bodies, particles and fields in one place, shaded),
+       and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`. (in progress,
+       15/12/2026 20:45 UTC)
+     - c2. Compute: the same. c3. Machine Learning: the same.
    - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
