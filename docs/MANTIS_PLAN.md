@@ -92,6 +92,13 @@ How an item is worked:
      put in the ignored folder by hand.
      On 15/12/2026 Highend3d gave its pages but the download of Cyclops (Rig) wants an account (Join / Login), so
      a run cannot fetch it; see Questions for srlegrand.
+     Slices of 8b:
+     - b1. Our own rigs that move, built by `make_mantis_examples.mel`: a walking character (a body of many skinned
+       parts, IK legs with foot controls and pole vectors, a spine and arms, a keyed walk) and a car (four wheels
+       that turn with the distance travelled, steering, a body that leans), shaded and textured, checked with
+       `load_ma` and `rig_diff`. (in progress, 15/12/2026 10:45 UTC)
+     - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
+     - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
