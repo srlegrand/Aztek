@@ -185,7 +185,7 @@ scene.
 ![The Machine Learning context: one model asked three questions](docs/mantis-context-ml.png)
 *`one_model_three_questions`: a model not downloaded yet, with its Download button, and three questions wired to it, each with its Run button.*
 
-A run never takes Aztek down. Every model run and every training is done by a worker process, `aztek-ml-worker`:
+A run never takes Aztek down. Every model run, every training and every download is done by a worker process, `aztek-ml-worker`:
 Aztek stays free to work in, Cancel ends the worker, and whatever happens to a worker (an error, running out of
 memory, ended from outside) is the node's status and a line in the Script Editor, with the scene as it was. A run
 that needs more memory than is free is refused before it starts, with both numbers. The worker of the last run is kept
@@ -196,6 +196,16 @@ with its model loaded, so the next run starts at once, and is let go when its me
 
 ![A worker ended from outside: the node says why, the Script Editor has the error, and Aztek and the scene are still there](docs/mantis-ml-run-worker-ended.png)
 *The worker ended from outside: the node says why, the Script Editor has the error, and Aztek and the scene are still there.*
+
+Downloads are done by a worker process as well. While one goes, its node's button reads Cancel; pressed, the worker
+ends, what came stays on disk, and Download again carries on from there. A download whose worker fails or is ended
+from outside is a failed download and nothing more.
+
+![A download under way in a worker, its node's button reading Cancel](docs/mantis-ml-download-cancel.png)
+*A download under way in a worker: 2 MB of 6 MB, Cancel on the node.*
+
+![The same download after Cancel: Download again, the node says cancelled, and the Script Editor says it carries on when asked again](docs/mantis-ml-download-cancelled.png)
+*After Cancel: Download is back, and asked again it carries on from what had come.*
 
 ![Run on a question: the answer as a comment line in the Script Editor, with the node's name](docs/mantis-text-answer.png)
 *A text answer in the Script Editor, each line starting with the node's name.*
@@ -279,7 +289,7 @@ for Rig & Animation, 3 for Lighting, 29 for Compute, 24 for Machine Learning and
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: model downloads in a worker process; more outputs in
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: more outputs in
 Compute (a USD export, a playblast) and live submissions to a queue; one modelling node that
 holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;

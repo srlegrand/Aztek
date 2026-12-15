@@ -462,6 +462,30 @@ its `file` set to the model's folder as soon as the download is done, with no fu
 Download button gives way to Read: the host's idle step does it, so the Context View need not be open. `-wait` writes the same
 lines when it returns. `modelFetch -status name` still answers in one line.
 
+A download is done by a worker process, the same `aztek-ml-worker` that does the runs, never in Aztek's own: a server
+that never answers, a disk that fills or an error inside the download cannot end Aztek or stop it being worked in.
+Each download has a worker of its own from start to end; it keeps no model loaded and ends no worker that keeps one.
+While a download goes, the node's button reads Cancel (`modelFetch -cancel -node node`, or `modelFetch -cancel name`):
+the worker is ended at once, what came stays on disk in the file's `.part`, the node's summary reads
+`fetch cancelled`, and the Script Editor says
+
+    // modelFetch: tester/slow-model: cancelled; asked again, it carries on from where it stopped //
+
+Asked again, the download carries on from the `.part` and counts what was there. A worker ended from outside (the
+system ends one when memory runs out), an error inside it, or one that stops for any other reason is a failed download:
+one error line with the reason, `fetch failed: ...` in the node's summary, and nothing else changed. With `-wait`
+the command's error says it and no line says it twice. A worker program that is missing is an error from `modelFetch`
+itself that says where it looked. A download still goes on when its node is deleted or another scene is opened, as
+before; when Aztek closes its worker ends with it and the `.part` is kept for the next time.
+
+![A download under way in a worker, its node's button reading Cancel](mantis-ml-download-cancel.png)
+
+![The same download after Cancel: the button reads Download again, the node says cancelled and the Script Editor says it carries on when asked again](mantis-ml-download-cancelled.png)
+
+`tools/ui_checks/model_download.py build/Aztek/AppRun` checks it under Xvfb with xdotool: Download, Cancel a few
+seconds in (its worker gone, one line, no error), Download again asking the server for the rest only, and the model
+in the node's file at the end.
+
 `azInfer`, wired to a model (`model[0]`), asks something of it: `mlRun node` runs it and the node shows how far it
 is; `-wait` blocks, for scripts. What runs today, on the processor:
 
