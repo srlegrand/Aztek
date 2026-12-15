@@ -253,6 +253,12 @@ How an item is worked:
 - `exactWorldBoundingBox` turns the object's own box into world space instead of taking the points, so a rotated
   mesh's box is larger than the mesh (a spinning tyre's reached 0.17 below the road); its `-calculateExactly` help says
   bounds are always exact. `main`'s code: make it take the points, as the reference's name says?
+- A pole vector constraint did not survive a save: the writer wrote it as a scale constraint's targets (`.s`, `.pm`)
+  and no output, so on opening the reader cut it from the handle and moving the pole did nothing (every rig with a
+  pole vector, `a_leg_with_controls` among the examples). Fixed on this branch in `aztek_scene/src/ma_file.rs`
+  (`main`'s file): its targets' positions and `ctx`/`cty`/`ctz` into the handle's `pvx`/`pvy`/`pvz`, as the
+  reference writes them, with a test in `aztek_scene/tests/rig_more.rs`. Take it to `main`? The geometry, normal,
+  pointOnPoly and tangent constraints go through the same writer under kinds it does not name and were not checked.
 - Harold read a file texture's placement from the file node alone, so a place2dTexture wired by `outUV` alone (as
   `make_mantis_examples.mel` wires it) did not repeat the image. Fixed on this branch in
   `aztek_scene/src/harold/network.rs` (`main`'s file), with a test in `aztek_scene/tests/harold.rs`: take it to
@@ -817,8 +823,12 @@ How an item is worked:
   with planted feet and swinging arms) and `a_car_that_drives` (wheels spun by an expression from the distance, front
   wheels steered and the body leant by a `steer` attribute, a keyed swerve round a crate), both shaded and textured, in
   `examples/mantis/rig_and_animation/`. `crates/aztek_host/tests/mantis_rigs.rs` checks the motion frame by frame and
-  again after a save and reopen. `load_ma` on each file: no warnings, and the rig is where the file stored it. Found and
-  fixed: Harold ignored a place2dTexture wired to a file by `outUV` alone (see Questions). Left: rigs by others (b2,
+  again after a save and reopen. `load_ma` opens each with no warning and nothing stuck (its stored and bind checks flag
+  every rotated transform and posed joint, the default cameras too, as they do for `a_tail_that_swings`); `rig_diff`
+  of each against a copy saved again finds 0 transforms apart under a pose. Found and fixed: a pole vector constraint
+  was lost on save, so after opening the pole moved nothing (`rig_diff` showed the constraint only in the first file);
+  Harold ignored a place2dTexture wired to a file by `outUV` alone (both under Questions). The examples were written
+  again with the fixed writer. Left: rigs by others (b2,
   blocked on downloads) and mGear (b3); the walk was looked at in single frames and Harold renders, not played at speed
   (software drawing); the walk has no heel roll or toe bend; the car's wheels turn by `tz`, so a turn of the whole road
   would need the distance along the path.

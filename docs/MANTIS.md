@@ -311,6 +311,10 @@ Harold now repeats a file texture as its place2dTexture says when the two are wi
 helpers wire them; it read the file node's own placement only, so every image on the examples rendered once across
 each face (until 15/12/2026). The reference's full set of placement connections renders as before.
 
+Saving lost a pole vector constraint's hold on its handle (until 15/12/2026): the file had neither its target's
+position nor its output into the handle's pole vector, so on opening, moving the pole moved no knee. The writer now
+writes both, as the reference does, and the robot's test moves a knee aim in the example and in a copy saved again.
+
 ![The Rig & Animation context of the walking robot: its legs' IK handles, the foot and hips controls and their animation, the skinned meshes and their skin clusters, the constraints](mantis-context-rig.png)
 
 ## Compute
