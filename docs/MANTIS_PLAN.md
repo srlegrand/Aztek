@@ -111,7 +111,12 @@ How an item is worked:
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
        and Frame Selected frame a stage: done 15/12/2026 (see Done).
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
-       Disney's Moana Island (tens of gigabytes). Pixar's Kitchen Set waits on the question below.
+       Disney's Moana Island (tens of gigabytes).
+     - c5. Pixar's Kitchen Set in the tests (srlegrand, 15/12/2026: tests only, never in the repository, never
+       pictured): done 15/12/2026 (see Done).
+     - c6. Importing and exporting many small meshes is slow: the Kitchen Set's 1,788 meshes of 275,656 faces take
+       about 7 s each way, where the chess set's 49 meshes of 723,568 faces take a third of a second. Find what costs
+       per mesh and bring it down. (in progress, 15/12/2026 16:38 UTC)
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -235,10 +240,6 @@ How an item is worked:
 - MaterialX (8c2): the chess pawns' glass tops (`transmission` 1) draw and render white, since the look Harold and the
   viewport take from a stage has a colour, roughness, metalness and opacity only. Imported into nodes they keep
   `transmission` on their standardSurface. Give a stage's look transmission, or leave it?
-- USD scenes for 8c: Pixar's Kitchen Set (openusd.org/files/Kitchen_set.zip) is under Pixar's own agreement: a
-  revocable licence for personal, non-commercial testing of USD only, no handing on, no derivative works, and no use
-  in making images or online content. So it is not fetched by `tools/mantis_usd_scenes.py`, not tested and not shown
-  in the README. Use it at all (tests only, on your machine), or leave it out?
 - Real-Time: saving while the graph plays now stops it first, so the file holds the scene at rest and not the play's
   copies (they were saved into the file before, and the next play made more on top). Autosave stops a game too. Keep
   it so, or write the scene at rest and let the play go on?
@@ -907,6 +908,12 @@ How an item is worked:
   Aztek still there; its 245 error lines are all the refusals. Left: a scene takes 2 to 10 minutes here, the view
   drawing meshes of a million faces in software; how much memory the view itself holds per corner was not measured
   apart from the rest (an edit wants room for six copies of its result).
+- 15/12/2026: Contexts, 8c5: Pixar's Kitchen Set in the tests, as srlegrand decided (tests only, on the machine that
+  fetched it, never in the repository and never pictured). `tools/mantis_usd_scenes.py` fetches the zip into the
+  ignored `tests/production/pixar/` and checks its SHA-256; `kitchen_set` in `production_scenes.rs` draws it (1,788
+  items, 536,949 triangles), unloads and reloads a prop's payload with undo, checks the instanced version draws the
+  same, and imports, exports and imports both again with the same meshes and faces; `tools/mantis_usd_check.py` runs
+  the Compute USD export on it. All pass. Left: import and export take about 7 s each (c6).
 - 15/12/2026: Contexts, 8c3: a proxy shape's box. A stage has the box of what it draws (its time, `primPath`,
   `excludePrimPaths`, purposes, hidden prims), through a bounds hook in `aztek_scene/src/node_bounds.rs` that
   `aztek_usd/src/scene_cache.rs` fills; the viewport and the bounds share one reading of the stage. So

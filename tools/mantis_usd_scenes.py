@@ -13,10 +13,19 @@ and handed on with credit are fetched; docs/MANTIS_USD_SCENES.md gives each one'
 They are not copied into the repository: they are large (about 80 MB together) and the checks need them only on the
 machine that runs them. Tests and checks that use them skip when the folder is absent.
 
+Pixar's Kitchen Set comes from openusd.org into tests/production/pixar/ (srlegrand, 15/12/2026). Its licence allows
+personal, non-commercial testing of USD only: it is used by the tests on the machine that fetched it, never copied
+into the repository, never handed on, and never pictured (no screenshot, render or README image of it).
+
     python3 tools/mantis_usd_scenes.py [--force]
 
 Needs git and a network. With neither, it says so and returns 1; nothing already fetched is touched.
 """
+
+import hashlib
+import io
+import urllib.request
+import zipfile
 
 import os
 import shutil
@@ -27,6 +36,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(ROOT, "tests", "production", "usd")
 REPO = "https://github.com/usd-wg/assets.git"
 REVISION = "091bb5c6f8eb665ad4cf9d6c10025cecc07eda88"  # main on 29/10/2026
+
+KITCHEN_DEST = os.path.join(ROOT, "tests", "production", "pixar")
+KITCHEN_URL = "https://openusd.org/files/Kitchen_set.zip"
+KITCHEN_SHA256 = "5ebb2de6bce973af9ab96da362ad2e7732337062acf3a4b8e782d076aec1625f"  # the zip of 21/07/2022
+KITCHEN_STAGE = os.path.join("Kitchen_set", "Kitchen_set.usd")
 
 # (folder in the working group's full_assets, the stage the checks open, licence)
 SCENES = [
@@ -41,8 +55,46 @@ def run(args, cwd=None):
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, timeout=1800)
 
 
+def fetch_kitchen(force):
+    """Pixar's Kitchen Set, unpacked into tests/production/pixar/Kitchen_set/. Returns 0 when it is there."""
+    if not force and os.path.isfile(os.path.join(KITCHEN_DEST, KITCHEN_STAGE)):
+        print(f"Kitchen_set: already fetched in {KITCHEN_DEST}")
+        return 0
+    try:
+        with urllib.request.urlopen(KITCHEN_URL, timeout=120) as r:
+            data = r.read()
+    except Exception as e:  # no network, a moved file: say so and go on
+        print(f"Kitchen_set: not fetched ({e})", file=sys.stderr)
+        return 1
+    if hashlib.sha256(data).hexdigest() != KITCHEN_SHA256:
+        print("Kitchen_set: not fetched (the zip is not the one these checks were written for)", file=sys.stderr)
+        return 1
+    work = KITCHEN_DEST + ".part"
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for name in z.namelist():
+                if name.startswith("/") or ".." in name.split("/"):
+                    raise ValueError(f"a path outside the folder: {name}")
+            z.extractall(work)
+    except (zipfile.BadZipFile, ValueError, OSError) as e:
+        print(f"Kitchen_set: not unpacked ({e})", file=sys.stderr)
+        shutil.rmtree(work, ignore_errors=True)
+        return 1
+    shutil.rmtree(KITCHEN_DEST, ignore_errors=True)
+    os.replace(work, KITCHEN_DEST)
+    print(f"Kitchen_set: {os.path.join(KITCHEN_DEST, KITCHEN_STAGE)} (Pixar's licence: tests on this machine only)")
+    return 0
+
+
 def main():
     force = "--force" in sys.argv[1:]
+    group = fetch_group(force)
+    kitchen = fetch_kitchen(force)
+    return 1 if group or kitchen else 0
+
+
+def fetch_group(force):
     if not force and all(os.path.isfile(os.path.join(DEST, d, stage)) for d, stage, _ in SCENES):
         print(f"already fetched in {DEST}")
         return 0

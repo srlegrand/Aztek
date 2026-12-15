@@ -22,6 +22,8 @@ SCENES = [
     ("StandardShaderBall", "StandardShaderBall/standard_shader_ball_scene.usda"),
     ("Teapot", "Teapot/Teapot.usd"),
     ("Vehicles", "Vehicles/USD_Mini_Car_Kit/assets/vehicles/vehicleVariants.usda"),
+    # Pixar's licence: tests on the machine that fetched it only, no picture of it (docs/MANTIS_USD_SCENES.md).
+    ("Kitchen_set", "../pixar/Kitchen_set/Kitchen_set.usd"),
 ]
 
 INNER = r'''

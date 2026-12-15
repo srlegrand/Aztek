@@ -300,3 +300,43 @@ fn a_stage_has_the_box_of_its_import() {
         }
     }
 }
+
+/// Pixar's Kitchen Set, fetched into `tests/production/pixar/` (srlegrand, 15/12/2026). Its licence allows testing USD
+/// on the machine that fetched it, nothing more: no file of it is kept and no picture of it is taken.
+#[test]
+fn kitchen_set() {
+    let Some(plain) = scene_file("../pixar/Kitchen_set/Kitchen_set.usd") else { return };
+    let Some(instanced) = scene_file("../pixar/Kitchen_set/Kitchen_set_instanced.usd") else { return };
+    let name = "Kitchen_set";
+    let mut s = session();
+    let shape = s.run("mayaUsd_createStageFromFile", json!({"args": [plain]})).unwrap().as_str().unwrap().to_string();
+    let e = stage_of(&mut s, &shape);
+    let t = Instant::now();
+    let (items, tris, looks, _) = draw_all(&e);
+    note(name, &format!("drawn: {items} items, {tris} triangles, {looks} looks"), t);
+    assert!(items >= 1_000 && tris > 300_000, "{name}: {items} items, {tris} triangles");
+
+    // Every prop is a reference to an asset whose geometry is a payload: unloading one draws less, loading it back
+    // draws the whole again, and undo puts back what was loaded.
+    let spoon = format!("{shape},/Kitchen_set/Props_grp/North_grp/NorthWall_grp/MeasuringSpoon_1");
+    let info = query(&mut s, &spoon);
+    assert!(info["hasPayload"].as_bool().unwrap_or(false), "{info}");
+    s.run("usdPrim", json!({"args": [spoon.clone()], "unload": true})).unwrap();
+    let (_, fewer, _, _) = draw_all(&e);
+    assert!(fewer < tris, "{name}: unloading the spoon drew {fewer} of {tris} triangles");
+    s.undo();
+    assert_eq!(query(&mut s, &spoon)["loaded"], json!(true));
+    assert_eq!(draw_all(&e).1, tris);
+
+    // The instanced version draws the same kitchen.
+    let mut b = session();
+    let other = b.run("mayaUsd_createStageFromFile", json!({"args": [instanced.clone()]})).unwrap().as_str().unwrap().to_string();
+    let ei = stage_of(&mut b, &other);
+    let (_, tris_instanced, _, _) = draw_all(&ei);
+    assert_eq!(tris_instanced, tris, "{name}: the instanced kitchen draws another number of triangles");
+
+    let (m, f) = round_trip(name, &plain);
+    assert!(m >= 1_000 && f > 100_000, "{name}: {m} meshes, {f} faces");
+    let (mi, fi) = round_trip("Kitchen_set_instanced", &instanced);
+    assert_eq!((mi, fi), (m, f), "{name}: the instanced kitchen imports another scene");
+}
