@@ -142,7 +142,8 @@ Lights, USD stages and the renderer's settings.
 Everything a scene writes and what runs it, on this machine or on many: a render farm manager's work from inside the
 scene. Outputs (`azRenderOut` a Harold render, `azCacheOut` an Alembic or USD cache, `azScriptOut` a MEL or Python
 script, `azWaitOut` a wait-for of other outputs and of files, `azCopyOut` a copy or publish of what other outputs
-wrote, `azUsdOut` a USD export of the scene with the exporter's options) are wired into jobs (`azJob`) cut into tasks, and each
+wrote, `azUsdOut` a USD export of the scene with the exporter's options, `azPlayblastOut` a playblast through a camera as
+frames or a movie) are wired into jobs (`azJob`) cut into tasks, and each
 job's dispatcher (`azDispatcher`) says where the tasks run: processes here, machines over `ssh`, Open MPI, Slurm,
 Deadline, AWS Batch, Azure Batch, Google Cloud Batch or Kubernetes. An output wired into another's `after` waits for
 it. Nothing has to be saved before a run: each run keeps a copy of the scene as it was, with a `run.json` and a log
@@ -174,6 +175,19 @@ per task, and a render can name that copy in its images.
 
 ![Two screens: three USD exports that fail; the error line of missing, which names an object that is not in the scene](docs/mantis-compute-usd-fail.png)
 *`usd_exports_that_fail`: each Run gives an error line with the node's name, writes nothing and leaves the scene as it was.*
+
+A playblast is drawn by Aztek started again as a window that is one view of the size asked for and nothing else
+(`aztek --view-only`), from a copy of the scene as it is: a drawing that fails, hangs or runs out of memory ends that
+process and is one error line here. With no display, as on a farm, it is drawn under `xvfb-run`.
+
+![Two screens: a playblast through shotCam, the camera wired above it, after Run wrote its 24 frames; dailies selected, its options in the Attribute Editor](docs/mantis-compute-playblast.png)
+*`a_playblast_through_a_camera`: Run on `dailies` wrote `movies/dailies.0001.png` to `.0024.png` at 640 by 360 through `shotCam`, shown above it as a render's camera is.*
+
+![Frames 1, 7, 13 and 19 of the playblast: the ball bouncing across the ground, seen through shotCam](docs/mantis-compute-playblast-frames.png)
+*Four of the frames it wrote, here in `aztek --batch` with no display, through `xvfb-run`.*
+
+![Two screens: three playblasts that fail; notACamera selected](docs/mantis-compute-playblast-fail.png)
+*`playblasts_that_fail`: a camera that is not there, an object that is not a camera, a view too wide; each Run is an error line with the node's name, and nothing is started or written.*
 
 `outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner is tested with real runs;
 the queue and cloud modes write what their tools document, and none has been submitted to a live queue yet.
@@ -280,7 +294,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
-for Rig & Animation, 3 for Lighting, 35 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+for Rig & Animation, 3 for Lighting, 39 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
@@ -295,8 +309,8 @@ for Rig & Animation, 3 for Lighting, 35 for Compute, 24 for Machine Learning and
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: more outputs in
-Compute (a playblast) and live submissions to a queue; one modelling node that
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: live submissions to a queue in
+Compute; one modelling node that
 holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
