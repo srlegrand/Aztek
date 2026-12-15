@@ -10,6 +10,20 @@ How an item is worked:
 - An item too large for one run is cut into slices that each work on their own. Write the slices under the item.
 - Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
   built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
+- Examples are complex and finished, not bare (srlegrand, 15/12/2026). Keep the current examples, and with every
+  new iteration also build more complex ones: many parts, real models, a rig that moves, a scene with a story.
+  Not one cube, square or sphere standing alone. No example is grey: each has a mix of shaders with plain colours
+  and shaders with textures, and the textures are both procedural and real images (made for the repo, or under a
+  licence that allows it). The README's screenshots come from these, so a picture must show the point at once.
+  Real production work is used for tests and looks as well: rigs the reference's users build, the open USD scenes
+  studios have released (Disney and Pixar have published some), and free HDRIs for lighting. Read each licence
+  first. What may be redistributed goes in the repo with the credit it asks for. What may not stays out of the
+  repo (`tools/` fetches it into a folder git ignores) and is still used for tests and for the README's screenshots,
+  which make the page far better to look at; tests skip when it is absent. What fails to load or looks wrong is
+  fixed in the same slice or listed under Questions for srlegrand with the file's name.
+  Small scenes made to test one thing are unit scenes, not examples (srlegrand, 15/12/2026): they go in
+  `tests/unit_scenes/<context>/`, not in `examples/mantis/`. Keep every one of them, add hundreds more, and run them
+  on each build. An example is one larger scene in which many things happen, and there are few of them.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
 - Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
   srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
@@ -51,6 +65,56 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
    - d. Downloads (`modelFetch`) in a worker, with Cancel: done 15/12/2026 (see Done).
+8. Richer examples across every context (srlegrand, 15/12/2026; the rule is under How an item is worked). Go
+   through `examples/mantis/<context>/` and add complex, shaded, textured scenes beside the simple ones, which stay.
+   Slices:
+   - a. Shading, textures and light: a shared set of procedural textures, real images and HDRIs that may be
+     redistributed (credits kept in `docs/` beside them), and a
+     helper in `examples/tools/make_mantis_examples.mel` that gives an object a standard surface with a colour or a
+     `file` or procedural texture on base colour. Every existing example that is grey gets one. (in progress, 15/12/2026 08:45 UTC)
+   - b. Rig & Animation: complex rigs for the reference (skinned characters, constraints, control rigs) loaded with
+     `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View. Rigs
+     built with mGear count too, since it stays supported: build biped and quadruped rigs from the guide templates
+     it ships, onto our own meshes, so what lands in the repo is our own output (check the licence of the
+     templates first), and open rigs made by others that use mGear. Also rigs of cars and other vehicles.
+     Candidates found on 15/12/2026 from their download pages, not yet downloaded or opened; read the licence in each
+     file's own download before use, since a listing's licence is set by whoever uploaded it:
+     - Listed as Creative Commons Attribution 4.0, so possibly redistributable with credit: Cyclops (Rig) and
+       Mannequin_rig on Highend3d. Knight Spider on The Rookies is listed under a Creative Commons licence whose
+       variant the page does not give.
+     - Listed with a non-commercial or no-derivatives licence, so screenshots only and never in the repo: Jerry
+       (CC BY-NC), Ox Cartoon (CC BY-NC), Ball Rig 7 (CC BY-NC-ND), the Animation Mentor squirrel rig, the Ultimate
+       Venom rig (free for non-commercial use, built with Advanced Skeleton, a Marvel character, so check what a
+       README picture of it needs), the STUDIOJOIN rig.
+     - Terms not read yet: the Sony Pictures Animation zombie rig of 2014, the Applibot rig, the Vespa scooter rig.
+     - A listing that says CC BY 4.0 for a film character (the BB-8 rigs) does not settle the character's own rights.
+     If the run cannot download from these sites, list under Questions for srlegrand which files srlegrand is to
+     put in the ignored folder by hand.
+   - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
+     and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
+   - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
+     built in the Real-Time graph, each with a screenshot.
+   - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
+     that cannot be redistributed too.
+9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
+   grown into a long list of what read as unit tests, behind a menu with submenus, which is not nice to use.
+   Slices:
+   - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
+     script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
+     `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
+     themselves, so adding a scene needs no edit to a test.
+   - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
+     (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
+     hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
+   - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
+     real shading and textures (item 8), things moving or running. Fewer examples than there are contexts times
+     three, each worth opening.
+   - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+     thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
+     three actions: import it into the current scene, reference it into the current scene, or open it outright. The
+     thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
+     pictures are) and kept beside it, and an example without one is a failing test. The gallery reads its examples
+     from the folder, so a new example needs no code. The examples the README shows come first.
 
 ## 2. Compute
 
@@ -647,6 +711,12 @@ How an item is worked:
   earlier stages queued when a later one was refused, `computeRun` reported a refused submission as only an exit code,
   and info lines (Slurm, playblast, copy) never reached the Script Editor. Left: the tasks' own exit codes are not
   brought back (question above).
+- 15/12/2026: Stability pass, Compute, the three Slurm scenes, with a live cluster. `tools/ui_checks/context_stability.py`
+  over `a_job_for_a_local_slurm`, `a_slurm_job_that_fails_half_way` and `a_slurm_partition_that_is_not_there` under
+  Xvfb (every button pressed twice, Run on the jobs, each node's menu and its entries, Tab, drags, Delete, undo): Aztek
+  did not crash or hang, no dialog came up, nothing was left queued, and the only error lines were the ones those
+  scenes are there for (a cache that cannot be written, run here; a partition the cluster does not have). Left: the
+  other Compute scenes not passed since the USD ones.
 - 15/12/2026: Compute 4c, Kubernetes with kind. `tools/kind/local-cluster.sh` makes a cluster of one node in Docker
   (kind 0.27.0, Kubernetes 1.32.2) and the task image `aztek-task:local`; this machine refuses a negative
   `oom_score_adj` to root, so no pod started until the node's runc was wrapped (`tools/kind/runc-clamp`). A two stage
