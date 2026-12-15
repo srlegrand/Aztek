@@ -406,6 +406,14 @@ imported into nodes, written by the Compute context's USD export and imported ag
 ![Four proxies of the USD Mini Car Kit side by side, the variant set to tractor, ambulance, formula and van, textured from the kit's images](docs/mantis-usd-vehicles.png)
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four stages, each with its own vehicle variant.*
 
+A stage has the box of what it draws, so `exactWorldBoundingBox`, `boundingBoxMin` and `boundingBoxMax`, F (Frame
+Selected), A (Frame All) and View Fit take it in, at the stage's time and under its prim path and purposes. Each
+scene's stage box is the box of the same file imported into nodes.
+
+![The Open Chess Set as a USD stage, framed by F from a camera thrown far off, its box drawn round it](docs/mantis-usd-frame-selected.png)
+*The Open Chess Set (CC BY 4.0, the Academy Software Foundation) as a stage, selected and framed with F from a camera
+thrown far off; the box round it is the stage's.*
+
 ## Checking it
 
 - `crates/aztek_host/tests/mantis_examples.rs` opens every example and checks it shows something in its context.

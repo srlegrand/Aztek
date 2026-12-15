@@ -109,7 +109,7 @@ How an item is worked:
      - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
        so the chess pieces draw, import and render with their textures. (in progress, 15/12/2026 14:50 UTC)
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
-       and Frame Selected frame a stage. (in progress, 15/12/2026 15:40 UTC)
+       and Frame Selected frame a stage: done 15/12/2026 (see Done).
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
        Disney's Moana Island (tens of gigabytes). Pixar's Kitchen Set waits on the question below.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
@@ -884,3 +884,11 @@ How an item is worked:
   next lights. Left: no sound (section 11), the track is a circle (the graph has no distance to a curve), the rival
   does not race back at you; in the build under Xvfb the lights had not gone out when the picture was taken (software
   drawing plays in slow motion).
+- 15/12/2026: Contexts, 8c3: a proxy shape's box. A stage has the box of what it draws (its time, `primPath`,
+  `excludePrimPaths`, purposes, hidden prims), through a bounds hook in `aztek_scene/src/node_bounds.rs` that
+  `aztek_usd/src/scene_cache.rs` fills; the viewport and the bounds share one reading of the stage. So
+  `boundingBoxMin`/`Max`/`Size`, `center`, `exactWorldBoundingBox` and `xform -q -boundingBox` have it. Tested in
+  `aztek_usd/tests/bounds.rs` (with missing, junk, empty and anonymous stages), against each production scene's import
+  in `production_scenes.rs` (a stage in metres is a hundredth of its import, which turns it into centimetres), and
+  under Xvfb with `tools/ui_checks/usd_frame.py` (F, A, View Fit from a camera thrown far off, F on a missing file).
+  Left: a box asked for reads the whole stage at once, so on a very large stage it waits as View Fit already did.

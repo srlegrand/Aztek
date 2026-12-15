@@ -358,8 +358,18 @@ What they found, and what is fixed:
   (`xform_query_on_a_shape_does_not_end_the_program` in `aztek_scene/tests/bake_pivot.rs`).
 - Not yet: the chess pieces' materials are MaterialX documents referenced as layers (`King_mat.mtlx`), which are not
   read, so the pieces draw and import untextured (plan item 8c2).
-- Not yet: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stay at zero, so `exactWorldBoundingBox` and View Fit
-  do not frame a stage (plan item 8c3).
+- Fixed: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stayed at zero, so `exactWorldBoundingBox`,
+  `xform -q -boundingBox` and the box of a stage's transform were empty. A stage now has the box of what it draws:
+  at the proxy's time, under its `primPath`, without its `excludePrimPaths`, hidden prims or purposes it does not
+  draw. The box comes from the same reading of the stage the viewport draws (`aztek_usd/src/scene_cache.rs`, shared
+  by both), so it is read once. A stage on a file that is missing, not USD or empty has no box and adds nothing to
+  others'. `crates/aztek_usd/tests/bounds.rs` on the unit scene `tests/unit_scenes/usd/a_stage_and_its_box.usda`,
+  `a_stage_has_the_box_of_its_import` in `production_scenes.rs` (each scene's stage box against the box of the
+  same file imported into nodes) and `tools/ui_checks/usd_frame.py` (F, A and View Fit on the chess set from a
+  camera thrown away, and F on a stage whose file is missing).
+
+![The Open Chess Set as a stage and a cube set apart, both framed by A from a camera thrown far off](mantis-usd-frame-all.png)
+*`tools/ui_checks/usd_frame.py`: A frames the chess set's stage and a cube beside it, from a camera thrown far off.*
 - A scene whose referenced files are missing imports with nothing in it and no warning; a garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.
 
