@@ -61,6 +61,8 @@ public:
     QVector<CurveView>& curves() { return curves_; }
     void set_display(CurveDisplay d);
     void renormalize();
+    void refresh_maps();
+    bool prune_hidden_selection();
     double time() const { return time_; }
     QSet<QString> selected_curve_names() const { return sel_curves_; }
     void set_active_curves(const QSet<QString>& names);
@@ -177,6 +179,10 @@ private:
     bool drag_view_valid_ = false;
     bool view_touched_ = false;
     int framed_width_ = 0;
+    bool pending_sel_active_ = false;
+    QVector<QPair<QString, double>> pending_sel_times_;
+    QVector<QPair<QString, double>> drag_sel_times_;
+    QList<QPair<QString, int>> drag_key_indices_;
 };
 
 class ChannelPanel;
@@ -227,6 +233,8 @@ private:
     bool load_armed_ = false;
     bool merge_load_ = false;
     QStringList loaded_nodes_;
+    QSet<QString> auto_expanded_shapes_;
+    bool suppress_scene_refresh_ = false;
     QStringList recent_searches_;
     QStringList bookmarked_objects_, bookmarked_curves_;
     // View options.

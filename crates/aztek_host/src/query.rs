@@ -225,20 +225,43 @@ pub(crate) fn channel_state(g: &Graph, p: &PlugRef) -> &'static str {
 pub fn anim_curves(core: &Core, arg: &str) -> Value {
     use aztek_scene::anim;
     let g = &core.s.graph;
-    let mut it = arg.split(':').filter_map(|x| x.parse::<f64>().ok());
+    let base = arg.split(';').next().unwrap_or("");
+    let hide_layer_weight = base.ends_with(":hideLayerWeight");
+    let range_part = if hide_layer_weight { &base[..base.len() - ":hideLayerWeight".len()] } else { base };
+    let mut it = range_part.split(':').filter_map(|x| x.parse::<f64>().ok());
     let (start, end, step) = (it.next().unwrap_or(0.0), it.next().unwrap_or(100.0), it.next().unwrap_or(1.0).max(1e-3));
-    let mut out = Vec::new();
-    let mut nodes: Vec<NodeId> = Vec::new();
-    for &id in g.selection() {
-        let id = if g.node(id).is_some_and(|n| n.ty().dag && !n.ty().is_a("transform")) { aztek_scene::dag::transform_of(g, id) } else { id };
-        if !nodes.contains(&id) {
-            nodes.push(id);
+    // An explicit node list keeps the auto-load-off Graph Editor refreshing its own objects instead of the scene selection.
+    let mut explicit: Vec<String> = Vec::new();
+    for part in arg.split(';').skip(1) {
+        if let Some(rest) = part.strip_prefix("nodes=") {
+            for name in rest.split(',').filter(|n| !n.is_empty()) {
+                explicit.push(name.to_string());
+            }
         }
     }
-    if !arg.ends_with(":hideLayerWeight") {
-        for (plug, _) in aztek_scene::anim_layers::selected_weight_curves(g) {
-            if !nodes.contains(&plug.node) {
-                nodes.insert(0, plug.node);
+    let mut out = Vec::new();
+    let mut nodes: Vec<NodeId> = Vec::new();
+    if explicit.is_empty() {
+        for &id in g.selection() {
+            let id = if g.node(id).is_some_and(|n| n.ty().dag && !n.ty().is_a("transform")) { aztek_scene::dag::transform_of(g, id) } else { id };
+            if !nodes.contains(&id) {
+                nodes.push(id);
+            }
+        }
+        if !hide_layer_weight {
+            for (plug, _) in aztek_scene::anim_layers::selected_weight_curves(g) {
+                if !nodes.contains(&plug.node) {
+                    nodes.insert(0, plug.node);
+                }
+            }
+        }
+    } else {
+        for name in &explicit {
+            if let Ok(Some(id)) = g.find(name) {
+                let id = if g.node(id).is_some_and(|n| n.ty().dag && !n.ty().is_a("transform")) { aztek_scene::dag::transform_of(g, id) } else { id };
+                if !nodes.contains(&id) {
+                    nodes.push(id);
+                }
             }
         }
     }
@@ -276,7 +299,8 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
                     let f = anim::fps() / 3.0;
                     let (ix, iy) = k.tangent_xy(i, false);
                     let (ox, oy) = k.tangent_xy(i, true);
-                    let (key_v, si, so, iy, oy) = (key.v / unit, si / unit, so / unit, iy / unit, oy / unit);
+                    let key_v = aztek_ops::units::to_user(unit_kind, key.v);
+                    let (si, so, iy, oy) = (si / unit, so / unit, iy / unit, oy / unit);
                     json!([key.t, key_v, si, so, key.itt.name(), key.ott.name(), key.breakdown, ix * f, iy / 3.0, ox * f, oy / 3.0, key.tan_lock, key.weight_lock])
                 })
                 .collect();
@@ -321,7 +345,10 @@ pub fn anim_curves(core: &Core, arg: &str) -> Value {
                 let v = n.data().vec3(ty.attr_index("curveColor")?);
                 Some([v.x, v.y, v.z])
             });
-            let mut entry = json!({"curve": g.path(c), "channel": channel, "plug": g.plug_name(&p), "component": p.component, "keys": keys, "samples": samples, "weighted": k.weighted, "buffer": buffer});
+            let curve_type = g.node(c).map(|n| n.ty().name.clone()).unwrap_or_default();
+            let locked = g.is_locked(&p);
+            let muted = g.source(&p).is_some_and(|s| g.node(s.node).is_some_and(|n| n.ty().name == "mute" && n.data().bool(aztek_scene::anim_filter::MUTE_MUTE)));
+            let mut entry = json!({"curve": g.path(c), "channel": channel, "plug": g.plug_name(&p), "component": p.component, "keys": keys, "samples": samples, "weighted": k.weighted, "buffer": buffer, "curveType": curve_type, "locked": locked, "muted": muted});
             let weight = aztek_scene::anim_layers::is_layer(g, id) && p.attr == aztek_scene::anim_layer_nodes::L_WEIGHT as i32;
             if let Some(rgb) = own.or(custom).or_else(|| weight.then_some([0.72, 0.49, 0.88])) {
                 entry["rgb"] = json!(rgb);

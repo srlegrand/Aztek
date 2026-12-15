@@ -45,6 +45,15 @@ fn the_clock() {
     run(&mut s, "currentUnit", json!({"linear": "meter"}));
     assert_eq!(q(&mut s, "currentUnit", "linear"), json!("m"));
     assert_eq!(run(&mut s, "currentUnit", json!({"query": true, "queried": ["linear"], "fullName": true})), json!("meter"));
+    // A weighted tangent vector edits and queries in the current value unit.
+    run(&mut s, "polyCube", json!({}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube2.tx"], "time": 1, "value": 1.0}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "weightedTangents": true}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "lock": false, "weightLock": false}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "ox": 1.0, "oy": 1.0}));
+    let vec_xy = run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "query": true, "time": 1, "queried": ["ox", "oy"]}));
+    assert!((vec_xy[0].as_f64().unwrap() - 1.0).abs() < 1e-3, "{vec_xy}");
+    assert!((vec_xy[1].as_f64().unwrap() - 1.0).abs() < 1e-3, "{vec_xy}");
     run(&mut s, "currentUnit", json!({"linear": "cm"}));
 
     // Times with a unit, and -e -u.

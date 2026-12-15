@@ -82,6 +82,20 @@ fn weighted_handles_stay_inside_their_span_in_time() {
 }
 
 #[test]
+fn locked_tangent_length_keeps_weight_when_the_direction_turns() {
+    let mut s = Session::new();
+    second_long(&mut s);
+    run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "edit": true, "weightedTangents": true}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "edit": true, "time": 1, "lock": false, "outAngle": 0.0, "outWeight": 3.0}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "edit": true, "time": 1, "weightLock": true}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "edit": true, "time": 1, "ox": 1.0, "oy": 1.0}));
+    near(floats(&run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "query": true, "time": 1, "queried": ["outWeight"]})))[0], 3.0, 1e-9, "locked length");
+    run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "edit": true, "time": 1, "weightLock": false}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "edit": true, "time": 1, "ox": 1.0, "oy": 1.0}));
+    near(floats(&run(&mut s, "keyTangent", json!({"args": ["pCube1.tx"], "query": true, "time": 1, "queried": ["outWeight"]})))[0], 2f64.sqrt(), 1e-9, "free length");
+}
+
+#[test]
 fn angles_are_in_value_per_second_and_locks_join_them() {
     let mut s = Session::new();
     cube(&mut s);

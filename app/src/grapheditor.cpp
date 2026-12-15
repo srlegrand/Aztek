@@ -230,6 +230,29 @@ void CurveCanvas::renormalize() {
     frame_impl(false, true);
 }
 
+void CurveCanvas::refresh_maps() {
+    update_maps();
+    update();
+}
+
+bool CurveCanvas::prune_hidden_selection() {
+    bool changed = false;
+    for (auto it = sel_.begin(); it != sel_.end();) {
+        auto [ci, ki] = *it;
+        if (ci >= curves_.size() || !curves_[ci].visible) { it = sel_.erase(it); changed = true; }
+        else ++it;
+    }
+    QSet<QString> visibleNames;
+    for (const CurveView& c : curves_)
+        if (c.visible) visibleNames.insert(c.curve);
+    for (auto it = sel_curves_.begin(); it != sel_curves_.end();) {
+        if (!visibleNames.contains(*it)) { it = sel_curves_.erase(it); changed = true; }
+        else ++it;
+    }
+    if (changed) update();
+    return changed;
+}
+
 QList<QPair<QString, double>> CurveCanvas::selected_times() const {
     QList<QPair<QString, double>> out;
     for (auto [ci, ki] : sel_)
@@ -238,16 +261,33 @@ QList<QPair<QString, double>> CurveCanvas::selected_times() const {
 }
 
 void CurveCanvas::set_curves(const QVector<CurveView>& c, double time) {
-    // Keep the selection on the same curves where they're still there.
-    QSet<QPair<int, int>> keep;
-    for (auto [ci, ki] : sel_) {
-        if (ci >= curves_.size()) continue;
-        QString name = curves_[ci].curve;
-        for (int j = 0; j < c.size(); ++j)
-            if (c[j].curve == name && ki < c[j].keys.size()) keep.insert({j, ki});
+    // Keep selected keys by curve and frame (never by index alone): inserts, deletes, reorders and drags can move keys.
+    QVector<QPair<QString, double>> keep;
+    if (pending_sel_active_) {
+        keep = pending_sel_times_;
+    } else {
+        for (auto [ci, ki] : sel_) {
+            if (ci >= curves_.size() || ki >= curves_[ci].keys.size()) continue;
+            keep.append({curves_[ci].curve, curves_[ci].keys[ki][0]});
+        }
     }
     curves_ = c;
-    sel_ = keep;
+    sel_.clear();
+    QSet<QString> live;
+    for (const CurveView& cv : curves_) live.insert(cv.curve);
+    sel_curves_.intersect(live);
+    for (const auto& ref : keep) {
+        int bestC = -1, bestK = -1;
+        double bd = 1e300;
+        for (int j = 0; j < curves_.size(); ++j) {
+            if (curves_[j].curve != ref.first) continue;
+            for (int ki = 0; ki < curves_[j].keys.size(); ++ki) {
+                double d = std::abs(curves_[j].keys[ki][0] - ref.second);
+                if (d < bd) { bd = d; bestC = j; bestK = ki; }
+            }
+        }
+        if (bestC >= 0 && bd <= 1e-4) sel_.insert({bestC, bestK});
+    }
     time_ = time;
     update_maps();
     if (!framed_ && !curves_.isEmpty()) {
@@ -283,7 +323,7 @@ void CurveCanvas::frame(bool selected_only) { frame_impl(selected_only, true); }
 void CurveCanvas::frame_impl(bool selected_only, bool record) {
     double t_lo = 1e18, t_hi = -1e18, v_lo = 1e18, v_hi = -1e18;
     for (int ci = 0; ci < curves_.size(); ++ci) {
-        if (!curves_[ci].visible && !selected_only) continue;
+        if (!curves_[ci].visible) continue;
         for (int ki = 0; ki < curves_[ci].keys.size(); ++ki) {
             if (selected_only && !sel_.contains({ci, ki})) continue;
             auto& k = curves_[ci].keys[ki];
@@ -314,7 +354,7 @@ void CurveCanvas::frame_impl(bool selected_only, bool record) {
 void CurveCanvas::frame_time(bool selected_only) {
     double t_lo = 1e18, t_hi = -1e18;
     for (int ci = 0; ci < curves_.size(); ++ci) {
-        if (!curves_[ci].visible && !selected_only) continue;
+        if (!curves_[ci].visible) continue;
         for (int ki = 0; ki < curves_[ci].keys.size(); ++ki) {
             if (selected_only && !sel_.contains({ci, ki})) continue;
             double t = curves_[ci].keys[ki][0];
@@ -540,6 +580,12 @@ void CurveCanvas::paintEvent(QPaintEvent*) {
     p.setPen(QPen(QColor(244, 228, 60), 1.5));
     p.drawLine(QPointF(tx, plot.top()), QPointF(tx, plot.bottom()));
 
+    QVector<int> selCount(curves_.size(), 0);
+    for (const auto& kp : sel_)
+        if (kp.first >= 0 && kp.first < selCount.size()) ++selCount[kp.first];
+    QVector<bool> activeCurve(curves_.size(), false);
+    for (int ci = 0; ci < curves_.size(); ++ci) activeCurve[ci] = selCount[ci] > 0 || active_curves_.contains(curves_[ci].curve);
+
     for (int ci = 0; ci < curves_.size(); ++ci) {
         const CurveView& c = curves_[ci];
         if (!c.visible || c.samples.isEmpty()) continue;
@@ -556,12 +602,8 @@ void CurveCanvas::paintEvent(QPaintEvent*) {
             p.setBrush(Qt::NoBrush);
             p.drawPath(held);
         }
-        bool any_sel = sel_curves_.contains(c.curve);
-        for (const auto& kp : sel_)
-            if (kp.first == ci) any_sel = true;
-        bool has_sel_key = false;
-        for (const auto& kp : sel_)
-            if (kp.first == ci) has_sel_key = true;
+        bool any_sel = sel_curves_.contains(c.curve) || selCount[ci] > 0;
+        bool has_sel_key = selCount[ci] > 0;
 
         // The curve itself, its infinities clipped when Infinity is off.
         double firstT = c.keys.isEmpty() ? -1e300 : c.keys.first()[0];
@@ -577,27 +619,33 @@ void CurveCanvas::paintEvent(QPaintEvent*) {
         p.setBrush(Qt::NoBrush);
         if (started) p.drawPath(path);
 
-        // Highlight the segment around a selected key.
-        if (highlight_affected_ && has_sel_key) {
-            p.setPen(QPen(col.lighter(150), 2.8));
-            for (const auto& kp : sel_) {
-                if (kp.first != ci || kp.second >= c.keys.size()) continue;
-                int ki = kp.second;
+        // Highlight the segments around selected keys, merging neighbouring spans and sampling once.
+        if (highlight_affected_ && has_sel_key && !c.keys.isEmpty()) {
+            QVector<QPair<double, double>> spans;
+            for (int ki = 0; ki < c.keys.size(); ++ki) {
+                if (!sel_.contains({ci, ki})) continue;
                 double loT = ki > 0 ? c.keys[ki - 1][0] : c.keys[ki][0] - 1;
                 double hiT = ki + 1 < c.keys.size() ? c.keys[ki + 1][0] : c.keys[ki][0] + 1;
-                QPainterPath seg;
-                bool segStarted = false;
-                for (const QPointF& s : c.samples) {
-                    if (s.x() < loT - 1e-6 || s.x() > hiT + 1e-6) continue;
-                    QPointF q = curve_point(ci, s.x(), s.y());
-                    if (!segStarted) { seg.moveTo(q); segStarted = true; } else seg.lineTo(q);
-                }
-                if (segStarted) p.drawPath(seg);
+                if (!spans.isEmpty() && loT <= spans.last().second + 1e-6) spans.last().second = qMax(spans.last().second, hiT);
+                else spans.append({loT, hiT});
             }
+            QPainterPath seg;
+            bool segStarted = false;
+            int sp = 0;
+            for (const QPointF& s : c.samples) {
+                while (sp < spans.size() && s.x() > spans[sp].second + 1e-6) ++sp;
+                bool inside = sp < spans.size() && s.x() >= spans[sp].first - 1e-6 && s.x() <= spans[sp].second + 1e-6;
+                if (!inside) { segStarted = false; continue; }
+                QPointF q = curve_point(ci, s.x(), s.y());
+                if (!segStarted) { seg.moveTo(q); segStarted = true; } else seg.lineTo(q);
+            }
+            p.setPen(QPen(col.lighter(150), 2.8));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(seg);
         }
 
         // Curve name.
-        bool nameShown = curve_name_display_ == 0 || (curve_name_display_ == 2 && curve_active(ci));
+        bool nameShown = curve_name_display_ == 0 || (curve_name_display_ == 2 && activeCurve[ci]);
         if (nameShown) {
             QString name = channel_label(c.channel);
             QPointF at = c.keys.isEmpty() ? QPointF(8, plot.top() + 16) : curve_point(ci, c.keys.last()[0], c.keys.last()[1]);
@@ -610,7 +658,7 @@ void CurveCanvas::paintEvent(QPaintEvent*) {
         for (int ki = 0; ki < c.keys.size(); ++ki) {
             bool keySel = sel_.contains({ci, ki});
             bool showTan = tangent_display_ == 0 || (tangent_display_ == 2 && keySel);
-            if (showTan && (key_display_ != 1 || keySel)) {
+            if (showTan && key_display_ != 1) {
                 auto& k = c.keys[ki];
                 QPointF at = curve_point(ci, k[0], k[1]);
                 for (int side : {-1, 1}) {
@@ -625,7 +673,7 @@ void CurveCanvas::paintEvent(QPaintEvent*) {
         }
 
         // Keys.
-        bool drawKeys = key_display_ == 0 || (key_display_ == 2 && curve_active(ci));
+        bool drawKeys = key_display_ == 0 || (key_display_ == 2 && activeCurve[ci]);
         if (drawKeys && key_display_ != 1) {
             for (int ki = 0; ki < c.keys.size(); ++ki) {
                 auto& k = c.keys[ki];
@@ -794,12 +842,22 @@ int CurveCanvas::curve_at(QPointF pos) const {
     for (int ci = 0; ci < curves_.size(); ++ci) {
         const CurveView& c = curves_[ci];
         if (!c.visible || c.samples.size() < 2) continue;
-        QPointF prev = curve_point(ci, c.samples[0].x(), c.samples[0].y());
-        for (int i = 1; i < c.samples.size(); ++i) {
-            QPointF now = curve_point(ci, c.samples[i].x(), c.samples[i].y());
-            double d = dist_to_segment(pos, prev, now);
-            if (d < bd) bd = d, best = ci;
+        const double firstT = c.keys.isEmpty() ? -1e300 : c.keys.first()[0];
+        const double lastT = c.keys.isEmpty() ? 1e300 : c.keys.last()[0];
+        bool started = false;
+        QPointF prev;
+        for (const QPointF& sample : c.samples) {
+            if (!show_infinity_ && !c.keys.isEmpty() && (sample.x() < firstT - 1e-6 || sample.x() > lastT + 1e-6)) {
+                started = false;
+                continue;
+            }
+            QPointF now = curve_point(ci, sample.x(), sample.y());
+            if (started) {
+                double d = dist_to_segment(pos, prev, now);
+                if (d < bd) bd = d, best = ci;
+            }
             prev = now;
+            started = true;
         }
     }
     return best;
@@ -819,6 +877,13 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
     press_ = last_ = e->position();
     bool alt = e->modifiers() & Qt::AltModifier;
     bool inRuler = ruler_top_ ? press_.y() < 20 : press_.y() > height() - 20;
+    auto beginMove = [this] {
+        drag_key_indices_ = selected_keys();
+        drag_sel_times_.clear();
+        for (auto [ci, ki] : sel_)
+            if (ci < curves_.size() && ki < curves_[ci].keys.size())
+                drag_sel_times_.append({curves_[ci].curve, curves_[ci].keys[ki][0]});
+    };
     if (alt && e->button() == Qt::MiddleButton) mode_ = Mode::Pan;
     else if (alt && e->button() == Qt::RightButton) mode_ = Mode::Zoom;
     else if (e->button() == Qt::LeftButton && g_curve_tool == "dolly") mode_ = Mode::Zoom;
@@ -826,10 +891,28 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
     else if (e->button() == Qt::LeftButton && g_curve_tool == "time") {
         mode_ = Mode::Scrub;
         emit timeDragged(std::round(to_graph(e->position()).x()));
-    } else if (e->button() == Qt::LeftButton && g_curve_tool == "move" && !sel_.isEmpty() && key_at(e->position()).first < 0) {
+        return;
+    } else if (e->button() == Qt::LeftButton && inRuler) {
+        // The ruler always scrubs, whatever key tool is active.
+        mode_ = Mode::Scrub;
+        emit timeDragged(std::round(to_graph(e->position()).x()));
+        return;
+    } else if ((e->button() == Qt::LeftButton || e->button() == Qt::MiddleButton) && handle_at(e->position())[0] >= 0) {
+        handle_ = handle_at(e->position());
+        QPointF key = curve_point(handle_[0], curves_[handle_[0]].keys[handle_[1]][0], curves_[handle_[0]].keys[handle_[1]][1]);
+        QPointF dir = handle_point(handle_[0], handle_[1], handle_[2]) - key;
+        double len = std::hypot(dir.x(), dir.y());
+        handle_dir_ = len > 1e-9 ? dir / len : QPointF(handle_[2], 0);
+        mode_ = Mode::Handle;
+        drag_applied_ = false;
+        axis_lock_ = (e->modifiers() & Qt::ShiftModifier) ? -1 : 0;
+        update();
+        return;
+    } else if (e->button() == Qt::LeftButton && (g_curve_tool == "move" || g_curve_tool == "region") && !sel_.isEmpty() && key_at(e->position()).first < 0) {
         mode_ = Mode::Move;
         drag_applied_ = false;
         axis_lock_ = (e->modifiers() & Qt::ShiftModifier) ? -1 : 0;
+        beginMove();
     } else if (e->button() == Qt::LeftButton && (g_curve_tool == "set" || g_curve_tool == "insert") && !curves_.isEmpty()) {
         // A key on the nearest curve at this frame: insert keeps the curve's shape, set puts the key where the click is.
         QPointF g = to_graph(e->position());
@@ -837,7 +920,11 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
         double bd = 1e300;
         for (int i = 0; i < curves_.size(); ++i) {
             if (!curves_[i].visible) continue;
+            const auto& keys = curves_[i].keys;
+            const double firstT = keys.isEmpty() ? -1e300 : keys.first()[0];
+            const double lastT = keys.isEmpty() ? 1e300 : keys.last()[0];
             for (const QPointF& s : curves_[i].samples) {
+                if (!show_infinity_ && !keys.isEmpty() && (s.x() < firstT - 1e-6 || s.x() > lastT + 1e-6)) continue;
                 double d = QLineF(curve_point(i, s.x(), s.y()), e->position()).length();
                 if (d < bd) bd = d, best = i;
             }
@@ -849,21 +936,7 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
             else call["value"] = g.y();
             exec("setKeyframe", call);
             emit keysChanged();
-            return;
         }
-    } else if (e->button() == Qt::LeftButton && inRuler) {
-        mode_ = Mode::Scrub;
-        emit timeDragged(std::round(to_graph(e->position()).x()));
-    } else if ((e->button() == Qt::LeftButton || e->button() == Qt::MiddleButton) && handle_at(e->position())[0] >= 0) {
-        handle_ = handle_at(e->position());
-        QPointF key = curve_point(handle_[0], curves_[handle_[0]].keys[handle_[1]][0], curves_[handle_[0]].keys[handle_[1]][1]);
-        QPointF dir = handle_point(handle_[0], handle_[1], handle_[2]) - key;
-        double len = std::hypot(dir.x(), dir.y());
-        handle_dir_ = len > 1e-9 ? dir / len : QPointF(handle_[2], 0);
-        mode_ = Mode::Handle;
-        drag_applied_ = false;
-        axis_lock_ = (e->modifiers() & Qt::ShiftModifier) ? -1 : 0;
-        update();
         return;
     } else if (e->button() == Qt::LeftButton) {
         auto hit = key_at(e->position());
@@ -882,6 +955,7 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
             mode_ = Mode::Move;
             drag_applied_ = false;
             axis_lock_ = shift ? -1 : 0;
+            beginMove();
             emit selectionChanged();
             update();
             return;
@@ -918,6 +992,7 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
         mode_ = Mode::Move;
         drag_applied_ = false;
         axis_lock_ = (e->modifiers() & Qt::ShiftModifier) ? -1 : 0;
+        beginMove();
     }
     if (mode_ == Mode::Pan || mode_ == Mode::Zoom) {
         drag_view_ = view_state();
@@ -954,12 +1029,23 @@ void CurveCanvas::apply_drag(QPointF to, bool final) {
         return;
     }
     QJsonArray keys;
-    for (auto& k : selected_keys()) keys.append(QJsonArray{k.first, k.second});
+    const QList<QPair<QString, int>> indices = drag_key_indices_.isEmpty() ? selected_keys() : drag_key_indices_;
+    for (const auto& k : indices) keys.append(QJsonArray{k.first, k.second});
+    pending_sel_times_.clear();
+    for (const auto& kt : drag_sel_times_) pending_sel_times_.append({kt.first, kt.second + dt});
+    if (pending_sel_times_.isEmpty()) {
+        for (const auto& k : indices)
+            for (const CurveView& c : curves_)
+                if (c.curve == k.first && k.second < c.keys.size()) pending_sel_times_.append({k.first, c.keys[k.second][0] + dt});
+    }
+    pending_sel_active_ = true;
     QJsonObject call{{"keys", keys}, {"timeOffset", dt}, {"valueOffset", dv}};
     QJsonValue r = final ? exec("editKeys", call) : exec_quiet("editKeys", call);
     drag_applied_ = !r.isUndefined() && !final;
     // Draw the preview straight away from the offsets; the next refresh brings the real curves.
     emit keysChanged();
+    pending_sel_active_ = false;
+    pending_sel_times_.clear();
 }
 
 void CurveCanvas::mouseMoveEvent(QMouseEvent* e) {
@@ -1046,6 +1132,8 @@ void CurveCanvas::mouseReleaseEvent(QMouseEvent* e) {
         }
     }
     mode_ = Mode::None;
+    drag_sel_times_.clear();
+    drag_key_indices_.clear();
     update();
 }
 
@@ -1066,8 +1154,13 @@ void CurveCanvas::nudge_keys(double frames) {
     QJsonArray keys;
     for (auto& k : selected_keys()) keys.append(QJsonArray{k.first, k.second});
     if (keys.isEmpty()) return;
+    pending_sel_times_.clear();
+    for (auto& k : selected_times()) pending_sel_times_.append({k.first, k.second + frames});
+    pending_sel_active_ = true;
     exec("editKeys", QJsonObject{{"keys", keys}, {"timeOffset", frames}});
     emit keysChanged();
+    pending_sel_active_ = false;
+    pending_sel_times_.clear();
 }
 
 // Stretches the selected keys in time about the first of them.
@@ -1076,10 +1169,19 @@ void CurveCanvas::retime_keys(double factor) {
     if (keys.isEmpty()) return;
     double pivot = keys[0].second;
     for (auto& k : keys) pivot = qMin(pivot, k.second);
+    pending_sel_times_.clear();
+    for (auto& k : keys) pending_sel_times_.append({k.first, pivot + (k.second - pivot) * factor});
+    pending_sel_active_ = true;
     ask("selectKey", QJsonObject{{"clear", true}});
     for (auto& k : keys) ask("selectKey", QJsonObject{{"args", QJsonArray{k.first}}, {"addTo", true}, {"time", k.second}});
-    exec("scaleKey", QJsonObject{{"selected", true}, {"timeScale", factor}, {"timePivot", pivot}});
+    QJsonArray curveNames;
+    QSet<QString> seen;
+    for (auto& k : keys)
+        if (!seen.contains(k.first)) { seen.insert(k.first); curveNames.append(k.first); }
+    exec("scaleKey", QJsonObject{{"args", curveNames}, {"selected", true}, {"timeScale", factor}, {"timePivot", pivot}});
     emit keysChanged();
+    pending_sel_active_ = false;
+    pending_sel_times_.clear();
 }
 
 void CurveCanvas::keyPressEvent(QKeyEvent* e) {
@@ -1199,7 +1301,7 @@ struct GraphChannel {
 
 struct GraphObject {
     QString path, name, type;
-    QStringList shapes, shapeTypes;
+    QStringList shapes, shapeTypes, animatedShapes;
     QVector<GraphChannel> channels;
     QSet<QString> keyableAttrs, visibleAttrs, userDefinedAttrs, hiddenAttrs;
 };
@@ -1389,8 +1491,17 @@ public:
         rebuild_rows();
         update();
     }
-    void set_selected(const QSet<QString>& sel) { selected_ = sel; rebuild_rows(); update(); }
-    void set_pinned(const QSet<QString>& pins) { pinned_ = pins; update(); }
+    void set_selected(const QSet<QString>& sel) {
+        if (selected_ == sel) return;
+        selected_ = sel;
+        rebuild_rows();
+        update();
+    }
+    void set_pinned(const QSet<QString>& pins) {
+        if (pinned_ == pins) return;
+        pinned_ = pins;
+        update();
+    }
     void set_show_pins(bool on) { show_pins_ = on; update(); }
     void set_selected_key_curves(const QSet<QString>& curves) {
         if (key_curves_ == curves) return;
@@ -1400,6 +1511,12 @@ public:
     void set_show_shapes(bool on) {
         show_shapes_ = on;
         if (!on) expandedChildren_.clear();
+        rebuild_rows();
+        update();
+    }
+    void set_show_animated_shapes(int mode) {
+        if (shape_mode_ == mode) return;
+        shape_mode_ = mode;
         rebuild_rows();
         update();
     }
@@ -1417,7 +1534,9 @@ public:
         update();
     }
     void set_search(const QString& text) {
-        search_ = text.trimmed();
+        const QString trimmed = text.trimmed();
+        if (search_ == trimmed) return;
+        search_ = trimmed;
         rebuild_rows();
         update();
     }
@@ -1509,14 +1628,11 @@ protected:
         return None;
     }
     bool object_filtered(const GraphObject& o) const {
-        bool filters = !object_filters_.isEmpty() || !attr_filters_.isEmpty();
-        bool matchObj = object_filters_.isEmpty();
-        if (!matchObj) {
-            for (const QString& k : object_filters_)
-                if (object_matches_kind(o, k)) { matchObj = true; break; }
-        }
-        if (!matchObj) return false;
-        return true;
+        if (object_filters_.isEmpty()) return true;
+        bool matchObj = false;
+        for (const QString& k : object_filters_)
+            if (object_matches_kind(o, k)) { matchObj = true; break; }
+        return invert_ ? !matchObj : matchObj;
     }
     void rebuild_rows() {
         rows_.clear();
@@ -1534,8 +1650,8 @@ protected:
                 if (!attrOk) {
                     for (const QString& k : attr_filters_)
                         if (channel_matches_kind(o, c, k)) { attrOk = true; break; }
+                    if (invert_) attrOk = !attrOk;
                 }
-                if (invert_ && (!object_filters_.isEmpty() || !attr_filters_.isEmpty())) attrOk = !attrOk;
                 if (!attrOk) continue;
                 visibleChannels.append(ci);
             }
@@ -1543,8 +1659,10 @@ protected:
             rows_.append({Row::Object, oi, -1, o.path});
             if (attrsExpanded)
                 for (int ci : visibleChannels) rows_.append({Row::Channel, oi, ci, o.channels[ci].curve});
-            if (show_shapes_ && !o.shapes.isEmpty() && expandedChildren_.contains(o.path))
-                for (const QString& sh : o.shapes) rows_.append({Row::Child, oi, -1, sh});
+            if (show_shapes_ && shape_mode_ != 2 && expandedChildren_.contains(o.path)) {
+                const int count = shape_mode_ == 1 ? qMin(1, int(o.animatedShapes.size())) : int(o.animatedShapes.size());
+                for (int si = 0; si < count; ++si) rows_.append({Row::Child, oi, -1, o.animatedShapes[si]});
+            }
         }
         int total = rows_.size() * kRowH;
         int vh = qMax(0, height());
@@ -1786,8 +1904,10 @@ protected:
                 shift_range_base_.clear();
             }
         } else if (ctrl) {
+            bool allSelected = !picked.isEmpty();
+            for (const QString& c : picked) allSelected = allSelected && selected_.contains(c);
             for (const QString& c : picked) {
-                if (selected_.contains(c)) selected_.remove(c);
+                if (allSelected) selected_.remove(c);
                 else selected_.insert(c);
             }
             selection_anchor_ = row_key(r);
@@ -1913,30 +2033,41 @@ protected:
         }
         if (part == HeaderLock) {
             bool any = false;
-            for (const GraphChannel& c : o.channels) any |= c.locked;
-            for (GraphChannel& c : o.channels) if (!c.plug.isEmpty()) emit lockToggled(c.plug, !any);
+            QStringList plugs;
+            for (const GraphChannel& c : o.channels) {
+                any |= c.locked;
+                if (!c.plug.isEmpty()) plugs << c.plug;
+            }
+            // Copy the plugs before emitting: a slot may refresh the scene and rebuild objects_.
+            for (const QString& plug : plugs) emit lockToggled(plug, !any);
             return;
         }
         if (part == HeaderMute) {
             bool any = false;
-            for (const GraphChannel& c : o.channels) any |= c.muted;
-            for (GraphChannel& c : o.channels) if (!c.plug.isEmpty()) emit muteToggled(c.plug, !any);
+            QStringList plugs;
+            for (const GraphChannel& c : o.channels) {
+                any |= c.muted;
+                if (!c.plug.isEmpty()) plugs << c.plug;
+            }
+            for (const QString& plug : plugs) emit muteToggled(plug, !any);
             return;
         }
         if (part == Pin) {
             if (!show_pins_) return;
-            const GraphChannel& c = o.channels[ci];
-            emit pinToggled(c.curve, !pinned_.contains(c.curve));
+            const QString curve = o.channels[ci].curve;
+            emit pinToggled(curve, !pinned_.contains(curve));
             return;
         }
         if (part == Lock) {
-            const GraphChannel& c = o.channels[ci];
-            if (!c.plug.isEmpty()) emit lockToggled(c.plug, !c.locked);
+            const QString plug = o.channels[ci].plug;
+            const bool locked = o.channels[ci].locked;
+            if (!plug.isEmpty()) emit lockToggled(plug, !locked);
             return;
         }
         if (part == Mute) {
-            const GraphChannel& c = o.channels[ci];
-            if (!c.plug.isEmpty()) emit muteToggled(c.plug, !c.muted);
+            const QString plug = o.channels[ci].plug;
+            const bool muted = o.channels[ci].muted;
+            if (!plug.isEmpty()) emit muteToggled(plug, !muted);
             return;
         }
         const Row& row = rows_[r];
@@ -1987,6 +2118,7 @@ private:
     QVector<GraphObject> objects_;
     QVector<Row> rows_;
     QSet<QString> selected_, pinned_, collapsedAttrs_, expandedChildren_;
+    int shape_mode_ = 0;
     QSet<QString> object_filters_, attr_filters_;
     bool invert_ = false, show_shapes_ = true, show_pins_ = true;
     int theme_ = 0;
@@ -2034,9 +2166,8 @@ public:
         connect(list_, &ChannelList::contextRequested, this, &ChannelPanel::contextRequested);
     }
     void set_objects(const QVector<GraphObject>& objs) {
+        // ChannelList keeps the current search across object refreshes, so one rebuild serves both.
         list_->set_objects(objs);
-        // Re-apply the search to the new rows.
-        list_->set_search(bar_->edit()->text());
     }
     void set_selected(const QSet<QString>& curves) { list_->set_selected(curves); }
     QSet<QString> selected_curves() const { return list_->selected_curves(); }
@@ -2046,6 +2177,7 @@ public:
     void set_show_pins(bool on) { list_->set_show_pins(on); }
     void set_selected_key_curves(const QSet<QString>& curves) { list_->set_selected_key_curves(curves); }
     void set_show_shapes(bool on) { list_->set_show_shapes(on); }
+    void set_show_animated_shapes(int mode) { list_->set_show_animated_shapes(mode); }
     void set_theme(int theme) { list_->set_theme(theme); }
     void set_object_filters(const QSet<QString>& kinds, bool invert) { list_->set_object_filters(kinds, invert); }
     void set_attr_filters(const QSet<QString>& attrs, bool invert) { list_->set_attr_filters(attrs, invert); }
@@ -2127,6 +2259,7 @@ public:
         int maxW = maxPanelWidth();
         if (maxW < kOutlinerMinWidth) { collapse(); return; }
         if (collapsed_) {
+            auto_collapsed_ = false;
             collapsed_ = false;
             panel_->show();
         }
@@ -2136,6 +2269,7 @@ public:
     }
     void collapse() {
         if (!panel_ || collapsed_) return;
+        auto_collapsed_ = false;
         expanded_width_ = qMax(expanded_width_, panel_width_);
         collapsed_ = true;
         panel_width_ = 0;
@@ -2144,6 +2278,7 @@ public:
     }
     void expand() {
         if (!panel_) return;
+        auto_collapsed_ = false;
         int maxW = maxPanelWidth();
         if (maxW < kOutlinerMinWidth) { collapse(); return; }
         collapsed_ = false;
@@ -2163,10 +2298,18 @@ private:
     void layoutChildren() {
         if (!handle_ || !canvas_) return;
         const int W = width(), H = height(), hw = kOutlinerHandleWidth;
-        if (!panel_ || collapsed_ || maxPanelWidth() < kOutlinerMinWidth) {
+        const bool hasRoom = maxPanelWidth() >= kOutlinerMinWidth;
+        if (auto_collapsed_ && hasRoom && panel_) {
+            auto_collapsed_ = false;
+            collapsed_ = false;
+            panel_->show();
+            panel_width_ = qBound(kOutlinerMinWidth, expanded_width_, maxPanelWidth());
+        }
+        if (!panel_ || collapsed_ || !hasRoom) {
             if (panel_ && !collapsed_) {
                 expanded_width_ = qMax(expanded_width_, panel_width_);
                 collapsed_ = true;
+                auto_collapsed_ = !hasRoom;
                 panel_width_ = 0;
             }
             if (panel_) panel_->hide();
@@ -2187,6 +2330,7 @@ private:
     CurveCanvas* canvas_ = nullptr;
     GraphHandle* handle_ = nullptr;
     bool collapsed_ = false;
+    bool auto_collapsed_ = false;
     int panel_width_ = kOutlinerMinWidth;
     int expanded_width_ = kOutlinerMinWidth;
 };
@@ -2276,24 +2420,31 @@ GraphEditor::GraphEditor(QWidget* parent) : QWidget(parent) {
 
     connect(panel_, &ChannelPanel::selectionChanged, this, [this] {
         update_visibility();
+        QSet<QString> keyCurves;
+        for (auto& k : canvas_->selected_keys()) keyCurves.insert(k.first);
+        panel_->set_selected_key_curves(keyCurves);
         if (auto_frame_) canvas_->frame(false);
         else if (auto_frame_time_) canvas_->frame_time(false);
+        update_stats();
         update_toolbar_state();
-        refresh();
     });
     connect(panel_, &ChannelPanel::emptyClicked, this, [this] {
         if (canvas_) canvas_->clear_selection();
     });
     connect(panel_, &ChannelPanel::lockToggled, this, [this](const QString& plug, bool locked) {
         if (plug.isEmpty()) return;
+        suppress_scene_refresh_ = true;
         exec("setAttr", QJsonObject{{"args", QJsonArray{plug}}, {"lock", locked}});
+        suppress_scene_refresh_ = false;
         refresh();
     });
     connect(panel_, &ChannelPanel::muteToggled, this, [this](const QString& plug, bool muted) {
         if (plug.isEmpty()) return;
         QJsonObject call{{"args", QJsonArray{plug}}};
         if (!muted) call["disable"] = true;
+        suppress_scene_refresh_ = true;
         exec("muteChannel", call);
+        suppress_scene_refresh_ = false;
         refresh();
     });
     connect(panel_, &ChannelPanel::pinToggled, this, [this](const QString& curve, bool pinned) {
@@ -2301,6 +2452,7 @@ GraphEditor::GraphEditor(QWidget* parent) : QWidget(parent) {
         else pinned_.remove(curve);
         panel_->set_pinned(pinned_);
         update_visibility();
+        update_stats();
         update_toolbar_state();
     });
     connect(panel_, &ChannelPanel::contextRequested, this, [this](const QPoint& gp, const QString&) {
@@ -2332,16 +2484,18 @@ GraphEditor::GraphEditor(QWidget* parent) : QWidget(parent) {
     });
     connect(canvas_, &CurveCanvas::keysChanged, this, [this] { refresh(); });
     connect(canvas_, &CurveCanvas::selectionChanged, this, [this] {
+        QSet<QString> keyCurves;
+        for (auto& k : canvas_->selected_keys()) keyCurves.insert(k.first);
+        if (panel_) panel_->set_selected_key_curves(keyCurves);
         update_stats();
         update_toolbar_state();
-        refresh();
     });
     connect(canvas_, &CurveCanvas::timeDragged, this, [this](double t) {
         exec_quiet("currentTime", QJsonObject{{"args", QJsonArray{t}}});
         Host::get()->poke();
     });
     connect(Host::get(), &Host::sceneChanged, this, [this] {
-        if (isVisible()) refresh();
+        if (isVisible() && !suppress_scene_refresh_) refresh();
     });
     refresh_playback_range();
     resize(1280, 640);
@@ -2750,20 +2904,24 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
         if (names.isEmpty()) return;
         QColor c = QColorDialog::getColor(Qt::white, this, "Change Curve Color");
         if (!c.isValid()) return;
-        for (const CurveView& cv : canvas_->curves()) {
-            if (!names.contains(cv.curve)) continue;
-            QString n = cv.curve.section('|', -1);
+        QStringList nodes;
+        for (const CurveView& cv : canvas_->curves())
+            if (names.contains(cv.curve)) nodes << cv.curve.section('|', -1);
+        suppress_scene_refresh_ = true;
+        for (const QString& n : nodes)
             exec("curveRGBColor", QJsonObject{{"args", QJsonArray{n, c.redF(), c.greenF(), c.blueF()}}});
-        }
+        suppress_scene_refresh_ = false;
         refresh();
     });
     plain_action(edit, "Remove Curve Color", [this] {
         QSet<QString> names = target_curve_set();
-        for (const CurveView& cv : canvas_->curves()) {
-            if (!names.contains(cv.curve)) continue;
-            QString n = cv.curve.section('|', -1);
+        QStringList nodes;
+        for (const CurveView& cv : canvas_->curves())
+            if (names.contains(cv.curve)) nodes << cv.curve.section('|', -1);
+        suppress_scene_refresh_ = true;
+        for (const QString& n : nodes)
             exec("curveRGBColor", QJsonObject{{"args", QJsonArray{n}}, {"remove", true}});
-        }
+        suppress_scene_refresh_ = false;
         refresh();
     });
     unavailable(edit, "Set Curve Colors...");
@@ -2789,10 +2947,14 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     unavailable(view, "Clip Time", false, true, true);
     view->addSeparator();
     QMenu* frameMenu = sub_menu(view, "Frame");
-    plain_action(frameMenu, "Frame All\tA", [this] { canvas_->frame(false); });
-    plain_action(frameMenu, "Frame Selection\tF", [this] { canvas_->frame(true); });
-    plain_action(frameMenu, "Frame Playback Range\tG", [this] { refresh_playback_range(); canvas_->frame_playback_range(play_min_, play_max_); });
-    plain_action(view, "Center Current Time\tT", [this] { canvas_->center_time(canvas_->time()); });
+    QAction* frameAllAct = plain_action(frameMenu, "Frame All", [this] { canvas_->frame(false); });
+    frameAllAct->setShortcut(QKeySequence("A"));
+    QAction* frameSelAct = plain_action(frameMenu, "Frame Selection", [this] { canvas_->frame(true); });
+    frameSelAct->setShortcut(QKeySequence("F"));
+    QAction* frameRangeAct = plain_action(frameMenu, "Frame Playback Range", [this] { refresh_playback_range(); canvas_->frame_playback_range(play_min_, play_max_); });
+    frameRangeAct->setShortcut(QKeySequence("G"));
+    QAction* centerAct = plain_action(view, "Center Current Time", [this] { canvas_->center_time(canvas_->time()); });
+    centerAct->setShortcut(QKeySequence("T"));
     view->addSeparator();
     check_action(view, "Auto Frame", auto_frame_, [this](bool on) {
         auto_frame_ = on;
@@ -2910,11 +3072,13 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     view->addSeparator();
     QActionGroup* viewModeGroup = new QActionGroup(this);
     viewModeGroup->setExclusionPolicy(QActionGroup::ExclusionPolicy::Exclusive);
-    const QString modeLabels[3]{"Absolute View\t1", "Stacked View\t2", "Normalized View\t3"};
+    const QString modeLabels[3]{"Absolute View", "Stacked View", "Normalized View"};
+    const QString modeKeys[3]{"1", "2", "3"};
     for (int i = 0; i < 3; ++i) {
         QAction* a = viewModeGroup->addAction(modeLabels[i]);
         a->setCheckable(true);
         a->setChecked(i == int(display_));
+        a->setShortcut(QKeySequence(modeKeys[i]));
         menu_display_actions_[i] = a;
         connect(a, &QAction::triggered, this, [this, i] { set_view_mode(CurveDisplay(i)); });
     }
@@ -2998,8 +3162,10 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     unavailable(curves, "Bake Channel", true);
     plain_action(curves, "Mute Channel", [this] { mute_selected(true); }, "Select a channel to mute");
     plain_action(curves, "Unmute Channel", [this] { mute_selected(false); }, "Select a channel to unmute");
-    plain_action(curves, "Lock Channel\tH", [this] { lock_selected(true); }, "Select a channel to lock");
-    plain_action(curves, "Unlock Channel\tJ", [this] { lock_selected(false); }, "Select a channel to unlock");
+    QAction* lockCh = plain_action(curves, "Lock Channel", [this] { lock_selected(true); }, "Select a channel to lock");
+    lockCh->setShortcut(QKeySequence("H"));
+    QAction* unlockCh = plain_action(curves, "Unlock Channel", [this] { lock_selected(false); }, "Select a channel to unlock");
+    unlockCh->setShortcut(QKeySequence("J"));
     plain_action(curves, "Pin Channel", [this] { pin_selected(true); }, "Select a channel to pin");
     plain_action(curves, "Unpin Channel", [this] { pin_selected(false); }, "Select a channel to unpin");
     section_label(curves, "Curve Filters");
@@ -3066,14 +3232,6 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     keys->addSeparator();
     QMenu* removeKey = sub_menu(keys, "Remove Key");
     opt_action(removeKey, "Unsnapped", [this] {
-        delete_keys_in_view([](const CurveView&, int ki) {
-            return false;
-        });
-    });
-    // The unsnapped removal needs key times, so rewrite the action with the predicate that sees the curve.
-    QAction* unsnappedAct = removeKey->actions().last();
-    QObject::disconnect(unsnappedAct, &QAction::triggered, nullptr, nullptr);
-    connect(unsnappedAct, &QAction::triggered, this, [this] {
         delete_keys_in_view([](const CurveView& c, int ki) {
             if (ki >= c.keys.size()) return false;
             double t = c.keys[ki][0];
@@ -3213,7 +3371,10 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     connect(bookmarks, &QMenu::aboutToShow, this, [this, bookmarks] {
         const QList<QAction*> old = bookmarks->actions();
         for (QAction* a : old)
-            if (a->property("bookmarkEntry").toBool()) bookmarks->removeAction(a);
+            if (a->property("bookmarkEntry").toBool()) {
+                bookmarks->removeAction(a);
+                a->deleteLater();
+            }
         if (!bookmarked_objects_.isEmpty() || !bookmarked_curves_.isEmpty()) {
             QAction* sep = bookmarks->addSeparator();
             sep->setProperty("bookmarkEntry", true);
@@ -3221,12 +3382,34 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
         for (const QString& p : bookmarked_objects_) {
             QAction* a = bookmarks->addAction("Objects: " + p.section('|', -1));
             a->setProperty("bookmarkEntry", true);
-            connect(a, &QAction::triggered, this, [p] { exec("select", QJsonObject{{"args", QJsonArray{p}}}); });
+            connect(a, &QAction::triggered, this, [this, p] {
+                if (!auto_load_ && !loaded_nodes_.contains(p)) {
+                    loaded_nodes_ << p;
+                    refresh();
+                }
+                QSet<QString> curves;
+                for (const CurveView& cv : canvas_->curves())
+                    if (cv.node == p) curves.insert(cv.curve);
+                if (!curves.isEmpty()) panel_->select_curves(curves);
+            });
         }
         for (const QString& c : bookmarked_curves_) {
             QAction* a = bookmarks->addAction("Curves: " + c.section('|', -1));
             a->setProperty("bookmarkEntry", true);
-            connect(a, &QAction::triggered, this, [c] { exec("select", QJsonObject{{"args", QJsonArray{c}}}); });
+            connect(a, &QAction::triggered, this, [this, c] {
+                QString node;
+                for (const CurveView& cv : canvas_->curves())
+                    if (cv.curve == c) { node = cv.node; break; }
+                if (node.isEmpty()) node = c.section('|', 0, -2);
+                if (!auto_load_ && !node.isEmpty() && !loaded_nodes_.contains(node)) {
+                    loaded_nodes_ << node;
+                    refresh();
+                }
+                bool live = false;
+                for (const CurveView& cv : canvas_->curves())
+                    if (cv.curve == c) { live = true; break; }
+                if (live) panel_->select_curves({c});
+            });
         }
     });
     list->addSeparator();
@@ -3240,7 +3423,11 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
         a->setCheckable(true);
         a->setChecked(i == animated_shapes_);
         shapesGroup->addAction(a);
-        connect(a, &QAction::triggered, this, [this, i] { animated_shapes_ = i; });
+        connect(a, &QAction::triggered, this, [this, i] {
+            animated_shapes_ = i;
+            if (panel_) panel_->set_show_animated_shapes(i);
+            refresh();
+        });
     }
 
     // ---------------- Show ----------------
@@ -3317,7 +3504,6 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
         if (paths.isEmpty()) return;
         QString path = paths.first();
         QString type = ask("nodeType", QJsonObject{{"args", QJsonArray{path}}}).toString();
-        QSet<QString> kinds;
         auto addKind = [&](const QString& k) {
             show_obj_filters_.insert(k);
             if (QAction* a = show_obj_actions_.value(k)) { QSignalBlocker b(a); a->setChecked(true); }
@@ -3337,7 +3523,6 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
             else if (st == "camera") { addKind("geometry"); addKind("cameras"); }
             else if (st == "gpuCache") addKind("gpuCache");
         }
-        Q_UNUSED(kinds);
         if (panel_) panel_->set_object_filters(show_obj_filters_, invert_shown_);
     });
     unavailable(show, "Select Attributes...");
@@ -3349,10 +3534,10 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
 
     // ---------------- Help ----------------
     QMenu* help = menu("Help");
-    QAction* searchAct = plain_action(help, "Search\tCtrl+F", [this] { if (panel_) panel_->focus_search(); });
+    QAction* searchAct = plain_action(help, "Search", [this] { if (panel_) panel_->focus_search(); });
     searchAct->setShortcut(QKeySequence("Ctrl+F"));
     unavailable(help, "Find Menu");
-    QAction* mayaHelp = plain_action(help, "Maya Help\tF1", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); });
+    QAction* mayaHelp = plain_action(help, "Maya Help", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); });
     mayaHelp->setShortcut(QKeySequence("F1"));
     QMenu* whatsNew = sub_menu(help, "What's New");
     plain_action(whatsNew, "List of What's New", [] { QDesktopServices::openUrl(QUrl("https://github.com/srlegrand/Aztek/releases")); });
@@ -3372,16 +3557,6 @@ QVector<CurveView> GraphEditor::curves_from_json(const QJsonObject& r, QStringLi
     for (const QJsonValue& ov : r["objects"].toArray()) {
         QJsonObject o = ov.toObject();
         QString node = o["node"].toString();
-        auto list_set = [&](const char* flag) {
-            QSet<QString> s;
-            QJsonObject call{{"args", QJsonArray{node}}};
-            if (flag) call[flag] = true;
-            for (const QJsonValue& v : ask("listAttr", call).toArray()) s.insert(v.toString());
-            return s;
-        };
-        const QSet<QString> keyableAttrs = list_set("keyable");
-        const QSet<QString> visibleAttrs = list_set("visible");
-        const QSet<QString> userAttrs = list_set("userDefined");
         for (const QJsonValue& cv : o["curves"].toArray()) {
             QJsonObject c = cv.toObject();
             CurveView view;
@@ -3409,15 +3584,15 @@ QVector<CurveView> GraphEditor::curves_from_json(const QJsonObject& r, QStringLi
                 view.weightLock.append(ka.size() > 12 ? ka[12].toBool() : false);
             }
             view.plug = c["plug"].toString();
-            view.curveType = ask("nodeType", QJsonObject{{"args", QJsonArray{view.curve}}}).toString();
+            if (c.contains("curveType")) view.curveType = c["curveType"].toString();
+            else view.curveType = ask("nodeType", QJsonObject{{"args", QJsonArray{view.curve}}}).toString();
             view.drivenKey = view.curveType.startsWith("animCurveU");
-            if (!view.plug.isEmpty()) {
-                view.locked = ask("getAttr", QJsonObject{{"args", QJsonArray{view.plug}}, {"lock", true}}).toBool();
-                view.muted = ask("muteChannel", QJsonObject{{"args", QJsonArray{view.plug}}, {"query", true}}).toBool();
-            }
-            view.keyable = keyableAttrs.contains(view.attrName);
-            view.userDefined = userAttrs.contains(view.attrName);
-            view.hidden = !view.keyable && !visibleAttrs.contains(view.attrName);
+            if (c.contains("locked")) view.locked = c["locked"].toBool();
+            else if (!view.plug.isEmpty()) view.locked = ask("getAttr", QJsonObject{{"args", QJsonArray{view.plug}}, {"lock", true}}).toBool();
+            if (c.contains("muted")) view.muted = c["muted"].toBool();
+            else if (!view.plug.isEmpty()) view.muted = ask("muteChannel", QJsonObject{{"args", QJsonArray{view.plug}}, {"query", true}}).toBool();
+            // keyable/userDefined/hidden are filled in refresh() once per object from one listAttr pass.
+            view.keyable = true;
             if (key_list) key_list->append(view.node + "|" + view.curve);
             curves.append(view);
         }
@@ -3466,9 +3641,16 @@ void GraphEditor::update_visibility() {
     for (auto& k : canvas_->selected_keys()) keyCurves.insert(k.first);
     for (CurveView& c : canvas_->curves()) {
         // An empty outliner selection shows an empty graph, as in the reference.
-        c.visible = !selected.isEmpty() && (selected.contains(c.curve) || pinned_.contains(c.curve));
+        if (selected.isEmpty()) c.visible = false;
+        else if (isolate_) c.visible = selected.contains(c.curve) || keyCurves.contains(c.curve);
+        else c.visible = selected.contains(c.curve) || pinned_.contains(c.curve);
     }
     canvas_->set_active_curves(selected.isEmpty() ? keyCurves : selected);
+    canvas_->refresh_maps();
+    if (canvas_->prune_hidden_selection()) {
+        update_stats();
+        update_toolbar_state();
+    }
     canvas_->update();
 }
 
@@ -3489,13 +3671,20 @@ void GraphEditor::set_view_mode(CurveDisplay d) {
 }
 
 void GraphEditor::set_tangents(const QString& in, const QString& out) {
-    QJsonArray keys;
-    for (auto& k : canvas_->selected_keys()) keys.append(QJsonArray{k.first, k.second});
+    auto keys = canvas_->selected_keys();
     if (keys.isEmpty()) return;
-    QJsonObject call{{"keys", keys}};
+    QJsonArray curves;
+    QSet<QString> seen;
+    for (const auto& k : keys)
+        if (!seen.contains(k.first)) { seen.insert(k.first); curves.append(k.first); }
+    if (!sync_selection()) return;
+    // keyTangent freezes Fixed tangents from the current slope, unlike editKeys' raw type change.
+    QJsonObject call{{"args", curves}, {"selected", true}, {"edit", true}};
     if (!in.isEmpty()) call["inTangentType"] = in;
     if (!out.isEmpty()) call["outTangentType"] = out;
-    exec("editKeys", call);
+    suppress_scene_refresh_ = true;
+    exec("keyTangent", call);
+    suppress_scene_refresh_ = false;
     refresh();
 }
 
@@ -3511,35 +3700,47 @@ void GraphEditor::update_toolbar_state() {
     if (tool_actions_[1]) { QSignalBlocker b(tool_actions_[1]); tool_actions_[1]->setChecked(tool == "insert"); }
     if (tool_actions_[2]) { QSignalBlocker b(tool_actions_[2]); tool_actions_[2]->setChecked(tool == "region"); }
     auto keys = canvas_->selected_keys();
-    if (!keys.isEmpty()) {
-        QPair<QString, int> first = keys.first();
-        for (const CurveView& c : canvas_->curves()) {
-            if (c.curve != first.first || first.second >= c.keys.size()) continue;
-            QString itt = first.second < c.itt.size() ? c.itt[first.second] : QString();
-            QString ott = first.second < c.ott.size() ? c.ott[first.second] : QString();
-            QString match;
-            if (itt == ott) match = itt;
-            else if (ott == "step" || itt == "step") {
-                if (tangent_actions_.contains("step")) match = "step";
-            }
-            if (!match.isEmpty()) {
-                for (auto it = tangent_actions_.begin(); it != tangent_actions_.end(); ++it) {
-                    QSignalBlocker b(it.value());
-                    it.value()->setChecked(it.key() == match);
-                }
-            }
-            if (first.second < c.tanLock.size()) {
-                bool tl = c.tanLock[first.second];
-                if (break_action_) { QSignalBlocker b(break_action_); break_action_->setChecked(!tl); }
-                if (unify_action_) { QSignalBlocker b(unify_action_); unify_action_->setChecked(tl); }
-            }
-            if (first.second < c.weightLock.size()) {
-                bool wl = c.weightLock[first.second];
-                if (free_action_) { QSignalBlocker b(free_action_); free_action_->setChecked(!wl); }
-                if (lock_action_) { QSignalBlocker b(lock_action_); lock_action_->setChecked(wl); }
-            }
-            break;
+    if (keys.isEmpty()) {
+        for (auto it = tangent_actions_.begin(); it != tangent_actions_.end(); ++it) {
+            QSignalBlocker b(it.value());
+            it.value()->setChecked(it.key() == "auto");
         }
+        if (break_action_) { QSignalBlocker b(break_action_); break_action_->setChecked(false); }
+        if (unify_action_) { QSignalBlocker b(unify_action_); unify_action_->setChecked(false); }
+        if (free_action_) { QSignalBlocker b(free_action_); free_action_->setChecked(false); }
+        if (lock_action_) { QSignalBlocker b(lock_action_); lock_action_->setChecked(false); }
+        return;
+    }
+    QPair<QString, int> first = *std::min_element(keys.begin(), keys.end(), [](const QPair<QString, int>& a, const QPair<QString, int>& b) {
+        if (a.first != b.first) return a.first < b.first;
+        return a.second < b.second;
+    });
+    for (const CurveView& c : canvas_->curves()) {
+        if (c.curve != first.first || first.second >= c.keys.size()) continue;
+        QString itt = first.second < c.itt.size() ? c.itt[first.second] : QString();
+        QString ott = first.second < c.ott.size() ? c.ott[first.second] : QString();
+        QString match;
+        if (itt == ott) match = itt;
+        else if (ott == "step" || itt == "step") {
+            if (tangent_actions_.contains("step")) match = "step";
+        }
+        if (!match.isEmpty()) {
+            for (auto it = tangent_actions_.begin(); it != tangent_actions_.end(); ++it) {
+                QSignalBlocker b(it.value());
+                it.value()->setChecked(it.key() == match);
+            }
+        }
+        if (first.second < c.tanLock.size()) {
+            bool tl = c.tanLock[first.second];
+            if (break_action_) { QSignalBlocker b(break_action_); break_action_->setChecked(!tl); }
+            if (unify_action_) { QSignalBlocker b(unify_action_); unify_action_->setChecked(tl); }
+        }
+        if (first.second < c.weightLock.size()) {
+            bool wl = c.weightLock[first.second];
+            if (free_action_) { QSignalBlocker b(free_action_); free_action_->setChecked(!wl); }
+            if (lock_action_) { QSignalBlocker b(lock_action_); lock_action_->setChecked(wl); }
+        }
+        break;
     }
 }
 
@@ -3583,10 +3784,13 @@ void GraphEditor::lock_selected(bool lock) {
     if (names.isEmpty())
         for (auto& k : canvas_->selected_keys()) names.insert(k.first);
     if (names.isEmpty()) return;
-    for (const CurveView& c : canvas_->curves()) {
-        if (!names.contains(c.curve) || c.plug.isEmpty()) continue;
-        exec("setAttr", QJsonObject{{"args", QJsonArray{c.plug}}, {"lock", lock}});
-    }
+    QStringList plugs;
+    for (const CurveView& c : canvas_->curves())
+        if (names.contains(c.curve) && !c.plug.isEmpty()) plugs << c.plug;
+    suppress_scene_refresh_ = true;
+    for (const QString& plug : plugs)
+        exec("setAttr", QJsonObject{{"args", QJsonArray{plug}}, {"lock", lock}});
+    suppress_scene_refresh_ = false;
     refresh();
 }
 
@@ -3595,12 +3799,16 @@ void GraphEditor::mute_selected(bool mute) {
     if (names.isEmpty())
         for (auto& k : canvas_->selected_keys()) names.insert(k.first);
     if (names.isEmpty()) return;
-    for (const CurveView& c : canvas_->curves()) {
-        if (!names.contains(c.curve) || c.plug.isEmpty()) continue;
-        QJsonObject call{{"args", QJsonArray{c.plug}}};
+    QStringList plugs;
+    for (const CurveView& c : canvas_->curves())
+        if (names.contains(c.curve) && !c.plug.isEmpty()) plugs << c.plug;
+    suppress_scene_refresh_ = true;
+    for (const QString& plug : plugs) {
+        QJsonObject call{{"args", QJsonArray{plug}}};
         if (!mute) call["disable"] = true;
         exec("muteChannel", call);
     }
+    suppress_scene_refresh_ = false;
     refresh();
 }
 
@@ -3644,48 +3852,83 @@ void GraphEditor::add_inbetween(int dir) {
 
 void GraphEditor::refresh() {
     if (!canvas_ || !panel_) return;
-    // The visible frames (and a margin), sampled a few pixels apart.
+    // The visible frames (and a margin), sampled a few pixels apart. Use full precision for tight views.
     auto [lo, hi, step] = canvas_->sample_window();
-    QString range = QString("%1:%2:%3").arg(lo).arg(hi).arg(step);
+    QString range = QString("%1:%2:%3").arg(QString::number(lo, 'g', 17), QString::number(hi, 'g', 17), QString::number(step, 'g', 17));
     if (!show_layer_weight_) range += ":hideLayerWeight";
-    QJsonObject r = query("animCurves", range).toObject();
-    QSet<QString> queryNodes;
-    QStringList queryNodeList;
-    for (const QJsonValue& ov : r["objects"].toArray()) {
-        QString node = ov.toObject()["node"].toString();
-        if (!queryNodes.contains(node)) { queryNodes.insert(node); queryNodeList << node; }
-    }
-    bool mergeNow = false;
+    QJsonObject r;
     if (!auto_load_) {
         if (load_armed_) {
-            load_armed_ = false;
-            mergeNow = merge_load_;
-            merge_load_ = false;
-            if (mergeNow) {
-                for (const QString& n : queryNodeList)
+            QJsonObject selR = query("animCurves", range).toObject();
+            QStringList qnodes;
+            for (const QJsonValue& ov : selR["objects"].toArray()) {
+                const QString node = ov.toObject()["node"].toString();
+                if (!qnodes.contains(node)) qnodes << node;
+            }
+            if (merge_load_) {
+                for (const QString& n : qnodes)
                     if (!loaded_nodes_.contains(n)) loaded_nodes_ << n;
             } else {
-                loaded_nodes_ = queryNodeList;
+                loaded_nodes_ = qnodes;
             }
-        } else if (queryNodeList == loaded_nodes_) {
-            mergeNow = false;
+            load_armed_ = false;
+            merge_load_ = false;
+        }
+        if (!loaded_nodes_.isEmpty()) {
+            r = query("animCurves", range + ";nodes=" + loaded_nodes_.join(',')).toObject();
         } else {
-            bool allLoaded = true;
-            for (const QString& n : queryNodeList)
-                if (!loaded_nodes_.contains(n)) { allLoaded = false; break; }
-            if (!allLoaded) return;
-            mergeNow = true;
+            // Keep the playhead/time current even with nothing loaded, but show no objects.
+            QJsonObject tmp = query("animCurves", range).toObject();
+            r = QJsonObject{{"time", tmp["time"]}, {"objects", QJsonArray()}};
         }
     } else {
-        loaded_nodes_ = queryNodeList;
+        r = query("animCurves", range).toObject();
+        loaded_nodes_.clear();
+        for (const QJsonValue& ov : r["objects"].toArray()) {
+            const QString node = ov.toObject()["node"].toString();
+            if (!loaded_nodes_.contains(node)) loaded_nodes_ << node;
+        }
     }
     QStringList key_list;
     QVector<CurveView> curves = curves_from_json(r, &key_list);
-    if (mergeNow) {
-        QSet<QString> fresh;
-        for (const CurveView& c : curves) fresh.insert(c.node);
-        for (const CurveView& old : canvas_->curves())
-            if (!fresh.contains(old.node)) curves.append(old);
+
+    // One metadata pass per object: type, shapes, and the attribute sets used by the outliner filters.
+    struct Meta {
+        QString type;
+        QStringList shapes, shapeTypes, animatedShapes;
+        QSet<QString> keyableAttrs, visibleAttrs, userDefinedAttrs;
+    };
+    QHash<QString, Meta> meta;
+    for (const CurveView& cv : curves) {
+        if (meta.contains(cv.node)) continue;
+        Meta m;
+        m.type = ask("nodeType", QJsonObject{{"args", QJsonArray{cv.node}}}).toString();
+        if (m.type.isEmpty()) m.type = "transform";
+        for (const QJsonValue& sv : ask("listRelatives", QJsonObject{{"args", QJsonArray{cv.node}}, {"shapes", true}, {"fullPath", true}}).toArray()) {
+            const QString sp = sv.toString();
+            m.shapes << sp;
+            const QString st = ask("nodeType", QJsonObject{{"args", QJsonArray{sp}}}).toString();
+            m.shapeTypes << (st.isEmpty() ? QString("mesh") : st);
+            QJsonArray anim = ask("listConnections", QJsonObject{{"args", QJsonArray{sp}}, {"source", true}, {"destination", false}, {"type", "animCurve"}}).toArray();
+            if (!anim.isEmpty()) m.animatedShapes << sp;
+        }
+        auto listAttrs = [&](const char* flag) {
+            QSet<QString> out;
+            QJsonObject call{{"args", QJsonArray{cv.node}}};
+            if (flag) call[flag] = true;
+            for (const QJsonValue& v : ask("listAttr", call).toArray()) out.insert(v.toString());
+            return out;
+        };
+        m.keyableAttrs = listAttrs("keyable");
+        m.visibleAttrs = listAttrs("visible");
+        m.userDefinedAttrs = listAttrs("userDefined");
+        meta.insert(cv.node, m);
+    }
+    for (CurveView& cv : curves) {
+        const Meta& m = meta[cv.node];
+        cv.keyable = m.keyableAttrs.contains(cv.attrName);
+        cv.userDefined = m.userDefinedAttrs.contains(cv.attrName);
+        cv.hidden = !cv.keyable && !m.visibleAttrs.contains(cv.attrName);
     }
     canvas_->set_curves(curves, r["time"].toDouble(1));
 
@@ -3698,24 +3941,14 @@ void GraphEditor::refresh() {
             GraphObject o;
             o.path = cv.node;
             o.name = cv.node.section('|', -1);
-            o.type = ask("nodeType", QJsonObject{{"args", QJsonArray{o.path}}}).toString();
-            if (o.type.isEmpty()) o.type = "transform";
-            for (const QJsonValue& sv : ask("listRelatives", QJsonObject{{"args", QJsonArray{o.path}}, {"shapes", true}, {"fullPath", true}}).toArray()) {
-                QString sp = sv.toString();
-                o.shapes << sp;
-                QString st = ask("nodeType", QJsonObject{{"args", QJsonArray{sp}}}).toString();
-                o.shapeTypes << (st.isEmpty() ? QString("mesh") : st);
-            }
-            auto listAttrs = [&](const char* flag) {
-                QSet<QString> s;
-                QJsonObject call{{"args", QJsonArray{o.path}}};
-                if (flag) call[flag] = true;
-                for (const QJsonValue& v : ask("listAttr", call).toArray()) s.insert(v.toString());
-                return s;
-            };
-            o.keyableAttrs = listAttrs("keyable");
-            o.visibleAttrs = listAttrs("visible");
-            o.userDefinedAttrs = listAttrs("userDefined");
+            const Meta& m = meta[cv.node];
+            o.type = m.type;
+            o.shapes = m.shapes;
+            o.shapeTypes = m.shapeTypes;
+            o.animatedShapes = m.animatedShapes;
+            o.keyableAttrs = m.keyableAttrs;
+            o.visibleAttrs = m.visibleAttrs;
+            o.userDefinedAttrs = m.userDefinedAttrs;
             oi = objects.size();
             objIndex.insert(o.path, oi);
             objects.append(o);
@@ -3754,16 +3987,26 @@ void GraphEditor::refresh() {
     pinned_.intersect(liveCurves);
     panel_->set_pinned(pinned_);
     panel_->set_objects(objects);
-    panel_->set_selected(panel_->selected_curves());
-    if (animated_shapes_ != 2) {
+    // Show Animated Shapes controls whether one, all or no animated shapes are listed per object; expand carrying nodes for All/One.
+    panel_->set_show_animated_shapes(animated_shapes_);
+    if (animated_shapes_ == 2) {
+        for (const QString& path : auto_expanded_shapes_) panel_->collapse_children_of(path);
+        auto_expanded_shapes_.clear();
+    } else {
+        QSet<QString> liveObjects;
         for (const GraphObject& o : objects) {
-            for (const QString& sh : o.shapes) {
-                QJsonArray anim = ask("listConnections", QJsonObject{{"args", QJsonArray{sh}}, {"source", true}, {"destination", false}, {"type", "animCurve"}}).toArray();
-                if (!anim.isEmpty()) {
-                    panel_->expand_children_of(o.path);
-                    break;
-                }
+            if (o.animatedShapes.isEmpty()) continue;
+            liveObjects.insert(o.path);
+            if (!auto_expanded_shapes_.contains(o.path)) {
+                panel_->expand_children_of(o.path);
+                auto_expanded_shapes_.insert(o.path);
             }
+        }
+        for (auto it = auto_expanded_shapes_.begin(); it != auto_expanded_shapes_.end();) {
+            if (!liveObjects.contains(*it)) {
+                panel_->collapse_children_of(*it);
+                it = auto_expanded_shapes_.erase(it);
+            } else ++it;
         }
     }
     refresh_playback_range();

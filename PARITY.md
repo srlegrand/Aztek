@@ -7686,6 +7686,18 @@ curve, and the canvas draws, frames, snaps, drags and tangent-edits them through
 keys, sampled curves, buffer curves, key offsets and tangent handles goes through the curve's own unit, so angle,
 linear and unitless channels behave alike (rotation keys no longer float away from their curves or jump when moved).
 
+Selection follows curves and frames rather than key indexes, so inserting, deleting, reordering or dragging keys keeps the
+same keys picked; hiding a curve drops its keys and curve selection. Auto-load-off refreshes the editor's own loaded
+objects, Isolate Curve keeps only the isolated selection, and Fixed tangents freeze their current slope through
+`keyTangent`. Stacked and normalized maps refresh when visibility changes, Invert Shown applies the object and attribute
+filters independently, Ctrl+click on an object header toggles the whole group, Show Animated Shapes shows all, one or
+no animated shape rows, bookmarks load and select their objects or curves, and selection changes no longer re-query the
+scene. Dragging handles and the time ruler keep their priority over the move/insert tools; curve hit-testing respects
+infinity clipping; the splitter reopens after a narrow resize; and the menu shortcuts (A/F/G/T, 1/2/3, H/J, Ctrl+Z/Y,
+Alt+Z/Y, Alt+/, Ctrl+F, F1) are registered actions. `keyTangent` query vectors and `filterCurve` tolerances use the
+current units, tangent-length lock preserves the weighted handle length while its direction turns, and the query cache
+entries carry curve type, lock and mute state directly.
+
 Menu entries whose command or operation is not available in Aztek are disabled and carry the tooltip
 `Not implemented yet`: Preferences, Scene Time Warp, Set Curve Colors..., lattice/scale/retime/sculpting tools, Bake
 Channel, Clamp Curves, Offset Curves, Reorder Rotation, Spreadsheet, Mute/Unmute Key, Ripple Delete, Show Upstream Curves,

@@ -633,7 +633,8 @@ fn edited(t: Tan, k: &Keys, i: usize, out: bool, flags: [Option<f64>; 4], rel: b
         let ny = y.map(|v| if rel { cy + v } else { v }).unwrap_or(cy);
         t.slope = slope_of_xy(nx, ny);
         if k.weighted {
-            t.weight = nx.hypot(ny);
+            // Lock Tangent Length keeps the handle length while its angle turns.
+            t.weight = if k.keys[i].weight_lock { t.weight } else { nx.hypot(ny) };
         }
     }
     if let Some(w) = weight {
@@ -812,6 +813,7 @@ fn key_tangent_query(s: &Session, a: &Args, curves: &[(PlugRef, NodeId)], pick: 
         asked.push("inTangentType".into());
     }
     let mut out = Vec::new();
+    let user = aztek_ops::units::user_call();
     for (_, c) in curves {
         let vu = aztek_ops::units::factor(anim::curve_unit(&s.graph, *c));
         let k = anim::keys_of(g, *c);
@@ -822,16 +824,25 @@ fn key_tangent_query(s: &Session, a: &Args, curves: &[(PlugRef, NodeId)], pick: 
             let (si, so) = k.slopes(i);
             let (ix, iy) = k.tangent_vector(i, false);
             let (ox, oy) = k.tangent_vector(i, true);
+            // In the current units a weighted vector's y is a value, and an unweighted unit vector is at the user angle.
+            let (uix, uiy, uox, uoy) = if !user {
+                (ix, iy, ox, oy)
+            } else if k.weighted {
+                (ix, iy / vu, ox, oy / vu)
+            } else {
+                let (ai, ao) = (angle_of(si, vu).to_radians(), angle_of(so, vu).to_radians());
+                (ai.cos(), ai.sin(), ao.cos(), ao.sin())
+            };
             for q in &asked {
                 out.push(match q.as_str() {
                     "inAngle" => json!(angle_of(si, vu)),
                     "outAngle" => json!(angle_of(so, vu)),
                     "inWeight" => json!(ix.hypot(iy)),
                     "outWeight" => json!(ox.hypot(oy)),
-                    "ix" => json!(ix),
-                    "iy" => json!(iy),
-                    "ox" => json!(ox),
-                    "oy" => json!(oy),
+                    "ix" => json!(uix),
+                    "iy" => json!(uiy),
+                    "ox" => json!(uox),
+                    "oy" => json!(uoy),
                     "outTangentType" => json!(key.ott.name()),
                     "lock" => json!(key.tan_lock),
                     "weightLock" => json!(key.weight_lock),
