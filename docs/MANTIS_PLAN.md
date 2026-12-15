@@ -105,7 +105,7 @@ How an item is worked:
      - c1. The USD Assets Working Group's Open Chess Set, Standard Shader Ball, Teapot and Mini Car Kit: done
        15/12/2026 (see Done).
      - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
-       so the chess pieces draw, import and render with their textures.
+       so the chess pieces draw, import and render with their textures. (in progress, 15/12/2026 14:50 UTC)
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
        and Frame Selected frame a stage.
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
