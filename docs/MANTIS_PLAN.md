@@ -105,6 +105,8 @@ How an item is worked:
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
      section 11 has it.
+     - d2. A second game, a breakout: a paddle, a ball that bounces off walls, paddle and bricks, rows of bricks that
+       score and go, lives, a win and a loss, R to start again. (in progress, 15/12/2026 11:45 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
