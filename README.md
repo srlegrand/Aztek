@@ -423,7 +423,7 @@ A stage has the box of what it draws, so `exactWorldBoundingBox`, `boundingBoxMi
 Selected), A (Frame All) and View Fit take it in, at the stage's time and under its prim path and purposes. Each
 scene's stage box is the box of the same file imported into nodes, once the import's change of units is allowed for.
 
-![The Open Chess Set as a USD stage, framed by F from a camera thrown far off, its box drawn round it](docs/mantis-usd-frame-selected.png)
+![The Open Chess Set as a USD stage, framed by F from a camera thrown far off, textured from its MaterialX documents, its box drawn round it](docs/mantis-usd-frame-selected.png)
 *The Open Chess Set as a stage, selected and framed with F from a camera thrown far off; the box round it is the
 stage's.*
 
