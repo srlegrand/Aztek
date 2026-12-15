@@ -100,7 +100,8 @@ How an item is worked:
      - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
      - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
-     and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
+     and re-import them, and run the Compute USD export on them. Timing and memory noted for each. (in progress,
+     15/12/2026 12:45 UTC)
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
