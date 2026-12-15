@@ -2359,3 +2359,347 @@ camera -n "gameCam" -focalLength 30; move 0 11.5 15.5 gameCam; rotate -36 0 0 ga
 // Worked out at the start, so the scene opens with the ball on the cart and the banners out of sight.
 rtPlay; rtStop;
 mantisSave("real_time", "knock_down_the_wall");
+
+// A third complete game, a race: three laps round the lake. After three lights the race is on. W drives, S brakes and
+// backs, A and D steer. The car keeps its speed on the asphalt, slows on the grass and all but stops in the lake. A
+// lap counts at the line once the far side has been passed. The rival keeps to the inside lane at a steady pace: three
+// laps first wins (a chequered flag), the rival first loses (a dark one). The crowd jumps at each lap, the board
+// lights a lamp for each and a clock hand counts the seconds. R starts again from the grid. Textured and shaded:
+// asphalt, grass, planks, wood, bark, fabric and rust from photographs, a checker on the kerbs, the line and a car's
+// stripe, a noise on the hay and the rocks, ramps on the trees, plain colours on the cars, the crowd and the water,
+// lit by a clear sky image and a sun (all from sourceimages/, CC0; docs/MANTIS_ASSETS.md).
+
+// A car of four wheels that turn, the front two steering, and a shell that leans; returns nothing. Its parts are
+// named after it: <car>Shell, <car>Body, <car>Wheel<1-4>Spin, <car>Wheel<1-2>Steer.
+global proc rtRaceCar(string $car, float $r, float $g, float $b)
+{
+    polyCube -n ($car + "Body") -w 2.3 -h 0.45 -d 1.1; move 0 0.52 0 ($car + "Body");
+    polyCube -n ($car + "Cabin") -w 1.0 -h 0.38 -d 0.9; move -0.25 0.93 0 ($car + "Cabin");
+    polyCube -n ($car + "Stripe") -w 2.32 -h 0.02 -d 0.3; move 0 0.755 0 ($car + "Stripe");
+    polyCube -n ($car + "Wing") -w 0.3 -h 0.06 -d 1.2; move -1.05 1.0 0 ($car + "Wing");
+    polyCube -n ($car + "WingPost") -w 0.08 -h 0.25 -d 0.5; move -1.05 0.85 0 ($car + "WingPost");
+    group -n ($car + "Shell") ($car + "Body") ($car + "Cabin") ($car + "Stripe") ($car + "Wing") ($car + "WingPost");
+    string $paint = mantisColor($car + "Body", $r, $g, $b, 0.25, 0.4);
+    sets -e -forceElement ($car + "BodySG") ($car + "Wing") ($car + "WingPost");
+    mantisColor($car + "Cabin", 0.05, 0.07, 0.1, 0.05, 0.2);
+    string $parts[] = {($car + "Shell")};
+    for ($k = 1; $k <= 4; $k++) {
+        string $w = ($car + "Wheel" + $k);
+        polyCylinder -n $w -r 0.3 -h 0.24 -sx 18; rotate 90 0 0 $w;
+        string $spin = `group -n ($w + "Spin") $w`;
+        float $x = ($k <= 2) ? 0.75 : -0.75;
+        float $z = (($k % 2) == 1) ? 0.6 : -0.6;
+        if ($k <= 2) {
+            string $steer = `group -n ($w + "Steer") $spin`;
+            move $x 0.3 $z $steer;
+            $parts[size($parts)] = $steer;
+        } else {
+            move $x 0.3 $z $spin;
+            $parts[size($parts)] = $spin;
+        }
+    }
+    mantisImage($car + "Wheel1", "rust.jpg", 1, 0.6);
+    for ($k = 2; $k <= 4; $k++) sets -e -forceElement ($car + "Wheel1SG") ($car + "Wheel" + $k);
+    group -n $car $parts;
+}
+
+file -f -new;
+// The ground: a field of grass, the lake in the middle, the track round it between two kerbs, a fence at the edge.
+polyPlane -n "field" -w 46 -h 46 -sx 1 -sy 1;
+mantisImage("field", "grass.jpg", 8, 0.9);
+polyPipe -n "track" -r 14 -h 0.04 -t 4 -sa 72; move 0 0.02 0 track;
+mantisImage("track", "asphalt.jpg", 6, 0.7);
+polyPipe -n "innerKerb" -r 10.35 -h 0.08 -t 0.35 -sa 72; move 0 0.04 0 innerKerb;
+polyPipe -n "outerKerb" -r 14.35 -h 0.08 -t 0.35 -sa 72; move 0 0.04 0 outerKerb;
+mantisPattern("innerKerb", "checker", {0.95, 0.95, 0.92}, {0.8, 0.08, 0.06}, 18, 0.5);
+sets -e -forceElement innerKerbSG outerKerb;
+polyPlane -n "finishLine" -w 4 -h 0.8 -sx 1 -sy 1; move 12 0.05 0 finishLine;
+mantisPattern("finishLine", "checker", {0.95, 0.95, 0.95}, {0.04, 0.04, 0.04}, 5, 0.5);
+polyCylinder -n "lake" -r 6 -h 0.06 -sx 48; move 0 0.03 0 lake;
+string $water = mantisColor("lake", 0.03, 0.18, 0.3, 0.04, 0);
+setAttr ($water + ".specular") 1;
+polyCube -n "jetty" -w 3 -h 0.12 -d 1.0; move -4.6 0.2 0 jetty;
+mantisImage("jetty", "planks.jpg", 1, 0.7);
+string $rocks[];
+for ($k = 0; $k < 7; $k++) {
+    float $a = $k * 0.9 + 0.4;
+    string $rock = ("rock" + ($k + 1));
+    polySphere -n $rock -r (0.35 + 0.1 * ($k % 3)) -sx 10 -sy 8; scale 1.4 0.6 1 $rock;
+    move (6.3 * cos($a)) 0.1 (-6.3 * sin($a)) $rock;
+    $rocks[$k] = $rock;
+}
+mantisPattern("rock1", "noise", {0.55, 0.5, 0.42}, {0.22, 0.2, 0.18}, 3, 0.8);
+for ($k = 1; $k < 7; $k++) sets -e -forceElement rock1SG $rocks[$k];
+string $fence[];
+for ($k = 0; $k < 4; $k++) {
+    string $f = ("fence" + ($k + 1));
+    polyCube -n $f -w 44 -h 0.6 -d 0.2;
+    if ($k < 2) move 0 0.3 (($k == 0) ? -22 : 22) $f;
+    else { rotate 0 90 0 $f; move (($k == 2) ? -22 : 22) 0.3 0 $f; }
+    $fence[$k] = $f;
+}
+mantisImage("fence1", "wood.jpg", 8, 0.6);
+for ($k = 1; $k < 4; $k++) sets -e -forceElement fence1SG $fence[$k];
+// Trees round the outside, tyre stacks at the bends, hay bales on the inside.
+string $trunks[]; string $crowns[];
+for ($k = 0; $k < 9; $k++) {
+    float $a = 0.55 + $k * 0.66;
+    string $trunk = ("trunk" + ($k + 1)); string $crown = ("crown" + ($k + 1));
+    polyCylinder -n $trunk -r 0.35 -h 4 -sx 12; move (18.6 * cos($a)) 2 (-18.6 * sin($a)) $trunk;
+    polySphere -n $crown -r 2 -sx 18 -sy 12; scale 1.1 1.25 1.1 $crown; move (18.6 * cos($a)) 5.2 (-18.6 * sin($a)) $crown;
+    parent $crown $trunk;
+    // It sways from the ground.
+    xform -ws -piv (18.6 * cos($a)) 0 (-18.6 * sin($a)) $trunk;
+    $trunks[$k] = $trunk; $crowns[$k] = $crown;
+}
+mantisImage("trunk1", "bark.jpg", 1, 0.8);
+for ($k = 1; $k < 9; $k++) sets -e -forceElement trunk1SG $trunks[$k];
+rtGameRamp($crowns, "leaves", 0.05, 0.2, 0.05, 0.35, 0.58, 0.14);
+string $tyres[];
+for ($k = 0; $k < 4; $k++) {
+    float $a = 0.785 + $k * 1.571;
+    for ($h = 0; $h < 3; $h++) {
+        string $t = ("tyre" + ($k + 1) + "_" + ($h + 1));
+        polyTorus -n $t -r 0.45 -sr 0.18 -sx 16 -sy 8; move (15.4 * cos($a)) (0.18 + $h * 0.34) (-15.4 * sin($a)) $t;
+        $tyres[size($tyres)] = $t;
+    }
+}
+string $tyre = mantisColor("tyre1_1", 0.03, 0.03, 0.035, 0.8, 0);
+for ($k = 1; $k < size($tyres); $k++) sets -e -forceElement tyre1_1SG $tyres[$k];
+string $hay[];
+for ($k = 0; $k < 5; $k++) {
+    float $a = 1.2 + $k * 1.1;
+    string $h = ("hayBale" + ($k + 1));
+    polyCylinder -n $h -r 0.6 -h 1.1 -sx 16; rotate 90 0 0 $h; move (8.2 * cos($a)) 0.6 (-8.2 * sin($a)) $h;
+    $hay[$k] = $h;
+}
+mantisPattern("hayBale1", "noise", {0.92, 0.78, 0.38}, {0.55, 0.42, 0.15}, 4, 0.9);
+for ($k = 1; $k < 5; $k++) sets -e -forceElement hayBale1SG $hay[$k];
+// The grandstand by the line, its roof of cloth on posts, and the crowd on its steps.
+string $steps[];
+for ($k = 0; $k < 3; $k++) {
+    string $s = ("standStep" + ($k + 1));
+    polyCube -n $s -w 1.2 -h (0.5 * ($k + 1)) -d 12; move (16.6 + 1.2 * $k) (0.25 * ($k + 1)) 0 $s;
+    $steps[$k] = $s;
+}
+mantisImage("standStep1", "planks.jpg", 2, 0.7);
+for ($k = 1; $k < 3; $k++) sets -e -forceElement standStep1SG $steps[$k];
+string $posts[];
+for ($k = 0; $k < 4; $k++) {
+    string $p = ("standPost" + ($k + 1));
+    polyCylinder -n $p -r 0.08 -h 3.6 -sx 8; move ((($k % 2) == 0) ? 16.1 : 19.3) 1.8 ((($k < 2) ? 5.8 : -5.8)) $p;
+    $posts[$k] = $p;
+}
+mantisColor("standPost1", 0.85, 0.85, 0.88, 0.3, 1);
+for ($k = 1; $k < 4; $k++) sets -e -forceElement standPost1SG $posts[$k];
+polyPlane -n "standRoof" -w 3.8 -h 12.4 -sx 1 -sy 1; rotate 0 0 -8 standRoof; move 17.7 3.75 0 standRoof;
+mantisImage("standRoof", "fabric.jpg", 3, 0.9);
+float $shirt[] = {0.85, 0.15, 0.12,  0.15, 0.35, 0.8,  0.95, 0.75, 0.15,  0.2, 0.6, 0.25,  0.6, 0.2, 0.6};
+string $fans[];
+for ($k = 0; $k < 12; $k++) {
+    int $row = $k % 3;
+    string $fan = ("fan" + ($k + 1));
+    polyCylinder -n ($fan + "Body") -r 0.22 -h 0.6 -sx 10; move 0 0.3 0 ($fan + "Body");
+    polySphere -n ($fan + "Head") -r 0.17 -sx 10 -sy 8; move 0 0.75 0 ($fan + "Head");
+    group -n $fan ($fan + "Body") ($fan + "Head");
+    move (16.6 + 1.2 * $row) (0.5 * ($row + 1)) (-5 + $k * 0.88) $fan;
+    $fans[$k] = $fan;
+    int $c = $k % 5;
+    if ($k < 5) {
+        mantisColor($fan + "Body", $shirt[$c * 3], $shirt[$c * 3 + 1], $shirt[$c * 3 + 2], 0.7, 0);
+    } else {
+        sets -e -forceElement ("fan" + ($c + 1) + "BodySG") ($fan + "Body");
+    }
+}
+mantisColor("fan1Head", 0.85, 0.62, 0.48, 0.6, 0);
+for ($k = 1; $k < 12; $k++) sets -e -forceElement fan1HeadSG ("fan" + ($k + 1) + "Head");
+// The gantry over the line, with three lights for the start.
+polyCylinder -n "gantryPost1" -r 0.12 -h 4.2 -sx 10; move 9.6 2.1 0 gantryPost1;
+polyCylinder -n "gantryPost2" -r 0.12 -h 4.2 -sx 10; move 14.4 2.1 0 gantryPost2;
+polyCube -n "gantryBeam" -w 5.2 -h 0.5 -d 0.4; move 12 4.2 0 gantryBeam;
+mantisImage("gantryPost1", "rust.jpg", 1, 0.5);
+sets -e -forceElement gantryPost1SG gantryPost2;
+mantisColor("gantryBeam", 0.08, 0.08, 0.1, 0.4, 0.6);
+string $startLamps[];
+for ($k = 1; $k <= 3; $k++) {
+    string $l = ("startLamp" + $k);
+    polySphere -n $l -r 0.18 -sx 12 -sy 8; move (11.4 + 0.6 * ($k - 1)) 4.2 0.25 $l;
+    $startLamps[$k - 1] = $l;
+}
+string $red = mantisColor("startLamp1", 1, 0.05, 0.02, 0.2, 0);
+setAttr ($red + ".emission") 3; setAttr ($red + ".emissionColor") -type double3 1 0.05 0.02;
+sets -e -forceElement startLamp1SG startLamp2 startLamp3;
+// The board: a lamp for each lap, the player's above, the rival's below, and a clock for the seconds of the race.
+polyCube -n "lapBoard" -w 4.4 -h 2 -d 0.2; move 16 2.2 -8.5 lapBoard;
+mantisImage("lapBoard", "wood.jpg", 1, 0.6);
+polyCube -n "boardLeg1" -w 0.15 -h 1.4 -d 0.15; move 14.5 0.7 -8.5 boardLeg1;
+polyCube -n "boardLeg2" -w 0.15 -h 1.4 -d 0.15; move 17.5 0.7 -8.5 boardLeg2;
+sets -e -forceElement lapBoardSG boardLeg1 boardLeg2;
+string $mine[]; string $theirs[];
+for ($k = 1; $k <= 3; $k++) {
+    polySphere -n ("myLap" + $k) -r 0.2 -sx 12 -sy 8; move (14.4 + 0.55 * $k) 2.7 -8.35 ("myLap" + $k);
+    polySphere -n ("rivalLap" + $k) -r 0.2 -sx 12 -sy 8; move (14.4 + 0.55 * $k) 1.75 -8.35 ("rivalLap" + $k);
+    $mine[$k - 1] = ("myLap" + $k); $theirs[$k - 1] = ("rivalLap" + $k);
+}
+string $blue = mantisSurface($mine, "myLamp", 0.2, 0);
+setAttr ($blue + ".baseColor") -type double3 0.2 0.55 1; setAttr ($blue + ".emission") 2.5; setAttr ($blue + ".emissionColor") -type double3 0.2 0.55 1;
+string $orange = mantisSurface($theirs, "rivalLamp", 0.2, 0);
+setAttr ($orange + ".baseColor") -type double3 1 0.45 0.05; setAttr ($orange + ".emission") 2.5; setAttr ($orange + ".emissionColor") -type double3 1 0.45 0.05;
+polyCylinder -n "clockFace" -r 0.75 -h 0.06 -sx 32; rotate 90 0 0 clockFace; move 17.25 2.2 -8.37 clockFace;
+mantisColor("clockFace", 0.95, 0.93, 0.85, 0.4, 0);
+polyCube -n "clockHand" -w 0.06 -h 0.65 -d 0.04; xform -os -piv 0 -0.3 0 clockHand; move 17.25 2.5 -8.32 clockHand;
+mantisColor("clockHand", 0.7, 0.05, 0.05, 0.4, 0);
+// Flags that spring up at the end: chequered for a win, dark for a loss.
+string $flagName[] = {"winFlag", "loseFlag"};
+for ($k = 0; $k < 2; $k++) {
+    string $pole = ($flagName[$k] + "Pole"); string $cloth = ($flagName[$k] + "Cloth");
+    polyCylinder -n $pole -r 0.07 -h 4 -sx 8; move 0 2 0 $pole;
+    polyPlane -n $cloth -w 2.4 -h 1.4 -sx 1 -sy 1; rotate 90 90 0 $cloth; move 0 3.2 -1.2 $cloth;
+    group -n $flagName[$k] $pole $cloth; move 15.2 -5 (($k == 0) ? -2.5 : -4.5) $flagName[$k];
+}
+mantisColor("winFlagPole", 0.8, 0.8, 0.82, 0.3, 1);
+sets -e -forceElement winFlagPoleSG loseFlagPole;
+mantisPattern("winFlagCloth", "checker", {0.95, 0.95, 0.95}, {0.04, 0.04, 0.04}, 3, 0.8);
+mantisColor("loseFlagCloth", 0.08, 0.08, 0.1, 0.9, 0);
+// The two cars on the grid: ours outside, the rival inside, both behind the line.
+rtRaceCar("car", 0.08, 0.3, 0.85);
+mantisPattern("carStripe", "checker", {0.95, 0.95, 0.95}, {0.04, 0.04, 0.04}, 6, 0.4);
+rtRaceCar("rival", 0.95, 0.42, 0.05);
+mantisColor("rivalStripe", 0.95, 0.95, 0.92, 0.4, 0);
+move 13 0 1.6 car; rotate 0 90 0 car;
+move 11 0 1.2 rival; rotate 0 90 0 rival;
+// Marks the laps are counted by: the middle, the line and the far side.
+spaceLocator -n "trackCentre";
+spaceLocator -n "lineMark"; move 12 0 0 lineMark;
+spaceLocator -n "farMark"; move -12 0 0 farMark;
+// They measure and are not seen.
+setAttr trackCentre.v 0; setAttr lineMark.v 0; setAttr farMark.v 0;
+// The light: the sky image and a sun.
+mantisDome("clearSky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.2; rotate -50 35 0 sun;
+
+// The start: R starts again; three lights come on one by one, and when they go out the race is on.
+createNode -n "restart" azRtKey; setAttr -type "string" restart.key "r";
+createNode -n "lightsTrigger" azRtMath; setAttr lightsTrigger.operation 1; setAttr lightsTrigger.a 1; connectAttr restart.out lightsTrigger.b;
+createNode -n "lights" azRtTimer; setAttr lights.duration 3.6; connectAttr lightsTrigger.out lights.trigger;
+createNode -n "lightsOn" azRtCompare; setAttr lightsOn.test 1; connectAttr lights.out lightsOn.a;
+for ($k = 1; $k <= 3; $k++) {
+    string $after = `createNode -n ("light" + $k + "Due") azRtCompare`; setAttr ($after + ".b") (3.6 - 0.9 * $k); connectAttr lights.out ($after + ".a");
+    string $lit = `createNode -n ("light" + $k + "Lit") azRtMath`; setAttr ($lit + ".operation") 2; connectAttr ($after + ".out") ($lit + ".a"); connectAttr lightsOn.out ($lit + ".b");
+    connectAttr ($lit + ".out") ("startLamp" + $k + ".v");
+}
+// Nothing goes while R is held, or the lights are on.
+createNode -n "waiting" azRtMath; setAttr waiting.operation 5; connectAttr lightsOn.out waiting.a; connectAttr restart.out waiting.b;
+createNode -n "go" azRtMath; setAttr go.operation 1; setAttr go.a 1; connectAttr waiting.out go.b;
+createNode -n "gameOver" azRtLatch; connectAttr restart.out gameOver.reset;
+createNode -n "gameWon" azRtLatch; connectAttr restart.out gameWon.reset;
+createNode -n "stopped" azRtMath; setAttr stopped.operation 5; connectAttr gameOver.out stopped.a; connectAttr gameWon.out stopped.b;
+createNode -n "running" azRtMath; setAttr running.operation 1; setAttr running.a 1; connectAttr stopped.out running.b;
+createNode -n "alive" azRtMath; setAttr alive.operation 2; connectAttr go.out alive.a; connectAttr running.out alive.b;
+// Where the car is: on the asphalt, on the grass, or in the lake. Grip is the share of its speed it keeps.
+createNode -n "fromCentre" azRtDistance; connectAttr car.message fromCentre.from[0]; connectAttr trackCentre.message fromCentre.to[0];
+createNode -n "offLine" azRtMath; setAttr offLine.operation 1; setAttr offLine.b 12; connectAttr fromCentre.out offLine.a;
+createNode -n "offLineBack" azRtMath; setAttr offLineBack.operation 2; setAttr offLineBack.b -1; connectAttr offLine.out offLineBack.a;
+createNode -n "offLineSize" azRtMath; setAttr offLineSize.operation 5; connectAttr offLine.out offLineSize.a; connectAttr offLineBack.out offLineSize.b;
+createNode -n "onTrack" azRtCompare; setAttr onTrack.b 2.15; connectAttr offLineSize.out onTrack.a;
+createNode -n "inLake" azRtCompare; setAttr inLake.b 6.2; connectAttr fromCentre.out inLake.a;
+createNode -n "offTrackGrip" azRtSwitch; setAttr offTrackGrip.a 0.12; setAttr offTrackGrip.b 0.45; connectAttr inLake.out offTrackGrip.condition;
+createNode -n "grip" azRtSwitch; setAttr grip.a 1; connectAttr onTrack.out grip.condition; connectAttr offTrackGrip.out grip.b;
+// The pedals: W forward, S back at a third of the speed. The speed follows with a lag, as a car gathers speed.
+createNode -n "pedal" azRtAxis; setAttr -type "string" pedal.negative "s"; setAttr -type "string" pedal.positive "w";
+createNode -n "pedalBack" azRtMath; setAttr pedalBack.operation 2; setAttr pedalBack.b 0.3; connectAttr pedal.out pedalBack.a;
+createNode -n "throttle" azRtMath; setAttr throttle.operation 5; connectAttr pedal.out throttle.a; connectAttr pedalBack.out throttle.b;
+createNode -n "topSpeed" azRtMath; setAttr topSpeed.operation 2; setAttr topSpeed.b 18; connectAttr throttle.out topSpeed.a;
+createNode -n "wanted" azRtMath; setAttr wanted.operation 2; connectAttr topSpeed.out wanted.a; connectAttr grip.out wanted.b;
+createNode -n "wantedAlive" azRtMath; setAttr wantedAlive.operation 2; connectAttr wanted.out wantedAlive.a; connectAttr alive.out wantedAlive.b;
+// R stops the car at once: the lag is next to nothing while it is held, so no speed is left over for the next race.
+createNode -n "speedLag" azRtSwitch; setAttr speedLag.a 0.0001; setAttr speedLag.b 0.9; connectAttr restart.out speedLag.condition;
+createNode -n "speed" azRtSmooth; connectAttr speedLag.out speed.time; connectAttr wantedAlive.out speed.input;
+createNode -n "speedShare" azRtMath; setAttr speedShare.operation 3; setAttr speedShare.b 18; connectAttr speed.out speedShare.a;
+// The wheel: A left, D right, turning more the faster the car goes. The heading is in turns, 0 along x.
+createNode -n "wheel" azRtAxis; setAttr -type "string" wheel.negative "d"; setAttr -type "string" wheel.positive "a";
+createNode -n "turnRate" azRtMath; setAttr turnRate.operation 2; setAttr turnRate.b 0.42; connectAttr wheel.out turnRate.a;
+createNode -n "turn" azRtMath; setAttr turn.operation 2; connectAttr turnRate.out turn.a; connectAttr speedShare.out turn.b;
+createNode -n "heading" azRtIntegrate; setAttr heading.start 0.25; connectAttr turn.out heading.rate; connectAttr restart.out heading.reset;
+createNode -n "headingDegrees" azRtMath; setAttr headingDegrees.operation 2; setAttr headingDegrees.b 360; connectAttr heading.out headingDegrees.a; connectAttr headingDegrees.out car.ry;
+// Its direction from the heading: a sine wave stood still at the heading's phase, and a quarter on for the other way.
+createNode -n "quarterOn" azRtMath; setAttr quarterOn.b 0.25; connectAttr heading.out quarterOn.a;
+createNode -n "alongX" azRtWave; setAttr alongX.frequency 0; connectAttr quarterOn.out alongX.phase;
+createNode -n "alongZ" azRtWave; setAttr alongZ.frequency 0; setAttr alongZ.amplitude -1; connectAttr heading.out alongZ.phase;
+createNode -n "velocityX" azRtMath; setAttr velocityX.operation 2; connectAttr speed.out velocityX.a; connectAttr alongX.out velocityX.b;
+createNode -n "velocityZ" azRtMath; setAttr velocityZ.operation 2; connectAttr speed.out velocityZ.a; connectAttr alongZ.out velocityZ.b;
+createNode -n "moveX" azRtMath; setAttr moveX.operation 2; connectAttr velocityX.out moveX.a; connectAttr alive.out moveX.b;
+createNode -n "moveZ" azRtMath; setAttr moveZ.operation 2; connectAttr velocityZ.out moveZ.a; connectAttr alive.out moveZ.b;
+createNode -n "carX" azRtIntegrate; setAttr carX.limit 1; setAttr carX.min -20.5; setAttr carX.max 20.5; setAttr carX.start 13; connectAttr moveX.out carX.rate; connectAttr restart.out carX.reset; connectAttr carX.out car.tx;
+createNode -n "carZ" azRtIntegrate; setAttr carZ.limit 1; setAttr carZ.min -20.5; setAttr carZ.max 20.5; setAttr carZ.start 1.6; connectAttr moveZ.out carZ.rate; connectAttr restart.out carZ.reset; connectAttr carZ.out car.tz;
+// The wheels turn with the way gone, the front ones steer, the shell leans out of a bend.
+createNode -n "travelRate" azRtMath; setAttr travelRate.operation 2; connectAttr speed.out travelRate.a; connectAttr alive.out travelRate.b;
+createNode -n "travelled" azRtIntegrate; connectAttr travelRate.out travelled.rate; connectAttr restart.out travelled.reset;
+createNode -n "wheelSpin" azRtMath; setAttr wheelSpin.operation 2; setAttr wheelSpin.b -190.99; connectAttr travelled.out wheelSpin.a;
+for ($k = 1; $k <= 4; $k++) connectAttr wheelSpin.out ("carWheel" + $k + "Spin.rz");
+createNode -n "wheelSmooth" azRtSmooth; setAttr wheelSmooth.time 0.12; connectAttr wheel.out wheelSmooth.input;
+createNode -n "steerAngle" azRtMath; setAttr steerAngle.operation 2; setAttr steerAngle.b 22; connectAttr wheelSmooth.out steerAngle.a;
+connectAttr steerAngle.out carWheel1Steer.ry; connectAttr steerAngle.out carWheel2Steer.ry;
+createNode -n "leanShare" azRtMath; setAttr leanShare.operation 2; connectAttr wheelSmooth.out leanShare.a; connectAttr speedShare.out leanShare.b;
+createNode -n "lean" azRtMath; setAttr lean.operation 2; setAttr lean.b 5; connectAttr leanShare.out lean.a; connectAttr lean.out carShell.rx;
+// A lap: the far side passed, then the line. The far side is forgotten at the line, ready for the next lap.
+createNode -n "toFar" azRtDistance; connectAttr car.message toFar.from[0]; connectAttr farMark.message toFar.to[0];
+createNode -n "atFar" azRtCompare; setAttr atFar.b 3.6; connectAttr toFar.out atFar.a;
+createNode -n "toLine" azRtDistance; connectAttr car.message toLine.from[0]; connectAttr lineMark.message toLine.to[0];
+createNode -n "atLine" azRtCompare; setAttr atLine.b 2.6; connectAttr toLine.out atLine.a;
+createNode -n "farPassed" azRtLatch; connectAttr atFar.out farPassed.set;
+createNode -n "lapDone" azRtMath; setAttr lapDone.operation 2; connectAttr atLine.out lapDone.a; connectAttr farPassed.out lapDone.b;
+createNode -n "forgetFar" azRtMath; setAttr forgetFar.operation 5; connectAttr lapDone.out forgetFar.a; connectAttr restart.out forgetFar.b; connectAttr forgetFar.out farPassed.reset;
+createNode -n "laps" azRtCounter; connectAttr lapDone.out laps.input; connectAttr restart.out laps.reset;
+createNode -n "lapsDone" azRtCompare; setAttr lapsDone.test 1; setAttr lapsDone.b 2.5; connectAttr laps.out lapsDone.a; connectAttr lapsDone.out gameWon.set;
+for ($k = 1; $k <= 3; $k++) {
+    string $lamp = `createNode -n ("myLap" + $k + "Lit") azRtCompare`; setAttr ($lamp + ".test") 1; setAttr ($lamp + ".b") ($k - 0.5); connectAttr laps.out ($lamp + ".a");
+    connectAttr ($lamp + ".out") ("myLap" + $k + ".v");
+}
+// The rival: round the inside lane at a steady pace, from just behind the line. Its place on the circle is a running
+// total of turns; where it stands is the same standing sine waves.
+createNode -n "rivalPace" azRtMath; setAttr rivalPace.operation 2; setAttr rivalPace.a 0.17; connectAttr alive.out rivalPace.b;
+createNode -n "rivalTurns" azRtIntegrate; setAttr rivalTurns.start -0.0174; connectAttr rivalPace.out rivalTurns.rate; connectAttr restart.out rivalTurns.reset;
+createNode -n "rivalQuarterOn" azRtMath; setAttr rivalQuarterOn.b 0.25; connectAttr rivalTurns.out rivalQuarterOn.a;
+createNode -n "rivalX" azRtWave; setAttr rivalX.frequency 0; setAttr rivalX.amplitude 11; connectAttr rivalQuarterOn.out rivalX.phase; connectAttr rivalX.out rival.tx;
+createNode -n "rivalZ" azRtWave; setAttr rivalZ.frequency 0; setAttr rivalZ.amplitude -11; connectAttr rivalTurns.out rivalZ.phase; connectAttr rivalZ.out rival.tz;
+createNode -n "rivalHeading" azRtMath; setAttr rivalHeading.operation 2; setAttr rivalHeading.b 360; connectAttr rivalQuarterOn.out rivalHeading.a; connectAttr rivalHeading.out rival.ry;
+createNode -n "rivalSpin" azRtMath; setAttr rivalSpin.operation 2; setAttr rivalSpin.b -13200.4; connectAttr rivalTurns.out rivalSpin.a;
+for ($k = 1; $k <= 4; $k++) connectAttr rivalSpin.out ("rivalWheel" + $k + "Spin.rz");
+createNode -n "rivalDone" azRtCompare; setAttr rivalDone.test 1; setAttr rivalDone.b 3; connectAttr rivalTurns.out rivalDone.a; connectAttr rivalDone.out gameOver.set;
+for ($k = 1; $k <= 3; $k++) {
+    string $lamp = `createNode -n ("rivalLap" + $k + "Lit") azRtCompare`; setAttr ($lamp + ".test") 1; setAttr ($lamp + ".b") $k; connectAttr rivalTurns.out ($lamp + ".a");
+    connectAttr ($lamp + ".out") ("rivalLap" + $k + ".v");
+}
+// The clock: a hand round the face once a minute while the race is on.
+createNode -n "raceTime" azRtIntegrate; connectAttr alive.out raceTime.rate; connectAttr restart.out raceTime.reset;
+createNode -n "handAngle" azRtMath; setAttr handAngle.operation 2; setAttr handAngle.b -6; connectAttr raceTime.out handAngle.a; connectAttr handAngle.out clockHand.rz;
+// The crowd bobs, and jumps at each lap of ours.
+createNode -n "cheer" azRtEnvelope; setAttr cheer.attack 0.05; setAttr cheer.release 0.8; connectAttr lapDone.out cheer.trigger;
+createNode -n "cheerHeight" azRtMath; setAttr cheerHeight.operation 2; setAttr cheerHeight.b 0.45; connectAttr cheer.out cheerHeight.a;
+createNode -n "bobHeight" azRtMath; setAttr bobHeight.a 0.05; connectAttr cheerHeight.out bobHeight.b;
+for ($k = 0; $k < 12; $k++) {
+    int $row = $k % 3;
+    string $bob = `createNode -n ("fan" + ($k + 1) + "Bob") azRtWave`;
+    setAttr ($bob + ".frequency") 2.2; setAttr ($bob + ".phase") ($k * 0.37); setAttr ($bob + ".offset") (0.5 * ($row + 1) + 0.05);
+    connectAttr bobHeight.out ($bob + ".amplitude");
+    connectAttr ($bob + ".out") ("fan" + ($k + 1) + ".ty");
+}
+// The flags spring up at the end, and the trees sway in the wind.
+createNode -n "winHeight" azRtRemap; setAttr winHeight.outMin -5; setAttr winHeight.outMax 0; connectAttr gameWon.out winHeight.input;
+createNode -n "winSpring" azRtSpring; setAttr winSpring.stiffness 60; setAttr winSpring.damping 5; connectAttr winHeight.out winSpring.input; connectAttr winSpring.out winFlag.ty;
+createNode -n "loseHeight" azRtRemap; setAttr loseHeight.outMin -5; setAttr loseHeight.outMax 0; connectAttr gameOver.out loseHeight.input;
+createNode -n "loseSpring" azRtSpring; setAttr loseSpring.stiffness 60; setAttr loseSpring.damping 5; connectAttr loseHeight.out loseSpring.input; connectAttr loseSpring.out loseFlag.ty;
+createNode -n "wind" azRtWave; setAttr wind.shape 4; setAttr wind.frequency 0.4; setAttr wind.amplitude 3;
+for ($k = 1; $k <= 9; $k++) connectAttr wind.out ("trunk" + $k + ".rz");
+connectAttr wind.out winFlagCloth.rx; connectAttr wind.out loseFlagCloth.rx;
+// The camera follows the car from behind and above, with a little lag.
+group -em -n "chase";
+camera -n "gameCam" -focalLength 28; parent gameCam chase; xform -os -t -7.5 3.6 0 -ro -16 -90 0 gameCam;
+move 13 0 1.6 chase; rotate 0 90 0 chase;
+createNode -n "chaseX" azRtSmooth; setAttr chaseX.time 0.12; connectAttr carX.out chaseX.input; connectAttr chaseX.out chase.tx;
+createNode -n "chaseZ" azRtSmooth; setAttr chaseZ.time 0.12; connectAttr carZ.out chaseZ.input; connectAttr chaseZ.out chase.tz;
+createNode -n "chaseTurn" azRtSmooth; setAttr chaseTurn.time 0.35; connectAttr headingDegrees.out chaseTurn.input; connectAttr chaseTurn.out chase.ry;
+// Worked out at the start, so the scene opens on the grid with the flags out of sight.
+rtPlay; rtStop;
+mantisSave("real_time", "three_laps_round_the_lake");

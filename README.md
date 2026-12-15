@@ -342,6 +342,19 @@ photographs, the towers a noise, a row of bricks a checker, the roofs and the sc
 ![The breakout as a build: a bare window through gameCam, the courtyard, the wall of bricks, the cart and the ball](docs/mantis-wall-game-build.png)
 *The breakout as a build, in a window of its own.*
 
+`three_laps_round_the_lake` is the third game, a race round a lake. Three lights come on over the line and go out;
+W drives, S brakes, A and D steer. The car keeps its speed on the asphalt, slows on the grass and all but stops in
+the water. The rival keeps to the inside lane at a steady pace: three laps first wins (a chequered flag), the rival's
+three first loses (a dark one). A board lights a lamp for each lap, a clock counts the seconds, the crowd jumps at
+each lap and the camera follows the car. Asphalt, grass, planks and bark are photographs, the kerbs and the line
+checkers, the hay a noise, the trees ramps, the cars and the crowd plain colours, under a clear sky.
+
+![Two screens: three_laps_round_the_lake playing through the chase camera on the left, a lap done, with its graph in the Context View on the right](docs/mantis-race-game.png)
+*The race playing on the left, its graph on the right: the lights, the pedals and the wheel, the heading turned into a direction by two standing sine waves, the laps, the rival, the crowd.*
+
+![The race as a build: a bare window through the chase camera, the car on the asphalt between the kerbs, the lake and the grandstand](docs/mantis-race-game-build.png)
+*The race as a build, in a window of its own, the two cars on the grid under the lights, the board and the crowd beside the line.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -359,7 +372,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 7
-for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 7 for Real-Time. They live in
+for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 8 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

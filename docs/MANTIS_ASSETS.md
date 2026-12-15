@@ -17,6 +17,7 @@ change and hand on, credit not required. It is given here all the same.
 | `planks.jpg` | [Brown Planks 05](https://polyhaven.com/a/brown_planks_05) | Rob Tuytel | colour map, 1k JPEG |
 | `bark.jpg` | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Rob Tuytel | colour map, 1k JPEG |
 | `sky_orchard.hdr` | [Citrus Orchard (Pure Sky)](https://polyhaven.com/a/citrus_orchard_puresky) | Dimitrios Savva, Jarod Guest | HDRI, 1k Radiance .hdr |
+| `asphalt.jpg` | [Asphalt Track](https://polyhaven.com/a/asphalt_track) | Dimitrios Savva | colour map, 1k JPEG |
 
 The procedural textures (checker, ramp, noise, marble, wood, granite and the rest) are shading nodes
 made by `examples/tools/make_mantis_examples.mel`; they hold no image.

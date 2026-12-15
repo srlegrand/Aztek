@@ -99,6 +99,8 @@ How an item is worked:
        `load_ma` and `rig_diff`: done 15/12/2026 (see Done).
      - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
      - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
+       Not taken on 15/12/2026: the scheduled run's GitHub access does not reach srlegrand/mgear, where the mGear
+       built for Aztek is released, so Help > Install > mGear could not be tried from it.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
      Slices of 8c:
@@ -116,8 +118,7 @@ How an item is worked:
      section 11 has it.
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
-     - d3. A third game, a maze: a player led through walls to a goal, with pickups, a timer and a way to lose. (in
-       progress, 15/12/2026 13:45 UTC)
+     - d3. A third game, a race round a track: `three_laps_round_the_lake`: done 15/12/2026 (see Done). Next: a maze.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -873,3 +874,13 @@ How an item is worked:
   switch variants, import, export and import them again, with timing and memory in docs/MANTIS.md. Fixed: instance
   sources of one name were written as one (every chess pawn's top came back as its body); `xform -q` on a shape ended
   Aztek. Left: MaterialX layers (c2), proxy bounds (c3), larger scenes (c4).
+- 15/12/2026: Contexts 8d3, a third game, a race: `examples/mantis/real_time/three_laps_round_the_lake.ma`, 103 nodes
+  of the graph. Three start lights, a car driven by W, S, A and D whose heading becomes a direction through two
+  standing sine waves, grip from where it is (asphalt, grass, lake), laps counted at the line after the far side, a
+  rival at a steady pace on the inside lane, a lap board, a clock, a crowd that jumps at each lap, a chase camera.
+  `asphalt.jpg` added to the shared images (CC0, Poly Haven). Tested in `rt_graph.rs` (won, lost, slowed, fenced,
+  restarted, wrong step sizes, Stop) and played under Xvfb with `tools/ui_checks/race_game.py`, as a build too.
+  Found on the way and fixed in the scene: R left a little speed in the car's lag, so it crept off the grid after the
+  next lights. Left: no sound (section 11), the track is a circle (the graph has no distance to a curve), the rival
+  does not race back at you; in the build under Xvfb the lights had not gone out when the picture was taken (software
+  drawing plays in slow motion).

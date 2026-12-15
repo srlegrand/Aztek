@@ -263,8 +263,9 @@ Real-Time ones.
   plain colours, procedural textures and images, so a scene of several objects has all three. An instance is
   dressed once.
 
-The images are seven from Poly Haven under CC0: six colour maps at 1k (brick, wood, cobbles, fabric, rusty metal,
-forest ground) and an HDRI at 1k (a clear sky with clouds at sunset). `docs/MANTIS_ASSETS.md` credits them and
+The images are twelve from Poly Haven under CC0: ten colour maps at 1k (brick, wood, cobbles, fabric, rusty metal,
+forest ground, aerial grass, planks, bark, a race track's asphalt) and two HDRIs at 1k (a clear sky with clouds at
+sunset, a citrus orchard). `docs/MANTIS_ASSETS.md` credits them and
 `tools/mantis_assets.py` fetches them again and checks each against the MD5 Poly Haven gives. A file node writes
 `sourceimages/<file>`; a scene in `examples/mantis/<context>/` finds it in the `sourceimages` folder one level up, by
 the same search the reference does, also where File > Examples has unpacked the examples into the user's data folder
@@ -1243,7 +1244,32 @@ lost; R puts the wall back; steps of 0 to 1000 seconds keep the ball in the cour
 
 ![The breakout as a build, in a window of its own](mantis-wall-game-build.png)
 
-`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
+`examples/mantis/real_time/three_laps_round_the_lake.ma` is a third game, a race, again made of the graph alone (103 nodes). Three
+lights on a gantry over the line come on one by one and go out: the race is on. W drives, S brakes and backs at a
+third of the speed, A and D steer, more the faster the car goes, so it turns on a circle of the same size at any speed.
+The car keeps its speed on the asphalt, keeps 45 % of it on the grass and 12 % in the lake, and stops at the fence. A
+lap counts at the line once the far side has been passed. The rival keeps to the inside lane at a steady pace, a
+lap in about 5.9 seconds: three laps first and it is won (a chequered flag springs up beside the line), the rival's
+three first and it is lost (a dark one). A board lights a blue lamp for each lap of ours and an orange one for each of
+the rival's, and a clock hand goes round once a minute while the race is on. The crowd on the grandstand bobs and
+jumps at each lap, the trees sway, the wheels turn with the way gone, the front ones steer and the shell leans. The
+camera follows the car from behind with a little lag. R stops both cars at once and starts again from the grid.
+The car's heading is a running total of turns; its direction is two `azRtWave` sines stood still (`frequency` 0) at
+the heading's phase and a quarter on, which are its sine and cosine; where it is on the track is an `azRtDistance` to
+the middle. The rival's place is the same two sines of its own running total, at a radius of 11. Asphalt, grass,
+planks, wood, bark, fabric and rust are photographs, the kerbs, the line, the car's stripe and the win flag checkers,
+the hay and the rocks noise, the trees ramps, the cars, the crowd, the lamps (lit by emission) and the water plain
+colours, lit by a clear sky image and a sun. `asphalt.jpg` is new in `sourceimages/` (CC0, Poly Haven).
+`rt_graph.rs` plays it: the lights hold both cars, a car steered along the middle of the track wins three laps to
+about two of the rival's, the grass and the lake slow it, the fence holds it, left on the grid it is lost, R puts both
+cars on the grid, steps of 0 to 1000 seconds keep the car in the field and the rival in its lane, and Stop puts the
+scene back. `tools/ui_checks/race_game.py` plays it in the interface and as a build.
+
+![Two screens: the race playing through gameCam on the left, its graph on the right](mantis-race-game.png)
+
+![The race as a build, in a window of its own](mantis-race-game-build.png)
+
+`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout, `race_game.py` for the race) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
 back as it was, tries the wrong ways (Play twice, Stop with nothing playing, Build while playing, Build where a file
 stands in the folder's place), then builds it and runs the launcher on its own. With no GPU the view draws in software
 and a frame takes seconds, so a game plays in slow motion there: a step is at most a tenth of a second of play.
