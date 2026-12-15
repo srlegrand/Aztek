@@ -430,3 +430,73 @@ def Scope "Render"
     assert!((v3(&get(&mut s, "bgFlat.color")) - DVec3::new(1.0, 0.5, 0.25)).length() < 1e-6);
     assert!(s.graph.find("Render").unwrap().is_none() && s.graph.find("nodeGraph").unwrap().is_none(), "settings prims don't come in as transforms");
 }
+
+/// A stage of `n` small meshes laid out as a production set is: each a `Geom` group holding a mesh of a name the others
+/// share, bound to one of a few materials, one in every seven by its display colour alone.
+fn many_small_meshes(n: usize) -> String {
+    let mut t = String::from("#usda 1.0\n(\n    defaultPrim = \"Set\"\n)\ndef Xform \"Set\"\n{\n");
+    for i in 0..n {
+        let bind = if i % 7 == 0 {
+            "        color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]\n".to_string()
+        } else {
+            format!("        rel material:binding = </Set/Looks/m{}>\n", i % 12)
+        };
+        t += &format!(
+            "    def Xform \"Prop_{i}\"\n    {{\n        double3 xformOp:translate = ({}, 0, {})\n        uniform token[] xformOpOrder = [\"xformOp:translate\"]\n        def Xform \"Geom\"\n        {{\n            def Mesh \"Prop\" (\n                prepend apiSchemas = [\"MaterialBindingAPI\"]\n            )\n            {{\n                int[] faceVertexCounts = [4, 4]\n                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]\n                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]\n        {bind}            }}\n        }}\n    }}\n",
+            (i % 40) as f64 * 3.0,
+            (i / 40) as f64 * 3.0
+        );
+    }
+    t += "    def Scope \"Looks\"\n    {\n";
+    for m in 0..12 {
+        t += &format!(
+            "        def Material \"m{m}\"\n        {{\n            token outputs:surface.connect = </Set/Looks/m{m}/s.outputs:surface>\n            def Shader \"s\"\n            {{\n                uniform token info:id = \"UsdPreviewSurface\"\n                color3f inputs:diffuseColor = ({}, 0.5, 0.5)\n                token outputs:surface\n            }}\n        }}\n",
+            m as f64 / 12.0
+        );
+    }
+    t + "    }\n}\n"
+}
+
+/// Imports a stage of `n` small meshes and exports it again; seconds for each, after checking what came in.
+fn import_export_many(n: usize) -> (f64, f64) {
+    let file = write(&format!("many_{n}.usda"), &many_small_meshes(n));
+    let mut s = session();
+    let t = std::time::Instant::now();
+    s.run("mayaUSDImport", json!({"file": file})).unwrap();
+    let import = t.elapsed().as_secs_f64();
+    let meshes = s.run("ls", json!({"type": "mesh"})).unwrap();
+    assert_eq!(meshes.as_array().unwrap().len(), n, "every mesh came in");
+    // Each mesh is in one group: the twelve materials' and the display colour's share them out.
+    let groups = s.run("ls", json!({"type": "shadingEngine"})).unwrap();
+    let groups: Vec<String> = groups.as_array().unwrap().iter().filter_map(Value::as_str).map(str::to_string).collect();
+    assert_eq!(groups.len(), 2 + 12 + 1, "the default groups, one a material and one for the display colour: {groups:?}");
+    let mut held = 0;
+    for sg in &groups {
+        held += s.run("sets", json!({"args": [sg], "q": true})).unwrap().as_array().map_or(0, |a| a.len());
+    }
+    assert_eq!(held, n, "each mesh is in one group, once");
+    let default = s.run("sets", json!({"args": ["initialShadingGroup"], "q": true})).unwrap();
+    assert_eq!(default.as_array().map_or(0, |a| a.len()), 0, "no imported mesh is left in the default group");
+    let out = temp(&format!("many_{n}_out.usda"));
+    let t = std::time::Instant::now();
+    s.run("mayaUSDExport", json!({"file": out, "exportMaterials": true})).unwrap();
+    let export = t.elapsed().as_secs_f64();
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(text.matches("rel material:binding").count(), n, "every mesh is written with its material");
+    (import, export)
+}
+
+/// Many small meshes cost each the same, not more with every mesh already there: four times the meshes take about
+/// four times as long. Shading each with `sets -forceElement` named every member of every group, so a set of 1,788
+/// meshes took 7 s to import and 9 s to export where 49 large ones took a third of a second.
+#[test]
+fn many_small_meshes_cost_the_same_each() {
+    // A first run to warm up, so the small one is not paying for the first stage opened.
+    import_export_many(50);
+    let (i1, e1) = import_export_many(250);
+    let (i4, e4) = import_export_many(1000);
+    println!("250 meshes: import {i1:.2} s, export {e1:.2} s; 1000 meshes: import {i4:.2} s, export {e4:.2} s");
+    // Linear is 4; what grew with the square of the count was 16. Wide of both for a busy machine.
+    assert!(i4 < i1 * 9.0 + 0.5, "importing four times the meshes took {:.1} times as long ({i1:.2} s, {i4:.2} s)", i4 / i1);
+    assert!(e4 < e1 * 9.0 + 0.5, "exporting four times the meshes took {:.1} times as long ({e1:.2} s, {e4:.2} s)", e4 / e1);
+}

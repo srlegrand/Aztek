@@ -929,6 +929,11 @@ pub struct Graph {
     visibility_version: u64,
     /// nodes() sorted, kept until the next structure change.
     sorted: Mutex<(u64, Vec<NodeId>)>,
+    /// Changes whenever a node is made, deleted, renamed or moved under another parent: whenever `path` may answer
+    /// otherwise for some node.
+    names_epoch: u64,
+    /// nodes_where() by kind, kept until the next structure change.
+    by_kind: Mutex<HashMap<&'static str, (u64, Vec<NodeId>)>>,
     any_dirty: bool,
     evaluation_pass: u64,
     playback: Option<PlaybackCache>,
@@ -1061,6 +1066,8 @@ impl Graph {
             structure: next_structure(),
             visibility_version: 0,
             sorted: Mutex::new((0, Vec::new())),
+            names_epoch: next_structure(),
+            by_kind: Mutex::new(HashMap::new()),
             any_dirty: false,
             evaluation_pass: 0,
             playback: None,
@@ -1095,6 +1102,13 @@ impl Graph {
 
     fn restructured(&mut self) {
         self.structure = next_structure();
+        self.names_epoch = self.structure;
+    }
+
+    /// A number that stays the same while every node's `path` does: a name worked out under it may be used again until
+    /// it changes. No two graphs share one.
+    pub fn names_epoch(&self) -> u64 {
+        self.names_epoch
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -1848,6 +1862,20 @@ impl Graph {
         self.full_path(id)
     }
 
+    /// The nodes `keep` takes, sorted, kept by `kind` until the next node is made or deleted: for asking a large scene
+    /// for every node of a type many times over. `keep` must look at what a node is (its type), which never changes,
+    /// and give the same answer for one `kind` every time.
+    pub fn nodes_where(&self, kind: &'static str, keep: impl Fn(&Node) -> bool) -> Vec<NodeId> {
+        if let Some((at, ids)) = self.by_kind.lock().unwrap().get(kind) {
+            if *at == self.structure {
+                return ids.clone();
+            }
+        }
+        let ids: Vec<NodeId> = self.nodes().into_iter().filter(|id| self.node(*id).is_some_and(&keep)).collect();
+        self.by_kind.lock().unwrap().insert(kind, (self.structure, ids.clone()));
+        ids
+    }
+
     pub fn nodes(&self) -> Vec<NodeId> {
         let mut s = self.sorted.lock().unwrap();
         if s.0 != self.structure {
@@ -1868,6 +1896,7 @@ impl Graph {
             .map(|c| name[..c].to_string())
             .unwrap_or_default();
         self.names.entry(name.to_string()).or_default().push(id);
+        self.names_epoch = next_structure();
         self.note(crate::messages::NOTE_NAMES, |_| crate::messages::Event::Renamed { id, old });
         self.changed(Change::Renamed, id, None);
     }
@@ -2024,6 +2053,7 @@ impl Graph {
         let old_parent = self.parent(child);
         self.siblings_mut(old_parent).retain(|&x| x != child);
         self.rel.entry(child).or_default().parent = new_parent;
+        self.names_epoch = next_structure();
         let sib = self.siblings_mut(new_parent);
         let at = index.min(sib.len());
         sib.insert(at, child);

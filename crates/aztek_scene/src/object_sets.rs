@@ -51,6 +51,8 @@ struct Binding {
     id: NodeId,
     name: String,
     referenced: bool,
+    /// The graph's `names_epoch` when `name` was worked out for `id`: while it is the same, the name still is.
+    epoch: u64,
 }
 
 /// The stored member list. Entries remember the node's id and name: the id is authoritative while the node lives, the
@@ -186,8 +188,13 @@ fn bind(g: &Graph, set_namespace: &str, e: &Entry) -> Option<NodeId> {
     if e.kind != ComponentMode::Object {
         n = crate::components::as_mesh(g, n).unwrap_or(n);
     }
+    // Naming a node walks every node of the same short name; a set of thousands named again on every question made
+    // asking each of thousands of shapes for its groups grow with the square of the count.
+    if b.id != n || b.epoch != g.names_epoch() || b.name.is_empty() {
+        b.name = g.path(n);
+        b.epoch = g.names_epoch();
+    }
     b.id = n;
-    b.name = g.path(n);
     b.referenced = g.node(n).unwrap().reference_id() != 0;
     Some(n)
 }
@@ -237,10 +244,23 @@ fn store(g: &mut Graph, set: NodeId, list: &[Member]) -> CmdResult<()> {
     }) {
         d.entries = kept;
     }
+    // Names still right from the old entries, so storing a large set does not name every member again.
+    let epoch = g.names_epoch();
+    let known: std::collections::HashMap<NodeId, String> = with_stored(g, set, |old| {
+        old.entries
+            .iter()
+            .filter_map(|e| {
+                let b = e.bound.lock().unwrap();
+                (b.epoch == epoch && b.id != NO_NODE && !b.name.is_empty()).then(|| (b.id, b.name.clone()))
+            })
+            .collect()
+    })
+    .unwrap_or_default();
     for m in list {
         let Some(n) = g.node(m.node) else { continue };
+        let name = known.get(&m.node).cloned().unwrap_or_else(|| g.path(m.node));
         d.entries.push(Entry {
-            bound: Mutex::new(Binding { id: m.node, name: g.path(m.node), referenced: n.reference_id() != 0 }),
+            bound: Mutex::new(Binding { id: m.node, name, referenced: n.reference_id() != 0, epoch }),
             kind: m.kind,
             ids: m.ids.clone(),
         });
@@ -284,14 +304,7 @@ pub fn is_set(n: &Node) -> bool {
 
 /// Every set in creation order; quick_select filters to quick select sets (true) or plain ones (false).
 pub fn all(g: &Graph, quick_select: Option<bool>) -> Vec<NodeId> {
-    let mut ids = g.nodes();
-    ids.sort_unstable();
-    ids.into_iter()
-        .filter(|&id| {
-            let n = g.node(id).unwrap();
-            is_set(n) && quick_select.is_none_or(|q| n.bool(QUICK_SELECT) == q)
-        })
-        .collect()
+    g.nodes_where(TYPE_NAME, is_set).into_iter().filter(|&id| quick_select.is_none_or(|q| g.node(id).is_some_and(|n| n.bool(QUICK_SELECT) == q))).collect()
 }
 
 /// Live members in the order they joined, one entry per node and kind.
@@ -594,7 +607,7 @@ pub(crate) fn append_objects_raw(g: &mut Graph, set: NodeId, extra: &[NodeId]) -
     }
     for &id in extra {
         let Some(n) = g.node(id) else { continue };
-        d.entries.push(Entry { bound: Mutex::new(Binding { id, name: g.path(id), referenced: n.reference_id() != 0 }), kind: ComponentMode::Object, ids: Vec::new() });
+        d.entries.push(Entry { bound: Mutex::new(Binding { id, name: g.path(id), referenced: n.reference_id() != 0, epoch: g.names_epoch() }), kind: ComponentMode::Object, ids: Vec::new() });
     }
     g.set_value(PlugRef::new(set, MEMBERS as i32), PlugValue::Data(Some(Arc::new(d))))?;
     Ok(())

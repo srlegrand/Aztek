@@ -451,10 +451,16 @@ pub fn is_shading_group(g: &Graph, id: NodeId) -> bool {
 }
 
 pub fn all_groups(g: &Graph) -> Vec<NodeId> {
-    let mut ids = g.nodes();
-    ids.sort_unstable();
-    ids.retain(|&id| is_shading_group(g, id));
-    ids
+    // Kept by the graph until a node is made or deleted: an import or export asks once per shape.
+    g.nodes_where(SG_TYPE, |n| n.ty().is_a(SG_TYPE))
+}
+
+/// The groups that may hold any of these nodes: those whose bound entries name one, and those with entries not bound
+/// to a live node (read from a file, or of an unloaded reference), which only naming their members can tell. A group
+/// none of whose entries is one of them is left out without naming its members, so asking about a shape costs a pass
+/// over the ids and not a name for every member of every group.
+fn groups_maybe_holding(g: &Graph, nodes: &[NodeId]) -> Vec<NodeId> {
+    all_groups(g).into_iter().filter(|&sg| os::holds_any(g, sg, nodes).is_none_or(|held| !held.is_empty())).collect()
 }
 
 fn is_shaded_shape(g: &Graph, id: NodeId) -> bool {
@@ -497,7 +503,8 @@ pub fn assign(g: &mut Graph, sg: NodeId, list: &[Member]) -> CmdResult<()> {
     if list.is_empty() {
         return Ok(());
     }
-    for other in all_groups(g) {
+    let nodes: Vec<NodeId> = list.iter().map(|m| m.node).collect();
+    for other in groups_maybe_holding(g, &nodes) {
         if other == sg {
             continue;
         }
@@ -522,6 +529,16 @@ pub fn assign(g: &mut Graph, sg: NodeId, list: &[Member]) -> CmdResult<()> {
             os::set_members_raw(g, other, &after)?;
             wire(g, other)?;
         }
+    }
+    // Whole shapes the group holds no part of join it as `adopt` adds them, without naming every member it has.
+    if list.iter().all(|m| m.kind == ComponentMode::Object) && os::holds_any(g, sg, &nodes).is_some_and(|held| held.is_empty()) {
+        let mut fresh: Vec<NodeId> = Vec::with_capacity(nodes.len());
+        for n in nodes {
+            if !fresh.contains(&n) {
+                fresh.push(n);
+            }
+        }
+        return adopt(g, sg, &fresh);
     }
     let mut mine = os::members(g, sg);
     for m in &list {
@@ -633,11 +650,11 @@ fn follow_connections(g: &mut Graph, sg: NodeId) -> CmdResult<()> {
 
 /// The shading groups that hold a shape, or any of its faces.
 pub fn groups_of(g: &Graph, shape: NodeId) -> Vec<NodeId> {
-    all_groups(g).into_iter().filter(|&sg| os::members(g, sg).iter().any(|m| m.node == shape)).collect()
+    groups_maybe_holding(g, &[shape]).into_iter().filter(|&sg| os::members(g, sg).iter().any(|m| m.node == shape)).collect()
 }
 
 fn copy_membership(g: &mut Graph, from: NodeId, to: NodeId) -> CmdResult<()> {
-    for sg in all_groups(g) {
+    for sg in groups_maybe_holding(g, &[from]) {
         let held: Vec<Member> = os::members(g, sg).into_iter().filter(|m| m.node == from).map(|m| Member { node: to, ..m }).collect();
         if !held.is_empty() {
             assign(g, sg, &held)?;
@@ -1713,7 +1730,7 @@ pub fn copy_to_pieces(g: &mut Graph, from: NodeId, pieces: &[(NodeId, Vec<u32>)]
 /// One shape's shading groups, with what `membership` gives for each.
 pub fn membership_of(g: &Graph, shape: NodeId) -> Vec<(NodeId, Option<Vec<u32>>)> {
     let mut out = Vec::new();
-    for sg in all_groups(g) {
+    for sg in groups_maybe_holding(g, &[shape]) {
         for m in os::members(g, sg) {
             if m.node == shape {
                 out.push((sg, (m.kind == ComponentMode::Face).then_some(m.ids)));
