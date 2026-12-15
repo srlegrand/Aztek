@@ -210,9 +210,22 @@ cancels the ones after it, and a submission the cluster refuses is an error line
 ![Two screens: a Slurm job sent to a partition the cluster does not have; the error line at the bottom names it](docs/mantis-compute-slurm-refused.png)
 *`a_slurm_partition_that_is_not_there`: the cluster refuses the submission and the error line says why; nothing is left queued.*
 
-`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner, `mpi` and `slurm` are
-tested with real runs; the other queue and cloud modes write what their tools document, and none of them has been
-submitted to a live queue yet.
+Kubernetes has been run live too, on a kind cluster of one node in Docker that `sudo tools/kind/local-cluster.sh
+start` and `image` stand up. Run on a job in `kubernetes` mode makes an indexed Job a stage, named by the job and the
+run so every run is Jobs of its own, waits for each to be complete before the next, and returns once the last is made.
+The dispatcher's `mounts` (`<program>, <project>`) gives each task's container the program and the project. A stage
+that fails, a container that cannot start (its Job is deleted) or a cluster that stops answering ends the run with an
+error line that says which.
+
+![Two screens: a_job_for_a_local_kubernetes after Run on job; the cluster ran the cache's three tasks, then the script](docs/mantis-compute-kubernetes.png)
+*`a_job_for_a_local_kubernetes`: Run on `job` made the cache's Job, waited for it, then made the script's; the pods wrote the three parts, the script's file and a log each beside the run's copy of the scene.*
+
+![Two screens: a Kubernetes job whose image the node cannot fetch; the error line says the container cannot start](docs/mantis-compute-kubernetes-refused.png)
+*`kubernetes_turns_a_job_away`: Run on `onNoImage` names an image the node cannot fetch; the Job is deleted and the error line gives the reason.*
+
+`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner, `mpi`, `slurm` and
+`kubernetes` are tested with real runs; Deadline, AWS Batch, Azure Batch and Google Cloud Batch write what their tools
+document and have only been run against stand-ins, since none of them can be stood up here.
 
 ### Machine Learning
 
@@ -331,8 +344,7 @@ for Rig & Animation, 3 for Lighting, 44 for Compute, 24 for Machine Learning and
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: live submissions to Kubernetes in
-Compute; one modelling node that
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: one modelling node that
 holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and

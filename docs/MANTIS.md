@@ -462,7 +462,7 @@ Each mode keeps the order with what it has:
 | `awsBatch` | A job a stage, an array where the stage has several tasks; `job.submit.sh` submits each with `--depends-on jobId=` the one before |
 | `azureBatch` | One file as before; each task names the tasks it waits for in `dependsOn.taskIds`, task by task. The Batch job has to have been made with `usesTaskDependencies` |
 | `gcpBatch` | A job a stage; Batch has no order between jobs, so `job.submit.sh` asks for each one's state until it has succeeded before it submits the next, and stays running until the last is submitted |
-| `kubernetes` | An indexed Job a stage; `job.submit.sh` applies each and watches it (`kubectl wait`) until it is complete before the next |
+| `kubernetes` | An indexed Job a stage; `job.submit.sh` makes each (`kubectl create`), prints its name, and watches it until it is complete before the next. A Job that fails, a task's container that cannot start (the Job is deleted) or a cluster that does not answer three looks in a row ends it there |
 
 A job with no waiting in it is one stage, and every mode submits it exactly as before: one file, one command. For the
 modes that go by stage, a stage waits for the whole stage before it, so an output can be held back by one it is not
@@ -476,8 +476,8 @@ Tested here: the order of tasks and what each waits for, the local runner with a
 once, a failure and what it holds back), a real local run by the built program (a cache in three tasks, a script
 after it, a wait-for after the script and for the file it writes, a script after that), `computeTask -rank -stage`,
 and every `job.submit.sh` run by `sh` against stand-ins for `sbatch`, `deadlinecommand`, `aws`, `gcloud` and
-`kubectl` that note how they are called. Slurm was also run live (below); the others were not submitted to a live
-queue. The options are the ones each tool's
+`kubectl` that note how they are called. Slurm and Kubernetes were also run live (below); the others were not
+submitted to a live queue. The options are the ones each tool's
 manual gives, read on 14/12/2026, with one exception: that `deadlinecommand` prints the new job's id as a line
 `JobID=...` is from memory, not from its manual, which only says the id is printed.
 
@@ -494,7 +494,7 @@ a task does never depends on who ran it.
 | `awsBatch` | An AWS Batch array job (`queue` the job queue, `image` the job definition) |
 | `azureBatch` | Azure Batch tasks added to the job named in `image` |
 | `gcpBatch` | A Google Cloud Batch job (`image` the container, `queue` the location) |
-| `kubernetes` | An indexed Job (`image` the container, `queue` the namespace) |
+| `kubernetes` | An indexed Job (`image` the container, `queue` the namespace, `mounts` what its container mounts); tried live on a kind cluster, see below |
 
 `computePlan job` shows what would run (command lines, or the submission file and the command that submits it;
 `-tasks` lists the tasks). `computeRun job` runs it and waits.
@@ -555,8 +555,10 @@ Run live (15/12/2026):
   (an allocation it is given, or this machine's cores); more ranks than this machine's cores need `hosts` set to
   `localhost`.
 - `slurm`, against a Slurm cluster of this one machine: see "Slurm, live" below.
-- `deadline`, `awsBatch`, `azureBatch`, `gcpBatch` and `kubernetes` have only been generated and run against
-  stand-ins for their tools; none has been submitted to a live queue or cloud.
+- `kubernetes`, against a kind cluster of one node on this machine: see "Kubernetes, live" below.
+- `deadline`, `awsBatch`, `azureBatch` and `gcpBatch` have only been generated and run against stand-ins for their
+  tools; none has been submitted to a live queue or cloud. None of them can be stood up here: they are paid services
+  or, for Deadline, a program that needs its publisher's installer and licence.
 
 `tools/ui_checks/mpi_run.py` does it from the interface under Xvfb on two screens, with xdotool: Run from the job's
 menu in `open_mpi_on_this_machine`, twice, then Show Plan and Run in `more_ranks_than_hosts`, whose hosts do not exist
@@ -590,6 +592,62 @@ With it, Run on a job in `slurm` mode:
 `sinfo` shows a node up; elsewhere it passes without doing anything. The scenes `a_job_for_a_local_slurm`,
 `a_slurm_job_that_fails_half_way` and `a_slurm_partition_that_is_not_there` in the Compute examples are the same
 three cases.
+
+### Kubernetes, live
+
+`kubernetes` mode has been run against a real Kubernetes (1.32.2 in kind 0.27.0, one node in Docker) on 15/12/2026.
+`tools/kind/local-cluster.sh start [folder ...]`, as root, starts Docker if it is not running, fetches kind and
+kubectl when they are missing, and makes the cluster `aztek`, its node mounting the folders given at the same paths
+(by default this repository and `/var/tmp/aztek-k8s`); `image` builds `aztek-task:local`, Ubuntu 24.04 with the
+libraries the program's bundle does not carry, and loads it into the node; `stop` deletes the cluster; `status` lists
+the node and Aztek's Jobs. The program is not in the image: it is mounted.
+
+The machine this was tried on refuses a negative `oom_score_adj` even to root (it has no `CAP_SYS_RESOURCE`), and
+Kubernetes gives its own pods -998, so no pod started there, the control plane's included (`can't get final child's
+PID from pipe: EOF` from runc). Where that is so, the script wraps the node's runc in `tools/kind/runc-clamp`, which
+raises a negative `oomScoreAdj` to 0 before runc reads it. It changes how likely the system is to end those processes
+when memory runs out, nothing else.
+
+A container starts with none of this machine's surroundings, so the dispatcher says what each task's container
+mounts: `mounts`, comma separated, each `source:path`, a source that starts with `/` a folder of the node (hostPath)
+and any other a PersistentVolumeClaim's name; a folder alone is mounted at its own path. `<program>` is the program's
+folder and `<project>` the project's, mounted where the tasks look for them (at `remoteProject` when it is set). With
+`program` empty, a job in this mode names the bundle's `AppRun` rather than the program inside it, since that sets up
+the bundle's Python and libraries.
+
+With it, Run on a job in `kubernetes` mode:
+
+- makes an indexed Job a stage from the run's folder, named by the job and the run (`job-20261215-082149-0`), so a
+  second run is Jobs of its own; a Job's spec cannot change once made, so `kubectl apply` of a second run under the
+  same name was refused. Each Job has the label `aztek-job` with the job's name and `backoffLimit: 0`: a task that
+  fails is not tried again.
+- waits for each stage but the last to be complete before it makes the next, and returns once the last is made.
+  `run.json` has `submitted`, the Jobs' names, and the Script Editor has a line `job: submitted to Kubernetes as Jobs
+  job-...-0, job-...-1; it runs there, and kubectl get jobs -l aztek-job=job follows it`.
+- has each task write its log beside the run's copy of the scene (`job-0.log`, `job-1.log`, ... numbered as the tasks
+  are) and print it again, so `kubectl logs` shows it too.
+- stops at a stage that fails: the stages after it are never made, and the error says `a task failed, so the stages
+  after it were not submitted`.
+- stops at a task's container that cannot start (an image the node does not have and cannot fetch, which Kubernetes
+  would wait for for ever): the Job is deleted and the error gives the reason (`ErrImagePull: ...`).
+- stops when the cluster does not answer, or the Job is deleted from outside, three looks in a row (about two minutes
+  with the server gone): `the cluster stopped answering, or the Job was deleted`.
+- says why when the cluster refuses: `job: the submission failed (exit 1): Error from server (NotFound): namespaces
+  "no-such-namespace" not found`.
+
+Run holds the interface while the stages before the last run, as `gcpBatch` does; a job of one stage returns as soon
+as its Job is made. Each of these leaves the session and the scene as they were.
+
+`crates/aztek_host/tests/k8s_live.rs` runs these against the cluster when `AZTEK_BIN` names the built program and
+`kubectl get nodes` shows a node Ready; elsewhere it passes without doing anything. The projects are made under
+`/var/tmp/aztek-k8s` (`AZTEK_K8S_DIR`), which the node mounts. The silent cluster is tried by pausing the node's
+container, only with `AZTEK_K8S_PAUSE=1`. The scenes `a_job_for_a_local_kubernetes`,
+`a_kubernetes_job_that_fails_half_way` and `kubernetes_turns_a_job_away` in the Compute examples are the same cases,
+and `tools/ui_checks/kubernetes.py` runs the first and the third from the interface.
+
+![Two screens: a_job_for_a_local_kubernetes after Run on job; the cluster ran the cache's three tasks, then the script](mantis-compute-kubernetes.png)
+
+![Two screens: kubernetes_turns_a_job_away after Run on onNoImage; the error line says the container cannot start](mantis-compute-kubernetes-refused.png)
 
 ## Machine Learning
 

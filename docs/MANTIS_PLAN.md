@@ -66,7 +66,8 @@ How an item is worked:
    Slices:
    - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun`: done 15/12/2026 (see Done).
    - b. Slurm on the local machine: done 15/12/2026 (see Done).
-   - c. Kubernetes with kind, where its images can be fetched here; otherwise say so (in progress, 15/12/2026 07:38 UTC).
+   - c. Kubernetes with kind: done 15/12/2026 (see Done). Deadline, AWS Batch, Azure Batch and Google Cloud Batch
+     cannot be stood up here (paid services, or a licensed installer) and stay generated only.
 
 ## 3. Geometry
 
@@ -257,6 +258,13 @@ How an item is worked:
   are set (farms in containers often run as root). Aztek passes nothing for it, so they are set where Aztek starts.
   Leave it so, or should an `mpi` dispatcher pass `--allow-run-as-root` when Aztek runs as root (it is Open MPI's
   own flag; other launchers would refuse it)?
+
+- Compute: a `kubernetes` dispatcher's new `mounts` attribute takes `source:path` entries and the words `<program>`
+  and `<project>`, and with `program` empty a job in that mode names the bundle's `AppRun`. Right names and
+  meanings, or would a farm rather name one PersistentVolumeClaim for everything?
+- Compute: a `kubernetes` job of several stages holds the interface until every stage but the last is complete (one
+  stage returns at once), as `gcpBatch` does. Same question as for the Slurm submission above: should it run in the
+  background?
 
 ## Done
 
@@ -639,3 +647,12 @@ How an item is worked:
   earlier stages queued when a later one was refused, `computeRun` reported a refused submission as only an exit code,
   and info lines (Slurm, playblast, copy) never reached the Script Editor. Left: the tasks' own exit codes are not
   brought back (question above).
+- 15/12/2026: Compute 4c, Kubernetes with kind. `tools/kind/local-cluster.sh` makes a cluster of one node in Docker
+  (kind 0.27.0, Kubernetes 1.32.2) and the task image `aztek-task:local`; this machine refuses a negative
+  `oom_score_adj` to root, so no pod started until the node's runc was wrapped (`tools/kind/runc-clamp`). A two stage
+  job ran live from `computeRun` and from the job's Run button. Found and fixed: a second run of a job was refused
+  (`kubectl apply` of a Job of the same name with another spec), so each run's Jobs now carry the run's time; a task's
+  container saw neither the program nor the scene, so the dispatcher has `mounts`; a container that cannot start or a
+  cluster that stops answering left Run waiting for ever, so both now end the run with the reason; the tasks' logs
+  were only in `kubectl logs`, so each is also written beside the run's copy. Left: nothing of the item; the other
+  queue and cloud modes stay generated only.
