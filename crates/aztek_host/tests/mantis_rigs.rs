@@ -97,6 +97,21 @@ fn the_robot_walks_with_its_feet_planted() {
         reach.push(world(&mut c, "lWrist")[2] - world(&mut c, "lShoulder")[2]);
     }
     assert!(reach[0] * reach[1] < 0.0 && (reach[0] - reach[1]).abs() > 0.8, "the left arm does not swing: {reach:?}");
+    // The pole vectors drive the knees, in the example and saved and opened again: a knee aim moved out to the side
+    // takes its knee with it.
+    let dir = std::env::temp_dir().join(format!("mantis_robot_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("robot.ma").to_string_lossy().replace('\\', "/");
+    c.mel_checked(&format!("file -rename \"{path}\"; file -save -type \"mayaAscii\";")).unwrap();
+    let again = open_path(&path);
+    for (from, mut c) in [("the example", c), ("saved and opened", again)] {
+        at(&mut c, 7.0);
+        let before = world(&mut c, "lKnee");
+        c.mel_checked("setAttr lKneeAim.tx 6;").unwrap();
+        let after = world(&mut c, "lKnee");
+        assert!(after[0] - before[0] > 0.3, "{from}: lKnee stayed at {before:?} with its pole moved out ({after:?})");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn car_checks(c: &mut Core, from: &str) {
