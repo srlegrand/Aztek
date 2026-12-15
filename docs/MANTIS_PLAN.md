@@ -118,12 +118,11 @@ How an item is worked:
      - c6. Importing and exporting many small meshes cost more with every mesh: done 15/12/2026 (see Done).
      - c7. A single-sided mesh (`doubleSided` 0) was not drawn by the Vulkan viewport from the side its normals face:
        done 15/12/2026 (see Done).
-     - c8. (in progress, 15/12/2026 21:40 UTC) Cull a mirrored shape (an odd number of negative scales, so its faces
-       wind the other way on screen) the right way round: pipelines, or a front face set per draw, that wind the other way for it, in Vulkan and OpenGL.
-       Until then such a shape with Double Sided off or under Backface Culling is drawn from both sides (`cull_back`
-       in `aztek_host/src/viewport.rs`). `viewport_culling.rs` checks it is drawn from in front; add from behind. Seen
-       15/12/2026, not looked into: in a playblast with the default lighting, the inside of the double-sided open box
-       of the same unit scene (a back face) is black with Vulkan and lit in its colour with OpenGL.
+     - c8. A mirrored shape (an odd number of negative scales) culled the right way round: done 15/12/2026 (see Done).
+       Seen 15/12/2026, not looked into: in a playblast with the default lighting, the inside of the double-sided open
+       box of `single_and_double_sided.ma` (a back face) is black with Vulkan and lit in its colour with OpenGL; and
+       the OpenGL view draws a material's procedural or file texture as its flat colour (`mirrored_shapes_culled.ma`'s
+       checker), since its material binding takes no textures.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -423,6 +422,15 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Contexts, 8c8: a mirrored shape (an odd number of negative scales in its world matrix) with Double Sided
+  off or under Backface Culling is drawn from the side it faces and left out from behind, where it was drawn from both
+  sides. Vulkan has culling pipelines whose front faces wind clockwise (`Kind::*Mirrored` in
+  `aztek_host/src/render.rs`), OpenGL sets its front face per draw, and `cull_back` in `viewport.rs` picks them by the
+  sign of the world matrix's determinant. Tests: `aztek_host/tests/viewport_culling.rs` on a new unit scene
+  `tests/unit_scenes/viewport/mirrored_shapes_culled.ma` (mirrored by a parent, a half turn by two negative scales,
+  mirrored in Z, mirrored with a checker texture, mirrored twice), both views, both sides, Backface Culling off and
+  on, and the mirrored plane of `single_and_double_sided.ma` now checked from behind; `cull_tests` in `viewport.rs`.
+  Left: the two things seen beside it, under 8c8.
 - 15/12/2026: Contexts, 8c7: single-sided meshes are drawn from the side they face. Every Vulkan culling pipeline
   took a clockwise winding on screen for the front; the projection's y and the framebuffer's both run down, so a face
   toward the eye stays counter-clockwise, as OpenGL's views had it. One `FRONT_FACE` in `aztek_host/src/render.rs`

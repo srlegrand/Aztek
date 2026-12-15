@@ -441,13 +441,21 @@ Many small meshes cost each the same: Pixar's Kitchen Set, used in the tests onl
 
 A single-sided mesh (Double Sided off, which every USD mesh is unless its file says otherwise) is drawn from the side
 its faces are turned to and left out from behind, in the Vulkan and OpenGL views alike, and the panel's Backface
-Culling does the same to every mesh. Until 15/12/2026 the Vulkan view had it the wrong way round, so an imported
-production stage drew nothing from the front.
+Culling does the same to every mesh. A mirrored mesh (an odd number of negative scales, so its faces wind the other
+way on screen) is culled the right way round too. Until 15/12/2026 the Vulkan view had single-sided meshes the wrong
+way round, so an imported production stage drew nothing from the front, and a mirrored mesh was drawn from both
+sides in either view.
 
 ![A unit scene of single-sided and double-sided planes and open boxes, seen from in front and from behind](docs/mantis-viewport-single-sided.png)
 *The unit scene `tests/unit_scenes/viewport/single_and_double_sided.ma`. Red: a single-sided plane; green: the same
 double-sided; orange, above: the red plane mirrored; blue and yellow: boxes open toward +Z, single-sided and
-double-sided. A mirrored shape is drawn from both sides for now (plan item 8c8). Back faces are lit black here.*
+double-sided. Left, seen from in front; right, from behind, where the mirrored plane is left out as the red one is.
+Back faces are lit black here.*
+
+![A unit scene of mirrored single-sided planes, seen from in front and from behind](docs/mantis-viewport-mirrored.png)
+*The unit scene `tests/unit_scenes/viewport/mirrored_shapes_culled.ma`, every plane single-sided and made facing +Z.
+Red: mirrored by its parent's scale; orange, above: mirrored by its parent and again by itself; green: scaled -1 in X
+and Y, a half turn; blue: mirrored in Z, so it faces -Z; checker: mirrored in X, with a procedural texture.*
 
 The chess set's materials are MaterialX documents referenced as layers. Aztek reads them as the reference's USD
 plug-in does: the viewport and Harold draw each piece with its images, and an import makes `standardSurface`
@@ -481,8 +489,8 @@ stage's.*
 - `tools/compat/run.py` runs open source scripts made for the reference and fails when one that passed stops passing.
 - `crates/aztek_usd/tests/production_scenes.rs` and `tools/mantis_usd_check.py` read, draw, import, export and import
   again the open production USD scenes, and skip those not fetched.
-- `crates/aztek_host/tests/viewport_culling.rs` draws the unit scene of single-sided meshes in the real program, with
-  Vulkan and with OpenGL, and checks which faces each view leaves out.
+- `crates/aztek_host/tests/viewport_culling.rs` draws the unit scenes of single-sided and mirrored meshes in the real
+  program, with Vulkan and with OpenGL, and checks which faces each view leaves out.
 
 ## What comes next
 

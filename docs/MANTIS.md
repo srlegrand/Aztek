@@ -405,13 +405,24 @@ What they found, and what is fixed:
   framebuffer keep a face toward the eye counter-clockwise, as the OpenGL views already had it. One setting now holds
   it for every pipeline (`FRONT_FACE` in `aztek_host/src/render.rs`). Glass's second interface, drawn from the back
   faces, was drawing the front faces for the same reason. A mirrored shape (an odd number of negative scales) winds
-  the other way, so culling it would leave out its front faces in either view: it is drawn from both sides, so it is
-  never lost; culling it the right way round is plan item 8c8.
+  the other way: until 8c8 it was drawn from both sides, so it was never lost.
   `crates/aztek_host/tests/viewport_culling.rs` draws the unit scene
   `tests/unit_scenes/viewport/single_and_double_sided.ma` (written by the `.mel` beside it) in the real program with
   Vulkan and with OpenGL, from in front and from behind, Backface Culling off and on, and checks which of a
   single-sided and a double-sided plane and open box are drawn and that the mirrored plane is. Before the fix the
   Vulkan view had twelve of the sixteen wrong (every single-sided case, and every case with Backface Culling on).
+- Fixed (8c8, 15/12/2026): a mirrored shape (its world matrix has an odd number of negative scales, so its faces wind
+  the other way on screen) with Double Sided off, or under the panel's Backface Culling, was drawn from both sides.
+  It is now culled the right way round: drawn from the side its faces are turned to and left out from behind, in the
+  Vulkan and OpenGL views alike. The Vulkan view has a culling pipeline of each kind whose front faces wind clockwise
+  (`Kind::ShadedCullMirrored`, `MaterialCullMirrored`, `MaterialBlendCullMirrored` in `aztek_host/src/render.rs`),
+  and the OpenGL view sets its front face per draw (`gl.rs`); `cull_back` in `aztek_host/src/viewport.rs` picks them
+  from the sign of the shape's world matrix. Two negative scales are a turn, not a mirror, and keep the usual ones.
+  The ground plane's reflection pass draws both sides as before. `viewport_culling.rs` now checks the mirrored plane
+  of `single_and_double_sided.ma` from behind as well, and draws the unit scene
+  `tests/unit_scenes/viewport/mirrored_shapes_culled.ma` (written by the `.mel` beside it): planes mirrored by a
+  parent's scale, half turned by two negative scales, mirrored in Z so they face -Z, mirrored with a checker texture,
+  and mirrored twice, each checked from both sides with Backface Culling off and on, in both views.
 - A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
   warning line. A garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.
