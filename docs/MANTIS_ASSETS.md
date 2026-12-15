@@ -1,0 +1,18 @@
+# Images the Mantis examples share
+
+In `examples/mantis/sourceimages/`, fetched by `tools/mantis_assets.py`. All are from Poly Haven
+(https://polyhaven.com) under CC0 (https://creativecommons.org/publicdomain/zero/1.0/): free to copy,
+change and hand on, credit not required. It is given here all the same.
+
+| File | Asset | By | Kind |
+|---|---|---|---|
+| `brick.jpg` | [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Rob Tuytel | colour map, 1k JPEG |
+| `wood.jpg` | [Wood Table 001](https://polyhaven.com/a/wood_table_001) | Dimitrios Savva, Rico Cilliers | colour map, 1k JPEG |
+| `cobbles.jpg` | [Cobblestone Floor 01](https://polyhaven.com/a/cobblestone_floor_01) | Rob Tuytel | colour map, 1k JPEG |
+| `fabric.jpg` | [Fabric Pattern 07](https://polyhaven.com/a/fabric_pattern_07) | Rob Tuytel | colour map, 1k JPEG |
+| `rust.jpg` | [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) | Rob Tuytel | colour map, 1k JPEG |
+| `ground.jpg` | [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) | Rob Tuytel, Rico Cilliers | colour map, 1k JPEG |
+| `sky_clear.hdr` | [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) | Greg Zaal, Jarod Guest | HDRI, 1k Radiance .hdr |
+
+The procedural textures (checker, ramp, noise, marble, wood, granite and the rest) are shading nodes
+made by `examples/tools/make_mantis_examples.mel`; they hold no image.
