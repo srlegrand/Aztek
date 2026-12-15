@@ -610,3 +610,34 @@ fn groups_listed_follow_groups_made_and_deleted() {
     assert_eq!(shading::all_groups(&s.graph).len(), before + 1);
     assert!(run(&mut s, "ls", json!({"sets": true})).as_array().unwrap().iter().any(|x| x == "plainSet"));
 }
+
+/// Groups read from a file hold their members by name until asked: assigning then still takes a shape from the group
+/// it is in, and the groups' members and wires agree.
+#[test]
+fn whole_shapes_move_between_groups_read_from_a_file() {
+    let dir = std::env::temp_dir().join(format!("aztek_shading_read_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("groups.ma").to_string_lossy().into_owned();
+    let mut a = scene();
+    let red = run(&mut a, "shadingNode", json!({"args": ["lambert"], "asShader": true, "name": "red"})).as_str().unwrap().to_string();
+    let sg = run(&mut a, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": "redSG"})).as_str().unwrap().to_string();
+    run(&mut a, "connectAttr", json!({"args": [format!("{red}.outColor"), format!("{sg}.surfaceShader")]}));
+    for _ in 0..4 {
+        cube(&mut a);
+    }
+    run(&mut a, "sets", json!({"args": ["pCubeShape1", "pCubeShape2"], "edit": true, "forceElement": "redSG"}));
+    run(&mut a, "file", json!({"args": [&path], "exportAll": true, "type": "mayaAscii"}));
+
+    let mut b = scene();
+    run(&mut b, "file", json!({"args": [&path], "open": true, "force": true}));
+    run(&mut b, "sets", json!({"args": ["pCubeShape3"], "edit": true, "forceElement": "redSG"}));
+    run(&mut b, "sets", json!({"args": ["pCubeShape1"], "edit": true, "forceElement": "initialShadingGroup"}));
+    assert_eq!(members(&mut b, "redSG"), vec!["pCubeShape2".to_string(), "pCubeShape3".to_string()]);
+    assert_eq!(members(&mut b, "initialShadingGroup"), vec!["pCubeShape1".to_string(), "pCubeShape4".to_string()]);
+    assert_eq!(wired(&mut b, "redSG"), vec!["pCubeShape2.instObjGroups[0]".to_string(), "pCubeShape3.instObjGroups[0]".to_string()]);
+    assert_eq!(wired(&mut b, "initialShadingGroup"), vec!["pCubeShape1.instObjGroups[0]".to_string(), "pCubeShape4.instObjGroups[0]".to_string()]);
+    // A shape renamed after it was read keeps its group, by its new name.
+    run(&mut b, "rename", json!({"args": ["pCubeShape2", "lidShape"]}));
+    assert_eq!(members(&mut b, "redSG"), vec!["lidShape".to_string(), "pCubeShape3".to_string()]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

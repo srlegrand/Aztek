@@ -459,7 +459,11 @@ fn many_small_meshes(n: usize) -> String {
 
 /// Imports a stage of `n` small meshes and exports it again; seconds for each, after checking what came in.
 fn import_export_many(n: usize) -> (f64, f64) {
-    let file = write(&format!("many_{n}.usda"), &many_small_meshes(n));
+    import_export_file(&write(&format!("many_{n}.usda"), &many_small_meshes(n)), n)
+}
+
+/// `import_export_many` on a file of `n` such meshes.
+fn import_export_file(file: &str, n: usize) -> (f64, f64) {
     let mut s = session();
     let t = std::time::Instant::now();
     s.run("mayaUSDImport", json!({"file": file})).unwrap();
@@ -477,7 +481,7 @@ fn import_export_many(n: usize) -> (f64, f64) {
     assert_eq!(held, n, "each mesh is in one group, once");
     let default = s.run("sets", json!({"args": ["initialShadingGroup"], "q": true})).unwrap();
     assert_eq!(default.as_array().map_or(0, |a| a.len()), 0, "no imported mesh is left in the default group");
-    let out = temp(&format!("many_{n}_out.usda"));
+    let out = temp(&format!("many_{n}_{}_out.usda", file.len()));
     let t = std::time::Instant::now();
     s.run("mayaUSDExport", json!({"file": out, "exportMaterials": true})).unwrap();
     let export = t.elapsed().as_secs_f64();
@@ -499,4 +503,12 @@ fn many_small_meshes_cost_the_same_each() {
     // Linear is 4; what grew with the square of the count was 16. Wide of both for a busy machine.
     assert!(i4 < i1 * 9.0 + 0.5, "importing four times the meshes took {:.1} times as long ({i1:.2} s, {i4:.2} s)", i4 / i1);
     assert!(e4 < e1 * 9.0 + 0.5, "exporting four times the meshes took {:.1} times as long ({e1:.2} s, {e4:.2} s)", e4 / e1);
+}
+
+/// The unit scene kept in `tests/unit_scenes/usd/`: 120 props named alike, shaded by twelve materials and a display
+/// colour, imported with each in one group and written back with its material.
+#[test]
+fn props_named_alike_unit_scene_shades_and_round_trips() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/unit_scenes/usd/props_named_alike_shade_and_round_trip.usda");
+    import_export_file(file, 120);
 }
