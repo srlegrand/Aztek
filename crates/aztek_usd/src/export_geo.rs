@@ -1,6 +1,6 @@
 //! What the exporter writes for each shape: meshes, cameras, curves, surfaces, instances, proxy shapes and custom attributes.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use aztek_geo::attribute::names;
@@ -343,8 +343,23 @@ pub fn write_instance_prototypes(s: &mut Session, o: &Opts, items: &[Item], base
     }
     let root = format!("{base}/MayaExportedInstanceSources");
     out.prim(&root, Specifier::Over, "")?;
+    // Shapes of one name under different parents (every piece's `RenderShape`) are different sources: a name taken
+    // already gets the path of the first prim that instances it, as the reference names its sources from the DAG path.
+    let mut used: HashSet<String> = HashSet::new();
     for src in sources {
-        let name = prim_name(s.graph.node(src).map_or("mesh", |n| n.name()), o.strip_namespaces);
+        let mut name = prim_name(s.graph.node(src).map_or("mesh", |n| n.name()), o.strip_namespaces);
+        if used.contains(&name) {
+            let first = items.iter().find(|i| i.instance_of == Some(src)).map_or(String::new(), |i| i.path.clone());
+            let long = first.trim_start_matches('/').replace('/', "_");
+            name = if long.is_empty() { name } else { long };
+            let stem = name.clone();
+            let mut n = 1;
+            while used.contains(&name) {
+                n += 1;
+                name = format!("{stem}{n}");
+            }
+        }
+        used.insert(name.clone());
         let path = format!("{root}/{name}");
         out.prim(&path, Specifier::Def, "Mesh")?;
         let Some(m) = crate::util::evaluated_mesh(&mut s.graph, src) else { continue };

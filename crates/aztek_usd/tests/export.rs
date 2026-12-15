@@ -98,3 +98,31 @@ fn deformed_points_become_samples_without_skeletons() {
     let at = |t: f64| a.get_at::<Vec<gf::Vec3f>>(usd::TimeCode::new(t)).unwrap().unwrap()[0];
     assert!((at(3.0).y - at(1.0).y - 2.0).abs() < 1e-5, "points must carry the deformation");
 }
+
+/// Two instanced shapes of one name under different parents (as every imported chess piece's `RenderShape`) are two
+/// instance sources: each instance references its own, and the faces come back as they went out.
+#[test]
+fn instance_sources_of_one_name_stay_apart() {
+    let mut s = session();
+    s.run("polyCube", json!({"name": "body"})).unwrap();
+    s.run("polySphere", json!({"name": "lid"})).unwrap();
+    s.run("rename", json!({"args": ["bodyShape", "RenderShape"]})).unwrap();
+    s.run("rename", json!({"args": ["lidShape", "RenderShape"]})).unwrap();
+    s.run("instance", json!({"args": ["body"], "name": "body2"})).unwrap();
+    s.run("instance", json!({"args": ["lid"], "name": "lid2"})).unwrap();
+    let f = temp("instances.usda");
+    s.run("mayaUSDExport", json!({"file": f, "exportInstances": true})).unwrap();
+    let st = open(&f);
+    let sources = st.prim("/MayaExportedInstanceSources").unwrap().children().unwrap();
+    assert_eq!(sources.len(), 2);
+    let faces = |p: &str| st.prim(p).unwrap().attribute("faceVertexCounts").get::<Vec<i32>>().unwrap().unwrap().len();
+    let mut counts: Vec<usize> = sources.iter().map(|c| faces(&c.path().to_string())).collect();
+    counts.sort_unstable();
+    assert_eq!(counts, vec![6, 400]);
+
+    let mut b = session();
+    b.run("mayaUSDImport", json!({"file": f})).unwrap();
+    let total = |b: &mut Session, mesh: &str| b.run("polyEvaluate", json!({"args": [mesh], "face": true})).unwrap();
+    assert_eq!(total(&mut b, "|body2"), json!(6));
+    assert_eq!(total(&mut b, "|lid2"), json!(400));
+}
