@@ -2170,3 +2170,192 @@ camera -n "gameCam" -focalLength 30; move 0 6.5 15.5 gameCam; rotate -14 0 0 gam
 // first pass reads the fruit where it was made, on the ground under the crate, and counts it caught.
 rtPlay; rtStop; rtPlay; rtStop;
 mantisSave("real_time", "catch_the_falling_fruit");
+
+// A second complete game, a breakout at a castle: knock down the wall. A and D move a cart along the cobbles; an iron
+// ball rolls between the side walls, off the cart and off the bricks of a garden wall, and each brick it touches falls
+// and scores. The ball rolls faster with the score. Missed three times and it is over, with a dark banner; every brick
+// down and it is won, with a chequered one. R starts again. Textured and shaded: cobbles, brick, planks and rust from
+// photographs, a checker and a noise, ramps on the score bar and the towers' roofs, plain colours on the rest, lit by
+// a clear sky image and a sun (all from sourceimages/, CC0; docs/MANTIS_ASSETS.md).
+file -f -new;
+// The courtyard: cobbles, brick walls at the sides and the back, two towers with roofs.
+polyPlane -n "courtyard" -w 30 -h 30 -sx 1 -sy 1; move 0 0 -2 courtyard;
+mantisImage("courtyard", "cobbles.jpg", 6, 0.85);
+polyCube -n "leftWall" -w 0.8 -h 1.4 -d 13.4; move -6.4 0.7 -1.1 leftWall;
+polyCube -n "rightWall" -w 0.8 -h 1.4 -d 13.4; move 6.4 0.7 -1.1 rightWall;
+polyCube -n "backWall" -w 13.6 -h 3 -d 0.8; move 0 1.5 -7.4 backWall;
+mantisImage("backWall", "brick.jpg", 3, 0.85);
+sets -e -forceElement backWallSG leftWall rightWall;
+for ($k = 0; $k < 2; $k++) {
+    float $x = ($k == 0) ? -7.6 : 7.6;
+    string $t = ("tower" + ($k + 1)); string $r = ("roof" + ($k + 1));
+    polyCylinder -n $t -r 1.3 -h 5 -sx 20; move $x 2.5 -7.6 $t;
+    polyCone -n $r -r 1.6 -h 2.4 -sx 20; move $x 6.2 -7.6 $r;
+}
+mantisPattern("tower1", "noise", {0.72, 0.68, 0.6}, {0.38, 0.35, 0.32}, 2, 0.8);
+setAttr tower1Pattern.frequency 12;
+sets -e -forceElement tower1SG tower2;
+rtGameRamp({"roof1", "roof2"}, "roof", 0.25, 0.05, 0.05, 0.6, 0.12, 0.08);
+// The wall to knock down: three rows of seven bricks. The front row is brick, the middle row painted in a plain
+// colour, the back row a checker of the castle's colours.
+string $rowLook[] = {"brickRow", "paintedRow", "bannerRow"};
+for ($row = 0; $row < 3; $row++) {
+    string $members[];
+    clear $members;
+    for ($col = 0; $col < 7; $col++) {
+        string $b = ("brick" + ($row + 1) + "_" + ($col + 1));
+        polyCube -n $b -w 1.4 -h 0.8 -d 0.9; move (($col - 3) * 1.5) 0.4 (-4 - $row) $b;
+        $members[size($members)] = $b;
+    }
+    if ($row == 0) {
+        mantisImage($members[0], "brick.jpg", 1, 0.85);
+        for ($k = 1; $k < 7; $k++) sets -e -forceElement brick1_1SG $members[$k];
+    } else if ($row == 1) {
+        string $m = mantisSurface($members, $rowLook[$row], 0.4, 0);
+        setAttr ($m + ".baseColor") -type double3 0.12 0.35 0.65;
+    } else {
+        mantisPattern($members[0], "checker", {0.95, 0.8, 0.2}, {0.55, 0.06, 0.08}, 2, 0.5);
+        for ($k = 1; $k < 7; $k++) sets -e -forceElement brick3_1SG $members[$k];
+    }
+}
+// The cart the player moves: a bed of planks on two wheels.
+polyCube -n "cartBed" -w 2.6 -h 0.35 -d 0.6; move 0 0.45 0 cartBed;
+mantisImage("cartBed", "planks.jpg", 1, 0.7);
+string $wheels[];
+for ($k = 0; $k < 4; $k++) {
+    string $w = ("cartWheel" + ($k + 1));
+    polyCylinder -n $w -r 0.28 -h 0.12 -sx 16; rotate 90 0 0 $w; move (($k % 2) ? 1.0 : -1.0) 0.28 (($k < 2) ? 0.34 : -0.34) $w;
+    $wheels[$k] = $w;
+}
+mantisColor("cartWheel1", 0.3, 0.18, 0.08, 0.7, 0);
+for ($k = 1; $k < 4; $k++) sets -e -forceElement cartWheel1SG $wheels[$k];
+group -n "cart" cartBed cartWheel1 cartWheel2 cartWheel3 cartWheel4; move 0 0 5 cart;
+// The iron ball.
+polySphere -n "ball" -r 0.35 -sx 20 -sy 14; move 0 0.35 4.3 ball;
+mantisImage("ball", "rust.jpg", 1, 0.45);
+// Three balls by the wall for the lives, a bar for the score, a banner for a win and one for a loss.
+for ($k = 1; $k <= 3; $k++) {
+    polySphere -n ("life" + $k) -r 0.22 -sx 12 -sy 8; move 7.6 0.22 (5.6 - $k * 0.6) ("life" + $k);
+}
+string $lifeLook = mantisSurface({"life1", "life2", "life3"}, "lifeBall", 0.35, 0.3);
+setAttr ($lifeLook + ".baseColor") -type double3 0.75 0.75 0.78;
+polyCube -n "scoreBar" -w 0.5 -h 1 -d 0.5; xform -os -piv 0 -0.5 0 scoreBar; move -7.6 0.5 4 scoreBar; scale 1 0.02 1 scoreBar;
+rtGameRamp({"scoreBar"}, "scoreBar", 0.1, 0.3, 0.7, 1, 0.8, 0.15);
+string $bannerName[] = {"winBanner", "loseBanner"};
+for ($k = 0; $k < 2; $k++) {
+    string $pole = ($bannerName[$k] + "Pole"); string $cloth = ($bannerName[$k] + "Cloth");
+    polyCylinder -n $pole -r 0.07 -h 4 -sx 8; move 0 2 0 $pole;
+    polyPlane -n $cloth -w 2.4 -h 1.4 -sx 1 -sy 1; rotate 90 0 0 $cloth; move 1.2 3.2 0 $cloth;
+    group -n $bannerName[$k] $pole $cloth; move (($k == 0) ? -3 : 1) -5 -7.9 $bannerName[$k];
+}
+mantisColor("winBannerPole", 0.8, 0.8, 0.82, 0.3, 1);
+sets -e -forceElement winBannerPoleSG loseBannerPole;
+mantisPattern("winBannerCloth", "checker", {0.95, 0.8, 0.2}, {0.55, 0.06, 0.08}, 3, 0.8);
+mantisColor("loseBannerCloth", 0.08, 0.08, 0.1, 0.9, 0);
+// The light: the sky image and a sun.
+mantisDome("clearSky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.2; rotate -55 -25 0 sun;
+
+// The rules. R starts again; the game stops when it is lost or won.
+createNode -n "restart" azRtKey; setAttr -type "string" restart.key "r";
+createNode -n "steer" azRtAxis; setAttr -type "string" steer.negative "a"; setAttr -type "string" steer.positive "d";
+createNode -n "gameOver" azRtLatch; connectAttr restart.out gameOver.reset;
+createNode -n "gameWon" azRtLatch; connectAttr restart.out gameWon.reset;
+createNode -n "stopped" azRtMath; setAttr stopped.operation 5; connectAttr gameOver.out stopped.a; connectAttr gameWon.out stopped.b;
+createNode -n "alive" azRtMath; setAttr alive.operation 1; setAttr alive.a 1; connectAttr stopped.out alive.b;
+// A miss or R serves the ball again from the cart (missed is wired in below). Made before the ball and the bricks, so
+// they see a serve in the step it happens, and no brick counts a touch from where the ball was before it.
+createNode -n "serve" azRtMath; setAttr serve.operation 5; connectAttr restart.out serve.b;
+createNode -n "reachNow" azRtRemap; setAttr reachNow.outMin 0.95; setAttr reachNow.outMax 0; connectAttr serve.out reachNow.input;
+// The cart: A and D, between the walls.
+createNode -n "steerAlive" azRtMath; setAttr steerAlive.operation 2; connectAttr steer.out steerAlive.a; connectAttr alive.out steerAlive.b;
+createNode -n "cartSpeed" azRtMath; setAttr cartSpeed.operation 2; setAttr cartSpeed.b 9; connectAttr steerAlive.out cartSpeed.a;
+createNode -n "cartX" azRtIntegrate; setAttr cartX.limit 1; setAttr cartX.min -4.7; setAttr cartX.max 4.7; connectAttr cartSpeed.out cartX.rate; connectAttr cartX.out cart.tx;
+// The ball's speed: faster with each brick down (hurry is wired from the score below), nothing once it is over.
+createNode -n "hurry" azRtMath; setAttr hurry.operation 2; setAttr hurry.b 0.04;
+createNode -n "pace" azRtMath; setAttr pace.a 1; connectAttr hurry.out pace.b;
+createNode -n "paceAlive" azRtMath; setAttr paceAlive.operation 2; connectAttr pace.out paceAlive.a; connectAttr alive.out paceAlive.b;
+// Across: the ball turns at each side wall. Its direction is the number of turns so far, odd or even.
+createNode -n "turnsX" azRtCounter;
+createNode -n "oddX" azRtMath; setAttr oddX.operation 7; setAttr oddX.b 2; connectAttr turnsX.out oddX.a;
+createNode -n "signX" azRtRemap; setAttr signX.outMin 1; setAttr signX.outMax -1; connectAttr oddX.out signX.input;
+createNode -n "speedX" azRtMath; setAttr speedX.operation 2; setAttr speedX.b 3.2; connectAttr signX.out speedX.a;
+createNode -n "velocityX" azRtMath; setAttr velocityX.operation 2; connectAttr speedX.out velocityX.a; connectAttr paceAlive.out velocityX.b;
+createNode -n "ballX" azRtIntegrate; setAttr ballX.limit 1; setAttr ballX.min -5.65; setAttr ballX.max 5.65; connectAttr velocityX.out ballX.rate; connectAttr cartX.out ballX.start; connectAttr ballX.out ball.tx;
+createNode -n "ballXBack" azRtMath; setAttr ballXBack.operation 2; setAttr ballXBack.b -1; connectAttr ballX.out ballXBack.a;
+createNode -n "ballXSize" azRtMath; setAttr ballXSize.operation 5; connectAttr ballX.out ballXSize.a; connectAttr ballXBack.out ballXSize.b;
+createNode -n "sideWall" azRtCompare; setAttr sideWall.test 1; setAttr sideWall.b 5.63; connectAttr ballXSize.out sideWall.a; connectAttr sideWall.out turnsX.input;
+// Along: the ball turns at the back wall, at the cart and at a brick; at count 0 it goes away from the cart.
+createNode -n "turnsZ" azRtCounter;
+createNode -n "oddZ" azRtMath; setAttr oddZ.operation 7; setAttr oddZ.b 2; connectAttr turnsZ.out oddZ.a;
+createNode -n "signZ" azRtRemap; setAttr signZ.outMin -1; setAttr signZ.outMax 1; connectAttr oddZ.out signZ.input;
+createNode -n "speedZ" azRtMath; setAttr speedZ.operation 2; setAttr speedZ.b 4.4; connectAttr signZ.out speedZ.a;
+createNode -n "velocityZ" azRtMath; setAttr velocityZ.operation 2; connectAttr speedZ.out velocityZ.a; connectAttr paceAlive.out velocityZ.b;
+createNode -n "ballZ" azRtIntegrate; setAttr ballZ.limit 1; setAttr ballZ.min -6.65; setAttr ballZ.max 4.4; setAttr ballZ.start 4.3; connectAttr velocityZ.out ballZ.rate; connectAttr ballZ.out ball.tz;
+// The ball rolls the way it goes.
+createNode -n "rollZ" azRtMath; setAttr rollZ.operation 2; setAttr rollZ.b -163.7; connectAttr ballX.out rollZ.a; connectAttr rollZ.out ball.rz;
+createNode -n "rollX" azRtMath; setAttr rollX.operation 2; setAttr rollX.b 163.7; connectAttr ballZ.out rollX.a; connectAttr rollX.out ball.rx;
+createNode -n "backWallHit" azRtCompare; setAttr backWallHit.b -6.63; connectAttr ballZ.out backWallHit.a;
+createNode -n "atCart" azRtCompare; setAttr atCart.test 1; setAttr atCart.b 4.38; connectAttr ballZ.out atCart.a;
+createNode -n "offCart" azRtMath; setAttr offCart.operation 1; connectAttr ballX.out offCart.a; connectAttr cartX.out offCart.b;
+createNode -n "offCartBack" azRtMath; setAttr offCartBack.operation 2; setAttr offCartBack.b -1; connectAttr offCart.out offCartBack.a;
+createNode -n "offCartSize" azRtMath; setAttr offCartSize.operation 5; connectAttr offCart.out offCartSize.a; connectAttr offCartBack.out offCartSize.b;
+createNode -n "overCart" azRtCompare; setAttr overCart.b 1.6; connectAttr offCartSize.out overCart.a;
+createNode -n "cartHit" azRtMath; setAttr cartHit.operation 2; connectAttr atCart.out cartHit.a; connectAttr overCart.out cartHit.b;
+createNode -n "missed" azRtMath; setAttr missed.operation 1; connectAttr atCart.out missed.a; connectAttr cartHit.out missed.b;
+// A miss puts the ball back on the cart, going away from it.
+connectAttr missed.out serve.a;
+connectAttr serve.out ballX.reset; connectAttr serve.out ballZ.reset; connectAttr serve.out turnsZ.reset; connectAttr restart.out turnsX.reset;
+createNode -n "misses" azRtCounter; connectAttr missed.out misses.input; connectAttr restart.out misses.reset;
+createNode -n "outOfLives" azRtCompare; setAttr outOfLives.test 1; setAttr outOfLives.b 2.5; connectAttr misses.out outOfLives.a; connectAttr outOfLives.out gameOver.set;
+for ($k = 1; $k <= 3; $k++) {
+    string $live = `createNode -n ("lifeLeft" + $k) azRtCompare`; setAttr ($live + ".b") (3.5 - $k); connectAttr misses.out ($live + ".a");
+    connectAttr ($live + ".out") ("life" + $k + ".v");
+}
+// Each brick: the ball within reach of one still standing knocks it down. Its reach is nothing once it is down, and
+// nothing in the step the ball is served.
+string $hits[]; string $downs[];
+for ($row = 1; $row <= 3; $row++) {
+    for ($col = 1; $col <= 7; $col++) {
+        string $b = ("brick" + $row + "_" + $col);
+        string $gap = `createNode -n ($b + "Gap") azRtDistance`; connectAttr ball.message ($gap + ".from[0]"); connectAttr ($b + ".message") ($gap + ".to[0]");
+        string $down = `createNode -n ($b + "Down") azRtLatch`; connectAttr restart.out ($down + ".reset");
+        string $reach = `createNode -n ($b + "Reach") azRtRemap`; connectAttr reachNow.out ($reach + ".outMin"); setAttr ($reach + ".outMax") 0; connectAttr ($down + ".out") ($reach + ".input");
+        string $hit = `createNode -n ($b + "Hit") azRtCompare`; connectAttr ($gap + ".out") ($hit + ".a"); connectAttr ($reach + ".out") ($hit + ".b");
+        connectAttr ($hit + ".out") ($down + ".set");
+        string $up = `createNode -n ($b + "Standing") azRtCompare`; setAttr ($up + ".b") 0.5; connectAttr ($down + ".out") ($up + ".a");
+        connectAttr ($up + ".out") ($b + ".v");
+        $hits[size($hits)] = $hit; $downs[size($downs)] = $down;
+    }
+}
+// Any brick hit turns the ball; the score is the bricks down. Made after the bricks, so they are worked out first.
+string $anyHit = $hits[0]; string $score = $downs[0];
+for ($k = 1; $k < size($hits); $k++) {
+    string $h = `createNode -n ("anyHit" + $k) azRtMath`; setAttr ($h + ".operation") 5; connectAttr ($anyHit + ".out") ($h + ".a"); connectAttr ($hits[$k] + ".out") ($h + ".b");
+    $anyHit = $h;
+    string $s = `createNode -n ("score" + $k) azRtMath`; connectAttr ($score + ".out") ($s + ".a"); connectAttr ($downs[$k] + ".out") ($s + ".b");
+    $score = $s;
+}
+rename $anyHit "brickHit"; rename $score "score";
+createNode -n "turnZ" azRtMath; setAttr turnZ.operation 5; connectAttr backWallHit.out turnZ.a; connectAttr cartHit.out turnZ.b;
+createNode -n "turnZAll" azRtMath; setAttr turnZAll.operation 5; connectAttr turnZ.out turnZAll.a; connectAttr brickHit.out turnZAll.b;
+connectAttr turnZAll.out turnsZ.input;
+connectAttr score.out hurry.a;
+createNode -n "allDown" azRtCompare; setAttr allDown.test 1; setAttr allDown.b 20.5; connectAttr score.out allDown.a; connectAttr allDown.out gameWon.set;
+// The bar grows with the score on a spring; a banner springs up at the end, chequered for a win and dark for a loss.
+createNode -n "barHeight" azRtMath; setAttr barHeight.operation 5; setAttr barHeight.b 0.02;
+createNode -n "barScale" azRtMath; setAttr barScale.operation 2; setAttr barScale.b 0.2; connectAttr score.out barScale.a; connectAttr barScale.out barHeight.a;
+createNode -n "barSpring" azRtSpring; setAttr barSpring.stiffness 90; setAttr barSpring.damping 7; connectAttr barHeight.out barSpring.input; connectAttr barSpring.out scoreBar.sy;
+createNode -n "winHeight" azRtRemap; setAttr winHeight.outMin -5; setAttr winHeight.outMax 0; connectAttr gameWon.out winHeight.input;
+createNode -n "winSpring" azRtSpring; setAttr winSpring.stiffness 60; setAttr winSpring.damping 5; connectAttr winHeight.out winSpring.input; connectAttr winSpring.out winBanner.ty;
+createNode -n "loseHeight" azRtRemap; setAttr loseHeight.outMin -5; setAttr loseHeight.outMax 0; connectAttr gameOver.out loseHeight.input;
+createNode -n "loseSpring" azRtSpring; setAttr loseSpring.stiffness 60; setAttr loseSpring.damping 5; connectAttr loseHeight.out loseSpring.input; connectAttr loseSpring.out loseBanner.ty;
+// The banners stir in the wind, and the wheels turn as the cart goes.
+createNode -n "wind" azRtWave; setAttr wind.shape 4; setAttr wind.frequency 0.5; setAttr wind.amplitude 6;
+connectAttr wind.out winBannerCloth.rz; connectAttr wind.out loseBannerCloth.rz;
+createNode -n "wheelTurn" azRtMath; setAttr wheelTurn.operation 2; setAttr wheelTurn.b -204.6; connectAttr cartX.out wheelTurn.a;
+for ($k = 1; $k <= 4; $k++) connectAttr wheelTurn.out ("cartWheel" + $k + ".rz");
+camera -n "gameCam" -focalLength 30; move 0 11.5 15.5 gameCam; rotate -36 0 0 gameCam;
+// Worked out at the start, so the scene opens with the ball on the cart and the banners out of sight.
+rtPlay; rtStop;
+mantisSave("real_time", "knock_down_the_wall");

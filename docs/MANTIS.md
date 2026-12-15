@@ -1177,7 +1177,24 @@ starts it again.
 
 ![The game as a build, in a window of its own, with the textures it carried](mantis-fruit-game-build.png)
 
-`tools/ui_checks/fruit_game.py` plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
+`examples/mantis/real_time/knock_down_the_wall.ma` is a second game, a breakout in a castle courtyard, again made of
+the graph alone (236 nodes). A and D move a cart of planks along the cobbles. An iron ball rolls between brick walls,
+turns at the side walls, at the back wall, at the cart and at each brick it touches; a touched brick falls and scores,
+and the ball rolls faster with the score. A ball the cart misses is served again from the cart and a life goes; three
+and it is over (a dark banner rises behind the wall). All 21 bricks down and it is won (a chequered banner). R starts
+again. The ball's direction on each axis is the count of its turns, odd or even (`azRtCounter`, a modulo and a
+remap); its position is an `azRtIntegrate` held between the walls; each brick is a distance, a latch, a reach that is
+nothing once it is down or while the ball is served, and a compare. Cobbles, brick, planks and rust are photographs,
+the towers a noise, the back row of bricks a checker, the roofs and the score bar ramps, the middle row and the rest
+plain colours, lit by a clear sky image and a sun.
+`rt_graph.rs` plays it: a cart that follows the ball misses nothing and wins inside 70 seconds of play; left alone it is
+lost; R puts the wall back; steps of 0 to 1000 seconds keep the ball in the court; Stop puts the scene back.
+
+![Two screens: the breakout playing through gameCam on the left, its graph on the right](mantis-wall-game.png)
+
+![The breakout as a build, in a window of its own](mantis-wall-game-build.png)
+
+`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
 back as it was, tries the wrong ways (Play twice, Stop with nothing playing, Build while playing, Build where a file
 stands in the folder's place), then builds it and runs the launcher on its own. With no GPU the view draws in software
 and a frame takes seconds, so a game plays in slow motion there: a step is at most a tenth of a second of play.
