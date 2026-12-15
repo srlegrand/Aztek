@@ -1986,11 +1986,28 @@ impl Build<'_> {
             if self.ids[i].is_some() || !plain_object_set(doc, i) {
                 continue;
             }
-            let quick = doc.nodes[i].text(&["an", "annotation"]) == Some("gCharacterSet");
+            let text = doc.nodes[i].text(&["an", "annotation"]).unwrap_or("");
+            let quick = text == "gCharacterSet";
             match crate::object_sets::create(&mut self.s.graph, doc.nodes[i].name.trim_start_matches(':'), &[], quick) {
                 Ok(id) => {
                     self.ids[i] = Some(id);
                     self.used[i] = true;
+                    // A note (customChannelSet), its dope sheet colour, and other kept values.
+                    let g = &mut self.s.graph;
+                    let ty = g.node(id).unwrap().ty().clone();
+                    if let Some(at) = ty.attr_index("annotation").filter(|_| !text.is_empty()) {
+                        let _ = g.set_value(PlugRef::new(id, at as i32), PlugValue::String(text.to_string()));
+                    }
+                    if let Some(ci) = doc.nodes[i].num(&["csci", "channelSetColorIndex"]) {
+                        if let Some(at) = ty.attr_index("channelSetColorIndex") {
+                            let _ = g.set_value(PlugRef::new(id, at as i32), PlugValue::Int(ci as i64));
+                        }
+                    }
+                    if let Some(c) = doc.nodes[i].vec3(&["csc", "channelSetColor"]) {
+                        if let Some(at) = ty.attr_index("channelSetColor") {
+                            let _ = g.set_value(PlugRef::new(id, at as i32), c.into());
+                        }
+                    }
                 }
                 Err(e) => self.warnings.push(format!("{}: {e}", doc.nodes[i].name)),
             }
@@ -2008,9 +2025,25 @@ impl Build<'_> {
             if !self.s.graph.node(set).is_some_and(crate::object_sets::is_set) {
                 continue;
             }
+            let src_attr = plain_attr(&c.src_attr);
+            let m = if matches!(src_attr.as_str(), "msg" | "message" | "iog" | "instObjGroups") {
+                crate::object_sets::Member::object(member)
+            } else {
+                // An attribute plug member: connectAttr "pCube1.tx" "channelSet1.dnsm".
+                let path = format!("{}.{}", self.s.graph.path(member), c.src_attr.trim_start_matches('.'));
+                match self.s.graph.plug(&path) {
+                    Ok(p) => {
+                        let full = self.s.graph.plug_name(&p);
+                        let prefix = format!("{}.", self.s.graph.path(p.node));
+                        let suffix = full.strip_prefix(&prefix).unwrap_or(&full).to_string();
+                        crate::object_sets::Member { node: p.node, kind: crate::components::ComponentMode::Object, ids: Vec::new(), plug: Some(suffix) }
+                    }
+                    Err(_) => continue,
+                }
+            };
             let list = held.entry(set).or_default();
-            if !list.iter().any(|m| m.node == member) {
-                list.push(crate::object_sets::Member::object(member));
+            if !list.iter().any(|x| x.node == m.node && x.plug == m.plug) {
+                list.push(m);
             }
         }
         for (set, list) in held {
@@ -5440,19 +5473,30 @@ impl Writer<'_> {
         let n = g.node(id).unwrap();
         let name = n.name().to_string();
         let quick = n.bool(os::QUICK_SELECT);
+        let ann = n.ty().attr_index("annotation").map(|i| n.data().string(i).to_string()).unwrap_or_default();
         let mut body = String::new();
         let _ = writeln!(body, "createNode objectSet -n {};", quoted(&name));
         let _ = writeln!(body, "\tsetAttr \".ihi\" 0;");
         if quick {
             let _ = writeln!(body, "\tsetAttr \".an\" -type \"string\" \"gCharacterSet\";");
+        } else if !ann.is_empty() {
+            let _ = writeln!(body, "\tsetAttr \".an\" -type \"string\" {};", quoted(&ann));
         }
-        let (mut dag, mut dg, mut parts, mut attrs) = (Vec::new(), Vec::new(), 0usize, 0usize);
+        let ci = n.ty().attr_index("channelSetColorIndex").map(|i| n.data().int(i)).unwrap_or(0);
+        if ci != 0 {
+            let _ = writeln!(body, "\tsetAttr \".csci\" {ci};");
+        }
+        if ci == -1 {
+            let c = n.ty().attr_index("channelSetColor").map(|i| n.data().vec3(i)).unwrap_or_default();
+            let _ = writeln!(body, "\tsetAttr \".csc\" -type \"double3\" {};", vec_text(c));
+        }
+        let (mut dag, mut dg, mut plugs, mut parts) = (Vec::new(), Vec::new(), Vec::new(), 0usize);
         for m in os::members(g, id) {
             if !self.keep.contains(&m.node) || g.node(m.node).is_none() {
                 continue;
             }
-            if m.plug.is_some() {
-                attrs += 1;
+            if let Some(plug) = &m.plug {
+                plugs.push(format!("{}.{}", g.path(m.node), plug));
                 continue;
             }
             if m.kind != crate::components::ComponentMode::Object {
@@ -5472,11 +5516,11 @@ impl Writer<'_> {
         for (k, m) in dg.iter().enumerate() {
             self.conn(&format!("{m}.msg"), &format!("{name}.dnsm[{k}]"));
         }
+        for (k, p) in plugs.iter().enumerate() {
+            self.conn(p, &format!("{name}.dnsm[{}]", dg.len() + k));
+        }
         if parts > 0 {
             self.warnings.push(format!("{name}: {parts} component member(s) not written"));
-        }
-        if attrs > 0 {
-            self.warnings.push(format!("{name}: {attrs} attribute member(s) not written"));
         }
     }
 

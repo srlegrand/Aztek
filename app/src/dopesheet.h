@@ -39,6 +39,7 @@ struct DopeRow {
     enum class Kind {
         SceneSummary,
         Summary,
+        SummaryGroup,
         ChannelSetsHeader,
         ChannelSetRow,
         ChannelSetObject,
@@ -74,7 +75,7 @@ struct DopeRow {
 };
 
 struct DopeCurveData {
-    QString curve, channel, plug, node, attrName, curveType;
+    QString curve, channel, shortChannel, plug, node, attrName, attrShort, curveType;
     int component = -1;
     QVector<DopeKey> keys;
     bool locked = false;
@@ -82,6 +83,7 @@ struct DopeCurveData {
 };
 struct DopeObjectData {
     QString path, name, type;
+    bool dag = true;
     QStringList shapes, shapeTypes, animatedShapes;
     QVector<DopeCurveData> curves;
     QSet<QString> keyableAttrs, visibleAttrs, userDefinedAttrs;
@@ -113,6 +115,7 @@ signals:
     void emptyClicked();
     void plusClicked();
     void setRenamed(const QString& id, const QString& name);
+    void setRenameRequested(const QString& id);
     void scrollChanged(int y);
 protected:
     void paintEvent(QPaintEvent*) override;
@@ -122,6 +125,7 @@ protected:
     void wheelEvent(QWheelEvent*) override;
     void leaveEvent(QEvent*) override;
     void contextMenuEvent(QContextMenuEvent*) override;
+    void mouseDoubleClickEvent(QMouseEvent*) override;
     bool event(QEvent*) override;
     bool eventFilter(QObject*, QEvent*) override;
 private:
@@ -132,7 +136,6 @@ private:
     QSet<QString> selected_, active_curves_;
     int scroll_ = 0;
     int hover_row_ = -1;
-    bool dragging_ = false;
     bool show_mute_info_ = false;
     QLineEdit* edit_ = nullptr;
     QString edit_id_;
@@ -163,7 +166,6 @@ public:
     // What a left drag does here, as the key contexts set it: select, move, scale, insert, set, dolly, track or time.
     static void set_tool(const QString& t);
     static QString tool();
-    void sync_tool_buttons();
 signals:
     void edited();
     void selectionChanged();
@@ -186,12 +188,9 @@ private:
     int row_at(double y) const;
     struct KeyHit { int row = -1; double t = 0; };
     KeyHit key_at(QPointF pos) const;
-    QPair<int, int> row_part_at(QPointF pos) const;
-    void update_toolbar_state();
     QJsonArray selected_refs() const;
     QVector<DopeRow> rows_;
     QHash<QString, QVector<DopeKey>> keys_;
-    QHash<QString, QSet<double>> selected_by_curve_;
     QSet<QPair<QString, double>> sel_;
     QSet<QPair<QString, double>> click_target_;
     bool collapse_click_ = false;
@@ -229,6 +228,17 @@ private:
     void update_toolbar_state();
     void refresh_playback_range();
     QJsonObject run_curves(const QString& range) const;
+    QString channel_label(const DopeCurveData& c) const;
+    QString object_label(const DopeObjectData& o) const;
+    QVector<const DopeObjectData*> object_order() const;
+    QVector<const DopeCurveData*> display_curves(const DopeObjectData& o) const;
+    void begin_undo();
+    void end_undo();
+    void edit_cut(bool options);
+    void edit_copy(bool options);
+    void edit_paste(bool options);
+    void edit_delete(bool options);
+    void edit_snap(bool options);
     QSet<QString> selected_key_curves() const;
     QSet<QString> row_selected_curves() const;
     QSet<QString> target_curves() const;
@@ -239,7 +249,7 @@ private:
     void apply_row_selection_to_keys();
     void lock_selected(bool lock);
     void mute_selected(bool mute);
-    void bake_selected();
+    void bake_selected(bool options = false);
     void offset_keys_dialog();
     void scale_keys_dialog();
     void show_search();
@@ -311,8 +321,6 @@ private:
     int row_anchor_ = -1;
     QStringList loaded_nodes_;
     QString search_text_;
-    QString tree_key_;
-    QString editing_set_id_;
 
     bool show_key_values_ = true;
     bool auto_frame_ = false;
@@ -329,7 +337,7 @@ private:
     bool invert_shown_ = false;
     int animated_shapes_ = 0; // 0 All, 1 One, 2 None
     QSet<QString> show_obj_filters_, show_attr_filters_;
-    QSet<QString> collapsed_attrs_, expanded_shapes_, collapsed_sets_;
+    QSet<QString> collapsed_attrs_, expanded_shapes_, collapsed_sets_, collapsed_summary_groups_;
     QSet<QString> hidden_curves_, hidden_objects_;
     QSet<QString> display_checks_;
     QHash<QString, int> display_radio_;

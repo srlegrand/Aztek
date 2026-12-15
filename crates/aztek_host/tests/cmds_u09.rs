@@ -214,7 +214,26 @@ fn sets_hold_attribute_plugs_for_channel_sets() {
     ok(&mut c, "sets -empty -n whole -t customChannelSet;");
     ok(&mut c, "sets -add whole b;");
     assert_eq!(ok(&mut c, "sets -im whole b.translateX;"), json!(true));
+    assert_eq!(ok(&mut c, "sets -am whole b.translateX b.scaleY;"), json!(true));
+    assert_eq!(ok(&mut c, "sets -am cs b.scaleY;"), json!(false));
     assert_eq!(strs(&ok(&mut c, "sets -q whole;")), vec!["b"]);
+}
+
+#[test]
+fn channel_sets_round_trip_through_maya_ascii() {
+    let path = std::env::temp_dir().join(format!("aztek_cset_{}_{}.ma", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n b;");
+    ok(&mut c, "sets -empty -n cs -t customChannelSet;");
+    ok(&mut c, "sets -e -coi 2 cs;");
+    ok(&mut c, "sets -add cs b.translateX b.translateY;");
+    ok(&mut c, &format!("file -rename \"{}\"; file -save -type \"mayaAscii\";", path.display()));
+    let mut r = Core::new();
+    ok(&mut r, &format!("file -f -open \"{}\";", path.display()));
+    assert_eq!(strs(&ok(&mut r, "sets -q -t cs;")), vec!["customChannelSet"]);
+    assert_eq!(num(&ok(&mut r, "sets -q -coi cs;")), 2.0);
+    assert_eq!(strs(&ok(&mut r, "sets -q cs;")), vec!["b.translateX", "b.translateY"]);
+    let _ = std::fs::remove_file(&path);
 }
 
 #[test]

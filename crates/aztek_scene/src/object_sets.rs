@@ -47,6 +47,31 @@ impl Member {
     }
 }
 
+/// Whether member `held` covers `wanted`: a whole-object member covers every member of its node, a plug only
+/// itself, and component members match by kind (any shared id, or every wanted id with `all_ids`).
+pub fn covers(held: &Member, wanted: &Member, all_ids: bool) -> bool {
+    if held.node != wanted.node {
+        return false;
+    }
+    if held.plug.is_some() || wanted.plug.is_some() {
+        if held.plug.is_some() {
+            return held.plug == wanted.plug;
+        }
+        return held.kind == ComponentMode::Object;
+    }
+    if held.kind == ComponentMode::Object {
+        return true;
+    }
+    if held.kind != wanted.kind {
+        return false;
+    }
+    if all_ids {
+        wanted.ids.iter().all(|i| held.ids.contains(i))
+    } else {
+        wanted.ids.iter().any(|i| held.ids.contains(i))
+    }
+}
+
 /// Binding cache, refreshed by bind(); the entry's meaning never changes.
 #[derive(Debug, Clone, Default)]
 struct Binding {
@@ -355,8 +380,8 @@ pub fn parse(g: &Graph, items: &[String]) -> Result<Vec<Member>, String> {
             out.push(Member::object(n));
             continue;
         }
-        // An attribute plug: channel sets hold these, as "pCube1.translateX".
-        if item.contains('.') && !item.contains('[') {
+        // An attribute plug: channel sets hold these, as "pCube1.translateX" or "blendShape1.weight[0]".
+        if item.contains('.') {
             if let Ok(p) = g.plug(item) {
                 let full = g.plug_name(&p);
                 let prefix = format!("{}.", g.path(p.node));

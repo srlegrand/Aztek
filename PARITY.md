@@ -7682,14 +7682,22 @@ Assembly, Channel Sets, Asset, Display, Show and Render Setup entries and submen
 display toggles, and Show contains the Objects and Attributes filters.
 
 Channel sets are scene `objectSet` nodes annotated `customChannelSet` with their `channelSetColorIndex` /
-`channelSetColor` and ordered attribute-plug members, as the reference stores them. `sets` and `object_sets` now accept
-attribute plugs (including `-add`, `-rm`, `-q`, `-im`, `-am` and scene data round-tripping), so the bundled
-`customChannelSets` procedures work on them, and the Dope Sheet's Channel Sets menu creates, deletes, renames, adds and
-removes selection, selects members, resets colours and imports/exports the reference's JSON channel-set format.
-`query::anim_curves` gained explicit node lists, curve type/locked/muted metadata, tick state and user-unit keys and
-samples; `editKeys` converts value edits and offsets from the current units. The `aztek_scene` library tests and the
-`aztek_host` anim, sets, Dope Sheet and Graph Editor procedure tests pass, and the editor was exercised interactively
-against the live reference window. Mute Key/Unmute Key (host keys have no mute state) and the Time Editor button stay
-unavailable with a tooltip; menu items for host features the editor does not have (reference export, asset contents,
-render-layer search, scene-assembly nodes) are present and disabled. `.ma` writing still omits attribute members of
-object sets with a warning, as it does component members.
+`channelSetColor` and ordered attribute-plug members, as the reference stores them. `sets` and `object_sets` accept
+attribute plugs including array attributes (such as `blendShape1.weight[0]`) in `-add`, `-rm`, `-q`, `-im`, `-am` and
+scene data, and `.ma` save/open keeps the annotation, colour and plug members. The bundled `customChannelSets`
+procedures work on them, and the Dope Sheet's Channel Sets menu creates, deletes, renames (double-click or its inline
+field), adds and removes selection, selects members recursively through nested sets, resets colours and
+imports/exports the reference's JSON channel-set format. Multi-command edits (channel-set creation/import/colour
+reset, lock/mute, bake, inbetweens and ripple delete) are grouped under one undo chunk. The expanded Dope Sheet
+Summary shows channels grouped by transform attribute, Show Animated Shapes follows the animated shapes, Display's
+Channel Names/Sort Order/Attribute Order and Show Namespace/Attributes/Set Members/Mute settings change the outliner,
+and Frame All ignores hidden or filtered keys. `query::anim_curves` gained explicit node lists, curve type/locked/muted
+metadata, short channel names, tick state and user-unit keys and samples; `editKeys` converts value edits and offsets
+from the current units. The `aztek_scene` library tests and the `aztek_host` anim, sets, Dope Sheet and Graph Editor
+procedure tests pass, and the editor was exercised interactively against the live reference window. Mute Key/Unmute
+Key (host keys have no mute state) and the Time Editor button stay unavailable with a tooltip; menu items for host
+features the editor does not have (reference export, asset contents, render-layer search, scene-assembly nodes, and
+outliner display options with nothing behind them in Aztek) are present and disabled. Ripple Delete follows the
+reference: it removes keys in the selected range and slides later keys back to the range start. Option boxes are
+separately clickable and open options dialogs (Cut, Copy, Paste, Delete, Snap, Scale, Bake, Offset and tool settings).
+`.ma` writing still omits component members of object sets with a warning.
