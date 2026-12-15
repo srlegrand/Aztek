@@ -189,8 +189,20 @@ process and is one error line here. With no display, as on a farm, it is drawn u
 ![Two screens: three playblasts that fail; notACamera selected](docs/mantis-compute-playblast-fail.png)
 *`playblasts_that_fail`: a camera that is not there, an object that is not a camera, a view too wide; each Run is an error line with the node's name, and nothing is started or written.*
 
-`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner is tested with real runs;
-the queue and cloud modes write what their tools document, and none has been submitted to a live queue yet.
+Slurm has been run live, on a cluster of one machine that `sudo tools/slurm/local-cluster.sh start` stands up. Run on a
+job in `slurm` mode submits an array a stage from the run's folder and returns once the cluster has them; the Script
+Editor and `run.json` name the jobs, and each task's log lands beside the run's copy of the scene. A stage that fails
+cancels the ones after it, and a submission the cluster refuses is an error line with `sbatch`'s own words.
+
+![Two screens: a_job_for_a_local_slurm after Run on job, which submitted the cache and the script to Slurm; job selected](docs/mantis-compute-slurm.png)
+*`a_job_for_a_local_slurm`: Run on `job` submitted the cache's three tasks and the script after them as two Slurm array jobs; the cluster wrote the three parts, then the script's file.*
+
+![Two screens: a Slurm job sent to a partition the cluster does not have; the error line at the bottom names it](docs/mantis-compute-slurm-refused.png)
+*`a_slurm_partition_that_is_not_there`: the cluster refuses the submission and the error line says why; nothing is left queued.*
+
+`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner and Slurm are tested with
+real runs; the other queue and cloud modes write what their tools document, and none of them has been submitted to a
+live queue yet.
 
 ### Machine Learning
 
@@ -294,7 +306,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
-for Rig & Animation, 3 for Lighting, 39 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+for Rig & Animation, 3 for Lighting, 42 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
@@ -309,7 +321,7 @@ for Rig & Animation, 3 for Lighting, 39 for Compute, 24 for Machine Learning and
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: live submissions to a queue in
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: live submissions to Open MPI and Kubernetes in
 Compute; one modelling node that
 holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;

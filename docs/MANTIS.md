@@ -457,7 +457,7 @@ Each mode keeps the order with what it has:
 | --- | --- |
 | `local`, `hosts` | The runner starts a task when the tasks it waits for have ended with 0, task by task: an output held back holds nothing else back |
 | `mpi` | An `mpirun` a stage, one after the other (`computeTask -rank -stage n`), since the ranks of one cannot wait for each other |
-| `slurm` | An `sbatch` array a stage (`job-0.sbatch`, `job-1.sbatch`, ...), numbered as the tasks are; `job.submit.sh` submits each with `--dependency=afterok:` the one before and `--kill-on-invalid-dep=yes` |
+| `slurm` | An `sbatch` array a stage (`job-0.sbatch`, `job-1.sbatch`, ...), numbered as the tasks are; `job.submit.sh` submits each with `--dependency=afterok:` the one before and `--kill-on-invalid-dep=yes`, prints each id as it comes back (`job-0: submitted as 12`), and cancels the stages already queued if a later one is refused |
 | `deadline` | A job a stage; `job.submit.sh` gives each `-prop JobDependencies=` the id of the one before |
 | `awsBatch` | A job a stage, an array where the stage has several tasks; `job.submit.sh` submits each with `--depends-on jobId=` the one before |
 | `azureBatch` | One file as before; each task names the tasks it waits for in `dependsOn.taskIds`, task by task. The Batch job has to have been made with `usesTaskDependencies` |
@@ -476,7 +476,8 @@ Tested here: the order of tasks and what each waits for, the local runner with a
 once, a failure and what it holds back), a real local run by the built program (a cache in three tasks, a script
 after it, a wait-for after the script and for the file it writes, a script after that), `computeTask -rank -stage`,
 and every `job.submit.sh` run by `sh` against stand-ins for `sbatch`, `deadlinecommand`, `aws`, `gcloud` and
-`kubectl` that note how they are called. None was submitted to a live queue. The options are the ones each tool's
+`kubectl` that note how they are called. Slurm was also run live (below); the others were not submitted to a live
+queue. The options are the ones each tool's
 manual gives, read on 14/12/2026, with one exception: that `deadlinecommand` prints the new job's id as a line
 `JobID=...` is from memory, not from its manual, which only says the id is printed.
 
@@ -488,7 +489,7 @@ a task does never depends on who ran it.
 | `local` | Processes on this machine, `maxTasks` at once (0: one per core) |
 | `hosts` | `ssh` to the machines in `hosts`, in turn |
 | `mpi` | One `mpirun` (one a stage when outputs wait); each rank takes the tasks whose number falls to it (`computeTask -rank`), so Open MPI or any other launcher spreads the job with nothing linked in |
-| `slurm` | An `sbatch` array script (`queue` is the partition) |
+| `slurm` | An `sbatch` array script (`queue` is the partition); tried live on a cluster of one machine, see below |
 | `deadline` | `deadlinecommand -SubmitCommandLineJob`, a frame per task (`queue` is the pool) |
 | `awsBatch` | An AWS Batch array job (`queue` the job queue, `image` the job definition) |
 | `azureBatch` | Azure Batch tasks added to the job named in `image` |
@@ -539,8 +540,34 @@ of a copy: no copy is written and what has changed in the session since is not i
 by hand; it is not listed as a run.
 
 Tested here: local, the plans of every mode, `computeTask`, the scene named in an image by a real local run, and a script and a cache in one job run by the built
-program, each task a process. The queue and cloud modes write what their tools
-document; nobody has submitted one to a live queue yet.
+program, each task a process. Slurm has been submitted to a live cluster (below). The other queue and cloud modes
+write what their tools document; none of them has been submitted to a live queue yet.
+
+### Slurm, live
+
+`slurm` mode has been run against a real Slurm (23.11, as Ubuntu 24.04 ships it) on 15/12/2026:
+`tools/slurm/local-cluster.sh start`, as root, makes this machine a cluster of one node (`slurmctld`, `slurmd`, and
+`slurmdbd` with MariaDB, since that Slurm holds every job back as `InvalidAccount` without accounting) and adds an
+account for the user; `stop` ends the daemons, `status` is `sinfo` and `squeue`. Settings already in `/etc/slurm` are
+left alone.
+
+With it, Run on a job in `slurm` mode:
+
+- writes the sbatch files into the run's folder and submits them from there, and returns once the cluster has them.
+  Nothing waits for the tasks: they run on the cluster's nodes, each opening the run's copy of the scene, and each
+  writes its log beside it (`job-0.log`, `job-1.log`, ... numbered as the tasks are).
+- names the jobs: `run.json` has `submitted`, the ids a stage, and the Script Editor has a line `job: submitted to
+  Slurm as jobs 12, 13; it runs there, and squeue -j 12,13 follows it`. `exitCodes` is the submission's, `[0]`.
+- keeps the order on the cluster: the second stage starts only when every task of the first has ended well. When one
+  fails, the stages after it are cancelled by Slurm and never run (`sacct` shows `FAILED`, then `CANCELLED`).
+- says why when the cluster refuses: `job: the submission failed (exit 1): sbatch: error: Batch job submission
+  failed: Invalid partition name specified. Logs: ...`, from the submission's own words. A stage refused after
+  others were queued cancels those again, so no half job is left running.
+
+`crates/aztek_host/tests/slurm_live.rs` runs these against the cluster when `AZTEK_BIN` names the built program and
+`sinfo` shows a node up; elsewhere it passes without doing anything. The scenes `a_job_for_a_local_slurm`,
+`a_slurm_job_that_fails_half_way` and `a_slurm_partition_that_is_not_there` in the Compute examples are the same
+three cases.
 
 ## Machine Learning
 

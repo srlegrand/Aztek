@@ -65,8 +65,7 @@ How an item is worked:
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
    Slices:
    - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun` (in progress, 15/12/2026 05:45 UTC).
-   - b. Slurm on the local machine: `slurmctld` and `slurmd` on this host, a job in `slurm` mode submitted by its
-     `job.submit.sh` and run (in progress, 15/12/2026 06:40 UTC).
+   - b. Slurm on the local machine: done 15/12/2026 (see Done).
    - c. Kubernetes with kind, where its images can be fetched here; otherwise say so.
 
 ## 3. Geometry
@@ -139,6 +138,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Compute: `computeRun` in a queue or cloud mode returns once the queue has the jobs; `exitCodes` in `run.json` is the
+  submission's, and the tasks' own ends are only in the queue (`sacct` for Slurm). Should it, or a `-wait` flag, stay
+  until the cluster is done (`sbatch --wait`) and record each task's exit code, as a local run does?
+- Compute: with the Slurm controller down, `sbatch` tries for about 9 seconds before it fails, and Run holds the
+  interface that long. Enough, or should submissions run in the background like a model run?
 - `playblast -showOrnaments 0` (`main`'s command) still draws the heads-up displays, the camera's name among them:
   the shell's playblast never reads the flag. The playblast output hides them itself in its own window. Fix the
   command on `main`?
@@ -610,3 +614,9 @@ How an item is worked:
   Aztek did not crash or hang, no dialog came up, and the only error lines were the three `playblasts_that_fail` is
   there for. Left: the other Compute scenes not passed since the USD ones; a wire dragged from a port in Compute
   offers nothing yet.
+- 15/12/2026: Compute 4b, Slurm on the local machine. `tools/slurm/local-cluster.sh` makes this machine a cluster of
+  one (Ubuntu's Slurm 23.11 needs `slurmdbd` and MariaDB, or every job is held as InvalidAccount); a two stage job ran
+  live from `computeRun` and from the job's Run button. Found and fixed: a staged submission printed no ids and left
+  earlier stages queued when a later one was refused, `computeRun` reported a refused submission as only an exit code,
+  and info lines (Slurm, playblast, copy) never reached the Script Editor. Left: the tasks' own exit codes are not
+  brought back (question above).
