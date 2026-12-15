@@ -21,6 +21,9 @@ How an item is worked:
   repo (`tools/` fetches it into a folder git ignores) and is still used for tests and for the README's screenshots,
   which make the page far better to look at; tests skip when it is absent. What fails to load or looks wrong is
   fixed in the same slice or listed under Questions for srlegrand with the file's name.
+  Small scenes made to test one thing are unit scenes, not examples (srlegrand, 15/12/2026): they go in
+  `tests/unit_scenes/<context>/`, not in `examples/mantis/`. Keep every one of them, add hundreds more, and run them
+  on each build. An example is one larger scene in which many things happen, and there are few of them.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
 - Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
   srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
@@ -70,13 +73,50 @@ How an item is worked:
      helper in `examples/tools/make_mantis_examples.mel` that gives an object a standard surface with a colour or a
      `file` or procedural texture on base colour. Every existing example that is grey gets one.: done 15/12/2026 (see Done)
    - b. Rig & Animation: complex rigs for the reference (skinned characters, constraints, control rigs) loaded with
-     `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View.
+     `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View. Rigs
+     built with mGear count too, since it stays supported: build biped and quadruped rigs from the guide templates
+     it ships, onto our own meshes, so what lands in the repo is our own output (check the licence of the
+     templates first), and open rigs made by others that use mGear. Also rigs of cars and other vehicles.
+     Candidates found on 15/12/2026 from their download pages, not yet downloaded or opened; read the licence in each
+     file's own download before use, since a listing's licence is set by whoever uploaded it:
+     - Listed as Creative Commons Attribution 4.0, so possibly redistributable with credit: Cyclops (Rig) and
+       Mannequin_rig on Highend3d. Knight Spider on The Rookies is listed under a Creative Commons licence whose
+       variant the page does not give.
+     - Listed with a non-commercial or no-derivatives licence, so screenshots only and never in the repo: Jerry
+       (CC BY-NC), Ox Cartoon (CC BY-NC), Ball Rig 7 (CC BY-NC-ND), the Animation Mentor squirrel rig, the Ultimate
+       Venom rig (free for non-commercial use, built with Advanced Skeleton, a Marvel character, so check what a
+       README picture of it needs), the STUDIOJOIN rig.
+     - Terms not read yet: the Sony Pictures Animation zombie rig of 2014, the Applibot rig, the Vespa scooter rig.
+     - A listing that says CC BY 4.0 for a film character (the BB-8 rigs) does not settle the character's own rights.
+     If the run cannot download from these sites, list under Questions for srlegrand which files srlegrand is to
+     put in the ignored folder by hand.
+     On 15/12/2026 Highend3d gave its pages but the download of Cyclops (Rig) wants an account (Join / Login), so
+     a run cannot fetch it; see Questions for srlegrand.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
-     built in the Real-Time graph, each with a screenshot.
+     built in the Real-Time graph, each with a screenshot. (in progress, 15/12/2026 09:50 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
+9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
+   grown into a long list of what read as unit tests, behind a menu with submenus, which is not nice to use.
+   Slices:
+   - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
+     script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
+     `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
+     themselves, so adding a scene needs no edit to a test.
+   - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
+     (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
+     hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
+   - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
+     real shading and textures (item 8), things moving or running. Fewer examples than there are contexts times
+     three, each worth opening.
+   - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+     thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
+     three actions: import it into the current scene, reference it into the current scene, or open it outright. The
+     thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
+     pictures are) and kept beside it, and an example without one is a failing test. The gallery reads its examples
+     from the folder, so a new example needs no code. The examples the README shows come first.
 
 ## 2. Compute
 
@@ -92,7 +132,8 @@ How an item is worked:
    Slices:
    - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun`: done 15/12/2026 (see Done).
    - b. Slurm on the local machine: done 15/12/2026 (see Done).
-   - c. Kubernetes with kind, where its images can be fetched here; otherwise say so (in progress, 15/12/2026 07:38 UTC).
+   - c. Kubernetes with kind: done 15/12/2026 (see Done). Deadline, AWS Batch, Azure Batch and Google Cloud Batch
+     cannot be stood up here (paid services, or a licensed installer) and stay generated only.
 
 ## 3. Geometry
 
@@ -164,6 +205,8 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Rigs for item 8b: Highend3d lets a page be read but a download needs an account. Put Cyclops (Rig) and
+  Mannequin_rig (both listed CC BY 4.0) in the folder git ignores by hand, or give the run an account to use?
 - Compute: `computeRun` in a queue or cloud mode returns once the queue has the jobs; `exitCodes` in `run.json` is the
   submission's, and the tasks' own ends are only in the queue (`sacct` for Slurm). Should it, or a `-wait` flag, stay
   until the cluster is done (`sbatch --wait`) and record each task's exit code, as a local run does?
@@ -296,6 +339,13 @@ How an item is worked:
   are set (farms in containers often run as root). Aztek passes nothing for it, so they are set where Aztek starts.
   Leave it so, or should an `mpi` dispatcher pass `--allow-run-as-root` when Aztek runs as root (it is Open MPI's
   own flag; other launchers would refuse it)?
+
+- Compute: a `kubernetes` dispatcher's new `mounts` attribute takes `source:path` entries and the words `<program>`
+  and `<project>`, and with `program` empty a job in that mode names the bundle's `AppRun`. Right names and
+  meanings, or would a farm rather name one PersistentVolumeClaim for everything?
+- Compute: a `kubernetes` job of several stages holds the interface until every stage but the last is complete (one
+  stage returns at once), as `gcpBatch` does. Same question as for the Slurm submission above: should it run in the
+  background?
 
 ## Done
 
@@ -700,3 +750,19 @@ How an item is worked:
   did not crash or hang, no dialog came up, nothing was left queued, and the only error lines were the ones those
   scenes are there for (a cache that cannot be written, run here; a partition the cluster does not have). Left: the
   other Compute scenes not passed since the USD ones.
+- 15/12/2026: Compute 4c, Kubernetes with kind. `tools/kind/local-cluster.sh` makes a cluster of one node in Docker
+  (kind 0.27.0, Kubernetes 1.32.2) and the task image `aztek-task:local`; this machine refuses a negative
+  `oom_score_adj` to root, so no pod started until the node's runc was wrapped (`tools/kind/runc-clamp`). A two stage
+  job ran live from `computeRun` and from the job's Run button. Found and fixed: a second run of a job was refused
+  (`kubectl apply` of a Job of the same name with another spec), so each run's Jobs now carry the run's time; a task's
+  container saw neither the program nor the scene, so the dispatcher has `mounts`; a container that cannot start or a
+  cluster that stops answering left Run waiting for ever, so both now end the run with the reason; the tasks' logs
+  were only in `kubectl logs`, so each is also written beside the run's copy. Left: nothing of the item; the other
+  queue and cloud modes stay generated only.
+- 15/12/2026: Stability pass, Compute, the four Kubernetes scenes, with a live kind cluster.
+  `tools/ui_checks/context_stability.py` over `a_job_for_a_local_kubernetes`, `a_kubernetes_job_that_fails_half_way`,
+  `kubernetes_turns_a_job_away` and `mpi_slurm_and_kubernetes` under Xvfb (every button pressed twice, Run on the
+  jobs, each node's menu and its entries, Tab, drags, Delete, undo): Aztek did not crash or hang, no dialog came up,
+  every Job ended (6 complete, 3 failed as meant), and the only error lines were the ones those scenes are there for
+  (a cache that cannot be written, a namespace and an image that are not there; `mpirun` and `sbatch` not installed
+  for `mpi_slurm_and_kubernetes`, whose Kubernetes dispatcher names no image). A pass takes about 11 minutes here.

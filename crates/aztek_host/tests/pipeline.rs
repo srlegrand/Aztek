@@ -104,7 +104,10 @@ fn every_dispatcher_mode_words_the_same_task() {
     let written = strings(&c.mel_checked(&format!("computePlan -write \"{}\" job", dir.join("submit").to_string_lossy().replace('\\', "/"))).unwrap());
     let yaml = std::fs::read_to_string(&written[0]).unwrap();
     assert!(yaml.contains("completionMode: Indexed") && yaml.contains("completions: 3") && yaml.contains("parallelism: 2") && yaml.contains("JOB_COMPLETION_INDEX"), "{yaml}");
-    assert_eq!(written[1], "kubectl apply -f job.k8s.yaml");
+    // The Job is named by the job and the run (the folder's name): a second run is a Job of its own, which `create`
+    // makes and `apply` would have refused, since a Job's spec cannot change.
+    assert!(yaml.contains("name: job-submit\n"), "{yaml}");
+    assert_eq!(written[1], "kubectl create -f job.k8s.yaml && echo \"job: submitted as job-submit\"");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -491,5 +494,25 @@ fn outputs_and_jobs_come_back_from_a_saved_scene() {
     let lines = strings(&c.mel_checked("computePlan job").unwrap());
     assert!(lines[0].starts_with("ssh render01 "), "{lines:?}");
     assert_eq!(strings(&c.mel_checked("listConnections cacheOut.objects").unwrap()), vec!["box"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_kubernetes_job_name_is_one_kubernetes_takes() {
+    let mut c = Core::new();
+    let dir = job_scene(&mut c);
+    c.mel_checked("setAttr farm.mode 8; setAttr -type \"string\" farm.image \"aztek-task:local\"; rename job aVeryLongJobNameThatGoesOnAndOnPastWhatKubernetesTakes_2;").unwrap();
+    let write = |c: &mut Core, folder: &str| {
+        let written = strings(&c.mel_checked(&format!("computePlan -write \"{}\" aVeryLongJobNameThatGoesOnAndOnPastWhatKubernetesTakes_2", slash(&dir.join(folder)))).unwrap());
+        std::fs::read_to_string(&written[0]).unwrap()
+    };
+    let yaml = write(&mut c, "20261215-080000-2");
+    let name = yaml.lines().find_map(|l| l.strip_prefix("  name: ")).unwrap().to_string();
+    // Lower case letters, digits and dashes, a letter first, no longer than 52, and the run's time kept whole.
+    assert!(name.len() <= 52 && name.starts_with(|ch: char| ch.is_ascii_lowercase()), "{name}");
+    assert!(name.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-') && !name.contains("--"), "{name}");
+    assert!(name.ends_with("-20261215-080000-2") && name.starts_with("avery"), "{name}");
+    // Two runs, two names.
+    assert_ne!(name, write(&mut c, "20261215-080001").lines().find_map(|l| l.strip_prefix("  name: ")).unwrap());
     let _ = std::fs::remove_dir_all(dir);
 }

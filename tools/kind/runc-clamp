@@ -1,0 +1,10 @@
+#!/bin/sh
+# runc, with a negative oomScoreAdj raised to 0 where the kernel refuses to lower it.
+prev=
+for a in "$@"; do
+  case "$prev" in
+    --bundle|-b) [ -f "$a/config.json" ] && sed -i -E 's/"oomScoreAdj": *-[0-9]+/"oomScoreAdj":0/' "$a/config.json" ;;
+  esac
+  prev=$a
+done
+exec /usr/local/sbin/runc "$@"
