@@ -96,7 +96,7 @@ How an item is worked:
      - b1. Our own rigs that move, built by `make_mantis_examples.mel`: a walking character (a body of many skinned
        parts, IK legs with foot controls and pole vectors, a spine and arms, a keyed walk) and a car (four wheels
        that turn with the distance travelled, steering, a body that leans), shaded and textured, checked with
-       `load_ma` and `rig_diff`. (in progress, 15/12/2026 10:45 UTC)
+       `load_ma` and `rig_diff`: done 15/12/2026 (see Done).
      - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
      - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
@@ -240,6 +240,16 @@ How an item is worked:
   strength still speckled, while its background reads dim. The HDRI was left out of the examples. Harold's dome
   sampling of small, very bright spots, or the HDRI as it is?
 - The node language's name.
+- `file -f -new` keeps the playback range of the scene before (seen writing the examples: a Lighting scene saved after
+  a 96 frame Rig & Animation one is 1 to 96). The reference starts a new scene on the range its preferences give. It
+  is `main`'s code: fix it there?
+- `exactWorldBoundingBox` turns the object's own box into world space instead of taking the points, so a rotated
+  mesh's box is larger than the mesh (a spinning tyre's reached 0.17 below the road); its `-calculateExactly` help says
+  bounds are always exact. `main`'s code: make it take the points, as the reference's name says?
+- Harold read a file texture's placement from the file node alone, so a place2dTexture wired by `outUV` alone (as
+  `make_mantis_examples.mel` wires it) did not repeat the image. Fixed on this branch in
+  `aztek_scene/src/harold/network.rs` (`main`'s file), with a test in `aztek_scene/tests/harold.rs`: take it to
+  `main`? The viewport was not checked for the same.
 - Selecting anything marks the scene as changed (`file -q -modified` is 1 after a `select`, and closing asks to
   save). Seen on this branch; `select` is `main`'s code. Is it what the reference does, or a bug to fix there?
 - Compute lists the nodes every scene starts with (`defaultHaroldFilter`, the two default drivers,
@@ -777,3 +787,13 @@ How an item is worked:
   every Job ended (6 complete, 3 failed as meant), and the only error lines were the ones those scenes are there for
   (a cache that cannot be written, a namespace and an image that are not there; `mpirun` and `sbatch` not installed
   for `mpi_slurm_and_kubernetes`, whose Kubernetes dispatcher names no image). A pass takes about 11 minutes here.
+- 15/12/2026: Contexts 8b1, our own rigs that move. `a_robot_that_walks` (a robot of skinned legs on RP IK under foot
+  controls with pole vectors, a skinned torso and arms, parts riding on joints, a hips control; three steps of a walk
+  with planted feet and swinging arms) and `a_car_that_drives` (wheels spun by an expression from the distance, front
+  wheels steered and the body leant by a `steer` attribute, a keyed swerve round a crate), both shaded and textured, in
+  `examples/mantis/rig_and_animation/`. `crates/aztek_host/tests/mantis_rigs.rs` checks the motion frame by frame and
+  again after a save and reopen. `load_ma` on each file: no warnings, and the rig is where the file stored it. Found and
+  fixed: Harold ignored a place2dTexture wired to a file by `outUV` alone (see Questions). Left: rigs by others (b2,
+  blocked on downloads) and mGear (b3); the walk was looked at in single frames and Harold renders, not played at speed
+  (software drawing); the walk has no heel roll or toe bend; the car's wheels turn by `tz`, so a turn of the whole road
+  would need the distance along the path.
