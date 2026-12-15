@@ -51,15 +51,6 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
    - d. (in progress, 14/12/2026 23:40 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
-7. (in progress, 15/12/2026 00:45 UTC) This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
-   reference, with the reference's ways still working), each context and what it does today, how to build and run
-   this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
-   plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
-   Aztek with a link to main, the build steps that apply here, and the licence. Only on `mantis`: main's README and
-   `site/` are not touched. A merge from main keeps this branch's README. After this, every slice that changes what
-   Mantis does updates the README with it. The README is very visual: every picture a run takes of Mantis is saved
-   in `docs/` (the `mantis-*.png` files) and shown in the README beside what it shows, with a caption, those
-   already in docs/MANTIS.md included. A newer picture of the same thing replaces the older one.
 
 ## 2. Compute
 
@@ -510,3 +501,8 @@ How an item is worked:
   the pass finds a node by its button and Lighting's nodes have none, so each scene got only the right click on
   nothing (a menu of 9 entries, closed), Tab with its first entry, the box, Delete and undo; no node's own menu was
   opened and no wire was dragged.
+- 15/12/2026: Contexts 7, the README. `README.md` on `mantis` is about Mantis: what it is and its rules, a short
+  paragraph on Aztek with a link to `main`, the build steps for this branch, the Context View, each context with a
+  two-screen picture of one of its examples, the workspace and theme, the examples, the checks, what comes next and
+  the licence. Every `docs/mantis-*.png` is shown in it with a caption. The eight context pictures are new, taken by
+  `tools/ui_checks/context_pictures.py`. Left: from here each slice that changes what Mantis does updates the README.
