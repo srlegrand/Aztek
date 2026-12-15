@@ -41,6 +41,7 @@
 #include <cstdio>
 #include <QActionGroup>
 #include <QApplication>
+#include <QDir>
 #include <QFileInfo>
 #include <QCursor>
 #include <QCloseEvent>
@@ -2273,16 +2274,18 @@ void MainWindow::start_player() {
     if (statusBar()) statusBar()->hide();
     for (QToolBar* t : findChildren<QToolBar*>()) t->hide();
     for (QDockWidget* d : findChildren<QDockWidget*>()) d->hide();
-    const QString title = QFileInfo(state()["file"].toString()).completeBaseName();
+    // A build's scene is scene.ma in a folder named for the build: the window takes the folder's name.
+    const QFileInfo file(state()["file"].toString());
+    const QString title = file.completeBaseName() == "scene" && !file.dir().dirName().isEmpty() ? file.dir().dirName() : file.completeBaseName();
     if (!title.isEmpty()) setWindowTitle(title);
     exec_quiet("select", QJsonObject{{"clear", true}});
     mel("{ string $cams[] = `listCameras -p`; for ($c in $cams) if ($c != \"persp\") { lookThru $c; break; } } headsUpDisplay -e -layoutVisibility 0; rtPlay;");
-    // The picture alone: no grid, view cube, icons or handles over it, and the keys go to it.
+    // The picture alone, textured as a game is: no grid, view cube, icons or handles over it, and the keys go to it.
     for (ViewportWidget* v : panels_->views()) {
         if (!v->isVisible()) continue;
         v->set("grid", "false");
         v->set("viewCubeVisible", "false");
-        v->set("disp", "{\"lights\":false,\"cameras\":false,\"manipulators\":false,\"highlight\":false,\"filmGate\":false,\"resGate\":false,\"safeAction\":false}");
+        v->set("disp", "{\"lights\":false,\"cameras\":false,\"manipulators\":false,\"highlight\":false,\"filmGate\":false,\"resGate\":false,\"safeAction\":false,\"textured\":true}");
         v->setFocus(Qt::OtherFocusReason);
     }
     raise();
