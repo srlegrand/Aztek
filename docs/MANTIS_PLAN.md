@@ -843,3 +843,8 @@ How an item is worked:
   blocked on downloads) and mGear (b3); the walk was looked at in single frames and Harold renders, not played at speed
   (software drawing); the walk has no heel roll or toe bend; the car's wheels turn by `tz`, so a turn of the whole road
   would need the distance along the path.
+- 15/12/2026: Stability pass, Rig & Animation, all 7 scenes with the robot and the car.
+  `tools/ui_checks/context_stability.py` under Xvfb: Aztek did not crash or hang and no dialog came up. The error lines
+  are the same as in the pass of the 4 scenes, in every scene: the menu's entries with nothing fit selected
+  (`ikHandle`, `skinCluster`, the five constraints) and `delete: BaseAnimation goes when the last layer does`. Left: as
+  in that pass (entries past the 12th not pressed, no drag offers in this context). It took about 28 minutes here.
