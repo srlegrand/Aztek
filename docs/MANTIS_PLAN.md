@@ -118,8 +118,8 @@ How an item is worked:
      - c6. Importing and exporting many small meshes cost more with every mesh: done 15/12/2026 (see Done).
      - c7. A single-sided mesh (`doubleSided` 0) was not drawn by the Vulkan viewport from the side its normals face:
        done 15/12/2026 (see Done).
-     - c8. Cull a mirrored shape (an odd number of negative scales, so its faces wind the other way on screen) the
-       right way round: pipelines, or a front face set per draw, that wind the other way for it, in Vulkan and OpenGL.
+     - c8. (in progress, 15/12/2026 21:40 UTC) Cull a mirrored shape (an odd number of negative scales, so its faces
+       wind the other way on screen) the right way round: pipelines, or a front face set per draw, that wind the other way for it, in Vulkan and OpenGL.
        Until then such a shape with Double Sided off or under Backface Culling is drawn from both sides (`cull_back`
        in `aztek_host/src/viewport.rs`). `viewport_culling.rs` checks it is drawn from in front; add from behind. Seen
        15/12/2026, not looked into: in a playblast with the default lighting, the inside of the double-sided open box
