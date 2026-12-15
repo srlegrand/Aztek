@@ -99,15 +99,17 @@ How an item is worked:
        `load_ma` and `rig_diff`: done 15/12/2026 (see Done).
      - b2. Rigs made for the reference by others, from the candidates above, once they can be fetched.
      - b3. mGear biped and quadruped rigs from its guide templates on our own meshes.
+       Not taken on 15/12/2026: the scheduled run's GitHub access does not reach srlegrand/mgear, where the mGear
+       built for Aztek is released, so Help > Install > mGear could not be tried from it.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
      Slices of 8c:
      - c1. The USD Assets Working Group's Open Chess Set, Standard Shader Ball, Teapot and Mini Car Kit: done
        15/12/2026 (see Done).
      - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
-       so the chess pieces draw, import and render with their textures.
+       so the chess pieces draw, import and render with their textures: done 15/12/2026 (see Done).
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
-       and Frame Selected frame a stage.
+       and Frame Selected frame a stage. (in progress, 15/12/2026 15:40 UTC)
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
        Disney's Moana Island (tens of gigabytes). Pixar's Kitchen Set waits on the question below.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
@@ -116,8 +118,7 @@ How an item is worked:
      section 11 has it.
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
-     - d3. A third game, a maze: a player led through walls to a goal, with pickups, a timer and a way to lose. (in
-       progress, 15/12/2026 13:45 UTC)
+     - d3. A third game, a race round a track: `three_laps_round_the_lake`: done 15/12/2026 (see Done). Next: a maze.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -227,6 +228,13 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- MaterialX (8c2): `openusd-mtlx`, which reads `.mtlx` layers and came in with Moho before this branch used it, embeds
+  MaterialX's node definition libraries, which are Apache-2.0. THIRD_PARTY.md now says so. Apache-2.0 asks that a copy
+  of its text go with the program: should the packages carry `libraries/LICENSE` from the crate (they do not today),
+  or is that `main`'s call for every package?
+- MaterialX (8c2): the chess pawns' glass tops (`transmission` 1) draw and render white, since the look Harold and the
+  viewport take from a stage has a colour, roughness, metalness and opacity only. Imported into nodes they keep
+  `transmission` on their standardSurface. Give a stage's look transmission, or leave it?
 - USD scenes for 8c: Pixar's Kitchen Set (openusd.org/files/Kitchen_set.zip) is under Pixar's own agreement: a
   revocable licence for personal, non-commercial testing of USD only, no handing on, no derivative works, and no use
   in making images or online content. So it is not fetched by `tools/mantis_usd_scenes.py`, not tested and not shown
@@ -393,6 +401,13 @@ How an item is worked:
   background?
 
 ## Done
+
+- 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
+  `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
+  image, and `mayaUSDImport` makes a `standardSurface` with file nodes and a tangent space `bump2d` for its normal map.
+  The Open Chess Set draws, imports and renders textured. A layer that is not there, and a document that cannot be
+  read, are now warning lines. Left: MaterialX nodes other than images and normal maps, `open_pbr_surface`, and the
+  transmission of the pawns' glass tops in the viewport's and Harold's look of a stage.
 
 - 13/12/2026: Contexts, Cache & Render folded into Compute. One tab and one key (`compute`); the nodes and commands
   are unchanged; the examples are in `examples/mantis/compute/`. A render now shows the camera it names, and a
@@ -873,6 +888,16 @@ How an item is worked:
   switch variants, import, export and import them again, with timing and memory in docs/MANTIS.md. Fixed: instance
   sources of one name were written as one (every chess pawn's top came back as its body); `xform -q` on a shape ended
   Aztek. Left: MaterialX layers (c2), proxy bounds (c3), larger scenes (c4).
+- 15/12/2026: Contexts 8d3, a third game, a race: `examples/mantis/real_time/three_laps_round_the_lake.ma`, 103 nodes
+  of the graph. Three start lights, a car driven by W, S, A and D whose heading becomes a direction through two
+  standing sine waves, grip from where it is (asphalt, grass, lake), laps counted at the line after the far side, a
+  rival at a steady pace on the inside lane, a lap board, a clock, a crowd that jumps at each lap, a chase camera.
+  `asphalt.jpg` added to the shared images (CC0, Poly Haven). Tested in `rt_graph.rs` (won, lost, slowed, fenced,
+  restarted, wrong step sizes, Stop) and played under Xvfb with `tools/ui_checks/race_game.py`, as a build too.
+  Found on the way and fixed in the scene: R left a little speed in the car's lag, so it crept off the grid after the
+  next lights. Left: no sound (section 11), the track is a circle (the graph has no distance to a curve), the rival
+  does not race back at you; in the build under Xvfb the lights had not gone out when the picture was taken (software
+  drawing plays in slow motion).
 - 15/12/2026: Stability pass, Geometry, all 11 scenes (the first pass over this context).
   `tools/ui_checks/context_stability.py` under Xvfb (every entry of every node's menu, Tab, drags, Delete, undo). It
   found two ways Aztek ended, both fixed with tests: pressing every edit of the menu again and again (Smooth, Bevel,

@@ -542,3 +542,160 @@ fn the_breakout_knocks_bricks_down_is_lost_and_won_and_starts_again() {
     assert_eq!(num(&mut c, "getAttr cart.tx"), 0.0);
     assert_eq!(c.mel_checked("getAttr life3.v").unwrap(), true);
 }
+
+/// The race's car driven as a player would: W held, steered at a point a little ahead on the middle of the track.
+/// Returns once the race is over or the time is up.
+fn drive_the_line(c: &mut Core, seconds: f64) {
+    use std::f64::consts::TAU;
+    let steps = (seconds / 0.02) as usize;
+    c.mel_checked("rtInput -key w -down;").unwrap();
+    for _ in 0..steps {
+        if num(c, "getAttr stopped.out") > 0.5 {
+            break;
+        }
+        let (x, z, h) = (num(c, "getAttr car.tx"), num(c, "getAttr car.tz"), num(c, "getAttr heading.out"));
+        let ahead = (-z).atan2(x) + 0.3;
+        let (tx, tz) = (12.0 * ahead.cos(), -12.0 * ahead.sin());
+        let want = (-(tz - z)).atan2(tx - x) / TAU;
+        let off = (want - h) - (want - h).round();
+        let keys = if off > 0.008 { "rtInput -key d -up; rtInput -key a -down;" } else if off < -0.008 { "rtInput -key a -up; rtInput -key d -down;" } else { "rtInput -key a -up; rtInput -key d -up;" };
+        c.mel_checked(&format!("{keys} rtStep -dt 0.02;")).unwrap();
+    }
+    c.mel_checked("rtInput -clear;").unwrap();
+}
+
+fn shown(c: &mut Core, node: &str) -> bool {
+    c.mel_checked(&format!("getAttr {node}.v")).unwrap() == true
+}
+
+fn restart(c: &mut Core) {
+    c.mel_checked("rtInput -clear; rtInput -key r -down; rtStep -dt 0.02; rtInput -key r -up; rtStep -dt 0.02;").unwrap();
+}
+
+fn on_the_grid(c: &mut Core) {
+    let (x, z, ry) = (num(c, "getAttr car.tx"), num(c, "getAttr car.tz"), num(c, "getAttr car.ry"));
+    assert!((x - 13.0).abs() < 1e-6 && (z - 1.6).abs() < 1e-6 && (ry - 90.0).abs() < 1e-6, "the car is not on the grid: {x} {z} {ry}");
+}
+
+fn in_the_field(c: &mut Core) {
+    let (x, z) = (num(c, "getAttr car.tx"), num(c, "getAttr car.tz"));
+    assert!(x.abs() <= 20.5 + 1e-9 && z.abs() <= 20.5 + 1e-9, "the car went through the fence: {x} {z}");
+    let (rx, rz) = (num(c, "getAttr rival.tx"), num(c, "getAttr rival.tz"));
+    assert!(((rx * rx + rz * rz).sqrt() - 11.0).abs() < 1e-6, "the rival left its lane: {rx} {rz}");
+}
+
+#[test]
+fn the_race_starts_on_the_lights_is_won_and_lost_and_starts_again() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let scene = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mantis/real_time/three_laps_round_the_lake.ma");
+    let mut c = fresh();
+    let before = c.log.len();
+    c.mel_checked(&format!("file -f -o \"{}\";", scene.to_string_lossy().replace('\\', "/"))).unwrap();
+    let warned: Vec<String> = c.log[before..].iter().map(|l| l.text.clone()).filter(|t| t.contains("Warning") || t.contains("Error")).collect();
+    assert!(warned.is_empty(), "{warned:?}");
+    for f in ["fieldImage", "trackImage", "jettyImage", "fence1Image", "trunk1Image", "standStep1Image", "standRoofImage", "gantryPost1Image", "lapBoardImage", "carWheel1Image", "clearSkyImage"] {
+        let p = c.mel_checked(&format!("getAttr {f}.fileTextureName")).unwrap();
+        assert!(scene.parent().unwrap().parent().unwrap().join(p.as_str().unwrap()).is_file(), "{f}: {p}");
+    }
+    // It opens on the grid: the cars behind the line, no lap lit, the flags out of sight.
+    on_the_grid(&mut c);
+    for lamp in ["myLap1", "myLap2", "myLap3", "rivalLap1", "rivalLap2", "rivalLap3"] {
+        assert!(!shown(&mut c, lamp), "{lamp}");
+    }
+    assert!(num(&mut c, "getAttr winFlag.ty") < -4.0 && num(&mut c, "getAttr loseFlag.ty") < -4.0);
+    c.mel_checked("rtPlay;").unwrap();
+    // The lights: none at first, one by one, and nothing moves until they go out, W held or not.
+    c.mel_checked("rtInput -key w -down; rtStep -dt 0.02 -count 10;").unwrap();
+    assert!(!shown(&mut c, "startLamp1"));
+    c.mel_checked("rtStep -dt 0.02 -count 40;").unwrap();
+    assert!(shown(&mut c, "startLamp1") && !shown(&mut c, "startLamp2"));
+    c.mel_checked("rtStep -dt 0.02 -count 100;").unwrap();
+    assert!(shown(&mut c, "startLamp1") && shown(&mut c, "startLamp2") && shown(&mut c, "startLamp3"));
+    on_the_grid(&mut c);
+    assert!((num(&mut c, "getAttr rivalTurns.out") + 0.0174).abs() < 1e-9, "the rival waits for the lights");
+    assert_eq!(num(&mut c, "getAttr raceTime.out"), 0.0);
+    c.mel_checked("rtStep -dt 0.02 -count 40;").unwrap();
+    assert!(!shown(&mut c, "startLamp1") && !shown(&mut c, "startLamp2") && !shown(&mut c, "startLamp3"), "the lights go out");
+    assert!(num(&mut c, "getAttr car.tz") < 1.6, "the car is away");
+    // Driven well, three laps come before the rival's three and it is won.
+    drive_the_line(&mut c, 40.0);
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 1.0, "not won: {} laps, the rival at {}", num(&mut c, "getAttr laps.out"), num(&mut c, "getAttr rivalTurns.out"));
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0);
+    assert_eq!(num(&mut c, "getAttr laps.out"), 3.0);
+    let rival = num(&mut c, "getAttr rivalTurns.out");
+    assert!(rival < 2.9, "the rival was close: {rival}");
+    let race = num(&mut c, "getAttr raceTime.out");
+    assert!(race > 10.0 && race < 19.0, "three laps in {race} seconds");
+    for lamp in ["myLap1", "myLap2", "myLap3"] {
+        assert!(shown(&mut c, lamp), "{lamp}");
+    }
+    assert!(!shown(&mut c, "rivalLap3"));
+    assert!((num(&mut c, "getAttr clockHand.rz") + 6.0 * race).abs() < 1e-6, "the clock's hand shows the race's seconds");
+    c.mel_checked("rtStep -dt 0.02 -count 150;").unwrap();
+    assert!(num(&mut c, "getAttr winFlag.ty").abs() < 0.3);
+    assert!(num(&mut c, "getAttr loseFlag.ty") < -4.0);
+    // Won, nothing moves: not the car with W held, not the rival.
+    let (x, z, r) = (num(&mut c, "getAttr car.tx"), num(&mut c, "getAttr car.tz"), num(&mut c, "getAttr rivalTurns.out"));
+    c.mel_checked("rtInput -key w -down; rtInput -key a -down; rtStep -dt 0.02 -count 50; rtInput -clear;").unwrap();
+    assert_eq!((num(&mut c, "getAttr car.tx"), num(&mut c, "getAttr car.tz"), num(&mut c, "getAttr rivalTurns.out")), (x, z, r), "won, nothing moves");
+    in_the_field(&mut c);
+    // R starts again from the grid, behind the lights.
+    restart(&mut c);
+    on_the_grid(&mut c);
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 0.0);
+    assert_eq!(num(&mut c, "getAttr laps.out"), 0.0);
+    assert!(!shown(&mut c, "myLap1"));
+    // Off the asphalt the car slows: W alone, straight on, leaves the track for the grass and stops at the fence.
+    c.mel_checked("rtStep -dt 0.02 -count 190; rtInput -key w -down; rtStep -dt 0.02 -count 150;").unwrap();
+    assert_eq!(num(&mut c, "getAttr onTrack.out"), 0.0, "on the grass at {}", num(&mut c, "getAttr car.tz"));
+    let grass = num(&mut c, "getAttr speed.out");
+    assert!(grass > 7.0 && grass < 8.5, "the speed on the grass: {grass}");
+    c.mel_checked("rtStep -dt 0.02 -count 200;").unwrap();
+    assert!((num(&mut c, "getAttr car.tz") + 20.5).abs() < 1e-6, "at the fence");
+    in_the_field(&mut c);
+    // In the lake it all but stops: W and A held from the grid turn the car into the water.
+    restart(&mut c);
+    c.mel_checked("rtStep -dt 0.02 -count 190; rtInput -key w -down; rtInput -key a -down;").unwrap();
+    let mut wet = 0;
+    for _ in 0..800 {
+        c.mel_checked("rtStep -dt 0.02;").unwrap();
+        wet = if num(&mut c, "getAttr inLake.out") > 0.5 { wet + 1 } else { 0 };
+        if wet == 75 {
+            break;
+        }
+    }
+    assert_eq!(wet, 75, "the car never stayed a second and a half in the lake");
+    let water = num(&mut c, "getAttr speed.out");
+    assert!(water < 3.0, "the speed in the lake: {water}");
+    c.mel_checked("rtInput -clear;").unwrap();
+    // Left on the grid, the rival does its three laps and it is lost: its lamps lit, the dark flag up, nothing moves.
+    restart(&mut c);
+    c.mel_checked("rtStep -dt 0.02 -count 1250;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 1.0, "the rival at {}", num(&mut c, "getAttr rivalTurns.out"));
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 0.0);
+    for lamp in ["rivalLap1", "rivalLap2", "rivalLap3"] {
+        assert!(shown(&mut c, lamp), "{lamp}");
+    }
+    on_the_grid(&mut c);
+    c.mel_checked("rtStep -dt 0.02 -count 150;").unwrap();
+    assert!(num(&mut c, "getAttr loseFlag.ty").abs() < 0.3);
+    let r = num(&mut c, "getAttr rivalTurns.out");
+    c.mel_checked("rtInput -key w -down; rtStep -dt 0.02 -count 50; rtInput -clear;").unwrap();
+    on_the_grid(&mut c);
+    assert_eq!(num(&mut c, "getAttr rivalTurns.out"), r, "over, the rival stops");
+    // The wrong ways: R held down a while, steps of no time and far too long. The cars stay in the field and lane.
+    c.mel_checked("rtInput -key r -down; rtStep -dt 0.02 -count 30; rtInput -key r -up;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0);
+    on_the_grid(&mut c);
+    c.mel_checked("rtInput -key w -down; rtInput -key d -down;").unwrap();
+    for dt in ["0", "0.5", "5", "1000"] {
+        c.mel_checked(&format!("rtStep -dt {dt} -count 3;")).unwrap();
+        in_the_field(&mut c);
+    }
+    c.mel_checked("rtInput -clear;").unwrap();
+    // Stop puts the scene back as it was saved.
+    c.mel_checked("rtStop;").unwrap();
+    on_the_grid(&mut c);
+    assert!(!shown(&mut c, "rivalLap1"));
+    assert!(num(&mut c, "getAttr loseFlag.ty") < -4.0);
+}

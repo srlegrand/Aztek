@@ -135,10 +135,10 @@ fn open_chess_set() {
     let (items, tris, looks, textured) = draw_all(&e);
     note(name, &format!("drawn: {items} items, {tris} triangles, {looks} looks ({textured} textured)"), t);
     // A board and 32 pieces, each a mesh at least. Their materials are MaterialX documents referenced as layers
-    // (`King_mat.mtlx`), which are not read yet: docs/MANTIS_PLAN.md, 8c2. Until then the pieces draw untextured.
+    // (`King_mat.mtlx`): every piece draws with its colour image, black and white apart, and the board with its own.
     assert!(items >= 33, "{name}: {items} items drawn");
     assert!(tris > 1_000_000, "{name}: {tris} triangles drawn");
-    let _ = (looks, textured);
+    assert!(textured >= 13, "{name}: {textured} of {looks} looks textured");
 
     // The pieces are references with a shading variant: switching one goes through usdPrim and undoes.
     let king = format!("{shape},/ChessSet/Black/King");
@@ -151,6 +151,35 @@ fn open_chess_set() {
 
     let (m, f) = round_trip(name, &file);
     assert!(m >= 33 && f > 5_000, "{name}: {m} meshes, {f} faces");
+
+    // Imported, each piece is a standardSurface reading its colour image in sRGB, with its normal map on a bump2d;
+    // the pawns' glass tops are a colour and a transmission.
+    let mut a = session();
+    a.run("mayaUSDImport", json!({"file": file})).unwrap();
+    let shaders = a.run("ls", json!({"type": "standardSurface"})).unwrap();
+    let shaders: Vec<String> = shaders.as_array().unwrap().iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+    assert!(shaders.iter().any(|n| n.starts_with("King_B")), "{name}: {shaders:?}");
+    let mut textured = 0;
+    for sh in &shaders {
+        if sh == "standardSurface1" {
+            continue;
+        }
+        let n = a.run("listConnections", json!({"args": [format!("{sh}.normalCamera")], "source": true, "destination": false, "type": "bump2d"})).unwrap();
+        assert!(n.as_array().is_some_and(|v| !v.is_empty()), "{name}: {sh} has no normal map");
+        let up = a.run("listConnections", json!({"args": [format!("{sh}.baseColor")], "source": true, "destination": false})).unwrap();
+        let Some(file) = up.as_array().and_then(|v| v.first()).and_then(|v| v.as_str()).map(str::to_string) else {
+            let t = a.run("getAttr", json!({"args": [format!("{sh}.transmission")]})).unwrap();
+            assert_eq!(t.as_f64(), Some(1.0), "{name}: {sh}.baseColor is not fed and it is not glass");
+            continue;
+        };
+        textured += 1;
+        let path = a.run("getAttr", json!({"args": [format!("{file}.fileTextureName")]})).unwrap();
+        let path = path.as_str().unwrap();
+        assert!(std::path::Path::new(path).is_file(), "{name}: {sh} reads {path}, which is not there");
+        assert_eq!(a.run("getAttr", json!({"args": [format!("{file}.colorSpace")]})).unwrap(), json!("sRGB"), "{name}: {file}");
+    }
+    assert!(textured >= 13, "{name}: {textured} textured of {shaders:?}");
+    println!("{name}: {} standardSurface networks from MaterialX, {textured} textured", shaders.len());
 }
 
 #[test]
