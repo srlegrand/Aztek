@@ -402,8 +402,19 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
     for (int i = 0; i < nodes_.size(); ++i) by[nodes_[i].id] = i;
     auto wire = [&](QPointF a, QPointF b, QColor c, double w) {
         QPainterPath path(a);
-        const double dy = qMax(24.0 * zoom_, std::abs(b.y() - a.y()) * 0.5);
-        path.cubicTo(a + QPointF(0, dy), b - QPointF(0, dy), b);
+        if (b.y() < a.y() - kH * zoom_) {
+            // A wire that runs back up (a node driving one above it) goes out to the side of the nodes between,
+            // down from its port, up past them and in from above; drawn straight it would hide behind them.
+            const double side = (kW * 0.5 + 28.0) * zoom_, out = 24.0 * zoom_;
+            const double x = qMax(a.x(), b.x()) + side;
+            const QPointF low(x, a.y() + out), high(x, b.y() - out);
+            path.cubicTo(a + QPointF(0, out), QPointF(a.x() + side * 0.5, low.y()), low);
+            path.lineTo(high);
+            path.cubicTo(QPointF(b.x() + side * 0.5, high.y()), b - QPointF(0, out), b);
+        } else {
+            const double dy = qMax(24.0 * zoom_, std::abs(b.y() - a.y()) * 0.5);
+            path.cubicTo(a + QPointF(0, dy), b - QPointF(0, dy), b);
+        }
         p.setPen(QPen(c, w));
         p.setBrush(Qt::NoBrush);
         p.drawPath(path);

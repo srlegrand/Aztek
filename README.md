@@ -1,775 +1,293 @@
-<p align="center"><img src="docs/splash.png" alt="Aztek"></p>
+# Mantis
 
-<p align="center">
-  <a href="https://github.com/srlegrand/Aztek/releases"><img src="https://img.shields.io/badge/Download-Windows%20%7C%20Linux%20%7C%20macOS-white?style=for-the-badge" alt="Download"></a>
-  <a href="https://github.com/srlegrand/Aztek/fork"><img src="https://img.shields.io/badge/Fork%20it%20on%20GitHub-white?style=for-the-badge&logo=github&logoColor=black" alt="Fork it on GitHub"></a>
-  <a href="#copy-it-anywhere"><img src="https://img.shields.io/badge/Copy%20it%20anywhere-white?style=for-the-badge" alt="Copy it anywhere"></a>
-  <a href="#fix-it-yourself"><img src="https://img.shields.io/badge/Fix%20it%20yourself-white?style=for-the-badge" alt="Fix it yourself"></a>
-  <a href="https://srlegrand.github.io/Aztek/"><img src="https://img.shields.io/badge/Website-white?style=for-the-badge" alt="Website"></a>
-  <a href="https://discord.gg/XDEgpWDVKa"><img src="https://img.shields.io/badge/Join%20the%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
-</p>
+<p align="center"><img src="docs/mantis-two-screens.png" alt="Mantis on two screens: the view on one, an object's Geometry network in the Context View on the other"></p>
 
-## Build Linux
+Mantis is the branch of Aztek that goes past the reference without breaking it. Everything the reference does is
+still done the reference's way: its commands, flags, files, menus, shelves, editors, hotkeys and the General
+workspace. What Mantis adds is extra, and nobody has to open it. Three rules hold for all of it:
 
-    git clone https://github.com/srlegrand/Aztek.git
+1. A script, plug-in or scene that works on `main` works the same here. `tools/compat/run.py` checks this with open
+   source scripts people use with the reference.
+2. The reference's ways stay as they are. What Mantis adds sits beside them.
+3. What Mantis adds stores nothing of its own where a scene's own nodes can say it. A scene built in the Context View
+   and one built from the menus are the same scene, saved as `.ma` as before.
+
+Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. Heavy work (model runs,
+training, renders, caches) is done by processes Aztek starts and watches, so it never freezes on them and never falls
+with them.
+
+This is a branch of [Aztek](https://github.com/srlegrand/Aztek/tree/main), which behaves like the reference
+application: modelling, UVs, rigging, animation, dynamics and the Harold renderer. `main` stays that, matched to the
+reference; its README says what is in it. Mantis takes everything `main` has and adds what is below.
+[docs/MANTIS.md](docs/MANTIS.md) is the full account of what is here, and [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md)
+what comes next.
+
+## Build and run this branch
+
+Linux:
+
+    git clone -b mantis https://github.com/srlegrand/Aztek.git
     cd Aztek
     ./build.sh --deps --run
 
-## Build Windows
+Windows, from PowerShell, with Visual Studio 2022:
 
-    git clone https://github.com/srlegrand/Aztek.git
+    git clone -b mantis https://github.com/srlegrand/Aztek.git
     cd Aztek
     .\build.bat -Run
 
-From PowerShell, with Visual Studio 2022.
+macOS:
 
-## Build Mac
-
-    git clone https://github.com/srlegrand/Aztek.git
+    git clone -b mantis https://github.com/srlegrand/Aztek.git
     cd Aztek
     ./build-macos.sh --run
 
-On a new Mac, `git clone` asks to install Xcode's command line tools first: install them, then run it again. The
-script installs whatever else is missing (Homebrew, which asks for your password, CMake, Ninja, MoltenVK and Rust).
+`--deps` installs the build tools once (apt, dnf or pacman); on a machine with no desktop, run
+`tools/install-build-deps.sh` first. The first build fetches Qt 6.8.3, Python 3.13 and PySide6 6.8.3 into `build/`
+and builds against them; nothing comes from the system's Qt or Python. Run what was built with `build/Aztek/AppRun`
+(`build\dist\aztek.exe` on Windows). The build also makes `aztek-ml-worker`, the program that does model runs and
+training beside `aztek`. No packages are made from this branch: build it.
 
-What you build yourself runs straight away: Windows checks programs that were downloaded. Prebuilt packages are under
-[Install](#install), and [Running unsigned builds](#running-unsigned-builds) says how to open the Windows one.
+With no window, for scripts and checks:
 
-<details>
-<summary>Build details for Linux, macOS and Windows</summary>
+    ./build/Aztek/AppRun --batch --script file.py
 
-**Linux.** `--deps` installs the build tools (apt, dnf or pacman) and only needs running once; `--run` starts Aztek
-afterwards; `--install` puts the app in `~/.local/share/aztek` with a launcher in `~/.local/bin`, a menu entry and an
-icon; `--debug` builds into `build-debug/`. Rust comes from [rustup](https://rustup.rs). An active conda environment is
-fine: the script ignores conda's libraries.
+## The Context View
 
-Every build is self-contained and follows the VFX Reference Platform CY2027: Python 3.13, Qt and PySide6 6.8, C++20.
-The first one fetches Qt 6.8.3 from Qt's own kit with
-[aqtinstall](https://github.com/miurahr/aqtinstall) into `build/qt`, and a relocatable Python 3.13 from
-[python-build-standalone](https://github.com/astral-sh/python-build-standalone) into `build/python` with
-`tools/python/fetch-python.sh`, checked against its SHA-256. It then installs PySide6 and shiboken6 6.8.3, the release
-built for that Qt, into that Python, builds against all three and stages the result in `build/Aztek`. 6.8.3's Linux
-wheels need glibc 2.28, so the same versions build on Rocky 8. Nothing comes from the system's Qt or Python; later builds reuse the fetched ones, and
-`tools/bundle/versions.sh` holds the versions.
+Windows > Context View, a panel's Panels menu, or the `ContextView` runtime command. It shows the scene one context
+at a time, each as a network that flows top down. It has no data of its own: it is read off the scene's dependency
+graph and hierarchy, and everything done in it runs the command a menu or script would, so the Script Editor's
+history reads the same. Its selection is the scene's: select in the Outliner and the node lights here; click here and
+the Outliner and the Attribute Editor follow.
 
-Run what was built with `build/Aztek/AppRun`, not `build/aztek`: AppRun points the program at its own Qt and Python.
-A build folder that was once configured against the system's Qt is configured again against the fetched one; to
-start completely afresh, `rm -rf build build-debug` and run the script again. For a crash, `./build.sh --debug` keeps
-its symbols in `build-debug/Aztek`, and `gdb -ex run -ex bt --args sh build-debug/Aztek/AppRun` prints a backtrace
-with Aztek's own functions named.
+| Do | How |
+| --- | --- |
+| Add a node | Tab or right click: a menu of what the context makes; type to narrow it, Enter takes the first |
+| Go into a node, or up | Double click, Enter or I; U, or the path above the network |
+| Select | Click, Shift click, or drag a box |
+| Connect | Drag from the dot under a node to another node, or up from the dot above it |
+| Add from a port | In Geometry and Simulation, drag from a node's dot to nothing: a menu of what can go there |
+| Hide, or bypass | The blue flag on a node's right (`visibility`); the yellow flag on its left (`nodeState`) |
+| Move, pan, zoom | Drag; middle drag or Alt drag; wheel. F frames the selection, A everything, L lays it out again |
+| Delete | Delete |
 
-**macOS.** The script installs what is missing before it builds: Xcode's command line tools, [Homebrew](https://brew.sh)
-(added to `~/.zprofile` when it isn't on the path), CMake, Ninja, MoltenVK and Rust; `--deps` also updates them. Every build fetches Qt 6.8.3, Python 3.13 and PySide6 6.8.3 and puts them, with MoltenVK, inside
-`build/aztek.app`, signed ad hoc, or with your Developer ID when `AZTEK_SIGN_IDENTITY` names one (docs/PACKAGING.md). `--package` also makes `dist/aztek-macos-<arch>.zip`, and `--install` puts Aztek.app
-in `~/Applications`. macOS is new: the viewport, menus and shortcuts haven't been checked there yet.
+A node that can do something on its own has a button to its right (Download, Read, Run, Cancel); a right click lists
+everything it offers. A node of another context stands at the edge of a network, dashed: double click it to go there.
+From a script, `contextView -context rig` shows a context, and `contextView -nodes -context geometry -root pCube1`
+lists a network's nodes.
 
-**Windows**, from PowerShell or a command prompt: Visual Studio 2022 (or its Build Tools) with "Desktop development with
-C++", Rust from [rustup](https://rustup.rs) and CMake. Every build fetches Qt 6.8.3 for MSVC 2022, Python 3.13 and PySide6 6.8.3 into `build\`, builds against them, and makes a folder in
-`build\dist` that runs by itself: Qt's DLLs, the VC runtime, Python and PySide6 beside `aztek.exe`.
+![A box selected in the Outliner: the group around it carries the ring in the Context View](docs/mantis-selection.png)
+*Selecting in the Outliner lights the same nodes in the Context View; the groups above a selected object carry a pale ring.*
 
-**By hand**, on any of them, after the build script has fetched them: CMake needs the kit `tools/bundle/versions.sh`
-names (`build/qt/6.8.3/gcc_64`) on its `CMAKE_PREFIX_PATH`, and
-`build/python/bin/python3.13` as `Python3_EXECUTABLE` (on macOS the kit's folder is `macos`). The first build compiles
-the Rust core (a few minutes); later builds only rebuild what changed. `-DAZTEK_PYTHON=OFF` builds without Python.
+![Three downloads that failed with no network: each node's line is cut short before the next one's](docs/mantis-ml-node-lines.png)
+*The line under a node may reach past it, but only half way to the next node: three downloads that failed with no network.*
 
-Options:
+## The contexts
 
-    aztek [scene.ma|scene.mb] [--script file.mel|file.py] [--screenshot out.png]
+Each picture is the application at 1920 by 1080 on the left and the Context View filling a second screen on the
+right, in the Mantis - Two Screens workspace, with one of the context's example scenes open.
 
-On KDE Plasma, Alt + drag moves windows by default: set System Settings > Window Management > Window Behavior >
-Window Actions > Modifier key to Meta.
+### Scene
 
-</details>
+Objects. A wire means one drives another: a constraint, a connection. Double click a group to go in.
 
-## This doesn't feel right!
+![The Scene context: two groups, a mesh, a camera and a light, the props group driven by the building through a constraint](docs/mantis-context-scene.png)
+*`groups_and_a_constraint`: the scene's groups, objects, camera and light; the wire is the parent constraint by which the building drives the props.*
 
-Aztek should feel like second nature to anyone who has spent years in a 3D package. If something doesn't work, or works but
-doesn't feel quite right (a hotkey, a drag, a default, a menu in the wrong place), press the orange **This doesn't feel
-right!** button at the far right of the shelf bar. Say what you did and what you expected; that's the whole report. It opens a filled-in
-GitHub issue, so every rough edge anyone notices ends up in one public list.
+### Geometry
 
-![The This doesn't feel right! window over the main window](docs/feedback.png)
+The inside of one object: what makes its geometry, its history top down, ending in its shape. Drag from the dot under
+a node to nothing and pick an edit: it lands straight after that node, in the middle of the history if that is where
+the node is. Drag from one node onto another and the second takes its mesh from the first. Edits cut out of the
+history stay as greyed loose ends, to be wired back or deleted.
 
-It is also under Help > This doesn't feel right!, and the `AztekFeedback` runtime command. The small arrow on the
-button's left folds it away, and brings it back; Aztek remembers which. The window's Attachments section has a box for each kind,
-all optional:
+![The Geometry context: two deformed spheres blended into a third through a blend shape](docs/mantis-context-geometry.png)
+*`two_branches_into_one`: inside `hero`, its own sphere and two deformed copies meet in a blend shape, `mix`.*
 
-- **Pictures**: the screenshot taken as the window opened (click it to add it), more screenshots after a delay, and images of your own,
-  added from a file, pasted (Ctrl+V in the description works too) or dropped on the window. Click a picture to draw on it with a pen,
-  arrows, rectangles and text, crop it or retake it;
-- **Video**: Record takes 3, 5 or 10 seconds of Aztek's windows at 720p after a delay you set, with your pointer, clicks and keys drawn
-  on, kept under GitHub's 10 MB; or attach a video of your own (`.mp4`, `.mov` or `.webm`, up to 10 MB) from a file or by dropping it;
-- **Scene**: a zipped `.ma` copy of the current scene. Your scene stays as it is, and the copy has a generic name. It holds the names of
-  everything in the scene and may hold file paths. Referenced files and textures are not included.
+![An edit dragged out of polyCube1's port: Bevel lands between the cube and the smooth](docs/mantis-ports.png)
+*An edit dragged out of a cube's port: Bevel lands between the cube and the smooth that was already there.*
 
-Nothing is attached until you add it, and the first of each kind asks you to confirm. **Reports are public: never include work under NDA or anything confidential. If you do, it
-is at your own risk.**
+### Simulation
 
-Sending a report makes no network request from the app. "Open on GitHub" opens a filled-in issue page in your browser, puts the picture on the clipboard (Ctrl+V
-in the description box) and shows the folder holding the attachments, under `feedback/` in the app's data location, so the zip can be dragged
-in. GitHub plays the video in the issue. You need a GitHub account, and nothing is public until you press Submit on that page. The window shows exactly what the page will be
-filled in with, folded under the attachments. GitHub takes files up to 25 MB and images up to 10 MB.
+The dynamics: one solver for cloth, particles and rigid bodies, the fields and emitters that act on them, and the
+meshes they hit. A wire says one node acts on another. Drag from a body's dot to nothing for a menu of new fields,
+fields already in the scene, colliders, emitters and constraints; drag one node onto another for what the two can be
+to each other (`wind acts on flag`, `Pin weight to anchor`). Each runs the command the Dynamics menus run.
 
-## Fix it yourself
+![The Simulation context: particles with their emitters, a field, a solver and a floor collider](docs/mantis-context-simulation.png)
+*`particles_wired_by_dragging`: `drops` fed by a point emitter and by one on the ball's surface, a turbulence acting on them and the floor as a collider, each wired by a drag.*
 
-If something is wrong and you can see how to fix it, fix it and send the change. Small fixes are as welcome as large
-ones, and there is nothing to ask first. Three ways. **Click one to unfold it:**
+![Particles dragged out to nothing on the second screen: fields, emitters, and the meshes to hit or emit from](docs/mantis-simulation-drag.png)
+*Dragged out of the particles to nothing: new fields, fields already in the scene, emitters, and the meshes to hit or emit from.*
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the short version, with how to say you are on an issue, what a change carries
-and what happens after you send it.
+### Rig & Animation
 
-<details>
-<summary><h3>By hand: build it, change it, send a patch or a pull request</h3></summary>
+Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as
+one node. The context's menu has motion capture clean-up: `mocapTPose` zeroes a skeleton into its T pose, and
+`mocapCollide` is a ragdoll pass where bones become capsules the capture drives, held apart from each other and the
+floor, bone lengths and twist kept.
 
-1. **Get the tools, the source, and build it.** You need `git`, and `gh` (GitHub's command line tool) if you will
-   send a pull request. What the build itself needs is under [Build Linux](#build-linux).
+![The Rig & Animation context: a leg's skeleton, its IK handle, its controls and their constraints](docs/mantis-context-rig.png)
+*`a_leg_with_controls`: the leg's three joints as one node, its IK handle, the controls and pole vector that drive it through constraints, and the foot's animation as one node.*
 
-   Linux:
+### Lighting
 
-       sudo apt install git
-       git clone https://github.com/srlegrand/Aztek.git
-       cd Aztek
-       ./build.sh --deps --run
+Lights, USD stages and the renderer's settings.
 
-   On Fedora or Rocky it is `sudo dnf install git`, on Arch `sudo pacman -S git`. For `gh`, follow [its Linux instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md): the `gh`
-   that Debian and Ubuntu ship themselves is too old to work with GitHub (as of 11/2025, by its maintainers' note).
+![The Lighting context: a spot, a point and a directional light, and Harold's settings](docs/mantis-context-lighting.png)
+*`key_fill_and_rim`: a spot, a point and a directional light, and the settings Harold renders with.*
 
-   macOS:
+### Compute
 
-       git clone https://github.com/srlegrand/Aztek.git
-       cd Aztek
-       ./build-macos.sh --run
+Everything a scene writes and what runs it, on this machine or on many: a render farm manager's work from inside the
+scene. Outputs (`azRenderOut` a Harold render, `azCacheOut` an Alembic or USD cache, `azScriptOut` a MEL or Python
+script, `azWaitOut` a wait-for of other outputs and of files, `azCopyOut` a copy or publish of what other outputs
+wrote) are wired into jobs (`azJob`) cut into tasks, and each
+job's dispatcher (`azDispatcher`) says where the tasks run: processes here, machines over `ssh`, Open MPI, Slurm,
+Deadline, AWS Batch, Azure Batch, Google Cloud Batch or Kubernetes. An output wired into another's `after` waits for
+it. Nothing has to be saved before a run: each run keeps a copy of the scene as it was, with a `run.json` and a log
+per task, and a render can name that copy in its images.
 
-   `git clone` asks to install Xcode's command line tools the first time: install them and run it again. The build
-   script installs Homebrew and the rest. For `gh`, run `brew install gh` in a new terminal.
+![The Compute context: three renders and two caches wired into one job, with its dispatcher](docs/mantis-context-compute.png)
+*`five_outputs_one_job`: three renders through three cameras and two caches of two objects, wired into one job run on this machine; each has its Run button.*
 
-   Windows, from PowerShell, with Visual Studio 2022 installed as [Build Windows](#build-windows) says:
+![A render and two caches wired into a wait-for, and two scripts wired after it](docs/mantis-compute-wait.png)
+*A render and two caches wired into a wait-for, and two scripts that start once all three are done.*
 
-       winget install --id Git.Git
-       winget install --id GitHub.cli
-       git clone https://github.com/srlegrand/Aztek.git
-       cd Aztek
-       .\build.bat -Run
+![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](docs/mantis-compute.png)
+*Two jobs, each with its dispatcher in the row above it, beside the outputs wired into it.*
 
-   Open a new terminal after installing so `git` and `gh` are found. Then, once, sign `gh` in to your GitHub account
-   (a free one will do; make it at [github.com/signup](https://github.com/signup)):
+![A cache with no file named: the dialog starts in the project's cache folder and offers the node's name as an Alembic file](docs/mantis-file-save-cache.png)
+*A cache with no file named yet: its folder button starts in the project's `cache` folder and offers the node's name.*
 
-       gh auth login
+![Two screens: a wait-for's file is taken under any name, here one that is not there yet, and the button reads Open](docs/mantis-file-waited-for.png)
+*A file a wait-for looks for is taken under any name, there yet or not.*
 
-   Answer GitHub.com, HTTPS, Yes to authenticating Git, and "Login with a web browser": it shows a code, opens the
-   browser, and you paste the code there. `gh auth status` says whether it worked. A patch attached to an issue needs
-   no `gh`, only the account.
+![Two screens: a_publish_of_a_cache_and_notes after Run With What It Copies and Run on dailies, which published v001 and v002](docs/mantis-compute-publish.png)
+*`a_publish_of_a_cache_and_notes`: dailies publishes what the cache and the script wrote, into a new `vNNN` folder with a `manifest.json` each run.*
 
-2. **Find the code.** The Rust core is under `crates/`: `aztek_scene` holds the nodes and commands, `aztek_geo` the mesh
-   operations, `aztek_host` the viewport and everything the interface asks of the core. The Qt interface is under
-   `app/src`. Searching for a command's name, a menu label or an error message usually lands on the right file.
-   [PARITY.md](PARITY.md) says how each area is meant to behave.
+![Two screens: a publish as the last task of a job, after computeRun published the cache's three parts and the stamp](docs/mantis-compute-publish-job.png)
+*`a_publish_as_the_last_task_of_a_job`: the publish is the job's last task and finds what the other tasks wrote in the run's folder.*
 
-3. **Make the change and check it.** `./build.sh --run` rebuilds and starts Aztek (`./build-macos.sh --run` on macOS,
-   `.\build.bat -Run` on Windows). Each crate keeps its tests in its
-   `tests/` folder; run the ones for the crate you touched, and add one beside them if the fix can be tested.
+`outputRun`, `computePlan` and `computeRun` run and show it from a script. The local runner is tested with real runs;
+the queue and cloud modes write what their tools document, and none has been submitted to a live queue yet.
 
-       cargo test -p aztek_scene
+### Machine Learning
 
-4. **Send it**, as a patch or as a pull request.
+Models, what is asked of them, and learned deformers with the geometry they move. `azModel` stands for any model: a
+name from the catalog, a repository on Hugging Face or a file on disk. No model comes with Aztek; the catalog's small
+chat models are a click away (Download on the node), with progress in the Script Editor and under the node.
+`azInfer` asks something of a model: text models of the llama and qwen2 families answer in the Script Editor, and
+Stable Diffusion 1.x makes a picture (a texture for a wall in `a_texture_from_words`). `mlDeformerTrain` learns what a
+slow deformation does that a fast one does not, and puts the result on the fast mesh as an `azMLDeformer` saved in the
+scene.
 
-   A patch needs no fork. Make one file holding everything you changed, new files included:
+![The Machine Learning context: one model asked three questions](docs/mantis-context-ml.png)
+*`one_model_three_questions`: a model not downloaded yet, with its Download button, and three questions wired to it, each with its Run button.*
 
-       git add -A
-       git diff --cached > my-fix.patch
+A run never takes Aztek down. Every model run and every training is done by a worker process, `aztek-ml-worker`:
+Aztek stays free to work in, Cancel ends the worker, and whatever happens to a worker (an error, running out of
+memory, ended from outside) is the node's status and a line in the Script Editor, with the scene as it was. A run
+that needs more memory than is free is refused before it starts, with both numbers. The worker of the last run is kept
+with its model loaded, so the next run starts at once, and is let go when its memory is wanted.
 
-   Send it with the **Send a patch** button under [Send your fix](#send-your-fix).
+![A run going in the Machine Learning context: the node's button reads Cancel and Aztek has made a cube meanwhile](docs/mantis-ml-run-going.png)
+*A run going: the node's button reads Cancel, and Aztek has made a cube meanwhile.*
 
-   A pull request, with `gh` signed in. The first command makes your own copy of the repository on GitHub and points
-   this folder at it; the last pushes your branch there and opens the pull request:
+![A worker ended from outside: the node says why, the Script Editor has the error, and Aztek and the scene are still there](docs/mantis-ml-run-worker-ended.png)
+*The worker ended from outside: the node says why, the Script Editor has the error, and Aztek and the scene are still there.*
 
-       gh repo fork --remote
-       git checkout -b my-fix
-       git add -A
-       git commit -m "What the fix does"
-       gh pr create --fill
+![Run on a question: the answer as a comment line in the Script Editor, with the node's name](docs/mantis-text-answer.png)
+*A text answer in the Script Editor, each line starting with the node's name.*
 
-   If git asks who you are at the commit, tell it once: `git config --global user.name "Your Name"` and
-   `git config --global user.email "you@example.com"`.
+![Two questions on one model, run one after the other: the second run's line says the model was loaded already, and the model's node reads loaded](docs/mantis-ml-model-kept.png)
+*Two questions on one model: the second run finds the model loaded already.*
 
-</details>
+![The model node's right-click menu while a worker holds it: Read and Unload](docs/mantis-ml-model-unload.png)
+*Unload, in the model node's right-click menu, ends the worker that holds it and gives its memory back.*
 
-<details>
-<summary><h3>With an LLM, nothing to install: the source zip and a chat</h3></summary>
+![The picture model at work on a wall's texture at 384 by 384, after 512 by 512 was refused for want of memory: step 2 of 8, Cancel on the node, the refusal's numbers in the Script Editor](docs/mantis-ml-picture-run.png)
+*A picture at 384 by 384 on its way, after 512 by 512 was refused for want of memory: the refusal's numbers are in the Script Editor.*
 
+![The Tab menu of the Machine Learning context with Train Learned Deformer under the pointer, the fast mesh, the slow mesh and the root joint selected](docs/mantis-ml-train-menu.png)
+*Train Learned Deformer in the Tab menu, with the fast mesh, the slow mesh and the root joint selected.*
 
-No git, no build: a chat service that takes a file and can give one back is enough.
+![A training going: the new deformer says pass 211 of 600, its button reads Cancel, and Aztek has made a cube meanwhile](docs/mantis-ml-train-going.png)
+*A learned deformer training in the background: pass 211 of 600, Cancel on the node.*
 
-1. Download the source: [Aztek-main.zip](https://github.com/srlegrand/Aztek/archive/refs/heads/main.zip) (about 30 MB).
-2. Start a new chat, attach the zip, and send this with the problem filled in. If the service refuses the zip for its
-   size, unzip it and zip only `crates`, `app`, `CLAUDE.md` and `PARITY.md` (about 5 MB).
+![A training left alone: the model has landed, the deformer says how far off it is, and the Script Editor has the line](docs/mantis-ml-train-trained.png)
+*The training done: the model has landed in the deformer, which says how far off it is.*
 
-   ```text
-   The attached zip is the source of Aztek (https://github.com/srlegrand/Aztek), a 3D application
-   with a Rust core under crates/ and a Qt interface in C++ under app/src. Unzipped, everything
-   sits in one top folder (Aztek-main).
+![A training's worker ended from outside: the deformer says why, the Script Editor has the error, and Aztek and the scene are still there](docs/mantis-ml-train-worker-ended.png)
+*A training's worker ended from outside: the deformer says why, and Aztek and the scene are still there.*
 
-   Read CLAUDE.md first: it holds the project's rules and layout. PARITY.md says how each area
-   is meant to behave.
+A picture a node writes goes where its file attribute says: a full path as written, a name under the project's
+`images` folder. There is always a project (a default one when none is set), so nothing lands where Aztek was
+started. The folder button beside a file a node writes asks for a file to save, in the folder it would go to.
 
-   The problem:
-   <What you did, what happened, and what you expected instead. Paste the issue's text and
-   its number if there is one.>
+![The wall of a_texture_from_words with the picture on it, read from the default project's images folder; the picture here is a stand-in drawn by the check, not a model's](docs/mantis-picture-on-the-wall.png)
+*`a_texture_from_words`: the wall reads its texture from the project's `images` folder. The picture is a stand-in drawn by the check, not a model's.*
 
-   Do this, in order:
-   1. Find the code responsible and tell me what causes the problem.
-   2. Make the smallest change that fixes it, in the style of the code around it. Don't
-      refactor, rename or reformat what the fix doesn't need.
-   3. If the fix can be tested, add a test in that crate's tests/ folder.
-   4. If the change alters behaviour that PARITY.md describes, update PARITY.md.
+![The same wall rendered by Harold through wallCam with aztek -render, started in an empty folder with no project named: the texture is found under the default project and the image is written to its images folder](docs/mantis-picture-harold.png)
+*The same wall rendered by Harold with `aztek -render` from an empty folder: the texture is found under the default project, and the image goes to its `images` folder.*
 
-   Give me the result as one file to download, named my-fix.patch: a unified diff that
-   `git apply` accepts, with paths from the repository's root (a/crates/..., b/crates/...,
-   without the Aztek-main folder), holding only the lines that change and their context. Add
-   no credit or attribution lines anywhere. If you can't make a file, put the whole diff in
-   one code block.
+![Two screens: the folder button beside Output File of bricks in a_texture_from_words asks for a file to save, in the project's images folder, with bricks.png, which is not there yet, ready to accept](docs/mantis-file-save-picture.png)
+*The folder button beside a picture's file asks for a file to save, in the project's `images` folder.*
 
-   Then tell me, in a few lines: the files you changed and why, how to check the fix by hand
-   in the app, and what you could not build, run or verify.
-   ```
+### Real-Time
 
-3. Save what it gives back as `my-fix.patch`, and send it with the **Send a patch** button under
-   [Send your fix](#send-your-fix). You need a GitHub account for that, nothing else.
-4. On that page, choose "With an LLM from the source zip, not built or run": nobody has yet seen it work, so it gets
-   checked before it goes in.
+A graph of small nodes worked out every step while it plays: inputs (time, keys, the pointer), generators (waves,
+beats, random numbers, copies of an object), numbers and logic. Each node gives one number wired into any attribute
+of the scene. Play, at the top left of the view, starts it and Stop puts the scene back as it was. Build... writes a
+folder with a launcher that plays the scene in a bare window.
 
-</details>
+![The Real-Time context: the graph of a small game, with Play and Build... at the top left](docs/mantis-context-realtime.png)
+*`a_coin_game`: two keys steer the player, a distance, a compare and a latch take the coin, and a clock moves a ring of copies of the brick. The wire on the right runs back up: `shown` hides the coin above it.*
 
-<details>
-<summary><h3>With an LLM, in the built source</h3></summary>
+![Real-Time: Play and Build at the top left of the Context View](docs/mantis-real-time-buttons.png)
+*Play and Build... stay at the top left of the view however the network is panned or zoomed.*
 
+## The Mantis workspace and theme
 
-A coding assistant that can read the folder and run commands in it can find the code and make the change with you, and build
-and test what it changes. Clone and build first (step 1 of By hand), start the assistant in the `Aztek` folder, and give it this, with the
-problem filled in:
+The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
+Attribute Editor over the Context View. Mantis - Two Screens puts the Context View alone on a second screen, as in the
+pictures above. The Mantis theme is the look a first start shows: charcoal panels with orange for what is picked.
+General, the reference's other workspaces and Classic are one pick away.
 
-```text
-You are working in a clone of Aztek (https://github.com/srlegrand/Aztek), a 3D application
-with a Rust core under crates/ and a Qt interface in C++ under app/src.
+![The Mantis workspace, with an object's history in the Context View's Geometry tab](docs/mantis-workspace.png)
+*The Mantis workspace on one screen.*
 
-Read CLAUDE.md first: it holds the project's rules and layout. PARITY.md says how each area
-is meant to behave.
-
-The problem:
-<What you did, what happened, and what you expected instead. Paste the issue's text and
-its number if there is one.>
-
-Do this, in order:
-1. Find the code responsible and tell me what causes the problem before changing anything.
-2. Make the smallest change that fixes it, in the style of the code around it. Don't
-   refactor, rename or reformat what the fix doesn't need.
-3. If the fix can be tested, add a test in that crate's tests/ folder, and run the crate's
-   tests: cargo test -p <crate>.
-4. Build with ./build.sh (build.bat on Windows, ./build-macos.sh on macOS) and fix what
-   doesn't compile.
-5. If the change alters behaviour that PARITY.md describes, update PARITY.md.
-6. Don't commit or push, and add no credit or attribution lines anywhere.
-
-When you are done:
-- run: git add -A && git diff --cached > my-fix.patch
-- list the files you changed and why, in a few lines
-- give me the steps to check the fix by hand in the app
-- say plainly what you could not test or verify
-```
-
-Then build, start Aztek and check the fix yourself by the steps it gives: it can be wrong while sounding sure. Read the
-patch before sending it (step 4 of By hand), and say in the issue what you checked.
-
-</details>
-
-### Send your fix
-
-<p>
-  <a href="https://github.com/srlegrand/Aztek/issues/new?template=patch.yml&title=Patch%3A+"><img src="https://img.shields.io/badge/Send%20a%20patch-f08a1c?style=for-the-badge" alt="Send a patch"></a>
-  <a href="https://srlegrand.github.io/Aztek/#send"><img src="https://img.shields.io/badge/Open%20a%20pull%20request-1d5f9e?style=for-the-badge" alt="Open a pull request"></a>
-</p>
-
-- **Send a patch**: you have `my-fix.patch` and a GitHub account, nothing else. The button opens a form on GitHub with
-  its fields laid out. Say what it fixes, drag the patch file into the box named The patch, and press Submit. A pull
-  request is opened from the patch and linked on that page a minute or two later. If the patch doesn't apply, the page
-  says why; edit it with a corrected patch and it is tried again.
-- **Open a pull request**: you pushed a branch to your fork. The button goes to a short form on the website: give your
-  GitHub user name and branch, and it opens the pull request page on GitHub filled in. Press Create pull request there.
-- From a patch file to a pull request in a terminal, with `gh` signed in (step 1 of By hand):
-
-      gh repo fork srlegrand/Aztek --clone
-      cd Aztek
-      git checkout -b my-fix
-      git apply ~/Downloads/my-fix.patch
-      git add -A
-      git commit -m "What the fix does"
-      gh pr create --fill
-
-What helps it go in quickly: one fix per patch, a line on what was wrong and what happens now, and the issue's number
-if there is one. A change you send goes in under [MIT-0](LICENSE) like everything else here. And if you would rather
-keep the fix in your own copy, that is fine too: see [Copy it anywhere](#copy-it-anywhere).
-
-## Why
-
-The tools we build our work on shouldn't belong to whoever bought them last. Too many of them were bought, left to stand still, and kept on subscription while bugs older than some of the people using them went unfixed. Aztek works the way you already work, and it belongs to everyone who uses it: no account, no subscription, no owner who can sell it, shelve it or switch it off.
-
-**Back it up, clone it, fork it.** As long as one copy exists somewhere, nobody can take it away. See [Copy it anywhere](#copy-it-anywhere).
-
-[![Build](https://github.com/srlegrand/Aztek/actions/workflows/build.yml/badge.svg)](https://github.com/srlegrand/Aztek/actions/workflows/build.yml)
-
-A 3D application for modelling, UVs, rigging, animation, dynamics and rendering, with the industry-standard commands, hotkeys, menus and file format. Rust core (scene graph, commands,
-geometry, Vulkan viewport), Qt Widgets shell in C++, a MEL interpreter, and embedded Python with `aztek.cmds`,
-compatibility modules so existing scripts import unchanged, and the Python API, OpenAztek (`aztek.api.OpenAztek`, and 1.0 as
-`aztek.OpenAztek`), which those scripts reach as `maya.api.OpenMaya` and `maya.OpenMaya`. Reads and writes `.ma` and `.mb` files; USD and OBJ come as plug-ins (mayaUsdPlugin, objExport), as in the reference. [PARITY.md](PARITY.md) has the behaviour
-target and status, including known differences; [docs/COMMANDS.md](docs/COMMANDS.md) lists all 1513 commands;
-[docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) lists the environment variables and which are read.
-
-Website: [srlegrand.github.io/Aztek](https://srlegrand.github.io/Aztek/). Licence: [MIT-0](LICENSE).
-
-**Download** from the [releases page](https://github.com/srlegrand/Aztek/releases). Packages include the Windows installer or zip, Rocky Linux `.rpm`, Ubuntu `.deb`, Arch Linux `.pkg.tar.zst` (x86_64 and aarch64), Linux AppImages and `.tar.gz`, and an early macOS build for Apple silicon. See [Install](#install).
-
-| Modelling history | A flag in a breeze | A tower knocked down |
-| --- | --- | --- |
-| ![Extrude, width and bevel keyed on their history nodes](docs/clip-modelling.gif) | ![A cloth flag nailed to its pole, in a breeze](docs/clip-flag.gif) | ![A tower of blocks knocked down by a heavy ball](docs/clip-tower.gif) |
-
-![A production rig opened from its .ma file](docs/production-rig.png)
-
-A production character rig, opened from its `.ma` file and posed: 414 joints, 37 skinClusters, 17
-blendShapes, 82 IK handles, follicles, ribbons and wires. It opens in about 3 seconds and responds in 13 to 44 ms per change.
-
-## Copy it anywhere
-
-Copying Aztek somewhere else is welcome. Clone it, fork it, mirror it or re-host it on any git server or other version
-control: Codeberg, GitLab, a forge in your country, a server at your studio, a drive in your pocket. With or without
-changes, under your own name or none. There is nothing to ask and no one to credit: the licence is [MIT-0](LICENSE).
-Every extra copy makes the project harder to lose.
-
-    git clone --mirror https://github.com/srlegrand/Aztek.git
-    cd Aztek.git
-    git push --mirror <your repository's URL>
-
-## What's in it
-
-**Modelling**
-
-- **Polygons:** the standard polygon commands with construction history; Quad Draw, Multi-Cut, Insert and Offset Edge
-  Loop, Target Weld, Slide Edge, Crease, Create and Append Polygon, booleans; symmetry, soft selection; eighteen sculpting brushes.
-- **Retopologize:** clean all-quad meshes, closed wherever the source is, with even loops and few irregular points;
-  the reference's polyRetopo flags (face count, hard edges and edges by angle, feature tags, symmetry, uniformity,
-  anisotropy, regularity). See [docs/RETOPOLOGY.md](docs/RETOPOLOGY.md).
-- **NURBS:** curves (CV and EP tools, rebuild, attach, detach, offset) and surfaces (primitives, loft, revolve, extrude,
-  boundary, birail, `nurbsToPoly`), with CVs as components.
-- **Manipulators** on history and deformer nodes (T), with in-view numbers: extrude, projections, primitives, nonlinears, soft
-  modification and more. Move along normals, custom axes, step snap, tweak mode.
-
-**UVs**
-
-- Projections, unfold, layout, cut and sew in the UV Editor, by UV, shell, edge or face.
-
-**Rigging**
-
-- **Skeletons and skinning:** joints (orient, mirror, insert, segment scale compensate), RP, SC and spline IK, every constraint, smooth
-  skin with weight painting, mirror and copy, dual quaternion; Humanoid IK characters with definitions, T-pose checks, control rig and
-  retargeting between skeletons of different sizes. Controls keep their colours: drawing overrides, templates, reference display,
-  display layer colours and wireframe colours.
-
-  ![A production rig opened from its .ma file with its textures, posed with its own controls](docs/clip-rig-pose.gif)
-
-  ![A quadruped skeleton posed with the rotate tool](docs/quadruped-rig.png)
-- **Deformers:** blendShape in full (Shape Editor, in-between and live targets), lattice, wrap, wire, delta mush, softMod,
-  nonlinears, clusters, sculpt, jiggle, shrinkWrap, proximityWrap, curveWarp, wrinkle, morph and more; deformer weights painted
-  with the Paint Attribute tool or exported.
-
-**Animation**
-
-- Keys with weighted tangents and infinities, Graph Editor, Dope Sheet, set driven keys, breakdowns,
-  copy and paste keys, baking, motion paths, animation layers with their editor (additive, override, passthrough, merge, extract),
-  character sets and clips, Time Slider bookmarks. **Playblast** to images or, through ffmpeg, to a movie.
-
-  ![A keyed IK arm played back](docs/clip-arm.gif)
-
-**Dynamics**
-
-- One solver for cloth, particles and rigid bodies, which all collide with and push each other. Cloth
-  on skinned or animated meshes with material presets, colliders, emitters, fields and constraints; it never explodes,
-  and a vertex it cannot place leaves the simulation for a while and comes back, marked in the view. Older dynamics
-  nodes in `.ma` files load into it. See [docs/DYNAMICS.md](docs/DYNAMICS.md).
-
-  | Cloth, rendered with Harold | Rigid bodies on cloth | Particles |
-  | --- | --- | --- |
-  | ![A sheet dropped on a ball](docs/clip-cloth.gif) | ![Boxes dropped into a cloth hammock](docs/clip-rigid.gif) | ![Particles from an emitter with turbulence and a floor collider](docs/clip-particles.gif) |
-
-**Rendering and look development**
-
-- **Harold**, a physically based path tracer on the CPU: the standard surface with subsurface, coat, sheen,
-  transmission and thin film; area, sky dome with HDR images, mesh and photometric lights; subdivision, displacement,
-  motion blur and depth of field; light and data AOVs into multi-layer EXR; interactive rendering in the Render View as
-  the scene changes, Render Settings, and batch rendering with no display (`aztek -render`). Every material and light
-  in a scene renders through it. See [docs/HAROLD.md](docs/HAROLD.md).
-
-  ![The Render View keeping up with the camera as it moves round a rig](docs/clip-ipr.gif)
-
-  ![Two rigs and a row of materials rendered with Harold](docs/harold.png)
-- **UV sets and glTF:** several UV sets to a mesh, each with its own seams, kept in `.ma` files; the UV Set Editor
-  and a UV set list in the UV Editor. File > Import reads FBX (binary) as the reference's FBX plug-in does: hierarchy, joints with their orients, meshes with UVs, colour sets and hard edges, lambert and phong materials with file textures and normal maps, skins with their weights and bind pose, under the `FBXImport*` settings and the FBX Import Options; and glTF 2.0: hierarchy, meshes, UVs, materials, joints. File > Export writes FBX (binary 7.4: hierarchy, joints with their orients, polygons, UV sets, materials with colour, transparency and normal maps, skins, under the `FBXExport*` settings) and glTF 2.0 (`.glb` or `.gltf`): hierarchy, meshes, normals,
-  UV sets, vertex colours, materials, colour textures, skins (joints, weights, bind matrices), blend shapes as morph
-  targets and sampled animation. The file is Y up; a Z-up scene is converted with no node added, or kept Z up
-  (`exportGltf -upAxis z`). The export browser shows the chosen type's options at its right, as the reference's does.
-- **Materials and textures:** a physically based standard surface, and lambert, blinn, phong, phongE and surfaceShader with file textures and place2dTexture, assigned to objects or faces; Textured mode (6), anti-aliasing and ambient occlusion in the viewport; the Hypershade (Browser, Create panel, node graph, Material Viewer, Property Editor); a map button on every colour and number a texture can drive; the image behind the UV Editor.
-
-  ![Materials and a file texture in Textured mode](docs/materials.png)
-- **Lights:** ambient, directional, point, spot, area and volume lights with their icons, attributes and `.ma` layout; Use All Lights (7), Use Selected Lights, flat and no lights in the viewport, with decay, spot cones, blinn and phong highlights and light linking. A matte surface lights the same in the viewport and in Harold.
-- **Two viewport renderers:** the Renderer menu of a view chooses Default, which every view starts in, or Legacy, the
-  reference's Viewport 2.0 material shader. Default is OpenPBR shading from the scene's `openPBRSurface` and standard surface materials (base, metalness,
-  diffuse and specular roughness, specular IOR, coat, transmission, emission) with a shadow map for a directional or
-  spot light, six-face cube shadows for a point, area or volume light, screen-space contact shadows, ambient occlusion,
-  and image-based lighting from an `aiSkyDomeLight`'s latlong image or colour. Default reads the same six standard
-  lights and Harold's `aiAreaLight`, `aiMeshLight` and `aiPhotometricLight`; it falls back to Legacy on a device
-  with less than 256 bytes of push constants. The viewport toolbar's AO button turns ambient occlusion on in either
-  renderer, with more taps and a wider blur in Default.
-
-**Pipeline**
-
-- **Files:** `.ma` read and written in the standard layout, `.mb` read and written, deformer chains, constraints, utility nodes, expressions, materials,
-  NURBS and references with their edits included; namespaces, instances, locked nodes, Z up.
-
-  ![A character rig opened from a .ma file](docs/rig-file.png)
-- **USD:** `.usd`, `.usda`, `.usdc` and `.usdz` read and written with transforms, meshes, skeletons, blend shapes, materials and animation; a stage in the scene with no node per prim, prims to select and edit, variants, payloads, a Layer Editor, editing a prim as scene nodes and merging back, `pxr` in Python. No C++ library needed. See [docs/USD.md](docs/USD.md).
-
-**Scripting**
-
-- **Scripting:** MEL (procedures, arrays, control flow, backticks), Python, the Python API OpenAztek, 2.0 and 1.0
-  (`aztek.api.OpenAztek`, `aztek.OpenAztek`, `MScriptUtil` and all; the same modules as `maya.api.OpenMaya` and `maya.OpenMaya`), Python plug-ins of either API with `MPxCommand` and `MPxNode`; `scriptJob`, `scriptNode` and `evalDeferred`.
-  The global MEL procedures scripts expect to find (`performDuplicate`, `FileMenu_SaveItem`, `toggleUIComponentVisibility`
-  and the rest) come with Aztek in [scripts/](scripts/README.md), each written from a description of what the
-  reference's does; 47 files so far, with what they still need in [docs/SCRIPT_GAPS.md](docs/SCRIPT_GAPS.md).
-
-  ![A MEL script in the Script Editor building cubes with expressions, then playing them](docs/scripting.gif)
-- **Script-built interface:** `window`, layouts, controls, menus and dialogs from MEL or Python become Qt widgets;
-  attribute-bound controls, `AE<type>Template` procedures, `workspaceControl` docking, editors and panels created by script.
-
-  ![A window built from MEL: sliders, a colour slider and buttons driving a procedure](docs/script-window.png)
-- **C++ plug-ins:** a kit to rebuild a plug-in from its source against Aztek's headers. Commands, nodes and deformers load; more classes are coming.
-- **Plug-in Manager and user folder:** load, unload and auto load plug-ins from one window. Preferences > User Folder points Aztek at an
-  existing scripts, plug-ins, modules and prefs folder where it is, copies it into `~/aztek`, or uses a custom folder; `userSetup` scripts,
-  `.mod` modules and the environment file are read. A compiled plug-in not built with the kit is listed and marked instead of failing.
-  See [docs/PLUGINS.md](docs/PLUGINS.md).
-
-**Interface**
-
-- **Interface:** menu sets, shelves with an editor, hotkey editor, marking menus, hotbox, channel box, outliner, attribute
-  editor, node editor, tool settings, panel layouts, workspaces. The Render View, Hypershade, UV Editor and Node Editor
-  open as floating panels with the system's window border; dragged by their title onto the main window or another panel,
-  they dock there, beside it or as a tab.
-- **Units and up axis:** Y or Z up throughout (cameras, views, grid, primitives, files), and working units in every
-  linear, angular and time unit, set in Preferences > Settings, with new scene defaults in File > New Scene's options.
-
-![Aztek](docs/screenshot.png)
-
-Lights in the viewport, Use All Lights on the 7 key, with highlights from blinn and phong materials:
-
-![Lights](docs/lights.png)
-
-Real production rigs, opened from their `.ma` files with their textures and control colours:
-
-![Four production rigs](docs/rigs.png)
-
-The Harold image above shows Toph and Lou, rendered with a sky and a key light added.
-
-Left to right: a Venom rig, whose download names no author; Toph, a fan art rig by Ninjin Studios of the character from Nickelodeon's The Last Airbender; Lou, model by Dmitry Danilov and rig by Boris Klimov; the Waitress, model by François Boquet. They're used here as test rigs under their authors' terms and aren't part of this repository.
-
-## In the works
-
-- **Bicrust:** liquids, smoke, fire and procedural graphs inside the same solver as cloth, particles and rigid bodies,
-  colliding with and pushing them.
-- **Harold:** render layers and render setup, hair and curves, USD stages in renders.
-- **Dynamics speed:** large cloth with self collision at interactive rates.
-- **C++ plug-in kit:** commands, nodes and deformers load; more classes are coming.
+![The Mantis theme on a first start](docs/mantis-theme.png)
+*The Mantis theme.*
 
 ## Examples
 
-File > Examples opens over fifty scenes from the `examples` folder, a submenu per area, and the example scripts in the
-Script Editor. Every one opens without a warning; a test plays each. Every copy of Aztek has them: the packages carry
-the folder, and the program carries its own copy, which it writes to your data folder when no folder came with it.
-
-![Twelve of the example scenes in the viewport](docs/examples.jpg)
-
-![File > Examples > Modelling](docs/examples-menu.png)
-
-- **Modelling:** every polygon primitive; a castle tower from one cylinder (extrude, inset, bevel, all as history);
-  booleans; edge loops, a bridge and welds; a spaceship half mirrored live; smooth mesh preview with creases;
-  duplicates and instances; NURBS curves and surfaces (revolve, loft, extrude along a path, planar trim); construction history.
-- **UVs:** planar, cylindrical, spherical and automatic projections; unfold and layout, with a checker.
-- **Rigging:** every constraint; an IK leg with a reverse foot; a spline IK tail; nonlinear deformers; lattice, wire,
-  wrap, cluster and softMod; linear against dual quaternion skinning; blend shapes with an in-between; set driven keys;
-  delta mush and jiggle; a small keyed arm rig.
-- **Characters:** a keyed walking robot.
-- **Animation:** a bouncing ball, a motion path, animation layers, expressions, pendulums on cycles.
-- **Dynamics:** a flag in the wind, cloth on a moving collider, cloth draped on a ball, boxes on a hammock, bouncing
-  particles, a particle vortex, particles with fields, a tower knocked down.
-- **Rendering:** the standard surface's lobes, depth of field, motion blur, displacement and subdivision, every light
-  type, the Cornell box, materials and lights.
-- **Pipeline:** display layers and drawing overrides, namespaces and sets, a USD round trip, nested references.
-- **Scripts:** a spiral staircase, scattered rocks, a rename window in MEL, a selection scriptJob, a mesh report with
-  the API, a Python plug-in command, a turntable playblast.
-
-`examples/tools/make_showcase.py` and `make_examples.mel` write the scenes.
-
-## Screens
-
-Four views, Space to toggle:
-
-![Four views](docs/four-view.png)
-
-Component editing with construction history (`polyExtrudeFace1` in the channel box's inputs) and the move manipulator:
-
-![Modelling](docs/modelling.png)
-
-Marking menus on the right button:
-
-![Marking menu](docs/marking-menu.png)
-
-Soft selection (B), falloff shown on the vertices:
-
-![Soft selection](docs/soft-select.png)
-
-UV Editor and its UV Toolkit, a crate unfolded and laid out:
-
-![UV Editor](docs/uv-editor.png)
-
-Graph Editor, with keyed channels in the channel box and key ticks on the time slider:
-
-![Graph Editor](docs/graph-editor.png)
-
-The production rig in another pose, its controls driving joints, skin and blend shapes:
-
-![Production rig posed](docs/rig-pose.png)
-
-A skinned arm with an RP IK handle and its controls:
-
-![Rigging](docs/rigging.png)
-
-Paint Skin Weights, with the influence list and brush settings in Tool Settings:
-
-![Paint weights](docs/paint-weights.png)
-
-NURBS surfaces from curves: a revolved vase, a loft, an extrusion along a path and a trimmed plane:
-
-![NURBS](docs/nurbs.png)
-
-Quad Draw on a live surface:
-
-![Quad Draw](docs/quad-draw.png)
-
-Dope Sheet, with the walking robot's keys:
-
-![Dope Sheet](docs/dope-sheet.png)
-
-Node Editor:
-
-![Node Editor](docs/node-editor.png)
-
-## Themes
-
-The reference has one look, and Classic is it, the default. There are 26 built-in themes. The **Themes** box at the top right of the menu bar
-changes the interface's colours, fonts and the shapes of its buttons, fields, tabs, arrows and scroll bars, live, and
-Aztek keeps the choice. They are listed from darkest to lightest, and the icons turn dark on the light ones. Keating,
-Novacek, Springer and Buxton are the Dracula, Nord and Solarized colour schemes as their authors publish them; Shaq
-follows Unreal Engine 5's editor, DonnieAlex Blender's and Macintosh macOS. The timeline and the drawn editors (Graph,
-Node and UV Editor, marking menus) keep their own colours.
-
-**Random!**, at the bottom of the box, makes a theme with every option at random, fonts included, and applies it: pick
-it again for another. It is kept as your Random theme until the next roll, so one you like can be opened in the editor
-and saved under a name; the editor's **Randomize** button does the same to the theme being edited.
-
-**Theme Editor...**, at the bottom of the box, edits every part of a theme: each colour, the font and its size, italic
-or bold menus and tabs, the fill (classic, flat or gradient), bevels (none, single like Motif, double like 1998), corner
-radius, border width, padding, the tab, arrow and scroll bar styles, the buttons (soft, glossy, outline, inset, chunky,
-underlined or pills), the edges round panels (line, groove, raised, thick, rounded or a drop shadow) and the panel title
-bars (gradient, underlined, a highlight stripe, inverse or a folder tab). Every built-in theme has its own mix of these;
-Martino has warm grey panels, soft rounded buttons, blue-grey section bars, dark rounded entry
-fields and a white bar for what is picked. Built-in themes stay as they are and saving makes a
-copy of your own, kept as JSON in the Aztek settings folder's `themes` directory, which Import and Export pass around.
-On Linux that folder is `~/.config/aztek` by default, and Aztek copies existing settings there without replacing files already present.
-
-![Theme Editor](docs/theme-editor.png)
-
-### Dark
-
-| | | |
-|---|---|---|
-| ![Classic](docs/theme-classic.jpg) | ![Brinsmead](docs/theme-obsidian.jpg) | ![Nicolas](docs/theme-violet.jpg) |
-| **Classic**: the reference's look, and the default | **Brinsmead**: pure black and electric cyan, monospaced type, square corners, cyan section bars | **Nicolas**: near-black with bold violet highlights and gold section bars |
-| ![Flav](docs/theme-carbon.jpg) | ![Kurtenbach](docs/theme-tangerine.jpg) | ![Kovacs](docs/theme-midnight.jpg) |
-| **Flav**: blue-grey charcoal and teal, round corners, pill tabs | **Kurtenbach**: charcoal and tangerine, geometric type, bold menus, borderless pills with big round corners | **Kovacs**: deep navy and gold, serif type with italic menus, round-topped tabs |
-| ![Gibson](docs/theme-graphite.jpg) | ![Shaq](docs/theme-shaq.jpg) | ![Springer](docs/theme-solarized-dark.jpg) |
-| **Gibson**: forest green and lime, humanist type, soft gradients | **Shaq**: after Unreal Engine 5's editor: near-black and charcoal panels, black fields, its bright blue, Roboto | **Springer**: Solarized dark with its yellow and orange: condensed type, single bevels, square edges |
-| ![Ozymok](docs/theme-slate.jpg) | ![Keating](docs/theme-dracula.jpg) | ![DonnieAlex](docs/theme-classic98.jpg) |
-| **Ozymok**: plum and hot pink, Gill-style type with italic menus, gradient buttons with a single bevel | **Keating**: the Dracula scheme: pink highlights, purple section bars, rounded type, very round corners | **DonnieAlex**: after Blender, in DonnieAlex's high-contrast take: mid-dark grey regions, its blue for panel headers and selection, grey rounded widgets, serif type |
-| ![Novacek](docs/theme-nord.jpg) | ![Terminus](docs/theme-terminus.jpg) | ![Tureski](docs/theme-pewter.jpg) |
-| **Novacek**: the Nord scheme: frost blues, geometric type, borderless, round-topped tabs | **Terminus**: a late-90s dark scheme: slate panels, white section bars, fixed-width type | **Tureski**: warm pewter grey and orange, wide Verdana-style type, double bevels, orange section bars |
-
-### Light
-
-| | | |
-|---|---|---|
-| ![Sebdvvv](docs/theme-studio96.jpg) | ![Martino](docs/theme-martino.jpg) | ![Krieger](docs/theme-desktop98.jpg) |
-| **Sebdvvv**: the mid-90s workstation animation packages: pink fields, bold italic menus, bevels | **Martino**: warm grey, soft rounded buttons, blue-grey section bars, dark rounded fields, white selection | **Krieger**: silver and navy, two-tone bevels, 1998 |
-| ![Workstation](docs/theme-workstation.jpg) | ![Hourihan](docs/theme-hourihan.jpg) | ![Hourcade](docs/theme-sky.jpg) |
-| **Workstation**: the light grey workstation desktop of the early 1990s | **Hourihan**: light grey with mid grey fields and darker section bars, round-topped tabs | **Hourcade**: pale sky blue and navy, humanist type, navy section bars, round pills |
-| ![Buxton](docs/theme-solarized-light.jpg) | ![Hall](docs/theme-paper.jpg) | ![AshT](docs/theme-ash.jpg) |
-| **Buxton**: Solarized light with its cyan and magenta: serif type, round-topped tabs | **Hall**: cream paper and red ink, typewriter type, bold menus, square corners, black section bars | **AshT**: after Hello Kitty: candy pink and white, red highlights and section bars, black outlines, rounded type |
-| ![Macintosh](docs/theme-macos.jpg) | ![Stam](docs/theme-lilac.jpg) |  |
-| **Macintosh**: after macOS: pale grey windows, white controls and fields, its blue, SF Pro, soft round corners, segmented tabs | **Stam**: mint and teal, rounded type, gradients, the roundest corners |  |
-
-## Install
-
-Packages are on the [releases page](https://github.com/srlegrand/Aztek/releases): every change to the main branch is built, and a release is made from one of those builds when it is started by hand or by a `v*` tag, numbered 2.N where N counts the changes so far. A build from source of the same commit shows the same number in Help > About. A release is made only when every platform's build and check pass, so every package in a release is current: if any platform fails, no release is made. The website links every download to the newest release that has it.
-
-**Updates.** On its first start Aztek asks whether to check for new versions when it starts; the answer can be changed in
-Preferences > Interface, and Help > Check for Updates works either way. The check asks GitHub for the latest release and
-sends nothing else: no identifiers, nothing about you or your scenes. That is the only request Aztek makes by itself. When
-a newer version is out it shows what changed and offers to install it the way this copy was installed: the Windows
-installer runs, a `.deb` or `.rpm` installs with your password, the macOS app, the AppImage and the Linux tarball are replaced in
-place, and a Windows zip opens its download. Downloads are checked against the release's checksum. A copy built from
-source is pointed at `git pull`. It goes through the proxy in `HTTPS_PROXY`, minding `NO_PROXY`.
-
-| System | Package | Install |
-| --- | --- | --- |
-| Rocky Linux 8 | `aztek-<version>-1.el8.x86_64.rpm` | `sudo dnf install ./aztek-*.el8.x86_64.rpm` |
-| Rocky Linux 9 | `aztek-<version>-1.el9.x86_64.rpm` | `sudo dnf install ./aztek-*.el9.x86_64.rpm` |
-| AlmaLinux 10, Rocky Linux 10 | `aztek-<version>-1.el9.x86_64.rpm` (runs unchanged on EL10) | `sudo dnf install ./aztek-*.el9.x86_64.rpm` |
-| Ubuntu 24.04, 26.04 | `aztek_<version>-1_ubuntu24.04_amd64.deb`, `..._ubuntu26.04_...` | `sudo apt install ./aztek_*.deb` |
-| Arch Linux (x86_64), Arch Linux ARM (aarch64) | `aztek-<version>-1-<arch>.pkg.tar.zst` | Download the package for your architecture, then run `sudo pacman -U ./aztek-*.pkg.tar.zst` |
-| Any other Linux, x86_64 | `aztek-<version>-x86_64.AppImage` | `chmod +x aztek-*.AppImage`, then run it (Qt, Python and PySide6 are inside) |
-| Linux, x86_64, built on Ubuntu 24.04 | `aztek-linux-x86_64.tar.gz` | `tar -xzf aztek-linux-x86_64.tar.gz`, then run `Aztek/AppRun` |
-| Linux on 64-bit ARM, glibc 2.34+ (early) | `aztek-<version>-aarch64.AppImage` | `chmod +x aztek-*.AppImage`, then run it. Needs a Vulkan driver (Mesa's on a Raspberry Pi 5, Asahi, Snapdragon laptops) |
-| Windows 10 and 11 | `aztek-<version>-setup-x64.exe`, or `aztek-windows-x86_64.zip` | Run it. It isn't signed, so SmartScreen asks first: see [Running unsigned builds](#running-unsigned-builds). Its "Add Aztek to PATH" puts the install's `bin` on PATH, so `aztek`, `aztekpy` and `harold` work from any prompt |
-| macOS 14+, Apple silicon (early) | `aztek-macos-arm64.zip` | Unzip and open Aztek.app. It is signed with an Apple Developer ID and notarized by Apple, so it opens normally |
-
-Every package carries Python 3.13 and Qt. The ARM AppImage and Arch Linux ARM package bundle Rocky 9's Qt and ship
-without PySide6. Other packages bundle Qt and PySide6/shiboken6 6.8.3, the VFX Reference Platform CY2027's versions.
-
-The viewport needs a Vulkan driver: NVIDIA's own driver has one, and Mesa's `mesa-vulkan-drivers` covers AMD and Intel. On macOS it
-draws through MoltenVK, which comes inside Aztek.app. On Windows the graphics card's own driver brings it; Intel graphics
-older than the 6th generation have none on Windows, so on a laptop that also has an NVIDIA or AMD chip, choose that one
-for Aztek in Windows' graphics settings. Without Vulkan the viewport draws with OpenGL 3.3 instead, with the Legacy
-renderer alone: materials in their colours under the default lighting, without textures, scene lights or the Default
-renderer's effects. Without either the viewport says why, and the rest of Aztek still works.
-[docs/PACKAGING.md](docs/PACKAGING.md) has the details, and how the packages are built.
-
-### Running unsigned builds
-
-The Windows package isn't signed with a paid certificate, so SmartScreen asks before running it the first time. Each new
-download asks again. The macOS build is signed with an Apple Developer ID and notarized by Apple, so it opens normally.
-Builds made from source are never asked about.
-
-**Windows.** The installer and `aztek.exe` show "Windows protected your PC": click **More info**, then **Run anyway**.
-For the zip, unblock it before unzipping, so the files inside don't each ask: right-click the zip, Properties, tick
-**Unblock**, OK. Or in PowerShell:
-
-    Unblock-File .\aztek-windows-x86_64.zip
-
-Already unzipped, from inside the folder it went to:
-
-    Get-ChildItem -Recurse | Unblock-File
-
-## Hotkeys
-
-| Keys | Action |
-|---|---|
-| Alt + left / middle / right drag, wheel | Tumble, track, dolly |
-| Space tap / hold | Toggle single and four views / hotbox |
-| Right button | Marking menu (Shift: modelling tools, Ctrl: selection conversion) |
-| Q W E R | Select, move, rotate, scale |
-| D or Insert | Edit Pivot on or off; hold D to edit the pivot only while held |
-| F / A, Shift+F / Shift+A | Frame selection / all, in every view |
-| F8, F9, F10, F11 | Object/component, vertex, edge, face |
-| F2, F3, F4 | Animation, Modeling, Rigging menu sets |
-| Click, drag, double-click an edge | Select, marquee, edge loop |
-| Shift / Ctrl / Ctrl+Shift click | Toggle / deselect / add |
-| Z, Shift+Z (Ctrl+Z, Ctrl+Y) | Undo, redo |
-| G | Repeat last |
-| Ctrl+D, Shift+D, Ctrl+G, P, Shift+P | Duplicate, duplicate with transform, group, parent, unparent |
-| Ctrl+E, Ctrl+B | Extrude, bevel |
-| 1, 2, 3 | Smooth preview off, cage, smooth |
-| 4, 5 | Wireframe, shaded |
-| B | Soft selection |
-| > and < | Grow and shrink selection |
-| Delete | Delete objects or components |
-| S, Shift+W/E/R | Set key on all channels, on translate/rotate/scale |
-| . and , | Next and previous key |
-| Alt+. and Alt+, | Next and previous frame |
-| Alt+V, Esc | Play / stop |
-| Ctrl+A | Attribute Editor |
-| Enter | Joint tool: end the chain and go back to Select. Curve, Multi-Cut and polygon tools: finish |
-| B drag | Paint and sculpting tools: size the brush |
-| Ctrl+Shift+T | Tool Settings (also: double-click a tool) |
-
-In the channel box, click channel names to pick them (Ctrl and Shift add); middle-drag in a view then changes them
-(Ctrl fine, Shift coarse). Right-click for keys, locks and connections.
-
-## Editors
-
-- Outliner, Channel Box / Layer Editor, Attribute Editor (docked), Script Editor with MEL and Python tabs and Ctrl+F
-  to find. The thin arrows either side of the views fold away everything docked on that side; the lock beside the
-  Themes box keeps docked panels where they are.
-- Welcome screen at start-up (Help > Welcome Screen): a new or recent scene, the examples, links, every change of the day
-  in its commit's words and the newest announcements when update checks are on, a parity bar along the foot (the parity ledger's
-  overall figure, over the target platform's commands, flags and global MEL procedures so far, `aztekParity -q`; at
-  08/12/2026 the tracked areas were 87.4% of commands, 82.9% of command flags and 57.2% of global MEL procedures),
-  and a greyhound under the links. Help > Thanks lists the GitHub names the welcome screen thanks, each a
-  link to its page.
-
-  ![Welcome screen](docs/welcome-screen.png)
-- Modeling Toolkit (Windows > Modeling Editors), docked beside the Attribute Editor: selection types (Ctrl converts,
-  Ctrl+Shift to the perimeter, right-click clears), how clicks select, symmetry and constraints, soft selection, and
-  the mesh, component and tool buttons.
-
-  ![Modeling Toolkit](docs/modeling-toolkit.png)
-- UV Toolkit, the UV Editor's side panel, and its menu bar (Edit, Create, Select, Cut/Sew, Modify, Tools, View, Image,
-  UV Sets): selection, pinning, select by type (unmapped faces too), soft selection, transform, texel density,
-  projections (camera and normal based, best plane), cut and sew (Create UV Shell, Create Shell (Grid)), unfold and
-  unfold along U or V, straighten UVs, borders and shells, align and snap (snap and stack, normalize along U or V),
-  arranging shells (orient, stack, unstack, gather, distribute toward a target, randomize, layout along U or V),
-  measuring, Cycle, Symmetrize, Unitize and Map Border, the Transform section's pivot (on the selection, the UV area or
-  put with Edit Pivot), step snaps, Retain component spacing and Prevent Negative Scale, the Lattice tool, Warp Image, and the
-  brushes (Grab, Pinch, Smear, Pin, Optimize, Unfold, Sew; B and drag sizes them).
-
-  ![UV Toolkit](docs/uv-toolkit.png)
-- Graph Editor and Dope Sheet (Windows > Animation Editors): curves and keys of the selection.
-- Node Editor (Windows > General Editors): graph the selection, wire attributes, Tab creates a node.
-- Hotkeys and shelves are editable; the Hotkey Editor is under Windows > Settings/Preferences.
-- UV Editor (Windows > Modeling Editors, or UV > UV Editor): UVs by UV, shell, edge or face; move, rotate and scale;
-  projections, unfold, layout, cut, sew, normalize, flip.
-
-## Scripting
-
-The command line and the Script Editor take MEL (`polyCube -w 2 -sx 3; select -r pCube1.f[0:3]; polyExtrudeFacet
--ltz 1;`) and Python:
-
-    from aztek import cmds
-    cube = cmds.polyCube(w=2)[0]
-    cmds.setKeyframe(cube, at='ty', t=1, v=0)
-    cmds.setKeyframe(cube, at='ty', t=24, v=5)
-    cmds.polyCube(cube, q=True, w=True)
-
-`aztek.cmds` is the module of record; the compatibility modules map onto it, so existing scripts run unchanged. Python plug-ins load
-with `loadPlugin`. C++ plug-ins rebuilt with the kit in `devkit/` load too ([docs/PLUGINS.md](docs/PLUGINS.md)).
-
-## Compatibility
-
-Existing scripts, habits and `.ma` files carry over: a production rig opens, poses and saves (see "A real rig" in
-[PARITY.md](PARITY.md)). Behaviour comes from published references, so expect differences in details; PARITY.md lists
-the known ones. `.mb` files open, import, load as references and save; a few things are left out of a saved `.mb` with a warning (see PARITY.md), and the C++ plug-in kit covers part of the API so far. Materials and render settings from other renderers in a file are
-read and rendered with Harold, with a warning naming what isn't honoured.
-
-## Discord
-
-Questions, show and tell, and talk about where Aztek goes next: [join the Discord](https://discord.gg/XDEgpWDVKa).
+File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
+View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
+for Rig & Animation, 3 for Lighting, 29 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+`examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
+
+    ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
+
+## Checking it
+
+- `crates/aztek_host/tests/mantis_examples.rs` opens every example and checks it shows something in its context.
+- `tools/ui_checks/` drives the interface under Xvfb with xdotool and takes the pictures above;
+  `context_pictures.py` takes the pictures of the contexts, and `context_stability.py` opens every example of a context
+  and presses everything that can be pressed.
+- `tools/compat/run.py` runs open source scripts made for the reference and fails when one that passed stops passing.
+
+## What comes next
+
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: model downloads in a worker process; more outputs in
+Compute (a USD export, a playblast) and live submissions to a queue; one modelling node that
+holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
+context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
+models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
+joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
 
 ## Licence
 
 [MIT-0](LICENSE): use, copy, change, sell, re-host and redistribute it however you like, with no attribution required.
 One table of binary file type ids in it comes from an MIT project; its notice is in [THIRD_PARTY.md](THIRD_PARTY.md).
-Copies on any other host are welcome (see [Copy it anywhere](#copy-it-anywhere)). It comes with no warranty of any kind.
+Copies on any other host are welcome. It comes with no warranty of any kind.

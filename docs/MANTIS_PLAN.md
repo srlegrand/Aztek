@@ -51,15 +51,6 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
    - d. (in progress, 14/12/2026 23:40 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
-7. (in progress, 15/12/2026 00:45 UTC) This branch's README is about Mantis. Rewrite `README.md` on `mantis` to say what Mantis is (what goes past the
-   reference, with the reference's ways still working), each context and what it does today, how to build and run
-   this branch, File > Examples > Mantis, pictures of the Context View taken under Xvfb, and what comes next (this
-   plan). Most of what main's README says about Aztek goes: keep one short paragraph saying this is a branch of
-   Aztek with a link to main, the build steps that apply here, and the licence. Only on `mantis`: main's README and
-   `site/` are not touched. A merge from main keeps this branch's README. After this, every slice that changes what
-   Mantis does updates the README with it. The README is very visual: every picture a run takes of Mantis is saved
-   in `docs/` (the `mantis-*.png` files) and shown in the README beside what it shows, with a caption, those
-   already in docs/MANTIS.md included. A newer picture of the same thing replaces the older one.
 
 ## 2. Compute
 
@@ -68,7 +59,7 @@ How an item is worked:
    - a. A script as an output: done 14/12/2026 (see Done).
    - b. A wait-for: done 14/12/2026 (see Done).
    - c. A file copy or publish of what other outputs wrote: done 15/12/2026 (see Done).
-   - d. A USD export of the scene with the exporter's options.
+   - d. (in progress, 15/12/2026 02:45 UTC) A USD export of the scene with the exporter's options.
    - e. A playblast.
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
@@ -510,6 +501,24 @@ How an item is worked:
   the pass finds a node by its button and Lighting's nodes have none, so each scene got only the right click on
   nothing (a menu of 9 entries, closed), Tab with its first entry, the box, Delete and undo; no node's own menu was
   opened and no wire was dragged.
+- 15/12/2026: Contexts 7, the README. `README.md` on `mantis` is about Mantis: what it is and its rules, a short
+  paragraph on Aztek with a link to `main`, the build steps for this branch, the Context View, each context with a
+  two-screen picture of one of its examples, the workspace and theme, the examples, the checks, what comes next and
+  the licence. Every `docs/mantis-*.png` is shown in it with a caption. The eight context pictures are new, taken by
+  `tools/ui_checks/context_pictures.py`. Left: from here each slice that changes what Mantis does updates the README.
+- 15/12/2026: Stability pass, Rig & Animation. `tools/ui_checks/context_stability.py` over the 4 scenes of
+  `examples/mantis/rig_and_animation/` under Xvfb. The pass now finds a node by its two port dots, not by its button,
+  so Rig & Animation's nodes (and Lighting's) are right clicked and dragged from: 10, 7, 2 and 2 nodes, a menu on
+  each of the first 8 and its first 12 entries pressed, a wire dragged to nothing and onto the next node. Aztek did
+  not crash or hang and no dialog came up. The error lines are what the entries say with nothing fit selected
+  (`ikHandle`, `skinCluster`, the five constraints), and `delete: BaseAnimation goes when the last layer does` when
+  the box over everything takes the animation layer made by the menu's Layer. Left: a right click on a node opens
+  the context's menu, the same as on nothing; past the 12th entry (Bake Selected) nothing was pressed, so the
+  motion capture entries were not; a drag from a port offers nothing in this context yet. A pass takes about 7
+  minutes a scene on two cores, and the harness now allows 10 and writes Aztek's lines to a file as they come.
+- 15/12/2026: Context View, a wire that runs back up. A node driving one above it (`shown` hides `coin` in
+  `a_coin_game`) had its wire drawn straight up through the nodes between, where it hid behind them. It now goes out
+  beside them. Seen in the README's Real-Time picture.
 - 15/12/2026: Compute 3c, a copy or publish. `azCopyOut` copies what the outputs wired into its `after` wrote (through
   a wait-for too) and the files it names (`*` and `?` in a name) into `destination`: with `versioned` on, a new
   `vNNN` folder each run with a `manifest.json` (source, size, SHA-256), put together under a hidden name and named

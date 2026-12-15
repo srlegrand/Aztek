@@ -51,8 +51,15 @@ ellipsis and never run into each other.
 it opens every example scene of the folder under Xvfb and presses what can be pressed with the pointer and the keys
 (each node's button twice, a right click on each node and every entry of its menu, Tab and its first entry, a wire
 dragged from under a node to nothing and onto the next node, a box over everything and Delete, undo), with downloads
-pointed at an address nothing answers on. It passes when Aztek is still there at the end, and prints the error
+pointed at an address nothing answers on. It finds a node by its two port dots with the node's body between them, so
+the nodes of a context with no buttons (Lighting, Rig & Animation) are right clicked and dragged from too (since
+15/12/2026; before that it found nodes by their buttons). It passes when Aztek is still there at the end, and prints the error
 lines the Script Editor got, by scene, to be read by a person.
+
+`tools/ui_checks/context_pictures.py build/Aztek/AppRun docs` takes the README's picture of each context on a
+3840 by 1080 Xvfb screen (the application on the left half, the Context View filling the right, in Mantis - Two
+Screens): one example scene each, framed with A and a node selected. It fails when a context shows no node, the same
+scene opened twice shows different nodes, or the Script Editor gets an error; an unknown context is refused.
 
 A context can also keep buttons of its own at the top left of the view, over the network: they stay where they are
 when the network is panned or zoomed, and a network is framed under them. They have the yellow and the round ends of
@@ -62,6 +69,10 @@ and they take no keys, so Tab, F and the rest stay the network's.
 `tools/ui_checks/context_play_buttons.py build/Aztek/AppRun` checks this under Xvfb.
 
 ![Real-Time: Play and Build at the top left of the Context View](mantis-real-time-buttons.png)
+
+A wire that runs back up, from a node to one above it (in Real-Time, `shown` in `a_coin_game` hides the coin
+whose distance it reads), leaves its node downwards, goes up beside the nodes between and comes in from above; drawn
+straight it hid behind them (until 15/12/2026).
 
 A wire is drawn through a unit conversion (a number driving a rotation): from what feeds the conversion to what it
 feeds. Another scene, opened or new, is framed as a new network even in the same context (`scene` of

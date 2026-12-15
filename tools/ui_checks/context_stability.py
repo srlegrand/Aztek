@@ -36,6 +36,7 @@ window = next(w for w in QApplication.topLevelWidgets() if w.objectName() == "Ma
 examples = Path(os.environ["AZTEK_CONTEXT_EXAMPLES"])
 keep = os.environ.get("AZTEK_CONTEXT_PICTURES")
 BUTTON = (232, 200, 110)
+PORT = (206, 206, 206)
 
 
 def settle(seconds=0.5):
@@ -78,6 +79,53 @@ def buttons():
                 x += 1
     ratio = image.width() / max(1, canvas().width())
     return sorted(tuple(v / ratio for v in box) for box in boxes if box[2] - box[0] > 12 and box[3] - box[1] > 6)
+
+
+def nodes():
+    # Each node as (centre x, centre y, upper port y, lower port y) in the canvas's own units, top row first. A node
+    # is found by its two port dots, one above the other, with the node's body between them (not the background,
+    # which is what lies between the lower dot of one node and the upper dot of the next).
+    image = canvas().grab().toImage().convertToFormat(QImage.Format_RGB888)
+    data, line, w, h = bytes(image.constBits()), image.bytesPerLine(), image.width(), image.height()
+    want = bytes(PORT)
+
+    def px(x, y):
+        return data[y * line + x * 3:y * line + x * 3 + 3]
+
+    counts = {}
+    for y in range(0, h, 7):
+        for x in range(0, w, 7):
+            k = px(x, y)
+            counts[k] = counts.get(k, 0) + 1
+    background = max(counts, key=counts.get)
+    # A dot is drawn smooth, so its pixels of the exact grey come in pieces: those within a dot's width of each other
+    # are one dot, at their middle.
+    pieces = []
+    for y in range(h):
+        row = data[y * line:y * line + w * 3]
+        x = row.find(want)
+        while x != -1:
+            if x % 3 == 0:
+                cx = x // 3
+                for d in pieces:
+                    if abs(d[0] / d[2] - cx) <= 12 and abs(d[1] / d[2] - y) <= 12:
+                        d[0], d[1], d[2] = d[0] + cx, d[1] + y, d[2] + 1
+                        break
+                else:
+                    pieces.append([cx, y, 1])
+            x = row.find(want, x + 3)
+    dots = [(round(d[0] / d[2]), round(d[1] / d[2])) for d in pieces]
+    found = []
+    for a in dots:
+        below = sorted((b for b in dots if abs(b[0] - a[0]) <= 4 and 20 < b[1] - a[1] < 200), key=lambda b: b[1])
+        if not below:
+            continue
+        b = below[0]
+        mid = (a[1] + b[1]) // 2
+        if 25 <= a[0] < w - 25 and px(a[0] - 25, mid) != background and px(a[0] + 25, mid) != background:
+            found.append((a[0], mid, a[1], b[1]))
+    ratio = w / max(1, canvas().width())
+    return sorted((tuple(v / ratio for v in n) for n in found), key=lambda n: (n[1], n[0]))
 
 
 def xdotool(*words):
@@ -228,9 +276,10 @@ def one_scene(path):
             done["pressed"] += 1
             settle(0.6)
     settle(1.0)
-    # A right click on each node (it stands left of its button), and every entry of its menu, one opening each.
-    for b in buttons()[:8]:
-        x, y = b[0] - 60, (b[1] + b[3]) / 2
+    # A right click on each node, found by its ports, and every entry of its menu, one opening each.
+    done["nodes"] = len(nodes())
+    for n in nodes()[:8]:
+        x, y = n[0], n[1]
         note = while_up(close_it)
         right_click(x, y)
         if note["menu"]:
@@ -252,17 +301,19 @@ def one_scene(path):
     done["tab_menu"] = note["menu"]
     # A wire pulled from under the first node to nothing, with the first entry of what is offered, then a wire
     # dropped on the next node.
-    now = buttons()
+    now = nodes()
     if now:
-        b = now[0]
-        x, y = b[0] - 135, b[3] + 22
+        first = now[0]
+        x, y = first[0], first[3]
         note = while_up(press_entry(0))
-        drag(x, y, x + 260, y + 200)
+        drag(x, y, min(x + 260, c.width() - 30), min(y + 200, c.height() - 30))
         done["drag_offers"] = note["entries"][:6]
+        now = nodes()
         if len(now) > 1:
+            x, y = now[0][0], now[0][3]
             n = now[1]
             note = while_up(press_entry(0))
-            drag(x, y, n[0] - 60, (n[1] + n[3]) / 2)
+            drag(x, y, n[0], n[1])
             done["drop_offers"] = note["entries"][:6]
     # A box over everything, Delete, and undo by the command until the scene has its nodes again.
     click(c, c.width() - 40, c.height() - 40)
@@ -290,7 +341,7 @@ try:
     if QApplication.primaryScreen().size().width() >= 3840:
         place(window, 0, 0, 1920, 1080)
         place(canvas().window(), 1920, 0, 1920, 1080)
-    for path in sorted((examples / os.environ["AZTEK_STABILITY_FOLDER"]).glob("*.ma")):
+    for path in sorted((examples / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma")):
         print("// stability: " + path.stem + " //", file=sys.stderr, flush=True)
         check["scenes"][path.stem] = one_scene(path)
         Path(os.environ["AZTEK_CONTEXT_PROBE"]).write_text(json.dumps(check))
@@ -311,9 +362,19 @@ QApplication.instance().quit()
     if pictures:
         pictures.mkdir(parents=True, exist_ok=True)
         env["AZTEK_CONTEXT_PICTURES"] = str(pictures)
-    scenes = sorted((examples / folder).glob("*.ma"))
+    # AZTEK_STABILITY_SCENES narrows the scenes by name (a glob, `mocap_*`). Every entry of every node's menu is
+    # pressed, which takes minutes a scene on a slow machine: a scene is allowed 10 minutes. What Aztek writes goes to
+    # a file as it comes, so a pass that runs out of time still says where it was.
+    scenes = sorted((examples / folder).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma"))
     assert scenes, "no scenes in %s" % (examples / folder)
-    done = subprocess.run([str(app), "--script", str(probe)], env=env, cwd=str(work), timeout=120 * len(scenes) + 300, stderr=subprocess.PIPE, text=True)
+    log = work / "aztek.log"
+    with open(log, "w") as out:
+        try:
+            done = subprocess.run([str(app), "--script", str(probe)], env=env, cwd=str(work), timeout=600 * len(scenes) + 300, stderr=out)
+        except subprocess.TimeoutExpired:
+            tail = log.read_text(errors="replace").splitlines()[-25:]
+            raise AssertionError("Aztek did not finish in time; the last lines it wrote:\n" + "\n".join(tail))
+    done.stderr = log.read_text(errors="replace")
     got = json.loads(result.read_text()) if result.exists() else {"scenes": {}}
     # The error lines, under the scene they came in.
     scene, errors, fell = "before the first scene", {}, []
