@@ -26,3 +26,6 @@ examples/rendering/*_turntable.*.png
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Open production scenes fetched by tools/mantis_usd_scenes.py; their licences keep them out of the repo.
+/tests/production/

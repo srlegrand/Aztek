@@ -364,6 +364,18 @@ renders of the scenes made for it, at 960 by 540, four samples a pixel:
 ![A market stall in Harold: a wooden counter with crates of apples and lemons under a checked canopy](docs/mantis-render-a-market-stall.png)
 *`a_market_stall` (Geometry): the counter is one mesh with its history, extruded, bevelled and twisted.*
 
+### Open production USD scenes
+
+Four open scenes of the Academy Software Foundation's USD Assets Working Group (the Open Chess Set, the Standard Shader
+Ball, the Teapot and the USD Mini Car Kit, CC BY 4.0 and CC0) are opened as stages, drawn, switched between variants,
+imported into nodes, written by the Compute context's USD export and imported again on each check. They are fetched by
+`python3 tools/mantis_usd_scenes.py` into a folder git ignores; credits in
+[docs/MANTIS_USD_SCENES.md](docs/MANTIS_USD_SCENES.md), timing, memory and what they found in
+[docs/MANTIS.md](docs/MANTIS.md). The chess set's 723,568 faces import in a third of a second and export in a fifth.
+
+![Four proxies of the USD Mini Car Kit side by side, the variant set to tractor, ambulance, formula and van, textured from the kit's images](docs/mantis-usd-vehicles.png)
+*The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four stages, each with its own vehicle variant.*
+
 ## Checking it
 
 - `crates/aztek_host/tests/mantis_examples.rs` opens every example and checks it shows something in its context.
@@ -371,6 +383,8 @@ renders of the scenes made for it, at 960 by 540, four samples a pixel:
   `context_pictures.py` takes the pictures of the contexts, and `context_stability.py` opens every example of a context
   and presses everything that can be pressed.
 - `tools/compat/run.py` runs open source scripts made for the reference and fails when one that passed stops passing.
+- `crates/aztek_usd/tests/production_scenes.rs` and `tools/mantis_usd_check.py` read, draw, import, export and import
+  again the open production USD scenes, and skip those not fetched.
 
 ## What comes next
 
