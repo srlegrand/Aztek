@@ -116,7 +116,7 @@ How an item is worked:
        pictured): done 15/12/2026 (see Done).
      - c6. Importing and exporting many small meshes is slow: the Kitchen Set's 1,788 meshes of 275,656 faces take
        about 7 s each way, where the chess set's 49 meshes of 723,568 faces take a third of a second. Find what costs
-       per mesh and bring it down.
+       per mesh and bring it down. (in progress, 15/12/2026 16:38 UTC)
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
