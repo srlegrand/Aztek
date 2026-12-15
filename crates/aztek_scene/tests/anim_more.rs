@@ -133,12 +133,29 @@ fn paste_leaves_locked_channels_alone() {
     assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.tx", "pCube1.ty"], "option": "merge"})), json!(1));
     near(at(&mut s, "pCube1.tx", 1.0), 1.0, 1e-9, "locked target in a mixed selection");
     near(at(&mut s, "pCube1.ty", 1.0), 7.0, 1e-9, "unlocked target");
+    // Locked targets are skipped without shifting clipboard positions for later targets.
+    run(&mut s, "setAttr", json!({"args": ["pCube1.tx"], "lock": false}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.sx"], "time": 1.0, "value": 1.0}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.sy"], "time": 1.0, "value": 1.0}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.tx"], "time": 1.0, "value": 2.0}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.ty"], "time": 1.0, "value": 7.0}));
+    run(&mut s, "copyKey", json!({"args": ["pCube1.tx", "pCube1.ty"]}));
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.sx", "pCube1.sy"], "option": "merge"})), json!(2));
+    near(at(&mut s, "pCube1.sx", 1.0), 2.0, 1e-9, "first target");
+    near(at(&mut s, "pCube1.sy", 1.0), 7.0, 1e-9, "second target");
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.sx"], "time": 1.0, "value": 1.0}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.sy"], "time": 1.0, "value": 1.0}));
+    run(&mut s, "setAttr", json!({"args": ["pCube1.sx"], "lock": true}));
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.sx", "pCube1.sy"], "option": "merge"})), json!(1));
+    near(at(&mut s, "pCube1.sx", 1.0), 1.0, 1e-9, "locked first target");
+    near(at(&mut s, "pCube1.sy", 1.0), 7.0, 1e-9, "second target keeps its clipboard entry");
     // All targets locked: nothing is pasted and no other unlocked channel is touched.
     run(&mut s, "setKeyframe", json!({"args": ["pCube1.ty"], "time": 1.0, "value": 11.0}));
     run(&mut s, "copyKey", json!({"args": ["pCube1.tx"]}));
+    run(&mut s, "setAttr", json!({"args": ["pCube1.tx"], "lock": true}));
     run(&mut s, "setAttr", json!({"args": ["pCube1.ty"], "lock": true}));
     assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.tx", "pCube1.ty"], "option": "merge"})), json!(0));
-    near(at(&mut s, "pCube1.tx", 1.0), 1.0, 1e-9, "locked tx");
+    near(at(&mut s, "pCube1.tx", 1.0), 2.0, 1e-9, "locked tx");
     near(at(&mut s, "pCube1.ty", 1.0), 11.0, 1e-9, "locked ty");
     near(at(&mut s, "pCube1.tz", 1.0), 3.0, 1e-9, "other visible channel");
 }

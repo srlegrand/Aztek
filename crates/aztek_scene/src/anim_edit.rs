@@ -476,11 +476,6 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
         }
         fail!("pasteKey: name or select where to paste");
     }
-    // A locked channel refuses pasted keys, as it refuses every other edit; an all-locked target pastes nothing.
-    targets.retain(|(p, _)| !s.graph.is_locked(p));
-    if targets.is_empty() {
-        return Ok(json!(0));
-    }
     // -animLayer: only the channels' curves on that layer.
     if let Some(name) = a.get("animLayer").and_then(Value::as_str) {
         let g = &s.graph;
@@ -490,6 +485,9 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
         };
         let mut kept = Vec::new();
         for (p, _) in targets {
+            if s.graph.is_locked(&p) {
+                continue;
+            }
             let g = &mut s.graph;
             let in_layer = crate::anim_layers::plug_layer_curves(g, &p).into_iter().find(|(l, _)| *l == layer);
             let found = match in_layer {
@@ -531,6 +529,10 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
     let mut pasted_keys: Vec<(NodeId, f64)> = Vec::new();
     let mut quat_curves: Vec<(NodeId, i64)> = Vec::new();
     for (i, (p, layer_curve)) in targets.iter().enumerate() {
+        // A locked channel refuses pasted keys; skip it without shifting the clipboard mapping of later targets.
+        if s.graph.is_locked(p) {
+            continue;
+        }
         let g = &mut s.graph;
         let (node, attr) = (short_name(g, p.node), anim::channel_name(g, p));
         // Which clipboard entry goes here.
