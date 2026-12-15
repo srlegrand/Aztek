@@ -403,6 +403,18 @@ imported into nodes, written by the Compute context's USD export and imported ag
 [docs/MANTIS_USD_SCENES.md](docs/MANTIS_USD_SCENES.md), timing, memory and what they found in
 [docs/MANTIS.md](docs/MANTIS.md). The chess set's 723,568 faces import in a third of a second and export in a fifth.
 
+The chess set's materials are MaterialX documents referenced as layers. Aztek reads them as the reference's USD
+plug-in does: the viewport and Harold draw each piece with its images, and an import makes `standardSurface`
+networks with file textures and normal maps. A material document that is missing or broken is named in a warning
+line, and the rest of the stage still opens.
+
+![The Open Chess Set rendered by Harold, black and white pieces on a marble board, textured from their MaterialX documents](docs/mantis-usd-chess-harold.png)
+*The Open Chess Set (CC BY 4.0, the Academy Software Foundation; artwork by Moeen Sayed and Mujtaba Sayed) as one
+proxy, rendered by Harold with its MaterialX textures.*
+
+![The Open Chess Set as a proxy in the viewport, every piece and the board textured](docs/mantis-usd-chess.png)
+*The same proxy in the viewport.*
+
 ![Four proxies of the USD Mini Car Kit side by side, the variant set to tractor, ambulance, formula and van, textured from the kit's images](docs/mantis-usd-vehicles.png)
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four stages, each with its own vehicle variant.*
 

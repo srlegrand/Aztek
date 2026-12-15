@@ -356,12 +356,56 @@ What they found, and what is fixed:
 - Fixed: `xform -q` on a shape (a proxy shape's bounding box, here) read the transform's `matrix` slot, which a shape
   uses for something else, and the panic ended Aztek. A shape's own matrix is the identity
   (`xform_query_on_a_shape_does_not_end_the_program` in `aztek_scene/tests/bake_pivot.rs`).
-- Not yet: the chess pieces' materials are MaterialX documents referenced as layers (`King_mat.mtlx`), which are not
-  read, so the pieces draw and import untextured (plan item 8c2).
+- Fixed (8c2, 15/12/2026): the chess pieces' materials are MaterialX documents referenced as layers
+  (`@./King_mat.mtlx@</MaterialX/Materials>`), which were not read, so the pieces drew and imported untextured. See
+  MaterialX documents as layers below.
 - Not yet: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stay at zero, so `exactWorldBoundingBox` and View Fit
   do not frame a stage (plan item 8c3).
-- A scene whose referenced files are missing imports with nothing in it and no warning; a garbage `.usdc`, an empty
+- A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
+  warning line. A garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.
+
+#### MaterialX documents as layers
+
+A reference, payload or sublayer naming a `.mtlx` file reads it as a USD layer, as the reference's usdMtlx plug-in
+does: each `surfacematerial` is a `Material` at `/MaterialX/Materials/<name>`, its shader a `Shader` whose `info:id`
+is the MaterialX node definition (`ND_standard_surface_surfaceshader`), its node graphs `NodeGraph`s, and the shader's
+inputs connected through the material's interface inputs. The reading is the `openusd-mtlx` crate's, registered with
+every stage Aztek opens (a proxy's and `mayaUSDImport`'s). The image paths stay relative to the `.mtlx`.
+
+- Drawn and rendered: a material whose surface is a `standard_surface` shows its `base_color` image or colour, scaled
+  by `base` (0.8 unless set), with its `specular_roughness`, `metalness` and `opacity`. The viewport and Harold read
+  the same look. A UsdPreviewSurface as before.
+- Imported: a `standard_surface` becomes a `standardSurface`, each input set on the attribute of its name in camel
+  case (`specular_roughness` is `specularRoughness`). An input fed by an image is a `file` node with a
+  `place2dTexture`, one for each image however many inputs it feeds, in sRGB when the document says
+  `srgb_texture` and Raw otherwise, `uaddressmode` and `vaddressmode` on the placement's wrap and mirror; a colour
+  input reads its `outColor`, a number its `outColorR`. A `normalmap` fed by an image is a `bump2d` in tangent space
+  (`bumpInterp` 1) on `normalCamera`, its `scale` on `bumpDepth`. An input fed by any other node is listed in the
+  import's warnings and left at its value. Inputs of UsdPreviewSurface that come through a material's interface (a
+  UsdPreviewSurface written as MaterialX) are read the same way.
+- Tried the wrong way (`crates/aztek_usd/tests/materialx.rs`): a document that is missing, cut off half way, empty,
+  not XML at all, or that includes itself, and one whose images are not there. In each the stage opens and draws both
+  meshes, the import makes them, and nothing ends. A document that is not there gives `USD: <file> is not found` and
+  one that cannot be read `USD: MaterialX document <file> not read: <why>` in the Script Editor; before, both were
+  passed over in silence. Any layer, reference or payload a stage names that is not there now gives the first line,
+  once for each file. The same document imported twice makes two networks named apart.
+- The Open Chess Set: 15 looks, 13 of them textured, drawn in 0.41 s (a debug build); imported, 22 standardSurface networks, 19
+  reading their colour image (the pawns' glass tops are a colour and a transmission), every one with its normal map.
+- Not read: MaterialX nodes other than images and normal maps feeding a `standard_surface` (a `mix`, a `noise`), other
+  surface shaders (`open_pbr_surface`, `gltf_pbr`), displacement, and `<look>` assignments, which usdMtlx does not
+  read either. An image's `texcoord`, `uvtiling` and `uvoffset` are not carried to the placement.
+- The unit scene `tests/unit_scenes/usd/materialx_layer/` (a pedestal with three images and a normal map, a floor of
+  values) is opened by the tests.
+
+![The Open Chess Set as a proxy, the pieces drawn with their MaterialX textures](mantis-usd-chess.png)
+*The Open Chess Set (CC BY 4.0, the Academy Software Foundation; artwork by Moeen Sayed and Mujtaba Sayed, contributed
+by SideFX) as one proxy: every piece and the board drawn with the colour images its MaterialX document names. The
+pawns' glass tops draw white: the viewport and Harold's look of a stage do not read transmission.*
+
+![The Open Chess Set rendered by Harold from the proxy, with a sky dome and a directional light](mantis-usd-chess-harold.png)
+*The same proxy rendered by Harold at 960 by 540 with a sky dome and a directional light, in 66 s on two cores with no
+GPU (`render persp` in Aztek with no window).*
 
 ![Four proxies of the USD Mini Car Kit, each with its own stage, the vehicle variant set to tractor, ambulance, formula and van, textured from the kit's images](mantis-usd-vehicles.png)
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four proxies, `shareStage` off so each holds its own

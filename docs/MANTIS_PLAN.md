@@ -107,7 +107,7 @@ How an item is worked:
      - c1. The USD Assets Working Group's Open Chess Set, Standard Shader Ball, Teapot and Mini Car Kit: done
        15/12/2026 (see Done).
      - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
-       so the chess pieces draw, import and render with their textures. (in progress, 15/12/2026 14:50 UTC)
+       so the chess pieces draw, import and render with their textures: done 15/12/2026 (see Done).
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
        and Frame Selected frame a stage.
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
@@ -228,6 +228,13 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- MaterialX (8c2): `openusd-mtlx`, which reads `.mtlx` layers and came in with Moho before this branch used it, embeds
+  MaterialX's node definition libraries, which are Apache-2.0. THIRD_PARTY.md now says so. Apache-2.0 asks that a copy
+  of its text go with the program: should the packages carry `libraries/LICENSE` from the crate (they do not today),
+  or is that `main`'s call for every package?
+- MaterialX (8c2): the chess pawns' glass tops (`transmission` 1) draw and render white, since the look Harold and the
+  viewport take from a stage has a colour, roughness, metalness and opacity only. Imported into nodes they keep
+  `transmission` on their standardSurface. Give a stage's look transmission, or leave it?
 - USD scenes for 8c: Pixar's Kitchen Set (openusd.org/files/Kitchen_set.zip) is under Pixar's own agreement: a
   revocable licence for personal, non-commercial testing of USD only, no handing on, no derivative works, and no use
   in making images or online content. So it is not fetched by `tools/mantis_usd_scenes.py`, not tested and not shown
@@ -394,6 +401,13 @@ How an item is worked:
   background?
 
 ## Done
+
+- 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
+  `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
+  image, and `mayaUSDImport` makes a `standardSurface` with file nodes and a tangent space `bump2d` for its normal map.
+  The Open Chess Set draws, imports and renders textured. A layer that is not there, and a document that cannot be
+  read, are now warning lines. Left: MaterialX nodes other than images and normal maps, `open_pbr_surface`, and the
+  transmission of the pawns' glass tops in the viewport's and Harold's look of a stage.
 
 - 13/12/2026: Contexts, Cache & Render folded into Compute. One tab and one key (`compute`); the nodes and commands
   are unchanged; the examples are in `examples/mantis/compute/`. A render now shows the camera it names, and a
