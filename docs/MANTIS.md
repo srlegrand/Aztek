@@ -435,7 +435,10 @@ over Geometry on 15/12/2026, which pressed every edit of a node's menu again and
 edit is made, `crates/aztek_scene/src/mesh_budget.rs` works out the corners it would make from its settings and the
 faces it works on (a corner costs about 200 bytes, and room is wanted for six copies of the result: the history's,
 the deformers' after it, the view's buffers, what the edit works with on the way) and compares them with the memory
-free, the process's control group limit included:
+free, the process's control group limit included. Under a limit, what is free is the limit less what the group's
+programs hold of their own, in either layout of control groups, as the model workers read it (one function for both
+since 15/12/2026): the files the system caches for the group are given back when memory is wanted and do not count.
+Before, only the newer layout was read, and with the files cached counted as used:
 
 - A command that would not fit is refused with both figures and makes no node. Four levels of smoothing on a sphere
   of 400 faces with 64 MB free: `polySmooth: the result would have about 99840 faces and need about 457 MB of memory,
