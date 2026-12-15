@@ -73,7 +73,23 @@ How an item is worked:
      helper in `examples/tools/make_mantis_examples.mel` that gives an object a standard surface with a colour or a
      `file` or procedural texture on base colour. Every existing example that is grey gets one. (in progress, 15/12/2026 08:45 UTC)
    - b. Rig & Animation: complex rigs for the reference (skinned characters, constraints, control rigs) loaded with
-     `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View.
+     `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View. Rigs
+     built with mGear count too, since it stays supported: build biped and quadruped rigs from the guide templates
+     it ships, onto our own meshes, so what lands in the repo is our own output (check the licence of the
+     templates first), and open rigs made by others that use mGear. Also rigs of cars and other vehicles.
+     Candidates found on 15/12/2026 from their download pages, not yet downloaded or opened; read the licence in each
+     file's own download before use, since a listing's licence is set by whoever uploaded it:
+     - Listed as Creative Commons Attribution 4.0, so possibly redistributable with credit: Cyclops (Rig) and
+       Mannequin_rig on Highend3d. Knight Spider on The Rookies is listed under a Creative Commons licence whose
+       variant the page does not give.
+     - Listed with a non-commercial or no-derivatives licence, so screenshots only and never in the repo: Jerry
+       (CC BY-NC), Ox Cartoon (CC BY-NC), Ball Rig 7 (CC BY-NC-ND), the Animation Mentor squirrel rig, the Ultimate
+       Venom rig (free for non-commercial use, built with Advanced Skeleton, a Marvel character, so check what a
+       README picture of it needs), the STUDIOJOIN rig.
+     - Terms not read yet: the Sony Pictures Animation zombie rig of 2014, the Applibot rig, the Vespa scooter rig.
+     - A listing that says CC BY 4.0 for a film character (the BB-8 rigs) does not settle the character's own rights.
+     If the run cannot download from these sites, list under Questions for srlegrand which files srlegrand is to
+     put in the ignored folder by hand.
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
