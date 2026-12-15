@@ -91,8 +91,8 @@ right, in the Mantis - Two Screens workspace, with one of the context's example 
 
 Objects. A wire means one drives another: a constraint, a connection. Double click a group to go in.
 
-![The Scene context: two groups, a mesh, a camera and a light, the props group driven by the building through a constraint](docs/mantis-context-scene.png)
-*`groups_and_a_constraint`: the scene's groups, objects, camera and light; the wire is the parent constraint by which the building drives the props.*
+![The Scene context: a village street's groups, the cart driving its load through a constraint, beside the textured street in the view](docs/mantis-context-scene.png)
+*`a_village_street`: the houses, trees, lamps, cart and load as groups, the street, the sky dome and the sun; the wire is the parent constraint by which the cart carries its load.*
 
 ### Geometry
 
@@ -134,8 +134,8 @@ floor, bone lengths and twist kept.
 
 Lights, USD stages and the renderer's settings.
 
-![The Lighting context: a spot, a point and a directional light, and Harold's settings](docs/mantis-context-lighting.png)
-*`key_fill_and_rim`: a spot, a point and a directional light, and the settings Harold renders with.*
+![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
+*`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
 
 ### Compute
 
@@ -315,11 +315,28 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
-View. They are the scenes each context was built and tested with: 4 for Scene, 10 for Geometry, 10 for Simulation, 4
-for Rig & Animation, 3 for Lighting, 44 for Compute, 24 for Machine Learning and 5 for Real-Time. They live in
+View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 5
+for Rig & Animation, 5 for Lighting, 44 for Compute, 26 for Machine Learning and 5 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
+
+No example is grey. Every mesh has a standard surface: plain colours, procedural textures (checker, grid, noise,
+fractal) and photographs, with a sky dome lit by an HDRI where it helps. The images are CC0 from Poly Haven, in
+`examples/mantis/sourceimages/`, credited in [docs/MANTIS_ASSETS.md](docs/MANTIS_ASSETS.md). These are Harold's
+renders of the scenes made for it, at 960 by 540, four samples a pixel:
+
+![A courtyard in Harold: brick walls, cobbles, a well with a tiled roof, crates, barrels, a checked awning, under a cloudy sunset sky](docs/mantis-render-a-courtyard-at-noon.png)
+*`a_courtyard_at_noon` (Lighting): brick, cobble, wood and rusty metal images, checker, grid and noise textures, plain colours, a sky dome lit by an HDRI and a sun.*
+
+![A still life in Harold: a teapot, a vase, apples, coins and a tin on a checked cloth on a wooden table, the sky behind](docs/mantis-render-a-still-life.png)
+*`a_still_life` (Lighting): the same sky at half strength and an area light as the key.*
+
+![A village street in Harold: two houses, a cart with its load, lamps and trees on cobbles](docs/mantis-render-a-village-street.png)
+*`a_village_street` (Scene): groups, copies and a cart that drives down the street carrying its load through a constraint.*
+
+![A market stall in Harold: a wooden counter with crates of apples and lemons under a checked canopy](docs/mantis-render-a-market-stall.png)
+*`a_market_stall` (Geometry): the counter is one mesh with its history, extruded, bevelled and twisted.*
 
 ## Checking it
 

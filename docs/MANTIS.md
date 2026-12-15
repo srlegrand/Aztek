@@ -247,6 +247,45 @@ such scene lands there: add it to `examples/tools/make_mantis_examples.mel`, whi
 `crates/aztek_host/tests/mantis_examples.rs` opens each one, checks it shows something in its context, and plays the
 Real-Time ones.
 
+### No example is grey
+
+`make_mantis_examples.mel` gives every mesh a look before it saves a scene. Its helpers:
+
+- `mantisColor(obj, r, g, b, roughness, metalness)`: a standard surface of a plain colour.
+- `mantisImage(obj, image, repeat, roughness)`: an image from `examples/mantis/sourceimages/` on base colour, through a
+  file node and a place2dTexture repeating it.
+- `mantisPattern(obj, type, colourA, colourB, repeat, roughness)`: a checker, grid, noise or fractal texture in two
+  colours on base colour.
+- `mantisDome(name, image, intensity)`: an aiSkyDomeLight lit by an HDRI from `sourceimages/`.
+- `mantisDress()`, called by `mantisSave`: a mesh the scene left on the default grey gets a look from its name (floor,
+  ground, road, street: cobbles; wall, tower, house: brick; crate, barrel, table, bench, post, plank: wood; flag,
+  cloth, sheet, sail: fabric; wheel, pipe, drum, gear: rusty metal; coin, gold: gold), otherwise the next of a row of
+  plain colours, procedural textures and images, so a scene of several objects has all three. An instance is
+  dressed once.
+
+The images are seven from Poly Haven under CC0: six colour maps at 1k (brick, wood, cobbles, fabric, rusty metal,
+forest ground) and an HDRI at 1k (a clear sky with clouds at sunset). `docs/MANTIS_ASSETS.md` credits them and
+`tools/mantis_assets.py` fetches them again and checks each against the MD5 Poly Haven gives. A file node writes
+`sourceimages/<file>`; a scene in `examples/mantis/<context>/` finds it in the `sourceimages` folder one level up, by
+the same search the reference does, also where File > Examples has unpacked the examples into the user's data folder
+and in a Compute run's copy of the scene (which looks from where the first scene was).
+
+The scenes built for it: `a_village_street` (Scene: two houses grouped wall, roof and door, three trees copied from
+one, a cart whose load a parent constraint holds, lamps; the cart drives down the street over 72 frames),
+`a_market_stall` (Geometry: the counter's whole history, extruded, bevelled, smoothed and bent, under a checked canopy
+on posts, crates of apples and lemons), `a_courtyard_at_noon` (Lighting: brick walls, cobbles, a well with water, crates,
+barrels, a bench, an awning, rusty pipes, a pot and a shrub, under a clear sky dome and a sun) and
+`a_still_life` (Lighting: a teapot of four parts, a vase, apples, coins and a tin on a cloth on a wooden table, under
+the sky HDRI at half strength and an area light). `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
+joints, each keyed a little after the one before so a wave runs down it, out of a crate beside a mossy rock.
+
+An instance draws what its source draws: `mantisDress` leaves instances to their source, and Harold renders an
+instance with no shading group of its own with its source's material (it rendered with none once read from a file).
+
+`no_mantis_example_is_grey` in `mantis_examples.rs` opens every example and fails on a mesh left on the default grey,
+on an image a file node names that is not found from the scene's folder, and on a folder whose scenes do not have,
+between them, plain colours, procedural textures and images.
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do
