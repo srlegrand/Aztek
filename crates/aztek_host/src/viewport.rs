@@ -41,12 +41,35 @@ fn double_sided(g: &aztek_scene::graph::Graph, shape: NodeId) -> bool {
     g.node(shape).and_then(|n| n.ty().attr_index("doubleSided").map(|i| n.bool(i))).unwrap_or(true)
 }
 
-/// Whether a shape's back faces are left out: when its Double Sided is off or the panel's Backface Culling is on
-/// (`on`), and its world matrix does not mirror it. A mirrored shape (a negative scale, an odd number of them) winds
-/// the other way on screen, so culling would leave out its front faces: it is drawn from both sides instead, which
-/// never hides it. Culling it the right way round needs pipelines that wind the other way (plan item 8c8).
-fn cull_back(on: bool, world: &DMat4) -> bool {
-    on && world.determinant() > 0.0
+/// How a shape's back faces are drawn: kept, or left out when its Double Sided is off or the panel's Backface
+/// Culling is on (`on`). A mirrored shape (its world matrix has an odd number of negative scales) winds the other way
+/// on screen, so it is culled by the pipelines whose front faces wind clockwise and still shows the side it faces.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Cull {
+    Off,
+    Back,
+    BackMirrored,
+}
+
+impl Cull {
+    /// `plain` when nothing is culled, else `culled` wound the shape's way.
+    pub(crate) fn pick(self, plain: Kind, culled: Kind) -> Kind {
+        match self {
+            Cull::Off => plain,
+            Cull::Back => culled,
+            Cull::BackMirrored => culled.mirrored(),
+        }
+    }
+}
+
+pub(crate) fn cull_back(on: bool, world: &DMat4) -> Cull {
+    if !on {
+        Cull::Off
+    } else if world.determinant() < 0.0 {
+        Cull::BackMirrored
+    } else {
+        Cull::Back
+    }
 }
 
 /// Whether an edge is on a border of the first UV set: on the mesh's border, or with its faces' UVs apart along it.
@@ -1873,7 +1896,7 @@ impl Viewport {
                         r.push(gpu, &pc);
                         r.draw(gpu, vb, Some((ib, *n)), 0);
                     } else if self.disp.default_material && (self.disp.light_mode == crate::lighting::LightMode::Default || !r.materials()) && !(checker_set.is_some() && checkered) {
-                        r.bind(gpu, if cull { Kind::ShadedCull } else { Kind::Shaded });
+                        r.bind(gpu, cull.pick(Kind::Shaded, Kind::ShadedCull));
                         let mut pc = push(mvp, world, view, [0.5, 0.5, 0.5, 1.0], retopo, if self.disp.two_sided { 1.0 } else { 2.0 });
                         pc.n2[3] = self.disp.flat as i32 as f32;
                         flip(&mut pc);
@@ -1949,12 +1972,7 @@ impl Viewport {
                                 let sets = if checker_sets.is_some() { checker_sets.as_ref() } else if plain { None } else { self.mats.sets.get(&b.group).filter(|_| style.textured) };
                                 let white = crate::textures::white(gpu);
                                 let solid = !clear || refractive;
-                                let kind = match (solid, cull) {
-                                    (true, false) => Kind::Material,
-                                    (true, true) => Kind::MaterialCull,
-                                    (false, false) => Kind::MaterialBlend,
-                                    (false, true) => Kind::MaterialBlendCull,
-                                };
+                                let kind = if solid { cull.pick(Kind::Material, Kind::MaterialCull) } else { cull.pick(Kind::MaterialBlend, Kind::MaterialBlendCull) };
                                 let lights = self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| if planar { l.planar_set } else { l.set });
                                 if realtime && r.realtime() {
                                     let env = self.lit.as_ref().and_then(|l| l.env_set).unwrap_or(white);
@@ -1973,7 +1991,7 @@ impl Viewport {
                                 r.draw_material(gpu, vb, uvs, ib, b.first, b.count);
                             } else {
                                 // A device without room for the material constants: flat colours.
-                                r.bind(gpu, if clear { Kind::Tint } else if cull { Kind::ShadedCull } else { Kind::Shaded });
+                                r.bind(gpu, if clear { Kind::Tint } else { cull.pick(Kind::Shaded, Kind::ShadedCull) });
                                 let mut pc = mp.base;
                                 pc.color = [m.color[0] * m.diffuse, m.color[1] * m.diffuse, m.color[2] * m.diffuse, mp.base.color[3]];
                                 r.push(gpu, &pc);
@@ -2066,7 +2084,7 @@ impl Viewport {
             let (mut mp, _) = material_push(pc, m, sets);
             stamp_lights(&self.lit, &mut mp, c.shape, b.group);
             let white = crate::textures::white(gpu);
-            let kind = if cull_back(self.disp.backface || !double_sided(&s.graph, c.shape), &c.world) { Kind::MaterialBlendCull } else { Kind::MaterialBlend };
+            let kind = cull_back(self.disp.backface || !double_sided(&s.graph, c.shape), &c.world).pick(Kind::MaterialBlend, Kind::MaterialBlendCull);
             let lights = self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| l.set);
             if realtime && r.realtime() {
                 let env = self.lit.as_ref().and_then(|l| l.env_set).unwrap_or(white);
@@ -5069,5 +5087,31 @@ mod shadow_cast_tests {
         let skip = vp.transmissive_shapes(&[item(glass), item(3)]);
         assert!(skip.contains(&glass));
         assert_eq!(skip.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod cull_tests {
+    use super::*;
+
+    /// A mirrored shape (an odd number of negative scales) is culled by the pipelines that wind clockwise; two negative
+    /// scales are a turn, not a mirror, and keep the usual ones (plan item 8c8).
+    #[test]
+    fn a_mirrored_shape_is_culled_with_the_clockwise_pipelines() {
+        let plain = DMat4::from_translation(glam::DVec3::new(1.0, 2.0, 3.0));
+        let mirror_x = DMat4::from_scale(glam::DVec3::new(-1.0, 1.0, 1.0));
+        let mirror_xy = DMat4::from_scale(glam::DVec3::new(-1.0, -2.0, 1.0));
+        assert_eq!(cull_back(false, &mirror_x), Cull::Off);
+        assert_eq!(cull_back(true, &plain), Cull::Back);
+        assert_eq!(cull_back(true, &(plain * mirror_x)), Cull::BackMirrored);
+        assert_eq!(cull_back(true, &mirror_xy), Cull::Back);
+        let k = cull_back(true, &mirror_x).pick(Kind::Material, Kind::MaterialCull);
+        assert_eq!(k, Kind::MaterialCullMirrored);
+        assert!(k.culls() && k.clockwise() && k.front_face() == ash::vk::FrontFace::CLOCKWISE);
+        assert_eq!(cull_back(true, &plain).pick(Kind::Shaded, Kind::ShadedCull).front_face(), ash::vk::FrontFace::COUNTER_CLOCKWISE);
+        assert_eq!(cull_back(false, &plain).pick(Kind::MaterialBlend, Kind::MaterialBlendCull), Kind::MaterialBlend);
+        for k in [Kind::ShadedCull, Kind::MaterialCull, Kind::MaterialBlendCull] {
+            assert_eq!(k.mirrored().unmirrored(), k);
+        }
     }
 }
