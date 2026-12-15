@@ -150,8 +150,8 @@ How an item is worked:
      three, each worth opening.
      Slices of 9c:
      - c1. Simulation: one larger scene of its own (cloth, rigid bodies, particles and fields in one place, shaded),
-       and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`. (in progress,
-       15/12/2026 20:45 UTC)
+       and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`: done 15/12/2026
+       (see Done).
      - c2. Compute: the same. c3. Machine Learning: the same.
    - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
@@ -422,6 +422,26 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 15/12/2026: Contexts, 9c1: `washing_day_in_a_gale`, Simulation's larger example. Three cotton sheets pegged at three
+  points on a line blow out in a uniform field, four rigid crates fall onto a heavy denim tarp nailed over a cart (a
+  collider), rain from an omni emitter is blown by a turbulence and the gale and bounces on the cobbles and the cart,
+  and a lantern swings on a spring under the bracket of its own post; 120 frames, under the orchard HDRI and a sun.
+  `cloth_on_a_ball` and `rigid_bodies_on_cloth` went back to `tests/unit_scenes/simulation/` (their blocks moved to
+  `make_mantis_unit_scenes.mel`). `washing_day_in_a_gale_plays_out` in `mantis_examples.rs` plays it and checks the
+  pegs hold, the sheets blow out, the crates end on the tarp, it rains and the lantern clears its post; the wrong
+  ways: a jump to the last frame and back first, played twice, and saved half way with a field deleted and the
+  delete undone, then opened and played again. `context_pictures.py` takes it at frame 60
+  (`docs/mantis-example-washing-day.png`, in the README). Seen and changed while building it: the lantern, first hung
+  from the washing line's post, swung through the post (the spring holds at the bracket's nearest point, not under
+  the lantern), so it has a post of its own on the far side. Left: the rain comes from one point and reads as a
+  fountain column; a volume emitter over the yard would read as rain.
+- 15/12/2026: Stability pass, Simulation again, with the new example: `context_stability.py simulation simulation`
+  under Xvfb pressed through 6 of the 11 scenes (`washing_day_in_a_gale`, `a_flag_in_the_wind`, `a_spring_and_a_pin`,
+  `a_wind_to_wire_to_a_flag`, `cloth_on_a_ball`, `meshes_to_drop_on_two_solvers`) before the run's own 50 minute
+  limit stopped it; Aztek was still running when stopped and no crash or hang was seen, but the error lines it
+  gathers were lost with the stop. The one on screen after `washing_day_in_a_gale` was `createCloth: select a mesh`
+  from Tab's first entry with nothing selected, which is right. The other 5 scenes were passed on 15/12/2026 before.
 
 - 15/12/2026: Contexts, 8c7: single-sided meshes are drawn from the side they face. Every Vulkan culling pipeline
   took a clockwise winding on screen for the front; the projection's y and the framebuffer's both run down, so a face
