@@ -296,6 +296,16 @@ fn paste_skips_locked_destinations() {
     assert_eq!(value(&mut c, "b.tx"), 1.0);
     assert_eq!(value(&mut c, "b.ty"), 7.0);
     assert_eq!(value(&mut c, "b.tz"), 3.0);
+    // A locked target is skipped without shifting the clipboard entry of the next target.
+    ok(&mut c, "setAttr -l off b.tx; setAttr -l off b.ty;");
+    c.s.run("setKeyframe", json!({"args": ["b.sx"], "time": 1.0, "value": 1.0})).unwrap();
+    c.s.run("setKeyframe", json!({"args": ["b.sy"], "time": 1.0, "value": 1.0})).unwrap();
+    c.s.run("setKeyframe", json!({"args": ["b.tx"], "time": 1.0, "value": 2.0})).unwrap();
+    c.s.run("copyKey", json!({"args": ["b.tx", "b.ty"]})).unwrap();
+    ok(&mut c, "setAttr -l on b.sx;");
+    assert_eq!(paste(&mut c, json!(["b.scaleX", "b.scaleY"])), json!(1));
+    assert_eq!(value(&mut c, "b.sx"), 1.0);
+    assert_eq!(value(&mut c, "b.sy"), 7.0);
 }
 
 #[test]
