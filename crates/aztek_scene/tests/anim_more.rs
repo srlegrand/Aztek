@@ -117,6 +117,33 @@ fn locked_channels_keep_their_keys_when_editing_a_mixed_selection() {
 }
 
 #[test]
+fn paste_leaves_locked_channels_alone() {
+    let mut s = Session::new();
+    cube(&mut s);
+    key(&mut s, "pCube1.tx", 1.0, 1.0);
+    key(&mut s, "pCube1.ty", 1.0, 7.0);
+    key(&mut s, "pCube1.tz", 1.0, 3.0);
+    run(&mut s, "copyKey", json!({"args": ["pCube1.ty"]}));
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.ty"], "time": 1.0, "value": 9.0}));
+    run(&mut s, "setAttr", json!({"args": ["pCube1.tx"], "lock": true}));
+    // A locked target takes nothing.
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.tx"], "option": "merge"})), json!(0));
+    near(at(&mut s, "pCube1.tx", 1.0), 1.0, 1e-9, "locked target");
+    // A mixed target pastes only its unlocked channel.
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.tx", "pCube1.ty"], "option": "merge"})), json!(1));
+    near(at(&mut s, "pCube1.tx", 1.0), 1.0, 1e-9, "locked target in a mixed selection");
+    near(at(&mut s, "pCube1.ty", 1.0), 7.0, 1e-9, "unlocked target");
+    // All targets locked: nothing is pasted and no other unlocked channel is touched.
+    run(&mut s, "setKeyframe", json!({"args": ["pCube1.ty"], "time": 1.0, "value": 11.0}));
+    run(&mut s, "copyKey", json!({"args": ["pCube1.tx"]}));
+    run(&mut s, "setAttr", json!({"args": ["pCube1.ty"], "lock": true}));
+    assert_eq!(run(&mut s, "pasteKey", json!({"args": ["pCube1.tx", "pCube1.ty"], "option": "merge"})), json!(0));
+    near(at(&mut s, "pCube1.tx", 1.0), 1.0, 1e-9, "locked tx");
+    near(at(&mut s, "pCube1.ty", 1.0), 11.0, 1e-9, "locked ty");
+    near(at(&mut s, "pCube1.tz", 1.0), 3.0, 1e-9, "other visible channel");
+}
+
+#[test]
 fn angles_are_in_value_per_second_and_locks_join_them() {
     let mut s = Session::new();
     cube(&mut s);

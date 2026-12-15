@@ -629,14 +629,32 @@ fn slope_of_xy(x: f64, y: f64) -> f64 {
     y / (x * anim::fps()).max(1e-12)
 }
 
+/// The stored mixed-unit norm for a user-space length at this slope, in the current value unit.
+fn user_dir(slope: f64, vu: f64, user: bool) -> f64 {
+    if user {
+        let a = (slope / vu * anim::fps()).atan();
+        (a.cos().powi(2) + (vu * a.sin()).powi(2)).sqrt()
+    } else {
+        1.0
+    }
+}
+
+/// A weighted handle's length as people see it: seconds and current value units.
+fn user_length(k: &Keys, i: usize, out: bool, vu: f64, user: bool) -> f64 {
+    if !k.weighted {
+        return 0.0;
+    }
+    let (x, y) = k.tangent_vector(i, out);
+    if user { x.hypot(y / vu) } else { x.hypot(y) }
+}
+
 /// Writes one side's edits (angle, then x and y, then weight), absolute or relative.
 fn edited(t: Tan, k: &Keys, i: usize, out: bool, flags: [Option<f64>; 4], rel: bool, vu: f64) -> Tan {
     let [angle, x, y, weight] = flags;
     let mut t = t;
     let user = aztek_ops::units::user_call();
     // The old user-visible length (seconds, current value units), kept by Lock Tangent Length as the angle turns.
-    let old_vec = if k.weighted { Some(k.tangent_vector(i, out)) } else { None };
-    let old_user_len = old_vec.map(|(ox, oy)| if user { ox.hypot(oy / vu) } else { ox.hypot(oy) }).unwrap_or(0.0);
+    let old_user_len = user_length(k, i, out, vu, user);
     if let Some(d) = angle {
         t.slope = slope_of_angle(if rel { angle_of(t.slope, vu) + d } else { d }, vu);
     }
@@ -652,22 +670,11 @@ fn edited(t: Tan, k: &Keys, i: usize, out: bool, flags: [Option<f64>; 4], rel: b
     if let Some(w) = weight {
         // Weight is the length of the user-visible (seconds, value) tangent vector. Convert a user length to the stored
         // mixed-unit norm for the current direction, and back for relative edits.
-        let dir = if k.weighted && user {
-            let a = (t.slope / vu * anim::fps()).atan();
-            (a.cos().powi(2) + (vu * a.sin()).powi(2)).sqrt()
-        } else {
-            1.0
-        };
+        let dir = if k.weighted { user_dir(t.slope, vu, user) } else { 1.0 };
         t.weight = if rel { (t.weight / dir + w).max(0.0) * dir } else { w.max(0.0) * dir };
     } else if k.weighted && k.keys[i].weight_lock && (angle.is_some() || x.is_some() || y.is_some()) {
         // Lock Tangent Length preserves the user-space length for the new direction in the current value unit.
-        let dir = if user {
-            let a = (t.slope / vu * anim::fps()).atan();
-            (a.cos().powi(2) + (vu * a.sin()).powi(2)).sqrt()
-        } else {
-            1.0
-        };
-        t.weight = old_user_len * dir;
+        t.weight = old_user_len * user_dir(t.slope, vu, user);
     }
     t
 }
@@ -742,25 +749,42 @@ fn key_tangent(s: &mut Session, a: &Args) -> CmdResult {
             let edit_out = out_flags.iter().any(Option::is_some);
             if edit_in || edit_out {
                 let (ti, to) = (tan_of(&k, i, false), tan_of(&k, i, true));
+                let user = aztek_ops::units::user_call();
+                // Sides not named keep their own user-space length even when the locked direction turns them.
+                let (old_in_len, old_out_len) = (
+                    user_length(&k, i, false, vu, user),
+                    user_length(&k, i, true, vu, user),
+                );
                 let new_in = edited(ti, &k, i, false, in_flags, rel, vu);
                 let new_out = edited(to, &k, i, true, out_flags, rel, vu);
                 let locked = k.keys[i].tan_lock;
+                let key_length_lock = k.keys[i].weight_lock;
                 // Locked tangents turn together; only the side named changes length.
                 let (slope_in, slope_out) = match (edit_in, edit_out, locked) {
                     (true, false, true) => (new_in.slope, new_in.slope),
                     (false, true, true) => (new_out.slope, new_out.slope),
                     _ => (new_in.slope, new_out.slope),
                 };
+                let mut in_weight = new_in.weight;
+                let mut out_weight = new_out.weight;
+                if locked && key_length_lock {
+                    if !edit_in {
+                        in_weight = old_in_len * user_dir(slope_in, vu, user);
+                    }
+                    if !edit_out {
+                        out_weight = old_out_len * user_dir(slope_out, vu, user);
+                    }
+                }
                 let key = &mut k.keys[i];
                 if edit_in || locked {
                     key.itt = Tangent::Fixed;
                     key.in_slope = slope_in;
-                    key.in_weight = new_in.weight;
+                    key.in_weight = in_weight;
                 }
                 if edit_out || locked {
                     key.ott = Tangent::Fixed;
                     key.out_slope = slope_out;
-                    key.out_weight = new_out.weight;
+                    key.out_weight = out_weight;
                 }
             }
             if unify {

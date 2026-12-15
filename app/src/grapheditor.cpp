@@ -2961,13 +2961,9 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
         QJsonArray plugs;
         QSet<QString> names = target_curve_set();
         for (const CurveView& c : canvas_->curves()) {
-            if (!names.contains(c.curve) && !c.visible) continue;
-            if (!names.isEmpty() && !names.contains(c.curve)) continue;
-            if (!c.plug.isEmpty()) plugs.append(c.plug);
-        }
-        if (plugs.isEmpty()) {
-            for (const CurveView& c : canvas_->curves())
-                if (c.visible && !c.plug.isEmpty()) plugs.append(c.plug);
+            if (!names.contains(c.curve)) continue;
+            if (c.locked || c.plug.isEmpty()) continue;
+            plugs.append(c.plug);
         }
         if (plugs.isEmpty()) return;
         exec("pasteKey", QJsonObject{{"args", plugs}, {"option", "merge"}});

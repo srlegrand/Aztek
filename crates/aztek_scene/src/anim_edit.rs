@@ -476,6 +476,11 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
         }
         fail!("pasteKey: name or select where to paste");
     }
+    // A locked channel refuses pasted keys, as it refuses every other edit; an all-locked target pastes nothing.
+    targets.retain(|(p, _)| !s.graph.is_locked(p));
+    if targets.is_empty() {
+        return Ok(json!(0));
+    }
     // -animLayer: only the channels' curves on that layer.
     if let Some(name) = a.get("animLayer").and_then(Value::as_str) {
         let g = &s.graph;
