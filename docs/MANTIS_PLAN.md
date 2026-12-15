@@ -843,6 +843,11 @@ How an item is worked:
   blocked on downloads) and mGear (b3); the walk was looked at in single frames and Harold renders, not played at speed
   (software drawing); the walk has no heel roll or toe bend; the car's wheels turn by `tz`, so a turn of the whole road
   would need the distance along the path.
+- 15/12/2026: Stability pass, Real-Time again, all 7 scenes (the breakout too), each now opened stopped. Aztek did not
+  crash or hang and no error line came up; a pass took about 29 minutes. Left: in `knock_down_the_wall` the pass
+  pressed Play, Build... and Tab (23 empty-space clicks) but found no node to right-click or drag from, since its 236
+  nodes are framed small; on the other six a node's menu offered only Play and Tab opened nothing, so drags were not
+  tried there either. The probe's reading of those menus is to look at next.
 - 15/12/2026: Stability pass, Rig & Animation, all 7 scenes with the robot and the car.
   `tools/ui_checks/context_stability.py` under Xvfb: Aztek did not crash or hang and no dialog came up. The error lines
   are the same as in the pass of the 4 scenes, in every scene: the menu's entries with nothing fit selected
