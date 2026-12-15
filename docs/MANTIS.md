@@ -58,7 +58,7 @@ lines the Script Editor got, by scene, to be read by a person.
 
 `tools/ui_checks/context_pictures.py build/Aztek/AppRun docs` takes the README's picture of each context on a
 3840 by 1080 Xvfb screen (the application on the left half, the Context View filling the right, in Mantis - Two
-Screens): one example scene each, framed with A and a node selected. It fails when a context shows no node, the same
+Screens): one example scene each, framed with A and a node selected, and `washing_day_in_a_gale` at frame 60 as well. It fails when a context shows no node, the same
 scene opened twice shows different nodes, or the Script Editor gets an error; an unknown context is refused.
 
 A context can also keep buttons of its own at the top left of the view, over the network: they stay where they are
@@ -206,9 +206,10 @@ Limits: a body is not moved from one solver to another by a drag. The pin, hinge
 `dynamicConstraint` makes between whole bodies; constraints on chosen points of cloth still start from a selection
 of components and the Constraints menu. Curves are not offered as emitters.
 
-The examples to try it on are in File > Examples > Mantis > Simulation: `a_wind_to_wire_to_a_flag`,
+The scenes to try it on are unit scenes in `tests/unit_scenes/simulation/`: `a_wind_to_wire_to_a_flag`,
 `particles_an_emitter_and_a_floor_to_wire`, `two_rigid_bodies_to_pin` and `meshes_to_drop_on_two_solvers`, with
 `a_flag_in_the_wind`, `particles_wired_by_dragging` and `a_spring_and_a_pin` as the same scenes after the drags.
+File > Examples > Mantis > Simulation has `washing_day_in_a_gale`, where all of it acts at once.
 `crates/aztek_host/tests/context_simulation.rs` runs every offer and every entry.
 
 ## The Mantis workspace
@@ -253,8 +254,9 @@ other. Two scripts write them, sharing their procedures in `examples/tools/manti
 warning, shows something in the context its folder is named for, has no node on another, and plays the Real-Time
 ones, and reports every failing scene by name. A folder is named for a context by its label (`Rig & Animation` is
 `rig_and_animation`), so a new folder or scene needs no change to the test; every context has at least one example.
-Simulation, Compute and Machine Learning have no larger scene of their own yet, so two of their small ones stay in
-the menu until item 9c of the plan gives them one.
+Compute and Machine Learning have no larger scene of their own yet, so two of their small ones stay in the menu until
+item 9c of the plan gives them one. Simulation has had its own since 15/12/2026, and its two small ones
+(`cloth_on_a_ball`, `rigid_bodies_on_cloth`) went back to the unit scenes.
 
 ### No example is grey
 
@@ -287,7 +289,10 @@ one, a cart whose load a parent constraint holds, lamps; the cart drives down th
 on posts, crates of apples and lemons), `a_courtyard_at_noon` (Lighting: brick walls, cobbles, a well with water, crates,
 barrels, a bench, an awning, rusty pipes, a pot and a shrub, under a clear sky dome and a sun) and
 `a_still_life` (Lighting: a teapot of four parts, a vase, apples, coins and a tin on a cloth on a wooden table, under
-the sky HDRI at half strength and an area light). `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
+the sky HDRI at half strength and an area light), `washing_day_in_a_gale` (Simulation: three sheets pegged on a line
+blow out in a gale, four crates knocked off a stack tumble onto a tarp nailed over a cart, rain blown about by a gust
+bounces on the cobbles and the cart, and a lantern swings on a spring under its bracket; cloth, rigid bodies,
+particles and fields in one solve, over 120 frames; `washing_day_in_a_gale_plays_out` in `mantis_examples.rs` plays it and checks each of those, played twice and saved half way). `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
 joints, each keyed a little after the one before so a wave runs down it, out of a crate beside a mossy rock.
 
 An instance draws what its source draws: `mantisDress` leaves instances to their source, and Harold renders an

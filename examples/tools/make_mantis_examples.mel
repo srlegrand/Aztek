@@ -99,33 +99,90 @@ camera -n "shotCam"; move 5 4 7 shotCam; rotate -20 35 0 shotCam;
 mantisSave("geometry", "a_market_stall");
 
 // ========================================================================================================== Simulation
-// A sheet of cloth dropped on a ball and a floor.
-file -f -new;
-playbackOptions -min 1 -max 96;
-polyPlane -n "floor" -w 1200 -h 1200;
-polySphere -n "ball" -r 60; move 0 60 0 ball;
-polyPlane -n "sheet" -w 300 -h 300 -sx 30 -sy 30; move 0 180 0 sheet;
-currentTime 1;
-createCloth -n "sheetCloth" -preset "cotton" sheet;
-collider -n "ballCollider" ball;
-collider -n "floorCollider" floor;
-mantisSave("simulation", "cloth_on_a_ball");
-
-// Boxes dropped on a sheet held at its corners: rigid bodies and cloth in the one solve.
+// Washing day in a gale: three sheets pegged on a line between two posts blow out in the wind, crates knocked off a
+// stack tumble onto a tarp nailed over a cart, rain blown about by a gust bounces on the cobbles and the cart, and a
+// lantern hangs on a spring under its bracket and swings. Cloth, rigid bodies, particles and fields in the one solve.
 file -f -new;
 playbackOptions -min 1 -max 120;
-polyPlane -n "hammock" -w 400 -h 400 -sx 30 -sy 30;
-currentTime 1;
-createCloth -n "hammockCloth" -preset "heavyDenim" hammock;
-setAttr hammockCloth.damp 0.5;
-dynamicConstraint -type "nail" "hammock.vtx[0]" "hammock.vtx[30]" "hammock.vtx[930]" "hammock.vtx[960]";
+polyPlane -n "yardFloor" -w 1600 -h 1200 -sx 4 -sy 4;
+polyCube -n "yardWall" -w 1600 -h 420 -d 30; move 0 210 -420 yardWall;
+// The washing line.
+polyCylinder -n "linePostL" -r 7 -h 380; move -420 190 -250 linePostL;
+polyCylinder -n "linePostR" -r 7 -h 380; move 420 190 -250 linePostR;
+polyCylinder -n "lineRope" -r 1.5 -h 840 -ax 1 0 0; move 0 350 -250 lineRope;
+mantisColor("lineRope", 0.75, 0.68, 0.5, 0.8, 0);
+string $sheets[] = {"sheetStriped", "sheetChecked", "sheetYellow"};
 for ($k = 0; $k < 3; $k++) {
-    string $box[] = `polyCube -n ("box" + ($k + 1)) -w 60 -h 60 -d 60`;
-    move (($k - 1) * 100) (150 + $k * 80) 0 $box[0];
-    rotate 0 ($k * 25) 0 $box[0];
-    rigidBody -active -si 1 -m 20 -b 0.1 $box[0];
+    polyPlane -n $sheets[$k] -w 220 -h 160 -sx 14 -sy 10 -ax 0 0 1;
+    move (($k - 1) * 260) 270 -250 $sheets[$k];
 }
-mantisSave("simulation", "rigid_bodies_on_cloth");
+mantisImage("sheetStriped", "fabric.jpg", 2, 0.9);
+mantisPattern("sheetChecked", "checker", {0.15, 0.3, 0.7}, {0.95, 0.95, 0.92}, 5, 0.9);
+mantisColor("sheetYellow", 0.95, 0.78, 0.2, 0.85, 0);
+currentTime 1;
+// Each sheet pegged along its top edge at both corners and the middle (the top row is the last: 150 to 164).
+for ($k = 0; $k < 3; $k++) {
+    string $s = $sheets[$k];
+    createCloth -n ($s + "Cloth") -preset "cotton" $s;
+    dynamicConstraint -n ($s + "Pegs") -type "nail" ($s + ".vtx[150]") ($s + ".vtx[157]") ($s + ".vtx[164]");
+}
+select -cl;
+uniform -n "gale" -dx 0.3 -dy 0 -dz 1 -m 0.06;
+move -600 300 -100 gale;
+for ($s in $sheets) connectDynamic -f gale $s;
+// The cart, a tarp nailed over it at its four corners, and a stack of crates knocked over onto it.
+polyCube -n "cartBoard" -w 320 -h 16 -d 220; move 0 90 200 cartBoard;
+polyCylinder -n "cartWheelL" -r 55 -h 14 -ax 0 0 1; move -110 55 318 cartWheelL;
+polyCylinder -n "cartWheelR" -r 55 -h 14 -ax 0 0 1; move -110 55 82 cartWheelR;
+polyCylinder -n "cartWheelL2" -r 55 -h 14 -ax 0 0 1; move 110 55 318 cartWheelL2;
+polyCylinder -n "cartWheelR2" -r 55 -h 14 -ax 0 0 1; move 110 55 82 cartWheelR2;
+mantisImage("cartBoard", "planks.jpg", 2, 0.7);
+polyPlane -n "tarp" -w 340 -h 240 -sx 20 -sy 20; move 0 170 200 tarp;
+mantisPattern("tarp", "grid", {0.9, 0.85, 0.6}, {0.2, 0.42, 0.25}, 6, 0.8);
+currentTime 1;
+createCloth -n "tarpCloth" -preset "heavyDenim" tarp;
+setAttr tarpCloth.damp 0.4;
+dynamicConstraint -n "tarpNails" -type "nail" "tarp.vtx[0]" "tarp.vtx[20]" "tarp.vtx[420]" "tarp.vtx[440]";
+collider -n "cartCollider" cartBoard;
+for ($k = 0; $k < 4; $k++) {
+    string $box[] = `polyCube -n ("crate" + ($k + 1)) -w 50 -h 50 -d 50`;
+    move (-90 + $k * 60) (280 + $k * 70) (180 + ($k % 2) * 40) $box[0];
+    rotate (($k % 2) * 20) ($k * 25) ($k * 10) $box[0];
+    rigidBody -active -si 1 -m 15 -b 0.1 $box[0];
+}
+// The lantern: on a spring under the bracket of a post of its own, so the gale and its weight swing it.
+polyCylinder -n "lanternPost" -r 7 -h 400; move 470 200 60 lanternPost;
+polyCube -n "lanternBracket" -w 80 -h 8 -d 12; move 515 395 60 lanternBracket;
+polyCylinder -n "lantern" -r 14 -h 34; move 525 335 60 lantern;
+mantisColor("lantern", 1.0, 0.85, 0.5, 0.2, 0);
+setAttr lanternSurface.emission 1; setAttr lanternSurface.emissionColor -type double3 1 0.7 0.35;
+mantisImage("lanternBracket", "rust.jpg", 1, 0.5);
+currentTime 1;
+rigidBody -passive lanternBracket;
+rigidBody -active -m 3 lantern;
+dynamicConstraint -n "lanternSpring" -type spring lantern lanternBracket;
+// Rain from above the yard, blown by a gust, bouncing on the cobbles and the cart.
+collider -n "yardCollider" yardFloor;
+select -cl;
+emitter -type "omni" -r 200 -spd 120 -n "rainCloud";
+move 0 700 0 rainCloud;
+nParticle -n "rain";
+setAttr rainShape.particleRenderType 4;
+setAttr rainShape.radius 2;
+setAttr rainShape.bounce 0.3;
+setAttr rainShape.lifespanMode 1;
+setAttr rainShape.lifespan 2.5;
+connectDynamic -em rainCloud rain;
+connectDynamic -c yardFloor rain;
+connectDynamic -c cartBoard rain;
+select -cl;
+turbulence -n "gust" -m 3;
+connectDynamic -f gust rain;
+connectDynamic -f gale rain;
+mantisDome("sky", "sky_orchard.hdr", 1);
+directionalLight -n "sun" -intensity 1.6; rotate -45 30 0 sun;
+camera -n "shotCam"; move 520 620 1750 shotCam; rotate -16 15 0 shotCam;
+mantisSave("simulation", "washing_day_in_a_gale");
 
 // ===================================================================================================== Rig & Animation
 // A little robot walks down a lane between crates towards a lamp post: three steps of a walk, 72 frames. Each leg is

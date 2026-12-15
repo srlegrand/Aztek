@@ -118,6 +118,9 @@ to each other (`wind acts on flag`, `Pin weight to anchor`). Each runs the comma
 ![The Simulation context: particles with their emitters, a field, a solver and a floor collider](docs/mantis-context-simulation.png)
 *`particles_wired_by_dragging`: `drops` fed by a point emitter and by one on the ball's surface, a turbulence acting on them and the floor as a collider, each wired by a drag.*
 
+![Washing day in a gale at frame 60: sheets blown out on the line, crates on a sagging tarp, rain, a lantern on a spring, and the whole solve in the Context View](docs/mantis-example-washing-day.png)
+*`washing_day_in_a_gale` at frame 60: three cloth sheets pegged to a line in a gale, four rigid crates fallen onto a tarp nailed over a cart, rain blown about by a gust, a lantern swinging on a spring; on the right, the one solver and everything it acts on.*
+
 ![Particles dragged out to nothing on the second screen: fields, emitters, and the meshes to hit or emit from](docs/mantis-simulation-drag.png)
 *Dragged out of the particles to nothing: new fields, fields already in the scene, emitters, and the meshes to hit or emit from.*
 
@@ -387,12 +390,13 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds a few larger scenes for every context, a submenu each; opening one shows its context in
-the Context View. There are 16: a village street (Scene), a market stall (Geometry), a courtyard at noon and a still
-life (Lighting), a robot that walks and a car that drives (Rig & Animation), and four games (Real-Time). Simulation,
-Compute and Machine Learning keep two of their small scenes there until they have larger ones. They live in
+the Context View. There are 15: a village street (Scene), a market stall (Geometry), washing day in a gale
+(Simulation), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig &
+Animation), and four games (Real-Time). Compute and Machine Learning keep two of their small scenes there until they
+have larger ones. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 
-The small scenes each context was built and tested with, 104 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 106 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

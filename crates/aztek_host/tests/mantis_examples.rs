@@ -208,3 +208,72 @@ fn no_mantis_example_is_grey() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+/// Simulation's example plays out as its story says: the sheets blow out from their pegs, the crates land on the tarp
+/// over the cart, rain falls, the lantern swings clear of its post. Played twice, and saved half way and opened again,
+/// it comes out the same; a jump straight to the end steps once and does not fail.
+#[test]
+fn washing_day_in_a_gale_plays_out() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let path = repo("examples/mantis/simulation/washing_day_in_a_gale.ma").to_string_lossy().replace('\\', "/");
+    let num = |c: &mut Core, mel: &str| -> Vec<f64> {
+        let v = c.mel(mel);
+        match v.as_array() {
+            Some(a) => a.iter().filter_map(Value::as_f64).collect(),
+            None => v.as_f64().into_iter().collect(),
+        }
+    };
+    let play = |c: &mut Core| -> (Vec<f64>, f64) {
+        let mut lantern_x = f64::MAX;
+        for t in 1..=120 {
+            c.mel_checked(&format!("currentTime {t};")).unwrap();
+            lantern_x = lantern_x.min(num(c, "xform -q -ws -t lantern;")[0]);
+        }
+        let mut crates = Vec::new();
+        for k in 1..=4 {
+            crates.push(num(c, &format!("xform -q -ws -t crate{k};"))[1]);
+        }
+        (crates, lantern_x)
+    };
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o \"{path}\";")).unwrap();
+    // The wrong way first: straight to the last frame and back.
+    c.mel_checked("currentTime 120; currentTime 1;").unwrap();
+    let (crates, lantern_x) = play(&mut c);
+    for (k, y) in crates.iter().enumerate() {
+        // On the tarp, which lies on the cart's board (its top at 98): not in the air, not through the floor.
+        assert!((100.0..200.0).contains(y), "crate{} ends at height {y}", k + 1);
+    }
+    for s in ["sheetStriped", "sheetChecked", "sheetYellow"] {
+        let peg = num(&mut c, &format!("pointPosition -w {s}.vtx[157];"));
+        let hem = num(&mut c, &format!("pointPosition -w {s}.vtx[7];"));
+        assert!((peg[1] - 350.0).abs() < 1.0 && (peg[2] + 250.0).abs() < 1.0, "{s} keeps its peg: {peg:?}");
+        assert!(hem[2] > -230.0, "{s} is blown out by the gale: {hem:?}");
+    }
+    assert!(num(&mut c, "getAttr rainShape.count;")[0] > 100.0, "it rains");
+    // The lantern's post stands at x 470 with a radius of 7; the lantern (radius 14) swings clear of it.
+    assert!(lantern_x > 470.0 + 7.0 + 14.0, "the lantern swings into its post: x {lantern_x}");
+    // Twice the same.
+    c.mel_checked("currentTime 1;").unwrap();
+    let (again, _) = play(&mut c);
+    for (a, b) in crates.iter().zip(&again) {
+        assert!((a - b).abs() < 1.0, "played twice: {crates:?} then {again:?}");
+    }
+    // Saved half way, with a field deleted and the delete undone, then opened again and played.
+    let dir = std::env::temp_dir().join(format!("aztek_washing_day_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let saved = dir.join("half_way.ma").to_string_lossy().replace('\\', "/");
+    c.mel_checked("currentTime 1;").unwrap();
+    for t in 1..=60 {
+        c.mel_checked(&format!("currentTime {t};")).unwrap();
+    }
+    c.mel_checked(&format!("delete gale; currentTime 61; undo; file -rename \"{saved}\"; file -f -s -type \"mayaAscii\";")).unwrap();
+    let mut d = Core::new();
+    d.mel_checked(&format!("file -f -o \"{saved}\";")).unwrap();
+    d.mel_checked("currentTime 1;").unwrap();
+    let (reopened, _) = play(&mut d);
+    for (a, b) in crates.iter().zip(&reopened) {
+        assert!((a - b).abs() < 1.0, "saved and opened again: {crates:?} then {reopened:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
