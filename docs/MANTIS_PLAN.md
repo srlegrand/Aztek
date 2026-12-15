@@ -63,6 +63,11 @@ How an item is worked:
    - e. A playblast (in progress, 15/12/2026 04:38 UTC).
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
+   Slices:
+   - a. Open MPI on the local machine: a job in `mpi` mode run by a real `mpirun` (in progress, 15/12/2026 05:45 UTC).
+   - b. Slurm on the local machine: `slurmctld` and `slurmd` on this host, a job in `slurm` mode submitted by its
+     `job.submit.sh` and run.
+   - c. Kubernetes with kind, where its images can be fetched here; otherwise say so.
 
 ## 3. Geometry
 
