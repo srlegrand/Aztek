@@ -114,9 +114,15 @@ How an item is worked:
        Disney's Moana Island (tens of gigabytes).
      - c5. Pixar's Kitchen Set in the tests (srlegrand, 15/12/2026: tests only, never in the repository, never
        pictured): done 15/12/2026 (see Done).
-     - c6. Importing and exporting many small meshes is slow: the Kitchen Set's 1,788 meshes of 275,656 faces take
-       about 7 s each way, where the chess set's 49 meshes of 723,568 faces take a third of a second. Find what costs
-       per mesh and bring it down. (in progress, 15/12/2026 16:38 UTC)
+     - c6. Importing and exporting many small meshes cost more with every mesh: done 15/12/2026 (see Done).
+     - c7. A single-sided mesh (`doubleSided` 0) is not drawn in the viewport from the side its normals face (from
+       behind was not looked at). USD's `doubleSided` is false unless a file says otherwise, so a production stage imported into
+       nodes (the Kitchen Set, the unit scene `props_named_alike_shade_and_round_trip.usda`) draws nothing. Seen
+       15/12/2026: `polyPlane -ax 0 0 1` with `doubleSided` 0, face normal (0, 0, 1) by `polyInfo -fn`, seen from the
+       default camera, is not drawn; the same plane double-sided is. Every culling pipeline in
+       `aztek_host/src/render.rs` (`main`'s file) is built with `FrontFace::CLOCKWISE`, so the cull is likely the wrong
+       way round; the back face pass (`CullModeFlags::FRONT`) shares the setting and needs checking with it. Fix with a
+       test that draws single-sided and double-sided planes and boxes from both sides, Backface Culling on and off.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -404,6 +410,15 @@ How an item is worked:
 
 ## Done
 
+- 15/12/2026: Contexts, 8c6: many small meshes cost each the same. Profiled with `perf`: each imported mesh's
+  `sets -forceElement` asked every shading group for its members by name, and a name walks every node of the same
+  short name; export asked every group again for each shape. Groups and sets are now kept by the graph until a node
+  is made or deleted, a group is asked for its bound ids before its members are named, a set's names are reused while
+  no node is made, deleted, renamed or moved, and the importer gives materials by id. The Kitchen Set in Aztek: import
+  1.62 s (8.6 s), `azUsdOut` 0.53 s (8.0 s), import back 1.04 s (6.1 s). Tests: `many_small_meshes_cost_the_same_each`
+  and the unit scene `props_named_alike_shade_and_round_trip.usda` in `aztek_usd/tests/import.rs`, three assignment
+  cases in `aztek_scene/tests/shading.rs`. Left: an import of 1,000 props named alike still takes 5 times as long as
+  one of 250 (creating nodes of one name); single-sided meshes do not draw (c7).
 - 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
   `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
   image, and `mayaUSDImport` makes a `standardSurface` with file nodes and a tangent space `bump2d` for its normal map.

@@ -403,6 +403,13 @@ imported into nodes, written by the Compute context's USD export and imported ag
 `python3 tools/mantis_usd_scenes.py` into a folder git ignores; credits in
 [docs/MANTIS_USD_SCENES.md](docs/MANTIS_USD_SCENES.md), timing, memory and what they found in
 [docs/MANTIS.md](docs/MANTIS.md). The chess set's 723,568 faces import in a third of a second and export in a fifth.
+Many small meshes cost each the same: Pixar's Kitchen Set, used in the tests only and never pictured, imports its
+1,788 props in 1.6 s and exports them in half a second, where both took about 8 s before.
+
+![120 small props named alike, imported from a USD stage, each shaded by one of twelve materials or by its display colour](docs/mantis-usd-props-named-alike.png)
+*The unit scene `props_named_alike_shade_and_round_trip.usda`: 120 props, each `Prop_<i>|Geom|Prop`, imported in
+0.04 s with each in its material's group. `doubleSided` is switched on in the script: a single-sided mesh does not
+draw in the viewport yet (plan item 8c7).*
 
 The chess set's materials are MaterialX documents referenced as layers. Aztek reads them as the reference's USD
 plug-in does: the viewport and Harold draw each piece with its images, and an import makes `standardSurface`

@@ -351,7 +351,7 @@ the step, the application's own included):
 | Standard Shader Ball | 12 meshes, 7,998 faces | 0.05 s | 0.01 s, 169 KB | 0.02 s | 177 MB |
 | Teapot | 1 mesh, 1,236 faces (12,144 triangles for the Fancy variant) | 0.01 s | under 0.01 s, 31 KB | under 0.01 s | 158 MB |
 | USD Mini Car Kit | 6 meshes, 1,988 faces; seven vehicles | 0.02 s | 0.01 s, 126 KB | 0.01 s | 167 MB |
-| Pixar's Kitchen Set (tests only) | 1,788 meshes, 275,656 faces, 536,949 triangles drawn | 8.6 s | 8.0 s, 7.5 MB | 6.1 s | 1.2 GB |
+| Pixar's Kitchen Set (tests only) | 1,788 meshes, 275,656 faces, 536,949 triangles drawn | 1.62 s (8.6 s before 8c6) | 0.53 s, 7.5 MB (8.0 s before) | 1.04 s (6.1 s before) | 1.2 GB |
 
 What they found, and what is fixed:
 
@@ -374,6 +374,20 @@ What they found, and what is fixed:
   `a_stage_has_the_box_of_its_import` in `production_scenes.rs` (each scene's stage box against the box of the
   same file imported into nodes) and `tools/ui_checks/usd_frame.py` (F, A and View Fit on the chess set from a
   camera thrown away, and F on a stage whose file is missing).
+- Fixed (8c6, 15/12/2026): many small meshes cost more with every mesh already there. The Kitchen Set's 1,788 meshes
+  took about 8 s to import and 9 s to export, where the chess set's 49 large ones take a third of a second. Profiled
+  with `perf`: giving each imported mesh its material (`sets -forceElement`) asked every shading group of the scene
+  for its members by name, and naming a node walks every node of the same short name, which a production set has by
+  the hundred (`Geom`, `Prop`); export asked every group again for each shape. Now the graph keeps its list of
+  shading groups and of sets until a node is made or deleted (`Graph::nodes_where`), a group is asked for the ids its
+  members are bound to before their names (`holds_any`, as new meshes joining the default group already were), a
+  shape no group holds joins one without the group's members being named again, a set's member names are reused
+  while no node is made, deleted, renamed or moved (`Graph::names_epoch`), and the importer gives materials by id.
+  In the tests on two cores: the Kitchen Set imports in 1.2 to 1.6 s and exports in 0.5 to 1.2 s; the whole test
+  went from 65 s to 17 s. `many_small_meshes_cost_the_same_each` in `crates/aztek_usd/tests/import.rs` imports and
+  exports 250 and 1,000 props named alike (`Prop_<i>|Geom|Prop`, twelve materials and a display colour) and fails
+  when four times the props take more than nine times as long: before, export took 39 times as long. The unit scene
+  `tests/unit_scenes/usd/props_named_alike_shade_and_round_trip.usda` holds 120 of them.
 - A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
   warning line. A garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.
