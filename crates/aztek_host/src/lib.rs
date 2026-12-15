@@ -31,6 +31,7 @@ pub mod panel_cmds;
 pub mod pipeline;
 pub mod script_out;
 pub mod copy_out;
+pub mod usd_out;
 #[cfg(feature = "python")]
 mod python;
 mod native_plugin;

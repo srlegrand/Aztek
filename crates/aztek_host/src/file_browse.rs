@@ -3,7 +3,7 @@
 //! the folder the file would go to. The attribute's definition says which it is (`flags::FILE_WRITTEN`,
 //! `flags::FILE_AWAITED`); this says where to start and what to offer.
 
-use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, COPY_OUT, SCRIPT_OUT, WAIT_OUT};
+use crate::pipeline::{cache_file, full_path, int, project_dir, project_rule_dir, string, CACHE_OUT, COPY_OUT, SCRIPT_OUT, USD_OUT, WAIT_OUT};
 use crate::Core;
 use aztek_scene::plug::{flags, PlugType};
 use serde_json::{json, Value};
@@ -73,6 +73,13 @@ pub fn browse(core: &mut Core, plug: &str) -> Value {
             } else {
                 (file, format!("Alembic (*.abc);;{all}"), "abc")
             }
+        }
+        (USD_OUT, "file") => {
+            let file = crate::usd_out::usd_file(s, id);
+            if let Some(dir) = file.parent() {
+                made(dir);
+            }
+            (Some(file), format!("USD (*.usd *.usda *.usdc *.usdz);;{all}"), "usd")
         }
         (COPY_OUT, "destination") => {
             // The folder copied to is made when it is browsed for, as a run makes it, so the dialog starts in it.

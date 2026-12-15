@@ -257,8 +257,8 @@ the outputs are wired into, with each job's dispatcher in the row above it, besi
 
 ![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](mantis-compute.png)
 
-Seven node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait, Copy; Jobs: Job, Dispatcher) or with
-`createNode`:
+Eight node types, made from the context's Tab menu (Outputs: Render, Cache, Script, Wait, Copy, USD Export; Jobs: Job,
+Dispatcher) or with `createNode`:
 
 - `azRenderOut`: a Harold render through `camera` over a frame range (the time slider's, or `startFrame`, `endFrame`,
   `byFrame` with `useTimeSlider` off). The camera it names shows above it, wired in; dragging a camera onto a render
@@ -270,6 +270,8 @@ Seven node types, made from the context's Tab menu (Outputs: Render, Cache, Scri
   names are there (see Outputs that wait, below).
 - `azCopyOut`: a copy or publish of what the outputs wired into it wrote, and of files it names (see A copy or a
   publish, below).
+- `azUsdOut`: a USD export of the scene, or of the objects wired in, with the USD exporter's options (see A USD export
+  as an output, below).
 - `azJob`: the outputs wired into `outputs`, cut into tasks of `chunkSize` frames. A task's images are named as the
   whole range names them, with the frame's number, also when the task is one frame.
 - `azDispatcher`, wired into a job's `dispatcher[0]`: where the tasks run (`mode`).
@@ -313,6 +315,50 @@ is written to files. The tasks of a job run in no fixed order unless something i
 the job's renders or caches written first has them wired into its `after` (next section).
 
 The line under the node says the language or the file's name and how often it runs (`Python, each frame`).
+
+### A USD export as an output
+
+`azUsdOut` writes the scene to a USD file through the reference's USD exporter (`mayaUSDExport`), with the
+exporter's options held on the node, so the export is set once and runs the same each time, here or in a job.
+
+- What is written: the objects wired into `objects` (an object dragged onto the node in the Context View offers
+  Export this object), else the ones named in `objectNames`, each with what is below it; neither, the whole scene.
+- `file`: a full path is used as written; a name or a relative path goes under the folder the project's `scene` rule
+  names (`scenes`), where the reference's export dialog starts; empty is `<node>.usd` there. It ends in `.usd`,
+  `.usda`, `.usdc` or `.usdz`, or the run fails before anything is written. `defaultUSDFormat` says how a `.usd` is
+  encoded: `usdc` (binary, the exporter's default) or `usda` (text).
+- `animation` off (the default, as the export dialog's): one static sample at the current time. On: the node's frames
+  (the time slider's, or `startFrame`, `endFrame`, `byFrame`), sampled into the one file.
+- The exporter's options, as attributes of the exporter's own names and defaults: `exportUVs`, `exportColorSets`,
+  `exportDisplayColor`, `exportVisibility`, `exportInstances`, `exportBlendShapes`, `exportMaterials` (off writes
+  `shadingMode none`), `exportAssignedMaterials`, `exportSkels` and `exportSkin` (none, auto, explicit),
+  `mergeTransformAndShape`, `stripNamespaces`, `eulerFilter`, `worldspace`, `defaultCameras`,
+  `includeEmptyTransforms`, `preserveUVSetNames`, `exportStagesAsRefs`, `flatten`, `defaultMeshScheme`,
+  `materialsScopeName`, `rootPrim`, `rootPrimType`, `defaultPrim`, `kind`, `exportRelativeTextures`, `upAxis`,
+  `metersPerUnit`.
+- `options`: anything else the exporter takes, written as the export dialog writes it, `name=value` separated by `;`
+  (`filterTypes=[nurbsCurve];frameSample=[0,0.5]`). Long or short names; they win over the attributes. A name the
+  exporter does not take is left out with a warning that names it. `file` and `selection` are the node's own and are
+  an error there.
+
+`outputRun` with `-frames` writes those frames when `animation` is on, and one sample at their first when it is off;
+either way the time is put back after. In a job the node is one task, whatever `chunkSize` is: over its range when
+animated, at the current time when not (the run's copy of the scene keeps the time it had). It can wait for other
+outputs and be waited for, as any output.
+
+The file is written beside its place under another name (`stage.writing-<process>.usd`) and moved over it once whole:
+an export that fails, or a task ended half way, leaves the file that was there as it was and nothing beside it. A
+failure is an error line with the node's name before the exporter's words, and the scene, its selection and the time
+are as they were. The line under the node says what is written, where and how (`1 object to ball.usd, frames 1 to
+24`, `the scene to set.usda, static`).
+
+Tests in `crates/aztek_host/tests/usd_out.rs`; `tools/ui_checks/usd_export.py` presses the Run buttons of
+`usd_exports_with_options` (twice each) and of `usd_exports_that_fail`, and makes one from the Tab menu, under Xvfb
+with xdotool. Six scenes in `examples/mantis/compute/`.
+
+![Two screens: three USD exports of one scene, each with its own options, run from their buttons; underWorld selected, its options in the Attribute Editor](mantis-compute-usd.png)
+
+![Two screens: three USD exports that fail; the error line of missing, which names an object that is not in the scene](mantis-compute-usd-fail.png)
 
 ### Outputs that wait
 
@@ -617,6 +663,7 @@ is not there, as a run makes it; folders under it are not.
 | --- | --- | --- | --- | --- |
 | `azInfer` | `outputFile` | a file to save | the project's `images` (or the written path's folder) | the name written, or `<node>.png`; PNG and JPEG |
 | `azCacheOut` | `file` | a file to save | the project's `cache` | the name written, or `<node>.abc` or `.usd` by `format` |
+| `azUsdOut` | `file` | a file to save | the project's `scenes` (or the written path's folder) | the name written, or `<node>.usd`; USD files |
 | `azWaitOut` | `files` | any name | the project, or the first file's folder | |
 | `azModel` | `file` | a file to open | the project, or the written path's folder | safetensors and GGUF |
 | `azScriptOut` | `file` | a file to open | the project, or the written path's folder | MEL and Python |
