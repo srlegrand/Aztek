@@ -99,7 +99,8 @@ Objects. A wire means one drives another: a constraint, a connection. Double cli
 The inside of one object: what makes its geometry, its history top down, ending in its shape. Drag from the dot under
 a node to nothing and pick an edit: it lands straight after that node, in the middle of the history if that is where
 the node is. Drag from one node onto another and the second takes its mesh from the first. Edits cut out of the
-history stay as greyed loose ends, to be wired back or deleted.
+history stay as greyed loose ends, to be wired back or deleted. An edit whose result would not fit in the memory free
+(smoothing a mesh of a million faces again, say) is refused with both figures instead of letting the system end Aztek.
 
 ![The Geometry context: two deformed spheres blended into a third through a blend shape](docs/mantis-context-geometry.png)
 *`two_branches_into_one`: inside `hero`, its own sphere and two deformed copies meet in a blend shape, `mix`.*

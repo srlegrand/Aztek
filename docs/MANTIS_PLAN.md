@@ -873,3 +873,12 @@ How an item is worked:
   switch variants, import, export and import them again, with timing and memory in docs/MANTIS.md. Fixed: instance
   sources of one name were written as one (every chess pawn's top came back as its body); `xform -q` on a shape ended
   Aztek. Left: MaterialX layers (c2), proxy bounds (c3), larger scenes (c4).
+- 15/12/2026: Stability pass, Geometry, all 11 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb (every entry of every node's menu, Tab, drags, Delete, undo). It
+  found two ways Aztek ended, both fixed with tests: pressing every edit of the menu again and again (Smooth, Bevel,
+  Extrude, Subdivide, Mirror) grew one mesh until the system killed Aztek for want of memory, and an edit is now
+  refused with both figures when its result would not fit (`mesh_budget.rs`); Delete over a selection holding
+  deformers and the Orig shape they read reached a node the delete had just removed. The pass then ran to the end with
+  Aztek still there; its 245 error lines are all the refusals. Left: a scene takes 2 to 10 minutes here, the view
+  drawing meshes of a million faces in software; how much memory the view itself holds per corner was not measured
+  apart from the rest (an edit wants room for six copies of its result).

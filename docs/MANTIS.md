@@ -366,6 +366,35 @@ What they found, and what is fixed:
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four proxies, `shareStage` off so each holds its own
 variant (tractor, ambulance, formula, van).*
 
+## A mesh edit never takes Aztek down
+
+Smoothing, dividing, extruding, bevelling and mirroring multiply a mesh's corners, so a few in a row, or one with many
+divisions, could ask for more memory than the machine has, and the system ended Aztek (found in the stability pass
+over Geometry on 15/12/2026, which pressed every edit of a node's menu again and again on one mesh). Before such an
+edit is made, `crates/aztek_scene/src/mesh_budget.rs` works out the corners it would make from its settings and the
+faces it works on (a corner costs about 200 bytes, and room is wanted for six copies of the result: the history's,
+the deformers' after it, the view's buffers, what the edit works with on the way) and compares them with the memory
+free, the process's control group limit included:
+
+- A command that would not fit is refused with both figures and makes no node. Four levels of smoothing on a sphere
+  of 400 faces with 64 MB free: `polySmooth: the result would have about 99840 faces and need about 457 MB of memory,
+  and 64 MB is free; nothing was changed`.
+- Past what a mesh's 32-bit indices can hold (`polySubdivideFacet -dv 30` on a cube) it is refused whatever is free.
+- A history node asked for too much later (its divisions raised in the Channel Box, its input grown upstream) passes
+  its input through with a warning, so the scene still draws; lowering the setting or freeing memory brings the edit
+  back.
+- An edit that adds no faces (Quadrangulate, Reduce) still makes a whole new mesh, so it is checked too: a mesh grown
+  past a sixth of the memory free can be looked at but not edited until memory is freed. Edits whose result needs
+  less than 64 MB are not checked. Only faces narrow the estimate: an edit on ten faces of a large mesh is made when
+  one on the whole of it would not be.
+
+Tests in `crates/aztek_scene/tests/mesh_budget.rs`, the stability pass's case among them.
+
+The same pass then selected everything in a node's history and pressed Delete: the deformers, their handles and the
+Orig shape they read. Closing the chain removed the Orig shape before its turn came, and reading the gone node ended
+Aztek. Now what is already gone is passed over (`deleting_deformers_with_their_orig_shape_selected_does_not_end_the_program`
+in `deform_handles.rs`).
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do
