@@ -380,35 +380,98 @@ fn the_queues_and_clouds_submit_a_stage_after_the_one_before() {
     assert!(!ran.status.success());
     assert_eq!(calls.lines().filter(|l| l.contains("jobs submit")).count(), 1, "{calls}");
 
-    // Kubernetes: an indexed Job a stage; each is watched until it is complete before the next is applied.
+    // Kubernetes: an indexed Job a stage, named by the job and the run (here the folder written, `submit`); each is
+    // watched until it is complete before the next is made.
     c.mel_checked("setAttr farm.mode 8;").unwrap();
     let watch = "case \"$*\" in *condition=complete*) n=$(cat count 2>/dev/null || echo 0); n=$((n + 1)); echo $n > count; [ $((n % 2)) = 0 ] ;; *condition=failed*) exit 1 ;; esac";
     let (written, calls, ran) = quick(&mut c, &[("kubectl", watch)]);
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
-    let kubectl: Vec<&str> = calls.lines().filter(|l| l.starts_with("kubectl") && !l.contains("condition=failed")).collect();
+    let kubectl: Vec<&str> = calls.lines().filter(|l| l.starts_with("kubectl") && !l.contains("condition=failed") && !l.contains("get pods") && !l.contains("get -n gpu --request-timeout")).collect();
     assert_eq!(
         kubectl,
         vec![
-            "kubectl apply -f job-0.k8s.yaml",
-            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-0",
-            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-0",
-            "kubectl apply -f job-1.k8s.yaml",
-            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-1",
-            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-1",
-            "kubectl apply -f job-2.k8s.yaml",
-            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-2",
-            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-2",
-            "kubectl apply -f job-3.k8s.yaml",
+            "kubectl create -f job-0.k8s.yaml",
+            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-submit-0",
+            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-submit-0",
+            "kubectl create -f job-1.k8s.yaml",
+            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-submit-1",
+            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-submit-1",
+            "kubectl create -f job-2.k8s.yaml",
+            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-submit-2",
+            "kubectl wait -n gpu --for=condition=complete --timeout=0 job/job-submit-2",
+            "kubectl create -f job-3.k8s.yaml",
         ]
     );
+    // Each Job's name is printed as it is made, as Slurm's ids are.
+    let said = String::from_utf8_lossy(&ran.stdout);
+    assert!(said.contains("job-0: submitted as job-submit-0") && said.contains("job-3: submitted as job-submit-3"), "{said}");
     let first = read(&written, "job-0.k8s.yaml");
-    assert!(first.contains("name: job-0") && first.contains("namespace: gpu") && first.contains("completions: 3") && first.contains("parallelism: 2") && first.contains("computeTask -index $JOB_COMPLETION_INDEX job"), "{first}");
+    assert!(
+        first.contains("name: job-submit-0") && first.contains("aztek-job: job") && first.contains("namespace: gpu") && first.contains("completions: 3") && first.contains("parallelism: 2") && first.contains("backoffLimit: 0") && first.contains("i=$JOB_COMPLETION_INDEX;") && first.contains("computeTask -index $i job"),
+        "{first}"
+    );
+    // The run's folder is the copy's: each task writes its log there and prints it again for kubectl logs.
+    assert!(first.contains("/submit/job-$i.log") && first.contains("exit $code"), "{first}");
+    assert!(!first.contains("volumes:"), "no mounts asked for: {first}");
     let last = read(&written, "job-3.k8s.yaml");
-    assert!(last.contains("completions: 1") && last.contains("parallelism: 1") && last.contains("computeTask -index $((JOB_COMPLETION_INDEX + 5)) job"), "{last}");
-    // A Job that fails: the next is not applied.
+    assert!(last.contains("completions: 1") && last.contains("parallelism: 1") && last.contains("i=$((JOB_COMPLETION_INDEX + 5));"), "{last}");
+    // A Job that fails: the next is not made.
     let (_, calls, ran) = quick(&mut c, &[("kubectl", "case \"$*\" in *condition=complete*) exit 1 ;; *condition=failed*) exit 0 ;; esac")]);
     assert!(!ran.status.success());
-    assert_eq!(calls.lines().filter(|l| l.contains("apply")).count(), 1, "{calls}");
+    assert!(String::from_utf8_lossy(&ran.stderr).contains("job-submit-0: a task failed"), "{}", String::from_utf8_lossy(&ran.stderr));
+    assert_eq!(calls.lines().filter(|l| l.contains("create -f")).count(), 1, "{calls}");
+    // A pod whose container cannot start (an image the node cannot fetch) is waited for by Kubernetes for ever: the
+    // Job is deleted, the script fails with the reason, and nothing after it is made.
+    let stuck = "case \"$*\" in *condition=*) exit 1 ;; *get\\ pods*) echo 'ErrImagePull: failed to pull image \"nowhere:0\"' ;; esac";
+    let (_, calls, ran) = quick(&mut c, &[("kubectl", stuck)]);
+    assert!(!ran.status.success());
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(said.contains("job-submit-0: a task's container cannot start (ErrImagePull: failed to pull image \"nowhere:0\")"), "{said}");
+    assert!(calls.lines().any(|l| l == "kubectl delete -n gpu job job-submit-0 --wait=false"), "{calls}");
+    assert_eq!(calls.lines().filter(|l| l.contains("create -f")).count(), 1, "{calls}");
+    // A cluster that stops answering while a stage runs (or a Job deleted from outside): the script gives up after
+    // three looks in a row (two minutes when the server is not there) rather than waiting for ever.
+    let gone = "case \"$*\" in *condition=*) exit 1 ;; *get\\ -n\\ gpu\\ --request-timeout*) echo 'The connection to the server was refused' >&2; exit 1 ;; esac";
+    let (_, calls, ran) = quick(&mut c, &[("kubectl", gone)]);
+    assert!(!ran.status.success());
+    assert!(String::from_utf8_lossy(&ran.stderr).contains("job-submit-0: the cluster stopped answering, or the Job was deleted"), "{}", String::from_utf8_lossy(&ran.stderr));
+    assert_eq!(calls.lines().filter(|l| l.contains("--request-timeout=20s job job-submit-0")).count(), 3, "{calls}");
+    assert_eq!(calls.lines().filter(|l| l.contains("create -f")).count(), 1, "{calls}");
+    // The Job refused (a name taken, a namespace not there): nothing after it, and the script fails.
+    let (_, calls, ran) = quick(&mut c, &[("kubectl", "case \"$1\" in create) echo 'Error from server (NotFound): namespaces \"gpu\" not found' >&2; exit 1 ;; esac")]);
+    assert!(!ran.status.success());
+    assert_eq!(calls.lines().count(), 1, "{calls}");
+
+    // Mounts: a folder of the node (hostPath) at its own path or another, and a claim; anything else is refused.
+    c.mel_checked("setAttr -type \"string\" farm.mounts \"/var/tmp/projects, /opt/aztek:/aztek ,renders:/mnt/renders\";").unwrap();
+    let (written, _, _) = quick(&mut c, &[("kubectl", watch)]);
+    let first = read(&written, "job-0.k8s.yaml");
+    for part in [
+        "volumeMounts:\n            - name: m0\n              mountPath: \"/var/tmp/projects\"",
+        "- name: m1\n              mountPath: \"/aztek\"",
+        "- name: m2\n              mountPath: \"/mnt/renders\"",
+        "volumes:\n        - name: m0\n          hostPath:\n            path: \"/var/tmp/projects\"",
+        "- name: m1\n          hostPath:\n            path: \"/opt/aztek\"",
+        "- name: m2\n          persistentVolumeClaim:\n            claimName: \"renders\"",
+    ] {
+        assert!(first.contains(part), "{part:?} not in {first}");
+    }
+    for bad in ["renders", "renders:mnt", ":/mnt"] {
+        c.mel_checked(&format!("setAttr -type \"string\" farm.mounts \"{bad}\";")).unwrap();
+        let e = c.mel_checked("computePlan job").unwrap_err();
+        assert!(e.contains("mounts"), "{bad}: {e}");
+    }
+    // <program> and <project>: the program's folder and the project's, where the tasks look for them.
+    c.mel_checked("setAttr -type \"string\" farm.mounts \"<program>,<project>\"; setAttr -type \"string\" farm.program \"/opt/aztek-9/AppRun\";").unwrap();
+    let (written, _, _) = quick(&mut c, &[("kubectl", watch)]);
+    let first = read(&written, "job-0.k8s.yaml");
+    let project = slash(&dir);
+    assert!(first.contains("path: \"/opt/aztek-9\"") && first.contains(&format!("path: \"{project}\"")) && first.contains(&format!("mountPath: \"{project}\"")), "{first}");
+    c.mel_checked("setAttr -type \"string\" farm.remoteProject \"/mnt/shows/one\";").unwrap();
+    let (written, _, _) = quick(&mut c, &[("kubectl", watch)]);
+    let first = read(&written, "job-0.k8s.yaml");
+    assert!(first.contains(&format!("path: \"{project}\"")) && first.contains("mountPath: \"/mnt/shows/one\"") && first.contains("/mnt/shows/one/submit/job-$i.log"), "{first}");
+    c.mel_checked("setAttr -type \"string\" farm.mounts \"\"; setAttr -type \"string\" farm.remoteProject \"\"; setAttr -type \"string\" farm.program \"/opt/aztek/aztek\";").unwrap();
 
     // No waiting: every mode's submission is the one file and the one command it always was.
     c.mel_checked("disconnectAttr gate.message last.after; disconnectAttr geo.message pack.after; disconnectAttr geo.message gate.after; disconnectAttr pack.message gate.after; setAttr farm.mode 3;").unwrap();

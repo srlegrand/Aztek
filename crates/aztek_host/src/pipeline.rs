@@ -195,6 +195,7 @@ pub fn register_types() {
                 text("remoteProject", "rpj", "", "The project's folder as the machines that run tasks see it, when it is not the same path as here. Empty: the same."),
                 text("queue", "q", "", "The queue, partition, pool or job queue submitted to, as the mode's tool names it."),
                 text("image", "img", "", "The container image tasks run in: awsBatch's job definition, azureBatch's job id, gcpBatch's and kubernetes' image."),
+                text("mounts", "mnt", "", "kubernetes: what each task's container mounts, comma separated, each source:path. A source that starts with / is a folder of the node (hostPath), any other the name of a PersistentVolumeClaim. A folder given alone is mounted at the same path. <program> is the program's folder and <project> the project's, each mounted where the tasks look for it."),
             ],
         );
     });
@@ -644,6 +645,11 @@ pub struct Plan {
     /// For each task, the tasks to be done before it starts, and the tasks as stages (`Work`).
     pub after: Vec<Vec<usize>>,
     pub stages: Vec<(usize, usize)>,
+    /// The run's own name (its folder's, in lower case), which a Kubernetes Job's name carries so that every run is
+    /// a Job of its own.
+    pub run: String,
+    /// kubernetes: what a task's container mounts, as source and path.
+    pub mounts: Vec<(String, String)>,
 }
 
 pub(crate) fn slashed(p: &Path) -> String {
@@ -806,6 +812,61 @@ impl Plan {
         }
     }
 
+    /// A Kubernetes Job's name: the job's, then the run's, so that a second run is a Job of its own (a Job's spec
+    /// cannot be changed once it is made). Cut to 52 characters, since a task's pod is named after it with its index.
+    fn k8s_name(&self, stage: Option<usize>) -> String {
+        let mut name = self.name();
+        if !self.run.is_empty() {
+            name = format!("{name}-{}", self.run);
+        }
+        if let Some(k) = stage {
+            name = format!("{name}-{k}");
+        }
+        if name.len() > 52 {
+            let tail = name.split_off(name.len() - 30);
+            name.truncate(21);
+            name = format!("{}-{}", name.trim_end_matches('-'), tail.trim_start_matches('-'));
+        }
+        if name.starts_with(|c: char| !c.is_ascii_alphabetic()) {
+            name = format!("j{name}");
+        }
+        name
+    }
+
+    /// An indexed Job of `size` tasks counted from `first`, named `job_name`. With the run's folder in reach (no
+    /// scene of the dispatcher's own), each task also writes its log there, as `<job>-<task>.log`.
+    fn k8s_job(&self, job_name: &str, size: usize, first: usize) -> String {
+        let parallel = if self.max_tasks > 0 { self.max_tasks.min(size) } else { size };
+        let namespace = if self.queue.is_empty() { String::new() } else { format!("  namespace: {}\n", self.queue) };
+        let index = Self::numbered_from("JOB_COMPLETION_INDEX", first);
+        let index = if first == 0 { format!("${index}") } else { index };
+        let mut command = self.task_command("$i");
+        if let Some(dir) = self.copy.as_ref().and_then(|c| c.parent()) {
+            let log = format!("{}/{}-$i.log", self.far(&slashed(dir)), self.name());
+            command = format!("{command} > {log} 2>&1; code=$?; cat {log}; exit $code", log = format!("\"{log}\""));
+        }
+        let command = serde_json::to_string(&format!("i={index}; {command}")).unwrap_or_default();
+        let (mut mounts, mut volumes) = (String::new(), String::new());
+        for (k, (source, path)) in self.mounts.iter().enumerate() {
+            let q = |t: &str| serde_json::to_string(t).unwrap_or_default();
+            mounts.push_str(&format!("            - name: m{k}\n              mountPath: {}\n", q(path)));
+            if source.starts_with('/') {
+                volumes.push_str(&format!("        - name: m{k}\n          hostPath:\n            path: {}\n", q(source)));
+            } else {
+                volumes.push_str(&format!("        - name: m{k}\n          persistentVolumeClaim:\n            claimName: {}\n", q(source)));
+            }
+        }
+        if !mounts.is_empty() {
+            mounts = format!("          volumeMounts:\n{mounts}");
+            volumes = format!("      volumes:\n{volumes}");
+        }
+        format!(
+            "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: {job_name}\n{namespace}  labels:\n    aztek-job: {}\nspec:\n  completions: {size}\n  parallelism: {parallel}\n  completionMode: Indexed\n  backoffLimit: 0\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n        - name: aztek\n          image: {}\n          command: [\"/bin/sh\", \"-c\", {command}]\n{mounts}{volumes}",
+            self.name(),
+            serde_json::to_string(&self.image).unwrap_or_default()
+        )
+    }
+
     /// A task's number for a queue that counts a stage's tasks from 0 in `variable`.
     fn numbered_from(variable: &str, first: usize) -> String {
         if first == 0 {
@@ -830,7 +891,7 @@ impl Plan {
                 loc = quoted(&location)
             )),
             "kubernetes" => script.push_str(&format!(
-                "# A Job waits for no other Job: each is watched until it is complete or has failed.\nended() {{\n  until kubectl wait{namespace} --for=condition=complete --timeout=0 \"job/$1\" >/dev/null 2>&1; do\n    if kubectl wait{namespace} --for=condition=failed --timeout=0 \"job/$1\" >/dev/null 2>&1; then echo \"$1: failed\" >&2; return 1; fi\n    sleep 10\n  done\n}}\n"
+                "# A Job waits for no other Job: each is watched until it is complete or has failed.\nended() {{\n  misses=0\n  until kubectl wait{namespace} --for=condition=complete --timeout=0 \"job/$1\" >/dev/null 2>&1; do\n    if kubectl wait{namespace} --for=condition=failed --timeout=0 \"job/$1\" >/dev/null 2>&1; then echo \"$1: a task failed, so the stages after it were not submitted\" >&2; return 1; fi\n    # A cluster that stops answering, or a Job deleted from outside, would leave this waiting for ever.\n    if kubectl get{namespace} --request-timeout=20s job \"$1\" >/dev/null 2>&1; then misses=0; else misses=$((misses + 1)); fi\n    if [ \"$misses\" -ge 3 ]; then echo \"$1: the cluster stopped answering, or the Job was deleted, so the stages after it were not submitted\" >&2; return 1; fi\n    # A container that cannot start (an image not there, a claim not bound) is waited for by Kubernetes for ever.\n    stuck=$(kubectl get pods{namespace} -l \"job-name=$1\" -o jsonpath='{{range .items[*]}}{{range .status.containerStatuses[*]}}{{.state.waiting.reason}}: {{.state.waiting.message}}{{\"\\n\"}}{{end}}{{end}}' 2>/dev/null | grep -E '^(ErrImagePull|ImagePullBackOff|ErrImageNeverPull|InvalidImageName|CreateContainerConfigError|CreateContainerError)' | head -n 1)\n    if [ -n \"$stuck\" ]; then\n      kubectl delete{namespace} job \"$1\" --wait=false >/dev/null 2>&1\n      echo \"$1: a task's container cannot start ($stuck), so the Job was deleted and the stages after it were not submitted\" >&2; return 1\n    fi\n    sleep 5\n  done\n}}\n"
             )),
             // A stage refused leaves none of the stages before it queued: they are cancelled again.
             "slurm" => script.push_str("ids=\ntrap '[ $? -eq 0 ] || [ -z \"$ids\" ] || scancel $ids' EXIT\n"),
@@ -889,19 +950,11 @@ impl Plan {
                     }
                 }
                 "kubernetes" => {
-                    let parallel = if self.max_tasks > 0 { self.max_tasks.min(size) } else { size };
-                    let space = if self.queue.is_empty() { String::new() } else { format!("  namespace: {}\n", self.queue) };
-                    let index = Self::numbered_from("JOB_COMPLETION_INDEX", first);
-                    let index = if first == 0 { format!("${index}") } else { index };
-                    let command = serde_json::to_string(&self.task_command(&index)).unwrap_or_default();
-                    let text = format!(
-                        "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: {stage}\n{space}spec:\n  completions: {size}\n  parallelism: {parallel}\n  completionMode: Indexed\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n        - name: aztek\n          image: {}\n          command: [\"/bin/sh\", \"-c\", {command}]\n",
-                        serde_json::to_string(&self.image).unwrap_or_default()
-                    );
-                    files.push((format!("{stage}.k8s.yaml"), text));
-                    script.push_str(&format!("kubectl apply -f {stage}.k8s.yaml\n"));
+                    let job_name = self.k8s_name(Some(k));
+                    files.push((format!("{stage}.k8s.yaml"), self.k8s_job(&job_name, size, first)));
+                    script.push_str(&format!("kubectl create -f {stage}.k8s.yaml >/dev/null\necho \"{stage}: submitted as {job_name}\"\n"));
                     if k + 1 < stages {
-                        script.push_str(&format!("ended {stage}\n"));
+                        script.push_str(&format!("ended {job_name}\n"));
                     }
                 }
                 _ => {}
@@ -967,14 +1020,9 @@ impl Plan {
                 (vec![(format!("{name}.gcp.json"), format!("{}\n", serde_json::to_string_pretty(&job).unwrap_or_default()))], format!("gcloud batch jobs submit {name} --location {} --config {name}.gcp.json", quoted(&location)))
             }
             "kubernetes" => {
-                let parallel = if self.max_tasks > 0 { self.max_tasks } else { n };
-                let namespace = if self.queue.is_empty() { String::new() } else { format!("  namespace: {}\n", self.queue) };
-                let command = serde_json::to_string(&self.task_command("$JOB_COMPLETION_INDEX")).unwrap_or_default();
-                let text = format!(
-                    "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: {name}\n{namespace}spec:\n  completions: {n}\n  parallelism: {parallel}\n  completionMode: Indexed\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n        - name: aztek\n          image: {}\n          command: [\"/bin/sh\", \"-c\", {command}]\n",
-                    serde_json::to_string(&self.image).unwrap_or_default()
-                );
-                (vec![(format!("{name}.k8s.yaml"), text)], format!("kubectl apply -f {name}.k8s.yaml"))
+                let job_name = self.k8s_name(None);
+                // create, not apply: a Job of that name already there is refused rather than left as it was.
+                (vec![(format!("{name}.k8s.yaml"), self.k8s_job(&job_name, n, 0))], format!("kubectl create -f {name}.k8s.yaml && echo \"{name}: submitted as {job_name}\""))
             }
             _ => (Vec::new(), String::new()),
         }
@@ -1038,6 +1086,14 @@ pub fn plan(s: &mut Session, job: NodeId, run_dir: &Path) -> CmdResult<Plan> {
     if program.is_empty() {
         program = std::env::var("AZTEK_BIN").ok().filter(|p| !p.is_empty()).or_else(|| std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned())).unwrap_or_else(|| "aztek".into());
     }
+    if mode == "kubernetes" && get("program").is_empty() {
+        // A container starts with none of this machine's environment: the bundle's AppRun sets up what the program
+        // needs, where there is one beside it.
+        let exe = Path::new(&program);
+        if let Some(app_run) = exe.parent().and_then(Path::parent).and_then(Path::parent).map(|b| b.join("AppRun")).filter(|a| exe.ends_with("usr/bin/aztek") && a.is_file()) {
+            program = slashed(&app_run);
+        }
+    }
     let scene = get("scene");
     let remote_project = get("remoteProject");
     let name = g.path(job);
@@ -1057,8 +1113,32 @@ pub fn plan(s: &mut Session, job: NodeId, run_dir: &Path) -> CmdResult<Plan> {
         }
     }
     let max_tasks = d.map(|d| int(g, d, "maxTasks").max(0) as usize).unwrap_or(0);
+    let mounts_text = get("mounts");
     let project = slashed(&project_dir(s, ""));
-    let mut p = Plan { job: name, mode, count, program, scene, hosts, max_tasks, queue, image, copy, project, remote_project, after, stages };
+    let mut mounts = Vec::new();
+    let program_dir = Path::new(&program).parent().map(slashed).unwrap_or_default();
+    for entry in mounts_text.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+        // <program> and <project> stand for the program's folder and the project's, mounted where the far side
+        // looks for them.
+        let entry = match entry {
+            "<program>" => program_dir.clone(),
+            "<project>" if remote_project.is_empty() => project.trim_end_matches('/').to_string(),
+            "<project>" => format!("{}:{}", project.trim_end_matches('/'), remote_project.trim_end_matches('/')),
+            other => other.to_string(),
+        };
+        let entry = entry.as_str();
+        let (source, path) = match entry.split_once(':') {
+            Some((source, path)) => (source.trim().to_string(), path.trim().to_string()),
+            None if entry.starts_with('/') => (entry.to_string(), entry.to_string()),
+            None => fail!("{name}: its dispatcher's mounts: {entry} has no path to mount it at (claim:path)"),
+        };
+        if source.is_empty() || !path.starts_with('/') {
+            fail!("{name}: its dispatcher's mounts: {entry} is not source:/path");
+        }
+        mounts.push((source, path));
+    }
+    let run = folder_name(&run_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    let mut p = Plan { job: name, mode, count, program, scene, hosts, max_tasks, queue, image, copy, project, remote_project, after, stages, run, mounts };
     if let Some(copy) = &p.copy {
         p.scene = p.far(&slashed(copy));
     }
@@ -1289,8 +1369,8 @@ fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let said = if queued { std::fs::read_to_string(logs.join("task-0.log")).unwrap_or_default() } else { String::new() };
     record["finished"] = json!(time_now().1);
     record["exitCodes"] = json!(codes);
-    if p.mode == "slurm" {
-        // The ids the cluster gave, a stage each, to follow them with squeue or sacct.
+    if matches!(p.mode.as_str(), "slurm" | "kubernetes") {
+        // The ids the cluster gave (Slurm) or the Jobs' names (Kubernetes), a stage each, to follow them.
         record["submitted"] = json!(slurm_ids(&said));
     }
     write_record(&logs, &record)?;
@@ -1301,10 +1381,14 @@ fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         let tail = if tail.is_empty() { String::new() } else { format!(": {tail}") };
         fail!("{}: the submission failed ({code}){tail}. Logs: {}", p.job, logs.display());
     }
-    if p.mode == "slurm" {
-        if let Some(ids) = record["submitted"].as_array().filter(|ids| !ids.is_empty()) {
-            let ids: Vec<&str> = ids.iter().filter_map(Value::as_str).collect();
-            aztek_scene::sys_misc::print(format!("// {}: submitted to Slurm as job{} {}; it runs there, and squeue -j {} follows it //", p.job, if ids.len() == 1 { "" } else { "s" }, ids.join(", "), ids.join(",")));
+    if let Some(ids) = record["submitted"].as_array().filter(|ids| !ids.is_empty()) {
+        let ids: Vec<&str> = ids.iter().filter_map(Value::as_str).collect();
+        let plural = if ids.len() == 1 { "" } else { "s" };
+        if p.mode == "slurm" {
+            aztek_scene::sys_misc::print(format!("// {}: submitted to Slurm as job{plural} {}; it runs there, and squeue -j {} follows it //", p.job, ids.join(", "), ids.join(",")));
+        } else {
+            let namespace = if p.queue.is_empty() { String::new() } else { format!(" -n {}", p.queue) };
+            aztek_scene::sys_misc::print(format!("// {}: submitted to Kubernetes as Job{plural} {}; it runs there, and kubectl get jobs{namespace} -l aztek-job={} follows it //", p.job, ids.join(", "), folder_name(&p.job)));
         }
     }
     let failed: Vec<String> = codes
