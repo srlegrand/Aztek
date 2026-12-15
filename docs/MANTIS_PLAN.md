@@ -124,7 +124,8 @@ How an item is worked:
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
      - d3. A third game, a race round a track: `three_laps_round_the_lake`: done 15/12/2026 (see Done). Next: a maze.
-     - d4. A fourth game, a maze. (in progress, 15/12/2026 17:40 UTC)
+     - d4. A fourth game, a maze: `out_of_the_hedge_maze`: done 15/12/2026 (see Done). Next: sound in each game once
+       section 11 has it.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -402,7 +403,17 @@ How an item is worked:
   stage returns at once), as `gcpBatch` does. Same question as for the Slurm submission above: should it run in the
   background?
 
+- Real-Time: a graph's scene reads (`azRtDistance`, an input wired from a translate) see where the driven objects stood
+  when the step began. On the first Play of a graph whose wires were just made, the driven objects still stand at the
+  origin, so `out_of_the_hedge_maze` counted the ghost's touch at once until its script played it twice. A file
+  opened and played is not touched by it. Should the first step of a Play be worked out twice, once to place and
+  once to read, or is it left to the graph's maker?
+
 ## Done
+
+- 15/12/2026: Contexts, 8d4: a fourth game, a maze, `out_of_the_hedge_maze` (245 nodes): hedges that hold through the
+  limits of two running totals, three keys and a gate, a ghost, and a day that ends. Left: sound, once section 11 has
+  it.
 
 - 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
   `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
