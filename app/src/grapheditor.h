@@ -53,6 +53,8 @@ public:
     void frame_playback_range(double lo, double hi);
     void center_time(double t);
     QList<QPair<QString, int>> selected_keys() const;
+    QList<QPair<QString, int>> editable_selected_keys() const;
+    bool curve_is_locked(const QString& curve) const;
     void select_all_keys_of(const QSet<QString>& curves);
     void select_unsnapped();
     void clear_key_selection();

@@ -384,6 +384,9 @@ fn keyframe(s: &mut Session, a: &Args) -> CmdResult {
     };
     let mut n = 0;
     for (_, c) in &curves {
+        if anim::curve_locked(&s.graph, *c) {
+            continue;
+        }
         let vu = aztek_ops::units::factor(anim::curve_unit(&s.graph, *c));
         let mut k = anim::keys_of(&s.graph, *c);
         let before = k.keys.clone();
@@ -513,6 +516,9 @@ fn cut_key(s: &mut Session, a: &Args) -> CmdResult {
         let mut clip = crate::anim_edit::KeyClipboard::default();
         let (mut lo, mut hi) = (f64::MAX, f64::MIN);
         for (p, c) in &curves {
+            if anim::curve_locked(&s.graph, *c) {
+                continue;
+            }
             let keys: Vec<Key> = anim::keys_of(&s.graph, *c).keys.iter().enumerate().filter(|(i, k)| pick.hits(*c, *i, k)).map(|(_, k)| *k).collect();
             if keys.is_empty() {
                 continue;
@@ -534,6 +540,9 @@ fn cut_key(s: &mut Session, a: &Args) -> CmdResult {
     let mut n = 0;
     let mut cut_curves: Vec<NodeId> = Vec::new();
     for (p, c) in curves {
+        if anim::curve_locked(&s.graph, c) {
+            continue;
+        }
         let mut k = anim::keys_of(&s.graph, c);
         // Removing keys of a curve whose range is given: the range's ends, whether or not there are keys on them.
         let (lo, hi) = pick.range().filter(|r| r.0.is_finite() && r.1.is_finite()).unwrap_or_else(|| {
@@ -624,6 +633,10 @@ fn slope_of_xy(x: f64, y: f64) -> f64 {
 fn edited(t: Tan, k: &Keys, i: usize, out: bool, flags: [Option<f64>; 4], rel: bool, vu: f64) -> Tan {
     let [angle, x, y, weight] = flags;
     let mut t = t;
+    let user = aztek_ops::units::user_call();
+    // The old user-visible length (seconds, current value units), kept by Lock Tangent Length as the angle turns.
+    let old_vec = if k.weighted { Some(k.tangent_vector(i, out)) } else { None };
+    let old_user_len = old_vec.map(|(ox, oy)| if user { ox.hypot(oy / vu) } else { ox.hypot(oy) }).unwrap_or(0.0);
     if let Some(d) = angle {
         t.slope = slope_of_angle(if rel { angle_of(t.slope, vu) + d } else { d }, vu);
     }
@@ -632,21 +645,29 @@ fn edited(t: Tan, k: &Keys, i: usize, out: bool, flags: [Option<f64>; 4], rel: b
         let nx = x.map(|v| if rel { cx + v } else { v }).unwrap_or(cx);
         let ny = y.map(|v| if rel { cy + v } else { v }).unwrap_or(cy);
         t.slope = slope_of_xy(nx, ny);
-        if k.weighted {
-            // Lock Tangent Length keeps the handle length while its angle turns.
-            t.weight = if k.keys[i].weight_lock { t.weight } else { nx.hypot(ny) };
+        if k.weighted && !k.keys[i].weight_lock {
+            t.weight = nx.hypot(ny);
         }
     }
     if let Some(w) = weight {
         // Weight is the length of the user-visible (seconds, value) tangent vector. Convert a user length to the stored
         // mixed-unit norm for the current direction, and back for relative edits.
-        let dir = if k.weighted && aztek_ops::units::user_call() {
+        let dir = if k.weighted && user {
             let a = (t.slope / vu * anim::fps()).atan();
             (a.cos().powi(2) + (vu * a.sin()).powi(2)).sqrt()
         } else {
             1.0
         };
         t.weight = if rel { (t.weight / dir + w).max(0.0) * dir } else { w.max(0.0) * dir };
+    } else if k.weighted && k.keys[i].weight_lock && (angle.is_some() || x.is_some() || y.is_some()) {
+        // Lock Tangent Length preserves the user-space length for the new direction in the current value unit.
+        let dir = if user {
+            let a = (t.slope / vu * anim::fps()).atan();
+            (a.cos().powi(2) + (vu * a.sin()).powi(2)).sqrt()
+        } else {
+            1.0
+        };
+        t.weight = old_user_len * dir;
     }
     t
 }
@@ -675,6 +696,9 @@ fn key_tangent(s: &mut Session, a: &Args) -> CmdResult {
     let weighted = a.get("weightedTangents").and_then(bool_value);
     let mut n = 0;
     for (_, c) in &curves {
+        if anim::curve_locked(&s.graph, *c) {
+            continue;
+        }
         let vu = aztek_ops::units::factor(anim::curve_unit(&s.graph, *c));
         // Tangent x/y values arrive in the current units from scripts and the interface.
         let scale_y = |v: Option<f64>| v.map(|x| if aztek_ops::units::user_call() { x * vu } else { x });

@@ -444,6 +444,20 @@ QList<QPair<QString, int>> CurveCanvas::selected_keys() const {
     return out;
 }
 
+bool CurveCanvas::curve_is_locked(const QString& curve) const {
+    for (const CurveView& c : curves_)
+        if (c.curve == curve) return c.locked;
+    return false;
+}
+
+QList<QPair<QString, int>> CurveCanvas::editable_selected_keys() const {
+    QList<QPair<QString, int>> out;
+    for (auto [ci, ki] : sel_)
+        if (ci < curves_.size() && !curves_[ci].locked && ki < curves_[ci].keys.size())
+            out.append({curves_[ci].curve, ki});
+    return out;
+}
+
 void CurveCanvas::select_all_keys_of(const QSet<QString>& names) {
     sel_.clear();
     for (int ci = 0; ci < curves_.size(); ++ci)
@@ -483,6 +497,7 @@ void CurveCanvas::clear_selection() {
 void CurveCanvas::delete_keys_matching(const std::function<bool(const QString&, double)>& pred) {
     QJsonArray keys;
     for (int ci = 0; ci < curves_.size(); ++ci) {
+        if (curves_[ci].locked) continue;
         for (int ki = 0; ki < curves_[ci].keys.size(); ++ki) {
             if (pred(curves_[ci].curve, curves_[ci].keys[ki][0])) keys.append(QJsonArray{curves_[ci].curve, ki});
         }
@@ -785,7 +800,7 @@ std::array<int, 3> CurveCanvas::handle_at(QPointF pos) const {
     if (key_display_ == 1 || tangent_display_ == 1) return best;
     double bd = 6;
     for (auto [ci, ki] : sel_) {
-        if (ci >= curves_.size() || !curves_[ci].visible || ki >= curves_[ci].keys.size()) continue;
+        if (ci >= curves_.size() || !curves_[ci].visible || curves_[ci].locked || ki >= curves_[ci].keys.size()) continue;
         for (int side : {-1, 1}) {
             if (side < 0 && !sel_in_tan_) continue;
             if (side > 0 && !sel_out_tan_) continue;
@@ -910,7 +925,7 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
         drag_anchor_valid_ = false;
         QString anchorCurve;
         for (auto [ci, ki] : sel_) {
-            if (ci >= curves_.size() || ki >= curves_[ci].keys.size()) continue;
+            if (ci >= curves_.size() || curves_[ci].locked || ki >= curves_[ci].keys.size()) continue;
             const auto& key = curves_[ci].keys[ki];
             drag_sel_times_.append({curves_[ci].curve, key[0]});
             if (!drag_anchor_valid_ || key[0] < drag_anchor_t_ ||
@@ -1081,14 +1096,18 @@ void CurveCanvas::apply_drag(QPointF to, bool final) {
         return;
     }
     QJsonArray keys;
-    const QList<QPair<QString, int>> indices = drag_key_indices_.isEmpty() ? selected_keys() : drag_key_indices_;
+    const QList<QPair<QString, int>> indices = drag_key_indices_.isEmpty() ? editable_selected_keys() : drag_key_indices_;
     for (const auto& k : indices) keys.append(QJsonArray{k.first, k.second});
+    if (keys.isEmpty()) {
+        Host::get()->poke();
+        return;
+    }
     pending_sel_times_.clear();
     for (const auto& kt : drag_sel_times_) pending_sel_times_.append({kt.first, kt.second + dt});
     if (pending_sel_times_.isEmpty()) {
         for (const auto& k : indices)
             for (const CurveView& c : curves_)
-                if (c.curve == k.first && k.second < c.keys.size()) pending_sel_times_.append({k.first, c.keys[k.second][0] + dt});
+                if (c.curve == k.first && !c.locked && k.second < c.keys.size()) pending_sel_times_.append({k.first, c.keys[k.second][0] + dt});
     }
     pending_sel_active_ = true;
     QJsonObject call{{"keys", keys}, {"timeOffset", dt}, {"valueOffset", dv}};
@@ -1205,10 +1224,14 @@ void CurveCanvas::wheelEvent(QWheelEvent* e) {
 
 void CurveCanvas::nudge_keys(double frames) {
     QJsonArray keys;
-    for (auto& k : selected_keys()) keys.append(QJsonArray{k.first, k.second});
+    const auto editable = editable_selected_keys();
+    for (auto& k : editable) keys.append(QJsonArray{k.first, k.second});
     if (keys.isEmpty()) return;
     pending_sel_times_.clear();
-    for (auto& k : selected_times()) pending_sel_times_.append({k.first, k.second + frames});
+    for (auto [ci, ki] : sel_) {
+        if (ci < curves_.size() && !curves_[ci].locked && ki < curves_[ci].keys.size())
+            pending_sel_times_.append({curves_[ci].curve, curves_[ci].keys[ki][0] + frames});
+    }
     pending_sel_active_ = true;
     exec("editKeys", QJsonObject{{"keys", keys}, {"timeOffset", frames}});
     emit keysChanged();
@@ -1218,7 +1241,11 @@ void CurveCanvas::nudge_keys(double frames) {
 
 // Stretches the selected keys in time about the first of them.
 void CurveCanvas::retime_keys(double factor) {
-    auto keys = selected_times();
+    QList<QPair<QString, double>> keys;
+    for (auto [ci, ki] : sel_) {
+        if (ci < curves_.size() && !curves_[ci].locked && ki < curves_[ci].keys.size())
+            keys.append({curves_[ci].curve, curves_[ci].keys[ki][0]});
+    }
     if (keys.isEmpty()) return;
     double pivot = keys[0].second;
     for (auto& k : keys) pivot = qMin(pivot, k.second);
@@ -1255,9 +1282,13 @@ void CurveCanvas::keyPressEvent(QKeyEvent* e) {
     case Qt::Key_Delete:
     case Qt::Key_Backspace: {
         QJsonArray keys;
-        for (auto& k : selected_keys()) keys.append(QJsonArray{k.first, k.second});
-        if (!keys.isEmpty()) exec("editKeys", QJsonObject{{"keys", keys}, {"delete", true}});
-        sel_.clear();
+        for (auto& k : editable_selected_keys()) keys.append(QJsonArray{k.first, k.second});
+        if (keys.isEmpty()) return;
+        QSet<QPair<int, int>> lockedSel;
+        for (auto [ci, ki] : sel_)
+            if (ci < curves_.size() && curves_[ci].locked) lockedSel.insert({ci, ki});
+        exec("editKeys", QJsonObject{{"keys", keys}, {"delete", true}});
+        sel_ = lockedSel;
         emit keysChanged();
         return;
     }
@@ -2674,12 +2705,13 @@ void GraphEditor::build_toolbar(QVBoxLayout* v) {
         double x = le->text().toDouble(&ok);
         if (!ok) return;
         QJsonArray keys;
-        for (auto& k : canvas_->selected_keys()) keys.append(QJsonArray{k.first, k.second});
+        const auto editable = canvas_->editable_selected_keys();
+        for (auto& k : editable) keys.append(QJsonArray{k.first, k.second});
         if (keys.isEmpty()) return;
         const bool movesTime = QString(flag) == "time";
         if (movesTime) {
             QVector<QPair<QString, double>> moved;
-            for (auto& k : canvas_->selected_keys()) moved.append({k.first, x});
+            for (auto& k : editable) moved.append({k.first, x});
             canvas_->begin_pending_selection(moved);
         }
         exec("editKeys", QJsonObject{{"keys", keys}, {flag, x}});
@@ -3940,7 +3972,7 @@ void GraphEditor::delete_keys_in_view(const std::function<bool(const CurveView&,
     if (names.isEmpty()) return;
     QJsonArray keys;
     for (const CurveView& c : canvas_->curves()) {
-        if (!names.contains(c.curve)) continue;
+        if (!names.contains(c.curve) || c.locked) continue;
         for (int ki = 0; ki < c.keys.size(); ++ki)
             if (pred(c, ki)) keys.append(QJsonArray{c.curve, ki});
     }

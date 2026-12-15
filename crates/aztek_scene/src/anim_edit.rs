@@ -661,6 +661,9 @@ fn scale_keys(s: &mut Session, a: &Args) -> CmdResult {
     };
     let mut n = 0;
     for (_, c) in curves {
+        if anim::curve_locked(&s.graph, c) {
+            continue;
+        }
         let unitless = unitless_input(&s.graph, c);
         let (sc, pv, new_lo, new_hi, given) = if unitless {
             (a.float("floatScale", 1.0), a.float("floatPivot", 0.0), a.get("newStartFloat").and_then(Value::as_f64), a.get("newEndFloat").and_then(Value::as_f64), pick.float_range())

@@ -59,6 +59,12 @@ fn the_clock() {
     let weight = run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "query": true, "time": 1, "queried": ["outWeight", "outAngle"]}));
     assert!((weight[0].as_f64().unwrap() - 3.0).abs() < 1e-3, "{weight}");
     assert!((weight[1].as_f64().unwrap() - 45.0).abs() < 1e-6, "{weight}");
+    // Lock Tangent Length keeps the user-space length when the handle turns in metres too.
+    run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "weightLock": true, "outAngle": 0.0, "outWeight": 3.0}));
+    run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "edit": true, "time": 1, "ox": 1.0, "oy": 1.0}));
+    let locked = run(&mut s, "keyTangent", json!({"args": ["pCube2.tx"], "query": true, "time": 1, "queried": ["outWeight", "outAngle"]}));
+    assert!((locked[0].as_f64().unwrap() - 3.0).abs() < 1e-6, "locked length in metres: {locked}");
+    assert!((locked[1].as_f64().unwrap() - 45.0).abs() < 1e-6, "locked angle in metres: {locked}");
     run(&mut s, "currentUnit", json!({"linear": "cm"}));
 
     // Times with a unit, and -e -u.
