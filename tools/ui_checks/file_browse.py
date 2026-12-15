@@ -200,7 +200,7 @@ def run():
     show("diffusion")
     check["model"] = browse("diffusion.file", accept=False)
     # 2. Caches not written yet.
-    cmds.file(str(examples / "compute/caches_not_yet_written.ma"), o=True, f=True)
+    cmds.file(str(examples / "../../tests/unit_scenes/compute/caches_not_yet_written.ma"), o=True, f=True)
     cmds.contextView(context="compute")
     show("noName")
     check["cache"] = browse("noName.file", picture="file_browse_3_save_a_cache")
@@ -209,7 +209,7 @@ def run():
     show("inAFolder")
     check["in_a_folder"] = browse("inAFolder.file", accept=False)
     # 3. Written, waited for, read.
-    cmds.file(str(examples / "compute/a_file_written_waited_for_and_read.ma"), o=True, f=True)
+    cmds.file(str(examples / "../../tests/unit_scenes/compute/a_file_written_waited_for_and_read.ma"), o=True, f=True)
     show("ringWritten")
     check["waited"] = browse("ringWritten.files", typed="not_there_yet.txt", picture="file_browse_4_a_file_waited_for")
     show("report")

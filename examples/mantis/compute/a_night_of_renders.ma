@@ -166,7 +166,7 @@ select -ne :lightList1;
 select -ne :defaultLightSet;
 	setAttr -s 1 ".dsm";
 createNode script -n "sceneConfigurationScriptNode";
-	setAttr ".b" -type "string" "playbackOptions -min 1 -max 96 -ast 1 -aet 240 ";
+	setAttr ".b" -type "string" "playbackOptions -min 1 -max 96 -ast 1 -aet 200 ";
 	setAttr ".st" 6;
 select -ne :time1;
 	setAttr ".o" 1;

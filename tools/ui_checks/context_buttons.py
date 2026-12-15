@@ -116,7 +116,7 @@ def run():
     check["compute"] = [[round(b[2] - b[0]), round(b[3] - b[1])] for b in found]
 
     # A row with nothing wired: three Download buttons and two Run.
-    cmds.file(str(examples / "machine_learning/models_to_choose_from.ma"), o=True, f=True)
+    cmds.file(str(examples / "../../tests/unit_scenes/machine_learning/models_to_choose_from.ma"), o=True, f=True)
     cmds.contextView(context="ml")
     settle(1.0)
     found = buttons(picture("ml_models_to_choose_from"))

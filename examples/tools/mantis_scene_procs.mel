@@ -1,0 +1,150 @@
+// The procedures make_mantis_examples.mel and make_mantis_unit_scenes.mel share: looks for objects, and saving a
+// scene into its context's folder. Sourced by both from the repository root.
+
+// Where mantisSave writes (a folder per context below it), and how a file node names an image of
+// examples/mantis/sourceimages/ from a scene one folder down. The unit scenes set both to their own.
+global string $gMantisFolder = "examples/mantis";
+global string $gMantisImages = "sourceimages/";
+
+// No example is grey. The images are in examples/mantis/sourceimages/ (CC0, from Poly Haven; docs/MANTIS_ASSETS.md),
+// written as sourceimages/<file>, which a scene one folder down finds in its parent's sourceimages.
+
+// A standard surface and its shading group on the objects, named after the first; returns the surface.
+global proc string mantisSurface(string $objs[], string $name, float $rough, float $metal)
+{
+    string $m = `shadingNode -asShader standardSurface -n ($name + "Surface")`;
+    setAttr ($m + ".specularRoughness") $rough;
+    setAttr ($m + ".metalness") $metal;
+    string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($name + "SG")`;
+    connectAttr ($m + ".outColor") ($sg + ".surfaceShader");
+    for ($o in $objs) sets -e -forceElement $sg $o;
+    return $m;
+}
+
+// A plain colour. The object may be given by its full path; the nodes take its short name.
+global proc string mantisColor(string $obj, float $r, float $g, float $b, float $rough, float $metal)
+{
+    string $m = mantisSurface({$obj}, `match "[^|]*$" $obj`, $rough, $metal);
+    setAttr ($m + ".baseColor") -type double3 $r $g $b;
+    return $m;
+}
+
+// A place2dTexture repeating $repeat times, wired into a 2D texture.
+global proc mantisPlace(string $tex, float $repeat)
+{
+    string $p = `shadingNode -asUtility place2dTexture -n ($tex + "Place")`;
+    setAttr ($p + ".repeatU") $repeat;
+    setAttr ($p + ".repeatV") $repeat;
+    connectAttr ($p + ".outUV") ($tex + ".uvCoord");
+    // checker and noise have no uvFilterSize here (the reference's do).
+    if (`attributeQuery -n $tex -ex uvFilterSize`) connectAttr ($p + ".outUvFilterSize") ($tex + ".uvFilterSize");
+}
+
+// An image from sourceimages/ on base colour.
+global proc string mantisImage(string $obj, string $image, float $repeat, float $rough)
+{
+    string $name = `match "[^|]*$" $obj`;
+    string $m = mantisSurface({$obj}, $name, $rough, 0);
+    string $f = `shadingNode -asTexture -isColorManaged file -n ($name + "Image")`;
+    global string $gMantisImages;
+    setAttr -type "string" ($f + ".fileTextureName") ($gMantisImages + $image);
+    mantisPlace($f, $repeat);
+    connectAttr ($f + ".outColor") ($m + ".baseColor");
+    return $m;
+}
+
+// A procedural texture on base colour, in two colours: checker, grid, noise or fractal. (The cloth texture's type name
+// is the dynamics' cloth here.)
+global proc string mantisPattern(string $obj, string $type, float $a[], float $b[], float $repeat, float $rough)
+{
+    string $name = `match "[^|]*$" $obj`;
+    string $m = mantisSurface({$obj}, $name, $rough, 0);
+    string $t = `shadingNode -asTexture $type -n ($name + "Pattern")`;
+    mantisPlace($t, $repeat);
+    if ($type == "checker") {
+        setAttr ($t + ".color1") -type double3 $a[0] $a[1] $a[2];
+        setAttr ($t + ".color2") -type double3 $b[0] $b[1] $b[2];
+    } else if ($type == "grid") {
+        setAttr ($t + ".lineColor") -type double3 $a[0] $a[1] $a[2];
+        setAttr ($t + ".fillerColor") -type double3 $b[0] $b[1] $b[2];
+    } else {
+        // noise, fractal: grey from 0 to 1, taken from the second colour to the first.
+        setAttr ($t + ".colorOffset") -type double3 $b[0] $b[1] $b[2];
+        setAttr ($t + ".colorGain") -type double3 ($a[0] - $b[0]) ($a[1] - $b[1]) ($a[2] - $b[2]);
+    }
+    connectAttr ($t + ".outColor") ($m + ".baseColor");
+    return $m;
+}
+
+// A sky dome lit by an HDRI from sourceimages/.
+global proc string mantisDome(string $name, string $image, float $intensity)
+{
+    string $l = `shadingNode -asLight -n $name aiSkyDomeLight`;
+    string $s[] = `listRelatives -shapes $l`;
+    setAttr ($s[0] + ".intensity") $intensity;
+    string $f = `shadingNode -asTexture -isColorManaged file -n ($name + "Image")`;
+    global string $gMantisImages;
+    setAttr -type "string" ($f + ".fileTextureName") ($gMantisImages + $image);
+    connectAttr ($f + ".outColor") ($s[0] + ".color");
+    return $l;
+}
+
+// Every mesh still on the default grey gets a look: by its name where it says what it is (a floor, a wall, a crate,
+// a flag, a wheel), otherwise the next of a row that mixes plain colours, procedural textures and images, so a
+// scene of several objects has all three.
+global proc mantisDress()
+{
+    string $grey[];
+    for ($shape in `ls -type mesh -noIntermediate`) {
+        string $sg[] = `listConnections -type shadingEngine $shape`;
+        int $plain = 1;
+        for ($s in $sg) if ($s != "initialShadingGroup") $plain = 0;
+        if (!$plain) continue;
+        // An instance draws what its source draws: the source is dressed.
+        if (size(`listConnections -s 1 -d 0 -type mesh ($shape + ".inMesh")`) > 0) continue;
+        string $p[] = `listRelatives -parent -fullPath $shape`;
+        if (size($p) == 0) continue;
+        // An instance shares its shape: dressed once.
+        if (stringArrayContains($p[0], $grey)) continue;
+        $grey[size($grey)] = $p[0];
+    }
+    int $i = 0;
+    for ($full in $grey) {
+        string $short = `match "[^|]*$" $full`;
+        string $n = tolower($short);
+        if (gmatch($n, "*floor*") || gmatch($n, "*ground*") || gmatch($n, "*road*") || gmatch($n, "*street*") || gmatch($n, "*terrain*"))
+            mantisImage($full, "cobbles.jpg", 4, 0.8);
+        else if (gmatch($n, "*wall*") || gmatch($n, "*tower*") || gmatch($n, "*building*") || gmatch($n, "*house*"))
+            mantisImage($full, "brick.jpg", 4, 0.85);
+        else if (gmatch($n, "*crate*") || gmatch($n, "*barrel*") || gmatch($n, "*table*") || gmatch($n, "*bench*") || gmatch($n, "*plinth*") || gmatch($n, "*shelf*") || gmatch($n, "*post*") || gmatch($n, "*plank*") || gmatch($n, "*board*"))
+            mantisImage($full, "wood.jpg", 1, 0.6);
+        else if (gmatch($n, "*flag*") || gmatch($n, "*cloth*") || gmatch($n, "*cape*") || gmatch($n, "*sheet*") || gmatch($n, "*curtain*") || gmatch($n, "*sail*"))
+            mantisImage($full, "fabric.jpg", 2, 0.9);
+        else if (gmatch($n, "*wheel*") || gmatch($n, "*pipe*") || gmatch($n, "*drum*") || gmatch($n, "*gear*") || gmatch($n, "*axle*"))
+            mantisImage($full, "rust.jpg", 1, 0.5);
+        else if (gmatch($n, "*coin*") || gmatch($n, "*gold*"))
+            mantisColor($full, 1.0, 0.72, 0.25, 0.25, 1);
+        else if (gmatch($n, "*grass*") || gmatch($n, "*moss*") || gmatch($n, "*leaf*"))
+            mantisImage($full, "ground.jpg", 3, 0.9);
+        else {
+            int $k = $i % 6;
+            if ($k == 0) mantisColor($full, 0.8, 0.22, 0.12, 0.35, 0);
+            else if ($k == 1) mantisPattern($full, "checker", {0.95, 0.85, 0.3}, {0.1, 0.25, 0.55}, 4, 0.4);
+            else if ($k == 2) mantisImage($full, "wood.jpg", 1, 0.6);
+            else if ($k == 3) mantisColor($full, 0.1, 0.55, 0.6, 0.3, 0);
+            else if ($k == 4) mantisPattern($full, "noise", {0.9, 0.6, 0.85}, {0.25, 0.1, 0.35}, 2, 0.5);
+            else mantisPattern($full, "grid", {0.95, 0.95, 0.9}, {0.2, 0.5, 0.3}, 3, 0.5);
+            $i++;
+        }
+    }
+}
+
+global proc mantisSave(string $folder, string $name)
+{
+    mantisDress();
+    select -cl;
+    currentTime 1;
+    global string $gMantisFolder;
+    file -rename ($gMantisFolder + "/" + $folder + "/" + $name + ".ma");
+    file -f -s -type "mayaAscii";
+}

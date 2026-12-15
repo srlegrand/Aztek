@@ -1,31 +1,52 @@
-//! Every scene in `examples/mantis/` opens without a warning and shows something in the context its folder is named
-//! for. The Real-Time ones also play.
+//! Every scene in `examples/mantis/` and in `tests/unit_scenes/` opens without a warning and shows something in the
+//! context its folder is named for. The Real-Time ones also play. The examples are few and not grey; the unit scenes
+//! are many and small. A folder is named for a context by the context's label (`Rig & Animation` is
+//! `rig_and_animation`), so a new folder or scene needs no change here.
 
-use aztek_host::context_graph::network;
+use aztek_host::context_graph::{network, CONTEXTS};
 use aztek_host::Core;
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
-/// Each folder, the context it shows, and the fewest scenes it holds.
-const FOLDERS: &[(&str, &str)] = &[
-    ("scene", "scene"),
-    ("geometry", "geometry"),
-    ("simulation", "simulation"),
-    ("rig_and_animation", "rig"),
-    ("lighting", "lighting"),
-    ("compute", "compute"),
-    ("machine_learning", "ml"),
-    ("real_time", "realtime"),
-];
+/// The folder a context's scenes are in: its label in lower case, `&` as `and`, the rest joined by `_`.
+fn folder_of(label: &str) -> String {
+    let words: Vec<String> = label.replace('&', " and ").split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    words.join("_")
+}
 
-fn scenes(folder: &str) -> Vec<PathBuf> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mantis").join(folder);
-    let mut all: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ma")).collect();
+/// The context a folder's scenes open into, if its name is one.
+fn context_of(folder: &str) -> Option<&'static str> {
+    CONTEXTS.iter().find(|(_, label)| folder_of(label) == folder).map(|(key, _)| *key)
+}
+
+fn repo(sub: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(sub)
+}
+
+fn scenes(dir: &Path) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ma")).collect();
     all.sort();
     all
+}
+
+/// Every folder under `root` that holds scenes, at any depth, with the name it is reported by.
+fn folders(root: &Path) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut todo = vec![root.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let mut subs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        subs.sort();
+        todo.extend(subs.into_iter().rev());
+        if d != root && !scenes(&d).is_empty() {
+            out.push((d.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), d));
+        }
+    }
+    out.sort();
+    out
 }
 
 /// The first node or button laid out on top of another node or button, if any: `[x, y, w, h]` of each must be apart.
@@ -50,48 +71,92 @@ fn sitting_on_another(net: &serde_json::Value) -> Option<String> {
     None
 }
 
+/// Opens a scene and says what is wrong with it: a warning or error on opening, an empty context, a node on another,
+/// and for Real-Time the buttons and a play.
+fn check_scene(p: &Path, name: &str, context: Option<&str>, problems: &mut Vec<String>) {
+    let mut c = Core::new();
+    let before = c.log.len();
+    if let Err(e) = c.mel_checked(&format!("file -f -o \"{}\";", p.to_string_lossy().replace('\\', "/"))) {
+        problems.push(format!("{name}: {e}"));
+        return;
+    }
+    let said: Vec<String> = c.log[before..].iter().filter(|l| matches!(l.kind as i32, 2 | 4)).map(|l| l.text.clone()).collect();
+    if !said.is_empty() {
+        problems.push(format!("{name}: {said:?}"));
+    }
+    // Opening says nothing of an image that is not there: every one the scene names from sourceimages is found from
+    // where the scene is (a unit scene names the examples' from three folders down).
+    let path = p.to_string_lossy().replace('\\', "/");
+    for f in c.mel("ls -type file;").as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)) {
+        let written = c.mel(&format!("getAttr \"{f}.fileTextureName\";")).as_str().unwrap_or("").to_string();
+        if written.contains("sourceimages/") && aztek_scene::shading::resolve_texture_uncached(&written, Some(&path), None).is_none() {
+            problems.push(format!("{name}: {f} reads {written}, which is not found"));
+        }
+    }
+    let Some(context) = context else { return };
+    // The geometry context is of one object: the one named hero.
+    let root = if context == "geometry" { "hero" } else { "" };
+    let net = network(&c, &serde_json::json!({"context": context, "root": root}).to_string());
+    let nodes = net["nodes"].as_array().map_or(0, Vec::len);
+    if nodes < 1 {
+        problems.push(format!("{name}: {nodes} nodes in the {context} context"));
+    }
+    if let Some(on) = sitting_on_another(&net) {
+        problems.push(format!("{name}: {on}"));
+    }
+    if context == "realtime" {
+        // Play and Build stand at the top of the view for every one of them.
+        let bar: Vec<&str> = net["bar"].as_array().into_iter().flatten().filter_map(|b| b[0].as_str()).collect();
+        if bar != ["Play", "Build..."] {
+            problems.push(format!("{name}: the buttons at the top are {bar:?}"));
+        }
+        if let Err(e) = c.mel_checked("rtPlay; rtInput -key d -down; rtInput -key space -down; rtStep -dt 0.02 -count 60; rtStop; rtInput -clear;") {
+            problems.push(format!("{name}: {e}"));
+        }
+    }
+}
+
+/// Each context has at least one example, and every example opens into its context.
 #[test]
 fn every_mantis_example_opens_into_its_context() {
     let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let mut problems = Vec::new();
-    for (folder, context) in FOLDERS {
-        let all = scenes(folder);
-        assert!(all.len() >= 2, "{folder}: {} scenes; a context shows what it can do with more than one", all.len());
-        for p in all {
-            let name = format!("{folder}/{}", p.file_name().unwrap().to_string_lossy());
-            let mut c = Core::new();
-            let before = c.log.len();
-            if let Err(e) = c.mel_checked(&format!("file -f -o \"{}\";", p.to_string_lossy().replace('\\', "/"))) {
-                problems.push(format!("{name}: {e}"));
-                continue;
-            }
-            let said: Vec<String> = c.log[before..].iter().filter(|l| matches!(l.kind as i32, 2 | 4)).map(|l| l.text.clone()).collect();
-            if !said.is_empty() {
-                problems.push(format!("{name}: {said:?}"));
-            }
-            // The geometry context is of one object: the one named hero.
-            let root = if *context == "geometry" { "hero" } else { "" };
-            let net = network(&c, &serde_json::json!({"context": context, "root": root}).to_string());
-            let nodes = net["nodes"].as_array().map_or(0, Vec::len);
-            if nodes < 1 {
-                problems.push(format!("{name}: {nodes} nodes in the {context} context"));
-            }
-            if let Some(on) = sitting_on_another(&net) {
-                problems.push(format!("{name}: {on}"));
-            }
-            if *context == "realtime" {
-                // Play and Build stand at the top of the view for every one of them.
-                let bar: Vec<&str> = net["bar"].as_array().into_iter().flatten().filter_map(|b| b[0].as_str()).collect();
-                if bar != ["Play", "Build..."] {
-                    problems.push(format!("{name}: the buttons at the top are {bar:?}"));
-                }
-                if let Err(e) = c.mel_checked("rtPlay; rtInput -key d -down; rtInput -key space -down; rtStep -dt 0.02 -count 60; rtStop; rtInput -clear;") {
-                    problems.push(format!("{name}: {e}"));
-                }
-            }
+    let root = repo("examples/mantis");
+    for (_, label) in CONTEXTS {
+        let folder = folder_of(label);
+        if scenes(&root.join(&folder)).is_empty() {
+            problems.push(format!("{folder}: no example for {label}"));
+        }
+    }
+    for (folder, dir) in folders(&root) {
+        let context = context_of(&folder);
+        if context.is_none() {
+            problems.push(format!("examples/mantis/{folder}: not named for a context"));
+        }
+        for p in scenes(&dir) {
+            check_scene(&p, &format!("{folder}/{}", p.file_name().unwrap().to_string_lossy()), context, &mut problems);
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Every unit scene opens without a warning, and those in a folder named for a context open into it. Each failing
+/// scene is reported by name.
+#[test]
+fn every_unit_scene_opens() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let mut problems = Vec::new();
+    let mut count = 0;
+    for (folder, dir) in folders(&repo("tests/unit_scenes")) {
+        // A scene in a folder below a context's (a scene and the files it reads) opens into that context too.
+        let context = context_of(folder.split('/').next().unwrap_or(""));
+        for p in scenes(&dir) {
+            count += 1;
+            check_scene(&p, &format!("tests/unit_scenes/{folder}/{}", p.file_name().unwrap().to_string_lossy()), context, &mut problems);
+        }
+    }
+    assert!(count > 0, "no unit scenes found");
+    assert!(problems.is_empty(), "{} of {count} unit scenes:\n{}", problems.len(), problems.join("\n"));
 }
 
 /// No example is grey: every mesh has a material of its own (an instance its source's), and every image a file node or a dome names is found
@@ -102,9 +167,9 @@ fn no_mantis_example_is_grey() {
     let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let mut problems = Vec::new();
     let strings = |v: Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect() };
-    for (folder, _) in FOLDERS {
+    for (folder, dir) in folders(&repo("examples/mantis")) {
         let (mut colours, mut patterns, mut images) = (0, 0, 0);
-        for p in scenes(folder) {
+        for p in scenes(&dir) {
             let path = p.to_string_lossy().replace('\\', "/");
             let name = format!("{folder}/{}", p.file_name().unwrap().to_string_lossy());
             let mut c = Core::new();

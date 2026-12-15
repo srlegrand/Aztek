@@ -19,7 +19,7 @@ import time
 
 app = Path(sys.argv[1]).resolve()
 pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
-examples = Path(__file__).resolve().parents[2] / "examples/mantis"
+examples = Path(__file__).resolve().parents[2] / "tests/unit_scenes"
 
 # A safetensors file of one tensor, so the node can read what it is once it is here.
 COUNT = 1_500_000

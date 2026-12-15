@@ -20,4 +20,4 @@ change and hand on, credit not required. It is given here all the same.
 | `asphalt.jpg` | [Asphalt Track](https://polyhaven.com/a/asphalt_track) | Dimitrios Savva | colour map, 1k JPEG |
 
 The procedural textures (checker, ramp, noise, marble, wood, granite and the rest) are shading nodes
-made by `examples/tools/make_mantis_examples.mel`; they hold no image.
+made by `examples/tools/mantis_scene_procs.mel` and the scripts that source it; they hold no image.

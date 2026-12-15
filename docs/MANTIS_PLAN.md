@@ -8,8 +8,9 @@ How an item is worked:
 - Take the first item not marked done or in progress. Mark it `(in progress, DD/MM/YYYY HH:MM UTC)` and push that
   line before starting, so two runs do not take the same one. A mark older than 3 hours with no commits is free again.
 - An item too large for one run is cut into slices that each work on their own. Write the slices under the item.
-- Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
-  built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
+- Each slice lands with tests, with every scene it was built or tested with kept (small ones as unit scenes in
+  `tests/unit_scenes/<context>/`, larger ones as examples in `examples/mantis/<context>/`), a look at it in the
+  interface, and docs/MANTIS.md saying what it does.
 - Examples are complex and finished, not bare (srlegrand, 15/12/2026). Keep the current examples, and with every
   new iteration also build more complex ones: many parts, real models, a rig that moves, a scene with a story.
   Not one cube, square or sphere standing alone. No example is grey: each has a mix of shaders with plain colours
@@ -140,13 +141,18 @@ How an item is worked:
    - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
-     themselves, so adding a scene needs no edit to a test. (in progress, 15/12/2026 18:58 UTC)
+     themselves, so adding a scene needs no edit to a test.: done 15/12/2026 (see Done).
    - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
    - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
      real shading and textures (item 8), things moving or running. Fewer examples than there are contexts times
      three, each worth opening.
+     Slices of 9c:
+     - c1. Simulation: one larger scene of its own (cloth, rigid bodies, particles and fields in one place, shaded),
+       and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`. (in progress,
+       15/12/2026 20:45 UTC)
+     - c2. Compute: the same. c3. Machine Learning: the same.
    - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
@@ -425,6 +431,30 @@ How an item is worked:
   Vulkan and OpenGL on the unit scene `tests/unit_scenes/viewport/single_and_double_sided.ma`, both sides, Backface
   Culling off and on; before the fix twelve of its sixteen cells were wrong with Vulkan. Left: mirrored shapes culled
   the right way round (c8).
+- 15/12/2026: Stability pass, Lighting, all 5 scenes (2 examples, 3 unit scenes; the first pass over this context).
+  `tools/ui_checks/context_stability.py lighting lighting` under Xvfb on a 3840x1080 screen: a right click on each node
+  and every entry of its menu, Tab and its first entry, wires dragged, a box over everything, Delete, undo. Aztek did
+  not crash or hang, no dialog came up and the Script Editor got no error line. Seen, not changed: as in Simulation, a
+  right click on a node offers the context's whole Tab menu (the light types) and nothing about that node; the undo at
+  the end says "There are no more commands to undo", so the pass undoes more steps than it made. The scenes have no
+  buttons, so none was pressed. It took 18 minutes here (software drawing on two cores).
+
+- 15/12/2026: Contexts, 9a: small scenes are unit scenes. 104 of the 119 scenes in `examples/mantis/` moved to
+  `tests/unit_scenes/<context>/`, none dropped; File > Examples > Mantis keeps 16: `a_village_street`,
+  `a_market_stall`, `a_courtyard_at_noon`, `a_still_life`, `a_robot_that_walks`, `a_car_that_drives` and the four
+  games (the maze came in beside this), and two small ones each for Simulation (`rigid_bodies_on_cloth`, `cloth_on_a_ball`), Compute
+  (`a_night_of_renders`, `five_outputs_one_job`) and Machine Learning (`a_texture_from_words`,
+  `two_deformers_fine_and_rough`), which have no larger scene yet. The script is split in three:
+  `make_mantis_examples.mel`, `make_mantis_unit_scenes.mel` and `mantis_scene_procs.mel`, which both source. A unit
+  scene names the examples' images from three folders down, so they are kept once. Both scripts were run again: the
+  scenes came out as they were but for the playback range a few inherit from the scene written before them (the
+  `file -f -new` question below). `mantis_examples.rs` opens every example and every unit scene, finds new folders by
+  the contexts' labels, reports each failing scene by name, and checks that every image a scene names is found (opening
+  a scene with a missing image or with no scene in it at all says nothing, so the test looks itself; tried with both).
+  `context_stability.py` passes over a context's examples and then its unit scenes; the other UI checks open the
+  scenes where they now are. Left: 9b to 9d; the README's context pictures of Geometry, Simulation, Machine Learning
+  and Real-Time are still taken from scenes that are now unit scenes, to be taken again from examples.
+
 - 15/12/2026: Contexts, 8c6: many small meshes cost each the same. Profiled with `perf`: each imported mesh's
   `sets -forceElement` asked every shading group for its members by name, and a name walks every node of the same
   short name; export asked every group again for each shape. Groups and sets are now kept by the graph until a node

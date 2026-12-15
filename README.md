@@ -386,12 +386,26 @@ General, the reference's other workspaces and Classic are one pick away.
 
 ## Examples
 
-File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
-View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 7
-for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 9 for Real-Time. They live in
-`examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
+File > Examples > Mantis holds a few larger scenes for every context, a submenu each; opening one shows its context in
+the Context View. There are 16: a village street (Scene), a market stall (Geometry), a courtyard at noon and a still
+life (Lighting), a robot that walks and a car that drives (Rig & Animation), and four games (Real-Time). Simulation,
+Compute and Machine Learning keep two of their small scenes there until they have larger ones. They live in
+`examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
+
+The small scenes each context was built and tested with, 104 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
+    ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_unit_scenes.mel
+
+![File > Examples > Mantis open on Real-Time: a submenu per context, and under Real-Time the four games](docs/mantis-examples-menu.png)
+
+*File > Examples > Mantis: a submenu per context, each with a few larger scenes.*
+
+![A unit scene opened in Aztek: a cobbled ground, a brick tower, a ring and a red ball, with the Scene context's groups, camera and light as nodes](docs/mantis-unit-scene-textured.png)
+
+*A unit scene, `tests/unit_scenes/scene/groups_and_a_constraint.ma`: its images are the examples', found from three
+folders down.*
 
 No example is grey. Every mesh has a standard surface: plain colours, procedural textures (checker, grid, noise,
 fractal) and photographs, with a sky dome lit by an HDRI where it helps. The images are CC0 from Poly Haven, in
