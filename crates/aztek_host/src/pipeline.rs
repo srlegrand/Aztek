@@ -1376,7 +1376,8 @@ fn compute_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     write_record(&logs, &record)?;
     if queued && codes.first().copied().flatten() != Some(0) {
         let code = codes.first().copied().flatten().map_or("did not start".to_string(), |c| format!("exit {c}"));
-        let words: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        // The lines that name what was submitted are in run.json already: the reason is what is left.
+        let words: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty() && !l.contains(": submitted as ")).collect();
         let tail = words[words.len().saturating_sub(3)..].join(" ");
         let tail = if tail.is_empty() { String::new() } else { format!(": {tail}") };
         fail!("{}: the submission failed ({code}){tail}. Logs: {}", p.job, logs.display());

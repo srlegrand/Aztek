@@ -180,7 +180,9 @@ fn a_submission_the_cluster_refuses_says_why() {
     // rather than waiting for ever.
     c.mel_checked("setAttr -type \"string\" farm.queue \"\"; setAttr -type \"string\" farm.image \"aztek-no-such-image:0\";").unwrap();
     let e = c.mel_checked("computeRun job").unwrap_err();
-    assert!(e.contains("job: the submission failed") && e.contains("aztek-no-such-image:0"), "{e}");
+    assert!(e.contains("job: the submission failed (exit 1): job-") && e.contains("a task's container cannot start (") && e.contains("aztek-no-such-image:0"), "{e}");
+    // The line naming the Job made is in run.json, not in the reason.
+    assert!(!e.contains("submitted as"), "{e}");
     let runs = strings(&c.mel_checked("computePlan -runs job").unwrap());
     let record: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(runs.last().unwrap()).join("run.json")).unwrap()).unwrap();
     for name in strings(&record["submitted"]) {
