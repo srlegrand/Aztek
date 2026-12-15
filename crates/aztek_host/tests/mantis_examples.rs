@@ -3,6 +3,7 @@
 
 use aztek_host::context_graph::network;
 use aztek_host::Core;
+use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -88,6 +89,56 @@ fn every_mantis_example_opens_into_its_context() {
                     problems.push(format!("{name}: {e}"));
                 }
             }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// No example is grey: every mesh has a material of its own (an instance its source's), and every image a file node or a dome names is found
+/// from where the scene is (`examples/mantis/sourceimages/`). Each folder has, across its scenes, plain colours,
+/// procedural textures and images.
+#[test]
+fn no_mantis_example_is_grey() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let mut problems = Vec::new();
+    let strings = |v: Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect() };
+    for (folder, _) in FOLDERS {
+        let (mut colours, mut patterns, mut images) = (0, 0, 0);
+        for p in scenes(folder) {
+            let path = p.to_string_lossy().replace('\\', "/");
+            let name = format!("{folder}/{}", p.file_name().unwrap().to_string_lossy());
+            let mut c = Core::new();
+            if let Err(e) = c.mel_checked(&format!("file -f -o \"{path}\";")) {
+                problems.push(format!("{name}: {e}"));
+                continue;
+            }
+            for shape in strings(c.mel("ls -type mesh -noIntermediate;")) {
+                // An instance draws what its source draws (its mesh comes from the source's).
+                if !strings(c.mel(&format!("listConnections -s 1 -d 0 -type mesh \"{shape}.inMesh\";"))).is_empty() {
+                    continue;
+                }
+                let sgs = strings(c.mel(&format!("listConnections -type shadingEngine \"{shape}\";")));
+                if sgs.iter().all(|s| s == "initialShadingGroup") {
+                    problems.push(format!("{name}: {shape} is grey"));
+                }
+            }
+            for f in strings(c.mel("ls -type file;")) {
+                let written = c.mel(&format!("getAttr \"{f}.fileTextureName\";")).as_str().unwrap_or("").to_string();
+                // The Machine Learning examples read pictures a run has not made yet; those are under images/.
+                if written.starts_with("sourceimages/") {
+                    images += 1;
+                    if aztek_scene::shading::resolve_texture_uncached(&written, Some(&path), None).is_none() {
+                        problems.push(format!("{name}: {f} reads {written}, which is not found"));
+                    }
+                }
+            }
+            colours += strings(c.mel("ls -type standardSurface;")).len();
+            for ty in ["checker", "grid", "noise", "fractal", "ramp"] {
+                patterns += strings(c.mel(&format!("ls -type {ty};"))).len();
+            }
+        }
+        if colours == 0 || patterns == 0 || images == 0 {
+            problems.push(format!("{folder}: {colours} surfaces, {patterns} procedural textures, {images} images across its scenes"));
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));

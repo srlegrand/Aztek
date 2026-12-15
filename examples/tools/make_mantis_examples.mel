@@ -2,8 +2,141 @@
 //   ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
 // Every scene a context was built or tested with belongs here: add it below and run this again.
 
+// ============================================================================================================ Shading
+// No example is grey. The images are in examples/mantis/sourceimages/ (CC0, from Poly Haven; docs/MANTIS_ASSETS.md),
+// written as sourceimages/<file>, which a scene one folder down finds in its parent's sourceimages.
+
+// A standard surface and its shading group on the objects, named after the first; returns the surface.
+global proc string mantisSurface(string $objs[], string $name, float $rough, float $metal)
+{
+    string $m = `shadingNode -asShader standardSurface -n ($name + "Surface")`;
+    setAttr ($m + ".specularRoughness") $rough;
+    setAttr ($m + ".metalness") $metal;
+    string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($name + "SG")`;
+    connectAttr ($m + ".outColor") ($sg + ".surfaceShader");
+    for ($o in $objs) sets -e -forceElement $sg $o;
+    return $m;
+}
+
+// A plain colour. The object may be given by its full path; the nodes take its short name.
+global proc string mantisColor(string $obj, float $r, float $g, float $b, float $rough, float $metal)
+{
+    string $m = mantisSurface({$obj}, `match "[^|]*$" $obj`, $rough, $metal);
+    setAttr ($m + ".baseColor") -type double3 $r $g $b;
+    return $m;
+}
+
+// A place2dTexture repeating $repeat times, wired into a 2D texture.
+global proc mantisPlace(string $tex, float $repeat)
+{
+    string $p = `shadingNode -asUtility place2dTexture -n ($tex + "Place")`;
+    setAttr ($p + ".repeatU") $repeat;
+    setAttr ($p + ".repeatV") $repeat;
+    connectAttr ($p + ".outUV") ($tex + ".uvCoord");
+    // checker and noise have no uvFilterSize here (the reference's do).
+    if (`attributeQuery -n $tex -ex uvFilterSize`) connectAttr ($p + ".outUvFilterSize") ($tex + ".uvFilterSize");
+}
+
+// An image from sourceimages/ on base colour.
+global proc string mantisImage(string $obj, string $image, float $repeat, float $rough)
+{
+    string $name = `match "[^|]*$" $obj`;
+    string $m = mantisSurface({$obj}, $name, $rough, 0);
+    string $f = `shadingNode -asTexture -isColorManaged file -n ($name + "Image")`;
+    setAttr -type "string" ($f + ".fileTextureName") ("sourceimages/" + $image);
+    mantisPlace($f, $repeat);
+    connectAttr ($f + ".outColor") ($m + ".baseColor");
+    return $m;
+}
+
+// A procedural texture on base colour, in two colours: checker, grid, noise or fractal. (The cloth texture's type name
+// is the dynamics' cloth here.)
+global proc string mantisPattern(string $obj, string $type, float $a[], float $b[], float $repeat, float $rough)
+{
+    string $name = `match "[^|]*$" $obj`;
+    string $m = mantisSurface({$obj}, $name, $rough, 0);
+    string $t = `shadingNode -asTexture $type -n ($name + "Pattern")`;
+    mantisPlace($t, $repeat);
+    if ($type == "checker") {
+        setAttr ($t + ".color1") -type double3 $a[0] $a[1] $a[2];
+        setAttr ($t + ".color2") -type double3 $b[0] $b[1] $b[2];
+    } else if ($type == "grid") {
+        setAttr ($t + ".lineColor") -type double3 $a[0] $a[1] $a[2];
+        setAttr ($t + ".fillerColor") -type double3 $b[0] $b[1] $b[2];
+    } else {
+        // noise, fractal: grey from 0 to 1, taken from the second colour to the first.
+        setAttr ($t + ".colorOffset") -type double3 $b[0] $b[1] $b[2];
+        setAttr ($t + ".colorGain") -type double3 ($a[0] - $b[0]) ($a[1] - $b[1]) ($a[2] - $b[2]);
+    }
+    connectAttr ($t + ".outColor") ($m + ".baseColor");
+    return $m;
+}
+
+// A sky dome lit by an HDRI from sourceimages/.
+global proc string mantisDome(string $name, string $image, float $intensity)
+{
+    string $l = `shadingNode -asLight -n $name aiSkyDomeLight`;
+    string $s[] = `listRelatives -shapes $l`;
+    setAttr ($s[0] + ".intensity") $intensity;
+    string $f = `shadingNode -asTexture -isColorManaged file -n ($name + "Image")`;
+    setAttr -type "string" ($f + ".fileTextureName") ("sourceimages/" + $image);
+    connectAttr ($f + ".outColor") ($s[0] + ".color");
+    return $l;
+}
+
+// Every mesh still on the default grey gets a look: by its name where it says what it is (a floor, a wall, a crate,
+// a flag, a wheel), otherwise the next of a row that mixes plain colours, procedural textures and images, so a
+// scene of several objects has all three.
+global proc mantisDress()
+{
+    string $grey[];
+    for ($shape in `ls -type mesh -noIntermediate`) {
+        string $sg[] = `listConnections -type shadingEngine $shape`;
+        int $plain = 1;
+        for ($s in $sg) if ($s != "initialShadingGroup") $plain = 0;
+        if (!$plain) continue;
+        // An instance draws what its source draws: the source is dressed.
+        if (size(`listConnections -s 1 -d 0 -type mesh ($shape + ".inMesh")`) > 0) continue;
+        string $p[] = `listRelatives -parent -fullPath $shape`;
+        if (size($p) == 0) continue;
+        // An instance shares its shape: dressed once.
+        if (stringArrayContains($p[0], $grey)) continue;
+        $grey[size($grey)] = $p[0];
+    }
+    int $i = 0;
+    for ($full in $grey) {
+        string $short = `match "[^|]*$" $full`;
+        string $n = tolower($short);
+        if (gmatch($n, "*floor*") || gmatch($n, "*ground*") || gmatch($n, "*road*") || gmatch($n, "*street*") || gmatch($n, "*terrain*"))
+            mantisImage($full, "cobbles.jpg", 4, 0.8);
+        else if (gmatch($n, "*wall*") || gmatch($n, "*tower*") || gmatch($n, "*building*") || gmatch($n, "*house*"))
+            mantisImage($full, "brick.jpg", 4, 0.85);
+        else if (gmatch($n, "*crate*") || gmatch($n, "*barrel*") || gmatch($n, "*table*") || gmatch($n, "*bench*") || gmatch($n, "*plinth*") || gmatch($n, "*shelf*") || gmatch($n, "*post*") || gmatch($n, "*plank*") || gmatch($n, "*board*"))
+            mantisImage($full, "wood.jpg", 1, 0.6);
+        else if (gmatch($n, "*flag*") || gmatch($n, "*cloth*") || gmatch($n, "*cape*") || gmatch($n, "*sheet*") || gmatch($n, "*curtain*") || gmatch($n, "*sail*"))
+            mantisImage($full, "fabric.jpg", 2, 0.9);
+        else if (gmatch($n, "*wheel*") || gmatch($n, "*pipe*") || gmatch($n, "*drum*") || gmatch($n, "*gear*") || gmatch($n, "*axle*"))
+            mantisImage($full, "rust.jpg", 1, 0.5);
+        else if (gmatch($n, "*coin*") || gmatch($n, "*gold*"))
+            mantisColor($full, 1.0, 0.72, 0.25, 0.25, 1);
+        else if (gmatch($n, "*grass*") || gmatch($n, "*moss*") || gmatch($n, "*leaf*"))
+            mantisImage($full, "ground.jpg", 3, 0.9);
+        else {
+            int $k = $i % 6;
+            if ($k == 0) mantisColor($full, 0.8, 0.22, 0.12, 0.35, 0);
+            else if ($k == 1) mantisPattern($full, "checker", {0.95, 0.85, 0.3}, {0.1, 0.25, 0.55}, 4, 0.4);
+            else if ($k == 2) mantisImage($full, "wood.jpg", 1, 0.6);
+            else if ($k == 3) mantisColor($full, 0.1, 0.55, 0.6, 0.3, 0);
+            else if ($k == 4) mantisPattern($full, "noise", {0.9, 0.6, 0.85}, {0.25, 0.1, 0.35}, 2, 0.5);
+            else mantisPattern($full, "grid", {0.95, 0.95, 0.9}, {0.2, 0.5, 0.3}, 3, 0.5);
+            $i++;
+        }
+    }
+}
+
 global proc mantisSave(string $folder, string $name)
 {
+    mantisDress();
     select -cl;
     currentTime 1;
     file -rename ("examples/mantis/" + $folder + "/" + $name + ".ma");
@@ -66,6 +199,63 @@ group -n "shelf" crate;
 group -n "store" shelf;
 polyPlane -n "floor" -w 14 -h 10;
 mantisSave("scene", "two_boxes_of_one_name");
+
+// A village street: two houses grouped wall and roof, a row of trees copied from one, a cart whose load is held
+// on by a parent constraint, lamp posts. Brick, wood, cobbles, cloth, plain colours and procedural textures together.
+file -f -new;
+polyPlane -n "streetFloor" -w 40 -h 16 -sx 4 -sy 2;
+polyCube -n "houseWallA" -w 6 -h 4 -d 5; move -8 2 -5 houseWallA;
+polyPyramid -n "roofA" -w 6 -ns 4; rotate 0 45 0 roofA; scale 1.3 0.55 1.1 roofA; move -8 5.2 -5 roofA;
+polyCube -n "doorA" -w 1.2 -h 2.2 -d 0.1; move -8 1.1 -2.45 doorA;
+group -n "houseA" houseWallA roofA doorA;
+polyCube -n "houseWallB" -w 5 -h 5 -d 5; move 2 2.5 -5 houseWallB;
+polyPyramid -n "roofB" -w 5 -ns 4; rotate 0 45 0 roofB; scale 1.2 0.6 1.2 roofB; move 2 6.3 -5 roofB;
+polyCube -n "doorB" -w 1.2 -h 2.2 -d 0.1; move 2 1.1 -2.45 doorB;
+group -n "houseB" houseWallB roofB doorB;
+group -n "houses" houseA houseB;
+polyCylinder -n "treeTrunk" -r 0.25 -h 2.4; move 12 1.2 -4 treeTrunk;
+polySphere -n "treeLeaves" -r 1.4 -sx 12 -sy 8; move 12 3.2 -4 treeLeaves;
+// Dressed before they are copied: a copy keeps its look.
+mantisImage("treeTrunk", "wood.jpg", 1, 0.8);
+mantisPattern("treeLeaves", "noise", {0.35, 0.65, 0.2}, {0.08, 0.25, 0.06}, 2, 0.8);
+group -n "tree1" treeTrunk treeLeaves;
+duplicate -n "tree2" tree1; move 0 0 3 tree2;
+duplicate -n "tree3" tree1; move 0 0 6 tree3;
+group -n "trees" tree1 tree2 tree3;
+polyCube -n "cartBoard" -w 3 -h 0.3 -d 1.6; move -2 1 3 cartBoard;
+polyCylinder -n "cartWheelL" -r 0.6 -h 0.2; rotate 90 0 0 cartWheelL; move -2 0.6 3.9 cartWheelL;
+polyCylinder -n "cartWheelR" -r 0.6 -h 0.2; rotate 90 0 0 cartWheelR; move -2 0.6 2.1 cartWheelR;
+group -n "cart" cartBoard cartWheelL cartWheelR;
+polyCube -n "crateLoad" -w 0.9 -h 0.9 -d 0.9; move -2.6 1.6 3 crateLoad;
+polySphere -n "melonLoad" -r 0.45; move -1.4 1.6 3 melonLoad;
+polyPlane -n "sheetLoad" -w 1.6 -h 1.4 -sx 4 -sy 4; move -2 2.1 3 sheetLoad;
+group -n "load" crateLoad melonLoad sheetLoad;
+parentConstraint -mo cart load;
+setKeyframe -t 1 -v -6 cart.tx; setKeyframe -t 72 -v 8 cart.tx;
+setKeyframe -t 1 -v 0 cartWheelL.rz; setKeyframe -t 72 -v -720 cartWheelL.rz;
+setKeyframe -t 1 -v 0 cartWheelR.rz; setKeyframe -t 72 -v -720 cartWheelR.rz;
+playbackOptions -min 1 -max 72;
+polyCylinder -n "lampPost1" -r 0.1 -h 4; move -4 2 1 lampPost1;
+polySphere -n "lampGlobe1" -r 0.3; move -4 4.2 1 lampGlobe1;
+mantisColor("lampPost1", 0.05, 0.05, 0.05, 0.4, 1);
+mantisColor("lampGlobe1", 1.0, 0.95, 0.75, 0.1, 0);
+setAttr lampGlobe1Surface.emission 1; setAttr lampGlobe1Surface.emissionColor -type double3 1 0.85 0.5;
+group -n "lamp1" lampPost1 lampGlobe1;
+duplicate -n "lamp2" lamp1; move 10 0 0 lamp2;
+group -n "lamps" lamp1 lamp2;
+mantisImage("houseWallB", "brick.jpg", 6, 0.85);
+mantisColor("houseWallA", 0.92, 0.85, 0.7, 0.8, 0);
+polySoftEdge -a 0 roofA; polySoftEdge -a 0 roofB;
+mantisPattern("roofA", "grid", {0.25, 0.08, 0.05}, {0.7, 0.25, 0.15}, 6, 0.7);
+mantisColor("roofB", 0.2, 0.25, 0.35, 0.6, 0);
+mantisImage("doorA", "wood.jpg", 1, 0.6);
+mantisColor("doorB", 0.15, 0.4, 0.25, 0.5, 0);
+mantisColor("melonLoad", 0.3, 0.6, 0.15, 0.4, 0);
+mantisPattern("sheetLoad", "fractal", {0.8, 0.2, 0.2}, {0.95, 0.9, 0.8}, 3, 0.9);
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 1.5; rotate -50 35 0 sun;
+camera -n "shotCam"; move 4 7 22 shotCam; rotate -14 8 0 shotCam;
+mantisSave("scene", "a_village_street");
 
 // ============================================================================================================ Geometry
 // A history stack with a deformer after it: each edit a node, top down, ending in the shape.
@@ -159,6 +349,36 @@ polySmooth -dv 1 hero;
 select -r hero; nonLinear -type bend -n "lean"; setAttr lean.curvature 50;
 { setAttr polySmoothFace1.inputComponents -type "componentList" 1 "f[*]"; connectAttr -f polyCube1.outMesh heroShape.inMesh; string $made[] = `polyTriangulate hero`; connectAttr -f ($made[0] + ".output") polySmoothFace1.inputPolymesh; connectAttr -f lean.output heroShape.inMesh; }
 mantisSave("geometry", "an_edit_under_a_deformer");
+
+// A market stall: the counter is one mesh with its history (a cube, its top extruded out into a lip, the edges
+// bevelled, a twist that leans it a little), under a checked canopy bent over wooden posts, crates of apples and
+// lemons, a folded cloth and a rusty scale.
+file -f -new;
+polyCube -n "hero" -w 4 -h 1.2 -d 1.6; move 0 0.6 0 hero;
+polyExtrudeFacet -ltz 0.1 -ls 1.06 1.12 1 hero.f[1];
+polyBevel3 -o 0.03 -sg 2 hero;
+select -r hero; nonLinear -type twist -n "lean"; setAttr lean.endAngle 3;
+polyCylinder -n "postFL" -r 0.08 -h 3; move -2 1.5 0.9 postFL;
+polyCylinder -n "postFR" -r 0.08 -h 3; move 2 1.5 0.9 postFR;
+polyCylinder -n "postBL" -r 0.08 -h 3.4; move -2 1.7 -0.9 postBL;
+polyCylinder -n "postBR" -r 0.08 -h 3.4; move 2 1.7 -0.9 postBR;
+polyPlane -n "canopyCloth" -w 4.6 -h 2.4 -sx 16 -sy 8; move 0 3.25 0 canopyCloth; rotate 9 0 0 canopyCloth;
+select -r canopyCloth; { string $bend[] = `nonLinear -type bend -n "billow"`; setAttr billow.curvature 25; rotate 0 0 90 $bend[1]; }
+polyCube -n "crateApples" -w 0.8 -h 0.4 -d 0.6; move -1.2 1.55 0 crateApples;
+polyCube -n "crateLemons" -w 0.8 -h 0.4 -d 0.6; move 0 1.55 0 crateLemons;
+polyCube -n "crateCloth" -w 0.8 -h 0.4 -d 0.6; move 1.2 1.55 0 crateCloth;
+for ($i = 0; $i < 6; $i++) { polySphere -n ("apple" + $i) -r 0.13 -sx 10 -sy 8; move (-1.45 + ($i % 3) * 0.25) 1.85 (-0.12 + ($i / 3) * 0.24) ("apple" + $i); mantisColor(("apple" + $i), 0.75, 0.08, 0.06, 0.3, 0); }
+for ($i = 0; $i < 6; $i++) { polySphere -n ("lemon" + $i) -r 0.12 -sx 10 -sy 8; scale 1.25 1 1 ("lemon" + $i); move (-0.25 + ($i % 3) * 0.25) 1.85 (-0.12 + ($i / 3) * 0.24) ("lemon" + $i); mantisColor(("lemon" + $i), 0.95, 0.8, 0.1, 0.35, 0); }
+polyCube -n "foldedSheet" -w 0.7 -h 0.15 -d 0.5; move 1.2 1.82 0 foldedSheet;
+polyCylinder -n "scaleDrum" -r 0.25 -h 0.3; move 1.6 1.4 0.6 scaleDrum;
+polyPlane -n "marketGround" -w 14 -h 10 -sx 2 -sy 2;
+mantisImage("hero", "wood.jpg", 1, 0.55);
+mantisPattern("canopyCloth", "checker", {0.85, 0.1, 0.1}, {0.95, 0.93, 0.85}, 4, 0.9);
+mantisImage("foldedSheet", "fabric.jpg", 1, 0.9);
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.2; rotate -55 -30 0 sun;
+camera -n "shotCam"; move 5 4 7 shotCam; rotate -20 35 0 shotCam;
+mantisSave("geometry", "a_market_stall");
 
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor.
@@ -342,6 +562,32 @@ setKeyframe -t 1 -v 0 footCtl.tz; setKeyframe -t 24 -v 3 footCtl.tz;
 playbackOptions -min 1 -max 24;
 mantisSave("rig_and_animation", "a_leg_with_controls");
 
+// A creature's tail that swings: a striped mesh skinned to a chain of five joints, each keyed a little after the one
+// before so the swing travels down it, coming out of a wooden crate on cobbles beside a mossy rock.
+file -f -new;
+polyCylinder -n "tail" -r 0.35 -h 6 -sx 16 -sy 24; move 0 3.6 0 tail;
+select -cl;
+joint -n "tail1" -p 0 0.6 0; joint -n "tail2" -p 0 2.1 0; joint -n "tail3" -p 0 3.6 0; joint -n "tail4" -p 0 5.1 0; joint -n "tail5" -p 0 6.6 0;
+skinCluster -n "tailSkin" tail1 tail2 tail3 tail4 tail5 tail;
+int $k = 0;
+for ($j in {"tail1", "tail2", "tail3", "tail4"}) {
+    for ($f = 0; $f <= 4; $f++) {
+        float $angle = 18 * ((($f + $k) % 2) * 2 - 1) * (0.6 + 0.2 * $k);
+        setKeyframe -t (1 + $f * 12 + $k * 3) -v $angle ($j + ".rz");
+    }
+    $k++;
+}
+playbackOptions -min 1 -max 60;
+polyCube -n "crate" -w 1.6 -h 1.2 -d 1.6; move 0 0.6 0 crate;
+polyPlane -n "ground" -w 16 -h 16;
+polySphere -n "mossRock" -r 1.2 -sx 16 -sy 10; scale 1.3 0.7 1 mossRock; move 3 0.5 -1 mossRock;
+mantisPattern("tail", "grid", {0.12, 0.1, 0.08}, {0.85, 0.55, 0.15}, 6, 0.5);
+mantisImage("mossRock", "ground.jpg", 2, 0.9);
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 1.5; rotate -50 30 0 sun;
+camera -n "shotCam"; move 6 5 12 shotCam; rotate -15 25 0 shotCam;
+mantisSave("rig_and_animation", "a_tail_that_swings");
+
 // ============================================================================================================ Lighting
 // Key, fill and rim lights on a subject.
 file -f -new;
@@ -376,6 +622,94 @@ setKeyframe -t 1 -v 5 coolShape.intensity; setKeyframe -t 48 -v 80 coolShape.int
 playbackOptions -min 1 -max 48;
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -10 0 0 shotCam;
 mantisSave("lighting", "a_look_that_changes");
+
+// A courtyard at noon: brick walls round a cobbled yard, a well with water in it, crates, barrels and a bench, a
+// cloth awning on wooden posts, rusty pipes on the wall, pots and shrubs. A sky dome takes its light and colour
+// from a clear sky HDRI, a sun casts the shadows. The walls are planes, so an image repeats over them as over a
+// plane's UVs; a cube's UVs are a cross, a third of the square to a side.
+file -f -new;
+polyPlane -n "yardFloor" -w 20 -h 20 -sx 2 -sy 2;
+polyPlane -n "backWall" -w 20 -h 6; rotate 90 0 0 backWall; move 0 3 -10 backWall;
+polyPlane -n "sideWall" -w 20 -h 5; rotate 90 90 0 sideWall; move -10 2.5 0 sideWall;
+polyCube -n "doorBoard" -w 2 -h 3.4 -d 0.15; move 3 1.7 -9.92 doorBoard;
+polyCube -n "windowGlass" -w 1.8 -h 1.3 -d 0.1; move -4 3.4 -9.95 windowGlass;
+polyCube -n "windowSill" -w 2.1 -h 0.15 -d 0.4; move -4 2.65 -9.8 windowSill;
+polyCylinder -n "wellRing" -r 1.4 -h 1 -sx 24; move 0 0.5 0 wellRing;
+polyCylinder -n "wellWater" -r 1.2 -h 0.05 -sx 24; move 0 0.85 0 wellWater;
+polyCylinder -n "wellPostA" -r 0.1 -h 2.6; move -1.3 2.1 0 wellPostA;
+polyCylinder -n "wellPostB" -r 0.1 -h 2.6; move 1.3 2.1 0 wellPostB;
+polyPyramid -n "wellRoof" -w 3.4 -ns 4; rotate 0 45 0 wellRoof; scale 1 0.45 0.6 wellRoof; move 0 3.7 0 wellRoof;
+polyCube -n "crateA" -w 1 -h 1 -d 1; move 6 0.5 -7 crateA;
+polyCube -n "crateB" -w 1 -h 1 -d 1; move 7.1 0.5 -7.2 crateB; rotate 0 20 0 crateB;
+polyCube -n "crateC" -w 1 -h 1 -d 1; move 6.5 1.5 -7.1 crateC; rotate 0 -10 0 crateC;
+polyCylinder -n "barrelA" -r 0.5 -h 1.3 -sx 20; move 8.5 0.65 -5.5 barrelA;
+polyCylinder -n "barrelB" -r 0.5 -h 1.3 -sx 20; move 8.6 0.65 -4.3 barrelB;
+polyCube -n "benchSeat" -w 3 -h 0.12 -d 0.6; move -6 0.55 -8.6 benchSeat;
+polyCylinder -n "awningPostA" -r 0.08 -h 3; move 4.5 1.5 -6 awningPostA;
+polyCylinder -n "awningPostB" -r 0.08 -h 3; move 9.5 1.5 -6 awningPostB;
+polyPlane -n "awningCloth" -w 5.4 -h 4 -sx 10 -sy 8; rotate 12 0 0 awningCloth; move 7 3.2 -8 awningCloth;
+polyCylinder -n "pipeDown" -r 0.12 -h 5.4; move -9.5 2.7 -9.5 pipeDown;
+polyTorus -n "pipeBend" -r 0.4 -sr 0.12; rotate 90 0 0 pipeBend; move -9.1 5.4 -9.5 pipeBend;
+polyCylinder -n "flowerPot" -r 0.4 -h 0.6; move -3 0.3 -8.7 flowerPot;
+polySphere -n "shrub" -r 0.6 -sx 12 -sy 8; move -3 1.05 -8.7 shrub;
+polySphere -n "ball" -r 0.35 -sx 16 -sy 12; move 3.5 0.35 2 ball;
+mantisImage("backWall", "brick.jpg", 1, 0.85); setAttr backWallImagePlace.repeatU 13; setAttr backWallImagePlace.repeatV 4;
+mantisImage("sideWall", "brick.jpg", 1, 0.85); setAttr sideWallImagePlace.repeatU 13; setAttr sideWallImagePlace.repeatV 3;
+mantisImage("wellRing", "brick.jpg", 3, 0.85);
+mantisColor("wellWater", 0.05, 0.2, 0.25, 0.05, 0);
+mantisImage("wellPostA", "wood.jpg", 1, 0.7);
+mantisImage("wellPostB", "wood.jpg", 1, 0.7);
+polySoftEdge -a 0 wellRoof;
+mantisPattern("wellRoof", "grid", {0.2, 0.08, 0.05}, {0.65, 0.25, 0.12}, 5, 0.7);
+mantisImage("doorBoard", "wood.jpg", 1, 0.6);
+mantisColor("windowGlass", 0.1, 0.15, 0.2, 0.05, 1);
+mantisColor("windowSill", 0.85, 0.82, 0.75, 0.6, 0);
+mantisImage("barrelA", "wood.jpg", 1, 0.6);
+mantisImage("barrelB", "rust.jpg", 1, 0.5);
+mantisImage("benchSeat", "wood.jpg", 1, 0.6);
+mantisPattern("awningCloth", "checker", {0.1, 0.3, 0.65}, {0.95, 0.93, 0.85}, 4, 0.9);
+mantisImage("pipeDown", "rust.jpg", 2, 0.45);
+mantisImage("pipeBend", "rust.jpg", 1, 0.45);
+mantisColor("flowerPot", 0.7, 0.32, 0.18, 0.7, 0);
+mantisPattern("shrub", "noise", {0.35, 0.6, 0.2}, {0.06, 0.2, 0.05}, 3, 0.8);
+mantisPattern("ball", "checker", {0.95, 0.85, 0.2}, {0.75, 0.1, 0.1}, 3, 0.3);
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 3; rotate -55 40 0 sun;
+camera -n "shotCam"; move 9 4.5 14 shotCam; rotate -9 35 0 shotCam;
+mantisSave("lighting", "a_courtyard_at_noon");
+
+// A still life: a cloth on a wooden table, a teapot of four parts, a vase, apples, a stack of coins, a rusty tin. A
+// sky dome lit by the clear sky HDRI at half strength behind, a soft key from an area light.
+file -f -new;
+polyCube -n "tableTop" -w 6 -h 0.2 -d 3.5; move 0 1.9 0 tableTop;
+for ($leg in {"tableLegA", "tableLegB", "tableLegC", "tableLegD"}) polyCube -n $leg -w 0.2 -h 1.8 -d 0.2;
+move -2.7 0.9 -1.5 tableLegA; move 2.7 0.9 -1.5 tableLegB; move -2.7 0.9 1.5 tableLegC; move 2.7 0.9 1.5 tableLegD;
+polyPlane -n "tableCloth" -w 3 -h 2.4 -sx 6 -sy 6; move -0.6 2.01 0 tableCloth; rotate 0 8 0 tableCloth;
+polySphere -n "teapotBody" -r 0.55 -sx 24 -sy 16; scale 1 0.8 1 teapotBody; move -0.8 2.45 0 teapotBody;
+polyCylinder -n "teapotSpout" -r 0.07 -h 0.6; rotate 0 0 -50 teapotSpout; move -0.2 2.55 0 teapotSpout;
+polyTorus -n "teapotHandle" -r 0.25 -sr 0.04; rotate 90 0 0 teapotHandle; move -1.4 2.5 0 teapotHandle;
+polySphere -n "teapotLid" -r 0.18; move -0.8 2.9 0 teapotLid;
+polyCylinder -n "vase" -r 0.3 -h 1.2 -sx 24 -sy 6; move 1.2 2.6 -0.7 vase;
+polySphere -n "appleA" -r 0.2; move 0.4 2.2 0.7 appleA;
+polySphere -n "appleB" -r 0.2; move 0.8 2.2 0.9 appleB;
+for ($i = 0; $i < 5; $i++) { polyCylinder -n ("coin" + $i) -r 0.15 -h 0.04 -sx 20; move 2 (2.02 + $i * 0.045) 0.6 ("coin" + $i); }
+polyCylinder -n "tinDrum" -r 0.25 -h 0.45 -sx 20; move 2.2 2.23 -0.3 tinDrum;
+polyPlane -n "studioFloor" -w 30 -h 30;
+mantisImage("tableTop", "wood.jpg", 1, 0.5);
+for ($leg in {"tableLegA", "tableLegB", "tableLegC", "tableLegD"}) mantisImage($leg, "wood.jpg", 1, 0.6);
+mantisImage("tableCloth", "fabric.jpg", 1, 0.9);
+mantisColor("teapotBody", 0.9, 0.9, 0.88, 0.15, 0);
+mantisColor("teapotSpout", 0.9, 0.9, 0.88, 0.15, 0);
+mantisColor("teapotHandle", 0.9, 0.9, 0.88, 0.15, 0);
+mantisColor("teapotLid", 0.15, 0.3, 0.6, 0.2, 0);
+mantisPattern("vase", "noise", {0.2, 0.45, 0.6}, {0.05, 0.1, 0.2}, 2, 0.25);
+mantisColor("appleA", 0.75, 0.08, 0.06, 0.3, 0);
+mantisColor("appleB", 0.45, 0.7, 0.15, 0.3, 0);
+mantisPattern("studioFloor", "grid", {0.15, 0.15, 0.17}, {0.4, 0.4, 0.42}, 8, 0.6);
+mantisDome("sky", "sky_clear.hdr", 0.5);
+shadingNode -asLight -n "softKey" aiAreaLight; move -3 5 3 softKey; rotate -50 -45 0 softKey; scale 1.5 1.5 1.5 softKey;
+camera -n "shotCam"; move 0 3.6 6.5 shotCam; rotate -12 0 0 shotCam;
+mantisSave("lighting", "a_still_life");
 
 // ============================================================================================================= Compute
 // Outputs first: what a scene writes. Then the jobs that cut them into tasks and the dispatchers that run those.
