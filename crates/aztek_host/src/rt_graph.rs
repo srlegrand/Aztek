@@ -563,6 +563,11 @@ fn play(s: &mut Session) -> CmdResult<()> {
     made.and(first)
 }
 
+/// Stops the graph if it plays, as `rtStop` does: for whoever is about to replace the scene it plays in.
+pub fn stop_playing(s: &mut Session) -> CmdResult<()> {
+    stop(s)
+}
+
 fn stop(s: &mut Session) -> CmdResult<()> {
     let mut r = rt().lock().unwrap();
     if !r.playing {
@@ -660,6 +665,101 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<u64> {
     Ok(bytes)
 }
 
+/// The tile tokens a texture's file name can hold, in lower case.
+const TILE_TOKENS: &[&str] = &["<udim>", "<uvtile>"];
+
+/// Copies every picture the scene's image nodes read into `dir/textures` and points those nodes at the copies, as a
+/// path relative to the build. Gives back what each node held, to put back once the scene is written, and how many
+/// files went. A picture that cannot be found keeps its path and says so in a warning; one that cannot be copied stops
+/// the build, with everything put back.
+fn carry_textures(s: &mut Session, dir: &Path) -> CmdResult<(Vec<(PlugRef, String)>, usize)> {
+    let project = aztek_scene::shading::project_dir(s);
+    let scene_path = s.scene_path.clone();
+    let mut renamed: Vec<(PlugRef, String)> = Vec::new();
+    let mut taken: HashMap<String, PathBuf> = HashMap::new();
+    let mut copied = 0usize;
+    let put_back = |s: &mut Session, renamed: &[(PlugRef, String)]| {
+        for (plug, was) in renamed {
+            let _ = s.graph.set_value(*plug, PlugValue::String(was.clone()));
+        }
+    };
+    for id in s.graph.nodes() {
+        let Some(n) = s.graph.node(id) else { continue };
+        let attr = if n.ty().is_a("file") {
+            "fileTextureName"
+        } else if n.ty().name == "aiImage" {
+            "filename"
+        } else {
+            continue;
+        };
+        let Some(index) = n.ty().attr_index(attr) else { continue };
+        let node_name = n.name().to_string();
+        let written = string(&s.graph, id, attr);
+        if written.trim().is_empty() {
+            continue;
+        }
+        // The files the node reads: one, or every tile of a tiled name.
+        let lower = written.to_lowercase();
+        let sources: Vec<PathBuf> = if let Some(token) = TILE_TOKENS.iter().find(|t| lower.contains(*t)) {
+            let at = lower.find(token).unwrap_or(0);
+            let (head, tail) = (&written[..at], &written[at + token.len()..]);
+            let folder_written = Path::new(head).parent().map(Path::to_path_buf).unwrap_or_default();
+            let prefix = Path::new(head).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+            let mut places = vec![folder_written.clone()];
+            if folder_written.is_relative() {
+                for base in project.iter().map(PathBuf::from).chain(scene_path.as_deref().and_then(|p| Path::new(p).parent()).map(Path::to_path_buf)) {
+                    places.push(base.join(&folder_written));
+                }
+            }
+            let folder = places.into_iter().find(|p| p.is_dir());
+            let mut tiles: Vec<PathBuf> = folder
+                .and_then(|f| std::fs::read_dir(f).ok())
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file() && p.file_name().map(|f| f.to_string_lossy().into_owned()).is_some_and(|f| f.len() > prefix.len() + tail.len() && f.starts_with(&prefix) && f.ends_with(tail)))
+                .collect();
+            tiles.sort();
+            tiles
+        } else {
+            aztek_scene::shading::resolve_texture_uncached(&written, scene_path.as_deref(), project.as_deref()).into_iter().collect()
+        };
+        if sources.is_empty() {
+            log::warn!("rtBuild: {node_name}: {written} was not found, so the build has no copy of it");
+            continue;
+        }
+        // One folder per node only when two different files would take the same name.
+        let names: Vec<String> = sources.iter().map(|p| p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()).collect();
+        let clash = sources.iter().zip(&names).any(|(p, n)| taken.get(n).is_some_and(|q| q != p));
+        let sub = if clash { format!("textures/{node_name}") } else { "textures".to_string() };
+        let to = dir.join(&sub);
+        if let Err(e) = std::fs::create_dir_all(&to) {
+            put_back(s, &renamed);
+            fail!("rtBuild: {}: {e}", to.display());
+        }
+        for (from, name) in sources.iter().zip(&names) {
+            if !clash && taken.get(name) == Some(from) {
+                continue;
+            }
+            if let Err(e) = std::fs::copy(from, to.join(name)) {
+                put_back(s, &renamed);
+                fail!("rtBuild: copying {}: {e}", from.display());
+            }
+            copied += 1;
+            if !clash {
+                taken.insert(name.clone(), from.clone());
+            }
+        }
+        let file_part = Path::new(&written).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        let now = format!("{sub}/{}", if sources.len() == 1 && !TILE_TOKENS.iter().any(|t| lower.contains(t)) { names[0].clone() } else { file_part });
+        let plug = PlugRef::new(id, index as i32);
+        renamed.push((plug, written));
+        let _ = s.graph.set_value(plug, PlugValue::String(now));
+    }
+    Ok((renamed, copied))
+}
+
 fn rt_build(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let Some(output) = a.get("output").and_then(Value::as_str).filter(|o| !o.is_empty()) else { fail!("rtBuild: give -output, the folder the build goes in") };
     if playing() {
@@ -677,11 +777,20 @@ fn rt_build(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     let dir = if crate::pipeline::full_path(output) { PathBuf::from(output) } else { crate::pipeline::project_dir(s, "").join(output) }.join(&name);
     std::fs::create_dir_all(&dir).map_err(|e| CommandError::new(format!("rtBuild: {}: {e}", dir.display())))?;
     // The scene as it is now, whether or not it has been saved: written beside the launcher without touching the
-    // scene's own file or name.
+    // scene's own file or name. The pictures it reads go into textures/ beside it and the scene written names them
+    // there, so the build looks the same on a machine that has none of the files; the scene keeps its own paths.
     let scene = dir.join("scene.ma");
-    s.run("file", json!({"args": [scene.to_string_lossy()], "exportAll": true, "force": true, "type": "mayaAscii"}))?;
+    let (renamed, textures) = carry_textures(s, &dir)?;
+    let exported = s.run("file", json!({"args": [scene.to_string_lossy()], "exportAll": true, "force": true, "type": "mayaAscii"}));
+    for (plug, was) in renamed {
+        let _ = s.graph.set_value(plug, PlugValue::String(was));
+    }
+    exported?;
     let full = !a.bool("noRuntime");
     let mut written = vec![json!(scene.to_string_lossy())];
+    if textures > 0 {
+        written.push(json!(dir.join("textures").to_string_lossy()));
+    }
     let program = if full {
         let Some(from) = runtime_dir() else { fail!("rtBuild: cannot tell where this program is installed; give -noRuntime for a build that uses the aztek on the machine it runs on") };
         let to = dir.join("runtime");

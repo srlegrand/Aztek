@@ -2040,3 +2040,133 @@ rtPlay; rtStop;
 mantisSave("real_time", "eight_bars_on_one_clock");
 
 file -f -new;
+
+// A complete small game in an orchard: catch the falling fruit. A and D move the crate, a fruit in the crate scores and
+// falls again from a new place, the fruit grows faster with the score, three on the grass and the game is over: the
+// fruit stops, the hearts are gone and a flag springs up. R starts again. Textured and shaded: grass, planks and bark
+// from photographs, a ramp on the leaves and the score bar, a noise on the orange, a checker on the flag, plain colours
+// on the rest, lit by a sky image of a citrus orchard (all from sourceimages/, CC0; docs/MANTIS_ASSETS.md).
+
+// A ramp from one colour at the bottom to another at the top, on base colour.
+global proc string rtGameRamp(string $objs[], string $name, float $r0, float $g0, float $b0, float $r1, float $g1, float $b1)
+{
+    string $m = mantisSurface($objs, $name, 0.6, 0);
+    string $t = `shadingNode -asTexture ramp -n ($name + "Ramp")`;
+    mantisPlace($t, 1);
+    setAttr ($t + ".colorEntryList[0].position") 0; setAttr ($t + ".colorEntryList[0].color") -type double3 $r0 $g0 $b0;
+    setAttr ($t + ".colorEntryList[1].position") 1; setAttr ($t + ".colorEntryList[1].color") -type double3 $r1 $g1 $b1;
+    connectAttr ($t + ".outColor") ($m + ".baseColor");
+    return $m;
+}
+file -f -new;
+// The orchard: grass, a row of trees whose crowns sway, leaves drifting above.
+polyPlane -n "grass" -w 44 -h 44 -sx 1 -sy 1; move 0 0 -6 grass;
+mantisImage("grass", "grass.jpg", 6, 0.9);
+string $treeX[] = {"-8", "0", "8"};
+for ($k = 0; $k < 3; $k++) {
+    float $x = (float)$treeX[$k];
+    string $trunk = ("trunk" + ($k + 1)); string $crown = ("crown" + ($k + 1));
+    polyCylinder -n $trunk -r 0.45 -h 6 -sx 16; move $x 3 -5 $trunk;
+    polySphere -n $crown -r 2.8 -sx 24 -sy 16; scale 1.15 0.9 1 $crown; move $x 7.4 -5 $crown;
+    parent $crown $trunk;
+}
+mantisImage("trunk1", "bark.jpg", 1, 0.8);
+sets -e -forceElement trunk1SG trunk2 trunk3;
+rtGameRamp({"crown1", "crown2", "crown3"}, "leaves", 0.06, 0.22, 0.05, 0.32, 0.55, 0.12);
+polySphere -n "leaf" -r 0.22 -sx 8 -sy 6; scale 1 0.25 0.6 leaf; move 0 0.65 0 leaf;
+mantisColor("leaf", 0.45, 0.6, 0.12, 0.7, 0);
+group -n "fallenLeaf" leaf; move 0 -9 0 fallenLeaf;
+// The crate the player moves.
+polyCube -n "crate" -w 2.4 -h 1 -d 1.6; move 0 0.5 2 crate;
+mantisImage("crate", "planks.jpg", 1, 0.7);
+// Three fruits, each a sphere with a stem: an apple, an orange (a noise in its peel) and a pear.
+string $fruit[] = {"apple", "orange", "pear"};
+for ($k = 0; $k < 3; $k++) {
+    polySphere -n $fruit[$k] -r 0.45 -sx 20 -sy 14; move (($k - 1) * 4) 7 2 $fruit[$k];
+    polyCylinder -n ($fruit[$k] + "Stem") -r 0.05 -h 0.3 -sx 6; move (($k - 1) * 4) 7.5 2 ($fruit[$k] + "Stem");
+    parent ($fruit[$k] + "Stem") $fruit[$k];
+}
+scale 1 1.2 1 pear;
+mantisColor("apple", 0.75, 0.05, 0.04, 0.25, 0);
+mantisColor("pear", 0.72, 0.68, 0.12, 0.4, 0);
+string $stem = mantisSurface({"appleStem", "orangeStem", "pearStem"}, "stem", 0.8, 0);
+setAttr ($stem + ".baseColor") -type double3 0.25 0.15 0.06;
+mantisPattern("orange", "noise", {1.0, 0.55, 0.05}, {0.5, 0.22, 0.0}, 1, 0.35);
+setAttr orangePattern.frequency 24; setAttr orangePattern.amplitude 0.35;
+// Three hearts for the lives, a bar for the score, a flag for the end.
+for ($k = 1; $k <= 3; $k++) {
+    polySphere -n ("heart" + $k) -r 0.3 -sx 12 -sy 8; scale 1 0.85 0.5 ("heart" + $k); move (-7.6 + $k * 0.8) 7.4 2 ("heart" + $k);
+}
+string $heart = mantisSurface({"heart1", "heart2", "heart3"}, "heart", 0.2, 0);
+setAttr ($heart + ".baseColor") -type double3 0.85 0.05 0.15;
+polyCube -n "scoreBar" -w 0.6 -h 1 -d 0.6; xform -os -piv 0 -0.5 0 scoreBar; move 7 0.5 1.5 scoreBar; scale 1 0.02 1 scoreBar;
+rtGameRamp({"scoreBar"}, "scoreBar", 0.1, 0.45, 0.1, 1, 0.75, 0.1);
+polyCylinder -n "pole" -r 0.06 -h 3 -sx 8; move 0 1.5 0 pole;
+polyPlane -n "flag" -w 2 -h 1.2 -sx 1 -sy 1; rotate 90 0 0 flag; move 1 2.4 0 flag;
+group -n "endFlag" pole flag; move 0 -4 3 endFlag;
+mantisColor("pole", 0.8, 0.8, 0.82, 0.3, 1);
+mantisPattern("flag", "checker", {0.9, 0.05, 0.05}, {0.95, 0.95, 0.95}, 3, 0.8);
+// The light: the sky image and a sun.
+mantisDome("orchardSky", "sky_orchard.hdr", 1);
+directionalLight -n "sun" -intensity 2.2; rotate -48 28 0 sun;
+// The rules. Steering: A and D, nothing once the game is over.
+createNode -n "restart" azRtKey; setAttr -type "string" restart.key "r";
+createNode -n "steer" azRtAxis; setAttr -type "string" steer.negative "a"; setAttr -type "string" steer.positive "d";
+createNode -n "gameOver" azRtLatch; connectAttr restart.out gameOver.reset;
+createNode -n "alive" azRtMath; setAttr alive.operation 1; setAttr alive.a 1; connectAttr gameOver.out alive.b;
+createNode -n "steerAlive" azRtMath; setAttr steerAlive.operation 2; connectAttr steer.out steerAlive.a; connectAttr alive.out steerAlive.b;
+createNode -n "crateSpeed" azRtMath; setAttr crateSpeed.operation 2; setAttr crateSpeed.b 11; connectAttr steerAlive.out crateSpeed.a;
+createNode -n "crateX" azRtIntegrate; setAttr crateX.limit 1; setAttr crateX.min -7; setAttr crateX.max 7; connectAttr crateSpeed.out crateX.rate; connectAttr crateX.out crate.tx;
+// Faster with the score: 2.2 a second, and 0.12 more for each fruit caught.
+createNode -n "hurry" azRtMath; setAttr hurry.operation 2; setAttr hurry.b 0.12;
+string $speedBase[] = {"2.2", "2.6", "3.0"};
+string $start[] = {"8", "10", "12"};
+for ($k = 0; $k < 3; $k++) {
+    string $f = $fruit[$k];
+    string $speed = `createNode -n ($f + "Speed") azRtMath`; setAttr ($speed + ".a") ((float)$speedBase[$k]); connectAttr hurry.out ($speed + ".b");
+    string $fall = `createNode -n ($f + "Fall") azRtMath`; setAttr ($fall + ".operation") 2; setAttr ($fall + ".b") -1; connectAttr ($speed + ".out") ($fall + ".a");
+    string $moving = `createNode -n ($f + "Moving") azRtMath`; setAttr ($moving + ".operation") 2; connectAttr ($fall + ".out") ($moving + ".a"); connectAttr alive.out ($moving + ".b");
+    string $y = `createNode -n ($f + "Height") azRtIntegrate`; setAttr ($y + ".start") ((float)$start[$k]); connectAttr ($moving + ".out") ($y + ".rate");
+    connectAttr ($y + ".out") ($f + ".ty");
+    string $lane = `createNode -n ($f + "Lane") azRtRandom`; setAttr ($lane + ".min") -6.5; setAttr ($lane + ".max") 6.5; setAttr ($lane + ".seed") ($k + 3);
+    connectAttr ($lane + ".out") ($f + ".tx");
+    string $gap = `createNode -n ($f + "Gap") azRtDistance`; connectAttr crate.message ($gap + ".from[0]"); connectAttr ($f + ".message") ($gap + ".to[0]");
+    string $in = `createNode -n ($f + "Caught") azRtCompare`; setAttr ($in + ".b") 1.35; connectAttr ($gap + ".out") ($in + ".a");
+    string $down = `createNode -n ($f + "Landed") azRtCompare`; setAttr ($down + ".b") 0.3; connectAttr ($y + ".out") ($down + ".a");
+    // Caught or landed, the fruit goes back up and picks a new place; restart sends it up too.
+    string $again = `createNode -n ($f + "Again") azRtMath`; setAttr ($again + ".operation") 5; connectAttr ($in + ".out") ($again + ".a"); connectAttr ($down + ".out") ($again + ".b");
+    string $reset = `createNode -n ($f + "Reset") azRtMath`; setAttr ($reset + ".operation") 5; connectAttr ($again + ".out") ($reset + ".a"); connectAttr restart.out ($reset + ".b");
+    connectAttr ($reset + ".out") ($y + ".reset"); connectAttr ($reset + ".out") ($lane + ".trigger");
+    string $got = `createNode -n ($f + "Points") azRtCounter`; connectAttr ($in + ".out") ($got + ".input"); connectAttr restart.out ($got + ".reset");
+    string $lost = `createNode -n ($f + "Lost") azRtCounter`; connectAttr ($down + ".out") ($lost + ".input"); connectAttr restart.out ($lost + ".reset");
+}
+// The score and the misses, each the sum of one counter a fruit. Made after the counters: in a loop the graph works
+// nodes out in the order they were made, so the sums and the end of the game see a restart in the step it happens.
+createNode -n "score" azRtMath; createNode -n "scoreAll" azRtMath; connectAttr score.out scoreAll.a; connectAttr scoreAll.out hurry.a;
+createNode -n "misses" azRtMath; createNode -n "missesAll" azRtMath; connectAttr misses.out missesAll.a;
+connectAttr applePoints.out score.a; connectAttr orangePoints.out score.b; connectAttr pearPoints.out scoreAll.b;
+connectAttr appleLost.out misses.a; connectAttr orangeLost.out misses.b; connectAttr pearLost.out missesAll.b;
+// Three on the grass and it is over.
+createNode -n "outOfLives" azRtCompare; setAttr outOfLives.test 1; setAttr outOfLives.b 2.5; connectAttr missesAll.out outOfLives.a; connectAttr outOfLives.out gameOver.set;
+for ($k = 1; $k <= 3; $k++) {
+    string $live = `createNode -n ("life" + $k) azRtCompare`; setAttr ($live + ".b") (3.5 - $k); connectAttr missesAll.out ($live + ".a");
+    connectAttr ($live + ".out") ("heart" + $k + ".v");
+}
+// The bar grows with the score, on a spring; the flag springs up when it is over.
+createNode -n "barHeight" azRtMath; setAttr barHeight.operation 5; setAttr barHeight.b 0.02;
+createNode -n "barScale" azRtMath; setAttr barScale.operation 2; setAttr barScale.b 0.35; connectAttr scoreAll.out barScale.a; connectAttr barScale.out barHeight.a;
+createNode -n "barSpring" azRtSpring; setAttr barSpring.stiffness 90; setAttr barSpring.damping 7; connectAttr barHeight.out barSpring.input; connectAttr barSpring.out scoreBar.sy;
+createNode -n "flagHeight" azRtRemap; setAttr flagHeight.outMin -4; setAttr flagHeight.outMax 0; connectAttr gameOver.out flagHeight.input;
+createNode -n "flagSpring" azRtSpring; setAttr flagSpring.stiffness 60; setAttr flagSpring.damping 5; connectAttr flagHeight.out flagSpring.input; connectAttr flagSpring.out endFlag.ty;
+// The crowns sway and a line of leaves drifts through the trees.
+createNode -n "breeze" azRtWave; setAttr breeze.shape 4; setAttr breeze.frequency 0.4; setAttr breeze.amplitude 4;
+connectAttr breeze.out crown1.rz; connectAttr breeze.out crown3.rz;
+createNode -n "breezeBack" azRtMath; setAttr breezeBack.operation 2; setAttr breezeBack.b -1; connectAttr breeze.out breezeBack.a; connectAttr breezeBack.out crown2.rz;
+createNode -n "leafClock" azRtTime; setAttr leafClock.scale 0.25;
+createNode -n "drift" azRtClone; setAttr drift.count 18; setAttr drift.spacing 1.1; setAttr drift.amplitude 0.6; setAttr drift.phaseStep 0.13; setAttr drift.turn 120;
+connectAttr fallenLeaf.message drift.source[0]; connectAttr leafClock.out drift.phase;
+camera -n "gameCam" -focalLength 30; move 0 6.5 15.5 gameCam; rotate -14 0 0 gameCam;
+// Worked out at the start, so the scene opens with the fruit up in the trees and the flag out of sight. Twice: the
+// first pass reads the fruit where it was made, on the ground under the crate, and counts it caught.
+rtPlay; rtStop; rtPlay; rtStop;
+mantisSave("real_time", "catch_the_falling_fruit");

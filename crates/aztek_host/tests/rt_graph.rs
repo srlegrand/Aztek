@@ -249,3 +249,197 @@ fn time_drives_a_deformer_so_the_surface_moves() {
     c.mel_checked("rtStop;").unwrap();
     assert!((point(&mut c) - a).abs() < 1e-9, "and is as it was after");
 }
+
+static WARNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+struct Warnings;
+
+impl log::Log for Warnings {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.level() <= log::Level::Warn
+    }
+    fn log(&self, r: &log::Record) {
+        if self.enabled(r.metadata()) {
+            WARNED.lock().unwrap().push(r.args().to_string());
+        }
+    }
+    fn flush(&self) {}
+}
+
+static WARNINGS: Warnings = Warnings;
+
+#[test]
+fn a_build_carries_the_pictures_its_scene_reads() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let root = std::env::temp_dir().join(format!("aztek-rt-textures-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    // Two pictures of one name in two folders, a tiled set, and one that is not there.
+    for (folder, file) in [("a", "wood.png"), ("b", "wood.png"), ("tiles", "rock.1001.png"), ("tiles", "rock.1002.png")] {
+        std::fs::create_dir_all(root.join("scene").join(folder)).unwrap();
+        std::fs::write(root.join("scene").join(folder).join(file), format!("{folder}/{file}")).unwrap();
+    }
+    let scene = root.join("scene/game.ma").to_string_lossy().replace('\\', "/");
+    let mut c = fresh();
+    c.mel_checked(&format!(
+        "polyCube -n box; createNode -n bob azRtWave; connectAttr bob.out box.ty; \
+         shadingNode -asTexture file -n one; setAttr -type \"string\" one.fileTextureName \"a/wood.png\"; \
+         shadingNode -asTexture file -n two; setAttr -type \"string\" two.fileTextureName \"b/wood.png\"; \
+         shadingNode -asTexture file -n again; setAttr -type \"string\" again.fileTextureName \"a/wood.png\"; \
+         shadingNode -asTexture file -n tiled; setAttr -type \"string\" tiled.fileTextureName \"tiles/rock.<UDIM>.png\"; \
+         shadingNode -asTexture file -n gone; setAttr -type \"string\" gone.fileTextureName \"nowhere/lost.png\"; \
+         file -rename \"{scene}\"; file -f -s -type \"mayaAscii\";"
+    ))
+    .unwrap();
+    let out = root.join("builds").to_string_lossy().replace('\\', "/");
+    // The application turns what is logged as a warning into a Script Editor line; here it is caught as it is logged.
+    let _ = log::set_logger(&WARNINGS);
+    log::set_max_level(log::LevelFilter::Warn);
+    WARNED.lock().unwrap().clear();
+    let made = strings(&c.mel_checked(&format!("rtBuild -noRuntime -name game -output \"{out}\"")).unwrap());
+    let warned: Vec<String> = WARNED.lock().unwrap().clone();
+    assert!(warned.iter().any(|w| w.contains("gone") && w.contains("nowhere/lost.png")), "{warned:?}");
+    let build = root.join("builds/game");
+    assert!(made.iter().any(|m| m.replace('\\', "/").ends_with("game/textures")), "{made:?}");
+    assert_eq!(std::fs::read_to_string(build.join("textures/wood.png")).unwrap(), "a/wood.png");
+    assert_eq!(std::fs::read_to_string(build.join("textures/two/wood.png")).unwrap(), "b/wood.png");
+    assert!(build.join("textures/rock.1001.png").is_file() && build.join("textures/rock.1002.png").is_file());
+    // The scene's own nodes keep their paths; the build's scene names the copies.
+    assert_eq!(c.mel_checked("getAttr one.fileTextureName").unwrap(), "a/wood.png");
+    assert_eq!(c.mel_checked("getAttr tiled.fileTextureName").unwrap(), "tiles/rock.<UDIM>.png");
+    let mut b = fresh();
+    b.mel_checked(&format!("file -f -o \"{}\";", build.join("scene.ma").to_string_lossy().replace('\\', "/"))).unwrap();
+    for (node, path) in [("one", "textures/wood.png"), ("two", "textures/two/wood.png"), ("again", "textures/wood.png"), ("tiled", "textures/rock.<UDIM>.png"), ("gone", "nowhere/lost.png")] {
+        assert_eq!(b.mel_checked(&format!("getAttr {node}.fileTextureName")).unwrap(), path, "{node}");
+    }
+    // Built twice into the same folder: the same files, no error.
+    c.mel_checked(&format!("rtBuild -noRuntime -name game -output \"{out}\"")).unwrap();
+    assert_eq!(std::fs::read_to_string(build.join("textures/wood.png")).unwrap(), "a/wood.png");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// The fruit game's crate follows the lowest fruit, as a player would.
+fn chase(c: &mut Core, seconds: f64) {
+    let steps = (seconds / 0.02) as usize;
+    for _ in 0..steps {
+        let crate_x = num(c, "getAttr crate.tx");
+        let mut target = (f64::INFINITY, crate_x);
+        for f in ["apple", "orange", "pear"] {
+            let (x, y) = (num(c, &format!("getAttr {f}.tx")), num(c, &format!("getAttr {f}.ty")));
+            if y > 0.3 && y < target.0 {
+                target = (y, x);
+            }
+        }
+        let dx = target.1 - crate_x;
+        let keys = if dx > 0.2 { "rtInput -key a -up; rtInput -key d -down;" } else if dx < -0.2 { "rtInput -key d -up; rtInput -key a -down;" } else { "rtInput -key a -up; rtInput -key d -up;" };
+        c.mel_checked(&format!("{keys} rtStep -dt 0.02;")).unwrap();
+    }
+    c.mel_checked("rtInput -clear;").unwrap();
+}
+
+#[test]
+fn the_fruit_game_scores_ends_and_starts_again() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let scene = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mantis/real_time/catch_the_falling_fruit.ma");
+    let mut c = fresh();
+    let before = c.log.len();
+    c.mel_checked(&format!("file -f -o \"{}\";", scene.to_string_lossy().replace('\\', "/"))).unwrap();
+    let warned: Vec<String> = c.log[before..].iter().map(|l| l.text.clone()).filter(|t| t.contains("Warning") || t.contains("Error")).collect();
+    assert!(warned.is_empty(), "{warned:?}");
+    // Every picture it reads is in the repository, in the examples' shared sourceimages.
+    for f in ["grassImage", "trunk1Image", "crateImage", "orchardSkyImage"] {
+        let p = c.mel_checked(&format!("getAttr {f}.fileTextureName")).unwrap();
+        assert!(scene.parent().unwrap().parent().unwrap().join(p.as_str().unwrap()).is_file(), "{f}: {p}");
+    }
+    c.mel_checked("rtPlay;").unwrap();
+    // Played well, fruit is caught and the bar grows.
+    chase(&mut c, 20.0);
+    let caught = num(&mut c, "getAttr scoreAll.out");
+    assert!(caught >= 5.0, "caught {caught}");
+    assert!(num(&mut c, "getAttr scoreBar.sy") > 1.0);
+    // Left alone, three land and it is over: the hearts go, the flag comes up, the fruit stops.
+    c.mel_checked("rtStep -dt 0.02 -count 1500;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 1.0);
+    assert!(num(&mut c, "getAttr missesAll.out") >= 3.0);
+    for h in ["heart1", "heart2", "heart3"] {
+        assert_eq!(c.mel_checked(&format!("getAttr {h}.v")).unwrap(), false, "{h}");
+    }
+    assert!(num(&mut c, "getAttr endFlag.ty").abs() < 0.3, "{}", num(&mut c, "getAttr endFlag.ty"));
+    let (y, x) = (num(&mut c, "getAttr apple.ty"), num(&mut c, "getAttr crate.tx"));
+    c.mel_checked("rtInput -key d -down; rtStep -dt 0.02 -count 50; rtInput -clear;").unwrap();
+    assert_eq!(num(&mut c, "getAttr apple.ty"), y, "the fruit stands still");
+    assert_eq!(num(&mut c, "getAttr crate.tx"), x, "the crate does not move");
+    // R starts it again: no misses, no score, three hearts, the fruit falling.
+    c.mel_checked("rtInput -key r -down; rtStep -dt 0.02; rtInput -key r -up; rtStep -dt 0.02 -count 100;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0);
+    assert_eq!(num(&mut c, "getAttr scoreAll.out"), 0.0);
+    for h in ["heart1", "heart2", "heart3"] {
+        assert_eq!(c.mel_checked(&format!("getAttr {h}.v")).unwrap(), true, "{h}");
+    }
+    assert!(num(&mut c, "getAttr apple.ty") < 8.0);
+    // Stop puts the scene back as it was saved.
+    c.mel_checked("rtStop;").unwrap();
+    assert_eq!(num(&mut c, "getAttr crate.tx"), 0.0);
+    assert_eq!(c.mel_checked("getAttr heart1.v").unwrap(), true);
+}
+
+#[test]
+fn opening_or_making_a_scene_while_the_graph_plays_stops_it_first() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("aztek-rt-replace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let first = dir.join("first.ma").to_string_lossy().replace('\\', "/");
+    let mut c = fresh();
+    c.mel_checked(&format!(
+        "polyCube -n box; setAttr box.ty 3; createNode -n bob azRtWave; setAttr bob.frequency 0.25; setAttr bob.amplitude 2; connectAttr bob.out box.ty; \
+         polySphere -n ball; createNode -n many azRtClone; setAttr many.count 4; connectAttr ball.message many.source[0]; \
+         file -rename \"{first}\"; file -f -s -type \"mayaAscii\";"
+    ))
+    .unwrap();
+    let saved = std::fs::read_to_string(&first).unwrap();
+    for replace in [format!("file -f -o \"{first}\";"), "file -f -new;".to_string()] {
+        c.mel_checked(&format!("file -f -o \"{first}\"; rtPlay; rtStep -dt 0.1 -count 10;")).unwrap();
+        assert!((num(&mut c, "getAttr box.ty") - 2.0).abs() < 1e-6);
+        c.mel_checked(&replace).unwrap();
+        assert_eq!(c.mel_checked("rtPlaying").unwrap(), false, "{replace}");
+        assert!(c.mel_checked("rtStep").is_err(), "{replace}: nothing plays");
+        // Nothing of the play is in the scene now, and undo works in it.
+        assert!(strings(&c.mel_checked("ls -type transform").unwrap()).iter().all(|n| !n.contains("copies")), "{replace}");
+        c.mel_checked("polyCube -n afterwards; undo;").unwrap();
+        assert!(c.mel_checked("objExists afterwards").unwrap() == false, "{replace}: undo is on again");
+    }
+    // The file on disk is as it was saved: the play wrote nothing into it.
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), saved);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn saving_while_the_graph_plays_saves_the_scene_as_it_rests() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("aztek-rt-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("played.ma").to_string_lossy().replace('\\', "/");
+    let mut c = fresh();
+    c.mel_checked(
+        "polyCube -n box; createNode -n bob azRtWave; setAttr bob.frequency 0.25; setAttr bob.amplitude 2; connectAttr bob.out box.ty; \
+         polySphere -n ball; createNode -n many azRtClone; setAttr many.count 4; connectAttr ball.message many.source[0];",
+    )
+    .unwrap();
+    c.mel_checked(&format!("file -rename \"{path}\"; rtPlay; rtStep -dt 0.1 -count 10; file -f -s -type \"mayaAscii\";")).unwrap();
+    assert_eq!(c.mel_checked("rtPlaying").unwrap(), false);
+    assert!(c.log.iter().any(|l| l.text.contains("stopped so that the scene is saved as it rests")));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("many_copies"), "no copies in the file");
+    // Opened again it plays as the first time did, with copies made afresh and none left over.
+    let mut d = fresh();
+    d.mel_checked(&format!("file -f -o \"{path}\"; rtPlay; rtStep -dt 0.1 -count 10;")).unwrap();
+    assert!((num(&mut d, "getAttr box.ty") - 2.0).abs() < 1e-6);
+    let copies = strings(&d.mel_checked("listRelatives -children many_copies").unwrap()).len();
+    assert_eq!(copies, 4);
+    d.mel_checked("rtStop;").unwrap();
+    // Exported too.
+    c.mel_checked(&format!("rtPlay; rtStep -count 3; file -f -exportAll -type \"mayaAscii\" \"{}/all.ma\";", dir.to_string_lossy().replace('\\', "/"))).unwrap();
+    assert!(!std::fs::read_to_string(dir.join("all.ma")).unwrap().contains("many_copies"));
+    let _ = std::fs::remove_dir_all(dir);
+}

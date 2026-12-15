@@ -13,6 +13,10 @@ change and hand on, credit not required. It is given here all the same.
 | `rust.jpg` | [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) | Rob Tuytel | colour map, 1k JPEG |
 | `ground.jpg` | [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) | Rob Tuytel, Rico Cilliers | colour map, 1k JPEG |
 | `sky_clear.hdr` | [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) | Greg Zaal, Jarod Guest | HDRI, 1k Radiance .hdr |
+| `grass.jpg` | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel | colour map, 1k JPEG |
+| `planks.jpg` | [Brown Planks 05](https://polyhaven.com/a/brown_planks_05) | Rob Tuytel | colour map, 1k JPEG |
+| `bark.jpg` | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Rob Tuytel | colour map, 1k JPEG |
+| `sky_orchard.hdr` | [Citrus Orchard (Pure Sky)](https://polyhaven.com/a/citrus_orchard_puresky) | Dimitrios Savva, Jarod Guest | HDRI, 1k Radiance .hdr |
 
 The procedural textures (checker, ramp, noise, marble, wood, granite and the rest) are shading nodes
 made by `examples/tools/make_mantis_examples.mel`; they hold no image.

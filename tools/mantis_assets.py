@@ -30,6 +30,10 @@ ASSETS = [
     ("rusty_metal_02", "texture", "rust.jpg"),
     ("forest_ground_04", "texture", "ground.jpg"),
     ("kloppenheim_06_puresky", "hdri", "sky_clear.hdr"),
+    ("aerial_grass_rock", "texture", "grass.jpg"),
+    ("brown_planks_05", "texture", "planks.jpg"),
+    ("bark_brown_02", "texture", "bark.jpg"),
+    ("citrus_orchard_puresky", "hdri", "sky_orchard.hdr"),
 ]
 
 

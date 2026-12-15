@@ -102,7 +102,11 @@ How an item is worked:
    - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
      and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
-     built in the Real-Time graph, each with a screenshot. (in progress, 15/12/2026 09:50 UTC)
+     built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
+     Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
+     section 11 has it.
+     - d2. A second game, a breakout: a paddle, a ball that bounces off walls, paddle and bricks, rows of bricks that
+       score and go, lives, a win and a loss, R to start again. (in progress, 15/12/2026 11:45 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -212,6 +216,9 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Real-Time: saving while the graph plays now stops it first, so the file holds the scene at rest and not the play's
+  copies (they were saved into the file before, and the next play made more on top). Autosave stops a game too. Keep
+  it so, or write the scene at rest and let the play go on?
 - Rigs for item 8b: Highend3d lets a page be read but a download needs an account. Put Cyclops (Rig) and
   Mannequin_rig (both listed CC BY 4.0) in the folder git ignores by hand, or give the run an account to use?
 - Compute: `computeRun` in a queue or cloud mode returns once the queue has the jobs; `exitCodes` in `run.json` is the
@@ -787,6 +794,24 @@ How an item is worked:
   every Job ended (6 complete, 3 failed as meant), and the only error lines were the ones those scenes are there for
   (a cache that cannot be written, a namespace and an image that are not there; `mpirun` and `sbatch` not installed
   for `mpi_slurm_and_kubernetes`, whose Kubernetes dispatcher names no image). A pass takes about 11 minutes here.
+- 15/12/2026: Richer examples 8d, the first game. `catch_the_falling_fruit` in `examples/mantis/real_time/`: A and D
+  move a crate, three fruits fall from places picked at random, caught ones score and speed the fruit up, three on the
+  grass end it (hearts go, a flag springs up), R starts again; grass, planks and bark from CC0 photographs (Poly Haven,
+  in the shared `sourceimages/`, credited in docs/MANTIS_ASSETS.md), ramps, a noise and a checker, a sky image of a citrus orchard. `rt_graph.rs` plays
+  it (a player that follows the lowest fruit catches five or more; left alone it ends; R starts it again) and
+  `tools/ui_checks/fruit_game.py` plays it in the interface and as a build. Found and fixed: a build left out the
+  pictures its scene reads, so a built game was grey anywhere else (`rtBuild` now copies them into `textures/`, tiled
+  names and name clashes too, and warns of one it cannot find); the player window showed no textures and was titled
+  `scene`; in a loop the graph works nodes out in the order they were made, so the game's end, made before the
+  counters, came back one step after R (the example now makes its sums after the counters). Found in the stability pass
+  over Real-Time and fixed: a graph kept playing through `file -o` and `file -new` (the next scene got the old play's
+  put-back and had undo off), and a save while playing wrote the play's copies into the file. Left: with no GPU here a
+  frame takes seconds and the game plays in slow motion, so its speed was not judged.
+- 15/12/2026: Stability pass, Real-Time, all 6 scenes. `tools/ui_checks/context_stability.py` under Xvfb (Play, Build...,
+  each node's menu, Tab, drags, Delete, undo): Aztek did not crash or hang and no error line came up. It found that a
+  graph left playing went on through the next scene opened, so every scene after the first was passed while playing
+  (right clicks and Tab are the graph's then, so no menus opened); fixed above, with tests. A pass takes about 25
+  minutes here, the view drawing in software. Left: a second pass now that each scene opens stopped.
 - 15/12/2026: Contexts 8b1, our own rigs that move. `a_robot_that_walks` (a robot of skinned legs on RP IK under foot
   controls with pole vectors, a skinned torso and arms, parts riding on joints, a hips control; three steps of a walk
   with planted feet and swinging arms) and `a_car_that_drives` (wheels spun by an expression from the distance, front
