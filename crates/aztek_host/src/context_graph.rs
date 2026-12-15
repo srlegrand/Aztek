@@ -755,6 +755,8 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
     };
     let one = |label: &str, mel: String| json!([label, mel]);
     match type_name(g, id).as_str() {
+        // While its download goes, the button ends it.
+        "azModel" if crate::ml::fetching(g, id) => vec![one("Cancel", format!("modelFetch -cancel -node {path}"))],
         "azModel" if text("file").is_empty() && !text("source").is_empty() => vec![one("Download", format!("modelFetch -node {path}"))],
         "azModel" if crate::ml::loaded(g, id) => vec![one("Read", format!("modelLoad {path}")), one("Unload", "mlRun -unload".to_string())],
         "azModel" if !text("file").is_empty() => vec![one("Read", format!("modelLoad {path}"))],

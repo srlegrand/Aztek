@@ -12,7 +12,8 @@
 //! when the next run comes (the system may end it at any time) is no error: the run starts a worker of its own.
 //!
 //! A training (`ml_train.rs`) has a worker of its own from start to end: it is given to no kept worker, ends none,
-//! and is not kept when it is done, since it holds no model.
+//! and is not kept when it is done, since it holds no model. A download (`modelFetch`, `ml.rs`) is the same: a worker
+//! of its own, which says how far it is in numbers as well as words, and gives the folder and the amount at the end.
 
 use crate::ml::{set_work, work_of, Work};
 use aztek_ml::worker::{Job, Said, PROGRAM};
@@ -27,6 +28,14 @@ use std::time::{Duration, Instant};
 
 /// The kind of job that trains a model instead of running one.
 const TRAIN: &str = "train";
+/// The kind of job that downloads a model.
+pub(crate) const FETCH: &str = "fetch";
+
+/// Whether a kind of job has a worker of its own from start to end: one that holds no model, is given to no kept
+/// worker, ends none and is not kept.
+fn own(kind: &str) -> bool {
+    kind == TRAIN || kind == FETCH
+}
 
 /// What a worker is started with: the same model run with another of these is another worker's work.
 #[derive(Clone, PartialEq)]
@@ -417,16 +426,28 @@ fn spawn(made: &Made, kind: &str, model: &std::path::Path, run: RunOf) -> Result
             run.unheard = false;
             let key = run.key.clone();
             match said {
-                Said::Going { text, .. } => {
+                Said::Going { text, amount, .. } => {
                     if matches!(work_of(&key), Some(Work::Going(_))) {
+                        if let Some(amount) = amount {
+                            crate::ml::note_amount(&key, amount);
+                        }
                         set_work(&key, Work::Going(text));
                     }
                 }
                 Said::Done { result, seconds, peak, reused, held, .. } => {
                     notes().lock().unwrap().insert(key.clone(), Note { seconds, peak, reused });
+                    let result = match (w.kind == FETCH).then(|| aztek_ml::fetch::read_fetched(&result)).flatten() {
+                        // A download's end carries the last amount beside the folder: the folder is what it gives.
+                        Some((folder, amount)) => {
+                            crate::ml::note_amount(&key, amount);
+                            folder.to_string_lossy().into_owned()
+                        }
+                        None => result,
+                    };
                     set_work(&key, Work::Done(result));
-                    if w.kind == TRAIN {
-                        // A training's worker holds nothing worth keeping, and a model kept by another stays.
+                    if own(&w.kind) {
+                        // A training's or a download's worker holds nothing worth keeping, and a model kept by
+                        // another stays.
                         w.run = None;
                         w.end();
                         continue;
@@ -504,7 +525,7 @@ pub(crate) fn start(key: &str, job: &Job) -> Result<(), String> {
     let line = serde_json::to_string(job).map_err(|e| format!("the run could not be written down: {e}"))?;
     let run = RunOf { key: key.to_string(), id: job.id.clone(), line, unheard: false };
     notes().lock().unwrap().remove(key);
-    if job.kind != TRAIN {
+    if !own(&job.kind) {
         let mut all = workers().lock().unwrap();
         let mut given = false;
         for w in all.values_mut().filter(|w| w.idle()) {

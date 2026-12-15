@@ -15,10 +15,15 @@
 //! model out (`aztek_mldeform`) and writes it to another file. It keeps nothing loaded, and leaves a model kept from
 //! a run before as it is.
 //!
+//! A download (`fetch`) is a job as any other too: it fetches a model's files into the models folder (`fetch`), says
+//! how far it is with the numbers beside the words, and gives back the folder and the amount. It keeps nothing loaded.
+//! A download stopped half way, by a cancel or anything else, leaves its `.part` file, and the next picks up there.
+//!
 //! The worker lives as long as its input is open. When the input closes while a job runs (Aztek cancelled it by
 //! closing or killing, or Aztek itself is gone) the worker ends at once, so none is ever left behind.
 
-use crate::{image_gen, text};
+use crate::fetch::Amount;
+use crate::{fetch, image_gen, text};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -35,7 +40,7 @@ pub const PROGRAM: &str = if cfg!(windows) { "aztek-ml-worker.exe" } else { "azt
 pub struct Job {
     /// Whatever the asker knows the run by: it comes back on every line about it.
     pub id: String,
-    /// `text`, `image` or `train`.
+    /// `text`, `image`, `train` or `fetch`.
     pub kind: String,
     /// The model's folder. A training has none.
     pub model: PathBuf,
@@ -59,15 +64,26 @@ pub struct Job {
     pub shapes: usize,
     pub hidden: usize,
     pub epochs: usize,
+    // For a download.
+    /// What is fetched: a catalog name or publisher/name.
+    pub name: String,
+    /// The models folder it is fetched into.
+    pub models: PathBuf,
 }
 
 /// One line from the worker.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Said {
-    /// How far a job is, in words fit to show.
-    Going { id: String, text: String },
-    /// A job's result: the text written, the picture's file, or for a training a line of JSON (`trained`). `seconds` is how long it took and `peak` the most
+    /// How far a job is, in words fit to show, and for a download in numbers too.
+    Going {
+        id: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        amount: Option<Amount>,
+    },
+    /// A job's result: the text written, the picture's file, or for a training or a download a line of JSON
+    /// (`trained`, `fetch::fetched`). `seconds` is how long it took and `peak` the most
     /// memory the worker held during it that it could not have given back, in bytes (0 where the system does not
     /// say). `reused`: the model was loaded already, by the job before. `held`: what the worker holds now that the job
     /// is over, the model it keeps loaded for the next one, in bytes (0 where the system does not say).
@@ -204,8 +220,12 @@ pub fn run_kept(job: &Job, kept: &mut Option<Kept>, going: &mut dyn FnMut(String
         // No model is loaded for it, and one kept stays as it is.
         return train(job, going).map(|result| (result, false));
     }
+    if job.kind == "fetch" {
+        // Nothing is loaded for it either. The numbers of how far it is are left out here: `serve` sends them.
+        return fetch::fetch_model(&job.models, &job.name, &mut |text, _| going(text)).map(|(folder, amount)| (fetch::fetched(&folder, amount), false));
+    }
     if !matches!(job.kind.as_str(), "text" | "image") {
-        return Err(format!("{}: not a kind of run the worker knows (text, image, train)", job.kind));
+        return Err(format!("{}: not a kind of run the worker knows (text, image, train, fetch)", job.kind));
     }
     if job.kind == "image" {
         image_gen::can_write(&job.output)?;
@@ -300,16 +320,27 @@ pub fn serve() -> i32 {
         let id = job.id.clone();
         let mut last: Option<Instant> = None;
         let mut first = true;
-        let mut going = |text: String| {
-            fault(std::mem::take(&mut first));
-            // Often enough to follow, seldom enough to cost nothing.
-            if last.is_none_or(|t| t.elapsed().as_millis() >= 100) {
-                last = Some(Instant::now());
-                say(&Said::Going { id: id.clone(), text });
-            }
-        };
         // An error inside the run that nothing foresaw ends the job, not the worker.
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_kept(&job, &mut kept, &mut going)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if job.kind == "fetch" {
+                // A download says how far it is about every tenth of a second already, and each line carries the
+                // numbers, so none is held back: the last before the end is the one that counts.
+                let mut going = |text: String, amount: Amount| {
+                    fault(std::mem::take(&mut first));
+                    say(&Said::Going { id: id.clone(), text, amount: Some(amount) });
+                };
+                return fetch::fetch_model(&job.models, &job.name, &mut going).map(|(folder, amount)| (fetch::fetched(&folder, amount), false));
+            }
+            let mut going = |text: String| {
+                fault(std::mem::take(&mut first));
+                // Often enough to follow, seldom enough to cost nothing.
+                if last.is_none_or(|t| t.elapsed().as_millis() >= 100) {
+                    last = Some(Instant::now());
+                    say(&Said::Going { id: id.clone(), text, amount: None });
+                }
+            };
+            run_kept(&job, &mut kept, &mut going)
+        }));
         // What the job worked in goes back to the system before the worker says what it holds and waits for the next.
         crate::give_back();
         say(&match result {

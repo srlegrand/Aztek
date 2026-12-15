@@ -1,9 +1,11 @@
 //! Fetching a model's files from huggingface.co into a folder. A download that stops part way picks up where it left
 //! off the next time.
 
-use crate::Result;
+use crate::{catalog, image_gen, inspect, Result};
+use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// Where a repository's files go under the models folder.
 pub fn folder_of(models: &Path, repo: &str) -> PathBuf {
@@ -117,4 +119,120 @@ pub fn list(repo: &str) -> Result<Vec<(String, u64)>> {
     let text = agent().get(&url).call().map_err(|e| format!("{repo}: {e}"))?.into_string().map_err(|e| format!("{repo}: {e}"))?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{repo}: {e}"))?;
     Ok(v["siblings"].as_array().into_iter().flatten().filter_map(|s| Some((s["rfilename"].as_str()?.to_string(), s["size"].as_u64().unwrap_or(0)))).collect())
+}
+
+/// What a name asks for: the repository and the files fetched. A catalog name gives its own files; a publisher/name is
+/// looked at on the hub and fetched as what it turns out to be.
+pub fn plan(name: &str) -> Result<(String, Vec<String>)> {
+    if let Some(e) = catalog::find(name) {
+        return Ok((e.repo.to_string(), e.files.iter().map(|f| f.to_string()).collect()));
+    }
+    if name.split('/').count() != 2 {
+        return Err(format!("{name}: not in modelCatalog, and not a publisher/name"));
+    }
+    let listed = list(name)?;
+    let has = |f: &str| listed.iter().any(|(n, _)| n == f);
+    if image_gen::FILES.iter().all(|f| has(f)) {
+        return Ok((name.to_string(), image_gen::FILES.iter().map(|f| f.to_string()).collect()));
+    }
+    if has("model.safetensors") && has("config.json") && has("tokenizer.json") {
+        return Ok((name.to_string(), vec!["config.json".into(), "tokenizer.json".into(), "model.safetensors".into()]));
+    }
+    // Anything else: its one model file, with the small files that describe it.
+    let weights: Vec<&String> = listed.iter().map(|(n, _)| n).filter(|n| !n.contains('/') && (n.ends_with(".safetensors") || n.ends_with(".gguf"))).collect();
+    match weights.as_slice() {
+        [one] => {
+            let mut files = vec![(*one).clone()];
+            files.extend(["config.json", "tokenizer.json"].iter().filter(|f| has(f)).map(|f| f.to_string()));
+            Ok((name.to_string(), files))
+        }
+        [] => Err(format!("{name}: has no safetensors or GGUF file")),
+        many => Err(format!("{name}: has {} model files ({}); download the one wanted and point an azModel's file at it", many.len(), many.iter().take(4).map(|s| s.as_str()).collect::<Vec<_>>().join(", "))),
+    }
+}
+
+/// How far a download is, over all the files of its model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Amount {
+    /// Bytes here so far, counting files that were already on disk.
+    pub done: u64,
+    /// Bytes of the whole model, 0 when the server did not say for every file.
+    pub total: u64,
+    /// Bytes that came over the wire in this download: 0 when everything was already here.
+    pub arrived: u64,
+}
+
+/// An amount as it is said: `12 MB of 269 MB, 4%`, or the bytes alone when the total is not known.
+pub fn said(a: Amount) -> String {
+    if a.total > 0 {
+        format!("{} of {}, {}%", inspect::short_size(a.done), inspect::short_size(a.total), (a.done.min(a.total) as u128 * 100 / a.total as u128))
+    } else {
+        format!("{}, the server did not say out of how much", inspect::short_size(a.done))
+    }
+}
+
+/// Fetches every file of a model named as `plan` takes it into the models folder. `going` hears, about every tenth of
+/// a second while bytes arrive, how far the whole is in words fit to show and in numbers; it hears once before
+/// anything is asked of the server, and once when the total is known. Returns the model's folder and the last amount.
+pub fn fetch_model(models: &Path, name: &str, going: &mut dyn FnMut(String, Amount)) -> Result<(PathBuf, Amount)> {
+    going("asking the server".into(), Amount::default());
+    let (repo, files) = plan(name)?;
+    let folder = folder_of(models, &repo);
+    // What each file weighs: read off the disk when it is here, else asked of the server. One the server gives no size
+    // for leaves the total unknown.
+    let mut amount = Amount::default();
+    let mut known = true;
+    let mut here = Vec::new();
+    for file in &files {
+        let on_disk = std::fs::metadata(folder.join(file)).ok().filter(|m| m.is_file()).map(|m| m.len());
+        here.push(on_disk.is_some());
+        match on_disk {
+            Some(size) => {
+                amount.total += size;
+                amount.done += size;
+            }
+            None => match size_of(&repo, file) {
+                0 => known = false,
+                size => amount.total += size,
+            },
+        }
+    }
+    if !known {
+        amount.total = 0;
+    }
+    going(if amount.total > 0 { said(amount) } else { "starting".into() }, amount);
+    let mut last = Instant::now();
+    for (file, here) in files.iter().zip(here) {
+        if here {
+            continue;
+        }
+        let (before, came) = (amount.done, amount.arrived);
+        // The first call says what a download that stopped had left: here, but not arrived this time.
+        let mut start: Option<u64> = None;
+        let dest = fetch_file(models, &repo, file, &mut |done, total| {
+            let start = *start.get_or_insert(done);
+            amount.done = before + done;
+            amount.arrived = came + done.saturating_sub(start);
+            if last.elapsed().as_millis() > 100 || done == total {
+                last = Instant::now();
+                let leaf = file.rsplit('/').next().unwrap_or(file);
+                let text = if amount.total > 0 { said(amount) } else if total > 0 { format!("{leaf} {}%", done * 100 / total) } else { format!("{leaf} {}", inspect::short_size(done)) };
+                going(text, amount);
+            }
+        })?;
+        amount.done = before + std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+    }
+    Ok((folder, amount))
+}
+
+/// What a download gives back as its result, a line of JSON: the model's folder and the last amount.
+pub fn fetched(folder: &Path, amount: Amount) -> String {
+    serde_json::json!({"folder": folder.to_string_lossy(), "amount": amount}).to_string()
+}
+
+/// Reads a download's result back: the folder and the amount. `None` for anything else.
+pub fn read_fetched(result: &str) -> Option<(PathBuf, Amount)> {
+    let v: serde_json::Value = serde_json::from_str(result).ok()?;
+    Some((PathBuf::from(v["folder"].as_str()?), serde_json::from_value(v["amount"].clone()).ok()?))
 }

@@ -16193,7 +16193,7 @@ Arguments: panel
 
 ## modelFetch
 
-Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background and says in the script history how far it is and when it is done or has failed (-status gives that as an answer); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file once the model is here. Aztek's own.
+Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. A worker process does the download, so Aztek stays free and no download can end it. It goes on in the background and says in the script history how far it is and when it is done, has failed or was cancelled (-status gives that as an answer); -cancel ends it, and asked again it carries on from where it stopped; -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file once the model is here. Aztek's own.
 
 Arguments: model name
 
@@ -16202,6 +16202,7 @@ Arguments: model name
 | `node` | `n` | The azModel whose source is fetched and whose file is set. |
 | `wait` | `w` | Stay until the download is done. |
 | `status` | `s` | How the download of this name is going, and nothing else. |
+| `cancel` | `c` | End the download of this name (or of the node's source) that is going. What came is kept, and the next download of it carries on from there. |
 
 ## modelLoad
 

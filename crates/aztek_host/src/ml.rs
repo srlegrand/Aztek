@@ -11,7 +11,8 @@
 //! does what `mlPoll` does, and says in the script history how far each download asked for here is and how each run
 //! ended.
 //!
-//! A run is done by a worker process, never in Aztek's own (`ml_worker.rs`): a run that needs more memory than is
+//! A download is done by a worker process too, never in Aztek's own: `modelFetch -cancel` ends it and keeps what came
+//! for the next. A run is done by a worker process, never in Aztek's own (`ml_worker.rs`): a run that needs more memory than is
 //! free is refused before it starts, and one that fails, dies or is cancelled is a status on its node and a line in
 //! the script history, with the scene as it was. The worker of the last run that ended well is kept with its model
 //! loaded, so the next run of that model starts at once; `mlRun -loaded` names it and `mlRun -unload` lets it go.
@@ -22,7 +23,7 @@ use crate::pipeline::{find, float, full_path, int, number, project_rule_dir, sto
 use crate::ml_worker;
 pub use crate::ml_worker::{free_memory, keep_while_free, kept, pretend_free_memory, unload, worker_env, Kept};
 use aztek_ml::worker::Job;
-use aztek_ml::{catalog, estimate, fetch, image_gen, inspect};
+use aztek_ml::{catalog, estimate, fetch, inspect};
 use aztek_ops::{fail, ArgType, CmdResult, CommandDef, CommandError, FlagDef};
 use aztek_scene::graph::Graph;
 use aztek_scene::node::{types, NodeType, Plain};
@@ -112,46 +113,8 @@ pub fn work_of(key: &str) -> Option<Work> {
     works().lock().unwrap().get(key).cloned()
 }
 
-/// What a name asks for: the repository and the files fetched. A catalog name gives its own files; a publisher/name is
-/// looked at on the hub and fetched as what it turns out to be.
-fn plan_fetch(name: &str) -> Result<(String, Vec<String>), String> {
-    if let Some(e) = catalog::find(name) {
-        return Ok((e.repo.to_string(), e.files.iter().map(|f| f.to_string()).collect()));
-    }
-    if name.split('/').count() != 2 {
-        return Err(format!("{name}: not in modelCatalog, and not a publisher/name"));
-    }
-    let listed = fetch::list(name)?;
-    let has = |f: &str| listed.iter().any(|(n, _)| n == f);
-    if image_gen::FILES.iter().all(|f| has(f)) {
-        return Ok((name.to_string(), image_gen::FILES.iter().map(|f| f.to_string()).collect()));
-    }
-    if has("model.safetensors") && has("config.json") && has("tokenizer.json") {
-        return Ok((name.to_string(), vec!["config.json".into(), "tokenizer.json".into(), "model.safetensors".into()]));
-    }
-    // Anything else: its one model file, with the small files that describe it.
-    let weights: Vec<&String> = listed.iter().map(|(n, _)| n).filter(|n| !n.contains('/') && (n.ends_with(".safetensors") || n.ends_with(".gguf"))).collect();
-    match weights.as_slice() {
-        [one] => {
-            let mut files = vec![(*one).clone()];
-            files.extend(["config.json", "tokenizer.json"].iter().filter(|f| has(f)).map(|f| f.to_string()));
-            Ok((name.to_string(), files))
-        }
-        [] => Err(format!("{name}: has no safetensors or GGUF file")),
-        many => Err(format!("{name}: has {} model files ({}); download the one wanted and point an azModel's file at it", many.len(), many.iter().take(4).map(|s| s.as_str()).collect::<Vec<_>>().join(", "))),
-    }
-}
-
-/// How far a download is, over all the files of its model.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Amount {
-    /// Bytes here so far, counting files that were already on disk.
-    pub done: u64,
-    /// Bytes of the whole model, 0 when the server did not say for every file.
-    pub total: u64,
-    /// Bytes that came over the wire in this download: 0 when everything was already here.
-    pub arrived: u64,
-}
+pub use aztek_ml::fetch::Amount;
+use aztek_ml::fetch::said;
 
 fn amounts() -> &'static Mutex<BTreeMap<String, Amount>> {
     static A: OnceLock<Mutex<BTreeMap<String, Amount>>> = OnceLock::new();
@@ -169,69 +132,24 @@ pub fn amount_of(name: &str) -> Option<Amount> {
     amounts().lock().unwrap().get(&fetch_key(name)).copied()
 }
 
-/// An amount as it is said: `12 MB of 269 MB, 4%`, or the bytes alone when the total is not known.
-fn said(a: Amount) -> String {
-    if a.total > 0 {
-        format!("{} of {}, {}%", inspect::short_size(a.done), inspect::short_size(a.total), (a.done.min(a.total) as u128 * 100 / a.total as u128))
-    } else {
-        format!("{}, the server did not say out of how much", inspect::short_size(a.done))
-    }
+/// Notes how far a download is, as its worker says it.
+pub(crate) fn note_amount(key: &str, amount: Amount) {
+    amounts().lock().unwrap().insert(key.to_string(), amount);
 }
 
-/// Fetches a model's files. `tick` is called as bytes arrive, on the thread that fetches.
-fn fetch_now(name: &str, tick: &mut dyn FnMut()) -> Result<PathBuf, String> {
-    let key = fetch_key(name);
-    let (repo, files) = plan_fetch(name)?;
-    let models = models_dir();
-    let folder = fetch::folder_of(&models, &repo);
-    // What each file weighs: read off the disk when it is here, else asked of the server. One the server gives no size
-    // for leaves the total unknown.
-    let mut amount = Amount::default();
-    let mut known = true;
-    let mut here = Vec::new();
-    for file in &files {
-        let on_disk = std::fs::metadata(folder.join(file)).ok().filter(|m| m.is_file()).map(|m| m.len());
-        here.push(on_disk.is_some());
-        match on_disk {
-            Some(size) => {
-                amount.total += size;
-                amount.done += size;
-            }
-            None => match fetch::size_of(&repo, file) {
-                0 => known = false,
-                size => amount.total += size,
-            },
-        }
+/// The process ids of the workers at work on the download of a model's name: the tests end one from outside, as the
+/// system would.
+pub fn fetch_worker_ids(name: &str) -> Vec<u32> {
+    ml_worker::ids(&fetch_key(name))
+}
+
+/// Whether a model node's download is going: its button then offers to cancel it.
+pub fn fetching(g: &Graph, id: NodeId) -> bool {
+    if g.node(id).is_none_or(|n| n.ty().name != MODEL) {
+        return false;
     }
-    if !known {
-        amount.total = 0;
-    }
-    amounts().lock().unwrap().insert(key.clone(), amount);
-    let mut last = Instant::now();
-    for (file, here) in files.iter().zip(here) {
-        if here {
-            continue;
-        }
-        let (before, came) = (amount.done, amount.arrived);
-        // The first call says what a download that stopped had left: here, but not arrived this time.
-        let mut start: Option<u64> = None;
-        let dest = fetch::fetch_file(&models, &repo, file, &mut |done, total| {
-            let start = *start.get_or_insert(done);
-            amount.done = before + done;
-            amount.arrived = came + done.saturating_sub(start);
-            if last.elapsed().as_millis() > 100 || done == total {
-                last = Instant::now();
-                amounts().lock().unwrap().insert(key.clone(), amount);
-                let leaf = file.rsplit('/').next().unwrap_or(file);
-                let text = if amount.total > 0 { said(amount) } else if total > 0 { format!("{leaf} {}%", done * 100 / total) } else { format!("{leaf} {}", inspect::short_size(done)) };
-                set_work(&key, Work::Going(text));
-                tick();
-            }
-        })?;
-        amount.done = before + std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
-        amounts().lock().unwrap().insert(key.clone(), amount);
-    }
-    Ok(folder)
+    let key = fetch_key(&string(g, id, "source"));
+    matches!(work_of(&key), Some(Work::Going(_))) && ml_worker::is_running(&key)
 }
 
 /// The time between two lines about one download, in milliseconds.
@@ -247,6 +165,8 @@ struct Watch {
     key: String,
     name: String,
     last: Option<(Instant, u64)>,
+    /// A command waits for it and says a failure or a cancel itself: no line for those.
+    quiet: bool,
 }
 
 thread_local! {
@@ -260,7 +180,7 @@ fn watch(key: &str, name: &str) {
     WATCHES.with(|w| {
         let mut w = w.borrow_mut();
         if !w.iter().any(|x| x.key == key) {
-            w.push(Watch { key: key.to_string(), name: name.to_string(), last: None });
+            w.push(Watch { key: key.to_string(), name: name.to_string(), last: None, quiet: false });
         }
     });
 }
@@ -299,11 +219,16 @@ fn say_progress() {
                     }
                     false
                 }
+                Some(Work::Failed(_) | Work::Cancelled) if x.quiet => false,
                 Some(Work::Failed(e)) => {
                     lines.push((format!("// Error: modelFetch: {}: the download failed: {e} //", shown(&x.name)), LineKind::Error));
                     false
                 }
-                Some(Work::Cancelled) | None => false,
+                Some(Work::Cancelled) => {
+                    lines.push((format!("// modelFetch: {}: cancelled; asked again, it carries on from where it stopped //", shown(&x.name)), LineKind::Info));
+                    false
+                }
+                None => false,
             }
         })
     });
@@ -404,13 +329,34 @@ fn model_fetch(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
         }));
     }
     let going = matches!(work_of(&key), Some(Work::Going(_)));
+    if a.bool("cancel") {
+        if !going || !ml_worker::cancel(&key) {
+            fail!("modelFetch: {name} is not being downloaded");
+        }
+        // The worker is ended; what came is kept in its .part file for the next download of it. The lines and the
+        // node hear of it at the next idle step or mlPoll.
+        return Ok(json!("cancelled"));
+    }
     if going && a.bool("wait") {
         fail!("modelFetch: {name} is already being downloaded in the background; mlPoll says how far it is");
     }
     if !going {
+        // A download just cancelled may have its worker on the way out still: it is let go first.
+        if !ml_worker::wait_gone(&key) {
+            fail!("modelFetch: {name}: its last download is still being ended; ask again in a moment");
+        }
         // A new download starts from nothing said: what an earlier one of this model left is forgotten.
-        set_work(&key, Work::Going("starting".into()));
         amounts().lock().unwrap().insert(key.clone(), Amount::default());
+        // A worker process does it, so that nothing a download does (a server that never answers, a disk that
+        // fills, an error inside it) can end Aztek, and Cancel can end it at any moment.
+        let job = Job { id: key.clone(), kind: ml_worker::FETCH.into(), name: name.clone(), models: models_dir(), ..Default::default() };
+        if let Err(e) = ml_worker::start(&key, &job) {
+            set_work(&key, Work::Failed(e.clone()));
+            if let Some(id) = node {
+                let _ = s.run("setAttr", json!({"args": [format!("{}.summary", s.graph.path(id)), format!("fetch failed: {e}")], "type": "string"}));
+            }
+            fail!("modelFetch: {name}: {e}");
+        }
     }
     if let Some(id) = node {
         // The node waits for the files: the idle step (or mlPoll) sets its file when they are here.
@@ -424,35 +370,24 @@ fn model_fetch(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
     }
     // The session that asks is told how far it is, in the script history.
     watch(&key, &name);
-    if a.bool("wait") {
-        let r = fetch_now(&name, &mut say_progress);
-        set_work(&key, match &r {
-            Ok(p) => Work::Done(p.to_string_lossy().into_owned()),
-            Err(e) => Work::Failed(e.clone()),
-        });
-        if r.is_err() {
-            // The command's own error says it: no second line.
-            WATCHES.with(|w| w.borrow_mut().retain(|x| x.key != key));
-        }
+    if !a.bool("wait") {
+        return Ok(json!("fetching"));
+    }
+    WATCHES.with(|w| w.borrow_mut().iter_mut().filter(|x| x.key == key).for_each(|x| x.quiet = true));
+    // The same worker does it; the command only stays until the worker is through, saying how far it is meanwhile.
+    while matches!(work_of(&key), Some(Work::Going(_))) {
         say_progress();
-        poll(s)?;
-        return r.map(|p| json!(p.to_string_lossy())).map_err(CommandError::new);
+        std::thread::sleep(Duration::from_millis(15));
     }
-    if !going {
-        let (k, n) = (key.clone(), name.clone());
-        std::thread::Builder::new()
-            .name("model-fetch".into())
-            .spawn(move || {
-                // Whatever goes wrong in the download ends as a failed download, never as work left going for good.
-                let r = std::panic::catch_unwind(|| fetch_now(&n, &mut || {})).unwrap_or_else(|_| Err("the download stopped on an error inside Aztek".into()));
-                set_work(&k, match r {
-                    Ok(p) => Work::Done(p.to_string_lossy().into_owned()),
-                    Err(e) => Work::Failed(e),
-                });
-            })
-            .map_err(|e| CommandError::new(format!("modelFetch: {e}")))?;
+    let end = work_of(&key);
+    // The command's own error says a failure: no second line.
+    say_progress();
+    poll(s)?;
+    match end {
+        Some(Work::Done(p)) => Ok(json!(p)),
+        Some(Work::Failed(e)) => fail!("modelFetch: {name}: the download failed: {e}"),
+        _ => fail!("modelFetch: {name}: the download was cancelled"),
     }
-    Ok(json!("fetching"))
 }
 
 fn model_load(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
@@ -677,6 +612,9 @@ fn poll(s: &mut Session) -> CmdResult<Vec<String>> {
                 Pending::Fetch { .. } => set(s, "summary", &format!("fetch failed: {e}")),
             },
             Some(Work::Cancelled) => {
+                if let Pending::Fetch { .. } = p {
+                    set(s, "summary", "fetch cancelled");
+                }
                 if let Pending::Run { quiet, .. } = p {
                     set(s, "status", "cancelled");
                     if !quiet {
@@ -836,14 +774,15 @@ pub fn register(s: &mut Session) {
     s.register(
         CommandDef::<Session>::new(
             "modelFetch",
-            "Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. It goes on in the background and says in the script history how far it is and when it is done or has failed (-status gives that as an answer); -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file once the model is here. Aztek's own.",
+            "Downloads a model into the models folder: a name from modelCatalog, or publisher/name on huggingface.co. A worker process does the download, so Aztek stays free and no download can end it. It goes on in the background and says in the script history how far it is and when it is done, has failed or was cancelled (-status gives that as an answer); -cancel ends it, and asked again it carries on from where it stopped; -wait stays until it is here and returns its folder. -node fetches an azModel's source and sets its file once the model is here. Aztek's own.",
             model_fetch,
         )
         .positional("model name")
         .undoable(false)
         .flag(f("node", "n", ArgType::String, "The azModel whose source is fetched and whose file is set."))
         .flag(f("wait", "w", ArgType::Bool, "Stay until the download is done."))
-        .flag(f("status", "s", ArgType::Bool, "How the download of this name is going, and nothing else.")),
+        .flag(f("status", "s", ArgType::Bool, "How the download of this name is going, and nothing else."))
+        .flag(f("cancel", "c", ArgType::Bool, "End the download of this name (or of the node's source) that is going. What came is kept, and the next download of it carries on from there.")),
     );
     s.register(
         CommandDef::<Session>::new(
