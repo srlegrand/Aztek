@@ -971,7 +971,50 @@ createNode -n "noCamera" azPlayblastOut; setAttr -type "string" noCamera.camera 
 createNode -n "notACamera" azPlayblastOut; setAttr -type "string" notACamera.camera "ball";
 createNode -n "tooWide" azPlayblastOut; setAttr tooWide.width 9000;
 mantisSave("compute", "playblasts_that_fail");
+
+// A job for a Slurm cluster, the one tools/slurm/local-cluster.sh stands up on this machine (sudo ... start). A box
+// cached in three tasks and a Python script after the cache that lists what it wrote: two stages, so Run on the job
+// writes job-0.sbatch, job-1.sbatch and job.submit.sh into the run's folder and submits them, the script's array to
+// start only when the cache's has ended well. Run returns once the cluster has the jobs; the Script Editor and
+// run.json name them ("submitted"), squeue shows them, and each task's log is beside the run's copy of the scene.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 10 -v 9 box.tx;
+playbackOptions -min 1 -max 10;
+createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects;
+createNode -n "pack" azScriptOut; setAttr pack.language 1;
+setAttr -type "string" pack.script "import os\nimport maya.cmds as cmds\nroot = cmds.workspace(q=True, rootDirectory=True)\nparts = sorted(f for f in os.listdir(os.path.join(root, 'cache')) if f.startswith('geo.'))\npath = os.path.join(root, 'data', 'packed.txt')\nos.makedirs(os.path.dirname(path), exist_ok=True)\nwith open(path, 'w') as f:\n    f.write(' '.join(parts) + '\\n')\nazFiles.append(path)\n";
+connectAttr -na geo.message pack.after;
+createNode -n "job" azJob; setAttr job.chunkSize 4; connectAttr -na geo.message job.outputs; connectAttr -na pack.message job.outputs;
+createNode -n "cluster" azDispatcher; setAttr -type "string" cluster.mode "slurm"; connectAttr cluster.message job.dispatcher[0];
+mantisSave("compute", "a_job_for_a_local_slurm");
+
+// The same job when the cache cannot be written: its three tasks fail on the node, and the script's array, which
+// waits for them with --dependency=afterok and --kill-on-invalid-dep, is cancelled by the cluster without running.
+// sacct shows FAILED for the first and CANCELLED for the second.
+file -f -new;
+polyCube -n "box"; move 0 0.5 0 box;
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 10 -v 9 box.tx;
+playbackOptions -min 1 -max 10;
+createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects; setAttr -type "string" geo.file "/proc/aztek-cannot-write/geo.abc";
+createNode -n "pack" azScriptOut; setAttr -type "string" pack.script "print(\"never reached\\n\");"; connectAttr -na geo.message pack.after;
+createNode -n "job" azJob; setAttr job.chunkSize 4; connectAttr -na geo.message job.outputs; connectAttr -na pack.message job.outputs;
+createNode -n "cluster" azDispatcher; setAttr -type "string" cluster.mode "slurm"; connectAttr cluster.message job.dispatcher[0];
+mantisSave("compute", "a_slurm_job_that_fails_half_way");
+
+// A Slurm job sent to a partition the cluster does not have. Run fails at once with sbatch's own words ("Invalid
+// partition name specified") in the Script Editor; nothing is left queued, and the run's folder keeps run.json and
+// the submission's log.
+file -f -new;
+polyCube -n "box";
+setKeyframe -t 1 -v 0 box.tx; setKeyframe -t 10 -v 9 box.tx;
+playbackOptions -min 1 -max 10;
+createNode -n "geo" azCacheOut; connectAttr -na box.message geo.objects;
+createNode -n "job" azJob; connectAttr -na geo.message job.outputs;
+createNode -n "cluster" azDispatcher; setAttr -type "string" cluster.mode "slurm"; setAttr -type "string" cluster.queue "noSuchPartition"; connectAttr cluster.message job.dispatcher[0];
+mantisSave("compute", "a_slurm_partition_that_is_not_there");
 playbackOptions -min 1 -max 24;
+
 
 // ==================================================================================================== Machine Learning
 // A small chat model and a question for it. Download on the model's node fetches it (271 MB); Run on the other asks.
