@@ -194,6 +194,30 @@ fn sets_component_kinds_and_colours() {
 }
 
 #[test]
+fn sets_hold_attribute_plugs_for_channel_sets() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n b;");
+    ok(&mut c, "sets -empty -n cs -t customChannelSet;");
+    assert_eq!(ok(&mut c, "sets -q -t cs;"), json!("customChannelSet"));
+    ok(&mut c, "sets -add cs b.translateX b.translateY;");
+    assert_eq!(strs(&ok(&mut c, "sets -q cs;")), vec!["b.translateX", "b.translateY"]);
+    // Duplicate plugs stay once; another plug keeps its place after them.
+    ok(&mut c, "sets -add cs b.translateX b.translateZ;");
+    assert_eq!(strs(&ok(&mut c, "sets -q cs;")), vec!["b.translateX", "b.translateY", "b.translateZ"]);
+    assert_eq!(ok(&mut c, "sets -im cs b.translateY;"), json!(true));
+    assert_eq!(ok(&mut c, "sets -im cs b.scaleY;"), json!(false));
+    assert_eq!(ok(&mut c, "sets -im cs b;"), json!(false));
+    assert_eq!(ok(&mut c, "sets -am cs b.scaleY b.translateZ;"), json!(true));
+    ok(&mut c, "sets -rm cs b.translateY;");
+    assert_eq!(strs(&ok(&mut c, "sets -q cs;")), vec!["b.translateX", "b.translateZ"]);
+    // A whole-object member still covers any plug of that node.
+    ok(&mut c, "sets -empty -n whole -t customChannelSet;");
+    ok(&mut c, "sets -add whole b;");
+    assert_eq!(ok(&mut c, "sets -im whole b.translateX;"), json!(true));
+    assert_eq!(strs(&ok(&mut c, "sets -q whole;")), vec!["b"]);
+}
+
+#[test]
 fn sets_after_filters_leave_the_deformer() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n b; cluster -n cl b.vtx[0];");

@@ -5446,9 +5446,13 @@ impl Writer<'_> {
         if quick {
             let _ = writeln!(body, "\tsetAttr \".an\" -type \"string\" \"gCharacterSet\";");
         }
-        let (mut dag, mut dg, mut parts) = (Vec::new(), Vec::new(), 0usize);
+        let (mut dag, mut dg, mut parts, mut attrs) = (Vec::new(), Vec::new(), 0usize, 0usize);
         for m in os::members(g, id) {
             if !self.keep.contains(&m.node) || g.node(m.node).is_none() {
+                continue;
+            }
+            if m.plug.is_some() {
+                attrs += 1;
                 continue;
             }
             if m.kind != crate::components::ComponentMode::Object {
@@ -5470,6 +5474,9 @@ impl Writer<'_> {
         }
         if parts > 0 {
             self.warnings.push(format!("{name}: {parts} component member(s) not written"));
+        }
+        if attrs > 0 {
+            self.warnings.push(format!("{name}: {attrs} attribute member(s) not written"));
         }
     }
 

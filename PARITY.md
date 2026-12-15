@@ -7666,3 +7666,30 @@ rebuild, scripted Attribute Editor, movie player, container presets, scripted Hy
 contexts, nParticle attributes or renderer registry, so those paths keep their state in option variables, use the
 available rebuild and native editor commands, or report the missing command, as `docs/SCRIPT_GAPS.md` records. Tests
 are `crates/aztek_host/tests/procs_issue_1940.rs`. Unchecked against the reference.
+## Dope Sheet editor rework (#2025)
+
+15/12/2026. The Dope Sheet editor window was rebuilt against the reference Dope Sheet: its Edit, View, Channels, Keys,
+List, Show and Help menus with their submenus, option boxes, check states and shortcuts (A/F/G/T, Q/W/R, H/J,
+Ctrl+Z/Ctrl+Y, Ctrl+F, F1); the toolbar icons drawn in the reference's visual language, Frame and Value fields,
+frame/view buttons, hierarchy, autoload/load, time snap and the open Graph/Dope Sheet/Time Editor buttons; the resizable
+outliner with Summary, Channel Sets and Object Selection sections, object/channel rows, channel-set renaming, mute and
+lock toggles, key markers and context menus; and the time ruler, playhead, grid, row shading, key ticks, selected-key
+highlight, key values, marquee, move, scale, insert, scrub, pin/pan, dolly/zoom and snapping on the canvas. Keys can be
+cut, copied, pasted, deleted, snapped, scaled, converted to or from breakdowns, offset, baked, inbetweened, ripple
+deleted, simplified and selected by unsnapped time; lock/mute, frame fields, selection attributes and search work
+through the host commands. The outliner context menus carry the reference's Hide In Outliner, Reference, Scene
+Assembly, Channel Sets, Asset, Display, Show and Render Setup entries and submenus; Display keeps the reference's
+display toggles, and Show contains the Objects and Attributes filters.
+
+Channel sets are scene `objectSet` nodes annotated `customChannelSet` with their `channelSetColorIndex` /
+`channelSetColor` and ordered attribute-plug members, as the reference stores them. `sets` and `object_sets` now accept
+attribute plugs (including `-add`, `-rm`, `-q`, `-im`, `-am` and scene data round-tripping), so the bundled
+`customChannelSets` procedures work on them, and the Dope Sheet's Channel Sets menu creates, deletes, renames, adds and
+removes selection, selects members, resets colours and imports/exports the reference's JSON channel-set format.
+`query::anim_curves` gained explicit node lists, curve type/locked/muted metadata, tick state and user-unit keys and
+samples; `editKeys` converts value edits and offsets from the current units. The `aztek_scene` library tests and the
+`aztek_host` anim, sets, Dope Sheet and Graph Editor procedure tests pass, and the editor was exercised interactively
+against the live reference window. Mute Key/Unmute Key (host keys have no mute state) and the Time Editor button stay
+unavailable with a tooltip; menu items for host features the editor does not have (reference export, asset contents,
+render-layer search, scene-assembly nodes) are present and disabled. `.ma` writing still omits attribute members of
+object sets with a warning, as it does component members.
