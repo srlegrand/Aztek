@@ -115,9 +115,15 @@ How an item is worked:
        Disney's Moana Island (tens of gigabytes).
      - c5. Pixar's Kitchen Set in the tests (srlegrand, 15/12/2026: tests only, never in the repository, never
        pictured): done 15/12/2026 (see Done).
-     - c6. Importing and exporting many small meshes is slow: the Kitchen Set's 1,788 meshes of 275,656 faces take
-       about 7 s each way, where the chess set's 49 meshes of 723,568 faces take a third of a second. Find what costs
-       per mesh and bring it down. (in progress, 15/12/2026 16:38 UTC)
+     - c6. Importing and exporting many small meshes cost more with every mesh: done 15/12/2026 (see Done).
+     - c7. A single-sided mesh (`doubleSided` 0) is not drawn in the viewport from the side its normals face (from
+       behind was not looked at). USD's `doubleSided` is false unless a file says otherwise, so a production stage imported into
+       nodes (the Kitchen Set, the unit scene `props_named_alike_shade_and_round_trip.usda`) draws nothing. Seen
+       15/12/2026: `polyPlane -ax 0 0 1` with `doubleSided` 0, face normal (0, 0, 1) by `polyInfo -fn`, seen from the
+       default camera, is not drawn; the same plane double-sided is. Every culling pipeline in
+       `aztek_host/src/render.rs` (`main`'s file) is built with `FrontFace::CLOCKWISE`, so the cull is likely the wrong
+       way round; the back face pass (`CullModeFlags::FRONT`) shares the setting and needs checking with it. Fix with a
+       test that draws single-sided and double-sided planes and boxes from both sides, Backface Culling on and off. (in progress, 15/12/2026 19:38 UTC)
    - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
      built in the Real-Time graph, each with a screenshot. The first, `catch_the_falling_fruit`: done 15/12/2026 (see
      Done). Next: a second game of another kind (a race round a track, a maze, a breakout), and sound in each once
@@ -125,7 +131,8 @@ How an item is worked:
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
      - d3. A third game, a race round a track: `three_laps_round_the_lake`: done 15/12/2026 (see Done). Next: a maze.
-     - d4. A fourth game, a maze. (in progress, 15/12/2026 17:40 UTC)
+     - d4. A fourth game, a maze: `out_of_the_hedge_maze`: done 15/12/2026 (see Done). Next: sound in each game once
+       section 11 has it.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -403,12 +410,18 @@ How an item is worked:
   stage returns at once), as `gcpBatch` does. Same question as for the Slurm submission above: should it run in the
   background?
 
+- Real-Time: a graph's scene reads (`azRtDistance`, an input wired from a translate) see where the driven objects stood
+  when the step began. On the first Play of a graph whose wires were just made, the driven objects still stand at the
+  origin, so `out_of_the_hedge_maze` counted the ghost's touch at once until its script played it twice. A file
+  opened and played is not touched by it. Should the first step of a Play be worked out twice, once to place and
+  once to read, or is it left to the graph's maker?
+
 ## Done
 
 - 15/12/2026: Contexts, 9a: small scenes are unit scenes. 104 of the 119 scenes in `examples/mantis/` moved to
-  `tests/unit_scenes/<context>/`, none dropped; File > Examples > Mantis keeps 15: `a_village_street`,
-  `a_market_stall`, `a_courtyard_at_noon`, `a_still_life`, `a_robot_that_walks`, `a_car_that_drives` and the three
-  games, and two small ones each for Simulation (`rigid_bodies_on_cloth`, `cloth_on_a_ball`), Compute
+  `tests/unit_scenes/<context>/`, none dropped; File > Examples > Mantis keeps 16: `a_village_street`,
+  `a_market_stall`, `a_courtyard_at_noon`, `a_still_life`, `a_robot_that_walks`, `a_car_that_drives` and the four
+  games (the maze came in beside this), and two small ones each for Simulation (`rigid_bodies_on_cloth`, `cloth_on_a_ball`), Compute
   (`a_night_of_renders`, `five_outputs_one_job`) and Machine Learning (`a_texture_from_words`,
   `two_deformers_fine_and_rough`), which have no larger scene yet. The script is split in three:
   `make_mantis_examples.mel`, `make_mantis_unit_scenes.mel` and `mantis_scene_procs.mel`, which both source. A unit
@@ -421,6 +434,18 @@ How an item is worked:
   scenes where they now are. Left: 9b to 9d; the README's context pictures of Geometry, Simulation, Machine Learning
   and Real-Time are still taken from scenes that are now unit scenes, to be taken again from examples.
 
+- 15/12/2026: Contexts, 8c6: many small meshes cost each the same. Profiled with `perf`: each imported mesh's
+  `sets -forceElement` asked every shading group for its members by name, and a name walks every node of the same
+  short name; export asked every group again for each shape. Groups and sets are now kept by the graph until a node
+  is made or deleted, a group is asked for its bound ids before its members are named, a set's names are reused while
+  no node is made, deleted, renamed or moved, and the importer gives materials by id. The Kitchen Set in Aztek: import
+  1.62 s (8.6 s), `azUsdOut` 0.53 s (8.0 s), import back 1.04 s (6.1 s). Tests: `many_small_meshes_cost_the_same_each`
+  and the unit scene `props_named_alike_shade_and_round_trip.usda` in `aztek_usd/tests/import.rs`, three assignment
+  cases in `aztek_scene/tests/shading.rs`. Left: an import of 1,000 props named alike still takes 5 times as long as
+  one of 250 (creating nodes of one name); single-sided meshes do not draw (c7).
+- 15/12/2026: Contexts, 8d4: a fourth game, a maze, `out_of_the_hedge_maze` (245 nodes): hedges that hold through the
+  limits of two running totals, three keys and a gate, a ghost, and a day that ends. Left: sound, once section 11 has
+  it.
 - 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
   `tools/ui_checks/context_stability.py` under Xvfb: a right click on each node and every entry of its menu (the first
   12), Tab and its first entry, a wire dragged from under a node to nothing and dropped on the next, a box over

@@ -3,6 +3,8 @@
 
 use aztek_geo::attribute::INVALID;
 use aztek_scene::plug::{NodeId, PlugValue};
+use aztek_scene::components::ComponentMode;
+use aztek_scene::object_sets::Member;
 use aztek_scene::shading;
 use glam::DVec3;
 use openusd::gf;
@@ -508,24 +510,21 @@ fn bound_material(prim: &Prim) -> Option<sdf::Path> {
 }
 
 /// `shape.f[a:b]` strings for a sorted list of faces.
-fn face_ranges(shape: &str, mut faces: Vec<u32>) -> Vec<String> {
-    faces.sort_unstable();
-    faces.dedup();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < faces.len() {
-        let mut j = i;
-        while j + 1 < faces.len() && faces[j + 1] == faces[j] + 1 {
-            j += 1;
+/// `sets -e -forceElement sg` on a shape or some of its faces, given by id: naming a shape and finding it again by
+/// that name walks every node of the same short name, which in a set of thousands of props named alike grew with
+/// the square of their count.
+fn assign(c: &mut Ctx, shape: NodeId, faces: Option<Vec<u32>>, sg: &str) -> Result<(), String> {
+    let g = &mut c.s.graph;
+    let Some(group) = g.find(sg).map_err(|e| e.to_string())? else { return Err(format!("no shading group {sg}")) };
+    let member = match faces {
+        None => Member::object(shape),
+        Some(mut ids) => {
+            ids.sort_unstable();
+            ids.dedup();
+            Member { node: shape, kind: ComponentMode::Face, ids }
         }
-        out.push(if i == j { format!("{shape}.f[{}]", faces[i]) } else { format!("{shape}.f[{}:{}]", faces[i], faces[j]) });
-        i = j + 1;
-    }
-    out
-}
-
-fn assign(c: &mut Ctx, members: Vec<String>, sg: &str) -> Result<(), String> {
-    c.s.run("sets", json!({"args": members, "edit": true, "forceElement": sg})).map(|_| ()).map_err(|e| e.to_string())
+    };
+    shading::assign(g, group, &[member]).map_err(|e| e.to_string())
 }
 
 pub fn read_all(c: &mut Ctx) -> Result<(), String> {
@@ -534,16 +533,15 @@ pub fn read_all(c: &mut Ctx) -> Result<(), String> {
     meshes.sort_by(|a, b| a.0.cmp(&b.0));
     for (path, shape, face_map) in meshes {
         let prim = c.stage.prim(path.as_str()).map_err(|e| e.to_string())?;
-        let name = c.s.graph.path(shape);
         if let Some(m) = bound_material(&prim) {
             if let Some(sg) = group_for(c, &m)? {
                 if sg != shading::INITIAL_SG {
-                    assign(c, vec![name.clone()], &sg)?;
+                    assign(c, shape, None, &sg)?;
                 }
             }
         } else if let Some(col) = constant_display_color(&prim) {
             let sg = display_group(c, col)?;
-            assign(c, vec![name.clone()], &sg)?;
+            assign(c, shape, None, &sg)?;
         }
         for k in prim.children().unwrap_or_default() {
             if k.type_name().ok().flatten().is_none_or(|t| t.as_str() != "GeomSubset") {
@@ -563,7 +561,7 @@ pub fn read_all(c: &mut Ctx) -> Result<(), String> {
                 })
                 .collect();
             if !faces.is_empty() {
-                assign(c, face_ranges(&name, faces), &sg)?;
+                assign(c, shape, Some(faces), &sg)?;
             }
         }
     }

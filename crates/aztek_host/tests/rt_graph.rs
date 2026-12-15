@@ -699,3 +699,214 @@ fn the_race_starts_on_the_lights_is_won_and_lost_and_starts_again() {
     assert!(!shown(&mut c, "rivalLap1"));
     assert!(num(&mut c, "getAttr loseFlag.ty") < -4.0);
 }
+
+/// The hedge maze's ways, as the example's script holds them: a 1 where the way east of a cell is open (four a row),
+/// and where the way south is open (five a row). Cell centres are at -8 + 4 * index; row 0 is the north.
+const MAZE_EAST: [&str; 5] = ["1011", "1001", "0010", "0101", "1110"];
+const MAZE_SOUTH: [&str; 4] = ["10110", "11101", "11101", "00011"];
+
+fn open(rows: &[&str], row: usize, col: usize) -> bool {
+    rows[row].as_bytes()[col] == b'1'
+}
+
+/// Where the gardener stands is on a path: on the line between the centres of two cells with a way between them, or
+/// north of the gate's cell once the gate is open. Never in a hedge.
+fn on_a_path(c: &mut Core) {
+    let (x, z) = (num(c, "getAttr gardener.tx"), num(c, "getAttr gardener.tz"));
+    let centre = |i: usize| -8.0 + 4.0 * i as f64;
+    let near = 0.26;
+    let mut fine = false;
+    for row in 0..5 {
+        for col in 0..5 {
+            let (cx, cz) = (centre(col), centre(row));
+            if (z - cz).abs() <= near {
+                let west = if col > 0 && open(&MAZE_EAST, row, col - 1) { cx - 4.0 } else { cx };
+                let east = if col < 4 && open(&MAZE_EAST, row, col) { cx + 4.0 } else { cx };
+                fine |= x >= west - 1e-9 && x <= east + 1e-9;
+            }
+            if (x - cx).abs() <= near {
+                let north = if row > 0 && open(&MAZE_SOUTH, row - 1, col) { cz - 4.0 } else if row == 0 && col == 0 && num(c, "getAttr allKeys.out") > 0.5 { -13.0 } else { cz };
+                let south = if row < 4 && open(&MAZE_SOUTH, row, col) { cz + 4.0 } else { cz };
+                fine |= z >= north - 1e-9 && z <= south + 1e-9;
+            }
+        }
+    }
+    assert!(fine, "the gardener is in a hedge at {x} {z}");
+}
+
+/// Walks the gardener to the centre of a cell in the same row or column, one key held. Panics if it stops short.
+fn walk_to(c: &mut Core, row: usize, col: usize) {
+    let (tx, tz) = (-8.0 + 4.0 * col as f64, -8.0 + 4.0 * row as f64);
+    let (x, z) = (num(c, "getAttr gardener.tx"), num(c, "getAttr gardener.tz"));
+    let (key, along_x, target) = if (tx - x).abs() > 0.3 { (if tx > x { "d" } else { "a" }, true, tx) } else { (if tz > z { "s" } else { "w" }, false, tz) };
+    c.mel_checked(&format!("rtInput -key {key} -down;")).unwrap();
+    for _ in 0..400 {
+        let at = num(c, if along_x { "getAttr gardener.tx" } else { "getAttr gardener.tz" });
+        if (target - at).abs() < 0.05 {
+            break;
+        }
+        c.mel_checked("rtStep -dt 0.02;").unwrap();
+        on_a_path(c);
+    }
+    c.mel_checked(&format!("rtInput -key {key} -up;")).unwrap();
+    let at = num(c, if along_x { "getAttr gardener.tx" } else { "getAttr gardener.tz" });
+    assert!((target - at).abs() < 0.1, "walking to cell {row} {col} stopped at {} {}", num(c, "getAttr gardener.tx"), num(c, "getAttr gardener.tz"));
+}
+
+fn walk(c: &mut Core, cells: &[(usize, usize)]) {
+    for &(row, col) in cells {
+        walk_to(c, row, col);
+    }
+}
+
+/// Steps until the ghost crosses a point going the given way (1 south, -1 north).
+fn wait_for_ghost(c: &mut Core, past: f64, way: f64) {
+    let mut was = num(c, "getAttr ghost.tz");
+    for _ in 0..1000 {
+        c.mel_checked("rtStep -dt 0.02;").unwrap();
+        let z = num(c, "getAttr ghost.tz");
+        if (was - past) * way <= 0.0 && (z - past) * way > 0.0 {
+            return;
+        }
+        was = z;
+    }
+    panic!("the ghost never came past {past}");
+}
+
+fn at_the_start(c: &mut Core) {
+    let (x, z) = (num(c, "getAttr gardener.tx"), num(c, "getAttr gardener.tz"));
+    assert!((x + 8.0).abs() < 1e-9 && (z - 8.0).abs() < 1e-9, "the gardener is not at the start: {x} {z}");
+}
+
+/// From the start to the corner by the ghost's path: east along the south row, up, round by the east side.
+const TO_THE_GHOST: [(usize, usize); 7] = [(4, 3), (3, 3), (3, 4), (2, 4), (1, 4), (1, 3), (0, 3)];
+
+#[test]
+fn the_maze_holds_the_gardener_is_won_with_three_keys_and_lost_to_the_ghost_or_the_dark() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let scene = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/mantis/real_time/out_of_the_hedge_maze.ma");
+    let mut c = fresh();
+    let before = c.log.len();
+    c.mel_checked(&format!("file -f -o \"{}\";", scene.to_string_lossy().replace('\\', "/"))).unwrap();
+    let warned: Vec<String> = c.log[before..].iter().map(|l| l.text.clone()).filter(|t| t.contains("Warning") || t.contains("Error")).collect();
+    assert!(warned.is_empty(), "{warned:?}");
+    for f in ["lawnImage", "pathsImage", "fence1Image", "gatePillar1Image", "gateDoorWImage", "gateBeamImage", "fountainYardImage", "trunk1Image", "benchSeatImage", "clearSkyImage"] {
+        let p = c.mel_checked(&format!("getAttr {f}.fileTextureName")).unwrap();
+        assert!(scene.parent().unwrap().parent().unwrap().join(p.as_str().unwrap()).is_file(), "{f}: {p}");
+    }
+    // It opens at the start: the keys in place, no key lamp lit, three lanterns, the flags out of sight.
+    at_the_start(&mut c);
+    for k in 1..=3 {
+        assert!(shown(&mut c, &format!("key{k}")) && !shown(&mut c, &format!("keyLamp{k}")) && shown(&mut c, &format!("life{k}")));
+    }
+    assert!(num(&mut c, "getAttr winFlag.ty") < -4.0 && num(&mut c, "getAttr loseFlag.ty") < -4.0);
+    let sun = num(&mut c, "getAttr sunShape.intensity");
+    c.mel_checked("rtPlay;").unwrap();
+    // The hedges hold: north and west of the start are hedges; W with D held is W alone, so nothing moves.
+    for keys in ["w", "a", "w -down; rtInput -key d"] {
+        c.mel_checked(&format!("rtInput -key {keys} -down; rtStep -dt 0.02 -count 30; rtInput -clear;")).unwrap();
+        at_the_start(&mut c);
+    }
+    // Steps far too long (a step is a second at most) end at the end of the path, not through the hedge.
+    c.mel_checked("rtInput -key d -down; rtStep -dt 1000 -count 5; rtInput -clear;").unwrap();
+    assert_eq!((num(&mut c, "getAttr gardener.tx"), num(&mut c, "getAttr gardener.tz")), (4.0, 8.0));
+    restart(&mut c);
+    walk_to(&mut c, 4, 3);
+    c.mel_checked("rtInput -key w -down; rtStep -dt 1000 -count 5; rtInput -clear;").unwrap();
+    assert_eq!((num(&mut c, "getAttr gardener.tx"), num(&mut c, "getAttr gardener.tz")), (4.0, 4.0));
+    on_a_path(&mut c);
+    // Half way along a path, the other way is held to the path's middle line: S then D leaves x where it was.
+    restart(&mut c);
+    c.mel_checked("rtInput -key d -down; rtStep -dt 0.02 -count 25; rtInput -clear; rtInput -key s -down; rtStep -dt 0.02 -count 10; rtInput -clear;").unwrap();
+    assert!((num(&mut c, "getAttr gardener.tz") - 8.0).abs() < 1e-9);
+    on_a_path(&mut c);
+    // The way out: the first key in the south-east dead end, past the ghost into the pocket for the second, the third
+    // in the west, and up through the gate. The ghost is let by before going in and waited out in the pocket.
+    restart(&mut c);
+    walk(&mut c, &[(4, 3), (3, 3), (3, 4), (4, 4)]);
+    assert!(!shown(&mut c, "key1") && shown(&mut c, "keyLamp1"), "the first key is taken");
+    walk(&mut c, &[(3, 4), (2, 4), (1, 4), (1, 3), (0, 3)]);
+    wait_for_ghost(&mut c, -4.0, 1.0);
+    walk(&mut c, &[(0, 2), (2, 2), (2, 3)]);
+    assert!(!shown(&mut c, "key2") && shown(&mut c, "keyLamp2"), "the second key is taken");
+    assert_eq!(num(&mut c, "getAttr touches.out"), 0.0, "the ghost was let by");
+    wait_for_ghost(&mut c, -6.0, -1.0);
+    walk(&mut c, &[(2, 2), (3, 2), (3, 1), (1, 1), (1, 0)]);
+    // The gate is shut with two keys.
+    walk(&mut c, &[(0, 0)]);
+    c.mel_checked("rtInput -key w -down; rtStep -dt 0.02 -count 40; rtInput -clear;").unwrap();
+    assert!((num(&mut c, "getAttr gardener.tz") + 8.0).abs() < 1e-9, "through a shut gate");
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 0.0);
+    walk(&mut c, &[(3, 0)]);
+    assert!(!shown(&mut c, "key3") && shown(&mut c, "keyLamp3"), "the third key is taken");
+    assert_eq!(num(&mut c, "getAttr allKeys.out"), 1.0);
+    walk(&mut c, &[(0, 0)]);
+    c.mel_checked("rtStep -dt 0.02 -count 100;").unwrap();
+    assert!(num(&mut c, "getAttr gateHingeW.ry") > 80.0 && num(&mut c, "getAttr gateHingeE.ry") < -80.0, "the gate swings open");
+    c.mel_checked("rtInput -key w -down; rtStep -dt 0.02 -count 60; rtInput -clear;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 1.0, "out at {}", num(&mut c, "getAttr gardener.tz"));
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0);
+    on_a_path(&mut c);
+    let day = num(&mut c, "getAttr dayTime.out");
+    assert!(day > 30.0 && day < 120.0, "out in {day} seconds");
+    assert_eq!(num(&mut c, "getAttr touches.out"), 0.0);
+    c.mel_checked("rtStep -dt 0.02 -count 150;").unwrap();
+    assert!(num(&mut c, "getAttr winFlag.ty").abs() < 0.3 && num(&mut c, "getAttr loseFlag.ty") < -4.0);
+    // Won, nothing moves and the day stands still.
+    let z = num(&mut c, "getAttr gardener.tz");
+    c.mel_checked("rtInput -key s -down; rtStep -dt 0.02 -count 50; rtInput -clear;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gardener.tz"), z, "won, nothing moves");
+    assert_eq!(num(&mut c, "getAttr dayTime.out"), day);
+    // R starts again: at the start, the keys back, the gate shut, the day new.
+    restart(&mut c);
+    at_the_start(&mut c);
+    assert_eq!(num(&mut c, "getAttr gameWon.out"), 0.0);
+    for k in 1..=3 {
+        assert!(shown(&mut c, &format!("key{k}")) && !shown(&mut c, &format!("keyLamp{k}")));
+    }
+    assert!(num(&mut c, "getAttr dayTime.out") < 0.05);
+    // The ghost: walked into, the gardener is back at the start and a lantern goes out. Three and it is lost.
+    for touch in 1..=3 {
+        walk(&mut c, &TO_THE_GHOST);
+        wait_for_ghost(&mut c, -6.0, -1.0);
+        c.mel_checked("rtInput -key a -down;").unwrap();
+        for _ in 0..200 {
+            c.mel_checked("rtStep -dt 0.02;").unwrap();
+            if num(&mut c, "getAttr touches.out") >= touch as f64 {
+                break;
+            }
+        }
+        c.mel_checked("rtInput -clear; rtStep -dt 0.02;").unwrap();
+        assert_eq!(num(&mut c, "getAttr touches.out"), touch as f64);
+        at_the_start(&mut c);
+        assert!(!shown(&mut c, &format!("life{}", 4 - touch)), "a lantern out at touch {touch}");
+    }
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 1.0);
+    c.mel_checked("rtInput -key d -down; rtStep -dt 0.02 -count 50; rtInput -clear;").unwrap();
+    at_the_start(&mut c);
+    // Night: left at the start for two minutes, it is lost; the sun is down and the candle burnt.
+    restart(&mut c);
+    c.mel_checked("rtStep -dt 0.5 -count 239;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0, "lost before dark");
+    c.mel_checked("rtStep -dt 0.5 -count 3;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 1.0, "night falls");
+    assert!(num(&mut c, "getAttr sunShape.intensity") < 0.2 && num(&mut c, "getAttr candle.sy") < 0.1);
+    // The wrong ways: R held, steps of no time and far too long with every key down. The gardener stays on a path.
+    c.mel_checked("rtInput -key r -down; rtStep -dt 0.02 -count 30; rtInput -key r -up;").unwrap();
+    assert_eq!(num(&mut c, "getAttr gameOver.out"), 0.0);
+    at_the_start(&mut c);
+    for keys in ["d", "w", "a", "s"] {
+        c.mel_checked(&format!("rtInput -key {keys} -down;")).unwrap();
+        for dt in ["0", "0.5", "5", "1000"] {
+            c.mel_checked(&format!("rtStep -dt {dt} -count 3;")).unwrap();
+            on_a_path(&mut c);
+        }
+    }
+    c.mel_checked("rtInput -clear;").unwrap();
+    // Stop puts the scene back as it was saved.
+    c.mel_checked("rtStop;").unwrap();
+    at_the_start(&mut c);
+    assert!(shown(&mut c, "key1") && !shown(&mut c, "keyLamp1") && shown(&mut c, "life3"));
+    assert_eq!(num(&mut c, "getAttr sunShape.intensity"), sun);
+    assert!(num(&mut c, "getAttr loseFlag.ty") < -4.0);
+}

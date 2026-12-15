@@ -361,7 +361,7 @@ the step, the application's own included):
 | Standard Shader Ball | 12 meshes, 7,998 faces | 0.05 s | 0.01 s, 169 KB | 0.02 s | 177 MB |
 | Teapot | 1 mesh, 1,236 faces (12,144 triangles for the Fancy variant) | 0.01 s | under 0.01 s, 31 KB | under 0.01 s | 158 MB |
 | USD Mini Car Kit | 6 meshes, 1,988 faces; seven vehicles | 0.02 s | 0.01 s, 126 KB | 0.01 s | 167 MB |
-| Pixar's Kitchen Set (tests only) | 1,788 meshes, 275,656 faces, 536,949 triangles drawn | 8.6 s | 8.0 s, 7.5 MB | 6.1 s | 1.2 GB |
+| Pixar's Kitchen Set (tests only) | 1,788 meshes, 275,656 faces, 536,949 triangles drawn | 1.62 s (8.6 s before 8c6) | 0.53 s, 7.5 MB (8.0 s before) | 1.04 s (6.1 s before) | 1.2 GB |
 
 What they found, and what is fixed:
 
@@ -384,6 +384,20 @@ What they found, and what is fixed:
   `a_stage_has_the_box_of_its_import` in `production_scenes.rs` (each scene's stage box against the box of the
   same file imported into nodes) and `tools/ui_checks/usd_frame.py` (F, A and View Fit on the chess set from a
   camera thrown away, and F on a stage whose file is missing).
+- Fixed (8c6, 15/12/2026): many small meshes cost more with every mesh already there. The Kitchen Set's 1,788 meshes
+  took about 8 s to import and 9 s to export, where the chess set's 49 large ones take a third of a second. Profiled
+  with `perf`: giving each imported mesh its material (`sets -forceElement`) asked every shading group of the scene
+  for its members by name, and naming a node walks every node of the same short name, which a production set has by
+  the hundred (`Geom`, `Prop`); export asked every group again for each shape. Now the graph keeps its list of
+  shading groups and of sets until a node is made or deleted (`Graph::nodes_where`), a group is asked for the ids its
+  members are bound to before their names (`holds_any`, as new meshes joining the default group already were), a
+  shape no group holds joins one without the group's members being named again, a set's member names are reused
+  while no node is made, deleted, renamed or moved (`Graph::names_epoch`), and the importer gives materials by id.
+  In the tests on two cores: the Kitchen Set imports in 1.2 to 1.6 s and exports in 0.5 to 1.2 s; the whole test
+  went from 65 s to 17 s. `many_small_meshes_cost_the_same_each` in `crates/aztek_usd/tests/import.rs` imports and
+  exports 250 and 1,000 props named alike (`Prop_<i>|Geom|Prop`, twelve materials and a display colour) and fails
+  when four times the props take more than nine times as long: before, export took 39 times as long. The unit scene
+  `tests/unit_scenes/usd/props_named_alike_shade_and_round_trip.usda` holds 120 of them.
 - A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
   warning line. A garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.
@@ -1371,7 +1385,39 @@ scene back. `tools/ui_checks/race_game.py` plays it in the interface and as a bu
 
 ![The race as a build, in a window of its own](mantis-race-game-build.png)
 
-`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout, `race_game.py` for the race) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
+`examples/mantis/real_time/out_of_the_hedge_maze.ma` is a fourth game, a maze, again made of the graph alone (245 nodes). W, A,
+S and D walk a gardener along the paths of a hedge maze five cells by five, one way at a time (with two keys held, W
+or S wins), four units a second. Three golden keys lie in dead ends: one in the south-east, one in a pocket off the
+ghost's path, one in the west. Each found lights a lamp on the gate's beam; with all three the gate on the north side
+swings open and through it, by the fountain, it is won (a chequered flag springs up). A ghost drifts down the long
+path of the middle column and back, ten seconds there and back: touched, the gardener is back at the start and one of
+the three lanterns at the maze's corners goes out. Three touches lose it, and so does the dark: over two minutes the
+sun sinks and dims, the sky dims, the lanterns glow brighter and the candle by the gate burns down, and at two
+minutes it is lost (a dark flag). The gardener turns to the way it walks and bobs as it goes, the keys spin, the
+ghost sways, the trees move in the wind, and the camera looks down from the south and follows. R starts again.
+The hedges hold the gardener by the limits of its two `azRtIntegrate`s alone. Each cell's path east and west, and
+north and south, has two ends, worked out by `make_mantis_examples.mel` from the maze's two rows of strings; four
+chains of 25 `azRtSwitch`es pick the ends of the cell it stands in (row times five plus column, from four
+`azRtCompare`s on each axis). Off the middle line of its row the gardener is held to its column's middle line, and
+the other way round, so it only turns where paths meet. Where it stands is read from the scene's `gardener.tx` and
+`tz`, not from the integrators, so the limits are those of the cell it stood in when the step began and a step of any
+length ends at the end of a path, not in a hedge. When it is sent back to the start the limits are let go for that
+step. The gate is the north end of the west column's path: -8 until the keys are found, past the pillars after.
+Forest ground, grass, brick, cobbles, planks, wood, bark and rust are photographs, the hedges and the shrubs in the
+urns a fractal, the urns, the fountain and the flower beds a noise, the win flag and the gardener's trousers
+checkers, the trees ramps, the gardener, the keys, the ghost (lit by emission, seen through), the lamps and the water
+plain colours, lit by a clear sky image and a sun. `rt_graph.rs` plays it: the hedges hold at the start, with two keys
+held and over steps of a second (the longest a step is); the gardener walks the way out, lets the ghost by and waits it out in the
+pocket, finds the shut gate with two keys and goes through it with three, inside two minutes; three touches of the
+ghost lose it, two minutes at the start lose it to the dark; R puts everything back; with every key down and steps
+of 0 to 1000 seconds the gardener is always on a path; Stop puts the scene back. `tools/ui_checks/maze_game.py` plays
+it in the interface and as a build.
+
+![Two screens: the maze playing through gameCam on the left, its graph on the right](mantis-maze-game.png)
+
+![The maze as a build, in a window of its own](mantis-maze-game-build.png)
+
+`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout, `race_game.py` for the race, `maze_game.py` for the maze) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
 back as it was, tries the wrong ways (Play twice, Stop with nothing playing, Build while playing, Build where a file
 stands in the folder's place), then builds it and runs the launcher on its own. With no GPU the view draws in software
 and a frame takes seconds, so a game plays in slow motion there: a step is at most a tenth of a second of play.

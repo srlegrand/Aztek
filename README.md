@@ -356,6 +356,21 @@ checkers, the hay a noise, the trees ramps, the cars and the crowd plain colours
 ![The race as a build: a bare window through the chase camera, the car on the asphalt between the kerbs, the lake and the grandstand](docs/mantis-race-game-build.png)
 *The race as a build, in a window of its own, the two cars on the grid under the lights, the board and the crowd beside the line.*
 
+`out_of_the_hedge_maze` is the fourth game, a maze in a garden. W, A, S and D walk a gardener between the hedges.
+Three golden keys lie in dead ends; with all three the gate swings open and through it, by the fountain, the game is
+won. A ghost drifts up and down the middle path: touched, the gardener is back at the start and a lantern goes out,
+and with three gone it is lost. So it is when the sun is down: over two minutes the light sinks, the lanterns glow
+brighter and the candle by the gate burns down. The hedges hold the gardener with nothing but the graph: the ends of
+each cell's paths, picked by the cell it stands in, are the limits of its two running totals. Forest ground, grass,
+brick, cobbles, planks and bark are photographs, the hedges a fractal, the urns and the flower beds a noise, the
+gardener, the keys and the glowing ghost plain colours, under a clear sky.
+
+![Two screens: out_of_the_hedge_maze playing through the camera over the gardener on the left, the three keys found and the gate open, with its graph of 245 nodes in the Context View on the right](docs/mantis-maze-game.png)
+*The maze playing on the left, the three keys found, the gate open and the sun going down; its graph on the right: where the gardener stands, the four chains that pick its path's ends, the keys, the ghost, the day.*
+
+![The maze as a build: a bare window through the camera over the gardener, among the hedges](docs/mantis-maze-game-build.png)
+*The maze as a build, in a window of its own.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -372,8 +387,8 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds a few larger scenes for every context, a submenu each; opening one shows its context in
-the Context View. There are 15: a village street (Scene), a market stall (Geometry), a courtyard at noon and a still
-life (Lighting), a robot that walks and a car that drives (Rig & Animation), and three games (Real-Time). Simulation,
+the Context View. There are 16: a village street (Scene), a market stall (Geometry), a courtyard at noon and a still
+life (Lighting), a robot that walks and a car that drives (Rig & Animation), and four games (Real-Time). Simulation,
 Compute and Machine Learning keep two of their small scenes there until they have larger ones. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 
@@ -383,7 +398,7 @@ written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every on
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_unit_scenes.mel
 
-![File > Examples > Mantis open on Real-Time: a submenu per context, and under Real-Time the three games](docs/mantis-examples-menu.png)
+![File > Examples > Mantis open on Real-Time: a submenu per context, and under Real-Time the four games](docs/mantis-examples-menu.png)
 
 *File > Examples > Mantis: a submenu per context, each with a few larger scenes.*
 
@@ -417,6 +432,13 @@ imported into nodes, written by the Compute context's USD export and imported ag
 `python3 tools/mantis_usd_scenes.py` into a folder git ignores; credits in
 [docs/MANTIS_USD_SCENES.md](docs/MANTIS_USD_SCENES.md), timing, memory and what they found in
 [docs/MANTIS.md](docs/MANTIS.md). The chess set's 723,568 faces import in a third of a second and export in a fifth.
+Many small meshes cost each the same: Pixar's Kitchen Set, used in the tests only and never pictured, imports its
+1,788 props in 1.6 s and exports them in half a second, where both took about 8 s before.
+
+![120 small props named alike, imported from a USD stage, each shaded by one of twelve materials or by its display colour](docs/mantis-usd-props-named-alike.png)
+*The unit scene `props_named_alike_shade_and_round_trip.usda`: 120 props, each `Prop_<i>|Geom|Prop`, imported in
+0.04 s with each in its material's group. `doubleSided` is switched on in the script: a single-sided mesh does not
+draw in the viewport yet (plan item 8c7).*
 
 The chess set's materials are MaterialX documents referenced as layers. Aztek reads them as the reference's USD
 plug-in does: the viewport and Harold draw each piece with its images, and an import makes `standardSurface`

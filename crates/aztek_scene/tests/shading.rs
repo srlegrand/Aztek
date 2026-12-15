@@ -517,3 +517,127 @@ fn open_pbr_gives_the_realtime_renderer_its_layers() {
         assert!((*got - want).abs() < 1e-6, "{:?}", m.color);
     }
 }
+
+/// What `dagSetMembers` of a group is wired from, by plug.
+fn wired(s: &mut Session, sg: &str) -> Vec<String> {
+    let mut v: Vec<String> = run(s, "listConnections", json!({"args": [format!("{sg}.dagSetMembers")], "plugs": true, "source": true, "destination": false}))
+        .as_array()
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+fn members(s: &mut Session, sg: &str) -> Vec<String> {
+    let mut v: Vec<String> = run(s, "sets", json!({"args": [sg], "q": true})).as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// Whole shapes moved between groups one at a time and in lists (as an import assigns them, one `sets -forceElement`
+/// a shape): each group's members and its `dagSetMembers` say the same, a shape is in one group only, and undo puts
+/// every group back. Assigning asks only the groups that hold a shape for their members; these are the cases it must
+/// still get right.
+#[test]
+fn whole_shapes_move_between_groups_one_at_a_time() {
+    let mut s = scene();
+    let a = run(&mut s, "shadingNode", json!({"args": ["lambert"], "asShader": true, "name": "red"}));
+    let b = run(&mut s, "shadingNode", json!({"args": ["lambert"], "asShader": true, "name": "blue"}));
+    let (a, b) = (a.as_str().unwrap().to_string(), b.as_str().unwrap().to_string());
+    let sa = run(&mut s, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": format!("{a}SG")})).as_str().unwrap().to_string();
+    let sb = run(&mut s, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": format!("{b}SG")})).as_str().unwrap().to_string();
+    run(&mut s, "connectAttr", json!({"args": [format!("{a}.outColor"), format!("{sa}.surfaceShader")]}));
+    run(&mut s, "connectAttr", json!({"args": [format!("{b}.outColor"), format!("{sb}.surfaceShader")]}));
+    let cubes: Vec<String> = (0..6).map(|_| cube(&mut s)).collect();
+    let shapes: Vec<String> = cubes.iter().map(|c| format!("{}Shape{}", &c[..5], &c[5..])).collect();
+    assert_eq!(members(&mut s, "initialShadingGroup").len(), 6);
+    // One at a time into red, then two of them on into blue, then one twice.
+    for sh in &shapes {
+        run(&mut s, "sets", json!({"args": [sh], "edit": true, "forceElement": sa}));
+    }
+    run(&mut s, "sets", json!({"args": [&shapes[0], &shapes[1]], "edit": true, "forceElement": sb}));
+    run(&mut s, "sets", json!({"args": [&shapes[0]], "edit": true, "forceElement": sb}));
+    // A shape and its transform in one list name it once.
+    run(&mut s, "sets", json!({"args": [&cubes[2], &shapes[2]], "edit": true, "forceElement": sb}));
+    assert_eq!(members(&mut s, "initialShadingGroup"), Vec::<String>::new());
+    assert_eq!(wired(&mut s, "initialShadingGroup"), Vec::<String>::new());
+    let mut want_b = vec![shapes[0].clone(), shapes[1].clone(), shapes[2].clone()];
+    want_b.sort();
+    let mut want_a = shapes[3..].to_vec();
+    want_a.sort();
+    assert_eq!(members(&mut s, &sb), want_b);
+    assert_eq!(members(&mut s, &sa), want_a);
+    assert_eq!(wired(&mut s, &sb), want_b.iter().map(|x| format!("{x}.instObjGroups[0]")).collect::<Vec<_>>());
+    assert_eq!(wired(&mut s, &sa), want_a.iter().map(|x| format!("{x}.instObjGroups[0]")).collect::<Vec<_>>());
+    // Faces of a shape blue holds whole go to red: blue keeps the rest, red takes those faces.
+    run(&mut s, "sets", json!({"args": [format!("{}.f[0:1]", cubes[0])], "edit": true, "forceElement": sa}));
+    let held_a = members(&mut s, &sa);
+    assert!(held_a.iter().any(|m| m.starts_with(&format!("{}.f[0:1]", shapes[0])) || m.starts_with(&format!("{}.f[0:1]", cubes[0]))), "{held_a:?}");
+    let held_b = members(&mut s, &sb);
+    assert!(held_b.iter().any(|m| m.contains(".f[2:5]")), "{held_b:?}");
+    // The whole shape back into blue takes its faces out of red.
+    run(&mut s, "sets", json!({"args": [&shapes[0]], "edit": true, "forceElement": sb}));
+    assert_eq!(members(&mut s, &sa), want_a);
+    assert_eq!(members(&mut s, &sb), want_b);
+    assert_eq!(wired(&mut s, &sa), want_a.iter().map(|x| format!("{x}.instObjGroups[0]")).collect::<Vec<_>>());
+    // A deleted member leaves its group; the next assignment still works.
+    run(&mut s, "delete", json!({"args": [&cubes[5]]}));
+    run(&mut s, "sets", json!({"args": [&shapes[4]], "edit": true, "forceElement": sb}));
+    assert_eq!(members(&mut s, &sa), vec![shapes[3].clone()]);
+    // Undo, step by step, back to every cube in the default group.
+    while members(&mut s, "initialShadingGroup").len() < 6 {
+        assert!(s.undo(), "undo ran out before the cubes were back in the default group");
+    }
+    assert_eq!(members(&mut s, &sa), Vec::<String>::new());
+    assert_eq!(members(&mut s, &sb), Vec::<String>::new());
+    assert_eq!(wired(&mut s, "initialShadingGroup").len(), 6);
+}
+
+/// The groups of a scene are kept by the graph until a node is made or deleted: a group made or deleted after a
+/// question is in or out of the next answer.
+#[test]
+fn groups_listed_follow_groups_made_and_deleted() {
+    let mut s = scene();
+    let before = shading::all_groups(&s.graph).len();
+    let sg = run(&mut s, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": "lateSG"})).as_str().unwrap().to_string();
+    assert_eq!(shading::all_groups(&s.graph).len(), before + 1);
+    run(&mut s, "delete", json!({"args": [&sg]}));
+    assert_eq!(shading::all_groups(&s.graph).len(), before);
+    assert!(s.undo());
+    assert_eq!(shading::all_groups(&s.graph).len(), before + 1);
+    // A plain set is not a group, and is listed among the sets.
+    run(&mut s, "sets", json!({"empty": true, "name": "plainSet"}));
+    assert_eq!(shading::all_groups(&s.graph).len(), before + 1);
+    assert!(run(&mut s, "ls", json!({"sets": true})).as_array().unwrap().iter().any(|x| x == "plainSet"));
+}
+
+/// Groups read from a file hold their members by name until asked: assigning then still takes a shape from the group
+/// it is in, and the groups' members and wires agree.
+#[test]
+fn whole_shapes_move_between_groups_read_from_a_file() {
+    let dir = std::env::temp_dir().join(format!("aztek_shading_read_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("groups.ma").to_string_lossy().into_owned();
+    let mut a = scene();
+    let red = run(&mut a, "shadingNode", json!({"args": ["lambert"], "asShader": true, "name": "red"})).as_str().unwrap().to_string();
+    let sg = run(&mut a, "sets", json!({"renderable": true, "noSurfaceShader": true, "empty": true, "name": "redSG"})).as_str().unwrap().to_string();
+    run(&mut a, "connectAttr", json!({"args": [format!("{red}.outColor"), format!("{sg}.surfaceShader")]}));
+    for _ in 0..4 {
+        cube(&mut a);
+    }
+    run(&mut a, "sets", json!({"args": ["pCubeShape1", "pCubeShape2"], "edit": true, "forceElement": "redSG"}));
+    run(&mut a, "file", json!({"args": [&path], "exportAll": true, "type": "mayaAscii"}));
+
+    let mut b = scene();
+    run(&mut b, "file", json!({"args": [&path], "open": true, "force": true}));
+    run(&mut b, "sets", json!({"args": ["pCubeShape3"], "edit": true, "forceElement": "redSG"}));
+    run(&mut b, "sets", json!({"args": ["pCubeShape1"], "edit": true, "forceElement": "initialShadingGroup"}));
+    assert_eq!(members(&mut b, "redSG"), vec!["pCubeShape2".to_string(), "pCubeShape3".to_string()]);
+    assert_eq!(members(&mut b, "initialShadingGroup"), vec!["pCubeShape1".to_string(), "pCubeShape4".to_string()]);
+    assert_eq!(wired(&mut b, "redSG"), vec!["pCubeShape2.instObjGroups[0]".to_string(), "pCubeShape3.instObjGroups[0]".to_string()]);
+    assert_eq!(wired(&mut b, "initialShadingGroup"), vec!["pCubeShape1.instObjGroups[0]".to_string(), "pCubeShape4.instObjGroups[0]".to_string()]);
+    // A shape renamed after it was read keeps its group, by its new name.
+    run(&mut b, "rename", json!({"args": ["pCubeShape2", "lidShape"]}));
+    assert_eq!(members(&mut b, "redSG"), vec!["lidShape".to_string(), "pCubeShape3".to_string()]);
+    let _ = std::fs::remove_dir_all(&dir);
+}

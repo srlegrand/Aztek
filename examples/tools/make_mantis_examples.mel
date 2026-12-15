@@ -1153,3 +1153,436 @@ createNode -n "chaseTurn" azRtSmooth; setAttr chaseTurn.time 0.35; connectAttr h
 // Worked out at the start, so the scene opens on the grid with the flags out of sight.
 rtPlay; rtStop;
 mantisSave("real_time", "three_laps_round_the_lake");
+
+// A fourth complete game, a maze: out of the hedge maze before dark. W, A, S and D walk the gardener along the paths
+// between the hedges, one way at a time (with two keys held, W or S wins). Three golden keys lie in dead ends; with
+// all three the gate on the north side swings open, and through it the game is won (a chequered flag springs up by
+// the fountain). A ghost drifts up and down one long path: touched, the gardener is back at the start and a lantern
+// goes out; three and it is lost, as it is when the sun is down (a dark flag). The sun sinks as the seconds go, the
+// lanterns glow brighter and the candle by the gate burns down. R starts again. The hedges hold the gardener: each
+// path's ends are worked out from the maze below, and where the gardener stands picks them. Textured and shaded:
+// forest ground, grass, brick, cobbles, planks, wood, bark and rust from photographs, a fractal on the hedges, a
+// noise on the urns and the flower beds, a checker on the win flag, ramps on the trees, plain colours on the
+// gardener, the keys, the ghost, the lamps and the water, lit by a clear sky image and a sun (all from
+// sourceimages/, CC0; docs/MANTIS_ASSETS.md).
+
+// The maze, five cells by five, four units a cell, x and z from -10 to 10; row 0 is the north (z -8), column 0 the
+// west (x -8). mazeEast[row] has a 1 where the way east of each of the first four cells is open, mazeSouth[row] a 1
+// where the way south of each cell is open. A cell's centre is at -8 + 4 * index.
+global proc int mazeOpen(string $rows[], int $row, int $col)
+{
+    return (int)substring($rows[$row], $col + 1, $col + 1);
+}
+
+// The west and east ends of the path east and west through a cell, as centres of cells.
+global proc float[] mazeSpanX(string $east[], int $row, int $col)
+{
+    int $lo = $col; int $hi = $col;
+    while ($lo > 0 && mazeOpen($east, $row, $lo - 1)) $lo--;
+    while ($hi < 4 && mazeOpen($east, $row, $hi)) $hi++;
+    return {-8.0 + 4 * $lo, -8.0 + 4 * $hi};
+}
+
+// The north and south ends of the path through a cell.
+global proc float[] mazeSpanZ(string $south[], int $row, int $col)
+{
+    int $lo = $row; int $hi = $row;
+    while ($lo > 0 && mazeOpen($south, $lo - 1, $col)) $lo--;
+    while ($hi < 4 && mazeOpen($south, $hi, $col)) $hi++;
+    return {-8.0 + 4 * $lo, -8.0 + 4 * $hi};
+}
+
+// A hedge of length $len from ($x, $z), along x or z; returns its name.
+global proc string mazeHedge(string $name, float $x, float $z, int $alongX, float $len)
+{
+    polyCube -n $name -w ($alongX ? $len : 0.9) -h 1.8 -d ($alongX ? 0.9 : $len) -sx 4 -sz 4;
+    move $x 0.9 $z $name;
+    return $name;
+}
+
+// A golden key: a ring, a shaft and two teeth, standing up; returns its group.
+global proc string mazeKey(string $name, float $x, float $z)
+{
+    polyTorus -n ($name + "Ring") -r 0.22 -sr 0.06 -sx 16 -sy 8; rotate 90 0 0 ($name + "Ring"); move 0 0.32 0 ($name + "Ring");
+    polyCylinder -n ($name + "Shaft") -r 0.05 -h 0.55 -sx 8; move 0 -0.05 0 ($name + "Shaft");
+    polyCube -n ($name + "Tooth1") -w 0.16 -h 0.06 -d 0.06; move 0.1 -0.24 0 ($name + "Tooth1");
+    polyCube -n ($name + "Tooth2") -w 0.12 -h 0.06 -d 0.06; move 0.08 -0.12 0 ($name + "Tooth2");
+    group -n ($name + "Spin") ($name + "Ring") ($name + "Shaft") ($name + "Tooth1") ($name + "Tooth2");
+    move 0 0.9 0 ($name + "Spin");
+    group -n $name ($name + "Spin");
+    move $x 0 $z $name;
+    return $name;
+}
+
+file -f -new;
+string $mazeEast[] = {"1011", "1001", "0010", "0101", "1110"};
+string $mazeSouth[] = {"10110", "11101", "11101", "00011"};
+
+// The garden: grass all round, the forest ground of the paths inside, a fence of planks at the edge.
+polyPlane -n "lawn" -w 44 -h 44 -sx 1 -sy 1; move 0 0 -3 lawn;
+mantisImage("lawn", "grass.jpg", 8, 0.9);
+polyPlane -n "paths" -w 20 -h 20 -sx 1 -sy 1; move 0 0.01 0 paths;
+mantisImage("paths", "ground.jpg", 5, 0.95);
+string $mazeFence[];
+for ($k = 0; $k < 4; $k++) {
+    string $f = ("fence" + ($k + 1));
+    polyCube -n $f -w 44 -h 0.8 -d 0.15;
+    if ($k < 2) move 0 0.4 (($k == 0) ? -25 : 19) $f;
+    else { rotate 0 90 0 $f; move (($k == 2) ? -22 : 22) 0.4 -3 $f; }
+    $mazeFence[$k] = $f;
+}
+mantisImage("fence1", "planks.jpg", 8, 0.7);
+for ($k = 1; $k < 4; $k++) sets -e -forceElement fence1SG $mazeFence[$k];
+
+// The hedges: the outside all round but for the gate north of the north-west cell, and every closed way inside.
+string $hedges[];
+for ($c = 0; $c < 5; $c++) {
+    if ($c > 0) $hedges[size($hedges)] = mazeHedge("hedgeN" + $c, -8 + 4 * $c, -10, 1, 4.9);
+    $hedges[size($hedges)] = mazeHedge("hedgeS" + $c, -8 + 4 * $c, 10, 1, 4.9);
+}
+for ($r = 0; $r < 5; $r++) {
+    $hedges[size($hedges)] = mazeHedge("hedgeW" + $r, -10, -8 + 4 * $r, 0, 4.9);
+    $hedges[size($hedges)] = mazeHedge("hedgeE" + $r, 10, -8 + 4 * $r, 0, 4.9);
+    for ($c = 0; $c < 4; $c++)
+        if (!mazeOpen($mazeEast, $r, $c)) $hedges[size($hedges)] = mazeHedge("hedge" + $r + "_" + $c + "e", -6 + 4 * $c, -8 + 4 * $r, 0, 4.9);
+}
+for ($r = 0; $r < 4; $r++)
+    for ($c = 0; $c < 5; $c++)
+        if (!mazeOpen($mazeSouth, $r, $c)) $hedges[size($hedges)] = mazeHedge("hedge" + $r + "_" + $c + "s", -8 + 4 * $c, -6 + 4 * $r, 1, 4.9);
+string $hedgeLook = mantisPattern($hedges[0], "fractal", {0.17, 0.38, 0.1}, {0.03, 0.11, 0.03}, 3, 0.85);
+string $hedgeSG = ($hedges[0] + "SG");
+for ($k = 1; $k < size($hedges); $k++) sets -e -forceElement $hedgeSG $hedges[$k];
+
+// The gate: two pillars of brick with stone caps, and two doors of wood on their hinges.
+for ($k = 1; $k <= 2; $k++) {
+    string $p = ("gatePillar" + $k);
+    polyCube -n $p -w 0.9 -h 2.6 -d 0.9; move (($k == 1) ? -10.2 : -5.8) 1.3 -10 $p;
+    polyCube -n ($p + "Cap") -w 1.15 -h 0.2 -d 1.15; move (($k == 1) ? -10.2 : -5.8) 2.7 -10 ($p + "Cap");
+}
+mantisImage("gatePillar1", "brick.jpg", 1, 0.85);
+sets -e -forceElement gatePillar1SG gatePillar2;
+mantisPattern("gatePillar1Cap", "noise", {0.82, 0.8, 0.74}, {0.5, 0.48, 0.44}, 2, 0.7);
+sets -e -forceElement gatePillar1CapSG gatePillar2Cap;
+polyCube -n "gateDoorW" -w 1.75 -h 1.9 -d 0.12; move 0.875 0.95 0 gateDoorW;
+group -n "gateHingeW" gateDoorW; move -9.75 0 -10 gateHingeW;
+polyCube -n "gateDoorE" -w 1.75 -h 1.9 -d 0.12; move -0.875 0.95 0 gateDoorE;
+group -n "gateHingeE" gateDoorE; move -6.25 0 -10 gateHingeE;
+mantisImage("gateDoorW", "wood.jpg", 1, 0.6);
+sets -e -forceElement gateDoorWSG gateDoorE;
+// Three lamps on the gate's beam, one for each key found.
+polyCube -n "gateBeam" -w 4.6 -h 0.25 -d 0.3; move -8 2.55 -10 gateBeam;
+mantisImage("gateBeam", "rust.jpg", 2, 0.5);
+string $slots[];
+for ($k = 1; $k <= 3; $k++) {
+    polySphere -n ("keyLamp" + $k) -r 0.16 -sx 12 -sy 8; move (-8.6 + 0.6 * ($k - 1)) 2.85 -10 ("keyLamp" + $k);
+    $slots[$k - 1] = ("keyLamp" + $k);
+}
+string $gold = mantisSurface($slots, "keyLamp", 0.2, 1);
+setAttr ($gold + ".baseColor") -type double3 1 0.75 0.2; setAttr ($gold + ".emission") 2; setAttr ($gold + ".emissionColor") -type double3 1 0.7 0.2;
+// The candle by the gate burns down with the day.
+polyCylinder -n "candleStand" -r 0.3 -h 0.9 -sx 12; move -4.8 0.45 -11.2 candleStand;
+mantisImage("candleStand", "rust.jpg", 1, 0.5);
+polyCylinder -n "candle" -r 0.14 -h 1 -sx 12; xform -os -piv 0 -0.5 0 candle; move -4.8 1.4 -11.2 candle;
+mantisColor("candle", 0.95, 0.92, 0.82, 0.5, 0);
+polySphere -n "candleFlame" -r 0.09 -sx 10 -sy 8; scale 1 1.8 1 candleFlame; move -4.8 2.0 -11.2 candleFlame;
+string $flame = mantisColor("candleFlame", 1, 0.6, 0.15, 0.3, 0);
+setAttr ($flame + ".emission") 4; setAttr ($flame + ".emissionColor") -type double3 1 0.6 0.15;
+// Beyond the gate, the fountain on its cobbles: the way out.
+polyCylinder -n "fountainYard" -r 3.4 -h 0.06 -sx 40; move -8 0.03 -15.5 fountainYard;
+mantisImage("fountainYard", "cobbles.jpg", 3, 0.85);
+polyPipe -n "fountainRim" -r 1.8 -h 0.7 -t 0.3 -sa 32; move -8 0.35 -15.5 fountainRim;
+mantisPattern("fountainRim", "noise", {0.85, 0.83, 0.78}, {0.55, 0.53, 0.5}, 3, 0.7);
+polyCylinder -n "fountainWater" -r 1.55 -h 0.5 -sx 32; move -8 0.3 -15.5 fountainWater;
+string $water = mantisColor("fountainWater", 0.05, 0.25, 0.38, 0.05, 0);
+setAttr ($water + ".specular") 1;
+polyCylinder -n "fountainColumn" -r 0.2 -h 1.6 -sx 12; move -8 1.1 -15.5 fountainColumn;
+polySphere -n "fountainBowl" -r 0.6 -sx 16 -sy 8; scale 1 0.35 1 fountainBowl; move -8 1.9 -15.5 fountainBowl;
+sets -e -forceElement fountainRimSG fountainColumn fountainBowl;
+// Flags that spring up at the end by the fountain: chequered for a win, dark for a loss.
+string $flagName[] = {"winFlag", "loseFlag"};
+for ($k = 0; $k < 2; $k++) {
+    string $pole = ($flagName[$k] + "Pole"); string $cloth = ($flagName[$k] + "Cloth");
+    polyCylinder -n $pole -r 0.07 -h 4 -sx 8; move 0 2 0 $pole;
+    polyPlane -n $cloth -w 2.4 -h 1.4 -sx 1 -sy 1; rotate 90 0 0 $cloth; move 1.2 3.2 0 $cloth;
+    group -n $flagName[$k] $pole $cloth; move (($k == 0) ? -12.5 : -4.5) -5 -15 $flagName[$k];
+}
+mantisColor("winFlagPole", 0.8, 0.8, 0.82, 0.3, 1);
+sets -e -forceElement winFlagPoleSG loseFlagPole;
+mantisPattern("winFlagCloth", "checker", {0.95, 0.95, 0.95}, {0.04, 0.04, 0.04}, 3, 0.8);
+mantisColor("loseFlagCloth", 0.08, 0.08, 0.1, 0.9, 0);
+// Urns of stone in the two dead ends that hold no key, and flower beds along the south side.
+string $urns[] = {"urn1", "urn2"};
+float $urnX[] = {-4, 8};
+for ($k = 0; $k < 2; $k++) {
+    polyCylinder -n ($urns[$k] + "Foot") -r 0.35 -h 0.3 -sx 16; move $urnX[$k] 0.15 -8 ($urns[$k] + "Foot");
+    polySphere -n ($urns[$k] + "Body") -r 0.55 -sx 16 -sy 10; scale 1 1.1 1 ($urns[$k] + "Body"); move $urnX[$k] 0.85 -8 ($urns[$k] + "Body");
+    polySphere -n ($urns[$k] + "Shrub") -r 0.5 -sx 14 -sy 10; move $urnX[$k] 1.55 -8 ($urns[$k] + "Shrub");
+}
+mantisPattern("urn1Foot", "noise", {0.85, 0.82, 0.76}, {0.48, 0.46, 0.42}, 3, 0.75);
+sets -e -forceElement urn1FootSG urn1Body urn2Foot urn2Body;
+mantisPattern("urn1Shrub", "fractal", {0.3, 0.55, 0.15}, {0.08, 0.2, 0.05}, 2, 0.85);
+sets -e -forceElement urn1ShrubSG urn2Shrub;
+for ($k = 0; $k < 2; $k++) {
+    string $bed = ("flowerBed" + ($k + 1));
+    polyCube -n $bed -w 8.5 -h 0.35 -d 1.4; move (($k == 0) ? -5.5 : 5.5) 0.17 11.8 $bed;
+}
+mantisPattern("flowerBed1", "noise", {0.95, 0.35, 0.55}, {0.95, 0.85, 0.2}, 6, 0.9);
+sets -e -forceElement flowerBed1SG flowerBed2;
+// A bench by the start, and trees round the garden.
+polyCube -n "benchSeat" -w 2.4 -h 0.1 -d 0.6; move -14 0.5 8 benchSeat;
+polyCube -n "benchBack" -w 2.4 -h 0.6 -d 0.08; move -14 0.85 8.3 benchBack;
+mantisImage("benchSeat", "wood.jpg", 1, 0.6);
+sets -e -forceElement benchSeatSG benchBack;
+for ($k = 1; $k <= 4; $k++) {
+    polyCube -n ("benchLeg" + $k) -w 0.08 -h 0.5 -d 0.5; move (($k <= 2) ? -15.1 : -12.9) 0.25 8 ("benchLeg" + $k);
+}
+mantisImage("benchLeg1", "rust.jpg", 1, 0.5);
+sets -e -forceElement benchLeg1SG benchLeg2 benchLeg3 benchLeg4;
+string $mazeTrunks[]; string $mazeCrowns[];
+float $mazeTreeX[] = {-16, -15, 15, 16, 14, -2, 6, -17};
+float $mazeTreeZ[] = {-18, 0, -16, -4, 12, -20, -19, 14};
+for ($k = 0; $k < 8; $k++) {
+    string $trunk = ("trunk" + ($k + 1)); string $crown = ("crown" + ($k + 1));
+    polyCylinder -n $trunk -r 0.35 -h 4 -sx 12; move $mazeTreeX[$k] 2 $mazeTreeZ[$k] $trunk;
+    polySphere -n $crown -r 2 -sx 18 -sy 12; scale 1.1 1.25 1.1 $crown; move $mazeTreeX[$k] 5.2 $mazeTreeZ[$k] $crown;
+    parent $crown $trunk;
+    xform -ws -piv $mazeTreeX[$k] 0 $mazeTreeZ[$k] $trunk;
+    $mazeTrunks[$k] = $trunk; $mazeCrowns[$k] = $crown;
+}
+mantisImage("trunk1", "bark.jpg", 1, 0.8);
+for ($k = 1; $k < 8; $k++) sets -e -forceElement trunk1SG $mazeTrunks[$k];
+rtGameRamp($mazeCrowns, "leaves", 0.05, 0.2, 0.05, 0.35, 0.58, 0.14);
+// Lanterns on posts at the corners of the maze; they are the lives, one going out at each touch of the ghost.
+float $lanternX[] = {-11, 11, 11};
+float $lanternZ[] = {11, 11, -11};
+string $glass[];
+for ($k = 1; $k <= 3; $k++) {
+    polyCylinder -n ("lanternPost" + $k) -r 0.08 -h 2.4 -sx 8; move $lanternX[$k - 1] 1.2 $lanternZ[$k - 1] ("lanternPost" + $k);
+    polyCube -n ("life" + $k) -w 0.4 -h 0.5 -d 0.4; move $lanternX[$k - 1] 2.6 $lanternZ[$k - 1] ("life" + $k);
+    $glass[$k - 1] = ("life" + $k);
+}
+mantisImage("lanternPost1", "rust.jpg", 1, 0.5);
+sets -e -forceElement lanternPost1SG lanternPost2 lanternPost3;
+string $lamp = mantisSurface($glass, "lantern", 0.2, 0);
+setAttr ($lamp + ".baseColor") -type double3 1 0.8 0.45; setAttr ($lamp + ".emissionColor") -type double3 1 0.75 0.35;
+setAttr ($lamp + ".emission") 0.5;
+
+// The keys, in three dead ends: south-east, the pocket off the ghost's path, south-west.
+float $keyX[] = {8, 4, -8};
+float $keyZ[] = {8, 0, 4};
+string $keyParts[];
+string $keyPieces[] = {"Ring", "Shaft", "Tooth1", "Tooth2"};
+for ($k = 1; $k <= 3; $k++) {
+    mazeKey("key" + $k, $keyX[$k - 1], $keyZ[$k - 1]);
+    for ($p in $keyPieces) $keyParts[size($keyParts)] = ("key" + $k + $p);
+}
+string $keyGold = mantisSurface($keyParts, "keyGold", 0.25, 0.6);
+setAttr ($keyGold + ".baseColor") -type double3 1 0.76 0.3; setAttr ($keyGold + ".emission") 0.4; setAttr ($keyGold + ".emissionColor") -type double3 1 0.7 0.2;
+
+// The ghost: a pale wisp that glows, its body over a tail.
+polySphere -n "ghostBody" -r 0.5 -sx 18 -sy 12; move 0 1.2 0 ghostBody;
+polyCone -n "ghostTail" -r 0.45 -h 0.9 -sx 18; rotate 180 0 0 ghostTail; move 0 0.6 0 ghostTail;
+polySphere -n "ghostEye1" -r 0.08 -sx 8 -sy 6; move -0.17 1.3 0.42 ghostEye1;
+polySphere -n "ghostEye2" -r 0.08 -sx 8 -sy 6; move 0.17 1.3 0.42 ghostEye2;
+group -n "ghostBob" ghostBody ghostTail ghostEye1 ghostEye2;
+group -n "ghost" ghostBob; move 0 0 -8 ghost;
+string $wisp = mantisSurface({"ghostBody", "ghostTail"}, "ghostWisp", 0.4, 0);
+setAttr ($wisp + ".baseColor") -type double3 0.75 0.9 1; setAttr ($wisp + ".emission") 1.2; setAttr ($wisp + ".emissionColor") -type double3 0.55 0.8 1;
+setAttr ($wisp + ".opacity") -type double3 0.7 0.7 0.7;
+mantisColor("ghostEye1", 0.02, 0.02, 0.05, 0.3, 0);
+sets -e -forceElement ghostEye1SG ghostEye2;
+
+// The gardener: boots, trousers, a jacket, a head under a straw hat, and a lantern held out in front (+z).
+polyCube -n "gardenerBoot1" -w 0.16 -h 0.14 -d 0.28; move -0.11 0.07 0.04 gardenerBoot1;
+polyCube -n "gardenerBoot2" -w 0.16 -h 0.14 -d 0.28; move 0.11 0.07 0.04 gardenerBoot2;
+polyCylinder -n "gardenerLegs" -r 0.2 -h 0.5 -sx 12; move 0 0.39 0 gardenerLegs;
+polyCylinder -n "gardenerJacket" -r 0.27 -h 0.6 -sx 14; move 0 0.92 0 gardenerJacket;
+polySphere -n "gardenerHead" -r 0.19 -sx 14 -sy 10; move 0 1.4 0 gardenerHead;
+polyCone -n "gardenerHat" -r 0.36 -h 0.28 -sx 16; move 0 1.62 0 gardenerHat;
+polyCube -n "gardenerArm" -w 0.1 -h 0.1 -d 0.4; move 0.26 0.98 0.2 gardenerArm;
+polyCube -n "gardenerLamp" -w 0.16 -h 0.22 -d 0.16; move 0.26 0.85 0.42 gardenerLamp;
+group -n "gardenerBody" gardenerBoot1 gardenerBoot2 gardenerLegs gardenerJacket gardenerHead gardenerHat gardenerArm gardenerLamp;
+group -n "gardener" gardenerBody;
+move -8 0 8 gardener;
+mantisColor("gardenerBoot1", 0.18, 0.1, 0.05, 0.6, 0);
+sets -e -forceElement gardenerBoot1SG gardenerBoot2;
+mantisPattern("gardenerLegs", "checker", {0.25, 0.32, 0.55}, {0.15, 0.2, 0.38}, 4, 0.8);
+mantisColor("gardenerJacket", 0.2, 0.45, 0.2, 0.7, 0);
+sets -e -forceElement gardenerJacketSG gardenerArm;
+mantisColor("gardenerHead", 0.88, 0.66, 0.5, 0.6, 0);
+mantisPattern("gardenerHat", "noise", {0.95, 0.85, 0.5}, {0.75, 0.6, 0.3}, 6, 0.9);
+string $held = mantisColor("gardenerLamp", 1, 0.8, 0.4, 0.2, 0);
+setAttr ($held + ".emission") 2; setAttr ($held + ".emissionColor") -type double3 1 0.75 0.35;
+
+// The light: the sky image and a sun, both sinking with the day.
+string $sky = mantisDome("clearSky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.4; rotate -55 30 0 sun;
+
+// ------------------------------------------------------------------------------------------------------ The graph
+// The start and the end: R starts again; won through the gate, lost with no lantern left or the sun down.
+createNode -n "restart" azRtKey; setAttr -type "string" restart.key "r";
+createNode -n "gameOver" azRtLatch; connectAttr restart.out gameOver.reset;
+createNode -n "gameWon" azRtLatch; connectAttr restart.out gameWon.reset;
+createNode -n "stopped" azRtMath; setAttr stopped.operation 5; connectAttr gameOver.out stopped.a; connectAttr gameWon.out stopped.b;
+createNode -n "running" azRtMath; setAttr running.operation 1; setAttr running.a 1; connectAttr stopped.out running.b;
+createNode -n "notRestarting" azRtMath; setAttr notRestarting.operation 1; setAttr notRestarting.a 1; connectAttr restart.out notRestarting.b;
+createNode -n "alive" azRtMath; setAttr alive.operation 2; connectAttr running.out alive.a; connectAttr notRestarting.out alive.b;
+// The day: seconds played, the sun and the sky going down over two minutes, the lanterns and the candle with them.
+createNode -n "dayTime" azRtIntegrate; connectAttr alive.out dayTime.rate; connectAttr restart.out dayTime.reset;
+createNode -n "sunLight" azRtRemap; setAttr sunLight.inMax 120; setAttr sunLight.outMin 2.4; setAttr sunLight.outMax 0.15; connectAttr dayTime.out sunLight.input; connectAttr sunLight.out sunShape.intensity;
+createNode -n "skyLight" azRtRemap; setAttr skyLight.inMax 120; setAttr skyLight.outMin 1; setAttr skyLight.outMax 0.08; connectAttr dayTime.out skyLight.input; connectAttr skyLight.out clearSkyShape.intensity;
+createNode -n "sunHeight" azRtRemap; setAttr sunHeight.inMax 120; setAttr sunHeight.outMin -55; setAttr sunHeight.outMax -4; connectAttr dayTime.out sunHeight.input; connectAttr sunHeight.out sun.rx;
+createNode -n "lanternGlow" azRtRemap; setAttr lanternGlow.inMax 120; setAttr lanternGlow.outMin 0.5; setAttr lanternGlow.outMax 5; connectAttr dayTime.out lanternGlow.input; connectAttr lanternGlow.out lanternSurface.emission;
+createNode -n "candleLeft" azRtRemap; setAttr candleLeft.inMax 120; setAttr candleLeft.outMin 1; setAttr candleLeft.outMax 0.05; connectAttr dayTime.out candleLeft.input; connectAttr candleLeft.out candle.sy;
+createNode -n "flameHeight" azRtRemap; setAttr flameHeight.inMax 120; setAttr flameHeight.outMin 2.0; setAttr flameHeight.outMax 1.05; connectAttr dayTime.out flameHeight.input; connectAttr flameHeight.out candleFlame.ty;
+createNode -n "nightfall" azRtCompare; setAttr nightfall.test 1; setAttr nightfall.b 120; connectAttr dayTime.out nightfall.a;
+
+// Where the gardener stands, read from the scene as the step begins: the column and row (0 to 4), the centre of
+// each, whether it stands on the middle line of its row or of its column, and the cell (row * 5 + column).
+string $mazeAxes[] = {"X", "Z"};
+for ($axis in $mazeAxes) {
+    string $attr = ($axis == "X") ? "gardener.tx" : "gardener.tz";
+    string $sum = "";
+    for ($k = 1; $k <= 4; $k++) {
+        string $past = `createNode -n ("past" + $axis + $k) azRtCompare`; setAttr ($past + ".test") 1; setAttr ($past + ".b") (-10 + 4 * $k);
+        connectAttr $attr ($past + ".a");
+        if ($k == 1) $sum = $past;
+        else {
+            string $add = `createNode -n ("index" + $axis + $k) azRtMath`; connectAttr ($sum + ".out") ($add + ".a"); connectAttr ($past + ".out") ($add + ".b");
+            $sum = $add;
+        }
+    }
+    string $index = `createNode -n ("index" + $axis) azRtMath`; connectAttr ($sum + ".out") ($index + ".a");
+    string $scaled = `createNode -n ("centre" + $axis + "Scaled") azRtMath`; setAttr ($scaled + ".operation") 2; setAttr ($scaled + ".b") 4; connectAttr ($index + ".out") ($scaled + ".a");
+    string $centre = `createNode -n ("centre" + $axis) azRtMath`; setAttr ($centre + ".b") -8; connectAttr ($scaled + ".out") ($centre + ".a");
+    string $on = `createNode -n ("onLine" + $axis) azRtCompare`; setAttr ($on + ".test") 2; setAttr ($on + ".tolerance") 0.25;
+    connectAttr $attr ($on + ".a"); connectAttr ($centre + ".out") ($on + ".b");
+}
+createNode -n "rowStart" azRtMath; setAttr rowStart.operation 2; setAttr rowStart.b 5; connectAttr indexZ.out rowStart.a;
+createNode -n "cell" azRtMath; connectAttr rowStart.out cell.a; connectAttr indexX.out cell.b;
+// The gate: shut until the three keys are found, then the north end of the west column's path is past the gate.
+createNode -n "allKeys" azRtCompare; setAttr allKeys.test 1; setAttr allKeys.b 2.5;
+createNode -n "gateNorth" azRtSwitch; setAttr gateNorth.a -13; setAttr gateNorth.b -8; connectAttr allKeys.out gateNorth.condition;
+// Each cell's path ends: four chains of switches, one link a cell, picked by the cell it stands in.
+string $chain[] = {"westEnd", "eastEnd", "northEnd", "southEnd"};
+string $next[] = {"", "", "", ""};
+for ($i = 24; $i >= 0; $i--) {
+    int $mr = $i / 5; int $mc = $i % 5;
+    string $here = `createNode -n ("inCell" + $i) azRtCompare`; setAttr ($here + ".test") 2; setAttr ($here + ".tolerance") 0.1; setAttr ($here + ".b") $i;
+    connectAttr cell.out ($here + ".a");
+    float $sx[] = mazeSpanX($mazeEast, $mr, $mc);
+    float $sz[] = mazeSpanZ($mazeSouth, $mr, $mc);
+    float $ends[] = {$sx[0], $sx[1], $sz[0], $sz[1]};
+    for ($q = 0; $q < 4; $q++) {
+        string $link = `createNode -n ($chain[$q] + $i) azRtSwitch`;
+        connectAttr ($here + ".out") ($link + ".condition");
+        setAttr ($link + ".a") $ends[$q];
+        // The west column's path reaches the gate: its north end is the gate's.
+        if ($q == 2 && $mc == 0 && $sz[0] < -7.9) connectAttr gateNorth.out ($link + ".a");
+        if ($next[$q] != "") connectAttr ($next[$q] + ".out") ($link + ".b");
+        $next[$q] = $link;
+    }
+}
+// Off the middle line of its row the gardener keeps to its column's middle, and the other way round.
+createNode -n "westLimit" azRtSwitch; connectAttr onLineZ.out westLimit.condition; connectAttr westEnd0.out westLimit.a; connectAttr centreX.out westLimit.b;
+createNode -n "eastLimit" azRtSwitch; connectAttr onLineZ.out eastLimit.condition; connectAttr eastEnd0.out eastLimit.a; connectAttr centreX.out eastLimit.b;
+createNode -n "northLimit" azRtSwitch; connectAttr onLineX.out northLimit.condition; connectAttr northEnd0.out northLimit.a; connectAttr centreZ.out northLimit.b;
+createNode -n "southLimit" azRtSwitch; connectAttr onLineX.out southLimit.condition; connectAttr southEnd0.out southLimit.a; connectAttr centreZ.out southLimit.b;
+
+// The ghost drifts down the long path of the middle column and back, ten seconds there and back, while the game is
+// on; touched, it sends the gardener back to the start.
+createNode -n "ghostCycles" azRtMath; setAttr ghostCycles.operation 2; setAttr ghostCycles.b 0.1; connectAttr dayTime.out ghostCycles.a;
+createNode -n "ghostPath" azRtWave; setAttr ghostPath.shape 1; setAttr ghostPath.frequency 0; setAttr ghostPath.amplitude 6; setAttr ghostPath.offset -2;
+connectAttr ghostCycles.out ghostPath.phase; connectAttr ghostPath.out ghost.tz;
+createNode -n "ghostFloat" azRtWave; setAttr ghostFloat.frequency 0.7; setAttr ghostFloat.amplitude 0.15; connectAttr ghostFloat.out ghostBob.ty;
+createNode -n "ghostSway" azRtWave; setAttr ghostSway.frequency 0.45; setAttr ghostSway.amplitude 12; connectAttr ghostSway.out ghostBob.ry;
+createNode -n "toGhost" azRtDistance; connectAttr gardener.message toGhost.from[0]; connectAttr ghost.message toGhost.to[0];
+createNode -n "nearGhost" azRtCompare; setAttr nearGhost.b 1.1; connectAttr toGhost.out nearGhost.a;
+createNode -n "caught" azRtMath; setAttr caught.operation 2; connectAttr nearGhost.out caught.a; connectAttr alive.out caught.b;
+createNode -n "touches" azRtCounter; connectAttr caught.out touches.input; connectAttr restart.out touches.reset;
+createNode -n "noLanterns" azRtCompare; setAttr noLanterns.test 1; setAttr noLanterns.b 2.5; connectAttr touches.out noLanterns.a;
+createNode -n "lost" azRtMath; setAttr lost.operation 5; connectAttr noLanterns.out lost.a; connectAttr nightfall.out lost.b; connectAttr lost.out gameOver.set;
+for ($k = 1; $k <= 3; $k++) {
+    string $lit = `createNode -n ("life" + $k + "Lit") azRtCompare`; setAttr ($lit + ".b") (3.5 - $k); connectAttr touches.out ($lit + ".a");
+    connectAttr ($lit + ".out") ("life" + $k + ".v");
+}
+// Back to the start: on R, or touched. The walls are let go for that step, so the start is reached from anywhere.
+createNode -n "toStart" azRtMath; setAttr toStart.operation 5; connectAttr restart.out toStart.a; connectAttr caught.out toStart.b;
+string $limit[] = {"westLimit", "eastLimit", "northLimit", "southLimit"};
+for ($q = 0; $q < 4; $q++) {
+    string $free = `createNode -n ($limit[$q] + "Free") azRtSwitch`; setAttr ($free + ".a") ((($q % 2) == 0) ? -100 : 100);
+    connectAttr toStart.out ($free + ".condition"); connectAttr ($limit[$q] + ".out") ($free + ".b");
+}
+// Walking: one way at a time, W or S before A or D, four units a second while the game is on.
+createNode -n "walkX" azRtAxis; setAttr -type "string" walkX.negative "a"; setAttr -type "string" walkX.positive "d";
+createNode -n "walkZ" azRtAxis; setAttr -type "string" walkZ.negative "w"; setAttr -type "string" walkZ.positive "s";
+createNode -n "walkZSize" azRtMath; setAttr walkZSize.operation 2; connectAttr walkZ.out walkZSize.a; connectAttr walkZ.out walkZSize.b;
+createNode -n "walkXFree" azRtMath; setAttr walkXFree.operation 1; setAttr walkXFree.a 1; connectAttr walkZSize.out walkXFree.b;
+createNode -n "walkXOnly" azRtMath; setAttr walkXOnly.operation 2; connectAttr walkX.out walkXOnly.a; connectAttr walkXFree.out walkXOnly.b;
+createNode -n "pace" azRtMath; setAttr pace.operation 2; setAttr pace.a 4; connectAttr alive.out pace.b;
+createNode -n "velocityX" azRtMath; setAttr velocityX.operation 2; connectAttr walkXOnly.out velocityX.a; connectAttr pace.out velocityX.b;
+createNode -n "velocityZ" azRtMath; setAttr velocityZ.operation 2; connectAttr walkZ.out velocityZ.a; connectAttr pace.out velocityZ.b;
+createNode -n "gardenerX" azRtIntegrate; setAttr gardenerX.limit 1; setAttr gardenerX.start -8;
+connectAttr velocityX.out gardenerX.rate; connectAttr toStart.out gardenerX.reset; connectAttr westLimitFree.out gardenerX.min; connectAttr eastLimitFree.out gardenerX.max;
+connectAttr gardenerX.out gardener.tx;
+createNode -n "gardenerZ" azRtIntegrate; setAttr gardenerZ.limit 1; setAttr gardenerZ.start 8;
+connectAttr velocityZ.out gardenerZ.rate; connectAttr toStart.out gardenerZ.reset; connectAttr northLimitFree.out gardenerZ.min; connectAttr southLimitFree.out gardenerZ.max;
+connectAttr gardenerZ.out gardener.tz;
+// Through the gate and past the pillars, it is won.
+createNode -n "outOfTheMaze" azRtCompare; setAttr outOfTheMaze.b -10.8; connectAttr gardenerZ.out outOfTheMaze.a; connectAttr outOfTheMaze.out gameWon.set;
+// The keys: each taken when the gardener is near, hidden then, and counted; three swing the gate open.
+for ($k = 1; $k <= 3; $k++) {
+    string $key = ("key" + $k);
+    string $to = `createNode -n ("to" + $key) azRtDistance`; connectAttr gardener.message ($to + ".from[0]"); connectAttr ($key + ".message") ($to + ".to[0]");
+    string $near = `createNode -n ("near" + $key) azRtCompare`; setAttr ($near + ".b") 0.9; connectAttr ($to + ".out") ($near + ".a");
+    string $take = `createNode -n ("take" + $key) azRtMath`; setAttr ($take + ".operation") 2; connectAttr ($near + ".out") ($take + ".a"); connectAttr alive.out ($take + ".b");
+    string $has = `createNode -n ("has" + $key) azRtLatch`; connectAttr ($take + ".out") ($has + ".set"); connectAttr restart.out ($has + ".reset");
+    string $left = `createNode -n ($key + "Left") azRtMath`; setAttr ($left + ".operation") 1; setAttr ($left + ".a") 1; connectAttr ($has + ".out") ($left + ".b");
+    connectAttr ($left + ".out") ($key + ".v");
+    connectAttr ($has + ".out") ("keyLamp" + $k + ".v");
+    string $turn = `createNode -n ($key + "Turn") azRtWave`; setAttr ($turn + ".shape") 2; setAttr ($turn + ".frequency") 0.25; setAttr ($turn + ".amplitude") 180; setAttr ($turn + ".phase") ($k * 0.3);
+    connectAttr ($turn + ".out") ($key + "Spin.ry");
+    string $bob = `createNode -n ($key + "Bob") azRtWave`; setAttr ($bob + ".frequency") 0.8; setAttr ($bob + ".amplitude") 0.12; setAttr ($bob + ".offset") 0.9; setAttr ($bob + ".phase") ($k * 0.21);
+    connectAttr ($bob + ".out") ($key + "Spin.ty");
+}
+createNode -n "keysFound" azRtMath; connectAttr haskey1.out keysFound.a; connectAttr haskey2.out keysFound.b;
+createNode -n "keysFoundAll" azRtMath; connectAttr keysFound.out keysFoundAll.a; connectAttr haskey3.out keysFoundAll.b;
+connectAttr keysFoundAll.out allKeys.a;
+createNode -n "gateSwing" azRtRemap; setAttr gateSwing.outMax 100; connectAttr allKeys.out gateSwing.input;
+createNode -n "gateSpring" azRtSpring; setAttr gateSpring.stiffness 30; setAttr gateSpring.damping 6; connectAttr gateSwing.out gateSpring.input;
+createNode -n "gateSwingBack" azRtMath; setAttr gateSwingBack.operation 2; setAttr gateSwingBack.b -1; connectAttr gateSpring.out gateSwingBack.a;
+connectAttr gateSpring.out gateHingeW.ry; connectAttr gateSwingBack.out gateHingeE.ry;
+// The gardener turns to the way it walks (and keeps facing it when it stops) and bobs as it goes.
+createNode -n "faceNorth" azRtSwitch; setAttr faceNorth.a 180;
+createNode -n "goingNorth" azRtCompare; setAttr goingNorth.b -0.5; connectAttr walkZ.out goingNorth.a; connectAttr goingNorth.out faceNorth.condition;
+createNode -n "goingSouth" azRtCompare; setAttr goingSouth.test 1; setAttr goingSouth.b 0.5; connectAttr walkZ.out goingSouth.a;
+createNode -n "goingEast" azRtCompare; setAttr goingEast.test 1; setAttr goingEast.b 0.5; connectAttr walkXOnly.out goingEast.a;
+createNode -n "goingWest" azRtCompare; setAttr goingWest.b -0.5; connectAttr walkXOnly.out goingWest.a;
+createNode -n "faceSouth" azRtSwitch; setAttr faceSouth.a 0; connectAttr goingSouth.out faceSouth.condition; connectAttr faceNorth.out faceSouth.b;
+createNode -n "faceEast" azRtSwitch; setAttr faceEast.a 90; connectAttr goingEast.out faceEast.condition; connectAttr faceSouth.out faceEast.b;
+createNode -n "facing" azRtSwitch; setAttr facing.a -90; connectAttr goingWest.out facing.condition; connectAttr faceEast.out facing.b;
+// Nothing held: the way it faced the step before. Its own result, wired back round.
+connectAttr facing.out faceNorth.b;
+createNode -n "facingSmooth" azRtSmooth; setAttr facingSmooth.time 0.15; connectAttr facing.out facingSmooth.input; connectAttr facingSmooth.out gardenerBody.ry;
+createNode -n "walking" azRtMath; setAttr walking.operation 5; connectAttr walkZSize.out walking.a;
+createNode -n "walkXSize" azRtMath; setAttr walkXSize.operation 2; connectAttr walkX.out walkXSize.a; connectAttr walkX.out walkXSize.b; connectAttr walkXSize.out walking.b;
+createNode -n "stepHeight" azRtMath; setAttr stepHeight.operation 2; setAttr stepHeight.a 0.06; connectAttr walking.out stepHeight.b;
+createNode -n "steps" azRtWave; setAttr steps.shape 0; setAttr steps.frequency 3; setAttr steps.offset 0.04; connectAttr stepHeight.out steps.amplitude; connectAttr steps.out gardenerBody.ty;
+// The flags spring up at the end, and the trees sway in the wind.
+createNode -n "winHeight" azRtRemap; setAttr winHeight.outMin -5; setAttr winHeight.outMax 0; connectAttr gameWon.out winHeight.input;
+createNode -n "winSpring" azRtSpring; setAttr winSpring.stiffness 60; setAttr winSpring.damping 5; connectAttr winHeight.out winSpring.input; connectAttr winSpring.out winFlag.ty;
+createNode -n "loseHeight" azRtRemap; setAttr loseHeight.outMin -5; setAttr loseHeight.outMax 0; connectAttr gameOver.out loseHeight.input;
+createNode -n "loseSpring" azRtSpring; setAttr loseSpring.stiffness 60; setAttr loseSpring.damping 5; connectAttr loseHeight.out loseSpring.input; connectAttr loseSpring.out loseFlag.ty;
+createNode -n "wind" azRtWave; setAttr wind.shape 4; setAttr wind.frequency 0.4; setAttr wind.amplitude 3;
+for ($k = 1; $k <= 8; $k++) connectAttr wind.out ("trunk" + $k + ".rz");
+connectAttr wind.out winFlagCloth.rx; connectAttr wind.out loseFlagCloth.rx;
+// The camera looks down on the gardener from the south and follows with a little lag.
+group -em -n "follow";
+camera -n "gameCam" -focalLength 30; parent gameCam follow; xform -os -t 0 14 7 -ro -63 0 0 gameCam;
+move -8 0 8 follow;
+createNode -n "followX" azRtSmooth; setAttr followX.time 0.3; connectAttr gardenerX.out followX.input; connectAttr followX.out follow.tx;
+createNode -n "followZ" azRtSmooth; setAttr followZ.time 0.3; connectAttr gardenerZ.out followZ.input; connectAttr followZ.out follow.tz;
+// Worked out at the start, so the scene opens at the start with the flags out of sight. Twice: the wires just made
+// left the gardener at the origin, on the ghost, and the first time counts that as a touch.
+rtPlay; rtStop; rtPlay; rtStop;
+mantisSave("real_time", "out_of_the_hedge_maze");

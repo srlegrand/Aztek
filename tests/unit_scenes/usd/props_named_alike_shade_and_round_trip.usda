@@ -1,0 +1,2171 @@
+#usda 1.0
+(
+    defaultPrim = "Set"
+    doc = "Unit scene: 120 small props named alike (each Prop_<i>/Geom/Prop), bound to 12 materials, one in seven shaded by its display colour alone. Importing and exporting it costs each prop the same, however many are there (crates/aztek_usd/tests/import.rs)."
+)
+def Xform "Set"
+{
+    def Xform "Prop_0"
+    {
+        double3 xformOp:translate = (0.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_1"
+    {
+        double3 xformOp:translate = (3.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_2"
+    {
+        double3 xformOp:translate = (6.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_3"
+    {
+        double3 xformOp:translate = (9.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_4"
+    {
+        double3 xformOp:translate = (12.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_5"
+    {
+        double3 xformOp:translate = (15.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_6"
+    {
+        double3 xformOp:translate = (18.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_7"
+    {
+        double3 xformOp:translate = (21.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_8"
+    {
+        double3 xformOp:translate = (24.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_9"
+    {
+        double3 xformOp:translate = (27.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_10"
+    {
+        double3 xformOp:translate = (30.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_11"
+    {
+        double3 xformOp:translate = (33.0, 0, 0.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_12"
+    {
+        double3 xformOp:translate = (0.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_13"
+    {
+        double3 xformOp:translate = (3.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_14"
+    {
+        double3 xformOp:translate = (6.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_15"
+    {
+        double3 xformOp:translate = (9.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_16"
+    {
+        double3 xformOp:translate = (12.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_17"
+    {
+        double3 xformOp:translate = (15.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_18"
+    {
+        double3 xformOp:translate = (18.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_19"
+    {
+        double3 xformOp:translate = (21.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_20"
+    {
+        double3 xformOp:translate = (24.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_21"
+    {
+        double3 xformOp:translate = (27.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_22"
+    {
+        double3 xformOp:translate = (30.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_23"
+    {
+        double3 xformOp:translate = (33.0, 0, 3.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_24"
+    {
+        double3 xformOp:translate = (0.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_25"
+    {
+        double3 xformOp:translate = (3.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_26"
+    {
+        double3 xformOp:translate = (6.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_27"
+    {
+        double3 xformOp:translate = (9.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_28"
+    {
+        double3 xformOp:translate = (12.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_29"
+    {
+        double3 xformOp:translate = (15.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_30"
+    {
+        double3 xformOp:translate = (18.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_31"
+    {
+        double3 xformOp:translate = (21.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_32"
+    {
+        double3 xformOp:translate = (24.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_33"
+    {
+        double3 xformOp:translate = (27.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_34"
+    {
+        double3 xformOp:translate = (30.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_35"
+    {
+        double3 xformOp:translate = (33.0, 0, 6.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_36"
+    {
+        double3 xformOp:translate = (0.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_37"
+    {
+        double3 xformOp:translate = (3.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_38"
+    {
+        double3 xformOp:translate = (6.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_39"
+    {
+        double3 xformOp:translate = (9.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_40"
+    {
+        double3 xformOp:translate = (12.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_41"
+    {
+        double3 xformOp:translate = (15.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_42"
+    {
+        double3 xformOp:translate = (18.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_43"
+    {
+        double3 xformOp:translate = (21.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_44"
+    {
+        double3 xformOp:translate = (24.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_45"
+    {
+        double3 xformOp:translate = (27.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_46"
+    {
+        double3 xformOp:translate = (30.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_47"
+    {
+        double3 xformOp:translate = (33.0, 0, 9.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_48"
+    {
+        double3 xformOp:translate = (0.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_49"
+    {
+        double3 xformOp:translate = (3.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_50"
+    {
+        double3 xformOp:translate = (6.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_51"
+    {
+        double3 xformOp:translate = (9.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_52"
+    {
+        double3 xformOp:translate = (12.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_53"
+    {
+        double3 xformOp:translate = (15.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_54"
+    {
+        double3 xformOp:translate = (18.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_55"
+    {
+        double3 xformOp:translate = (21.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_56"
+    {
+        double3 xformOp:translate = (24.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_57"
+    {
+        double3 xformOp:translate = (27.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_58"
+    {
+        double3 xformOp:translate = (30.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_59"
+    {
+        double3 xformOp:translate = (33.0, 0, 12.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_60"
+    {
+        double3 xformOp:translate = (0.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_61"
+    {
+        double3 xformOp:translate = (3.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_62"
+    {
+        double3 xformOp:translate = (6.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_63"
+    {
+        double3 xformOp:translate = (9.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_64"
+    {
+        double3 xformOp:translate = (12.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_65"
+    {
+        double3 xformOp:translate = (15.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_66"
+    {
+        double3 xformOp:translate = (18.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_67"
+    {
+        double3 xformOp:translate = (21.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_68"
+    {
+        double3 xformOp:translate = (24.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_69"
+    {
+        double3 xformOp:translate = (27.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_70"
+    {
+        double3 xformOp:translate = (30.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_71"
+    {
+        double3 xformOp:translate = (33.0, 0, 15.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_72"
+    {
+        double3 xformOp:translate = (0.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_73"
+    {
+        double3 xformOp:translate = (3.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_74"
+    {
+        double3 xformOp:translate = (6.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_75"
+    {
+        double3 xformOp:translate = (9.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_76"
+    {
+        double3 xformOp:translate = (12.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_77"
+    {
+        double3 xformOp:translate = (15.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_78"
+    {
+        double3 xformOp:translate = (18.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_79"
+    {
+        double3 xformOp:translate = (21.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_80"
+    {
+        double3 xformOp:translate = (24.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_81"
+    {
+        double3 xformOp:translate = (27.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_82"
+    {
+        double3 xformOp:translate = (30.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_83"
+    {
+        double3 xformOp:translate = (33.0, 0, 18.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_84"
+    {
+        double3 xformOp:translate = (0.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_85"
+    {
+        double3 xformOp:translate = (3.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_86"
+    {
+        double3 xformOp:translate = (6.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_87"
+    {
+        double3 xformOp:translate = (9.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_88"
+    {
+        double3 xformOp:translate = (12.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_89"
+    {
+        double3 xformOp:translate = (15.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_90"
+    {
+        double3 xformOp:translate = (18.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_91"
+    {
+        double3 xformOp:translate = (21.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_92"
+    {
+        double3 xformOp:translate = (24.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_93"
+    {
+        double3 xformOp:translate = (27.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_94"
+    {
+        double3 xformOp:translate = (30.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_95"
+    {
+        double3 xformOp:translate = (33.0, 0, 21.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_96"
+    {
+        double3 xformOp:translate = (0.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_97"
+    {
+        double3 xformOp:translate = (3.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_98"
+    {
+        double3 xformOp:translate = (6.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_99"
+    {
+        double3 xformOp:translate = (9.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_100"
+    {
+        double3 xformOp:translate = (12.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m4>
+            }
+        }
+    }
+    def Xform "Prop_101"
+    {
+        double3 xformOp:translate = (15.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_102"
+    {
+        double3 xformOp:translate = (18.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_103"
+    {
+        double3 xformOp:translate = (21.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_104"
+    {
+        double3 xformOp:translate = (24.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_105"
+    {
+        double3 xformOp:translate = (27.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_106"
+    {
+        double3 xformOp:translate = (30.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_107"
+    {
+        double3 xformOp:translate = (33.0, 0, 24.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m11>
+            }
+        }
+    }
+    def Xform "Prop_108"
+    {
+        double3 xformOp:translate = (0.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m0>
+            }
+        }
+    }
+    def Xform "Prop_109"
+    {
+        double3 xformOp:translate = (3.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m1>
+            }
+        }
+    }
+    def Xform "Prop_110"
+    {
+        double3 xformOp:translate = (6.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m2>
+            }
+        }
+    }
+    def Xform "Prop_111"
+    {
+        double3 xformOp:translate = (9.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m3>
+            }
+        }
+    }
+    def Xform "Prop_112"
+    {
+        double3 xformOp:translate = (12.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Xform "Prop_113"
+    {
+        double3 xformOp:translate = (15.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m5>
+            }
+        }
+    }
+    def Xform "Prop_114"
+    {
+        double3 xformOp:translate = (18.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m6>
+            }
+        }
+    }
+    def Xform "Prop_115"
+    {
+        double3 xformOp:translate = (21.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m7>
+            }
+        }
+    }
+    def Xform "Prop_116"
+    {
+        double3 xformOp:translate = (24.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m8>
+            }
+        }
+    }
+    def Xform "Prop_117"
+    {
+        double3 xformOp:translate = (27.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m9>
+            }
+        }
+    }
+    def Xform "Prop_118"
+    {
+        double3 xformOp:translate = (30.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                rel material:binding = </Set/Looks/m10>
+            }
+        }
+    }
+    def Xform "Prop_119"
+    {
+        double3 xformOp:translate = (33.0, 0, 27.0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        def Xform "Geom"
+        {
+            def Mesh "Prop" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4, 4]
+                int[] faceVertexIndices = [0, 1, 2, 3, 1, 4, 5, 2]
+                point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(2,0,0),(2,1,0)]
+                color3f[] primvars:displayColor = [(0.2, 0.6, 0.3)]
+            }
+        }
+    }
+    def Scope "Looks"
+    {
+        def Material "m0"
+        {
+            token outputs:surface.connect = </Set/Looks/m0/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.0000, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m1"
+        {
+            token outputs:surface.connect = </Set/Looks/m1/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.0833, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m2"
+        {
+            token outputs:surface.connect = </Set/Looks/m2/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.1667, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m3"
+        {
+            token outputs:surface.connect = </Set/Looks/m3/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2500, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m4"
+        {
+            token outputs:surface.connect = </Set/Looks/m4/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.3333, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m5"
+        {
+            token outputs:surface.connect = </Set/Looks/m5/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.4167, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m6"
+        {
+            token outputs:surface.connect = </Set/Looks/m6/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.5000, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m7"
+        {
+            token outputs:surface.connect = </Set/Looks/m7/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.5833, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m8"
+        {
+            token outputs:surface.connect = </Set/Looks/m8/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.6667, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m9"
+        {
+            token outputs:surface.connect = </Set/Looks/m9/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.7500, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m10"
+        {
+            token outputs:surface.connect = </Set/Looks/m10/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8333, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+        def Material "m11"
+        {
+            token outputs:surface.connect = </Set/Looks/m11/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.9167, 0.5, 0.5)
+                token outputs:surface
+            }
+        }
+    }
+}
