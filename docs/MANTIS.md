@@ -1375,7 +1375,39 @@ scene back. `tools/ui_checks/race_game.py` plays it in the interface and as a bu
 
 ![The race as a build, in a window of its own](mantis-race-game-build.png)
 
-`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout, `race_game.py` for the race) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
+`examples/mantis/real_time/out_of_the_hedge_maze.ma` is a fourth game, a maze, again made of the graph alone (245 nodes). W, A,
+S and D walk a gardener along the paths of a hedge maze five cells by five, one way at a time (with two keys held, W
+or S wins), four units a second. Three golden keys lie in dead ends: one in the south-east, one in a pocket off the
+ghost's path, one in the west. Each found lights a lamp on the gate's beam; with all three the gate on the north side
+swings open and through it, by the fountain, it is won (a chequered flag springs up). A ghost drifts down the long
+path of the middle column and back, ten seconds there and back: touched, the gardener is back at the start and one of
+the three lanterns at the maze's corners goes out. Three touches lose it, and so does the dark: over two minutes the
+sun sinks and dims, the sky dims, the lanterns glow brighter and the candle by the gate burns down, and at two
+minutes it is lost (a dark flag). The gardener turns to the way it walks and bobs as it goes, the keys spin, the
+ghost sways, the trees move in the wind, and the camera looks down from the south and follows. R starts again.
+The hedges hold the gardener by the limits of its two `azRtIntegrate`s alone. Each cell's path east and west, and
+north and south, has two ends, worked out by `make_mantis_examples.mel` from the maze's two rows of strings; four
+chains of 25 `azRtSwitch`es pick the ends of the cell it stands in (row times five plus column, from four
+`azRtCompare`s on each axis). Off the middle line of its row the gardener is held to its column's middle line, and
+the other way round, so it only turns where paths meet. Where it stands is read from the scene's `gardener.tx` and
+`tz`, not from the integrators, so the limits are those of the cell it stood in when the step began and a step of any
+length ends at the end of a path, not in a hedge. When it is sent back to the start the limits are let go for that
+step. The gate is the north end of the west column's path: -8 until the keys are found, past the pillars after.
+Forest ground, grass, brick, cobbles, planks, wood, bark and rust are photographs, the hedges and the shrubs in the
+urns a fractal, the urns, the fountain and the flower beds a noise, the win flag and the gardener's trousers
+checkers, the trees ramps, the gardener, the keys, the ghost (lit by emission, seen through), the lamps and the water
+plain colours, lit by a clear sky image and a sun. `rt_graph.rs` plays it: the hedges hold at the start, with two keys
+held and over steps of a second (the longest a step is); the gardener walks the way out, lets the ghost by and waits it out in the
+pocket, finds the shut gate with two keys and goes through it with three, inside two minutes; three touches of the
+ghost lose it, two minutes at the start lose it to the dark; R puts everything back; with every key down and steps
+of 0 to 1000 seconds the gardener is always on a path; Stop puts the scene back. `tools/ui_checks/maze_game.py` plays
+it in the interface and as a build.
+
+![Two screens: the maze playing through gameCam on the left, its graph on the right](mantis-maze-game.png)
+
+![The maze as a build, in a window of its own](mantis-maze-game-build.png)
+
+`tools/ui_checks/fruit_game.py` (and `breakout_game.py` for the breakout, `race_game.py` for the race, `maze_game.py` for the maze) plays it in the interface under Xvfb, presses Play and Stop and checks the scene comes
 back as it was, tries the wrong ways (Play twice, Stop with nothing playing, Build while playing, Build where a file
 stands in the folder's place), then builds it and runs the launcher on its own. With no GPU the view draws in software
 and a frame takes seconds, so a game plays in slow motion there: a step is at most a tenth of a second of play.

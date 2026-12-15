@@ -130,7 +130,8 @@ How an item is worked:
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
      - d3. A third game, a race round a track: `three_laps_round_the_lake`: done 15/12/2026 (see Done). Next: a maze.
-     - d4. A fourth game, a maze. (in progress, 15/12/2026 17:40 UTC)
+     - d4. A fourth game, a maze: `out_of_the_hedge_maze`: done 15/12/2026 (see Done). Next: sound in each game once
+       section 11 has it.
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -139,7 +140,7 @@ How an item is worked:
    - a. Move every small scene out of `examples/mantis/` into `tests/unit_scenes/<context>/`, none dropped. Keep the
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
-     themselves, so adding a scene needs no edit to a test.
+     themselves, so adding a scene needs no edit to a test. (in progress, 15/12/2026 18:58 UTC)
    - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
@@ -408,6 +409,12 @@ How an item is worked:
   stage returns at once), as `gcpBatch` does. Same question as for the Slurm submission above: should it run in the
   background?
 
+- Real-Time: a graph's scene reads (`azRtDistance`, an input wired from a translate) see where the driven objects stood
+  when the step began. On the first Play of a graph whose wires were just made, the driven objects still stand at the
+  origin, so `out_of_the_hedge_maze` counted the ghost's touch at once until its script played it twice. A file
+  opened and played is not touched by it. Should the first step of a Play be worked out twice, once to place and
+  once to read, or is it left to the graph's maker?
+
 ## Done
 
 - 15/12/2026: Contexts, 8c6: many small meshes cost each the same. Profiled with `perf`: each imported mesh's
@@ -419,6 +426,18 @@ How an item is worked:
   and the unit scene `props_named_alike_shade_and_round_trip.usda` in `aztek_usd/tests/import.rs`, three assignment
   cases in `aztek_scene/tests/shading.rs`. Left: an import of 1,000 props named alike still takes 5 times as long as
   one of 250 (creating nodes of one name); single-sided meshes do not draw (c7).
+- 15/12/2026: Contexts, 8d4: a fourth game, a maze, `out_of_the_hedge_maze` (245 nodes): hedges that hold through the
+  limits of two running totals, three keys and a gate, a ghost, and a day that ends. Left: sound, once section 11 has
+  it.
+- 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb: a right click on each node and every entry of its menu (the first
+  12), Tab and its first entry, a wire dragged from under a node to nothing and dropped on the next, a box over
+  everything, Delete, undo. Aztek did not crash or hang and no dialog came up; memory stayed under 0.9 GB. The only error
+  lines, in every scene, are the menu's entries pressed with nothing fit selected (`createCloth`, `collider`,
+  `rigidBody`: select a mesh). Seen, not changed: a right click on a node offers the context's whole Tab menu (cloth,
+  colliders, emitters, fields) and nothing about that node, where other contexts list what the node itself offers.
+  The scenes have no buttons, so none was pressed. It took 67 minutes here (software drawing on two cores).
+
 - 15/12/2026: Contexts, 8c2: MaterialX documents referenced as layers. Every stage Aztek opens reads `.mtlx` through
   `openusd-mtlx` as the reference's usdMtlx lays it out; the viewport and Harold draw a `standard_surface`'s colour or
   image, and `mayaUSDImport` makes a `standardSurface` with file nodes and a tangent space `bump2d` for its normal map.

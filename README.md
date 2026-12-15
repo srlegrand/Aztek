@@ -356,6 +356,21 @@ checkers, the hay a noise, the trees ramps, the cars and the crowd plain colours
 ![The race as a build: a bare window through the chase camera, the car on the asphalt between the kerbs, the lake and the grandstand](docs/mantis-race-game-build.png)
 *The race as a build, in a window of its own, the two cars on the grid under the lights, the board and the crowd beside the line.*
 
+`out_of_the_hedge_maze` is the fourth game, a maze in a garden. W, A, S and D walk a gardener between the hedges.
+Three golden keys lie in dead ends; with all three the gate swings open and through it, by the fountain, the game is
+won. A ghost drifts up and down the middle path: touched, the gardener is back at the start and a lantern goes out,
+and with three gone it is lost. So it is when the sun is down: over two minutes the light sinks, the lanterns glow
+brighter and the candle by the gate burns down. The hedges hold the gardener with nothing but the graph: the ends of
+each cell's paths, picked by the cell it stands in, are the limits of its two running totals. Forest ground, grass,
+brick, cobbles, planks and bark are photographs, the hedges a fractal, the urns and the flower beds a noise, the
+gardener, the keys and the glowing ghost plain colours, under a clear sky.
+
+![Two screens: out_of_the_hedge_maze playing through the camera over the gardener on the left, the three keys found and the gate open, with its graph of 245 nodes in the Context View on the right](docs/mantis-maze-game.png)
+*The maze playing on the left, the three keys found, the gate open and the sun going down; its graph on the right: where the gardener stands, the four chains that pick its path's ends, the keys, the ghost, the day.*
+
+![The maze as a build: a bare window through the camera over the gardener, among the hedges](docs/mantis-maze-game-build.png)
+*The maze as a build, in a window of its own.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -373,7 +388,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 7
-for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 8 for Real-Time. They live in
+for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 9 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
