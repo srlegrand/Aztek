@@ -286,6 +286,37 @@ instance with no shading group of its own with its source's material (it rendere
 on an image a file node names that is not found from the scene's folder, and on a folder whose scenes do not have,
 between them, plain colours, procedural textures and images.
 
+### Rigs that move
+
+Two rigs of our own in `examples/mantis/rig_and_animation/`, built by `make_mantis_examples.mel` (since 15/12/2026):
+
+- `a_robot_that_walks`: a robot walks three steps down a lane between crates towards a lamp post, 72 frames. Each
+  leg is a mesh skinned to hip, knee and ankle and turned by an RP IK handle under a foot control (the shoe rides on
+  the control, so it stays flat), with a pole vector in front of the knee; the torso is skinned to four spine joints,
+  the arms to shoulder, elbow and wrist, and the head, eyes, antenna, hands and pelvis ride on their joints. The hips
+  control carries the body on at one speed, lowest at each contact; a foot that is down stays where it was put (linear
+  keys on its travel, flat on its lift); the arms swing against the legs and the chest turns with them.
+- `a_car_that_drives`: a car drives down a street and swerves round a crate fallen in its lane, 96 frames. `carCtl`
+  carries the car: an expression turns the four wheels by the distance over the radius (`carCtl.tz / 0.6` in degrees),
+  a second turns the front wheels by `carCtl.steer` and leans the body out of the turn, and keys on `tx`, `ry` and
+  `steer` make the swerve. Each wheel is a steer group over a spin group over the tyre and a six-sided hub, whose
+  checker shows the turning.
+
+`crates/aztek_host/tests/mantis_rigs.rs` checks what they claim, frame by frame: each ankle on its control, the knees
+bent towards their pole vectors, no foot sliding while down, the skinned legs going down the lane with the body, the
+arm swing; the wheels' spin against the distance, the steering and lean, every tyre point on the road, the car clear of
+the crate at every frame, and all of it again from a saved and reopened file.
+
+Harold now repeats a file texture as its place2dTexture says when the two are wired by `outUV` alone, as these
+helpers wire them; it read the file node's own placement only, so every image on the examples rendered once across
+each face (until 15/12/2026). The reference's full set of placement connections renders as before.
+
+Saving lost a pole vector constraint's hold on its handle (until 15/12/2026): the file had neither its target's
+position nor its output into the handle's pole vector, so on opening, moving the pole moved no knee. The writer now
+writes both, as the reference does, and the robot's test moves a knee aim in the example and in a copy saved again.
+
+![The Rig & Animation context of the walking robot: its legs' IK handles, the foot and hips controls and their animation, the skinned meshes and their skin clusters, the constraints](mantis-context-rig.png)
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do

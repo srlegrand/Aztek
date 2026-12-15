@@ -127,8 +127,14 @@ one node. The context's menu has motion capture clean-up: `mocapTPose` zeroes a 
 `mocapCollide` is a ragdoll pass where bones become capsules the capture drives, held apart from each other and the
 floor, bone lengths and twist kept.
 
-![The Rig & Animation context: a leg's skeleton, its IK handle, its controls and their constraints](docs/mantis-context-rig.png)
-*`a_leg_with_controls`: the leg's three joints as one node, its IK handle, the controls and pole vector that drive it through constraints, and the foot's animation as one node.*
+![The Rig & Animation context: the walking robot's IK handles, controls, animation, skinned meshes and constraints](docs/mantis-context-rig.png)
+*`a_robot_that_walks`: the legs' IK handles under their foot controls, each control's animation as one node, the skinned legs, arms and torso with their skin clusters, the hips' parent constraint and the knees' pole vectors.*
+
+![A robot walking down a cobbled lane past crates and a lamp post, in Harold](docs/mantis-render-a-robot-that-walks.png)
+*`a_robot_that_walks` at frame 19, in Harold: skinned legs on IK with planted feet, arms swinging against them; grid, noise, plain and glowing surfaces, cobble, brick and wood images under the sky HDRI.*
+
+![A red car swerving round a crate on a cobbled street between brick houses, in Harold](docs/mantis-render-a-car-that-drives.png)
+*`a_car_that_drives` at frame 40, in Harold: wheels turned by the distance driven, the front ones steering, the body leaning out of the swerve round the crate.*
 
 ### Lighting
 
@@ -352,7 +358,7 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
-View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 5
+View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 7
 for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 7 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 

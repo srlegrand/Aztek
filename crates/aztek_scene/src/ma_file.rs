@@ -5069,7 +5069,8 @@ impl Writer<'_> {
             let is_joint = g.node(target).unwrap().ty().is_a("joint");
             let leaves: &[(&str, &str)] = match kind {
                 0 => &[("t", "tt"), ("rp", "trp"), ("rpt", "trt"), ("r", "tr"), ("ro", "tro"), ("s", "ts"), ("pm", "tpm")],
-                1 | 4 => &[("t", "tt"), ("rp", "trp"), ("rpt", "trt"), ("pm", "tpm")],
+                // Point, aim and pole vector constraints follow their targets' positions.
+                1 | 4 | 5 => &[("t", "tt"), ("rp", "trp"), ("rpt", "trt"), ("pm", "tpm")],
                 2 => &[("r", "tr"), ("ro", "tro"), ("pm", "tpm")],
                 _ => &[("s", "ts"), ("pm", "tpm")],
             };
@@ -5132,6 +5133,8 @@ impl Writer<'_> {
             0 => &[("ct", "t"), ("cr", "r")],
             1 => &[("ct", "t")],
             3 => &[("cs", "s")],
+            // A pole vector constraint drives its handle's pole vector.
+            5 => &[("ct", "pv")],
             _ => &[("cr", "r")],
         };
         // Blended with animation, the outputs feed a pairBlend, and it drives the object.
