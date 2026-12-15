@@ -861,6 +861,27 @@ fn weight_locks_round_trip() {
     assert_eq!(skin::bind_of(&b.graph, id).unwrap().locks, vec![false, true]);
 }
 
+/// A save goes to a file beside the scene's first, then takes its place; the header still names the scene's file, as
+/// the reference's does, and not the file beside it (`.name.ma.tmp`). An export names its own file.
+#[test]
+fn a_saved_file_names_itself_in_its_header() {
+    let mut s = Session::new();
+    run(&mut s, "polyCube", json!({"name": "box"}));
+    let path = temp("named_in_its_header.ma");
+    run(&mut s, "file", json!({"rename": path}));
+    run(&mut s, "file", json!({"save": true, "type": "mayaAscii"}));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.lines().nth(1) == Some("//Name: named_in_its_header.ma"), "{}", text.lines().take(3).collect::<Vec<_>>().join("\n"));
+    // Saved again under another name, and the export after it, each name their own file.
+    let again = temp("named_again.ma");
+    run(&mut s, "file", json!({"rename": again}));
+    run(&mut s, "file", json!({"save": true, "type": "mayaAscii"}));
+    assert_eq!(std::fs::read_to_string(&again).unwrap().lines().nth(1), Some("//Name: named_again.ma"));
+    let exported = temp("named_by_export.ma");
+    run(&mut s, "file", json!({"args": [exported], "exportAll": true, "type": "mayaAscii", "force": true}));
+    assert_eq!(std::fs::read_to_string(&exported).unwrap().lines().nth(1), Some("//Name: named_by_export.ma"));
+}
+
 #[test]
 fn file_save_declares_each_skin_influences_lock_once() {
     let mut s = Session::new();
