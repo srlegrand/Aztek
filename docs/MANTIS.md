@@ -70,6 +70,10 @@ and they take no keys, so Tab, F and the rest stay the network's.
 
 ![Real-Time: Play and Build at the top left of the Context View](mantis-real-time-buttons.png)
 
+A wire that runs back up, from a node to one above it (in Real-Time, `shown` in `a_coin_game` hides the coin
+whose distance it reads), leaves its node downwards, goes up beside the nodes between and comes in from above; drawn
+straight it hid behind them (until 15/12/2026).
+
 A wire is drawn through a unit conversion (a number driving a rotation): from what feeds the conversion to what it
 feeds. Another scene, opened or new, is framed as a new network even in the same context (`scene` of
 `contextNetwork` says which scene a network was read off), and where the last scene's nodes were dragged to is

@@ -235,7 +235,7 @@ of the scene. Play, at the top left of the view, starts it and Stop puts the sce
 folder with a launcher that plays the scene in a bare window.
 
 ![The Real-Time context: the graph of a small game, with Play and Build... at the top left](docs/mantis-context-realtime.png)
-*`a_coin_game`: two keys steer the player, a distance, a compare and a latch take the coin, and a clock moves a ring of copies of the brick.*
+*`a_coin_game`: two keys steer the player, a distance, a compare and a latch take the coin, and a clock moves a ring of copies of the brick. The wire on the right runs back up: `shown` hides the coin above it.*
 
 ![Real-Time: Play and Build at the top left of the Context View](docs/mantis-real-time-buttons.png)
 *Play and Build... stay at the top left of the view however the network is panned or zoomed.*

@@ -506,3 +506,16 @@ How an item is worked:
   two-screen picture of one of its examples, the workspace and theme, the examples, the checks, what comes next and
   the licence. Every `docs/mantis-*.png` is shown in it with a caption. The eight context pictures are new, taken by
   `tools/ui_checks/context_pictures.py`. Left: from here each slice that changes what Mantis does updates the README.
+- 15/12/2026: Stability pass, Rig & Animation. `tools/ui_checks/context_stability.py` over the 4 scenes of
+  `examples/mantis/rig_and_animation/` under Xvfb. The pass now finds a node by its two port dots, not by its button,
+  so Rig & Animation's nodes (and Lighting's) are right clicked and dragged from: 10, 7, 2 and 2 nodes, a menu on
+  each of the first 8 and its first 12 entries pressed, a wire dragged to nothing and onto the next node. Aztek did
+  not crash or hang and no dialog came up. The error lines are what the entries say with nothing fit selected
+  (`ikHandle`, `skinCluster`, the five constraints), and `delete: BaseAnimation goes when the last layer does` when
+  the box over everything takes the animation layer made by the menu's Layer. Left: a right click on a node opens
+  the context's menu, the same as on nothing; past the 12th entry (Bake Selected) nothing was pressed, so the
+  motion capture entries were not; a drag from a port offers nothing in this context yet. A pass takes about 7
+  minutes a scene on two cores, and the harness now allows 10 and writes Aztek's lines to a file as they come.
+- 15/12/2026: Context View, a wire that runs back up. A node driving one above it (`shown` hides `coin` in
+  `a_coin_game`) had its wire drawn straight up through the nodes between, where it hid behind them. It now goes out
+  beside them. Seen in the README's Real-Time picture.

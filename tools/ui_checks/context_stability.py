@@ -98,22 +98,26 @@ def nodes():
             k = px(x, y)
             counts[k] = counts.get(k, 0) + 1
     background = max(counts, key=counts.get)
-    dots = []
+    # A dot is drawn smooth, so its pixels of the exact grey come in pieces: those within a dot's width of each other
+    # are one dot, at their middle.
+    pieces = []
     for y in range(h):
         row = data[y * line:y * line + w * 3]
         x = row.find(want)
         while x != -1:
             if x % 3 == 0:
                 cx = x // 3
-                for d in dots:
-                    if abs(d[0] - cx) <= 6 and abs(d[1] - y) <= 8:
+                for d in pieces:
+                    if abs(d[0] / d[2] - cx) <= 12 and abs(d[1] / d[2] - y) <= 12:
+                        d[0], d[1], d[2] = d[0] + cx, d[1] + y, d[2] + 1
                         break
                 else:
-                    dots.append((cx, y))
+                    pieces.append([cx, y, 1])
             x = row.find(want, x + 3)
+    dots = [(round(d[0] / d[2]), round(d[1] / d[2])) for d in pieces]
     found = []
     for a in dots:
-        below = sorted((b for b in dots if abs(b[0] - a[0]) <= 3 and 12 < b[1] - a[1] < 200), key=lambda b: b[1])
+        below = sorted((b for b in dots if abs(b[0] - a[0]) <= 4 and 20 < b[1] - a[1] < 200), key=lambda b: b[1])
         if not below:
             continue
         b = below[0]
