@@ -109,6 +109,8 @@ fn make_types() {
         ..Default::default()
     })
     .expect("AL proxy");
+    // boundingBoxMin and the rest, exactWorldBoundingBox and framing take a stage's box from what it draws.
+    aztek_scene::node_bounds::register_shape_bounds(BASE_TYPE, crate::scene_cache::stage_bounds);
 }
 
 /// A transform and proxy shape, as `Create USD Stage` makes them.

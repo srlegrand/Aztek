@@ -109,7 +109,7 @@ How an item is worked:
      - c2. MaterialX documents referenced as layers (`@King_mat.mtlx@</MaterialX/Materials>`) read as USD materials,
        so the chess pieces draw, import and render with their textures: done 15/12/2026 (see Done).
      - c3. A proxy shape's `boundingBoxMin` and `boundingBoxMax` from its stage, so `exactWorldBoundingBox`, View Fit
-       and Frame Selected frame a stage. (in progress, 15/12/2026 15:40 UTC)
+       and Frame Selected frame a stage: done 15/12/2026 (see Done).
      - c4. Larger production scenes on a machine that can hold them: Animal Logic's ALab, Intel's 4004 Moore Lane,
        Disney's Moana Island (tens of gigabytes).
      - c5. Pixar's Kitchen Set in the tests (srlegrand, 15/12/2026: tests only, never in the repository, never
@@ -124,6 +124,7 @@ How an item is worked:
      - d2. A second game, a breakout: `knock_down_the_wall`: done 15/12/2026 (see Done). Next: a race round a
        track or a maze.
      - d3. A third game, a race round a track: `three_laps_round_the_lake`: done 15/12/2026 (see Done). Next: a maze.
+     - d4. A fourth game, a maze. (in progress, 15/12/2026 17:40 UTC)
    - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
      that cannot be redistributed too.
 9. Examples are few and rich, and small scenes become unit scenes (srlegrand, 15/12/2026). `examples/mantis/` has
@@ -914,3 +915,19 @@ How an item is worked:
   items, 536,949 triangles), unloads and reloads a prop's payload with undo, checks the instanced version draws the
   same, and imports, exports and imports both again with the same meshes and faces; `tools/mantis_usd_check.py` runs
   the Compute USD export on it. All pass. Left: import and export take about 7 s each (c6).
+- 15/12/2026: Contexts, 8c3: a proxy shape's box. A stage has the box of what it draws (its time, `primPath`,
+  `excludePrimPaths`, purposes, hidden prims), through a bounds hook in `aztek_scene/src/node_bounds.rs` that
+  `aztek_usd/src/scene_cache.rs` fills; the viewport and the bounds share one reading of the stage. So
+  `boundingBoxMin`/`Max`/`Size`, `center`, `exactWorldBoundingBox` and `xform -q -boundingBox` have it. Tested in
+  `aztek_usd/tests/bounds.rs` (with missing, junk, empty and anonymous stages), against each production scene's import
+  in `production_scenes.rs` (a stage in metres is a hundredth of its import, which turns it into centimetres), and
+  under Xvfb with `tools/ui_checks/usd_frame.py` (F, A, View Fit from a camera thrown far off, F on a missing file).
+  Left: a box asked for reads the whole stage at once, so on a very large stage it waits as View Fit already did.
+- 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb (every entry of every node's menu, Tab and its first entry, a wire
+  dragged to nothing and onto another node, Delete, undo). Aztek did not crash or hang and no dialog came up. The
+  only error lines, three in each scene, are the menu's Cloth, Collider and Active from Selected pressed with nothing
+  selected (`createCloth`, `collider`, `rigidBody`: select a mesh), which is right. Left: the context has no buttons
+  beside its nodes, so none were pressed; in `a_spring_and_a_pin` after the pass the nodes of the top row lay over one
+  another (`particle1` and `dragField1`, `particle2` and `dragField2`, `turbulenceField3` over `floor`), so names are
+  hidden until the view is laid out again. It took about 80 minutes here.

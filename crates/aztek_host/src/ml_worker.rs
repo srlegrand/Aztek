@@ -248,46 +248,10 @@ pub fn free_memory() -> Option<u64> {
     free_now()
 }
 
-/// What is free under the memory limits this process runs inside (a container's, a job's on a farm): the smallest
-/// over its control group and every group above it. What a group's programs hold of their own comes off its limit;
-/// what they hold of files read does not, since that is given back when memory is wanted. `None` where there is no
-/// limit to read (and off Linux).
+/// What is free under the memory limits this process runs inside: `aztek_scene::mesh_budget::container_free`, which
+/// mesh edits read as well.
 fn container_free() -> Option<u64> {
-    if !cfg!(target_os = "linux") {
-        return None;
-    }
-    let own = std::fs::read_to_string("/proc/self/cgroup").ok()?;
-    let number = |p: &std::path::Path| std::fs::read_to_string(p).ok().and_then(|t| t.trim().parse::<u64>().ok());
-    let mut free: Option<u64> = None;
-    for line in own.lines() {
-        let mut parts = line.splitn(3, ':');
-        let (Some(_), Some(controllers), Some(path)) = (parts.next(), parts.next(), parts.next()) else { continue };
-        // The one hierarchy of the newer layout, or the memory hierarchy of the older.
-        let (root, limit, held) = if controllers.is_empty() {
-            ("/sys/fs/cgroup", "memory.max", "anon")
-        } else if controllers.split(',').any(|c| c == "memory") {
-            ("/sys/fs/cgroup/memory", "memory.limit_in_bytes", "total_rss")
-        } else {
-            continue;
-        };
-        let root = std::path::Path::new(root);
-        let mut dir = root.join(path.trim_start_matches('/'));
-        while dir.starts_with(root) {
-            // No limit reads as a word or as a number larger than any machine: neither lowers what is free.
-            if let Some(max) = number(&dir.join(limit)) {
-                let stat = std::fs::read_to_string(dir.join("memory.stat")).unwrap_or_default();
-                let holds = stat.lines().find_map(|l| l.strip_prefix(held).and_then(|v| v.trim().parse::<u64>().ok().filter(|_| v.starts_with(' '))));
-                if let Some(holds) = holds {
-                    let left = max.saturating_sub(holds);
-                    free = Some(free.map_or(left, |f| f.min(left)));
-                }
-            }
-            if dir == root || !dir.pop() {
-                break;
-            }
-        }
-    }
-    free
+    aztek_scene::mesh_budget::container_free()
 }
 
 /// The process ids of the workers at work on the runs whose keys start with `prefix`.

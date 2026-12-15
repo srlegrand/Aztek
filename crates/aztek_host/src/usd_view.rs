@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use ash::vk;
@@ -10,8 +11,8 @@ use aztek_scene::graph::Graph;
 use aztek_scene::plug::NodeId;
 use aztek_scene::session::Session;
 use aztek_scene::transform::DagNode;
-use aztek_usd::draw::{Filter, Purposes, Scene, Vertex};
-use aztek_usd::{prims, stages, util};
+use aztek_usd::draw::{Scene, Vertex};
+use aztek_usd::{prims, stages};
 use bytemuck::{Pod, Zeroable};
 use glam::{DMat3, DMat4, DVec2, DVec3};
 
@@ -184,7 +185,8 @@ struct Batch {
 
 #[derive(Default)]
 struct ProxyDraw {
-    scene: Scene,
+    /// What the stage draws, shared with the scene's bounds through `aztek_usd::scene_cache`.
+    scene: Rc<RefCell<Scene>>,
     entry_id: i64,
     geoms: Vec<Option<GpuGeom>>,
     instances: Option<Buffer>,
@@ -247,15 +249,6 @@ fn budget() -> Duration {
     Duration::from_millis(ms)
 }
 
-fn filter_of(g: &mut Graph, shape: NodeId) -> Filter {
-    let on = |g: &mut Graph, n: &str, d: bool| util::get_f64(g, shape, n).map_or(d, |v| v != 0.0);
-    let mut p = Purposes { render: on(g, "drawRenderPurpose", false), proxy: on(g, "drawProxyPurpose", true), guide: on(g, "drawGuidePurpose", false) };
-    p.guide |= on(g, "displayGuides", false);
-    p.render |= on(g, "displayRenderGuides", false);
-    let exclude = util::get_str(g, shape, "excludePrimPaths").unwrap_or_default().split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
-    Filter { root: util::get_str(g, shape, "primPath").unwrap_or_default(), exclude, purposes: p }
-}
-
 /// Reads more of each stage, for at most `limit` in all. None means finish.
 fn update_scenes(s: &mut Session, limit: Option<Duration>) {
     let shapes = stages::all_proxies(&s.graph);
@@ -264,24 +257,24 @@ fn update_scenes(s: &mut Session, limit: Option<Duration>) {
     let mut busy = false;
     for shape in &shapes {
         let shape = *shape;
-        let Ok(entry) = stages::entry_of(&mut s.graph, shape) else { continue };
-        let filter = filter_of(&mut s.graph, shape);
-        let time = stages::time_of(&mut s.graph, shape);
-        let world = s.graph.node(shape).map_or(DMat4::IDENTITY, |n| n.matrix(DagNode::WORLD_MATRIX));
         let left = limit.map(|l| l.saturating_sub(start.elapsed()));
+        let b = left.unwrap_or(Duration::from_secs(3600));
+        let Ok((scene, finished)) = aztek_usd::scene_cache::update(&mut s.graph, shape, b) else { continue };
+        let Ok(entry) = stages::entry_of(&mut s.graph, shape) else { continue };
+        let world = s.graph.node(shape).map_or(DMat4::IDENTITY, |n| n.matrix(DagNode::WORLD_MATRIX));
         STATE.with(|st| {
             let mut st = st.borrow_mut();
             let d = st.proxies.entry(shape).or_default();
-            if d.entry_id != entry.id {
-                *d = ProxyDraw { entry_id: entry.id, ..Default::default() };
+            if d.entry_id != entry.id || !Rc::ptr_eq(&d.scene, &scene) {
+                *d = ProxyDraw { entry_id: entry.id, scene, ..Default::default() };
             }
             d.world = world;
             d.file_dir = std::path::Path::new(&entry.file).parent().map_or_else(String::new, |x| x.to_string_lossy().into_owned());
-            let b = left.unwrap_or(Duration::from_secs(3600));
-            d.finished = d.scene.update(&entry.stage, entry.version.get(), &entry.changes.borrow(), &filter, time, b);
+            d.finished = finished;
             busy |= !d.finished;
         });
     }
+    aztek_usd::scene_cache::retain(&shapes);
     STATE.with(|st| {
         let mut st = st.borrow_mut();
         st.proxies.retain(|k, _| shapes.contains(k));
@@ -295,14 +288,16 @@ pub fn sync(s: &mut Session) {
 }
 
 fn upload(gpu: &mut Gpu, d: &mut ProxyDraw, until: Instant) -> bool {
-    if d.generation != d.scene.generation {
-        d.generation = d.scene.generation;
+    let rc = d.scene.clone();
+    let sc = rc.borrow();
+    if d.generation != sc.generation {
+        d.generation = sc.generation;
         for g in std::mem::take(&mut d.geoms).into_iter().flatten() {
             gpu.drop_buffer(g.vb);
             gpu.drop_buffer(g.ib);
         }
     }
-    d.geoms.resize_with(d.scene.geoms.len(), || None);
+    d.geoms.resize_with(sc.geoms.len(), || None);
     let mut more = false;
     for i in 0..d.geoms.len() {
         if d.geoms[i].is_some() {
@@ -312,7 +307,7 @@ fn upload(gpu: &mut Gpu, d: &mut ProxyDraw, until: Instant) -> bool {
             more = true;
             break;
         }
-        let g = &d.scene.geoms[i];
+        let g = &sc.geoms[i];
         if g.indices.is_empty() {
             d.geoms[i] = Some(GpuGeom { vb: gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &[0u8; 16]), ib: gpu.buffer_with(vk::BufferUsageFlags::INDEX_BUFFER, &[0u32; 4]), count: 0 });
             continue;
@@ -329,17 +324,19 @@ fn upload(gpu: &mut Gpu, d: &mut ProxyDraw, until: Instant) -> bool {
 
 /// Sorts items into batches of one geometry and look, each one instanced draw.
 fn rebuild_batches(gpu: &mut Gpu, d: &mut ProxyDraw) {
-    let mut order: Vec<usize> = (0..d.scene.items.len()).collect();
+    let rc = d.scene.clone();
+    let sc = rc.borrow();
+    let mut order: Vec<usize> = (0..sc.items.len()).collect();
     order.sort_by_key(|&i| {
-        let it = &d.scene.items[i];
-        (d.scene.looks[it.look].opacity < 1.0, d.scene.looks[it.look].texture.is_some(), it.look, it.geom)
+        let it = &sc.items[i];
+        (sc.looks[it.look].opacity < 1.0, sc.looks[it.look].texture.is_some(), it.look, it.geom)
     });
     let mut inst = Vec::with_capacity(order.len());
     let mut batches: Vec<Batch> = Vec::new();
     for i in order {
-        let it = &d.scene.items[i];
-        let look = &d.scene.looks[it.look];
-        let g = &d.scene.geoms[it.geom];
+        let it = &sc.items[i];
+        let look = &sc.looks[it.look];
+        let g = &sc.geoms[it.geom];
         // Colours on the vertices stand as they are unless a material says otherwise.
         let c = if g.vertex_colors && it.look == 0 { [1.0, 1.0, 1.0] } else { look.color };
         let m = it.world.as_mat4().to_cols_array();
@@ -357,8 +354,8 @@ fn rebuild_batches(gpu: &mut Gpu, d: &mut ProxyDraw) {
         d.instances = Some(gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &inst));
     }
     d.batches = batches;
-    d.built_item_version = d.scene.item_version;
-    d.built_geoms = d.scene.geoms.len();
+    d.built_item_version = sc.item_version;
+    d.built_geoms = sc.geoms.len();
 }
 
 fn rows(m: DMat3) -> ([f32; 4], [f32; 4], [f32; 4]) {
@@ -369,12 +366,13 @@ fn rows(m: DMat3) -> ([f32; 4], [f32; 4], [f32; 4]) {
 
 /// A line box around what's selected, in stage space.
 fn selection_wire(d: &ProxyDraw, name: &str, selected: &[String], whole: bool) -> Vec<LineVertex> {
+    let sc = d.scene.borrow();
     let mut out = Vec::new();
     let col = [0.26, 1.0, 0.64, 1.0];
     let boxes: Vec<(DVec3, DVec3)> = if whole {
-        d.scene.bounds(None).into_iter().collect()
+        sc.bounds(None).into_iter().collect()
     } else {
-        selected.iter().filter_map(|s| s.strip_prefix(&format!("{name},"))).filter_map(|p| d.scene.bounds(Some(p))).collect()
+        selected.iter().filter_map(|s| s.strip_prefix(&format!("{name},"))).filter_map(|p| sc.bounds(Some(p))).collect()
     };
     for (lo, hi) in boxes {
         let c = |i: usize| DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
@@ -422,7 +420,11 @@ pub fn draw(gpu: &mut Gpu, r: &Renderer, s: &mut Session, view_proj: DMat4, view
                 continue;
             }
             more |= upload(gpu, d, until);
-            if d.built_item_version != d.scene.item_version || d.built_geoms != d.scene.geoms.len() {
+            let (item_version, geom_count) = {
+                let sc = d.scene.borrow();
+                (sc.item_version, sc.geoms.len())
+            };
+            if d.built_item_version != item_version || d.built_geoms != geom_count {
                 rebuild_batches(gpu, d);
             }
             let Some(ibuf) = d.instances.as_ref().map(|b| b.buffer) else { continue };
@@ -441,7 +443,8 @@ pub fn draw(gpu: &mut Gpu, r: &Renderer, s: &mut Session, view_proj: DMat4, view
                     }
                     if b.look != bound_look {
                         bound_look = b.look;
-                        let set = d.scene.looks[b.look].texture.as_ref().and_then(|t| {
+                        let texture = d.scene.borrow().looks[b.look].texture.clone();
+                        let set = texture.as_ref().and_then(|t| {
                             let path = if std::path::Path::new(t).exists() { t.clone() } else { format!("{}/{t}", d.file_dir) };
                             crate::textures::with_cache(gpu, |c| c.get(gpu, &path, true)).map(|l| l.set)
                         });
@@ -456,7 +459,7 @@ pub fn draw(gpu: &mut Gpu, r: &Renderer, s: &mut Session, view_proj: DMat4, view
             }
             // What's selected: a box round the prim, or round the stage when the shape is.
             let has_prim = selected.iter().any(|x| x.starts_with(&format!("{name},")));
-            let key = format!("{picked}|{}|{}|{}", d.scene.item_version, d.scene.geoms.len(), if has_prim { selected.join(";") } else { String::new() });
+            let key = format!("{picked}|{}|{}|{}", item_version, geom_count, if has_prim { selected.join(";") } else { String::new() });
             if d.wire_key != key {
                 if let Some((b, _)) = d.wire.take() {
                     gpu.drop_buffer(b);
@@ -490,7 +493,7 @@ pub fn pick(g: &Graph, origin: DVec3, dir: DVec3, limit: Option<DVec3>) -> Optio
             }
             let inv = d.world.inverse();
             let (o, dd) = (inv.transform_point3(origin), inv.transform_vector3(dir));
-            let Some((path, _, hit)) = d.scene.raycast(o, dd) else { continue };
+            let Some((path, _, hit)) = d.scene.borrow().raycast(o, dd) else { continue };
             let world = d.world.transform_point3(hit);
             let dist = (world - origin).dot(dir);
             if best.as_ref().is_none_or(|b| dist < b.1) {
@@ -517,11 +520,12 @@ pub fn pick_inside(g: &Graph, view_proj: DMat4, size: DVec2, inside: &dyn Fn(DVe
                 continue;
             }
             let mut seen = std::collections::HashSet::new();
-            for it in &d.scene.items {
+            let sc = d.scene.borrow();
+            for it in &sc.items {
                 if !seen.insert(it.prim.clone()) {
                     continue;
                 }
-                let geom = &d.scene.geoms[it.geom];
+                let geom = &sc.geoms[it.geom];
                 let c = (geom.lo + geom.hi).as_dvec3() * 0.5;
                 let w = view_proj * d.world * it.world;
                 let clip = w * c.extend(1.0);
@@ -560,10 +564,10 @@ pub fn bounds(s: &mut Session, all: bool) -> Option<(DVec3, DVec3)> {
             let Some(d) = st.proxies.get(&shape) else { continue };
             let mut boxes = Vec::new();
             if all || *&picked || nothing_selected {
-                boxes.extend(d.scene.bounds(None));
+                boxes.extend(d.scene.borrow().bounds(None));
             } else {
                 for p in selected.iter().filter_map(|x| x.strip_prefix(&format!("{name},"))) {
-                    boxes.extend(d.scene.bounds(Some(p)));
+                    boxes.extend(d.scene.borrow().bounds(Some(p)));
                 }
             }
             for (l, h) in boxes {
@@ -594,7 +598,10 @@ pub fn stats() -> Vec<(NodeId, usize, usize, usize, usize)> {
         st.borrow()
             .proxies
             .iter()
-            .map(|(k, d)| (*k, d.scene.prims_visited, d.scene.items.len(), d.scene.geoms.len(), d.batches.len()))
+            .map(|(k, d)| {
+                let sc = d.scene.borrow();
+                (*k, sc.prims_visited, sc.items.len(), sc.geoms.len(), d.batches.len())
+            })
             .collect()
     })
 }

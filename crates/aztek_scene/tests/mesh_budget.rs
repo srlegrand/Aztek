@@ -108,3 +108,33 @@ fn edits_pressed_again_and_again_stay_inside_the_memory_free() {
     assert!(corners * aztek_scene::mesh_budget::BYTES_PER_CORNER * aztek_scene::mesh_budget::COPIES <= free, "{corners} corners");
     pretend_free_memory(None);
 }
+
+/// Under a container's memory limit (either layout of control groups) what is free is the limit less what its programs
+/// hold of their own, not less the files the system caches for them: on a machine whose cache is large, the edits are
+/// not refused for memory the system would give back. Skipped where no limit is set.
+#[test]
+fn a_containers_limit_is_read_without_its_cache() {
+    let own = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+    let limit = own.lines().find_map(|l| {
+        let mut parts = l.splitn(3, ':');
+        let (_, controllers, path) = (parts.next()?, parts.next()?, parts.next()?);
+        let (root, file, used) = if controllers.is_empty() {
+            ("/sys/fs/cgroup", "memory.max", "memory.current")
+        } else if controllers.split(',').any(|c| c == "memory") {
+            ("/sys/fs/cgroup/memory", "memory.limit_in_bytes", "memory.usage_in_bytes")
+        } else {
+            return None;
+        };
+        let dir = std::path::Path::new(root).join(path.trim_start_matches('/'));
+        let read = |f: &str| std::fs::read_to_string(dir.join(f)).ok()?.trim().parse::<u64>().ok();
+        Some((read(file)?, read(used)?)).filter(|&(b, _)| b < 1 << 50)
+    });
+    let Some((limit, used)) = limit else {
+        eprintln!("skipped: no memory limit on this process's control group");
+        return;
+    };
+    let free = aztek_scene::mesh_budget::container_free().expect("a limit is set, so what is free under it is read");
+    assert!(free <= limit, "{free} free under a limit of {limit}");
+    // What the group uses counts the files cached for it as well; what is free does not take them off.
+    assert!(free + (64 << 20) >= limit.saturating_sub(used), "{free} free under a limit of {limit} with {used} used");
+}

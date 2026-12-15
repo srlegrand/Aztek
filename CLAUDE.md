@@ -83,7 +83,8 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
 - `crates/aztek_usd` USD on the native `openusd` crate: `export*.rs` and `import*.rs` (`mayaUSDExport`, `mayaUSDImport`),
   `stages.rs` (open stages by node, undo through the scene's stack), `proxy.rs` (`mayaUsdProxyShape`), `prims.rs` and
   `prim_cmds.rs` (prims named `proxy,/path`, `usdPrim`, `usdAttr`, wrapping `select`, `move` and the like), `layers.rs`,
-  `translate.rs` (pull, merge), `draw.rs` (what a stage draws, no GPU), `panels.rs`, `py_api.rs` (`usdPy`), `extras.rs`.
+  `translate.rs` (pull, merge), `draw.rs` (what a stage draws, no GPU), `scene_cache.rs` (one reading of each
+  proxy's stage, shared by the viewport and the proxy's bounds), `panels.rs`, `py_api.rs` (`usdPy`), `extras.rs`.
   Tests write their own `.usda`; `tests/production_scenes.rs` also reads the open scenes `tools/mantis_usd_scenes.py`
   fetches into the ignored `tests/production/usd/`, and skips them when absent. The host draws through `usd_view.rs`;
   `python/pxr_shim.py` is the `pxr` module; `app/src/usdui.cpp` is the interface. See `docs/USD.md`.

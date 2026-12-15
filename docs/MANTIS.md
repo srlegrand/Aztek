@@ -365,8 +365,15 @@ What they found, and what is fixed:
 - Fixed (8c2, 15/12/2026): the chess pieces' materials are MaterialX documents referenced as layers
   (`@./King_mat.mtlx@</MaterialX/Materials>`), which were not read, so the pieces drew and imported untextured. See
   MaterialX documents as layers below.
-- Not yet: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stay at zero, so `exactWorldBoundingBox` and View Fit
-  do not frame a stage (plan item 8c3).
+- Fixed: a proxy shape's `boundingBoxMin` and `boundingBoxMax` stayed at zero, so `exactWorldBoundingBox`,
+  `xform -q -boundingBox` and the box of a stage's transform were empty. A stage now has the box of what it draws:
+  at the proxy's time, under its `primPath`, without its `excludePrimPaths`, hidden prims or purposes it does not
+  draw. The box comes from the same reading of the stage the viewport draws (`aztek_usd/src/scene_cache.rs`, shared
+  by both), so it is read once. A stage on a file that is missing, not USD or empty has no box and adds nothing to
+  others'. `crates/aztek_usd/tests/bounds.rs` on the unit scene `tests/unit_scenes/usd/a_stage_and_its_box.usda`,
+  `a_stage_has_the_box_of_its_import` in `production_scenes.rs` (each scene's stage box against the box of the
+  same file imported into nodes) and `tools/ui_checks/usd_frame.py` (F, A and View Fit on the chess set from a
+  camera thrown away, and F on a stage whose file is missing).
 - A scene whose referenced files are missing imports with nothing in it; since 8c2 each missing file is named in a
   warning line. A garbage `.usdc`, an empty
   `.usda` and a missing file are errors that name the file, and Aztek goes on.
@@ -413,6 +420,9 @@ pawns' glass tops draw white: the viewport and Harold's look of a stage do not r
 *The same proxy rendered by Harold at 960 by 540 with a sky dome and a directional light, in 66 s on two cores with no
 GPU (`render persp` in Aztek with no window).*
 
+![The Open Chess Set as a stage and a cube set apart, both framed by A from a camera thrown far off](mantis-usd-frame-all.png)
+*`tools/ui_checks/usd_frame.py`: A frames the chess set's stage and a cube beside it, from a camera thrown far off.*
+
 ![Four proxies of the USD Mini Car Kit, each with its own stage, the vehicle variant set to tractor, ambulance, formula and van, textured from the kit's images](mantis-usd-vehicles.png)
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four proxies, `shareStage` off so each holds its own
 variant (tractor, ambulance, formula, van).*
@@ -425,7 +435,10 @@ over Geometry on 15/12/2026, which pressed every edit of a node's menu again and
 edit is made, `crates/aztek_scene/src/mesh_budget.rs` works out the corners it would make from its settings and the
 faces it works on (a corner costs about 200 bytes, and room is wanted for six copies of the result: the history's,
 the deformers' after it, the view's buffers, what the edit works with on the way) and compares them with the memory
-free, the process's control group limit included:
+free, the process's control group limit included. Under a limit, what is free is the limit less what the group's
+programs hold of their own, in either layout of control groups, as the model workers read it (one function for both
+since 15/12/2026): the files the system caches for the group are given back when memory is wanted and do not count.
+Before, only the newer layout was read, and with the files cached counted as used:
 
 - A command that would not fit is refused with both figures and makes no node. Four levels of smoothing on a sphere
   of 400 faces with 64 MB free: `polySmooth: the result would have about 99840 faces and need about 457 MB of memory,
