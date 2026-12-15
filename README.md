@@ -162,6 +162,12 @@ per task, and a render can name that copy in its images.
 ![The Compute context: three renders and two caches wired into one job, with its dispatcher](docs/mantis-context-compute.png)
 *`five_outputs_one_job`: three renders through three cameras and two caches of two objects, wired into one job run on this machine; each has its Run button.*
 
+![The mill overnight at frame 48: the windmill with its sails turning, the cart and the miller on the lane, and its two jobs in the Context View](docs/mantis-example-mill.png)
+*`the_mill_overnight` at frame 48: a windmill on a hill whose sails turn while a cart of flour rolls down the lane; on the right, `tonight` caches, exports the set to USD, playblasts, writes notes and publishes here, and `finals` renders on four machines, waits for an approval and delivers.*
+
+![Frame 49 of the mill's dailies, drawn by the playblast task of a real run of tonight](docs/mantis-compute-mill-dailies.png)
+*Frame 49 of the dailies `tonight` published, drawn by its playblast task in a process of its own during a real run: the playblast draws without textures, and the grid stays with `showOrnaments` off.*
+
 ![A render and two caches wired into a wait-for, and two scripts wired after it](docs/mantis-compute-wait.png)
 *A render and two caches wired into a wait-for, and two scripts that start once all three are done.*
 
@@ -390,13 +396,13 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds a few larger scenes for every context, a submenu each; opening one shows its context in
-the Context View. There are 15: a village street (Scene), a market stall (Geometry), washing day in a gale
+the Context View. There are 14: a village street (Scene), a market stall (Geometry), washing day in a gale
 (Simulation), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig &
-Animation), and four games (Real-Time). Compute and Machine Learning keep two of their small scenes there until they
-have larger ones. They live in
+Animation), the mill overnight (Compute), and four games (Real-Time). Machine Learning keeps two of its small scenes
+there until it has a larger one. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 
-The small scenes each context was built and tested with, 107 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 109 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

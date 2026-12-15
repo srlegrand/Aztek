@@ -254,9 +254,10 @@ other. Two scripts write them, sharing their procedures in `examples/tools/manti
 warning, shows something in the context its folder is named for, has no node on another, and plays the Real-Time
 ones, and reports every failing scene by name. A folder is named for a context by its label (`Rig & Animation` is
 `rig_and_animation`), so a new folder or scene needs no change to the test; every context has at least one example.
-Compute and Machine Learning have no larger scene of their own yet, so two of their small ones stay in the menu until
-item 9c of the plan gives them one. Simulation has had its own since 15/12/2026, and its two small ones
-(`cloth_on_a_ball`, `rigid_bodies_on_cloth`) went back to the unit scenes.
+Machine Learning has no larger scene of its own yet, so two of its small ones stay in the menu until item 9c of the
+plan gives it one. Simulation and Compute have had their own since 15/12/2026, and their small ones
+(`cloth_on_a_ball`, `rigid_bodies_on_cloth`, `a_night_of_renders`, `five_outputs_one_job`) went back to the unit
+scenes.
 
 ### No example is grey
 
@@ -292,7 +293,15 @@ barrels, a bench, an awning, rusty pipes, a pot and a shrub, under a clear sky d
 the sky HDRI at half strength and an area light), `washing_day_in_a_gale` (Simulation: three sheets pegged on a line
 blow out in a gale, four crates knocked off a stack tumble onto a tarp nailed over a cart, rain blown about by a gust
 bounces on the cobbles and the cart, and a lantern swings on a spring under its bracket; cloth, rigid bodies,
-particles and fields in one solve, over 120 frames; `washing_day_in_a_gale_plays_out` in `mantis_examples.rs` plays it and checks each of those, played twice and saved half way). `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
+particles and fields in one solve, over 120 frames; `washing_day_in_a_gale_plays_out` in `mantis_examples.rs` plays it and checks each of those, played twice and saved half way). `the_mill_overnight`
+(Compute: a brick windmill whose four sails of spar and canvas turn, a barn, a fence along a cobbled lane, three trees,
+a cart of flour sacks rolling down the lane with the miller beside it, gulls circling the cap, under the sky HDRI and a
+sun, over 96 frames. Two jobs: `tonight` on this machine caches the sails and the cart in four tasks, writes the set to
+USD, playblasts the shot once the cache is written, writes notes on what was written, and publishes the playblast and
+the notes to `publish/dailies`; `finals` sends the shot and a close look at the sails to four machines over ssh, waits
+for `data/approved.txt`, then delivers the renders. `the_mill_overnight_plans_and_runs` in `mantis_examples.rs` checks
+both plans, runs the cache, the set and the notes here twice in a project of its own, and runs a render whose camera
+was deleted, which fails and says so.) `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
 joints, each keyed a little after the one before so a wave runs down it, out of a crate beside a mossy rock.
 
 An instance draws what its source draws: `mantisDress` leaves instances to their source, and Harold renders an
