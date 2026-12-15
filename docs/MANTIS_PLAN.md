@@ -10,6 +10,17 @@ How an item is worked:
 - An item too large for one run is cut into slices that each work on their own. Write the slices under the item.
 - Each slice lands with tests, with scenes in `examples/mantis/<context>/` (several per context, every scene it was
   built or tested with), a look at it in the interface, and docs/MANTIS.md saying what it does.
+- Examples are complex and finished, not bare (srlegrand, 15/12/2026). Keep the current examples, and with every
+  new iteration also build more complex ones: many parts, real models, a rig that moves, a scene with a story.
+  Not one cube, square or sphere standing alone. No example is grey: each has a mix of shaders with plain colours
+  and shaders with textures, and the textures are both procedural and real images (made for the repo, or under a
+  licence that allows it). The README's screenshots come from these, so a picture must show the point at once.
+  Real production work is used for tests and looks as well: rigs the reference's users build, the open USD scenes
+  studios have released (Disney and Pixar have published some), and free HDRIs for lighting. Read each licence
+  first. What may be redistributed goes in the repo with the credit it asks for. What may not stays out of the
+  repo (`tools/` fetches it into a folder git ignores) and is still used for tests and for the README's screenshots,
+  which make the page far better to look at; tests skip when it is absent. What fails to load or looks wrong is
+  fixed in the same slice or listed under Questions for srlegrand with the file's name.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
 - Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
   srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
@@ -51,6 +62,21 @@ How an item is worked:
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
    - d. Downloads (`modelFetch`) in a worker, with Cancel: done 15/12/2026 (see Done).
+8. Richer examples across every context (srlegrand, 15/12/2026; the rule is under How an item is worked). Go
+   through `examples/mantis/<context>/` and add complex, shaded, textured scenes beside the simple ones, which stay.
+   Slices:
+   - a. Shading, textures and light: a shared set of procedural textures, real images and HDRIs that may be
+     redistributed (credits kept in `docs/` beside them), and a
+     helper in `examples/tools/make_mantis_examples.mel` that gives an object a standard surface with a colour or a
+     `file` or procedural texture on base colour. Every existing example that is grey gets one.
+   - b. Rig & Animation: complex rigs for the reference (skinned characters, constraints, control rigs) loaded with
+     `load_ma` and `rig_diff`, what fails listed. A character example that moves, in the Context View.
+   - c. USD: open production USD scenes from studios under open licences through `usdPrim` and the proxy, export
+     and re-import them, and run the Compute USD export on them. Timing and memory noted for each.
+   - d. Real-Time: complete small games (several textured and shaded items, a player, rules, sound once it exists)
+     built in the Real-Time graph, each with a screenshot.
+   - e. README and `docs/mantis-*.png` take their pictures from these scenes, from the production scenes and rigs
+     that cannot be redistributed too.
 
 ## 2. Compute
 
