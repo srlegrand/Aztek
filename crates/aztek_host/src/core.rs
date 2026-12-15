@@ -189,7 +189,22 @@ impl Core {
     /// Before a command: a scene about to be replaced runs its closing scripts.
     fn before_command(&mut self, name: &str, call: &Value) {
         crate::sys_host::log_command(name, call);
+        // A scene written while the graph plays would hold the play: the values it wrote over and the copies it made.
+        // The graph is stopped first, so the file has the scene as it rests.
+        if crate::script_jobs::writes_scene(name, call) && crate::rt_graph::playing() {
+            match crate::rt_graph::stop_playing(&mut self.s) {
+                Ok(_) => self.push("// The real-time graph was stopped so that the scene is saved as it rests. //", LineKind::Info),
+                Err(e) => self.push(format!("// Warning: rtStop: {e} //"), LineKind::Warning),
+            }
+        }
         if crate::script_jobs::replaces_scene(name, call) {
+            // A graph playing is stopped on the scene it plays in, before that scene goes: what it wrote over is put
+            // back, its copies are deleted and undo is on again, so nothing of it carries into the next scene.
+            if crate::rt_graph::playing() {
+                if let Err(e) = crate::rt_graph::stop_playing(&mut self.s) {
+                    self.push(format!("// Warning: rtStop: {e} //"), LineKind::Warning);
+                }
+            }
             crate::script_jobs::note_event("PreFileNewOrOpened");
             let scripts = crate::script_jobs::scene_scripts(&mut self.s, &[1, 2], false);
             self.run_callbacks(scripts);

@@ -381,3 +381,65 @@ fn the_fruit_game_scores_ends_and_starts_again() {
     assert_eq!(num(&mut c, "getAttr crate.tx"), 0.0);
     assert_eq!(c.mel_checked("getAttr heart1.v").unwrap(), true);
 }
+
+#[test]
+fn opening_or_making_a_scene_while_the_graph_plays_stops_it_first() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("aztek-rt-replace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let first = dir.join("first.ma").to_string_lossy().replace('\\', "/");
+    let mut c = fresh();
+    c.mel_checked(&format!(
+        "polyCube -n box; setAttr box.ty 3; createNode -n bob azRtWave; setAttr bob.frequency 0.25; setAttr bob.amplitude 2; connectAttr bob.out box.ty; \
+         polySphere -n ball; createNode -n many azRtClone; setAttr many.count 4; connectAttr ball.message many.source[0]; \
+         file -rename \"{first}\"; file -f -s -type \"mayaAscii\";"
+    ))
+    .unwrap();
+    let saved = std::fs::read_to_string(&first).unwrap();
+    for replace in [format!("file -f -o \"{first}\";"), "file -f -new;".to_string()] {
+        c.mel_checked(&format!("file -f -o \"{first}\"; rtPlay; rtStep -dt 0.1 -count 10;")).unwrap();
+        assert!((num(&mut c, "getAttr box.ty") - 2.0).abs() < 1e-6);
+        c.mel_checked(&replace).unwrap();
+        assert_eq!(c.mel_checked("rtPlaying").unwrap(), false, "{replace}");
+        assert!(c.mel_checked("rtStep").is_err(), "{replace}: nothing plays");
+        // Nothing of the play is in the scene now, and undo works in it.
+        assert!(strings(&c.mel_checked("ls -type transform").unwrap()).iter().all(|n| !n.contains("copies")), "{replace}");
+        c.mel_checked("polyCube -n afterwards; undo;").unwrap();
+        assert!(c.mel_checked("objExists afterwards").unwrap() == false, "{replace}: undo is on again");
+    }
+    // The file on disk is as it was saved: the play wrote nothing into it.
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), saved);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn saving_while_the_graph_plays_saves_the_scene_as_it_rests() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("aztek-rt-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("played.ma").to_string_lossy().replace('\\', "/");
+    let mut c = fresh();
+    c.mel_checked(
+        "polyCube -n box; createNode -n bob azRtWave; setAttr bob.frequency 0.25; setAttr bob.amplitude 2; connectAttr bob.out box.ty; \
+         polySphere -n ball; createNode -n many azRtClone; setAttr many.count 4; connectAttr ball.message many.source[0];",
+    )
+    .unwrap();
+    c.mel_checked(&format!("file -rename \"{path}\"; rtPlay; rtStep -dt 0.1 -count 10; file -f -s -type \"mayaAscii\";")).unwrap();
+    assert_eq!(c.mel_checked("rtPlaying").unwrap(), false);
+    assert!(c.log.iter().any(|l| l.text.contains("stopped so that the scene is saved as it rests")));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("many_copies"), "no copies in the file");
+    // Opened again it plays as the first time did, with copies made afresh and none left over.
+    let mut d = fresh();
+    d.mel_checked(&format!("file -f -o \"{path}\"; rtPlay; rtStep -dt 0.1 -count 10;")).unwrap();
+    assert!((num(&mut d, "getAttr box.ty") - 2.0).abs() < 1e-6);
+    let copies = strings(&d.mel_checked("listRelatives -children many_copies").unwrap()).len();
+    assert_eq!(copies, 4);
+    d.mel_checked("rtStop;").unwrap();
+    // Exported too.
+    c.mel_checked(&format!("rtPlay; rtStep -count 3; file -f -exportAll -type \"mayaAscii\" \"{}/all.ma\";", dir.to_string_lossy().replace('\\', "/"))).unwrap();
+    assert!(!std::fs::read_to_string(dir.join("all.ma")).unwrap().contains("many_copies"));
+    let _ = std::fs::remove_dir_all(dir);
+}

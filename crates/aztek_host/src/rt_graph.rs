@@ -563,6 +563,11 @@ fn play(s: &mut Session) -> CmdResult<()> {
     made.and(first)
 }
 
+/// Stops the graph if it plays, as `rtStop` does: for whoever is about to replace the scene it plays in.
+pub fn stop_playing(s: &mut Session) -> CmdResult<()> {
+    stop(s)
+}
+
 fn stop(s: &mut Session) -> CmdResult<()> {
     let mut r = rt().lock().unwrap();
     if !r.playing {

@@ -176,6 +176,12 @@ pub fn replaces_scene(name: &str, call: &Value) -> bool {
     name == "newScene" || (name == "file" && !on("query") && !on("q") && (on("new") || on("newFile") || on("open") || on("o")))
 }
 
+/// A command that writes the scene, or a part of it, to a file.
+pub fn writes_scene(name: &str, call: &Value) -> bool {
+    let on = |k: &str| call.get(k).is_some_and(|v| v.as_bool().unwrap_or(v.as_i64().is_some_and(|i| i != 0)));
+    name == "file" && !on("query") && !on("q") && ["save", "s", "saveAs", "exportAll", "ea", "exportSelected", "es"].iter().any(|k| on(k))
+}
+
 /// A scene with time-changed scripts needs the time watched, jobs or no jobs.
 pub fn watch_time_scripts(s: &mut Session) {
     if !scene_scripts(s, &[7], true).is_empty() {
