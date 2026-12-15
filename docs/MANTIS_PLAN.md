@@ -923,3 +923,11 @@ How an item is worked:
   in `production_scenes.rs` (a stage in metres is a hundredth of its import, which turns it into centimetres), and
   under Xvfb with `tools/ui_checks/usd_frame.py` (F, A, View Fit from a camera thrown far off, F on a missing file).
   Left: a box asked for reads the whole stage at once, so on a very large stage it waits as View Fit already did.
+- 15/12/2026: Stability pass, Simulation, all 10 scenes (the first pass over this context).
+  `tools/ui_checks/context_stability.py` under Xvfb (every entry of every node's menu, Tab and its first entry, a wire
+  dragged to nothing and onto another node, Delete, undo). Aztek did not crash or hang and no dialog came up. The
+  only error lines, three in each scene, are the menu's Cloth, Collider and Active from Selected pressed with nothing
+  selected (`createCloth`, `collider`, `rigidBody`: select a mesh), which is right. Left: the context has no buttons
+  beside its nodes, so none were pressed; in `a_spring_and_a_pin` after the pass the nodes of the top row lay over one
+  another (`particle1` and `dragField1`, `particle2` and `dragField2`, `turbulenceField3` over `floor`), so names are
+  hidden until the view is laid out again. It took about 80 minutes here.
