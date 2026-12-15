@@ -50,7 +50,7 @@ How an item is worked:
    - b. One worker keeps a model loaded between runs so a second run does not load it again, and is ended when its
      memory is wanted or Aztek closes: done 14/12/2026 (see Done).
    - c. Training (`mlDeformerTrain`) in a worker: done 14/12/2026 (see Done).
-   - d. (in progress, 14/12/2026 23:40 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
+   - d. (in progress, 15/12/2026 03:45 UTC) Downloads (`modelFetch`) in a worker, with Cancel.
 
 ## 2. Compute
 
