@@ -329,7 +329,7 @@ General, the reference's other workspaces and Classic are one pick away.
 
 File > Examples > Mantis holds scenes for every context, a submenu each; opening one shows its context in the Context
 View. They are the scenes each context was built and tested with: 5 for Scene, 11 for Geometry, 10 for Simulation, 5
-for Rig & Animation, 5 for Lighting, 44 for Compute, 26 for Machine Learning and 5 for Real-Time. They live in
+for Rig & Animation, 5 for Lighting, 47 for Compute, 26 for Machine Learning and 5 for Real-Time. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`:
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

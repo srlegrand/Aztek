@@ -737,7 +737,7 @@ How an item is worked:
   in `docs/MANTIS_ASSETS.md` and fetched again, MD5 checked, by `tools/mantis_assets.py`. `make_mantis_examples.mel`
   has `mantisColor`, `mantisImage`, `mantisPattern` (checker, grid, noise, fractal) and `mantisDome`, and
   `mantisSave` dresses every mesh left grey from its name or from a row that mixes the three kinds; all 111 examples
-  were written again with it. Five new scenes: `a_village_street` (Scene), `a_market_stall` (Geometry),
+  were written again with it (114 with the Kubernetes scenes merged in). Five new scenes: `a_village_street` (Scene), `a_market_stall` (Geometry),
   `a_courtyard_at_noon` and `a_still_life` (Lighting), and `a_tail_that_swings` (Rig & Animation), a skinned tail
   of five joints keyed in a wave. `no_mantis_example_is_grey` in `mantis_examples.rs` fails on a grey mesh, an image
   not found from the scene and a folder without all three kinds. Found and fixed: Harold rendered an instance read
