@@ -159,6 +159,7 @@ class DopeCanvas : public QWidget {
 public:
     explicit DopeCanvas(QWidget* parent = nullptr);
     void set_data(const QVector<DopeRow>& rows, const QHash<QString, QVector<DopeKey>>& keys, double time);
+    void set_locked_curves(const QSet<QString>& curves);
     void set_selected_keys(const QSet<QPair<QString, double>>& keys, bool emit_signal = true);
     void set_selected_rows(const QSet<QString>& rows);
     void set_scroll(int y);
@@ -203,6 +204,9 @@ private:
     struct KeyHit { int row = -1; double t = 0; };
     KeyHit key_at(QPointF pos) const;
     QJsonArray selected_refs() const;
+    QJsonArray editable_selected_refs() const;
+    bool curve_is_locked(const QString& curve) const { return locked_curves_.contains(curve); }
+    QStringList editable_row_curves(int row) const;
     bool place_key_edit(int row, double t);
     void reposition_key_edit();
     void begin_key_edit(int row, double t);
@@ -210,6 +214,7 @@ private:
     void cancel_key_edit();
     QVector<DopeRow> rows_;
     QHash<QString, QVector<DopeKey>> keys_;
+    QSet<QString> locked_curves_;
     QSet<QPair<QString, double>> sel_;
     QSet<QPair<QString, double>> click_target_;
     bool collapse_click_ = false;

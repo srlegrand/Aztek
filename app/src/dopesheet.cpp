@@ -777,6 +777,10 @@ void DopeCanvas::set_data(const QVector<DopeRow>& rows, const QHash<QString, QVe
     update();
 }
 
+void DopeCanvas::set_locked_curves(const QSet<QString>& curves) {
+    locked_curves_ = curves;
+}
+
 void DopeCanvas::set_selected_keys(const QSet<QPair<QString, double>>& keys, bool emit_signal) {
     if (sel_ == keys) return;
     sel_ = keys;
@@ -899,6 +903,25 @@ QJsonArray DopeCanvas::selected_refs() const {
         for (int i = 0; i < v.size(); ++i)
             if (std::abs(v[i].t - s.second) < 1e-6) { out.append(QJsonArray{s.first, i}); break; }
     }
+    return out;
+}
+
+QJsonArray DopeCanvas::editable_selected_refs() const {
+    QJsonArray out;
+    for (const auto& s : sel_) {
+        if (locked_curves_.contains(s.first)) continue;
+        const auto& v = keys_.value(s.first);
+        for (int i = 0; i < v.size(); ++i)
+            if (std::abs(v[i].t - s.second) < 1e-6) { out.append(QJsonArray{s.first, i}); break; }
+    }
+    return out;
+}
+
+QStringList DopeCanvas::editable_row_curves(int row) const {
+    QStringList out;
+    if (row < 0 || row >= rows_.size()) return out;
+    for (const QString& c : rows_[row].curves)
+        if (!locked_curves_.contains(c)) out << c;
     return out;
 }
 
@@ -1133,7 +1156,7 @@ void DopeCanvas::mousePressEvent(QMouseEvent* e) {
         int r = row_at(e->position().y());
         if (r >= 0 && r < rows_.size() && rows_[r].data) {
             QJsonArray plugs;
-            for (const QString& c : rows_[r].curves)
+            for (const QString& c : editable_row_curves(r))
                 for (const QJsonValue& v : plugs_of_curve(c)) plugs.append(v);
             if (!plugs.isEmpty()) {
                 double t = std::round(t_of(e->position().x()));
@@ -1146,9 +1169,12 @@ void DopeCanvas::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (g_dope_tool == "scale" && !sel_.isEmpty()) {
-        mode_ = Mode::Scale;
+        bool any = false;
         scale_pivot_ = 1e300;
-        for (const auto& s : sel_) scale_pivot_ = qMin(scale_pivot_, s.second);
+        for (const auto& s : sel_)
+            if (!locked_curves_.contains(s.first)) { scale_pivot_ = qMin(scale_pivot_, s.second); any = true; }
+        if (!any) return;
+        mode_ = Mode::Scale;
         scale_factor_ = 1.0;
         return;
     }
@@ -1157,7 +1183,7 @@ void DopeCanvas::mousePressEvent(QMouseEvent* e) {
         int r = row_at(e->position().y());
         if (r >= 0 && r < rows_.size() && rows_[r].data) {
             double best = 1e9;
-            for (const QString& c : rows_[r].curves) {
+            for (const QString& c : editable_row_curves(r)) {
                 for (const DopeKey& k : keys_.value(c)) {
                     double d = std::abs(e->position().x() - x_of(k.t));
                     if (d < best) { best = d; hit = {r, k.t}; }
@@ -1251,7 +1277,7 @@ void DopeCanvas::mouseMoveEvent(QMouseEvent* e) {
             if (std::abs(t - last_insert_t_) > 1e-6) {
                 last_insert_t_ = t;
                 QJsonArray plugs;
-                for (const QString& c : rows_[r].curves)
+                for (const QString& c : editable_row_curves(r))
                     for (const QJsonValue& v : plugs_of_curve(c)) plugs.append(v);
                 if (!plugs.isEmpty()) {
                     exec("setKeyframe", QJsonObject{{"args", plugs}, {"time", t}, {"insert", true}});
@@ -1309,10 +1335,11 @@ void DopeCanvas::mouseReleaseEvent(QMouseEvent* e) {
         }
     } else if (mode_ == Mode::Move) {
         if (std::abs(drag_frames_) > 1e-9) {
-            QJsonArray refs = selected_refs();
+            QJsonArray refs = editable_selected_refs();
             if (!refs.isEmpty()) {
                 QSet<QPair<QString, double>> moved;
-                for (const auto& s : sel_) moved.insert({s.first, s.second + drag_frames_});
+                for (const auto& s : sel_)
+                    moved.insert({s.first, s.second + (locked_curves_.contains(s.first) ? 0.0 : drag_frames_)});
                 sel_ = moved;
                 update();
                 exec("editKeys", QJsonObject{{"keys", refs}, {"timeOffset", drag_frames_}});
@@ -1324,14 +1351,19 @@ void DopeCanvas::mouseReleaseEvent(QMouseEvent* e) {
             emit selectionChanged();
         }
     } else if (mode_ == Mode::Scale) {
-        if (std::abs(scale_factor_ - 1.0) > 1e-9 && !sel_.isEmpty()) {
-            QList<QPair<QString, double>> oldSel;
-            QSet<QString> curveSet;
-            for (const auto& s : sel_) { oldSel.append({s.first, s.second}); curveSet.insert(s.first); }
+        QList<QPair<QString, double>> oldSel;
+        QSet<QString> curveSet;
+        QSet<QPair<QString, double>> lockedSel;
+        for (const auto& s : sel_) {
+            if (locked_curves_.contains(s.first)) { lockedSel.insert(s); continue; }
+            oldSel.append({s.first, s.second});
+            curveSet.insert(s.first);
+        }
+        if (std::abs(scale_factor_ - 1.0) > 1e-9 && !oldSel.isEmpty()) {
             ask("selectKey", QJsonObject{{"clear", true}});
             for (const auto& k : oldSel) ask("selectKey", QJsonObject{{"args", QJsonArray{k.first}}, {"addTo", true}, {"time", k.second}});
-            QSet<QPair<QString, double>> moved;
-            for (const auto& s : sel_) moved.insert({s.first, scale_pivot_ + (s.second - scale_pivot_) * scale_factor_});
+            QSet<QPair<QString, double>> moved = lockedSel;
+            for (const auto& s : oldSel) moved.insert({s.first, scale_pivot_ + (s.second - scale_pivot_) * scale_factor_});
             sel_ = moved;
             QJsonArray curves;
             for (const QString& c : curveSet) curves.append(c);
@@ -1419,6 +1451,7 @@ void DopeCanvas::begin_key_edit(int row, double t) {
     const DopeRow& r = rows_[row];
     if (r.curves.isEmpty()) return;
     const QString curve = r.curves.value(0);
+    if (locked_curves_.contains(curve)) return;
     const auto& list = keys_.value(curve);
     int idx = -1;
     for (int i = 0; i < list.size(); ++i)
@@ -1473,7 +1506,7 @@ void DopeCanvas::commit_key_edit() {
     key_edit_cancel_ = false;
     bool ok = false;
     const double v = text.toDouble(&ok);
-    if (!ok || curve.isEmpty()) return;
+    if (!ok || curve.isEmpty() || locked_curves_.contains(curve)) return;
     const auto& list = keys_.value(curve);
     int idx = -1;
     for (int i = 0; i < list.size(); ++i)
@@ -1515,9 +1548,12 @@ void DopeCanvas::keyPressEvent(QKeyEvent* e) {
         return;
     }
     if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) {
-        QJsonArray refs = selected_refs();
+        QJsonArray refs = editable_selected_refs();
         if (!refs.isEmpty()) {
-            sel_.clear();
+            QSet<QPair<QString, double>> lockedSel;
+            for (const auto& s : sel_)
+                if (locked_curves_.contains(s.first)) lockedSel.insert(s);
+            sel_ = lockedSel;
             update();
             exec("editKeys", QJsonObject{{"keys", refs}, {"delete", true}});
             emit edited();
@@ -2613,6 +2649,15 @@ void DopeSheet::rebuild_rows() {
     outliner_->set_selected_rows(selected_rows_);
     outliner_->set_active_curves(selected_key_curves());
     canvas_->set_selected_rows(selected_rows_);
+    QSet<QString> lockedCurves;
+    for (const DopeObjectData& o : objects_) {
+        for (const DopeCurveData& c : o.curves)
+            if (c.locked) lockedCurves.insert(c.curve);
+        for (const auto& sc : o.shapeCurves)
+            for (const DopeCurveData& c : sc)
+                if (c.locked) lockedCurves.insert(c.curve);
+    }
+    canvas_->set_locked_curves(lockedCurves);
     canvas_->set_data(rows_, keys_, time_);
     update_fields();
     update_toolbar_state();

@@ -237,6 +237,45 @@ fn channel_sets_round_trip_through_maya_ascii() {
 }
 
 #[test]
+fn nested_channel_set_keeps_member_order_through_maya_ascii() {
+    let path = std::env::temp_dir().join(format!("aztek_cset_nested_{}_{}.ma", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n b;");
+    ok(&mut c, "sets -empty -n child -t customChannelSet;");
+    ok(&mut c, "sets -add child b.translateZ;");
+    ok(&mut c, "sets -empty -n parentSet -t customChannelSet;");
+    ok(&mut c, "sets -add parentSet b.translateX child b.translateY;");
+    assert_eq!(strs(&ok(&mut c, "sets -q parentSet;")), vec!["b.translateX", "child", "b.translateY"]);
+    ok(&mut c, &format!("file -rename \"{}\"; file -save -type \"mayaAscii\";", path.display()));
+    let mut r = Core::new();
+    ok(&mut r, &format!("file -f -open \"{}\";", path.display()));
+    assert_eq!(strs(&ok(&mut r, "sets -q parentSet;")), vec!["b.translateX", "child", "b.translateY"]);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn locked_channel_keeps_keys_in_a_mixed_selection() {
+    let mut c = Core::new();
+    ok(&mut c, "polyCube -n b;");
+    for t in [1.0, 2.0] {
+        c.s.run("setKeyframe", json!({"args": ["b.tx"], "time": t, "value": t})).unwrap();
+        c.s.run("setKeyframe", json!({"args": ["b.ty"], "time": t, "value": t})).unwrap();
+    }
+    ok(&mut c, "setAttr -l on b.tx;");
+    let n = c.s.run("editKeys", json!({"keys": [["b_translateX", 0], ["b_translateY", 0]], "delete": true})).unwrap();
+    assert_eq!(n, json!(1));
+    let times = |core: &mut Core, plug: &str| {
+        nums(&core.s.run("keyframe", json!({"args": [plug], "query": true, "queried": ["timeChange"]})).unwrap())
+    };
+    assert_eq!(times(&mut c, "b.tx"), vec![1.0, 2.0]);
+    assert_eq!(times(&mut c, "b.ty"), vec![2.0]);
+    let n = c.s.run("editKeys", json!({"keys": [["b_translateX", 0], ["b_translateY", 0]], "timeOffset": 5.0})).unwrap();
+    assert_eq!(n, json!(1));
+    assert_eq!(times(&mut c, "b.tx"), vec![1.0, 2.0]);
+    assert_eq!(times(&mut c, "b.ty"), vec![7.0]);
+}
+
+#[test]
 fn sets_after_filters_leave_the_deformer() {
     let mut c = Core::new();
     ok(&mut c, "polyCube -n b; cluster -n cl b.vtx[0];");

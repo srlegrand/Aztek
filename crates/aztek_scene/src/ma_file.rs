@@ -2012,15 +2012,21 @@ impl Build<'_> {
                 Err(e) => self.warnings.push(format!("{}: {e}", doc.nodes[i].name)),
             }
         }
-        let mut held: BTreeMap<NodeId, Vec<crate::object_sets::Member>> = BTreeMap::new();
+        // Connections are written sorted, so each member is restored by its destination index: dsm holds DAG
+        // objects and dnsm non-DAG nodes and attribute plugs, in the order the set itself holds them.
+        let mut held: BTreeMap<NodeId, BTreeMap<(u8, usize), crate::object_sets::Member>> = BTreeMap::new();
+        // Older files connect without an index; keep those in encounter order after the indexed members.
+        let mut unindexed: BTreeMap<(NodeId, u8), usize> = BTreeMap::new();
         for c in &doc.conns {
             if !plain_object_set(doc, c.dst) {
                 continue;
             }
             let into = plain_attr(&c.dst_attr);
-            if !matches!(into.as_str(), "dsm" | "dagSetMembers" | "dnsm" | "dnSetMembers") {
-                continue;
-            }
+            let category = match into.as_str() {
+                "dsm" | "dagSetMembers" => 0u8,
+                "dnsm" | "dnSetMembers" => 1u8,
+                _ => continue,
+            };
             let (Some(set), Some(member)) = (self.id(c.dst), self.id(c.src)) else { continue };
             if !self.s.graph.node(set).is_some_and(crate::object_sets::is_set) {
                 continue;
@@ -2029,7 +2035,7 @@ impl Build<'_> {
             let m = if matches!(src_attr.as_str(), "msg" | "message" | "iog" | "instObjGroups") {
                 crate::object_sets::Member::object(member)
             } else {
-                // An attribute plug member: connectAttr "pCube1.tx" "channelSet1.dnsm".
+                // An attribute plug member: connectAttr "pCube1.tx" "channelSet1.dnsm[0]".
                 let path = format!("{}.{}", self.s.graph.path(member), c.src_attr.trim_start_matches('.'));
                 match self.s.graph.plug(&path) {
                     Ok(p) => {
@@ -2041,12 +2047,24 @@ impl Build<'_> {
                     Err(_) => continue,
                 }
             };
-            let list = held.entry(set).or_default();
-            if !list.iter().any(|x| x.node == m.node && x.plug == m.plug) {
-                list.push(m);
-            }
+            let index = match first_index(&c.dst_attr) {
+                Some(i) => i as usize,
+                None => {
+                    let next = unindexed.entry((set, category)).or_insert(1 << 30);
+                    let i = *next;
+                    *next += 1;
+                    i
+                }
+            };
+            held.entry(set).or_default().insert((category, index), m);
         }
-        for (set, list) in held {
+        for (set, slots) in held {
+            let mut list = Vec::new();
+            for m in slots.into_values() {
+                if !list.iter().any(|x: &crate::object_sets::Member| x.node == m.node && x.plug == m.plug) {
+                    list.push(m);
+                }
+            }
             if let Err(e) = crate::object_sets::add(&mut self.s.graph, set, &list) {
                 self.warnings.push(format!("{}: {e}", self.s.graph.path(set)));
             }
@@ -5490,13 +5508,15 @@ impl Writer<'_> {
             let c = n.ty().attr_index("channelSetColor").map(|i| n.data().vec3(i)).unwrap_or_default();
             let _ = writeln!(body, "\tsetAttr \".csc\" -type \"double3\" {};", vec_text(c));
         }
-        let (mut dag, mut dg, mut plugs, mut parts) = (Vec::new(), Vec::new(), Vec::new(), 0usize);
+        let (mut dag, mut dnsm, mut parts) = (Vec::new(), Vec::new(), 0usize);
         for m in os::members(g, id) {
             if !self.keep.contains(&m.node) || g.node(m.node).is_none() {
                 continue;
             }
+            // dnSetMembers holds non-DAG nodes, sets and attribute plugs together; their indices follow the set's
+            // own member order, not the order of the connections once the file's lines are sorted.
             if let Some(plug) = &m.plug {
-                plugs.push(format!("{}.{}", g.path(m.node), plug));
+                dnsm.push(format!("{}.{}", g.path(m.node), plug));
                 continue;
             }
             if m.kind != crate::components::ComponentMode::Object {
@@ -5506,18 +5526,15 @@ impl Writer<'_> {
             if g.node(m.node).is_some_and(|x| x.ty().dag) {
                 dag.push(g.path(m.node));
             } else {
-                dg.push(g.path(m.node));
+                dnsm.push(format!("{}.msg", g.path(m.node)));
             }
         }
         self.pending.push(body);
         for (k, m) in dag.iter().enumerate() {
             self.conn(&format!("{m}.iog"), &format!("{name}.dsm[{k}]"));
         }
-        for (k, m) in dg.iter().enumerate() {
-            self.conn(&format!("{m}.msg"), &format!("{name}.dnsm[{k}]"));
-        }
-        for (k, p) in plugs.iter().enumerate() {
-            self.conn(p, &format!("{name}.dnsm[{}]", dg.len() + k));
+        for (k, src) in dnsm.iter().enumerate() {
+            self.conn(src, &format!("{name}.dnsm[{k}]"));
         }
         if parts > 0 {
             self.warnings.push(format!("{name}: {parts} component member(s) not written"));

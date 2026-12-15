@@ -840,6 +840,11 @@ pub fn driven_by(g: &Graph, curve: NodeId) -> Vec<PlugRef> {
     out
 }
 
+/// Whether the channel a curve drives is locked: locked curves keep their keys against canvas edits.
+pub fn curve_locked(g: &Graph, curve: NodeId) -> bool {
+    driven_by(g, curve).iter().any(|p| g.is_locked(p))
+}
+
 /// Every (plug, curve) pair animating a node.
 pub fn curves_on(g: &Graph, node: NodeId) -> Vec<(PlugRef, NodeId)> {
     let mut out: Vec<(PlugRef, NodeId)> = Vec::new();
@@ -1673,6 +1678,9 @@ fn register_edit_keys(c: &mut Commands<Session>) {
                 let (itt, ott) = (tangent_flag(a, "inTangentType")?, tangent_flag(a, "outTangentType")?);
                 let mut n = 0;
                 for (curve, idx) in by_curve {
+                    if curve_locked(&s.graph, curve) {
+                        continue;
+                    }
                     // Values and offsets arrive in the current units when called from a script or the interface.
                     let vu = aztek_ops::units::factor(curve_unit(&s.graph, curve));
                     let dv = if aztek_ops::units::user_call() { dv_in * vu } else { dv_in };

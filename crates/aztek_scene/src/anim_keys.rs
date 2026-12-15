@@ -384,6 +384,9 @@ fn keyframe(s: &mut Session, a: &Args) -> CmdResult {
     };
     let mut n = 0;
     for (_, c) in &curves {
+        if anim::curve_locked(&s.graph, *c) {
+            continue;
+        }
         let vu = aztek_ops::units::factor(anim::curve_unit(&s.graph, *c));
         let mut k = anim::keys_of(&s.graph, *c);
         let before = k.keys.clone();
@@ -513,6 +516,9 @@ fn cut_key(s: &mut Session, a: &Args) -> CmdResult {
         let mut clip = crate::anim_edit::KeyClipboard::default();
         let (mut lo, mut hi) = (f64::MAX, f64::MIN);
         for (p, c) in &curves {
+            if anim::curve_locked(&s.graph, *c) {
+                continue;
+            }
             let keys: Vec<Key> = anim::keys_of(&s.graph, *c).keys.iter().enumerate().filter(|(i, k)| pick.hits(*c, *i, k)).map(|(_, k)| *k).collect();
             if keys.is_empty() {
                 continue;
@@ -534,6 +540,9 @@ fn cut_key(s: &mut Session, a: &Args) -> CmdResult {
     let mut n = 0;
     let mut cut_curves: Vec<NodeId> = Vec::new();
     for (p, c) in curves {
+        if anim::curve_locked(&s.graph, c) {
+            continue;
+        }
         let mut k = anim::keys_of(&s.graph, c);
         // Removing keys of a curve whose range is given: the range's ends, whether or not there are keys on them.
         let (lo, hi) = pick.range().filter(|r| r.0.is_finite() && r.1.is_finite()).unwrap_or_else(|| {
@@ -666,6 +675,9 @@ fn key_tangent(s: &mut Session, a: &Args) -> CmdResult {
     let weighted = a.get("weightedTangents").and_then(bool_value);
     let mut n = 0;
     for (_, c) in &curves {
+        if anim::curve_locked(&s.graph, *c) {
+            continue;
+        }
         let vu = aztek_ops::units::factor(anim::curve_unit(&s.graph, *c));
         let mut k = anim::keys_of(&s.graph, *c);
         if let Some(w) = weighted {
