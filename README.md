@@ -441,8 +441,17 @@ Many small meshes cost each the same: Pixar's Kitchen Set, used in the tests onl
 
 ![120 small props named alike, imported from a USD stage, each shaded by one of twelve materials or by its display colour](docs/mantis-usd-props-named-alike.png)
 *The unit scene `props_named_alike_shade_and_round_trip.usda`: 120 props, each `Prop_<i>|Geom|Prop`, imported in
-0.04 s with each in its material's group. `doubleSided` is switched on in the script: a single-sided mesh does not
-draw in the viewport yet (plan item 8c7).*
+0.04 s with each in its material's group, every one single-sided as the file has them.*
+
+A single-sided mesh (Double Sided off, which every USD mesh is unless its file says otherwise) is drawn from the side
+its faces are turned to and left out from behind, in the Vulkan and OpenGL views alike, and the panel's Backface
+Culling does the same to every mesh. Until 15/12/2026 the Vulkan view had it the wrong way round, so an imported
+production stage drew nothing from the front.
+
+![A unit scene of single-sided and double-sided planes and open boxes, seen from in front and from behind](docs/mantis-viewport-single-sided.png)
+*The unit scene `tests/unit_scenes/viewport/single_and_double_sided.ma`. Red: a single-sided plane; green: the same
+double-sided; orange, above: the red plane mirrored; blue and yellow: boxes open toward +Z, single-sided and
+double-sided. A mirrored shape is drawn from both sides for now (plan item 8c8). Back faces are lit black here.*
 
 The chess set's materials are MaterialX documents referenced as layers. Aztek reads them as the reference's USD
 plug-in does: the viewport and Harold draw each piece with its images, and an import makes `standardSurface`
@@ -476,6 +485,8 @@ stage's.*
 - `tools/compat/run.py` runs open source scripts made for the reference and fails when one that passed stops passing.
 - `crates/aztek_usd/tests/production_scenes.rs` and `tools/mantis_usd_check.py` read, draw, import, export and import
   again the open production USD scenes, and skip those not fetched.
+- `crates/aztek_host/tests/viewport_culling.rs` draws the unit scene of single-sided meshes in the real program, with
+  Vulkan and with OpenGL, and checks which faces each view leaves out.
 
 ## What comes next
 

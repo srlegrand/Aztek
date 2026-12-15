@@ -1,0 +1,48 @@
+// Writes single_and_double_sided.ma beside this script when run from the repository's top folder: the unit scene of
+// the viewport's face culling. Four objects in a row along X and one above, each its own colour: a plane facing +Z
+// with Double Sided off (red, x -6) and on (green, x -2), the first again mirrored above it (orange), and a box with
+// its +Z face taken off, Double Sided off (blue, x 2) and on (yellow, x 6). The orthographic camera front looks at
+// them from +Z, behind from -Z. Seen from +Z the planes show their front and the open boxes show the inside of their
+// back wall, which is a back face; from -Z it is the other way round.
+//   aztek --batch --script tests/unit_scenes/viewport/single_and_double_sided.mel
+file -f -new;
+proc azSidedShader(string $obj, float $r, float $g, float $b) {
+    string $sh = `shadingNode -asShader lambert -n ($obj + "Mat")`;
+    setAttr ($sh + ".color") -type double3 $r $g $b;
+    string $sg = `sets -renderable true -noSurfaceShader true -empty -n ($obj + "SG")`;
+    connectAttr -f ($sh + ".outColor") ($sg + ".surfaceShader");
+    sets -e -forceElement $sg $obj;
+}
+polyPlane -n singleSidedPlane -w 3 -h 3 -sx 1 -sy 1 -ax 0 0 1;
+move -6 0 0;
+setAttr singleSidedPlaneShape.doubleSided 0;
+azSidedShader singleSidedPlane 0.9 0.1 0.1;
+polyPlane -n doubleSidedPlane -w 3 -h 3 -sx 1 -sy 1 -ax 0 0 1;
+move -2 0 0;
+azSidedShader doubleSidedPlane 0.1 0.9 0.1;
+polyCube -n singleSidedOpenBox -w 3 -h 3 -d 3;
+// Face 0 of a polyCube is the one facing +Z.
+delete singleSidedOpenBox.f[0];
+move 2 0 0 singleSidedOpenBox;
+setAttr singleSidedOpenBoxShape.doubleSided 0;
+azSidedShader singleSidedOpenBox 0.1 0.2 0.95;
+polyCube -n doubleSidedOpenBox -w 3 -h 3 -d 3;
+delete doubleSidedOpenBox.f[0];
+move 6 0 0 doubleSidedOpenBox;
+azSidedShader doubleSidedOpenBox 0.95 0.85 0.1;
+// Above the red plane, the same plane mirrored (scale X -1, Double Sided off, orange): its faces wind the other way,
+// and the reference still shows it from +Z.
+polyPlane -n mirroredSingleSidedPlane -w 3 -h 3 -sx 1 -sy 1 -ax 0 0 1;
+move -6 3.5 0;
+scale -1 1 1;
+setAttr mirroredSingleSidedPlaneShape.doubleSided 0;
+azSidedShader mirroredSingleSidedPlane 0.95 0.5 0.1;
+string $c[] = `camera -orthographic true -orthographicWidth 16 -n behind`;
+move 0 0 -50 $c[0];
+rotate 0 180 0 $c[0];
+setAttr front.orthographicWidth 16;
+setAttr front.translateX 0;
+setAttr front.translateY 0;
+// Run from the repository's top folder.
+file -rename "tests/unit_scenes/viewport/single_and_double_sided.ma";
+file -type mayaAscii -save;

@@ -549,7 +549,10 @@ fn save(s: &mut Session, a: &Args) -> Option<CmdResult> {
         let name = p.file_name().and_then(|x| x.to_str()).unwrap_or("scene").to_string();
         let temp = dir.join(format!(".{name}.tmp")).to_string_lossy().replace('\\', "/");
         st(|x| x.last_temp = temp.clone());
-        crate::ma_file::write_file(s, &temp, format, None).map_err(CommandError::new)?;
+        crate::ma_file::SAVED_AS.with(|n| *n.borrow_mut() = Some(name.clone()));
+        let written = crate::ma_file::write_file(s, &temp, format, None);
+        crate::ma_file::SAVED_AS.with(|n| *n.borrow_mut() = None);
+        written.map_err(CommandError::new)?;
         if compress {
             let raw = std::fs::read(&temp).map_err(|e| CommandError::new(format!("{temp}: {e}")))?;
             std::fs::write(&temp, gzip(&raw)).map_err(|e| CommandError::new(format!("{temp}: {e}")))?;

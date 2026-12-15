@@ -3728,6 +3728,8 @@ fn apply_tweaks(doc: &Doc, m: &mut Mesh, tweaks: &[usize]) {
 }
 
 thread_local! {
+    /// The name a save writes in the header's `//Name:` line while the text goes to a file beside it first.
+    pub(crate) static SAVED_AS: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     static LAST_READ_NAMES: std::cell::RefCell<Vec<(NodeId, String)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// -exportSelectedStrict: export writes the nodes given and none of what they need.
     pub(crate) static EXPORT_STRICT: Cell<bool> = const { Cell::new(false) };
@@ -6007,7 +6009,10 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
     w.plan_characters();
 
     let fps = anim::fps();
-    let name = std::path::Path::new(file_name).file_name().and_then(|n| n.to_str()).unwrap_or(file_name).to_string();
+    // A save writes to a file beside the scene's first; the header names the scene's file, as the reference's does.
+    let name = SAVED_AS
+        .with(|n| n.borrow().clone())
+        .unwrap_or_else(|| std::path::Path::new(file_name).file_name().and_then(|n| n.to_str()).unwrap_or(file_name).to_string());
     let _ = writeln!(w.out, "//Maya ASCII 2024 scene");
     let _ = writeln!(w.out, "//Name: {name}");
     let _ = writeln!(w.out, "//Codeset: UTF-8");
