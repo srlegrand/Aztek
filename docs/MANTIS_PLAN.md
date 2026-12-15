@@ -60,7 +60,7 @@ How an item is worked:
    - b. A wait-for: done 14/12/2026 (see Done).
    - c. A file copy or publish of what other outputs wrote: done 15/12/2026 (see Done).
    - d. A USD export of the scene with the exporter's options: done 15/12/2026 (see Done).
-   - e. A playblast.
+   - e. A playblast (in progress, 15/12/2026 04:38 UTC).
 4. Submit the queue and cloud modes to something live where a free one can be stood up in the session (Slurm in a
    container, Open MPI on the local machine, Kubernetes with kind). Say plainly which were only generated.
 
