@@ -115,6 +115,14 @@ and its Unfold button gives the reference's one node per edit back. The per-edit
 ![A cube's four edits folded into one node, with its Unfold button](docs/mantis-geometry-fold.png)
 *`a_run_of_edits_in_one_node`: a bevel, an extrude, a point move and a deleted face in one node, `boxEdits`.*
 
+A fold can also take the edits made after it (`polyEdits -fold -joinNew 1`, Tab > History > Fold Edits and Join New
+Ones, or Join New Edits in the node's menu). The newest edit stays a node of its own while its manipulator and the
+Channel Box work on it, and joins the fold when the next edit or point move is made.
+
+![A fold that takes new edits: boxEdits holds four edits and says it joins new ones, the newest edit sits after it](docs/mantis-geometry-join.png)
+*`new_edits_joining_a_fold`: the extrude, the point moves and the bevel made after the fold joined it; the deleted
+face, made last, waits under it for the next edit.*
+
 ### Simulation
 
 The dynamics: one solver for cloth, particles and rigid bodies, the fields and emitters that act on them, and the
@@ -428,13 +436,13 @@ context.
 
 *The examples on the Welcome screen.*
 
-Mantis has 13 examples: a village street (Scene), a market stall (Geometry), washing day in a gale (Simulation), a
+Mantis has 14 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), a
 courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
 overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 115 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 116 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
@@ -462,6 +470,10 @@ renders of the scenes made for it, at 960 by 540, four samples a pixel:
 
 ![A market stall in Harold: a wooden counter with crates of apples and lemons under a checked canopy](docs/mantis-render-a-market-stall.png)
 *`a_market_stall` (Geometry): the counter is one mesh with its history, extruded, bevelled and twisted.*
+
+![A lighthouse in Harold: a red and white tower with its gallery and lantern on an island with rocks and a brick cottage, a rowing boat on the sea](docs/mantis-render-a-lighthouse-on-the-rocks.png)
+*`a_lighthouse_on_the_rocks` (Geometry): the tower's gallery, lantern room and cap are one modelling node that took
+each edit as the next was made; the boat rows across a sea rolled by a wave.*
 
 ### Open production USD scenes
 
@@ -533,8 +545,8 @@ stage's.*
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the modelling node's next steps (new edits joining
-it, its edits shown and changed one by one in the Geometry context); Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the modelling node's next step (its edits shown and
+changed one by one in the Geometry context); Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.

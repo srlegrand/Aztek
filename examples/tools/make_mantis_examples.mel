@@ -98,6 +98,70 @@ directionalLight -n "sun" -intensity 2.2; rotate -55 -30 0 sun;
 camera -n "shotCam"; move 5 4 7 shotCam; rotate -20 35 0 shotCam;
 mantisSave("geometry", "a_market_stall");
 
+// A lighthouse on the rocks: the tower is one mesh whose whole history is one modelling node that took every edit
+// made after it (polyEdits -fold -joinNew 1): the gallery, the lantern room, the cap and its point, extruded one after
+// the other from the top, and the foot raised. The bevel of the foot, made last, is still a node of its own under the
+// fold, waiting for the next edit. Beside it a keeper's cottage, rocks, a railing round the gallery, and a rowing
+// boat that crosses the bay on a sea rolled by a wave.
+file -f -new;
+playbackOptions -min 1 -max 96;
+polyCylinder -n "tower" -r 1.2 -h 7 -sx 16 -sy 7; move 0 3.5 0 tower;
+polyExtrudeFacet -ltz 0.15 -ls 1.45 1.45 1 tower.f[144:175];
+polyEdits -fold -joinNew 1 -n "towerEdits" tower;
+polyExtrudeFacet -ltz 0.25 tower.f[144:175];
+polyExtrudeFacet -ltz 0 -ls 0.62 0.62 1 tower.f[144:175];
+polyExtrudeFacet -ltz 1.3 -ls 0.95 0.95 1 tower.f[144:175];
+polyExtrudeFacet -ltz 0.15 -ls 1.35 1.35 1 tower.f[144:175];
+polyExtrudeFacet -ltz 0.9 -ls 0.15 0.15 1 tower.f[144:175];
+move -r 0 0.25 0 tower.vtx[0:16];
+polyBevel3 -o 0.04 -sg 2 tower.e[0:15];
+polyTorus -n "railing" -r 1.62 -sr 0.04 -sx 24 -sy 6; move 0 7.75 0 railing;
+for ($i = 0; $i < 12; $i++) { polyCylinder -n ("baluster" + $i) -r 0.025 -h 0.4 -sx 6; move (1.62 * cos($i * 0.5236)) 7.6 (1.62 * sin($i * 0.5236)) ("baluster" + $i); }
+group -n "gallery" railing baluster0 baluster1 baluster2 baluster3 baluster4 baluster5 baluster6 baluster7 baluster8 baluster9 baluster10 baluster11;
+polySphere -n "lamp" -r 0.32 -sx 12 -sy 8; move 0 8.6 0 lamp;
+polyCube -n "cottage" -w 3 -h 1.8 -d 2.2; move 3.6 0.9 0.6 cottage;
+polyCube -n "cottageRoof" -w 3.3 -h 1 -d 2.5; move 3.6 2.3 0.6 cottageRoof;
+polyExtrudeFacet -ltz 0.6 -ls 1 0.05 1 cottageRoof.f[1];
+polyCube -n "cottageDoor" -w 0.7 -h 1.2 -d 0.05; move 3.2 0.6 1.72 cottageDoor;
+polyCube -n "chimney" -w 0.35 -h 1 -d 0.35; move 4.6 3.1 0.2 chimney;
+polySphere -n "rockA" -r 1.6 -sx 10 -sy 8; scale 1.6 0.55 1.2 rockA; move -1.4 0.1 2.4 rockA;
+polySphere -n "rockB" -r 1.2 -sx 10 -sy 8; scale 1.3 0.6 1 rockB; move 1.6 0.1 3.4 rockB;
+polySphere -n "rockC" -r 0.9 -sx 8 -sy 6; scale 1 0.7 1.4 rockC; move -3 0.1 -0.6 rockC;
+polyCylinder -n "island" -r 6 -h 0.6 -sx 20; move 0 -0.25 0 island;
+polyPlane -n "sea" -w 60 -h 60 -sx 40 -sy 40; move 0 -0.35 0 sea;
+select -r sea; { string $w[] = `nonLinear -type wave -n "swell"`; setAttr swell.amplitude 0.004; setAttr swell.wavelength 0.06; setKeyframe -t 1 -v 0 swell.offset; setKeyframe -t 96 -v 2 swell.offset; }
+polyCube -n "hull" -w 2.2 -h 0.4 -d 0.9; 
+polyExtrudeFacet -ltz 0.15 -ls 0.85 0.85 1 hull.f[3];
+polyCube -n "seat" -w 0.15 -h 0.06 -d 0.8; move 0 0.2 0 seat;
+polyCylinder -n "oarL" -r 0.03 -h 2 -sx 6; rotate 0 0 75 oarL; move 0 0.25 0.6 oarL;
+polyCylinder -n "oarR" -r 0.03 -h 2 -sx 6; rotate 0 0 75 oarR; move 0 0.25 -0.6 oarR;
+group -n "boat" hull seat oarL oarR;
+setKeyframe -t 1 -v -11 boat.tx; setKeyframe -t 96 -v 3 boat.tx;
+setKeyframe -t 1 -v 7.5 boat.tz; setKeyframe -t 96 -v 8.5 boat.tz;
+setKeyframe -t 1 -v -0.2 boat.ty; setKeyframe -t 96 -v -0.2 boat.ty;
+for ($t = 1; $t <= 96; $t += 12) { setKeyframe -t $t -v 4 boat.rx; setKeyframe -t ($t + 6) -v -4 boat.rx; setKeyframe -t $t -v 20 oarL.rx; setKeyframe -t ($t + 6) -v -20 oarL.rx; setKeyframe -t $t -v -20 oarR.rx; setKeyframe -t ($t + 6) -v 20 oarR.rx; }
+mantisPattern("tower", "checker", {0.8, 0.08, 0.06}, {0.96, 0.95, 0.92}, 1, 0.5);
+setAttr towerPatternPlace.repeatU 0.5; setAttr towerPatternPlace.repeatV 3;
+mantisImage("railing", "rust.jpg", 4, 0.6);
+mantisColor("lamp", 1.0, 0.92, 0.6, 0.1, 0);
+setAttr lampSurface.emission 1; setAttr lampSurface.emissionColor -type double3 1 0.85 0.45;
+mantisImage("cottage", "brick.jpg", 2, 0.85);
+mantisPattern("cottageRoof", "grid", {0.15, 0.06, 0.04}, {0.55, 0.2, 0.12}, 6, 0.8);
+mantisImage("cottageDoor", "wood.jpg", 1, 0.6);
+mantisColor("chimney", 0.55, 0.3, 0.2, 0.8, 0);
+mantisPattern("rockA", "fractal", {0.3, 0.28, 0.26}, {0.08, 0.075, 0.07}, 2, 0.9);
+mantisPattern("rockB", "noise", {0.28, 0.26, 0.24}, {0.07, 0.065, 0.06}, 2, 0.9);
+mantisPattern("rockC", "fractal", {0.26, 0.25, 0.22}, {0.08, 0.08, 0.07}, 2, 0.9);
+mantisImage("island", "grass.jpg", 3, 0.9);
+mantisColor("sea", 0.01, 0.07, 0.12, 0.55, 0);
+mantisImage("hull", "planks.jpg", 1, 0.7);
+mantisColor("seat", 0.5, 0.35, 0.2, 0.7, 0);
+mantisColor("oarL", 0.75, 0.6, 0.4, 0.7, 0); mantisColor("oarR", 0.75, 0.6, 0.4, 0.7, 0);
+mantisDome("sky", "sky_clear.hdr", 1);
+directionalLight -n "sun" -intensity 2.2; rotate -40 -60 0 sun;
+camera -n "shotCam"; move -13 6.5 24 shotCam; rotate -8 -28 0 shotCam;
+mantisSave("geometry", "a_lighthouse_on_the_rocks");
+
 // ========================================================================================================== Simulation
 // Washing day in a gale: three sheets pegged on a line between two posts blow out in the wind, crates knocked off a
 // stack tumble onto a tarp nailed over a cart, rain blown about by a gust bounces on the cobbles and the cart, and a

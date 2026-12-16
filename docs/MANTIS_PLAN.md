@@ -192,7 +192,7 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. (1a done 16/12/2026; b in progress, 16/12/2026 04:40 UTC; c in progress, 16/12/2026 05:50 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+1. (1a and 1b done 16/12/2026; c in progress, 16/12/2026 05:50 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
    move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
    round-trip.
    Slices:
@@ -200,7 +200,7 @@ How an item is worked:
      folds a run of per-edit nodes feeding a mesh into one such node and one that unfolds it back into per-edit
      nodes, with undo, saved to and read from `.ma`: done 16/12/2026 (see Done).
    - b. New edits on a mesh whose history ends in the node join it instead of making a node of their own, when
-     asked (a flag on the command, an option in the interface).
+     asked (a flag on the command, an option in the interface): done 16/12/2026 (see Done).
    - c. The Geometry context: the node shown with its edits as a list inside it, each edit's settings editable, an
      edit taken out, moved, or turned off.
 
@@ -275,6 +275,10 @@ How an item is worked:
   there, since it reads one folder deep. Take the echo fix to `main`?
 - Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
   `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
+- Geometry 1b (16/12/2026): new edits join the fold one behind, not at once: the newest edit stays a node of its own
+  until the next edit or point move, so its manipulator, the Channel Box and the node name the command returns go on
+  working as the reference's do. Joining at once would leave those with nothing to drive. Keep it one behind, or
+  join at once and give up the manipulator on the newest edit? The flag is `polyEdits -joinNew` (working name).
 - Geometry 1a: `.ma` and `.mb` hold the node as itself, so the reference cannot make a folded mesh from such a file.
   Should saving to `.ma` write the edits unfolded instead (the reference's nodes, with a `fileInfo` line naming the
   fold so Aztek folds them again on reading), or keep it as it is until the format of section 4 exists?
@@ -468,6 +472,25 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Geometry 1b, new edits joining the modelling node: `azPolyEdits` has `joinNewEdits` (off by default),
+  set by `polyEdits -fold -joinNew 1`, `polyEdits -e -joinNew 0|1` (the node, or a mesh with the node anywhere in the
+  run of edits feeding it) and read by `-q -joinNew`; Tab > History > Fold Edits and Join New Ones and Join New Edits /
+  Stop Joining New Edits in the node's right-click menu; the node's line ends in "joins new". The edits after such a
+  node join it when the next edit or point move is made (`history::insert` and `history::tweak_node` call
+  `poly_edits::join_trailing`), so the newest stays a node of its own; moves in a row share one polyTweak. The mesh is
+  the same point for point as with per-edit history (tested against a session without the fold); undo takes a join
+  back; a fold turned off, an edit driven by a connection or feeding two meshes, stops the join and never the edit;
+  `.ma` and `.mb` keep the setting. Tests: `aztek_scene/tests/poly_edits.rs` (7 new), `aztek_host/tests/context_graph.rs`
+  (MEL forms and the menu). Unit scene `tests/unit_scenes/geometry/new_edits_joining_a_fold.ma`; example
+  `examples/mantis/geometry/a_lighthouse_on_the_rocks.ma` (modelled that way, shaded, a boat that rows across a sea
+  rolled by a wave). Left: 1c, the edits shown and changed one by one in the Geometry context; the question under
+  Questions for srlegrand on joining at once.
+- 16/12/2026: Stability pass, Simulation, after 9d2's particle changes (`context_stability.py simulation simulation`
+  under Xvfb, stopped by the run's 45 minute limit in `particles_and_a_field`, the 8th of 13 scenes; then
+  `particles_rendered_as_disks_and_spheres` alone). Aztek was there at every scene, with no panic. Every error line
+  (169 in all) was a menu's Cloth, Collider or Rigid Body entry pressed with no mesh selected (`createCloth: select a
+  mesh`, `collider: ...`, `rigidBody: ...`), which is right. Not reached: `particles_wired_by_dragging`,
+  `rigid_bodies_on_cloth`, `two_rigid_bodies_to_pin`.
 - 16/12/2026: Contexts, 9d3: the Welcome screen lists the examples by the gallery's titles, order and headings (Start
   here opened first), shares `list_examples` and `example_context` with the gallery, and opens Mantis's into their
   context; Browse with pictures opens the gallery. An example that fails to open leaves the scene and the Context

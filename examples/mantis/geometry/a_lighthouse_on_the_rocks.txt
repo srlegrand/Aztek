@@ -1,0 +1,4 @@
+title: A lighthouse on the rocks
+frame: 40
+camera: shotCam
+text: The tower's gallery, lantern room and cap went into one modelling node that takes new edits; a cottage, rocks and a rowing boat on a rolling sea.
