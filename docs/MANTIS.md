@@ -30,7 +30,7 @@ a time, each as a network that flows top down:
 | Simulation | `simulation` | The dynamics: solver, cloth, particles, rigid bodies, fields, and what they act on. |
 | Rig & Animation | `rig` | Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as one node. |
 | Materials | `materials` | Shading networks: placements, textures and utilities into materials, materials into shading groups, and under each group the objects it is on. |
-| Lighting | `lighting` | Lights, USD stages and the renderer's settings. |
+| Lighting | `lighting` | Lights, USD stages and the renderer's settings, and what each light lights. |
 | Compute | `compute` | What the scene writes and what runs it: renders and geometry caches with the objects and cameras that feed them, the jobs they are cut into, and the dispatchers that run the jobs. |
 | Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
 | Real-Time | `realtime` | The graph that runs every step while it plays, and what in the scene it drives. |
@@ -265,6 +265,16 @@ Every context has a larger scene of its own now: Simulation and Compute since 15
 16/12/2026 (`the_smith_and_the_apprentice`). Their small ones (`cloth_on_a_ball`, `rigid_bodies_on_cloth`,
 `a_night_of_renders`, `five_outputs_one_job`, `a_texture_from_words`, `two_deformers_fine_and_rough`) went back to
 the unit scenes.
+
+Every unit scene is kept in all three scene forms (since 16/12/2026): beside `X.ma` lie `X.aza` and `X.azb`, the
+`.ma` opened and saved in each form by `examples/tools/save_unit_scenes_in_every_form.py`, which the unit scenes'
+script runs at its end (alone: `./build/Aztek/AppRun --batch --script examples/tools/save_unit_scenes_in_every_form.py`
+from the repository root; it saves only scenes newer than their forms, all of them with `AZTEK_ALL_FORMS=1`, and
+names any scene that will not save). `crates/aztek_host/tests/scene_format.rs` opens the three files of every unit
+scene, fails on a warning in opening any of them, saves each as `.ma` and fails by name where they differ, where a
+`.ma` lacks a form, or where a form's `.ma` is gone. The other checks (`mantis_examples.rs`, `context_stability.py`)
+take a kept `.aza` or `.azb` as its `.ma`. The tests now see what the file reader warns of, as the application's
+Script Editor does (`aztek_host::install_logger`); before, a warning on opening went by them unseen.
 
 ### The gallery
 
@@ -746,6 +756,41 @@ file textures whose images are missing or not set.
 ![Materials: the apothecary's shop, its green glass selected](mantis-context-materials.png)
 
 ![Each network a column: placements, textures, the material, its group and what it is on](mantis-materials-networks.png)
+
+## Lighting
+
+The Lighting context shows the lights, USD stages and the renderer's settings, every light wired into the settings.
+
+### Light linking
+
+Since 16/12/2026 the context shows what each light lights, by the scene's light links (`lightlink`, the
+`lightLinker` relationships of a `.ma`, Illuminates by Default):
+
+- The line under a light ends in what it lights of the objects there are (those with a mesh or a NURBS surface that is
+  not an intermediate object): `lights all 12`, `lights 3 of 12`, `lights none`. A scene with no such objects says
+  nothing of it.
+- A light that lights only some of them is wired to each one it lights, and they stand at the edge. A light that
+  lights them all has no such wires, or every light would be wired to everything, and nor has one that lights more
+  than 12 (`LINKS_SHOWN`): its line says how many, and a row of dozens of objects would run off the view.
+- An object selected in the scene stands at the edge as well, so a light can be dragged to it.
+- A wire dragged from a light to an object, or from an object to a light, offers `Light <object>`
+  (`lightlink -make`) when the light does not light it and `Stop Lighting <object>` (`lightlink -b`) when it does,
+  before the constraints the drag offered already. A drag between two lights, or to a camera, offers no link.
+- Tab has Make Light Links and Break Light Links, between the selected lights and the selected objects
+  (`lightlink -make` or `-b` with `-useActiveLights -useActiveObjects`). With nothing selected the command fails with
+  its error line and nothing changes.
+- Undo takes a link back, as for any command.
+
+Harold renders by the links. A light out of the default light set (`-exclusive`, Illuminates by Default off) now
+lights nothing until it is linked, also in a scene with no links at all, as the reference renders it; before, Harold
+read the links only when there were some, and such a light lit everything (`aztek_scene/src/harold/mod.rs`, `main`'s
+file).
+
+`the_last_act` (Lighting) is the example: a theatre stage where a follow spot lights the king alone and follows him
+to his throne through an aim constraint, a blue moon lights only the backdrop and the painted moon, the footlights
+light all but the backdrop, the moon and the house, a candle lights the jester's table and the jester, and the house
+lights light the seats. The unit scenes `a_light_that_lights_one_object`, `a_light_kept_from_the_floor` and
+`a_light_that_lights_nothing` hold one case each.
 
 ## Compute
 

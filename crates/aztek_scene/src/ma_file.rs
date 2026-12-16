@@ -1934,6 +1934,8 @@ struct Build<'a> {
     ids: Vec<Option<NodeId>>,
     /// Handled here: not reported as unrepresented.
     used: Vec<bool>,
+    /// transformGeometry nodes a mesh's history chain wired in and out: their geometry connections are not made again.
+    chained: HashSet<usize>,
     meshes: HashMap<usize, MaMesh>,
     warnings: Vec<String>,
 }
@@ -2661,6 +2663,7 @@ impl Build<'_> {
                 // Made with the plain nodes, matrix and all.
                 "transformGeometry" | crate::poly_edits::TYPE => {
                     self.used[d] = true;
+                    self.chained.insert(d);
                     self.ids[d]
                 }
                 _ => self.create_deformer(d, k, shape),
@@ -3263,6 +3266,12 @@ impl Build<'_> {
             {
                 continue;
             }
+            // So are a transformGeometry's in a mesh's chain: the reference writes `polyCylinder1.out` into its `ig`.
+            if (self.chained.contains(&c.dst) && matches!(plain_attr(&c.dst_attr).as_str(), "ig" | "inputGeometry"))
+                || (self.chained.contains(&sn) && matches!(plain_attr(&sa).as_str(), "og" | "outputGeometry"))
+            {
+                continue;
+            }
             // These go through `deformer_connections`.
             // A plug-in's deformer goes that way only on a mesh; on a curve its connections are plain ones.
             let chained = |ty: &str, id: NodeId| crate::deform::is_deformer(ty) || (crate::scripted::is_plugin_deformer(ty) && self.deformers.iter().any(|d| d.id == id));
@@ -3834,7 +3843,7 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
             meshes.insert(i, MaMesh::from_node(n));
         }
     }
-    let mut b = Build { s, doc, ids: vec![None; count], used: vec![false; count], meshes, warnings: doc.warnings.clone(), deformers: Vec::new(), post_edits: Vec::new() };
+    let mut b = Build { s, doc, ids: vec![None; count], used: vec![false; count], chained: HashSet::new(), meshes, warnings: doc.warnings.clone(), deformers: Vec::new(), post_edits: Vec::new() };
 
     // Cameras are skipped with the transforms that exist only to hold them.
     for i in 0..count {

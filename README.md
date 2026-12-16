@@ -203,10 +203,19 @@ own as they come on screen and again only when their network changes, so the vie
 
 ### Lighting
 
-Lights, USD stages and the renderer's settings.
+Lights, USD stages and the renderer's settings, and what each light lights. The line under a light says how many of
+the scene's objects it lights; a light that lights only a few is wired to each of them. Drag from a light to an
+object to light it or stop lighting it, or use Make and Break Light Links in the Tab menu. Harold renders by the same
+links.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
+
+![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
+*`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many.*
+
+![The last act in Harold: the king lit by the follow spot alone, the jester by the candle, the moon on the backdrop, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
+*`the_last_act` rendered by Harold: each light lights only its own part of the stage.*
 
 ### Compute
 
@@ -510,7 +519,10 @@ Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools
 words (`name.txt`); the tests fail for an example that lacks either.
 
 The small scenes each context was built and tested with, 126 of them, are unit scenes in `tests/unit_scenes/<context>/`,
-written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
+written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run. Each is kept three
+times over (since 16/12/2026): `X.ma`, `X.aza` and `X.azb` side by side, written by
+`examples/tools/save_unit_scenes_in_every_form.py` at the end of that script, and the tests open all three and fail by
+name on a scene whose forms do not agree or that lacks one.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_unit_scenes.mel
@@ -520,6 +532,11 @@ written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every on
 
 *A unit scene, `tests/unit_scenes/scene/groups_and_a_constraint.ma`: its images are the examples', found from three
 folders down.*
+
+![The skinned arm unit scene opened from its .azb: the arm in the viewport, its IK handle selected, and its rig as nodes in the Context View on the second screen](docs/mantis-unit-scene-azb.png)
+*`tests/unit_scenes/rig_and_animation/a_skinned_arm_with_ik.azb`, the binary form kept beside the `.ma`, opened into
+Rig & Animation. Its `.ma` used to warn on opening (`polyCylinder1.out -> transformGeometry1.ig`); keeping the forms
+found it.*
 
 No example is grey. Every mesh has a standard surface: plain colours, procedural textures (checker, grid, noise,
 fractal) and photographs, with a sky dome lit by an HDRI where it helps. The images are CC0 from Poly Haven, in

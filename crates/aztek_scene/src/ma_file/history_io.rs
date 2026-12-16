@@ -158,6 +158,7 @@ impl Build<'_> {
                 // Made with the plain nodes, matrix and all.
                 Step::Transform(t) => {
                     self.used[t] = true;
+                    self.chained.insert(t);
                     self.ids[t]
                 }
                 Step::Mesh(m) => {

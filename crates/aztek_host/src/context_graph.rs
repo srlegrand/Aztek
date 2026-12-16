@@ -663,8 +663,85 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
                 net.wire(l.clone(), s.clone());
             }
         }
+        // Light linking: a light that lights only some of the objects is wired to each of them, which stand at the
+        // edge. A light that lights them all has no such wires, or every light would be wired to everything; nor
+        // has one that lights more than LINKS_SHOWN, whose line says how many, or the row would run off the view.
+        let objects = lit_objects(g);
+        if !objects.is_empty() {
+            let table = aztek_scene::light_cmds::LinkTable::read(g);
+            for l in &lights {
+                let Item::Node(tr) = l else { continue };
+                let Some(shape) = aztek_scene::lights::shape_of(g, *tr) else { continue };
+                let lit = lights_what(g, &table, shape, &objects);
+                if lit.len() == objects.len() || lit.len() > LINKS_SHOWN {
+                    continue;
+                }
+                for o in lit {
+                    net.add_boundary(Item::Node(o));
+                    net.wire(l.clone(), Item::Node(o));
+                }
+            }
+        }
+        // An object selected in the scene stands at the edge too, so a light can be dragged to it to light it.
+        for &id in g.selection().iter() {
+            let object = as_object(g, id);
+            if objects.contains(&object) {
+                net.add_boundary(Item::Node(object));
+            }
+        }
     }
     net
+}
+
+/// The most objects a light is wired to in the Lighting network; past it only its line says what it lights.
+pub const LINKS_SHOWN: usize = 12;
+
+/// The objects a light can light, as transforms in the order they were made: those with a mesh or a NURBS surface
+/// that is not an intermediate object.
+fn lit_objects(g: &Graph) -> Vec<NodeId> {
+    let mut out: Vec<NodeId> = Vec::new();
+    for id in g.nodes() {
+        let Some(n) = g.node(id) else { continue };
+        if !(n.ty().is_a("mesh") || n.ty().is_a("nurbsSurface")) {
+            continue;
+        }
+        if n.ty().attr_index("intermediateObject").is_some_and(|i| n.bool(i)) {
+            continue;
+        }
+        let tr = dag::transform_of(g, id);
+        if tr != NO_NODE && !out.contains(&tr) {
+            out.push(tr);
+        }
+    }
+    out
+}
+
+/// Which of `objects` a light shape lights, by the scene's light links. With no links at all a light lights all of
+/// them or none, as it is in the default light set or not, so the table is not asked object by object.
+fn lights_what(g: &Graph, table: &aztek_scene::light_cmds::LinkTable, light: NodeId, objects: &[NodeId]) -> Vec<NodeId> {
+    if table.is_empty() {
+        return if aztek_scene::lights::illuminates_by_default(g, light) { objects.to_vec() } else { Vec::new() };
+    }
+    objects
+        .iter()
+        .copied()
+        .filter(|&o| dag::shapes(g, o, false).into_iter().filter(|&s| g.node(s).is_some_and(|n| n.ty().is_a("mesh") || n.ty().is_a("nurbsSurface"))).any(|s| table.lights(g, light, s)))
+        .collect()
+}
+
+/// What a light lights, said in a few words: "lights all 5", "lights 2 of 5", "lights none". Empty with no objects.
+fn lights_line(g: &Graph, light: NodeId) -> String {
+    let objects = lit_objects(g);
+    if objects.is_empty() {
+        return String::new();
+    }
+    let table = aztek_scene::light_cmds::LinkTable::read(g);
+    let n = lights_what(g, &table, light, &objects).len();
+    match n {
+        0 => "lights none".to_string(),
+        n if n == objects.len() => format!("lights all {n}"),
+        n => format!("lights {n} of {}", objects.len()),
+    }
 }
 
 /// Layers top down by the longest way from a source; nodes with no wire at all go in rows beneath. With `near`, a
@@ -902,6 +979,12 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             if let Some(e) = float_attr(g, shape, "aiExposure").or_else(|| float_attr(g, shape, "exposure")) {
                 if e != 0.0 {
                     parts.push(format!("exposure {}", crate::mel::fmt_float(e)));
+                }
+            }
+            if aztek_scene::lights::shape_of(g, id).is_some() {
+                let line = lights_line(g, shape);
+                if !line.is_empty() {
+                    parts.push(line);
                 }
             }
             parts.join(", ")
@@ -1241,6 +1324,8 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Area", "shadingNode -asLight aiAreaLight"),
     ("lighting", "Harold", "Sky Dome", "shadingNode -asLight aiSkyDomeLight"),
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
+    ("lighting", "Light Linking", "Make Light Links (selected lights and objects)", "lightlink -make -useActiveLights -useActiveObjects"),
+    ("lighting", "Light Linking", "Break Light Links (selected lights and objects)", "lightlink -b -useActiveLights -useActiveObjects"),
     ("ml", "Models", "Model", "createNode azModel"),
     ("ml", "Run", "Run a Model", "createNode azInfer"),
     ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain -background"),
@@ -1886,6 +1971,19 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
         }
         "materials" => materials_options(g, a, b, &from, &to, &mut out),
         "scene" | "rig" | "lighting" | "simulation" if both_objects => {
+            // A light and an object, either way round: light it, or stop lighting it.
+            if context == "lighting" {
+                let light_first = aztek_scene::lights::shape_of(g, a).is_some();
+                let (light, object, lname, oname) = if light_first { (a, b, &from, &to) } else { (b, a, &to, &from) };
+                if let Some(shape) = aztek_scene::lights::shape_of(g, light).filter(|_| lit_objects(g).contains(&object)) {
+                    let table = aztek_scene::light_cmds::LinkTable::read(g);
+                    if lights_what(g, &table, shape, &[object]).is_empty() {
+                        out.push((format!("Light {oname}"), format!("lightlink -make -light {lname} -object {oname}")));
+                    } else {
+                        out.push((format!("Stop Lighting {oname}"), format!("lightlink -b -light {lname} -object {oname}")));
+                    }
+                }
+            }
             if context == "scene" {
                 out.push((format!("Parent under {from}"), format!("parent {to} {from}")));
             }

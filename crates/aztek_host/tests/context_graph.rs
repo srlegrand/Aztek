@@ -340,6 +340,7 @@ fn every_tool_of_every_context_runs() {
             ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
             ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
             ("simulation", _, _) => "select -r cloth1;",
+            ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
             _ => "select -r box;",
         };
         let src = format!("{select} {};", mel.replace("{root}", "box"));
@@ -731,6 +732,86 @@ fn a_long_run_of_edits_shows_its_first_rows_and_how_many_more() {
     assert!(last["index"].is_null());
     assert!(last["text"].as_str().unwrap().starts_with(&format!("{} more", count - aztek_host::context_graph::MAX_ROWS)), "{last}");
     assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+}
+
+/// Light linking in the Lighting context: the line under a light says what it lights, a light that lights only some
+/// objects is wired to them, and a wire dragged from a light to an object offers to light it or stop lighting it.
+#[test]
+fn light_links_show_in_the_lighting_context() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyPlane -n ground; polySphere -n ballA; polySphere -n ballB; \
+         directionalLight -n sun; pointLight -n bulb; spotLight -n spot -exclusive true; pointLight -n glow -exclusive true; \
+         lightlink -b -light bulb -object ground; lightlink -make -light glow -object ballA; select -cl;",
+    )
+    .unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "sun")["info"], "intensity 1, lights all 3");
+    assert_eq!(node(&v, "bulb")["info"], "intensity 1, lights 2 of 3");
+    assert_eq!(node(&v, "spot")["info"], "intensity 1, lights none");
+    assert_eq!(node(&v, "glow")["info"], "intensity 1, lights 1 of 3");
+    // Only a light that lights some is wired to what it lights; those stand at the edge.
+    assert!(wired(&v, "bulb", "ballA") && wired(&v, "bulb", "ballB") && !wired(&v, "bulb", "ground"), "{}", v["wires"]);
+    assert!(wired(&v, "glow", "ballA") && !wired(&v, "glow", "ballB"), "{}", v["wires"]);
+    assert!(!wired(&v, "sun", "ballA") && !wired(&v, "spot", "ballA"), "{}", v["wires"]);
+    assert_eq!(node(&v, "ballA")["edge"], true);
+    // A wire from a light to an object, either way round.
+    let opts = |c: &Core, from: &str, to: &str| -> Vec<(String, String)> {
+        let v = connect_options(c, &serde_json::json!({"context": "lighting", "root": "", "from": from, "to": to}).to_string());
+        v.as_array().unwrap().iter().map(|o| (o[0].as_str().unwrap().to_string(), o[1].as_str().unwrap().to_string())).collect()
+    };
+    let o = opts(&c, "bulb", "ground");
+    assert_eq!(o[0], ("Light ground".to_string(), "lightlink -make -light bulb -object ground".to_string()), "{o:?}");
+    let o = opts(&c, "ballB", "sun");
+    assert_eq!(o[0], ("Stop Lighting ballB".to_string(), "lightlink -b -light sun -object ballB".to_string()), "{o:?}");
+    // Light to light, or to a camera: nothing about linking.
+    c.mel_checked("camera -n shot;").unwrap();
+    assert!(!opts(&c, "sun", "bulb").iter().any(|(l, _)| l.starts_with("Light") || l.starts_with("Stop")));
+    assert!(!opts(&c, "sun", "shot").iter().any(|(l, _)| l.starts_with("Light") || l.starts_with("Stop")));
+    // What the menus run does what they say, and undo takes it back.
+    c.mel_checked("lightlink -make -light bulb -object ground").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1, lights all 3");
+    c.mel_checked("undo").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1, lights 2 of 3");
+    // An object selected in the scene stands at the edge, ready to be dragged to.
+    c.mel_checked("select -r ground").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "ground")["edge"], true);
+    // The Tab menu makes and breaks links between what is selected.
+    let tools = v["tools"].as_array().unwrap();
+    let mel_of = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap().starts_with(label)).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r spot ballB; {}", mel_of("Make Light Links"))).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "spot")["info"], "intensity 1, lights 1 of 3");
+    c.mel_checked(&format!("select -r spot ballB; {}", mel_of("Break Light Links"))).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "spot")["info"], "intensity 1, lights none");
+    // With nothing selected the menu's entry fails as a command does, and nothing changes.
+    c.mel_checked("select -cl").unwrap();
+    assert!(c.mel_checked(&mel_of("Make Light Links")).is_err());
+    // A linked object deleted: the light's line counts what is left, and no wire leads to nothing.
+    c.mel_checked("delete ballA").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "glow")["info"], "intensity 1, lights none");
+    assert!(!ids(&v).iter().any(|i| i == "ballA"));
+}
+
+/// A light that lights many objects but not all is not wired to them: its line says how many.
+#[test]
+fn a_light_that_lights_many_is_not_wired_to_each() {
+    let mut c = Core::new();
+    c.mel_checked("for ($i = 0; $i < 20; $i++) polyCube -n (\"box\" + $i); pointLight -n bulb; lightlink -b -light bulb -object box0; pointLight -n few -exclusive true; for ($i = 0; $i < 12; $i++) lightlink -make -light few -object (\"box\" + $i);").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "bulb")["info"], "intensity 1, lights 19 of 20");
+    assert!(!v["wires"].as_array().unwrap().iter().any(|w| w[0] == "bulb" && w[1] != "defaultHaroldRenderOptions"), "{}", v["wires"]);
+    assert_eq!(node(&v, "few")["info"], "intensity 1, lights 12 of 20");
+    assert!(wired(&v, "few", "box11") && !wired(&v, "few", "box12"));
+}
+
+/// The lighting network of a scene with no objects says nothing of what its lights light.
+#[test]
+fn light_links_say_nothing_with_no_objects() {
+    let mut c = Core::new();
+    c.mel_checked("pointLight -n bulb -exclusive true").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1");
 }
 
 // ============================================================================================================ Materials

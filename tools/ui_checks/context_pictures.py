@@ -27,9 +27,12 @@ SHOTS = [
     ("simulation", "../../tests/unit_scenes/simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
     ("simulation", "simulation/washing_day_in_a_gale.ma", "gale", "mantis-example-washing-day", 60),
     ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),
+    # A unit scene opened from its kept binary form (.azb), the one whose reading warned before 16/12/2026.
+    ("rig", "../../tests/unit_scenes/rig_and_animation/a_skinned_arm_with_ik.azb", "armIk", "mantis-unit-scene-azb"),
     ("materials", "materials/the_apothecarys_shop.ma", "greenGlassSurface", "mantis-context-materials"),
     ("materials", "../../tests/unit_scenes/materials/swatches_of_every_kind.ma", "standardSurfaceSwatch", "mantis-materials-swatches"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
+    ("lighting", "lighting/the_last_act.ma", "followSpot", "mantis-lighting-links", 60),
     ("compute", "../../tests/unit_scenes/compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("compute", "compute/the_mill_overnight.ma", "tonight", "mantis-example-mill", 48),
     ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),

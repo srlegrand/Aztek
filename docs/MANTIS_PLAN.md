@@ -144,7 +144,7 @@ How an item is worked:
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
      themselves, so adding a scene needs no edit to a test.: done 15/12/2026 (see Done).
-   - b. (in progress, 16/12/2026 10:25 UTC) Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
+   - b. (done 16/12/2026, see Done) Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
    - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
@@ -220,7 +220,7 @@ How an item is worked:
 
 ## 5. Materials
 
-1. (a done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
+1. (a and b done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
    Hypershade, which stays. Built with Real-Time in mind: the same network drives Harold and the viewport.
    Slices:
    - a. The context (`materials`): textures and their placements, materials and shading groups read off the scene,
@@ -234,7 +234,7 @@ How an item is worked:
 
 ## 6. Lighting
 
-1. (a in progress, 16/12/2026 09:50 UTC) Past a view of the lights: a USD lighting context. Layers and overrides as
+1. (a done 16/12/2026) Past a view of the lights: a USD lighting context. Layers and overrides as
    nodes, light linking, light filters, collections and pattern-based assignment, render settings and render passes
    as prims, variants, per-shot overrides on a shared sequence setup, a live Harold preview. Take the best of the
    node-based lighting tools that exist; nothing copied.
@@ -242,7 +242,7 @@ How an item is worked:
    - a. Light linking in the Lighting context: the line under each light says what it lights, a light that lights only
      some objects is wired to them, a wire dragged from a light to an object makes or breaks the link, the Tab menu
      makes and breaks links between the selected lights and objects, and Harold renders by it. An example and unit
-     scenes.
+     scenes: done 16/12/2026 (see Done).
    - b. Light filters (the reference renderer's blocker, gobo and decay) as nodes above the lights they act on, with
      Harold honouring them.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take.
@@ -253,8 +253,15 @@ How an item is worked:
 
 ## 7. Harold in the viewport
 
-1. Harold renders in the viewport itself as a renderer choice in the panel's Renderer menu, progressive, with
-   the manipulators and selection still working over it.
+1. (a in progress, 16/12/2026 11:55 UTC) Harold renders in the viewport itself as a renderer choice in the panel's
+   Renderer menu, progressive, with the manipulators and selection still working over it.
+   Slices:
+   - a. Harold in the Renderer menu: the view shows Harold's progressive picture through its own camera at its own
+     size, started again when the scene, the frame, the camera or the size changes; the manipulators and guides drawn
+     over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on.
+   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are.
+   - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
+   - d. The OpenGL viewport.
 
 ## 8. Compositing
 
@@ -298,6 +305,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1a (16/12/2026): a light that lights more than 12 objects (and not all) is not wired to them, only its
+  line says how many, since a row of dozens of objects runs off the view (`the_last_act`'s footlights light 37). Is
+  12 right, or should such a light show what it is kept from instead?
+- Lighting 6.1a: Harold now renders a light out of the default light set (Illuminates by Default off) dark until it
+  is linked, also in a scene with no links at all; before, it lit everything there. It is `main`'s file
+  (`aztek_scene/src/harold/mod.rs`): take it to `main`?
 - Scene format 4.1a (16/12/2026): the text form is built under the working names `aztekAscii` (the `file -type` and
   translator name), `.aza`, the first line `//Aztek ASCII 1.0 scene` and `requires aztek "<version>"`, kept in
   `crates/aztek_scene/src/ma_file.rs` and `app/src/fileoptions.h`. The plan named the extensions; the type name and the
@@ -518,6 +531,34 @@ How an item is worked:
   Xvfb changes, deletes, undoes, leaves the context, opens new scenes and closes the view while swatches draw. The
   longest the interface was held was about 0.3 s, the same with the Scene context shown, so the software viewport's
   redraw and not the swatches (no GPU here, speed not otherwise measured). Left: a material's own network (1c).
+
+- 16/12/2026: Stability pass, Lighting, all 9 scenes (3 examples, 6 unit scenes, `the_last_act` and the three light
+  linking scenes among them): `context_stability.py lighting lighting` under Xvfb. Aztek was there at the end and no
+  dialog came up; 3 to 6 menus opened in each. The one error line, once a scene, was Make Light Links from the Tab
+  menu with no light selected; its message now says what to select (`lightlink: select at least one light and one
+  object`). Nothing else found.
+
+- 16/12/2026: Lighting 6.1a, light linking in the Lighting context (`aztek_host/src/context_graph.rs`). The line
+  under each light says `lights all N`, `lights n of N` or `lights none`; a light that lights some but not all, and
+  no more than 12 (`LINKS_SHOWN`), is wired to each object it lights, at the edge; an object selected in the scene
+  stands at the edge; a drag between a light and an object offers Light or Stop Lighting; Tab has Make and Break Light
+  Links for the selection. Harold now leaves a light out of the default light set dark until it is linked, also with
+  no links in the scene (it lit everything before; `aztek_scene/src/harold/mod.rs`). Example `the_last_act`, unit
+  scenes `a_light_that_lights_one_object`, `a_light_kept_from_the_floor`, `a_light_that_lights_nothing`. Tests in
+  `context_graph.rs`, `mantis_examples.rs` and `aztek_scene/tests/harold.rs`. Left: the viewport was not checked for
+  a light out of the default set with no links (`aztek_host/src/lighting.rs` handles it by its own code); shadow links
+  are not shown.
+
+- 16/12/2026: Contexts, 9b: every unit scene is kept as `.ma`, `.aza` and `.azb` side by side (126 scenes, 252 new
+  files), written by `examples/tools/save_unit_scenes_in_every_form.py` at the end of `make_mantis_unit_scenes.mel`.
+  `scene_format.rs`'s new test opens the three files of each, fails on a warning in opening, compares them saved as
+  `.ma`, and names each failing scene, a missing form and a form whose `.ma` is gone. The tests now see the file
+  reader's warnings (`aztek_host::install_logger`), which they never had: that found `a_skinned_arm_with_ik.ma`
+  warning `polyCylinder1.out -> transformGeometry1.ig` on opening, a connection the reference writes into a
+  transformGeometry in a mesh's history, now left to the history chain that already made it (`ma_file.rs`,
+  `ma_file/history_io.rs`; tests in `aztek_scene/tests/rig_files.rs`). The two `scene_format.rs` tests run one at a
+  time, since the playback range is the process's and two Cores at once mixed it. Seen and not fixed: a file of
+  junk bytes named `.ma` opens as an empty scene with no error (an `.aza` of junk is refused).
 
 - 16/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the third pass over this
   context): `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes. Aztek was there at the end and

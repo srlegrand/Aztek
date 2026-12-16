@@ -663,6 +663,37 @@ playbackOptions -min 1 -max 48;
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -10 0 0 shotCam;
 mantisSave("lighting", "a_look_that_changes");
 
+// Light linking: a light that lights one object of three (out of the default light set, linked to the ball alone).
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polySphere -n "ball" -r 1.5; move -3 1.5 0 ball;
+polyCube -n "box" -w 2 -h 2 -d 2; move 3 1 0 box;
+pointLight -n "glow" -intensity 60 -rgb 1 0.5 0.2 -exclusive true; move -3 4 2 glow;
+lightlink -make -light glow -object ball;
+directionalLight -n "sun" -intensity 1; rotate -50 30 0 sun;
+camera -n "shotCam"; move 0 6 14 shotCam; rotate -20 0 0 shotCam;
+mantisSave("lighting", "a_light_that_lights_one_object");
+
+// Light linking: a light kept from one object (the floor), lighting the others.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyCylinder -n "post" -r 0.5 -h 4; move -3 2 0 post;
+polyTorus -n "ring" -r 1.2 -sr 0.3; move 3 1.5 0 ring; rotate 90 0 0 ring;
+spotLight -n "key" -intensity 300 -coneAngle 60; move 0 9 6 key; rotate -55 0 0 key;
+lightlink -b -light key -object floor;
+ambientLight -n "base" -intensity 0.15;
+camera -n "shotCam"; move 0 6 14 shotCam; rotate -20 0 0 shotCam;
+mantisSave("lighting", "a_light_kept_from_the_floor");
+
+// Light linking: a light out of the default light set with no links lights nothing, beside one that lights all.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyCone -n "cone" -r 1.2 -h 3; move 0 1.5 0 cone;
+pointLight -n "unlinked" -intensity 200 -exclusive true; move 0 5 3 unlinked;
+directionalLight -n "sun" -intensity 1.2; rotate -45 -30 0 sun;
+camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
+mantisSave("lighting", "a_light_that_lights_nothing");
+
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
 // renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the
@@ -1818,3 +1849,7 @@ camera -n "barsCam"; move 0 6 18 barsCam; rotate -14 0 0 barsCam;
 // Played and stopped once, so the file holds the graph where it starts and opens looking as it does after Stop.
 rtPlay; rtStop;
 mantisSave("real_time", "eight_bars_on_one_clock");
+
+// ============================================================================================================ Forms
+// Every unit scene held as .aza and .azb beside its .ma, the same scene in each (tests/scene_format.rs compares them).
+python("exec(open('examples/tools/save_unit_scenes_in_every_form.py').read())");
