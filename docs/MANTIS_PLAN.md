@@ -491,6 +491,14 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Scene, all 6 scenes (1 example, 5 unit scenes, the new `.aza` one among them; the third
+  pass over this context): `context_stability.py scene scene` under Xvfb, about 25 minutes. Aztek was there at the
+  end and the Script Editor got no error line; 8, 3, 5, 1, 4 and 4 menus opened, Tab, drags and drops made in each.
+  Still seen, not fixed: in `a_village_street` after the pass, nodes lie on top of group1, group2, group4 and group5
+  ("4 inside" over "3 inside"), as on 15/12/2026. The layout (`context_graph.rs`, `layout`) gives every item its own
+  place; what the view keeps is `placed_` in `contextview.cpp`, positions of dragged nodes by id, which a node made
+  again under a name another had (Delete and undo, Tab's Empty Group) would take over. To look into with a test that
+  deletes, undoes and checks `sitting_on_another` against the view's own positions.
 - 16/12/2026: Scene format 4.1a, `.aza`: Aztek's own scene text (working names `aztekAscii`, `.aza`), the statements of
   `.ma` under a header of Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`), taken by `file -save`, `-open`,
   `-import`, `-reference`, `-exportAll`, `-exportSelected`, `-saveReference` and `-compress`, by `translator`, and by
