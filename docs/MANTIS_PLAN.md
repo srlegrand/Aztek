@@ -532,6 +532,13 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Real-Time, all 9 scenes (4 games, 5 unit scenes; the third pass over this context):
+  `context_stability.py real_time realtime` under Xvfb, about 48 minutes. Aztek was there at the end and the Script
+  Editor got no error line; Play and Build... pressed in each, the Build into dialog came up and was closed. As on
+  15/12/2026, `knock_down_the_wall` and `out_of_the_hedge_maze` were framed too small for the pass to find a node
+  (Tab and 23 clicks in empty space only), and on the other seven a node's menu offered only Play, so no drags were
+  tried. Nothing new found; nothing fixed.
+
 - 16/12/2026: Scene format 4.1c1, the modelling node's edits as a list: in `.aza` (and so `.azb`) each edit of an
   `azPolyEdits` node is a `polyEdit` statement, its kind first, its fields as flags and each setting on a line of its
   own; reading turns the list back into the string `.ma` carries, so the three forms hold the same scene. A list is
