@@ -13,6 +13,7 @@ pub mod network;
 pub mod settings;
 pub mod strands;
 pub mod swatch;
+pub mod view_render;
 
 use std::collections::HashMap;
 use std::sync::Arc;

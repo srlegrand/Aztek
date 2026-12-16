@@ -93,6 +93,9 @@ pub enum RendererKind {
     /// ambient occlusion.
     #[default]
     Realtime,
+    /// Harold in the menu: Harold's progressive render through the view's camera stands in for the surfaces, with the
+    /// guides and manipulators over it (Mantis, plan item 7). The Vulkan viewport's alone.
+    Harold,
 }
 
 impl RendererKind {
@@ -100,6 +103,7 @@ impl RendererKind {
         Some(match s.to_ascii_lowercase().as_str() {
             "viewport2" | "viewport 2.0" | "viewport 2" | "vp2" | "legacy" => RendererKind::Viewport2,
             "realtime" | "real-time" | "real time" | "default" => RendererKind::Realtime,
+            "harold" => RendererKind::Harold,
             _ => return None,
         })
     }
@@ -107,6 +111,7 @@ impl RendererKind {
         match self {
             RendererKind::Viewport2 => "viewport2",
             RendererKind::Realtime => "realtime",
+            RendererKind::Harold => "harold",
         }
     }
 }
@@ -196,6 +201,10 @@ pub struct View {
     pub want_capture: bool,
     /// Whether this view already said the device cannot draw the Realtime renderer.
     rt_warned: bool,
+    /// Harold's render for this view, while the Renderer menu has Harold.
+    harold: Option<aztek_scene::harold::view_render::ViewRender>,
+    /// Tells this view's Harold pictures from another view's.
+    harold_id: u64,
     /// A swapchain remake that failed: retry at the next frame rather than every time the window moves.
     resize_retry: bool,
     resize_reported: bool,
@@ -277,6 +286,11 @@ impl View {
             capture: None,
             want_capture: false,
             rt_warned: false,
+            harold: None,
+            harold_id: {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            },
             resize_retry: false,
             resize_reported: false,
         }
@@ -405,11 +419,20 @@ impl View {
             core.push("// Warning: the Default renderer needs a graphics device with 256 bytes of push constants: drawing with Legacy //".to_string(), crate::core::LineKind::Warning);
         }
         self.vp.prepare_lights(&self.gpu, &self.r, &mut core.s, &items, realtime);
+        let harold = self.renderer == RendererKind::Harold && !self.gpu.is_gl();
+        if harold {
+            self.update_harold(core);
+        } else {
+            self.harold = None;
+            self.vp.picture = None;
+        }
         if self.gpu.is_gl() {
             self.render_gl(core, &items, bg, index);
             return;
         }
         let post = self.post.as_mut().expect("a Vulkan view has its post pass");
+        // Harold's picture is already through the view transform, as the Render View shows it.
+        let harold = harold && self.vp.picture.is_some();
         // The post pass reads the scene's images, its material and the sky dome the reflections fall back on.
         let (env, env_rot, env_set) = self.vp.lit.as_ref().map(|l| l.environment()).unwrap_or(([0.0; 4], [0.0, 0.0, 0.0, 1.0], None));
         // The scene's colour management: the view transform the picture is shown through.
@@ -495,7 +518,7 @@ impl View {
         } else {
             None
         };
-        let settings = crate::post::PostSettings {
+        let mut settings = crate::post::PostSettings {
             ambient_occlusion: d.ambient_occlusion && !d.xray,
             ao_radius: d.ao_radius as f32,
             ao_intensity: d.ao_intensity as f32,
@@ -520,7 +543,19 @@ impl View {
                 Some(e) => [e.color[0] * e.camera, e.color[1] * e.camera, e.color[2] * e.camera, if e.image.is_some() { 2.0 } else { 1.0 }],
                 None => [0.0; 4],
             },
+            view_transform: true,
         };
+        if harold {
+            // Harold's picture is the finished render: none of the view's own lighting goes over it, and it is shown
+            // as it came, already through the view transform.
+            settings.ambient_occlusion = false;
+            settings.contact = None;
+            settings.bounce = 0.0;
+            settings.dof = None;
+            settings.reflections = false;
+            settings.planar_reflection = false;
+            settings.view_transform = false;
+        }
         // Reflections and refraction, from the scene's colour, depth and material, before the picture is put together.
         self.gpu.begin_reflection();
         self.post.as_ref().unwrap().draw_reflection(&self.gpu, proj, ortho, &settings);
@@ -1015,6 +1050,39 @@ impl View {
             }
         }
         out
+    }
+
+    /// Harold for this view: starts its render again when what the view shows changed, says once what went wrong, and
+    /// takes the newest picture into the texture the view draws.
+    fn update_harold(&mut self, core: &mut Core) {
+        let e = self.gpu.extent();
+        let cam = aztek_scene::harold::view_render::ViewCamera { to_world: self.vp.cam.view().inverse(), hfov: self.vp.cam.hfov, orthographic: self.vp.cam.ortho(), ortho_width: self.vp.cam.ortho_width };
+        let hr = self.harold.get_or_insert_with(Default::default);
+        match hr.update(&mut core.s, &self.cam_node, &cam, e.width, e.height) {
+            Ok(_) => {}
+            Err(why) => {
+                core.push(format!("// Warning: Harold in the view: {why} //"), crate::core::LineKind::Warning);
+                self.vp.picture = None;
+            }
+        }
+        if let Some(why) = hr.take_render_failure() {
+            core.push(format!("// Warning: Harold in the view stopped: {why} //"), crate::core::LineKind::Warning);
+        }
+        if hr.failure().is_some() {
+            self.vp.picture = None;
+            return;
+        }
+        if let Some(pic) = hr.picture(self.harold_id) {
+            let gpu = &self.gpu;
+            if let Some(t) = crate::textures::with_cache(gpu, |c| c.get_picture(gpu, &pic)) {
+                self.vp.picture = Some(t);
+            }
+        }
+    }
+
+    /// Whether the view is still refining a picture and wants to be drawn again soon: Harold's render, running.
+    pub fn busy(&self) -> bool {
+        self.renderer == RendererKind::Harold && self.harold.as_ref().and_then(|h| h.status()).is_some_and(|st| !st.done)
     }
 
     fn overlay(&mut self, core: &mut Core, items: &[crate::viewport::DrawItem]) {
@@ -3121,6 +3189,8 @@ mod renderer_tests {
         assert_eq!(RendererKind::parse("real-time"), Some(RendererKind::Realtime));
         assert_eq!(RendererKind::parse("Legacy"), Some(RendererKind::Viewport2));
         assert_eq!(RendererKind::parse("Default"), Some(RendererKind::Realtime));
+        assert_eq!(RendererKind::parse("Harold"), Some(RendererKind::Harold));
+        assert_eq!(RendererKind::Harold.name(), "harold");
         assert_eq!(RendererKind::parse("eevee"), None);
         assert_eq!(RendererKind::default(), RendererKind::Realtime);
     }

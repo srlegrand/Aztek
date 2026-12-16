@@ -488,6 +488,22 @@ statements, listed in the Geometry context with the subdivide off.*
 *A copy with the point move's statement broken by hand: it opens with four edits and a warning naming `wallEdits`
 and the line.*
 
+## Harold in the view
+
+A view's Renderer menu has Harold beside Default and Legacy (since 16/12/2026). The view then shows the scene as Harold
+renders it, through the view's own camera at the view's own size: a coarse picture at once, then pass after pass until
+the samples are in. Tumble, pan, change the scene, the frame or the window, and it starts again from the coarse
+picture. The manipulators, guides, gates and heads up display stay over the picture, and a click selects what it is
+over. A picture too large for the memory free, a scene that cannot be translated or a render that fails is a line in
+the Script Editor, and the view goes on. Next: the selection drawn over the picture, and the render in a worker
+process.
+
+![Harold in the view: the still life through its camera, the sky HDRI behind it, refined in the view](docs/mantis-harold-in-the-view.png)
+*`a_still_life` with Harold chosen in the view's Renderer menu.*
+
+![The teapot selected with the Move tool: the manipulator drawn over Harold's picture](docs/mantis-harold-in-the-view-move.png)
+*The Move tool's manipulator over the picture, on the teapot.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -637,6 +653,8 @@ stage's.*
 - `tools/compat/run.py` runs open source scripts made for the reference and fails when one that passed stops passing.
 - `crates/aztek_usd/tests/production_scenes.rs` and `tools/mantis_usd_check.py` read, draw, import, export and import
   again the open production USD scenes, and skip those not fetched.
+- `crates/aztek_scene/tests/harold_view.rs` renders through a view's camera and tries each way Harold in the view can
+  fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes.
 - `crates/aztek_host/tests/viewport_culling.rs` draws the unit scenes of single-sided and mirrored meshes in the real
   program, with Vulkan and with OpenGL, and checks which faces each view leaves out.
 
@@ -644,7 +662,8 @@ stage's.*
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
 there are any; a material's own network in the Materials context; a USD lighting
-context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
+context; the selection over Harold in the view and its render in a worker process; a Compositing context; a small
+compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
 

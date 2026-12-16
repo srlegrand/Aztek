@@ -977,6 +977,17 @@ pub extern "C" fn aztek_view_render(id: i32) {
     })
 }
 
+/// 1 while the view is still refining its picture (Harold in the Renderer menu, rendering) and wants to be drawn again
+/// soon, 0 when it has nothing more to show until something changes.
+#[no_mangle]
+pub extern "C" fn aztek_view_busy(id: i32) -> i32 {
+    with(|h| {
+        let mut busy = false;
+        use_view(h, id, |_, v| busy = v.busy());
+        busy as i32
+    })
+}
+
 /// Mouse events in physical pixels. kind 0 press, 1 move, 2 release; button 1 left, 2 middle, 3 right; mods bits
 /// 1 shift, 2 ctrl, 4 alt; buttons the held set (bit 1 left, 2 middle, 4 right). Returns 1 to redraw.
 #[no_mangle]

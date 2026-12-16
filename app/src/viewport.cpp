@@ -342,6 +342,8 @@ void ViewportWidget::render_frame() {
         }
     } else if (id_) {
         aztek_view_render(id_);
+        // A picture still being refined (Harold in the Renderer menu): drawn again shortly with what it has by then.
+        if (aztek_view_busy(id_)) QTimer::singleShot(100, this, [this] { update(); });
     }
     profile_line(QString("render %1").arg(camera_), t);
 }

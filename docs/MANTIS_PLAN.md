@@ -257,12 +257,13 @@ How an item is worked:
 
 ## 7. Harold in the viewport
 
-1. (a in progress, 16/12/2026 11:55 UTC) Harold renders in the viewport itself as a renderer choice in the panel's
-   Renderer menu, progressive, with the manipulators and selection still working over it.
+1. (a done 16/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's Renderer menu,
+   progressive, with the manipulators and selection still working over it.
    Slices:
    - a. Harold in the Renderer menu: the view shows Harold's progressive picture through its own camera at its own
      size, started again when the scene, the frame, the camera or the size changes; the manipulators and guides drawn
-     over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on.
+     over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on:
+     done 16/12/2026 (see Done).
    - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are.
    - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
    - d. The OpenGL viewport.
@@ -540,6 +541,30 @@ How an item is worked:
   `tools/ui_checks/fold_list_file.py`, unit scene `scene/a_modelling_node_as_a_list.aza`; the fold unit scenes' `.aza`
   and `.azb` written again. Left: compositing networks once section 8 has them (c2); the statement's name under
   Questions.
+
+- 16/12/2026: Harold in the view, 7a: the Renderer menu has Harold beside Default and Legacy. The view shows Harold's
+  progressive render through the view's own camera at the view's own size (not the render settings'), started again
+  on a change to the scene, the frame, the camera or the size, and not on what its own translation does to the scene;
+  the picture through the view transform as the Render View shows it, none of the view's own lighting over it. The
+  surfaces are still drawn under the picture, so a click selects and the guides and manipulators drawn after it meet
+  their depth. A picture too large for the free memory is refused with both figures, a translation that fails is
+  said once, a render whose thread panics ends as a failed render said once; each is a Script Editor line and the
+  view goes on. Any Harold render's thread panicking (the Render View's too) now ends that render only, and its locks
+  no longer stop the caller (`aztek_render/src/render.rs`). `crates/aztek_scene/src/harold/view_render.rs`, tests in
+  `aztek_scene/tests/harold_view.rs`, `tools/ui_checks/harold_in_view.py` under Xvfb (the still life through its
+  camera, the Move tool's manipulator over the picture, an apple clicked and selected, then ten moves while it
+  renders, frame changes, the window resized, F, a new scene and the example opened again: Aztek still there, no
+  Harold line in the Script Editor). Found on the way: the picture's quad set a millionth inside the near plane was
+  clipped away by float precision with the camera far from the origin; it is now given in clip space. Left: the
+  selection drawn over the picture and the grid hidden by Harold's surfaces (7b), the render in a worker process
+  (7c), the OpenGL viewport (7d). Not measured: how fast it refines or follows a tumble with a GPU; here it draws in
+  software, and each camera move translates the scene again.
+
+- 16/12/2026: Stability pass, Materials with swatches, all 12 scenes (the example and 11 unit scenes, the two swatch
+  scenes among them): `context_stability.py materials materials` under Xvfb, about 37 minutes. Aztek was there at the
+  end and no dialog came up. The error lines are the refusals of Assign seen before (nothing selected, or a material
+  just made selected). In `swatches_of_every_kind` (55 nodes in one wide row) no node button was pressed: framed whole,
+  the buttons are too small to find. Nothing else found.
 
 - 16/12/2026: Materials 1b, swatches. Every material and texture node in the Materials context shows Harold's
   picture of it under its name (`haroldSwatch`, as the Hypershade's swatches): a material on a ball, a texture flat.

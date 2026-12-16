@@ -799,6 +799,9 @@ pub struct Viewport {
     pub shadow: Option<crate::lighting::ShadowPlan>,
     /// The ground plane's reflection pass draws with this view instead of the camera's (#302).
     pub planar: Option<DMat4>,
+    /// A rendered picture standing in for the surfaces (Harold in the Renderer menu): drawn over them, filling the view,
+    /// before the guides and manipulators, which still read the surfaces' depth.
+    pub picture: Option<crate::textures::Loaded>,
     /// The mesh that is the reflector, left out of the mirrored draw.
     pub planar_skip: NodeId,
     /// A flat colour for the mirrored pass instead of the material, for measuring its image (#302).
@@ -912,6 +915,7 @@ impl Viewport {
             shadow: None,
             environment: None,
             planar: None,
+            picture: None,
             planar_skip: NO_NODE,
             planar_debug_color: None,
             back: false,
@@ -2101,7 +2105,9 @@ impl Viewport {
         if planar || self.back {
             return;
         }
-        if !gpu.is_gl() {
+        if let Some(t) = self.picture.filter(|_| !gpu.is_gl() && r.materials()) {
+            self.draw_picture(gpu, r, t, view);
+        } else if !gpu.is_gl() {
             crate::usd_view::draw(gpu, r, s, vp, view);
         }
         self.draw_image_planes(gpu, r, s);
@@ -2472,6 +2478,34 @@ impl Viewport {
             r.draw(gpu, &b, None, pv.len() as u32);
             gpu.drop_buffer(b);
         }
+    }
+
+    /// A rendered picture over the whole view, unlit and as it is: a quad given straight in clip space, just behind the
+    /// near plane, depth tested so nothing drawn hides it and written to no depth, so what is drawn after it still meets
+    /// the surfaces' depth. In clip space it has no precision to lose to a camera far from the origin, and is the same
+    /// for an orthographic view.
+    fn draw_picture(&mut self, gpu: &mut Gpu, r: &Renderer, t: crate::textures::Loaded, view: DMat4) {
+        // Depth runs 1 at the near plane to 0 far away; y runs down the view here, as the picture's rows do.
+        let z = 0.999;
+        let corners = [[-1.0f32, -1.0, z], [1.0, -1.0, z], [1.0, 1.0, z], [-1.0, 1.0, z]];
+        let verts: Vec<crate::render::ShadedVertex> = corners.iter().map(|c| crate::render::ShadedVertex { pos: *c, nrm: [0.0, 0.0, 1.0] }).collect();
+        // A texture's v runs up the picture, as UVs do: the top row is at v 1.
+        let uvs: Vec<[f32; 2]> = vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        let idx: Vec<u32> = vec![0, 1, 2, 0, 2, 3];
+        let vb = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &verts);
+        let ub = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &uvs);
+        let ib = gpu.buffer_with(vk::BufferUsageFlags::INDEX_BUFFER, &idx);
+        let m = DrawMaterial { unlit: true, color: [1.0; 3], transparency: 0.0, ..no_material() };
+        let sets = MatSets { color: Some(t.set), alpha: None, alpha_has_alpha: false };
+        let pc = push(DMat4::IDENTITY, DMat4::IDENTITY, view, [1.0; 4], 0.0, 1.0);
+        let (mp, _) = material_push(pc, &m, Some(&sets));
+        let white = crate::textures::white(gpu);
+        r.bind_material(gpu, Kind::MaterialBlend, t.set, white, self.lit.as_ref().map_or(vk::DescriptorSet::null(), |l| l.set));
+        r.push_material(gpu, &mp);
+        r.draw_material(gpu, &vb, &ub, &ib, 0, 6);
+        gpu.drop_buffer(vb);
+        gpu.drop_buffer(ub);
+        gpu.drop_buffer(ib);
     }
 
     /// Image planes: each picture fitted into its gate (a camera's at its depth, or a free plane's own), unlit, with its
