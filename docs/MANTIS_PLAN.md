@@ -219,13 +219,14 @@ How an item is worked:
 
 ## 5. Materials
 
-1. (in progress, 16/12/2026 07:45 UTC) A Materials context: shading networks in the Context View, in step with the
+1. (a done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
    Hypershade, which stays. Built with Real-Time in mind: the same network drives Harold and the viewport.
    Slices:
    - a. The context (`materials`): textures and their placements, materials and shading groups read off the scene,
      with the objects each group is on at the edge; a Tab menu of the materials, textures and utilities the
      Hypershade makes (each with its shading group, as the Hypershade makes it); a wire dragged from a texture to a
-     material asks which input; Assign to Selected on a material. An example and unit scenes.
+     material asks which input; Assign to Selected on a material. An example and unit scenes: done 16/12/2026 (see
+     Done).
    - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
    - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
 
@@ -502,6 +503,22 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Stability pass, Materials (`context_stability.py materials materials` under Xvfb, the example and the
+  nine unit scenes): every button, node menu entry, Tab and drag pressed. Aztek was there at the end. The error lines
+  were all refusals of Assign: with nothing selected (`hyperShade: nothing selected to assign ...`), or with the
+  material the Tab menu had just made selected (`standardSurface2 can't take a material`). Both are right.
+
+- 16/12/2026: Materials 1a, the Materials context (`materials`, between Rig & Animation and Lighting): placements,
+  textures and utilities into materials, materials into shading groups, the objects under their groups at the edge
+  (three or more as one node), rows counted from the bottom so each network is a column. Tab makes the materials,
+  Harold's shaders, textures and utilities with their groups and placements in one undo; drags between nodes offer
+  the inputs (main colour first), bumps, placements and assignments; a drag to nothing from a material offers textures
+  for its colour, from a texture new materials fed by it; a material's button is Assign. Example
+  `the_apothecarys_shop`, nine unit scenes. Left: swatches (1b), a material's own network (1c). Seen and not fixed:
+  in Harold the marble counter (a fractal through a gamma of 2.2) reads plain white and the floor's checker of planks
+  and stone reads as stone alone at that distance; `every_tool_of_every_context_runs` fails on the learned deformer's
+  entry when the model worker is not built beside the test, as it did before this slice.
 
 - 16/12/2026: Stability pass, Scene, all 6 scenes (1 example, 5 unit scenes, the new `.aza` one among them; the third
   pass over this context): `context_stability.py scene scene` under Xvfb, about 25 minutes. Aztek was there at the
