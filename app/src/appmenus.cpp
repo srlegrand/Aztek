@@ -386,81 +386,10 @@ QMenu* MainWindow::file_menu() {
         add_recent_project(where->text());
     });
     project->addAction("Set Project...", [this] { set_project(); });
+    // One entry: the gallery, which shows every example with its picture (srlegrand, 15/12/2026).
     QMenu* examples = m->addMenu("Examples");
-    connect(examples, &QMenu::aboutToShow, this, [this, examples] {
-        examples->clear();
-        // The folder that came with this copy, or the copy built into the program (examples.h).
-        auto label_of = [](const QString& name) {
-            static const QHash<QString, QString> kept = {{"ik", "IK"}, {"fk", "FK"}, {"uv", "UV"}, {"uvs", "UVs"}, {"usd", "USD"}, {"nurbs", "NURBS"}};
-            QStringList words = QFileInfo(name).completeBaseName().split('_', Qt::SkipEmptyParts);
-            for (QString& w : words) w = kept.value(w.toLower(), w);
-            QString label = words.join(' ');
-            if (!label.isEmpty()) label[0] = label[0].toUpper();
-            return label;
-        };
-        // A scene under examples/mantis/<context> opens with the Context View on that context.
-        auto context_of = [](const QString& folder) {
-            static const QHash<QString, QString> keys = {{"scene", "scene"}, {"geometry", "geometry"}, {"simulation", "simulation"}, {"rig_and_animation", "rig"},
-                                                         {"lighting", "lighting"}, {"compute", "compute"}, {"machine_learning", "ml"}, {"real_time", "realtime"}};
-            return keys.value(folder);
-        };
-        auto folder_label = [label_of](const QString& name) {
-            static const QHash<QString, QString> named = {{"rig_and_animation", "Rig && Animation"}, {"machine_learning", "Machine Learning"}, {"real_time", "Real-Time"}};
-            return named.value(name, label_of(name));
-        };
-        auto add_scenes = [this, label_of](QMenu* menu, const QDir& dir, const QString& context) {
-            for (const QString& name : dir.entryList({"*.ma"}, QDir::Files, QDir::Name)) {
-                // Those that start ref_ are what the references example points at.
-                if (name.startsWith("ref_")) continue;
-                const QString path = dir.absoluteFilePath(name);
-                menu->addAction(label_of(name), [this, path, context] {
-                    if (!confirm_unsaved()) return;
-                    open_file(path);
-                    if (context.isEmpty()) return;
-                    // The Geometry context is of one object: the mesh with the most history.
-                    if (context == "geometry")
-                        mel("{ string $best = \"\"; int $most = 0; for ($m in `ls -type mesh -noIntermediate`) { string $h[] = `listHistory $m`; if (size($h) > $most) { $most = size($h); string $p[] = `listRelatives -parent $m`; $best = $p[0]; } } "
-                            "if ($best != \"\") contextView -context geometry -root $best; else contextView -context geometry; }");
-                    else
-                        mel("contextView -context " + context + ";");
-                });
-            }
-        };
-        // A submenu per folder that holds scenes at any depth, then the folder's own scenes.
-        std::function<bool(const QDir&)> has_scenes = [&has_scenes](const QDir& dir) {
-            if (!dir.entryList({"*.ma"}, QDir::Files).isEmpty()) return true;
-            for (const QString& sub : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
-                if (has_scenes(QDir(dir.absoluteFilePath(sub)))) return true;
-            return false;
-        };
-        std::function<void(QMenu*, const QDir&, int)> add_folder = [&](QMenu* menu, const QDir& dir, int depth) {
-            for (const QString& sub : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-                const QDir inner(dir.absoluteFilePath(sub));
-                if ((depth == 0 && (sub == "scripts" || sub == "tools" || sub == "textures")) || !has_scenes(inner)) continue;
-                add_folder(menu->addMenu(folder_label(sub)), inner, depth + 1);
-            }
-            if (depth == 0) menu->addSeparator();
-            add_scenes(menu, dir, dir.absolutePath().contains("/mantis/") || dir.dirName() == "mantis" ? context_of(dir.dirName()) : QString());
-        };
-        const QString where = examples_folder();
-        if (!where.isEmpty()) {
-            const QDir root(where);
-            add_folder(examples, root, 0);
-            const QDir scripts(root.absoluteFilePath("scripts"));
-            const QStringList files = scripts.entryList({"*.py", "*.mel"}, QDir::Files, QDir::Name);
-            if (!files.isEmpty()) {
-                QMenu* sm = examples->addMenu("Scripts");
-                for (const QString& name : files) {
-                    const QString path = scripts.absoluteFilePath(name);
-                    sm->addAction(name, [this, path] {
-                        show_script_editor();
-                        if (script_editor_) script_editor_->load_file(path);
-                    });
-                }
-            }
-        }
-        if (examples->isEmpty()) examples->addAction("(none found)")->setEnabled(false);
-    });
+    examples->setObjectName("fileExamples");
+    examples->addAction("Browse...", this, &MainWindow::show_examples_gallery);
     QMenu* recent = m->addMenu("Recent Files");
     connect(recent, &QMenu::aboutToShow, this, [this, recent] {
         recent->clear();

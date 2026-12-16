@@ -70,6 +70,8 @@ public:
     MainWindow();
     PanelLayout* panels() const { return panels_; }
     void run_startup(const QString& script, const QString& screenshot);
+    // A run that saves a picture and quits (--viewport-screenshot) never asks to save on the way out.
+    void never_prompt() { no_prompts_ = true; }
     // The window as a build shows it: the view and nothing else, the real-time graph playing.
     void enter_player();
     // A window that is one view of this size and nothing else: a playblast worker's (--view-only).
@@ -77,6 +79,13 @@ public:
     // The window's size and panels as they were last closed; before the window is shown (#225).
     void restore_saved_window();
     void open_file(const QString& path);
+    // Asks to save a changed scene first; false when the user cancels.
+    bool confirm_unsaved();
+    // File > Examples > Browse: the gallery of example scenes.
+    void show_examples_gallery();
+    // An example opened; one of Mantis's turns the Context View to its context ("simulation", "rig", ...).
+    void open_example(const QString& path, const QString& context = QString());
+    void load_example_script(const QString& path);
     void show_reference_editor();
     void dragEnterEvent(QDragEnterEvent* e) override;
     void dropEvent(QDropEvent* e) override;
@@ -167,7 +176,6 @@ private:
     void open_scene();
     void new_scene();
     /// True when the scene saved, or when it can be thrown away: asks if it has changes. False: stay where you are.
-    bool confirm_unsaved();
     bool save_scene(bool as);
     bool no_prompts_ = false;
     // Started with --play: the window of a build.

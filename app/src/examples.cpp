@@ -5,7 +5,12 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTextStream>
+
+#include <algorithm>
 
 #ifndef AZTEK_VERSION
 #define AZTEK_VERSION "dev"
@@ -55,6 +60,89 @@ QString examples_folder() {
                                  base + "/../Resources/examples"})
         if (has_scenes(where)) return QDir(where).absolutePath();
     return unpacked();
+}
+
+QString example_words(const QString& name) {
+    static const QHash<QString, QString> named = {{"rig_and_animation", "Rig & Animation"}, {"machine_learning", "Machine Learning"},
+                                                  {"real_time", "Real-Time"}};
+    if (named.contains(name)) return named.value(name);
+    static const QHash<QString, QString> kept = {{"ik", "IK"}, {"fk", "FK"}, {"uv", "UV"}, {"uvs", "UVs"}, {"usd", "USD"}, {"nurbs", "NURBS"},
+                                                 {"hdri", "HDRI"}, {"aov", "AOV"}, {"aovs", "AOVs"}};
+    QStringList words = name.split(QRegularExpression("[_-]"), Qt::SkipEmptyParts);
+    for (QString& w : words) w = kept.value(w.toLower(), w);
+    QString out = words.join(' ');
+    if (!out.isEmpty()) out[0] = out[0].toUpper();
+    return out;
+}
+
+namespace {
+
+// Mantis's contexts in the order the Context View lists them, then the other folders by name, then the top.
+int section_rank(const QString& section) {
+    static const QStringList mantis = {"mantis/scene", "mantis/geometry", "mantis/simulation", "mantis/rig_and_animation",
+                                       "mantis/lighting", "mantis/compute", "mantis/machine_learning", "mantis/real_time"};
+    const int at = mantis.indexOf(section);
+    if (at >= 0) return at;
+    if (section.startsWith("mantis/")) return mantis.size();
+    return section.isEmpty() ? 1000 : mantis.size() + 1;
+}
+
+void read_about(const QString& file, Example& e) {
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return;
+    QTextStream in(&f);
+    QStringList text;
+    // A sidecar is a few lines; anything far larger is not one and is not read whole.
+    for (int n = 0; !in.atEnd() && n < 200; ++n) {
+        const QString line = in.readLine();
+        const int colon = line.indexOf(':');
+        if (colon <= 0) continue;
+        const QString key = line.left(colon).trimmed().toLower();
+        const QString value = line.mid(colon + 1).trimmed();
+        if (key == "title" && !value.isEmpty()) e.title = value;
+        else if (key == "text" && !value.isEmpty()) text << value;
+        else if (key == "order") {
+            bool ok = false;
+            const int o = value.toInt(&ok);
+            if (ok && o >= 0) e.order = o;
+        }
+    }
+    e.text = text.join(' ');
+}
+
+} // namespace
+
+QList<Example> list_examples(const QString& root) {
+    QList<Example> out;
+    if (root.isEmpty()) return out;
+    const QDir top(root);
+    QDirIterator it(root, {"*.ma"}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QFileInfo fi(it.next());
+        if (fi.fileName().startsWith("ref_")) continue;
+        QString section = top.relativeFilePath(fi.absolutePath());
+        if (section == ".") section.clear();
+        // The folders of tools and scripts hold no examples, whatever is left in them.
+        const QString first = section.section('/', 0, 0);
+        if (first == "tools" || first == "scripts" || first == "textures") continue;
+        Example e;
+        e.path = fi.absoluteFilePath();
+        e.section = section;
+        e.title = example_words(fi.completeBaseName());
+        const QString stem = fi.absolutePath() + "/" + fi.completeBaseName();
+        read_about(stem + ".txt", e);
+        if (QFileInfo::exists(stem + ".thumb.png")) e.thumbnail = stem + ".thumb.png";
+        out << e;
+    }
+    std::sort(out.begin(), out.end(), [](const Example& a, const Example& b) {
+        if ((a.order >= 0) != (b.order >= 0)) return a.order >= 0;
+        if (a.order >= 0 && a.order != b.order) return a.order < b.order;
+        const int ra = section_rank(a.section), rb = section_rank(b.section);
+        if (ra != rb) return ra < rb;
+        if (a.section != b.section) return a.section < b.section;
+        return a.title.compare(b.title, Qt::CaseInsensitive) < 0;
+    });
+    return out;
 }
 
 } // namespace az
