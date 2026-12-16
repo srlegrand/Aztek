@@ -395,3 +395,17 @@ fn joining_goes_through_ma_and_mb_files() {
         assert_eq!(edits_count(&mut back, "boxEdits"), n + 1, "{ext}: the saved extrude joined");
     }
 }
+
+#[test]
+fn the_lighthouse_example_keeps_joining_after_it_is_opened() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/mantis/geometry/a_lighthouse_on_the_rocks.ma");
+    let mut s = Session::new();
+    run(&mut s, "file", json!({"args": [path], "open": true, "force": true}));
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": ["tower"], "query": true, "joinNew": true})), json!(true));
+    assert_eq!(history_types(&mut s, "tower"), vec!["polyBevel3", "azPolyEdits", "polyCylinder"]);
+    let n = edits_count(&mut s, "towerEdits");
+    let faces = run(&mut s, "meshInfo", json!({"args": ["tower"]}))["faces"].as_i64().unwrap();
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["tower.f[0:31]"], "ltz": 0.2}));
+    assert_eq!(edits_count(&mut s, "towerEdits"), n + 1, "the bevel joined");
+    assert!(run(&mut s, "meshInfo", json!({"args": ["tower"]}))["faces"].as_i64().unwrap() > faces);
+}
