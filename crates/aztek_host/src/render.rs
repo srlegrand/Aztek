@@ -65,6 +65,182 @@ pub struct Push {
     pub color: [f32; 4],
 }
 
+/// The light filters in GLSL for both lit shaders: `aztek_render::lights::Filter::at` in view space, as
+/// `lighting::encode_filter` lays them out in the block's `filt`. Change one side, change the other.
+macro_rules! light_filters_glsl {
+    () => {
+        r#"
+// 0 at a, 1 at b, smooth between; a step at a when they meet.
+float smooth_between(float a, float b, float x) {
+    if (abs(b - a) < 1e-9) return x >= a ? 1.0 : 0.0;
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+// Three rows of the block's filters from k, applied to a point.
+vec3 filt_point(int k, vec3 p) {
+    vec4 q = vec4(p, 1.0);
+    return vec3(dot(lt.filt[k], q), dot(lt.filt[k + 1], q), dot(lt.filt[k + 2], q));
+}
+// Where a segment from o along d (t in 0..1) is inside a blocker's unit shape: (t in, t out), or in > out for none.
+vec2 blocker_span(float shape, vec3 o, vec3 d) {
+    vec2 none = vec2(1.0, -1.0);
+    vec2 span = vec2(0.0, 1.0);
+    if (shape < 0.5) {
+        for (int k = 0; k < 3; k += 1) {
+            if (abs(d[k]) < 1e-12) {
+                if (abs(o[k]) > 0.5) return none;
+                continue;
+            }
+            float a = (-0.5 - o[k]) / d[k];
+            float b = (0.5 - o[k]) / d[k];
+            span.x = max(span.x, min(a, b));
+            span.y = min(span.y, max(a, b));
+        }
+    } else if (shape < 1.5) {
+        float a = dot(d, d);
+        float b = dot(o, d);
+        float c = dot(o, o) - 0.25;
+        float disc = b * b - a * c;
+        if (disc < 0.0 || a <= 0.0) return none;
+        float r = sqrt(disc);
+        span = vec2(max((-b - r) / a, 0.0), min((-b + r) / a, 1.0));
+    } else if (shape < 2.5) {
+        if (abs(d.z) < 1e-12) return none;
+        float t = -o.z / d.z;
+        span = vec2(t, t);
+    } else {
+        vec2 oq = o.xz;
+        vec2 dq = d.xz;
+        float a = dot(dq, dq);
+        if (a < 1e-12) {
+            if (dot(oq, oq) > 0.25) return none;
+        } else {
+            float b = dot(oq, dq);
+            float disc = b * b - a * (dot(oq, oq) - 0.25);
+            if (disc < 0.0) return none;
+            float r = sqrt(disc);
+            span.x = max(span.x, (-b - r) / a);
+            span.y = min(span.y, (-b + r) / a);
+        }
+        if (abs(d.y) < 1e-12) {
+            if (abs(o.y) > 0.5) return none;
+        } else {
+            float a2 = (-0.5 - o.y) / d.y;
+            float b2 = (0.5 - o.y) / d.y;
+            span.x = max(span.x, min(a2, b2));
+            span.y = min(span.y, max(a2, b2));
+        }
+    }
+    if (span.x <= span.y && span.y >= 0.0 && span.x <= 1.0) return span;
+    return none;
+}
+float blocker_edge(float v, float w) {
+    return w > 0.0 ? smooth_between(1.0, 1.0 - min(w, 1.0), v) : 1.0;
+}
+// A blocker from row k: what it lets by of light reaching p along wi from dist away (below 0: no distance).
+vec3 filter_blocker(int k, vec3 p, vec3 wi, float dist) {
+    vec4 h = lt.filt[k];
+    vec4 e4 = lt.filt[k + 1];
+    vec3 tint = lt.filt[k + 2].rgb;
+    float shape = h.y;
+    float density = h.z;
+    if (density <= 0.0) return vec3(1.0);
+    float len = dist < 0.0 ? 1e7 : dist;
+    vec3 o = filt_point(k + 3, p);
+    vec3 e = filt_point(k + 3, p + wi * len);
+    vec2 span = blocker_span(shape, o, e - o);
+    if (span.x > span.y) return vec3(1.0);
+    vec3 q = o + (e - o) * (0.5 * (max(span.x, 0.0) + min(span.y, 1.0)));
+    float x;
+    float y;
+    if (shape > 0.5 && shape < 1.5) {
+        x = length(q * 2.0);
+        y = x;
+    } else if (shape > 2.5) {
+        x = length(q.xz) * 2.0;
+        y = abs(q.y * 2.0);
+    } else {
+        x = abs(q.x * 2.0);
+        y = abs(q.y * 2.0);
+    }
+    if (x > 1.0 + 1e-6 || y > 1.0 + 1e-6) return vec3(1.0);
+    float r = clamp(h.w, 0.0, 1.0);
+    float cover;
+    if (r > 0.0 && (shape < 0.5 || (shape > 1.5 && shape < 2.5))) {
+        float kk = 2.0 + (1.0 - r) * 30.0;
+        float dd = pow(pow(x, kk) + pow(y, kk), 1.0 / kk);
+        if (dd > 1.0) return vec3(1.0);
+        cover = blocker_edge(dd, max(e4.x, e4.y));
+    } else if (shape > 0.5 && shape < 1.5) {
+        cover = blocker_edge(x, e4.x);
+    } else {
+        cover = blocker_edge(x, e4.x) * blocker_edge(y, e4.y);
+    }
+    if (e4.z > 0.0) {
+        int axis = int(clamp(e4.w, 0.0, 2.0));
+        float s = clamp(q[axis] + 0.5, 0.0, 1.0);
+        cover *= 1.0 - min(e4.z, 1.0) * (1.0 - s);
+    }
+    float a = clamp(min(density, 1.0) * cover, 0.0, 1.0);
+    return vec3(1.0) + (tint - vec3(1.0)) * a;
+}
+float flap_past(float at, float e, float x) {
+    float w = max(e, 0.0);
+    return smooth_between(at - w * 0.5, at + w * 0.5, x);
+}
+// Barn doors from row k: what the flaps let by of light leaving the spot towards -wi.
+float filter_barndoor(int k, vec3 wi) {
+    float tan_half = lt.filt[k].y;
+    vec3 d = vec3(dot(lt.filt[k + 5].xyz, -wi), dot(lt.filt[k + 6].xyz, -wi), dot(lt.filt[k + 7].xyz, -wi));
+    float ahead = -d.z;
+    if (!(ahead > 1e-9) || !(tan_half > 1e-6)) return 1.0;
+    float s = 0.5 + d.x / ahead / (2.0 * tan_half);
+    float t = 1.0 - (0.5 + d.y / ahead / (2.0 * tan_half));
+    vec4 top = lt.filt[k + 1];
+    vec4 right = lt.filt[k + 2];
+    vec4 bottom = lt.filt[k + 3];
+    vec4 left = lt.filt[k + 4];
+    float f = 1.0;
+    if (top.x > 0.0 || top.y > 0.0) f *= flap_past(mix(top.x, top.y, clamp(s, 0.0, 1.0)), top.z, t);
+    if (bottom.x < 1.0 || bottom.y < 1.0) f *= 1.0 - flap_past(mix(bottom.x, bottom.y, clamp(s, 0.0, 1.0)), bottom.z, t);
+    if (left.x > 0.0 || left.y > 0.0) f *= flap_past(mix(left.x, left.y, clamp(t, 0.0, 1.0)), left.z, s);
+    if (right.x < 1.0 || right.y < 1.0) f *= 1.0 - flap_past(mix(right.x, right.y, clamp(t, 0.0, 1.0)), right.z, s);
+    return clamp(f, 0.0, 1.0);
+}
+// Light i's filters on light reaching p along wi (towards the light) from dist away; dist below 0 for a light at no
+// distance, which the decay leaves alone.
+vec3 filtered(int i, vec3 p, vec3 wi, float dist) {
+    int k = int(lt.lights[i].f.x);
+    int count = int(lt.lights[i].f.y);
+    vec3 f = vec3(1.0);
+    for (int n = 0; n < count; n += 1) {
+        if (k < 0 || k > 511) break;
+        float kind = lt.filt[k].x;
+        if (kind < 1.5) {
+            if (dist >= 0.0) {
+                vec4 on = lt.filt[k];
+                vec4 at = lt.filt[k + 1];
+                float g = 1.0;
+                if (on.y > 0.5) g *= smooth_between(at.x, at.y, dist);
+                if (on.z > 0.5) g *= 1.0 - smooth_between(at.z, at.w, dist);
+                f *= g;
+            }
+            k += 2;
+        } else if (kind < 2.5) {
+            f *= filter_blocker(k, p, wi, dist);
+            k += 6;
+        } else {
+            f *= filter_barndoor(k, wi);
+            k += 8;
+        }
+        if (max(f.r, max(f.g, f.b)) <= 0.0) break;
+    }
+    return f;
+}
+"#
+    };
+}
+
 const SHADED_VS: &str = r#"#version 450
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_nrm;
@@ -161,12 +337,12 @@ pub struct RtPush {
 }
 
 const MATERIAL_VS: &str = r#"#version 450
-struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; };
+struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; vec4 f; };
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_nrm;
 layout(location = 2) in vec2 a_uv;
 layout(push_constant) uniform PC { mat4 mvp; vec4 n0; vec4 n1; vec4 n2; vec4 color; vec4 uv; vec4 frame; vec4 misc; vec4 gain; vec4 offs; vec4 ambient; vec4 incandescence; } pc;
-layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; } lt;
+layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; vec4 filt[512]; } lt;
 layout(location = 0) out vec3 v_nrm;
 layout(location = 1) out vec3 v_rot;
 layout(location = 2) out vec2 v_uv;
@@ -183,7 +359,8 @@ void main() {
 }
 "#;
 
-const MATERIAL_FS: &str = r#"#version 450
+const MATERIAL_FS: &str = concat!(
+    r#"#version 450
 
 // The sRGB transfer the final renderer writes its images with: one curve on both paths, so a radiance is the same
 // number whichever renderer shows it.
@@ -195,13 +372,15 @@ vec3 to_linear(vec3 c) {
     c = clamp(c, 0.0, 1.0);
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
-struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; };
+struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; vec4 f; };
 layout(location = 0) in vec3 v_nrm;
 layout(location = 1) in vec3 v_rot;
 layout(location = 2) in vec2 v_uv;
 layout(location = 3) in vec3 v_view;
-layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; } lt;
-layout(set = 2, binding = 1, std140) uniform Speculars { vec4 spec[1024]; } sp;
+layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; vec4 filt[512]; } lt;
+"#,
+    light_filters_glsl!(),
+    r#"layout(set = 2, binding = 1, std140) uniform Speculars { vec4 spec[1024]; } sp;
 layout(push_constant) uniform PC { mat4 mvp; vec4 n0; vec4 n1; vec4 n2; vec4 color; vec4 uv; vec4 frame; vec4 misc; vec4 gain; vec4 offs; vec4 ambient; vec4 incandescence; } pc;
 layout(set = 0, binding = 0) uniform texture2D t_color;
 layout(set = 0, binding = 1) uniform sampler s_color;
@@ -244,6 +423,8 @@ void shade(vec3 n, vec3 v, vec4 sa, vec4 sb, out vec3 diff, out vec3 high) {
         float kind = pos.w;
         vec3 c = col.rgb;
         vec3 l = vec3(0.0, 0.0, 1.0);
+        // How far the light is for its filters: below -1 for none (ambient, volume), -1 for no distance (directional).
+        float fd = -2.0;
         if (kind < 0.5) {
             // Ambient: all round, ambientShade of it from the light's position.
             vec3 to = pos.xyz - v_view;
@@ -252,11 +433,13 @@ void shade(vec3 n, vec3 v, vec4 sa, vec4 sb, out vec3 diff, out vec3 high) {
             c *= par.x;
         } else if (kind < 1.5) {
             l = -dir.xyz;
+            fd = -1.0;
         } else if (kind < 2.5) {
             vec3 to = pos.xyz - v_view;
             float d = length(to);
             l = to / max(d, 0.0001);
             c *= decay(dir.w, d);
+            fd = d;
         } else if (kind < 3.5) {
             vec3 to = pos.xyz - v_view;
             float d = length(to);
@@ -264,6 +447,7 @@ void shade(vec3 n, vec3 v, vec4 sa, vec4 sb, out vec3 diff, out vec3 high) {
             float cone = dot(-l, dir.xyz);
             float edge = clamp((cone - par.x) / max(par.y - par.x, 0.00001), 0.0, 1.0);
             c *= decay(dir.w, d) * edge * pow(max(cone, 0.0), par.z);
+            fd = d;
         } else if (kind < 4.5) {
             // Area: the rectangle's nearest point to the surface stands for all of it, lit from one side.
             vec4 ua = lt.lights[i].a;
@@ -276,6 +460,7 @@ void shade(vec3 n, vec3 v, vec4 sa, vec4 sb, out vec3 diff, out vec3 high) {
             float d = length(to);
             l = to / max(d, 0.0001);
             c *= decay(dir.w, d) * max(dot(-l, dir.xyz), 0.0) * par.y;
+            fd = d;
         } else {
             // Volume: nothing outside its shape, fading from its middle to its boundary.
             vec4 p = vec4(v_view, 1.0);
@@ -294,6 +479,9 @@ void shade(vec3 n, vec3 v, vec4 sa, vec4 sb, out vec3 diff, out vec3 high) {
                 diff += c;
                 c = vec3(0.0);
             }
+        }
+        if (fd > -1.5 && lt.lights[i].f.y > 0.5) {
+            c *= filtered(i, v_view, l, fd);
         }
         float nl = dot(n, l);
         if (nl <= 0.0) {
@@ -395,15 +583,16 @@ void main() {
     }
     out_color = vec4(to_srgb(max(lin, vec3(0.0))), alpha);
 }
-"#;
+"#
+);
 
 const REALTIME_VS: &str = r#"#version 450
-struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; };
+struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; vec4 f; };
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_nrm;
 layout(location = 2) in vec2 a_uv;
 layout(push_constant) uniform PC { mat4 mvp; vec4 n0; vec4 n1; vec4 n2; vec4 color; vec4 uv; vec4 frame; vec4 misc; vec4 gain; vec4 offs; vec4 ambient; vec4 incandescence; vec4 coat; } pc;
-layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; } lt;
+layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; vec4 filt[512]; } lt;
 layout(location = 0) out vec3 v_nrm;
 layout(location = 1) out vec3 v_rot;
 layout(location = 2) out vec2 v_uv;
@@ -440,7 +629,8 @@ pub(crate) fn scene_blend(albedo: bool, mat: bool) -> [vk::PipelineColorBlendAtt
     [blend, if albedo { blend } else { none }, if mat { material } else { none }, if mat { material } else { none }]
 }
 
-const REALTIME_FS: &str = r#"#version 450
+const REALTIME_FS: &str = concat!(
+    r#"#version 450
 
 // The sRGB transfer the final renderer writes its images with: one curve on both paths, so a radiance is the same
 // number whichever renderer shows it.
@@ -452,13 +642,15 @@ vec3 to_linear(vec3 c) {
     c = clamp(c, 0.0, 1.0);
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
-struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; };
+struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; vec4 f; };
 layout(location = 0) in vec3 v_nrm;
 layout(location = 1) in vec3 v_rot;
 layout(location = 2) in vec2 v_uv;
 layout(location = 3) in vec3 v_view;
-layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; } lt;
-layout(push_constant) uniform PC { mat4 mvp; vec4 n0; vec4 n1; vec4 n2; vec4 color; vec4 uv; vec4 frame; vec4 misc; vec4 gain; vec4 offs; vec4 ambient; vec4 incandescence; vec4 coat; } pc;
+layout(set = 2, binding = 0, std140) uniform LightsBlock { mat4 inv_proj; ivec4 head; mat4 shadow_matrix; vec4 shadow; vec4 shadow_pos; vec4 shadow_range; vec4 env; vec4 env_rot; mat4 view_to_world; vec4 eye; Light lights[16]; vec4 filt[512]; } lt;
+"#,
+    light_filters_glsl!(),
+    r#"layout(push_constant) uniform PC { mat4 mvp; vec4 n0; vec4 n1; vec4 n2; vec4 color; vec4 uv; vec4 frame; vec4 misc; vec4 gain; vec4 offs; vec4 ambient; vec4 incandescence; vec4 coat; } pc;
 layout(set = 0, binding = 0) uniform texture2D t_color;
 layout(set = 0, binding = 1) uniform sampler s_color;
 layout(set = 1, binding = 0) uniform texture2D t_alpha;
@@ -649,6 +841,8 @@ void direct(vec3 base, vec3 n, vec3 v, out vec3 diff, out vec3 spec, out vec3 co
         // An area light's angular radius at this point. Its highlight is not a point's: the lobe has to carry the
         // emitter's size, or a large light close to a floor reflects as a small, blown plate at the nearest point.
         float area_angle = 0.0;
+        // How far the light is for its filters: below -1 for none (ambient, volume), -1 for no distance (directional).
+        float fd = -2.0;
         if (kind < 0.5) {
             vec3 to = pos.xyz - v_view;
             l = normalize(to);
@@ -656,11 +850,13 @@ void direct(vec3 base, vec3 n, vec3 v, out vec3 diff, out vec3 spec, out vec3 co
             c *= par.x;
         } else if (kind < 1.5) {
             l = -dir.xyz;
+            fd = -1.0;
         } else if (kind < 2.5) {
             vec3 to = pos.xyz - v_view;
             float d = length(to);
             l = to / max(d, 0.0001);
             c *= decay(dir.w, d);
+            fd = d;
         } else if (kind < 3.5) {
             vec3 to = pos.xyz - v_view;
             float d = length(to);
@@ -668,6 +864,7 @@ void direct(vec3 base, vec3 n, vec3 v, out vec3 diff, out vec3 spec, out vec3 co
             float cone = dot(-l, dir.xyz);
             float edge = clamp((cone - par.x) / max(par.y - par.x, 0.00001), 0.0, 1.0);
             c *= decay(dir.w, d) * edge * pow(max(cone, 0.0), par.z);
+            fd = d;
             // A photometric light's IES profile: 12 vertical samples, averaged around each ring, interpolated.
             if (par.w > 0.5) {
                 vec3 to = -l;
@@ -703,6 +900,7 @@ void direct(vec3 base, vec3 n, vec3 v, out vec3 diff, out vec3 spec, out vec3 co
             l = to / max(d, 0.0001);
             // The emitter's half size over its distance: how wide it looks from here.
             area_angle = 0.5 * (length(ua.xyz) + length(ub.xyz)) / max(d, 0.0001);
+            fd = d;
             if (dir.w > 1.5) {
                 // Falling off as the reference renderer's: its radiance (colour, intensity and exposure, normalised over the area, as
                 // Harold's: without the pi the viewport's own lights take) through the rectangle's exact irradiance for
@@ -731,6 +929,11 @@ void direct(vec3 base, vec3 n, vec3 v, out vec3 diff, out vec3 spec, out vec3 co
                 diff += c;
                 c = vec3(0.0);
             }
+        }
+        if (fd > -1.5 && lt.lights[i].f.y > 0.5) {
+            vec3 ff = filtered(i, v_view, l, fd);
+            c *= ff;
+            if (area_diff.x >= 0.0) area_diff *= ff;
         }
         int emits = int(col.w);
         float lit = i == int(lt.shadow.z) ? shadow_at(v_view, n) : 1.0;
@@ -873,7 +1076,8 @@ void main() {
     out_aux = vec4(transmission, clamp((ior - 1.0) * 0.5, 0.0, 1.0), metal, 1.0);
     out_color = vec4(to_srgb(max(lin, vec3(0.0))), alpha);
 }
-"#;
+"#
+);
 
 const LINE_VS: &str = r#"#version 450
 layout(location = 0) in vec3 a_pos;
@@ -1721,10 +1925,17 @@ mod tests {
     #[test]
     fn the_light_block_is_what_the_shader_declares() {
         use crate::lighting::{GpuLight, LightBlock, MAX_LIGHTS};
-        assert_eq!(std::mem::size_of::<GpuLight>(), 7 * 16);
-        // inv_proj, head, shadow_matrix, shadow, shadow_pos, shadow_range, env, env_rot, view_to_world, eye, then lights.
-        assert_eq!(std::mem::size_of::<LightBlock>(), 64 + 16 + 64 + 16 + 16 + 16 + 16 + 16 + 64 + 16 + 7 * 16 * MAX_LIGHTS);
-        assert!(MATERIAL_FS.contains("Light lights[16]") && REALTIME_FS.contains("Light lights[16]") && MAX_LIGHTS == 16);
+        use crate::lighting::MAX_FILTER_ROWS;
+        assert_eq!(std::mem::size_of::<GpuLight>(), 8 * 16);
+        // inv_proj, head, shadow_matrix, shadow, shadow_pos, shadow_range, env, env_rot, view_to_world, eye, the lights,
+        // then their filters.
+        assert_eq!(std::mem::size_of::<LightBlock>(), 64 + 16 + 64 + 16 + 16 + 16 + 16 + 16 + 64 + 16 + 8 * 16 * MAX_LIGHTS + 16 * MAX_FILTER_ROWS);
+        // Inside the 16 KiB a uniform block is sure to have.
+        assert!(std::mem::size_of::<LightBlock>() <= 16384);
+        for fs in [MATERIAL_FS, REALTIME_FS] {
+            assert!(fs.contains("Light lights[16]; vec4 filt[512]; } lt;") && MAX_LIGHTS == 16 && MAX_FILTER_ROWS == 512);
+            assert!(fs.contains("struct Light { vec4 pos; vec4 dir; vec4 color; vec4 params; vec4 a; vec4 b; vec4 c; vec4 f; };"));
+        }
     }
 
     /// The cube shadow samples world-axis directions, and each face's depth image holds the distance along its own
@@ -1802,6 +2013,11 @@ mod tests {
             "c *= decay(dir.w, d) * max(dot(-l, dir.xyz), 0.0) * par.y;",
             "float fade = clamp(1.0 - reach, 0.0, 1.0);",
             "diff += c * nl;",
+            // The filters, as lights::filter_factor: the light's own direction and distance, none on ambient or volume.
+            "c *= filtered(i, v_view, l, fd);",
+            "if (top.x > 0.0 || top.y > 0.0) f *= flap_past(mix(top.x, top.y, clamp(s, 0.0, 1.0)), top.z, t);",
+            "if (on.z > 0.5) g *= 1.0 - smooth_between(at.z, at.w, dist);",
+            "return vec3(1.0) + (tint - vec3(1.0)) * a;",
         ] {
             assert!(MATERIAL_FS.contains(line), "the viewport's lighting changed: {line}");
         }

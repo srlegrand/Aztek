@@ -268,20 +268,54 @@ pub fn filters_of(mb: &mut MatBuilder, light: NodeId, warnings: &mut Vec<String>
                 let slide = slide_of(mb, f);
                 out.push(Filter::Gobo(Box::new(Gobo { to_light, tan_half, slide, rotate, offset: Vec2::new(offset.x, offset.y), scale, wrap: wraps, density, mode })));
             }
-            "aiBarndoor" => {
-                let (to_light, tan_half) = spot.unwrap();
-                let mut side = |a: &str, b: &str, e: &str, da: f64, db: f64| [get_f(g, f, a, da) as f32, get_f(g, f, b, db) as f32, get_f(g, f, e, 0.0) as f32];
-                let top = side("barndoorTopLeft", "barndoorTopRight", "barndoorTopEdge", 0.0, 0.0);
-                let right = side("barndoorRightTop", "barndoorRightBottom", "barndoorRightEdge", 1.0, 1.0);
-                let bottom = side("barndoorBottomLeft", "barndoorBottomRight", "barndoorBottomEdge", 1.0, 1.0);
-                let left = side("barndoorLeftTop", "barndoorLeftBottom", "barndoorLeftEdge", 0.0, 0.0);
-                out.push(Filter::BarnDoor(Box::new(BarnDoor { to_light, tan_half, top, right, bottom, left })));
-            }
+            "aiBarndoor" => out.push(barndoor_of(g, f, spot.unwrap())),
             _ => {
                 if let Some(flt) = filter_of(g, f, &ty, &light_name, warnings) {
                     out.push(flt);
                 }
             }
+        }
+    }
+    out
+}
+
+/// Barn doors over a spot light whose space and half cone tangent are `spot`.
+fn barndoor_of(g: &mut Graph, f: NodeId, spot: (Mat4, f32)) -> Filter {
+    let (to_light, tan_half) = spot;
+    let mut side = |a: &str, b: &str, e: &str, da: f64, db: f64| [get_f(g, f, a, da) as f32, get_f(g, f, b, db) as f32, get_f(g, f, e, 0.0) as f32];
+    let top = side("barndoorTopLeft", "barndoorTopRight", "barndoorTopEdge", 0.0, 0.0);
+    let right = side("barndoorRightTop", "barndoorRightBottom", "barndoorRightEdge", 1.0, 1.0);
+    let bottom = side("barndoorBottomLeft", "barndoorBottomRight", "barndoorBottomEdge", 1.0, 1.0);
+    let left = side("barndoorLeftTop", "barndoorLeftBottom", "barndoorLeftEdge", 0.0, 0.0);
+    Filter::BarnDoor(Box::new(BarnDoor { to_light, tan_half, top, right, bottom, left }))
+}
+
+/// The filters the viewport's own lighting takes from a light's aiFilters, in their order, as Harold reads them: the
+/// decay, the blocker and the barn doors. A gobo, a barn door on a light that is not a spot, and a filter Harold does not
+/// know are passed over without a word, since the view asks every frame; a render says them.
+pub fn view_filters(g: &mut Graph, light: NodeId) -> Vec<Filter> {
+    let mut out = Vec::new();
+    let Some(array) = super::network::attr(g, light, "aiFilters") else { return out };
+    let sources: Vec<NodeId> = g.elements(&array).iter().filter_map(|e| g.source(e)).map(|s| s.node).collect();
+    if sources.is_empty() {
+        return out;
+    }
+    let spot = spot_space(g, light);
+    let mut quiet = Vec::new();
+    for f in sources {
+        let Some(ty) = g.node(f).map(|n| n.ty().name.clone()) else { continue };
+        match ty.as_str() {
+            "aiBarndoor" => {
+                if let Some(sp) = spot {
+                    out.push(barndoor_of(g, f, sp));
+                }
+            }
+            "aiLightDecay" | "aiLightBlocker" => {
+                if let Some(flt) = filter_of(g, f, &ty, "", &mut quiet) {
+                    out.push(flt);
+                }
+            }
+            _ => {}
         }
     }
     out
@@ -356,6 +390,7 @@ pub fn viewport_light(sl: &crate::lights::SceneLight, name: &str, radius: f32, a
             l.decay = sl.decay as f32;
             l.diffuse = sl.diffuse as i32 as f32;
             l.specular = sl.specular as i32 as f32;
+            l.filters = sl.filters.clone();
             return l;
         }
         Kind::Volume => Shape::Volume { pos, to_unit: w.inverse(), shape: sl.volume_shape, mode: sl.volume_dir, ambient: sl.volume_ambient, axis },
@@ -366,6 +401,10 @@ pub fn viewport_light(sl: &crate::lights::SceneLight, name: &str, radius: f32, a
     // The all-round part of ambient and volume lights is taken whatever emitDiffuse says, as the viewport does.
     l.diffuse = if sl.diffuse || matches!(sl.kind, Kind::Ambient) { 1.0 } else { 0.0 };
     l.specular = sl.specular as i32 as f32;
+    // The viewport filters the lights that come from one way; ambient and volume lights it leaves unfiltered.
+    if !matches!(sl.kind, Kind::Ambient | Kind::Volume) {
+        l.filters = sl.filters.clone();
+    }
     l
 }
 

@@ -1247,6 +1247,7 @@ fn sampling_lights(g: &mut crate::graph::Graph) -> Vec<crate::lights::SceneLight
             cast_shadows: false,
             exposure: 0.0,
             ies: None,
+            filters: Vec::new(),
         });
     }
     out
