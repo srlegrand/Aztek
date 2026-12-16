@@ -217,6 +217,12 @@ How an item is worked:
    - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way: done 16/12/2026 (see
      Done).
    - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
+     Slices of c:
+     - c1. (in progress, 16/12/2026 12:45 UTC) The modelling node's edits as a list in `.aza` and `.azb`: one
+       statement per edit, its settings readable one by one, read back into the same node; an edit the reader does
+       not know is skipped with a warning and the rest kept. `.ma` keeps the one string the reference can carry.
+     - c2. Compositing networks, once section 8 has them. Real-Time graphs and materials are plain nodes and
+       connections, which `.ma` already holds.
 
 ## 5. Materials
 
