@@ -1757,3 +1757,7 @@ camera -n "barsCam"; move 0 6 18 barsCam; rotate -14 0 0 barsCam;
 // Played and stopped once, so the file holds the graph where it starts and opens looking as it does after Stop.
 rtPlay; rtStop;
 mantisSave("real_time", "eight_bars_on_one_clock");
+
+// ============================================================================================================ Forms
+// Every unit scene held as .aza and .azb beside its .ma, the same scene in each (tests/scene_format.rs compares them).
+python("exec(open('examples/tools/save_unit_scenes_in_every_form.py').read())");
