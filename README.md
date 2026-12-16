@@ -473,7 +473,10 @@ Beside the reference's `.ma` and `.mb`, Mantis saves and opens a scene format of
 header of Aztek's own, so the reference never takes it for one of its files. The binary holds that same text byte for
 byte in a quarter to a sixth of the bytes: words written once, numbers held as numbers, the whole compressed. A
 binary file cut off, damaged or asking for more memory than is free is refused with a message and the open scene
-stays. Every unit scene and example reads back from both the same as from `.ma`. What `.ma` cannot hold comes next.
+stays. Every unit scene and example reads back from both the same as from `.ma`. What `.ma` can carry only as one
+long string is written out: a modelling node's edits are a list, one `polyEdit` statement per edit and one line per
+setting, so a file shows how a mesh was made and a change to one setting is a change to one line. A statement that
+cannot be read is left out with a warning naming the node and the line, and the node keeps the rest.
 [docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) says what is in each file.
 
 ![Save Scene As with aztekAscii (*.aza) chosen as the file type, over the lighthouse example](docs/mantis-scene-format-save-as.png)
@@ -487,6 +490,14 @@ stays. Every unit scene and example reads back from both the same as from `.ma`.
 
 ![The lighthouse opened from lighthouse_binary.azb, the file named in the title bar](docs/mantis-scene-format-azb-opened.png)
 *Opened from `lighthouse_binary.azb`, the same scene as from the text.*
+
+![A well-house opened from a_modelling_node_as_a_list.aza, its walls' fold of five edits listed in the Geometry context on the second screen, the subdivide off](docs/mantis-scene-format-list-opened.png)
+*`tests/unit_scenes/scene/a_modelling_node_as_a_list.aza` opened: the walls' five edits, read from five `polyEdit`
+statements, listed in the Geometry context with the subdivide off.*
+
+![The same scene with the point move's statement broken: the fold lists four edits and the command line shows the warning naming wallEdits and line 185](docs/mantis-scene-format-list-broken.png)
+*A copy with the point move's statement broken by hand: it opens with four edits and a warning naming `wallEdits`
+and the line.*
 
 ## Harold in the view
 
@@ -660,8 +671,8 @@ stage's.*
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (what `.ma` cannot
-hold, in `.aza` and `.azb` only); a USD lighting
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
+there are any; a USD lighting
 context; the selection over Harold in the view and its render in a worker process; a Compositing context; a small
 compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and

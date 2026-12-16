@@ -76,7 +76,122 @@ createNode polyCube -n "polyCube1";
 	setAttr ".sh" 1;
 	setAttr ".sd" 1;
 createNode azPolyEdits -n "boxEdits";
-	setAttr ".edits" -type "string" "[{\"components\":\"e[0]\",\"on\":true,\"settings\":{\"angleTolerance\":0.3490658503988659,\"autoFit\":true,\"chamfer\":true,\"clamp\":true,\"depth\":1.0,\"fillNgons\":false,\"fraction\":0.5,\"mergeVertexTolerance\":0.0,\"mergeVertices\":false,\"miterAlong\":0,\"mitering\":0,\"miteringAngle\":0.0,\"offset\":0.1,\"offsetAsFraction\":false,\"profile\":0.5,\"roundness\":0.0,\"segments\":2,\"smoothingAngle\":0.5235987755982988,\"uvAssignment\":0,\"worldInverse\":[1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0],\"worldSpace\":true},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polyBevel3\"},{\"on\":true,\"points\":[[2,0.0,0.3999999999999999,0.0]],\"type\":\"polyTweak\"},{\"components\":\"f[1]\",\"on\":true,\"settings\":{\"attraction\":0.0,\"createCurve\":false,\"curvePoints\":null,\"divisions\":1,\"gain\":1.0,\"gravity\":[0.0,0.0,0.0],\"individual\":false,\"inputCurve\":\"\",\"keepBack\":true,\"keepFacesTogether\":true,\"keepFacetTogether\":true,\"localCenter\":0,\"localDirection\":[0.0,0.0,0.0],\"localRotate\":[0.0,0.0,0.0],\"localScale\":[1.0,1.0,1.0],\"localTranslate\":[0.0,0.0,1.5],\"magnet\":[0.0,0.0,0.0],\"offset\":0.0,\"pivot\":[0.0,0.0,-1.0],\"random\":0.0,\"reverseAllFaces\":false,\"rotate\":[0.0,0.0,0.0],\"scale\":[1.0,1.0,1.0],\"smoothingAngle\":0.5235987755982988,\"taper\":1.0,\"taperCurve_FloatValue\":0.0,\"taperCurve_Interp\":0,\"taperCurve_Position\":0.0,\"thickness\":0.0,\"translate\":[0.0,0.0,0.0],\"twist\":0.0,\"weight\":0.0,\"worldInverse\":[1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0],\"worldSpace\":false},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polyExtrudeFace\"},{\"components\":\"f[1]\",\"on\":false,\"settings\":{\"attraction\":0.0,\"createCurve\":false,\"curvePoints\":null,\"divisions\":1,\"gain\":1.0,\"gravity\":[0.0,0.0,0.0],\"individual\":false,\"inputCurve\":\"\",\"keepBack\":true,\"keepFacesTogether\":true,\"keepFacetTogether\":true,\"localCenter\":0,\"localDirection\":[0.0,0.0,0.0],\"localRotate\":[0.0,0.0,0.0],\"localScale\":[0.6,0.6,0.0],\"localTranslate\":[0.0,0.0,0.6],\"magnet\":[0.0,0.0,0.0],\"offset\":0.0,\"pivot\":[0.0,0.0,-2.5],\"random\":0.0,\"reverseAllFaces\":false,\"rotate\":[0.0,0.0,0.0],\"scale\":[1.0,1.0,1.0],\"smoothingAngle\":0.5235987755982988,\"taper\":1.0,\"taperCurve_FloatValue\":0.0,\"taperCurve_Interp\":0,\"taperCurve_Position\":0.0,\"thickness\":0.0,\"translate\":[0.0,0.0,0.0],\"twist\":0.0,\"weight\":0.0,\"worldInverse\":[1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0],\"worldSpace\":false},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polyExtrudeFace\"},{\"components\":\"f[0:16]\",\"on\":true,\"settings\":{\"continuity\":1.0,\"degree\":0,\"divisions\":1,\"divisionsPerEdge\":1,\"keepBorder\":true,\"keepHardEdge\":false,\"keepMapBorders\":0,\"keepSelectionBorder\":false,\"keepTesselation\":false,\"keepTessellation\":true,\"method\":0,\"osdCreaseMethod\":0,\"osdFvarBoundary\":0,\"osdFvarPropagateCorners\":false,\"osdSmoothTriangles\":false,\"osdVertBoundary\":0,\"propagateEdgeHardness\":false,\"pushStrength\":0.1,\"roundness\":1.0,\"smoothUVs\":true,\"subdivisionLevels\":1,\"subdivisionType\":0},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polySmoothFace\"}]";
+	polyEdit "polyBevel3" -components "e[0]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "angleTolerance" 0.3490658503988659
+		-setting "autoFit" true
+		-setting "chamfer" true
+		-setting "clamp" true
+		-setting "depth" 1.0
+		-setting "fillNgons" false
+		-setting "fraction" 0.5
+		-setting "mergeVertexTolerance" 0.0
+		-setting "mergeVertices" false
+		-setting "miterAlong" 0
+		-setting "mitering" 0
+		-setting "miteringAngle" 0.0
+		-setting "offset" 0.1
+		-setting "offsetAsFraction" false
+		-setting "profile" 0.5
+		-setting "roundness" 0.0
+		-setting "segments" 2
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "uvAssignment" 0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" true;
+	polyEdit "polyTweak" -on true -points [[2,0.0,0.3999999999999999,0.0]];
+	polyEdit "polyExtrudeFace" -components "f[1]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "attraction" 0.0
+		-setting "createCurve" false
+		-setting "curvePoints" null
+		-setting "divisions" 1
+		-setting "gain" 1.0
+		-setting "gravity" [0.0,0.0,0.0]
+		-setting "individual" false
+		-setting "inputCurve" ""
+		-setting "keepBack" true
+		-setting "keepFacesTogether" true
+		-setting "keepFacetTogether" true
+		-setting "localCenter" 0
+		-setting "localDirection" [0.0,0.0,0.0]
+		-setting "localRotate" [0.0,0.0,0.0]
+		-setting "localScale" [1.0,1.0,1.0]
+		-setting "localTranslate" [0.0,0.0,1.5]
+		-setting "magnet" [0.0,0.0,0.0]
+		-setting "offset" 0.0
+		-setting "pivot" [0.0,0.0,-1.0]
+		-setting "random" 0.0
+		-setting "reverseAllFaces" false
+		-setting "rotate" [0.0,0.0,0.0]
+		-setting "scale" [1.0,1.0,1.0]
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "taper" 1.0
+		-setting "taperCurve_FloatValue" 0.0
+		-setting "taperCurve_Interp" 0
+		-setting "taperCurve_Position" 0.0
+		-setting "thickness" 0.0
+		-setting "translate" [0.0,0.0,0.0]
+		-setting "twist" 0.0
+		-setting "weight" 0.0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" false;
+	polyEdit "polyExtrudeFace" -components "f[1]" -on false -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "attraction" 0.0
+		-setting "createCurve" false
+		-setting "curvePoints" null
+		-setting "divisions" 1
+		-setting "gain" 1.0
+		-setting "gravity" [0.0,0.0,0.0]
+		-setting "individual" false
+		-setting "inputCurve" ""
+		-setting "keepBack" true
+		-setting "keepFacesTogether" true
+		-setting "keepFacetTogether" true
+		-setting "localCenter" 0
+		-setting "localDirection" [0.0,0.0,0.0]
+		-setting "localRotate" [0.0,0.0,0.0]
+		-setting "localScale" [0.6,0.6,0.0]
+		-setting "localTranslate" [0.0,0.0,0.6]
+		-setting "magnet" [0.0,0.0,0.0]
+		-setting "offset" 0.0
+		-setting "pivot" [0.0,0.0,-2.5]
+		-setting "random" 0.0
+		-setting "reverseAllFaces" false
+		-setting "rotate" [0.0,0.0,0.0]
+		-setting "scale" [1.0,1.0,1.0]
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "taper" 1.0
+		-setting "taperCurve_FloatValue" 0.0
+		-setting "taperCurve_Interp" 0
+		-setting "taperCurve_Position" 0.0
+		-setting "thickness" 0.0
+		-setting "translate" [0.0,0.0,0.0]
+		-setting "twist" 0.0
+		-setting "weight" 0.0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" false;
+	polyEdit "polySmoothFace" -components "f[0:16]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "continuity" 1.0
+		-setting "degree" 0
+		-setting "divisions" 1
+		-setting "divisionsPerEdge" 1
+		-setting "keepBorder" true
+		-setting "keepHardEdge" false
+		-setting "keepMapBorders" 0
+		-setting "keepSelectionBorder" false
+		-setting "keepTesselation" false
+		-setting "keepTessellation" true
+		-setting "method" 0
+		-setting "osdCreaseMethod" 0
+		-setting "osdFvarBoundary" 0
+		-setting "osdFvarPropagateCorners" false
+		-setting "osdSmoothTriangles" false
+		-setting "osdVertBoundary" 0
+		-setting "propagateEdgeHardness" false
+		-setting "pushStrength" 0.1
+		-setting "roundness" 1.0
+		-setting "smoothUVs" true
+		-setting "subdivisionLevels" 1
+		-setting "subdivisionType" 0;
 createNode aiOptions -s -n "defaultArnoldRenderOptions";
 createNode aiAOVFilter -s -n "defaultArnoldFilter";
 createNode aiAOVDriver -s -n "defaultArnoldDriver";

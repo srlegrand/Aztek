@@ -76,7 +76,65 @@ createNode polyCube -n "polyCube1";
 	setAttr ".sh" 1;
 	setAttr ".sd" 1;
 createNode azPolyEdits -n "boxEdits";
-	setAttr ".edits" -type "string" "[{\"components\":\"e[0]\",\"on\":true,\"settings\":{\"angleTolerance\":0.3490658503988659,\"autoFit\":true,\"chamfer\":true,\"clamp\":true,\"depth\":1.0,\"fillNgons\":false,\"fraction\":0.5,\"mergeVertexTolerance\":0.0,\"mergeVertices\":false,\"miterAlong\":0,\"mitering\":0,\"miteringAngle\":0.0,\"offset\":0.25,\"offsetAsFraction\":false,\"profile\":0.5,\"roundness\":0.0,\"segments\":3,\"smoothingAngle\":0.5235987755982988,\"uvAssignment\":0,\"worldInverse\":[1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0],\"worldSpace\":true},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polyBevel3\"},{\"components\":\"f[1]\",\"on\":true,\"settings\":{\"attraction\":0.0,\"createCurve\":false,\"curvePoints\":null,\"divisions\":1,\"gain\":1.0,\"gravity\":[0.0,0.0,0.0],\"individual\":false,\"inputCurve\":\"\",\"keepBack\":true,\"keepFacesTogether\":true,\"keepFacetTogether\":true,\"localCenter\":0,\"localDirection\":[0.0,0.0,0.0],\"localRotate\":[0.0,0.0,0.0],\"localScale\":[1.0,1.0,1.0],\"localTranslate\":[0.0,0.0,1.5],\"magnet\":[0.0,0.0,0.0],\"offset\":0.0,\"pivot\":[0.0,0.0,-1.0],\"random\":0.0,\"reverseAllFaces\":false,\"rotate\":[0.0,0.0,0.0],\"scale\":[1.0,1.0,1.0],\"smoothingAngle\":0.5235987755982988,\"taper\":1.0,\"taperCurve_FloatValue\":0.0,\"taperCurve_Interp\":0,\"taperCurve_Position\":0.0,\"thickness\":0.0,\"translate\":[0.0,0.0,0.0],\"twist\":0.0,\"weight\":0.0,\"worldInverse\":[1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0],\"worldSpace\":false},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polyExtrudeFace\"},{\"on\":true,\"points\":[[2,0.0,0.3999999999999999,0.0]],\"type\":\"polyTweak\"},{\"components\":\"f[3]\",\"on\":true,\"settings\":{},\"symmetryAxis\":-1,\"symmetryOffset\":0.0,\"type\":\"polyDelFacet\"}]";
+	polyEdit "polyBevel3" -components "e[0]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "angleTolerance" 0.3490658503988659
+		-setting "autoFit" true
+		-setting "chamfer" true
+		-setting "clamp" true
+		-setting "depth" 1.0
+		-setting "fillNgons" false
+		-setting "fraction" 0.5
+		-setting "mergeVertexTolerance" 0.0
+		-setting "mergeVertices" false
+		-setting "miterAlong" 0
+		-setting "mitering" 0
+		-setting "miteringAngle" 0.0
+		-setting "offset" 0.25
+		-setting "offsetAsFraction" false
+		-setting "profile" 0.5
+		-setting "roundness" 0.0
+		-setting "segments" 3
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "uvAssignment" 0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" true;
+	polyEdit "polyExtrudeFace" -components "f[1]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "attraction" 0.0
+		-setting "createCurve" false
+		-setting "curvePoints" null
+		-setting "divisions" 1
+		-setting "gain" 1.0
+		-setting "gravity" [0.0,0.0,0.0]
+		-setting "individual" false
+		-setting "inputCurve" ""
+		-setting "keepBack" true
+		-setting "keepFacesTogether" true
+		-setting "keepFacetTogether" true
+		-setting "localCenter" 0
+		-setting "localDirection" [0.0,0.0,0.0]
+		-setting "localRotate" [0.0,0.0,0.0]
+		-setting "localScale" [1.0,1.0,1.0]
+		-setting "localTranslate" [0.0,0.0,1.5]
+		-setting "magnet" [0.0,0.0,0.0]
+		-setting "offset" 0.0
+		-setting "pivot" [0.0,0.0,-1.0]
+		-setting "random" 0.0
+		-setting "reverseAllFaces" false
+		-setting "rotate" [0.0,0.0,0.0]
+		-setting "scale" [1.0,1.0,1.0]
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "taper" 1.0
+		-setting "taperCurve_FloatValue" 0.0
+		-setting "taperCurve_Interp" 0
+		-setting "taperCurve_Position" 0.0
+		-setting "thickness" 0.0
+		-setting "translate" [0.0,0.0,0.0]
+		-setting "twist" 0.0
+		-setting "weight" 0.0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" false;
+	polyEdit "polyTweak" -on true -points [[2,0.0,0.3999999999999999,0.0]];
+	polyEdit "polyDelFacet" -components "f[3]" -on true -symmetryAxis -1 -symmetryOffset 0.0 -settings {};
 createNode aiOptions -s -n "defaultArnoldRenderOptions";
 createNode aiAOVFilter -s -n "defaultArnoldFilter";
 createNode aiAOVDriver -s -n "defaultArnoldDriver";

@@ -30,6 +30,30 @@ Only its header is Aztek's:
 Reading goes by content, not by name: an `.aza` named `.ma`, and a `.ma` named `.aza`, both open. A file opened as
 `.aza` (by its name or its first line) is saved as `.aza` again when `file -save` is given a name with no extension.
 
+### The modelling node's edits
+
+`.ma` carries an `azPolyEdits` node's edits as one string of JSON (`setAttr ".edits" -type "string" "[...]"`). In
+`.aza` the string is a list of statements under the node, one per edit:
+
+    createNode azPolyEdits -n "boxEdits";
+    	polyEdit "polyBevel3" -components "e[0]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+    		-setting "offset" 0.25
+    		-setting "segments" 3;
+    	polyEdit "polyTweak" -on true -points [[2,0.0,0.4,0.0]];
+    	polyEdit "polyDelFacet" -components "f[3]" -on true -settings {};
+
+- The word after `polyEdit` is the edit's kind (its `type`).
+- `-name value` is one field of the edit (`components`, `on`, `points`, `symmetryAxis`, ...); `-setting "name" value`
+  is one of its settings, each on a line of its own; `-settings {}` is an edit whose settings are empty. Values are
+  JSON values: numbers, `true` and `false`, `null`, quoted strings, `[...]` lists and `{...}` objects.
+- The statements of a node are read back into the string `.ma` holds before the scene is read, so the three forms
+  hold the same scene. The list is written only when it reads back to the same string; otherwise the `.ma` line
+  stays. An empty list stays `"[]"`.
+- A statement that cannot be read is left out with a warning naming the node and the line; the node keeps the rest.
+  A `polyEdit` line outside an `azPolyEdits` node is not read as one.
+
+`polyEdit` is a working name, kept in `crates/aztek_scene/src/aza_edits.rs` (`STATEMENT`).
+
 ## `.azb`, the binary form
 
 An `.azb` file holds the text of the same scene's `.aza` byte for byte, in fewer bytes: the text is cut into words,
@@ -84,8 +108,9 @@ anything is read with both figures. An `.azb` named `.ma` is read by its first b
 
 ## Next
 
-- What `.ma` cannot hold, held only in `.aza` and `.azb`: the modelling node's edits as a list rather than a node of
-  Aztek's own, materials and compositing networks, Real-Time graphs.
+- What `.ma` cannot hold, held only in `.aza` and `.azb`: compositing networks, once there are any. The modelling
+  node's edits are a list since 16/12/2026; materials and Real-Time graphs are plain nodes and connections, which
+  `.ma` holds.
 - Unit scenes kept in all three forms and compared (plan item 9b). Every unit scene and Mantis example is already
   saved as `.ma`, `.aza` and `.azb` and compared on each test run (`aztek_host/tests/scene_format.rs`); the folder
   itself holds one `.aza` and one `.azb` scene so far.
