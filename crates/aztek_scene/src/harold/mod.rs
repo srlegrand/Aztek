@@ -539,8 +539,10 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
         let mut lw = Vec::new();
         let light_list = lights::translate(&mut mb, &mut scene, &mut lw);
         // Light linking: a light breaks off from the shapes the link table says it doesn't light.
+        // With no links at all, a light that is not in the default light set (Illuminates by Default off) still
+        // lights nothing, as the reference renders it.
         let table = crate::light_cmds::LinkTable::read(mb.nb.g);
-        if !table.is_empty() {
+        if !table.is_empty() || light_list.iter().any(|(_, l)| !crate::lights::illuminates_by_default(mb.nb.g, *l)) {
             for (k, (_, light_shape)) in light_list.iter().enumerate().take(64) {
                 for (inst, &shape) in scene.geo.instances.iter_mut().zip(&instance_shapes) {
                     if !table.lights(mb.nb.g, *light_shape, shape) {

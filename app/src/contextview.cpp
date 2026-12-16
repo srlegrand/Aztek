@@ -4,6 +4,7 @@
 #include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QFile>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QJsonDocument>
@@ -30,6 +31,9 @@ namespace {
 const double kW = 156, kH = 40, kFlag = 15, kPort = 4.5;
 // A row of a node's list (`ROW_H` in context_graph.rs), and the room under the last.
 const double kRowH = 17, kRowPad = 6;
+// A swatch's room under the name (`SWATCH_H` in context_graph.rs), the picture's side in it, and its size in pixels.
+const double kSwatchH = 72, kSwatch = 64;
+const int kSwatchPixels = 128;
 
 // A node's colour says what kind of thing it is, the same in every context.
 QColor kind_color(const ContextNode& n) {
@@ -244,6 +248,9 @@ ContextCanvas::ContextCanvas(ContextView* owner) : QWidget(owner), owner_(owner)
     setObjectName("contextCanvas");
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
+    swatch_timer_ = new QTimer(this);
+    swatch_timer_->setSingleShot(true);
+    connect(swatch_timer_, &QTimer::timeout, this, [this] { render_next_swatch(); });
 }
 
 void ContextCanvas::load(const QJsonObject& data, bool new_network) {
@@ -295,6 +302,7 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
             row.set = ro["set"].toString();
             n.rows.append(row);
         }
+        n.swatch = o["swatch"].toString();
         n.selected = o["selected"].toBool();
         n.holds = o["holds"].toBool();
         n.pos = placed.value(n.id, QPointF(o["x"].toDouble(), o["y"].toDouble()));
@@ -313,6 +321,15 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
     wires_.clear();
     for (const QJsonValue& v : data["wires"].toArray()) wires_.append({v.toArray().at(0).toString(), v.toArray().at(1).toString()});
     tools_ = data["tools"].toArray();
+    // What each swatch should show now. Asking is cheap (a hash of the node and what feeds it); drawing is not, so it
+    // is left to the timer, one swatch at a time.
+    swatch_wanted_.clear();
+    for (const ContextNode& n : nodes_) {
+        if (n.swatch.isEmpty()) continue;
+        swatch_wanted_.insert(n.name, ask("haroldSwatch", QJsonObject{{"args", QJsonArray{n.name}}, {"signature", true}}).toString());
+    }
+    // Pictures of nodes gone from the network are let go.
+    for (auto it = swatches_.begin(); it != swatches_.end();) it = swatch_wanted_.contains(it.key()) ? std::next(it) : swatches_.erase(it);
     sync_selection();
     if (new_network) touched_ = false;
     if (new_network || !framed_ || (!touched_ && nodes_.size() != int(before.size()))) frame_all();
@@ -372,7 +389,42 @@ void ContextCanvas::resizeEvent(QResizeEvent*) {
 }
 
 double ContextCanvas::node_height(const ContextNode& n) const {
-    return n.rows.isEmpty() ? kH : kH + n.rows.size() * kRowH + kRowPad;
+    return (n.rows.isEmpty() ? kH : kH + n.rows.size() * kRowH + kRowPad) + (n.swatch.isEmpty() ? 0 : kSwatchH);
+}
+
+QRectF ContextCanvas::swatch_rect(const ContextNode& n) const {
+    const QRectF r = box(n);
+    const double top = r.bottom() - kSwatchH * zoom_;
+    return QRectF(r.center().x() - kSwatch * zoom_ / 2, top + (kSwatchH - kSwatch) * zoom_ / 4, kSwatch * zoom_, kSwatch * zoom_);
+}
+
+void ContextCanvas::render_next_swatch() {
+    if (!isVisible()) return;
+    // Only what is on screen, in the network's order: a network of hundreds of materials draws as it is looked at.
+    for (const ContextNode& n : nodes_) {
+        if (n.swatch.isEmpty() || !swatch_rect(n).intersects(rect())) continue;
+        const QString want = swatch_wanted_.value(n.name);
+        auto it = swatches_.constFind(n.name);
+        if (it != swatches_.constEnd() && it->signature == want) continue;
+        Swatch made{want, QImage()};
+        // Drawn on a thread of Harold's: asked again each tick until the picture is there. A node with nothing to show
+        // (or gone since the network was read) keeps an empty swatch until it changes, so it is not asked again and again.
+        if (!want.isEmpty()) {
+            const QJsonObject got = ask("haroldSwatch", QJsonObject{{"args", QJsonArray{n.name}}, {"size", kSwatchPixels}, {"background", true}}).toObject();
+            if (got["drawing"].toBool()) {
+                swatch_timer_->start(40);
+                return;
+            }
+            if (const QString file = got["file"].toString(); !file.isEmpty()) {
+                made.image = QImage(file).convertToFormat(QImage::Format_RGB32);
+                QFile::remove(file);
+            }
+        }
+        swatches_.insert(n.name, made);
+        update();
+        swatch_timer_->start(0);
+        return;
+    }
 }
 
 QRectF ContextCanvas::box(const ContextNode& n) const {
@@ -543,6 +595,28 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
                 const QRectF t = rr.adjusted(17 * zoom_, 0, -2 * zoom_, 0);
                 p.drawText(t, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(row_font).elidedText(row.text, Qt::ElideRight, int(t.width())));
             }
+        }
+        // The swatch: Harold's picture of the node, or a dark square while it is being drawn.
+        if (!n.swatch.isEmpty()) {
+            const QRectF sr = swatch_rect(n);
+            auto it = swatches_.constFind(n.name);
+            const bool current = it != swatches_.constEnd() && it->signature == swatch_wanted_.value(n.name);
+            if (it != swatches_.constEnd() && !it->image.isNull()) {
+                p.setRenderHint(QPainter::SmoothPixmapTransform);
+                p.drawImage(sr, it->image);
+            } else {
+                p.fillRect(sr, QColor(20, 20, 20));
+                if (text && current) {
+                    p.setFont(small);
+                    p.setPen(QColor(150, 150, 150));
+                    p.drawText(sr, Qt::AlignCenter | Qt::TextWordWrap, "no picture");
+                }
+            }
+            p.setPen(QPen(QColor(22, 22, 24), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawRect(sr);
+            // One out of date is drawn again soon; the old picture stands until then.
+            if (!current && !swatch_timer_->isActive()) swatch_timer_->start(0);
         }
         if (!text) continue;
         const QRectF head(r.left(), r.top(), r.width(), kH * zoom_);

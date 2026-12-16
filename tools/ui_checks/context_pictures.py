@@ -30,7 +30,9 @@ SHOTS = [
     # A unit scene opened from its kept binary form (.azb), the one whose reading warned before 16/12/2026.
     ("rig", "../../tests/unit_scenes/rig_and_animation/a_skinned_arm_with_ik.azb", "armIk", "mantis-unit-scene-azb"),
     ("materials", "materials/the_apothecarys_shop.ma", "greenGlassSurface", "mantis-context-materials"),
+    ("materials", "../../tests/unit_scenes/materials/swatches_of_every_kind.ma", "standardSurfaceSwatch", "mantis-materials-swatches"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
+    ("lighting", "lighting/the_last_act.ma", "followSpot", "mantis-lighting-links", 60),
     ("compute", "../../tests/unit_scenes/compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("compute", "compute/the_mill_overnight.ma", "tonight", "mantis-example-mill", 48),
     ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
@@ -135,7 +137,8 @@ def run():
             key_on_canvas("a")
             if select:
                 cmds.select(select, r=True)
-            settle(1.0)
+            # Materials and textures are drawn by Harold in the background, one at a time, as they come on screen.
+            settle(20.0 if key == "materials" else 1.0)
             shot["selected"] = cmds.ls(sl=True)
             if keep and round == 2:
                 path = Path(keep) / (name + ".png")

@@ -1,0 +1,4 @@
+title: The last act
+text: A theatre stage where each light lights its own part: a follow spot on the king alone as he walks to his throne, a moon on the backdrop, a candle on the jester's table.
+frame: 60
+camera: shotCam

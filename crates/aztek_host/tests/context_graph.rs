@@ -340,6 +340,7 @@ fn every_tool_of_every_context_runs() {
             ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
             ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
             ("simulation", _, _) => "select -r cloth1;",
+            ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
             _ => "select -r box;",
         };
         let src = format!("{select} {};", mel.replace("{root}", "box"));
@@ -733,6 +734,86 @@ fn a_long_run_of_edits_shows_its_first_rows_and_how_many_more() {
     assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
 }
 
+/// Light linking in the Lighting context: the line under a light says what it lights, a light that lights only some
+/// objects is wired to them, and a wire dragged from a light to an object offers to light it or stop lighting it.
+#[test]
+fn light_links_show_in_the_lighting_context() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyPlane -n ground; polySphere -n ballA; polySphere -n ballB; \
+         directionalLight -n sun; pointLight -n bulb; spotLight -n spot -exclusive true; pointLight -n glow -exclusive true; \
+         lightlink -b -light bulb -object ground; lightlink -make -light glow -object ballA; select -cl;",
+    )
+    .unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "sun")["info"], "intensity 1, lights all 3");
+    assert_eq!(node(&v, "bulb")["info"], "intensity 1, lights 2 of 3");
+    assert_eq!(node(&v, "spot")["info"], "intensity 1, lights none");
+    assert_eq!(node(&v, "glow")["info"], "intensity 1, lights 1 of 3");
+    // Only a light that lights some is wired to what it lights; those stand at the edge.
+    assert!(wired(&v, "bulb", "ballA") && wired(&v, "bulb", "ballB") && !wired(&v, "bulb", "ground"), "{}", v["wires"]);
+    assert!(wired(&v, "glow", "ballA") && !wired(&v, "glow", "ballB"), "{}", v["wires"]);
+    assert!(!wired(&v, "sun", "ballA") && !wired(&v, "spot", "ballA"), "{}", v["wires"]);
+    assert_eq!(node(&v, "ballA")["edge"], true);
+    // A wire from a light to an object, either way round.
+    let opts = |c: &Core, from: &str, to: &str| -> Vec<(String, String)> {
+        let v = connect_options(c, &serde_json::json!({"context": "lighting", "root": "", "from": from, "to": to}).to_string());
+        v.as_array().unwrap().iter().map(|o| (o[0].as_str().unwrap().to_string(), o[1].as_str().unwrap().to_string())).collect()
+    };
+    let o = opts(&c, "bulb", "ground");
+    assert_eq!(o[0], ("Light ground".to_string(), "lightlink -make -light bulb -object ground".to_string()), "{o:?}");
+    let o = opts(&c, "ballB", "sun");
+    assert_eq!(o[0], ("Stop Lighting ballB".to_string(), "lightlink -b -light sun -object ballB".to_string()), "{o:?}");
+    // Light to light, or to a camera: nothing about linking.
+    c.mel_checked("camera -n shot;").unwrap();
+    assert!(!opts(&c, "sun", "bulb").iter().any(|(l, _)| l.starts_with("Light") || l.starts_with("Stop")));
+    assert!(!opts(&c, "sun", "shot").iter().any(|(l, _)| l.starts_with("Light") || l.starts_with("Stop")));
+    // What the menus run does what they say, and undo takes it back.
+    c.mel_checked("lightlink -make -light bulb -object ground").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1, lights all 3");
+    c.mel_checked("undo").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1, lights 2 of 3");
+    // An object selected in the scene stands at the edge, ready to be dragged to.
+    c.mel_checked("select -r ground").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "ground")["edge"], true);
+    // The Tab menu makes and breaks links between what is selected.
+    let tools = v["tools"].as_array().unwrap();
+    let mel_of = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap().starts_with(label)).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r spot ballB; {}", mel_of("Make Light Links"))).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "spot")["info"], "intensity 1, lights 1 of 3");
+    c.mel_checked(&format!("select -r spot ballB; {}", mel_of("Break Light Links"))).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "spot")["info"], "intensity 1, lights none");
+    // With nothing selected the menu's entry fails as a command does, and nothing changes.
+    c.mel_checked("select -cl").unwrap();
+    assert!(c.mel_checked(&mel_of("Make Light Links")).is_err());
+    // A linked object deleted: the light's line counts what is left, and no wire leads to nothing.
+    c.mel_checked("delete ballA").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "glow")["info"], "intensity 1, lights none");
+    assert!(!ids(&v).iter().any(|i| i == "ballA"));
+}
+
+/// A light that lights many objects but not all is not wired to them: its line says how many.
+#[test]
+fn a_light_that_lights_many_is_not_wired_to_each() {
+    let mut c = Core::new();
+    c.mel_checked("for ($i = 0; $i < 20; $i++) polyCube -n (\"box\" + $i); pointLight -n bulb; lightlink -b -light bulb -object box0; pointLight -n few -exclusive true; for ($i = 0; $i < 12; $i++) lightlink -make -light few -object (\"box\" + $i);").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "bulb")["info"], "intensity 1, lights 19 of 20");
+    assert!(!v["wires"].as_array().unwrap().iter().any(|w| w[0] == "bulb" && w[1] != "defaultHaroldRenderOptions"), "{}", v["wires"]);
+    assert_eq!(node(&v, "few")["info"], "intensity 1, lights 12 of 20");
+    assert!(wired(&v, "few", "box11") && !wired(&v, "few", "box12"));
+}
+
+/// The lighting network of a scene with no objects says nothing of what its lights light.
+#[test]
+fn light_links_say_nothing_with_no_objects() {
+    let mut c = Core::new();
+    c.mel_checked("pointLight -n bulb -exclusive true").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1");
+}
+
 // ============================================================================================================ Materials
 
 fn options(c: &Core, context: &str, from: &str, to: &str) -> Vec<(String, String)> {
@@ -994,4 +1075,152 @@ fn a_group_on_many_objects_shows_them_as_one_node() {
     // Selected, any one of the objects lights it.
     c.mel_checked("select -r plank3;").unwrap();
     assert_eq!(node(&net(&c, "materials", ""), &format!("{sg}:objects"))["selected"], true);
+}
+
+#[test]
+fn materials_and_textures_carry_a_swatch_and_their_rows_make_room_for_it() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box;
+         string $m = `shadingNode -asShader standardSurface -n paint`;
+         string $sg = `sets -renderable true -noSurfaceShader true -empty -n paintSG`;
+         connectAttr paint.outColor paintSG.surfaceShader;
+         sets -e -forceElement paintSG box;
+         shadingNode -asTexture checker -n tiles; shadingNode -asUtility place2dTexture -n tilesPlace;
+         connectAttr tilesPlace.outUV tiles.uvCoord; connectAttr tiles.outColor paint.baseColor;
+         shadingNode -asTexture brownian -n grain; connectAttr grain.outAlpha paint.specularRoughness;",
+    )
+    .unwrap();
+    let v = net(&c, "materials", "");
+    assert_eq!(node(&v, "paint")["swatch"], "ball");
+    assert_eq!(node(&v, "lambert1")["swatch"], "ball");
+    assert_eq!(node(&v, "tiles")["swatch"], "flat");
+    assert_eq!(node(&v, "grain")["swatch"], "flat");
+    for none in ["tilesPlace", "paintSG", "box", "initialShadingGroup"] {
+        assert!(node(&v, none)["swatch"].is_null(), "{none} has a swatch");
+    }
+    // The row under a row of swatches starts below the pictures.
+    let gap = node(&v, "paint")["y"].as_f64().unwrap() - node(&v, "tiles")["y"].as_f64().unwrap();
+    let room = aztek_host::context_graph::NODE_H + aztek_host::context_graph::SWATCH_H;
+    assert!(gap > room + 20.0, "{gap}");
+    let gap = node(&v, "paintSG")["y"].as_f64().unwrap() - node(&v, "paint")["y"].as_f64().unwrap();
+    assert!(gap > room + 20.0, "{gap}");
+    // Other contexts show no swatches.
+    let s = net(&c, "scene", "");
+    assert!(s["nodes"].as_array().unwrap().iter().all(|n| n["swatch"].is_null()));
+}
+
+/// What a swatch is drawn again for: its signature, as the Context View asks for it.
+fn signature(c: &mut Core, name: &str) -> String {
+    c.mel_checked(&format!("haroldSwatch -signature {name};")).unwrap().as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_swatch_is_drawn_again_only_when_its_network_changes() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; shadingNode -asShader standardSurface -n paint; hyperShade -assign paint box;
+         shadingNode -asTexture ramp -n bands; shadingNode -asUtility place2dTexture -n bandsPlace;
+         connectAttr bandsPlace.outUV bands.uvCoord; connectAttr bands.outColor paint.baseColor;
+         shadingNode -asTexture -isColorManaged file -n missing; setAttr -type \"string\" missing.fileTextureName \"/no/such/folder/no_such_image.png\";
+         shadingNode -asTexture -isColorManaged file -n unset;",
+    )
+    .unwrap();
+    for name in ["paint", "bands", "missing", "unset", "lambert1"] {
+        let before = signature(&mut c, name);
+        // Reading the network and drawing the swatch change nothing it depends on, so the view does not draw it
+        // again and again (a ramp's colour entries are an array, which counts any change to the scene).
+        let _ = net(&c, "materials", "");
+        let made = c.mel_checked(&format!("haroldSwatch -size 32 {name};"));
+        if let Ok(made) = &made {
+            assert_eq!(made["width"], 32, "{name}");
+            let _ = std::fs::remove_file(made["file"].as_str().unwrap());
+        }
+        let _ = net(&c, "materials", "");
+        assert_eq!(signature(&mut c, name), before, "{name}");
+    }
+    // A change upstream is a new picture for the material and the texture, and none for a node it does not feed.
+    let (paint, bands, missing) = (signature(&mut c, "paint"), signature(&mut c, "bands"), signature(&mut c, "missing"));
+    c.mel_checked("setAttr bandsPlace.repeatU 4;").unwrap();
+    assert_ne!(signature(&mut c, "paint"), paint);
+    assert_ne!(signature(&mut c, "bands"), bands);
+    assert_eq!(signature(&mut c, "missing"), missing);
+    // A node gone since the network was read is an error the view takes as nothing to show, not a fall.
+    c.mel_checked("delete bands;").unwrap();
+    assert!(c.mel_checked("haroldSwatch -size 32 bands;").is_err());
+    assert!(c.mel_checked("haroldSwatch -signature bands;").is_err());
+    assert!(c.mel_checked("haroldSwatch -size 32 paint;").is_ok());
+}
+
+/// Asks for a swatch drawn in the background until it is there, as the view does each tick: the picture, or the error.
+fn background_swatch(c: &mut Core, name: &str, size: u32) -> Result<Value, String> {
+    for _ in 0..12000 {
+        let got = c.mel_checked(&format!("haroldSwatch -background -size {size} {name};")).map_err(|e| format!("{e:?}"))?;
+        if got["drawing"] != true {
+            return Ok(got);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    Err(format!("{name} was still drawing after 120 seconds"))
+}
+
+#[test]
+fn a_swatch_drawn_in_the_background_is_the_one_drawn_at_once() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; shadingNode -asShader standardSurface -n paint; hyperShade -assign paint box;
+         shadingNode -asTexture checker -n tiles; shadingNode -asUtility place2dTexture -n tilesPlace;
+         connectAttr tilesPlace.outUV tiles.uvCoord; connectAttr tiles.outColor paint.baseColor;
+         shadingNode -asShader lambert -n red; setAttr red.color -type double3 0.9 0.1 0.1;
+         shadingNode -asShader lambert -n green; setAttr green.color -type double3 0.1 0.9 0.1;
+         shadingNode -asShader lambert -n blue; setAttr blue.color -type double3 0.1 0.1 0.9;
+         shadingNode -asTexture -isColorManaged file -n missing; setAttr -type \"string\" missing.fileTextureName \"/no/such/image.png\";",
+    )
+    .unwrap();
+    // The first ask starts it and returns at once.
+    let first = c.mel_checked("haroldSwatch -background -size 48 paint;").unwrap();
+    assert!(first["drawing"] == true || first["file"].is_string(), "{first}");
+    let read = |v: &Value| {
+        let file = v["file"].as_str().unwrap().to_string();
+        let bytes = std::fs::read(&file).unwrap();
+        let _ = std::fs::remove_file(&file);
+        bytes
+    };
+    let back = background_swatch(&mut c, "paint", 48).unwrap();
+    let back_bytes = read(&back);
+    let now = c.mel_checked("haroldSwatch -size 48 paint;").unwrap();
+    assert_eq!((back["width"].clone(), back["signature"].clone()), (now["width"].clone(), now["signature"].clone()));
+    assert_eq!(back_bytes, read(&now), "the same picture either way");
+    // Once handed over it is forgotten: asked again, it is drawn again.
+    let again = c.mel_checked("haroldSwatch -background -size 48 paint;").unwrap();
+    assert_eq!(again["drawing"], true, "{again}");
+    let _ = read(&background_swatch(&mut c, "paint", 48).unwrap());
+    // Textures, and a file whose image is missing, draw too.
+    for name in ["tiles", "missing"] {
+        let got = background_swatch(&mut c, name, 32).unwrap();
+        assert_eq!(got["width"], 32, "{name}: {got}");
+        let _ = read(&got);
+    }
+    // No more than a few at once: a request past them waits, and is drawn once there is room.
+    let asks: Vec<Value> = ["red", "green", "blue"].iter().map(|n| c.mel_checked(&format!("haroldSwatch -background -size 96 {n};")).unwrap()).collect();
+    assert!(asks.iter().any(|a| a["waiting"] == true), "{asks:?}");
+    for n in ["red", "green", "blue"] {
+        let got = background_swatch(&mut c, n, 96).unwrap();
+        let mean = got["mean"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect::<Vec<_>>();
+        let strongest = (0..3).max_by(|a, b| mean[*a].total_cmp(&mean[*b])).unwrap();
+        assert_eq!(strongest, ["red", "green", "blue"].iter().position(|x| *x == n).unwrap(), "{n}: {mean:?}");
+        let _ = read(&got);
+    }
+    // A node changed while it was drawn: the new signature is a new picture, and the old one is never handed out.
+    let before = c.mel_checked("haroldSwatch -background -size 40 red;").unwrap();
+    c.mel_checked("setAttr red.color -type double3 0.1 0.9 0.1;").unwrap();
+    let after = background_swatch(&mut c, "red", 40).unwrap();
+    assert_ne!(before["signature"], after["signature"]);
+    let mean = after["mean"].as_array().unwrap();
+    assert!(mean[1].as_f64() > mean[0].as_f64(), "the red ball turned green: {mean:?}");
+    let _ = read(&after);
+    // A node gone, and one with nothing to show, fail cleanly.
+    c.mel_checked("delete blue;").unwrap();
+    assert!(c.mel_checked("haroldSwatch -background -size 32 blue;").is_err());
+    assert!(c.mel_checked("haroldSwatch -background -size 32 box;").is_err());
 }

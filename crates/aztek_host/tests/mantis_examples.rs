@@ -617,3 +617,53 @@ fn the_interface_opens_each_mantis_folder_into_its_context() {
     assert!(!on_disk.is_empty(), "no folder of examples under {}", root.display());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+/// `the_last_act`: each light lights its own part of the stage, the follow spot follows the king, and the links come
+/// back from a save as they went in.
+#[test]
+fn the_last_act_lights_each_part() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let path = repo("examples/mantis/lighting/the_last_act.ma").to_string_lossy().replace('\\', "/");
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o \"{path}\";")).unwrap();
+    let lit = |c: &mut Core, light: &str| -> Vec<String> {
+        let mut v: Vec<String> = c.mel_checked(&format!("lightlink -q -light {light} -shapes 0 -sets 0;")).unwrap().as_array().unwrap().iter().map(|x| x.as_str().unwrap().rsplit('|').next().unwrap().to_string()).collect();
+        v.sort();
+        v
+    };
+    let n = lit(&mut c, "followSpot");
+    assert_eq!(n, vec!["kingCrown", "kingHead", "kingRobe"]);
+    let all = c.mel_checked("ls -type mesh -noIntermediate;").unwrap().as_array().unwrap().len();
+    let v = network(&c, r#"{"context": "lighting"}"#);
+    let info = |v: &Value, id: &str| v["nodes"].as_array().unwrap().iter().find(|n| n["id"] == id).unwrap_or_else(|| panic!("no {id}"))["info"].as_str().unwrap().to_string();
+    assert!(info(&v, "followSpot").ends_with(&format!("lights 3 of {all}")), "{}", info(&v, "followSpot"));
+    assert!(info(&v, "moonLight").ends_with(&format!("lights 2 of {all}")), "{}", info(&v, "moonLight"));
+    assert!(info(&v, "houseLights").ends_with(&format!("lights 18 of {all}")), "{}", info(&v, "houseLights"));
+    // Each light's own part, and the footlights kept from the backdrop, the moon and the house.
+    assert_eq!(lit(&mut c, "moonLight"), vec!["backdropCloth", "paintedMoon"]);
+    assert_eq!(lit(&mut c, "candleFlame").len(), 6);
+    let foot = lit(&mut c, "footlights");
+    assert!(!foot.iter().any(|o| o == "backdropCloth" || o == "paintedMoon" || o.starts_with("seat")), "{foot:?}");
+    assert!(foot.iter().any(|o| o == "stageFloor") && foot.iter().any(|o| o == "kingRobe"), "{foot:?}");
+    // The follow spot turns after the king as he walks.
+    let ry = |c: &mut Core, t: i32| -> f64 {
+        c.mel_checked(&format!("currentTime {t};")).unwrap();
+        c.mel_checked("getAttr followSpot.rotateY;").unwrap().as_f64().unwrap()
+    };
+    let (a, b) = (ry(&mut c, 1), ry(&mut c, 96));
+    assert!(a > 5.0 && b < -5.0, "the spot turns from the wings to the throne: {a} to {b}");
+    // Saved and opened again, the links are the same.
+    let dir = std::env::temp_dir().join(format!("aztek_last_act_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let saved = dir.join("the_last_act.ma").to_string_lossy().replace('\\', "/");
+    c.mel_checked(&format!("file -rename \"{saved}\"; file -f -s -type \"mayaAscii\";")).unwrap();
+    let mut d = Core::new();
+    d.mel_checked(&format!("file -f -o \"{saved}\";")).unwrap();
+    let v2 = network(&d, r#"{"context": "lighting"}"#);
+    for l in ["followSpot", "moonLight", "footlights", "candleFlame", "houseLights", "sun"] {
+        if v["nodes"].as_array().unwrap().iter().any(|n| n["id"] == l) {
+            assert_eq!(info(&v, l), info(&v2, l), "{l}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

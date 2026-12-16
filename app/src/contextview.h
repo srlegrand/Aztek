@@ -3,6 +3,7 @@
 // and everything done here runs the command a menu or a script would.
 #pragma once
 #include <QHash>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointF>
@@ -75,6 +76,8 @@ struct ContextNode {
     // node in the row clear of it.
     QRectF button;
     QVector<ContextRow> rows;
+    // The picture under its name, as Harold draws it: "ball" for a material, "flat" for a texture, empty for none.
+    QString swatch;
     QPointF pos;
 };
 
@@ -134,6 +137,11 @@ private:
     void dive(const ContextNode& n);
     void drop_wire(int from, int to, QPoint global);
     void sync_selection();
+    // Where a node's swatch is drawn, on screen.
+    QRectF swatch_rect(const ContextNode& n) const;
+    // Has the next swatch that is out of date and on screen drawn, one at a time and on a thread of Harold's, so the
+    // view stays free to use.
+    void render_next_swatch();
 
     ContextView* owner_;
     QVector<ContextNode> nodes_;
@@ -160,6 +168,15 @@ private:
     QString press_id_;
     QPointF new_at_;
     bool place_new_ = false;
+    // Swatches by node: the signature each was drawn at and the picture (null when Harold had nothing to show), and
+    // the signature each node has now. A swatch is drawn again only when the two differ.
+    struct Swatch {
+        QString signature;
+        QImage image;
+    };
+    QHash<QString, Swatch> swatches_;
+    QHash<QString, QString> swatch_wanted_;
+    QTimer* swatch_timer_ = nullptr;
 };
 
 // The Context View as an editor window's content, for the panel menus and the workspace.

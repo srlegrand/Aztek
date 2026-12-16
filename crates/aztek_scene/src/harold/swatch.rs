@@ -122,6 +122,35 @@ pub(crate) fn sampler(g: &mut Graph, src: &PlugRef) -> Option<(Network, Input, A
 /// The colour an output of a node has over the UV square, `size` pixels a side. None when the node is nothing the
 /// renderer shades.
 pub fn flat(g: &mut Graph, src: &PlugRef, size: u32, scene: Option<&str>, project: Option<&str>) -> Option<Picture> {
+    Some(prepare_flat(g, src, size, scene, project)?.draw(0))
+}
+
+/// What a swatch needs once the scene has been read: the network or the little scene, with nothing of the graph, so
+/// it can be drawn on another thread while the scene goes on being worked in.
+pub enum Job {
+    Flat { key: String, size: u32, net: Network, input: Input, tex: Arc<TextureCache> },
+    Ball { key: String, size: u32, scene: Box<Scene> },
+}
+
+impl Job {
+    /// What the picture will be made from: the same key is the same picture.
+    pub fn key(&self) -> &str {
+        match self {
+            Job::Flat { key, .. } | Job::Ball { key, .. } => key,
+        }
+    }
+
+    /// Draws the picture, Harold using `threads` threads for a ball (0: as many as there are).
+    pub fn draw(self, threads: usize) -> Picture {
+        match self {
+            Job::Flat { key, size, net, input, tex } => draw_flat(key, size, &net, input, &tex),
+            Job::Ball { key, size, scene } => draw_ball(key, size, *scene, threads),
+        }
+    }
+}
+
+/// `flat`'s network, read off the graph and not yet drawn.
+pub fn prepare_flat(g: &mut Graph, src: &PlugRef, size: u32, scene: Option<&str>, project: Option<&str>) -> Option<Job> {
     let sig = signature(g, src.node);
     let key = format!("swatch:{}:{}:{}:{size}:{sig:x}", g.path(src.node), src.attr, src.component);
     let tex = textures();
@@ -139,7 +168,10 @@ pub fn flat(g: &mut Graph, src: &PlugRef, size: u32, scene: Option<&str>, projec
         };
         Input::Link(n, out)
     };
-    let size = size.clamp(1, 1024);
+    Some(Job::Flat { key, size: size.clamp(1, 1024), net, input, tex })
+}
+
+fn draw_flat(key: String, size: u32, net: &Network, input: Input, tex: &TextureCache) -> Picture {
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     let mut sum = Vec3::ZERO;
     for y in 0..size {
@@ -148,7 +180,7 @@ pub fn flat(g: &mut Graph, src: &PlugRef, size: u32, scene: Option<&str>, projec
             // A slice through the middle of the unit cube stands for the object, for textures that fill space.
             let p = Vec3::new(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0, 0.0);
             let ctx = ShadeCtx { uv, p, p_obj: p, footprint: 1.0 / size as f32, ..Default::default() };
-            let mut c = net.eval(input, &ctx, &tex);
+            let mut c = net.eval(input, &ctx, tex);
             if !c.is_finite() {
                 c = Vec3::ZERO;
             }
@@ -157,7 +189,7 @@ pub fn flat(g: &mut Graph, src: &PlugRef, size: u32, scene: Option<&str>, projec
         }
     }
     let mean = sum / (size * size) as f32;
-    Some(Picture { key, width: size, height: size, rgba, mean: mean.to_array() })
+    Picture { key, width: size, height: size, rgba, mean: mean.to_array() }
 }
 
 /// As `flat`, kept: the same network gives the same picture without working it out again.
@@ -213,6 +245,11 @@ fn ball_mesh() -> MeshData {
 
 /// A material on a ball: a soft key light from the upper left, a dim sky all round, a dark ground behind.
 pub fn ball(g: &mut Graph, material: NodeId, size: u32, scene: Option<&str>, project: Option<&str>) -> Picture {
+    prepare_ball(g, material, size, scene, project).draw(0)
+}
+
+/// `ball`'s little scene, read off the graph and not yet rendered.
+pub fn prepare_ball(g: &mut Graph, material: NodeId, size: u32, scene: Option<&str>, project: Option<&str>) -> Job {
     let sig = signature(g, material);
     let key = format!("ball:{}:{size}:{sig:x}", g.path(material));
     let size = size.clamp(8, 1024);
@@ -264,7 +301,11 @@ pub fn ball(g: &mut Graph, material: NodeId, size: u32, scene: Option<&str>, pro
     sc.lights.push(sky);
     super::lights::emissive(&mut sc);
     sc.prepare();
-    let (film, _) = aztek_render::render::render(Arc::new(sc), 0);
+    Job::Ball { key, size, scene: Box::new(sc) }
+}
+
+fn draw_ball(key: String, size: u32, sc: Scene, threads: usize) -> Picture {
+    let (film, _) = aztek_render::render::render(Arc::new(sc), threads);
     let px: Vec<Vec4> = film.index_of("RGBA").map(|i| film.pixels(i)).unwrap_or_default();
     let ground = 20.0 / 255.0;
     let mut rgba = Vec::with_capacity(px.len() * 4);
@@ -288,10 +329,81 @@ pub fn ball(g: &mut Graph, material: NodeId, size: u32, scene: Option<&str>, pro
 
 /// The picture of a node: a material on a ball, anything else with a colour flat.
 pub fn of_node(g: &mut Graph, node: NodeId, size: u32, scene: Option<&str>, project: Option<&str>) -> Option<Picture> {
+    Some(prepare(g, node, size, scene, project)?.draw(0))
+}
+
+/// `of_node`'s job, read off the graph and not yet drawn. None when the node has nothing to show.
+pub fn prepare(g: &mut Graph, node: NodeId, size: u32, scene: Option<&str>, project: Option<&str>) -> Option<Job> {
     let ty = g.node(node)?.type_arc().clone();
     if crate::shading::is_material_type(&ty) {
-        return Some(ball(g, node, size, scene, project));
+        return Some(prepare_ball(g, node, size, scene, project));
     }
     let attr = ["outColor", "output", "outValue", "outAlpha", "outFloat", "outUV"].iter().find_map(|a| ty.attr_index(a))?;
-    flat(g, &PlugRef::new(node, attr as i32), size, scene, project)
+    prepare_flat(g, &PlugRef::new(node, attr as i32), size, scene, project)
+}
+
+/// How a swatch drawn in the background stands.
+#[derive(Clone)]
+pub enum Background {
+    Drawing,
+    Done(Arc<Picture>),
+    Failed(String),
+}
+
+/// The most swatches drawn in the background at once; a request past them waits its turn.
+pub const BACKGROUND_AT_ONCE: usize = 2;
+
+fn background() -> &'static Mutex<Vec<(String, Background)>> {
+    static JOBS: OnceLock<Mutex<Vec<(String, Background)>>> = OnceLock::new();
+    JOBS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Draws a swatch on a thread of its own, one Harold thread for a ball, so the scene stays free to work in, and says
+/// how it stands. `key` names the picture (the node, its size and its signature); `prepare` reads it off the graph,
+/// and is called only when the drawing starts. Asked again with the same key it says how far it is, and once it is
+/// done hands the picture over and forgets it. A panic in the drawing is a failure and nothing more. None when it
+/// must wait: as many are being drawn as are allowed at once.
+pub fn in_background(key: &str, prepare: impl FnOnce() -> Option<Job>) -> Option<Background> {
+    let key = key.to_string();
+    let mut jobs = background().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = jobs.iter().position(|(k, _)| *k == key) {
+        let state = jobs[i].1.clone();
+        if !matches!(state, Background::Drawing) {
+            jobs.remove(i);
+        }
+        return Some(state);
+    }
+    if jobs.iter().filter(|(_, b)| matches!(b, Background::Drawing)).count() >= BACKGROUND_AT_ONCE {
+        return None;
+    }
+    // What was done and never fetched (a node changed while it was drawn) is let go before it piles up.
+    if jobs.len() >= 64 {
+        jobs.retain(|(_, b)| matches!(b, Background::Drawing));
+    }
+    jobs.push((key.clone(), Background::Drawing));
+    drop(jobs);
+    let Some(job) = prepare() else {
+        background().lock().unwrap_or_else(|e| e.into_inner()).retain(|(k, _)| *k != key);
+        return Some(Background::Failed("nothing to show".into()));
+    };
+    let spawned = std::thread::Builder::new().name("aztek-swatch".into()).spawn({
+        let key = key.clone();
+        move || {
+            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.draw(1)));
+            let state = match made {
+                Ok(p) => Background::Done(Arc::new(p)),
+                Err(e) => Background::Failed(e.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| e.downcast_ref::<String>().cloned()).unwrap_or_else(|| "the drawing failed".into())),
+            };
+            let mut jobs = background().lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(slot) = jobs.iter_mut().find(|(k, _)| *k == key) {
+                slot.1 = state;
+            }
+        }
+    });
+    if let Err(e) = spawned {
+        let mut jobs = background().lock().unwrap_or_else(|e| e.into_inner());
+        jobs.retain(|(k, _)| *k != key);
+        return Some(Background::Failed(format!("no thread to draw it on: {e}")));
+    }
+    Some(Background::Drawing)
 }

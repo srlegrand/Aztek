@@ -342,3 +342,15 @@ fn a_sky_dome_fed_by_an_ai_image_draws_its_image_in_the_view() {
     assert_eq!(env.diffuse, 0.0);
     let _ = std::fs::remove_file(path);
 }
+
+/// Make and Break Light Links on a selection without a light or an object say what to select.
+#[test]
+fn lightlink_on_a_selection_without_a_light_says_what_to_select() {
+    let mut s = session();
+    run(&mut s, "polyCube", json!({"name": "box"}));
+    run(&mut s, "select", json!({"args": ["box"], "r": true}));
+    let e = s.run("lightlink", json!({"make": true, "useActiveLights": true, "useActiveObjects": true})).unwrap_err().to_string();
+    assert!(e.contains("select at least one light and one object"), "{e}");
+    let e = s.run("lightlink", json!({"make": true, "object": "box"})).unwrap_err().to_string();
+    assert!(e.contains("give both -light and -object"), "{e}");
+}

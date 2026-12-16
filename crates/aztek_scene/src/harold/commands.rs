@@ -29,7 +29,20 @@ fn swatch_cmd(s: &mut Session, a: &Args) -> CmdResult {
     let size = a.int("size", 128).clamp(8, 1024) as u32;
     let project = crate::shading::project_dir(s);
     let scene = s.scene_path.clone();
-    let Some(pic) = super::swatch::of_node(&mut s.graph, id, size, scene.as_deref(), project.as_deref()) else { fail!("haroldSwatch: {name} has nothing to show") };
+    let pic = if a.bool("background") {
+        // Drawn on a thread of its own: asked again, it says it is still drawing until the picture is there.
+        let key = format!("{}@{size}@{sig}", s.graph.path(id));
+        let g = &mut s.graph;
+        match super::swatch::in_background(&key, || super::swatch::prepare(g, id, size, scene.as_deref(), project.as_deref())) {
+            None => return Ok(json!({"drawing": true, "waiting": true, "signature": sig})),
+            Some(super::swatch::Background::Drawing) => return Ok(json!({"drawing": true, "signature": sig})),
+            Some(super::swatch::Background::Failed(why)) => fail!("haroldSwatch: {name}: {why}"),
+            Some(super::swatch::Background::Done(pic)) => pic,
+        }
+    } else {
+        let Some(pic) = super::swatch::of_node(&mut s.graph, id, size, scene.as_deref(), project.as_deref()) else { fail!("haroldSwatch: {name} has nothing to show") };
+        std::sync::Arc::new(pic)
+    };
     let file = match a.get("file").and_then(Value::as_str) {
         Some(f) => PathBuf::from(f),
         None => std::env::temp_dir().join(format!("aztek_swatch_{}_{}_{size}.ppm", std::process::id(), name.replace(['|', ':', '/'], "_"))),
@@ -930,11 +943,12 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("region", "reg", ArgType::List, "x0 y0 x1 y1, pixels from the top left."))
     };
     c.register(
-        Cmd::new("haroldSwatch", "A shading node as a small picture rendered by Harold: a material on a ball, a texture or utility flat over the UV square. Writes a .ppm file and returns its path, size and the node's signature; -signature alone gives the signature, which changes when the node or anything connected into it does.", swatch_cmd)
+        Cmd::new("haroldSwatch", "A shading node as a small picture rendered by Harold: a material on a ball, a texture or utility flat over the UV square. Writes a .ppm file and returns its path, size and the node's signature; -signature alone gives the signature, which changes when the node or anything connected into it does; -background draws it without holding the scene.", swatch_cmd)
             .positional("node")
             .flag(f("size", "s", ArgType::Int, "Pixels a side; 128 without it."))
             .flag(f("file", "f", ArgType::String, "Where to write the picture; a temporary file without it."))
             .flag(f("signature", "sig", ArgType::Bool, "Only the signature."))
+            .flag(f("background", "bg", ArgType::Bool, "Draw it on a thread of its own and return at once: {drawing: true} until it is done, then the picture as without the flag. Ask again with the same node and size to know how it stands."))
             .undoable(false),
     );
     for (name, doc) in [("hrender", "Renders with Harold: the current frame, a sequence (-seq), every frame the settings name (-batch), or interactively (-ipr start)."), (super::compat::RENDER_COMMAND, "hrender under the name scripts written for the reference use.")] {

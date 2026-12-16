@@ -217,10 +217,16 @@ How an item is worked:
    - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way: done 16/12/2026 (see
      Done).
    - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
+     Slices of c:
+     - c1. (in progress, 16/12/2026 12:45 UTC) The modelling node's edits as a list in `.aza` and `.azb`: one
+       statement per edit, its settings readable one by one, read back into the same node; an edit the reader does
+       not know is skipped with a warning and the rest kept. `.ma` keeps the one string the reference can carry.
+     - c2. Compositing networks, once section 8 has them. Real-Time graphs and materials are plain nodes and
+       connections, which `.ma` already holds.
 
 ## 5. Materials
 
-1. (a done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
+1. (a and b done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
    Hypershade, which stays. Built with Real-Time in mind: the same network drives Harold and the viewport.
    Slices:
    - a. The context (`materials`): textures and their placements, materials and shading groups read off the scene,
@@ -228,12 +234,13 @@ How an item is worked:
      Hypershade makes (each with its shading group, as the Hypershade makes it); a wire dragged from a texture to a
      material asks which input; Assign to Selected on a material. An example and unit scenes: done 16/12/2026 (see
      Done).
-   - b. (in progress, 16/12/2026 10:50 UTC) A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
+   - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use: done
+     16/12/2026 (see Done).
    - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
 
 ## 6. Lighting
 
-1. (a in progress, 16/12/2026 09:50 UTC) Past a view of the lights: a USD lighting context. Layers and overrides as
+1. (a done 16/12/2026) Past a view of the lights: a USD lighting context. Layers and overrides as
    nodes, light linking, light filters, collections and pattern-based assignment, render settings and render passes
    as prims, variants, per-shot overrides on a shared sequence setup, a live Harold preview. Take the best of the
    node-based lighting tools that exist; nothing copied.
@@ -241,7 +248,7 @@ How an item is worked:
    - a. Light linking in the Lighting context: the line under each light says what it lights, a light that lights only
      some objects is wired to them, a wire dragged from a light to an object makes or breaks the link, the Tab menu
      makes and breaks links between the selected lights and objects, and Harold renders by it. An example and unit
-     scenes.
+     scenes: done 16/12/2026 (see Done).
    - b. Light filters (the reference renderer's blocker, gobo and decay) as nodes above the lights they act on, with
      Harold honouring them.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take.
@@ -305,6 +312,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1a (16/12/2026): a light that lights more than 12 objects (and not all) is not wired to them, only its
+  line says how many, since a row of dozens of objects runs off the view (`the_last_act`'s footlights light 37). Is
+  12 right, or should such a light show what it is kept from instead?
+- Lighting 6.1a: Harold now renders a light out of the default light set (Illuminates by Default off) dark until it
+  is linked, also in a scene with no links at all; before, it lit everything there. It is `main`'s file
+  (`aztek_scene/src/harold/mod.rs`): take it to `main`?
 - Scene format 4.1a (16/12/2026): the text form is built under the working names `aztekAscii` (the `file -type` and
   translator name), `.aza`, the first line `//Aztek ASCII 1.0 scene` and `requires aztek "<version>"`, kept in
   `crates/aztek_scene/src/ma_file.rs` and `app/src/fileoptions.h`. The plan named the extensions; the type name and the
@@ -534,6 +547,32 @@ How an item is worked:
   selection drawn over the picture and the grid hidden by Harold's surfaces (7b), the render in a worker process
   (7c), the OpenGL viewport (7d). Not measured: how fast it refines or follows a tumble with a GPU; here it draws in
   software, and each camera move translates the scene again.
+
+- 16/12/2026: Materials 1b, swatches. Every material and texture node in the Materials context shows Harold's
+  picture of it under its name (`haroldSwatch`, as the Hypershade's swatches): a material on a ball, a texture flat.
+  They are drawn on a thread of their own (`haroldSwatch -background`, at most two at once, a panic in one a failure
+  and nothing more), only once on screen and again only when the node's signature changes. Unit scenes
+  `swatches_of_every_kind` and `swatches_of_missing_images`; tests in `context_graph.rs`; `context_swatches.py` under
+  Xvfb changes, deletes, undoes, leaves the context, opens new scenes and closes the view while swatches draw. The
+  longest the interface was held was about 0.3 s, the same with the Scene context shown, so the software viewport's
+  redraw and not the swatches (no GPU here, speed not otherwise measured). Left: a material's own network (1c).
+
+- 16/12/2026: Stability pass, Lighting, all 9 scenes (3 examples, 6 unit scenes, `the_last_act` and the three light
+  linking scenes among them): `context_stability.py lighting lighting` under Xvfb. Aztek was there at the end and no
+  dialog came up; 3 to 6 menus opened in each. The one error line, once a scene, was Make Light Links from the Tab
+  menu with no light selected; its message now says what to select (`lightlink: select at least one light and one
+  object`). Nothing else found.
+
+- 16/12/2026: Lighting 6.1a, light linking in the Lighting context (`aztek_host/src/context_graph.rs`). The line
+  under each light says `lights all N`, `lights n of N` or `lights none`; a light that lights some but not all, and
+  no more than 12 (`LINKS_SHOWN`), is wired to each object it lights, at the edge; an object selected in the scene
+  stands at the edge; a drag between a light and an object offers Light or Stop Lighting; Tab has Make and Break Light
+  Links for the selection. Harold now leaves a light out of the default light set dark until it is linked, also with
+  no links in the scene (it lit everything before; `aztek_scene/src/harold/mod.rs`). Example `the_last_act`, unit
+  scenes `a_light_that_lights_one_object`, `a_light_kept_from_the_floor`, `a_light_that_lights_nothing`. Tests in
+  `context_graph.rs`, `mantis_examples.rs` and `aztek_scene/tests/harold.rs`. Left: the viewport was not checked for
+  a light out of the default set with no links (`aztek_host/src/lighting.rs` handles it by its own code); shadow links
+  are not shown.
 
 - 16/12/2026: Contexts, 9b: every unit scene is kept as `.ma`, `.aza` and `.azb` side by side (126 scenes, 252 new
   files), written by `examples/tools/save_unit_scenes_in_every_form.py` at the end of `make_mantis_unit_scenes.mel`.
