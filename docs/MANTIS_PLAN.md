@@ -192,7 +192,7 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. (1a and 1b done 16/12/2026; c in progress, 16/12/2026 05:50 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+1. (done 16/12/2026: a, b and c) One modelling node that holds a whole run of edits (extrude, bevel, cut,
    move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
    round-trip.
    Slices:
@@ -202,7 +202,7 @@ How an item is worked:
    - b. New edits on a mesh whose history ends in the node join it instead of making a node of their own, when
      asked (a flag on the command, an option in the interface): done 16/12/2026 (see Done).
    - c. The Geometry context: the node shown with its edits as a list inside it, each edit's settings editable, an
-     edit taken out, moved, or turned off.
+     edit taken out, moved, or turned off: done 16/12/2026 (see Done).
 
 ## 4. The scene format
 
@@ -471,6 +471,19 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Geometry 1c, the modelling node's edits one by one: `polyEdits -e -index i` with `-on`, `-setting name
+  value` (multi-use, read as the kind the setting holds), `-moveTo` or `-remove`, each one step of undo, and `-q -index
+  i` with `-on`, `-settings` or `-components`. In the Geometry context the node lists its edits inside it (a square
+  that turns each on or off, a short name, struck through when off), a right-click menu per row (Turn Off, Settings...,
+  Move Up, Move Down, Take Out) and a settings window with a field per setting; the node is as tall as its rows and the
+  layout makes room. Tried the wrong ways: indexes out of range, unknown settings, words, NaN, infinity and fractions
+  where numbers or whole numbers go, a name with no value, a pair right and a pair wrong in one command, a point move's
+  settings, every edit taken out, a setting too large for the memory (kept, the edit passes the mesh through), 180
+  edits in one node (40 rows and a line for the rest), Cancel, and a wrong value typed into the window. Tests:
+  `aztek_scene/tests/poly_edits.rs` (7 new), `aztek_host/tests/context_graph.rs` (2 new), `tools/ui_checks/fold_rows.py`
+  (xdotool under Xvfb); unit scene `tests/unit_scenes/geometry/edits_of_a_fold_changed_one_by_one.ma`. Left: an edit's
+  components are not editable from the row; settings beyond the first 40 rows are reached by the command only.
 
 - 16/12/2026: Geometry 1b, new edits joining the modelling node: `azPolyEdits` has `joinNewEdits` (off by default),
   set by `polyEdits -fold -joinNew 1`, `polyEdits -e -joinNew 0|1` (the node, or a mesh with the node anywhere in the

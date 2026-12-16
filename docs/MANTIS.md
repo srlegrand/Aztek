@@ -560,8 +560,31 @@ asked, so the reference's history can be had back at any time (since 16/12/2026)
 | Unfold | `polyEdits -unfold boxEdits` (the node, or the mesh it feeds), or the Unfold button beside the node in the Geometry context. The edits come back as per-edit nodes, named afresh, in the same order |
 | List | `polyEdits -q box` gives each edit's type, source first; `-q -count` how many |
 | Join new edits | `polyEdits -fold -joinNew 1 box`, or `polyEdits -e -joinNew 1 boxEdits` on a fold already made (the node, or the mesh it feeds, past edits made since), or Tab > History > Fold Edits and Join New Ones, or Join New Edits in the node's right-click menu. `-joinNew 0`, or Stop Joining New Edits, turns it off; `-q -joinNew` says. The node's `joinNewEdits` holds it and is saved |
+| Turn one off | `polyEdits -e -index 2 -on 0 boxEdits` (0 is the first edit, nearest the source), or the square at the left of its row in the Geometry context. An edit that is off passes the mesh on as it came; `-q -index 2 -on` says |
+| Change its settings | `polyEdits -e -index 0 -setting "offset" 0.1 -setting "segments" 2 boxEdits`, named as the edit's command's flags, or Settings... in the row's right-click menu (or a double click on the row), a field for each. `-q -index 0 -settings` gives names and values in pairs |
+| Move it | `polyEdits -e -index 3 -moveTo 1 boxEdits`, or Move Up and Move Down in the row's menu |
+| Take it out | `polyEdits -e -index 2 -remove boxEdits`, or Take Out in the row's menu |
 
 ![Geometry: a cube's bevel, extrude, point move and deleted face folded into one node, with its Unfold button](mantis-geometry-fold.png)
+
+In the Geometry context the node lists its edits inside it, one row each, source first, under its name: a square that
+is lit while the edit is on, a number and a short name with the components it works on (`2. Extrude Face f[1]`,
+`4. Point Move (1 point)`). An edit that is off is struck through and its square dark. A right click on a row gives
+Turn Off (or On), Settings..., Move Up, Move Down and Take Out; each runs one `polyEdits -e -index` command, so the
+Script Editor shows it and undo takes it back as one step (since 16/12/2026). Settings... opens a small window with a
+field for each setting (a check box for a switch) and runs one command with the ones that changed. The node is as tall
+as its rows and the network is laid out round it. A node of more than 40 edits shows the first 40 and a last row that
+says how many more there are; the command reaches them all.
+
+![Two screens: a box modelled by five edits folded into boxEdits, the edits listed inside the node in the Geometry context, the second extrude turned off and struck through](mantis-geometry-fold-rows.png)
+
+A change that cannot be is an error that names the edit and changes nothing: an index the node does not have, a
+setting the edit has not got (the error lists those it has), a value of the wrong kind (`offset` takes a number,
+`segments` a whole number, a vector its three numbers; not a number, infinite and NaN are refused), a name with no
+value, a setting of a point move, a move past the end of the list. Several settings in one command land together or
+not at all. A value that the edit cannot make in the memory there is (a bevel of fifty million segments) is kept, and
+the edit passes its mesh on with the warning the memory check gives, as any edit asked for too much does, until the
+value is lowered. A node whose every edit was taken out passes its mesh through and unfolds into nothing.
 
 The node makes the same mesh as the nodes it replaced, point for point, and stays live: the creator's settings above
 it still change the mesh. Folding a mesh whose history already has a fold puts the old fold's edits and the new ones in
@@ -589,8 +612,10 @@ unfold before saving for a file the reference is to open. Section 4's own format
 
 Code: `crates/aztek_scene/src/poly_edits.rs`. Tests: `crates/aztek_scene/tests/poly_edits.rs`. Unit scenes:
 `tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma`, `a_fold_with_an_edit_after_it.ma`,
-`new_edits_joining_a_fold.ma`. Example: `examples/mantis/geometry/a_lighthouse_on_the_rocks.ma`, whose tower was
-modelled into a fold that joins new edits.
+`new_edits_joining_a_fold.ma`, `edits_of_a_fold_changed_one_by_one.ma`. Example:
+`examples/mantis/geometry/a_lighthouse_on_the_rocks.ma`, whose tower was modelled into a fold that joins new edits. The
+rows in the Context View: `rows` in `crates/aztek_host/src/context_graph.rs`, drawn and clicked in
+`app/src/contextview.cpp`.
 
 ## A mesh edit never takes Aztek down
 
