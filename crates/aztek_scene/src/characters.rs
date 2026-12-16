@@ -1171,7 +1171,19 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
                 n += 1;
             } else {
                 let rng = anim::range();
-                let key = anim::Key::new(t, val.unwrap_or_else(|| k.eval_inside(t, k.weighted)), rng.default_in, rng.default_out);
+                // A curve emptied by deleting its keys has nothing to interpolate: key the member channel's current
+                // value, or zero when the member no longer resolves. (eval_inside also returns 0 for an empty curve.)
+                let fallback = if val.is_none() && k.keys.is_empty() {
+                    s.graph.evaluate();
+                    match clip_curve_plug(&s.graph, &r) {
+                        Some(p) => anim::plug_scalar(&mut s.graph, &p),
+                        None => 0.0,
+                    }
+                } else {
+                    0.0
+                };
+                let value = val.unwrap_or_else(|| if k.keys.is_empty() { fallback } else { k.eval_inside(t, k.weighted) });
+                let key = anim::Key::new(t, value, rng.default_in, rng.default_out);
                 k.keys.push(key);
                 k.keys.sort_by(|x, y| x.t.total_cmp(&y.t));
                 if let Some(b) = breakdown {

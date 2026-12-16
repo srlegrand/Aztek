@@ -511,3 +511,23 @@ fn clip_keys_snap_breakdown_and_clipboard_work_on_the_source() {
     let c = clip_curve_channel(&s, &[("hero", "walk")], "translateX");
     assert!(clip_key_pairs(&c).iter().any(|(t, v)| (*t - 20.0).abs() < 1e-6 && (*v - 6.0).abs() < 1e-6), "{:?}", clip_key_pairs(&c));
 }
+
+#[test]
+fn clip_keys_insert_after_deleting_every_key_does_not_panic() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let id = clip_curve_channel(&s, &[("hero", "walk")], "translateX")["curve"].as_str().unwrap().to_string();
+    // Delete both keys together: the source curve is now empty for this member.
+    run(&mut s, "clipKeys", json!({"keys": [[id, 0], [id, 1]], "delete": true}));
+    let c = clip_curve_channel(&s, &[("hero", "walk")], "translateX");
+    assert!(c["keys"].as_array().unwrap().is_empty());
+    // Insert without an explicit value on the now-empty curve; this used to panic in eval_inside.
+    run(&mut s, "clipKeys", json!({"curves": [id], "insert": true, "time": 6}));
+    let c = clip_curve_channel(&s, &[("hero", "walk")], "translateX");
+    let keys = clip_key_pairs(&c);
+    assert_eq!(keys.len(), 1);
+    assert!((keys[0].0 - 6.0).abs() < 1e-6);
+    let inserted = keys[0].1;
+    assert!(inserted.is_finite());
+    near(at(&mut s, "pCube1.tx", 6.0), inserted, "playback reads the inserted default key");
+}
