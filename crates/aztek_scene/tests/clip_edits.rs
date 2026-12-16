@@ -604,3 +604,26 @@ fn clip_keys_snap_keeps_colliding_unselected_neighbour_without_merge() {
     let pairs = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk")], "translateX"));
     assert_eq!(pairs, vec![(1.0, 0.0), (10.8, 77.0), (11.0, 10.0)]);
 }
+
+#[test]
+fn clip_and_scene_key_clipboards_round_trip_between_editors() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let id = clip_curve_channel(&s, &[("hero", "walk")], "translateX")["curve"].as_str().unwrap().to_string();
+    // Clip -> scene: copy the second clip source key (frame 11, value 10) and pasteKey it onto an ordinary curve.
+    run(&mut s, "clipKeys", json!({"keys": [[id, 1]], "copy": true}));
+    run(&mut s, "polyCube", json!({"name": "box"}));
+    run(&mut s, "currentTime", json!({"args": [5.0]}));
+    run(&mut s, "pasteKey", json!({"args": ["box.tx"]}));
+    assert_eq!(run(&mut s, "keyframe", json!({"args": ["box.tx"], "query": true, "queried": ["timeChange"]})), json!([5.0]));
+    assert_eq!(run(&mut s, "keyframe", json!({"args": ["box.tx"], "query": true, "queried": ["valueChange"]})), json!([10.0]));
+    // Scene -> clip: copy an ordinary curve key and paste it into the clip source through clipKeys.
+    run(&mut s, "setKeyframe", json!({"args": ["box.tx"], "time": 2.0, "value": 42.0}));
+    run(&mut s, "copyKey", json!({"args": ["box.tx"], "time": 2.0}));
+    run(&mut s, "clipKeys", json!({"curves": [id], "paste": true, "time": 8.0, "option": "merge"}));
+    let pairs = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk")], "translateX"));
+    assert!(
+        pairs.iter().any(|(t, v)| (*t - 8.0).abs() < 1e-6 && (*v - 42.0).abs() < 1e-6),
+        "clip source after pasting from the scene clipboard: {pairs:?}"
+    );
+}

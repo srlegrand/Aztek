@@ -36,6 +36,8 @@ pub struct KeyClipboard {
 
 #[derive(Clone, Debug)]
 pub struct ClipEntry {
+    /// The source curve the keys came from: the curve path for scene curves, or the clip curve id for clip curves.
+    pub curve: String,
     /// The object the keys came from, its short name (pasteKey -matchByName).
     pub node: String,
     pub attr: String,
@@ -44,8 +46,6 @@ pub struct ClipEntry {
     pub post: i64,
     /// A rotation curve's interpolation as copied (anim::ROT_INTERP_NAMES): 2 and up paste as quaternion curves.
     pub rot_interp: i64,
-    /// The source-clip curve id for keys copied inside a clip; None for ordinary graph curves.
-    pub clip_curve: Option<String>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -402,7 +402,7 @@ fn copy_keys(s: &mut Session, a: &Args) -> CmdResult {
         let (pre, post) = (g.node(*c).map(|x| x.data().int(PRE)).unwrap_or(0), g.node(*c).map(|x| x.data().int(POST)).unwrap_or(0));
         // Rotation curves under quaternion interpolation stay so on the clipboard unless -fea asks for plain Euler curves.
         let rot_interp = if independent { 0 } else { g.node(*c).map(|x| x.data().int(anim::ROT_INTERP)).unwrap_or(0) };
-        clip.entries.push(ClipEntry { node: short_name(g, p.node), attr: anim::channel_name(g, p), keys: picked, pre, post, rot_interp, clip_curve: None });
+        clip.entries.push(ClipEntry { curve: g.path(*c), node: short_name(g, p.node), attr: anim::channel_name(g, p), keys: picked, pre, post, rot_interp });
     }
     if clip.entries.is_empty() {
         if a.has("animLayer") {

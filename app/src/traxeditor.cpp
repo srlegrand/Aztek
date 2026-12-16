@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -550,12 +551,17 @@ void TraxCanvas::sync_selection() {
     if (name.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorHighlightedClip"}});
     else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorHighlightedClip", name}}});
     QJsonArray selection;
+    QJsonArray selectedClips;
     for (const auto& s : picked) {
         const TraxCharacter& c = chars_[s.first];
         const TraxClip& k = c.clips[s.second];
         selection.append(QJsonObject{{"character", c.path}, {"clip", k.name}, {"source", k.source}});
+        selectedClips.append(QJsonObject{{"character", c.path}, {"clip", k.name}});
     }
+    if (selectedClips.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorSelectedClips"}});
+    else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorSelectedClips", QString::fromUtf8(QJsonDocument(selectedClips).toJson(QJsonDocument::Compact))}}});
     Host::get()->set_trax_selection(selection);
+    Host::get()->poke();
 }
 
 TraxPick TraxCanvas::pick() const {

@@ -930,34 +930,47 @@ pub fn parse_clip_curve_id(id: &str) -> Option<(String, String, i32)> {
     Some((parts.first()?.as_str()?.to_string(), parts.get(1)?.as_str()?.to_string(), parts.get(2)?.as_i64()? as i32))
 }
 
+/// The canonical clip curve id of a hidden clip curve node path, when the node carries the clip curve marker.
+/// A Graph Editor copy records that node path, while a Dope Sheet copy records the canonical id; both paste in
+/// either editor.
+pub fn clip_curve_identity_from_path(g: &Graph, path: &str) -> Option<String> {
+    let id = g.find(path).ok().flatten()?;
+    let n = g.node(id)?;
+    let at = n.ty().attr_index("clipCurveData")?;
+    let v: Value = serde_json::from_str(&n.data().string(at)).ok()?;
+    let character = v.get("character")?.as_u64()? as NodeId;
+    g.node(character)?;
+    Some(clip_curve_id(&g.path(character), v.get("source")?.as_str()?, v.get("member")?.as_i64()? as i32))
+}
+
 #[derive(Clone, Debug)]
-struct ClipCurveRef {
+struct DopeClipCurveRef {
     lib: NodeId,
     source: String,
     member: i32,
     char_node: NodeId,
 }
 
-fn resolve_clip_curve(g: &Graph, id: &str) -> Option<ClipCurveRef> {
+fn resolve_clip_curve(g: &Graph, id: &str) -> Option<DopeClipCurveRef> {
     let (character, source, member) = parse_clip_curve_id(id)?;
     let char_node = g.find(&character).ok().flatten()?;
     if !is_character(g, char_node) {
         return None;
     }
     let lib = library_of(g, char_node)?;
-    Some(ClipCurveRef { lib, source, member, char_node })
+    Some(DopeClipCurveRef { lib, source, member, char_node })
 }
 
-fn clip_curve_plug(g: &Graph, r: &ClipCurveRef) -> Option<PlugRef> {
+fn dope_clip_curve_plug(g: &Graph, r: &DopeClipCurveRef) -> Option<PlugRef> {
     let member = member_list(g, r.char_node).into_iter().find(|m| m.0 == r.member)?;
     member_plug(g, r.char_node, &member)
 }
 
-fn clip_curve_unit(g: &Graph, r: &ClipCurveRef) -> aztek_ops::units::Unit {
-    clip_curve_plug(g, r).map(|p| g.attr(&p).unit).unwrap_or(aztek_ops::units::Unit::None)
+fn clip_curve_unit(g: &Graph, r: &DopeClipCurveRef) -> aztek_ops::units::Unit {
+    dope_clip_curve_plug(g, r).map(|p| g.attr(&p).unit).unwrap_or(aztek_ops::units::Unit::None)
 }
 
-fn clip_curve_keys(g: &Graph, r: &ClipCurveRef) -> Keys {
+fn dope_clip_curve_keys(g: &Graph, r: &DopeClipCurveRef) -> Keys {
     let sources = node_json(g, r.lib, LIB_SOURCES);
     sources
         .get(&r.source)
@@ -967,7 +980,7 @@ fn clip_curve_keys(g: &Graph, r: &ClipCurveRef) -> Keys {
         .unwrap_or_default()
 }
 
-fn set_clip_curve_keys(g: &mut Graph, r: &ClipCurveRef, keys: &Keys) -> CmdResult<()> {
+fn set_clip_curve_keys(g: &mut Graph, r: &DopeClipCurveRef, keys: &Keys) -> CmdResult<()> {
     let mut sources = node_json(g, r.lib, LIB_SOURCES);
     let Some(entry) = sources.get_mut(&r.source).and_then(|s| s.get_mut("curves")).and_then(Value::as_object_mut) else {
         fail!("clipKeys: no source clip named {}", r.source);
@@ -1158,7 +1171,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
         let inserted_value = a.get("value").and_then(Value::as_f64);
         for id in &curves {
             let Some(r) = resolve_clip_curve(&s.graph, id) else { fail!("clipKeys: no clip curve named {id}") };
-            let mut k = clip_curve_keys(&s.graph, &r);
+            let mut k = dope_clip_curve_keys(&s.graph, &r);
             let unit = clip_curve_unit(&s.graph, &r);
             let val = inserted_value.map(|v| if user { aztek_ops::units::to_stored(unit, v) } else { v });
             let existing = k.keys.iter().position(|x| (x.t - t).abs() < 1e-6);
@@ -1176,7 +1189,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
                 // value, or zero when the member no longer resolves. (eval_inside also returns 0 for an empty curve.)
                 let fallback = if val.is_none() && k.keys.is_empty() {
                     s.graph.evaluate();
-                    match clip_curve_plug(&s.graph, &r) {
+                    match dope_clip_curve_plug(&s.graph, &r) {
                         Some(p) => anim::plug_scalar(&mut s.graph, &p),
                         None => 0.0,
                     }
@@ -1214,7 +1227,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
         let mut pasted = 0usize;
         for id in a.get("curves").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
             let Some(r) = resolve_clip_curve(&s.graph, id) else { fail!("clipKeys: no clip curve named {id}") };
-            let Some(p) = clip_curve_plug(&s.graph, &r) else { continue };
+            let Some(p) = dope_clip_curve_plug(&s.graph, &r) else { continue };
             let attr = anim::channel_name(&s.graph, &p);
             let node = crate::anim_edit::short_name(&s.graph, p.node);
             // A clip copy records its exact source curve: two independent clips can share the same member node and
@@ -1223,7 +1236,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
             let entry = cb
                 .entries
                 .iter()
-                .find(|e| e.clip_curve.as_deref() == Some(id))
+                .find(|e| e.curve == id || clip_curve_identity_from_path(&s.graph, &e.curve).as_deref() == Some(id))
                 .or_else(|| cb.entries.iter().find(|e| e.attr == attr && e.node == node))
                 .or_else(|| cb.entries.iter().find(|e| e.attr == attr))
                 .or_else(|| if cb.entries.len() == 1 { cb.entries.first() } else { None });
@@ -1233,7 +1246,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
             }
             let unit = clip_curve_unit(&s.graph, &r);
             let vo = if user { f_offset * aztek_ops::units::factor(unit) } else { f_offset };
-            let mut k = clip_curve_keys(&s.graph, &r);
+            let mut k = dope_clip_curve_keys(&s.graph, &r);
             let base = now + t_offset;
             // No target range is given for clip paste, so the scale/fit insert and replace options land like their
             // plain forms, as ordinary pasteKey does without a range.
@@ -1269,12 +1282,12 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
     let (mut clip_lo, mut clip_hi) = (f64::MAX, f64::MIN);
     for target in &targets {
         let Some(r) = resolve_clip_curve(&s.graph, &target.id) else { fail!("clipKeys: no clip curve named {}", target.id) };
-        let mut k = clip_curve_keys(&s.graph, &r);
+        let mut k = dope_clip_curve_keys(&s.graph, &r);
         let unit = clip_curve_unit(&s.graph, &r);
         if copy {
             let keys_here: Vec<anim::Key> = target.idx.iter().filter_map(|&i| k.keys.get(i).copied()).collect();
             if !keys_here.is_empty() {
-                let p = clip_curve_plug(&s.graph, &r);
+                let p = dope_clip_curve_plug(&s.graph, &r);
                 let node = p.map(|p| crate::anim_edit::short_name(&s.graph, p.node)).unwrap_or_default();
                 let attr = p.map(|p| anim::channel_name(&s.graph, &p)).unwrap_or_else(|| r.member.to_string());
                 for key in &keys_here {
@@ -1283,7 +1296,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
                 }
                 if let Some(cb) = clipboard.as_mut() {
                     n += keys_here.len();
-                    cb.entries.push(crate::anim_edit::ClipEntry { node, attr, keys: keys_here, pre: 0, post: 0, rot_interp: 0, clip_curve: Some(target.id.clone()) });
+                    cb.entries.push(crate::anim_edit::ClipEntry { curve: target.id.clone(), node, attr, keys: keys_here, pre: 0, post: 0, rot_interp: 0 });
                 }
             }
         }
