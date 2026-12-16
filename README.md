@@ -438,18 +438,27 @@ gardener, the keys and the glowing ghost plain colours, under a clear sky.
 
 ## Aztek's own scene format
 
-Beside the reference's `.ma` and `.mb`, Mantis saves and opens a scene format of its own. Its text form, `.aza`, is
-in (since 16/12/2026): File > Save Scene As offers aztekAscii (*.aza), and Open Scene, Import, Create Reference,
-Export All and Export Selection take it, as do `file -save -type "aztekAscii"`, `file -o`, `file -i` and `file -r`.
-It holds what `.ma` holds, statement for statement, under a header of Aztek's own, so the reference never takes it for
-one of its files; every unit scene and example reads back from it the same as from `.ma`. A binary form, `.azb`, and
-what `.ma` cannot hold come next. [docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) says what is in the file.
+Beside the reference's `.ma` and `.mb`, Mantis saves and opens a scene format of its own, in two forms (since
+16/12/2026): text, `.aza`, and binary, `.azb`. File > Save Scene As offers aztekAscii (*.aza) and aztekBinary
+(*.azb), and Open Scene, Import, Create Reference, Export All and Export Selection take both, as do `file -save -type
+"aztekBinary"`, `file -o`, `file -i` and `file -r`. The text holds what `.ma` holds, statement for statement, under a
+header of Aztek's own, so the reference never takes it for one of its files. The binary holds that same text byte for
+byte in a quarter to a sixth of the bytes: words written once, numbers held as numbers, the whole compressed. A
+binary file cut off, damaged or asking for more memory than is free is refused with a message and the open scene
+stays. Every unit scene and example reads back from both the same as from `.ma`. What `.ma` cannot hold comes next.
+[docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) says what is in each file.
 
 ![Save Scene As with aztekAscii (*.aza) chosen as the file type, over the lighthouse example](docs/mantis-scene-format-save-as.png)
 *`a_lighthouse_on_the_rocks` saved as `.aza` from Save Scene As.*
 
 ![The lighthouse opened again from lighthouse.aza, the file named in the title bar](docs/mantis-scene-format-opened.png)
 *The same scene opened from `lighthouse.aza`: every part, its fold of edits and its shading back.*
+
+![Save Scene As with aztekBinary (*.azb) chosen as the file type and lighthouse_binary typed with no ending](docs/mantis-scene-format-azb-save-as.png)
+*The lighthouse saved as `.azb`: 8 KB, where its `.aza` is 52 KB.*
+
+![The lighthouse opened from lighthouse_binary.azb, the file named in the title bar](docs/mantis-scene-format-azb-opened.png)
+*Opened from `lighthouse_binary.azb`, the same scene as from the text.*
 
 ## The Mantis workspace and theme
 
@@ -597,9 +606,9 @@ stage's.*
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (the binary `.azb`,
-and what `.ma` cannot hold); the Materials context's swatches and a material's own network; a USD lighting context;
-Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (what `.ma` cannot
+hold, in `.aza` and `.azb` only); the Materials context's swatches and a material's own network; a USD lighting
+context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
 

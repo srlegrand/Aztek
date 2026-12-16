@@ -84,6 +84,22 @@ setKeyframe -t 1 -v 0 hut.ry; setKeyframe -t 48 -v 90 hut.ry;
 playbackOptions -min 1 -max 48;
 mantisSaveAza("scene", "a_scene_in_aztek_text");
 
+// The same kind of scene in Aztek's own binary (.azb), with more numbers in it for the binary to hold as numbers: a
+// dense smoothed mesh, a skinned tube bent by two joints over a walk of keys, and a curve. It reads back the same as
+// from .ma and .aza (tests/scene_format.rs).
+file -f -new;
+polyPlane -n "terrain" -w 30 -h 30 -sx 30 -sy 30;
+polySphere -n "boulder" -r 1.5 -sx 24 -sy 16; move -5 1.2 3 boulder;
+polySmooth -dv 1 boulder;
+polyCylinder -n "stalk" -r 0.3 -h 6 -sx 12 -sy 12; move 3 3 0 stalk;
+select -cl; joint -n "stalkRoot" -p 3 0 0; joint -n "stalkMid" -p 3 3 0; joint -n "stalkTip" -p 3 6 0;
+skinCluster -n "stalkSkin" stalkRoot stalk;
+setKeyframe -t 1 -v 0 stalkMid.rz; setKeyframe -t 24 -v 35 stalkMid.rz; setKeyframe -t 48 -v -20 stalkMid.rz; setKeyframe -t 72 -v 0 stalkMid.rz;
+setKeyframe -t 1 -v -5 boulder.tx; setKeyframe -t 72 -v 5 boulder.tx;
+curve -n "path" -d 3 -p -10 0 -10 -p -4 2 -6 -p 0 0 0 -p 4 3 6 -p 10 0 10;
+playbackOptions -min 1 -max 72;
+mantisSaveAzb("scene", "a_scene_in_aztek_binary");
+
 // ============================================================================================================ Geometry
 // A history stack with a deformer after it: each edit a node, top down, ending in the shape.
 file -f -new;

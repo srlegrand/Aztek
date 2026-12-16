@@ -15,6 +15,10 @@ enum class FileAction { Import, ExportAll, ExportSelection };
 inline constexpr const char* kAzaType = "aztekAscii";
 inline constexpr const char* kAzaExtension = "aza";
 inline constexpr const char* kAzaFilter = "aztekAscii (*.aza)";
+// Its binary form, holding the same.
+inline constexpr const char* kAzbType = "aztekBinary";
+inline constexpr const char* kAzbExtension = "azb";
+inline constexpr const char* kAzbFilter = "aztekBinary (*.azb)";
 
 // The window. `run` imports or exports, through the file browser, as `type` (a File type name).
 void file_options_window(QWidget* parent, FileAction action, std::function<void(const QString& type)> run);

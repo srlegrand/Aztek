@@ -939,7 +939,8 @@ impl Core {
         Value::Array(lines)
     }
 
-    /// Saves in the format the path's extension names: mayaBinary for `.mb`, Aztek's text for `.aza`, mayaAscii otherwise.
+    /// Saves in the format the path's extension names: mayaBinary for `.mb`, Aztek's text for `.aza` and binary for `.azb`,
+    /// mayaAscii otherwise.
     pub fn save(&mut self, path: &str) -> Result<(), String> {
         crate::native_plugin::messages::before_ui(&mut self.s, "save", path)?;
         aztek_scene::ma_file::save_scene(&mut self.s, path, aztek_scene::ma_file::Format::of_path(path))?;

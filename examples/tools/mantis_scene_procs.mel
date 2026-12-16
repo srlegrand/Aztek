@@ -159,3 +159,14 @@ global proc mantisSaveAza(string $folder, string $name)
     file -rename ($gMantisFolder + "/" + $folder + "/" + $name + ".aza");
     file -f -s -type "aztekAscii";
 }
+
+// The same, in Aztek's own binary (.azb), which holds what the .aza would.
+global proc mantisSaveAzb(string $folder, string $name)
+{
+    mantisDress();
+    select -cl;
+    currentTime 1;
+    global string $gMantisFolder;
+    file -rename ($gMantisFolder + "/" + $folder + "/" + $name + ".azb");
+    file -f -s -type "aztekBinary";
+}

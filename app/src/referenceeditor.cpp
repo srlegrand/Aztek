@@ -40,7 +40,7 @@ bool plugin_loaded(const QString& name) {
 
 // Scenes, and every type an importer that is loaded reads: FBX (mocap to retarget), OBJ, USD, Alembic, glTF (#92).
 QString reference_filter() {
-    QString every = "*.ma *.mb *.aza";
+    QString every = "*.ma *.mb *.aza *.azb";
     QString extra;
     auto add = [&](const char* plugin, const QString& globs, const QString& label) {
         if (!plugin_loaded(plugin)) return;
@@ -58,14 +58,14 @@ QString reference_filter() {
     const QJsonArray types = ask("translator", QJsonObject{{"list", true}}).toArray();
     for (const auto& v : types) {
         const QString t = v.toString();
-        if (QStringList{"mayaAscii", "mayaBinary", kAzaType, "OBJ", "OBJexport", "FBX", "FBX export", "USD Import", "USD Export", "Alembic", "glTF", "PLY", "STL"}.contains(t)) continue;
+        if (QStringList{"mayaAscii", "mayaBinary", kAzaType, kAzbType, "OBJ", "OBJexport", "FBX", "FBX export", "USD Import", "USD Export", "Alembic", "glTF", "PLY", "STL"}.contains(t)) continue;
         if (!ask("translator", QJsonObject{{"args", QJsonArray{t}}, {"readSupport", true}}).toBool()) continue;
         const QString ext = ask("translator", QJsonObject{{"args", QJsonArray{t}}, {"extension", true}}).toString();
         if (ext.isEmpty()) continue;
         every += " *." + ext;
         extra += QString(";;%1 (*.%2)").arg(t, ext);
     }
-    return QString("Scenes and files to reference (%1);;mayaAscii (*.ma);;mayaBinary (*.mb);;%3%2;;All Files (*)").arg(every, extra, kAzaFilter);
+    return QString("Scenes and files to reference (%1);;mayaAscii (*.ma);;mayaBinary (*.mb);;%3;;%4%2;;All Files (*)").arg(every, extra, kAzaFilter, kAzbFilter);
 }
 
 QJsonObject with_file(const QString& path, QJsonObject call) {

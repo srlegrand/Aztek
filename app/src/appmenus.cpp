@@ -245,7 +245,7 @@ QMenu* MainWindow::file_menu() {
     auto do_import = [](const QString& type) {
         // The formats plug-ins read are offered while their plug-ins are loaded, as the reference lists a translator's.
         const bool fbx = plugin_loaded("fbx"), gltf = plugin_loaded("gltf"), obj = plugin_loaded("aztekObj"), usd = plugin_loaded("aztekUsd");
-        QString every = "*.ma *.mb *.aza *.ply *.stl";
+        QString every = "*.ma *.mb *.aza *.azb *.ply *.stl";
         QString extra;
         if (obj) {
             every += " *.obj";
@@ -268,7 +268,7 @@ QMenu* MainWindow::file_menu() {
             extra += ";;Alembic (*.abc)";
         }
         // A browser that leaves Aztek usable while it is open (#109).
-        browse_file_with_options(false, FileAction::Import, "Import", QString(), QString("Scenes and meshes (%1);;mayaAscii (*.ma);;mayaBinary (*.mb);;%3%2;;PLY (*.ply);;STL (*.stl)").arg(every, extra, kAzaFilter), file_type_filter(type), import_file);
+        browse_file_with_options(false, FileAction::Import, "Import", QString(), QString("Scenes and meshes (%1);;mayaAscii (*.ma);;mayaBinary (*.mb);;%3;;%4%2;;PLY (*.ply);;STL (*.stl)").arg(every, extra, kAzaFilter, kAzbFilter), file_type_filter(type), import_file);
     };
     m->addAction(new OptionRow("Import...", QString(), [do_import] { do_import(chosen_file_type(FileAction::Import)); }, [this, do_import] { file_options_window(this, FileAction::Import, do_import); }, m));
     m->addSeparator();
@@ -284,7 +284,7 @@ QMenu* MainWindow::file_menu() {
         const QString ext = file_type_extension(type);
         // A browser that leaves Aztek usable while it is open (#109).
         browse_file_with_options(true, all ? FileAction::ExportAll : FileAction::ExportSelection, all ? "Export All" : "Export Selection", ext.isEmpty() ? "export.ma" : "export." + ext,
-                                                 QString("mayaAscii (*.ma);;mayaBinary (*.mb);;%6%1%2%3%4%5;;PLY (*.ply);;STL (*.stl)").arg(plugin_loaded("fbx") ? ";;FBX (*.fbx)" : "", plugin_loaded("aztekObj") ? ";;OBJ (*.obj)" : "", plugin_loaded("aztekUsd") ? QString(";;") + kUsdFilter : QString(), plugin_loaded("gltf") ? ";;glTF 2.0 (*.glb *.gltf)" : "", plugin_loaded("aztekAbcExport") ? ";;Alembic (*.abc)" : "", kAzaFilter), file_type_filter(type), [all, ext](QString f) {
+                                                 QString("mayaAscii (*.ma);;mayaBinary (*.mb);;%6;;%7%1%2%3%4%5;;PLY (*.ply);;STL (*.stl)").arg(plugin_loaded("fbx") ? ";;FBX (*.fbx)" : "", plugin_loaded("aztekObj") ? ";;OBJ (*.obj)" : "", plugin_loaded("aztekUsd") ? QString(";;") + kUsdFilter : QString(), plugin_loaded("gltf") ? ";;glTF 2.0 (*.glb *.gltf)" : "", plugin_loaded("aztekAbcExport") ? ";;Alembic (*.abc)" : "", kAzaFilter, kAzbFilter), file_type_filter(type), [all, ext](QString f) {
         // glTF without an extension: the kind the options pick.
         const QString add = ext == "gltf" && QSettings().value("gltf/format", 0).toInt() == 0 ? "glb" : ext;
         if (QFileInfo(f).suffix().isEmpty() && default_file_extensions() && !add.isEmpty()) f += "." + add;
@@ -319,8 +319,9 @@ QMenu* MainWindow::file_menu() {
             usd_export(f, !all);
             return;
         }
-        if (f.endsWith(".ma", Qt::CaseInsensitive) || f.endsWith(".mb", Qt::CaseInsensitive) || f.endsWith(QString(".") + kAzaExtension, Qt::CaseInsensitive)) {
-            const char* type = f.endsWith(".mb", Qt::CaseInsensitive) ? "mayaBinary" : f.endsWith(QString(".") + kAzaExtension, Qt::CaseInsensitive) ? kAzaType : "mayaAscii";
+        const bool aza = f.endsWith(QString(".") + kAzaExtension, Qt::CaseInsensitive), azb = f.endsWith(QString(".") + kAzbExtension, Qt::CaseInsensitive);
+        if (f.endsWith(".ma", Qt::CaseInsensitive) || f.endsWith(".mb", Qt::CaseInsensitive) || aza || azb) {
+            const char* type = f.endsWith(".mb", Qt::CaseInsensitive) ? "mayaBinary" : aza ? kAzaType : azb ? kAzbType : "mayaAscii";
             exec("file", QJsonObject{{"args", QJsonArray{f}}, {all ? "exportAll" : "exportSelected", true}, {"type", type}});
             return;
         }

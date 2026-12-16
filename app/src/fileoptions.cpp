@@ -44,7 +44,7 @@ bool loaded(const QString& plugin) {
 // The reference's File type names, for the formats Aztek reads or writes; plug-in formats while their plug-in is loaded.
 QStringList types(FileAction a) {
     QStringList t;
-    t << "mayaAscii" << "mayaBinary" << kAzaType;
+    t << "mayaAscii" << "mayaBinary" << kAzaType << kAzbType;
     if (a == FileAction::Import) {
         if (loaded("fbx")) t << "FBX";
         if (loaded("aztekObj")) t << "OBJ";
@@ -381,6 +381,7 @@ QString file_type_filter(const QString& t) {
     if (t == "mayaAscii") return "mayaAscii (*.ma)";
     if (t == "mayaBinary") return "mayaBinary (*.mb)";
     if (t == kAzaType) return kAzaFilter;
+    if (t == kAzbType) return kAzbFilter;
     if (t == "FBX" || t == "FBX export") return "FBX (*.fbx)";
     if (t == "OBJ" || t == "OBJexport") return "OBJ (*.obj)";
     if (t == "USD Import" || t == "USD Export") return kUsdFilter;
@@ -395,6 +396,7 @@ QString file_type_extension(const QString& t) {
     if (t == "mayaAscii") return "ma";
     if (t == "mayaBinary") return "mb";
     if (t == kAzaType) return kAzaExtension;
+    if (t == kAzbType) return kAzbExtension;
     if (t == "FBX" || t == "FBX export") return "fbx";
     if (t == "OBJ" || t == "OBJexport") return "obj";
     if (t == "USD Import" || t == "USD Export") return "usd";
