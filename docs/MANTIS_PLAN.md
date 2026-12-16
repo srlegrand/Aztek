@@ -192,7 +192,7 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. (1a and 1b done 16/12/2026; c free) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+1. (1a and 1b done 16/12/2026; c in progress, 16/12/2026 05:50 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
    move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
    round-trip.
    Slices:
