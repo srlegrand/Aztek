@@ -521,7 +521,10 @@ fn rects(n: &Value) -> ([f64; 4], Option<[f64; 4]>) {
     use aztek_host::context_graph::{NODE_H, NODE_W};
     let (x, y) = (n["x"].as_f64().unwrap(), n["y"].as_f64().unwrap());
     let b = n["button"].as_array().map(|b| [x + b[0].as_f64().unwrap(), y + b[1].as_f64().unwrap(), b[2].as_f64().unwrap(), b[3].as_f64().unwrap()]);
-    ([x, y, NODE_W, NODE_H], b)
+    // A node with rows inside it (the modelling node's edits) is taller by them, as the view draws it.
+    let rows = n["rows"].as_array().map_or(0, Vec::len);
+    let tall = if rows == 0 { NODE_H } else { NODE_H + rows as f64 * aztek_host::context_graph::ROW_H + 6.0 };
+    ([x, y, NODE_W, tall], b)
 }
 
 fn touch(a: [f64; 4], b: [f64; 4]) -> bool {
@@ -650,4 +653,82 @@ fn the_modelling_node_offers_joining_new_edits() {
     // Undo takes the last change back.
     c.mel_checked("undo;").unwrap();
     assert_eq!(info(&c), "3 edits, joins new");
+}
+
+/// Geometry 1c: the modelling node lists its edits inside it, and each row's menu turns an edit off, moves it, takes it
+/// out, and sets its settings, by the commands a script would run.
+#[test]
+fn the_modelling_node_lists_its_edits_and_each_row_changes_one() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; polyBevel3 -o 0.25 -sg 3 box.e[0]; polyExtrudeFacet -ltz 1 box.f[1]; move -r 0 0.3 0 box.vtx[2]; polyEdits -fold -n boxEdits box; polySmooth box;").unwrap();
+    let rows = |c: &Core| node(&net(c, "geometry", "box"), "boxEdits")["rows"].as_array().unwrap().clone();
+    let r = rows(&c);
+    let texts: Vec<&str> = r.iter().map(|x| x["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["1. Bevel e[0]", "2. Extrude Face f[1]", "3. Point Move (1 point)"]);
+    let labels = |row: &Value| -> Vec<String> { row["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap().to_string()).collect() };
+    assert_eq!(labels(&r[0]), ["Turn Off", "Settings...", "Move Down", "Take Out"]);
+    assert_eq!(labels(&r[1]), ["Turn Off", "Settings...", "Move Up", "Move Down", "Take Out"]);
+    assert_eq!(labels(&r[2]), ["Turn Off", "Move Up", "Take Out"], "a point move has no settings");
+    let offset = r[0]["settings"].as_array().unwrap().iter().find(|s| s[0] == "offset").expect("offset");
+    assert_eq!(offset[1], "float");
+    assert_eq!(offset[2].as_str().unwrap().parse::<f64>().unwrap(), 0.25);
+
+    // Turn Off from the row: struck through in the view, one edit off in the node's line.
+    let mel = |row: &Value, label: &str| row["actions"].as_array().unwrap().iter().find(|a| a[0] == label).unwrap()[1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{};", mel(&r[1], "Turn Off"))).unwrap();
+    let v = net(&c, "geometry", "box");
+    assert_eq!(node(&v, "boxEdits")["rows"][1]["on"], false);
+    assert_eq!(node(&v, "boxEdits")["rows"][1]["actions"][0][0], "Turn On");
+    assert_eq!(node(&v, "boxEdits")["info"], "3 edits, 1 off");
+    // Settings: what the view's editor runs, the values quoted.
+    let set = r[0]["set"].as_str().unwrap().replace("{settings}", "-setting \"offset\" \"0.1\" -setting \"segments\" \"1\"");
+    c.mel_checked(&format!("{set};")).unwrap();
+    let r = rows(&c);
+    let offset = r[0]["settings"].as_array().unwrap().iter().find(|s| s[0] == "offset").unwrap();
+    assert_eq!(offset[2].as_str().unwrap().parse::<f64>().unwrap(), 0.1);
+    // A wrong value is an error and changes nothing.
+    let bad = r[0]["set"].as_str().unwrap().replace("{settings}", "-setting \"offset\" \"lots\"");
+    assert!(c.mel_checked(&format!("{bad};")).is_err());
+    assert_eq!(rows(&c), r);
+    // Move Up, then Take Out.
+    c.mel_checked(&format!("{};", mel(&r[2], "Move Up"))).unwrap();
+    let r = rows(&c);
+    assert_eq!(r[1]["text"], "2. Point Move (1 point)");
+    c.mel_checked(&format!("{};", mel(&r[0], "Take Out"))).unwrap();
+    let r = rows(&c);
+    assert_eq!(r.len(), 2);
+    assert_eq!(r[0]["text"], "1. Point Move (1 point)");
+    // Each was one step of undo.
+    c.mel_checked("undo; undo;").unwrap();
+    assert_eq!(rows(&c).len(), 3);
+    assert_eq!(c.mel_checked("polyEdits -q boxEdits;").unwrap(), serde_json::json!(["polyBevel3", "polyExtrudeFace", "polyTweak"]));
+    assert!(c.mel_checked("polyEdits -q -index 2 -settings boxEdits;").unwrap().as_array().unwrap().is_empty(), "a point move has no settings");
+    assert_eq!(c.mel_checked("polyEdits -q -index 1 -on boxEdits;").unwrap(), serde_json::json!(false), "the extrude, still off");
+
+    // The node is taller by its rows, and the smooth under it is laid out clear of them.
+    let v = net(&c, "geometry", "box");
+    assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+    let (top, below) = (node(&v, "boxEdits")["y"].as_f64().unwrap(), node(&v, "polySmoothFace1")["y"].as_f64().unwrap());
+    assert!(below - top >= aztek_host::context_graph::NODE_H + 3.0 * aztek_host::context_graph::ROW_H, "{top} {below}");
+}
+
+/// A node of many edits shows the first of them and says how many more there are.
+#[test]
+fn a_long_run_of_edits_shows_its_first_rows_and_how_many_more() {
+    let mut c = Core::new();
+    let mut mel = String::from("polyCube -n box;");
+    for k in 0..60 {
+        mel += &format!("move -r 0 0.001 0 box.vtx[{}]; polyTriangulate box; polyQuad box;", k % 8);
+    }
+    mel += "polyEdits -fold -n boxEdits box;";
+    c.mel_checked(&mel).unwrap();
+    let count = c.mel_checked("polyEdits -q -count boxEdits;").unwrap().as_u64().unwrap() as usize;
+    assert!(count > aztek_host::context_graph::MAX_ROWS, "{count}");
+    let v = net(&c, "geometry", "box");
+    let rows = node(&v, "boxEdits")["rows"].as_array().unwrap().clone();
+    assert_eq!(rows.len(), aztek_host::context_graph::MAX_ROWS + 1);
+    let last = rows.last().unwrap();
+    assert!(last["index"].is_null());
+    assert!(last["text"].as_str().unwrap().starts_with(&format!("{} more", count - aztek_host::context_graph::MAX_ROWS)), "{last}");
+    assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
 }

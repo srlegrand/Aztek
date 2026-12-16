@@ -1,6 +1,10 @@
 #include "contextview.h"
 #include "host.h"
 
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QKeyEvent>
@@ -24,6 +28,8 @@ namespace az {
 
 namespace {
 const double kW = 156, kH = 40, kFlag = 15, kPort = 4.5;
+// A row of a node's list (`ROW_H` in context_graph.rs), and the room under the last.
+const double kRowH = 17, kRowPad = 6;
 
 // A node's colour says what kind of thing it is, the same in every context.
 QColor kind_color(const ContextNode& n) {
@@ -276,6 +282,17 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
             n.dive_root = o["dive"].toArray().at(1).toString();
         }
         for (const QJsonValue& s : o["select"].toArray()) n.select << s.toString();
+        for (const QJsonValue& rv : o["rows"].toArray()) {
+            const QJsonObject ro = rv.toObject();
+            ContextRow row;
+            row.text = ro["text"].toString();
+            row.on = ro["on"].toBool(true);
+            row.index = ro["index"].isDouble() ? ro["index"].toInt() : -1;
+            for (const QJsonValue& a : ro["actions"].toArray()) row.actions.append({a.toArray().at(0).toString(), a.toArray().at(1).toString()});
+            row.settings = ro["settings"].toArray();
+            row.set = ro["set"].toString();
+            n.rows.append(row);
+        }
         n.selected = o["selected"].toBool();
         n.holds = o["holds"].toBool();
         n.pos = placed.value(n.id, QPointF(o["x"].toDouble(), o["y"].toDouble()));
@@ -287,7 +304,7 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
     std::stable_sort(made.begin(), made.end(), [this](int a, int b) { return nodes_[a].pos.y() < nodes_[b].pos.y(); });
     for (const int i : made) {
         nodes_[i].pos = placed[nodes_[i].id] = new_at_;
-        new_at_ += QPointF(0, kH + 30);
+        new_at_ += QPointF(0, node_height(nodes_[i]) + 30);
     }
     place_new_ = false;
     hover_ = -1; // The nodes are new ones: the pointer says which port it is over when it next moves.
@@ -352,13 +369,40 @@ void ContextCanvas::resizeEvent(QResizeEvent*) {
     if (!framed_ || !touched_) frame_all();
 }
 
+double ContextCanvas::node_height(const ContextNode& n) const {
+    return n.rows.isEmpty() ? kH : kH + n.rows.size() * kRowH + kRowPad;
+}
+
 QRectF ContextCanvas::box(const ContextNode& n) const {
-    return QRectF(to_screen(n.pos), QSizeF(kW * zoom_, kH * zoom_));
+    return QRectF(to_screen(n.pos), QSizeF(kW * zoom_, node_height(n) * zoom_));
 }
 
 QRectF ContextCanvas::flag_rect(const ContextNode& n, bool right) const {
+    // The flags stand beside the name, not beside the rows under it.
     const QRectF r = box(n);
-    return right ? QRectF(r.right() - kFlag * zoom_, r.top(), kFlag * zoom_, r.height()) : QRectF(r.left(), r.top(), kFlag * zoom_, r.height());
+    const double h = kH * zoom_;
+    return right ? QRectF(r.right() - kFlag * zoom_, r.top(), kFlag * zoom_, h) : QRectF(r.left(), r.top(), kFlag * zoom_, h);
+}
+
+QRectF ContextCanvas::row_rect(const ContextNode& n, int row) const {
+    const QRectF r = box(n);
+    return QRectF(r.left() + 4 * zoom_, r.top() + (kH + row * kRowH) * zoom_, r.width() - 8 * zoom_, kRowH * zoom_);
+}
+
+QRectF ContextCanvas::row_check(const ContextNode& n, int row) const {
+    const QRectF rr = row_rect(n, row);
+    const double s = 10 * zoom_;
+    return QRectF(rr.left() + 3 * zoom_, rr.center().y() - s / 2, s, s);
+}
+
+int ContextCanvas::row_at(QPointF at, int* node) const {
+    for (int i = nodes_.size() - 1; i >= 0; --i)
+        for (int k = 0; k < nodes_[i].rows.size(); ++k)
+            if (row_rect(nodes_[i], k).contains(at)) {
+                *node = i;
+                return k;
+            }
+    return -1;
 }
 
 QPointF ContextCanvas::port(const ContextNode& n, bool output) const {
@@ -367,7 +411,7 @@ QPointF ContextCanvas::port(const ContextNode& n, bool output) const {
 }
 
 QRectF ContextCanvas::extent(const ContextNode& n) const {
-    const QRectF g(n.pos, QSizeF(kW, kH + 14));
+    const QRectF g(n.pos, QSizeF(kW, node_height(n) + 14));
     return n.button.isNull() ? g : g.united(n.button.translated(n.pos));
 }
 
@@ -474,8 +518,33 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
             p.setBrush(QColor(255, 240, 150));
             p.drawEllipse(port(n, pulling ? wire_out_ : hover_out_), (kPort + 2) * zoom_, (kPort + 2) * zoom_);
         }
+        // The rows: a square that says whether the row is on, and what it is; an edit that is off is dimmed and struck through.
+        if (!n.rows.isEmpty()) {
+            p.setPen(QPen(QColor(0, 0, 0, 90), 1));
+            p.drawLine(QPointF(r.left() + 4 * zoom_, r.top() + kH * zoom_ - 1), QPointF(r.right() - 4 * zoom_, r.top() + kH * zoom_ - 1));
+            QFont row_font = small;
+            for (int k = 0; k < n.rows.size(); ++k) {
+                const ContextRow& row = n.rows[k];
+                const QRectF rr = row_rect(n, k);
+                if (k % 2 == 1) p.fillRect(rr, QColor(0, 0, 0, 34));
+                if (row.index >= 0) {
+                    const QRectF c = row_check(n, k);
+                    p.setPen(QPen(QColor(22, 22, 24), 1));
+                    p.setBrush(row.on ? QColor(232, 200, 110) : QColor(0, 0, 0, 80));
+                    p.drawRoundedRect(c, 2, 2);
+                }
+                if (!text) continue;
+                row_font.setStrikeOut(!row.on);
+                row_font.setItalic(row.index < 0);
+                p.setFont(row_font);
+                p.setPen(row.on && !off ? QColor(236, 236, 236) : QColor(160, 160, 164));
+                const QRectF t = rr.adjusted(17 * zoom_, 0, -2 * zoom_, 0);
+                p.drawText(t, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(row_font).elidedText(row.text, Qt::ElideRight, int(t.width())));
+            }
+        }
         if (!text) continue;
-        const QRectF inner = r.adjusted((n.bypass >= 0 ? kFlag : 6) * zoom_ + 3, 2, -((n.display >= 0 ? kFlag : 6) * zoom_ + 3), -2);
+        const QRectF head(r.left(), r.top(), r.width(), kH * zoom_);
+        const QRectF inner = head.adjusted((n.bypass >= 0 ? kFlag : 6) * zoom_ + 3, 2, -((n.display >= 0 ? kFlag : 6) * zoom_ + 3), -2);
         p.setFont(title);
         p.setPen(off ? QColor(170, 170, 170) : QColor(244, 244, 244));
         // Far out there is room for the name alone.
@@ -577,6 +646,13 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
         mode_ = Mode::Pan;
         return;
     }
+    int row_node = -1;
+    const int row = row_at(e->position(), &row_node);
+    if (e->button() == Qt::RightButton && row >= 0 && !nodes_[row_node].rows[row].actions.isEmpty()) {
+        // On a row of a node's list, what can be done to that one edit.
+        row_menu(row_node, row, e->globalPosition().toPoint());
+        return;
+    }
     if (e->button() == Qt::RightButton) {
         // On a node that offers things, those; anywhere else, what the context can make.
         if (hit >= 0 && !nodes_[hit].actions.isEmpty()) {
@@ -611,6 +687,15 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
     }
     if (hit < 0) {
         mode_ = Mode::Marquee;
+        return;
+    }
+    // A row's square: one click turns that edit on or off.
+    if (row >= 0 && nodes_[row_node].rows[row].index >= 0 && row_check(nodes_[row_node], row).adjusted(-3, -3, 3, 3).contains(e->position())) {
+        const ContextRow& r = nodes_[row_node].rows[row];
+        if (!r.actions.isEmpty()) {
+            mel(r.actions.first().second + ";");
+            Host::get()->poke();
+        }
         return;
     }
     const ContextNode& n = nodes_[hit];
@@ -744,6 +829,12 @@ void ContextCanvas::dive(const ContextNode& n) {
 }
 
 void ContextCanvas::mouseDoubleClickEvent(QMouseEvent* e) {
+    // On a row: its settings.
+    int row_node = -1;
+    if (const int row = row_at(e->position(), &row_node); row >= 0) {
+        if (!nodes_[row_node].rows[row].settings.isEmpty()) edit_settings(row_node, row);
+        return;
+    }
     const int hit = node_at(e->position());
     if (hit >= 0) dive(nodes_[hit]);
 }
@@ -760,6 +851,85 @@ void ContextCanvas::wheelEvent(QWheelEvent* e) {
     pan_ = e->position() - g * zoom_;
     touched_ = true;
     update();
+}
+
+void ContextCanvas::row_menu(int node, int row, QPoint global) {
+    const ContextRow r = nodes_[node].rows[row];
+    QMenu menu(this);
+    menu.setObjectName("contextRowMenu");
+    for (const auto& a : r.actions) {
+        const QString src = a.second;
+        if (src.isEmpty()) {
+            // Settings...: the editor, not a command.
+            menu.addAction(a.first, [this, node, row] { edit_settings(node, row); });
+            continue;
+        }
+        menu.addAction(a.first, [src] {
+            mel(src + ";");
+            Host::get()->poke();
+        });
+    }
+    menu.exec(global);
+}
+
+void ContextCanvas::edit_settings(int node, int row) {
+    if (node < 0 || node >= nodes_.size() || row < 0 || row >= nodes_[node].rows.size()) return;
+    // A copy: the network is read again while the window is up, and nodes_ with it.
+    const ContextRow r = nodes_[node].rows[row];
+    if (r.settings.isEmpty() || r.set.isEmpty()) return;
+    QDialog dialog(this);
+    dialog.setObjectName("contextEditSettings");
+    dialog.setWindowTitle(QString("%1: %2").arg(nodes_[node].label, r.text));
+    auto* form = new QFormLayout;
+    QVector<QPair<QString, QWidget*>> fields;
+    QHash<QString, QString> was;
+    for (const QJsonValue& v : r.settings) {
+        const QJsonArray s = v.toArray();
+        const QString name = s.at(0).toString(), kind = s.at(1).toString(), text = s.at(2).toString();
+        was[name] = text;
+        QWidget* w;
+        if (kind == "bool") {
+            auto* box = new QCheckBox(&dialog);
+            box->setChecked(text == "1");
+            w = box;
+        } else {
+            auto* line = new QLineEdit(text, &dialog);
+            line->setObjectName("setting_" + name);
+            line->setMinimumWidth(fontMetrics().horizontalAdvance(QString(28, '0')));
+            line->setCursorPosition(0);
+            w = line;
+        }
+        form->addRow(name, w);
+        fields.append({name, w});
+    }
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    auto* layout = new QVBoxLayout(&dialog);
+    // What is edited, inside the window too: a window manager may not show its title.
+    auto* head = new QLabel(QString("%1, edit %2: %3").arg(nodes_[node].label).arg(r.index + 1).arg(r.text.section(". ", 1)), &dialog);
+    QFont bold = head->font();
+    bold.setBold(true);
+    head->setFont(bold);
+    layout->addWidget(head);
+    layout->addLayout(form);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) return;
+    auto quoted = [](QString t) { return "\"" + t.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""; };
+    QStringList pairs;
+    for (const auto& f : fields) {
+        QString now;
+        if (auto* box = qobject_cast<QCheckBox*>(f.second)) now = box->isChecked() ? "1" : "0";
+        else now = static_cast<QLineEdit*>(f.second)->text();
+        if (now == was.value(f.first)) continue;
+        pairs << "-setting " + quoted(f.first) + " " + quoted(now);
+    }
+    // Nothing changed: nothing runs.
+    if (pairs.isEmpty()) return;
+    QString src = r.set;
+    src.replace("{settings}", pairs.join(" "));
+    mel(src + ";");
+    Host::get()->poke();
 }
 
 // The Tab menu: what this context can make, narrowed as you type.

@@ -413,6 +413,162 @@ pub fn unfold(g: &mut Graph, node: NodeId) -> CmdResult<Vec<NodeId>> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// One edit of the list: turned on or off, taken out, moved, its settings changed
+
+/// What kind of value a setting holds, as an editor shows it: `bool`, `int`, `float`, `vector`, `text` or `json`.
+pub fn setting_kind(v: &Value) -> &'static str {
+    match v {
+        Value::Bool(_) => "bool",
+        Value::Number(n) if n.is_i64() || n.is_u64() => "int",
+        Value::Number(_) => "float",
+        Value::Array(a) if !a.is_empty() && a.iter().all(Value::is_number) => "vector",
+        Value::String(_) => "text",
+        _ => "json",
+    }
+}
+
+/// A setting's value as text an editor shows and `-setting` takes back: numbers as they are, a vector's parts with
+/// spaces between, a switch as 1 or 0.
+pub fn setting_text(v: &Value) -> String {
+    match v {
+        Value::Bool(b) => if *b { "1" } else { "0" }.into(),
+        Value::String(s) => s.clone(),
+        Value::Array(a) if setting_kind(v) == "vector" => a.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "),
+        other => other.to_string(),
+    }
+}
+
+/// A finite number from a value or its text.
+fn number_of(v: &Value) -> Option<f64> {
+    let x = match v {
+        Value::Number(n) => n.as_f64()?,
+        Value::String(s) => s.trim().parse::<f64>().ok()?,
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        _ => return None,
+    };
+    x.is_finite().then_some(x)
+}
+
+/// The new value of a setting that held `old`, from what was given, of the same kind. Err says why it cannot be.
+fn setting_value(name: &str, old: &Value, given: &Value) -> Result<Value, String> {
+    match setting_kind(old) {
+        "bool" => {
+            let b = match given {
+                Value::Bool(b) => Some(*b),
+                Value::Number(n) => n.as_f64().map(|x| x != 0.0),
+                Value::String(s) => match s.trim().to_ascii_lowercase().as_str() {
+                    "1" | "true" | "on" | "yes" => Some(true),
+                    "0" | "false" | "off" | "no" => Some(false),
+                    _ => None,
+                },
+                _ => None,
+            };
+            b.map(Value::Bool).ok_or_else(|| format!("{name} is on or off (1 or 0), not {}", setting_text(given)))
+        }
+        "int" => {
+            let x = number_of(given).ok_or_else(|| format!("{name} takes a whole number, not {}", setting_text(given)))?;
+            if x.fract() != 0.0 || x.abs() > 9.0e15 {
+                return Err(format!("{name} takes a whole number, not {}", setting_text(given)));
+            }
+            Ok(json!(x as i64))
+        }
+        "float" => number_of(given).map(|x| json!(x)).ok_or_else(|| format!("{name} takes a number, not {}", setting_text(given))),
+        "vector" => {
+            let want = old.as_array().map_or(0, Vec::len);
+            let parts: Option<Vec<f64>> = match given {
+                Value::Array(a) => a.iter().map(number_of).collect(),
+                Value::String(s) => s.split(|c: char| c.is_whitespace() || c == ',').filter(|t| !t.is_empty()).map(|t| number_of(&json!(t))).collect(),
+                _ => None,
+            };
+            match parts {
+                Some(p) if p.len() == want => Ok(json!(p)),
+                _ => Err(format!("{name} takes {want} numbers, not {}", setting_text(given))),
+            }
+        }
+        "text" => Ok(json!(setting_text(given))),
+        // A list or anything else kept as JSON: the text read as JSON.
+        _ => match given {
+            Value::String(s) => serde_json::from_str(s).map_err(|_| format!("{name} takes JSON, not {s}")),
+            other => Ok(other.clone()),
+        },
+    }
+}
+
+/// A short name for an edit, as a list shows it: `Extrude Face f[1]`, `Point Move (3 points)`.
+pub fn edit_label(e: &Value) -> String {
+    let ty = e.get("type").and_then(Value::as_str).unwrap_or("?");
+    if ty == TWEAK_TYPE {
+        let n = e.get("points").and_then(Value::as_array).map_or(0, Vec::len);
+        return format!("Point Move ({n} point{})", if n == 1 { "" } else { "s" });
+    }
+    let bare = ty.strip_prefix("poly").unwrap_or(ty).trim_end_matches(|c: char| c.is_ascii_digit());
+    let mut words = String::new();
+    for (k, c) in bare.chars().enumerate() {
+        if k > 0 && c.is_ascii_uppercase() {
+            words.push(' ');
+        }
+        words.push(if k == 0 { c.to_ascii_uppercase() } else { c });
+    }
+    let comps = e.get("components").and_then(Value::as_str).unwrap_or_default();
+    if comps.is_empty() {
+        words
+    } else {
+        format!("{words} {comps}")
+    }
+}
+
+/// Changes edit `index` of node: on or off, its settings (`[name, value, name, value, ...]`), and where it stands in
+/// the list, or takes it out. One value of the node is set, so it is one step of undo. Nothing changes on an error.
+pub fn change_edit(g: &mut Graph, node: NodeId, index: i64, on: Option<bool>, settings: &[Value], move_to: Option<i64>, remove: bool) -> CmdResult<()> {
+    let path = g.path(node);
+    let mut edits = edits_of(g.node(node).ok_or_else(|| CommandError::new("no such node"))?.data());
+    let count = edits.len();
+    let at = usize::try_from(index).ok().filter(|&i| i < count).ok_or_else(|| {
+        CommandError::new(if count == 0 { format!("{path} holds no edits") } else { format!("{path}: no edit {index}; it holds edits 0 to {}", count - 1) })
+    })?;
+    if remove && (on.is_some() || !settings.is_empty() || move_to.is_some()) {
+        return Err(CommandError::new("polyEdits: -remove does not go with -on, -setting or -moveTo"));
+    }
+    if remove {
+        edits.remove(at);
+    } else {
+        if !settings.is_empty() {
+            if settings.len() % 2 != 0 {
+                return Err(CommandError::new("polyEdits: -setting takes a name and a value"));
+            }
+            let e = &mut edits[at];
+            if e.get("type").and_then(Value::as_str) == Some(TWEAK_TYPE) {
+                return Err(CommandError::new(format!("{path}: edit {at} is a point move, which has no settings")));
+            }
+            let Some(map) = e.get_mut("settings").and_then(Value::as_object_mut) else {
+                return Err(CommandError::new(format!("{path}: edit {at} has no settings")));
+            };
+            for pair in settings.chunks(2) {
+                let name = pair[0].as_str().map(str::to_string).unwrap_or_else(|| setting_text(&pair[0]));
+                let Some(old) = map.get(&name) else {
+                    let mut names: Vec<&String> = map.keys().collect();
+                    names.sort();
+                    let names: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+                    return Err(CommandError::new(format!("{path}: edit {at} has no setting {name}; it has {}", names.join(", "))));
+                };
+                let v = setting_value(&name, old, &pair[1]).map_err(|why| CommandError::new(format!("{path}: edit {at}: {why}")))?;
+                map.insert(name, v);
+            }
+        }
+        if let Some(b) = on {
+            edits[at]["on"] = json!(b);
+        }
+        if let Some(to) = move_to {
+            let to = usize::try_from(to).ok().filter(|&i| i < count).ok_or_else(|| CommandError::new(format!("{path}: cannot move edit {at} to {to}; the list runs from 0 to {}", count - 1)))?;
+            let e = edits.remove(at);
+            edits.insert(to, e);
+        }
+    }
+    g.set_value(plug(node, EDITS), PlugValue::String(Value::Array(edits).to_string())).map_err(|e| CommandError::new(e.to_string()))?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The command
 
 fn poly_edits(s: &mut Session, a: &Args) -> CmdResult {
@@ -445,11 +601,35 @@ fn poly_edits(s: &mut Session, a: &Args) -> CmdResult {
         }
         Err(CommandError::new(format!("{name}: no azPolyEdits node feeds it")))
     };
-    let join_new = a.flags.get("joinNew").and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|i| i != 0)));
+    let switch = |name: &str| a.flags.get(name).and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|i| i != 0)).or_else(|| v.as_f64().map(|x| x != 0.0)));
+    let join_new = switch("joinNew");
+    let index = match a.flags.get("index") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_i64().ok_or_else(|| CommandError::new(format!("polyEdits: -index takes a whole number, not {v}")))?),
+    };
     if a.bool("query") {
         let id = node_of(g, &targets[0])?;
-        let asked = a.get("queried").and_then(Value::as_array).is_some_and(|q| q.iter().any(|f| f == "joinNew" || f == "jn"));
-        if asked || a.flags.contains_key("joinNew") {
+        let asked = |f: &str, short: &str| a.get("queried").and_then(Value::as_array).is_some_and(|q| q.iter().any(|x| x == f || x == short)) || a.flags.contains_key(f);
+        if let Some(i) = index {
+            let edits = edits_of(g.node(id).unwrap().data());
+            let e = usize::try_from(i).ok().and_then(|k| edits.get(k)).ok_or_else(|| {
+                CommandError::new(if edits.is_empty() { format!("{} holds no edits", g.path(id)) } else { format!("{}: no edit {i}; it holds edits 0 to {}", g.path(id), edits.len() - 1) })
+            })?;
+            if asked("on", "on") {
+                return Ok(json!(e.get("on").and_then(Value::as_bool).unwrap_or(true)));
+            }
+            if asked("settings", "sts") {
+                // Name and value as text, in pairs, by name.
+                let mut pairs: Vec<(&String, &Value)> = e.get("settings").and_then(Value::as_object).map(|m| m.iter().collect()).unwrap_or_default();
+                pairs.sort_by(|x, y| x.0.cmp(y.0));
+                return Ok(json!(pairs.into_iter().flat_map(|(k, v)| [k.clone(), setting_text(v)]).collect::<Vec<_>>()));
+            }
+            if asked("components", "cmp") {
+                return Ok(json!(e.get("components").and_then(Value::as_str).unwrap_or_default()));
+            }
+            return Ok(e.get("type").cloned().unwrap_or(Value::Null));
+        }
+        if asked("joinNew", "jn") {
             return Ok(json!(joins(g, id)));
         }
         let edits = edits_of(g.node(id).unwrap().data());
@@ -466,7 +646,41 @@ fn poly_edits(s: &mut Session, a: &Args) -> CmdResult {
         if fold_it || unfold_it {
             return Err(CommandError::new("polyEdits: -edit does not go with -fold or -unfold"));
         }
-        let Some(on) = join_new else { return Err(CommandError::new("polyEdits: -edit needs -joinNew")) };
+        let on = switch("on");
+        let settings: Vec<Value> = match a.flags.get("setting") {
+            None | Some(Value::Null) => Vec::new(),
+            // Python gives pairs as lists of their own: [("offset", 0.3), ("segments", 2)].
+            Some(Value::Array(v)) if !v.is_empty() && v.iter().all(|x| x.as_array().is_some_and(|p| p.len() == 2 && p[0].is_string())) => {
+                v.iter().flat_map(|x| x.as_array().unwrap().clone()).collect()
+            }
+            Some(Value::Array(v)) => v.clone(),
+            Some(v) => vec![v.clone()],
+        };
+        let move_to = match a.flags.get("moveTo") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(v.as_i64().ok_or_else(|| CommandError::new(format!("polyEdits: -moveTo takes a whole number, not {v}")))?),
+        };
+        let remove = a.bool("remove");
+        let one_edit = on.is_some() || !settings.is_empty() || move_to.is_some() || remove;
+        if one_edit || index.is_some() {
+            let Some(i) = index else { return Err(CommandError::new("polyEdits: -on, -setting, -moveTo and -remove need -index")) };
+            if !one_edit {
+                return Err(CommandError::new("polyEdits: -edit -index needs -on, -setting, -moveTo or -remove"));
+            }
+            if targets.len() != 1 {
+                return Err(CommandError::new("polyEdits: -index names an edit of one node; name one"));
+            }
+            let id = node_of(g, &targets[0])?;
+            g.open_chunk(if remove { "Take Out Edit" } else if move_to.is_some() { "Move Edit" } else { "Change Edit" });
+            let r = change_edit(g, id, i, on, &settings, move_to, remove).and_then(|_| match join_new {
+                Some(j) => g.set_value(plug(id, JOIN), PlugValue::Bool(j)).map_err(|e| CommandError::new(e.to_string())),
+                None => Ok(()),
+            });
+            g.close_chunk();
+            r?;
+            return Ok(json!([g.path(id)]));
+        }
+        let Some(on) = join_new else { return Err(CommandError::new("polyEdits: -edit needs -joinNew, or -index with -on, -setting, -moveTo or -remove")) };
         let nodes: Vec<NodeId> = targets.iter().map(|t| node_of(g, t)).collect::<CmdResult<_>>()?;
         g.open_chunk("Join New Edits");
         let mut r = Ok(());
@@ -537,7 +751,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::<Session>::new(
             "polyEdits",
-            "The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds. -joinNew with -fold or -edit sets whether new edits on the mesh join the node (the newest stays its own node until the next is made); -q -joinNew says.",
+            "The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds. -joinNew with -fold or -edit sets whether new edits on the mesh join the node (the newest stays its own node until the next is made); -q -joinNew says. -e -index with -on, -setting, -moveTo or -remove turns one edit on or off, changes its settings, moves it or takes it out, as one step of undo; -q -index says what an edit holds.",
             poly_edits,
         )
         .positional("objects")
@@ -547,7 +761,14 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(FlagDef::new("editList", "el", ArgType::Bool, Value::Null, "With -q: each edit's type, source first (the default)."))
         .flag(FlagDef::new("count", "c", ArgType::Bool, Value::Null, "With -q: how many edits the node holds."))
         .flag(FlagDef::new("joinNew", "jn", ArgType::Bool, Value::Null, "With -fold or -edit: whether new edits on the mesh join the node. With -q: whether they do."))
-        .flag(FlagDef::new("edit", "e", ArgType::Bool, Value::Null, "Edit mode: change -joinNew on the nodes named (or the nodes feeding the meshes named)."))
+        .flag(FlagDef::new("index", "ix", ArgType::Int, Value::Null, "Which edit of the node, 0 being the first (nearest the source). With -e: the edit -on, -setting, -moveTo or -remove change. With -q: that edit's type, or with -on, -settings or -components what it holds."))
+        .flag(FlagDef::new("on", "on", ArgType::Bool, Value::Null, "With -e -index: turn the edit on or off (off, it passes the mesh through). With -q -index: whether it is on."))
+        .flag(FlagDef::new("setting", "st", ArgType::Any, Value::Null, "With -e -index: a setting's name and its new value, named as its command's flag (offset, divisions); give the flag again for more. The value is read as the kind the setting holds.").multi(2))
+        .flag(FlagDef::new("settings", "sts", ArgType::Bool, Value::Null, "With -q -index: the edit's settings as names and values in pairs, by name."))
+        .flag(FlagDef::new("components", "cmp", ArgType::Bool, Value::Null, "With -q -index: the components the edit works on."))
+        .flag(FlagDef::new("moveTo", "mt", ArgType::Int, Value::Null, "With -e -index: move the edit to this place in the list."))
+        .flag(FlagDef::new("remove", "rm", ArgType::Bool, Value::Null, "With -e -index: take the edit out of the node."))
+        .flag(FlagDef::new("edit", "e", ArgType::Bool, Value::Null, "Edit mode: change -joinNew on the nodes named (or the nodes feeding the meshes named), or with -index one edit of a node."))
         .flag(FlagDef::new("query", "q", ArgType::Bool, Value::Null, "Query mode."))
         .flag(FlagDef::new("queried", "", ArgType::List, Value::Null, "Flags asked about in query mode.")),
     );

@@ -48,6 +48,17 @@ private:
     QTimer* busy_ = nullptr;
 };
 
+// One row of a node's list (the modelling node's edits): what it says, whether it is on, its menu, and the settings an
+// editor shows ([name, kind, text]) with the command that sets them (`{settings}` stands for the pairs).
+struct ContextRow {
+    QString text;
+    bool on = true;
+    int index = -1; // -1: a row that only says how many more there are.
+    QVector<QPair<QString, QString>> actions;
+    QJsonArray settings;
+    QString set;
+};
+
 struct ContextNode {
     QString id, name, label, type, home, info;
     bool edge = false;
@@ -63,6 +74,7 @@ struct ContextNode {
     // Where the button sits, from the node's corner, in the network's units. The host places it and keeps the next
     // node in the row clear of it.
     QRectF button;
+    QVector<ContextRow> rows;
     QPointF pos;
 };
 
@@ -96,6 +108,16 @@ private:
     // What a node takes up in the network: the node, the line under it and its button.
     QRectF extent(const ContextNode& n) const;
     int action_at(QPointF at) const;
+    // The node's height in the network's units: its name and type, then its rows.
+    double node_height(const ContextNode& n) const;
+    QRectF row_rect(const ContextNode& n, int row) const;
+    // The square that turns a row on or off.
+    QRectF row_check(const ContextNode& n, int row) const;
+    // Which row of which node is under the pointer: the row, or -1, and the node in *node.
+    int row_at(QPointF at, int* node) const;
+    void row_menu(int node, int row, QPoint global);
+    // A small window with a field for each of the row's settings; OK sets what changed, as one step of undo.
+    void edit_settings(int node, int row);
     QPointF port(const ContextNode& n, bool output) const;
     int node_at(QPointF at) const;
     void select_in_scene(bool add);

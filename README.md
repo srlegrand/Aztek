@@ -123,6 +123,24 @@ Channel Box work on it, and joins the fold when the next edit or point move is m
 *`new_edits_joining_a_fold`: the extrude, the point moves and the bevel made after the fold joined it; the deleted
 face, made last, waits under it for the next edit.*
 
+The fold lists its edits inside it, one row each, and each can be worked on alone: the square at the left of a row
+turns that edit off or on, and its right-click menu moves it up or down, takes it out, or opens its settings in a small
+window. Each is one `polyEdits -e -index` command, so it is in the Script Editor and one step of undo, and a value of
+the wrong kind is refused with an error that changes nothing.
+
+![Two screens: a box modelled by five edits folded into boxEdits, the edits listed inside the node, the second extrude turned off and struck through](docs/mantis-geometry-fold-rows.png)
+*`edits_of_a_fold_changed_one_by_one`: the bevel's offset and segments changed, the point move moved up before the
+extrudes, the second extrude turned off.*
+
+![The right-click menu of the smooth's row inside boxEdits: Turn Off, Settings..., Move Up, Take Out](docs/mantis-geometry-fold-row-menu.png)
+*The menu of one row: what can be done to that one edit.*
+
+![The settings of the bevel inside boxEdits: a field for each, a check box for each switch, offset typed in as 0.2](docs/mantis-geometry-fold-settings.png)
+*Settings... on the bevel's row (or a double click on it): offset typed in; OK runs one command with what changed.*
+
+![Two screens: offset typed in as lots; the Script Editor and the line at the bottom say offset takes a number, and the fold is as it was](docs/mantis-geometry-fold-setting-refused.png)
+*A wrong value typed in: `offset takes a number, not lots`, and nothing changes.*
+
 ### Simulation
 
 The dynamics: one solver for cloth, particles and rigid bodies, the fields and emitters that act on them, and the
