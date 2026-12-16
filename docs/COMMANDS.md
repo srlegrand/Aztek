@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1605 commands.
+1606 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -5729,6 +5729,23 @@ Arguments: name
 | `width` | `w` |  |
 | `query` | `q` |  |
 | `edit` | `e` |  |
+
+## collection
+
+Make a collection (an azCollection set that gathers objects by name and type pattern), or edit or query one. Returns its name; -q returns its members (by hand and gathered), or with -pattern, -types, -gathered or -count that alone. Aztek's own.
+
+Arguments: the collection: its name to make it with, or the one to edit or query
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | Query mode. |
+| `edit` | `e` | Edit mode. |
+| `name` | `n` | The new collection's name. |
+| `pattern` | `pat` | Names to gather, split by spaces or commas, with * and ?; -name leaves out what it matches. |
+| `types` | `typ` | Types to gather (mesh, light, camera...), - to leave one out; empty allows any. |
+| `fromSelection` | `fs` | Gather the selected objects by their names. |
+| `gathered` | `ga` | With -q: only what the pattern gathers. |
+| `count` | `c` | With -q: how many members it has. |
 
 ## collider
 
