@@ -940,7 +940,7 @@ has `aiFilters`. A filter may be on several lights, and a light may have several
 - Harold applies them to everything the light gives: direct light on surfaces, light seen on area and mesh lights and
   the dome along a ray, and fog. A node on `aiFilters` that is neither is passed over with a line (`light filter
   checker is not honoured`), and a blocker scaled to nothing blocks nothing and says so. The viewport's own lighting
-  does not show them yet.
+  takes the blocker, the decay and the barn doors too (below); the gobo not yet.
 - The gobo (`aiGobo`, since 16/12/2026) puts a slide in front of a spot light: the light takes the colours of
   `slidemap` across the spot's cone, the slide's left to right along the light's X and its bottom to top along its Y,
   so a spot that is not turned about its beam throws the picture upright. `slidemap` is a colour or any texture the
@@ -980,7 +980,22 @@ has `aiFilters`. A filter may be on several lights, and a light may have several
   list and what to run (`context_graph::light_filters`, carried in the light's tab of the Attribute Editor's
   snapshot, so a filter put on or taken off from anywhere rebuilds the tab), and the context and the tab agree.
 
-Not yet: the filters in the viewport's lighting. The defaults of the
+- In the viewport's own lighting (Use All Lights, Use Selected Lights; since 16/12/2026) a light's blockers, decays and
+  barn doors act as in Harold, in the Vulkan view's Realtime renderer and its Viewport 2.0 path both, shadows and
+  highlights included: a light's colour at a point is multiplied by what its filters let by along the way to it.
+  `aztek_scene::lights::filter_factor` is the formula (Harold's own `Filter::at`, read by
+  `harold::lights::view_filters` from `aiFilters` as a render reads them), `lights::viewport_diffuse` applies it, and
+  the shaders hold the same in GLSL (`light_filters_glsl!` in `aztek_host/src/render.rs`), fed through the view's
+  light block in view space (`lighting::encode_filters`: a decay takes 2 rows, a blocker 6, barn doors 8, out of 512
+  for all the view's lights; past them a light's later filters are left out whole, never written past the block).
+  Directional, point, spot and area lights take them, an area light from the nearest point of it, as the view lights
+  it; ambient and volume lights are left unfiltered in the view. `crates/aztek_scene/tests/light_parity.rs`
+  (`filtered_lights`) checks the view's formula against Harold for every blocker shape, a decay and barn doors, and
+  `aztek_host` checks the block's layout and what happens when it is full. `docs/mantis-view-light-filters.png`: the
+  unit scene `filters_in_the_lit_view` with the filters taken off, in the view as it is now, and Harold.
+
+Not yet: the gobo in the viewport's lighting (6.1b3b2), and the filters in the OpenGL view, which has no light block.
+The defaults of the
 filters' attributes, which way the gobo's density and the barn doors' flaps run, and what each gobo mode does are as
 the reference renderer's documentation describes them, as remembered; they were not checked against the reference
 itself here (see the plan's Questions).
@@ -991,8 +1006,9 @@ moon; the footlights fade out towards the back of the stage; a gobo throws a moo
 dapples the jester's corner through a noise slide that turns as leaves sway, cut to the corner by barn doors. The
 unit scenes `a_blocker_over_the_floor`, `a_light_that_fades_by_distance`, `every_kind_of_blocker`,
 `a_filter_on_two_lights_and_one_on_none`, `a_window_gobo_on_the_wall`, `a_gobo_of_a_texture_turned`,
-`barn_doors_on_a_spot`, `a_gobo_on_a_point_light` and `four_filters_on_a_spot_one_shared` (the one the Attribute
-Editor's list was built with) hold one case each.
+`barn_doors_on_a_spot`, `a_gobo_on_a_point_light`, `four_filters_on_a_spot_one_shared` (the one the Attribute
+Editor's list was built with), `filters_in_the_lit_view` and `more_filters_than_the_view_holds` (a hundred blockers on
+one bulb: the view takes 85, Harold all) hold one case each.
 
 ### Render layers
 

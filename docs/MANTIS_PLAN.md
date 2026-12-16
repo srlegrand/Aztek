@@ -261,6 +261,10 @@ How an item is worked:
        - b3b. The viewport's own lighting (Use All Lights) honours the blocker, the decay, the gobo and the barn
          doors.
          Slices of b3b:
+         - b3b1. The blocker, the decay and the barn doors, in the Vulkan view's Realtime and Viewport 2.0 lighting,
+           as the shared formula Harold's filters use: done 16/12/2026 (see Done).
+         - b3b2. The gobo's slide as a texture the view's lighting samples.
+         Slices of b3b:
          - b3b1. The blocker, the decay and the barn doors, in the Vulkan view's default and Realtime lighting, as
            the shared formula Harold's filters use. (in progress, 16/12/2026 19:50 UTC)
          - b3b2. The gobo's slide as a texture the view's lighting samples.
@@ -590,6 +594,20 @@ How an item is worked:
   and the pinned light deleted under an open tab, undo of a new gobo with its checker. Tests in
   `aztek_host/tests/context_graph.rs`; the unit scene `four_filters_on_a_spot_one_shared`; the picture
   `docs/mantis-ae-light-filters.png`. Left: b3b, the viewport's own lighting.
+- 16/12/2026: Lighting 6.1b3b1, the blocker, the decay and the barn doors in the viewport's own lighting (Use All
+  Lights, Use Selected Lights), in the Vulkan view's Realtime renderer and its Viewport 2.0 path, as Harold applies
+  them: `lights::filter_factor` (Harold's `Filter::at`, the filters read by `harold::lights::view_filters`) in
+  `viewport_diffuse`, the same in GLSL in both lit shaders (`light_filters_glsl!`), the filters in view space in the
+  light block (`lighting::encode_filters`, 512 rows for all the view's lights; past them a light's later filters are
+  left out whole). Directional, point, spot and area lights take them; ambient and volume lights are left unfiltered
+  in the view. Tried the wrong ways: a hundred blockers on one light (85 taken, nothing written past the block, no
+  error), a gobo, barn doors on a point light and a material on `aiFilters` (passed over without a word, since the view
+  asks every frame), a light with no filters. Tests: `aztek_scene/tests/light_parity.rs` (`filtered_lights`,
+  `filters_the_view_passes_over`), `aztek_host` `lighting` and `render` unit tests. Unit scenes
+  `filters_in_the_lit_view` and `more_filters_than_the_view_holds`; the picture `docs/mantis-view-light-filters.png`,
+  both paths looked at under Xvfb. Seen, not changed: in `filters_in_the_lit_view` Harold's planks repeat finer than
+  the viewport's, and Harold's floor is brighter overall. Left: b3b2, the gobo; the OpenGL view has no light block and
+  takes no filters.
 - 16/12/2026: Stability pass, Lighting, the four scenes with render layers (`the_night_market` and the three render
   layer unit scenes, `saved_in_a_render_layer` opening in its layer), `context_stability.py lighting lighting` under
   Xvfb after the merge with the gobos and barn doors: Aztek still there at the end, no error lines. Wrong ways tried in
