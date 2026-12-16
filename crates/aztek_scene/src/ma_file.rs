@@ -111,6 +111,9 @@ impl<'a> Lexer<'a> {
             while self.i < b.len() && b[self.i].is_ascii_whitespace() {
                 self.i += 1;
             }
+            if self.i >= b.len() {
+                return;
+            }
             if b[self.i..].starts_with(b"//") {
                 while self.i < b.len() && b[self.i] != b'\n' {
                     self.i += 1;
@@ -144,7 +147,8 @@ impl<'a> Lexer<'a> {
             }
             self.i += 1;
         }
-        self.i += 1;
+        // Past the closing quote; a file cut off inside a string has none (it panicked past the end before).
+        self.i = (self.i + 1).min(b.len());
         String::from_utf8_lossy(&out).into_owned()
     }
 
