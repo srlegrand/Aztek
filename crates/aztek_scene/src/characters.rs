@@ -1216,7 +1216,16 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
             let Some(p) = clip_curve_plug(&s.graph, &r) else { continue };
             let attr = anim::channel_name(&s.graph, &p);
             let node = crate::anim_edit::short_name(&s.graph, p.node);
-            let entry = cb.entries.iter().find(|e| e.attr == attr && e.node == node).or_else(|| cb.entries.iter().find(|e| e.attr == attr)).or_else(|| if cb.entries.len() == 1 { cb.entries.first() } else { None });
+            // A clip copy records its exact source curve: two independent clips can share the same member node and
+            // attribute name, so matching by name alone would paste the first clip's keys onto both. Only fall back
+            // to name matching when the copied curve differs from the paste target (cross-curve paste or graph copy).
+            let entry = cb
+                .entries
+                .iter()
+                .find(|e| e.clip_curve.as_deref() == Some(id))
+                .or_else(|| cb.entries.iter().find(|e| e.attr == attr && e.node == node))
+                .or_else(|| cb.entries.iter().find(|e| e.attr == attr))
+                .or_else(|| if cb.entries.len() == 1 { cb.entries.first() } else { None });
             let Some(entry) = entry else { continue };
             if entry.keys.is_empty() {
                 continue;
@@ -1270,7 +1279,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
                 }
                 if let Some(cb) = clipboard.as_mut() {
                     n += keys_here.len();
-                    cb.entries.push(crate::anim_edit::ClipEntry { node, attr, keys: keys_here, pre: 0, post: 0, rot_interp: 0 });
+                    cb.entries.push(crate::anim_edit::ClipEntry { node, attr, keys: keys_here, pre: 0, post: 0, rot_interp: 0, clip_curve: Some(target.id.clone()) });
                 }
             }
         }

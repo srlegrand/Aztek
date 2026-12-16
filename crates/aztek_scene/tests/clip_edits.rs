@@ -531,3 +531,28 @@ fn clip_keys_insert_after_deleting_every_key_does_not_panic() {
     assert!(inserted.is_finite());
     near(at(&mut s, "pCube1.tx", 6.0), inserted, "playback reads the inserted default key");
 }
+
+#[test]
+fn clip_keys_copy_paste_keeps_independent_values_for_same_member_curves() {
+    let modes = ["merge", "insert", "replace", "replaceCompletely"];
+    for mode in modes {
+        let mut s = Session::new();
+        walk(&mut s);
+        // An independent duplicate has its own source clip but the same member node/attribute.
+        assert_eq!(run(&mut s, "clip", json!({"args": ["hero"], "name": "walk", "duplicate": true, "startTime": 40.0})), json!(["walk1"]));
+        let id_walk = clip_curve_channel(&s, &[("hero", "walk")], "translateX")["curve"].as_str().unwrap().to_string();
+        let id_dup = clip_curve_channel(&s, &[("hero", "walk1")], "translateX")["curve"].as_str().unwrap().to_string();
+        assert_ne!(id_walk, id_dup);
+        run(&mut s, "clipKeys", json!({"curves": [id_walk], "insert": true, "time": 6, "value": 3.0}));
+        run(&mut s, "clipKeys", json!({"curves": [id_dup], "insert": true, "time": 6, "value": 9.0}));
+        // Copy index 1 (frame 6) from both source curves in one call.
+        run(&mut s, "clipKeys", json!({"keys": [[id_walk, 1], [id_dup, 1]], "copy": true}));
+        // Paste at source frame 8 onto the same two curve ids in the same order.
+        run(&mut s, "clipKeys", json!({"curves": [id_walk, id_dup], "paste": true, "time": 8.0, "option": mode}));
+        let walk_keys = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk")], "translateX"));
+        let dup_keys = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk1")], "translateX"));
+        let at8 = |pairs: &[(f64, f64)]| pairs.iter().find(|(t, _)| (t - 8.0).abs() < 1e-6).map(|(_, v)| *v);
+        assert_eq!(at8(&walk_keys), Some(3.0), "walk source paste in mode {mode}: {walk_keys:?}");
+        assert_eq!(at8(&dup_keys), Some(9.0), "duplicate source paste in mode {mode}: {dup_keys:?}");
+    }
+}
