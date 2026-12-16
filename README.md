@@ -128,6 +128,9 @@ to each other (`wind acts on flag`, `Pin weight to anchor`). Each runs the comma
 ![Washing day in a gale at frame 60: sheets blown out on the line, crates on a sagging tarp, rain, a lantern on a spring, and the whole solve in the Context View](docs/mantis-example-washing-day.png)
 *`washing_day_in_a_gale` at frame 60: three cloth sheets pegged to a line in a gale, four rigid crates fallen onto a tarp nailed over a cart, rain blown about by a gust, a lantern swinging on a spring; on the right, the one solver and everything it acts on.*
 
+![Fifteen particles in Harold over a checked floor, in three rows: flat disks, spheres, and spheres at twice their radius](docs/mantis-render-particles-disks-and-spheres.png)
+*Particles in Harold: drawn as disks or spheres by the shape's Render Points As, sized by its radius settings, in the material of their shading group (`tests/unit_scenes/simulation/particles_rendered_as_disks_and_spheres.ma`). The rain of `washing_day_in_a_gale` is rendered the same way.*
+
 ![Particles dragged out to nothing on the second screen: fields, emitters, and the meshes to hit or emit from](docs/mantis-simulation-drag.png)
 *Dragged out of the particles to nothing: new fields, fields already in the scene, emitters, and the meshes to hit or emit from.*
 
@@ -431,7 +434,7 @@ overnight (Compute), the smith and the apprentice (Machine Learning), and four g
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 112 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 115 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

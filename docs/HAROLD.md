@@ -217,7 +217,8 @@ The baseline, the cost model and the plan to render at least twice as fast, with
 Ranked by how much a user would notice:
 
 1. Render layers and render setup are not read: everything renders as the master layer.
-2. Particles and volumes other than the atmosphere fog are not rendered. Curves and hair are (see Strands below), without
+2. Volumes other than the atmosphere fog are not rendered. Particles are, as disks or spheres (see Particles below), with
+   no per-particle colour or opacity, no motion blur from their velocity and no quads. Curves and hair are (see Strands below), without
    minimum pixel width, oriented curves or the reference renderer's curve tessellation of B-splines: curves are sampled into straight
    segments first.
 3. Subsurface scattering is noisy at default samples, more than a production renderer's.
@@ -255,3 +256,21 @@ Curves rendered as fibres, for NURBS curves with Render Curve on and for hair (X
   `diffuseColor`, `extraDepth`, `extraSamples`. How the reference's renderer maps melanin 0 to 1 onto pigment is not published: here 1 is
   about eight units of eumelanin, scaled by the power 1.5. Defaults are from the reference renderer's documentation, unverified.
 - Surface materials on strands shade the ribbon or tube as a surface.
+
+## Particles
+
+Each particle is a point of its own radius, rendered as the reference's renderer renders points (since 16/12/2026).
+
+- **Geometry.** A particle shape becomes one set of points in the same hierarchy as curves: each point is held as a
+  curve of no length, so bounds and the acceleration structure are the curves'. A disk is met where the ray passes
+  nearest its middle and faces the ray; a sphere on its near side, with its true normal and texture coordinates
+  round it (u about the vertical, v up it). A ray from inside a sphere, or leaving its surface, does not meet it.
+- **Attributes on the particle shape**, names as files hold them (unverified against a capture): `aiRenderPointsAs`
+  (disk, the default, sphere, or quad, which is drawn as a disk), `aiRadiusMultiplier`, `aiMinParticleRadius` and
+  `aiMaxParticleRadius` (the radius is `radiusPP`, else the shape's `radius`, times the multiplier, then kept between
+  the two), `primaryVisibility`, `castsShadows`, `receiveShadows`, `aiOpaque`. `particleRenderType` changes how the
+  views draw them, not the render.
+- **Shading:** the shape's shading group, as a mesh's; none gives the default material. `rgbPP` and `opacityPP` are
+  not read: one material for the whole shape.
+- A particle with no radius, or at a position or of a radius that is not a number, is left out; a shape with none
+  left adds nothing.

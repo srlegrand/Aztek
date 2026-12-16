@@ -172,6 +172,10 @@ setAttr rainShape.radius 2;
 setAttr rainShape.bounce 0.3;
 setAttr rainShape.lifespanMode 1;
 setAttr rainShape.lifespan 2.5;
+// Harold draws the drops as small glassy spheres, a little larger than they collide so they read in the picture.
+setAttr rainShape.aiRenderPointsAs 1;
+setAttr rainShape.aiRadiusMultiplier 2;
+mantisColor("rain", 0.6, 0.75, 0.95, 0.05, 0);
 connectDynamic -em rainCloud rain;
 connectDynamic -c yardFloor rain;
 connectDynamic -c cartBoard rain;

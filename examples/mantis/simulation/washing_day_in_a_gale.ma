@@ -1,5 +1,5 @@
 //Maya ASCII 2024 scene
-//Name: .washing_day_in_a_gale.ma.tmp
+//Name: washing_day_in_a_gale.ma
 //Codeset: UTF-8
 requires maya "2024";
 requires "aztekDynamics" "1.0";
@@ -175,6 +175,8 @@ createNode particles -n "rainShape" -p "rain";
 	setAttr ".radius" 2;
 	setAttr ".bounce" 0.3;
 	setAttr ".particleRenderType" 4;
+	setAttr ".aiRenderPointsAs" 1;
+	setAttr ".aiRadiusMultiplier" 2;
 createNode transform -n "gust";
 createNode field -n "gustShape" -p "gust";
 	setAttr -k off ".v";
@@ -317,6 +319,12 @@ createNode dynamicConstraint -n "lanternSpring";
 	setAttr ".members" -type "string" "lantern";
 	setAttr ".targets" -type "string" "lanternBracket";
 createNode collider -n "yardCollider";
+createNode standardSurface -n "rainSurface";
+	setAttr ".bc" -type "float3" 0.6 0.75 0.95 ;
+	setAttr ".sr" 0.05;
+createNode shadingEngine -n "rainSG";
+	setAttr ".ihi" 0;
+	setAttr ".ro" yes;
 createNode file -n "skyImage";
 	setAttr ".ftn" -type "string" "sourceimages/sky_orchard.hdr";
 createNode standardSurface -n "yardFloorSurface";
@@ -647,10 +655,10 @@ select -ne :hardwareRenderingGlobals;
 	setAttr ".otfna" -type "stringArray" 22 "NURBS Curves" "NURBS Surfaces" "Polygons" "Subdiv Surface" "Particles" "Particle Instance" "Fluids" "Strokes" "Image Planes" "UI" "Lights" "Cameras" "Locators" "Joints" "IK Handles" "Deformers" "Motion Trails" "Components" "Hair Systems" "Follicles" "Misc. UI" "Ornaments";
 	setAttr ".otfva" -type "Int32Array" 22 0 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0;
 select -ne :renderPartition;
-	setAttr -s 23 ".st";
+	setAttr -s 24 ".st";
 select -ne :renderGlobalsList1;
 select -ne :defaultShaderList1;
-	setAttr -s 27 ".s";
+	setAttr -s 28 ".s";
 select -ne :postProcessList1;
 	setAttr -s 2 ".p";
 select -ne :defaultRenderUtilityList1;
@@ -692,6 +700,7 @@ relationship "link" ":lightLinker1" "cartBoardSG.message" ":defaultLightSet.mess
 relationship "link" ":lightLinker1" "tarpSG.message" ":defaultLightSet.message";
 relationship "link" ":lightLinker1" "lanternSG.message" ":defaultLightSet.message";
 relationship "link" ":lightLinker1" "lanternBracketSG.message" ":defaultLightSet.message";
+relationship "link" ":lightLinker1" "rainSG.message" ":defaultLightSet.message";
 relationship "link" ":lightLinker1" "yardFloorSG.message" ":defaultLightSet.message";
 relationship "link" ":lightLinker1" "yardWallSG.message" ":defaultLightSet.message";
 relationship "link" ":lightLinker1" "linePostLSG.message" ":defaultLightSet.message";
@@ -715,6 +724,7 @@ relationship "shadowLink" ":lightLinker1" "cartBoardSG.message" ":defaultLightSe
 relationship "shadowLink" ":lightLinker1" "tarpSG.message" ":defaultLightSet.message";
 relationship "shadowLink" ":lightLinker1" "lanternSG.message" ":defaultLightSet.message";
 relationship "shadowLink" ":lightLinker1" "lanternBracketSG.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" "rainSG.message" ":defaultLightSet.message";
 relationship "shadowLink" ":lightLinker1" "yardFloorSG.message" ":defaultLightSet.message";
 relationship "shadowLink" ":lightLinker1" "yardWallSG.message" ":defaultLightSet.message";
 relationship "shadowLink" ":lightLinker1" "linePostLSG.message" ":defaultLightSet.message";
@@ -812,6 +822,7 @@ connectAttr "polyPlane3.out" "sheetCheckedShapeOrig.i";
 connectAttr "polyPlane4.out" "sheetYellowShapeOrig.i";
 connectAttr "polyPlane5.out" "tarpShapeOrig.i";
 connectAttr "rainCloudShape.message" "rainShape.newParticles[0]";
+connectAttr "rainSurface.oc" "rainSG.ss";
 connectAttr "renderLayerManager.rlmi[0]" "defaultRenderLayer.rlid";
 connectAttr "rigidBody1.outRotate" "crate1.rotate";
 connectAttr "rigidBody1.outTranslate" "crate1.translate";
@@ -968,6 +979,9 @@ connectAttr "linePostRSurface.msg" ":defaultShaderList1.s" -na;
 connectAttr "lineRopeSG.pa" ":renderPartition.st" -na;
 connectAttr "lineRopeShape.iog" "lineRopeSG.dsm" -na;
 connectAttr "lineRopeSurface.msg" ":defaultShaderList1.s" -na;
+connectAttr "rainSG.pa" ":renderPartition.st" -na;
+connectAttr "rainShape.iog" "rainSG.dsm" -na;
+connectAttr "rainSurface.msg" ":defaultShaderList1.s" -na;
 connectAttr "sheetCheckedPatternPlace.msg" ":defaultRenderUtilityList1.u" -na;
 connectAttr "sheetCheckedSG.pa" ":renderPartition.st" -na;
 connectAttr "sheetCheckedShape.iog" "sheetCheckedSG.dsm" -na;
@@ -999,4 +1013,4 @@ connectAttr "yardWallImagePlace.msg" ":defaultRenderUtilityList1.u" -na;
 connectAttr "yardWallSG.pa" ":renderPartition.st" -na;
 connectAttr "yardWallShape.iog" "yardWallSG.dsm" -na;
 connectAttr "yardWallSurface.msg" ":defaultShaderList1.s" -na;
-// End of .washing_day_in_a_gale.ma.tmp
+// End of washing_day_in_a_gale.ma

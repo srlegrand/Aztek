@@ -1,5 +1,6 @@
 //! Strands for the renderer: NURBS curves with Render Curve on, and whatever registers itself as a source of strands
 //! (hair descriptions, through their plug-in). Each becomes a set of curves Harold renders as ribbons or tubes.
+//! Particles come the same way, as points Harold renders as disks or spheres.
 
 use std::sync::Mutex;
 
@@ -25,6 +26,8 @@ pub struct Strands {
     pub shader: Option<NodeId>,
     /// The colour the views draw it in.
     pub color: [f32; 3],
+    /// Set for particles: each strand is one point, drawn as a sphere (true) or a disk turned to the ray (false).
+    pub point_spheres: Option<bool>,
 }
 
 /// A source of strands: given the graph, the strands to render at the current time.
@@ -71,6 +74,7 @@ pub fn view_gather(g: &Graph) -> Vec<Strands> {
 /// Every strand to render now: NURBS curves marked to render, then the registered sources'.
 pub fn gather(g: &mut Graph) -> Vec<Strands> {
     let mut out = render_curves(g);
+    out.extend(render_particles(g));
     let list: Vec<Source> = sources().lock().unwrap().iter().map(|(_, f)| *f).collect();
     for f in list {
         out.extend(f(g));
@@ -98,7 +102,48 @@ fn render_curves(g: &mut Graph) -> Vec<Strands> {
         let world = g.node(id).map(|n| n.data().matrix(crate::transform::DagNode::WORLD_MATRIX)).unwrap_or(DMat4::IDENTITY);
         let shader = super::network::attr(g, id, "aiCurveShader").and_then(|p| g.source(&p)).map(|s| s.node);
         let n = pts.len();
-        out.push(Strands { shape: id, radius: vec![width * 0.5; n], counts: vec![n as u32], points: pts, root_uv: Vec::new(), thick: super::network::get_f(g, id, "aiMode", 0.0) as i64 == 1, world, shader, color: [0.6, 0.6, 0.6] });
+        out.push(Strands { shape: id, radius: vec![width * 0.5; n], counts: vec![n as u32], points: pts, root_uv: Vec::new(), thick: super::network::get_f(g, id, "aiMode", 0.0) as i64 == 1, world, shader, color: [0.6, 0.6, 0.6], point_spheres: None });
+    }
+    out
+}
+
+/// Particles, as the reference's renderer takes them: each particle a point of its radius (`radiusPP`, else the
+/// shape's radius) times Radius Multiplier, kept between Min and Max Particle Radius, drawn as Render Points As says
+/// (disk, sphere, or quad, which Harold draws as a disk). Shaded by the shape's shading group. Their positions are
+/// already in world space.
+fn render_particles(g: &mut Graph) -> Vec<Strands> {
+    use super::network::{get_b, get_f};
+    let ids: Vec<NodeId> = g.nodes().into_iter().filter(|&id| g.node(id).is_some_and(|n| n.ty().name == crate::dynamics::PARTICLES)).collect();
+    let mut out = Vec::new();
+    for id in ids {
+        if !super::visible(g, id) || !get_b(g, id, "primaryVisibility", true) && !get_b(g, id, "castsShadows", true) {
+            continue;
+        }
+        let Some(st) = crate::dynamics::particle_state(g, id) else { continue };
+        if st.position.is_empty() {
+            continue;
+        }
+        let mult = get_f(g, id, "aiRadiusMultiplier", 1.0).max(0.0);
+        let lo = get_f(g, id, "aiMinParticleRadius", 0.0).max(0.0);
+        let hi = get_f(g, id, "aiMaxParticleRadius", 1.0e6).max(lo);
+        let fallback = get_f(g, id, "radius", 0.1);
+        let mut points = Vec::with_capacity(st.position.len());
+        let mut radius = Vec::with_capacity(st.position.len());
+        for (i, p) in st.position.iter().enumerate() {
+            let r = st.radius.get(i).copied().unwrap_or(fallback) * mult;
+            let r = if r.is_finite() { r.clamp(lo, hi) } else { lo };
+            if !p.is_finite() || r <= 0.0 {
+                continue;
+            }
+            points.push(p.as_vec3());
+            radius.push(r as f32);
+        }
+        if points.is_empty() {
+            continue;
+        }
+        let n = points.len();
+        let spheres = get_f(g, id, "aiRenderPointsAs", 0.0) as i64 == 1;
+        out.push(Strands { shape: id, counts: vec![1; n], points, radius, root_uv: Vec::new(), thick: false, world: DMat4::IDENTITY, shader: None, color: [0.35, 0.65, 1.0], point_spheres: Some(spheres) });
     }
     out
 }

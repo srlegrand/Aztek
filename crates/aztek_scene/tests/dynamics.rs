@@ -156,6 +156,45 @@ fn rigid_body_lands_on_the_ground_plane() {
     assert!(rx.abs() < 5.0, "it stays upright: {rx}");
 }
 
+/// Several particle shapes made with positions in one solver each keep theirs, at the start and back at it after
+/// playing (only the last one made kept its particles).
+#[test]
+fn every_particle_shape_made_with_positions_keeps_them() {
+    let mut s = Session::new();
+    let a = run(&mut s, "nParticle", json!({"position": [[0, 0, 0], [1, 0, 0]]}))[1].clone();
+    let b = run(&mut s, "nParticle", json!({"position": [[0, 1, 0], [1, 1, 0], [2, 1, 0]]}))[1].clone();
+    let c = run(&mut s, "nParticle", json!({"position": [[0, 2, 0]]}))[1].clone();
+    for _ in 0..2 {
+        for (shape, n) in [(&a, 2), (&b, 3), (&c, 1)] {
+            let count = run(&mut s, "particle", json!({"args": [shape.clone()], "query": true, "count": true}));
+            assert_eq!(count, json!(n), "{shape}");
+        }
+        run(&mut s, "currentTime", json!({"args": [5]}));
+        run(&mut s, "currentTime", json!({"args": [1]}));
+    }
+}
+
+/// `connectDynamic -em $spout $drops` from MEL reaches the command as one list for -em; the particles at its end are
+/// the body, and the emitter emits into them (it did nothing).
+#[test]
+fn an_emitter_and_its_particles_read_as_one_list_still_connect() {
+    let mut s = Session::new();
+    run(&mut s, "playbackOptions", json!({"minTime": 1, "maxTime": 30}));
+    let em = run(&mut s, "emitter", json!({"type": "omni", "rate": 200, "speed": 100, "name": "spout"}));
+    let em = em[0].as_str().unwrap().to_string();
+    let p = run(&mut s, "nParticle", json!({}))[0].as_str().unwrap().to_string();
+    run(&mut s, "connectDynamic", json!({"emitters": [em.clone(), p.clone()]}));
+    for f in 1..=10 {
+        run(&mut s, "currentTime", json!({"args": [f]}));
+    }
+    let count = run(&mut s, "particle", json!({"args": [p.clone()], "query": true, "count": true}));
+    assert!(count.as_i64().unwrap() > 0, "{count}");
+    // Two emitters given together still read as two emitters.
+    let em2 = run(&mut s, "emitter", json!({"type": "omni", "name": "spout2"}))[0].as_str().unwrap().to_string();
+    let q = run(&mut s, "nParticle", json!({}))[0].as_str().unwrap().to_string();
+    run(&mut s, "connectDynamic", json!({"args": [q.clone()], "emitters": [em.clone(), em2.clone()]}));
+}
+
 #[test]
 fn presets_and_old_command_names() {
     let mut s = drape_scene();

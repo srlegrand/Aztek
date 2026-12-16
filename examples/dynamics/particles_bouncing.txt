@@ -1,4 +1,5 @@
 title: Particles bouncing
 text: Particles poured on a tilted board, bouncing off it and the floor.
 frame: 60
-picture: view
+camera: thumbCam
+before: camera -n thumbCam -focalLength 35; move 150 520 1350 thumbCam; rotate -12 6 0 thumbCam; directionalLight -n thumbSun -i 2; rotate -50 30 0 thumbSun;

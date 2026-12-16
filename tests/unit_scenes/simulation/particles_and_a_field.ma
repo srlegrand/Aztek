@@ -1,5 +1,5 @@
 //Maya ASCII 2024 scene
-//Name: .particles_and_a_field.ma.tmp
+//Name: particles_and_a_field.ma
 //Codeset: UTF-8
 requires maya "2024";
 requires "aztekDynamics" "1.0";
@@ -53,13 +53,13 @@ createNode camera -s -n "sideShape" -p "side";
 	setAttr ".man" -type "string" "side_mask";
 	setAttr ".hc" -type "string" "viewSet -s %camera";
 createNode transform -n "floor";
-	setAttr ".t" -type "double3" 0 300 0 ;
 createNode mesh -n "floorShape" -p "floor";
 	setAttr -k off ".v";
 createNode transform -n "solver1";
 createNode solver -n "solverShape1" -p "solver1";
 	setAttr -k off ".v";
 createNode transform -n "spout";
+	setAttr ".t" -type "double3" 0 300 0 ;
 createNode emitter -n "spoutShape" -p "spout";
 	setAttr -k off ".v";
 	setAttr ".rate" 150;
@@ -159,15 +159,14 @@ connectAttr "floorImage.oc" "floorSurface.bc";
 connectAttr "floorImagePlace.o" "floorImage.uv";
 connectAttr "floorImagePlace.ofs" "floorImage.fs";
 connectAttr "floorShape.outMesh" "collider1.inputMesh";
-connectAttr "floorShape.outMesh" "spoutShape.inputMesh";
 connectAttr "floorShape.worldMatrix[0]" "collider1.inputMatrix";
-connectAttr "floorShape.worldMatrix[0]" "spoutShape.inputMatrix";
 connectAttr "floorSurface.oc" "floorSG.ss";
 connectAttr "layerManager.dli[0]" "defaultLayer.id";
 connectAttr "polyPlane1.out" "floorShape.i";
 connectAttr "renderLayerManager.rlmi[0]" "defaultRenderLayer.rlid";
 connectAttr "solverShape1.message" "collider1.solver";
 connectAttr "solverShape1.message" "nParticleShape1.solver";
+connectAttr "spoutShape.message" "nParticleShape1.newParticles[0]";
 connectAttr "turbulenceFieldShape1.message" "nParticleShape1.inputForce[0]";
 connectAttr "defaultRenderLayer.msg" ":defaultRenderingList1.r" -na;
 connectAttr "floorImage.msg" ":defaultTextureList1.tx" -na;
@@ -175,4 +174,4 @@ connectAttr "floorImagePlace.msg" ":defaultRenderUtilityList1.u" -na;
 connectAttr "floorSG.pa" ":renderPartition.st" -na;
 connectAttr "floorShape.iog" "floorSG.dsm" -na;
 connectAttr "floorSurface.msg" ":defaultShaderList1.s" -na;
-// End of .particles_and_a_field.ma.tmp
+// End of particles_and_a_field.ma

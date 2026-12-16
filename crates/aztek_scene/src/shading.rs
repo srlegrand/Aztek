@@ -467,16 +467,22 @@ fn is_shaded_shape(g: &Graph, id: NodeId) -> bool {
     g.node(id).is_some_and(|n| (n.ty().is_a("mesh") || n.ty().is_a("nurbsSurface") || n.ty().is_a(crate::xjen::DESCRIPTION)) && !n.bool(DagNode::INTERMEDIATE_OBJECT))
 }
 
+/// What a material may be assigned to: the shaded shapes, and particles, which Harold renders with their group's
+/// material. New particles are not put in the default group, as new meshes are.
+fn takes_material(g: &Graph, id: NodeId) -> bool {
+    is_shaded_shape(g, id) || g.node(id).is_some_and(|n| n.ty().name == crate::dynamics::PARTICLES)
+}
+
 /// Shapes and faces, from names as they come: a transform stands for the shapes under it.
 fn shaded_members(g: &Graph, list: &[Member]) -> CmdResult<Vec<Member>> {
     let mut out = Vec::new();
     for m in list {
         match m.kind {
             ComponentMode::Object => {
-                if is_shaded_shape(g, m.node) {
+                if takes_material(g, m.node) {
                     out.push(Member::object(m.node));
                 } else {
-                    let below: Vec<NodeId> = g.descendants(m.node).into_iter().filter(|&d| is_shaded_shape(g, d)).collect();
+                    let below: Vec<NodeId> = g.descendants(m.node).into_iter().filter(|&d| takes_material(g, d)).collect();
                     if below.is_empty() && !g.node(m.node).is_some_and(|n| n.ty().is_a("transform")) {
                         fail!("{} can't take a material", g.path(m.node));
                     }
@@ -814,10 +820,10 @@ fn hyper_shade(s: &mut Session, a: &Args) -> CmdResult {
     if a.bool("shaderNetworksSelectMaterialNodes") {
         let mut shapes = Vec::new();
         for id in g.selection().to_vec() {
-            if is_shaded_shape(g, id) {
+            if takes_material(g, id) {
                 shapes.push(id);
             } else {
-                shapes.extend(g.descendants(id).into_iter().filter(|&d| is_shaded_shape(g, d)));
+                shapes.extend(g.descendants(id).into_iter().filter(|&d| takes_material(g, d)));
             }
         }
         let mut mats = Vec::new();
