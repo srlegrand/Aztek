@@ -295,6 +295,18 @@ when a text runs past 170 characters, when two examples share an order, and when
 A picture that cannot be read shows "No picture yet" in its card rather than failing the window, and an examples
 folder that cannot be written says so at the top.
 
+The Welcome screen (Help > Welcome Screen, and at start-up) lists the same examples under Examples (since
+16/12/2026): by the gallery's titles, in its order and under its headings, Start here opened and first, then the example
+scripts. An example's text is its tooltip. A double-click opens it as Open in the gallery does, a Mantis example into
+its context; one of Aztek's own leaves the Context View as it was. A heading does nothing. Browse with pictures, beside
+the heading, closes the Welcome screen and opens the gallery. The two share `list_examples`, `example_section_title`
+and `example_context` (`app/src/examples.cpp`); `the_interface_opens_each_mantis_folder_into_its_context` in
+`mantis_examples.rs` fails when that table misses a folder under `examples/mantis/` or names one that is not there.
+An example that does not open (its file gone since the list was made) leaves the scene and the Context View as they
+were, with the reason in the Script Editor. `tools/ui_checks/welcome_examples.py` checks all of it under Xvfb, with
+the wrong ways: a heading double-clicked, a file gone, the save question cancelled (nothing opens and the Welcome
+screen stays), the same example opened twice, the Welcome screen asked for twice.
+
 Import and Reference take an example's images with it: a scene imported or referenced from a folder of scenes finds
 its images in the `sourceimages` folder one level up, as it does when opened (`examples/mantis/sourceimages/`), and
 an imported scene's folder is searched as a referenced one's is.

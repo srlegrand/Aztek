@@ -34,4 +34,11 @@ QList<Example> list_examples(const QString& root);
 // "simulation" -> "Simulation", "rig_and_animation" -> "Rig & Animation", "uvs" -> "UVs".
 QString example_words(const QString& name);
 
+// A section as a heading: "mantis/rig_and_animation" -> "Mantis / Rig & Animation", "" -> "More".
+QString example_section_title(const QString& section);
+
+// The Context View's context a scene of this section opens into: "mantis/simulation" -> "simulation", empty for the
+// sections that are not a context's (Aztek's own examples). The folders are named as mantis_examples.rs names them.
+QString example_context(const QString& section);
+
 } // namespace az

@@ -78,7 +78,8 @@ public:
     void enter_view_only(QSize view);
     // The window's size and panels as they were last closed; before the window is shown (#225).
     void restore_saved_window();
-    void open_file(const QString& path);
+    // Whether it opened; why not is in the Script Editor.
+    bool open_file(const QString& path);
     // Asks to save a changed scene first; false when the user cancels.
     bool confirm_unsaved();
     // File > Examples > Browse: the gallery of example scenes.
