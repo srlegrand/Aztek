@@ -732,3 +732,266 @@ fn a_long_run_of_edits_shows_its_first_rows_and_how_many_more() {
     assert!(last["text"].as_str().unwrap().starts_with(&format!("{} more", count - aztek_host::context_graph::MAX_ROWS)), "{last}");
     assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
 }
+
+// ============================================================================================================ Materials
+
+fn options(c: &Core, context: &str, from: &str, to: &str) -> Vec<(String, String)> {
+    let v = connect_options(c, &serde_json::json!({"context": context, "from": from, "to": to}).to_string());
+    v.as_array().unwrap().iter().map(|o| (o[0].as_str().unwrap().to_string(), o[1].as_str().unwrap().to_string())).collect()
+}
+
+#[test]
+fn materials_flow_from_textures_to_materials_to_groups_to_objects() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; polySphere -n ball; polyPlane -n floor;
+         string $m = `shadingNode -asShader standardSurface -n paint`;
+         string $sg = `sets -renderable true -noSurfaceShader true -empty -n paintSG`;
+         connectAttr paint.outColor paintSG.surfaceShader;
+         sets -e -forceElement paintSG box ball;
+         shadingNode -asTexture checker -n tiles; shadingNode -asUtility place2dTexture -n tilesPlace;
+         connectAttr tilesPlace.outUV tiles.uvCoord; connectAttr tiles.outColor paint.baseColor;",
+    )
+    .unwrap();
+    let v = net(&c, "materials", "");
+    let got = ids(&v);
+    for want in ["tilesPlace", "tiles", "paint", "paintSG", "box", "ball", "lambert1", "initialShadingGroup", "floor"] {
+        assert!(got.contains(&want.to_string()), "{want} not in {got:?}");
+    }
+    // The flow runs down: placement, texture, material, group, then the objects in it.
+    assert!(wired(&v, "tilesPlace", "tiles") && wired(&v, "tiles", "paint") && wired(&v, "paint", "paintSG"), "{}", v["wires"]);
+    assert!(wired(&v, "paintSG", "box") && wired(&v, "paintSG", "ball") && !wired(&v, "box", "paintSG"), "{}", v["wires"]);
+    assert!(wired(&v, "initialShadingGroup", "floor"), "{}", v["wires"]);
+    assert!(node(&v, "tiles")["y"].as_f64() < node(&v, "paint")["y"].as_f64() && node(&v, "paint")["y"].as_f64() < node(&v, "paintSG")["y"].as_f64());
+    // The objects are at the edge and at home in the scene; the shading nodes are at home here.
+    assert_eq!(node(&v, "box")["edge"], true);
+    assert_eq!(node(&v, "paint")["edge"], false);
+    assert_eq!(node(&v, "paint")["home"], "materials");
+    // What a glance should tell.
+    assert_eq!(node(&v, "paintSG")["info"], "on 2 objects");
+    assert_eq!(node(&v, "paint")["info"], "colour from tiles");
+    assert_eq!(node(&v, "lambert1")["info"], "colour 0.50 0.50 0.50");
+    // A material's button assigns it to what is selected.
+    assert_eq!(node(&v, "paint")["actions"][0], serde_json::json!(["Assign", "hyperShade -assign paint"]));
+    // The bookkeeping every shading node hangs off is not in the network.
+    for quiet in ["defaultTextureList1", "defaultShaderList1", "defaultRenderUtilityList1", "defaultColorMgtGlobals", "renderPartition", "lightLinker1", "initialMaterialInfo"] {
+        assert!(!got.contains(&quiet.to_string()), "{quiet} in {got:?}");
+    }
+    // The tab is fourth from the end of the row, before Lighting, and counts the shading nodes.
+    let tabs: Vec<&str> = v["contexts"].as_array().unwrap().iter().map(|t| t[0].as_str().unwrap()).collect();
+    assert_eq!(tabs, ["scene", "geometry", "simulation", "rig", "materials", "lighting", "compute", "ml", "realtime"]);
+    // Listed by the command too.
+    let listed = c.mel_checked("contextView -nodes -context materials;").unwrap().to_string();
+    assert!(listed.contains("paintSG"), "{listed}");
+}
+
+#[test]
+fn an_empty_scene_shows_the_default_material_and_group_and_no_other_defaults() {
+    let c = Core::new();
+    let v = net(&c, "materials", "");
+    let mut got = ids(&v);
+    got.sort();
+    assert_eq!(got, vec!["initialShadingGroup".to_string(), "lambert1".to_string()]);
+    assert!(wired(&v, "lambert1", "initialShadingGroup"));
+    assert_eq!(node(&v, "initialShadingGroup")["info"], "on nothing yet");
+    // The standard surface every scene has comes in once something uses it.
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; hyperShade -assign standardSurface1 box;").unwrap();
+    let got = ids(&net(&c, "materials", ""));
+    assert!(got.contains(&"standardSurface1".to_string()), "{got:?}");
+    assert!(!got.contains(&"particleCloud1".to_string()) && !got.contains(&"initialParticleSE".to_string()), "{got:?}");
+}
+
+#[test]
+fn a_utility_wired_into_a_material_is_part_of_its_network() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; shadingNode -asShader lambert -n clay; hyperShade -assign clay box;
+         shadingNode -asTexture fractal -n grain; shadingNode -asUtility gammaCorrect -n lift;
+         connectAttr grain.outColor lift.value; connectAttr lift.outValue clay.color;
+         shadingNode -asUtility multiplyDivide -n loose;",
+    )
+    .unwrap();
+    let v = net(&c, "materials", "");
+    assert!(wired(&v, "grain", "lift") && wired(&v, "lift", "clay"), "{}", v["wires"]);
+    assert_eq!(node(&v, "lift")["edge"], false);
+    assert_eq!(node(&v, "clay")["info"], "colour from lift");
+    // A utility wired to no shading node is not shading.
+    assert!(!ids(&v).contains(&"loose".to_string()));
+}
+
+#[test]
+fn faces_in_two_groups_put_the_object_under_both() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n crate; shadingNode -asShader lambert -n wood; shadingNode -asShader lambert -n label;
+         hyperShade -assign wood crate; sets -e -forceElement `sets -renderable true -noSurfaceShader true -empty -n labelSG` crate.f[1];
+         connectAttr label.outColor labelSG.surfaceShader;",
+    )
+    .unwrap();
+    let v = net(&c, "materials", "");
+    let wood_sg = c.mel_checked("listConnections -type shadingEngine wood;").unwrap()[0].as_str().unwrap().to_string();
+    assert!(wired(&v, &wood_sg, "crate") && wired(&v, "labelSG", "crate"), "{}", v["wires"]);
+    assert_eq!(node(&v, "labelSG")["info"], "on 1 object");
+}
+
+#[test]
+fn the_materials_tab_menu_makes_each_node_as_the_hypershade_makes_it() {
+    let mut c = Core::new();
+    let v = net(&c, "materials", "");
+    let tools: Vec<(String, String, String)> = v["tools"].as_array().unwrap().iter().map(|t| (t[0].as_str().unwrap().to_string(), t[1].as_str().unwrap().to_string(), t[2].as_str().unwrap().to_string())).collect();
+    let groups: std::collections::BTreeSet<&str> = tools.iter().map(|t| t.0.as_str()).collect();
+    assert_eq!(groups, ["2D Textures", "3D Textures", "Harold", "Materials", "Utilities"].into_iter().collect());
+    for (group, label, mel) in &tools {
+        let before: Vec<String> = ids(&net(&c, "materials", ""));
+        // As the view runs a pick: in one chunk of undo.
+        c.mel_checked(&format!("undoInfo -openChunk; {mel}; undoInfo -closeChunk;")).map_err(|e| format!("{group} > {label}: {e}")).unwrap();
+        let after = ids(&net(&c, "materials", ""));
+        let new: Vec<&String> = after.iter().filter(|n| !before.contains(n)).collect();
+        assert!(!new.is_empty(), "{group} > {label} made nothing the network shows");
+        // A material comes with its shading group, a texture with its placement, both in the network.
+        if group == "Materials" || group == "Harold" {
+            let sel = c.mel_checked("ls -sl;").unwrap()[0].as_str().unwrap().to_string();
+            let sg = c.mel_checked(&format!("listConnections -type shadingEngine {sel};")).unwrap();
+            assert_eq!(sg.as_array().map_or(0, Vec::len), 1, "{label}: {sg}");
+            assert!(new.len() >= 2, "{label}: {new:?}");
+        }
+        if group.ends_with("Textures") {
+            assert!(new.len() >= 2, "{label}: {new:?}");
+        }
+        // Undone in one step.
+        c.mel_checked("undo;").unwrap();
+        assert_eq!(ids(&net(&c, "materials", "")), before, "{group} > {label} not undone in one step");
+    }
+}
+
+#[test]
+fn a_texture_dragged_onto_a_material_asks_which_input() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; shadingNode -asShader standardSurface -n paint; hyperShade -assign paint box;
+         shadingNode -asTexture noise -n speckle; shadingNode -asUtility bump2d -n dents;
+         shadingNode -asUtility place2dTexture -n where; shadingNode -asTexture checker -n tiles;",
+    )
+    .unwrap();
+    let o = options(&c, "materials", "speckle", "paint");
+    assert_eq!(o[0], ("Into Base Color".to_string(), "connectAttr -f speckle.outColor paint.baseColor".to_string()), "{o:?}");
+    assert!(o.iter().any(|x| x.0 == "Alpha into Specular Roughness"), "{o:?}");
+    assert!(o.iter().all(|x| !x.0.contains("Out")), "{o:?}");
+    c.mel_checked(&format!("{};", o[0].1)).unwrap();
+    assert!(wired(&net(&c, "materials", ""), "speckle", "paint"));
+    // Into a bump and the bump into the material, a placement onto a texture, a texture into a texture.
+    let o = options(&c, "materials", "speckle", "dents");
+    assert_eq!(o, vec![("Bump from speckle".to_string(), "connectAttr -f speckle.outAlpha dents.bumpValue".to_string())]);
+    let o = options(&c, "materials", "dents", "paint");
+    assert_eq!(o, vec![("Bump paint".to_string(), "connectAttr -f dents.outNormal paint.normalCamera".to_string())]);
+    let o = options(&c, "materials", "where", "tiles");
+    assert_eq!(o[0].0, "Place tiles");
+    c.mel_checked(&format!("{};", o[0].1)).unwrap();
+    assert_eq!(c.mel_checked("isConnected where.outUV tiles.uvCoord;").unwrap(), true);
+    let o = options(&c, "materials", "speckle", "tiles");
+    assert!(o.iter().any(|x| x.0 == "Into Color1"), "{o:?}");
+    // A material into a group; a material or a group onto an object, from either end.
+    c.mel_checked("sets -renderable true -noSurfaceShader true -empty -n spareSG; polySphere -n ball;").unwrap();
+    assert_eq!(options(&c, "materials", "paint", "spareSG")[0].1, "connectAttr -f paint.outColor spareSG.surfaceShader");
+    assert_eq!(options(&c, "materials", "paint", "ball")[0].1, "hyperShade -assign paint ball");
+    assert_eq!(options(&c, "materials", "ball", "paint")[0].1, "hyperShade -assign paint ball");
+    assert_eq!(options(&c, "materials", "spareSG", "ball")[0].1, "sets -e -forceElement spareSG ball");
+    c.mel_checked(&format!("{};", options(&c, "materials", "ball", "paint")[0].1)).unwrap();
+    assert!(wired(&net(&c, "materials", ""), &c.mel_checked("listConnections -type shadingEngine paint;").unwrap()[0].as_str().unwrap().to_string(), "ball"));
+    // The wrong ways: nothing for a node onto itself, a group onto a texture, a material onto a material, a name
+    // that is not there.
+    assert!(options(&c, "materials", "paint", "paint").is_empty());
+    assert!(options(&c, "materials", "spareSG", "tiles").is_empty());
+    c.mel_checked("shadingNode -asShader lambert -n other;").unwrap();
+    assert!(options(&c, "materials", "paint", "other").is_empty());
+    assert!(options(&c, "materials", "nothingHere", "paint").is_empty());
+}
+
+#[test]
+fn a_drag_from_a_material_to_nothing_offers_textures_for_its_colour() {
+    let mut c = Core::new();
+    c.mel_checked("shadingNode -asShader blinn -n shiny; shadingNode -asTexture ramp -n fade;").unwrap();
+    let o = offers(&c, &serde_json::json!({"context": "materials", "from": "shiny", "side": "in"}).to_string());
+    let o: Vec<(String, String, String)> = o.as_array().unwrap().iter().map(|t| (t[0].as_str().unwrap().to_string(), t[1].as_str().unwrap().to_string(), t[2].as_str().unwrap().to_string())).collect();
+    let checker = o.iter().find(|x| x.1 == "Checker").unwrap_or_else(|| panic!("{o:?}"));
+    assert_eq!(checker.0, "2D Textures into Color");
+    c.mel_checked(&format!("{};", checker.2)).unwrap();
+    let fed = c.mel_checked("listConnections -s 1 -d 0 shiny.color;").unwrap();
+    assert!(fed[0].as_str().unwrap().starts_with("checker"), "{fed}");
+    // From a texture: a new material of each kind, fed by it.
+    let o = offers(&c, &serde_json::json!({"context": "materials", "from": "fade", "side": "out"}).to_string());
+    let made = o.as_array().unwrap().iter().find(|t| t[1] == "Standard Surface" && t[0] == "New Material from It").unwrap()[2].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{made};")).unwrap();
+    let sel = c.mel_checked("ls -sl;").unwrap()[0].as_str().unwrap().to_string();
+    assert_eq!(c.mel_checked(&format!("isConnected fade.outColor {sel}.baseColor;")).unwrap(), true);
+    // From a group or a node that is not there, nothing.
+    assert_eq!(offers(&c, &serde_json::json!({"context": "materials", "from": "initialShadingGroup"}).to_string()), serde_json::json!([]));
+    assert_eq!(offers(&c, &serde_json::json!({"context": "materials", "from": "gone"}).to_string()), serde_json::json!([]));
+}
+
+#[test]
+fn a_material_assigned_from_its_button_and_deleted_leaves_the_network_whole() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; shadingNode -asShader standardSurface -n paint; select -r box;").unwrap();
+    let assign = node(&net(&c, "materials", ""), "paint")["actions"][0][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{assign};")).unwrap();
+    let v = net(&c, "materials", "");
+    let sg = c.mel_checked("listConnections -type shadingEngine paint;").unwrap()[0].as_str().unwrap().to_string();
+    assert!(wired(&v, &sg, "box"), "{}", v["wires"]);
+    // Pressed again it does the same; with nothing selected it says so and changes nothing.
+    c.mel_checked(&format!("{assign};")).unwrap();
+    c.mel_checked("select -cl;").unwrap();
+    let err = c.mel_checked(&format!("{assign};")).unwrap_err().to_string();
+    assert!(err.contains("nothing selected"), "{err}");
+    // The material deleted: the box falls back out of the network's groups, and nothing is left dangling.
+    c.mel_checked("delete paint;").unwrap();
+    let v = net(&c, "materials", "");
+    assert!(!ids(&v).contains(&"paint".to_string()));
+    for w in v["wires"].as_array().unwrap() {
+        assert!(ids(&v).contains(&w[0].as_str().unwrap().to_string()) && ids(&v).contains(&w[1].as_str().unwrap().to_string()), "{w}");
+    }
+}
+
+#[test]
+fn many_materials_are_laid_out_quickly_and_apart() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "for ($i = 0; $i < 150; $i++) { string $o[] = `polyCube`; string $m = `shadingNode -asShader standardSurface`; \
+         string $t = `shadingNode -asTexture checker`; connectAttr ($t + \".outColor\") ($m + \".baseColor\"); hyperShade -assign $m $o[0]; }",
+    )
+    .unwrap();
+    let start = std::time::Instant::now();
+    let v = net(&c, "materials", "");
+    let took = start.elapsed();
+    assert!(ids(&v).len() >= 600, "{}", ids(&v).len());
+    assert!(took.as_secs_f64() < 10.0, "{took:?}");
+}
+
+#[test]
+fn a_group_on_many_objects_shows_them_as_one_node() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "shadingNode -asShader lambert -n wood; shadingNode -asShader lambert -n label;
+         for ($i = 0; $i < 5; $i++) { polyCube -n (\"plank\" + $i); hyperShade -assign wood (\"plank\" + $i); }
+         sets -e -forceElement `sets -renderable true -noSurfaceShader true -empty -n labelSG` plank0.f[1];
+         connectAttr label.outColor labelSG.surfaceShader;",
+    )
+    .unwrap();
+    let sg = c.mel_checked("listConnections -type shadingEngine wood;").unwrap()[0].as_str().unwrap().to_string();
+    let v = net(&c, "materials", "");
+    let folded = node(&v, &format!("{sg}:objects"));
+    assert_eq!(folded["label"], "5 objects");
+    assert_eq!(folded["name"], sg.as_str());
+    assert_eq!(folded["select"].as_array().unwrap().len(), 5);
+    assert!(wired(&v, &sg, &format!("{sg}:objects")));
+    // plank0 is under the label's group as well, which holds only it: it stays a node of its own there.
+    assert!(wired(&v, "labelSG", "plank0"), "{}", v["wires"]);
+    assert!(!ids(&v).contains(&"plank3".to_string()), "{:?}", ids(&v));
+    // A material dropped on the folded node renders its group.
+    c.mel_checked("shadingNode -asShader blinn -n shiny;").unwrap();
+    assert_eq!(options(&c, "materials", "shiny", &sg)[0].1, format!("connectAttr -f shiny.outColor {sg}.surfaceShader"));
+    // Selected, any one of the objects lights it.
+    c.mel_checked("select -r plank3;").unwrap();
+    assert_eq!(node(&net(&c, "materials", ""), &format!("{sg}:objects"))["selected"], true);
+}

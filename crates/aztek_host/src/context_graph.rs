@@ -3,7 +3,8 @@
 //! (menus, shelves, scripts) shows the same as one built in the view, and files are unchanged.
 //!
 //! Contexts: `scene` (objects), `geometry` (what makes one object's geometry), `simulation` (dynamics), `rig`
-//! (skeletons, deformers, constraints, animation), `lighting` (lights, stages, the renderer's settings), `compute`
+//! (skeletons, deformers, constraints, animation), `materials` (shading networks: textures, materials, shading groups
+//! and the objects they are on), `lighting` (lights, stages, the renderer's settings), `compute`
 //! (renders and caches, the jobs that run them and where they run), `ml` (models) and `realtime` (the played graph).
 
 use aztek_scene::dag;
@@ -21,6 +22,7 @@ pub const CONTEXTS: &[(&str, &str)] = &[
     ("geometry", "Geometry"),
     ("simulation", "Simulation"),
     ("rig", "Rig & Animation"),
+    ("materials", "Materials"),
     ("lighting", "Lighting"),
     ("compute", "Compute"),
     ("ml", "Machine Learning"),
@@ -32,7 +34,19 @@ const RIG_TYPES: &[&str] = &["joint", "ikHandle", "ikEffector", "ikSolver", "geo
 const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "parentConstraint", "aimConstraint", "scaleConstraint", "poleVectorConstraint", "geometryConstraint", "normalConstraint", "tangentConstraint", "pointOnPolyConstraint"];
 const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
 /// Bookkeeping nodes that hang off what a network shows and say nothing in it.
-const QUIET_TYPES: &[&str] = &["objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition"];
+const QUIET_TYPES: &[&str] = &[
+    "objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition",
+    // The lists every shading node is put on, and the colour management every image reads.
+    "defaultShaderList", "defaultTextureList", "defaultRenderUtilityList", "colorManagementGlobals",
+];
+/// The rendering utilities that are part of a shading network whatever they are wired to. Other utilities (a
+/// multiplyDivide, a remap) join a material's network when they are wired into it.
+const SHADING_UTILITIES: &[&str] = &["place2dTexture", "place3dTexture", "bump2d", "bump3d", "samplerInfo", "projection", "aiNormalMap", "aiBump2d", "aiBump3d"];
+/// The shading nodes every scene starts with that are shown even when nothing uses them, so Materials is never empty:
+/// the default material and the shading group every new object is in.
+const SHOWN_DEFAULTS: &[&str] = &["lambert1", "initialShadingGroup"];
+/// A shading group on this many objects or more shows them as one node.
+const FOLD_OBJECTS: usize = 3;
 const OUTPUT_TYPES: &[&str] = &["azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "azPlayblastOut", "cacheFile", "AlembicNode", "gpuCache", "aiAOV", "aiAOVDriver", "aiAOVFilter", "renderLayer"];
 const COMPUTE_TYPES: &[&str] = &["azJob", "azDispatcher"];
 const ML_TYPES: &[&str] = &["azModel", "azInfer", "azMLDeformer"];
@@ -52,6 +66,51 @@ fn is_anim_curve(g: &Graph, id: NodeId) -> bool {
     t.starts_with("animCurve") || t.starts_with("animBlendNode")
 }
 
+/// What the Hypershade files a node type under: `shader/surface`, `texture/2d`, `utility/general`.
+fn shading_class(g: &Graph, id: NodeId) -> Option<&'static str> {
+    aztek_scene::utility_nodes::classification(&type_name(g, id))
+}
+
+/// A shading group: a set of objects or faces and the material they render with.
+fn is_group(g: &Graph, id: NodeId) -> bool {
+    type_name(g, id) == "shadingEngine"
+}
+
+/// A node of a shading network by what it is: a material, a texture, a shading group or a rendering utility. A
+/// default one beyond `SHOWN_DEFAULTS` (the standard surface and particle cloud every scene has) is one only once
+/// something uses it.
+fn is_shading(g: &Graph, id: NodeId) -> bool {
+    let Some(n) = g.node(id) else { return false };
+    let t = n.ty().name.as_str();
+    let class = shading_class(g, id).unwrap_or("");
+    if !(t == "shadingEngine" || SHADING_UTILITIES.contains(&t) || class.starts_with("shader/") || class.starts_with("texture/")) {
+        return false;
+    }
+    if aztek_scene::defaults::is_default_node(n.name()) && !SHOWN_DEFAULTS.contains(&n.name()) {
+        return in_use(g, id);
+    }
+    true
+}
+
+/// A default shading node in use: a shading group with objects in it, or a node wired into something that is not
+/// a default node nor bookkeeping, or into a shading group in use.
+fn in_use(g: &Graph, id: NodeId) -> bool {
+    let conns = g.connections();
+    let group_used = |sg: NodeId| conns.iter().any(|(d, s)| d.node == sg && g.node(s.node).is_some_and(|n| n.ty().dag));
+    if is_group(g, id) {
+        return group_used(id);
+    }
+    conns.iter().any(|(d, s)| {
+        s.node == id
+            && d.node != id
+            && match g.node(d.node) {
+                Some(_) if is_group(g, d.node) => group_used(d.node),
+                Some(n) => !aztek_scene::defaults::is_default_node(n.name()) && !is_any(g, d.node, QUIET_TYPES),
+                None => false,
+            }
+    })
+}
+
 /// Whether a node belongs to a context by what it is. A node can belong to several: a skinCluster is part of its
 /// object's geometry and of the rig.
 pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
@@ -63,6 +122,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
             RIG_CONSTRAINTS.contains(&t.as_str()) || (!member(g, id, "simulation") && (is_any(g, id, RIG_TYPES) || is_anim_curve(g, id) || t == "skinCluster" || aztek_scene::deform::is_deformer(&t)))
         }
         "lighting" => is_any(g, id, LIGHT_TYPES),
+        "materials" => is_shading(g, id),
         // What is written (renders, caches) and what runs it (jobs, dispatchers) are one context.
         "compute" => is_any(g, id, OUTPUT_TYPES) || is_any(g, id, COMPUTE_TYPES),
         "ml" => is_any(g, id, ML_TYPES),
@@ -75,7 +135,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
 pub fn home(g: &Graph, id: NodeId) -> &'static str {
     // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
     let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next() } else { None };
-    for c in ["realtime", "ml", "compute", "simulation", "lighting", "rig"] {
+    for c in ["realtime", "ml", "compute", "simulation", "lighting", "rig", "materials"] {
         if member(g, id, c) || shape.is_some_and(|s| member(g, s, c)) {
             return CONTEXTS.iter().find(|(k, _)| *k == c).map(|(k, _)| *k).unwrap_or("scene");
         }
@@ -92,6 +152,8 @@ enum Item {
     Node(NodeId),
     /// The animation curves that drive this node.
     Anim(NodeId),
+    /// The objects a shading group is on, when there are `FOLD_OBJECTS` or more: one node in Materials.
+    Objects(NodeId),
 }
 
 struct Net<'a> {
@@ -463,6 +525,56 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
     // A deformer reads an object and gives it back deformed: drawn once, deformer to object.
     let back: Vec<(Item, Item)> = net.wires.iter().filter(|(a, b)| net.boundary.contains(a) && net.wires.contains(&(b.clone(), a.clone()))).cloned().collect();
     net.wires.retain(|w| !back.contains(w));
+    if context == "materials" {
+        // An object is in the shading groups it renders with: drawn under them, so the network flows from textures
+        // to materials to groups to what they are on.
+        for w in net.wires.iter_mut() {
+            if let (Item::Node(a), Item::Node(b)) = w.clone() {
+                if dag::is_transform(g, a) && is_group(g, b) {
+                    *w = (Item::Node(b), Item::Node(a));
+                }
+            }
+        }
+        // A group on many objects shows them as one node under it, so a scene of many objects stays a network of
+        // materials: an object stays a node of its own while a group with fewer holds it too.
+        let groups: Vec<NodeId> = net.items.iter().filter_map(|i| match i {
+            Item::Node(n) if is_group(g, *n) => Some(*n),
+            _ => None,
+        }).collect();
+        let mut folded_away: Vec<Item> = Vec::new();
+        for sg in groups {
+            let objects: Vec<NodeId> = net.wires.iter().filter_map(|(a, b)| match (a, b) {
+                (Item::Node(a), Item::Node(o)) if *a == sg && net.boundary.contains(b) && dag::is_transform(g, *o) => Some(*o),
+                _ => None,
+            }).collect();
+            if objects.len() < FOLD_OBJECTS {
+                continue;
+            }
+            net.wires.retain(|(a, b)| !(*a == Item::Node(sg) && matches!(b, Item::Node(o) if objects.contains(o))));
+            folded_away.extend(objects.iter().map(|&o| Item::Node(o)));
+            let item = Item::Objects(sg);
+            net.add_boundary(item.clone());
+            net.folded.insert(item.clone(), objects);
+            net.wire(Item::Node(sg), item);
+        }
+        for o in folded_away {
+            if !net.wires.iter().any(|(a, b)| *a == o || *b == o) {
+                net.items.retain(|i| *i != o);
+                net.boundary.remove(&o);
+                net.seen.remove(&o);
+            }
+        }
+        // A utility wired into a shading network (a multiplyDivide on a texture's colour) is part of it, not at its edge.
+        let joined: Vec<Item> = net
+            .boundary
+            .iter()
+            .filter(|i| matches!(i, Item::Node(n) if !dag::is_transform(g, *n) && !dag::is_shape(g, *n) && shading_class(g, *n).is_some_and(|c| c.starts_with("utility/"))))
+            .cloned()
+            .collect();
+        for j in joined {
+            net.boundary.remove(&j);
+        }
+    }
     // An animation node drives the node it is named for, shown or not.
     let anims: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Anim(_))).cloned().collect();
     for a in anims {
@@ -560,7 +672,10 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
 /// the outputs of the job it runs, not up among the objects.
 ///
 /// A node with a button takes the room of the button too, so the next node in its row starts past it.
-fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
+///
+/// With `bottom`, rows count up from what is fed last instead (Materials: every shading group in one row, the objects
+/// under them, each material over its group however long the network that feeds it).
+fn layout(net: &Net, near: bool, bottom: bool) -> HashMap<Item, (f64, f64)> {
     const DX: f64 = 190.0;
     const DY: f64 = 84.0;
     // From one node's left side to the next one's: the usual step, or the node, its button and a gap if that is more.
@@ -570,7 +685,7 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
         .map(|i| {
             let reach = match i {
                 Item::Node(n) => button(net.g, *n).map_or(0.0, |b| b[0] + b[2] + BUTTON_CLEAR),
-                Item::Anim(_) => 0.0,
+                Item::Anim(_) | Item::Objects(_) => 0.0,
             };
             (i, DX.max(reach))
         })
@@ -587,6 +702,26 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
         }
         if !moved {
             break;
+        }
+    }
+    if bottom {
+        let mut height: HashMap<&Item, usize> = net.items.iter().map(|i| (i, 0)).collect();
+        for _ in 0..net.items.len().min(64) {
+            let mut moved = false;
+            for (a, b) in &net.wires {
+                let (ha, hb) = (height[a], height[b]);
+                if ha < hb + 1 && hb < 63 {
+                    height.insert(a, hb + 1);
+                    moved = true;
+                }
+            }
+            if !moved {
+                break;
+            }
+        }
+        let top = height.values().copied().max().unwrap_or(0);
+        for (i, h) in height {
+            depth.insert(i, top - h);
         }
     }
     if near {
@@ -644,7 +779,22 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
         }
         placed_rows.push(wanted);
     }
-    if let Some(top) = placed_rows.first_mut() {
+    if bottom {
+        // Counted from the bottom, every row above is set over what it feeds, from the row over the last one up.
+        for r in (0..placed_rows.len().saturating_sub(1)).rev() {
+            let row = &mut placed_rows[r];
+            for (i, x) in row.iter_mut() {
+                let below: Vec<f64> = fed.get(*i).into_iter().flatten().filter_map(|c| xs.get(*c).copied()).collect();
+                if !below.is_empty() {
+                    *x = below.iter().sum::<f64>() / below.len() as f64;
+                }
+            }
+            spread(row);
+            for (i, x) in row.iter() {
+                xs.insert(*i, *x);
+            }
+        }
+    } else if let Some(top) = placed_rows.first_mut() {
         for (i, x) in top.iter_mut() {
             let below: Vec<f64> = fed.get(*i).into_iter().flatten().filter_map(|c| xs.get(*c).copied()).collect();
             if !below.is_empty() {
@@ -659,7 +809,7 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
         // A row of nodes with lists inside them (the modelling node's edits) is as tall as its tallest.
         let extra = row.iter().map(|(i, _)| match i {
             Item::Node(n) => rows_height(net.g, *n),
-            Item::Anim(_) => 0.0,
+            Item::Anim(_) | Item::Objects(_) => 0.0,
         });
         let extra = extra.fold(0.0, f64::max);
         for (i, x) in row {
@@ -756,6 +906,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             }
             parts.join(", ")
         }
+        "materials" => material_info(g, id),
         "rig" if is_any(g, id, &["joint"]) => {
             let n = g.descendants(id).into_iter().filter(|&d| is_any(g, d, &["joint"])).count() + 1;
             format!("{n} joint{}", if n == 1 { "" } else { "s" })
@@ -770,6 +921,62 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         }
         _ => String::new(),
     }
+}
+
+/// The colour a material is mostly seen in: the attribute its viewport colour comes from.
+fn main_colour(g: &Graph, id: NodeId) -> Option<&'static str> {
+    let n = g.node(id)?;
+    ["baseColor", "base_color", "color", "outColor"].into_iter().find(|a| n.ty().attr_index(a).is_some())
+}
+
+/// What feeds an attribute of a node, or any of its children (`baseColorR`).
+fn fed_by(g: &Graph, id: NodeId, attr: &str) -> Option<NodeId> {
+    let index = g.node(id)?.ty().attr_index(attr)? as i32;
+    g.connections().into_iter().find(|(d, _)| d.node == id && d.attr == index).map(|(_, s)| s.node)
+}
+
+/// The objects a shading group is on, each once, whether whole or by some of its faces.
+fn objects_in(g: &Graph, sg: NodeId) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    for (d, s) in g.connections() {
+        if d.node == sg && dag::is_shape(g, s.node) {
+            let o = as_object(g, s.node);
+            if !out.contains(&o) {
+                out.push(o);
+            }
+        }
+    }
+    out
+}
+
+/// The line under a node of the Materials network: what a group is on, where a material's colour comes from, the
+/// image a file texture reads.
+fn material_info(g: &Graph, id: NodeId) -> String {
+    let name = |n: NodeId| g.node(n).map(|x| x.name().to_string()).unwrap_or_default();
+    if is_group(g, id) {
+        return match objects_in(g, id).len() {
+            0 => "on nothing yet".into(),
+            1 => "on 1 object".into(),
+            n => format!("on {n} objects"),
+        };
+    }
+    let t = type_name(g, id);
+    if t == "file" || t == "psdFileTex" {
+        let path = crate::pipeline::string(g, id, "fileTextureName");
+        let file = path.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+        return if file.is_empty() { "no image yet".into() } else { file };
+    }
+    if g.node(id).is_some_and(|n| aztek_scene::shading::is_material_type(n.ty())) {
+        let Some(attr) = main_colour(g, id) else { return String::new() };
+        if let Some(src) = fed_by(g, id, attr) {
+            return format!("colour from {}", name(src));
+        }
+        let index = g.node(id).and_then(|n| n.ty().attr_index(attr));
+        if let Some(PlugValue::Vec3(c)) = index.and_then(|i| g.node(id).map(|n| n.value(i).clone())) {
+            return format!("colour {:.2} {:.2} {:.2}", c.x, c.y, c.z);
+        }
+    }
+    String::new()
 }
 
 /// What a node offers at a click: label and MEL, the first being what its button does.
@@ -806,6 +1013,10 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
             vec![one("Unfold", format!("polyEdits -unfold {path}")), one("Stop Joining New Edits", format!("polyEdits -e -joinNew 0 {path}"))]
         }
         "azPolyEdits" => vec![one("Unfold", format!("polyEdits -unfold {path}")), one("Join New Edits", format!("polyEdits -e -joinNew 1 {path}"))],
+        // A material goes onto what is selected, as the Hypershade's Assign does; Select Objects picks what it is on.
+        _ if g.node(id).is_some_and(|n| aztek_scene::shading::is_material_type(n.ty())) => {
+            vec![one("Assign", format!("hyperShade -assign {path}")), one("Select Objects", format!("hyperShade -objects {path}"))]
+        }
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
     }
@@ -991,6 +1202,27 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("rig", "Motion Capture", "Reduce Keys", "filterCurve -f keyReducer"),
     ("rig", "Retarget", "Humanoid Skeleton", "hikCreateSkeleton"),
     ("rig", "Retarget", "Definition from Selected Skeleton", "hikNameMatch -c `hikCreateDefinition`"),
+    ("materials", "Materials", "Standard Surface", "{ string $m = `shadingNode -asShader standardSurface`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Materials", "OpenPBR Surface", "{ string $m = `shadingNode -asShader openPBRSurface`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Materials", "Lambert", "{ string $m = `shadingNode -asShader lambert`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Materials", "Blinn", "{ string $m = `shadingNode -asShader blinn`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Materials", "Phong", "{ string $m = `shadingNode -asShader phong`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Materials", "Surface Shader", "{ string $m = `shadingNode -asShader surfaceShader`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Harold", "Standard Surface", "{ string $m = `shadingNode -asShader aiStandardSurface`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "Harold", "Flat", "{ string $m = `shadingNode -asShader aiFlat`; string $sg = `sets -renderable true -noSurfaceShader true -empty -name ($m + \"SG\")`; connectAttr -f ($m + \".outColor\") ($sg + \".surfaceShader\"); select -r $m; }"),
+    ("materials", "2D Textures", "File", "{ string $t = `shadingNode -asTexture -isColorManaged file`; string $p = `shadingNode -asUtility place2dTexture`; defaultNavigation -connectToExisting -source $p -destination $t; select -r $t; }"),
+    ("materials", "2D Textures", "Checker", "{ string $t = `shadingNode -asTexture checker`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr -f ($p + \".outUV\") ($t + \".uvCoord\"); select -r $t; }"),
+    ("materials", "2D Textures", "Grid", "{ string $t = `shadingNode -asTexture grid`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr -f ($p + \".outUV\") ($t + \".uvCoord\"); select -r $t; }"),
+    ("materials", "2D Textures", "Noise", "{ string $t = `shadingNode -asTexture noise`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr -f ($p + \".outUV\") ($t + \".uvCoord\"); select -r $t; }"),
+    ("materials", "2D Textures", "Fractal", "{ string $t = `shadingNode -asTexture fractal`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr -f ($p + \".outUV\") ($t + \".uvCoord\"); select -r $t; }"),
+    ("materials", "2D Textures", "Ramp", "{ string $t = `shadingNode -asTexture ramp`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr -f ($p + \".outUV\") ($t + \".uvCoord\"); select -r $t; }"),
+    ("materials", "2D Textures", "Bulge", "{ string $t = `shadingNode -asTexture bulge`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr -f ($p + \".outUV\") ($t + \".uvCoord\"); select -r $t; }"),
+    ("materials", "3D Textures", "Brownian", "{ string $t = `shadingNode -asTexture brownian`; string $p = `shadingNode -asUtility place3dTexture`; connectAttr -f ($p + \".worldInverseMatrix[0]\") ($t + \".placementMatrix\"); select -r $t; }"),
+    ("materials", "3D Textures", "Rock", "{ string $t = `shadingNode -asTexture rock`; string $p = `shadingNode -asUtility place3dTexture`; connectAttr -f ($p + \".worldInverseMatrix[0]\") ($t + \".placementMatrix\"); select -r $t; }"),
+    ("materials", "Utilities", "Bump 2D", "shadingNode -asUtility bump2d"),
+    ("materials", "Utilities", "Normal Map", "shadingNode -asUtility aiNormalMap"),
+    ("materials", "Utilities", "Place 2D Texture", "shadingNode -asUtility place2dTexture"),
+    ("materials", "Utilities", "Place 3D Texture", "shadingNode -asUtility place3dTexture"),
     ("lighting", "Lights", "Directional", "directionalLight"),
     ("lighting", "Lights", "Point", "pointLight"),
     ("lighting", "Lights", "Spot", "spotLight"),
@@ -1079,11 +1311,12 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         "geometry" => Net::new(g),
         c => member_net(g, c),
     };
-    let places = layout(&net, context == "compute");
+    let places = layout(&net, context == "compute", context == "materials");
     let marks = Marks::new(g, context, root);
     let id_of = |i: &Item| match i {
         Item::Node(n) => g.path(*n),
         Item::Anim(n) => format!("{}:animation", g.path(*n)),
+        Item::Objects(n) => format!("{}:objects", g.path(*n)),
     };
     let nodes: Vec<Value> = net
         .items
@@ -1092,6 +1325,15 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
             let (x, y) = places.get(item).copied().unwrap_or((0.0, 0.0));
             let folded = net.folded.get(item).cloned().unwrap_or_default();
             match item {
+                // Named by its group: a material dropped on it renders the group, and a click selects the objects.
+                Item::Objects(n) => {
+                    let objects: Vec<String> = folded.iter().map(|&o| g.path(o)).collect();
+                    json!({"id": id_of(item), "name": g.path(*n), "label": format!("{} objects", objects.len()), "type": "objects",
+                        "edge": true, "loose": false, "home": "scene", "info": format!("in {}", g.node(*n).map(|x| x.name()).unwrap_or("")),
+                        "actions": [], "button": Value::Null, "rows": [],
+                        "selected": folded.iter().any(|o| marks.is_selected(*o, &[])), "holds": false,
+                        "display": Value::Null, "bypass": Value::Null, "dive": Value::Null, "select": objects, "x": x, "y": y})
+                }
                 Item::Anim(n) => {
                     let curves: Vec<String> = folded.iter().map(|&c| g.path(c)).collect();
                     json!({"id": id_of(item), "name": g.path(*n), "label": format!("{} animation", g.node(*n).map(|x| x.name()).unwrap_or("")), "type": "animation",
@@ -1477,6 +1719,9 @@ pub fn offers(core: &Core, arg: &str) -> Value {
     if text("context") == "simulation" {
         return simulation_offers(g, &text("from"));
     }
+    if text("context") == "materials" {
+        return materials_offers(g, &text("from"));
+    }
     if text("context") != "geometry" {
         return json!([]);
     }
@@ -1629,6 +1874,7 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
                 out.push((format!("Feed {} from {}", name(b), name(a)), lines.join("; ")));
             }
         }
+        "materials" => materials_options(g, a, b, &from, &to, &mut out),
         "scene" | "rig" | "lighting" | "simulation" if both_objects => {
             if context == "scene" {
                 out.push((format!("Parent under {from}"), format!("parent {to} {from}")));
@@ -1645,6 +1891,158 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     json!(out.into_iter().map(|(l, m)| json!([l, m])).collect::<Vec<_>>())
 }
 
+/// `baseColor` as a menu says it: Base Color.
+fn words(attr: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in attr.chars().enumerate() {
+        if i == 0 {
+            out.extend(c.to_uppercase());
+        } else {
+            if c.is_uppercase() {
+                out.push(' ');
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The numbers of a material a texture's alpha is most often wired into, where the material has them.
+const FLOAT_INPUTS: &[&str] = &["base", "diffuse", "specular", "specularRoughness", "specular_roughness", "coat_roughness", "metalness", "transmission", "coat", "coatRoughness", "emission", "sheen", "roughness", "eccentricity", "reflectivity", "translucence"];
+/// The nodes that make a bump or a normal from a texture.
+const BUMPS: &[&str] = &["bump2d", "bump3d", "aiNormalMap", "aiBump2d", "aiBump3d"];
+
+/// What a node of the Materials network is to a drag.
+fn is_material(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| aztek_scene::shading::is_material_type(n.ty()))
+}
+
+/// An object that can be given a material: one with a mesh, a NURBS surface or another shape that renders.
+fn takes_material(g: &Graph, id: NodeId) -> bool {
+    dag::is_transform(g, id) && dag::shapes(g, id, false).into_iter().any(|s| is_any(g, s, &["mesh", "nurbsSurface", "subdiv"]))
+}
+
+fn has_attr(g: &Graph, id: NodeId, attr: &str) -> bool {
+    g.node(id).is_some_and(|n| n.ty().attr_index(attr).is_some())
+}
+
+/// The inputs of a node a texture's colour can go into, its main colour first: colours that are inputs, shown and
+/// not lists.
+fn colour_inputs(g: &Graph, id: NodeId) -> Vec<String> {
+    use aztek_scene::plug::flags;
+    let Some(n) = g.node(id) else { return Vec::new() };
+    let mut out: Vec<String> = n
+        .ty()
+        .attrs
+        .iter()
+        .filter(|x| matches!(x.ty, PlugType::Vec3) && x.has(flags::COLOR) && x.has(flags::INPUT) && !x.has(flags::OUTPUT) && !x.has(flags::HIDDEN) && !x.has(flags::ARRAY))
+        .map(|x| x.name.clone())
+        .collect();
+    if let Some(main) = main_colour(g, id) {
+        if let Some(at) = out.iter().position(|x| x == main) {
+            let m = out.remove(at);
+            out.insert(0, m);
+        }
+    }
+    out
+}
+
+/// What a drag between two nodes of the Materials network means: a material onto an object (or an object dragged
+/// onto a material or a group), a material into a shading group, a placement onto a texture, a bump into a material,
+/// and a texture or utility into one of the colours or numbers of what it is dropped on. Each is the command the
+/// Hypershade or the Attribute Editor runs for it.
+fn materials_options(g: &Graph, a: NodeId, b: NodeId, from: &str, to: &str, out: &mut Vec<(String, String)>) {
+    let label = |id: NodeId| g.node(id).map(|n| n.name().to_string()).unwrap_or_default();
+    // A material or a group and an object, whichever end the drag starts from.
+    for (x, xn, y, yn) in [(a, from, b, to), (b, to, a, from)] {
+        if !takes_material(g, y) {
+            continue;
+        }
+        if is_material(g, x) {
+            out.push((format!("Assign {} to {}", label(x), label(y)), format!("hyperShade -assign {xn} {yn}")));
+        } else if is_group(g, x) {
+            out.push((format!("Put {} in {}", label(y), label(x)), format!("sets -e -forceElement {xn} {yn}")));
+        }
+    }
+    if !out.is_empty() {
+        return;
+    }
+    let ta = type_name(g, a);
+    if is_material(g, a) && is_group(g, b) {
+        out.push((format!("Render {} with {}", label(b), label(a)), format!("connectAttr -f {from}.outColor {to}.surfaceShader")));
+        return;
+    }
+    if ta == "place2dTexture" && has_attr(g, b, "uvCoord") {
+        // An image takes the placement's many wires, as the Hypershade makes them; a pattern its UV and filter size.
+        let tb = type_name(g, b);
+        let mel = if tb == "file" || tb == "psdFileTex" {
+            format!("defaultNavigation -connectToExisting -source {from} -destination {to}")
+        } else if has_attr(g, b, "uvFilterSize") {
+            format!("connectAttr -f {from}.outUV {to}.uvCoord; connectAttr -f {from}.outUvFilterSize {to}.uvFilterSize")
+        } else {
+            format!("connectAttr -f {from}.outUV {to}.uvCoord")
+        };
+        out.push((format!("Place {}", label(b)), mel));
+        return;
+    }
+    if ta == "place3dTexture" && has_attr(g, b, "placementMatrix") {
+        out.push((format!("Place {}", label(b)), format!("connectAttr -f {from}.worldInverseMatrix[0] {to}.placementMatrix")));
+        return;
+    }
+    if BUMPS.contains(&ta.as_str()) && has_attr(g, a, "outNormal") && has_attr(g, b, "normalCamera") {
+        out.push((format!("Bump {}", label(b)), format!("connectAttr -f {from}.outNormal {to}.normalCamera")));
+        return;
+    }
+    if is_material(g, a) || is_group(g, a) {
+        return;
+    }
+    let tb = type_name(g, b);
+    if ["bump2d", "bump3d", "aiBump2d", "aiBump3d"].contains(&tb.as_str()) && has_attr(g, a, "outAlpha") {
+        let attr = if has_attr(g, b, "bumpMap") { "bumpMap" } else { "bumpValue" };
+        out.push((format!("Bump from {}", label(a)), format!("connectAttr -f {from}.outAlpha {to}.{attr}")));
+        return;
+    }
+    if tb == "aiNormalMap" && has_attr(g, a, "outColor") {
+        out.push((format!("Normals from {}", label(a)), format!("connectAttr -f {from}.outColor {to}.input")));
+        return;
+    }
+    let colour_out = ["outColor", "outValue"].into_iter().find(|x| has_attr(g, a, x));
+    if let Some(src) = colour_out {
+        for attr in colour_inputs(g, b) {
+            out.push((format!("Into {}", words(&attr)), format!("connectAttr -f {from}.{src} {to}.{attr}")));
+        }
+    }
+    if has_attr(g, a, "outAlpha") {
+        for attr in FLOAT_INPUTS.iter().filter(|x| g.node(b).and_then(|n| n.ty().attr_index(x).map(|i| matches!(n.ty().attrs[i].ty, PlugType::Float))).unwrap_or(false)) {
+            out.push((format!("Alpha into {}", words(attr)), format!("connectAttr -f {from}.outAlpha {to}.{attr}")));
+        }
+    }
+}
+
+/// The textures a drag from a material's dot to nothing offers to make: each made with its placement and wired into
+/// the material's main colour.
+fn materials_offers(g: &Graph, from: &str) -> Value {
+    let Some(a) = g.find(from).ok().flatten() else { return json!([]) };
+    let mut out: Vec<Value> = Vec::new();
+    if is_material(g, a) {
+        let Some(attr) = main_colour(g, a) else { return json!([]) };
+        for (_, group, label, mel) in TOOLS.iter().filter(|(c, group, ..)| *c == "materials" && group.ends_with("Textures")) {
+            // The tool's MEL ends by selecting the new texture: wired in before that.
+            let made = mel.replacen("select -r $t; }", &format!("connectAttr -f ($t + \".outColor\") {from}.{attr}; select -r $t; }}"), 1);
+            out.push(json!([format!("{group} into {}", words(attr)), label, made]));
+        }
+    } else if shading_class(g, a).is_some_and(|c| c.starts_with("texture/")) && has_attr(g, a, "outColor") {
+        for (_, _, label, mel) in TOOLS.iter().filter(|(c, group, ..)| *c == "materials" && (*group == "Materials" || *group == "Harold")) {
+            // The material's main colour, by its type: the word after -asShader in the tool.
+            let ty = mel.split("-asShader ").nth(1).and_then(|r| r.split('`').next()).unwrap_or("").trim();
+            let Some(attr) = aztek_scene::types::find(ty).and_then(|t| ["baseColor", "base_color", "color", "outColor"].into_iter().find(|x| t.attr_index(x).is_some())) else { continue };
+            let made = mel.replacen("select -r $m; }", &format!("connectAttr -f {from}.outColor ($m + \".{attr}\"); select -r $m; }}"), 1);
+            out.push(json!(["New Material from It", label, made]));
+        }
+    }
+    json!(out)
+}
+
 /// The `contextView` command: shows a context in the window's Context View, or with -query lists a network's nodes
 /// (or wires, as "from>to") for scripts.
 pub fn register(s: &mut aztek_scene::session::Session) {
@@ -1652,7 +2050,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
     s.register(
         CommandDef::<aztek_scene::session::Session>::new(
             "contextView",
-            "Shows a context in the Context View: scene, geometry, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
+            "Shows a context in the Context View: scene, geometry, simulation, rig, materials, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
             |s, a| {
                 let context = a.get("context").and_then(Value::as_str).unwrap_or("scene").to_string();
                 if !CONTEXTS.iter().any(|(k, _)| *k == context) {
