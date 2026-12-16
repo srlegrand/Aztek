@@ -275,7 +275,7 @@ How an item is worked:
      - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there: done
        16/12/2026 (see Done).
      - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1. (in progress, 16/12/2026 22:38 UTC)
-     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
+     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
