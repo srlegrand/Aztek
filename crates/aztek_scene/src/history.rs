@@ -215,7 +215,7 @@ pub struct HistoryNode {
 }
 
 /// The node's settings as the flags its command reads.
-fn args_of(d: &NodeData) -> Args {
+pub(crate) fn args_of(d: &NodeData) -> Args {
     let mut flags = Map::new();
     let ty = d.ty();
     for (i, a) in ty.attrs.iter().enumerate().skip(COUNT) {
@@ -595,6 +595,20 @@ pub fn insert(
     let (base, src) = upstream(g, mesh)?;
     // The node type's number isn't part of its name: polyBevel3 makes polyBevel1.
     let h = g.create_node(&t, if op.node_type == "polyBevel3" { "polyBevel1" } else { "" }, NO_NODE, true)?;
+    set_settings(g, h, &t, args)?;
+    g.set_value(plug(h, INPUT_COMPONENTS), PlugValue::String(format_components(op.kind, ids)))?;
+    if let Some(s) = spec {
+        g.set_value(plug(h, SYMMETRY_AXIS), PlugValue::Int(s.axis as i64))?;
+        g.set_value(plug(h, SYMMETRY_OFFSET), PlugValue::Float(s.offset))?;
+    }
+    g.disconnect(&base);
+    g.connect(&src, &plug(h, INPUT_POLYMESH), false)?;
+    g.connect(&plug(h, OUTPUT), &base, false)?;
+    Ok(h)
+}
+
+/// Sets history node h's own settings (those past the base's) from args, as its command's flags name them.
+pub(crate) fn set_settings(g: &mut Graph, h: NodeId, t: &NodeType, args: &Args) -> CmdResult<()> {
     let attrs = t.attrs.clone();
     for (i, a) in attrs.iter().enumerate().skip(COUNT) {
         let Some(v) = args.flags.get(&a.name) else { continue };
@@ -617,15 +631,7 @@ pub fn insert(
             g.set_value(plug(h, i), pv)?;
         }
     }
-    g.set_value(plug(h, INPUT_COMPONENTS), PlugValue::String(format_components(op.kind, ids)))?;
-    if let Some(s) = spec {
-        g.set_value(plug(h, SYMMETRY_AXIS), PlugValue::Int(s.axis as i64))?;
-        g.set_value(plug(h, SYMMETRY_OFFSET), PlugValue::Float(s.offset))?;
-    }
-    g.disconnect(&base);
-    g.connect(&src, &plug(h, INPUT_POLYMESH), false)?;
-    g.connect(&plug(h, OUTPUT), &base, false)?;
-    Ok(h)
+    Ok(())
 }
 
 /// Everything upstream of plug that only feeds it: generators, history nodes, intermediate shapes. Nearest first.
@@ -671,7 +677,7 @@ pub fn upstream_nodes(g: &Graph, from: &PlugRef) -> Vec<NodeId> {
 /// (#179); `smooth` (-postSmooth) evens out the new points' weights with their neighbours'.
 fn move_post_deformer_edits(g: &mut Graph, shape: NodeId, orig: NodeId, smooth: bool) -> CmdResult<()> {
     let is_edit = |g: &Graph, id: NodeId| {
-        g.node(id).is_some_and(|n| n.ty().is_a(BASE_TYPE) || n.ty().name == TWEAK_TYPE || crate::uv_ops::is_uv_node(n.ty().name.as_str()))
+        g.node(id).is_some_and(|n| n.ty().is_a(BASE_TYPE) || n.ty().name == TWEAK_TYPE || n.ty().name == crate::poly_edits::TYPE || crate::uv_ops::is_uv_node(n.ty().name.as_str()))
     };
     // The edits after the deformers, nearest the mesh first.
     let mut post = Vec::new();
@@ -836,7 +842,7 @@ pub fn history_of(g: &Graph, mesh: NodeId) -> Vec<NodeId> {
         out.push(src.node);
         let Some(n) = g.node(src.node) else { break };
         // The deformers' tweak node passes its input on as they do.
-        if n.ty().is_a(BASE_TYPE) || n.ty().name == TWEAK_TYPE || n.ty().name == "tweak" || crate::uv_ops::is_uv_node(n.ty().name.as_str()) || crate::rig::is_rig_chain_node(n.ty().name.as_str()) {
+        if n.ty().is_a(BASE_TYPE) || n.ty().name == TWEAK_TYPE || n.ty().name == crate::poly_edits::TYPE || n.ty().name == "tweak" || crate::uv_ops::is_uv_node(n.ty().name.as_str()) || crate::rig::is_rig_chain_node(n.ty().name.as_str()) {
             p = plug(src.node, INPUT_POLYMESH);
         } else if n.ty().is_a("mesh") && n.bool(DagNode::INTERMEDIATE_OBJECT) {
             // A deformed mesh's original: what made it is history too.
