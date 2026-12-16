@@ -253,7 +253,7 @@ How an item is worked:
      Slices of b:
      - b1. The blocker and the decay: nodes on a light's `aiFilters`, Harold, files, the Lighting context, the
        viewport's outline of a blocker: done 16/12/2026 (see Done).
-     - b2. The gobo (a texture through a spot light) and the reference renderer's barn doors. (in progress, 16/12/2026 16:40 UTC)
+     - b2. The gobo (a texture through a spot light) and the reference renderer's barn doors: done 16/12/2026 (see Done).
      - b3. The filters in the light's Attribute Editor section, and in the viewport's own lighting.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take. (in progress, 16/12/2026 15:40 UTC)
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
@@ -316,6 +316,13 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1b2 (16/12/2026): the gobo and the barn doors are built from the reference renderer's documentation as
+  remembered, not checked against the reference: the attribute names (`slidemap`, `rotate`, `offset` with `offsetX`
+  and `offsetY`, `density`, `filterMode`, `scaleS`, `scaleT`, `wrapS`, `wrapT`; `barndoorTopLeft` and the rest), that
+  the gobo's `density` 0 shows the slide in full and 1 not at all, that `mix` does what `blend` does, that `file` and
+  `missing` wrap as `periodic`, that `rotate` is a plain float in degrees (not an angle the scene's units convert),
+  and that the barn doors' T runs from the top of the cone (0) to the bottom (1). If the reference differs, each is
+  one line in `crates/aztek_render/src/lights.rs` (`Gobo`, `BarnDoor`) or `crates/aztek_scene/src/harold/lights.rs`.
 - Lighting 6.1b1 (16/12/2026): the blocker's `density` is 0 when made (as the reference renderer's documentation is
   remembered here; not checked against the reference). If the reference makes it 1, say so and it changes in one place
   (`harold_nodes.rs`, `light_filters`).
@@ -543,6 +550,22 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Lighting 6.1b2, the gobo and the barn doors. `aiGobo` puts a slide on a spot light: `slidemap` takes a
+  colour or any texture the materials take, baked on a grid 256 across through the same network, turned, scaled,
+  moved and wrapped as asked, met with the light by blend, replace, add or sub, faded by density. `aiBarndoor`'s four
+  flaps cut the cone from the top, right, bottom and left along slanted edges, softened by their edge widths. Both act
+  only on spot lights; on another light they are said and passed over. `.ma`, `.aza` and `.azb` keep them; Tab has
+  Gobo and Barn Doors on the selected spots; the Lighting context's line says what each does and when it is on no spot.
+  Tried the wrong ways: a point light, a slide from a missing image, rotate 1e30, density -4, scale 0 and -1e9, an
+  offset of 1e20, enums at their last value, flaps past each other and edges of -3 and 1e9, a cone of 0, a spot
+  scaled to nothing, a grid with fewer texels than it says, made twice with nothing selected, the spot deleted under
+  them and undone. Tests in `aztek_render`'s lights, `aztek_scene/tests/harold_gobo_barndoor.rs` and
+  `context_graph.rs`; four unit scenes; `the_last_act` gets a window gobo (the image `gobo_window.png`, drawn for the
+  repository) and leafy light through a noise gobo cut by barn doors. Found on the way and fixed: a float named
+  `rotate` on any node was taken for an angle and stored in radians, so the gobo's turn came out wrong;
+  `unit_tables.rs` now leaves the gobo's `rotate` and `offset` as plain numbers. Left: the filters in the Attribute
+  Editor and the viewport's lighting (b3); the attribute names and senses are as remembered (see Questions).
 
 - 16/12/2026: Lighting 6.1b1, the light blocker and the light decay. `aiLightBlocker` (a shape under a transform,
   box, sphere, plane or cylinder, with density, colour, soft edges, roundness and a ramp) and `aiLightDecay` (near and

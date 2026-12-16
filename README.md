@@ -217,8 +217,10 @@ UberShade, a button over the view, shows the same network in the Hypershade's wo
 Lights, USD stages and the renderer's settings, and what each light lights. The line under a light says how many of
 the scene's objects it lights; a light that lights only a few is wired to each of them. Drag from a light to an
 object to light it or stop lighting it, or use Make and Break Light Links in the Tab menu. Harold renders by the same
-links. Light filters, the blocker and the decay, stand over the lights they are on: drag one onto a light to put it on,
-or make one on the selected lights from the Tab menu.
+links. Light filters, the blocker, the decay, the gobo and the barn doors, stand over the lights they are on: drag one
+onto a light to put it on, or make one on the selected lights from the Tab menu. A gobo throws any texture, an image
+or a procedural one, through a spot light's cone; barn doors cut the cone from each side, straight or slanted, hard or
+soft.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -232,8 +234,14 @@ or make one on the selected lights from the Tab menu.
 ![Four coloured spot lights on a plank floor, each with a black shadow cut by a blocker: a box, a sphere, a plane and a cylinder](docs/mantis-render-light-filters.png)
 *`every_kind_of_blocker` in Harold: a box, a sphere, a plane and a cylinder blocker, each on a spot light of its own.*
 
-![The last act in Harold: the king lit by the follow spot alone, the jester by the candle, the moon on the backdrop dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
-*`the_last_act` rendered by Harold: each light lights only its own part of the stage, and a cloud's shadow crosses the painted moon.*
+![Three renders: an arched window thrown on a wall by a spot through a gobo, a grid gobo turned on a floor beside a spot tinted by a gobo in add mode, and a spot cut to a slanted shape by barn doors on cobbles](docs/mantis-render-gobos.png)
+*Gobos and barn doors in Harold: `a_window_gobo_on_the_wall` (an image as the slide), `a_gobo_of_a_texture_turned` (a grid texture turned 30 degrees at half density, and a colour added) and `barn_doors_on_a_spot` (four flaps, the top one slanted).*
+
+![Two screens: the last act at frame 60 with the dappled light's barn doors selected, and in the Lighting context the window gobo, the leaf gobo and the barn doors standing over their spot lights with a line on what each does](docs/mantis-lighting-gobo.png)
+*`the_last_act` at frame 60 with `dappledDoors` selected: over `windowLight` its gobo, whose slide is the image `windowSlide`; over `dappledLight` the leaf gobo and the barn doors, whose line says which flaps are in.*
+
+![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
+*`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
 
 ### Compute
 
