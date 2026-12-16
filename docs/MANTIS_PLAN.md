@@ -231,10 +231,22 @@ How an item is worked:
 
 ## 6. Lighting
 
-1. Past a view of the lights: a USD lighting context. Layers and overrides as nodes, light linking, light
-   filters, collections and pattern-based assignment, render settings and render passes as prims, variants,
-   per-shot overrides on a shared sequence setup, a live Harold preview. Take the best of the node-based lighting
-   tools that exist; nothing copied.
+1. (a in progress, 16/12/2026 09:50 UTC) Past a view of the lights: a USD lighting context. Layers and overrides as
+   nodes, light linking, light filters, collections and pattern-based assignment, render settings and render passes
+   as prims, variants, per-shot overrides on a shared sequence setup, a live Harold preview. Take the best of the
+   node-based lighting tools that exist; nothing copied.
+   Slices:
+   - a. Light linking in the Lighting context: the line under each light says what it lights, a light that lights only
+     some objects is wired to them, a wire dragged from a light to an object makes or breaks the link, the Tab menu
+     makes and breaks links between the selected lights and objects, and Harold renders by it. An example and unit
+     scenes.
+   - b. Light filters (the reference renderer's blocker, gobo and decay) as nodes above the lights they act on, with
+     Harold honouring them.
+   - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take.
+   - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
+   - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
+     variants, and per-shot overrides on a shared sequence as layers.
+   - f. A live Harold preview in the context.
 
 ## 7. Harold in the viewport
 
