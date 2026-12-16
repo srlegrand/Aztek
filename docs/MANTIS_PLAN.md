@@ -206,9 +206,16 @@ How an item is worked:
 
 ## 4. The scene format
 
-1. Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+1. (in progress, 16/12/2026 06:40 UTC) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
    cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
    `.ma` and `.mb` stay read and written as now.
+   Slices:
+   - a. `.aza`, the text form: a file type of its own (working name `aztekAscii`) that `file -save`, `-open`,
+     `-import`, `-reference`, `-exportAll` and `-exportSelected` know, with an Aztek header and no line that makes
+     the reference take it for its own, offered in File > Save Scene As and the open and import dialogs. Every unit
+     scene written as `.aza` and read back is the same scene as from its `.ma`.
+   - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way.
+   - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
 
 ## 5. Materials
 
