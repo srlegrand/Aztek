@@ -2965,11 +2965,15 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
         for (const CurveView& c : canvas_->curves()) {
             if (!names.contains(c.curve) && !c.visible) continue;
             if (!names.isEmpty() && !names.contains(c.curve)) continue;
-            if (!c.plug.isEmpty()) plugs.append(c.plug);
+            if (c.clipCurve) plugs.append(c.curve);
+            else if (!c.plug.isEmpty()) plugs.append(c.plug);
         }
         if (plugs.isEmpty()) {
-            for (const CurveView& c : canvas_->curves())
-                if (c.visible && !c.plug.isEmpty()) plugs.append(c.plug);
+            for (const CurveView& c : canvas_->curves()) {
+                if (!c.visible) continue;
+                if (c.clipCurve) plugs.append(c.curve);
+                else if (!c.plug.isEmpty()) plugs.append(c.plug);
+            }
         }
         if (plugs.isEmpty()) return;
         exec("pasteKey", QJsonObject{{"args", plugs}, {"option", "merge"}});

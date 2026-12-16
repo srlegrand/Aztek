@@ -223,3 +223,46 @@ fn clip_editor_select_and_highlight_commands_reach_the_graph_editor() {
     assert_eq!(q["clipMode"], json!(true), "{q}");
     assert_eq!(q["objects"][0]["node"], json!("a"));
 }
+
+#[test]
+fn paste_into_selected_clip_source_routes_plug_to_clip_curve() {
+    let mut c = Core::new();
+    walk_clip(&mut c);
+    select_clips(&mut c, &[("hero", "walk")]);
+    let curve = first_curve(&mut c, "1:11:1");
+    let curve_id = curve["curve"].as_str().unwrap().to_string();
+    let plug = curve["plug"].as_str().unwrap().to_string();
+    assert_eq!(plug, "a.translateX");
+    mel(&mut c, "currentTime 6;");
+    let copied = c.exec("copyKey", json!({"args": [curve_id], "time": 11.0})).unwrap();
+    assert_eq!(copied, json!(1));
+    // The Graph Editor copy/paste path previously sent only the member plug; it must still reach the clip source curve.
+    let pasted = c.exec("pasteKey", json!({"args": [plug], "option": "merge"})).unwrap();
+    assert_eq!(pasted, json!(1));
+    let q = query::anim_curves(&c, "1:11:1");
+    let keys = q["objects"][0]["curves"][0]["keys"].as_array().unwrap();
+    let at6 = keys.iter().find(|k| k[0] == json!(6.0)).unwrap_or_else(|| panic!("no key at frame 6: {q}"));
+    assert_eq!(at6[1], json!(10.0));
+    mel(&mut c, "currentTime 6;");
+    assert!((number(&mel(&mut c, "getAttr a.tx;")) - 10.0).abs() < 1e-6);
+}
+
+#[test]
+fn paste_into_selected_clip_source_by_curve_id() {
+    let mut c = Core::new();
+    walk_clip(&mut c);
+    select_clips(&mut c, &[("hero", "walk")]);
+    let curve = first_curve(&mut c, "1:11:1");
+    let curve_id = curve["curve"].as_str().unwrap().to_string();
+    mel(&mut c, "currentTime 6;");
+    let copied = c.exec("copyKey", json!({"args": [curve_id], "time": 11.0})).unwrap();
+    assert_eq!(copied, json!(1));
+    let pasted = c.exec("pasteKey", json!({"args": [curve_id], "option": "merge"})).unwrap();
+    assert_eq!(pasted, json!(1));
+    let q = query::anim_curves(&c, "1:11:1");
+    let keys = q["objects"][0]["curves"][0]["keys"].as_array().unwrap();
+    let at6 = keys.iter().find(|k| k[0] == json!(6.0)).unwrap_or_else(|| panic!("no key at frame 6: {q}"));
+    assert_eq!(at6[1], json!(10.0));
+    mel(&mut c, "currentTime 6;");
+    assert!((number(&mel(&mut c, "getAttr a.tx;")) - 10.0).abs() < 1e-6);
+}

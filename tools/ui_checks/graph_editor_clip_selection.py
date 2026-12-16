@@ -201,6 +201,27 @@ try:
                 pass_check("a refresh/edit on the same clip keeps the one-channel subset",
                            after == ["walkSource_clipbox_translateX"], after)
                 shot(win, "clip_subset_after_edit")
+                # Copy the frame-11 key from the clip curve and paste it through the Graph Editor's Edit > Paste.
+                copied = mel.eval('copyKey -t 11 "walkSource_clipbox_translateX";')
+                pass_check("copying the clip curve key puts it on the clipboard", copied == 1, copied)
+                cmds.currentTime(6, edit=True)
+                paste = next((a for a in win.findChildren(QAction) if a.text() == "Paste"), None)
+                if paste is None:
+                    pass_check("the Graph Editor Paste action exists", False)
+                    finish(False)
+                    return
+                paste.trigger()
+                QTimer.singleShot(700, poll)
+                return
+            if step == 12:
+                win = graph_window()
+                after = selected_curves(win)
+                value = float(cmds.getAttr("clipbox.translateX"))
+                pass_check("Graph Editor Paste writes the key into the clip source at the paste time",
+                           abs(value - 10.0) < 1e-4, value)
+                pass_check("Paste keeps the one-channel clip selection",
+                           after == ["walkSource_clipbox_translateX"], after)
+                shot(win, "clip_after_paste")
                 finish(state["ok"])
                 return
         except Exception:
