@@ -266,3 +266,37 @@ fn paste_into_selected_clip_source_by_curve_id() {
     mel(&mut c, "currentTime 6;");
     assert!((number(&mel(&mut c, "getAttr a.tx;")) - 10.0).abs() < 1e-6);
 }
+
+#[test]
+fn paste_two_clip_curves_keeps_each_source_value() {
+    let mut c = Core::new();
+    walk_clip(&mut c);
+    mel(&mut c, "polyCube -n b;");
+    mel(&mut c, "setKeyframe -t 1 -v 5 -at tx b; setKeyframe -t 11 -v 15 -at tx b;");
+    mel(&mut c, "keyTangent -e -itt linear -ott linear b.tx;");
+    mel(&mut c, "character -n other b.tx;");
+    mel(&mut c, "clip -n run -s 1 -end 11 other;");
+    select_clips(&mut c, &[("hero", "walk"), ("other", "run")]);
+    let q = query::anim_curves(&c, "1:11:1");
+    let objects = q["objects"].as_array().unwrap();
+    let curve_for = |node: &str| {
+        let object = objects.iter().find(|o| o["node"] == json!(node)).unwrap_or_else(|| panic!("no object {node}: {q}"));
+        object["curves"][0]["curve"].as_str().unwrap().to_string()
+    };
+    let curve_a = curve_for("a");
+    let curve_b = curve_for("b");
+    mel(&mut c, "currentTime 6;");
+    assert_eq!(c.exec("copyKey", json!({"args": [curve_a.clone(), curve_b.clone()], "time": 11.0})).unwrap(), json!(2));
+    assert_eq!(c.exec("pasteKey", json!({"args": [curve_a, curve_b], "option": "merge"})).unwrap(), json!(2));
+    let q = query::anim_curves(&c, "1:11:1");
+    let objects = q["objects"].as_array().unwrap();
+    for (node, want) in [("a", 10.0), ("b", 15.0)] {
+        let object = objects.iter().find(|o| o["node"] == json!(node)).unwrap_or_else(|| panic!("no object {node}: {q}"));
+        let keys = object["curves"][0]["keys"].as_array().unwrap();
+        let at6 = keys.iter().find(|k| k[0] == json!(6.0)).unwrap_or_else(|| panic!("no key at frame 6 on {node}: {q}"));
+        assert_eq!(at6[1], json!(want), "{node} got the wrong clipboard entry: {q}");
+    }
+    mel(&mut c, "currentTime 6;");
+    assert!((number(&mel(&mut c, "getAttr a.tx;")) - 10.0).abs() < 1e-6);
+    assert!((number(&mel(&mut c, "getAttr b.tx;")) - 15.0).abs() < 1e-6);
+}

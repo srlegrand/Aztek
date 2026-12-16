@@ -36,6 +36,8 @@ pub struct KeyClipboard {
 
 #[derive(Clone, Debug)]
 pub struct ClipEntry {
+    /// The animation curve the keys came from, by path: pasting back onto the same curve keeps its entry.
+    pub curve: String,
     /// The object the keys came from, its short name (pasteKey -matchByName).
     pub node: String,
     pub attr: String,
@@ -400,7 +402,7 @@ fn copy_keys(s: &mut Session, a: &Args) -> CmdResult {
         let (pre, post) = (g.node(*c).map(|x| x.data().int(PRE)).unwrap_or(0), g.node(*c).map(|x| x.data().int(POST)).unwrap_or(0));
         // Rotation curves under quaternion interpolation stay so on the clipboard unless -fea asks for plain Euler curves.
         let rot_interp = if independent { 0 } else { g.node(*c).map(|x| x.data().int(anim::ROT_INTERP)).unwrap_or(0) };
-        clip.entries.push(ClipEntry { node: short_name(g, p.node), attr: anim::channel_name(g, p), keys: picked, pre, post, rot_interp });
+        clip.entries.push(ClipEntry { curve: g.path(*c), node: short_name(g, p.node), attr: anim::channel_name(g, p), keys: picked, pre, post, rot_interp });
     }
     if clip.entries.is_empty() {
         if a.has("animLayer") {
@@ -431,6 +433,21 @@ enum PasteBase {
     Replace,
     ReplaceCompletely,
     Merge,
+}
+
+/// The one clipboard entry satisfying a predicate, or None when there are none or several.
+fn unique_entry<'a>(entries: &'a [ClipEntry], mut pred: impl FnMut(&ClipEntry) -> bool) -> Option<&'a ClipEntry> {
+    let mut found = None;
+    for entry in entries {
+        if !pred(entry) {
+            continue;
+        }
+        if found.is_some() {
+            return None;
+        }
+        found = Some(entry);
+    }
+    found
 }
 
 fn paste_mode(o: &str) -> CmdResult<(PasteBase, u8)> {
@@ -585,19 +602,25 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
         }
         let g = &mut s.graph;
         let (node, attr) = (short_name(g, p.node), anim::channel_name(g, p));
+        let existing = layer_curve.or_else(|| anim::curve_of(g, p)).or_else(|| clip_curve_for(p));
+        let target_curve = existing.map(|c| g.path(c));
         // Which clipboard entry goes here.
         let entry = if by_name {
             clip.entries.iter().find(|e| e.node == node && e.attr == attr)
         } else if by_attr {
             clip.entries.iter().find(|e| e.node == node && e.attr == attr).or_else(|| clip.entries.iter().find(|e| e.attr == attr))
         } else {
-            clip.entries.iter().find(|e| e.attr == attr).or_else(|| if clip.entries.len() == 1 { clip.entries.first() } else { None }).or(clip.entries.get(i))
+            let same_curve = target_curve.as_deref().and_then(|path| clip.entries.iter().find(|e| e.curve == path));
+            same_curve
+                .or_else(|| unique_entry(&clip.entries, |e| e.node == node && e.attr == attr))
+                .or_else(|| if clip.entries.len() == 1 { clip.entries.first() } else { None })
+                .or_else(|| unique_entry(&clip.entries, |e| e.attr == attr))
+                .or(clip.entries.get(i))
         };
         let Some(entry) = entry else { continue };
         if entry.keys.is_empty() {
             continue;
         }
-        let existing = layer_curve.or_else(|| anim::curve_of(g, p)).or_else(|| clip_curve_for(p));
         let unitless = existing.is_some_and(|c| unitless_input(g, c));
         let (range, offset) = if unitless { (float_range, fo) } else { (time_range, to) };
         // The paste time: the range's start, the key at -index, or the current time.
