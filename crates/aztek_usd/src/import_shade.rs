@@ -521,7 +521,7 @@ fn assign(c: &mut Ctx, shape: NodeId, faces: Option<Vec<u32>>, sg: &str) -> Resu
         Some(mut ids) => {
             ids.sort_unstable();
             ids.dedup();
-            Member { node: shape, kind: ComponentMode::Face, ids }
+            Member { node: shape, kind: ComponentMode::Face, ids, plug: None }
         }
     };
     shading::assign(g, group, &[member]).map_err(|e| e.to_string())
