@@ -666,6 +666,42 @@ Code: `crates/aztek_scene/src/ma_file.rs` (`Format::Aza`, `Format::Azb`, `to_aza
 `tests/unit_scenes/scene/a_scene_in_aztek_text.aza` and `a_scene_in_aztek_binary.azb`. Interface check:
 `tools/ui_checks/scene_format.py`.
 
+## Harold in the view
+
+A view's Renderer menu has Harold beside Default and Legacy (since 16/12/2026, plan item 7a). With it, the view shows
+the scene as Harold renders it: through the view's own camera, at the view's own size, a coarse picture at once and
+then one pass after another until the render settings' samples are in. Tumbling, panning, a change to the scene, the
+frame or the view's size start the render again from the coarse picture; nothing else does, and the render's own
+translation of the scene does not count as a change. The render settings' size is not used: the view's is. The
+picture is through the scene's view transform, as the Render View shows it, and none of the view's own lighting
+(occlusion, contact shadows, reflections, depth of field) is laid over it.
+
+Over the picture stay the manipulators, the joints, curves and other guides, the heads up display, the gates and the
+ViewCube. The surfaces are still drawn underneath, unseen, so a click selects what it is over, and the guides drawn
+after the picture still meet the surfaces' depth. The grid is under the picture, so it is not seen.
+
+A view through a light renders through the scene's camera moved to where the view is. A picture larger than the memory
+that is free is refused before it starts, with both figures; a scene that cannot be translated is said once, with the
+reason; a render whose thread fails (a fault in the renderer) ends as a finished render with the reason said once, and
+the next change renders again. Each of these is a line in the Script Editor (`// Warning: Harold in the view: ... //`)
+and the view goes on. A panic in any Harold render's threads (the Render View's too) now ends that render and nothing
+else: the render keeps what it had, its status says why, and the interface asking for its status or picture never
+stops on a lock the failed thread held (`crates/aztek_render/src/render.rs`).
+
+![The still life with Harold in the view, through its camera](mantis-harold-in-the-view.png)
+
+![The Move tool's manipulator over Harold's picture, on the teapot](mantis-harold-in-the-view-move.png)
+
+While the render refines, the view draws itself again ten times a second (`aztek_view_busy`); once it is done, only a
+change does. The OpenGL viewport has no Harold: the entry is greyed there, as Default is.
+
+`crates/aztek_scene/src/harold/view_render.rs` keeps each view's render; `crates/aztek_host/src/view.rs`
+(`update_harold`) asks for it each frame and `viewport.rs` (`draw_picture`) draws the picture. Tests in
+`crates/aztek_scene/tests/harold_view.rs`; `tools/ui_checks/harold_in_view.py build/Aztek/AppRun docs` takes the
+pictures below under Xvfb and checks a click still selects. `AZTEK_VIEW_RENDERER=harold` starts the views in Harold,
+for tests. Not done yet: the selection drawn over the picture (7b), the render in a worker process (7c), the OpenGL
+viewport (7d). The render runs in Aztek's own process on Harold's threads, as the Render View's does.
+
 ## A mesh edit never takes Aztek down
 
 Smoothing, dividing, extruding, bevelling and mirroring multiply a mesh's corners, so a few in a row, or one with many
