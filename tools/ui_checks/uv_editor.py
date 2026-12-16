@@ -310,11 +310,14 @@ def main():
         canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_R); QTest.qWait(60)
         set_manual_pivot(0.5, 0.5)
         before = uvs("snapScaleReturn")
-        p0 = uv_screen(0.5, 0.5); p1 = p0 + QtCore.QPoint(30, 0)
+        p0 = uv_screen(0.5, 0.5); p1 = p0 + QtCore.QPoint(80, 0)
         QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(40)
         drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p1), QtCore.QPointF(canvas.mapToGlobal(p1)),
                                     QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
         QtWidgets.QApplication.sendEvent(canvas, drag_ev); QTest.qWait(50)
+        preview = uvs("snapScaleReturn")
+        check("Scale Step Snap previews an outward snapped scale before returning",
+              not all_near(preview, before, 1e-4), (before, preview))
         drag_back = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p0), QtCore.QPointF(canvas.mapToGlobal(p0)),
                                       QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
         QtWidgets.QApplication.sendEvent(canvas, drag_back); QTest.qWait(50)
