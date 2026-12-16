@@ -6412,12 +6412,13 @@ fn fmt_num(v: f64) -> String {
 // Files
 
 /// The scene file types: mayaAscii (`.ma`) and mayaBinary (`.mb`), as the reference has them, and Aztek's own text
-/// form (`.aza`, docs/SCENE_FORMAT.md).
+/// and binary forms (`.aza` and `.azb`, docs/SCENE_FORMAT.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     Ma,
     Mb,
     Aza,
+    Azb,
 }
 
 /// Aztek's own text format: its `file -type` name and extension. Working names (docs/MANTIS_PLAN.md, Questions).
@@ -6428,13 +6429,19 @@ pub const AZA_FILTER: &str = "aztekAscii (*.aza)";
 /// The first line of an `.aza` file, with the version of the format, and the `requires` line naming Aztek.
 pub const AZA_HEADER: &str = "//Aztek ASCII 1.0 scene";
 const AZA_REQUIRES: &str = "aztek";
+/// Aztek's own binary format, holding what `.aza` holds (`crate::azb_file`): its `file -type` name, extension and
+/// line in a file browser. Working names, as the text form's are.
+pub const AZB_TYPE: &str = "aztekBinary";
+pub const AZB_EXTENSION: &str = "azb";
+pub const AZB_FILTER: &str = "aztekBinary (*.azb)";
 
 impl Format {
-    /// mayaBinary for `.mb`, Aztek's text for `.aza`, mayaAscii for anything else.
+    /// mayaBinary for `.mb`, Aztek's text for `.aza` and binary for `.azb`, mayaAscii for anything else.
     pub fn of_path(path: &str) -> Format {
         match extension(path).as_str() {
             "mb" => Format::Mb,
             AZA_EXTENSION => Format::Aza,
+            AZB_EXTENSION => Format::Azb,
             _ => Format::Ma,
         }
     }
@@ -6443,6 +6450,7 @@ impl Format {
             "mayaAscii" => Ok(Format::Ma),
             "mayaBinary" => Ok(Format::Mb),
             AZA_TYPE => Ok(Format::Aza),
+            AZB_TYPE => Ok(Format::Azb),
             other => fail!("file: unknown file type {other}"),
         }
     }
@@ -6451,6 +6459,7 @@ impl Format {
             Format::Ma => "mayaAscii",
             Format::Mb => "mayaBinary",
             Format::Aza => AZA_TYPE,
+            Format::Azb => AZB_TYPE,
         }
     }
     pub fn extension(self) -> &'static str {
@@ -6458,6 +6467,7 @@ impl Format {
             Format::Ma => "ma",
             Format::Mb => "mb",
             Format::Aza => AZA_EXTENSION,
+            Format::Azb => AZB_EXTENSION,
         }
     }
     /// Written as scene text (`.ma` or `.aza`).
@@ -6506,9 +6516,13 @@ fn text_format(path: &str, text: &str) -> Format {
     }
 }
 
-/// Writes scene text in the text format given.
+/// Writes scene text in the format given: as it is, under Aztek's header, or Aztek's header and then binary.
 fn write_text_file(path: &str, text: &str, format: Format) -> Result<(), String> {
-    let r = if format == Format::Aza { std::fs::write(path, to_aza_text(text)) } else { std::fs::write(path, text) };
+    let r = match format {
+        Format::Aza => std::fs::write(path, to_aza_text(text)),
+        Format::Azb => std::fs::write(path, crate::azb_file::encode(&to_aza_text(text))),
+        _ => std::fs::write(path, text),
+    };
     r.map_err(|e| format!("{path}: {e}"))
 }
 
@@ -6516,10 +6530,12 @@ fn extension(path: &str) -> String {
     std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
 }
 
-/// A scene file's text; a binary `.mb` file comes as `.ma` text, with its own units and what it couldn't carry.
+/// A scene file's text; a binary `.mb` file comes as `.ma` text, with its own units and what it couldn't carry, and
+/// an `.azb` as the `.aza` text it holds.
 struct SceneText {
     text: String,
     binary: Option<crate::mb_file::Converted>,
+    azb: bool,
 }
 
 fn read_scene_text(path: &str) -> Result<SceneText, String> {
@@ -6531,7 +6547,11 @@ fn read_scene_text(path: &str) -> Result<SceneText, String> {
     if crate::mb_file::is_binary(&bytes) {
         let mut c = crate::mb_file::convert(&bytes).map_err(|e| format!("{path}: {e}"))?;
         let text = std::mem::take(&mut c.text);
-        return Ok(SceneText { text, binary: Some(c) });
+        return Ok(SceneText { text, binary: Some(c), azb: false });
+    }
+    if crate::azb_file::is_azb(&bytes) {
+        let text = crate::azb_file::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;
+        return Ok(SceneText { text, binary: None, azb: true });
     }
     if extension(path) == "mb" {
         return Err(format!("{path}: not a binary scene file"));
@@ -6540,7 +6560,7 @@ fn read_scene_text(path: &str) -> Result<SceneText, String> {
     if text.trim_start().starts_with('{') && text.contains("\"aztek\"") {
         return Err(format!("{path}: a scene in Aztek's old .aztek format, which is no longer read; open it in an earlier Aztek and save it as .ma or .mb"));
     }
-    Ok(SceneText { text, binary: None })
+    Ok(SceneText { text, binary: None, azb: false })
 }
 
 /// Writes the scene to path in the format given. Returns warnings; does not change the scene's name.
@@ -6549,7 +6569,7 @@ pub fn write_file(s: &mut Session, path: &str, format: Format, only: Option<&[No
         let _ = s.run("aztekUsdBeforeSave", json!({}));
     }
     let warnings = match format {
-        Format::Ma | Format::Aza => {
+        Format::Ma | Format::Aza | Format::Azb => {
             let (text, warnings) = write_text(s, path, only);
             write_text_file(path, &text, format)?;
             warnings
@@ -6592,7 +6612,7 @@ pub(crate) fn write_anim_file(s: &mut Session, path: &str, format: Format, curve
         (text, w)
     };
     match format {
-        Format::Ma | Format::Aza => {
+        Format::Ma | Format::Aza | Format::Azb => {
             let (text, _) = write(s);
             write_text_file(path, &text, format)
         }
@@ -6656,7 +6676,7 @@ pub(crate) fn write_curve_file(_s: &Session, path: &str, format: Format, charact
         out
     };
     match format {
-        Format::Ma | Format::Aza => write_text_file(path, &header(&body()), format),
+        Format::Ma | Format::Aza | Format::Azb => write_text_file(path, &header(&body()), format),
         Format::Mb => {
             let (lin, ang) = (units::cm_per_unit(), units::rad_per_unit());
             let (linear, angle) = (units::linear_name().to_string(), units::angle_name().to_string());
@@ -6713,7 +6733,7 @@ pub fn save_scene(s: &mut Session, path: &str, format: Format) -> Result<Vec<Str
 
 /// Replaces the scene with the file's, `.ma` or `.mb`. Undo restarts.
 pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
-    let SceneText { text, binary } = read_scene_text(path)?;
+    let SceneText { text, binary, azb } = read_scene_text(path)?;
     let _ = s.run("newScene", json!({}));
     // Here and not at the next command: a script can use a camera straight after opening a file.
     crate::cameras::make_defaults(&mut s.graph);
@@ -6737,7 +6757,13 @@ pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     g.end_batch();
     let _ = s.run("flushUndo", json!({}));
     s.scene_path = Some(path.to_string());
-    s.scene_type = Some(if binary.is_some() { Format::Mb } else { text_format(path, &text) });
+    s.scene_type = Some(if binary.is_some() {
+        Format::Mb
+    } else if azb {
+        Format::Azb
+    } else {
+        text_format(path, &text)
+    });
     crate::shading::scene_was_read(s);
     warnings.extend(crate::xjen::collections::scene_opened(s));
     s.mark_saved();
@@ -6809,7 +6835,7 @@ fn connect_to_scene(s: &mut Session, text: &str) {
 
 /// Adds a `.ma` or `.mb` scene file's contents to the scene. One undo step.
 pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
-    let SceneText { text, binary } = read_scene_text(path)?;
+    let SceneText { text, binary, .. } = read_scene_text(path)?;
     crate::references::note_scene_folder(s, path);
     // An imported file's images are found from where it was, as a referenced file's are.
     if let Some(dir) = std::path::Path::new(path).parent() {
@@ -7098,6 +7124,7 @@ pub const TRANSLATORS: &[(&str, &str, bool, bool, Option<&str>)] = &[
     ("mayaAscii", "ma", true, true, None),
     ("mayaBinary", "mb", true, true, None),
     (AZA_TYPE, AZA_EXTENSION, true, true, None),
+    (AZB_TYPE, AZB_EXTENSION, true, true, None),
     ("OBJ", "obj", true, false, Some("importObj")),
     ("OBJexport", "obj", false, true, Some("exportObj")),
     ("FBX", "fbx", true, false, Some("FBXImport")),
@@ -7223,6 +7250,7 @@ fn with_type_extension(path: &str, ty: Option<&str>) -> String {
             Some("mayaAscii") => return format!("{path}.ma"),
             Some("mayaBinary") => return format!("{path}.mb"),
             Some(AZA_TYPE) => return format!("{path}.{AZA_EXTENSION}"),
+            Some(AZB_TYPE) => return format!("{path}.{AZB_EXTENSION}"),
             _ => {}
         }
     }
@@ -7280,7 +7308,7 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(b("import", "i", "Add the file's contents to the scene."))
         .flag(b("exportAll", "ea", "Write the whole scene to the file."))
         .flag(b("exportSelected", "es", "Write the selection, what lies below it, its parents and the skeletons of its skins."))
-        .flag(FlagDef::new("type", "typ", ArgType::Any, Value::Null, "mayaAscii, mayaBinary, aztekAscii (Aztek's own text, .aza) or a translator's name."))
+        .flag(FlagDef::new("type", "typ", ArgType::Any, Value::Null, "mayaAscii, mayaBinary, aztekAscii (Aztek's own text, .aza), aztekBinary (Aztek's own binary, .azb) or a translator's name."))
         .flag(FlagDef::new("options", "op", ArgType::Any, Value::Null, "File translator options. Accepted for existing scripts."))
         .flag(b("force", "f", "Don't ask about unsaved changes. Nothing asks here."))
         .flag(b("query", "q", "Query mode."))

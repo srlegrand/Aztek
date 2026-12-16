@@ -793,7 +793,7 @@ fn load(s: &mut Session, at: usize, scene_edits: bool) -> Result<Vec<String>, St
     // importer reads (FBX for retargeting, OBJ, USD, Alembic...) through the file command's import, its nodes then
     // namespaced and tracked as the reference's like a scene's (#92).
     let ext = Path::new(&path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    let r = if matches!(ext.as_str(), "ma" | "mb" | "" | crate::ma_file::AZA_EXTENSION) {
+    let r = if matches!(ext.as_str(), "ma" | "mb" | "" | crate::ma_file::AZA_EXTENSION | crate::ma_file::AZB_EXTENSION) {
         crate::ma_file::import_scene(s, &path)
     } else {
         // FBX merges onto same-named nodes by default; a reference always adds its own.
@@ -2080,11 +2080,12 @@ pub fn register(c: &mut Commands<Session>) {
     );
 }
 
-/// The type a reference made without -type is written with: Aztek's text for an `.aza` file, mayaAscii otherwise.
+/// The type a reference made without -type is written with: Aztek's own for an `.aza` or `.azb` file, mayaAscii
+/// otherwise.
 fn default_file_type(path: &str) -> &'static str {
-    if crate::ma_file::Format::of_path(path) == crate::ma_file::Format::Aza {
-        crate::ma_file::AZA_TYPE
-    } else {
-        "mayaAscii"
+    match crate::ma_file::Format::of_path(path) {
+        crate::ma_file::Format::Aza => crate::ma_file::AZA_TYPE,
+        crate::ma_file::Format::Azb => crate::ma_file::AZB_TYPE,
+        _ => "mayaAscii",
     }
 }
