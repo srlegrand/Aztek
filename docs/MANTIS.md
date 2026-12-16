@@ -619,8 +619,8 @@ reference's history is what an edit makes unless asked.
 
 Files: `.ma` and `.mb` hold the node as itself (`createNode azPolyEdits`, its `edits` as a string) in the mesh's
 history, and read it back there. The reference has no such node, so it cannot make that mesh from such a file:
-unfold before saving for a file the reference is to open. `.aza` holds it as `.ma` does for now; holding it as a
-list of edits is the format's slice c.
+unfold before saving for a file the reference is to open. `.aza` and `.azb` hold its edits as a list, one
+statement per edit (below, Aztek's own scene format).
 
 Code: `crates/aztek_scene/src/poly_edits.rs`. Tests: `crates/aztek_scene/tests/poly_edits.rs`. Unit scenes:
 `tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma`, `a_fold_with_an_edit_after_it.ma`,
@@ -636,8 +636,9 @@ binary, `.azb` (since 16/12/2026; `aztekAscii`, `aztekBinary`, `.aza` and `.azb`
 what `.ma` holds, statement for statement, under a header of Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`),
 so the reference never takes it for its own file. The binary holds that same text byte for byte in far fewer bytes:
 words written once and named by number after, numbers held as numbers, the whole compressed. Reading an `.azb` gives
-back its `.aza` text and the same reader reads it, so the two forms cannot hold different scenes. What `.ma` cannot
-hold comes next (section 4 of the plan). docs/SCENE_FORMAT.md says what is in each file.
+back its `.aza` text and the same reader reads it, so the two forms cannot hold different scenes. What `.ma` can
+carry only as one string is written out in Aztek's forms: the modelling node's edits are a list (since 16/12/2026).
+docs/SCENE_FORMAT.md says what is in each file.
 
 | Do | How |
 | --- | --- |
@@ -653,6 +654,32 @@ that is not there, an empty one, one cut off half way and one of junk bytes are 
 leaves the scene as it was, and a save into a folder that is not there fails and leaves the file saved before. An
 `.azb` cut off anywhere, with a byte changed anywhere, of a later version, or whose header asks for more memory than
 is free (refused before anything is read, with both figures) fails with a message and the scene open stays.
+
+The modelling node's edits as a list (since 16/12/2026). `.ma` carries an `azPolyEdits` node's edits as one string
+of JSON, the only way the reference's format can carry them. In `.aza` (and so in `.azb`) each edit is a statement of
+its own under the node, its kind first, its fields as flags and each setting on a line of its own:
+
+    createNode azPolyEdits -n "wallEdits";
+    	polyEdit "polyBevel3" -components "e[4:7]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+    		-setting "offset" 0.15
+    		-setting "segments" 2;
+    	polyEdit "polySubdivideFacet" -components "f[0]" -on false
+    		-setting "divisions" 1;
+    	polyEdit "polyTweak" -on true -points [[2,0.0,0.3,0.0]];
+
+So a file shows which edits a mesh was made with, a change to one setting is a change to one line, and a merge of two
+versions of a file meets on lines, not inside one long string. Reading turns the list back into the string, so a
+scene reads the same from `.ma`, `.aza` and `.azb`. A list is written only when it reads back to the very string it
+came from; an edits string that would not (one written by hand with spaces in it, one that is not a list) stays as
+the `.ma` line, and an empty list stays `"[]"`. A statement that cannot be read (a value that is not one, a cut-off
+line, a kind that is not a string) is left out with a warning naming the node and the line, in the Script Editor and
+from `file -o`, and the node keeps the other edits; an edit of a kind this Aztek does not know is kept and passed
+over when the mesh is made, as from `.ma`. Code: `crates/aztek_scene/src/aza_edits.rs`, called from `to_aza_text`
+and the scene reader in `ma_file.rs`. Tests: `crates/aztek_scene/tests/aza_edits.rs` (the list written and read in
+`.aza` and `.azb`, through open, import and reference; an edit turned off; strings that stay strings; broken
+statements; the list cut off at every byte and with bytes changed; twenty thousand edits). Unit scene:
+`tests/unit_scenes/scene/a_modelling_node_as_a_list.aza`, two folds, one edit turned off and one fold that joins new
+edits.
 
 Found on the way: a scene file cut off inside a quoted string (a save that stopped half way, or bytes that are not a
 scene) ran the reader past the end of the text, and the panic ended Aztek. The reader now stops at the end, reads

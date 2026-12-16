@@ -206,7 +206,7 @@ How an item is worked:
 
 ## 4. The scene format
 
-1. (a and b done 16/12/2026) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+1. (a, b and c1 done 16/12/2026) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
    cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
    `.ma` and `.mb` stay read and written as now.
    Slices:
@@ -218,9 +218,7 @@ How an item is worked:
      Done).
    - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
      Slices of c:
-     - c1. (in progress, 16/12/2026 12:45 UTC) The modelling node's edits as a list in `.aza` and `.azb`: one
-       statement per edit, its settings readable one by one, read back into the same node; an edit the reader does
-       not know is skipped with a warning and the rest kept. `.ma` keeps the one string the reference can carry.
+     - c1. The modelling node's edits as a list in `.aza` and `.azb`: done 16/12/2026 (see Done).
      - c2. Compositing networks, once section 8 has them. Real-Time graphs and materials are plain nodes and
        connections, which `.ma` already holds.
 
@@ -330,6 +328,9 @@ How an item is worked:
   and translator name), `.azb` and the first bytes `89 41 5A 42 0D 0A 1A 0A` (`\x89AZB\r\n\x1a\n`), kept in
   `crates/aztek_scene/src/ma_file.rs`, `crates/aztek_scene/src/azb_file.rs` and `app/src/fileoptions.h`. Yours to
   give, as the text form's are. `translator -list` now names one type more again.
+- Scene format 4.1c1 (16/12/2026): in `.aza` the modelling node's edits are statements named `polyEdit` (a working
+  name, `STATEMENT` in `crates/aztek_scene/src/aza_edits.rs`), with `-setting "name" value` for each setting. The
+  word is yours to give; the reference has no command of that name.
 - Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
   `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
 - Geometry 1b (16/12/2026): new edits join the fold one behind, not at once: the newest edit stays a node of its own
@@ -528,6 +529,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Scene format 4.1c1, the modelling node's edits as a list: in `.aza` (and so `.azb`) each edit of an
+  `azPolyEdits` node is a `polyEdit` statement, its kind first, its fields as flags and each setting on a line of its
+  own; reading turns the list back into the string `.ma` carries, so the three forms hold the same scene. A list is
+  written only when it reads back to the very string; otherwise the `.ma` line stays. A statement that cannot be read
+  is left out with a warning naming the node and the line, and the rest are kept. Tried the wrong ways: lists cut at
+  every byte and with bytes changed (no panic), broken values, a kind that is not a string, a `polyEdit` outside the
+  node, hand-written JSON, empty lists, twenty thousand edits, open, import and reference. `aza_edits.rs`, its tests,
+  `tools/ui_checks/fold_list_file.py`, unit scene `scene/a_modelling_node_as_a_list.aza`; the fold unit scenes' `.aza`
+  and `.azb` written again. Left: compositing networks once section 8 has them (c2); the statement's name under
+  Questions.
 
 - 16/12/2026: Materials 1b, swatches. Every material and texture node in the Materials context shows Harold's
   picture of it under its name (`haroldSwatch`, as the Hypershade's swatches): a material on a ball, a texture flat.
