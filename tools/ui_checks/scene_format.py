@@ -3,8 +3,10 @@
 example is opened, File > Save Scene As offers aztekAscii (*.aza), the type is chosen and a name typed with no
 ending, and the file is saved as `.aza` under Aztek's header. A new scene, then File > Open Scene offers the type and
 opens the file: the same nodes are back and the window's title names it. File > Save Scene saves it again as `.aza`.
-The wrong ways: Save Scene As cancelled writes nothing, Open Scene of a file that is not there leaves the scene, a
-file of junk bytes named `.aza` and an empty one leave Aztek working.
+Then the binary form: Save Scene As with aztekBinary (*.azb) and a name with no ending writes an `.azb`, Open Scene
+offers the type and opens it with the same nodes, and the title names it. The wrong ways: Save Scene As cancelled
+writes nothing, Open Scene of a file that is not there leaves the scene, a file of junk bytes named `.aza`, an empty
+one and an `.azb` cut off half way leave Aztek working, the last with the scene open before untouched.
 Usage: xvfb-run -a -s "-screen 0 1920x1080x24" scene_format.py build/Aztek/AppRun [folder for pictures]."""
 import json
 import os
@@ -202,6 +204,35 @@ def run():
     check["still_aza"] = aza.read_text().splitlines()[0] if aza.exists() else ""
     check["added_saved"] = "added_after" in aza.read_text()
 
+    step("binary")
+    # Saved as aztekBinary from Save Scene As, a new scene, opened from Open Scene.
+    azb = work / "lighthouse_binary.azb"
+    with_binary = meshes()
+    check["save_as_azb"] = dialog("Save Scene As", "aztekBinary (*.azb)", "lighthouse_binary", picture="mantis-scene-format-azb-save-as")
+    check["azb_there"] = azb.exists()
+    check["azb_magic"] = azb.read_bytes()[:8].hex() if azb.exists() else ""
+    check["azb_size"] = azb.stat().st_size if azb.exists() else 0
+    check["aza_size"] = aza.stat().st_size if aza.exists() else 0
+    check["type_after_azb"] = cmds.file(q=True, type=True)
+    cmds.file(new=True, force=True)
+    settle(1.0)
+    check["open_azb"] = dialog("Open Scene", "aztekBinary (*.azb)", str(azb))
+    settle(3.0)
+    check["azb_meshes_back"] = meshes() == with_binary
+    check["azb_title"] = window.windowTitle()
+    mel.eval('string $p = `getPanel -withFocus`; if (`getPanel -typeOf $p` != "modelPanel") $p = "modelPanel4"; lookThru $p shotCam; modelEditor -e -displayTextures 1 -displayAppearance "smoothShaded" $p;')
+    settle(4.0)
+    screen("mantis-scene-format-azb-opened")
+    # Cut off half way: an error, and the scene open stays.
+    half = work / "half.azb"
+    half.write_bytes(azb.read_bytes()[: check["azb_size"] // 2])
+    try:
+        cmds.file(str(half), open=True, force=True)
+        check["half_opened"] = True
+    except Exception as e:
+        check["half_error"] = str(e)
+    check["scene_kept_after_half"] = meshes() == with_binary
+
     step("wrong ways")
     # The wrong ways.
     try:
@@ -261,4 +292,12 @@ QApplication.instance().quit()
     assert got["still_aza"] == "//Aztek ASCII 1.0 scene" and got["added_saved"], got
     assert "missing_opened" not in got and got["scene_kept_after_missing"], got
     assert got["working_after_junk"], got
-print("Scene format passed: saved as .aza from Save Scene As, opened from Open Scene, saved again; cancelled, missing, junk and empty files left Aztek working.")
+    n = got["save_as_azb"]
+    assert n["dialog"] and n["chosen_filter"] == "aztekBinary (*.azb)" and "left_up" not in n, n
+    assert got["azb_there"] and got["azb_magic"] == "89415a420d0a1a0a" and got["type_after_azb"] == ["aztekBinary"], got
+    assert 0 < got["azb_size"] < got["aza_size"], got
+    n = got["open_azb"]
+    assert n["dialog"] and "aztekBinary (*.azb)" in n["filters"] and "left_up" not in n, n
+    assert got["azb_meshes_back"] and "lighthouse_binary.azb" in got["azb_title"], got
+    assert "half_opened" not in got and "cut off" in got.get("half_error", "") and got["scene_kept_after_half"], got
+print("Scene format passed: saved as .aza and .azb from Save Scene As, opened from Open Scene, saved again; cancelled, missing, junk, empty and cut off files left Aztek working.")
