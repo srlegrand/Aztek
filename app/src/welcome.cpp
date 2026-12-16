@@ -135,16 +135,6 @@ QIcon welcome_icon(const QString& name, const QColor& c) {
     return QIcon(pm);
 }
 
-// "rigging_ik_arm.ma" reads "Rigging IK arm".
-QString label_of(const QString& name) {
-    static const QHash<QString, QString> kept = {{"ik", "IK"}, {"fk", "FK"}, {"uv", "UV"}, {"uvs", "UVs"}, {"usd", "USD"}, {"nurbs", "NURBS"}};
-    QStringList words = QFileInfo(name).completeBaseName().split('_', Qt::SkipEmptyParts);
-    for (QString& w : words) w = kept.value(w.toLower(), w);
-    QString label = words.join(' ');
-    if (!label.isEmpty()) label[0] = label[0].toUpper();
-    return label;
-}
-
 // A GET in a thread of its own, the answer back on the interface thread. Through the update check's HTTPS client and
 // proxy settings.
 void fetch(QObject* owner, const QString& url, std::function<void(const QJsonDocument&)> done) {
@@ -268,13 +258,20 @@ QPushButton* link_button(const QString& text, const QString& url, QWidget* paren
 
 // The welcome screen open now, if one is.
 static QPointer<QDialog> open;
+// The screen tells the core when it opens and closes (appHome -e -visible), and the core passes that back here as a
+// request a moment later. Those echoes are let by: acted on, the close of one screen would close the next one opened
+// before the echo came back.
+static int own_echoes = 0;
 
 void MainWindow::app_home(const QJsonObject& o) {
     if (o.contains("iconVisible") && home_button_) home_button_->setVisible(o["iconVisible"].toBool());
-    if (o.contains("visible")) {
+    if (o.contains("visible") && own_echoes > 0) {
+        --own_echoes;
+    } else if (o.contains("visible")) {
         const bool want = o["visible"].toBool();
-        if (want && !open) show_welcome(false);
-        if (!want && open) open->close();
+        const bool up = open && open->isVisible();
+        if (want && !up) show_welcome(false);
+        if (!want && up) open->close();
     }
     // Made again, its recent files are read afresh.
     if (o["updateRecentFiles"].toBool() && open) show_welcome(false);
@@ -304,8 +301,12 @@ void MainWindow::show_welcome(bool at_startup) {
     d->setObjectName("welcome");
     d->setWindowTitle("Welcome to Aztek");
     // appHome -q -v reads whether it is up.
+    ++own_echoes;
     exec_quiet("appHome", QJsonObject{{"edit", true}, {"visible", true}});
-    connect(d, &QDialog::finished, this, [this] { exec_quiet("appHome", QJsonObject{{"edit", true}, {"visible", false}}); });
+    connect(d, &QDialog::finished, this, [this] {
+        ++own_echoes;
+        exec_quiet("appHome", QJsonObject{{"edit", true}, {"visible", false}});
+    });
     d->resize(980, 640);
     if (!was.isNull()) d->setGeometry(was);
     auto* outer = new QVBoxLayout(d);
@@ -391,7 +392,23 @@ void MainWindow::show_welcome(bool at_startup) {
         });
         left->addWidget(list);
     }
-    left->addWidget(heading("Examples", d, "folder", QColor(110, 200, 120)));
+    {
+        // The gallery holds the same examples with their pictures.
+        auto* row = new QHBoxLayout();
+        row->addWidget(heading("Examples", d, "folder", QColor(110, 200, 120)), 1);
+        auto* browse = new QPushButton("Browse with pictures...", d);
+        browse->setObjectName("homeExamplesBrowse");
+        browse->setFlat(true);
+        browse->setCursor(Qt::PointingHandCursor);
+        connect(browse, &QPushButton::clicked, this, [this, d] {
+            d->close();
+            show_examples_gallery();
+        });
+        row->addWidget(browse);
+        left->addLayout(row);
+    }
+    // The examples by the titles the gallery gives them, in its order and under its headings (examples.h). Mantis's
+    // open into their context, as from the gallery.
     auto* examples = new QTreeWidget(d);
     examples->setObjectName("homeLearning");
     examples->setHeaderHidden(true);
@@ -401,24 +418,22 @@ void MainWindow::show_welcome(bool at_startup) {
         auto* it = new QTreeWidgetItem(examples, {"The examples couldn't be written to your data folder"});
         it->setDisabled(true);
     } else {
-        auto add_scenes = [](QTreeWidgetItem* under, QTreeWidget* tree, const QDir& dir) {
-            for (const QString& name : dir.entryList({"*.ma"}, QDir::Files, QDir::Name)) {
-                // Those that start ref_ are what the references example points at.
-                if (name.startsWith("ref_")) continue;
-                auto* it = under ? new QTreeWidgetItem(under, {label_of(name)}) : new QTreeWidgetItem(tree, {label_of(name)});
-                it->setData(0, Qt::UserRole, dir.absoluteFilePath(name));
-                it->setToolTip(0, dir.absoluteFilePath(name));
+        QTreeWidgetItem* group = nullptr;
+        QString shown = "\x01";
+        for (const Example& e : list_examples(root)) {
+            // Those with an order are the README's: they come first, under one heading of their own, opened.
+            const QString section = e.order >= 0 ? QStringLiteral("\x02") : e.section;
+            if (section != shown) {
+                shown = section;
+                group = new QTreeWidgetItem(examples, {e.order >= 0 ? QStringLiteral("Start here") : example_section_title(e.section)});
+                group->setExpanded(e.order >= 0);
             }
-        };
-        const QDir dir(root);
-        for (const QString& sub : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-            const QDir in(dir.absoluteFilePath(sub));
-            if (sub == "scripts" || in.entryList({"*.ma"}, QDir::Files).isEmpty()) continue;
-            auto* group = new QTreeWidgetItem(examples, {label_of(sub)});
-            add_scenes(group, examples, in);
+            auto* it = new QTreeWidgetItem(group, {e.title});
+            it->setData(0, Qt::UserRole, e.path);
+            it->setData(0, Qt::UserRole + 2, example_context(e.section));
+            it->setToolTip(0, e.text.isEmpty() ? QDir::toNativeSeparators(e.path) : e.text + "\n\n" + QDir::toNativeSeparators(e.path));
         }
-        add_scenes(nullptr, examples, dir);
-        const QDir scripts(dir.absoluteFilePath("scripts"));
+        const QDir scripts(QDir(root).absoluteFilePath("scripts"));
         const QStringList files = scripts.entryList({"*.py", "*.mel"}, QDir::Files, QDir::Name);
         if (!files.isEmpty()) {
             auto* group = new QTreeWidgetItem(examples, {"Scripts"});
@@ -429,7 +444,7 @@ void MainWindow::show_welcome(bool at_startup) {
             }
         }
     }
-    examples->setToolTip("Double-click to open: scenes open, scripts go to the Script Editor");
+    examples->setToolTip("Double-click to open: scenes open (Mantis's into their context), scripts go to the Script Editor");
     connect(examples, &QTreeWidget::itemActivated, this, [this, d](QTreeWidgetItem* it) {
         const QString path = it->data(0, Qt::UserRole).toString();
         if (path.isEmpty()) return;
@@ -439,8 +454,9 @@ void MainWindow::show_welcome(bool at_startup) {
             return;
         }
         if (!confirm_unsaved()) return;
+        const QString context = it->data(0, Qt::UserRole + 2).toString();
         d->close();
-        open_file(path);
+        open_example(path, context);
     });
     left->addWidget(examples, 1);
 

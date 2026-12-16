@@ -572,3 +572,45 @@ fn every_example_has_a_picture_and_words() {
     }
     assert!(problems.is_empty(), "{} of {} examples:\n{}", problems.len(), all.len(), problems.join("\n"));
 }
+
+/// The gallery and the Welcome screen open a Mantis example into the context its folder is named for. They read
+/// that from `example_context` in `app/src/examples.cpp`, which has to name every folder under `examples/mantis/`
+/// with the context's key and name nothing else, or an example would open into the wrong context or none.
+#[test]
+fn the_interface_opens_each_mantis_folder_into_its_context() {
+    let source = std::fs::read_to_string(repo("app/src/examples.cpp")).expect("app/src/examples.cpp");
+    let start = source.find("QString example_context(").expect("example_context in examples.cpp");
+    let body = &source[start..start + source[start..].find("\n}").expect("the end of example_context")];
+    // Its table: {"mantis/<folder>", "<key>"} pairs.
+    let mut table = std::collections::BTreeMap::new();
+    let mut rest = body;
+    while let Some(at) = rest.find("{\"mantis/") {
+        rest = &rest[at + 2..];
+        let folder = rest[..rest.find('"').unwrap()].trim_start_matches("mantis/").to_string();
+        let after = &rest[rest.find(',').unwrap()..];
+        let q = after.find('"').unwrap() + 1;
+        let key = after[q..q + after[q..].find('"').unwrap()].to_string();
+        table.insert(folder, key);
+    }
+    let mut problems = Vec::new();
+    let root = repo("examples/mantis");
+    let mut on_disk = Vec::new();
+    for e in std::fs::read_dir(&root).unwrap().flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if !e.path().is_dir() || scenes(&e.path()).is_empty() {
+            continue;
+        }
+        on_disk.push(name.clone());
+        match (context_of(&name), table.get(&name)) {
+            (Some(want), Some(got)) if want == got => {}
+            (want, got) => problems.push(format!("examples/mantis/{name}: the interface opens it into {got:?}, its context is {want:?}")),
+        }
+    }
+    for folder in table.keys() {
+        if !on_disk.contains(folder) {
+            problems.push(format!("examples.cpp names mantis/{folder}, which holds no example"));
+        }
+    }
+    assert!(!on_disk.is_empty(), "no folder of examples under {}", root.display());
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

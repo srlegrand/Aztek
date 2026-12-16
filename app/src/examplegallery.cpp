@@ -29,21 +29,6 @@ namespace {
 
 constexpr int kThumbW = 320, kThumbH = 180;
 
-// The Context View's context for a scene under examples/mantis/<folder>.
-QString context_of(const QString& section) {
-    static const QHash<QString, QString> keys = {{"mantis/scene", "scene"}, {"mantis/geometry", "geometry"}, {"mantis/simulation", "simulation"},
-                                                 {"mantis/rig_and_animation", "rig"}, {"mantis/lighting", "lighting"}, {"mantis/compute", "compute"},
-                                                 {"mantis/machine_learning", "ml"}, {"mantis/real_time", "realtime"}};
-    return keys.value(section);
-}
-
-QString section_title(const QString& section) {
-    if (section.isEmpty()) return "More";
-    QStringList parts;
-    for (const QString& p : section.split('/', Qt::SkipEmptyParts)) parts << example_words(p);
-    return parts.join(" / ");
-}
-
 // What a scene with no picture shows, so the gap is plain to see.
 QPixmap no_picture() {
     QPixmap p(kThumbW, kThumbH);
@@ -102,7 +87,7 @@ public:
             const QString section = e.order >= 0 ? QStringLiteral("\x02") : e.section;
             if (section != shown_section) {
                 shown_section = section;
-                heading = new QLabel(e.order >= 0 ? QStringLiteral("Start here") : section_title(e.section), page);
+                heading = new QLabel(e.order >= 0 ? QStringLiteral("Start here") : example_section_title(e.section), page);
                 QFont f = heading->font();
                 f.setPointSizeF(f.pointSizeF() * 1.3);
                 f.setBold(true);
@@ -176,7 +161,7 @@ private:
         const QString path = e.path, section = e.section;
         connect(open, &QPushButton::clicked, this, [this, path, section] {
             if (!main_->confirm_unsaved()) return;
-            main_->open_example(path, context_of(section));
+            main_->open_example(path, example_context(section));
         });
         connect(import, &QPushButton::clicked, this, [path] {
             az::exec("file", QJsonObject{{"args", QJsonArray{path}}, {"import", true}});
@@ -249,8 +234,8 @@ void MainWindow::show_examples_gallery() {
 }
 
 void MainWindow::open_example(const QString& path, const QString& context) {
-    open_file(path);
-    if (context.isEmpty()) return;
+    // A scene that did not open leaves the Context View on the scene that is still there.
+    if (!open_file(path) || context.isEmpty()) return;
     // The Geometry context is of one object: the mesh with the most history.
     if (context == "geometry")
         mel("{ string $best = \"\"; int $most = 0; for ($m in `ls -type mesh -noIntermediate`) { string $h[] = `listHistory $m`; if (size($h) > $most) { $most = size($h); string $p[] = `listRelatives -parent $m`; $best = $p[0]; } } "

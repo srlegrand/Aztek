@@ -112,6 +112,20 @@ void read_about(const QString& file, Example& e) {
 
 } // namespace
 
+QString example_section_title(const QString& section) {
+    if (section.isEmpty()) return "More";
+    QStringList parts;
+    for (const QString& p : section.split('/', Qt::SkipEmptyParts)) parts << example_words(p);
+    return parts.join(" / ");
+}
+
+QString example_context(const QString& section) {
+    static const QHash<QString, QString> keys = {{"mantis/scene", "scene"}, {"mantis/geometry", "geometry"}, {"mantis/simulation", "simulation"},
+                                                 {"mantis/rig_and_animation", "rig"}, {"mantis/lighting", "lighting"}, {"mantis/compute", "compute"},
+                                                 {"mantis/machine_learning", "ml"}, {"mantis/real_time", "realtime"}};
+    return keys.value(section);
+}
+
 QList<Example> list_examples(const QString& root) {
     QList<Example> out;
     if (root.isEmpty()) return out;

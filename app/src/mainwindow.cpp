@@ -2163,11 +2163,12 @@ void MainWindow::open_scene() {
     if (!f.isEmpty()) open_file(f);
 }
 
-void MainWindow::open_file(const QString& path) {
+bool MainWindow::open_file(const QString& path) {
     QString err = take(aztek_file("open", path.toUtf8().constData()));
     Host::get()->poke();
     if (err.isEmpty()) add_recent_file(path);
     update_title();
+    return err.isEmpty();
 }
 
 bool MainWindow::save_scene(bool as) {
