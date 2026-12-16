@@ -39,10 +39,21 @@ NodeEditor::NodeEditor(QWidget* parent) : QWidget(parent) {
 
 void NodeEditor::graph_selection(int depth) {
     depth_ = depth;
+    upstream_ = false;
     roots_.clear();
     for (const QJsonValue& v : state()["selection"].toArray()) roots_ << v.toString().section('.', 0, 0);
     refresh();
     // Lay out from scratch: a new graph.
+    update();
+}
+
+void NodeEditor::graph_upstream() {
+    // One refresh with everything in it, so the roots are laid out among what feeds them and not first alone.
+    depth_ = 0;
+    upstream_ = true;
+    roots_.clear();
+    for (const QJsonValue& v : state()["selection"].toArray()) roots_ << v.toString().section('.', 0, 0);
+    refresh();
     update();
 }
 
@@ -78,7 +89,7 @@ void NodeEditor::clear_graph() {
 }
 
 void NodeEditor::refresh() {
-    QJsonObject arg{{"roots", QJsonArray::fromStringList(roots_)}, {"depth", depth_}};
+    QJsonObject arg{{"roots", QJsonArray::fromStringList(roots_)}, {"depth", depth_}, {"upstream", upstream_}};
     QString text = QString::fromUtf8(QJsonDocument(arg).toJson(QJsonDocument::Compact));
     load(query("nodeGraph", text).toObject());
 }

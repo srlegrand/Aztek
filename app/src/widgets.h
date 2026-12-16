@@ -32,6 +32,9 @@ void show_thanks(QWidget* parent);
 void show_relationship_editor(QWidget* parent, const QString& kind);
 QWidget* make_relationship_editor(QWidget* parent, const QString& kind);
 QWidget* make_hypershade(QWidget* parent);
+// The reference's Graph menu of the Hypershade, by its runtime command's word: upstream, upDownstream, materials,
+// addSelected, clear. The window is the one make_hypershade made.
+void hypershade_graph(QWidget* hypershade, const QString& how);
 
 
 // A command's settings, built from its flags and remembered between sessions.

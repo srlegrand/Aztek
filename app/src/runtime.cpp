@@ -206,6 +206,18 @@ void MainWindow::build_runtime() {
     r("SetDrivenKeyOptions", "Windows", "Set Driven Key", [this] { show_set_driven_key(); });
     r("UVEditor", "Windows", "UV Editor", [this] { show_uv_editor(); });
     r("HypershadeWindow", "Windows", "UberShade", [this] { show_hypershade(); });
+    // The UberShade's Graph menu by the reference's names, so a script or another panel can graph into its work area.
+    for (auto [name, how, ann] : {std::tuple{"HypershadeGraphUpstream", "upstream", "Graph the selection and what feeds it in the UberShade"},
+                                  {"HypershadeGraphUpDownstream", "upDownstream", "Graph what the selection is wired to, both ways, in the UberShade"},
+                                  {"HypershadeGraphMaterialsOnSelectedObjects", "materials", "Graph the materials on the selected objects in the UberShade"},
+                                  {"HypershadeGraphAddSelected", "addSelected", "Add the selection to the UberShade's graph"},
+                                  {"HypershadeGraphClearGraph", "clear", "Clear the UberShade's graph"}}) {
+        QString w = how;
+        r(name, "Windows", ann, [this, w] {
+            show_hypershade();
+            hypershade_graph(hypershade_window_, w);
+        });
+    }
     r("RenderViewWindow", "Windows", "Harold RenderView", [this] { show_render_view(this); });
     r("RenderGlobalsWindow", "Windows", "Render Settings", [this] { show_render_settings(this); });
     r("RenderToTextureWindow", "Rendering", "Render to Texture settings", [this] { show_render_to_texture(this); });

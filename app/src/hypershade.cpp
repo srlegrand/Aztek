@@ -399,6 +399,23 @@ private:
         if (NodeEditor* ed = editor()) ed->graph_selection(depth);
     }
 
+public:
+    void graph_command(const QString& how) {
+        NodeEditor* ed = editor();
+        if (!ed) return;
+        if (how == "upstream") ed->graph_upstream();
+        else if (how == "upDownstream") ed->graph_selection(1);
+        else if (how == "materials") {
+            exec("hyperShade", QJsonObject{{"shaderNetworksSelectMaterialNodes", true}});
+            ed->graph_upstream();
+        } else if (how == "addSelected") ed->add_selected();
+        else if (how == "clear") ed->clear_graph();
+        // Framed once the window has its size.
+        QTimer::singleShot(0, this, [this] { frame(); });
+    }
+
+private:
+
     // Graph Network from the Browser: any node, a render setting, camera, light or shading group as well as a material.
     // One that nothing is wired to shows all its attributes, so there is something to wire from.
     void graph_node(const QString& n) {
@@ -582,6 +599,10 @@ private:
 
 QWidget* make_hypershade(QWidget* parent) {
     return new Hypershade(parent);
+}
+
+void hypershade_graph(QWidget* hypershade, const QString& how) {
+    if (auto* h = dynamic_cast<Hypershade*>(hypershade)) h->graph_command(how);
 }
 
 void MainWindow::show_hypershade() {

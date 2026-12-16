@@ -25,6 +25,8 @@ class NodeEditor : public QWidget {
 public:
     explicit NodeEditor(QWidget* parent = nullptr);
     void graph_selection(int depth);
+    // The selection and everything that feeds it, however far up (Graph > Input Connections in the reference).
+    void graph_upstream();
     void add_selected();
     // Puts the named nodes in the graph, as -addNode does.
     // `mode` is how much of each shows (1, 2 or 3); 0 leaves it as the editor would have it.
@@ -66,6 +68,7 @@ private:
     bool wire_from_output_ = true;
     QPointF wire_to_;
     int depth_ = 1;
+    bool upstream_ = false;
     QStringList roots_;
 };
 
