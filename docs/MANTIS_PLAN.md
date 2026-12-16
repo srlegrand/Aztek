@@ -249,7 +249,7 @@ How an item is worked:
      makes and breaks links between the selected lights and objects, and Harold renders by it. An example and unit
      scenes: done 16/12/2026 (see Done).
    - b. Light filters (the reference renderer's blocker, gobo and decay) as nodes above the lights they act on, with
-     Harold honouring them.
+     Harold honouring them. (in progress, 16/12/2026 14:45 UTC)
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take.
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
