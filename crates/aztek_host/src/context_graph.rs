@@ -32,7 +32,7 @@ pub const CONTEXTS: &[(&str, &str)] = &[
 const SIM_TYPES: &[&str] = &["nBase", "dynBase", "nucleus", "rigidBody", "rigidSolver", "dynamicConstraint", "hairSystem", "particle", "pointEmitter", "field", "nComponent", "fluidShape", "spring"];
 const RIG_TYPES: &[&str] = &["joint", "ikHandle", "ikEffector", "ikSolver", "geometryFilter", "animLayer", "pairBlend", "character", "motionPath", "expression", "blendWeighted", "dagPose", "HIKCharacterNode", "HIKSolverNode", "HIKRetargeterNode", "HIKState2SK", "HIKSK2State", "HIKEffector2State", "HIKState2Effector", "HIKControlSetNode", "HIKSkeletonGeneratorNode", "timeEditorClip", "timeEditorTracks"];
 const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "parentConstraint", "aimConstraint", "scaleConstraint", "poleVectorConstraint", "geometryConstraint", "normalConstraint", "tangentConstraint", "pointOnPolyConstraint"];
-const LIGHT_TYPES: &[&str] = &["light", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
+const LIGHT_TYPES: &[&str] = &["light", "aiLightBlocker", "aiLightDecay", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
 /// Bookkeeping nodes that hang off what a network shows and say nothing in it.
 const QUIET_TYPES: &[&str] = &[
     "objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition",
@@ -657,7 +657,7 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
     // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
     if context == "lighting" {
         let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
-        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !net.boundary.contains(i))).cloned().collect();
+        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !is_filter(g, *id) && !net.boundary.contains(i))).cloned().collect();
         for s in &settings {
             for l in &lights {
                 net.wire(l.clone(), s.clone());
@@ -691,6 +691,55 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
         }
     }
     net
+}
+
+/// Whether a node is a light filter, or the transform over a light blocker.
+fn is_filter(g: &Graph, id: NodeId) -> bool {
+    let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next().unwrap_or(id) } else { id };
+    is_any(g, shape, FILTER_TYPES)
+}
+
+const FILTER_TYPES: &[&str] = &["aiLightBlocker", "aiLightDecay"];
+
+/// What a light filter does, in a few words: "box, density 1", "fades in 1 to 2, out 8 to 10".
+fn filter_line(g: &Graph, shape: NodeId) -> String {
+    let f = |a: &str| g.node(shape).and_then(|n| n.ty().attr_index(a).and_then(|i| n.value(i).scalar())).unwrap_or(0.0);
+    let n = crate::mel::fmt_float;
+    if is_any(g, shape, &["aiLightDecay"]) {
+        let mut parts = Vec::new();
+        if f("useNearAtten") != 0.0 {
+            parts.push(format!("in {} to {}", n(f("nearStart")), n(f("nearEnd"))));
+        }
+        if f("useFarAtten") != 0.0 {
+            parts.push(format!("out {} to {}", n(f("farStart")), n(f("farEnd"))));
+        }
+        return if parts.is_empty() { "fades nothing".into() } else { format!("fades {}", parts.join(", ")) };
+    }
+    let kind = ["box", "sphere", "plane", "cylinder"].get(f("geometryType") as usize).copied().unwrap_or("box");
+    let fed = g.destinations(&aztek_scene::plug::PlugRef::new(shape, g.node(shape).and_then(|n| n.ty().attr_index("message")).unwrap_or(0) as i32)).len();
+    let mut line = format!("{kind}, density {}", n(f("density")));
+    if fed == 0 {
+        line.push_str(", on no light");
+    }
+    line
+}
+
+/// What a wire from a light filter to a light means: Filter it, or Stop Filtering it where the filter is on it already.
+fn filter_options(g: &Graph, filter: NodeId, light: NodeId, out: &mut Vec<(String, String)>) {
+    if !is_filter(g, filter) {
+        return;
+    }
+    let shape = if dag::is_transform(g, filter) { dag::shapes(g, filter, false).into_iter().next().unwrap_or(filter) } else { filter };
+    let Some(lshape) = aztek_scene::lights::shape_of(g, light).or_else(|| g.node(light).is_some_and(|n| n.ty().is_a("light")).then_some(light)) else { return };
+    let (fname, lname, label) = (g.path(shape), g.path(lshape), g.node(light).map(|n| n.name().to_string()).unwrap_or_default());
+    let Some(array) = g.node(lshape).and_then(|n| n.ty().attr_index("aiFilters")).map(|i| aztek_scene::plug::PlugRef::new(lshape, i as i32)) else { return };
+    let on: Vec<i32> = g.elements(&array).iter().filter(|e| g.source(e).is_some_and(|s| s.node == shape)).map(|e| e.element).collect();
+    if on.is_empty() {
+        out.push((format!("Filter {label}"), format!("connectAttr -na {fname}.message {lname}.aiFilters")));
+    } else {
+        let lines: Vec<String> = on.iter().map(|i| format!("disconnectAttr {fname}.message {lname}.aiFilters[{i}]")).collect();
+        out.push((format!("Stop Filtering {label}"), lines.join("; ")));
+    }
 }
 
 /// The most objects a light is wired to in the Lighting network; past it only its line says what it lights.
@@ -997,6 +1046,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         _ => {}
     }
     match context {
+        "lighting" if is_any(g, shape, FILTER_TYPES) => filter_line(g, shape),
         "lighting" => {
             let mut parts = Vec::new();
             if let Some(i) = float_attr(g, shape, "intensity") {
@@ -1363,6 +1413,8 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Area", "shadingNode -asLight aiAreaLight"),
     ("lighting", "Harold", "Sky Dome", "shadingNode -asLight aiSkyDomeLight"),
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
+    ("lighting", "Light Filters", "Blocker (on selected lights)", "{string $ls[] = `ls -sl -dag -type light`; string $b = `createNode aiLightBlocker`; setAttr ($b + \".density\") 1; for ($l in $ls) connectAttr -na ($b + \".message\") ($l + \".aiFilters\"); string $p[] = `listRelatives -p $b`; select -r $p[0];}"),
+    ("lighting", "Light Filters", "Decay (on selected lights)", "{string $ls[] = `ls -sl -dag -type light`; string $d = `createNode aiLightDecay`; setAttr ($d + \".useFarAtten\") 1; setAttr ($d + \".farStart\") 5; setAttr ($d + \".farEnd\") 10; for ($l in $ls) connectAttr -na ($d + \".message\") ($l + \".aiFilters\"); select -r $d;}"),
     ("lighting", "Light Linking", "Make Light Links (selected lights and objects)", "lightlink -make -useActiveLights -useActiveObjects"),
     ("lighting", "Light Linking", "Break Light Links (selected lights and objects)", "lightlink -b -useActiveLights -useActiveObjects"),
     ("ml", "Models", "Model", "createNode azModel"),
@@ -1941,6 +1993,14 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     let both_objects = dag::is_transform(g, a) && dag::is_transform(g, b);
     if context == "simulation" {
         simulation_options(g, a, b, &from, &to, &mut out);
+    }
+    // A light filter onto a light, either way round: filter it, or stop.
+    if context == "lighting" {
+        filter_options(g, a, b, &mut out);
+        filter_options(g, b, a, &mut out);
+        if !out.is_empty() {
+            return json!(out.into_iter().map(|(l, m)| json!([l, m])).collect::<Vec<_>>());
+        }
     }
     match context.as_str() {
         "compute" | "ml" => {

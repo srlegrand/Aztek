@@ -4950,6 +4950,56 @@ pub fn rig_items(g: &Graph) -> Vec<RigItem> {
             out.push(rig_item(g, id, id, "ikHandle", [200, 200, 255, 255], segs));
         } else if let Some(items) = crate::dyn_draw::glyph(g, id) {
             out.extend(items);
+        } else if ty.name == "aiLightBlocker" {
+            // Drawn as the shape it blocks with: a box or a sphere one unit across, a unit square, a cylinder.
+            let kind = ty.attr_index("geometryType").and_then(|i| n.value(i).scalar()).unwrap_or(0.0) as i64;
+            let at = |p: DVec3| w.transform_point3(p);
+            let mut segs = Vec::new();
+            let circle = |segs: &mut Vec<(DVec3, DVec3)>, f: &dyn Fn(f64) -> DVec3| {
+                for k in 0..32 {
+                    let (a, b) = (k as f64 / 32.0 * std::f64::consts::TAU, (k + 1) as f64 / 32.0 * std::f64::consts::TAU);
+                    segs.push((at(f(a)), at(f(b))));
+                }
+            };
+            match kind {
+                1 => {
+                    circle(&mut segs, &|t| DVec3::new(t.cos(), t.sin(), 0.0) * 0.5);
+                    circle(&mut segs, &|t| DVec3::new(t.cos(), 0.0, t.sin()) * 0.5);
+                    circle(&mut segs, &|t| DVec3::new(0.0, t.cos(), t.sin()) * 0.5);
+                }
+                2 => {
+                    let c = [DVec3::new(-0.5, -0.5, 0.0), DVec3::new(0.5, -0.5, 0.0), DVec3::new(0.5, 0.5, 0.0), DVec3::new(-0.5, 0.5, 0.0)];
+                    for k in 0..4 {
+                        segs.push((at(c[k]), at(c[(k + 1) % 4])));
+                    }
+                    segs.push((at(c[0]), at(c[2])));
+                    segs.push((at(c[1]), at(c[3])));
+                }
+                3 => {
+                    for y in [-0.5, 0.5] {
+                        circle(&mut segs, &|t| DVec3::new(t.cos() * 0.5, y, t.sin() * 0.5));
+                    }
+                    for k in 0..4 {
+                        let t = k as f64 * std::f64::consts::FRAC_PI_2;
+                        segs.push((at(DVec3::new(t.cos() * 0.5, -0.5, t.sin() * 0.5)), at(DVec3::new(t.cos() * 0.5, 0.5, t.sin() * 0.5))));
+                    }
+                }
+                _ => {
+                    for a in 0..3 {
+                        let (b, c) = ((a + 1) % 3, (a + 2) % 3);
+                        for (sb, sc) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)] {
+                            let mut p = DVec3::ZERO;
+                            p[b] = sb;
+                            p[c] = sc;
+                            let (mut p0, mut p1) = (p, p);
+                            p0[a] = -0.5;
+                            p1[a] = 0.5;
+                            segs.push((at(p0), at(p1)));
+                        }
+                    }
+                }
+            }
+            out.push(rig_item(g, id, aztek_scene::dag::transform_of(g, id), "locator", [230, 140, 40, 255], segs));
         } else if ty.is_a("locator") {
             let lp = n.data().vec3(Locator::LOCAL_POSITION);
             let ls = n.data().vec3(Locator::LOCAL_SCALE);
