@@ -418,6 +418,13 @@ top finds an example by its words.
 
 *Finding an example by its words.*
 
+The Welcome screen lists the same examples by the same titles, and a double-click opens one of Mantis's into its
+context.
+
+![The Welcome screen's Examples list: Start here opened, then the Mantis contexts](docs/mantis-welcome-examples.png)
+
+*The examples on the Welcome screen.*
+
 Mantis has 13 examples: a village street (Scene), a market stall (Geometry), washing day in a gale (Simulation), a
 courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
 overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.

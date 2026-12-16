@@ -157,7 +157,7 @@ How an item is worked:
      - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
        `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
-   - d. (d1 done 16/12/2026; d2 in progress; d3 in progress) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (d1 and d3 done 16/12/2026; d2 in progress) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
@@ -172,7 +172,8 @@ How an item is worked:
        (joints only) take theirs from the view (`picture: view`), on its black background, and the rain of
        `washing_day_in_a_gale` is not in its picture. `rig_arm` is small and far off through `persp`, having
        no camera of its own. `nurbs_curves` is rendered with Render Curve set just for the picture.
-     - d3. (in progress, 16/12/2026 03:40 UTC) The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context.
+     - d3. The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context: done
+       16/12/2026 (see Done).
 
 ## 2. Compute
 
@@ -270,6 +271,10 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- 9d3, in `main`'s code: the Welcome screen's own close came back from the core as `appHome -visible 0` and closed a
+  Welcome screen opened again within that moment (`app/src/welcome.cpp` now lets its own echoes by), and
+  `MainWindow::open_file` now says whether the scene opened. `main`'s Welcome screen also lists no Mantis examples
+  there, since it reads one folder deep. Take the echo fix to `main`?
 - Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
   `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
 - Geometry 1a: `.ma` and `.mb` hold the node as itself, so the reference cannot make a folded mesh from such a file.
@@ -465,6 +470,13 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Contexts, 9d3: the Welcome screen lists the examples by the gallery's titles, order and headings (Start
+  here opened first), shares `list_examples` and `example_context` with the gallery, and opens Mantis's into their
+  context; Browse with pictures opens the gallery. An example that fails to open leaves the scene and the Context
+  View as they were. Fixed on the way, in `main`'s `welcome.cpp`: the Welcome screen closed and opened again before
+  its close had gone round the core (Help > Welcome Screen at once) was closed by that echo. Mantis examples were
+  missing from the Welcome screen before (it read one folder deep). Checked by `tools/ui_checks/welcome_examples.py`
+  under Xvfb and `the_interface_opens_each_mantis_folder_into_its_context`. Left: nothing.
 - 16/12/2026: Stability pass, Geometry (`context_stability.py geometry geometry` under Xvfb, stopped by its 40 minute
   limit): `a_market_stall` and 10 unit scenes, the two folds among them (Unfold pressed, every node's menu and entry,
   Tab, drags); Aztek was there at every scene. All 331 error lines were the memory check refusing an edit pressed
