@@ -23,6 +23,7 @@ SHOTS = [
     ("scene", "scene/a_village_street.ma", "load", "mantis-context-scene"),
     ("geometry", "../../tests/unit_scenes/geometry/two_branches_into_one.ma", "mix", "mantis-context-geometry"),
     ("geometry", "../../tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma", "boxEdits", "mantis-geometry-fold"),
+    ("geometry", "../../tests/unit_scenes/geometry/new_edits_joining_a_fold.ma", "boxEdits", "mantis-geometry-join"),
     ("simulation", "../../tests/unit_scenes/simulation/particles_wired_by_dragging.ma", "drops", "mantis-context-simulation"),
     ("simulation", "simulation/washing_day_in_a_gale.ma", "gale", "mantis-example-washing-day", 60),
     ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),

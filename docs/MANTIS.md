@@ -339,7 +339,10 @@ images from three folders down (`../../../examples/mantis/sourceimages/<file>`),
 The scenes built for it: `a_village_street` (Scene: two houses grouped wall, roof and door, three trees copied from
 one, a cart whose load a parent constraint holds, lamps; the cart drives down the street over 72 frames),
 `a_market_stall` (Geometry: the counter's whole history, extruded, bevelled, smoothed and bent, under a checked canopy
-on posts, crates of apples and lemons), `a_courtyard_at_noon` (Lighting: brick walls, cobbles, a well with water, crates,
+on posts, crates of apples and lemons), `a_lighthouse_on_the_rocks` (Geometry: a striped tower whose gallery, lantern
+room, cap and point went into one modelling node that joins new edits, a railing of rusty iron, a brick cottage with a
+tiled roof, rocks of noise and fractal, a rowing boat that crosses the bay over 96 frames on a sea rolled by a wave,
+under the clear sky; since 16/12/2026), `a_courtyard_at_noon` (Lighting: brick walls, cobbles, a well with water, crates,
 barrels, a bench, an awning, rusty pipes, a pot and a shrub, under a clear sky dome and a sun) and
 `a_still_life` (Lighting: a teapot of four parts, a vase, apples, coins and a tin on a cloth on a wooden table, under
 the sky HDRI at half strength and an area light), `washing_day_in_a_gale` (Simulation: three sheets pegged on a line
@@ -556,6 +559,7 @@ asked, so the reference's history can be had back at any time (since 16/12/2026)
 | Fold | `polyEdits -fold box` (or the object selected), or Tab > History > Fold Edits Into One Node in the Geometry context. The edits nearest the mesh, up to the first node that is not one (the creator, a stored mesh, a UV edit, a deformer), go into one node in their place. `-n` names it |
 | Unfold | `polyEdits -unfold boxEdits` (the node, or the mesh it feeds), or the Unfold button beside the node in the Geometry context. The edits come back as per-edit nodes, named afresh, in the same order |
 | List | `polyEdits -q box` gives each edit's type, source first; `-q -count` how many |
+| Join new edits | `polyEdits -fold -joinNew 1 box`, or `polyEdits -e -joinNew 1 boxEdits` on a fold already made (the node, or the mesh it feeds, past edits made since), or Tab > History > Fold Edits and Join New Ones, or Join New Edits in the node's right-click menu. `-joinNew 0`, or Stop Joining New Edits, turns it off; `-q -joinNew` says. The node's `joinNewEdits` holds it and is saved |
 
 ![Geometry: a cube's bevel, extrude, point move and deleted face folded into one node, with its Unfold button](mantis-geometry-fold.png)
 
@@ -569,12 +573,24 @@ warning, so the scene still draws.
 What is not folded, and why the command says so: an edit whose setting a connection drives (a key, another node), an
 edit that feeds more than one mesh, a blocking one, and a mesh with no edits at all. Nothing is changed then.
 
+A fold that joins new edits takes them in one behind (since 16/12/2026). The newest edit stays a node of its own while
+it is worked on: the command returns it as the reference's does, and its manipulator, the Channel Box and `setAttr`
+change it. When the next edit or point move on the mesh is made, the edits sitting right after the fold go into it,
+in order, and the new one sits after it in turn. Point moves in a row go into one polyTweak, which joins as one edit.
+The mesh is the same, point for point, as with the reference's history. The node's line in the Context View ends in
+"joins new". Undo of the edit that made a join puts the one before it back as its own node. Nothing joins, and the
+edit is still made, when the fold is turned off (its `nodeState`), when an edit after it has a setting driven by a
+connection, or when one feeds more than one mesh; edits after such an edit stay apart. Off is the default, so the
+reference's history is what an edit makes unless asked.
+
 Files: `.ma` and `.mb` hold the node as itself (`createNode azPolyEdits`, its `edits` as a string) in the mesh's
 history, and read it back there. The reference has no such node, so it cannot make that mesh from such a file:
 unfold before saving for a file the reference is to open. Section 4's own format is meant to hold it.
 
 Code: `crates/aztek_scene/src/poly_edits.rs`. Tests: `crates/aztek_scene/tests/poly_edits.rs`. Unit scenes:
-`tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma`, `a_fold_with_an_edit_after_it.ma`.
+`tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma`, `a_fold_with_an_edit_after_it.ma`,
+`new_edits_joining_a_fold.ma`. Example: `examples/mantis/geometry/a_lighthouse_on_the_rocks.ma`, whose tower was
+modelled into a fold that joins new edits.
 
 ## A mesh edit never takes Aztek down
 
