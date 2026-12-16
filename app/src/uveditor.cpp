@@ -1375,7 +1375,8 @@ void UvCanvas::drag_to(QPointF pos, bool final) {
         call["pivotV"] = pivot_.y();
     } else if (tool_ == "scale") {
         double s = std::exp(px * 0.01);
-        if (scale_snap_on_ && scale_snap_value_ > 0.0) {
+        // Zero displacement is the identity: never snap exp(0) = 1 to a step that does not divide 1.
+        if (scale_snap_on_ && scale_snap_value_ > 0.0 && std::abs(px) > 1e-9) {
             const double st = scale_snap_value_;
             s = std::round(s / st) * st;
             if (std::abs(s) < 1e-9) s = 1.0;

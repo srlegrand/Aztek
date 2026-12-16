@@ -304,6 +304,26 @@ def main():
         exp = [(round(0.5 + factor * (p[0] - 0.5), 4), round(0.5 + factor * (p[1] - 0.5), 4)) for p in before]
         check("Scale Step Snap snaps a canvas scale drag", all_near(after, exp, 2e-3), (before, after, exp, factor, raw_s))
 
+        # A return-to-origin scale drag is the identity even when the step does not divide 1.
+        scale_step.setValue(2.0); QTest.qWait(80)
+        cmds.polyCube(name="snapScaleReturn"); cmds.select("snapScaleReturn.map[0:3]", replace=True); QTest.qWait(250)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_R); QTest.qWait(60)
+        set_manual_pivot(0.5, 0.5)
+        before = uvs("snapScaleReturn")
+        p0 = uv_screen(0.5, 0.5); p1 = p0 + QtCore.QPoint(30, 0)
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(40)
+        drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p1), QtCore.QPointF(canvas.mapToGlobal(p1)),
+                                    QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_ev); QTest.qWait(50)
+        drag_back = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p0), QtCore.QPointF(canvas.mapToGlobal(p0)),
+                                      QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_back); QTest.qWait(50)
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(150)
+        after = uvs("snapScaleReturn")
+        check("Scale Step Snap keeps identity on a return-to-origin drag",
+              abs(cmds.texScaleContext("texScaleContext", q=True, snapValue=True) - 2.0) < 1e-6 and
+              all_near(after, before, 1e-4), (before, after))
+
         # Holding J while all three are already on keeps them on, and releasing leaves them on.
         canvas.setFocus(); QTest.keyPress(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
         check("J press keeps previously enabled Step Snaps on",

@@ -30,20 +30,41 @@ fn canonical_face_loop(pts: &[Index]) -> Vec<Index> {
         return Vec::new();
     }
     let n = pts.len();
-    let mut best: Option<Vec<Index>> = None;
-    for reversed in [false, true] {
-        for start in 0..n {
-            let mut candidate = Vec::with_capacity(n);
-            for k in 0..n {
-                let index = if reversed { (start + n - k) % n } else { (start + k) % n };
-                candidate.push(pts[index]);
+    let min = *pts.iter().min().unwrap();
+    let cyclic = |start: usize, reversed: bool, k: usize| -> Index {
+        let raw = if reversed { start + n - k } else { start + k };
+        pts[if raw >= n { raw - n } else { raw }]
+    };
+    // Both orientations of the lexicographically smallest rotation start at an occurrence of the minimum vertex.
+    // Compare those lazily and allocate only the winning loop, so an ordinary simple polygon is linear.
+    let better = |(start, reversed): (usize, bool), (best_start, best_reversed): (usize, bool)| -> bool {
+        for k in 0..n {
+            let a = cyclic(start, reversed, k);
+            let b = cyclic(best_start, best_reversed, k);
+            if a != b {
+                return a < b;
             }
-            if best.as_ref().is_none_or(|b| candidate < *b) {
+        }
+        false
+    };
+    let mut best: Option<(usize, bool)> = None;
+    for reversed in [false, true] {
+        for (start, &p) in pts.iter().enumerate() {
+            if p != min {
+                continue;
+            }
+            let candidate = (start, reversed);
+            if best.is_none_or(|b| better(candidate, b)) {
                 best = Some(candidate);
             }
         }
     }
-    best.unwrap_or_default()
+    let (start, reversed) = best.unwrap();
+    let mut out = Vec::with_capacity(n);
+    for k in 0..n {
+        out.push(cyclic(start, reversed, k));
+    }
+    out
 }
 
 /// Maps a source UV set onto a target mesh of the same topology, returning the target corners with their UVs.
@@ -575,4 +596,33 @@ pub(super) fn register(c: &mut Commands<Session>) {
             Ok(out)
         },
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canonical_face_loop_handles_large_and_reordered_polygons() {
+        let n = 10_000usize;
+        let forward: Vec<Index> = (0..n as Index).collect();
+        let canonical = canonical_face_loop(&forward);
+        assert_eq!(canonical, forward);
+
+        let mut rotated = forward.clone();
+        rotated.rotate_left(4321);
+        assert_eq!(canonical_face_loop(&rotated), canonical);
+
+        let reversed: Vec<Index> = forward.iter().rev().copied().collect();
+        assert_eq!(canonical_face_loop(&reversed), canonical);
+
+        // Same vertex set in a different boundary order (the pentagon case) is not the same key.
+        let pentagon: [Index; 5] = [0, 1, 2, 3, 4];
+        let other: [Index; 5] = [0, 3, 1, 2, 4];
+        assert_ne!(canonical_face_loop(&pentagon), canonical_face_loop(&other));
+
+        // Repeated minimum values keep the canonical cyclic rotation.
+        let repeated: [Index; 4] = [0, 2, 0, 1];
+        assert_eq!(canonical_face_loop(&repeated), vec![0, 1, 0, 2]);
+    }
 }
