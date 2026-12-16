@@ -190,8 +190,9 @@ def run():
     settle(3.0)
     check["meshes_back"] = meshes() == before
     check["title"] = window.windowTitle()
-    mel.eval("viewFit -all")
-    settle(2.0)
+    # Through the scene's own camera, textured, as the example is meant to be seen.
+    mel.eval('string $p = `getPanel -withFocus`; if (`getPanel -typeOf $p` != "modelPanel") $p = "modelPanel4"; lookThru $p shotCam; modelEditor -e -displayTextures 1 -displayAppearance "smoothShaded" $p;')
+    settle(4.0)
     screen("mantis-scene-format-opened")
 
     step("save again")
