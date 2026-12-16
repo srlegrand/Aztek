@@ -150,6 +150,28 @@ fn a_transform_geometry_moves_a_curve_with_no_stored_points() {
     assert!((len - 4.0 * std::f64::consts::PI).abs() < 0.2, "radius 2: {len}");
 }
 
+/// The reference writes a creator's output into a transformGeometry in a mesh's history as `polyCylinder1.out`; the
+/// history chain wires it, so reading it says nothing. Found keeping the unit scenes as `.aza` and `.azb`.
+#[test]
+fn a_transform_geometry_in_a_meshs_history_reads_quietly() {
+    let body = "createNode transform -n \"arm\";\ncreateNode mesh -n \"armShape\" -p \"arm\";\ncreateNode polyCylinder -n \"polyCylinder1\";\n\tsetAttr \".r\" 0.5;\n\tsetAttr \".h\" 8;\ncreateNode transformGeometry -n \"transformGeometry1\";\n\tsetAttr \".txf\" -type \"matrix\" 1 0 0 0 0 1 0 0 0 0 1 0 0 5 0 1;\nconnectAttr \"polyCylinder1.out\" \"transformGeometry1.ig\";\nconnectAttr \"transformGeometry1.og\" \"armShape.i\";\n";
+    let (mut s, w) = load(body);
+    assert!(w.is_empty(), "{w:?}");
+    let bb = s.run("exactWorldBoundingBox", json!({"args": ["arm"]})).unwrap();
+    let y: Vec<f64> = bb.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    assert_near(vec![y[1], y[4]], &[1.0, 9.0], "the cylinder moved up 5 by the matrix");
+}
+
+/// The same under a skinCluster: the unit scene the warning was met in.
+#[test]
+fn a_skinned_arm_made_from_a_moved_cylinder_reads_quietly() {
+    let p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/unit_scenes/rig_and_animation/a_skinned_arm_with_ik.ma");
+    let mut s = Session::new();
+    let w = aztek_scene::ma_file::open_scene(&mut s, &p.to_string_lossy()).unwrap();
+    assert!(w.is_empty(), "{w:?}");
+    assert!(s.run("listConnections", json!({"args": ["transformGeometry1.ig"]})).unwrap().to_string().contains("polyCylinder1"));
+}
+
 const LEG: &str = "createNode joint -n \"a\" -p \"mirror\";\n\tsetAttr \".t\" -type \"double3\" 1 0 0 ;\n\tsetAttr \".jo\" -type \"double3\" 0 0 -90 ;\ncreateNode joint -n \"b\" -p \"a\";\n\tsetAttr \".t\" -type \"double3\" 2 0 0 ;\n\tsetAttr \".pa\" -type \"double3\" 0 0 0 ;\n\tsetAttr \".jo\" -type \"double3\" 0 -20 0 ;\ncreateNode joint -n \"c\" -p \"b\";\n\tsetAttr \".t\" -type \"double3\" 2 0 0 ;\ncreateNode ikEffector -n \"eff\" -p \"b\";\ncreateNode ikRPsolver -n \"ikRPsolver\";\nconnectAttr \"c.tx\" \"eff.tx\";\nconnectAttr \"a.msg\" \"h.hsj\";\nconnectAttr \"eff.hp\" \"h.hee\";\nconnectAttr \"ikRPsolver.msg\" \"h.hsv\";\n";
 
 #[test]
