@@ -4713,6 +4713,14 @@ impl Writer<'_> {
             if ty == "volumeLight" {
                 self.write_ramps(id);
             }
+            if ty == crate::dynamics::PARTICLES {
+                self.write_particle_starts(id);
+                // Particles in a shading group (Harold renders them with its material); none is not the default group.
+                if !crate::shading::membership_of(&self.s.graph, id).is_empty() {
+                    let path = self.s.graph.path(id);
+                    self.write_membership(id, &path, 0);
+                }
+            }
             if self.s.graph.node(id).is_some_and(|n| n.is_locked()) {
                 let _ = writeln!(self.out, "\tlockNode -l 1 ;");
             }
@@ -5616,6 +5624,31 @@ impl Writer<'_> {
             self.conns.extend(lines);
         }
         self.out.push_str(&text);
+    }
+
+    /// Particles made with positions (`nParticle -p`) keep them as the reference's do, as `pos0`, unless the file they
+    /// came from already holds that line among its kept ones.
+    fn write_particle_starts(&mut self, id: NodeId) {
+        let g = &self.s.graph;
+        let Some(n) = g.node(id) else { return };
+        let kept = match n.ty().attr_index("fileAttributes").map(|a| n.value(a)) {
+            Some(PlugValue::String(t)) => t.clone(),
+            _ => String::new(),
+        };
+        if kept.lines().any(|l| l.starts_with("setAttr \".pos0\"") || l.starts_with("setAttr \".position0\"")) {
+            return;
+        }
+        let Some(pts) = n.ty().attr_index("startPositions").and_then(|a| crate::deform::floats_of(n.data(), a)).map(|f| f.0.clone()) else { return };
+        let count = pts.len() / 3;
+        if count == 0 {
+            return;
+        }
+        let mut line = format!("\tsetAttr \".pos0\" -type \"vectorArray\" {count}");
+        for v in &pts[..count * 3] {
+            let _ = write!(line, " {}", fmt_num(*v));
+        }
+        line.push_str(" ;\n");
+        self.out.push_str(&line);
     }
 
     /// A node's stored attributes that differ from their defaults, as setAttr lines.

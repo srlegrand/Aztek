@@ -253,6 +253,7 @@ pub(crate) fn register_types() {
         }
         own.extend(resolve_attrs());
         own.extend(body_file());
+        own.extend(crate::harold_nodes::particle_render_attrs());
         register(NodeType {
             name: PARTICLES.into(),
             base: Some(shape.clone()),

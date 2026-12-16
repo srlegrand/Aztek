@@ -144,6 +144,21 @@ pub(super) fn translate(doc: &mut Doc) -> Vec<String> {
     let ours = doc.requires.iter().any(|(n, _)| n == "aztekDynamics");
     for i in 0..count {
         let old = doc.nodes[i].ty.clone();
+        // Our own particles keep their start positions as the reference's do, in `pos0`, which is not one of our
+        // attributes: it joins the file's other lines, where the start positions are read from after the build.
+        if old == crate::dynamics::PARTICLES {
+            let n = &mut doc.nodes[i];
+            let (pos, rest): (Vec<SetAttr>, Vec<SetAttr>) = std::mem::take(&mut n.sets).into_iter().partition(|s| s.path.len() == 1 && matches!(s.path[0].name.as_str(), "pos0" | "position0"));
+            n.sets = rest;
+            if !pos.is_empty() {
+                let mut lines: Vec<String> = n.text(&["fat", "fileAttributes"]).map(|t| t.lines().map(str::to_string).collect()).unwrap_or_default();
+                lines.retain(|l| !(l.starts_with("setAttr \".pos0\"") || l.starts_with("setAttr \".position0\"")));
+                lines.extend(pos.iter().map(set_line));
+                n.sets.retain(|s| !(s.path.len() == 1 && matches!(s.path[0].name.as_str(), "fat" | "fileAttributes")));
+                n.sets.push(string_set("fat", &lines.join("\n")));
+            }
+            continue;
+        }
         if is_held(&old) && !(ours && old == crate::hair::HAIR_SYSTEM) {
             held.push(i);
             continue;

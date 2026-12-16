@@ -490,6 +490,21 @@ pub fn curve_render_attrs() -> Vec<AttrDef> {
     ]
 }
 
+/// What Harold reads on particles to render them as points: how they are drawn, and what is done to their radius.
+/// Names as files hold them (unverified against a capture).
+pub fn particle_render_attrs() -> Vec<AttrDef> {
+    vec![
+        e("aiRenderPointsAs", "ai_render_points_as", 0, &["disk", "sphere", "quad"]),
+        ranged(fs("aiRadiusMultiplier", "ai_radius_multiplier", 1.0), 0.0, 10.0),
+        ranged(fs("aiMinParticleRadius", "ai_min_particle_radius", 0.0), 0.0, 1.0),
+        ranged(fs("aiMaxParticleRadius", "ai_max_particle_radius", 1.0e6), 0.0, 1.0e6),
+        b("primaryVisibility", "vis", true),
+        b("castsShadows", "csh", true),
+        b("receiveShadows", "rcsh", true),
+        b("aiOpaque", "ai_opaque", true),
+    ]
+}
+
 /// The names of shape_render_attrs, for files.
 pub const SHAPE_RENDER_NAMES: &[&str] = &[
     "castsShadows", "receiveShadows", "primaryVisibility", "visibleInReflections", "visibleInRefractions", "doubleSided", "smoothShading", "motionBlur", "aiSubdivType", "aiSubdivIterations", "aiSubdivAdaptiveMetric", "aiSubdivPixelError",

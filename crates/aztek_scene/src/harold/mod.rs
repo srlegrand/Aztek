@@ -467,7 +467,7 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
         }
         // Strands: rendered curves and hair, each a set of curves with its own instance.
         for st in strands::gather(mb.nb.g) {
-            if st.points.len() < 2 || st.counts.is_empty() {
+            if st.counts.is_empty() || st.points.len() < if st.point_spheres.is_some() { 1 } else { 2 } {
                 continue;
             }
             let name = mb.nb.g.path(st.shape);
@@ -478,8 +478,13 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
                     if ids.is_empty() { vec![0] } else { ids }
                 }
             };
-            let mode = if st.thick { aztek_render::geom::CurveMode::Thick } else { aztek_render::geom::CurveMode::Ribbon };
-            let data = MeshData::curves(&name, st.points, st.radius, &st.counts, st.root_uv, Vec::new(), mode);
+            let data = match st.point_spheres {
+                Some(spheres) => MeshData::particles(&name, &st.points, &st.radius, Vec::new(), if spheres { aztek_render::geom::CurveMode::Sphere } else { aztek_render::geom::CurveMode::Disk }),
+                None => {
+                    let mode = if st.thick { aztek_render::geom::CurveMode::Thick } else { aztek_render::geom::CurveMode::Ribbon };
+                    MeshData::curves(&name, st.points, st.radius, &st.counts, st.root_uv, Vec::new(), mode)
+                }
+            };
             let mesh_index = scene.geo.meshes.len() as u32;
             scene.geo.meshes.push(Arc::new(data));
             let mut inst = Instance::new(&name, mesh_index, mat4(&st.world), shaders);
