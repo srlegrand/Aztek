@@ -812,6 +812,8 @@ fn light_links_say_nothing_with_no_objects() {
     let mut c = Core::new();
     c.mel_checked("pointLight -n bulb -exclusive true").unwrap();
     assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1");
+}
+
 // ============================================================================================================ Materials
 
 fn options(c: &Core, context: &str, from: &str, to: &str) -> Vec<(String, String)> {
