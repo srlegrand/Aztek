@@ -74,7 +74,7 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   constraints, ikHandle), `ik.rs` (RP, SC, spline), `constraint.rs`, `skin.rs` (weights, painting, mirror, copy),
   `deform*.rs` (nonLinear, cluster, blendShape, lattice, wrap, wire, delta mush, softMod and the rest), `curves.rs` and
   `surfaces.rs` (NURBS), `sculpt.rs`, `hik*.rs` (HumanIK: nodes, slots, retarget, commands), `ma_file.rs` and `ma_file/deformers.rs` (.ma read and
-  write), `references.rs`, `ref_cmds.rs` (polyEvaluate, listConnections, filterExpand, ...). New commands register in
+  write, and Aztek's own `.aza` text, docs/SCENE_FORMAT.md), `references.rs`, `ref_cmds.rs` (polyEvaluate, listConnections, filterExpand, ...). New commands register in
   `session.rs`.
 - `crates/aztek_dyn` the dynamics solver: one XPBD solve for cloth, particles and rigid bodies (`solver.rs`,
   `constraints.rs`, `contacts.rs`, `resolve.rs` for impossible states, `rigid.rs`, `fields.rs`, `emit.rs`, `cache.rs`).

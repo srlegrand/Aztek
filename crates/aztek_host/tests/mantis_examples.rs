@@ -1,7 +1,7 @@
 //! Every scene in `examples/mantis/` and in `tests/unit_scenes/` opens without a warning and shows something in the
 //! context its folder is named for. The Real-Time ones also play. The examples are few and not grey; the unit scenes
 //! are many and small. A folder is named for a context by the context's label (`Rig & Animation` is
-//! `rig_and_animation`), so a new folder or scene needs no change here.
+//! `rig_and_animation`), so a new folder or scene needs no change here. A scene is `.ma` or Aztek's own `.aza`.
 
 use aztek_host::context_graph::{network, CONTEXTS};
 use aztek_host::Core;
@@ -27,7 +27,7 @@ fn repo(sub: &str) -> PathBuf {
 }
 
 fn scenes(dir: &Path) -> Vec<PathBuf> {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ma")).collect();
+    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ma" || e == "aza")).collect();
     all.sort();
     all
 }

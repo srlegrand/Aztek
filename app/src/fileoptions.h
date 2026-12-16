@@ -10,6 +10,12 @@ namespace az {
 
 enum class FileAction { Import, ExportAll, ExportSelection };
 
+// Aztek's own scene text (docs/SCENE_FORMAT.md): its File type name, extension and browser filter. Working names,
+// kept here and in aztek_scene's ma_file.rs (docs/MANTIS_PLAN.md, Questions for srlegrand).
+inline constexpr const char* kAzaType = "aztekAscii";
+inline constexpr const char* kAzaExtension = "aza";
+inline constexpr const char* kAzaFilter = "aztekAscii (*.aza)";
+
 // The window. `run` imports or exports, through the file browser, as `type` (a File type name).
 void file_options_window(QWidget* parent, FileAction action, std::function<void(const QString& type)> run);
 

@@ -345,7 +345,7 @@ try:
         place(canvas().window(), 1920, 0, 1920, 1080)
     # Script outputs run in __main__, where this runs too: a name of this pass's own that a scene's script will not
     # take for itself (an example's script sets `path`).
-    _stability_scenes = [p for root in (examples, Path(os.environ["AZTEK_STABILITY_UNITS"])) for p in sorted((root / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma"))]
+    _stability_scenes = [p for root in (examples, Path(os.environ["AZTEK_STABILITY_UNITS"])) for p in sorted(q for ext in (".ma", ".aza") for q in (root / os.environ["AZTEK_STABILITY_FOLDER"]).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ext))]
     for _stability_scene in _stability_scenes:
         print("// stability: " + _stability_scene.stem + " //", file=sys.stderr, flush=True)
         check["scenes"][_stability_scene.stem] = one_scene(_stability_scene)
@@ -370,7 +370,7 @@ QApplication.instance().quit()
     # AZTEK_STABILITY_SCENES narrows the scenes by name (a glob, `mocap_*`). Every entry of every node's menu is
     # pressed, which takes minutes a scene on a slow machine: a scene is allowed 10 minutes. What Aztek writes goes to
     # a file as it comes, so a pass that runs out of time still says where it was.
-    scenes = [p for root in (examples, units) for p in sorted((root / folder).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ".ma"))]
+    scenes = [p for root in (examples, units) for p in sorted(q for ext in (".ma", ".aza") for q in (root / folder).glob(os.environ.get("AZTEK_STABILITY_SCENES", "*") + ext))]
     assert scenes, "no scenes in %s or %s" % (examples / folder, units / folder)
     log = work / "aztek.log"
     with open(log, "w") as out:

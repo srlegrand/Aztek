@@ -656,6 +656,7 @@ fn type_filter(t: &str) -> Option<&'static str> {
     Some(match t {
         "mayaAscii" => "mayaAscii (*.ma)",
         "mayaBinary" => "mayaBinary (*.mb)",
+        aztek_scene::ma_file::AZA_TYPE => aztek_scene::ma_file::AZA_FILTER,
         "mel" => "MEL (*.mel)",
         "OBJ" => "OBJ (*.obj)",
         "plug-in" => "Plug-ins (*.so *.dll *.bundle *.mll *.py)",

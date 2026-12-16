@@ -793,7 +793,7 @@ fn load(s: &mut Session, at: usize, scene_edits: bool) -> Result<Vec<String>, St
     // importer reads (FBX for retargeting, OBJ, USD, Alembic...) through the file command's import, its nodes then
     // namespaced and tracked as the reference's like a scene's (#92).
     let ext = Path::new(&path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    let r = if matches!(ext.as_str(), "ma" | "mb" | "") {
+    let r = if matches!(ext.as_str(), "ma" | "mb" | "" | crate::ma_file::AZA_EXTENSION) {
         crate::ma_file::import_scene(s, &path)
     } else {
         // FBX merges onto same-named nodes by default; a reference always adds its own.
@@ -1877,7 +1877,7 @@ pub fn ma_statements(s: &mut Session) -> (String, String) {
         let leaf_ns = e.namespace.rsplit(':').next().unwrap_or("");
         let ns = if !e.prefix.is_empty() { format!("-rpr {}", quoted(&e.prefix)) } else if e.namespace.is_empty() { "-ns \":\"".to_string() } else { format!("-ns {}", quoted(leaf_ns)) };
         let dr = if e.loaded { "" } else { " -dr 1" };
-        let typ = if e.file_type.is_empty() { "mayaAscii" } else { &e.file_type };
+        let typ = if e.file_type.is_empty() { default_file_type(&e.unresolved) } else { &e.file_type };
         head.push_str(&format!("file -rdi {depth} {ns}{dr} -rfn {} -op \"v=0;\" -typ {} {};\n", quoted(&e.rfn), quoted(typ), quoted(&e.unresolved)));
     }
     for &(at, depth) in &order {
@@ -1887,7 +1887,7 @@ pub fn ma_statements(s: &mut Session) -> (String, String) {
         let e = &s.extras.references.entries[at];
         let leaf_ns = if e.namespace.is_empty() { String::new() } else { e.namespace.clone() };
         let ns = if !e.prefix.is_empty() { format!("-rpr {}", quoted(&e.prefix)) } else if leaf_ns.is_empty() { "-ns \":\"".to_string() } else { format!("-ns {}", quoted(&leaf_ns)) };
-        let typ = if e.file_type.is_empty() { "mayaAscii" } else { &e.file_type };
+        let typ = if e.file_type.is_empty() { default_file_type(&e.unresolved) } else { &e.file_type };
         head.push_str(&format!("file -r {ns} -dr 1 -rfn {} -op \"v=0;\" -typ {} {};\n", quoted(&e.rfn), quoted(typ), quoted(&e.unresolved)));
     }
     for &(at, depth) in &order {
@@ -2078,4 +2078,13 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("onReferenceNode", "orn", S, "Only edits stored on this reference node."))
             .undoable(false),
     );
+}
+
+/// The type a reference made without -type is written with: Aztek's text for an `.aza` file, mayaAscii otherwise.
+fn default_file_type(path: &str) -> &'static str {
+    if crate::ma_file::Format::of_path(path) == crate::ma_file::Format::Aza {
+        crate::ma_file::AZA_TYPE
+    } else {
+        "mayaAscii"
+    }
 }

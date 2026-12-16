@@ -398,7 +398,7 @@ impl Writer {
             let ns = parts.get(1).cloned().unwrap_or_default();
             // Flag bytes run straight into the reference node's name.
             let node = parts.get(2).map(|s| s.trim_start_matches(|c: char| (c as u32) < 32).to_string()).unwrap_or_default();
-            let ty = parts.iter().skip(3).rev().find(|s| matches!(s.as_str(), "mayaAscii" | "mayaBinary")).cloned().unwrap_or_else(|| if path.to_ascii_lowercase().ends_with(".mb") { "mayaBinary".into() } else { "mayaAscii".into() });
+            let ty = parts.iter().skip(3).rev().find(|s| matches!(s.as_str(), "mayaAscii" | "mayaBinary" | crate::ma_file::AZA_TYPE)).cloned().unwrap_or_else(|| if path.to_ascii_lowercase().ends_with(".mb") { "mayaBinary".into() } else { "mayaAscii".into() });
             self.refs.push(Reference { path: path.clone(), ns, node, ty });
         }
     }
