@@ -276,7 +276,7 @@ How an item is worked:
        -currentRenderLayer` and `editRenderLayerAdjustment`, a layer's members and adjusted values, switching layers
        setting and restoring the values, saved to and read from files, Harold rendering the current layer's members
        only: done 16/12/2026 (see Done).
-     - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there.
+     - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there. (in progress, 16/12/2026 20:45 UTC)
      - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
