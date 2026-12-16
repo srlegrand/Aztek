@@ -59,6 +59,8 @@ pub fn attr_unit(ty: &str, name: &str) -> Unit {
         ("polySphProj", "projectionScaleV") => return Angle,
         ("polyPlanarProj" | "polyCylProj" | "polySphProj", "radius" | "projectionWidth" | "projectionHeight") => return Linear,
         (_, "point1" | "point2") => return Unit::None,
+        // The gobo's turn is a plain number of degrees and its offset a part of the slide.
+        ("aiGobo", "rotate" | "offset" | "offsetX" | "offsetY") => return Unit::None,
         (t, "maxDistance" | "minDistance") if t != "closestPointOnSurface" => return Unit::None,
         _ => {}
     }

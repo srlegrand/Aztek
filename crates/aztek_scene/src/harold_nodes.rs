@@ -613,7 +613,56 @@ pub fn light_filters() -> Vec<(&'static str, &'static str, Vec<AttrDef>)> {
                 message(),
             ],
         ),
+        (
+            "aiGobo",
+            "Puts a slide in front of a spot light: its light takes the slide's colours across the cone, turned, scaled and moved as asked.",
+            vec![
+                c("slidemap", "slidemap", [1.0; 3], IN),
+                f("rotate", "rotate", 0.0),
+                pair2("offset", "offset", 0.0),
+                ranged(f("density", "density", 0.0), 0.0, 1.0),
+                e("filterMode", "filter_mode", 0, GOBO_MODES),
+                f("scaleS", "scale_s", 1.0),
+                f("scaleT", "scale_t", 1.0),
+                e("wrapS", "wrap_s", 0, GOBO_WRAPS),
+                e("wrapT", "wrap_t", 0, GOBO_WRAPS),
+                message(),
+            ],
+        ),
+        (
+            "aiBarndoor",
+            "Four flaps over a spot light's opening: each cuts its light off from one side, along an edge between its two ends, softly if asked.",
+            vec![
+                ranged(f("barndoorTopLeft", "barndoor_top_left", 0.0), 0.0, 1.0),
+                ranged(f("barndoorTopRight", "barndoor_top_right", 0.0), 0.0, 1.0),
+                ranged(f("barndoorTopEdge", "barndoor_top_edge", 0.0), 0.0, 1.0),
+                ranged(f("barndoorRightTop", "barndoor_right_top", 1.0), 0.0, 1.0),
+                ranged(f("barndoorRightBottom", "barndoor_right_bottom", 1.0), 0.0, 1.0),
+                ranged(f("barndoorRightEdge", "barndoor_right_edge", 0.0), 0.0, 1.0),
+                ranged(f("barndoorBottomLeft", "barndoor_bottom_left", 1.0), 0.0, 1.0),
+                ranged(f("barndoorBottomRight", "barndoor_bottom_right", 1.0), 0.0, 1.0),
+                ranged(f("barndoorBottomEdge", "barndoor_bottom_edge", 0.0), 0.0, 1.0),
+                ranged(f("barndoorLeftTop", "barndoor_left_top", 0.0), 0.0, 1.0),
+                ranged(f("barndoorLeftBottom", "barndoor_left_bottom", 0.0), 0.0, 1.0),
+                ranged(f("barndoorLeftEdge", "barndoor_left_edge", 0.0), 0.0, 1.0),
+                message(),
+            ],
+        ),
     ]
+}
+
+/// The gobo's filterMode and wrapS / wrapT names, in their enum order.
+pub const GOBO_MODES: &[&str] = &["blend", "replace", "add", "sub", "mix"];
+pub const GOBO_WRAPS: &[&str] = &["periodic", "black", "clamp", "mirror", "file", "missing"];
+
+/// Two floats as one attribute, children name + X and Y.
+fn pair2(name: &str, short: &str, d: f64) -> AttrDef {
+    let mut a = base(name, short, PlugType::Vec3, PlugValue::Vec3(DVec3::new(d, d, 0.0)), IN);
+    for (k, ch) in ["X", "Y"].iter().enumerate() {
+        a.child_names[k] = format!("{name}{ch}");
+        a.child_short[k] = format!("{short}{}", ch.to_lowercase());
+    }
+    a
 }
 
 /// The ai lights: (name, doc, own attributes). Their base is renderLight.
