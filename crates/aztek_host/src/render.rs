@@ -70,6 +70,8 @@ pub struct Push {
 macro_rules! light_filters_glsl {
     () => {
         r#"
+// The gobos' slides: three floats a texel, rows from the bottom (lighting::SlideTexels).
+layout(set = 2, binding = 2, std430) readonly buffer SlideTexels { float v[]; } sl;
 // 0 at a, 1 at b, smooth between; a step at a when they meet.
 float smooth_between(float a, float b, float x) {
     if (abs(b - a) < 1e-9) return x >= a ? 1.0 : 0.0;
@@ -207,6 +209,57 @@ float filter_barndoor(int k, vec3 wi) {
     if (right.x < 1.0 || right.y < 1.0) f *= 1.0 - flap_past(mix(right.x, right.y, clamp(t, 0.0, 1.0)), right.z, s);
     return clamp(f, 0.0, 1.0);
 }
+vec3 slide_texel(int base, int w, int x, int y) {
+    int i = (base + y * w + x) * 3;
+    return vec3(sl.v[i], sl.v[i + 1], sl.v[i + 2]);
+}
+// A slide of w by h texels from texel base at (s, t) in 0..1, bilinear: Slide::at.
+vec3 slide_at(int base, int w, int h, float s, float t) {
+    if (w * h <= 1) return slide_texel(base, 1, 0, 0);
+    float x = clamp(s * float(w) - 0.5, 0.0, float(w - 1));
+    float y = clamp(t * float(h) - 0.5, 0.0, float(h - 1));
+    int x0 = int(floor(x));
+    int y0 = int(floor(y));
+    int x1 = min(x0 + 1, w - 1);
+    int y1 = min(y0 + 1, h - 1);
+    float fx = x - float(x0);
+    float fy = y - float(y0);
+    vec3 lo = mix(slide_texel(base, w, x0, y0), slide_texel(base, w, x1, y0), fx);
+    vec3 hi = mix(slide_texel(base, w, x0, y1), slide_texel(base, w, x1, y1), fx);
+    return mix(lo, hi, fy);
+}
+// A slide's wrap past its edges (0 periodic, 1 black, 2 clamp, 3 mirror): where it reads, and 0 in y where black.
+vec2 gobo_wrap(float mode, float x) {
+    if (mode < 0.5) return vec2(x - floor(x), 1.0);
+    if (mode < 1.5) return vec2(x, (x >= 0.0 && x <= 1.0) ? 1.0 : 0.0);
+    if (mode < 2.5) return vec2(clamp(x, 0.0, 1.0), 1.0);
+    float m = x - 2.0 * floor(x * 0.5);
+    return vec2(m > 1.0 ? 2.0 - m : m, 1.0);
+}
+// A gobo from row k: the slide's colour on light leaving the spot towards -wi, met with the light by its mode.
+vec3 filter_gobo(int k, vec3 wi) {
+    vec4 h = lt.filt[k];
+    vec4 turn = lt.filt[k + 1];
+    vec4 sc = lt.filt[k + 2];
+    vec4 at = lt.filt[k + 3];
+    float tan_half = h.y;
+    vec3 d = vec3(dot(lt.filt[k + 4].xyz, -wi), dot(lt.filt[k + 5].xyz, -wi), dot(lt.filt[k + 6].xyz, -wi));
+    float ahead = -d.z;
+    if (!(ahead > 1e-9) || !(tan_half > 1e-6)) return vec3(1.0);
+    float x = d.x / ahead / (2.0 * tan_half);
+    float y = d.y / ahead / (2.0 * tan_half);
+    float xr = x * turn.x + y * turn.y;
+    float yr = -x * turn.y + y * turn.x;
+    vec2 u = gobo_wrap(sc.z, xr * sc.x + 0.5 + turn.z);
+    vec2 v = gobo_wrap(sc.w, yr * sc.y + 0.5 + turn.w);
+    vec3 slide = vec3(0.0);
+    if (u.y > 0.5 && v.y > 0.5) slide = max(slide_at(int(at.x), int(at.y), int(at.z), u.x, v.x), vec3(0.0));
+    float a = h.z;
+    if (h.w < 0.5) return vec3(1.0) + (slide - vec3(1.0)) * a;
+    if (h.w < 1.5) return slide;
+    if (h.w < 2.5) return vec3(1.0) + slide * a;
+    return max(vec3(1.0) - slide * a, vec3(0.0));
+}
 // Light i's filters on light reaching p along wi (towards the light) from dist away; dist below 0 for a light at no
 // distance, which the decay leaves alone.
 vec3 filtered(int i, vec3 p, vec3 wi, float dist) {
@@ -229,9 +282,12 @@ vec3 filtered(int i, vec3 p, vec3 wi, float dist) {
         } else if (kind < 2.5) {
             f *= filter_blocker(k, p, wi, dist);
             k += 6;
-        } else {
+        } else if (kind < 3.5) {
             f *= filter_barndoor(k, wi);
             k += 8;
+        } else {
+            f *= filter_gobo(k, wi);
+            k += 7;
         }
         if (max(f.r, max(f.g, f.b)) <= 0.0) break;
     }
@@ -1531,6 +1587,8 @@ impl VkRenderer {
                 let bindings = [
                     vk::DescriptorSetLayoutBinding::default().binding(0).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).descriptor_count(1).stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT),
                     vk::DescriptorSetLayoutBinding::default().binding(1).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).descriptor_count(1).stage_flags(vk::ShaderStageFlags::FRAGMENT),
+                    // The gobos' slides (`lighting::SlideTexels`).
+                    vk::DescriptorSetLayoutBinding::default().binding(2).descriptor_type(vk::DescriptorType::STORAGE_BUFFER).descriptor_count(1).stage_flags(vk::ShaderStageFlags::FRAGMENT),
                 ];
                 light_layout = d.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None).unwrap();
                 let sets = [set, set, light_layout];
@@ -2018,6 +2076,13 @@ mod tests {
             "if (top.x > 0.0 || top.y > 0.0) f *= flap_past(mix(top.x, top.y, clamp(s, 0.0, 1.0)), top.z, t);",
             "if (on.z > 0.5) g *= 1.0 - smooth_between(at.z, at.w, dist);",
             "return vec3(1.0) + (tint - vec3(1.0)) * a;",
+            // The gobo, as lighting.rs's `shader_gobo` reads it, which is tested against Harold's.
+            "float xr = x * turn.x + y * turn.y;",
+            "vec2 u = gobo_wrap(sc.z, xr * sc.x + 0.5 + turn.z);",
+            "if (u.y > 0.5 && v.y > 0.5) slide = max(slide_at(int(at.x), int(at.y), int(at.z), u.x, v.x), vec3(0.0));",
+            "if (h.w < 2.5) return vec3(1.0) + slide * a;",
+            "float x = clamp(s * float(w) - 0.5, 0.0, float(w - 1));",
+            "f *= filter_gobo(k, wi);",
         ] {
             assert!(MATERIAL_FS.contains(line), "the viewport's lighting changed: {line}");
         }

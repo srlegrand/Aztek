@@ -245,8 +245,76 @@ fn filtered_lights() {
     compare(&mut s, "sunShape", 1, 1e-3, "directional, plane blocker");
 }
 
-/// What the viewport cannot take yet, or a filter that means nothing on that light, is passed over without a word: a
-/// gobo, barn doors on a point light, and a node that is not a filter.
+/// A gobo's slide in the viewport's lighting: a plain colour, then a checker through the slide's network, turned,
+/// scaled, moved, wrapped each way and met with the light by each mode, beside barn doors.
+#[test]
+fn gobo_lights() {
+    let mut s = session();
+    run(&mut s, "spotLight", json!({"name": "sp", "intensity": 4.0, "coneAngle": 90.0}));
+    run(&mut s, "move", json!({"args": [0.3, 4.0, 1.0, "sp"], "absolute": true}));
+    run(&mut s, "rotate", json!({"args": [-85.0, 5.0, 0.0, "sp"], "absolute": true}));
+    let g = filter(&mut s, "aiGobo", "spShape");
+    set(&mut s, &format!("{g}.slidemap"), json!([0.9, 0.5, 0.2]));
+    s.graph.evaluate();
+    let id = s.graph.find("spShape").unwrap().unwrap();
+    assert_eq!(scene_light(&mut s.graph, id).unwrap().filters.len(), 1);
+    compare(&mut s, "spShape", 1, 1e-3, "spot, plain gobo");
+    let checker = run(&mut s, "shadingNode", json!({"args": ["checker"], "asTexture": true})).as_str().unwrap().to_string();
+    run(&mut s, "setAttr", json!({"args": [format!("{checker}.color1"), 1.0, 0.9, 0.3], "type": "double3"}));
+    run(&mut s, "setAttr", json!({"args": [format!("{checker}.color2"), 0.05, 0.1, 0.4], "type": "double3"}));
+    run(&mut s, "connectAttr", json!({"args": [format!("{checker}.outColor"), format!("{g}.slidemap")]}));
+    for (a, v) in [("rotate", json!(25.0)), ("scaleS", json!(2.0)), ("scaleT", json!(1.5)), ("offset", json!([0.1, -0.2]))] {
+        set(&mut s, &format!("{g}.{a}"), v);
+    }
+    for mode in 0..5 {
+        for wrap in 0..4 {
+            set(&mut s, &format!("{g}.filterMode"), json!(mode));
+            set(&mut s, &format!("{g}.wrapS"), json!(wrap));
+            set(&mut s, &format!("{g}.wrapT"), json!((wrap + 1) % 4));
+            set(&mut s, &format!("{g}.density"), json!(0.2 * mode as f64));
+            compare(&mut s, "spShape", 1, 1e-3, &format!("spot, checker gobo, mode {mode}, wrap {wrap}"));
+        }
+    }
+    let bd = filter(&mut s, "aiBarndoor", "spShape");
+    set(&mut s, &format!("{bd}.barndoorTopLeft"), json!(0.3));
+    s.graph.evaluate();
+    assert_eq!(scene_light(&mut s.graph, id).unwrap().filters.len(), 2);
+    compare(&mut s, "spShape", 1, 1e-3, "spot, checker gobo and barn doors");
+}
+
+/// The view bakes a slide once: moving the light or the camera, or turning the gobo, takes the same slide again; a
+/// change upstream of slidemap bakes a new one.
+#[test]
+fn the_views_slide_is_baked_once() {
+    use aztek_scene::harold::lights::view_slide;
+    let mut s = session();
+    run(&mut s, "spotLight", json!({"name": "sp"}));
+    let g = filter(&mut s, "aiGobo", "spShape");
+    let noise = run(&mut s, "shadingNode", json!({"args": ["noise"], "asTexture": true})).as_str().unwrap().to_string();
+    run(&mut s, "connectAttr", json!({"args": [format!("{noise}.outColor"), format!("{g}.slidemap")]}));
+    s.graph.evaluate();
+    let gid = s.graph.find(&g).unwrap().unwrap();
+    let first = view_slide(&mut s.graph, gid, None, None);
+    assert_eq!((first.w, first.h, first.texels.len()), (256, 256, 256 * 256));
+    run(&mut s, "move", json!({"args": [1.0, 2.0, 3.0, "sp"], "absolute": true}));
+    set(&mut s, &format!("{g}.rotate"), json!(40.0));
+    s.graph.evaluate();
+    assert!(Arc::ptr_eq(&first, &view_slide(&mut s.graph, gid, None, None)), "moving the light or turning the gobo baked again");
+    set(&mut s, &format!("{noise}.frequency"), json!(30.0));
+    s.graph.evaluate();
+    let second = view_slide(&mut s.graph, gid, None, None);
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert_ne!(first.texels, second.texels);
+    // Disconnected: the slide is slidemap's colour again.
+    run(&mut s, "disconnectAttr", json!({"args": [format!("{noise}.outColor"), format!("{g}.slidemap")]}));
+    set(&mut s, &format!("{g}.slidemap"), json!([0.25, 0.5, 0.75]));
+    let plain = view_slide(&mut s.graph, gid, None, None);
+    assert_eq!((plain.w, plain.h), (1, 1));
+    assert_eq!(plain.texels[0], [0.25, 0.5, 0.75]);
+}
+
+/// What the viewport cannot take, or a filter that means nothing on that light, is passed over without a word: a gobo
+/// and barn doors on a point light, and a node that is not a filter.
 #[test]
 fn filters_the_view_passes_over() {
     let mut s = session();

@@ -13,7 +13,7 @@ use aztek_scene::lights::{self, Kind, SceneLight};
 use aztek_scene::plug::NodeId;
 use aztek_scene::shading::{DrawMaterial, SpecularModel};
 use bytemuck::{Pod, Zeroable};
-use aztek_render::lights::{BlockerShape, Filter};
+use aztek_render::lights::{BlockerShape, Filter, GoboMode, GoboWrap};
 use glam::{DMat4, DVec3, Mat4};
 
 use crate::gpu::{Buffer, Gpu};
@@ -28,6 +28,9 @@ pub const MAX_IES: usize = 16;
 /// Rows (vec4) of light filters a view holds for all its lights together. Past them, a light's later filters are left
 /// out, whole: the block stays inside the 16 KiB a uniform block is sure to have.
 pub const MAX_FILTER_ROWS: usize = 512;
+/// Texels of gobo slides a view holds for all its lights together: four slides baked as a render bakes them (256 a
+/// side), or many plain colours. Past them, a gobo is left out whole, as a filter past the rows is.
+pub const MAX_SLIDE_TEXELS: usize = 4 * 256 * 256;
 /// Every light: the bits of the mask a shape draws with.
 pub const ALL_LIGHTS: u32 = 0xFFFF;
 
@@ -197,13 +200,41 @@ pub fn gpu_light(l: &SceneLight, view: &DMat4) -> GpuLight {
     out
 }
 
-/// Rows one filter takes in the block: a decay 2, a blocker 6, barn doors 8.
+/// Rows one filter takes in the block: a decay 2, a blocker 6, barn doors 8, a gobo 7.
 fn filter_rows(f: &Filter) -> usize {
     match f {
         Filter::Decay { .. } => 2,
         Filter::Blocker { .. } => 6,
         Filter::BarnDoor(_) => 8,
-        Filter::Gobo(_) => 0,
+        Filter::Gobo(_) => 7,
+    }
+}
+
+/// Texels one filter takes of the view's slides: a gobo's slide, one for a plain colour (or a grid short of what it
+/// says, which Harold takes for white).
+fn filter_texels(f: &Filter) -> usize {
+    match f {
+        Filter::Gobo(g) => {
+            let n = g.slide.w.max(1) as usize * g.slide.h.max(1) as usize;
+            if g.slide.texels.len() < n {
+                1
+            } else {
+                n
+            }
+        }
+        _ => 0,
+    }
+}
+
+/// The slides of a frame's gobos, one after another: three floats a texel, rows from the bottom, as `Slide` holds them.
+#[derive(Default, Clone, PartialEq)]
+pub struct SlideTexels {
+    pub values: Vec<f32>,
+}
+
+impl SlideTexels {
+    pub fn texels(&self) -> usize {
+        self.values.len() / 3
     }
 }
 
@@ -219,7 +250,11 @@ fn row3(m: &Mat4, r: usize) -> [f32; 4] {
 /// blocker's own as three rows.
 /// Barn doors: (3, tan of half the cone, 0, 0), the top, right, bottom and left flaps (two ends and the edge), then view
 /// space directions to the spot's as three rows.
-fn encode_filter(f: &Filter, view_inv: &Mat4, out: &mut [[f32; 4]], at: usize) {
+/// Gobo: (4, tan of half the cone, 1 less the density, mode: 0 blend or mix, 1 replace, 2 add, 3 sub), (cosine and
+/// sine of the turn, offset), (scale, wrap in S and T: 0 periodic, 1 black, 2 clamp, 3 mirror), (first texel of its
+/// slide in `slides`, width, height, 0), then view space directions to the spot's as three rows. What `Gobo::at`
+/// mends (a scale of 0, an offset or density that is no number) is mended here, so the shader need not.
+fn encode_filter(f: &Filter, view_inv: &Mat4, out: &mut [[f32; 4]], at: usize, slides: &mut SlideTexels) {
     match f {
         Filter::Decay { near, far } => {
             let (n, fa) = (near.unwrap_or((0.0, 0.0)), far.unwrap_or((0.0, 0.0)));
@@ -254,13 +289,54 @@ fn encode_filter(f: &Filter, view_inv: &Mat4, out: &mut [[f32; 4]], at: usize) {
                 out[at + 5 + r] = row;
             }
         }
-        Filter::Gobo(_) => {}
+        Filter::Gobo(g) => {
+            let first = slides.texels();
+            let n = g.slide.w.max(1) as usize * g.slide.h.max(1) as usize;
+            let (w, h) = if g.slide.texels.len() < n {
+                slides.values.extend([1.0; 3]);
+                (1, 1)
+            } else {
+                for t in &g.slide.texels[..n] {
+                    slides.values.extend(*t);
+                }
+                (g.slide.w.max(1), g.slide.h.max(1))
+            };
+            let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
+            let scale = |v: f32| if v.is_finite() && v.abs() > 1e-6 { v } else { 1.0 };
+            let a = 1.0 - if g.density.is_finite() { g.density.clamp(0.0, 1.0) } else { 0.0 };
+            let mode = match g.mode {
+                GoboMode::Blend | GoboMode::Mix => 0.0,
+                GoboMode::Replace => 1.0,
+                GoboMode::Add => 2.0,
+                GoboMode::Sub => 3.0,
+            };
+            let wrap = |w: GoboWrap| match w {
+                GoboWrap::Periodic => 0.0,
+                GoboWrap::Black => 1.0,
+                GoboWrap::Clamp => 2.0,
+                GoboWrap::Mirror => 3.0,
+            };
+            // A cone the square cannot be worked out for lets the light by, as `Gobo::at` does: no tangent.
+            let tan_half = if g.tan_half.is_finite() { g.tan_half } else { 0.0 };
+            let (sin, cos) = g.rotate.sin_cos();
+            let (sin, cos) = if sin.is_finite() && cos.is_finite() { (sin, cos) } else { (0.0, 1.0) };
+            out[at] = [4.0, tan_half, a, mode];
+            out[at + 1] = [cos, sin, finite(g.offset.x), finite(g.offset.y)];
+            out[at + 2] = [scale(g.scale.x), scale(g.scale.y), wrap(g.wrap[0]), wrap(g.wrap[1])];
+            out[at + 3] = [first as f32, w as f32, h as f32, 0.0];
+            let m = g.to_light * *view_inv;
+            for r in 0..3 {
+                let mut row = row3(&m, r);
+                row[3] = 0.0;
+                out[at + 4 + r] = row;
+            }
+        }
     }
 }
 
-/// A light's filters into the block from row `*rows`: where they start and how many went in. A filter that does not fit
-/// is left out with those after it; a gobo is left out (the view has no slide yet).
-fn encode_filters(l: &SceneLight, view: &DMat4, out: &mut [[f32; 4]; MAX_FILTER_ROWS], rows: &mut usize) -> (usize, usize) {
+/// A light's filters into the block from row `*rows`, and its gobos' slides after those already in `slides`: where they
+/// start and how many went in. A filter that does not fit, in the rows or in the slides, is left out with those after it.
+fn encode_filters(l: &SceneLight, view: &DMat4, out: &mut [[f32; 4]; MAX_FILTER_ROWS], rows: &mut usize, slides: &mut SlideTexels) -> (usize, usize) {
     let first = *rows;
     let mut count = 0;
     if l.filters.is_empty() {
@@ -272,10 +348,10 @@ fn encode_filters(l: &SceneLight, view: &DMat4, out: &mut [[f32; 4]; MAX_FILTER_
         if n == 0 {
             continue;
         }
-        if *rows + n > MAX_FILTER_ROWS {
+        if *rows + n > MAX_FILTER_ROWS || slides.texels() + filter_texels(f) > MAX_SLIDE_TEXELS {
             break;
         }
-        encode_filter(f, &view_inv, out, *rows);
+        encode_filter(f, &view_inv, out, *rows, slides);
         *rows += n;
         count += 1;
     }
@@ -303,8 +379,9 @@ pub fn mask_for(g: &Graph, links: &LinkTable, used: &[NodeId], shape: NodeId) ->
     mask
 }
 
-/// The lights a mode draws, in scene order, up to the limit. Hidden lights light nothing.
-pub fn chosen(g: &mut Graph, mode: LightMode, shown: impl Fn(&Graph, NodeId) -> bool) -> Vec<SceneLight> {
+/// The lights a mode draws, in scene order, up to the limit. Hidden lights light nothing. A gobo's image is found from
+/// the scene file and the project as a render finds it.
+pub fn chosen(g: &mut Graph, mode: LightMode, shown: impl Fn(&Graph, NodeId) -> bool, scene: Option<&str>, project: Option<&str>) -> Vec<SceneLight> {
     if !matches!(mode, LightMode::All | LightMode::Selected) {
         return Vec::new();
     }
@@ -320,7 +397,7 @@ pub fn chosen(g: &mut Graph, mode: LightMode, shown: impl Fn(&Graph, NodeId) -> 
                 continue;
             }
         }
-        if let Some(l) = lights::scene_light(g, sh) {
+        if let Some(l) = lights::scene_light_in(g, sh, scene, project) {
             out.push(l);
         }
         if out.len() == MAX_LIGHTS {
@@ -524,6 +601,9 @@ pub struct ViewLights {
     block: Buffer,
     planar_block: Buffer,
     speculars: Buffer,
+    /// The gobos' slides, both blocks' (`SlideTexels`), and what was last written there.
+    slides: Buffer,
+    slides_written: SlideTexels,
     pool: vk::DescriptorPool,
     pub set: vk::DescriptorSet,
     pub planar_set: vk::DescriptorSet,
@@ -569,9 +649,10 @@ impl ViewLights {
         let block = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, std::slice::from_ref(&start));
         let planar_block = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, std::slice::from_ref(&start));
         let speculars = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, &vec![[[0.0f32; 4]; 2]; MAX_SPECULARS]);
+        let slides = gpu.buffer_with(vk::BufferUsageFlags::STORAGE_BUFFER, &vec![0.0f32; MAX_SLIDE_TEXELS * 3]);
         unsafe {
             let d = &gpu.device;
-            let sizes = [vk::DescriptorPoolSize::default().ty(vk::DescriptorType::UNIFORM_BUFFER).descriptor_count(4)];
+            let sizes = [vk::DescriptorPoolSize::default().ty(vk::DescriptorType::UNIFORM_BUFFER).descriptor_count(4), vk::DescriptorPoolSize::default().ty(vk::DescriptorType::STORAGE_BUFFER).descriptor_count(2)];
             let pool = d.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(2).pool_sizes(&sizes), None).expect("light pool");
             let layouts = [r.light_layout, r.light_layout];
             let sets = d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&layouts));
@@ -580,18 +661,23 @@ impl ViewLights {
                 [vk::DescriptorBufferInfo::default().buffer(block.buffer).offset(0).range(std::mem::size_of::<LightBlock>() as u64)],
                 [vk::DescriptorBufferInfo::default().buffer(speculars.buffer).offset(0).range((MAX_SPECULARS * 32) as u64)],
                 [vk::DescriptorBufferInfo::default().buffer(planar_block.buffer).offset(0).range(std::mem::size_of::<LightBlock>() as u64)],
+                [vk::DescriptorBufferInfo::default().buffer(slides.buffer).offset(0).range((MAX_SLIDE_TEXELS * 3 * 4) as u64)],
             ];
             let writes = [
                 vk::WriteDescriptorSet::default().dst_set(set).dst_binding(0).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[0]),
                 vk::WriteDescriptorSet::default().dst_set(set).dst_binding(1).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[1]),
                 vk::WriteDescriptorSet::default().dst_set(planar_set).dst_binding(0).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[2]),
                 vk::WriteDescriptorSet::default().dst_set(planar_set).dst_binding(1).descriptor_type(vk::DescriptorType::UNIFORM_BUFFER).buffer_info(&infos[1]),
+                vk::WriteDescriptorSet::default().dst_set(set).dst_binding(2).descriptor_type(vk::DescriptorType::STORAGE_BUFFER).buffer_info(&infos[3]),
+                vk::WriteDescriptorSet::default().dst_set(planar_set).dst_binding(2).descriptor_type(vk::DescriptorType::STORAGE_BUFFER).buffer_info(&infos[3]),
             ];
             d.update_descriptor_sets(&writes, &[]);
             ViewLights {
                 block,
                 planar_block,
                 speculars,
+                slides,
+                slides_written: SlideTexels::default(),
                 pool,
                 set,
                 planar_set,
@@ -722,16 +808,22 @@ impl ViewLights {
             block.shadow_range = [s.near, s.far, 0.0, 0.0];
         }
         let mut rows = 0usize;
+        let mut slides = SlideTexels::default();
         for (i, l) in lights.iter().take(MAX_LIGHTS).enumerate() {
             let mut g = gpu_light(l, view);
             if l.ies.is_some() {
                 g.params[3] = 1.0;
             }
-            let (first, count) = encode_filters(l, view, &mut block.filt, &mut rows);
+            let (first, count) = encode_filters(l, view, &mut block.filt, &mut rows, &mut slides);
             g.f = [first as f32, count as f32, 0.0, 0.0];
             block.lights[i] = g;
         }
         write(target, std::slice::from_ref(&block));
+        // The slides are the same for both blocks, and seldom change: written only when they do.
+        if slides != self.slides_written && slides.values.len() <= MAX_SLIDE_TEXELS * 3 {
+            write(&self.slides, &slides.values);
+            self.slides_written = slides;
+        }
     }
 
     /// Which lights each drawn shape takes, when the scene or the lights have changed. Empty, and cheap, while every light
@@ -770,6 +862,7 @@ impl ViewLights {
         gpu.drop_buffer(self.block);
         gpu.drop_buffer(self.planar_block);
         gpu.drop_buffer(self.speculars);
+        gpu.drop_buffer(self.slides);
     }
 }
 
@@ -829,26 +922,172 @@ mod tests {
         let l = lit_by(vec![decay, gobo, blocker.clone(), doors.clone()]);
         let mut out = [[0.0f32; 4]; MAX_FILTER_ROWS];
         let mut rows = 4;
-        // The gobo is left out: three filters, 2 + 6 + 8 rows, after the four already there.
-        assert_eq!(encode_filters(&l, &view, &mut out, &mut rows), (4, 3));
-        assert_eq!(rows, 4 + 16);
+        let mut slides = SlideTexels { values: vec![0.5; 6] };
+        // Four filters, 2 + 7 + 6 + 8 rows, after the four already there; the gobo's plain slide one texel after two.
+        assert_eq!(encode_filters(&l, &view, &mut out, &mut rows, &mut slides), (4, 4));
+        assert_eq!(rows, 4 + 23);
+        assert_eq!(slides.values, vec![0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0]);
         assert_eq!(out[4], [1.0, 1.0, 0.0, 0.0]);
         assert_eq!(out[5], [1.0, 2.0, 0.0, 0.0]);
-        assert_eq!(out[6][0], 2.0);
-        assert_eq!(out[6][1], 3.0);
-        assert_eq!(out[8], [0.1, 0.2, 0.3, 0.0]);
+        assert_eq!(out[6], [4.0, 0.6, 1.0, 0.0]);
+        assert_eq!(out[9], [2.0, 1.0, 1.0, 0.0]);
+        assert_eq!(out[13][0], 2.0);
+        assert_eq!(out[13][1], 3.0);
+        assert_eq!(out[15], [0.1, 0.2, 0.3, 0.0]);
         let Filter::Blocker { to_local, .. } = blocker else { unreachable!() };
         let world = glam::Vec3::new(0.7, 1.9, -0.6);
         let in_view = view.as_mat4().transform_point3(world);
         let q = glam::Vec4::from((in_view, 1.0));
-        let got = glam::Vec3::new(glam::Vec4::from(out[9]).dot(q), glam::Vec4::from(out[10]).dot(q), glam::Vec4::from(out[11]).dot(q));
+        let got = glam::Vec3::new(glam::Vec4::from(out[16]).dot(q), glam::Vec4::from(out[17]).dot(q), glam::Vec4::from(out[18]).dot(q));
         assert!((got - to_local.transform_point3(world)).length() < 1e-4, "{got} {}", to_local.transform_point3(world));
-        assert_eq!(out[12][0], 3.0);
-        assert_eq!(out[13], [0.1, 0.2, 0.05, 0.0]);
+        assert_eq!(out[19][0], 3.0);
+        assert_eq!(out[20], [0.1, 0.2, 0.05, 0.0]);
         let dir = glam::Vec3::new(0.2, -0.9, 0.3).normalize();
         let dv = view.as_mat4().transform_vector3(dir);
-        let got = glam::Vec3::new(glam::Vec3::from_slice(&out[17][..3]).dot(dv), glam::Vec3::from_slice(&out[18][..3]).dot(dv), glam::Vec3::from_slice(&out[19][..3]).dot(dv));
-        assert!((got - to_light.transform_vector3(dir)).length() < 1e-4);
+        // The barn doors' directions, then the gobo's.
+        for k in [24, 10] {
+            let got = glam::Vec3::new(glam::Vec3::from_slice(&out[k][..3]).dot(dv), glam::Vec3::from_slice(&out[k + 1][..3]).dot(dv), glam::Vec3::from_slice(&out[k + 2][..3]).dot(dv));
+            assert!((got - to_light.transform_vector3(dir)).length() < 1e-4, "rows {k}");
+        }
+    }
+
+    /// `filter_gobo` and what it calls in the lit shaders (render.rs), line for line: the block's rows and the slides'
+    /// texels as the GPU reads them.
+    fn shader_gobo(filt: &[[f32; 4]], k: usize, sl: &[f32], wi: glam::Vec3) -> glam::Vec3 {
+        use glam::{Vec2, Vec3, Vec4};
+        let texel = |base: i32, w: i32, x: i32, y: i32| {
+            let i = ((base + y * w + x) * 3) as usize;
+            Vec3::new(sl[i], sl[i + 1], sl[i + 2])
+        };
+        let slide_at = |base: i32, w: i32, h: i32, s: f32, t: f32| {
+            if w * h <= 1 {
+                return texel(base, 1, 0, 0);
+            }
+            let x = (s * w as f32 - 0.5).clamp(0.0, (w - 1) as f32);
+            let y = (t * h as f32 - 0.5).clamp(0.0, (h - 1) as f32);
+            let (x0, y0) = (x.floor() as i32, y.floor() as i32);
+            let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
+            let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+            let lo = texel(base, w, x0, y0).lerp(texel(base, w, x1, y0), fx);
+            let hi = texel(base, w, x0, y1).lerp(texel(base, w, x1, y1), fx);
+            lo.lerp(hi, fy)
+        };
+        let wrap = |mode: f32, x: f32| {
+            if mode < 0.5 {
+                Vec2::new(x - x.floor(), 1.0)
+            } else if mode < 1.5 {
+                Vec2::new(x, if (0.0..=1.0).contains(&x) { 1.0 } else { 0.0 })
+            } else if mode < 2.5 {
+                Vec2::new(x.clamp(0.0, 1.0), 1.0)
+            } else {
+                let m = x - 2.0 * (x * 0.5).floor();
+                Vec2::new(if m > 1.0 { 2.0 - m } else { m }, 1.0)
+            }
+        };
+        let (h, turn, sc, at) = (Vec4::from(filt[k]), Vec4::from(filt[k + 1]), Vec4::from(filt[k + 2]), Vec4::from(filt[k + 3]));
+        let row = |r: usize| Vec3::from_slice(&filt[k + 4 + r][..3]);
+        let d = Vec3::new(row(0).dot(-wi), row(1).dot(-wi), row(2).dot(-wi));
+        let ahead = -d.z;
+        if !(ahead > 1e-9) || !(h.y > 1e-6) {
+            return Vec3::ONE;
+        }
+        let x = d.x / ahead / (2.0 * h.y);
+        let y = d.y / ahead / (2.0 * h.y);
+        let xr = x * turn.x + y * turn.y;
+        let yr = -x * turn.y + y * turn.x;
+        let u = wrap(sc.z, xr * sc.x + 0.5 + turn.z);
+        let v = wrap(sc.w, yr * sc.y + 0.5 + turn.w);
+        let mut slide = Vec3::ZERO;
+        if u.y > 0.5 && v.y > 0.5 {
+            slide = slide_at(at.x as i32, at.y as i32, at.z as i32, u.x, v.x).max(Vec3::ZERO);
+        }
+        let a = h.z;
+        if h.w < 0.5 {
+            Vec3::ONE + (slide - Vec3::ONE) * a
+        } else if h.w < 1.5 {
+            slide
+        } else if h.w < 2.5 {
+            Vec3::ONE + slide * a
+        } else {
+            (Vec3::ONE - slide * a).max(Vec3::ZERO)
+        }
+    }
+
+    /// The view's gobo colours light as Harold's does: for every mode and wrap, turned, scaled and moved, a slide of
+    /// texels and a plain one, the shader's reading of the block gives `Gobo::at` in every direction.
+    #[test]
+    fn the_views_gobo_is_harolds() {
+        use aztek_render::lights::{Gobo, GoboMode, GoboWrap, Slide};
+        let view = DMat4::look_at_rh(DVec3::new(-4.0, 6.0, 9.0), DVec3::new(0.0, 1.0, 0.0), DVec3::Y);
+        let to_light = (glam::Mat4::from_translation(glam::Vec3::new(1.0, 5.0, 2.0)) * glam::Mat4::from_rotation_x(-1.1) * glam::Mat4::from_rotation_z(0.3)).inverse();
+        let grid = Slide { w: 5, h: 3, texels: (0..15).map(|i| [(i % 5) as f32 / 4.0, (i / 5) as f32 * 0.5, 2.0 - i as f32 * 0.1]).collect() };
+        let short = Slide { w: 8, h: 8, texels: vec![[0.2; 3]; 3] };
+        let modes = [GoboMode::Blend, GoboMode::Replace, GoboMode::Add, GoboMode::Sub, GoboMode::Mix];
+        let wraps = [GoboWrap::Periodic, GoboWrap::Black, GoboWrap::Clamp, GoboWrap::Mirror];
+        let mut tried = 0;
+        for (n, slide) in [grid, Slide::plain(glam::Vec3::new(0.9, 0.4, 0.1)), short].into_iter().enumerate() {
+            for (m, mode) in modes.iter().enumerate() {
+                for (w, wrap) in wraps.iter().enumerate() {
+                    let gobo = Gobo {
+                        to_light,
+                        tan_half: 0.5,
+                        slide: slide.clone(),
+                        rotate: 0.4 * (m as f32 - 1.0),
+                        offset: glam::Vec2::new(0.13 * w as f32, -0.07 * n as f32),
+                        scale: glam::Vec2::new(1.0 + 0.6 * w as f32, if m == 2 { 0.0 } else { 1.7 }),
+                        wrap: [*wrap, wraps[(w + m) % 4]],
+                        density: [0.0, 0.3, 1.0, -2.0, f32::NAN][m],
+                        mode: *mode,
+                    };
+                    let l = lit_by(vec![Filter::Gobo(Box::new(gobo.clone()))]);
+                    let mut out = [[0.0f32; 4]; MAX_FILTER_ROWS];
+                    let (mut rows, mut slides) = (0, SlideTexels::default());
+                    assert_eq!(encode_filters(&l, &view, &mut out, &mut rows, &mut slides), (0, 1));
+                    for i in 0..400 {
+                        let a = i as f32 * 0.731;
+                        let b = i as f32 * 0.377;
+                        // Towards the light from points around and in front of it, past the cone's edge too.
+                        let spread = 1.6 * (i as f32 / 400.0);
+                        let out_dir = glam::Vec3::new(a.cos() * spread, b.sin() * spread, -1.0).normalize();
+                        let world_dir = to_light.inverse().transform_vector3(out_dir);
+                        let wi = -world_dir;
+                        let want = gobo.at(wi);
+                        let got = shader_gobo(&out, 0, &slides.values, view.as_mat4().transform_vector3(wi));
+                        assert!((got - want).abs().max_element() < 2e-3, "slide {n} mode {m} wrap {w} dir {i}: {got} against {want}");
+                        tried += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(tried, 3 * 5 * 4 * 400);
+    }
+
+    /// More slides than the view holds: four textured gobos go in, the fifth and what follows it on that light are left
+    /// out whole, and another light's plain gobo still finds room for its one texel.
+    #[test]
+    fn too_many_slides_stop_at_the_views_end() {
+        use aztek_render::lights::{Gobo, GoboMode, GoboWrap, Slide};
+        let big = Slide { w: 256, h: 256, texels: vec![[0.5; 3]; 256 * 256] };
+        let gobo = |slide: Slide| Filter::Gobo(Box::new(Gobo { to_light: glam::Mat4::IDENTITY, tan_half: 0.4, slide, rotate: 0.0, offset: glam::Vec2::ZERO, scale: glam::Vec2::ONE, wrap: [GoboWrap::Periodic; 2], density: 0.0, mode: GoboMode::Blend }));
+        let decay = Filter::Decay { near: Some((0.0, 1.0)), far: None };
+        let l = lit_by(vec![gobo(big.clone()), gobo(big.clone()), gobo(big.clone()), gobo(big.clone()), gobo(big.clone()), decay]);
+        let mut out = [[0.0f32; 4]; MAX_FILTER_ROWS];
+        let (mut rows, mut slides) = (0, SlideTexels::default());
+        assert_eq!(encode_filters(&l, &DMat4::IDENTITY, &mut out, &mut rows, &mut slides), (0, 4));
+        assert_eq!(slides.texels(), MAX_SLIDE_TEXELS);
+        assert_eq!(rows, 4 * 7);
+        // Full: a plain slide's one texel does not fit either; a filter with no slide does.
+        let plain = lit_by(vec![gobo(Slide::plain(glam::Vec3::ONE))]);
+        assert_eq!(encode_filters(&plain, &DMat4::IDENTITY, &mut out, &mut rows, &mut slides), (28, 0));
+        let decay_only = lit_by(vec![Filter::Decay { near: Some((0.0, 1.0)), far: None }]);
+        assert_eq!(encode_filters(&decay_only, &DMat4::IDENTITY, &mut out, &mut rows, &mut slides), (28, 1));
+        // Three textured and a plain: all in, the plain one's texel after the rest.
+        let l = lit_by(vec![gobo(big.clone()), gobo(Slide::plain(glam::Vec3::X)), gobo(big.clone()), gobo(big)]);
+        let (mut rows, mut slides) = (0, SlideTexels::default());
+        assert_eq!(encode_filters(&l, &DMat4::IDENTITY, &mut out, &mut rows, &mut slides), (0, 4));
+        assert_eq!(slides.texels(), 3 * 256 * 256 + 1);
+        assert_eq!(out[7 + 3][0], (256 * 256) as f32);
+        assert_eq!(out[14 + 3][0], (256 * 256 + 1) as f32);
     }
 
     /// More filters than the block holds: the ones that fit go in whole and the rest are left out, never written past it.
@@ -858,14 +1097,15 @@ mod tests {
         let l = lit_by((0..100).map(|k| a_blocker(glam::Vec3::splat(k as f32))).collect());
         let mut out = [[0.0f32; 4]; MAX_FILTER_ROWS];
         let mut rows = 0;
-        let (first, count) = encode_filters(&l, &view, &mut out, &mut rows);
+        let mut slides = SlideTexels::default();
+        let (first, count) = encode_filters(&l, &view, &mut out, &mut rows, &mut slides);
         assert_eq!((first, count), (0, MAX_FILTER_ROWS / 6));
         assert!(rows <= MAX_FILTER_ROWS);
         // The next light finds the block full.
-        assert_eq!(encode_filters(&l, &view, &mut out, &mut rows), (rows, 0));
+        assert_eq!(encode_filters(&l, &view, &mut out, &mut rows, &mut slides), (rows, 0));
         // None at all: nothing written.
         let mut rows = 0;
-        assert_eq!(encode_filters(&lit_by(Vec::new()), &view, &mut out, &mut rows), (0, 0));
+        assert_eq!(encode_filters(&lit_by(Vec::new()), &view, &mut out, &mut rows, &mut slides), (0, 0));
         assert_eq!(rows, 0);
     }
 

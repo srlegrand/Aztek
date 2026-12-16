@@ -2,7 +2,8 @@
 //! The reference's decay rate is not used: light falls off with the square of distance, as in the reference's renderer, unless aiDecayType asks for
 //! none.
 
-use std::sync::Arc;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, Mutex};
 
 use aztek_render::geom::vis;
 use aztek_render::lights::{BarnDoor, BlockerShape, Filter, Gobo, GoboMode, GoboWrap, Ies, Light, Shape, Slide};
@@ -13,9 +14,10 @@ use aztek_render::texture::{ColorSpace, TextureKey};
 use glam::{Mat4, Vec2, Vec3};
 
 use super::materials::MatBuilder;
+use super::network::NetBuilder;
 use super::network::{get_b, get_f, get_s, get_v};
 use crate::graph::Graph;
-use crate::plug::NodeId;
+use crate::plug::{NodeId, PlugRef};
 use crate::transform::DagNode;
 
 fn world(g: &Graph, id: NodeId) -> Mat4 {
@@ -209,7 +211,11 @@ fn spot_space(g: &mut Graph, light: NodeId) -> Option<(Mat4, f32)> {
 /// A gobo's slide: its colour, or the texture on `slidemap` baked on a grid through the same network the materials
 /// use.
 fn slide_of(mb: &mut MatBuilder, gobo: NodeId) -> Slide {
-    let input = mb.nb.input(gobo, "slidemap");
+    slide_from(mb.nb, gobo)
+}
+
+fn slide_from(nb: &mut NetBuilder, gobo: NodeId) -> Slide {
+    let input = nb.input(gobo, "slidemap");
     if let Input::Const(c) = input {
         return Slide::plain(if c.is_finite() { c.max(Vec3::ZERO) } else { Vec3::ONE });
     }
@@ -221,11 +227,75 @@ fn slide_of(mb: &mut MatBuilder, gobo: NodeId) -> Slide {
             ctx.uv = Vec2::new((x as f32 + 0.5) / n as f32, (y as f32 + 0.5) / n as f32);
             ctx.p = ctx.uv.extend(0.0);
             ctx.p_obj = ctx.p;
-            let c = mb.nb.net.eval(input, &ctx, &mb.nb.textures);
+            let c = nb.net.eval(input, &ctx, &nb.textures);
             texels.push(if c.is_finite() { c.max(Vec3::ZERO).to_array() } else { [1.0; 3] });
         }
     }
     Slide { w: n, h: n, texels }
+}
+
+/// Slides the views have baked, by what they were baked from. Few gobos are in a scene; the oldest goes past this.
+const VIEW_SLIDES_KEPT: usize = 16;
+
+/// A gobo's slide as the viewport's lighting takes it: baked as a render bakes it, and kept while nothing feeding
+/// `slidemap` changes, so a frame does not bake it again. Moving the light or the camera bakes nothing. An image file
+/// is found from `scene` and `project` as a render finds it.
+pub fn view_slide(g: &mut Graph, gobo: NodeId, scene: Option<&str>, project: Option<&str>) -> Arc<Slide> {
+    static KEPT: Mutex<Vec<(u64, Arc<Slide>)>> = Mutex::new(Vec::new());
+    let Some(p) = super::network::attr(g, gobo, "slidemap") else { return Arc::new(Slide::plain(Vec3::ZERO)) };
+    let sources: Vec<NodeId> = std::iter::once(p).chain((0..3).map(|k| PlugRef::component(p.node, p.attr, k))).filter_map(|q| g.source(&q)).map(|s| s.node).collect();
+    if sources.is_empty() {
+        let c = get_v(g, gobo, "slidemap", Vec3::ONE);
+        return Arc::new(Slide::plain(if c.is_finite() { c.max(Vec3::ZERO) } else { Vec3::ONE }));
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (g.structure(), gobo, SLIDE_SIZE, scene, project).hash(&mut h);
+    for src in &sources {
+        super::swatch::signature(g, *src).hash(&mut h);
+    }
+    // The connections into slidemap itself: which output of which node.
+    for q in std::iter::once(p).chain((0..3).map(|k| PlugRef::component(p.node, p.attr, k))) {
+        g.source(&q).map(|s| (q.component, s.node, s.attr, s.component, s.element)).hash(&mut h);
+    }
+    let key = h.finish();
+    if let Some((_, s)) = KEPT.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(k, _)| *k == key) {
+        return s.clone();
+    }
+    let tex = super::swatch::textures();
+    let mut net = aztek_render::shader::Network::default();
+    let slide = {
+        let mut nb = super::swatch::builder(g, &mut net, scene, project, tex);
+        Arc::new(slide_from(&mut nb, gobo))
+    };
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.len() >= VIEW_SLIDES_KEPT {
+        kept.remove(0);
+    }
+    kept.push((key, slide.clone()));
+    slide
+}
+
+/// A gobo on a spot light whose space and half cone tangent are `spot`, with its slide.
+fn gobo_of(g: &mut Graph, f: NodeId, spot: (Mat4, f32), slide: Slide) -> Filter {
+    let (to_light, tan_half) = spot;
+    let wrap = |g: &mut Graph, a: &str| match get_f(g, f, a, 0.0) as i64 {
+        1 => GoboWrap::Black,
+        2 => GoboWrap::Clamp,
+        3 => GoboWrap::Mirror,
+        _ => GoboWrap::Periodic,
+    };
+    let mode = match get_f(g, f, "filterMode", 0.0) as i64 {
+        1 => GoboMode::Replace,
+        2 => GoboMode::Add,
+        3 => GoboMode::Sub,
+        4 => GoboMode::Mix,
+        _ => GoboMode::Blend,
+    };
+    let offset = get_v(g, f, "offset", Vec3::ZERO);
+    let (rotate, density) = ((get_f(g, f, "rotate", 0.0) as f32).to_radians(), get_f(g, f, "density", 0.0) as f32);
+    let scale = Vec2::new(get_f(g, f, "scaleS", 1.0) as f32, get_f(g, f, "scaleT", 1.0) as f32);
+    let wraps = [wrap(g, "wrapS"), wrap(g, "wrapT")];
+    Filter::Gobo(Box::new(Gobo { to_light, tan_half, slide, rotate, offset: Vec2::new(offset.x, offset.y), scale, wrap: wraps, density, mode }))
 }
 
 /// The filters whose messages feed a light's aiFilters, in the order of its elements. A node there that is not a
@@ -247,26 +317,8 @@ pub fn filters_of(mb: &mut MatBuilder, light: NodeId, warnings: &mut Vec<String>
                 warnings.push(format!("{light_name}: {what} ({fname}) act only on a spot light, and are passed over"));
             }
             "aiGobo" => {
-                let (to_light, tan_half) = spot.unwrap();
-                let wrap = |g: &mut Graph, a: &str| match get_f(g, f, a, 0.0) as i64 {
-                    1 => GoboWrap::Black,
-                    2 => GoboWrap::Clamp,
-                    3 => GoboWrap::Mirror,
-                    _ => GoboWrap::Periodic,
-                };
-                let mode = match get_f(g, f, "filterMode", 0.0) as i64 {
-                    1 => GoboMode::Replace,
-                    2 => GoboMode::Add,
-                    3 => GoboMode::Sub,
-                    4 => GoboMode::Mix,
-                    _ => GoboMode::Blend,
-                };
-                let offset = get_v(g, f, "offset", Vec3::ZERO);
-                let (rotate, density) = ((get_f(g, f, "rotate", 0.0) as f32).to_radians(), get_f(g, f, "density", 0.0) as f32);
-                let scale = Vec2::new(get_f(g, f, "scaleS", 1.0) as f32, get_f(g, f, "scaleT", 1.0) as f32);
-                let wraps = [wrap(g, "wrapS"), wrap(g, "wrapT")];
                 let slide = slide_of(mb, f);
-                out.push(Filter::Gobo(Box::new(Gobo { to_light, tan_half, slide, rotate, offset: Vec2::new(offset.x, offset.y), scale, wrap: wraps, density, mode })));
+                out.push(gobo_of(&mut *mb.nb.g, f, spot.unwrap(), slide));
             }
             "aiBarndoor" => out.push(barndoor_of(g, f, spot.unwrap())),
             _ => {
@@ -291,9 +343,9 @@ fn barndoor_of(g: &mut Graph, f: NodeId, spot: (Mat4, f32)) -> Filter {
 }
 
 /// The filters the viewport's own lighting takes from a light's aiFilters, in their order, as Harold reads them: the
-/// decay, the blocker and the barn doors. A gobo, a barn door on a light that is not a spot, and a filter Harold does not
-/// know are passed over without a word, since the view asks every frame; a render says them.
-pub fn view_filters(g: &mut Graph, light: NodeId) -> Vec<Filter> {
+/// decay, the blocker, the gobo and the barn doors. A gobo or barn door on a light that is not a spot, and a filter
+/// Harold does not know, are passed over without a word, since the view asks every frame; a render says them.
+pub fn view_filters(g: &mut Graph, light: NodeId, scene: Option<&str>, project: Option<&str>) -> Vec<Filter> {
     let mut out = Vec::new();
     let Some(array) = super::network::attr(g, light, "aiFilters") else { return out };
     let sources: Vec<NodeId> = g.elements(&array).iter().filter_map(|e| g.source(e)).map(|s| s.node).collect();
@@ -308,6 +360,12 @@ pub fn view_filters(g: &mut Graph, light: NodeId) -> Vec<Filter> {
             "aiBarndoor" => {
                 if let Some(sp) = spot {
                     out.push(barndoor_of(g, f, sp));
+                }
+            }
+            "aiGobo" => {
+                if let Some(sp) = spot {
+                    let slide = (*view_slide(g, f, scene, project)).clone();
+                    out.push(gobo_of(g, f, sp, slide));
                 }
             }
             "aiLightDecay" | "aiLightBlocker" => {

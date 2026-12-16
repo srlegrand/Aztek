@@ -1310,7 +1310,7 @@ impl Viewport {
         let lit = self.lit.get_or_insert_with(|| crate::lighting::ViewLights::new(gpu, r));
         lit.write_speculars(self.mats.version, self.mats.materials.iter());
         let mode = self.disp.light_mode;
-        let chosen = crate::lighting::chosen(&mut s.graph, mode, visible);
+        let chosen = crate::lighting::chosen(&mut s.graph, mode, visible, s.scene_path.as_deref(), self.mats.project.as_deref());
         let env = crate::lighting::chosen_environment(&mut s.graph, mode, visible, s.scene_path.as_deref(), self.mats.project.as_deref());
         lit.write_environment(gpu, env.as_ref());
         if !chosen.is_empty() {
@@ -1356,7 +1356,7 @@ impl Viewport {
         let proj = self.cam.proj(self.aspect());
         let Some(lit) = self.lit.as_mut() else { return };
         let mode = self.disp.light_mode;
-        let chosen = crate::lighting::chosen(&mut s.graph, mode, visible);
+        let chosen = crate::lighting::chosen(&mut s.graph, mode, visible, s.scene_path.as_deref(), self.mats.project.as_deref());
         // A reflection is its own inverse: the same matrix takes a mirrored point back to the real one, and puts the
         // eye where the mirror sees from, so the underside the reflection shows is lit as an underside (#336).
         let mirrored = view * mirror * view.inverse();
