@@ -1,0 +1,376 @@
+//Aztek ASCII 1.0 scene
+//Name: a_modelling_node_as_a_list.aza
+//Codeset: UTF-8
+requires aztek "1.0.0";
+requires "mtoa" "1.0";
+currentUnit -l centimeter -a degree -t film;
+fileInfo "application" "aztek";
+fileInfo "version" "1.0.0";
+createNode transform -s -n "persp";
+	setAttr ".v" no;
+	setAttr ".t" -type "double3" 28 21 28 ;
+	setAttr ".r" -type "double3" -27.93835272960238 45 0 ;
+createNode camera -s -n "perspShape" -p "persp";
+	setAttr ".coi" 44.82186966202994;
+	setAttr ".imn" -type "string" "persp";
+	setAttr ".den" -type "string" "persp_depth";
+	setAttr ".man" -type "string" "persp_mask";
+	setAttr ".hc" -type "string" "viewSet -p %camera";
+createNode transform -s -n "top";
+	setAttr ".v" no;
+	setAttr ".t" -type "double3" 0 1000.1 0 ;
+	setAttr ".r" -type "double3" -90 0 0 ;
+createNode camera -s -n "topShape" -p "top";
+	setAttr ".coi" 1000.1;
+	setAttr ".o" yes;
+	setAttr ".rnd" no;
+	setAttr ".imn" -type "string" "top";
+	setAttr ".den" -type "string" "top_depth";
+	setAttr ".man" -type "string" "top_mask";
+	setAttr ".hc" -type "string" "viewSet -t %camera";
+createNode transform -s -n "front";
+	setAttr ".v" no;
+	setAttr ".t" -type "double3" 0 0 1000.1 ;
+createNode camera -s -n "frontShape" -p "front";
+	setAttr ".coi" 1000.1;
+	setAttr ".o" yes;
+	setAttr ".rnd" no;
+	setAttr ".imn" -type "string" "front";
+	setAttr ".den" -type "string" "front_depth";
+	setAttr ".man" -type "string" "front_mask";
+	setAttr ".hc" -type "string" "viewSet -f %camera";
+createNode transform -s -n "side";
+	setAttr ".v" no;
+	setAttr ".t" -type "double3" 1000.1 0 0 ;
+	setAttr ".r" -type "double3" 0 90 0 ;
+createNode camera -s -n "sideShape" -p "side";
+	setAttr ".coi" 1000.1;
+	setAttr ".o" yes;
+	setAttr ".rnd" no;
+	setAttr ".imn" -type "string" "side";
+	setAttr ".den" -type "string" "side_depth";
+	setAttr ".man" -type "string" "side_mask";
+	setAttr ".hc" -type "string" "viewSet -s %camera";
+createNode transform -n "yard";
+createNode mesh -n "yardShape" -p "yard";
+	setAttr -k off ".v";
+createNode transform -n "walls";
+	setAttr ".t" -type "double3" 0 1 0 ;
+createNode mesh -n "wallsShape" -p "walls";
+	setAttr -k off ".v";
+createNode transform -n "roof";
+	setAttr ".t" -type "double3" 0 2.9 0 ;
+createNode mesh -n "roofShape" -p "roof";
+	setAttr -k off ".v";
+createNode transform -n "bucket";
+	setAttr ".t" -type "double3" 1 0.25 2 ;
+createNode mesh -n "bucketShape" -p "bucket";
+	setAttr -k off ".v";
+createNode lightLinker -s -n "lightLinker1";
+createNode displayLayerManager -n "layerManager";
+createNode displayLayer -n "defaultLayer";
+	setAttr ".ufem" -type "stringArray" 0  ;
+createNode renderLayerManager -n "renderLayerManager";
+createNode renderLayer -n "defaultRenderLayer";
+	setAttr ".g" yes;
+createNode standardSurface -n "yardSurface";
+	setAttr ".bc" -type "float3" 0.8 0.22 0.12 ;
+	setAttr ".sr" 0.35;
+createNode shadingEngine -n "yardSG";
+	setAttr ".ihi" 0;
+	setAttr ".ro" yes;
+createNode standardSurface -n "wallsSurface";
+	setAttr ".sr" 0.85;
+createNode shadingEngine -n "wallsSG";
+	setAttr ".ihi" 0;
+	setAttr ".ro" yes;
+createNode file -n "wallsImage";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/brick.jpg";
+createNode place2dTexture -n "wallsImagePlace";
+	setAttr ".re" -type "float2" 4 4 ;
+createNode standardSurface -n "roofSurface";
+	setAttr ".sr" 0.4;
+createNode shadingEngine -n "roofSG";
+	setAttr ".ihi" 0;
+	setAttr ".ro" yes;
+createNode checker -n "roofPattern";
+	setAttr ".c1" -type "float3" 0.95 0.85 0.3 ;
+	setAttr ".c2" -type "float3" 0.1 0.25 0.55 ;
+createNode place2dTexture -n "roofPatternPlace";
+	setAttr ".re" -type "float2" 4 4 ;
+createNode standardSurface -n "bucketSurface";
+	setAttr ".sr" 0.6;
+createNode shadingEngine -n "bucketSG";
+	setAttr ".ihi" 0;
+	setAttr ".ro" yes;
+createNode file -n "bucketImage";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/wood.jpg";
+createNode place2dTexture -n "bucketImagePlace";
+createNode polyPlane -n "polyPlane1";
+	setAttr ".w" 16;
+	setAttr ".h" 16;
+	setAttr ".sw" 4;
+	setAttr ".sh" 4;
+createNode polyCube -n "polyCube1";
+	setAttr ".w" 3;
+	setAttr ".h" 2;
+	setAttr ".d" 3;
+	setAttr ".sw" 1;
+	setAttr ".sh" 1;
+	setAttr ".sd" 1;
+createNode azPolyEdits -n "wallEdits";
+	polyEdit "polyBevel3" -components "e[4:7]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "angleTolerance" 0.3490658503988659
+		-setting "autoFit" true
+		-setting "chamfer" true
+		-setting "clamp" true
+		-setting "depth" 1.0
+		-setting "fillNgons" false
+		-setting "fraction" 0.5
+		-setting "mergeVertexTolerance" 0.0
+		-setting "mergeVertices" false
+		-setting "miterAlong" 0
+		-setting "mitering" 0
+		-setting "miteringAngle" 0.0
+		-setting "offset" 0.15
+		-setting "offsetAsFraction" false
+		-setting "profile" 0.5
+		-setting "roundness" 0.0
+		-setting "segments" 2
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "uvAssignment" 0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" true;
+	polyEdit "polyExtrudeFace" -components "f[1]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "attraction" 0.0
+		-setting "createCurve" false
+		-setting "curvePoints" null
+		-setting "divisions" 1
+		-setting "gain" 1.0
+		-setting "gravity" [0.0,0.0,0.0]
+		-setting "individual" false
+		-setting "inputCurve" ""
+		-setting "keepBack" true
+		-setting "keepFacesTogether" true
+		-setting "keepFacetTogether" true
+		-setting "localCenter" 0
+		-setting "localDirection" [0.0,0.0,0.0]
+		-setting "localRotate" [0.0,0.0,0.0]
+		-setting "localScale" [0.8,0.8,1.0]
+		-setting "localTranslate" [0.0,0.0,0.6]
+		-setting "magnet" [0.0,0.0,0.0]
+		-setting "offset" 0.0
+		-setting "pivot" [0.0,1.0,0.07499999999999984]
+		-setting "random" 0.0
+		-setting "reverseAllFaces" false
+		-setting "rotate" [0.0,0.0,0.0]
+		-setting "scale" [1.0,1.0,1.0]
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "taper" 1.0
+		-setting "taperCurve_FloatValue" 0.0
+		-setting "taperCurve_Interp" 0
+		-setting "taperCurve_Position" 0.0
+		-setting "thickness" 0.0
+		-setting "translate" [0.0,0.0,0.0]
+		-setting "twist" 0.0
+		-setting "weight" 0.0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-1.0,-0.0,1.0]
+		-setting "worldSpace" false;
+	polyEdit "polySubdFace" -components "f[0]" -on false -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "divisions" 1
+		-setting "divisionsU" 0
+		-setting "divisionsV" 0
+		-setting "mode" 0
+		-setting "subdMethod" 0;
+	polyEdit "polyTweak" -on true -points [[2,0.0,0.30000000000000004,0.0]];
+	polyEdit "polyDelFacet" -components "f[3]" -on true -symmetryAxis -1 -symmetryOffset 0.0 -settings {};
+createNode polyCone -n "polyCone1";
+	setAttr ".r" 2.4;
+	setAttr ".h" 1.6;
+	setAttr ".sa" 8;
+	setAttr ".sh" 1;
+	setAttr ".sc" 0;
+createNode azPolyEdits -n "roofEdits";
+	polyEdit "polyExtrudeFace" -components "f[0]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "attraction" 0.0
+		-setting "createCurve" false
+		-setting "curvePoints" null
+		-setting "divisions" 1
+		-setting "gain" 1.0
+		-setting "gravity" [0.0,0.0,0.0]
+		-setting "individual" false
+		-setting "inputCurve" ""
+		-setting "keepBack" true
+		-setting "keepFacesTogether" true
+		-setting "keepFacetTogether" true
+		-setting "localCenter" 0
+		-setting "localDirection" [0.0,0.0,0.0]
+		-setting "localRotate" [0.0,0.0,0.0]
+		-setting "localScale" [1.0,1.0,1.0]
+		-setting "localTranslate" [0.0,0.0,0.3]
+		-setting "magnet" [0.0,0.0,0.0]
+		-setting "offset" 0.0
+		-setting "pivot" [0.7875219727088139,-0.8,9.439987956640814e-17]
+		-setting "random" 0.0
+		-setting "reverseAllFaces" false
+		-setting "rotate" [0.0,0.0,0.0]
+		-setting "scale" [1.0,1.0,1.0]
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "taper" 1.0
+		-setting "taperCurve_FloatValue" 0.0
+		-setting "taperCurve_Interp" 0
+		-setting "taperCurve_Position" 0.0
+		-setting "thickness" 0.0
+		-setting "translate" [0.0,0.0,0.0]
+		-setting "twist" 0.0
+		-setting "weight" 0.0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-2.9,-0.0,1.0]
+		-setting "worldSpace" false;
+	polyEdit "polyExtrudeFace" -components "f[0]" -on true -symmetryAxis -1 -symmetryOffset 0.0
+		-setting "attraction" 0.0
+		-setting "createCurve" false
+		-setting "curvePoints" null
+		-setting "divisions" 1
+		-setting "gain" 1.0
+		-setting "gravity" [0.0,0.0,0.0]
+		-setting "individual" false
+		-setting "inputCurve" ""
+		-setting "keepBack" true
+		-setting "keepFacesTogether" true
+		-setting "keepFacetTogether" true
+		-setting "localCenter" 0
+		-setting "localDirection" [0.0,0.0,0.0]
+		-setting "localRotate" [0.0,0.0,0.0]
+		-setting "localScale" [0.5,0.5,1.0]
+		-setting "localTranslate" [0.0,0.0,0.2]
+		-setting "magnet" [0.0,0.0,0.0]
+		-setting "offset" 0.0
+		-setting "pivot" [0.7875219727088137,-1.1,8.326672684688674e-17]
+		-setting "random" 0.0
+		-setting "reverseAllFaces" false
+		-setting "rotate" [0.0,0.0,0.0]
+		-setting "scale" [1.0,1.0,1.0]
+		-setting "smoothingAngle" 0.5235987755982988
+		-setting "taper" 1.0
+		-setting "taperCurve_FloatValue" 0.0
+		-setting "taperCurve_Interp" 0
+		-setting "taperCurve_Position" 0.0
+		-setting "thickness" 0.0
+		-setting "translate" [0.0,0.0,0.0]
+		-setting "twist" 0.0
+		-setting "weight" 0.0
+		-setting "worldInverse" [1.0,-0.0,0.0,-0.0,-0.0,1.0,-0.0,0.0,0.0,-0.0,1.0,-0.0,-0.0,-2.9,-0.0,1.0]
+		-setting "worldSpace" false;
+	setAttr ".joinNewEdits" yes;
+createNode polySmoothFace -n "polySmoothFace1";
+	setAttr ".ics" -type "componentList" 1 "f[0:27]";
+createNode polyCylinder -n "polyCylinder1";
+	setAttr ".r" 0.3;
+	setAttr ".h" 0.5;
+	setAttr ".sa" 20;
+	setAttr ".sh" 1;
+	setAttr ".sc" 0;
+createNode aiOptions -s -n "defaultArnoldRenderOptions";
+createNode aiAOVFilter -s -n "defaultArnoldFilter";
+createNode aiAOVDriver -s -n "defaultArnoldDriver";
+createNode aiAOVDriver -s -n "defaultArnoldDisplayDriver";
+createNode haroldBakeSettings -s -n "haroldBakeSettings";
+createNode script -n "sceneConfigurationScriptNode";
+	setAttr ".b" -type "string" "playbackOptions -min 1 -max 120 -ast 1 -aet 200 ";
+	setAttr ".st" 6;
+select -ne :time1;
+	setAttr ".o" 1;
+	setAttr ".unw" 1;
+select -ne :hardwareRenderingGlobals;
+	setAttr ".fprt" yes;
+	setAttr ".rtfm" 1;
+	setAttr ".otfna" -type "stringArray" 22 "NURBS Curves" "NURBS Surfaces" "Polygons" "Subdiv Surface" "Particles" "Particle Instance" "Fluids" "Strokes" "Image Planes" "UI" "Lights" "Cameras" "Locators" "Joints" "IK Handles" "Deformers" "Motion Trails" "Components" "Hair Systems" "Follicles" "Misc. UI" "Ornaments";
+	setAttr ".otfva" -type "Int32Array" 22 0 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0;
+select -ne :renderPartition;
+	setAttr -s 6 ".st";
+select -ne :renderGlobalsList1;
+select -ne :defaultShaderList1;
+	setAttr -s 10 ".s";
+select -ne :postProcessList1;
+	setAttr -s 2 ".p";
+select -ne :defaultRenderUtilityList1;
+	setAttr -s 3 ".u";
+select -ne :defaultRenderingList1;
+select -ne :defaultTextureList1;
+	setAttr -s 2 ".tx";
+select -ne :standardSurface1;
+	setAttr ".bc" -type "float3" 0.4 0.4 0.4 ;
+	setAttr ".sr" 0.5;
+select -ne :openPBR_shader1;
+	setAttr ".bc" -type "float3" 0.4 0.4 0.4 ;
+	setAttr ".sr" 0.5;
+select -ne :initialShadingGroup;
+	setAttr ".ro" yes;
+select -ne :initialParticleSE;
+	setAttr ".ro" yes;
+select -ne :defaultRenderGlobals;
+select -ne :defaultResolution;
+select -ne :defaultColorMgtGlobals;
+	setAttr ".cfe" yes;
+	setAttr ".cfp" -type "string" "<MAYA_RESOURCES>/OCIO-configs/Maya2022-default/config.ocio";
+	setAttr ".dn" -type "string" "sRGB";
+	setAttr ".otn" -type "string" "ACES 1.0 SDR-video (sRGB)";
+	setAttr ".potn" -type "string" "ACES 1.0 SDR-video (sRGB)";
+	setAttr ".vn" -type "string" "ACES 1.0 SDR-video";
+	setAttr ".vtn" -type "string" "ACES 1.0 SDR-video (sRGB)";
+	setAttr ".wsn" -type "string" "ACEScg";
+select -ne :hardwareRenderGlobals;
+	setAttr ".ctrs" 256;
+	setAttr ".btrs" 512;
+relationship "link" ":lightLinker1" ":initialShadingGroup.message" ":defaultLightSet.message";
+relationship "link" ":lightLinker1" ":initialParticleSE.message" ":defaultLightSet.message";
+relationship "link" ":lightLinker1" "yardSG.message" ":defaultLightSet.message";
+relationship "link" ":lightLinker1" "wallsSG.message" ":defaultLightSet.message";
+relationship "link" ":lightLinker1" "roofSG.message" ":defaultLightSet.message";
+relationship "link" ":lightLinker1" "bucketSG.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" ":initialShadingGroup.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" ":initialParticleSE.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" "yardSG.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" "wallsSG.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" "roofSG.message" ":defaultLightSet.message";
+relationship "shadowLink" ":lightLinker1" "bucketSG.message" ":defaultLightSet.message";
+connectAttr "bucketImage.oc" "bucketSurface.bc";
+connectAttr "bucketImagePlace.o" "bucketImage.uv";
+connectAttr "bucketImagePlace.ofs" "bucketImage.fs";
+connectAttr "bucketSurface.oc" "bucketSG.ss";
+connectAttr "layerManager.dli[0]" "defaultLayer.id";
+connectAttr "polyCone1.out" "roofEdits.ip";
+connectAttr "polyCube1.out" "wallEdits.ip";
+connectAttr "polyCylinder1.out" "bucketShape.i";
+connectAttr "polyPlane1.out" "yardShape.i";
+connectAttr "polySmoothFace1.out" "roofShape.i";
+connectAttr "renderLayerManager.rlmi[0]" "defaultRenderLayer.rlid";
+connectAttr "roofEdits.out" "polySmoothFace1.ip";
+connectAttr "roofPattern.oc" "roofSurface.bc";
+connectAttr "roofPatternPlace.o" "roofPattern.uv";
+connectAttr "roofSurface.oc" "roofSG.ss";
+connectAttr "wallEdits.out" "wallsShape.i";
+connectAttr "wallsImage.oc" "wallsSurface.bc";
+connectAttr "wallsImagePlace.o" "wallsImage.uv";
+connectAttr "wallsImagePlace.ofs" "wallsImage.fs";
+connectAttr "wallsSurface.oc" "wallsSG.ss";
+connectAttr "yardSurface.oc" "yardSG.ss";
+connectAttr "bucketImage.msg" ":defaultTextureList1.tx" -na;
+connectAttr "bucketImagePlace.msg" ":defaultRenderUtilityList1.u" -na;
+connectAttr "bucketSG.pa" ":renderPartition.st" -na;
+connectAttr "bucketShape.iog" "bucketSG.dsm" -na;
+connectAttr "bucketSurface.msg" ":defaultShaderList1.s" -na;
+connectAttr "defaultRenderLayer.msg" ":defaultRenderingList1.r" -na;
+connectAttr "roofPatternPlace.msg" ":defaultRenderUtilityList1.u" -na;
+connectAttr "roofSG.pa" ":renderPartition.st" -na;
+connectAttr "roofShape.iog" "roofSG.dsm" -na;
+connectAttr "roofSurface.msg" ":defaultShaderList1.s" -na;
+connectAttr "wallsImage.msg" ":defaultTextureList1.tx" -na;
+connectAttr "wallsImagePlace.msg" ":defaultRenderUtilityList1.u" -na;
+connectAttr "wallsSG.pa" ":renderPartition.st" -na;
+connectAttr "wallsShape.iog" "wallsSG.dsm" -na;
+connectAttr "wallsSurface.msg" ":defaultShaderList1.s" -na;
+connectAttr "yardSG.pa" ":renderPartition.st" -na;
+connectAttr "yardShape.iog" "yardSG.dsm" -na;
+connectAttr "yardSurface.msg" ":defaultShaderList1.s" -na;
+// End of a_modelling_node_as_a_list.aza

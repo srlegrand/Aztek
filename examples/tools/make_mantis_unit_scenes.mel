@@ -84,6 +84,28 @@ setKeyframe -t 1 -v 0 hut.ry; setKeyframe -t 48 -v 90 hut.ry;
 playbackOptions -min 1 -max 48;
 mantisSaveAza("scene", "a_scene_in_aztek_text");
 
+// The modelling node held as a list in Aztek's own text: each edit a polyEdit statement, its settings one per line.
+// A well-house modelled into two folds: the walls (a bevel, an extrude, a subdivide, a point move and a deleted face,
+// the subdivide turned off) and a roof that joins new edits (an extrude made after the fold joins it when the smooth
+// after it is made).
+file -f -new;
+polyPlane -n "yard" -w 16 -h 16 -sx 4 -sy 4;
+polyCube -n "walls" -w 3 -h 2 -d 3; move 0 1 0 walls;
+polyBevel3 -o 0.15 -sg 2 walls.e[4:7];
+polyExtrudeFacet -ltz 0.6 -ls 0.8 0.8 1 walls.f[1];
+polySubdivideFacet -dv 1 walls.f[0];
+move -r 0 0.3 0 walls.vtx[2];
+delete walls.f[3];
+polyEdits -fold -n "wallEdits" walls;
+polyEdits -e -index 2 -on 0 wallEdits;
+polyCone -n "roof" -r 2.4 -h 1.6 -sx 8; move 0 2.9 0 roof;
+polyExtrudeFacet -ltz 0.3 roof.f[0];
+polyEdits -fold -joinNew 1 -n "roofEdits" roof;
+polyExtrudeFacet -ltz 0.2 -ls 0.5 0.5 1 roof.f[0];
+polySmooth -dv 1 roof;
+polyCylinder -n "bucket" -r 0.3 -h 0.5; move 1 0.25 2 bucket;
+mantisSaveAza("scene", "a_modelling_node_as_a_list");
+
 // The same kind of scene in Aztek's own binary (.azb), with more numbers in it for the binary to hold as numbers: a
 // dense smoothed mesh, a skinned tube bent by two joints over a walk of keys, and a curve. It reads back the same as
 // from .ma and .aza (tests/scene_format.rs).
