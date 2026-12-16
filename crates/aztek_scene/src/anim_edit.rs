@@ -36,7 +36,7 @@ pub struct KeyClipboard {
 
 #[derive(Clone, Debug)]
 pub struct ClipEntry {
-    /// The animation curve the keys came from, by path: pasting back onto the same curve keeps its entry.
+    /// The source curve the keys came from: the curve path for scene curves, or the clip curve id for clip curves.
     pub curve: String,
     /// The object the keys came from, its short name (pasteKey -matchByName).
     pub node: String,
@@ -603,14 +603,26 @@ fn paste_keys(s: &mut Session, a: &Args) -> CmdResult {
         let g = &mut s.graph;
         let (node, attr) = (short_name(g, p.node), anim::channel_name(g, p));
         let existing = layer_curve.or_else(|| anim::curve_of(g, p)).or_else(|| clip_curve_for(p));
-        let target_curve = existing.map(|c| g.path(c));
+        // A clip curve can be named by its hidden curve path (Graph Editor copies) or its canonical clip id
+        // (Dope Sheet copies); accept either identity for same-curve paste.
+        let target_identities: Vec<String> = existing
+            .map(|c| {
+                let mut ids = vec![g.path(c)];
+                if crate::characters::is_clip_curve(g, c) {
+                    if let Some(id) = crate::characters::clip_curve_identity(g, c) {
+                        ids.push(id);
+                    }
+                }
+                ids
+            })
+            .unwrap_or_default();
         // Which clipboard entry goes here.
         let entry = if by_name {
             clip.entries.iter().find(|e| e.node == node && e.attr == attr)
         } else if by_attr {
             clip.entries.iter().find(|e| e.node == node && e.attr == attr).or_else(|| clip.entries.iter().find(|e| e.attr == attr))
         } else {
-            let same_curve = target_curve.as_deref().and_then(|path| clip.entries.iter().find(|e| e.curve == path));
+            let same_curve = clip.entries.iter().find(|e| target_identities.iter().any(|id| id == &e.curve));
             same_curve
                 .or_else(|| unique_entry(&clip.entries, |e| e.node == node && e.attr == attr))
                 .or_else(|| if clip.entries.len() == 1 { clip.entries.first() } else { None })

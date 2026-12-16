@@ -300,3 +300,31 @@ fn paste_two_clip_curves_keeps_each_source_value() {
     assert!((number(&mel(&mut c, "getAttr a.tx;")) - 10.0).abs() < 1e-6);
     assert!((number(&mel(&mut c, "getAttr b.tx;")) - 15.0).abs() < 1e-6);
 }
+
+#[test]
+fn clip_clipboard_uses_canonical_curve_identity_for_cross_editor_paste() {
+    let mut c = Core::new();
+    walk_clip(&mut c);
+    select_clips(&mut c, &[("hero", "walk")]);
+    let curve = first_curve(&mut c, "1:11:1");
+    let curve_id = curve["curve"].as_str().unwrap().to_string();
+    let copied = c.exec("copyKey", json!({"args": [curve_id.clone()], "time": 11.0})).unwrap();
+    assert_eq!(copied, json!(1));
+    let canonical = format!("clip:{}", json!(["hero", "walkSource", 0]));
+    assert_eq!(c.s.key_clipboard.entries[0].curve, curve_id);
+    // Simulate a clipboard coming from the Dope Sheet: the canonical clip identity is the only matching key.
+    c.s.key_clipboard.entries[0].curve = canonical.clone();
+    c.s.key_clipboard.entries[0].node = "clipKeysEntry".to_string();
+    c.s.key_clipboard.entries[0].attr = "clipKeysChannel".to_string();
+    mel(&mut c, "currentTime 6;");
+    let pasted = c.exec("pasteKey", json!({"args": [curve_id], "option": "merge"})).unwrap();
+    assert_eq!(pasted, json!(1));
+    let q = query::anim_curves(&c, "1:11:1");
+    let keys = q["objects"][0]["curves"][0]["keys"].as_array().unwrap();
+    let at6 = keys.iter().find(|k| k[0] == json!(6.0)).unwrap_or_else(|| panic!("no key at frame 6: {q}"));
+    assert_eq!(at6[1], json!(10.0));
+    // cutKey fills the same canonical curve identity onto the clipboard too.
+    let cut = c.exec("cutKey", json!({"args": [curve_id], "time": 11.0})).unwrap();
+    assert_eq!(cut, json!(1));
+    assert_eq!(c.s.key_clipboard.entries[0].curve, curve_id);
+}

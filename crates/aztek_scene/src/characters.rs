@@ -146,6 +146,12 @@ pub fn is_clip_curve(g: &Graph, id: NodeId) -> bool {
     clip_curve_ref(g, id).is_some()
 }
 
+/// The canonical id of a hidden clip curve: ["character path", source clip, member] with the clip: prefix.
+pub fn clip_curve_identity(g: &Graph, id: NodeId) -> Option<String> {
+    let r = clip_curve_ref(g, id)?;
+    Some(format!("clip:{}", json!([g.path(r.character), r.source, r.member])))
+}
+
 /// The member channel a clip curve edits in the character, when its member is still there.
 pub fn clip_curve_plug(g: &Graph, id: NodeId) -> Option<PlugRef> {
     let r = clip_curve_ref(g, id)?;
