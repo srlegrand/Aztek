@@ -778,6 +778,79 @@ spotLight -n "key" -intensity 300 -coneAngle 70 -exclusive true; move 0 8 6 key;
 lightlink -make -light key -object posts;
 camera -n "shotCam"; move 0 6 14 shotCam; rotate -20 0 0 shotCam;
 mantisSave("lighting", "a_collection_with_a_member_by_hand");
+// Light filters: a box blocker with soft edges between a spot light and the floor, its shadow a soft square.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyCube -n "crate" -w 1.5 -h 1.5 -d 1.5; move 4 0.75 0 crate;
+spotLight -n "key" -intensity 400 -coneAngle 70 -penumbra 6; move 0 10 0 key; rotate -90 0 0 key;
+string $b = `createNode aiLightBlocker -n "flagShape"`;
+string $bp[] = `listRelatives -p $b`; rename $bp[0] "flag";
+move 0 5 0 flag; rotate 90 0 0 flag; scale 3 3 0.2 flag;
+setAttr flagShape.density 1; setAttr flagShape.widthEdge 0.4; setAttr flagShape.heightEdge 0.4;
+connectAttr -na flagShape.message keyShape.aiFilters;
+camera -n "shotCam"; move 0 12 16 shotCam; rotate -35 0 0 shotCam;
+mantisSave("lighting", "a_blocker_over_the_floor");
+}
+
+// Light filters: a point light that fades out with distance, down a row of posts.
+{
+file -f -new;
+polyPlane -n "floor" -w 40 -h 12;
+for ($i = 0; $i < 8; $i++) { polyCylinder -n ("post" + $i) -r 0.3 -h 3; move (-14 + $i * 4) 1.5 0 ("post" + $i); }
+pointLight -n "lantern" -intensity 40 -rgb 1 0.8 0.5; move -16 2.5 2 lantern;
+createNode aiLightDecay -n "fade";
+setAttr fade.useNearAtten 1; setAttr fade.nearStart 0.5; setAttr fade.nearEnd 2;
+setAttr fade.useFarAtten 1; setAttr fade.farStart 8; setAttr fade.farEnd 20;
+connectAttr -na fade.message lanternShape.aiFilters;
+directionalLight -n "moon" -intensity 0.15 -rgb 0.5 0.6 1; rotate -50 20 0 moon;
+camera -n "shotCam"; move 0 8 20 shotCam; rotate -20 0 0 shotCam;
+mantisSave("lighting", "a_light_that_fades_by_distance");
+}
+
+// Light filters: every shape of blocker, each on a light of its own over a block of floor.
+{
+file -f -new;
+polyPlane -n "floor" -w 40 -h 12;
+mantisImage("floor", "planks.jpg", 6, 0.6);
+string $kinds[] = {"box", "sphere", "plane", "cylinder"};
+float $tints[] = {1, 0.75, 0.45, 0.55, 0.8, 1, 0.6, 1, 0.6, 1, 0.55, 0.8};
+for ($i = 0; $i < 4; $i++) {
+    float $x = -12 + $i * 8;
+    string $l[] = `spotLight -n ($kinds[$i] + "Light") -intensity 1.6 -coneAngle 50 -penumbra 4 -rgb $tints[$i * 3] $tints[$i * 3 + 1] $tints[$i * 3 + 2]`;
+    move $x 9 0 ($kinds[$i] + "Light"); rotate -90 0 0 ($kinds[$i] + "Light");
+    string $s = `createNode aiLightBlocker -n ($kinds[$i] + "BlockerShape")`;
+    string $p[] = `listRelatives -p $s`; rename $p[0] ($kinds[$i] + "Blocker");
+    setAttr ($kinds[$i] + "BlockerShape.geometryType") $i; setAttr ($kinds[$i] + "BlockerShape.density") 1;
+    move $x 4 0 ($kinds[$i] + "Blocker"); scale 2.5 2.5 2.5 ($kinds[$i] + "Blocker");
+    if ($i == 2) rotate 90 0 0 ($kinds[$i] + "Blocker");
+    connectAttr -na ($kinds[$i] + "BlockerShape.message") ($kinds[$i] + "LightShape.aiFilters");
+}
+camera -n "shotCam"; move 0 22 32 shotCam; rotate -34 0 0 shotCam;
+mantisSave("lighting", "every_kind_of_blocker");
+}
+
+// Light filters: one decay shared by two lights, a tinted blocker on one of them, and a blocker on no light at all.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polySphere -n "ball" -r 1; move 0 1 0 ball;
+pointLight -n "left" -intensity 80; move -5 4 0 left;
+pointLight -n "right" -intensity 80; move 5 4 0 right;
+createNode aiLightDecay -n "sharedFade";
+setAttr sharedFade.useFarAtten 1; setAttr sharedFade.farStart 4; setAttr sharedFade.farEnd 12;
+connectAttr -na sharedFade.message leftShape.aiFilters;
+connectAttr -na sharedFade.message rightShape.aiFilters;
+string $t = `createNode aiLightBlocker -n "tintShape"`;
+string $tp[] = `listRelatives -p $t`; rename $tp[0] "tint";
+move 2.5 2.5 0 tint; setAttr tintShape.geometryType 1; setAttr tintShape.density 0.8; setAttr tintShape.shader -type double3 0.2 0.4 1;
+connectAttr -na tintShape.message rightShape.aiFilters;
+string $u = `createNode aiLightBlocker -n "unusedShape"`;
+string $up[] = `listRelatives -p $u`; rename $up[0] "unused";
+move 0 6 6 unused; setAttr unusedShape.density 1;
+camera -n "shotCam"; move 0 8 16 shotCam; rotate -25 0 0 shotCam;
+mantisSave("lighting", "a_filter_on_two_lights_and_one_on_none");
+}
 
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the

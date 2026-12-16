@@ -294,7 +294,7 @@ impl<'a, const GROUPS: bool> Tracer<'a, GROUPS> {
                 if t.is_finite() {
                     None
                 } else {
-                    light.dome_eval(ray.d, prev.n).map(|(le, pdf)| (le, pdf))
+                    light.dome_eval(ray.d, prev.n).map(|(le, pdf)| (if light.filters.is_empty() { le } else { le * light.filtered(ray.o, ray.d, f32::INFINITY) }, pdf))
                 }
             } else {
                 light.intersect(ray, t).map(|(_, le, pdf)| (le, pdf))

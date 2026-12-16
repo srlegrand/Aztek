@@ -211,12 +211,200 @@ pub struct Light {
     pub ies: Option<Arc<Ies>>,
     /// Decay exponent: 2 physical, 0 none.
     pub decay: f32,
+    /// What the light's contribution at a point is multiplied by, in order: blockers and decay filters.
+    #[serde(default)]
+    pub filters: Vec<Filter>,
+}
+
+/// The shape a light blocker blocks with, in its own space: a box and a sphere one unit across, a unit square in X and
+/// Y, a cylinder one unit across and high along Y.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockerShape {
+    Box,
+    Sphere,
+    Plane,
+    Cylinder,
+}
+
+/// A light filter: a factor on what a light gives a point.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub enum Filter {
+    /// Light faded in from `near` (start, end) and out from `far` (start, end) by distance from the light. Lights at
+    /// no distance (distant lights, the dome) are not faded.
+    Decay { near: Option<(f32, f32)>, far: Option<(f32, f32)> },
+    /// A shape that stops light on its way to a point. `to_local` takes the world into the shape's space. Where the
+    /// way crosses it, light is taken towards `color` by `density`, less near the edges (`width_edge` across X,
+    /// `height_edge` across Y, as a part of the half width) and along `axis` by `ramp`. `roundness` turns the box's
+    /// and the plane's square section into a circle.
+    Blocker { to_local: Mat4, shape: BlockerShape, density: f32, roundness: f32, width_edge: f32, height_edge: f32, ramp: f32, axis: u8, color: Vec3 },
+}
+
+/// 0 at `a`, 1 at `b`, smooth between; a step at `a` when they meet.
+fn smooth_between(a: f32, b: f32, x: f32) -> f32 {
+    if (b - a).abs() < 1e-9 {
+        return if x >= a { 1.0 } else { 0.0 };
+    }
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Where along a segment from `o` along `d` (t in 0..1) it is inside the unit shape: (t in, t out).
+fn blocker_span(shape: BlockerShape, o: Vec3, d: Vec3) -> Option<(f32, f32)> {
+    let span = match shape {
+        BlockerShape::Box => {
+            let (mut t0, mut t1) = (0.0f32, 1.0f32);
+            for k in 0..3 {
+                if d[k].abs() < 1e-12 {
+                    if o[k].abs() > 0.5 {
+                        return None;
+                    }
+                    continue;
+                }
+                let a = (-0.5 - o[k]) / d[k];
+                let b = (0.5 - o[k]) / d[k];
+                t0 = t0.max(a.min(b));
+                t1 = t1.min(a.max(b));
+            }
+            (t0, t1)
+        }
+        BlockerShape::Sphere => {
+            let a = d.dot(d);
+            let b = o.dot(d);
+            let c = o.dot(o) - 0.25;
+            let disc = b * b - a * c;
+            if disc < 0.0 || a <= 0.0 {
+                return None;
+            }
+            let r = disc.sqrt();
+            (((-b - r) / a).max(0.0), ((-b + r) / a).min(1.0))
+        }
+        BlockerShape::Cylinder => {
+            let (oq, dq) = (glam::Vec2::new(o.x, o.z), glam::Vec2::new(d.x, d.z));
+            let (mut t0, mut t1) = (0.0f32, 1.0f32);
+            let a = dq.dot(dq);
+            if a < 1e-12 {
+                if oq.length_squared() > 0.25 {
+                    return None;
+                }
+            } else {
+                let b = oq.dot(dq);
+                let disc = b * b - a * (oq.dot(oq) - 0.25);
+                if disc < 0.0 {
+                    return None;
+                }
+                let r = disc.sqrt();
+                t0 = t0.max((-b - r) / a);
+                t1 = t1.min((-b + r) / a);
+            }
+            if d.y.abs() < 1e-12 {
+                if o.y.abs() > 0.5 {
+                    return None;
+                }
+            } else {
+                let a = (-0.5 - o.y) / d.y;
+                let b = (0.5 - o.y) / d.y;
+                t0 = t0.max(a.min(b));
+                t1 = t1.min(a.max(b));
+            }
+            (t0, t1)
+        }
+        BlockerShape::Plane => {
+            if d.z.abs() < 1e-12 {
+                return None;
+            }
+            let t = -o.z / d.z;
+            (t, t)
+        }
+    };
+    (span.0 <= span.1 && span.1 >= 0.0 && span.0 <= 1.0).then_some(span)
+}
+
+impl Filter {
+    /// The factor on light that reaches `p` from a point `dist` away along `wi` (infinite for lights at no distance).
+    pub fn at(&self, p: Vec3, wi: Vec3, dist: f32) -> Vec3 {
+        match self {
+            Filter::Decay { near, far } => {
+                if !dist.is_finite() {
+                    return Vec3::ONE;
+                }
+                let mut f = 1.0;
+                if let Some((a, b)) = near {
+                    f *= smooth_between(*a, *b, dist);
+                }
+                if let Some((a, b)) = far {
+                    f *= 1.0 - smooth_between(*a, *b, dist);
+                }
+                Vec3::splat(f)
+            }
+            Filter::Blocker { to_local, shape, density, roundness, width_edge, height_edge, ramp, axis, color } => {
+                if *density <= 0.0 {
+                    return Vec3::ONE;
+                }
+                // The way to the light, cut short for lights at no distance: far past any blocker in the scene.
+                let len = if dist.is_finite() { dist } else { 1e7 };
+                let o = to_local.transform_point3(p);
+                let e = to_local.transform_point3(p + wi * len);
+                if !(o.is_finite() && e.is_finite()) {
+                    return Vec3::ONE;
+                }
+                let Some((t0, t1)) = blocker_span(*shape, o, e - o) else { return Vec3::ONE };
+                let q = o + (e - o) * (0.5 * (t0.max(0.0) + t1.min(1.0)));
+                // How far out from the middle, as a part of the half width: across X and Y, or round for a sphere.
+                let (x, y) = match shape {
+                    BlockerShape::Sphere => {
+                        let r = (q * 2.0).length();
+                        (r, r)
+                    }
+                    BlockerShape::Cylinder => (glam::Vec2::new(q.x, q.z).length() * 2.0, (q.y * 2.0).abs()),
+                    _ => ((q.x * 2.0).abs(), (q.y * 2.0).abs()),
+                };
+                if x > 1.0 + 1e-6 || y > 1.0 + 1e-6 {
+                    return Vec3::ONE;
+                }
+                let r = roundness.clamp(0.0, 1.0);
+                let edge = |v: f32, w: f32| if w > 0.0 { smooth_between(1.0, 1.0 - w.min(1.0), v) } else { 1.0 };
+                let mut cover = if r > 0.0 && matches!(shape, BlockerShape::Box | BlockerShape::Plane) {
+                    // A superellipse from the square (r 0) to the circle (r 1).
+                    let k = 2.0 + (1.0 - r) * 30.0;
+                    let d = (x.powf(k) + y.powf(k)).powf(1.0 / k);
+                    if d > 1.0 {
+                        return Vec3::ONE;
+                    }
+                    edge(d, width_edge.max(*height_edge))
+                } else if matches!(shape, BlockerShape::Sphere) {
+                    edge(x, *width_edge)
+                } else {
+                    edge(x, *width_edge) * edge(y, *height_edge)
+                };
+                if *ramp > 0.0 {
+                    let s = (q[(*axis as usize).min(2)] + 0.5).clamp(0.0, 1.0);
+                    cover *= 1.0 - ramp.min(1.0) * (1.0 - s);
+                }
+                let a = (density.min(1.0) * cover).clamp(0.0, 1.0);
+                Vec3::ONE + (*color - Vec3::ONE) * a
+            }
+        }
+    }
+}
+
+impl Light {
+    /// The product of the light's filters for light reaching `p` along `wi` from `dist` away.
+    pub fn filtered(&self, p: Vec3, wi: Vec3, dist: f32) -> Vec3 {
+        let mut f = Vec3::ONE;
+        for flt in &self.filters {
+            f *= flt.at(p, wi, dist);
+            if f.max_element() <= 0.0 {
+                break;
+            }
+        }
+        f
+    }
 }
 
 impl Light {
     pub fn new(name: &str, shape: Shape, color: Vec3) -> Light {
         let camera = if matches!(shape, Shape::Dome { .. }) { 1.0 } else { 0.0 };
-        Light { name: name.into(), shape, color, samples: 1, cast_shadows: true, shadow_color: Vec3::ZERO, shadow_density: 1.0, diffuse: 1.0, specular: 1.0, sss: 1.0, transmission: 1.0, volume: 1.0, max_bounces: 999, group: 0, camera, ies: None, decay: 2.0 }
+        Light { name: name.into(), shape, color, samples: 1, cast_shadows: true, shadow_color: Vec3::ZERO, shadow_density: 1.0, diffuse: 1.0, specular: 1.0, sss: 1.0, transmission: 1.0, volume: 1.0, max_bounces: 999, group: 0, camera, ies: None, decay: 2.0, filters: Vec::new() }
     }
 
     pub fn is_delta(&self) -> bool {
@@ -371,6 +559,14 @@ fn ray_sphere(c: Vec3, r: f32, ray: &Ray, tmax: f32) -> Option<f32> {
 impl Light {
     /// Samples a direction from point p (normal n, for lights from all around) towards the light.
     pub fn sample(&self, p: Vec3, n: Vec3, u: Vec2) -> Option<LightSample> {
+        let mut ls = self.sample_unfiltered(p, n, u)?;
+        if !self.filters.is_empty() {
+            ls.le *= self.filtered(p, ls.wi, ls.dist);
+        }
+        Some(ls)
+    }
+
+    fn sample_unfiltered(&self, p: Vec3, n: Vec3, u: Vec2) -> Option<LightSample> {
         let none = |wi: Vec3, dist: f32, le: Vec3, pdf: f32, delta: bool| Some(LightSample { wi, dist, le, pdf, delta, unshadowed: false, mesh: None });
         match &self.shape {
             Shape::Point { pos, radius } => {
@@ -532,6 +728,14 @@ impl Light {
 
     /// A mesh light's sample: a point on one of its triangles. The caller has the geometry.
     pub fn sample_mesh(&self, geo: &crate::geom::Geometry, p: Vec3, time: f32, u: Vec2, u2: f32) -> Option<LightSample> {
+        let mut ls = self.sample_mesh_unfiltered(geo, p, time, u, u2)?;
+        if !self.filters.is_empty() {
+            ls.le *= self.filtered(p, ls.wi, ls.dist);
+        }
+        Some(ls)
+    }
+
+    fn sample_mesh_unfiltered(&self, geo: &crate::geom::Geometry, p: Vec3, time: f32, u: Vec2, u2: f32) -> Option<LightSample> {
         let Shape::Mesh { inst, tris, cdf, area } = &self.shape else { return None };
         let k = cdf.partition_point(|&c| c <= u2).min(tris.len().saturating_sub(1));
         let prim = *tris.get(k)?;
@@ -573,6 +777,12 @@ impl Light {
     /// Where a ray meets this light's own surface: distance, radiance, and the solid angle density of sampling it.
     /// Mesh lights are part of the geometry and are found there instead.
     pub fn intersect(&self, ray: &Ray, tmax: f32) -> Option<(f32, Vec3, f32)> {
+        let (t, le, pdf) = self.intersect_unfiltered(ray, tmax)?;
+        let f = if self.filters.is_empty() { Vec3::ONE } else { self.filtered(ray.o, ray.d, t) };
+        Some((t, le * f, pdf))
+    }
+
+    fn intersect_unfiltered(&self, ray: &Ray, tmax: f32) -> Option<(f32, Vec3, f32)> {
         match &self.shape {
             Shape::Point { pos, radius } if *radius > 0.0 => {
                 let t = ray_sphere(*pos, *radius, ray, tmax)?;
@@ -789,5 +999,102 @@ mod tests {
         let ies = Ies::parse(text).unwrap();
         assert!((ies.at(Vec3::new(0.0, 0.0, -1.0)) - 1.0).abs() < 1e-4);
         assert!((ies.at(Vec3::new(1.0, 0.0, 0.0)) - 0.0).abs() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+
+    fn blocker(shape: BlockerShape, at: Vec3) -> Filter {
+        Filter::Blocker { to_local: Mat4::from_translation(-at), shape, density: 1.0, roundness: 0.0, width_edge: 0.0, height_edge: 0.0, ramp: 0.0, axis: 0, color: Vec3::ZERO }
+    }
+
+    #[test]
+    fn decay_fades_in_and_out() {
+        let f = Filter::Decay { near: Some((1.0, 2.0)), far: Some((5.0, 10.0)) };
+        assert_eq!(f.at(Vec3::ZERO, Vec3::Y, 0.5).x, 0.0);
+        assert_eq!(f.at(Vec3::ZERO, Vec3::Y, 3.0).x, 1.0);
+        assert!((f.at(Vec3::ZERO, Vec3::Y, 7.5).x - 0.5).abs() < 1e-5);
+        assert_eq!(f.at(Vec3::ZERO, Vec3::Y, 11.0).x, 0.0);
+        // No distance: not faded.
+        assert_eq!(f.at(Vec3::ZERO, Vec3::Y, f32::INFINITY).x, 1.0);
+        // Start and end the same: a step.
+        let step = Filter::Decay { near: None, far: Some((4.0, 4.0)) };
+        assert_eq!(step.at(Vec3::ZERO, Vec3::Y, 3.9).x, 1.0);
+        assert_eq!(step.at(Vec3::ZERO, Vec3::Y, 4.1).x, 0.0);
+    }
+
+    #[test]
+    fn each_shape_blocks_what_crosses_it() {
+        for shape in [BlockerShape::Box, BlockerShape::Sphere, BlockerShape::Cylinder, BlockerShape::Plane] {
+            let b = blocker(shape, Vec3::new(0.0, 2.0, 0.0));
+            // Through the middle, towards a light at 4: blocked.
+            let through = if shape == BlockerShape::Plane { Vec3::Z } else { Vec3::Y };
+            let from = if shape == BlockerShape::Plane { Vec3::new(0.0, 2.0, -2.0) } else { Vec3::ZERO };
+            assert_eq!(b.at(from, through, 4.0), Vec3::ZERO, "{shape:?}");
+            // The light nearer than the blocker: not blocked.
+            assert_eq!(b.at(from, through, 1.0), Vec3::ONE, "{shape:?}");
+            // Past its side: not blocked.
+            assert_eq!(b.at(from + Vec3::X * 2.0, through, 4.0), Vec3::ONE, "{shape:?}");
+            // A light at no distance beyond it: blocked.
+            assert_eq!(b.at(from, through, f32::INFINITY), Vec3::ZERO, "{shape:?}");
+        }
+    }
+
+    #[test]
+    fn density_colour_edges_and_ramp() {
+        let mut b = blocker(BlockerShape::Box, Vec3::new(0.0, 2.0, 0.0));
+        if let Filter::Blocker { density, color, .. } = &mut b {
+            *density = 0.5;
+            *color = Vec3::new(1.0, 0.0, 0.0);
+        }
+        let v = b.at(Vec3::ZERO, Vec3::Y, 4.0);
+        assert!((v - Vec3::new(1.0, 0.5, 0.5)).length() < 1e-5, "{v}");
+        // A soft edge: full in the middle, less near the side.
+        let mut soft = blocker(BlockerShape::Box, Vec3::new(0.0, 0.0, 2.0));
+        if let Filter::Blocker { width_edge, .. } = &mut soft {
+            *width_edge = 0.5;
+        }
+        assert_eq!(soft.at(Vec3::ZERO, Vec3::Z, 4.0), Vec3::ZERO);
+        let near_side = soft.at(Vec3::new(0.45, 0.0, 0.0), Vec3::Z, 4.0).x;
+        assert!(near_side > 0.2 && near_side < 1.0, "{near_side}");
+        // Roundness 1: a corner of the square lets light by.
+        let mut round = blocker(BlockerShape::Plane, Vec3::new(0.0, 0.0, 2.0));
+        if let Filter::Blocker { roundness, .. } = &mut round {
+            *roundness = 1.0;
+        }
+        assert_eq!(round.at(Vec3::new(0.45, 0.45, 0.0), Vec3::Z, 4.0), Vec3::ONE);
+        assert_eq!(round.at(Vec3::new(0.1, 0.1, 0.0), Vec3::Z, 4.0), Vec3::ZERO);
+        // A ramp along X: blocks fully at +X, not at all at -X.
+        let mut ramp = blocker(BlockerShape::Box, Vec3::new(0.0, 0.0, 2.0));
+        if let Filter::Blocker { ramp: r, .. } = &mut ramp {
+            *r = 1.0;
+        }
+        assert!(ramp.at(Vec3::new(0.49, 0.0, 0.0), Vec3::Z, 4.0).x < 0.05);
+        assert!(ramp.at(Vec3::new(-0.49, 0.0, 0.0), Vec3::Z, 4.0).x > 0.95);
+    }
+
+    #[test]
+    fn bad_inputs_do_not_panic() {
+        let b = Filter::Blocker { to_local: Mat4::from_scale(Vec3::ZERO), shape: BlockerShape::Box, density: 1.0, roundness: 0.5, width_edge: 2.0, height_edge: -1.0, ramp: 5.0, axis: 9, color: Vec3::ZERO };
+        for d in [0.0, 1.0, f32::INFINITY, f32::NAN] {
+            let v = b.at(Vec3::ZERO, Vec3::Y, d);
+            assert!(v.is_finite() || v.is_nan());
+        }
+        let ok = blocker(BlockerShape::Sphere, Vec3::ZERO);
+        let v = ok.at(Vec3::ZERO, Vec3::ZERO, 1.0);
+        assert!(v.is_finite());
+        let decay = Filter::Decay { near: Some((5.0, 1.0)), far: Some((f32::NAN, 2.0)) };
+        let _ = decay.at(Vec3::ZERO, Vec3::Y, 3.0);
+    }
+
+    #[test]
+    fn a_light_multiplies_its_filters() {
+        let mut l = Light::new("key", Shape::Point { pos: Vec3::new(0.0, 4.0, 0.0), radius: 0.0 }, Vec3::ONE);
+        let open = l.sample(Vec3::ZERO, Vec3::Y, glam::Vec2::ZERO).unwrap().le;
+        assert!(open.x > 0.0);
+        l.filters.push(Filter::Decay { near: None, far: Some((1.0, 2.0)) });
+        assert_eq!(l.sample(Vec3::ZERO, Vec3::Y, glam::Vec2::ZERO).unwrap().le, Vec3::ZERO);
     }
 }

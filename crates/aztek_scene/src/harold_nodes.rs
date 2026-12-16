@@ -578,6 +578,41 @@ pub fn light_render_attrs() -> Vec<AttrDef> {
         i("aiResolution", "ai_resolution", 512),
         e("aiDecayType", "ai_decay_type", 1, &["constant", "quadratic"]),
         fs("aiCamera", "ai_camera", 0.0),
+        base("aiFilters", "ai_filters", PlugType::Int, PlugValue::Int(0), flags::INPUT | flags::ARRAY | flags::MESSAGE | flags::HIDDEN),
+    ]
+}
+
+/// The light filter node types: (name, doc, own attributes). aiLightBlocker is a shape under a transform (its base is
+/// the locator), aiLightDecay a plain node. Each acts on the lights whose aiFilters its message feeds.
+pub fn light_filters() -> Vec<(&'static str, &'static str, Vec<AttrDef>)> {
+    vec![
+        (
+            "aiLightBlocker",
+            "Stops a light's light where its way to a point crosses a box, sphere, plane or cylinder, softly at the edges if asked.",
+            vec![
+                e("geometryType", "geometry_type", 0, &["box", "sphere", "plane", "cylinder"]),
+                ranged(f("density", "density", 0.0), 0.0, 1.0),
+                ranged(f("roundness", "roundness", 0.0), 0.0, 1.0),
+                ranged(f("widthEdge", "width_edge", 0.0), 0.0, 1.0),
+                ranged(f("heightEdge", "height_edge", 0.0), 0.0, 1.0),
+                ranged(f("ramp", "ramp", 0.0), 0.0, 1.0),
+                e("axis", "axis", 0, &["x", "y", "z"]),
+                c("shader", "shader", [0.0; 3], IN),
+            ],
+        ),
+        (
+            "aiLightDecay",
+            "Fades a light in near it and out far from it, between a start and an end distance each.",
+            vec![
+                b("useNearAtten", "use_near_atten", false),
+                b("useFarAtten", "use_far_atten", false),
+                fs("nearStart", "near_start", 0.0),
+                fs("nearEnd", "near_end", 0.0),
+                fs("farStart", "far_start", 0.0),
+                fs("farEnd", "far_end", 0.0),
+                message(),
+            ],
+        ),
     ]
 }
 
@@ -599,6 +634,12 @@ pub fn register_types() {
                 continue;
             }
             types::register_type(NodeType { name: name.into(), doc: doc.into(), own_attrs: attrs, create: Some(Arc::new(move || Box::new(Plain(compute)))), ignores_added_attrs: true, ..Default::default() }).expect(name);
+        }
+        for (name, doc, attrs) in light_filters() {
+            if name == "aiLightBlocker" || types::find(name).is_some() {
+                continue;
+            }
+            types::register_type(NodeType { name: name.into(), doc: doc.into(), icon: "filter".into(), own_attrs: attrs, create: Some(Arc::new(|| Box::new(Plain(none)))), ignores_added_attrs: true, ..Default::default() }).expect(name);
         }
         for (name, doc, attrs) in settings_table() {
             if types::find(name).is_some() {

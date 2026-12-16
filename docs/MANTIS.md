@@ -921,6 +921,42 @@ goods but the closed stall's (`stall*Goods* -stallClosed*`), the moon lights the
 lamps light the lane and the cart that rolls down it. The unit scenes `a_light_that_lights_a_collection`,
 `a_collection_of_lights` and `a_collection_with_a_member_by_hand` hold one case each.
 
+### Light filters
+
+Since 16/12/2026 the reference renderer's light blocker and light decay are nodes of their own (`aiLightBlocker`, a
+shape under a transform, and `aiLightDecay`), put on a light by connecting their `message` to the light's
+`aiFilters` (`connectAttr -na flag.message keyShape.aiFilters`), as files from the reference hold them. Every light
+has `aiFilters`. A filter may be on several lights, and a light may have several filters, which multiply.
+
+- The blocker stops light whose way from a point to the light crosses its shape: a box or a sphere one unit across,
+  a unit square in X and Y (`plane`), or a cylinder one unit across and high along Y (`geometryType`), placed, turned
+  and sized by its transform. Where the way crosses it, light is taken towards the colour `shader` (black by
+  default) by `density`; `widthEdge` and `heightEdge` soften it towards its sides across X and Y, `roundness` turns
+  the box's and the plane's square section into a circle, and `ramp` fades it along `axis`. `density` is 0 when the
+  node is made, as in the reference; Tab's Blocker sets it to 1.
+- The decay filter fades the light in between `nearStart` and `nearEnd` when `useNearAtten` is on, and out between
+  `farStart` and `farEnd` when `useFarAtten` is on, by distance from the light. A start and an end the same make a
+  step. Distant lights and the dome have no distance, and are not faded.
+- Harold applies them to everything the light gives: direct light on surfaces, light seen on area and mesh lights and
+  the dome along a ray, and fog. A node on `aiFilters` that is neither is passed over with a line (`light filter
+  checker is not honoured`), and a blocker scaled to nothing blocks nothing and says so. The viewport's own lighting
+  does not show them yet.
+- The viewport draws a blocker as its shape, in orange.
+- In the Lighting context a filter stands over the lights it is on, wired to each, with a line under it:
+  `fades out 4 to 9`, `box, density 1`, and `on no light` when it is on none. A wire dragged between a filter and a
+  light, either way round, offers `Filter <light>` or, when it is on it already, `Stop Filtering <light>`. Tab has
+  Light Filters > Blocker and Decay, made on the selected lights (on none when none is selected) and selected after.
+
+Not yet: the gobo (a texture through a spot light) and the reference renderer's barn doors, the filters in the
+Attribute Editor's light section, and in the viewport's lighting. The defaults of the blocker's and decay's
+attributes are as the reference renderer's documentation describes them; they were not checked against the
+reference itself here.
+
+`the_last_act` has both: a cloud's shadow, a soft sphere blocker on the moonlight, drifts across the painted moon,
+and the footlights fade out towards the back of the stage. The unit scenes `a_blocker_over_the_floor`,
+`a_light_that_fades_by_distance`, `every_kind_of_blocker` and `a_filter_on_two_lights_and_one_on_none` hold one
+case each.
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do

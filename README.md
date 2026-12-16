@@ -217,16 +217,23 @@ UberShade, a button over the view, shows the same network in the Hypershade's wo
 Lights, USD stages and the renderer's settings, and what each light lights. The line under a light says how many of
 the scene's objects it lights; a light that lights only a few is wired to each of them. Drag from a light to an
 object to light it or stop lighting it, or use Make and Break Light Links in the Tab menu. Harold renders by the same
-links.
+links. Light filters, the blocker and the decay, stand over the lights they are on: drag one onto a light to put it on,
+or make one on the selected lights from the Tab menu.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
 
 ![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
-*`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many.*
+*`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many. Over the moon and the footlights stand their filters: the cloud drawn in orange over the painted moon, and the footlights' fade.*
 
-![The last act in Harold: the king lit by the follow spot alone, the jester by the candle, the moon on the backdrop, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
-*`the_last_act` rendered by Harold: each light lights only its own part of the stage.*
+![Two screens: a ball between two point lights, a sphere blocker selected in the view, and in the Lighting context the blocker and a shared decay standing over the lights they act on, with a blocker on no light below](docs/mantis-lighting-filters.png)
+*Light filters: `tint`, a sphere blocker, over the right light; `sharedFade` over both lights, saying how it fades; `unused`, on no light, says so.*
+
+![Four coloured spot lights on a plank floor, each with a black shadow cut by a blocker: a box, a sphere, a plane and a cylinder](docs/mantis-render-light-filters.png)
+*`every_kind_of_blocker` in Harold: a box, a sphere, a plane and a cylinder blocker, each on a spot light of its own.*
+
+![The last act in Harold: the king lit by the follow spot alone, the jester by the candle, the moon on the backdrop dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
+*`the_last_act` rendered by Harold: each light lights only its own part of the stage, and a cloud's shadow crosses the painted moon.*
 
 ### Compute
 

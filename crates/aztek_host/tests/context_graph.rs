@@ -889,6 +889,62 @@ fn light_links_say_nothing_with_no_objects() {
     assert_eq!(node(&net(&c, "lighting", ""), "bulb")["info"], "intensity 1");
 }
 
+/// Light filters stand over the lights they act on, wired to them, each with a line on what it does; a wire dragged
+/// between a filter and a light puts it on the light or takes it off; the Tab menu makes them on the selected lights.
+#[test]
+fn light_filters_stand_over_their_lights() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyPlane -n ground; pointLight -n bulb; spotLight -n spot; \
+         createNode aiLightDecay -n fade; setAttr fade.useFarAtten 1; setAttr fade.farStart 4; setAttr fade.farEnd 9; \
+         connectAttr -na fade.message bulbShape.aiFilters; \
+         string $b = `createNode aiLightBlocker -n flagShape`; string $p[] = `listRelatives -p $b`; rename $p[0] flag; \
+         setAttr flagShape.density 1; connectAttr -na flagShape.message spotShape.aiFilters; select -cl;",
+    )
+    .unwrap();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, "fade", "bulb") && wired(&v, "flag", "spot"), "{}", v["wires"]);
+    assert!(!wired(&v, "fade", "defaultHaroldRenderOptions") && !wired(&v, "flag", "defaultHaroldRenderOptions"), "{}", v["wires"]);
+    let y = |id: &str| node(&v, id)["y"].as_f64().unwrap();
+    assert!(y("fade") < y("bulb") && y("flag") < y("spot"));
+    assert_eq!(node(&v, "fade")["info"], "fades out 4 to 9");
+    assert_eq!(node(&v, "flag")["info"], "box, density 1");
+    assert_eq!(node(&v, "flag")["type"], "aiLightBlocker");
+    // Wires either way round.
+    let o = options(&c, "lighting", "flag", "bulb");
+    assert_eq!(o, vec![("Filter bulb".to_string(), "connectAttr -na flagShape.message bulbShape.aiFilters".to_string())], "{o:?}");
+    let o = options(&c, "lighting", "spot", "flag");
+    assert_eq!(o[0].0, "Stop Filtering spot", "{o:?}");
+    c.mel_checked(&o[0].1).unwrap();
+    let v = net(&c, "lighting", "");
+    assert!(!wired(&v, "flag", "spot"));
+    assert_eq!(node(&v, "flag")["info"], "box, density 1, on no light");
+    c.mel_checked("undo").unwrap();
+    assert!(wired(&net(&c, "lighting", ""), "flag", "spot"));
+    // Light to light: nothing about filters.
+    assert!(!options(&c, "lighting", "bulb", "spot").iter().any(|(l, _)| l.contains("Filter")));
+    // The Tab menu: a blocker and a decay on the selected lights, the new filter selected.
+    let tools = v["tools"].as_array().unwrap().clone();
+    let mel_of = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap().starts_with(label)).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r bulb spot; {}", mel_of("Blocker"))).unwrap();
+    let made = c.mel_checked("ls -sl").unwrap();
+    let made = made.as_array().unwrap()[0].as_str().unwrap().to_string();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, &made, "bulb") && wired(&v, &made, "spot"), "{made} {}", v["wires"]);
+    c.mel_checked(&format!("select -r bulb; {}", mel_of("Decay"))).unwrap();
+    let made = c.mel_checked("ls -sl").unwrap().as_array().unwrap()[0].as_str().unwrap().to_string();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, &made, "bulb"), "{made} {}", v["wires"]);
+    assert_eq!(node(&v, &made)["info"], "fades out 5 to 10");
+    // With no light selected the filter is made on none, and says so.
+    c.mel_checked(&format!("select -cl; {}", mel_of("Blocker"))).unwrap();
+    let made = c.mel_checked("ls -sl").unwrap().as_array().unwrap()[0].as_str().unwrap().to_string();
+    assert_eq!(node(&net(&c, "lighting", ""), &made)["info"], "box, density 1, on no light");
+    // A light deleted from under its filter: the filter stays, on no light.
+    c.mel_checked("delete spot").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "flag")["info"], "box, density 1, on no light");
+}
+
 // ============================================================================================================ Materials
 
 fn options(c: &Core, context: &str, from: &str, to: &str) -> Vec<(String, String)> {
