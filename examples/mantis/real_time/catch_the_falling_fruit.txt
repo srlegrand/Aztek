@@ -1,0 +1,3 @@
+title: Catch the falling fruit
+order: 8
+text: A game made of the graph alone: A and D move a crate under the orchard's trees, fruit falls faster with each one caught, three on the grass and it is over.

@@ -1,0 +1,2 @@
+title: A spline IK tail
+text: A tail of joints laid along a curve by spline IK, the curve's points following locators.

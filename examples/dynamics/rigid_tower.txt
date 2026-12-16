@@ -1,0 +1,3 @@
+title: A rigid tower
+text: A tower of blocks and a heavy ball sent into it.
+frame: 40

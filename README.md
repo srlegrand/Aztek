@@ -405,22 +405,31 @@ General, the reference's other workspaces and Classic are one pick away.
 
 ## Examples
 
-File > Examples > Mantis holds a few larger scenes for every context, a submenu each; opening one shows its context in
-the Context View. There are 13: a village street (Scene), a market stall (Geometry), washing day in a gale
-(Simulation), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig &
-Animation), the mill overnight (Compute), the smith and the apprentice (Machine Learning), and four games
-(Real-Time). They live in
-`examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
+File > Examples > Browse opens the Examples window: every example scene, each with its picture, its title and a line
+or two on what it shows, and Open, Import and Reference beneath it. The ones this page shows come first; then a section
+per context; then Aztek's other examples. Opening one of Mantis's shows its context in the Context View. A box at the
+top finds an example by its words.
+
+![The Examples window: the first six of the Mantis examples, each with a picture rendered by Harold from the scene](docs/mantis-examples-gallery.png)
+
+*File > Examples > Browse.*
+
+![The Examples window with breakout typed in its box: the one game that matches](docs/mantis-examples-gallery-find.png)
+
+*Finding an example by its words.*
+
+Mantis has 13 examples: a village street (Scene), a market stall (Geometry), washing day in a gale (Simulation), a
+courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
+overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
+Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
+words (`name.txt`); the tests fail for an example that lacks either.
 
 The small scenes each context was built and tested with, 112 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_unit_scenes.mel
-
-![File > Examples > Mantis open on Real-Time: a submenu per context, and under Real-Time the four games](docs/mantis-examples-menu.png)
-
-*File > Examples > Mantis: a submenu per context, each with a few larger scenes.*
+    examples/tools/make_example_thumbnails.sh --missing
 
 ![A unit scene opened in Aztek: a cobbled ground, a brick tower, a ring and a red ball, with the Scene context's groups, camera and light as nodes](docs/mantis-unit-scene-textured.png)
 

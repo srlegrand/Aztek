@@ -1,0 +1,4 @@
+title: A robot that walks
+order: 2
+frame: 30
+text: A skinned robot with IK legs, foot controls and pole vectors walks three steps down a cobbled lane towards a lamp post.

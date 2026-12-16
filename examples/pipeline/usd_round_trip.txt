@@ -1,0 +1,2 @@
+title: A USD round trip
+text: A small set exported to USD and opened again as a stage in the scene, beside the original.

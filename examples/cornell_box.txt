@@ -1,0 +1,2 @@
+title: A Cornell box
+text: The classic box: white, red and green walls, a warm light in the ceiling, two blocks.

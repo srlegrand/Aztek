@@ -1,0 +1,2 @@
+title: A checker sphere
+text: A sphere with a checker image on its colour, repeated six by three by its placement, between two plain ones.

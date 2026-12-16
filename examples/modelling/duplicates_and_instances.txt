@@ -1,0 +1,2 @@
+title: Duplicates and instances
+text: A forest of cones, every other one an instance, and a spiral stair made with Duplicate with Transform.

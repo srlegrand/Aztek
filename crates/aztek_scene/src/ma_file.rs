@@ -6710,6 +6710,10 @@ fn connect_to_scene(s: &mut Session, text: &str) {
 pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     let SceneText { text, binary } = read_scene_text(path)?;
     crate::references::note_scene_folder(s, path);
+    // An imported file's images are found from where it was, as a referenced file's are.
+    if let Some(dir) = std::path::Path::new(path).parent() {
+        crate::shading::add_search_folder(dir);
+    }
     let mut w = binary_warnings(&binary);
     OUTSIDE_SOURCES.with(|o| *o.borrow_mut() = outside_sources(&text));
     w.extend(read_text(s, &text, true));

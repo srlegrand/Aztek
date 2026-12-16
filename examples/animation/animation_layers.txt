@@ -1,0 +1,3 @@
+title: Animation layers
+text: A cube slides across on its base animation, a layer adds the hops and another, at half weight, a spin.
+frame: 20

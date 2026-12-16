@@ -1,0 +1,2 @@
+title: Dielectric glass
+text: Three red glass spheres of rising refractive index, 1.33, 1.5 and 1.7, before glowing orange and blue blocks.

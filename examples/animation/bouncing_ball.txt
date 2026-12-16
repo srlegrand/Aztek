@@ -1,0 +1,3 @@
+title: A bouncing ball
+text: The classic exercise: a ball keyed bouncing across the floor, squashing as it lands, its curves in the Graph Editor.
+frame: 12

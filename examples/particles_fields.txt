@@ -1,0 +1,4 @@
+title: Particles and fields
+text: Particles from an emitter, pulled down by gravity, blown about by fields, and bouncing on a floor.
+frame: 60
+picture: view

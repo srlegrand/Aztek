@@ -1,0 +1,2 @@
+title: Light types
+text: Five spheres before a back wall, lit by a spot, a point, an area, a directional and an ambient light.

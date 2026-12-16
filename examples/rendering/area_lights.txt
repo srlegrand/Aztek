@@ -1,0 +1,2 @@
+title: Area lights
+text: A red and a blue ball lit by two area lights alone, with soft shadows.

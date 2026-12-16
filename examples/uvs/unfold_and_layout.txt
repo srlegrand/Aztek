@@ -1,0 +1,2 @@
+title: Unfold and layout
+text: A torus and a box given automatic UVs, unfolded and laid out in the UV square, a checker showing the result.

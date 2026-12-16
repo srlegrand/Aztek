@@ -189,6 +189,7 @@ void MainWindow::build_runtime() {
     r("CreateReference", "File", "Create a reference", [this] { create_reference_dialog(false); });
     r("CreateReferenceOptions", "File", "Create a reference, with options", [this] { create_reference_dialog(true); });
     r("ReferenceEditor", "Windows", "Reference Editor", [this] { show_reference_editor(); });
+    r("AztekExamples", "File", "The examples gallery", [this] { show_examples_gallery(); });
     r("LastTool", "Tools", "The tool used before this one", [this] { set_tool(last_tool_); });
     r("ToolSettingsWindow", "Windows", "Tool Settings", [this] { show_tool_settings(); });
     r("ScriptEditor", "Windows", "Script Editor", [this] { show_script_editor(); });

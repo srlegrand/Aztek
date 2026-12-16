@@ -1,0 +1,3 @@
+title: Expressions
+text: Twelve cubes bobbing and turning on expressions of time, and a ball orbiting them on one of frame and noise.
+frame: 30

@@ -1,0 +1,2 @@
+title: An HDRI environment
+text: A gold, a chrome and a red ball on a metallic floor, lit by an HDRI on a sky dome and reflecting it.

@@ -1,0 +1,3 @@
+title: The smith and the apprentice
+text: Two smiths strike two anvils: the apprentice's arm moves by a learned deformer trained from the master's, and two models stand ready to answer and to paint the sign.
+frame: 12

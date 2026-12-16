@@ -1,0 +1,2 @@
+title: Displacement and subdivision
+text: A plane subdivided at render time and displaced by a noise into terrain, and a coarse sphere subdivided smooth.

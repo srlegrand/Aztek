@@ -1,0 +1,2 @@
+title: An emissive object
+text: A panel that gives off orange light through its surface's emission, lighting a sphere and the wall behind.

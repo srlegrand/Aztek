@@ -179,6 +179,7 @@ add_executable(aztek WIN32
   app/src/rendertotexture.cpp
   app/src/scriptui.cpp
   app/src/examples.cpp
+  app/src/examplegallery.cpp
   app/src/resources.qrc
   $<$<PLATFORM_ID:Windows>:app/icons/aztek.rc>)
 add_dependencies(aztek aztek_host_build)

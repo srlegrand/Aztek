@@ -243,6 +243,43 @@ fn texture_paths_are_found_as_they_are_written_then_by_name() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A scene imported or referenced from a folder of scenes finds its images in the sourceimages folder one level up, as
+/// it does when opened: the examples gallery imports and references `examples/mantis/<context>/` scenes whose file
+/// nodes name `sourceimages/<file>`.
+#[test]
+fn an_imported_or_referenced_scene_finds_its_images_one_folder_up() {
+    for how in ["import", "reference"] {
+        let dir = std::env::temp_dir().join(format!("aztek_tex_up_{how}_{}", std::process::id()));
+        let (scenes, images, elsewhere) = (dir.join("examples").join("lighting"), dir.join("examples").join("sourceimages"), dir.join("elsewhere"));
+        for d in [&scenes, &images, &elsewhere] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let image = format!("Wall_{how}.png");
+        std::fs::write(images.join(&image), b"x").unwrap();
+        let written = format!("sourceimages/{image}");
+        let here = elsewhere.join("shot.ma").to_string_lossy().replace('\\', "/");
+        // Before: the scene using it is elsewhere, and nothing says where the image is.
+        assert_eq!(shading::resolve_texture_uncached(&written, Some(&here), None), None, "{how}");
+        let mut s = scene();
+        let wall = cube(&mut s);
+        let f = run(&mut s, "shadingNode", json!({"args": ["file"], "asTexture": true})).as_str().unwrap().to_string();
+        run(&mut s, "setAttr", json!({"args": [format!("{f}.fileTextureName"), written.clone()], "type": "string"}));
+        let _ = wall;
+        let example = scenes.join("a_courtyard.ma").to_string_lossy().replace('\\', "/");
+        run(&mut s, "file", json!({"rename": example.clone()}));
+        run(&mut s, "file", json!({"save": true, "force": true, "type": "mayaAscii"}));
+        let mut t = scene();
+        run(&mut t, "file", json!({"rename": here.clone()}));
+        if how == "import" {
+            run(&mut t, "file", json!({"args": [example], "import": true}));
+        } else {
+            run(&mut t, "file", json!({"args": [example], "reference": true, "namespace": "courtyard"}));
+        }
+        assert_eq!(shading::resolve_texture_uncached(&written, Some(&here), None), Some(images.join(&image)), "{how}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Files
 

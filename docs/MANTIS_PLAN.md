@@ -25,6 +25,9 @@ How an item is worked:
   Small scenes made to test one thing are unit scenes, not examples (srlegrand, 15/12/2026): they go in
   `tests/unit_scenes/<context>/`, not in `examples/mantis/`. Keep every one of them, add hundreds more, and run them
   on each build. An example is one larger scene in which many things happen, and there are few of them.
+  An example lands with its picture and words for the gallery (File > Examples > Browse, since 16/12/2026):
+  `name.txt` beside it (`title:`, `text:`, optionally `order:`, `frame:`, `camera:`) and `name.thumb.png` made by
+  `examples/tools/make_example_thumbnails.sh name`; `mantis_examples.rs` fails without them.
 - Nothing here may break the reference's behaviour: `tools/compat/run.py` keeps passing what it passes.
 - Stability comes first: Aztek does not crash, hang or lose work, whatever is asked of it. A crash or hang that
   srlegrand reports, or that a run meets, is fixed before the next new feature, with a test that would have caught
@@ -154,12 +157,22 @@ How an item is worked:
      - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
        `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
-   - d. (in progress, 16/12/2026 00:50 UTC) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (d1 done 16/12/2026; d2 in progress; d3 free) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
      pictures are) and kept beside it, and an example without one is a failing test. The gallery reads its examples
      from the folder, so a new example needs no code. The examples the README shows come first.
+     Slices of 9d:
+     - d1. The gallery window (File > Examples > Browse, `AztekExamples`), a picture and words beside every example in
+       `examples/` (Mantis's and `main`'s), the script that renders the pictures, and the test that fails on an
+       example without them: done 16/12/2026 (see Done).
+     - d2. (in progress, 16/12/2026 02:50 UTC) Better pictures where Harold draws too little. Harold does not render particles (docs/HAROLD.md), so
+       `dynamics/particles_bouncing`, `dynamics/particles_vortex`, `particles_fields` and `rigging/ik_leg_reverse_foot`
+       (joints only) take theirs from the view (`picture: view`), on its black background, and the rain of
+       `washing_day_in_a_gale` is not in its picture. `rig_arm` is small and far off through `persp`, having
+       no camera of its own. `nurbs_curves` is rendered with Render Curve set just for the picture.
+     - d3. The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context.
 
 ## 2. Compute
 
@@ -180,7 +193,7 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. (in progress, 16/12/2026 01:45 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+1. (1a done 16/12/2026; b and c free) One modelling node that holds a whole run of edits (extrude, bevel, cut,
    move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
    round-trip.
    Slices:
@@ -262,6 +275,13 @@ How an item is worked:
 - Geometry 1a: `.ma` and `.mb` hold the node as itself, so the reference cannot make a folded mesh from such a file.
   Should saving to `.ma` write the edits unfolded instead (the reference's nodes, with a `fileInfo` line naming the
   fold so Aztek folds them again on reading), or keep it as it is until the format of section 4 exists?
+- 9d1, in `main`'s code: an imported or referenced scene now looks for its images in the `sourceimages` folder one
+  level above it, as an opened scene does (`aztek_scene/src/shading.rs`, `ma_file.rs`), and an imported scene's folder
+  is searched as a referenced one's was. Take it to `main`? And `--viewport-screenshot` now never asks to save on its
+  way out (`app/src/main.cpp`), where a script that selected anything held it on the Save Changes box for ever.
+- 9d1: the gallery takes Aztek's own examples (`main`'s) as well as Mantis's, and their pictures and words are now in
+  `examples/` on this branch (72 pictures, 6 MB, built into the program as the examples are). Keep them all in one
+  gallery, or Mantis's alone?
 - Machine Learning (9c3): an example whose picture a node has not made yet (`the_smith_and_the_apprentice`'s sign,
   `a_texture_from_words`'s wall) opens with `Cannot find texture images/...png` in the Script Editor's line. Keep the
   warning, or say nothing of a file that an `azInfer` in the scene names as its `outputFile`?
@@ -449,6 +469,16 @@ How an item is worked:
   folds) and runs them in order; `polyEdits -fold` / `-unfold` / `-q`, one undo step each; `.ma` and `.mb` keep it;
   Tab > History > Fold Edits Into One Node and an Unfold button in the Geometry context. Left: slices b (new edits
   joining it) and c (its edits shown and changed one by one); UV edits and deformers stop a fold, they are not folded.
+- 16/12/2026: Contexts, 9d1: File > Examples has one entry, Browse, which opens the Examples window
+  (`app/src/examplegallery.cpp`, `AztekExamples`): every example in `examples/`, Mantis's and `main`'s, 72 in all, as a
+  card with a picture, a title, a line or two of text, and Open, Import and Reference; those the README shows first,
+  then Mantis's contexts, then the rest; a box finds them by their words. Beside each scene, `name.thumb.png` (Harold's
+  render at 480 by 270 by `examples/tools/make_example_thumbnails.sh`) and `name.txt`; `mantis_examples.rs` fails on
+  an example without them. Tried under Xvfb with xdotool: Open with a changed scene (Cancel keeps it, Don't Save opens
+  into Real-Time), Reference twice and Import of the same game, a picture that is not an image, a scene with no words,
+  a 300 kB words file, and the box. Found and fixed on the way: an imported or referenced example did not find its
+  images (`sourceimages` one folder up), and `--viewport-screenshot` hung on the Save Changes box after a script that
+  changed the scene. Left: d2 and d3.
 - 16/12/2026: Stability pass, Machine Learning, the new example alone (`AZTEK_STABILITY_SCENES=the_smith_and_the_apprentice
   context_stability.py machine_learning ml` under Xvfb): 8 presses, 8 menus and their entries, Tab, drags; Aztek was
   still there at the end. The error lines were all right ones: downloads refused with no network, runs and Read on

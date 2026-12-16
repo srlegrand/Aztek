@@ -1,0 +1,3 @@
+title: A keyed robot
+text: A blocky robot built as a hierarchy of FK controls, walking forward with swinging arms and legs.
+frame: 10

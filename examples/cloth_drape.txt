@@ -1,0 +1,3 @@
+title: A cloth drape
+text: A three metre cotton sheet falling onto a ball a metre across: play from frame 1.
+frame: 60

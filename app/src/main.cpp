@@ -226,6 +226,8 @@ int main(int argc, char** argv) {
         w.open_file(args.value(play));
     }
     w.run_startup(args.value(script), args.value(shot));
+    // A script that changed the scene (a selection is enough) would hold the quit on the Save Changes box.
+    if (args.isSet(viewport)) w.never_prompt();
     if (!args.value(viewport).isEmpty()) {
         const QString path = args.value(viewport);
         QTimer::singleShot(1500, &w, [&w, path] {

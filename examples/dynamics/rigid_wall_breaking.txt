@@ -1,0 +1,3 @@
+title: A wall breaking
+text: A brick wall glued with pins that tear, broken by two heavy balls: one low through the middle, one later from the side.
+frame: 60

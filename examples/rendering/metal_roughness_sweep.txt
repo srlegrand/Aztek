@@ -1,0 +1,2 @@
+title: A metal roughness sweep
+text: Seven gold spheres, their roughness rising from mirror to rough, and a white ball, under a point light and a sky.

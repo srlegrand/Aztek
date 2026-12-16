@@ -1,0 +1,3 @@
+title: A rigged arm
+text: An arm skinned to three joints, an IK handle under a hand control with a pole vector, keyed to reach and come back.
+frame: 30

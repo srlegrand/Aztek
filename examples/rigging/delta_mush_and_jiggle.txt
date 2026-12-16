@@ -1,0 +1,3 @@
+title: Delta mush and jiggle
+text: A column skinned with hard creases smoothed by a delta mush as it bends, and a ball that jiggles behind its motion.
+frame: 30

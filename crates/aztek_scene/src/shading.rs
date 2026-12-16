@@ -1105,7 +1105,7 @@ fn in_folder(dir: &Path, name: &str) -> Option<PathBuf> {
 
 /// Finds an image as the reference does: the path as written, relative to the project and then the scene; then by what follows
 /// sourceimages in the path, then by file name, in the scene's folder and the sourceimages folders.
-/// Folders of referenced files: their textures tend to sit beside them, not beside the scene using them.
+/// Folders of referenced and imported files: their textures tend to sit beside them, not beside the scene using them.
 static SEARCH_FOLDERS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
 pub(crate) fn add_search_folder(dir: &Path) {
@@ -1147,6 +1147,10 @@ pub fn resolve_texture_uncached(written: &str, scene: Option<&str>, project: Opt
         for d in f.iter() {
             folders.push(d.clone());
             folders.push(d.join("sourceimages"));
+            // As for the scene: a file in a folder of scenes keeps its images in the sourceimages one level up.
+            if let Some(up) = d.parent() {
+                folders.push(up.join("sourceimages"));
+            }
         }
     }
     if let Some(d) = &scene_dir {

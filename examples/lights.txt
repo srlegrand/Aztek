@@ -1,0 +1,2 @@
+title: Lights
+text: A blinn and a phong ball on a floor under a warm key light, a green spot, a red point light and a faint ambient fill.

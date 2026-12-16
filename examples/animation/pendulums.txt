@@ -1,0 +1,3 @@
+title: Pendulums
+text: Five pendulums of different lengths, keyed as cycles with their infinity set to cycle.
+frame: 20
