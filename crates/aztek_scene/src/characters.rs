@@ -1234,9 +1234,12 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
             let vo = if user { f_offset * aztek_ops::units::factor(unit) } else { f_offset };
             let mut k = clip_curve_keys(&s.graph, &r);
             let base = now + t_offset;
+            // No target range is given for clip paste, so the scale/fit insert and replace options land like their
+            // plain forms, as ordinary pasteKey does without a range.
             match option.as_str() {
+                "merge" | "scaleMerge" | "fitMerge" => {}
                 "replaceCompletely" => k.keys.clear(),
-                "insert" => {
+                "insert" | "scaleInsert" | "fitInsert" => {
                     let shift = span + 1.0;
                     for x in k.keys.iter_mut() {
                         if x.t >= base - 1e-6 {
@@ -1244,8 +1247,8 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
                         }
                     }
                 }
-                "replace" => k.keys.retain(|x| x.t < base - 1e-6 || (if upper { x.t > base + span + 1e-6 } else { x.t >= base + span + 1e-6 })),
-                _ => {}
+                "replace" | "scaleReplace" | "fitReplace" => k.keys.retain(|x| x.t < base - 1e-6 || (if upper { x.t > base + span + 1e-6 } else { x.t >= base + span - 1e-6 })),
+                other => fail!("clipKeys: unknown paste option {other}"),
             }
             for key in &entry.keys {
                 let mut nk = *key;

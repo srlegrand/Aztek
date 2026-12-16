@@ -556,3 +556,39 @@ fn clip_keys_copy_paste_keeps_independent_values_for_same_member_curves() {
         assert_eq!(at8(&dup_keys), Some(9.0), "duplicate source paste in mode {mode}: {dup_keys:?}");
     }
 }
+
+#[test]
+fn clip_keys_paste_modes_keep_the_displaced_key_and_pasted_value() {
+    let expected_inserted = vec![(1.0, 0.0), (6.0, 7.0), (7.0, 3.0), (12.0, 10.0)];
+    for option in ["insert", "scaleInsert", "fitInsert"] {
+        let mut s = Session::new();
+        walk(&mut s);
+        let id = clip_curve_channel(&s, &[("hero", "walk")], "translateX")["curve"].as_str().unwrap().to_string();
+        run(&mut s, "clipKeys", json!({"curves": [id], "insert": true, "time": 6.0, "value": 3.0}));
+        run(&mut s, "clipKeys", json!({"keys": [[id, 1]], "copy": true}));
+        run(&mut s, "currentTime", json!({"args": [6.0]}));
+        run(&mut s, "clipKeys", json!({"curves": [id], "paste": true, "option": option, "valueOffset": 4.0, "timeOffset": 0.0}));
+        let pairs = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk")], "translateX"));
+        assert_eq!(pairs, expected_inserted, "paste mode {option}");
+    }
+    // The remaining Dope Sheet paste modes still match ordinary pasteKey without a target range.
+    for (option, expected) in [
+        ("replace", vec![(1.0, 0.0), (6.0, 7.0), (11.0, 10.0)]),
+        ("scaleReplace", vec![(1.0, 0.0), (6.0, 7.0), (11.0, 10.0)]),
+        ("fitReplace", vec![(1.0, 0.0), (6.0, 7.0), (11.0, 10.0)]),
+        ("merge", vec![(1.0, 0.0), (6.0, 7.0), (11.0, 10.0)]),
+        ("scaleMerge", vec![(1.0, 0.0), (6.0, 7.0), (11.0, 10.0)]),
+        ("fitMerge", vec![(1.0, 0.0), (6.0, 7.0), (11.0, 10.0)]),
+        ("replaceCompletely", vec![(6.0, 7.0)]),
+    ] {
+        let mut s = Session::new();
+        walk(&mut s);
+        let id = clip_curve_channel(&s, &[("hero", "walk")], "translateX")["curve"].as_str().unwrap().to_string();
+        run(&mut s, "clipKeys", json!({"curves": [id], "insert": true, "time": 6.0, "value": 3.0}));
+        run(&mut s, "clipKeys", json!({"keys": [[id, 1]], "copy": true}));
+        run(&mut s, "currentTime", json!({"args": [6.0]}));
+        run(&mut s, "clipKeys", json!({"curves": [id], "paste": true, "option": option, "valueOffset": 4.0, "timeOffset": 0.0}));
+        let pairs = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk")], "translateX"));
+        assert_eq!(pairs, expected, "paste mode {option}");
+    }
+}
