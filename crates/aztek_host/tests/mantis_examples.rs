@@ -277,3 +277,108 @@ fn washing_day_in_a_gale_plays_out() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Machine Learning's example plays out as its story says: the master's hammer arm swells and tightens through its
+/// clusters, the apprentice's plain skin with the learned deformer follows it closely, much closer than the plain
+/// skin alone does, and both hammers come down on their anvils and not through them. Played twice, after a jump to
+/// the end, and saved half way and opened again, it comes out the same. The two questions it holds are not run (no
+/// model comes with Aztek): asked to run, the sign's picture fails with a reason and the scene is as it was.
+#[test]
+fn the_smith_and_the_apprentice_strikes() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let path = repo("examples/mantis/machine_learning/the_smith_and_the_apprentice.ma").to_string_lossy().replace('\\', "/");
+    let num = |c: &mut Core, mel: &str| -> Vec<f64> {
+        let v = c.mel(mel);
+        match v.as_array() {
+            Some(a) => a.iter().filter_map(Value::as_f64).collect(),
+            None => v.as_f64().into_iter().collect(),
+        }
+    };
+    // The apprentice stands where the master would be, moved along x by the two chest joints' difference.
+    let apart = |c: &mut Core| num(c, "xform -q -ws -t apprenticeChest;")[0] - num(c, "xform -q -ws -t masterChest;")[0];
+    // How far the apprentice's arm is from the master's at a frame, on average over its points.
+    let off = |c: &mut Core, t: i32, dx: f64| -> f64 {
+        c.mel_checked(&format!("currentTime {t};")).unwrap();
+        let a = num(c, "xform -q -ws -t \"apprenticeArm.vtx[*]\";");
+        let m = num(c, "xform -q -ws -t \"masterArm.vtx[*]\";");
+        assert_eq!(a.len(), m.len());
+        assert_eq!(a.len(), 2306 * 3, "the arm is a cylinder of 48 sides and 40 spans with capped ends");
+        let mut sum = 0.0;
+        for (p, q) in a.chunks(3).zip(m.chunks(3)) {
+            sum += ((p[0] - dx - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
+        }
+        sum / (a.len() / 3) as f64
+    };
+    // The hammer heads against the anvils' faces at every frame: the lowest the head comes over its face's top, and
+    // the head's middle over the face at each blow.
+    let strikes = |c: &mut Core| -> Vec<f64> {
+        let mut gaps = Vec::new();
+        for p in ["master", "apprentice"] {
+            let face = num(c, &format!("xform -q -ws -bb {p}AnvilFace;"));
+            let mut lowest = f64::MAX;
+            for t in 1..=96 {
+                c.mel_checked(&format!("currentTime {t};")).unwrap();
+                let h = num(c, &format!("xform -q -ws -bb {p}HammerHead;"));
+                let (x, z) = ((h[0] + h[3]) / 2.0, (h[2] + h[5]) / 2.0);
+                let over = x > face[0] && x < face[3] && z > face[2] && z < face[5];
+                if over {
+                    lowest = lowest.min(h[1] - face[4]);
+                }
+                if [12, 36, 60, 84].contains(&t) {
+                    assert!(over, "{p}'s hammer misses its anvil at frame {t}: head {h:?}, face {face:?}");
+                    assert!((h[1] - face[4]).abs() < 0.05, "{p}'s hammer does not meet its anvil at frame {t}: {} over", h[1] - face[4]);
+                }
+            }
+            assert!(lowest > -0.05, "{p}'s hammer goes {lowest} into its anvil");
+            gaps.push(lowest);
+        }
+        gaps
+    };
+    let frames = [1, 6, 12, 16, 25, 30, 36, 48, 60, 72, 84, 90];
+    let mut c = Core::new();
+    let before = c.log.len();
+    c.mel_checked(&format!("file -f -o \"{path}\";")).unwrap();
+    // The wrong way first: straight to the last frame and back.
+    c.mel_checked("currentTime 96; currentTime 1;").unwrap();
+    let dx = apart(&mut c);
+    assert!(dx > 4.0, "the smiths stand {dx} apart");
+    let learned: Vec<f64> = frames.iter().map(|&t| off(&mut c, t, dx)).collect();
+    c.mel_checked("setAttr learnedSwing.envelope 0;").unwrap();
+    let plain: Vec<f64> = frames.iter().map(|&t| off(&mut c, t, dx)).collect();
+    c.mel_checked("setAttr learnedSwing.envelope 1;").unwrap();
+    let (l, p) = (learned.iter().sum::<f64>() / learned.len() as f64, plain.iter().sum::<f64>() / plain.len() as f64);
+    // The master's muscles move his arm's points by about 0.02 on average (the arm is 0.56 thick), more at the bulge.
+    assert!(p > 0.01, "the master's muscles hardly show: plain skin off by {p}");
+    assert!(l < p * 0.1, "the learned deformer does not follow the master: off by {l} against {p} for the plain skin");
+    strikes(&mut c);
+    // Twice the same.
+    let again: Vec<f64> = frames.iter().map(|&t| off(&mut c, t, dx)).collect();
+    for (a, b) in learned.iter().zip(&again) {
+        assert!((a - b).abs() < 1e-6, "played twice: {learned:?} then {again:?}");
+    }
+    // The questions are not run: the sign's picture needs a model that is not here, and asking says so and changes
+    // nothing in the scene.
+    let nodes = c.mel("ls;").as_array().map_or(0, Vec::len);
+    let models = std::env::temp_dir().join(format!("aztek_smith_models_{}", std::process::id()));
+    std::env::set_var("AZTEK_MODELS", &models);
+    assert!(c.mel_checked("mlRun -wait signPainting;").is_err(), "a picture ran with no model");
+    assert_eq!(c.mel("ls;").as_array().map_or(0, Vec::len), nodes, "a failed run changed the scene");
+    assert_eq!(c.mel("getAttr signPicture.fileTextureName;").as_str(), Some("images/smithy_sign.png"));
+    // Saved half way, with the deformer's envelope set and undone, then opened again and played.
+    let dir = std::env::temp_dir().join(format!("aztek_smith_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let saved = dir.join("half_way.ma").to_string_lossy().replace('\\', "/");
+    c.mel_checked("currentTime 48; setAttr learnedSwing.envelope 0.2; undo;").unwrap();
+    c.mel_checked(&format!("file -rename \"{saved}\"; file -f -s -type \"mayaAscii\";")).unwrap();
+    let mut d = Core::new();
+    d.mel_checked(&format!("file -f -o \"{saved}\";")).unwrap();
+    let reopened: Vec<f64> = frames.iter().map(|&t| off(&mut d, t, dx)).collect();
+    for (a, b) in learned.iter().zip(&reopened) {
+        assert!((a - b).abs() < 1e-4, "saved and opened again: {learned:?} then {reopened:?}");
+    }
+    strikes(&mut d);
+    let said: Vec<String> = c.log[before..].iter().filter(|l| l.kind as i32 == 4).map(|l| l.text.clone()).collect();
+    assert!(said.iter().all(|l| l.contains("mlRun")), "errors other than the run's: {said:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&models);
+}

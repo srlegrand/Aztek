@@ -243,12 +243,15 @@ Models, what is asked of them, and learned deformers with the geometry they move
 name from the catalog, a repository on Hugging Face or a file on disk. No model comes with Aztek; the catalog's small
 chat models are a click away (Download on the node), with progress in the Script Editor and under the node.
 `azInfer` asks something of a model: text models of the llama and qwen2 families answer in the Script Editor, and
-Stable Diffusion 1.x makes a picture (a texture for a wall in `a_texture_from_words`). `mlDeformerTrain` learns what a
+Stable Diffusion 1.x makes a picture (the sign over the forge in `the_smith_and_the_apprentice`). `mlDeformerTrain` learns what a
 slow deformation does that a fast one does not, and puts the result on the fast mesh as an `azMLDeformer` saved in the
 scene.
 
 ![The Machine Learning context: one model asked three questions](docs/mantis-context-ml.png)
 *`one_model_three_questions`: a model not downloaded yet, with its Download button, and three questions wired to it, each with its Run button.*
+
+![Two screens: two smiths strike two anvils in a forge yard, and the Machine Learning context with two models, their questions and the learned deformer on the apprentice's arm](docs/mantis-example-smith.png)
+*`the_smith_and_the_apprentice` at the first blow: the master's arm swells and tightens through two clusters, the apprentice's is plain skin with a deformer that learned it from the master's; a chat model and a picture model wait to be downloaded, the picture one to paint the sign.*
 
 A run never takes Aztek down. Every model run, every training and every download is done by a worker process, `aztek-ml-worker`:
 Aztek stays free to work in, Cancel ends the worker, and whatever happens to a worker (an error, running out of
@@ -390,13 +393,13 @@ General, the reference's other workspaces and Classic are one pick away.
 ## Examples
 
 File > Examples > Mantis holds a few larger scenes for every context, a submenu each; opening one shows its context in
-the Context View. There are 15: a village street (Scene), a market stall (Geometry), washing day in a gale
+the Context View. There are 14: a village street (Scene), a market stall (Geometry), washing day in a gale
 (Simulation), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig &
-Animation), and four games (Real-Time). Compute and Machine Learning keep two of their small scenes there until they
-have larger ones. They live in
+Animation), the smith and the apprentice (Machine Learning), and four games (Real-Time). Compute keeps two of its
+small scenes there until it has a larger one. They live in
 `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 
-The small scenes each context was built and tested with, 107 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 110 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel

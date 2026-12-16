@@ -500,50 +500,169 @@ createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connec
 mantisSave("compute", "five_outputs_one_job");
 
 // ==================================================================================================== Machine Learning
-// A picture from words, as a texture. The model is not in the catalog: its source names a repository to fetch, and its
-// licence (CreativeML OpenRAIL-M) is the publisher's. outputFile is a bare name, so the picture goes to the project's
-// images folder (mlRun -outputPath bricks says where), and the wall's standard surface takes its base colour from a
-// file node that reads images/bricks.png in the project: Run on bricks puts the texture on the wall with nothing set
-// by hand. Until then the wall is the colour of a missing texture. wallCam looks at the wall, for a render.
-file -f -new;
-polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
-string $wallMat = `shadingNode -asShader standardSurface -n "wallSurface"`;
-setAttr ($wallMat + ".specularRoughness") 0.7;
-string $wallFile = `shadingNode -asTexture -isColorManaged file -n "wallPicture"`;
-string $wallPlace = `shadingNode -asUtility place2dTexture -n "wallPlace"`;
-connectAttr ($wallPlace + ".outUV") ($wallFile + ".uvCoord");
-connectAttr ($wallPlace + ".outUvFilterSize") ($wallFile + ".uvFilterSize");
-setAttr -type "string" ($wallFile + ".fileTextureName") "images/bricks.png";
-connectAttr ($wallFile + ".outColor") ($wallMat + ".baseColor");
-hyperShade -assign $wallMat "wall";
-directionalLight -n "sun" -intensity 2; rotate -35 20 0 sun;
-camera -n "wallCam"; move 0 4 18 wallCam;
-createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
-createNode -n "bricks" azInfer; setAttr -type "string" bricks.prompt "a seamless old red brick wall texture, flat lighting";
-setAttr -type "string" bricks.negativePrompt "blurry, text"; setAttr bricks.width 512; setAttr bricks.height 512; setAttr bricks.steps 20;
-setAttr -type "string" bricks.outputFile "bricks.png";
-connectAttr diffusion.message bricks.model[0];
-mantisSave("machine_learning", "a_texture_from_words");
+// The smith and the apprentice: a forge yard where two smiths strike two anvils together, four blows in 96 frames.
+// The master's hammer arm is the slow one: skinned, with a biceps that swells as the elbow folds and a forearm that
+// tightens on the blow (two clusters in front of the skin, keyed). The apprentice's arm is the same mesh on plain skin
+// with a learned deformer (learnedSwing) trained from the master's: it learned the swelling, and plays it back from
+// the joints' rotations alone. Set learnedSwing's envelope to 0 to see the plain skin. The apprentice's joints follow
+// the master's, and his chest joint stands him at his own anvil. Two questions stand ready on the other models, not
+// run (no model comes with Aztek): advice asks a small chat model what a master says about the swing (Download on
+// smol, then Run on advice), and signPainting paints the sign over the yard (a Stable Diffusion repository, whose
+// licence is the publisher's): it writes images/smithy_sign.png in the project, which the sign reads, so Run on it
+// puts the picture on the sign. Brick, cobbles, rusty iron, bark and planks from photographs, noise, fractal and
+// checker textures, plain colours, under the orchard sky and the glow of the coals.
 
-// Two deformers trained from the same poses, one with all it is given by default and one with a single shape and a
-// narrow network: fine follows slow closely, rough only in the main. Their lines say how far off each is.
+// One smith's skeleton, hammer arm and body, standing at the origin. The arm is a cylinder of 2306 points skinned to
+// shoulder, elbow, wrist and hand; $muscles gives it the clusters first, so the skin comes after them.
+global proc smithBuild(string $p, int $muscles, float $shirt[], float $skin[])
+{
+    select -cl;
+    joint -n ($p + "Chest") -p 0 6.5 0;
+    joint -n ($p + "Shoulder") -p 1.15 6.5 0;
+    joint -n ($p + "Elbow") -p 1.15 5.0 0;
+    joint -n ($p + "Wrist") -p 1.15 3.6 0;
+    joint -n ($p + "Hand") -p 1.15 3.1 0;
+    select -cl;
+    polyCylinder -n ($p + "Arm") -h 3.4 -r 0.28 -sy 40 -sx 48; move 1.15 4.8 0 ($p + "Arm");
+    if ($muscles) {
+        // Rows 25 to 34 are the biceps, 8 to 17 the forearm (a row is 48 points, from the hand up).
+        select -r ($p + "Arm.vtx[1200:1679]"); cluster -n ($p + "Biceps");
+        select -r ($p + "Arm.vtx[384:863]"); cluster -n ($p + "Forearm");
+    }
+    skinCluster ($p + "Shoulder") ($p + "Elbow") ($p + "Wrist") ($p + "Hand") ($p + "Arm");
+    mantisColor($p + "Arm", $skin[0], $skin[1], $skin[2], 0.55, 0);
+    // The hammer, in the hand: a handle forward, an iron head across it.
+    polyCylinder -n ($p + "HammerHandle") -r 0.06 -h 1.5; rotate 90 0 0 ($p + "HammerHandle"); move 1.15 3.1 0.65 ($p + "HammerHandle");
+    mantisImage($p + "HammerHandle", "wood.jpg", 1, 0.6);
+    polyCube -n ($p + "HammerHead") -w 0.3 -h 0.62 -d 0.3; move 1.15 3.1 1.35 ($p + "HammerHead");
+    mantisImage($p + "HammerHead", "rust.jpg", 1, 0.45);
+    parent ($p + "HammerHandle") ($p + "HammerHead") ($p + "Hand");
+    // The body rides on the chest joint.
+    polyCylinder -n ($p + "Torso") -r 0.9 -h 2.6 -sx 20; move 0 5.4 0 ($p + "Torso");
+    mantisColor($p + "Torso", $shirt[0], $shirt[1], $shirt[2], 0.7, 0);
+    polyCube -n ($p + "Apron") -w 1.5 -h 3.4 -d 0.08; move 0 3.9 0.92 ($p + "Apron");
+    mantisPattern($p + "Apron", "fractal", {0.45, 0.28, 0.15}, {0.2, 0.11, 0.05}, 2, 0.65);
+    polyCylinder -n ($p + "Hips") -r 0.85 -h 0.6 -sx 20; move 0 3.8 0 ($p + "Hips");
+    mantisImage($p + "Hips", "fabric.jpg", 1, 0.9);
+    polyCylinder -n ($p + "LegL") -r 0.3 -h 3.4; move -0.42 1.8 0 ($p + "LegL");
+    polyCylinder -n ($p + "LegR") -r 0.3 -h 3.4; move 0.42 1.8 0 ($p + "LegR");
+    mantisImage($p + "LegL", "fabric.jpg", 1, 0.9);
+    mantisImage($p + "LegR", "fabric.jpg", 1, 0.9);
+    polyCube -n ($p + "BootL") -w 0.5 -h 0.35 -d 0.9; move -0.42 0.18 0.15 ($p + "BootL");
+    polyCube -n ($p + "BootR") -w 0.5 -h 0.35 -d 0.9; move 0.42 0.18 0.15 ($p + "BootR");
+    mantisColor($p + "BootL", 0.12, 0.08, 0.05, 0.5, 0);
+    mantisColor($p + "BootR", 0.12, 0.08, 0.05, 0.5, 0);
+    polyCylinder -n ($p + "OtherArm") -r 0.26 -h 3.2; rotate 0 0 -8 ($p + "OtherArm"); move -1.1 4.9 0 ($p + "OtherArm");
+    mantisColor($p + "OtherArm", $skin[0], $skin[1], $skin[2], 0.55, 0);
+    polySphere -n ($p + "Head") -r 0.55 -sx 20 -sy 14; move 0 7.35 0 ($p + "Head");
+    mantisColor($p + "Head", $skin[0], $skin[1], $skin[2], 0.5, 0);
+    polyCylinder -n ($p + "Cap") -r 0.5 -h 0.3 -sx 20; move 0 7.8 0 ($p + "Cap");
+    mantisPattern($p + "Cap", "checker", {0.6, 0.12, 0.1}, {0.15, 0.1, 0.08}, 3, 0.8);
+    parent ($p + "Torso") ($p + "Apron") ($p + "Hips") ($p + "LegL") ($p + "LegR") ($p + "BootL") ($p + "BootR") ($p + "OtherArm") ($p + "Head") ($p + "Cap") ($p + "Chest");
+}
+
 file -f -new;
-select -cl; joint -n "root" -p 0 -2 0; joint -n "mid" -p 0 0 0; joint -n "tip" -p 0 2 0;
-polyCylinder -n "fine" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip fine;
-polyCylinder -n "rough" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip rough;
-polyCylinder -n "slow" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip slow;
-select -r slow.vtx[16:39]; cluster -n "bulge";
-select -r slow.vtx[40:55]; cluster -n "twist";
-playbackOptions -min 1 -max 29;
-setKeyframe -t 1 -v 0 mid.rz; setKeyframe -t 15 -v 70 mid.rz; setKeyframe -t 29 -v 0 mid.rz;
-setKeyframe -t 1 -v 0 tip.rx; setKeyframe -t 22 -v 40 tip.rx; setKeyframe -t 29 -v 0 tip.rx;
-setKeyframe -t 1 -v 0 bulgeHandle.tx; setKeyframe -t 15 -v 0.8 bulgeHandle.tx; setKeyframe -t 29 -v 0 bulgeHandle.tx;
-setKeyframe -t 1 -v 0 twistHandle.tz; setKeyframe -t 22 -v 0.5 twistHandle.tz; setKeyframe -t 29 -v 0 twistHandle.tz;
-keyTangent -itt linear -ott linear mid.rz bulgeHandle.tx;
-mlDeformerTrain -name "fineDeformer" fine slow root;
-mlDeformerTrain -name "roughDeformer" -shapes 1 -hidden 8 -epochs 200 rough slow root;
-move 3 0 0 slow; move -3 0 0 rough;
-mantisSave("machine_learning", "two_deformers_fine_and_rough");
+playbackOptions -min 1 -max 96;
+smithBuild("master", 1, {0.25, 0.32, 0.45}, {0.78, 0.56, 0.42});
+smithBuild("apprentice", 0, {0.55, 0.5, 0.3}, {0.9, 0.68, 0.55});
+// The swing: cocked back, down fast onto the anvil, a rebound, back up; a blow at 12, 36, 60 and 84.
+for ($k = 0; $k < 4; $k++) {
+    int $t = 1 + 24 * $k;
+    setKeyframe -t $t -v -125 masterShoulder.rx; setKeyframe -t $t -v -95 masterElbow.rx; setKeyframe -t $t -v 55 masterWrist.rx;
+    setKeyframe -t ($t + 11) -v -30 masterShoulder.rx; setKeyframe -t ($t + 11) -v -25 masterElbow.rx; setKeyframe -t ($t + 11) -v 65 masterWrist.rx;
+    setKeyframe -t ($t + 15) -v -50 masterShoulder.rx; setKeyframe -t ($t + 15) -v -45 masterElbow.rx; setKeyframe -t ($t + 15) -v 70 masterWrist.rx;
+    // The biceps swells as the elbow folds, the forearm tightens on the blow.
+    setKeyframe -t $t -v 1.45 masterBicepsHandle.sx; setKeyframe -t $t -v 1.45 masterBicepsHandle.sz;
+    setKeyframe -t ($t + 11) -v 1.0 masterBicepsHandle.sx; setKeyframe -t ($t + 11) -v 1.0 masterBicepsHandle.sz;
+    setKeyframe -t $t -v 1.0 masterForearmHandle.sx; setKeyframe -t $t -v 1.0 masterForearmHandle.sz;
+    setKeyframe -t ($t + 11) -v 1.3 masterForearmHandle.sx; setKeyframe -t ($t + 11) -v 1.3 masterForearmHandle.sz;
+}
+setKeyframe -t 96 -v -125 masterShoulder.rx; setKeyframe -t 96 -v -95 masterElbow.rx; setKeyframe -t 96 -v 55 masterWrist.rx;
+setKeyframe -t 96 -v 1.45 masterBicepsHandle.sx; setKeyframe -t 96 -v 1.45 masterBicepsHandle.sz;
+setKeyframe -t 96 -v 1.0 masterForearmHandle.sx; setKeyframe -t 96 -v 1.0 masterForearmHandle.sz;
+for ($j in {"Shoulder", "Elbow", "Wrist", "Hand"}) connectAttr ("master" + $j + ".rotate") ("apprentice" + $j + ".rotate");
+// Learned while the two arms stand in one place; then the apprentice goes to his own anvil.
+mlDeformerTrain -name "learnedSwing" apprenticeArm masterArm apprenticeShoulder;
+move -r -2.6 0 0 masterChest;
+move -r 2.6 0 0 apprenticeChest;
+
+// Each anvil stands where its smith's hammer comes down: its face under the hammer's head at the first blow.
+currentTime 12;
+for ($p in {"master", "apprentice"}) {
+    float $b[] = `xform -q -ws -bb ($p + "HammerHead")`;
+    float $x = ($b[0] + $b[3]) / 2;
+    float $z = ($b[2] + $b[5]) / 2;
+    float $top = $b[1];
+    polyCube -n ($p + "AnvilFace") -w 0.9 -h 0.35 -d 1.9; move $x ($top - 0.175) $z ($p + "AnvilFace");
+    polyCone -n ($p + "AnvilHorn") -r 0.17 -h 0.9 -sx 12; rotate 90 0 0 ($p + "AnvilHorn"); move $x ($top - 0.12) ($z + 1.4) ($p + "AnvilHorn");
+    polyCube -n ($p + "AnvilWaist") -w 0.55 -h 0.5 -d 1.0; move $x ($top - 0.6) $z ($p + "AnvilWaist");
+    polyCube -n ($p + "AnvilFoot") -w 0.9 -h 0.25 -d 1.5; move $x ($top - 0.975) $z ($p + "AnvilFoot");
+    polyCylinder -n ($p + "AnvilStump") -r 0.75 -h ($top - 1.1) -sx 16; move $x (($top - 1.1) / 2) $z ($p + "AnvilStump");
+    mantisImage($p + "AnvilFace", "rust.jpg", 1, 0.35);
+    mantisImage($p + "AnvilHorn", "rust.jpg", 1, 0.35);
+    mantisColor($p + "AnvilWaist", 0.16, 0.16, 0.17, 0.4, 1);
+    mantisColor($p + "AnvilFoot", 0.16, 0.16, 0.17, 0.4, 1);
+    mantisImage($p + "AnvilStump", "bark.jpg", 1, 0.9);
+}
+currentTime 1;
+
+// The yard: cobbles, the hearth of brick with its chimney and glowing coals, a quench trough, a bench of horseshoes
+// and tongs, and the sign the picture model paints.
+polyPlane -n "yardFloor" -w 26 -h 18 -sx 4 -sy 4;
+polyCube -n "hearthWall" -w 5 -h 2.4 -d 2.2; move -8 1.2 -4 hearthWall;
+polyCube -n "chimneyTower" -w 1.8 -h 7 -d 1.6; move -8 5.9 -4.4 chimneyTower;
+polyCube -n "hearthCoals" -w 4.2 -h 0.25 -d 1.6 -sx 8 -sz 4; move -8 2.5 -3.9 hearthCoals;
+string $coals = mantisPattern("hearthCoals", "noise", {1.0, 0.45, 0.05}, {0.08, 0.02, 0.0}, 3, 0.9);
+setAttr ($coals + ".emission") 1.5;
+connectAttr hearthCoalsPattern.outColor ($coals + ".emissionColor");
+pointLight -n "coalGlow" -i 6 -rgb 1 0.5 0.15; move -8 3.4 -2.8 coalGlow;
+polyCube -n "quenchTrough" -w 3 -h 1 -d 1.2; move -4.2 0.5 3.5 quenchTrough;
+mantisImage("quenchTrough", "planks.jpg", 1, 0.7);
+polyPlane -n "quenchWater" -w 2.8 -h 1.0; move -4.2 0.95 3.5 quenchWater;
+mantisColor("quenchWater", 0.08, 0.22, 0.28, 0.05, 0);
+polyCube -n "workBench" -w 4 -h 0.2 -d 1.4; move 8 2.2 -3 workBench;
+polyCube -n "benchLegA" -w 0.2 -h 2.1 -d 1.2; move 6.2 1.05 -3 benchLegA;
+polyCube -n "benchLegB" -w 0.2 -h 2.1 -d 1.2; move 9.8 1.05 -3 benchLegB;
+mantisImage("workBench", "wood.jpg", 1, 0.6);
+mantisImage("benchLegA", "wood.jpg", 1, 0.6);
+mantisImage("benchLegB", "wood.jpg", 1, 0.6);
+for ($k = 0; $k < 3; $k++) {
+    string $h = ("horseshoe" + ($k + 1));
+    polyTorus -n $h -r 0.32 -sr 0.06 -sx 20 -sy 8; move (7 + $k * 0.8) 2.36 -2.8 $h;
+    mantisColor($h, 0.35, 0.33, 0.32, 0.35, 1);
+}
+polyCube -n "tongsA" -w 0.06 -h 0.06 -d 1.6; rotate 0 20 0 tongsA; move 9.2 2.34 -3.2 tongsA;
+polyCube -n "tongsB" -w 0.06 -h 0.06 -d 1.6; rotate 0 32 0 tongsB; move 9.3 2.34 -3.2 tongsB;
+mantisImage("tongsA", "rust.jpg", 1, 0.5);
+mantisImage("tongsB", "rust.jpg", 1, 0.5);
+polyCylinder -n "signPost" -r 0.15 -h 6 -sx 12; move 8 3 4 signPost;
+polyCube -n "signArm" -w 2.4 -h 0.15 -d 0.15; move 9.05 5.8 4 signArm;
+mantisImage("signPost", "wood.jpg", 1, 0.6);
+mantisImage("signArm", "wood.jpg", 1, 0.6);
+polyPlane -n "smithySign" -w 2 -h 1 ; rotate 90 0 0 smithySign; move 9.4 5.0 4 smithySign;
+string $signMat = mantisSurface({"smithySign"}, "smithySign", 0.6, 0);
+string $signFile = `shadingNode -asTexture -isColorManaged file -n "signPicture"`;
+mantisPlace($signFile, 1);
+setAttr -type "string" ($signFile + ".fileTextureName") "images/smithy_sign.png";
+connectAttr ($signFile + ".outColor") ($signMat + ".baseColor");
+mantisDome("sky", "sky_orchard.hdr", 0.8);
+directionalLight -n "sun" -intensity 1.8; rotate -50 30 0 sun;
+camera -n "forgeCam"; move 4 7 17 forgeCam; rotate -14 12 0 forgeCam;
+
+// The models: a small chat model with a question, and a picture model that paints the sign.
+createNode -n "smol" azModel; setAttr -type "string" smol.source "smollm2-135m";
+createNode -n "advice" azInfer;
+setAttr -type "string" advice.prompt "In one sentence, what does a master blacksmith tell an apprentice about swinging the hammer?";
+setAttr advice.maxTokens 60;
+connectAttr smol.message advice.model[0];
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+createNode -n "signPainting" azInfer;
+setAttr -type "string" signPainting.prompt "a painted wooden shop sign of a blacksmith, an anvil and a horseshoe, flat lighting";
+setAttr -type "string" signPainting.negativePrompt "blurry, text, letters";
+setAttr signPainting.width 512; setAttr signPainting.height 256; setAttr signPainting.steps 20;
+setAttr -type "string" signPainting.outputFile "smithy_sign.png";
+connectAttr diffusion.message signPainting.model[0];
+mantisSave("machine_learning", "the_smith_and_the_apprentice");
 
 // =========================================================================================================== Real-Time
 file -f -new;

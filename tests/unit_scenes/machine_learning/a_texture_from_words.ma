@@ -1,5 +1,5 @@
 //Maya ASCII 2024 scene
-//Name: .a_texture_from_words.ma.tmp
+//Name: a_texture_from_words.ma
 //Codeset: UTF-8
 requires maya "2024";
 requires "mtoa" "1.0";
@@ -102,7 +102,7 @@ select -ne :lightList1;
 select -ne :defaultLightSet;
 	setAttr -s 1 ".dsm";
 createNode script -n "sceneConfigurationScriptNode";
-	setAttr ".b" -type "string" "playbackOptions -min 1 -max 24 -ast 1 -aet 200 ";
+	setAttr ".b" -type "string" "playbackOptions -min 1 -max 120 -ast 1 -aet 200 ";
 	setAttr ".st" 6;
 select -ne :time1;
 	setAttr ".o" 1;
@@ -168,4 +168,4 @@ connectAttr "wallPlace.msg" ":defaultRenderUtilityList1.u" -na;
 connectAttr "wallShape.iog" "wallSurfaceSG.dsm" -na;
 connectAttr "wallSurface.msg" ":defaultShaderList1.s" -na;
 connectAttr "wallSurfaceSG.pa" ":renderPartition.st" -na;
-// End of .a_texture_from_words.ma.tmp
+// End of a_texture_from_words.ma

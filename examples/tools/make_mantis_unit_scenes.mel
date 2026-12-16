@@ -1078,6 +1078,52 @@ setAttr -type "string" noImage.mounts "<program>, <project>"; connectAttr noImag
 mantisSave("compute", "kubernetes_turns_a_job_away");
 
 // ==================================================================================================== Machine Learning
+
+// Two of these were examples until 15/12/2026, when the_smith_and_the_apprentice took their place.
+// A picture from words, as a texture. The model is not in the catalog: its source names a repository to fetch, and its
+// licence (CreativeML OpenRAIL-M) is the publisher's. outputFile is a bare name, so the picture goes to the project's
+// images folder (mlRun -outputPath bricks says where), and the wall's standard surface takes its base colour from a
+// file node that reads images/bricks.png in the project: Run on bricks puts the texture on the wall with nothing set
+// by hand. Until then the wall is the colour of a missing texture. wallCam looks at the wall, for a render.
+file -f -new;
+polyPlane -n "wall" -w 8 -h 8; rotate 90 0 0 wall; move 0 4 0 wall;
+string $wallMat = `shadingNode -asShader standardSurface -n "wallSurface"`;
+setAttr ($wallMat + ".specularRoughness") 0.7;
+string $wallFile = `shadingNode -asTexture -isColorManaged file -n "wallPicture"`;
+string $wallPlace = `shadingNode -asUtility place2dTexture -n "wallPlace"`;
+connectAttr ($wallPlace + ".outUV") ($wallFile + ".uvCoord");
+connectAttr ($wallPlace + ".outUvFilterSize") ($wallFile + ".uvFilterSize");
+setAttr -type "string" ($wallFile + ".fileTextureName") "images/bricks.png";
+connectAttr ($wallFile + ".outColor") ($wallMat + ".baseColor");
+hyperShade -assign $wallMat "wall";
+directionalLight -n "sun" -intensity 2; rotate -35 20 0 sun;
+camera -n "wallCam"; move 0 4 18 wallCam;
+createNode -n "diffusion" azModel; setAttr -type "string" diffusion.source "stable-diffusion-v1-5/stable-diffusion-v1-5";
+createNode -n "bricks" azInfer; setAttr -type "string" bricks.prompt "a seamless old red brick wall texture, flat lighting";
+setAttr -type "string" bricks.negativePrompt "blurry, text"; setAttr bricks.width 512; setAttr bricks.height 512; setAttr bricks.steps 20;
+setAttr -type "string" bricks.outputFile "bricks.png";
+connectAttr diffusion.message bricks.model[0];
+mantisSave("machine_learning", "a_texture_from_words");
+
+// Two deformers trained from the same poses, one with all it is given by default and one with a single shape and a
+// narrow network: fine follows slow closely, rough only in the main. Their lines say how far off each is.
+file -f -new;
+select -cl; joint -n "root" -p 0 -2 0; joint -n "mid" -p 0 0 0; joint -n "tip" -p 0 2 0;
+polyCylinder -n "fine" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip fine;
+polyCylinder -n "rough" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip rough;
+polyCylinder -n "slow" -h 4 -sy 6 -sx 8 -r 0.5; skinCluster root mid tip slow;
+select -r slow.vtx[16:39]; cluster -n "bulge";
+select -r slow.vtx[40:55]; cluster -n "twist";
+playbackOptions -min 1 -max 29;
+setKeyframe -t 1 -v 0 mid.rz; setKeyframe -t 15 -v 70 mid.rz; setKeyframe -t 29 -v 0 mid.rz;
+setKeyframe -t 1 -v 0 tip.rx; setKeyframe -t 22 -v 40 tip.rx; setKeyframe -t 29 -v 0 tip.rx;
+setKeyframe -t 1 -v 0 bulgeHandle.tx; setKeyframe -t 15 -v 0.8 bulgeHandle.tx; setKeyframe -t 29 -v 0 bulgeHandle.tx;
+setKeyframe -t 1 -v 0 twistHandle.tz; setKeyframe -t 22 -v 0.5 twistHandle.tz; setKeyframe -t 29 -v 0 twistHandle.tz;
+keyTangent -itt linear -ott linear mid.rz bulgeHandle.tx;
+mlDeformerTrain -name "fineDeformer" fine slow root;
+mlDeformerTrain -name "roughDeformer" -shapes 1 -hidden 8 -epochs 200 rough slow root;
+move 3 0 0 slow; move -3 0 0 rough;
+mantisSave("machine_learning", "two_deformers_fine_and_rough");
 playbackOptions -min 1 -max 24;
 
 

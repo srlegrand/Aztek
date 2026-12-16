@@ -152,7 +152,8 @@ How an item is worked:
        and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`: done 15/12/2026
        (see Done).
      - c2. (in progress, 15/12/2026 22:45 UTC) Compute: the same.
-     - c3. (in progress, 15/12/2026 23:45 UTC) Machine Learning: the same.
+     - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
+       `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
    - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
@@ -247,6 +248,9 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Machine Learning (9c3): an example whose picture a node has not made yet (`the_smith_and_the_apprentice`'s sign,
+  `a_texture_from_words`'s wall) opens with `Cannot find texture images/...png` in the Script Editor's line. Keep the
+  warning, or say nothing of a file that an `azInfer` in the scene names as its `outputFile`?
 - MaterialX (8c2): `openusd-mtlx`, which reads `.mtlx` layers and came in with Moho before this branch used it, embeds
   MaterialX's node definition libraries, which are Apache-2.0. THIRD_PARTY.md now says so. Apache-2.0 asks that a copy
   of its text go with the program: should the packages carry `libraries/LICENSE` from the crate (they do not today),
@@ -423,6 +427,22 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Contexts, 9c3: `the_smith_and_the_apprentice`, Machine Learning's larger example. Two smiths strike two
+  anvils, four blows in 96 frames; the master's hammer arm swells and tightens through two clusters in front of its
+  skin, and the apprentice's is plain skin with `learnedSwing`, a learned deformer trained from the master's arm by
+  `make_mantis_examples.mel` (96 poses, 10 shapes, off by 0.0008). A chat model with a question and a picture model
+  that paints the sign over the yard (its file node reads `images/smithy_sign.png`) stand ready, not downloaded. Brick,
+  cobbles, rust, bark, planks and wood images, noise, fractal and checker textures, plain colours, the orchard sky.
+  `a_texture_from_words` and `two_deformers_fine_and_rough` went back to the unit scenes (their blocks to
+  `make_mantis_unit_scenes.mel`; `picture_project.py` and `file_browse.py` open the first from there).
+  `the_smith_and_the_apprentice_strikes` in `mantis_examples.rs` checks the learned arm against the master's and the
+  plain skin, the hammers on the anvils at each blow and never into them, a jump to the end first, played twice, a run
+  of the picture with no model (fails, scene kept) and a save half way opened again. `context_pictures.py` takes it at
+  frame 12 (`docs/mantis-example-smith.png`, in the README). Left: the sign shows the colour of a missing texture and
+  the Script Editor warns that `images/smithy_sign.png` is not found until the picture is made, as
+  `a_texture_from_words` does; whether opening an example should say nothing of a picture a node will write is a
+  question for srlegrand. Seen on the way: `context_graph`'s `every_tool_of_every_context_runs` fails in a fresh
+  debug build unless `AZTEK_ML_WORKER` names the worker, which it looks for in the test's own build folder.
 - 15/12/2026: Stability pass, Scene, all 5 scenes (1 example, 4 unit scenes; the second pass over this context).
   `context_stability.py scene scene` under Xvfb: Aztek was still there at the end and the Script Editor got no error
   line; 8, 5, 1, 4 and 4 menus opened, Tab, drags and drops made in each. It took about 50 minutes in software

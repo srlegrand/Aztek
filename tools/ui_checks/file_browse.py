@@ -177,7 +177,7 @@ def run():
     root = Path(cmds.workspace(q=True, rootDirectory=True))
     check["project"] = str(root)
     # 1. The picture of a_texture_from_words: bricks.png in images, not there yet.
-    cmds.file(str(examples / "machine_learning/a_texture_from_words.ma"), o=True, f=True)
+    cmds.file(str(examples.parent.parent / "tests/unit_scenes/machine_learning/a_texture_from_words.ma"), o=True, f=True)
     cmds.contextView(context="ml")
     show("bricks")
     check["bricks_there_before"] = (root / "images/bricks.png").exists()

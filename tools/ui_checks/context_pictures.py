@@ -28,6 +28,7 @@ SHOTS = [
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
     ("compute", "compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
+    ("ml", "machine_learning/the_smith_and_the_apprentice.ma", "learnedSwing", "mantis-example-smith", 12),
     ("realtime", "../../tests/unit_scenes/real_time/a_coin_game.ma", "ring", "mantis-context-realtime"),
 ]
 if only:
