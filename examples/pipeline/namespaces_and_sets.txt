@@ -1,0 +1,2 @@
+title: Namespaces and sets
+text: Two chairs under namespaces of their own, and sets that gather the legs, and the seats and backs, of both.

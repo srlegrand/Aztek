@@ -1,0 +1,2 @@
+title: Linear and dual quaternion skinning
+text: Two arms twisted the same amount: linear skinning collapses at the wrist, dual quaternion keeps the volume.

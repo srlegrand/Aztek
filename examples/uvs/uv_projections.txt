@@ -1,0 +1,2 @@
+title: UV projections
+text: Planar, cylindrical, spherical and automatic projections, each on the shape it suits, under one checker.

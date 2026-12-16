@@ -1,0 +1,2 @@
+title: Materials
+text: A red blinn ball, a box and floor in a checker image, and a cylinder whose side faces alone take a gradient image.

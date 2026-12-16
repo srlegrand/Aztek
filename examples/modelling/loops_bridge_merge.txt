@@ -1,0 +1,2 @@
+title: Loops, bridge, merge
+text: Edge loops inserted into a tube, two boxes bridged across a gap, the corners of a plane welded.

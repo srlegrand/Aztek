@@ -1,0 +1,4 @@
+title: Washing day in a gale
+order: 1
+frame: 60
+text: Sheets blown out on a line, crates tumbling onto a tarp, rain on the cobbles and a lantern on a spring: cloth, rigid bodies, particles and fields in one solve.

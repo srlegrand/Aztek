@@ -1,0 +1,3 @@
+title: A motion path
+text: A dart flown along a closed curve by a motion path, banking into the turns.
+frame: 40

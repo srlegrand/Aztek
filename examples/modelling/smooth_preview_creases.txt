@@ -1,0 +1,2 @@
+title: Smooth preview and creases
+text: The same cage three times under smooth mesh preview: no creases, the top edges creased at 2, and creased to the limit.

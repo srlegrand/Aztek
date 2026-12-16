@@ -1,0 +1,3 @@
+title: A village street
+order: 5
+text: Two houses grouped by wall, roof and door, three trees copied from one, lamps, and a cart driving down the street with its load held by a parent constraint.

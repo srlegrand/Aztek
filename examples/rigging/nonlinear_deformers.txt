@@ -1,0 +1,2 @@
+title: Nonlinear deformers
+text: Six columns, one per nonlinear deformer: bend, twist, flare, sine, squash and wave.

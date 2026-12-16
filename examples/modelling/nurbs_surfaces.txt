@@ -1,0 +1,2 @@
+title: NURBS surfaces
+text: A vase revolved from a profile, a lofted ribbon, a tube extruded along a path and a trimmed plane.

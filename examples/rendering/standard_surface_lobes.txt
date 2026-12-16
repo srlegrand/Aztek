@@ -1,0 +1,2 @@
+title: Standard surface lobes
+text: One sphere per lobe of the standard surface: subsurface, coat, sheen, thin film, brushed metal and glow, under a sky.

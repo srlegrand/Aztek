@@ -1,0 +1,2 @@
+title: Three laps round the lake
+text: A race: three lights go out, W drives, A and D steer, and a rival keeps to the inside lane for three laps round a lake.

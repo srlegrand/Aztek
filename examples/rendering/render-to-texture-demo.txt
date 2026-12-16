@@ -1,0 +1,2 @@
+title: Render to texture
+text: Several objects in two materials under a sky dome and an area light, set up to bake their lighting into textures over their UVs.

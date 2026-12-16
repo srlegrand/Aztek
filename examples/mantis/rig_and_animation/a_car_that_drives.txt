@@ -1,0 +1,4 @@
+title: A car that drives
+order: 3
+frame: 48
+text: A car rig whose wheels turn with the distance travelled steers round a crate fallen in its lane, its body leaning into the turn.

@@ -373,3 +373,97 @@ fn the_mill_overnight_plans_and_runs() {
 const TONIGHT_TASKS: [&str; 8] = ["millCache 1 24 1", "millCache 25 48 1", "millCache 49 72 1", "millCache 73 96 1", "setToUsd 1 1 1", "dailies 1 96 4", "notes 1 96 1", "toEditorial 0 0 1"];
 /// What each of them waits for: the playblast for the cache, the notes for all before them, the publish for those two.
 const TONIGHT_AFTER: [&str; 8] = ["", "", "", "", "", "0 1 2 3", "0 1 2 3 4 5", "5 6"];
+
+/// The scenes File > Examples > Browse shows: every `.ma` under `examples/` but those a reference reads (`ref_`) and
+/// the folders of tools and scripts.
+fn gallery_scenes() -> Vec<PathBuf> {
+    let root = repo("examples");
+    let mut out = scenes(&root);
+    for (folder, dir) in folders(&root) {
+        let first = folder.split('/').next().unwrap_or("");
+        if ["tools", "scripts", "textures"].contains(&first) {
+            continue;
+        }
+        out.extend(scenes(&dir));
+    }
+    out.retain(|p| !p.file_name().unwrap().to_string_lossy().starts_with("ref_"));
+    out
+}
+
+/// What `name.txt` beside a scene says: `key: value` lines, as examples.h in the app reads them.
+fn about(p: &Path) -> Option<Vec<(String, String)>> {
+    let text = std::fs::read_to_string(p.with_extension("txt")).ok()?;
+    Some(text.lines().filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_lowercase(), v.trim().to_string())).collect())
+}
+
+/// Every example in the gallery has its picture (`name.thumb.png`, made from the scene by
+/// `examples/tools/make_example_thumbnails.sh`) and its words (`name.txt`: a title and a line or two of text). A
+/// picture is 16 by 9, at least the size the gallery shows, and shows something: not one flat tone. An example with
+/// no picture fails here by name (srlegrand, 15/12/2026).
+#[test]
+fn every_example_has_a_picture_and_words() {
+    let mut problems = Vec::new();
+    let mut orders = std::collections::HashMap::new();
+    let all = gallery_scenes();
+    assert!(all.len() > 10, "the gallery found {} examples", all.len());
+    for p in &all {
+        let name = p.strip_prefix(repo("examples")).unwrap_or(p).to_string_lossy().replace('\\', "/");
+        let thumb = p.with_extension("thumb.png");
+        match image::open(&thumb) {
+            Err(e) => problems.push(format!("{name}: no picture ({}: {e})", thumb.file_name().unwrap().to_string_lossy())),
+            Ok(img) => {
+                let (w, h) = (img.width(), img.height());
+                if w < 320 || h < 180 || (w * 9).abs_diff(h * 16) > w / 20 {
+                    problems.push(format!("{name}: its picture is {w} by {h}, not 16 by 9 at 320 by 180 or more"));
+                }
+                let grey = img.to_luma8();
+                let n = grey.pixels().len() as f64;
+                let mean = grey.pixels().map(|q| q[0] as f64).sum::<f64>() / n;
+                let spread = (grey.pixels().map(|q| (q[0] as f64 - mean).powi(2)).sum::<f64>() / n).sqrt();
+                if spread < 5.0 {
+                    problems.push(format!("{name}: its picture is one flat tone (spread {spread:.1})"));
+                }
+            }
+        }
+        match about(p) {
+            None => problems.push(format!("{name}: no {}", p.with_extension("txt").file_name().unwrap().to_string_lossy())),
+            Some(keys) => {
+                let get = |k: &str| keys.iter().filter(|(key, _)| key == k).map(|(_, v)| v.clone()).collect::<Vec<_>>().join(" ");
+                if get("title").is_empty() {
+                    problems.push(format!("{name}: its words have no title"));
+                }
+                let text = get("text");
+                if text.is_empty() || text.len() > 170 {
+                    problems.push(format!("{name}: its text is {} characters, not a line or two", text.len()));
+                }
+                if let Some(o) = keys.iter().find(|(k, _)| k == "order").map(|(_, v)| v.clone()) {
+                    match o.parse::<u32>() {
+                        Err(_) => problems.push(format!("{name}: order {o} is not a number")),
+                        Ok(o) => {
+                            if let Some(other) = orders.insert(o, name.clone()) {
+                                problems.push(format!("{name}: order {o} is {other}'s too"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Nothing beside the scenes that no scene is for: a picture or words left behind by a renamed example.
+    let mut todo = vec![repo("examples")];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+                continue;
+            }
+            let s = p.to_string_lossy().to_string();
+            let scene = if let Some(stem) = s.strip_suffix(".thumb.png") { PathBuf::from(format!("{stem}.ma")) } else { continue };
+            if !all.contains(&scene) {
+                problems.push(format!("{s}: no example is named for it"));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{} of {} examples:\n{}", problems.len(), all.len(), problems.join("\n"));
+}

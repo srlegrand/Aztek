@@ -1,0 +1,4 @@
+title: An IK leg with a reverse foot
+text: A leg with an IK handle, a pole vector and a foot control whose roll attribute rocks it from heel to toe.
+frame: 45
+picture: view

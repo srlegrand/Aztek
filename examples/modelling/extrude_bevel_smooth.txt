@@ -1,0 +1,2 @@
+title: Extrude, bevel, smooth
+text: A castle tower from one cylinder: top inset and sunk, battlements extruded, windows inset, the rim bevelled, each step a history node.

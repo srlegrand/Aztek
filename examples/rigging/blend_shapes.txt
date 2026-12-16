@@ -1,0 +1,3 @@
+title: Blend shapes
+text: A blob with squash, stretch and lean targets keyed in turn, and an in-between: halfway to stretch it first pinches.
+frame: 20

@@ -1,0 +1,2 @@
+title: Out of the hedge maze
+text: W, A, S and D walk a gardener through a hedge maze to find three golden keys while a ghost drifts down the paths; the gate opens with all three.

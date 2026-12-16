@@ -1,0 +1,2 @@
+title: Set driven keys
+text: A drawer and a lid driven by one open attribute on a control.

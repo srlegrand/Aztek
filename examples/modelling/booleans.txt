@@ -1,0 +1,2 @@
+title: Booleans
+text: A cube and a sphere combined three ways: union, difference and intersection.

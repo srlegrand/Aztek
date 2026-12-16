@@ -1,0 +1,2 @@
+title: Render spheres
+text: Glass, metals, plastic and car paint under a sky image, for the renderer.

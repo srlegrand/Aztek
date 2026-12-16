@@ -1,0 +1,3 @@
+title: Rigid bodies on cloth
+text: Boxes 60 cm across dropped on a four metre sheet held at its corners: rigid bodies and cloth in one solve.
+frame: 50

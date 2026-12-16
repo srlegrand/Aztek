@@ -1,0 +1,3 @@
+title: NURBS curves
+text: CV and EP curves, a circle and an arc, a curve offset, a curve rebuilt and two curves attached.
+before: for ($c in `ls -type nurbsCurve`) { setAttr ($c + ".aiRenderCurve") 1; setAttr ($c + ".aiCurveWidth") 0.12; setAttr ($c + ".aiMode") 1; } directionalLight -i 2; rotate -60 30 0;

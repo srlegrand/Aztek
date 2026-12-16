@@ -1,0 +1,3 @@
+title: A courtyard at noon
+order: 7
+text: Brick walls, cobbles, a well with water, crates, barrels, a bench, an awning and rusty pipes, under a clear sky dome and a sun.

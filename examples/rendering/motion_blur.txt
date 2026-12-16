@@ -1,0 +1,2 @@
+title: Motion blur
+text: A fan blade turning twice a second and a ball flying past, blurred by the render's motion blur.

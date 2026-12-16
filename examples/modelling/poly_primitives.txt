@@ -1,0 +1,2 @@
+title: Polygon primitives
+text: Every polygon primitive side by side: cube, sphere, cylinder, cone, torus, plane, pyramid, prism, pipe, helix and more.

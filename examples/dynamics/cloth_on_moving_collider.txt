@@ -1,0 +1,3 @@
+title: Cloth on a moving ball
+text: A three metre silk sheet dropped on a ball that rises under it and rolls away.
+frame: 50
