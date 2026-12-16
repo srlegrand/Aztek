@@ -263,7 +263,7 @@ How an item is worked:
          Slices of b3b:
          - b3b1. The blocker, the decay and the barn doors, in the Vulkan view's Realtime and Viewport 2.0 lighting,
            as the shared formula Harold's filters use: done 16/12/2026 (see Done).
-         - b3b2. The gobo's slide as a texture the view's lighting samples.
+         - b3b2. The gobo's slide as a texture the view's lighting samples. (in progress, 16/12/2026 21:40 UTC)
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take: done
      16/12/2026 (see Done). Left: overrides take them once 6.1d has overrides.
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
