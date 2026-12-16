@@ -6486,8 +6486,10 @@ impl Format {
 }
 
 /// Scene text with Aztek's header in place of the reference's: the first line and the `requires` line that make the
-/// reference take a file for its own. The statements after them are the same.
+/// reference take a file for its own. The statements after them are the same, but for what `.ma` can only carry as
+/// one string: the modelling node's edits are a list (`crate::aza_edits`).
 pub fn to_aza_text(text: &str) -> String {
+    let text = crate::aza_edits::to_lists(text);
     let mut out = String::with_capacity(text.len() + 16);
     let mut header = true;
     for line in text.split_inclusive('\n') {
@@ -6545,6 +6547,17 @@ struct SceneText {
     text: String,
     binary: Option<crate::mb_file::Converted>,
     azb: bool,
+    /// What Aztek's own forms held that could not be read back (`crate::aza_edits`).
+    notes: Vec<String>,
+}
+
+/// Aztek's own text read back into the `.ma` text the reader reads, and a line for what could not be.
+fn from_aza(text: String) -> (String, Vec<String>) {
+    let (text, notes) = crate::aza_edits::from_lists(&text);
+    for n in &notes {
+        log::warn!("{n}");
+    }
+    (text, notes)
 }
 
 fn read_scene_text(path: &str) -> Result<SceneText, String> {
@@ -6556,11 +6569,12 @@ fn read_scene_text(path: &str) -> Result<SceneText, String> {
     if crate::mb_file::is_binary(&bytes) {
         let mut c = crate::mb_file::convert(&bytes).map_err(|e| format!("{path}: {e}"))?;
         let text = std::mem::take(&mut c.text);
-        return Ok(SceneText { text, binary: Some(c), azb: false });
+        return Ok(SceneText { text, binary: Some(c), azb: false, notes: Vec::new() });
     }
     if crate::azb_file::is_azb(&bytes) {
         let text = crate::azb_file::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;
-        return Ok(SceneText { text, binary: None, azb: true });
+        let (text, notes) = from_aza(text);
+        return Ok(SceneText { text, binary: None, azb: true, notes });
     }
     if extension(path) == "mb" {
         return Err(format!("{path}: not a binary scene file"));
@@ -6569,7 +6583,11 @@ fn read_scene_text(path: &str) -> Result<SceneText, String> {
     if text.trim_start().starts_with('{') && text.contains("\"aztek\"") {
         return Err(format!("{path}: a scene in Aztek's old .aztek format, which is no longer read; open it in an earlier Aztek and save it as .ma or .mb"));
     }
-    Ok(SceneText { text, binary: None, azb: false })
+    if is_aza_text(&text) {
+        let (text, notes) = from_aza(text);
+        return Ok(SceneText { text, binary: None, azb: false, notes });
+    }
+    Ok(SceneText { text, binary: None, azb: false, notes: Vec::new() })
 }
 
 /// Writes the scene to path in the format given. Returns warnings; does not change the scene's name.
@@ -6742,7 +6760,7 @@ pub fn save_scene(s: &mut Session, path: &str, format: Format) -> Result<Vec<Str
 
 /// Replaces the scene with the file's, `.ma` or `.mb`. Undo restarts.
 pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
-    let SceneText { text, binary, azb } = read_scene_text(path)?;
+    let SceneText { text, binary, azb, notes } = read_scene_text(path)?;
     let _ = s.run("newScene", json!({}));
     // Here and not at the next command: a script can use a camera straight after opening a file.
     crate::cameras::make_defaults(&mut s.graph);
@@ -6751,6 +6769,7 @@ pub fn open_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
     g.begin_batch();
     g.undo_stack_mut().set_enabled(false);
     let mut warnings = binary_warnings(&binary);
+    warnings.extend(notes);
     warnings.extend(read_text(s, &text, false));
     // The scene takes on the file's units, as it does its frame rate. A binary file's values are in internal
     // units, so its text says centimetres and radians and its own units come from its header.
@@ -6844,13 +6863,14 @@ fn connect_to_scene(s: &mut Session, text: &str) {
 
 /// Adds a `.ma` or `.mb` scene file's contents to the scene. One undo step.
 pub fn import_scene(s: &mut Session, path: &str) -> Result<Vec<String>, String> {
-    let SceneText { text, binary, .. } = read_scene_text(path)?;
+    let SceneText { text, binary, notes, .. } = read_scene_text(path)?;
     crate::references::note_scene_folder(s, path);
     // An imported file's images are found from where it was, as a referenced file's are.
     if let Some(dir) = std::path::Path::new(path).parent() {
         crate::shading::add_search_folder(dir);
     }
     let mut w = binary_warnings(&binary);
+    w.extend(notes);
     OUTSIDE_SOURCES.with(|o| *o.borrow_mut() = outside_sources(&text));
     w.extend(read_text(s, &text, true));
     OUTSIDE_SOURCES.with(|o| o.borrow_mut().clear());
