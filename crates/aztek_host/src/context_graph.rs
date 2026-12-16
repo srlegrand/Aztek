@@ -752,6 +752,32 @@ fn lights_line(g: &Graph, light: NodeId) -> String {
 ///
 /// With `bottom`, rows count up from what is fed last instead (Materials: every shading group in one row, the objects
 /// under them, each material over its group however long the network that feeds it).
+/// Keeps what a node's network is: what feeds it, however far up, and what it feeds, however far down, with the
+/// wires between them. A texture shared with another material stays, the other material does not.
+fn keep_around(net: &mut Net, at: &Item) {
+    let mut keep: HashSet<Item> = HashSet::new();
+    keep.insert(at.clone());
+    for up in [true, false] {
+        let mut todo = vec![at.clone()];
+        let mut seen: HashSet<Item> = HashSet::new();
+        while let Some(i) = todo.pop() {
+            for (a, b) in &net.wires {
+                let (from, to) = if up { (b, a) } else { (a, b) };
+                if *from == i && seen.insert(to.clone()) {
+                    keep.insert(to.clone());
+                    todo.push(to.clone());
+                }
+            }
+        }
+    }
+    net.items.retain(|i| keep.contains(i));
+    net.seen.retain(|i| keep.contains(i));
+    net.boundary.retain(|i| keep.contains(i));
+    net.loose.retain(|i| keep.contains(i));
+    net.folded.retain(|i, _| keep.contains(i));
+    net.wires.retain(|(a, b)| keep.contains(a) && keep.contains(b));
+}
+
 fn layout(net: &Net, near: bool, bottom: bool) -> HashMap<Item, (f64, f64)> {
     const DX: f64 = 190.0;
     const DY: f64 = 84.0;
@@ -1098,11 +1124,20 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         "azPolyEdits" => vec![one("Unfold", format!("polyEdits -unfold {path}")), one("Join New Edits", format!("polyEdits -e -joinNew 1 {path}"))],
         // A material goes onto what is selected, as the Hypershade's Assign does; Select Objects picks what it is on.
         _ if g.node(id).is_some_and(|n| aztek_scene::shading::is_material_type(n.ty())) => {
-            vec![one("Assign", format!("hyperShade -assign {path}")), one("Select Objects", format!("hyperShade -objects {path}"))]
+            vec![one("Assign", format!("hyperShade -assign {path}")), one("Select Objects", format!("hyperShade -objects {path}")), one("Graph in UberShade", graph_in_hypershade(&path))]
         }
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
     }
+}
+
+/// The MEL that shows a material's network in the Hypershade's work area: its shading groups and the material
+/// selected, then the reference's Graph > Input Connections, which graphs them and all that feeds them (the textures,
+/// and the objects the groups are on), as the Context View shows the material when it is gone into.
+pub fn graph_in_hypershade(material: &str) -> String {
+    format!(
+        "{{ string $sg[] = `listConnections -s 0 -d 1 -type shadingEngine \"{material}\"`; select -cl; if (size($sg)) select -r -ne $sg; select -add -ne \"{material}\"; HypershadeGraphUpstream; }}"
+    )
 }
 
 /// A node as the Context View draws it, in the network's units (`kW` and `kH` in `app/src/contextview.cpp`).
@@ -1205,8 +1240,12 @@ fn shown_type(g: &Graph, id: NodeId) -> String {
 }
 
 /// Where a double click on a node leads: the context and the root to open, if anywhere.
-fn dive(g: &Graph, id: NodeId, context: &str) -> Option<(&'static str, String)> {
+fn dive(g: &Graph, id: NodeId, context: &str, root: NodeId) -> Option<(&'static str, String)> {
     let path = g.path(id);
+    // A material leads into its own network, from Materials and from the edge of any other context.
+    if is_material(g, id) {
+        return (id != root).then_some(("materials", path));
+    }
     if dag::is_transform(g, id) {
         let shape = dag::shapes(g, id, false).into_iter().next();
         if is_any(g, id, &["joint"]) {
@@ -1400,12 +1439,20 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         let has_geometry = |id: NodeId| dag::is_transform(g, id) && dag::shapes(g, id, false).into_iter().any(|s| !is_any(g, s, &["camera"]) && !is_any(g, s, LIGHT_TYPES));
         root = g.selection().iter().map(|&s| as_object(g, s)).find(|&s| has_geometry(s)).or_else(|| g.nodes().into_iter().find(|&id| has_geometry(id))).unwrap_or(NO_NODE);
     }
-    let net = match context {
+    // Materials goes into a material: its own network alone. A root that is not a material there (a deleted one, a
+    // texture) shows the whole context.
+    if context == "materials" && root != NO_NODE && !is_material(g, root) {
+        root = NO_NODE;
+    }
+    let mut net = match context {
         "scene" => scene_net(g, root),
         "geometry" if root != NO_NODE => geometry_net(g, root),
         "geometry" => Net::new(g),
         c => member_net(g, c),
     };
+    if context == "materials" && root != NO_NODE {
+        keep_around(&mut net, &Item::Node(root));
+    }
     let places = layout(&net, context == "compute", context == "materials");
     let marks = Marks::new(g, context, root);
     let id_of = |i: &Item| match i {
@@ -1455,7 +1502,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
                         "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n), "button": button(g, *n), "rows": rows(g, *n),
                         "swatch": swatch(g, *n), "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
-                        "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
+                        "dive": dive(g, *n, context, root).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }
             }
         })
@@ -1526,6 +1573,11 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
             let label: String = t.trim_start_matches("azRt").to_string();
             tools.push(json!([group(t), label, format!("createNode {t}")]));
         }
+    }
+    if context == "materials" && root != NO_NODE {
+        // Inside a material: its network in the Hypershade too.
+        bar.push(json!(["Graph in UberShade", graph_in_hypershade(&root_path)]));
+        tools.push(json!(["Material", "Graph in UberShade", graph_in_hypershade(&root_path)]));
     }
     if context == "ml" {
         // Every model of the catalog: one click makes its node and starts the download.
@@ -2158,7 +2210,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
     s.register(
         CommandDef::<aztek_scene::session::Session>::new(
             "contextView",
-            "Shows a context in the Context View: scene, geometry, simulation, rig, materials, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
+            "Shows a context in the Context View: scene, geometry, simulation, rig, materials, lighting, compute, ml or realtime, with -root the group (scene), object (geometry) or material (materials) it is of. With -nodes or -wires it lists that network instead (wires as \"from>to\") and shows nothing. Aztek's own.",
             |s, a| {
                 let context = a.get("context").and_then(Value::as_str).unwrap_or("scene").to_string();
                 if !CONTEXTS.iter().any(|(k, _)| *k == context) {
@@ -2178,7 +2230,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
         )
         .undoable(false)
         .flag(FlagDef::new("context", "c", ArgType::String, Value::Null, "The context's key."))
-        .flag(FlagDef::new("root", "r", ArgType::String, Value::Null, "The group (scene) or object (geometry) the network is of."))
+        .flag(FlagDef::new("root", "r", ArgType::String, Value::Null, "The group (scene), object (geometry) or material (materials) the network is of."))
         .flag(FlagDef::new("nodes", "n", ArgType::Bool, Value::Null, "List the network's nodes."))
         .flag(FlagDef::new("wires", "w", ArgType::Bool, Value::Null, "List the network's wires.")),
     );

@@ -874,8 +874,8 @@ pub fn uv_data(core: &mut Core) -> Value {
     json!({"mode": components::mode_name(mode), "uvShell": components::is_uv_shell(g), "multi": components::is_multi(g), "meshes": out})
 }
 
-/// The Node Editor's graph: the root nodes and what's connected to them, `depth` connections out. arg is JSON:
-/// {"roots": [names], "depth": n}. Node attrs: name, input, output; edges: [source, attr, destination, attr].
+/// The Node Editor's graph: the root nodes and what's connected to them, `depth` connections out, or with
+/// `"upstream": true` everything that feeds them. arg is JSON: {"roots": [names], "depth": n, "upstream": bool}. Node attrs: name, input, output; edges: [source, attr, destination, attr].
 pub fn node_graph(core: &Core, arg: &str) -> Value {
     let g = &core.s.graph;
     let parsed: Value = serde_json::from_str(arg).unwrap_or(json!({}));
@@ -898,7 +898,33 @@ pub fn node_graph(core: &Core, arg: &str) -> Value {
     }
     let conns = g.connections();
     let touches = |a: NodeId, b: NodeId, set: &[NodeId]| set.contains(&a) || set.contains(&b);
-    for _ in 0..depth {
+    // Upstream: what feeds the roots, however far up, as the reference's Graph > Input Connections. An object is
+    // taken but not gone through, so a shading group brings the shapes it is on and not their history; the
+    // bookkeeping a set and an image read (group ids, the colour management, time) stays out.
+    let upstream = parsed.get("upstream").and_then(Value::as_bool).unwrap_or(false);
+    if upstream {
+        let quiet = ["groupId", "groupParts", "colorManagementGlobals", "time"];
+        let mut feeds: std::collections::HashMap<NodeId, Vec<NodeId>> = std::collections::HashMap::new();
+        for (d, s) in &conns {
+            feeds.entry(d.node).or_default().push(s.node);
+        }
+        let start = set.clone();
+        let mut taken: std::collections::HashSet<NodeId> = set.iter().copied().collect();
+        let mut todo = set.clone();
+        while let Some(at) = todo.pop() {
+            if !start.contains(&at) && (aztek_scene::dag::is_shape(g, at) || aztek_scene::dag::is_transform(g, at)) {
+                continue;
+            }
+            for &s in feeds.get(&at).map(Vec::as_slice).unwrap_or(&[]) {
+                if g.node(s).is_some_and(|n| quiet.contains(&n.ty().name.as_str())) || !taken.insert(s) {
+                    continue;
+                }
+                set.push(s);
+                todo.push(s);
+            }
+        }
+    }
+    for _ in 0..if upstream { 0 } else { depth } {
         let mut more = Vec::new();
         for (d, s) in &conns {
             if touches(d.node, s.node, &set) {

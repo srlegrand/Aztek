@@ -1224,3 +1224,109 @@ fn a_swatch_drawn_in_the_background_is_the_one_drawn_at_once() {
     assert!(c.mel_checked("haroldSwatch -background -size 32 blue;").is_err());
     assert!(c.mel_checked("haroldSwatch -background -size 32 box;").is_err());
 }
+
+/// Two materials sharing a texture, one on two objects, the other on one, and a third material apart.
+const SHARED: &str = "polyCube -n box; polySphere -n ball; polyPlane -n floor; polyTorus -n ring;
+     shadingNode -asShader standardSurface -n paint; hyperShade -assign paint box ball;
+     shadingNode -asShader lambert -n clay; hyperShade -assign clay floor;
+     shadingNode -asShader blinn -n gold; hyperShade -assign gold ring;
+     shadingNode -asTexture checker -n tiles; shadingNode -asUtility place2dTexture -n tilesPlace;
+     connectAttr tilesPlace.outUV tiles.uvCoord; connectAttr tiles.outColor paint.baseColor; connectAttr tiles.outColor clay.color;
+     shadingNode -asTexture noise -n grain; shadingNode -asUtility place2dTexture -n grainPlace;
+     connectAttr grainPlace.outUV grain.uvCoord; connectAttr grain.outAlpha paint.specularRoughness;";
+
+#[test]
+fn going_into_a_material_shows_its_own_network_alone() {
+    let mut c = Core::new();
+    c.mel_checked(SHARED).unwrap();
+    let paint_sg = c.mel_checked("listConnections -type shadingEngine paint;").unwrap()[0].as_str().unwrap().to_string();
+    // From the whole network a double click on the material leads into it, and on a texture nowhere.
+    let all = net(&c, "materials", "");
+    assert_eq!(node(&all, "paint")["dive"], serde_json::json!(["materials", "paint"]));
+    assert_eq!(node(&all, "tiles")["dive"], Value::Null);
+    let v = net(&c, "materials", "paint");
+    assert_eq!(v["root"], "paint");
+    let mut got = ids(&v);
+    got.sort();
+    let mut want: Vec<String> = ["tilesPlace", "tiles", "grainPlace", "grain", "paint", paint_sg.as_str(), "box", "ball"].iter().map(|s| s.to_string()).collect();
+    want.sort();
+    // The texture it shares with clay stays; clay, gold, their groups and their objects do not.
+    assert_eq!(got, want);
+    assert!(wired(&v, "tiles", "paint") && wired(&v, "grain", "paint") && wired(&v, "paint", &paint_sg) && wired(&v, &paint_sg, "box"), "{}", v["wires"]);
+    assert!(!v["wires"].as_array().unwrap().iter().any(|w| w[1] == "clay"), "{}", v["wires"]);
+    // The way back: Materials, then the material; the material itself leads nowhere more.
+    assert_eq!(v["crumbs"], serde_json::json!([["Materials", "materials", ""], ["paint", "materials", "paint"]]));
+    assert_eq!(node(&v, "paint")["dive"], Value::Null);
+    // Its network in the Hypershade, as a button over the view and in its menu.
+    let bar = v["bar"].as_array().unwrap();
+    assert_eq!(bar.len(), 1);
+    assert_eq!(bar[0][0], "Graph in UberShade");
+    assert!(bar[0][1].as_str().unwrap().contains("HypershadeGraphUpstream"), "{}", bar[0][1]);
+    let actions = node(&all, "paint")["actions"].as_array().unwrap().clone();
+    assert!(actions.iter().any(|a| a[0] == "Graph in UberShade"), "{actions:?}");
+    // Laid out as the whole network is: placements over textures over the material over its group over the objects.
+    let y = |id: &str| node(&v, id)["y"].as_f64().unwrap();
+    assert!(y("tiles") < y("paint") && y("paint") < y(&paint_sg) && y(&paint_sg) < y("box"));
+}
+
+#[test]
+fn going_into_what_is_not_a_material_or_is_gone_shows_the_whole_network() {
+    let mut c = Core::new();
+    c.mel_checked(SHARED).unwrap();
+    let whole = ids(&net(&c, "materials", ""));
+    for root in ["tiles", "box", "nothingOfThatName", "|box|boxShape"] {
+        let v = net(&c, "materials", root);
+        assert_eq!(v["root"], "", "{root}");
+        assert_eq!(ids(&v), whole, "{root}");
+        assert_eq!(v["crumbs"].as_array().unwrap().len(), 1, "{root}");
+        assert!(v["bar"].as_array().unwrap().is_empty(), "{root}");
+    }
+    // Inside a material that is then deleted, and undone.
+    assert_eq!(net(&c, "materials", "gold")["root"], "gold");
+    c.mel_checked("delete gold;").unwrap();
+    assert_eq!(net(&c, "materials", "gold")["root"], "");
+    c.mel_checked("undo;").unwrap();
+    assert_eq!(net(&c, "materials", "gold")["root"], "gold");
+}
+
+#[test]
+fn a_material_with_nothing_wired_is_its_own_network() {
+    let mut c = Core::new();
+    c.mel_checked("shadingNode -asShader lambert -n bare;").unwrap();
+    let v = net(&c, "materials", "bare");
+    assert_eq!(ids(&v), vec!["bare".to_string()]);
+    assert!(v["wires"].as_array().unwrap().is_empty());
+    // The default material, on nothing, with its group.
+    let v = net(&c, "materials", "lambert1");
+    let mut got = ids(&v);
+    got.sort();
+    assert_eq!(got, vec!["initialShadingGroup".to_string(), "lambert1".to_string()]);
+}
+
+#[test]
+fn graph_in_the_hypershade_selects_the_groups_and_the_material_and_asks_for_the_graph() {
+    let mut c = Core::new();
+    c.mel_checked(SHARED).unwrap();
+    let paint_sg = c.mel_checked("listConnections -type shadingEngine paint;").unwrap()[0].as_str().unwrap().to_string();
+    let _ = aztek_host::take_ui_requests_for_tests();
+    c.mel_checked(&aztek_host::context_graph::graph_in_hypershade("paint")).unwrap();
+    let sel = c.mel_checked("ls -sl;").unwrap();
+    assert_eq!(sel, serde_json::json!([paint_sg, "paint"]));
+    assert_eq!(aztek_host::take_ui_requests_for_tests(), serde_json::json!(["HypershadeGraphUpstream"]));
+    // A material on nothing: itself alone.
+    c.mel_checked("shadingNode -asShader lambert -n bare;").unwrap();
+    c.mel_checked(&aztek_host::context_graph::graph_in_hypershade("bare")).unwrap();
+    assert_eq!(c.mel_checked("ls -sl;").unwrap(), serde_json::json!(["bare"]));
+    // The graph it asks for: the group, the material, what feeds them and the shapes they are on, and nothing past
+    // the shapes (their history) nor the bookkeeping.
+    let g = aztek_host::query::node_graph(&c, &serde_json::json!({"roots": [paint_sg, "paint"], "upstream": true}).to_string());
+    let mut names: Vec<String> = g["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap().to_string()).collect();
+    names.sort();
+    let mut want: Vec<String> = [paint_sg.as_str(), "paint", "tiles", "tilesPlace", "grain", "grainPlace", "boxShape", "ballShape"].iter().map(|s| s.to_string()).collect();
+    want.sort();
+    assert_eq!(names, want);
+    // Without upstream, as before: depth both ways.
+    let g = aztek_host::query::node_graph(&c, &serde_json::json!({"roots": ["tiles"], "depth": 1}).to_string());
+    let names: Vec<&str> = g["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"clay") && names.contains(&"paint"), "{names:?}");
+}

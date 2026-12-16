@@ -628,6 +628,30 @@ polyCube -n "frame" -w 5 -h 0.2 -d 0.2; move 0 2.1 0 frame;
 mantisColor("frame", 0.45, 0.25, 0.1, 0.4, 0);
 mantisSave("materials", "swatches_of_missing_images");
 
+// Two materials that share a texture, beside a third apart: going into the painted one shows its texture, its
+// noise, its group and the two objects it is on, and not the clay that shares its checker nor the gold.
+file -f -new;
+polyCube -n "box"; move -2.5 0.5 0 box;
+polySphere -n "ball" -r 0.6; move -1 0.6 0 ball;
+polyPlane -n "floor" -w 8 -h 4;
+polyTorus -n "ring" -r 0.6 -sr 0.2; move 2.5 0.6 0 ring;
+string $paint = mantisSurface({"box", "ball"}, "paint", 0.4, 0);
+string $clay = `shadingNode -asShader lambert -n "clay"`;
+string $claySG = `sets -renderable true -noSurfaceShader true -empty -name "claySG"`;
+connectAttr ($clay + ".outColor") ($claySG + ".surfaceShader");
+sets -e -forceElement $claySG floor;
+mantisColor("ring", 0.9, 0.7, 0.2, 0.25, 1);
+string $tiles = `shadingNode -asTexture checker -n "sharedTiles"`;
+mantisPlace($tiles, 4);
+setAttr ($tiles + ".color1") -type double3 0.9 0.85 0.75;
+setAttr ($tiles + ".color2") -type double3 0.2 0.3 0.6;
+connectAttr ($tiles + ".outColor") ($paint + ".baseColor");
+connectAttr ($tiles + ".outColor") ($clay + ".color");
+string $grain = `shadingNode -asTexture noise -n "paintGrain"`;
+mantisPlace($grain, 2);
+connectAttr ($grain + ".outAlpha") ($paint + ".specularRoughness");
+mantisSave("materials", "two_materials_share_a_texture");
+
 // ============================================================================================================ Lighting
 // Key, fill and rim lights on a subject.
 file -f -new;
