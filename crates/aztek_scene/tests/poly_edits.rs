@@ -1,7 +1,7 @@
 //! The modelling node (Mantis, Geometry 1a): `polyEdits -fold` puts a run of per-edit nodes into one azPolyEdits node
 //! that makes the same mesh, `-unfold` gives them back, undo puts things as they were, and files keep it.
 
-use aztek_scene::ma_file::write_text;
+use aztek_scene::ma_file::{read_text, write_text};
 use aztek_scene::Session;
 use serde_json::{json, Value};
 
@@ -208,4 +208,8 @@ fn the_ma_text_holds_the_node_once() {
     assert!(text.contains("connectAttr \"polyCube1.out\" \"boxEdits.ip\""), "{text}");
     assert!(text.contains("connectAttr \"boxEdits.out\""), "{text}");
     assert!(!warnings.iter().any(|w| w.contains("azPolyEdits") || w.contains("baked")), "{warnings:?}");
+    // Read back with nothing to say about it: the chain wires the node's mesh, not the file's connections.
+    let mut back = Session::new();
+    let read = read_text(&mut back, &text, false);
+    assert!(!read.iter().any(|w| w.contains("boxEdits") || w.contains("polyCube1")), "{read:?}");
 }

@@ -3253,6 +3253,12 @@ impl Build<'_> {
             if crate::scripted::is_plugin_deformer(&dt.name) && matches!(plain_attr(&c.dst_attr).as_str(), "ip.ig" | "input.inputGeometry" | "ip.gi" | "input.groupId") {
                 continue;
             }
+            // The modelling node's mesh in and out: the mesh's history chain wires them.
+            if (dt.name == crate::poly_edits::TYPE && matches!(plain_attr(&c.dst_attr).as_str(), "ip" | "inputPolymesh"))
+                || (st.name == crate::poly_edits::TYPE && matches!(plain_attr(&sa).as_str(), "out" | "output"))
+            {
+                continue;
+            }
             // These go through `deformer_connections`.
             // A plug-in's deformer goes that way only on a mesh; on a curve its connections are plain ones.
             let chained = |ty: &str, id: NodeId| crate::deform::is_deformer(ty) || (crate::scripted::is_plugin_deformer(ty) && self.deformers.iter().any(|d| d.id == id));

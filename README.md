@@ -108,6 +108,13 @@ history stay as greyed loose ends, to be wired back or deleted. An edit whose re
 ![An edit dragged out of polyCube1's port: Bevel lands between the cube and the smooth](docs/mantis-ports.png)
 *An edit dragged out of a cube's port: Bevel lands between the cube and the smooth that was already there.*
 
+A whole run of edits can live in one node: `polyEdits -fold` (or Tab > History > Fold Edits Into One Node) puts the
+bevels, extrudes, point moves and deleted faces feeding a mesh into one `azPolyEdits` node that makes the same mesh,
+and its Unfold button gives the reference's one node per edit back. The per-edit history stays the default.
+
+![A cube's four edits folded into one node, with its Unfold button](docs/mantis-geometry-fold.png)
+*`a_run_of_edits_in_one_node`: a bevel, an extrude, a point move and a deleted face in one node, `boxEdits`.*
+
 ### Simulation
 
 The dynamics: one solver for cloth, particles and rigid bodies, the fields and emitters that act on them, and the
@@ -507,8 +514,8 @@ stage's.*
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: one modelling node that
-holds a whole run of edits; Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the modelling node's next steps (new edits joining
+it, its edits shown and changed one by one in the Geometry context); Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.

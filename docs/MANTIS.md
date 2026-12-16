@@ -492,6 +492,38 @@ GPU (`render persp` in Aztek with no window).*
 *The USD Mini Car Kit by Robin-Yann Storm after Kenney (CC0): four proxies, `shareStage` off so each holds its own
 variant (tractor, ambulance, formula, van).*
 
+## The modelling node
+
+One node, `azPolyEdits` (a working name), holds a whole run of a mesh's edits and runs them in order: extrudes,
+bevels, cuts, smooths, deleted faces, point moves, any edit that makes a node of the reference's kind here. The
+reference's one node per edit stays the default; the run is folded into one node when asked, and unfolded again when
+asked, so the reference's history can be had back at any time (since 16/12/2026).
+
+| Do | How |
+| --- | --- |
+| Fold | `polyEdits -fold box` (or the object selected), or Tab > History > Fold Edits Into One Node in the Geometry context. The edits nearest the mesh, up to the first node that is not one (the creator, a stored mesh, a UV edit, a deformer), go into one node in their place. `-n` names it |
+| Unfold | `polyEdits -unfold boxEdits` (the node, or the mesh it feeds), or the Unfold button beside the node in the Geometry context. The edits come back as per-edit nodes, named afresh, in the same order |
+| List | `polyEdits -q box` gives each edit's type, source first; `-q -count` how many |
+
+![Geometry: a cube's bevel, extrude, point move and deleted face folded into one node, with its Unfold button](mantis-geometry-fold.png)
+
+The node makes the same mesh as the nodes it replaced, point for point, and stays live: the creator's settings above
+it still change the mesh. Folding a mesh whose history already has a fold puts the old fold's edits and the new ones in
+one node. An edit that was off (its `nodeState` has no effect) stays off in the fold and comes back off. Undo takes a
+fold or an unfold back as one step. Each edit is a JSON entry in the node's `edits`, source first, with its settings
+named as its command's flags; an edit that fails, or a list that is not one, passes the mesh on as it came, with a
+warning, so the scene still draws.
+
+What is not folded, and why the command says so: an edit whose setting a connection drives (a key, another node), an
+edit that feeds more than one mesh, a blocking one, and a mesh with no edits at all. Nothing is changed then.
+
+Files: `.ma` and `.mb` hold the node as itself (`createNode azPolyEdits`, its `edits` as a string) in the mesh's
+history, and read it back there. The reference has no such node, so it cannot make that mesh from such a file:
+unfold before saving for a file the reference is to open. Section 4's own format is meant to hold it.
+
+Code: `crates/aztek_scene/src/poly_edits.rs`. Tests: `crates/aztek_scene/tests/poly_edits.rs`. Unit scenes:
+`tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma`, `a_fold_with_an_edit_after_it.ma`.
+
 ## A mesh edit never takes Aztek down
 
 Smoothing, dividing, extruding, bevelling and mirroring multiply a mesh's corners, so a few in a row, or one with many

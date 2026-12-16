@@ -186,7 +186,7 @@ How an item is worked:
    Slices:
    - a. The node (working type name `azPolyEdits`) holding a list of edits that runs them in order, a command that
      folds a run of per-edit nodes feeding a mesh into one such node and one that unfolds it back into per-edit
-     nodes, with undo, saved to and read from `.ma`.
+     nodes, with undo, saved to and read from `.ma`: done 16/12/2026 (see Done).
    - b. New edits on a mesh whose history ends in the node join it instead of making a node of their own, when
      asked (a flag on the command, an option in the interface).
    - c. The Geometry context: the node shown with its edits as a list inside it, each edit's settings editable, an
@@ -257,6 +257,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
+  `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
+- Geometry 1a: `.ma` and `.mb` hold the node as itself, so the reference cannot make a folded mesh from such a file.
+  Should saving to `.ma` write the edits unfolded instead (the reference's nodes, with a `fileInfo` line naming the
+  fold so Aztek folds them again on reading), or keep it as it is until the format of section 4 exists?
 - Machine Learning (9c3): an example whose picture a node has not made yet (`the_smith_and_the_apprentice`'s sign,
   `a_texture_from_words`'s wall) opens with `Cannot find texture images/...png` in the Script Editor's line. Keep the
   warning, or say nothing of a file that an `azInfer` in the scene names as its `outputFile`?
@@ -440,6 +445,10 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Geometry 1a, the modelling node: `azPolyEdits` holds a run of edits (per-edit nodes, point moves, other
+  folds) and runs them in order; `polyEdits -fold` / `-unfold` / `-q`, one undo step each; `.ma` and `.mb` keep it;
+  Tab > History > Fold Edits Into One Node and an Unfold button in the Geometry context. Left: slices b (new edits
+  joining it) and c (its edits shown and changed one by one); UV edits and deformers stop a fold, they are not folded.
 - 16/12/2026: Stability pass, Machine Learning, the new example alone (`AZTEK_STABILITY_SCENES=the_smith_and_the_apprentice
   context_stability.py machine_learning ml` under Xvfb): 8 presses, 8 menus and their entries, Tab, drags; Aztek was
   still there at the end. The error lines were all right ones: downloads refused with no network, runs and Read on

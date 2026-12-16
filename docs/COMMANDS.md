@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1599 commands.
+1600 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -20525,6 +20525,21 @@ Arguments: UVs, faces or meshes (the selection when none)
 | `relative` | `r` | Offsets (the default) or values. |
 | `rotation` | `rot` | Use the turn (on). |
 | `query` | `q` | Return u, v of each UV. |
+
+## polyEdits
+
+The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds.
+
+Arguments: objects
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `fold` | `fd` | Fold the run of edits feeding each mesh named into one node. |
+| `unfold` | `ufd` | Give each node's edits back as per-edit nodes. |
+| `name` | `n` | With -fold: the new node's name. |
+| `editList` | `el` | With -q: each edit's type, source first (the default). |
+| `count` | `c` | With -q: how many edits the node holds. |
+| `query` | `q` | Query mode. |
 
 ## polyEvaluate
 

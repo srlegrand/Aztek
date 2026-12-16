@@ -336,6 +336,8 @@ fn every_tool_of_every_context_runs() {
             ("rig", "Motion Capture", "T-Pose Selected Skeleton") | ("rig", "Motion Capture", "Ragdoll Collision Pass") => "select -r j1;",
             ("rig", _, _) => "select -r j2;",
             ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
+            // A fold wants an edit to fold.
+            ("geometry", "History", "Fold Edits Into One Node") => "polyBevel3 box; select -r box;",
             ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
             ("simulation", _, _) => "select -r cloth1;",
             _ => "select -r box;",

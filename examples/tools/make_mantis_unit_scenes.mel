@@ -161,6 +161,27 @@ select -r hero; nonLinear -type bend -n "lean"; setAttr lean.curvature 50;
 { setAttr polySmoothFace1.inputComponents -type "componentList" 1 "f[*]"; connectAttr -f polyCube1.outMesh heroShape.inMesh; string $made[] = `polyTriangulate hero`; connectAttr -f ($made[0] + ".output") polySmoothFace1.inputPolymesh; connectAttr -f lean.output heroShape.inMesh; }
 mantisSave("geometry", "an_edit_under_a_deformer");
 
+// The modelling node: a bevel, an extrude, a point move and a deleted face folded into one azPolyEdits node
+// (polyEdits -fold). polyEdits -unfold boxEdits gives the four per-edit nodes back.
+file -f -new;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+polyBevel3 -o 0.25 -sg 3 box.e[0];
+polyExtrudeFacet -ltz 1.5 box.f[1];
+move -r 0 0.4 0 box.vtx[2];
+delete box.f[3];
+polyEdits -fold -n "boxEdits" box;
+mantisSave("geometry", "a_run_of_edits_in_one_node");
+
+// Two folds and an edit after them: polyEdits -fold on the mesh puts the second fold, the first and the smooth in one.
+file -f -new;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+polyExtrudeFacet -ltz 0.8 box.f[1];
+polyEdits -fold box;
+polyExtrudeFacet -ltz 0.4 -ls 0.6 0.6 0 box.f[1];
+polyEdits -fold box;
+polySmooth -dv 1 box;
+mantisSave("geometry", "a_fold_with_an_edit_after_it");
+
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor (an example until 15/12/2026).
 file -f -new;
