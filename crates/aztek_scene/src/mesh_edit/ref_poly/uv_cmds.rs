@@ -25,7 +25,8 @@ fn corners_of(m: &Mesh, t: &Target, tp: &UvTopo) -> Vec<Index> {
 
 /// Maps a source UV set onto a target mesh of the same topology, returning the target corners with their UVs.
 /// Reordered faces or vertices and reversed corner order are matched by point position; identical indexing falls back
-/// to the corner ids. None when the target's topology or face sizes differ.
+/// to the corner ids only after verifying each face's corners and vertices still correspond. None when the target's
+/// topology, face sizes or face connectivity differ.
 fn propagated_uv_corners(src: &Mesh, src_uv: &[[f32; 2]], dst: &Mesh) -> Option<Vec<(Index, [f32; 2])>> {
     let valid_faces = |m: &Mesh| -> Vec<Index> { (0..m.face_capacity()).filter(|&f| m.face_valid(f)).collect() };
     let (sf, df) = (valid_faces(src), valid_faces(dst));
@@ -79,55 +80,45 @@ fn propagated_uv_corners(src: &Mesh, src_uv: &[[f32; 2]], dst: &Mesh) -> Option<
         }
     }
     if all_matched && used.len() == sp.len() {
+        // Every point has a unique positional partner. That confirms the vertex correspondence, so a face that
+        // cannot be matched against the source means the topology genuinely differs: reject rather than falling
+        // back to raw corner indices.
         let mut src_face_of: std::collections::BTreeMap<Vec<Index>, Index> = Default::default();
         for &f in &sf {
             let mut pts: Vec<Index> = src.face_corners(f).into_iter().map(|c| src.corner_point(c)).collect();
             pts.sort_unstable();
-            src_face_of.entry(pts).or_insert(f);
+            if src_face_of.insert(pts, f).is_some() {
+                return None;
+            }
         }
         let mut out = Vec::new();
-        let mut ok = true;
-        'faces: for &f in &df {
+        let mut matched_src_faces = BTreeSet::new();
+        for &f in &df {
             let mut pts: Vec<Index> = dst.face_corners(f).into_iter().map(|c| dst.corner_point(c)).collect();
             for p in &mut pts {
-                match point_map.get(*p as usize).copied().flatten() {
-                    Some(s) => *p = s,
-                    None => {
-                        ok = false;
-                        break 'faces;
-                    }
-                }
+                *p = point_map.get(*p as usize).copied().flatten()?;
             }
             pts.sort_unstable();
-            let Some(&sf_id) = src_face_of.get(&pts) else {
-                ok = false;
-                break;
-            };
+            let &sf_id = src_face_of.get(&pts)?;
+            if !matched_src_faces.insert(sf_id) {
+                return None;
+            }
             let sc = src.face_corners(sf_id);
             for c in dst.face_corners(f) {
-                let sp = point_map[dst.corner_point(c) as usize];
-                let Some(sp) = sp else {
-                    ok = false;
-                    break 'faces;
-                };
-                let Some(&src_c) = sc.iter().find(|&&k| src.corner_point(k) == sp) else {
-                    ok = false;
-                    break 'faces;
-                };
-                if let Some(uv) = src_uv.get(src_c as usize) {
-                    out.push((c, *uv));
-                } else {
-                    ok = false;
-                    break 'faces;
-                }
+                let sp = point_map.get(dst.corner_point(c) as usize).copied().flatten()?;
+                let &src_c = sc.iter().find(|&&k| src.corner_point(k) == sp)?;
+                out.push((c, *src_uv.get(src_c as usize)?));
             }
         }
-        if ok {
-            out.sort_unstable_by_key(|x| x.0);
-            return Some(out);
+        if matched_src_faces.len() != sf.len() {
+            return None;
         }
+        out.sort_unstable_by_key(|x| x.0);
+        return Some(out);
     }
-    // Same indexing: the common case of two identical meshes; still requires matching faces, corners and counts.
+    // Same indexing: the common case of two identical meshes; still requires matching faces, corners, vertex
+    // correspondence on every face and counts. A different triangulation can share capacities, counts and face
+    // sizes, so compare each face's corners and their points before trusting raw corner ids.
     if dst.face_capacity() != src.face_capacity() || dst.point_capacity() != src.point_capacity() {
         return None;
     }
@@ -135,8 +126,17 @@ fn propagated_uv_corners(src: &Mesh, src_uv: &[[f32; 2]], dst: &Mesh) -> Option<
         if dst.face_valid(f) != src.face_valid(f) {
             return None;
         }
-        if dst.face_valid(f) && dst.face_corners(f).len() != src.face_corners(f).len() {
+        if !dst.face_valid(f) {
+            continue;
+        }
+        let (dc, sc) = (dst.face_corners(f), src.face_corners(f));
+        if dc != sc {
             return None;
+        }
+        for &c in &dc {
+            if dst.corner_point(c) != src.corner_point(c) {
+                return None;
+            }
         }
     }
     let mut out = Vec::new();
@@ -145,9 +145,7 @@ fn propagated_uv_corners(src: &Mesh, src_uv: &[[f32; 2]], dst: &Mesh) -> Option<
             continue;
         }
         for c in dst.face_corners(f) {
-            if let Some(uv) = src_uv.get(c as usize) {
-                out.push((c, *uv));
-            }
+            out.push((c, *src_uv.get(c as usize)?));
         }
     }
     out.sort_unstable_by_key(|x| x.0);

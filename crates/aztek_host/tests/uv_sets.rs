@@ -319,6 +319,31 @@ fn propagate_skips_different_topology_and_maps_reordered_meshes() {
         }
     }
     assert!(found, "copied UV landed on the matching vertex; maps: {target_maps:?}");
+
+    // Two triangulated planes with different diagonals share capacities, face sizes and point positions but not
+    // face connectivity: propagation must skip rather than fall back to raw corner ids.
+    c.mel("polyPlane -sx 2 -sy 1 -n srcTri; polyTriangulate srcTri;");
+    c.mel("polyPlane -sx 2 -sy 1 -n dstTri; polyTriangulate dstTri;");
+    c.mel("polyFlipEdge dstTri.e[1];");
+    c.mel("polyUVSet -create -uvSet \"lm\" srcTri;");
+    c.mel("polyUVSet -currentUVSet -uvSet \"lm\" srcTri;");
+    c.mel("polyEditUV -r 0 -u 0.2 -v 0.3 srcTri.map[0];");
+    let dst_tri_uv = c.mel("polyEvaluate -uv dstTri;");
+    assert_eq!(c.mel("texPropagateUVSet -uvSet \"lm\" -source srcTri dstTri;"), json!([]));
+    assert_eq!(c.mel("polyUVSet -q -auv dstTri;"), json!(["map1"]));
+    assert_eq!(c.mel("polyEvaluate -uv dstTri;"), dst_tri_uv);
+
+    // The indexed fallback still accepts identical face/vertex correspondence when positions differ.
+    c.mel("polyCube -n srcF; polyCube -n dstF;");
+    c.mel("polyUVSet -create -uvSet \"lm\" srcF;");
+    c.mel("polyUVSet -currentUVSet -uvSet \"lm\" srcF;");
+    c.mel("polyEditUV -r 0 -u 0.35 -v 0.65 srcF.map[0];");
+    c.mel("polyMoveVertex -ty 0.25 dstF.vtx[0];");
+    assert_eq!(c.mel("texPropagateUVSet -uvSet \"lm\" -source srcF dstF;"), json!(["dstF"]));
+    assert_eq!(c.mel("polyUVSet -q -cuv dstF;"), json!(["lm"]));
+    let uvf = c.mel("polyEditUV -q dstF.map[0];");
+    let arr = uvf.as_array().cloned().unwrap_or_default();
+    assert!((arr[0].as_f64().unwrap() - 0.35).abs() < 1e-4 && (arr[1].as_f64().unwrap() - 0.65).abs() < 1e-4, "{uvf:?}");
 }
 
 #[test]
