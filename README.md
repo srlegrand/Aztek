@@ -176,6 +176,23 @@ floor, bone lengths and twist kept.
 ![A red car swerving round a crate on a cobbled street between brick houses, in Harold](docs/mantis-render-a-car-that-drives.png)
 *`a_car_that_drives` at frame 40, in Harold: wheels turned by the distance driven, the front ones steering, the body leaning out of the swerve round the crate.*
 
+### Materials
+
+Shading networks, in step with the Hypershade: placements and textures into materials, each material into its shading
+group, and under the group the objects it is on (a group on three or more shows them as one node). Tab makes
+materials, Harold's shaders, textures and utilities as the Hypershade makes them, each with its group or placement. A
+texture dragged onto a material asks which colour or number it goes into; a material dragged onto an object assigns
+it; a material's Assign button puts it on what is selected.
+
+![The Materials context: the apothecary's shop's networks, every shading group in one row and its objects under it, beside the shop in the view](docs/mantis-context-materials.png)
+*`the_apothecarys_shop`: the floor's checker of planks and stone with its bump, the bumped brick wall, one wood on nine shelves and brackets, three glasses, the marble's fractal through a gamma correction, Harold's glass and flat shader.*
+
+![A closer look at the left of the network: the floor's planks and stone into a checker and a bump, the brick wall's image and its bump, the marble's fractal through a gamma correction, one wood on nine objects, ten objects of green glass](docs/mantis-materials-networks.png)
+*Each network a column: placements at the top, then textures, the material, its group, and what the group is on.*
+
+![A shop counter with a copper pot, a brass scale, a crystal ball and a candle before shelves of glass bottles and jars, in Harold](docs/mantis-render-the-apothecarys-shop.png)
+*`the_apothecarys_shop` at frame 40, in Harold.*
+
 ### Lighting
 
 Lights, USD stages and the renderer's settings.
@@ -478,13 +495,13 @@ context.
 
 *The examples on the Welcome screen.*
 
-Mantis has 14 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), a
-courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
+Mantis has 15 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), the
+apothecary's shop (Materials), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
 overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 116 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 126 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
@@ -590,7 +607,8 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (what `.ma` cannot
-hold, in `.aza` and `.azb` only); a Materials context; a USD lighting context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
+hold, in `.aza` and `.azb` only); the Materials context's swatches and a material's own network; a USD lighting
+context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
 

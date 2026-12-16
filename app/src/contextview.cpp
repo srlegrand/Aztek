@@ -35,7 +35,7 @@ const double kRowH = 17, kRowPad = 6;
 QColor kind_color(const ContextNode& n) {
     const QString& t = n.type;
     if (t == "group") return QColor(104, 96, 84);
-    if (t == "mesh" || t.startsWith("nurbs") || t == "locator") return QColor(72, 112, 78);
+    if (t == "mesh" || t.startsWith("nurbs") || t == "locator" || t == "objects") return QColor(72, 112, 78);
     if (t == "camera") return QColor(78, 100, 128);
     if (t == "joint" || t.startsWith("ik") || t.endsWith("Constraint")) return QColor(140, 96, 58);
     if (t == "animation" || t.startsWith("anim")) return QColor(126, 70, 122);
@@ -44,6 +44,8 @@ QColor kind_color(const ContextNode& n) {
     if (n.home == "simulation") return QColor(58, 122, 128);
     // In Compute, what is written stands apart from the jobs and dispatchers that run it.
     if (n.home == "compute") return (t == "azJob" || t == "azDispatcher") ? QColor(96, 86, 150) : QColor(150, 78, 66);
+    // In Materials, a shading group stands apart from the materials, textures and utilities that feed it.
+    if (n.home == "materials") return t == "shadingEngine" ? QColor(104, 94, 132) : QColor(146, 90, 128);
     if (n.home == "rig") return QColor(134, 84, 62);
     return QColor(88, 88, 94);
 }
