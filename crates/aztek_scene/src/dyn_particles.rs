@@ -715,7 +715,32 @@ fn connect_dynamic(s: &mut Session, a: &Args) -> CmdResult {
     };
     let delete = a.bool("delete");
     let mut done = Vec::new();
-    for name in a.named() {
+    // `connectDynamic -em $emitter $particles` in MEL: two values from variables after a flag read as one list for the
+    // flag, which left no body and did nothing. With no body named, the last value of a flag that names a dynamic body
+    // and not what the flag takes is the body, as the reference reads it.
+    let mut bodies = a.named();
+    let mut taken: Option<(&str, String)> = None;
+    if bodies.is_empty() {
+        for (flag, kinds) in [("emitters", &[dy::EMITTER][..]), ("fields", &[dy::FIELD][..])] {
+            let l = list(a, flag);
+            if l.len() > 1 {
+                let last = l.last().unwrap().clone();
+                if resolve(g, &last, kinds).is_none() && resolve(g, &last, &[dy::CLOTH, dy::PARTICLES, dy::RIGID]).is_some() {
+                    bodies.push(last.clone());
+                    taken = Some((flag, last));
+                    break;
+                }
+            }
+        }
+    }
+    let list = |a: &Args, flag: &str| -> Vec<String> {
+        let mut l = list(a, flag);
+        if taken.as_ref().is_some_and(|(f, last)| *f == flag && l.last() == Some(last)) {
+            l.pop();
+        }
+        l
+    };
+    for name in bodies {
         let Some(b) = resolve(g, &name, &[dy::CLOTH, dy::PARTICLES, dy::RIGID]) else { fail!("connectDynamic: {name} is not a dynamic body") };
         // A body from a system with no solver node joins one.
         if solver_of(g, b).is_none() {
