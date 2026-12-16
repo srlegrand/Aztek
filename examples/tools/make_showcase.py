@@ -830,13 +830,16 @@ def _():
     mc.collider(ramp)
     fl = floor(3000)
     mc.collider(fl)
+    # Nothing selected: with the floor selected the emitter would emit from it and the move below would take the floor.
+    mc.select(cl=True)
     em = mc.emitter(type="omni", r=200, spd=150, n="fountain")[0]
     parts = mc.nParticle()[1]
     mc.connectDynamic(parts, em=em)
     mc.move(-250, 800, 0, em)
-    for a, v in (("radius", 9), ("bounce", 0.6), ("friction", 0.1), ("lifespanMode", 1), ("lifespan", 5), ("particleRenderType", 4)):
+    for a, v in (("radius", 9), ("bounce", 0.6), ("friction", 0.1), ("lifespanMode", 1), ("lifespan", 5), ("particleRenderType", 4), ("aiRenderPointsAs", 1)):
         mc.setAttr(parts + "." + a, v)
     mat("rampMat", (0.3, 0.5, 0.8), ramp, "lambert")
+    mat("dropMat", (0.95, 0.55, 0.12), mc.listRelatives(parts, parent=True), "standardSurface", specularRoughness=0.25)
     mc.playbackOptions(min=1, max=150)
     lights_basic()
     look((150, 450, 900), (0, 250, 0))
@@ -851,8 +854,9 @@ def _():
     mc.vortex(m=400, n="swirl")
     mc.select(parts)
     mc.uniform(m=1400, dx=0, dy=1, dz=0, n="lift")
-    for a, v in (("radius", 7), ("lifespanMode", 1), ("lifespan", 4), ("particleRenderType", 4)):
+    for a, v in (("radius", 7), ("lifespanMode", 1), ("lifespan", 4), ("particleRenderType", 4), ("aiRenderPointsAs", 1)):
         mc.setAttr(parts + "." + a, v)
+    mat("swirlMat", (0.2, 0.75, 0.65), mc.listRelatives(parts, parent=True), "standardSurface", specularRoughness=0.3)
     mc.playbackOptions(min=1, max=200)
     floor(3000)
     lights_basic()

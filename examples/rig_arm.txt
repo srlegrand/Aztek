@@ -1,3 +1,5 @@
 title: A rigged arm
 text: An arm skinned to three joints, an IK handle under a hand control with a pole vector, keyed to reach and come back.
 frame: 30
+camera: thumbCam
+before: camera -n thumbCam -focalLength 50; move 5 1 34 thumbCam; rotate -4 0 0 thumbCam;

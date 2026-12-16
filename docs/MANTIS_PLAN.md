@@ -157,7 +157,7 @@ How an item is worked:
      - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
        `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
-   - d. (d1 done 16/12/2026; d2 in progress; d3 free) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (d1 and d2 done 16/12/2026; d3 free) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
@@ -167,11 +167,9 @@ How an item is worked:
      - d1. The gallery window (File > Examples > Browse, `AztekExamples`), a picture and words beside every example in
        `examples/` (Mantis's and `main`'s), the script that renders the pictures, and the test that fails on an
        example without them: done 16/12/2026 (see Done).
-     - d2. (in progress, 16/12/2026 02:50 UTC) Better pictures where Harold draws too little. Harold does not render particles (docs/HAROLD.md), so
-       `dynamics/particles_bouncing`, `dynamics/particles_vortex`, `particles_fields` and `rigging/ik_leg_reverse_foot`
-       (joints only) take theirs from the view (`picture: view`), on its black background, and the rain of
-       `washing_day_in_a_gale` is not in its picture. `rig_arm` is small and far off through `persp`, having
-       no camera of its own. `nurbs_curves` is rendered with Render Curve set just for the picture.
+     - d2. Better pictures where Harold draws too little: done 16/12/2026 (see Done). Left: `nurbs_curves` is still
+       rendered with Render Curve set just for the picture, and `ik_leg_reverse_foot` (joints only) takes its picture
+       from the view.
      - d3. The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context.
 
 ## 2. Compute
@@ -464,6 +462,20 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Contexts, 9d2: Harold renders particles, as disks (the reference's renderer's default) or spheres, by
+  `aiRenderPointsAs`, with `aiRadiusMultiplier`, `aiMinParticleRadius` and `aiMaxParticleRadius` on the shape and the
+  material of its shading group (docs/HAROLD.md, Particles). So `particles_bouncing`, `particles_vortex` and
+  `particles_fields` now take their pictures from Harold, as coloured spheres, and the rain of `washing_day_in_a_gale`
+  is in its picture; `rig_arm`'s picture is taken through a camera its words make (`before:`). Found and fixed on the
+  way: particles could not be given a material (`sets -forceElement`), and a file did not keep that; particles made
+  with positions (`nParticle -p`) were lost on saving, as the file did not hold them (now `pos0`, as the reference's
+  files do); and of several particle shapes made with positions in one solver, only the last kept its particles. Tried
+  with no particles, a hidden shape, a radius of 0, NaN and infinite positions, ten thousand points, and a save and
+  load twice. Also found: `connectDynamic -em $emitter $particles` in MEL wired nothing (the two values read as one
+  list for -em; the particles at its end are now the body), and two examples' generators made their emitter with the
+  floor selected, so the floor emitted and was moved up with the emitter (`particles_bouncing`, `particles_fields`,
+  and the unit scene `particles_and_a_field`). Left: per-particle colour and opacity (`rgbPP`, `opacityPP`), motion blur from velocity, quads.
 
 - 16/12/2026: Stability pass, Geometry (`context_stability.py geometry geometry` under Xvfb, stopped by its 40 minute
   limit): `a_market_stall` and 10 unit scenes, the two folds among them (Unfold pressed, every node's menu and entry,

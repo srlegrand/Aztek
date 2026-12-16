@@ -216,6 +216,7 @@ file -f -new;
 playbackOptions -min 1 -max 120;
 polyPlane -n "floor" -w 1200 -h 1200;
 collider floor;
+select -cl;
 string $spout[] = `emitter -type "omni" -r 150 -spd 300 -n "spout"`;
 string $drops[] = `nParticle`;
 connectDynamic -em $spout[0] $drops[0];
@@ -227,6 +228,26 @@ setAttr ($drops[1] + ".lifespanMode") 1;
 setAttr ($drops[1] + ".lifespan") 3;
 turbulence -m 4 $drops[1];
 mantisSave("simulation", "particles_and_a_field");
+
+// Particles as Harold renders them: a row drawn as disks (the default), a row as spheres, and a row as spheres at
+// twice their radius, each row its own colour, over a floor, lit by a sun.
+file -f -new;
+polyPlane -n "floor" -w 1200 -h 800;
+mantisPattern("floor", "checker", {0.2, 0.2, 0.22}, {0.85, 0.85, 0.8}, 6, 0.7);
+string $looks[] = {"disks", "spheres", "bigSpheres"};
+float $tint[] = {0.95, 0.45, 0.1,  0.2, 0.7, 0.35,  0.25, 0.45, 0.95};
+for ($k = 0; $k < 3; $k++) {
+    float $z = ($k - 1) * 250.0;
+    string $p[] = `nParticle -n $looks[$k] -p -400 40 $z -p -200 40 $z -p 0 40 $z -p 200 40 $z -p 400 40 $z`;
+    setAttr ($p[1] + ".radius") 30;
+    setAttr ($p[1] + ".gravityScale") 0;
+    if ($k > 0) setAttr ($p[1] + ".aiRenderPointsAs") 1;
+    if ($k == 2) setAttr ($p[1] + ".aiRadiusMultiplier") 2;
+    mantisColor($looks[$k], $tint[$k * 3], $tint[$k * 3 + 1], $tint[$k * 3 + 2], 0.3, 0);
+}
+directionalLight -n "sun" -intensity 2.2; rotate -50 30 0 sun;
+camera -n "shotCam"; move 0 900 1400 shotCam; rotate -32 0 0 shotCam;
+mantisSave("simulation", "particles_rendered_as_disks_and_spheres");
 
 // A flag nailed to a pole, and a wind that acts on nothing yet. In the Simulation context, drag from the dot under
 // wind to flag and take "wind acts on flag"; the same drag again takes it off.

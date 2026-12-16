@@ -210,6 +210,12 @@ The scenes to try it on are unit scenes in `tests/unit_scenes/simulation/`: `a_w
 `particles_an_emitter_and_a_floor_to_wire`, `two_rigid_bodies_to_pin` and `meshes_to_drop_on_two_solvers`, with
 `a_flag_in_the_wind`, `particles_wired_by_dragging` and `a_spring_and_a_pin` as the same scenes after the drags.
 The Simulation example, `washing_day_in_a_gale` (File > Examples > Browse), is where all of it acts at once.
+
+Particles render in Harold (since 16/12/2026): each a disk or a sphere of its radius, as the shape's Render Points As
+says, in the material of the shading group it is put in (`sets -e -forceElement`, which particles now take, and
+which a file keeps). Particles made with positions (`nParticle -p`) keep them through a save, written as the
+reference's files hold them (`pos0`), and several such shapes in one solver each keep theirs.
+`tests/unit_scenes/simulation/particles_rendered_as_disks_and_spheres.ma` holds a row of each look.
 `crates/aztek_host/tests/context_simulation.rs` runs every offer and every entry.
 
 ## The Mantis workspace
@@ -275,9 +281,13 @@ The window reads the folder each time it is shown, so a new example needs no cod
 - `name.thumb.png`, its picture: Harold's render of the scene at 480 by 270, made with no display by
   `examples/tools/make_example_thumbnails.sh` (all of them; `--missing` for those not made yet, or a part of a path to
   make only those). A scene is played from its start up to the frame its words name, so a simulation has run, and
-  rendered through its own renderable camera, else `persp`.
+  rendered through its own renderable camera, else `persp`. Harold renders particles as disks or spheres (since
+  16/12/2026, docs/HAROLD.md, Particles), so the particle examples and the rain of `washing_day_in_a_gale` are in
+  their pictures, as coloured spheres.
 - `name.txt`, its words: `title:`, `text:`, and optionally `order:` (a place under Start here), `frame:` and `camera:`
-  for the picture.
+  for the picture, `before:` (a line of MEL run just before it, such as a camera made for the picture alone, as
+  `rig_arm` has) and `picture: view`, for a scene whose point Harold does not draw (joints alone, as
+  `ik_leg_reverse_foot`): the picture is then the view's, taken under Xvfb.
 
 `every_example_has_a_picture_and_words` in `mantis_examples.rs` fails, naming the example, when a picture or the words
 are missing, when a picture is not 16 by 9 at 320 by 180 or more or is one flat tone, when one of Mantis's is grey,

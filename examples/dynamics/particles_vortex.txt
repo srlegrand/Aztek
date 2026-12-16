@@ -1,4 +1,3 @@
 title: A particle vortex
 text: Particles lifted by a uniform field and spun by a vortex into a column.
 frame: 80
-picture: view

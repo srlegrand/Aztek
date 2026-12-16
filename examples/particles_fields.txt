@@ -1,4 +1,5 @@
 title: Particles and fields
 text: Particles from an emitter, pulled down by gravity, blown about by fields, and bouncing on a floor.
 frame: 60
-picture: view
+camera: thumbCam
+before: camera -n thumbCam -focalLength 35; move 0 420 1000 thumbCam; rotate -16 0 0 thumbCam; directionalLight -n thumbSun -i 2; rotate -50 30 0 thumbSun;
