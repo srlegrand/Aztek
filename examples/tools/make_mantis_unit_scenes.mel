@@ -928,6 +928,37 @@ camera -n "shotCam"; move 0 8 12 shotCam; rotate -32 0 0 shotCam;
 mantisSave("lighting", "a_gobo_on_a_point_light");
 }
 
+// Four filters on one spot, in the order its Attribute Editor lists them, with the decay shared by a bulb and a
+// blocker on an area light: what a light's Light Filters list, Add Filter, Select and Remove work on.
+{
+file -f -new;
+polyPlane -n "stage" -w 24 -h 24;
+mantisImage("stage", "planks.jpg", 3, 0.7);
+polyCube -n "trunk" -w 2 -h 1.2 -d 1.2; move -2 0.6 0 trunk;
+mantisColor("trunk", 0.55, 0.12, 0.08, 0.5, 0);
+polySphere -n "globe" -r 0.8; move 2 0.8 0.5 globe;
+mantisPattern("globe", "checker", {0.9, 0.8, 0.2}, {0.15, 0.2, 0.5}, 8, 0.4);
+spotLight -n "followSpot" -intensity 4 -coneAngle 50 -penumbra 4 -rgb 1 0.92 0.8; move 0 10 4 followSpot; rotate -68 0 0 followSpot;
+string $b = `createNode aiLightBlocker -n "flagShape"`; string $p[] = `listRelatives -p $b`; rename $p[0] "flag";
+setAttr flagShape.density 1; move 2 4 1 flag; scale 1.5 0.2 1.5 flag;
+connectAttr -na flagShape.message followSpotShape.aiFilters;
+createNode aiLightDecay -n "falloff"; setAttr falloff.useFarAtten 1; setAttr falloff.farStart 8; setAttr falloff.farEnd 16;
+connectAttr -na falloff.message followSpotShape.aiFilters;
+createNode aiGobo -n "leaves"; setAttr leaves.density 0.3;
+string $t = `shadingNode -asTexture noise -n "leafNoise"`; connectAttr ($t + ".outColor") leaves.slidemap;
+connectAttr -na leaves.message followSpotShape.aiFilters;
+createNode aiBarndoor -n "shutters"; setAttr shutters.barndoorTopLeft 0.15; setAttr shutters.barndoorTopRight 0.15;
+connectAttr -na shutters.message followSpotShape.aiFilters;
+pointLight -n "lamp" -intensity 0.8 -rgb 0.7 0.8 1; move -4 3 -3 lamp;
+connectAttr -na falloff.message lampShape.aiFilters;
+string $a = `shadingNode -asLight aiAreaLight -n "softbox"`; move 5 3 -2 $a; rotate 0 60 0 $a;
+string $sb = `createNode aiLightBlocker -n "cardShape"`; string $sp[] = `listRelatives -p $sb`; rename $sp[0] "card";
+setAttr cardShape.density 0.6; move 4 2 0 card;
+string $as[] = `listRelatives -s $a`; connectAttr -na cardShape.message ($as[0] + ".aiFilters");
+camera -n "shotCam"; move 0 9 15 shotCam; rotate -30 0 0 shotCam;
+mantisSave("lighting", "four_filters_on_a_spot_one_shared");
+}
+
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
 // renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the
