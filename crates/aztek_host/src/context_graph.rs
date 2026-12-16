@@ -1088,14 +1088,24 @@ fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
     out
 }
 
-/// How much taller than a plain node a node is for the rows inside it.
+/// The height a swatch adds to its node: the picture's side and the room under it, in the network's units.
+pub const SWATCH_H: f64 = 72.0;
+
+/// The picture a node shows under its name, as Harold draws it (`haroldSwatch`): `ball` for a material, seen on a
+/// ball, `flat` for a texture, seen over the UV square. None for anything else (shading groups, utilities, objects).
+fn swatch(g: &Graph, id: NodeId) -> Option<&'static str> {
+    let n = g.node(id)?;
+    if aztek_scene::shading::is_material_type(n.ty()) {
+        return Some("ball");
+    }
+    shading_class(g, id).filter(|c| c.starts_with("texture/")).map(|_| "flat")
+}
+
+/// How much taller than a plain node a node is for what it holds under its name: its rows, then its swatch.
 fn rows_height(g: &Graph, id: NodeId) -> f64 {
     let n = rows(g, id).len();
-    if n == 0 {
-        0.0
-    } else {
-        n as f64 * ROW_H + 6.0
-    }
+    let rows = if n == 0 { 0.0 } else { n as f64 * ROW_H + 6.0 };
+    rows + if swatch(g, id).is_some() { SWATCH_H } else { 0.0 }
 }
 
 /// What a node shows as: its shape's type for an object (mesh, camera, a light), `group` for an empty transform.
@@ -1359,7 +1369,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     let info = if loose { "leads nowhere yet".to_string() } else { info(g, *n, if edge { home(g, *n) } else { context }) };
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
                         "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n), "button": button(g, *n), "rows": rows(g, *n),
-                        "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
+                        "swatch": swatch(g, *n), "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
                         "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }
             }

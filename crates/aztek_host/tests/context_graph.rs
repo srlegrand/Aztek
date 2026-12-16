@@ -995,3 +995,151 @@ fn a_group_on_many_objects_shows_them_as_one_node() {
     c.mel_checked("select -r plank3;").unwrap();
     assert_eq!(node(&net(&c, "materials", ""), &format!("{sg}:objects"))["selected"], true);
 }
+
+#[test]
+fn materials_and_textures_carry_a_swatch_and_their_rows_make_room_for_it() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box;
+         string $m = `shadingNode -asShader standardSurface -n paint`;
+         string $sg = `sets -renderable true -noSurfaceShader true -empty -n paintSG`;
+         connectAttr paint.outColor paintSG.surfaceShader;
+         sets -e -forceElement paintSG box;
+         shadingNode -asTexture checker -n tiles; shadingNode -asUtility place2dTexture -n tilesPlace;
+         connectAttr tilesPlace.outUV tiles.uvCoord; connectAttr tiles.outColor paint.baseColor;
+         shadingNode -asTexture brownian -n grain; connectAttr grain.outAlpha paint.specularRoughness;",
+    )
+    .unwrap();
+    let v = net(&c, "materials", "");
+    assert_eq!(node(&v, "paint")["swatch"], "ball");
+    assert_eq!(node(&v, "lambert1")["swatch"], "ball");
+    assert_eq!(node(&v, "tiles")["swatch"], "flat");
+    assert_eq!(node(&v, "grain")["swatch"], "flat");
+    for none in ["tilesPlace", "paintSG", "box", "initialShadingGroup"] {
+        assert!(node(&v, none)["swatch"].is_null(), "{none} has a swatch");
+    }
+    // The row under a row of swatches starts below the pictures.
+    let gap = node(&v, "paint")["y"].as_f64().unwrap() - node(&v, "tiles")["y"].as_f64().unwrap();
+    let room = aztek_host::context_graph::NODE_H + aztek_host::context_graph::SWATCH_H;
+    assert!(gap > room + 20.0, "{gap}");
+    let gap = node(&v, "paintSG")["y"].as_f64().unwrap() - node(&v, "paint")["y"].as_f64().unwrap();
+    assert!(gap > room + 20.0, "{gap}");
+    // Other contexts show no swatches.
+    let s = net(&c, "scene", "");
+    assert!(s["nodes"].as_array().unwrap().iter().all(|n| n["swatch"].is_null()));
+}
+
+/// What a swatch is drawn again for: its signature, as the Context View asks for it.
+fn signature(c: &mut Core, name: &str) -> String {
+    c.mel_checked(&format!("haroldSwatch -signature {name};")).unwrap().as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_swatch_is_drawn_again_only_when_its_network_changes() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; shadingNode -asShader standardSurface -n paint; hyperShade -assign paint box;
+         shadingNode -asTexture ramp -n bands; shadingNode -asUtility place2dTexture -n bandsPlace;
+         connectAttr bandsPlace.outUV bands.uvCoord; connectAttr bands.outColor paint.baseColor;
+         shadingNode -asTexture -isColorManaged file -n missing; setAttr -type \"string\" missing.fileTextureName \"/no/such/folder/no_such_image.png\";
+         shadingNode -asTexture -isColorManaged file -n unset;",
+    )
+    .unwrap();
+    for name in ["paint", "bands", "missing", "unset", "lambert1"] {
+        let before = signature(&mut c, name);
+        // Reading the network and drawing the swatch change nothing it depends on, so the view does not draw it
+        // again and again (a ramp's colour entries are an array, which counts any change to the scene).
+        let _ = net(&c, "materials", "");
+        let made = c.mel_checked(&format!("haroldSwatch -size 32 {name};"));
+        if let Ok(made) = &made {
+            assert_eq!(made["width"], 32, "{name}");
+            let _ = std::fs::remove_file(made["file"].as_str().unwrap());
+        }
+        let _ = net(&c, "materials", "");
+        assert_eq!(signature(&mut c, name), before, "{name}");
+    }
+    // A change upstream is a new picture for the material and the texture, and none for a node it does not feed.
+    let (paint, bands, missing) = (signature(&mut c, "paint"), signature(&mut c, "bands"), signature(&mut c, "missing"));
+    c.mel_checked("setAttr bandsPlace.repeatU 4;").unwrap();
+    assert_ne!(signature(&mut c, "paint"), paint);
+    assert_ne!(signature(&mut c, "bands"), bands);
+    assert_eq!(signature(&mut c, "missing"), missing);
+    // A node gone since the network was read is an error the view takes as nothing to show, not a fall.
+    c.mel_checked("delete bands;").unwrap();
+    assert!(c.mel_checked("haroldSwatch -size 32 bands;").is_err());
+    assert!(c.mel_checked("haroldSwatch -signature bands;").is_err());
+    assert!(c.mel_checked("haroldSwatch -size 32 paint;").is_ok());
+}
+
+/// Asks for a swatch drawn in the background until it is there, as the view does each tick: the picture, or the error.
+fn background_swatch(c: &mut Core, name: &str, size: u32) -> Result<Value, String> {
+    for _ in 0..12000 {
+        let got = c.mel_checked(&format!("haroldSwatch -background -size {size} {name};")).map_err(|e| format!("{e:?}"))?;
+        if got["drawing"] != true {
+            return Ok(got);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    Err(format!("{name} was still drawing after 120 seconds"))
+}
+
+#[test]
+fn a_swatch_drawn_in_the_background_is_the_one_drawn_at_once() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyCube -n box; shadingNode -asShader standardSurface -n paint; hyperShade -assign paint box;
+         shadingNode -asTexture checker -n tiles; shadingNode -asUtility place2dTexture -n tilesPlace;
+         connectAttr tilesPlace.outUV tiles.uvCoord; connectAttr tiles.outColor paint.baseColor;
+         shadingNode -asShader lambert -n red; setAttr red.color -type double3 0.9 0.1 0.1;
+         shadingNode -asShader lambert -n green; setAttr green.color -type double3 0.1 0.9 0.1;
+         shadingNode -asShader lambert -n blue; setAttr blue.color -type double3 0.1 0.1 0.9;
+         shadingNode -asTexture -isColorManaged file -n missing; setAttr -type \"string\" missing.fileTextureName \"/no/such/image.png\";",
+    )
+    .unwrap();
+    // The first ask starts it and returns at once.
+    let first = c.mel_checked("haroldSwatch -background -size 48 paint;").unwrap();
+    assert!(first["drawing"] == true || first["file"].is_string(), "{first}");
+    let read = |v: &Value| {
+        let file = v["file"].as_str().unwrap().to_string();
+        let bytes = std::fs::read(&file).unwrap();
+        let _ = std::fs::remove_file(&file);
+        bytes
+    };
+    let back = background_swatch(&mut c, "paint", 48).unwrap();
+    let back_bytes = read(&back);
+    let now = c.mel_checked("haroldSwatch -size 48 paint;").unwrap();
+    assert_eq!((back["width"].clone(), back["signature"].clone()), (now["width"].clone(), now["signature"].clone()));
+    assert_eq!(back_bytes, read(&now), "the same picture either way");
+    // Once handed over it is forgotten: asked again, it is drawn again.
+    let again = c.mel_checked("haroldSwatch -background -size 48 paint;").unwrap();
+    assert_eq!(again["drawing"], true, "{again}");
+    let _ = read(&background_swatch(&mut c, "paint", 48).unwrap());
+    // Textures, and a file whose image is missing, draw too.
+    for name in ["tiles", "missing"] {
+        let got = background_swatch(&mut c, name, 32).unwrap();
+        assert_eq!(got["width"], 32, "{name}: {got}");
+        let _ = read(&got);
+    }
+    // No more than a few at once: a request past them waits, and is drawn once there is room.
+    let asks: Vec<Value> = ["red", "green", "blue"].iter().map(|n| c.mel_checked(&format!("haroldSwatch -background -size 96 {n};")).unwrap()).collect();
+    assert!(asks.iter().any(|a| a["waiting"] == true), "{asks:?}");
+    for n in ["red", "green", "blue"] {
+        let got = background_swatch(&mut c, n, 96).unwrap();
+        let mean = got["mean"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect::<Vec<_>>();
+        let strongest = (0..3).max_by(|a, b| mean[*a].total_cmp(&mean[*b])).unwrap();
+        assert_eq!(strongest, ["red", "green", "blue"].iter().position(|x| *x == n).unwrap(), "{n}: {mean:?}");
+        let _ = read(&got);
+    }
+    // A node changed while it was drawn: the new signature is a new picture, and the old one is never handed out.
+    let before = c.mel_checked("haroldSwatch -background -size 40 red;").unwrap();
+    c.mel_checked("setAttr red.color -type double3 0.1 0.9 0.1;").unwrap();
+    let after = background_swatch(&mut c, "red", 40).unwrap();
+    assert_ne!(before["signature"], after["signature"]);
+    let mean = after["mean"].as_array().unwrap();
+    assert!(mean[1].as_f64() > mean[0].as_f64(), "the red ball turned green: {mean:?}");
+    let _ = read(&after);
+    // A node gone, and one with nothing to show, fail cleanly.
+    c.mel_checked("delete blue;").unwrap();
+    assert!(c.mel_checked("haroldSwatch -background -size 32 blue;").is_err());
+    assert!(c.mel_checked("haroldSwatch -background -size 32 box;").is_err());
+}

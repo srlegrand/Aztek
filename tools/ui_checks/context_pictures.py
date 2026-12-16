@@ -28,6 +28,7 @@ SHOTS = [
     ("simulation", "simulation/washing_day_in_a_gale.ma", "gale", "mantis-example-washing-day", 60),
     ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),
     ("materials", "materials/the_apothecarys_shop.ma", "greenGlassSurface", "mantis-context-materials"),
+    ("materials", "../../tests/unit_scenes/materials/swatches_of_every_kind.ma", "standardSurfaceSwatch", "mantis-materials-swatches"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
     ("compute", "../../tests/unit_scenes/compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("compute", "compute/the_mill_overnight.ma", "tonight", "mantis-example-mill", 48),
@@ -133,7 +134,8 @@ def run():
             key_on_canvas("a")
             if select:
                 cmds.select(select, r=True)
-            settle(1.0)
+            # Materials and textures are drawn by Harold in the background, one at a time, as they come on screen.
+            settle(20.0 if key == "materials" else 1.0)
             shot["selected"] = cmds.ls(sl=True)
             if keep and round == 2:
                 path = Path(keep) / (name + ".png")
