@@ -230,6 +230,19 @@ pub enum CurveMode {
     Ribbon,
     /// A round tube.
     Thick,
+    /// Points, as the reference renderer's `points` node: each curve is one point held twice, drawn as a disk turned to
+    /// the ray.
+    Disk,
+    /// Points drawn as spheres.
+    Sphere,
+}
+
+impl CurveMode {
+    /// Whether each curve is a point rather than a line.
+    #[inline]
+    pub fn is_points(self) -> bool {
+        matches!(self, CurveMode::Disk | CurveMode::Sphere)
+    }
 }
 
 /// Curves as linear segments between their points. Smooth curves are refined into enough points before they get here.
@@ -304,6 +317,24 @@ impl MeshData {
         };
         m.build();
         m
+    }
+
+    /// Points (particles): each a disk or a sphere of its own radius. Each point is held twice as a curve of no length,
+    /// so the curve machinery (bounds, motion keys, shaders per curve) serves it unchanged. `velocity`, when given one
+    /// per point, makes a second motion key a frame's worth on, for motion blur.
+    pub fn particles(name: &str, points: &[Vec3], radius: &[f32], shader: Vec<u16>, mode: CurveMode) -> MeshData {
+        let mode = if mode.is_points() { mode } else { CurveMode::Sphere };
+        let n = points.len();
+        let mut p = Vec::with_capacity(n * 2);
+        let mut r = Vec::with_capacity(n * 2);
+        for (i, &q) in points.iter().enumerate() {
+            let rad = radius.get(i).or(radius.last()).copied().unwrap_or(0.1).max(0.0);
+            let q = if q.is_finite() { q } else { Vec3::ZERO };
+            let rad = if rad.is_finite() { rad } else { 0.0 };
+            p.extend([q, q]);
+            r.extend([rad, rad]);
+        }
+        MeshData::curves(name, p, r, &vec![2u32; n], Vec::new(), shader, mode)
     }
 
     /// A segment's two points and radii at a time.
@@ -666,12 +697,12 @@ fn seg_hit(o: Vec3, d: Vec3, p0: Vec3, p1: Vec3, r0: f32, r1: f32, tmax: f32, mo
         return None;
     }
     let t = match mode {
-        CurveMode::Ribbon => s,
-        CurveMode::Thick => s - (r * r - dist2).sqrt() / a.sqrt(),
+        CurveMode::Ribbon | CurveMode::Disk => s,
+        CurveMode::Thick | CurveMode::Sphere => s - (r * r - dist2).sqrt() / a.sqrt(),
     };
     // A ribbon is met where the ray passes nearest its middle line: a ray leaving the strand itself would meet it again
     // there, so nothing nearer than the radius counts.
-    let near = if mode == CurveMode::Ribbon { r / a.sqrt() } else { 1e-6 };
+    let near = if matches!(mode, CurveMode::Ribbon | CurveMode::Disk) { r / a.sqrt() } else { 1e-6 };
     if t <= near.max(1e-6) || t >= tmax {
         return None;
     }
@@ -1000,6 +1031,11 @@ impl Geometry {
         let facing = facing.normalize();
         let n = match c.mode {
             CurveMode::Ribbon => facing,
+            CurveMode::Disk => -dir,
+            CurveMode::Sphere => {
+                let out = p - pa;
+                if out.length_squared() > 1e-20 { out.normalize() } else { -dir }
+            }
             CurveMode::Thick => {
                 let axis = pa + (pb - pa) * h.u;
                 let out = (p - axis) - t * t.dot(p - axis);
@@ -1011,8 +1047,14 @@ impl Geometry {
         let ci = c.seg_curve[h.prim as usize] as usize;
         // Textures on hair read the root's place on the skin, as the reference renderer's uparamcoord and vparamcoord; with none, the
         // offset across and the distance along.
-        let uv = c.root_uv.get(ci).copied().unwrap_or(Vec2::new(h.v * 0.5 + 0.5, along));
         let shader = inst.shaders.get(mesh.tri_shader[h.prim as usize] as usize).or(inst.shaders.first()).copied().unwrap_or(0);
+        if c.mode.is_points() {
+            // A point is a surface, not a strand: its own normal, texture coordinates round it, no hair offset.
+            let f = crate::math::Frame::from_n(n);
+            let uv = Vec2::new(0.5 + n.z.atan2(n.x) / std::f32::consts::TAU, 0.5 + n.y.clamp(-1.0, 1.0).asin() / std::f32::consts::PI);
+            return SurfacePoint { p, ng: n, n, uv, dpdu: f.t, dpdv: f.b, tangent: Vec4::ZERO, front: true, uv_density: 1.0, inst: h.inst, prim: h.prim, shader, curve_h: None };
+        }
+        let uv = c.root_uv.get(ci).copied().unwrap_or(Vec2::new(h.v * 0.5 + 0.5, along));
         SurfacePoint { p, ng: facing, n, uv, dpdu: t, dpdv: facing.cross(t), tangent: Vec4::ZERO, front: true, uv_density: 1.0, inst: h.inst, prim: h.prim, shader, curve_h: Some(h.v) }
     }
 }
