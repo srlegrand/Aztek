@@ -431,6 +431,11 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Machine Learning, the new example alone (`AZTEK_STABILITY_SCENES=the_smith_and_the_apprentice
+  context_stability.py machine_learning ml` under Xvfb): 8 presses, 8 menus and their entries, Tab, drags; Aztek was
+  still there at the end. The error lines were all right ones: downloads refused with no network, runs and Read on
+  models with no file, and Train Learned Deformer from Tab with nothing selected. The 24 unit scenes were not passed
+  over in this run.
 - 16/12/2026: Contexts, 9c3: `the_smith_and_the_apprentice`, Machine Learning's larger example. Two smiths strike two
   anvils, four blows in 96 frames; the master's hammer arm swells and tightens through two clusters in front of its
   skin, and the apprentice's is plain skin with `learnedSwing`, a learned deformer trained from the master's arm by
