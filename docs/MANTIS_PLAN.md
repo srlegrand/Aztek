@@ -465,6 +465,11 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Geometry (`context_stability.py geometry geometry` under Xvfb, stopped by its 40 minute
+  limit): `a_market_stall` and 10 unit scenes, the two folds among them (Unfold pressed, every node's menu and entry,
+  Tab, drags); Aztek was there at every scene. All 331 error lines were the memory check refusing an edit pressed
+  again and again (`polySmooth: the result would have about 2.0 million faces ...`), which is right. Not reached:
+  `the_same_edits_in_the_other_order` and `two_branches_into_one`.
 - 16/12/2026: Geometry 1a, the modelling node: `azPolyEdits` holds a run of edits (per-edit nodes, point moves, other
   folds) and runs them in order; `polyEdits -fold` / `-unfold` / `-q`, one undo step each; `.ma` and `.mb` keep it;
   Tab > History > Fold Edits Into One Node and an Unfold button in the Geometry context. Left: slices b (new edits
