@@ -11499,7 +11499,7 @@ Writes the scene as Harold renders it to a Harold scene file (.hss) for the haro
 
 ## haroldSwatch
 
-A shading node as a small picture rendered by Harold: a material on a ball, a texture or utility flat over the UV square. Writes a .ppm file and returns its path, size and the node's signature; -signature alone gives the signature, which changes when the node or anything connected into it does.
+A shading node as a small picture rendered by Harold: a material on a ball, a texture or utility flat over the UV square. Writes a .ppm file and returns its path, size and the node's signature; -signature alone gives the signature, which changes when the node or anything connected into it does; -background draws it without holding the scene.
 
 Arguments: node
 
@@ -11508,6 +11508,7 @@ Arguments: node
 | `size` | `s` | Pixels a side; 128 without it. |
 | `file` | `f` | Where to write the picture; a temporary file without it. |
 | `signature` | `sig` | Only the signature. |
+| `background` | `bg` | Draw it on a thread of its own and return at once: {drawing: true} until it is done, then the picture as without the flag. Ask again with the same node and size to know how it stands. |
 
 ## hasMetadata
 
