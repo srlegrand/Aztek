@@ -331,6 +331,23 @@ fn light_linking_is_honoured() {
     assert!(centre(&dark).x < 1e-5, "{}", centre(&dark));
 }
 
+/// A light out of the default light set (Illuminates by Default off) lights nothing until it is linked, also in a scene
+/// with no links at all, as the reference renders it.
+#[test]
+fn a_light_out_of_the_default_set_lights_only_what_it_is_linked_to() {
+    let mut s = scene();
+    let plane = run(&mut s, "polyPlane", json!({"width": 40, "height": 40}))[0].as_str().unwrap().to_string();
+    run(&mut s, "pointLight", json!({"position": [0.0, 2.0, 0.0], "name": "key", "exclusive": true}));
+    small(&mut s, 1);
+    set(&mut s, "topShape.orthographicWidth", json!(0.2));
+    set(&mut s, "defaultHaroldRenderOptions.GIDiffuseDepth", json!(0));
+    let (dark, _) = render(&mut s, "top");
+    assert!(centre(&dark).x < 1e-5, "{}", centre(&dark));
+    run(&mut s, "lightlink", json!({"make": true, "light": "key", "object": plane}));
+    let (lit, _) = render(&mut s, "top");
+    assert!(centre(&lit).x > 0.01, "{}", centre(&lit));
+}
+
 /// Ambient colour adds the surface's colour times it, unlit, as the viewport adds it: with no lights at all (and the
 /// default lighting off) a lambert shows exactly that.
 #[test]
