@@ -576,6 +576,14 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Lighting, the four scenes with render layers (`the_night_market` and the three render
+  layer unit scenes, `saved_in_a_render_layer` opening in its layer), `context_stability.py lighting lighting` under
+  Xvfb after the merge with the gobos and barn doors: Aztek still there at the end, no error lines. Wrong ways tried in
+  the tests and in batch: names that are no layer, the default layer edited or adjusted, a driven plug, a mesh plug, a
+  plug that is not there, adjusting and switching twice, undo and redo of a switch, a current layer deleted, an import
+  saved in a layer into a scene with a layer of the same name, and 2000 objects with 1000 adjustments (made in 0.6 s,
+  switched in 0.03 s).
+
 - 16/12/2026: Lighting 6.1d1, render layers underneath (`aztek_scene/src/render_layers.rs`). `createRenderLayer`,
   `editRenderLayerMembers`, `editRenderLayerGlobals -currentRenderLayer` and `editRenderLayerAdjustment` with the
   reference's flags; members by `message` into `dagSetMembers`, adjustments as plugs into `adjustments[k].plug` with
