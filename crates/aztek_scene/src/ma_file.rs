@@ -451,6 +451,8 @@ struct Doc {
     instances: Vec<(String, String)>,
     /// What the file connects to :defaultLightSet.dsm.
     light_set: Vec<String>,
+    /// Each render layer's number, from `renderLayerManager.rlmi[n]` into its `rlid`: (layer, n).
+    render_layer_ids: Vec<(String, i64)>,
     /// relationship lines: the kind, the object's plug, the light's plug.
     relationships: Vec<(String, String, String)>,
     /// Connections with a node of a reference: source, destination, whether each is in one, and the reference node
@@ -537,7 +539,7 @@ impl Doc {
 
     fn parse(text: &str) -> Doc {
         FILE_UNITS.with(|u| u.set((1.0, std::f64::consts::PI / 180.0)));
-        let mut d = Doc { light_set: Vec::new(), relationships: Vec::new(), nodes: Vec::new(), by_name: HashMap::new(), conns: Vec::new(), index: std::sync::OnceLock::new(), lin: 1.0, ang: std::f64::consts::PI / 180.0, fps: None, drop_frame: false, warnings: Vec::new(), refs: Vec::new(), ref_load: Vec::new(), instances: Vec::new(), ref_conns: Vec::new(), dangling: HashSet::new(), up_z: false, requires: Vec::new(), plugin_versions: HashMap::new(), plugin_data_types: HashMap::new(), file_info: Vec::new(), characters: Vec::new() };
+        let mut d = Doc { light_set: Vec::new(), render_layer_ids: Vec::new(), relationships: Vec::new(), nodes: Vec::new(), by_name: HashMap::new(), conns: Vec::new(), index: std::sync::OnceLock::new(), lin: 1.0, ang: std::f64::consts::PI / 180.0, fps: None, drop_frame: false, warnings: Vec::new(), refs: Vec::new(), ref_load: Vec::new(), instances: Vec::new(), ref_conns: Vec::new(), dangling: HashSet::new(), up_z: false, requires: Vec::new(), plugin_versions: HashMap::new(), plugin_data_types: HashMap::new(), file_info: Vec::new(), characters: Vec::new() };
         let mut lex = Lexer::new(text);
         let mut st = Vec::new();
         let mut current: Option<usize> = None;
@@ -663,6 +665,11 @@ impl Doc {
                 crate::defaults::LISTS.iter().any(|&(ln, la)| ln == n.trim_start_matches(':') && la == first)
             };
             if listing(dn, da) || listing(sn, sa) {
+                if sn.trim_start_matches(':') == crate::render_layers::MANAGER && matches!(da, "rlid" | "identification") {
+                    if let Some(k) = first_index(sa) {
+                        d.render_layer_ids.push((dn.trim_start_matches(':').to_string(), k));
+                    }
+                }
                 continue;
             }
             // Plugs on default nodes the file never touched are of no interest: only nodes it knows connect.
@@ -2091,6 +2098,150 @@ impl Build<'_> {
 
     fn id(&self, node: usize) -> Option<NodeId> {
         self.ids[node]
+    }
+
+    /// The node a document node became, else the scene's node of its name (the default nodes, those made elsewhere).
+    fn id_or_named(&self, node: usize) -> Option<NodeId> {
+        self.id(node).or_else(|| self.s.graph.find(self.doc.nodes[node].name.trim_start_matches(':')).ok().flatten())
+    }
+
+    /// The render layers: each made with its number (from the manager's `rlmi` connection, else its own `rlid`), its
+    /// members (`object.rlio[k]` into `.dsm`) and adjustments (`plug` into `.adjs[k].plg`, the value in `.adjs[k].val`),
+    /// the default layer's adjustments with them, and the manager's current layer. The plugs already hold the current
+    /// layer's values, as the file was saved in it. An imported file's layers join the scene's, with new numbers where
+    /// theirs are taken, and the current layer stays as it was.
+    fn read_render_layers(&mut self, import: bool) {
+        use crate::render_layers as rl;
+        let doc = self.doc;
+        let layer_docs: Vec<usize> = (0..doc.nodes.len()).filter(|&i| doc.nodes[i].ty == rl::TYPE).collect();
+        if layer_docs.is_empty() {
+            return;
+        }
+        let Some(def) = rl::default_layer(&self.s.graph) else { return };
+        let mut numbers: HashMap<usize, i64> = HashMap::new();
+        for (name, k) in &doc.render_layer_ids {
+            if let Some(i) = doc.find(name) {
+                numbers.insert(i, *k);
+            }
+        }
+        let mut current_doc = 0;
+        if let Some(m) = doc.nodes.iter().find(|n| n.ty == rl::MANAGER || n.name.trim_start_matches(':') == rl::MANAGER) {
+            current_doc = m.num(&["crl", "currentRenderLayer"]).unwrap_or(0.0) as i64;
+        }
+        let mut made: HashMap<i64, NodeId> = HashMap::new();
+        for &i in &layer_docs {
+            let n = &doc.nodes[i];
+            self.used[i] = true;
+            let name = n.name.trim_start_matches(':');
+            let layer = if name == rl::DEFAULT {
+                def
+            } else {
+                let given = numbers.get(&i).copied().or_else(|| n.num(&["rlid", "identification"]).map(|v| v as i64)).filter(|&k| k > 0);
+                let taken: Vec<i64> = rl::all(&self.s.graph).iter().map(|&l| rl::identification(&self.s.graph, l)).collect();
+                let number = given.filter(|k| !taken.contains(k));
+                let valid = if Graph::valid_name(name) { name } else { "" };
+                let Ok(l) = rl::create(&mut self.s.graph, valid, number, &[]) else {
+                    self.warnings.push(format!("{name}: render layer not made"));
+                    continue;
+                };
+                if let Some(k) = given {
+                    made.insert(k, l);
+                }
+                let g = &mut self.s.graph;
+                for (names, attr) in [(["rndr", "renderable"], "renderable"), (["g", "global"], "global")] {
+                    if let (Some(v), Some(a)) = (n.truth(&names), g.node(l).and_then(|x| x.ty().attr_index(attr))) {
+                        let _ = g.set_value(PlugRef::new(l, a as i32), PlugValue::Bool(v));
+                    }
+                }
+                l
+            };
+            self.ids[i] = Some(layer);
+            // Members.
+            let mut objects = Vec::new();
+            for c in doc.conns_in(i) {
+                if matches!(plain_attr(&c.dst_attr).as_str(), "dsm" | "dagSetMembers") {
+                    if let Some(o) = self.id_or_named(c.src) {
+                        objects.push(o);
+                    }
+                }
+            }
+            if layer != def {
+                if let Err(e) = rl::add_members(&mut self.s.graph, layer, &objects) {
+                    self.warnings.push(format!("{name}: {e}"));
+                }
+            }
+            // Adjustments, by element.
+            let mut values: HashMap<i64, &SetAttr> = HashMap::new();
+            for set in &n.sets {
+                if set.path.len() == 2 && matches!(set.path[0].name.as_str(), "adjs" | "adjustments") && matches!(set.path[1].name.as_str(), "val" | "value") {
+                    if let Some(r) = set.path[0].range {
+                        values.insert(r.0, set);
+                    }
+                }
+            }
+            for c in doc.conns_in(i) {
+                if !matches!(plain_attr(&c.dst_attr).as_str(), "adjs.plg" | "adjustments.plug") {
+                    continue;
+                }
+                let Some(k) = first_index(&c.dst_attr) else { continue };
+                let Some(src) = self.id_or_named(c.src) else { continue };
+                let g = &mut self.s.graph;
+                // By the reference's short names (`pv`, `cs`), else as a path.
+                let by_channel = g.node(src).map(|n| n.type_arc().clone()).and_then(|t| channel(&t, &c.src_attr)).map(|(a, comp)| plug_ref(src, a, comp));
+                let Some(p) = by_channel.or_else(|| g.plug(&format!("{}.{}", g.path(src), c.src_attr)).ok()) else {
+                    self.warnings.push(format!("{name}: no plug {}.{} to adjust", doc.nodes[c.src].name, c.src_attr));
+                    continue;
+                };
+                let ty = if p.component >= 0 { PlugType::Float } else { g.attr(&p).ty };
+                let v = values.get(&k).and_then(|set| {
+                    let t = &set.values;
+                    Some(match ty {
+                        PlugType::Bool => PlugValue::Bool(t.first()?.truth()?),
+                        PlugType::Int | PlugType::Enum => PlugValue::Int(t.first()?.num()? as i64),
+                        PlugType::Float => PlugValue::Float(t.first()?.num()?),
+                        PlugType::Vec3 => PlugValue::Vec3(DVec3::new(t.first()?.num()?, t.get(1)?.num()?, t.get(2)?.num()?)),
+                        PlugType::String => PlugValue::String(t.first()?.text()?.to_string()),
+                        _ => return None,
+                    })
+                });
+                // An adjustment the file gives no value is the plug's value now.
+                let v = match v {
+                    Some(v) => v,
+                    None => match g.value(&p) {
+                        Ok(v) => v,
+                        Err(_) => continue,
+                    },
+                };
+                // An imported file saved in one of its layers: the scene's current layer is not changed, so its plugs
+                // take their values outside the layer.
+                if import && layer == def {
+                    let v = rl::fit(g, &p, v);
+                    if let Err(e) = g.set_value(p, v) {
+                        self.warnings.push(format!("{name}: {e}"));
+                    }
+                    // What the file's lines made of it on the default layer as they were read goes too.
+                    if let (Some(at), Ok(e)) = (g.node(def).and_then(|n| n.ty().attr_index(rl::ADJ_PLUG)), i32::try_from(k)) {
+                        if g.source(&PlugRef::element(def, at as i32, e)) == Some(p) {
+                            rl::drop_element(g, def, e);
+                        }
+                    }
+                    continue;
+                }
+                let Some(text) = rl::encode(&v) else { continue };
+                if let Err(e) = rl::add_at(g, layer, &p, text, i32::try_from(k).ok()) {
+                    self.warnings.push(format!("{name}: {e}"));
+                }
+            }
+        }
+        if !import && current_doc != 0 {
+            if let (Some(&l), Some(m)) = (made.get(&current_doc), rl::manager(&self.s.graph)) {
+                let g = &mut self.s.graph;
+                if let Some(a) = g.node(m).and_then(|x| x.ty().attr_index("currentRenderLayer")) {
+                    let number = rl::identification(g, l);
+                    let _ = g.set_value(PlugRef::new(m, a as i32), PlugValue::Int(number));
+                }
+            }
+        }
     }
 
     fn nearest_parent(&mut self, node: usize) -> NodeId {
@@ -3977,6 +4128,7 @@ fn build(s: &mut Session, doc: &Doc, import: bool) -> Vec<String> {
     b.read_lattices();
     b.deformer_connections();
     b.read_dynamics();
+    b.read_render_layers(import);
 
     // The time before anything that reads world matrices at this frame.
     if !import {
@@ -5425,14 +5577,88 @@ impl Writer<'_> {
             let _ = writeln!(self.out, "\tsetAttr -s {} \".dli\";", n + 1);
         }
         let _ = writeln!(self.out, "createNode displayLayer -n \"defaultLayer\";\n\tsetAttr \".ufem\" -type \"stringArray\" 0  ;");
-        let _ = writeln!(self.out, "createNode renderLayerManager -n \"renderLayerManager\";");
-        let _ = writeln!(self.out, "createNode renderLayer -n \"defaultRenderLayer\";\n\tsetAttr \".g\" yes;");
+        self.write_render_layers();
         self.conn("layerManager.dli[0]", "defaultLayer.id");
         self.conn("renderLayerManager.rlmi[0]", "defaultRenderLayer.rlid");
         for (k, l) in layers.iter().enumerate() {
             self.conn(&format!("layerManager.dli[{}]", k + 1), &format!("{l}.id"));
         }
         self.shading.push("connectAttr \"defaultRenderLayer.msg\" \":defaultRenderingList1.r\" -na;".into());
+    }
+
+    /// The render layers after the default one, the manager's numbers and current layer, each layer's members
+    /// (`object.rlio[k]` into `layer.dsm`) and adjustments (`plug` into `layer.adjs[k].plg`, the value in `.adjs[k].val`),
+    /// and the default layer's, which hold the values outside the current layer. Members and plugs of nodes not written
+    /// are left out.
+    fn write_render_layers(&mut self) {
+        use crate::render_layers as rl;
+        let g = &self.s.graph;
+        let layers: Vec<NodeId> = rl::all(g).into_iter().filter(|l| self.keep.contains(l)).collect();
+        let current = rl::current(g).filter(|l| layers.contains(l)).map_or(0, |l| rl::identification(g, l));
+        let ids: Vec<i64> = layers.iter().map(|&l| rl::identification(g, l)).collect();
+        let _ = writeln!(self.out, "createNode renderLayerManager -n \"renderLayerManager\";");
+        for id in &ids {
+            let _ = writeln!(self.out, "\tsetAttr \".rlmi[{id}]\" {id};");
+        }
+        if current != 0 {
+            let _ = writeln!(self.out, "\tsetAttr \".crl\" {current};");
+        }
+        let mut info_index: HashMap<NodeId, usize> = HashMap::new();
+        let mut text = String::from("createNode renderLayer -n \"defaultRenderLayer\";\n\tsetAttr \".g\" yes;\n");
+        let mut lines: Vec<(String, String, bool)> = Vec::new();
+        let def = rl::default_layer(g);
+        for &l in def.iter().chain(layers.iter()) {
+            let name = g.path(l);
+            if Some(l) != def {
+                let _ = writeln!(text, "createNode renderLayer -n {};", quoted(&name));
+                if !g.node(l).is_some_and(|n| n.ty().attr_index("renderable").is_some_and(|i| n.bool(i))) {
+                    let _ = writeln!(text, "\tsetAttr \".rndr\" no;");
+                }
+                if g.node(l).is_some_and(|n| n.ty().attr_index("global").is_some_and(|i| n.bool(i))) {
+                    let _ = writeln!(text, "\tsetAttr \".g\" yes;");
+                }
+                lines.push((format!("renderLayerManager.rlmi[{}]", rl::identification(g, l)), format!("{name}.rlid"), false));
+                for m in rl::members(g, l) {
+                    if !self.keep.contains(&m) {
+                        continue;
+                    }
+                    let k = info_index.entry(m).or_insert(0);
+                    lines.push((format!("{}.rlio[{k}]", g.path(m)), format!("{name}.dsm"), true));
+                    *k += 1;
+                }
+            }
+            let mut adjs = String::new();
+            let is_current = Some(l) == rl::current(g) && Some(l) != def;
+            let mut k = 0;
+            for a in rl::adjustments(g, l).into_iter().filter(|a| self.keep.contains(&a.plug.node)) {
+                // The current layer's values are in its plugs.
+                let text = if is_current { g.peek(&a.plug).as_ref().and_then(rl::encode).unwrap_or(a.value) } else { a.value };
+                let Some(v) = rl::decode(&text) else { continue };
+                let value = match v {
+                    PlugValue::Bool(b) => (if b { "yes" } else { "no" }).to_string(),
+                    PlugValue::Int(i) => i.to_string(),
+                    PlugValue::Float(f) => format!("{f}"),
+                    PlugValue::Vec3(v) => {
+                        let ty = if g.attr(&a.plug).has(flags::COLOR) { "float3" } else { "double3" };
+                        format!("-type \"{ty}\" {} {} {}", v.x, v.y, v.z)
+                    }
+                    PlugValue::String(t) => format!("-type \"string\" {}", quoted(&t)),
+                    _ => continue,
+                };
+                let _ = writeln!(adjs, "\tsetAttr \".adjs[{k}].val\" {value};");
+                lines.push((g.plug_name(&a.plug), format!("{name}.adjs[{k}].plg"), false));
+                k += 1;
+            }
+            text.push_str(&adjs);
+        }
+        self.out.push_str(&text);
+        for (a, b, na) in lines {
+            if na {
+                self.conns.push(format!("connectAttr {} {} -na;", quoted(&a), quoted(&b)));
+            } else {
+                self.conn(&a, &b);
+            }
+        }
     }
 
     /// The default nodes, `select -ne :name` and what differs from a new scene's, in the reference's order: those its
@@ -5816,6 +6042,10 @@ impl Writer<'_> {
                 self.history_connection(src, dst);
                 continue;
             }
+            // Written with the render layers.
+            if dn.ty().name == crate::render_layers::TYPE {
+                continue;
+            }
             if !self.keep.contains(&dst.node) || !self.keep.contains(&src.node) {
                 continue;
             }
@@ -6077,6 +6307,10 @@ fn closure(g: &Graph, roots: &[NodeId]) -> HashSet<NodeId> {
             if crate::display_layers::members(g, id).iter().any(|m| keep.contains(m)) {
                 keep.insert(id);
             }
+        } else if t.name == crate::render_layers::TYPE {
+            if crate::render_layers::members(g, id).iter().any(|m| keep.contains(m)) {
+                keep.insert(id);
+            }
         } else if rig::CONSTRAINT_TYPES.contains(&t.name.as_str()) || t.name == "dagPose" {
             keep.insert(id);
         }
@@ -6276,6 +6510,8 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
             w.write_pose(id);
         } else if ty == crate::display_layers::TYPE_NAME {
             w.write_layer(id);
+        } else if ty == crate::render_layers::TYPE {
+            // Written with the scene's nodes.
         } else if ty == crate::references::REF_NODE_TYPE {
             let _ = writeln!(w.out, "createNode reference -n {};", quoted(n.name()));
         } else if ty == skin::SKIN_TYPE || ty == "ikSolve" {

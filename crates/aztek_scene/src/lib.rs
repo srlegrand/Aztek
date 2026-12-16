@@ -81,6 +81,7 @@ pub mod history;
 pub mod history_qe;
 pub mod poly_edits;
 pub mod collections;
+pub mod render_layers;
 pub mod poly_extra;
 pub mod poly_model;
 pub mod poly_tail;
