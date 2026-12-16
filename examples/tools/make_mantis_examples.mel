@@ -429,6 +429,206 @@ mantisImage("rHouse", "brick.jpg", 14, 0.85);
 camera -n "shotCam" -focalLength 30; move 7 9 22 shotCam; rotate -21.8 19.3 0 shotCam;
 mantisSave("rig_and_animation", "a_car_that_drives");
 
+// =========================================================================================================== Materials
+// The apothecary's shop at dusk: every material in it is a network worth opening in the Materials context. A tiled
+// floor whose light tiles are planks and whose dark ones are a stone noise, with a bump from the noise; a brick wall
+// with a bump from its own image; three shelves of one wood (one group on many objects); bottles of green, amber and
+// blue glass, the green on four of them; a crate of wood with a paper label on its top face only (two groups on one
+// object); a copper pot whose roughness comes from a noise's alpha; a brass scale; a marble counter, a fractal through
+// a gamma correction; a crystal ball in Harold's own glass that turns on its stand; a shop sign in Harold's flat
+// shader over a grid; a candle whose flame flickers by its emission. Lit by an orchard sky at dusk through the window
+// and the candle's own point light.
+file -f -new;
+
+// A standard surface and its group on the objects, named for what it is; returns the surface.
+global proc string shopSurface(string $objs[], string $name, float $r, float $g, float $b, float $rough, float $metal)
+{
+    string $m = mantisSurface($objs, $name, $rough, $metal);
+    setAttr ($m + ".baseColor") -type double3 $r $g $b;
+    return $m;
+}
+
+// A glass of one colour on the objects.
+global proc string shopGlass(string $objs[], string $name, float $r, float $g, float $b)
+{
+    string $m = shopSurface($objs, $name, $r, $g, $b, 0.03, 0);
+    setAttr ($m + ".transmission") 0.9;
+    setAttr ($m + ".transmissionColor") -type double3 $r $g $b;
+    setAttr ($m + ".specularIOR") 1.5;
+    return $m;
+}
+
+polyPlane -n "shopFloor" -w 12 -h 8 -sx 2 -sy 2;
+polyPlane -n "backWall" -w 12 -h 5; rotate 90 0 0 backWall; move 0 2.5 -4 backWall;
+polyPlane -n "sideWall" -w 8 -h 5; rotate 90 90 0 sideWall; move -6 2.5 0 sideWall;
+polyCube -n "windowFrame" -w 0.12 -h 2 -d 2.4; move -5.94 2.6 0.5 windowFrame;
+// Three shelves of one wood on the back wall, with their brackets.
+for ($i = 0; $i < 3; $i++) {
+    polyCube -n ("shelf" + $i) -w 5 -h 0.08 -d 0.6; move -1 (1.4 + $i * 0.9) -3.65 ("shelf" + $i);
+    polyCube -n ("shelfBracketL" + $i) -w 0.06 -h 0.3 -d 0.5; move -3.3 (1.25 + $i * 0.9) -3.7 ("shelfBracketL" + $i);
+    polyCube -n ("shelfBracketR" + $i) -w 0.06 -h 0.3 -d 0.5; move 1.3 (1.25 + $i * 0.9) -3.7 ("shelfBracketR" + $i);
+}
+// Bottles: a body and a neck each, along the shelves.
+string $green[]; string $amber[]; string $blue[];
+for ($i = 0; $i < 9; $i++) {
+    int $row = $i / 3;
+    float $x = -3 + ($i % 3) * 1.1 + ($row % 2) * 0.4;
+    float $y = 1.44 + $row * 0.9;
+    float $h = 0.45 + 0.1 * (($i * 7) % 3);
+    string $body = "bottle" + $i;
+    string $neck = "bottleNeck" + $i;
+    polyCylinder -n $body -r 0.16 -h $h -sx 20; move $x ($y + $h / 2) -3.65 $body;
+    polyCylinder -n $neck -r 0.05 -h 0.18 -sx 12; move $x ($y + $h + 0.09) -3.65 $neck;
+    int $k = $i % 3;
+    if ($i < 4 || $k == 0) { $green[size($green)] = $body; $green[size($green)] = $neck; }
+    else if ($k == 1) { $amber[size($amber)] = $body; $amber[size($amber)] = $neck; }
+    else { $blue[size($blue)] = $body; $blue[size($blue)] = $neck; }
+}
+// Jars with a ramp of herbs from dark at the bottom to light at the top, corked.
+for ($i = 0; $i < 3; $i++) {
+    polyCylinder -n ("jar" + $i) -r 0.22 -h 0.5 -sx 20; move (0.3 + $i * 0.5) 2.6 -3.65 ("jar" + $i);
+    polyCylinder -n ("cork" + $i) -r 0.14 -h 0.1 -sx 12; move (0.3 + $i * 0.5) 2.9 -3.65 ("cork" + $i);
+}
+// The counter, the crate on it, the pot, the scale, the crystal ball on its stand, the candle.
+polyCube -n "counterTop" -w 5 -h 0.12 -d 1.2; move 1 1.06 -0.5 counterTop;
+polyCube -n "counterFront" -w 5 -h 1 -d 1.1; move 1 0.5 -0.5 counterFront;
+polyCube -n "labelCrate" -w 0.7 -h 0.5 -d 0.5; move -0.8 1.37 -0.5 labelCrate; rotate 0 15 0 labelCrate;
+polyCylinder -n "copperPot" -r 0.35 -h 0.4 -sx 24; move 0.3 1.32 -0.4 copperPot;
+polyTorus -n "copperPotRim" -r 0.35 -sr 0.03 -sx 24; move 0.3 1.52 -0.4 copperPotRim;
+polyCylinder -n "scaleBase" -r 0.25 -h 0.06 -sx 20; move 1.6 1.15 -0.6 scaleBase;
+polyCylinder -n "scalePost" -r 0.03 -h 0.7; move 1.6 1.5 -0.6 scalePost;
+polyCube -n "scaleBeam" -w 0.8 -h 0.03 -d 0.03; move 1.6 1.85 -0.6 scaleBeam;
+polyCylinder -n "scalePanL" -r 0.15 -h 0.02 -sx 20; move 1.2 1.6 -0.6 scalePanL;
+polyCylinder -n "scalePanR" -r 0.15 -h 0.02 -sx 20; move 2 1.6 -0.6 scalePanR;
+polyCylinder -n "crystalStand" -r 0.18 -h 0.15 -sx 6; move 2.7 1.19 -0.5 crystalStand;
+polySphere -n "crystalBall" -r 0.3 -sx 32 -sy 24; move 2.7 1.56 -0.5 crystalBall;
+polyCylinder -n "candle" -r 0.07 -h 0.4 -sx 16; move 3.3 1.32 -0.3 candle;
+polySphere -n "candleFlame" -r 0.05 -sx 12 -sy 8; scale 1 2 1 candleFlame; move 3.3 1.6 -0.3 candleFlame;
+polyPlane -n "shopSign" -w 2.4 -h 0.6; rotate 90 0 0 shopSign; move 0.6 4.4 -3.95 shopSign;
+
+// The floor: a checker whose light squares are planks (an image into a texture) and dark ones a stone noise, the
+// noise bumping it too.
+string $floor = mantisSurface({"shopFloor"}, "shopFloor", 0.55, 0);
+string $tiles = `shadingNode -asTexture checker -n "floorTiles"`;
+mantisPlace($tiles, 8);
+string $planks = `shadingNode -asTexture -isColorManaged file -n "floorPlanks"`;
+setAttr -type "string" ($planks + ".fileTextureName") "sourceimages/planks.jpg";
+mantisPlace($planks, 4);
+string $stone = `shadingNode -asTexture noise -n "floorStone"`;
+mantisPlace($stone, 6);
+setAttr ($stone + ".colorGain") -type double3 0.25 0.24 0.22;
+setAttr ($stone + ".colorOffset") -type double3 0.12 0.12 0.13;
+connectAttr ($planks + ".outColor") ($tiles + ".color1");
+connectAttr ($stone + ".outColor") ($tiles + ".color2");
+connectAttr ($tiles + ".outColor") ($floor + ".baseColor");
+string $floorBump = `shadingNode -asUtility bump2d -n "floorBump"`;
+setAttr ($floorBump + ".bumpDepth") 0.15;
+connectAttr ($stone + ".outAlpha") ($floorBump + ".bumpValue");
+connectAttr ($floorBump + ".outNormal") ($floor + ".normalCamera");
+
+// The walls: brick, the back one bumped by its own image.
+string $brick = mantisImage("backWall", "brick.jpg", 1, 0.85);
+setAttr backWallImagePlace.repeatU 5; setAttr backWallImagePlace.repeatV 2;
+string $wallBump = `shadingNode -asUtility bump2d -n "backWallBump"`;
+setAttr ($wallBump + ".bumpDepth") 0.3;
+connectAttr backWallImage.outAlpha ($wallBump + ".bumpValue");
+connectAttr ($wallBump + ".outNormal") ($brick + ".normalCamera");
+shopSurface({"sideWall"}, "plaster", 0.82, 0.74, 0.6, 0.9, 0);
+mantisImage("windowFrame", "wood.jpg", 1, 0.6);
+
+// One wood for every shelf and bracket.
+string $woodObjs[];
+for ($i = 0; $i < 3; $i++) { $woodObjs[size($woodObjs)] = "shelf" + $i; $woodObjs[size($woodObjs)] = "shelfBracketL" + $i; $woodObjs[size($woodObjs)] = "shelfBracketR" + $i; }
+string $wood = mantisSurface($woodObjs, "shelfWood", 0.6, 0);
+string $woodImage = `shadingNode -asTexture -isColorManaged file -n "shelfWoodImage"`;
+setAttr -type "string" ($woodImage + ".fileTextureName") "sourceimages/wood.jpg";
+mantisPlace($woodImage, 1);
+connectAttr ($woodImage + ".outColor") ($wood + ".baseColor");
+
+// Glass in three colours; the green on four bottles.
+shopGlass($green, "greenGlass", 0.25, 0.7, 0.35);
+shopGlass($amber, "amberGlass", 0.85, 0.5, 0.12);
+shopGlass($blue, "blueGlass", 0.2, 0.35, 0.85);
+
+// The jars: a ramp of dried herbs, corks of plain colour.
+string $jars[]; string $corks[];
+for ($i = 0; $i < 3; $i++) { $jars[size($jars)] = "jar" + $i; $corks[size($corks)] = "cork" + $i; }
+string $herbs = mantisSurface($jars, "driedHerbs", 0.8, 0);
+string $herbRamp = `shadingNode -asTexture ramp -n "driedHerbsRamp"`;
+mantisPlace($herbRamp, 1);
+setAttr ($herbRamp + ".colorEntryList[0].position") 0; setAttr ($herbRamp + ".colorEntryList[0].color") -type double3 0.18 0.22 0.08;
+setAttr ($herbRamp + ".colorEntryList[1].position") 0.7; setAttr ($herbRamp + ".colorEntryList[1].color") -type double3 0.55 0.6 0.3;
+setAttr ($herbRamp + ".colorEntryList[2].position") 1; setAttr ($herbRamp + ".colorEntryList[2].color") -type double3 0.9 0.88 0.8;
+connectAttr ($herbRamp + ".outColor") ($herbs + ".baseColor");
+shopSurface($corks, "cork", 0.6, 0.42, 0.25, 0.9, 0);
+
+// The counter: marble from a fractal through a gamma correction, the front of wood.
+string $marble = shopSurface({"counterTop"}, "marble", 0.9, 0.9, 0.88, 0.2, 0);
+string $vein = `shadingNode -asTexture fractal -n "marbleVein"`;
+mantisPlace($vein, 2);
+setAttr ($vein + ".colorGain") -type double3 0.45 0.45 0.45;
+setAttr ($vein + ".colorOffset") -type double3 0.55 0.55 0.53;
+string $veinGamma = `shadingNode -asUtility gammaCorrect -n "marbleGamma"`;
+setAttr ($veinGamma + ".gamma") -type double3 2.2 2.2 2.2;
+connectAttr ($vein + ".outColor") ($veinGamma + ".value");
+connectAttr ($veinGamma + ".outValue") ($marble + ".baseColor");
+mantisImage("counterFront", "wood.jpg", 2, 0.6);
+
+// The crate: wood all round and a paper label on the top face alone.
+mantisImage("labelCrate", "planks.jpg", 1, 0.7);
+string $paper = `shadingNode -asShader standardSurface -n "paperLabel"`;
+setAttr ($paper + ".specularRoughness") 0.9;
+string $paperGrid = `shadingNode -asTexture grid -n "paperLabelGrid"`;
+mantisPlace($paperGrid, 3);
+setAttr ($paperGrid + ".lineColor") -type double3 0.35 0.2 0.1;
+setAttr ($paperGrid + ".fillerColor") -type double3 0.93 0.87 0.7;
+connectAttr ($paperGrid + ".outColor") ($paper + ".baseColor");
+string $paperSG = `sets -renderable true -noSurfaceShader true -empty -name "paperLabelSG"`;
+connectAttr ($paper + ".outColor") ($paperSG + ".surfaceShader");
+sets -e -forceElement $paperSG labelCrate.f[1];
+
+// Copper whose roughness comes from a noise's alpha; brass of a plain colour.
+string $copper = shopSurface({"copperPot", "copperPotRim"}, "copper", 0.95, 0.55, 0.38, 0.3, 1);
+string $tarnish = `shadingNode -asTexture noise -n "copperTarnish"`;
+mantisPlace($tarnish, 3);
+connectAttr ($tarnish + ".outAlpha") ($copper + ".specularRoughness");
+shopSurface({"scaleBase", "scalePost", "scaleBeam", "scalePanL", "scalePanR"}, "brass", 0.9, 0.72, 0.35, 0.25, 1);
+
+// The crystal ball in Harold's glass, turning on a stand of rusty iron.
+string $crystal = `shadingNode -asShader aiStandardSurface -n "crystal"`;
+setAttr ($crystal + ".base_color") -type double3 0.8 0.9 1;
+setAttr ($crystal + ".transmission") 1;
+setAttr ($crystal + ".transmission_color") -type double3 0.75 0.85 1;
+setAttr ($crystal + ".specular_roughness") 0.01;
+hyperShade -assign $crystal crystalBall;
+mantisImage("crystalStand", "rust.jpg", 1, 0.5);
+setKeyframe -t 1 -v 0 crystalBall.ry; setKeyframe -t 96 -v 360 crystalBall.ry;
+keyTangent -itt linear -ott linear crystalBall.ry;
+
+// The sign: Harold's flat shader over a grid, not lit, so it reads at dusk.
+string $signFlat = `shadingNode -asShader aiFlat -n "signFlat"`;
+hyperShade -assign $signFlat shopSign;
+string $signGrid = `shadingNode -asTexture grid -n "signGrid"`;
+mantisPlace($signGrid, 1);
+setAttr signGridPlace.repeatU 6; setAttr signGridPlace.repeatV 1;
+setAttr ($signGrid + ".lineColor") -type double3 0.9 0.75 0.3;
+setAttr ($signGrid + ".fillerColor") -type double3 0.1 0.2 0.15;
+connectAttr ($signGrid + ".outColor") ($signFlat + ".color");
+
+// The candle: wax, and a flame whose emission flickers.
+shopSurface({"candle"}, "wax", 0.95, 0.92, 0.82, 0.5, 0);
+string $flame = shopSurface({"candleFlame"}, "flame", 1, 0.7, 0.25, 0.5, 0);
+setAttr ($flame + ".emissionColor") -type double3 1 0.65 0.25;
+float $flicker[] = {1.0, 0.7, 1.2, 0.85, 1.1, 0.75, 1.15, 0.9, 1.0};
+for ($i = 0; $i < size($flicker); $i++) setKeyframe -t (1 + $i * 12) -v $flicker[$i] ($flame + ".emission");
+pointLight -n "candleLight" -intensity 1.2; move 3.3 1.75 -0.2 candleLight;
+{ string $l[] = `listRelatives -shapes candleLight`; setAttr ($l[0] + ".color") -type double3 1 0.7 0.35; }
+mantisDome("dusk", "sky_orchard.hdr", 0.35);
+directionalLight -n "lowSun" -intensity 1.2; rotate -15 -70 0 lowSun;
+camera -n "shotCam"; move 3.5 2.6 5.5 shotCam; rotate -8 22 0 shotCam;
+playbackOptions -min 1 -max 96;
+mantisSave("materials", "the_apothecarys_shop");
+
 // ============================================================================================================ Lighting
 // A courtyard at noon: brick walls round a cobbled yard, a well with water in it, crates, barrels and a bench, a
 // cloth awning on wooden posts, rusty pipes on the wall, pots and shrubs. A sky dome takes its light and colour
