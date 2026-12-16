@@ -969,7 +969,18 @@ has `aiFilters`. A filter may be on several lights, and a light may have several
   (the gobo and the barn doors on the selected spots alone; on none when none is selected) and selected after. Tab's
   gobo comes with a checker on its slide and its barn doors with the top and bottom flaps a fifth of the way in.
 
-Not yet: the filters in the Attribute Editor's light section, and in the viewport's lighting. The defaults of the
+- In the Attribute Editor (since 16/12/2026) a light's Harold section ends with Light Filters (a section of its own
+  on the ai lights): a list of the filters on it in the order of its `aiFilters`, each with its kind and the same line
+  the Lighting context gives (`flag   Blocker: box, density 1`), a filter on it twice listed once. Add Filter makes a
+  new Blocker or Decay on it, and on a spot light a new Gobo or Barn Doors too, made as Tab makes them, without
+  selecting them, so the tab stays on the light; under In the Scene it lists the filters elsewhere in the scene that
+  can go on it (gobos and barn doors only for a spot). Select, or a double click, selects a filter (a blocker by its
+  transform) and so shows its own tab; Remove takes it off this light alone (every wire it has to it) and keeps the
+  node. Each button runs one MEL line or block, echoed in the Script Editor and one undo. The core answers what to
+  list and what to run (`context_graph::light_filters`, carried in the light's tab of the Attribute Editor's
+  snapshot, so a filter put on or taken off from anywhere rebuilds the tab), and the context and the tab agree.
+
+Not yet: the filters in the viewport's lighting. The defaults of the
 filters' attributes, which way the gobo's density and the barn doors' flaps run, and what each gobo mode does are as
 the reference renderer's documentation describes them, as remembered; they were not checked against the reference
 itself here (see the plan's Questions).
@@ -980,7 +991,8 @@ moon; the footlights fade out towards the back of the stage; a gobo throws a moo
 dapples the jester's corner through a noise slide that turns as leaves sway, cut to the corner by barn doors. The
 unit scenes `a_blocker_over_the_floor`, `a_light_that_fades_by_distance`, `every_kind_of_blocker`,
 `a_filter_on_two_lights_and_one_on_none`, `a_window_gobo_on_the_wall`, `a_gobo_of_a_texture_turned`,
-`barn_doors_on_a_spot` and `a_gobo_on_a_point_light` hold one case each.
+`barn_doors_on_a_spot`, `a_gobo_on_a_point_light` and `four_filters_on_a_spot_one_shared` (the one the Attribute
+Editor's list was built with) hold one case each.
 
 ### Render layers
 

@@ -257,7 +257,7 @@ How an item is worked:
      - b3. The filters in the light's Attribute Editor section, and in the viewport's own lighting.
        Slices of b3:
        - b3a. The light's Attribute Editor section lists its filters, makes and connects a new one, opens or
-         takes one off. (in progress, 16/12/2026 18:40 UTC)
+         takes one off: done 16/12/2026 (see Done).
        - b3b. The viewport's own lighting (Use All Lights) honours the blocker, the decay, the gobo and the barn
          doors.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take: done
@@ -576,6 +576,16 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Lighting 6.1b3a, a light's filters in its Attribute Editor. The Harold section of a point, spot,
+  directional or area light ends with Light Filters (a section of its own on the ai lights): the filters on it in
+  `aiFilters` order with the Lighting context's line on each, Add Filter (a new Blocker or Decay, and on a spot a new
+  Gobo or Barn Doors; under In the Scene the filters elsewhere that can go on it), Select or a double click to show a
+  filter's tab, Remove to take it off this light alone. Each button is one undo; the tab rebuilds when a filter goes on
+  or off from anywhere, since the filters ride in the light's tab of the snapshot. Tried the wrong ways: a name that
+  is no light, a mesh, a plug, the transform for the shape, Remove run twice, a filter on the light twice, the filter
+  and the pinned light deleted under an open tab, undo of a new gobo with its checker. Tests in
+  `aztek_host/tests/context_graph.rs`; the unit scene `four_filters_on_a_spot_one_shared`; the picture
+  `docs/mantis-ae-light-filters.png`. Left: b3b, the viewport's own lighting.
 - 16/12/2026: Stability pass, Lighting, the four scenes with render layers (`the_night_market` and the three render
   layer unit scenes, `saved_in_a_render_layer` opening in its layer), `context_stability.py lighting lighting` under
   Xvfb after the merge with the gobos and barn doors: Aztek still there at the end, no error lines. Wrong ways tried in

@@ -220,7 +220,7 @@ object to light it or stop lighting it, or use Make and Break Light Links in the
 links. Light filters, the blocker, the decay, the gobo and the barn doors, stand over the lights they are on: drag one
 onto a light to put it on, or make one on the selected lights from the Tab menu. A gobo throws any texture, an image
 or a procedural one, through a spot light's cone; barn doors cut the cone from each side, straight or slanted, hard or
-soft. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
+soft. A light's Attribute Editor lists its filters too, and makes, adds and removes them. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
 lights what it gathers now, whatever the scene adds later; each collection stands in the network wired to what it
 holds, with its pattern on its line. Render layers are there underneath, with the reference's commands
 (`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`, `editRenderLayerGlobals`): a layer holds
@@ -244,6 +244,9 @@ draws only what it holds, and files keep it as the reference's do. The layers as
 
 ![Two screens: the last act at frame 60 with the dappled light's barn doors selected, and in the Lighting context the window gobo, the leaf gobo and the barn doors standing over their spot lights with a line on what each does](docs/mantis-lighting-gobo.png)
 *`the_last_act` at frame 60 with `dappledDoors` selected: over `windowLight` its gobo, whose slide is the image `windowSlide`; over `dappledLight` the leaf gobo and the barn doors, whose line says which flaps are in.*
+
+![The follow spot's Attribute Editor: in its Harold section the Light Filters list with a blocker, a decay, a gobo and barn doors, and the Add Filter menu open on New Blocker, New Decay, New Gobo, New Barn Doors and, in the scene, the card blocker; beside it the view through the shot camera with the spot's pool of light on the plank stage](docs/mantis-ae-light-filters.png)
+*`four_filters_on_a_spot_one_shared`: a light's filters in its Attribute Editor, with what each does; Add Filter makes a new one on it or puts on one already in the scene, Select shows a filter's own tab and Remove takes it off this light.*
 
 ![Two screens: the night market at frame 60, lanterns over a lane of stalls, and the Lighting context with the lantern glow, the stall lamps, the moon and the street lamps each wired to the collection it lights](docs/mantis-lighting-collections.png)
 *`the_night_market` at frame 60: the lantern glow is wired to `lanterns` (`lantern*`), the stall lamps, a collection of lights, to `stallGoods` (every stall's goods but the closed stall's), the moon to `rooftops` (`*Roof*`) and the street lamps to `laneAndCart`.*
