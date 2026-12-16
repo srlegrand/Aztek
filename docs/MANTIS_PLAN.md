@@ -252,8 +252,15 @@ How an item is worked:
 
 ## 7. Harold in the viewport
 
-1. Harold renders in the viewport itself as a renderer choice in the panel's Renderer menu, progressive, with
-   the manipulators and selection still working over it.
+1. (a in progress, 16/12/2026 11:55 UTC) Harold renders in the viewport itself as a renderer choice in the panel's
+   Renderer menu, progressive, with the manipulators and selection still working over it.
+   Slices:
+   - a. Harold in the Renderer menu: the view shows Harold's progressive picture through its own camera at its own
+     size, started again when the scene, the frame, the camera or the size changes; the manipulators and guides drawn
+     over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on.
+   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are.
+   - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
+   - d. The OpenGL viewport.
 
 ## 8. Compositing
 
