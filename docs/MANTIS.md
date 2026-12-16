@@ -266,6 +266,16 @@ Every context has a larger scene of its own now: Simulation and Compute since 15
 `a_night_of_renders`, `five_outputs_one_job`, `a_texture_from_words`, `two_deformers_fine_and_rough`) went back to
 the unit scenes.
 
+Every unit scene is kept in all three scene forms (since 16/12/2026): beside `X.ma` lie `X.aza` and `X.azb`, the
+`.ma` opened and saved in each form by `examples/tools/save_unit_scenes_in_every_form.py`, which the unit scenes'
+script runs at its end (alone: `./build/Aztek/AppRun --batch --script examples/tools/save_unit_scenes_in_every_form.py`
+from the repository root; it saves only scenes newer than their forms, all of them with `AZTEK_ALL_FORMS=1`, and
+names any scene that will not save). `crates/aztek_host/tests/scene_format.rs` opens the three files of every unit
+scene, fails on a warning in opening any of them, saves each as `.ma` and fails by name where they differ, where a
+`.ma` lacks a form, or where a form's `.ma` is gone. The other checks (`mantis_examples.rs`, `context_stability.py`)
+take a kept `.aza` or `.azb` as its `.ma`. The tests now see what the file reader warns of, as the application's
+Script Editor does (`aztek_host::install_logger`); before, a warning on opening went by them unseen.
+
 ### The gallery
 
 File > Examples has one entry, Browse (since 16/12/2026). It opens the Examples window: every example scene in

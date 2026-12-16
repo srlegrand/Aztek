@@ -144,7 +144,7 @@ How an item is worked:
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
      themselves, so adding a scene needs no edit to a test.: done 15/12/2026 (see Done).
-   - b. (in progress, 16/12/2026 10:25 UTC) Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
+   - b. (done 16/12/2026, see Done) Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
    - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
@@ -508,6 +508,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Contexts, 9b: every unit scene is kept as `.ma`, `.aza` and `.azb` side by side (126 scenes, 252 new
+  files), written by `examples/tools/save_unit_scenes_in_every_form.py` at the end of `make_mantis_unit_scenes.mel`.
+  `scene_format.rs`'s new test opens the three files of each, fails on a warning in opening, compares them saved as
+  `.ma`, and names each failing scene, a missing form and a form whose `.ma` is gone. The tests now see the file
+  reader's warnings (`aztek_host::install_logger`), which they never had: that found `a_skinned_arm_with_ik.ma`
+  warning `polyCylinder1.out -> transformGeometry1.ig` on opening, a connection the reference writes into a
+  transformGeometry in a mesh's history, now left to the history chain that already made it (`ma_file.rs`,
+  `ma_file/history_io.rs`; tests in `aztek_scene/tests/rig_files.rs`). The two `scene_format.rs` tests run one at a
+  time, since the playback range is the process's and two Cores at once mixed it. Seen and not fixed: a file of
+  junk bytes named `.ma` opens as an empty scene with no error (an `.aza` of junk is refused).
 
 - 16/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the third pass over this
   context): `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes. Aztek was there at the end and
