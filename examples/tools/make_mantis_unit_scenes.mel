@@ -740,6 +740,44 @@ directionalLight -n "sun" -intensity 1.2; rotate -45 -30 0 sun;
 camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
 mantisSave("lighting", "a_light_that_lights_nothing");
 
+// Collections: a light linked to a collection that gathers by name, so a lamp made later is lit too.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polySphere -n "lampA" -r 0.8; move -4 0.8 0 lampA;
+polySphere -n "lampB" -r 0.8; move 0 0.8 0 lampB;
+polySphere -n "lampBroken" -r 0.8; move 4 0.8 0 lampBroken;
+collection -n "lamps" -pattern "lamp* -lampBroken" -types mesh;
+pointLight -n "glow" -intensity 80 -rgb 1 0.6 0.3 -exclusive true; move 0 4 3 glow;
+lightlink -make -light glow -object lamps;
+directionalLight -n "sun" -intensity 0.6; rotate -50 30 0 sun;
+camera -n "shotCam"; move 0 6 14 shotCam; rotate -20 0 0 shotCam;
+mantisSave("lighting", "a_light_that_lights_a_collection");
+
+// Collections: a collection of lights (by type) as the light end of a link, lighting one object.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
+pointLight -n "warmA" -intensity 60 -rgb 1 0.7 0.4 -exclusive true; move -3 3 2 warmA;
+pointLight -n "warmB" -intensity 60 -rgb 1 0.7 0.4 -exclusive true; move 3 3 2 warmB;
+collection -n "warmLights" -pattern "warm*" -types light;
+lightlink -make -light warmLights -object crate;
+ambientLight -n "base" -intensity 0.2;
+camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
+mantisSave("lighting", "a_collection_of_lights");
+
+// Collections: what a pattern gathers beside a member added by hand, and an empty collection.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyCylinder -n "postA" -r 0.4 -h 3; move -3 1.5 0 postA;
+polyCylinder -n "postB" -r 0.4 -h 3; move 0 1.5 0 postB;
+polyTorus -n "ring" -r 1 -sr 0.25; move 3 1 0 ring;
+collection -n "posts" -pattern "post*" -types mesh;
+sets -add posts ring;
+collection -n "nothingYet";
+spotLight -n "key" -intensity 300 -coneAngle 70 -exclusive true; move 0 8 6 key; rotate -50 0 0 key;
+lightlink -make -light key -object posts;
+camera -n "shotCam"; move 0 6 14 shotCam; rotate -20 0 0 shotCam;
+mantisSave("lighting", "a_collection_with_a_member_by_hand");
 // Light filters: a box blocker with soft edges between a spot light and the floor, its shadow a soft square.
 {
 file -f -new;

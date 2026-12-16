@@ -255,8 +255,17 @@ How an item is worked:
        viewport's outline of a blocker: done 16/12/2026 (see Done).
      - b2. The gobo (a texture through a spot light) and the reference renderer's barn doors: done 16/12/2026 (see Done).
      - b3. The filters in the light's Attribute Editor section, and in the viewport's own lighting.
-   - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take. (in progress, 16/12/2026 15:40 UTC)
+   - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take: done
+     16/12/2026 (see Done). Left: overrides take them once 6.1d has overrides.
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
+     Slices of d:
+     - d1. Render layers underneath: `createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerGlobals
+       -currentRenderLayer` and `editRenderLayerAdjustment`, a layer's members and adjusted values, switching layers
+       setting and restoring the values, saved to and read from files, Harold rendering the current layer's members
+       only. (in progress, 16/12/2026 17:40 UTC)
+     - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there.
+     - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1.
+     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
@@ -323,6 +332,12 @@ How an item is worked:
   `missing` wrap as `periodic`, that `rotate` is a plain float in degrees (not an angle the scene's units convert),
   and that the barn doors' T runs from the top of the cone (0) to the bottom (1). If the reference differs, each is
   one line in `crates/aztek_render/src/lights.rs` (`Gobo`, `BarnDoor`) or `crates/aztek_scene/src/harold/lights.rs`.
+- Lighting 6.1c (16/12/2026): collections are built under the working names `azCollection` (the node type, an
+  object set underneath) and `collection` (the command), kept in `crates/aztek_scene/src/collections.rs`. Both names
+  are yours to give. A `.ma` holding one does not open in the reference, as with the other Mantis nodes.
+- Lighting 6.1c: `lightlink` with names and no flags took any set for lights; it now takes a set for lights only when
+  it holds lights and nothing else (or is defaultLightSet), so `lightlink objectSet1 key` links the set's objects. It is
+  `main`'s file (`aztek_scene/src/light_cmds.rs`): take it to `main`?
 - Lighting 6.1b1 (16/12/2026): the blocker's `density` is 0 when made (as the reference renderer's documentation is
   remembered here; not checked against the reference). If the reference makes it 1, say so and it changes in one place
   (`harold_nodes.rs`, `light_filters`).
@@ -566,6 +581,14 @@ How an item is worked:
   `rotate` on any node was taken for an angle and stored in radians, so the gobo's turn came out wrong;
   `unit_tables.rs` now leaves the gobo's `rotate` and `offset` as plain numbers. Left: the filters in the Attribute
   Editor and the viewport's lighting (b3); the attribute names and senses are as remembered (see Questions).
+
+- 16/12/2026: Lighting 6.1c, collections (`aztek_scene/src/collections.rs`, working names `azCollection` and
+  `collection`). An object set that gathers by a name pattern (`*`, `?`, `-` to leave out, `|` for paths) and a type
+  filter each time it is asked, beside members added by hand. Light links take it at either end, so Harold, the
+  viewport's lights and `lightlink -q` light what it gathers now; `LinkTable` works out each linked set's members once.
+  Saved in `.ma`, `.aza` and `.azb` with its pattern and types, its gathered members not written. In the Lighting
+  context: its line, wires to what it holds and from the lights linked to it, drags to light it, add to it, take out
+  or leave out, Tab > Collections. The example `the_night_market` and three unit scenes. Left: overrides (6.1d).
 
 - 16/12/2026: Lighting 6.1b1, the light blocker and the light decay. `aiLightBlocker` (a shape under a transform,
   box, sphere, plane or cylinder, with density, colour, soft edges, roundness and a ramp) and `aiLightDecay` (near and

@@ -335,26 +335,38 @@ fn names_light(g: &Graph, end: NodeId, tr: NodeId, sh: NodeId) -> bool {
     end == tr || end == sh || (crate::object_sets::is_set(g.node(end).unwrap()) && crate::object_sets::nodes_of(g, end).iter().any(|m| *m == tr || *m == sh))
 }
 
-/// A pair's object end names this shape: it, something above it, or a set or shading group holding one of those.
-fn names_object(g: &Graph, end: NodeId, shape: NodeId) -> bool {
+/// A shape and every node above it.
+fn chain_of(g: &Graph, shape: NodeId) -> Vec<NodeId> {
     let mut chain = Vec::new();
     let mut at = shape;
     while at != NO_NODE {
         chain.push(at);
         at = g.parent(at);
     }
-    chain.contains(&end) || (crate::object_sets::is_set(g.node(end).unwrap()) && crate::object_sets::nodes_of(g, end).iter().any(|m| chain.contains(m)))
+    chain
 }
 
-/// What the links say, read once for many questions.
+/// What the links say, read once for many questions. The members of each set a link names (a collection's
+/// gathered ones too) are worked out once here, not once per question.
 pub struct LinkTable {
     pub links: Vec<(NodeId, NodeId)>,
     pub ignores: Vec<(NodeId, NodeId)>,
+    members: std::collections::HashMap<NodeId, Vec<NodeId>>,
 }
 
 impl LinkTable {
     pub fn read(g: &Graph) -> LinkTable {
-        LinkTable { links: pairs(g, LinkKind::Link), ignores: pairs(g, LinkKind::Ignore) }
+        let links = pairs(g, LinkKind::Link);
+        let ignores = pairs(g, LinkKind::Ignore);
+        let mut members = std::collections::HashMap::new();
+        for &(l, o) in links.iter().chain(ignores.iter()) {
+            for end in [l, o] {
+                if !members.contains_key(&end) && g.node(end).is_some_and(crate::object_sets::is_set) {
+                    members.insert(end, crate::object_sets::nodes_of(g, end));
+                }
+            }
+        }
+        LinkTable { links, ignores, members }
     }
     pub fn is_empty(&self) -> bool {
         self.links.is_empty() && self.ignores.is_empty()
@@ -362,7 +374,10 @@ impl LinkTable {
     /// Whether a light lights a shape.
     pub fn lights(&self, g: &Graph, light_shape: NodeId, shape: NodeId) -> bool {
         let tr = crate::dag::transform_of(g, light_shape);
-        let says = |list: &[(NodeId, NodeId)]| list.iter().any(|(l, o)| names_light(g, *l, tr, light_shape) && names_object(g, *o, shape));
+        let chain = chain_of(g, shape);
+        let light_end = |end: NodeId| end == tr || end == light_shape || self.members.get(&end).is_some_and(|m| m.contains(&tr) || m.contains(&light_shape));
+        let object_end = |end: NodeId| chain.contains(&end) || self.members.get(&end).is_some_and(|m| m.iter().any(|x| chain.contains(x)));
+        let says = |list: &[(NodeId, NodeId)]| list.iter().any(|(l, o)| light_end(*l) && object_end(*o));
         if says(&self.ignores) {
             return false;
         }
@@ -384,7 +399,14 @@ fn name_list(a: &Args, flag: &str) -> Vec<String> {
 
 fn lightlink(s: &mut Session, a: &Args) -> CmdResult {
     let g = &mut s.graph;
-    let is_light = |g: &Graph, id: NodeId| li::shape_of(g, id).is_some() || g.node(id).is_some_and(crate::object_sets::is_set);
+    // A set is a light end when it holds lights and nothing else (defaultLightSet, a collection of lights).
+    let is_light = |g: &Graph, id: NodeId| {
+        li::shape_of(g, id).is_some()
+            || (g.node(id).is_some_and(crate::object_sets::is_set) && {
+                let m = crate::object_sets::nodes_of(g, id);
+                (!m.is_empty() && m.iter().all(|&x| li::shape_of(g, x).is_some())) || g.node(id).is_some_and(|n| n.name() == li::DEFAULT_SET)
+            })
+    };
     let mut light_names = name_list(a, "light");
     let mut object_names = name_list(a, "object");
     if a.bool("useActiveLights") || a.bool("useActiveObjects") {

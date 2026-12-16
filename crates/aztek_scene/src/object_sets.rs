@@ -244,7 +244,25 @@ fn with_stored<R>(g: &Graph, set: NodeId, f: impl FnOnce(&SetMembers) -> R) -> O
 }
 
 /// Live members, in joining order.
+/// A set's members: those it holds, then for a collection what its pattern gathers now and it does not hold.
 fn resolve(g: &Graph, set: NodeId) -> Vec<Member> {
+    let mut out = held(g, set);
+    if crate::collections::is_collection(g, set) {
+        for id in crate::collections::gathered(g, set) {
+            if !out.iter().any(|m| m.node == id && m.kind == ComponentMode::Object && m.plug.is_none()) {
+                out.push(Member::object(id));
+            }
+        }
+    }
+    out
+}
+
+/// The members a set holds, as added: for a collection, without what its pattern gathers.
+pub fn stored_members(g: &Graph, set: NodeId) -> Vec<Member> {
+    held(g, set)
+}
+
+fn held(g: &Graph, set: NodeId) -> Vec<Member> {
     let Some(n) = g.node(set) else { return Vec::new() };
     let ns = n.namespace().to_string();
     with_stored(g, set, |s| {
@@ -596,7 +614,7 @@ pub fn add(g: &mut Graph, set: NodeId, list: &[Member]) -> CmdResult<()> {
     let deformer = crate::deform_sets::deformer_of_set(g, set);
     let converted = if deformer.is_some() { crate::deform_sets::as_points(g, list) } else { Vec::new() };
     let list = if deformer.is_some() { &converted[..] } else { list };
-    let before = resolve(g, set);
+    let before = held(g, set);
     let after = merged(before.clone(), list);
     if after != before {
         store(g, set, &after)?;
@@ -671,7 +689,16 @@ pub fn remove(g: &mut Graph, set: NodeId, list: &[Member]) -> CmdResult<()> {
     let deformer = crate::deform_sets::deformer_of_set(g, set);
     let converted = if deformer.is_some() { crate::deform_sets::as_points(g, list) } else { Vec::new() };
     let list = if deformer.is_some() { &converted[..] } else { list };
-    let before = resolve(g, set);
+    if crate::collections::is_collection(g, set) {
+        let kept = held(g, set);
+        let gathered = crate::collections::gathered(g, set);
+        for r in list {
+            if r.kind == ComponentMode::Object && r.plug.is_none() && gathered.contains(&r.node) && !kept.iter().any(|m| m.node == r.node) {
+                fail!("sets: {} is gathered by the pattern of {}; change its pattern to leave it out", g.path(r.node), g.path(set));
+            }
+        }
+    }
+    let before = held(g, set);
     let mut after = before.clone();
     for r in list {
         if let Some(plug) = &r.plug {
@@ -791,7 +818,7 @@ pub fn select(g: &mut Graph, sets: &[NodeId], add: bool) {
 /// A direct edit compacted a mesh: component members follow their elements to the new ids. Records undo.
 pub fn mesh_remapped(g: &mut Graph, mesh: NodeId, remap: &MeshRemap) {
     for s in all(g, None) {
-        let mut list = resolve(g, s);
+        let mut list = held(g, s);
         let mut changed = false;
         for m in &mut list {
             if m.node != mesh || m.kind == ComponentMode::Object {

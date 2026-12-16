@@ -227,6 +227,7 @@ impl Session {
         // Last: history node types take their attributes from the commands registered above.
         crate::history::register(&mut s.commands);
         crate::poly_edits::register(&mut s.commands);
+        crate::collections::register(&mut s.commands);
         crate::unit_tables::tag_commands(&mut s.commands);
         crate::instancing::install(&mut s.graph);
         crate::duplicate::install(&mut s.graph);

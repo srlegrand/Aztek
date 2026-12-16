@@ -220,7 +220,9 @@ object to light it or stop lighting it, or use Make and Break Light Links in the
 links. Light filters, the blocker, the decay, the gobo and the barn doors, stand over the lights they are on: drag one
 onto a light to put it on, or make one on the selected lights from the Tab menu. A gobo throws any texture, an image
 or a procedural one, through a spot light's cone; barn doors cut the cone from each side, straight or slanted, hard or
-soft.
+soft. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
+lights what it gathers now, whatever the scene adds later; each collection stands in the network wired to what it
+holds, with its pattern on its line.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -239,6 +241,12 @@ soft.
 
 ![Two screens: the last act at frame 60 with the dappled light's barn doors selected, and in the Lighting context the window gobo, the leaf gobo and the barn doors standing over their spot lights with a line on what each does](docs/mantis-lighting-gobo.png)
 *`the_last_act` at frame 60 with `dappledDoors` selected: over `windowLight` its gobo, whose slide is the image `windowSlide`; over `dappledLight` the leaf gobo and the barn doors, whose line says which flaps are in.*
+
+![Two screens: the night market at frame 60, lanterns over a lane of stalls, and the Lighting context with the lantern glow, the stall lamps, the moon and the street lamps each wired to the collection it lights](docs/mantis-lighting-collections.png)
+*`the_night_market` at frame 60: the lantern glow is wired to `lanterns` (`lantern*`), the stall lamps, a collection of lights, to `stallGoods` (every stall's goods but the closed stall's), the moon to `rooftops` (`*Roof*`) and the street lamps to `laneAndCart`.*
+
+![The night market in Harold: stalls of bread, fruit and cloth under checked roofs, lanterns over the lane, a cart coming down it](examples/mantis/lighting/the_night_market.thumb.png)
+*`the_night_market` rendered by Harold: each light lights what its collection gathers.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
@@ -565,13 +573,13 @@ context.
 
 *The examples on the Welcome screen.*
 
-Mantis has 15 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), the
-apothecary's shop (Materials), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
+Mantis has 17 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), the
+apothecary's shop (Materials), a courtyard at noon, a still life, the last act and the night market (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
 overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 126 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 139 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run. Each is kept three
 times over (since 16/12/2026): `X.ma`, `X.aza` and `X.azb` side by side, written by
 `examples/tools/save_unit_scenes_in_every_form.py` at the end of that script, and the tests open all three and fail by
