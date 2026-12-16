@@ -1,2 +1,0 @@
-title: Two deformers, fine and rough
-text: Two learned deformers trained from the same poses of a slow rig, one with all it is given and one narrow: their lines say how far off each is.

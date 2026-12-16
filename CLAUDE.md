@@ -66,7 +66,8 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   the render view's C functions and `aztek -render`; `app/src/renderview.cpp`, `rendersettings.cpp` the windows.
   docs/HAROLD.md.
 - `crates/aztek_scene` the scene: graph, nodes, plugs, DAG (transform over shape: pCube1 / pCubeShape1),
-  construction history (`history.rs`: one node per edit, polyTweak for point moves), components, mesh edits,
+  construction history (`history.rs`: one node per edit, polyTweak for point moves; `poly_edits.rs`: Mantis's
+  modelling node, a run of edits in one node), components, mesh edits,
   `anim_layer*.rs` (animLayer, blends, merge), `anim.rs` (animCurveTL/TA/TU, setKeyframe, keyframe, cutKey, keyTangent, playbackOptions, currentTime in frames,
   autoKeyframe, held values), `uv_ops.rs` (maps and shells from corner UVs, projections, unfold, layout, cut, sew,
   polyEditUV; each a history node holding a UvEdit), `rig.rs` (joint, orientJoint, skinCluster, skinPercent,

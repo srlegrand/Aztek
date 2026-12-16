@@ -155,7 +155,8 @@ How an item is worked:
        and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`: done 15/12/2026
        (see Done).
      - c2. Compute: the same: done 15/12/2026 (see Done).
-     - c3. (in progress, 15/12/2026 23:45 UTC) Machine Learning: the same.
+     - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
+       `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
    - d. (in progress, 16/12/2026 00:50 UTC; d1 done) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
@@ -169,9 +170,8 @@ How an item is worked:
      - d2. Better pictures where Harold draws too little. Harold does not render particles (docs/HAROLD.md), so
        `dynamics/particles_bouncing`, `dynamics/particles_vortex`, `particles_fields` and `rigging/ik_leg_reverse_foot`
        (joints only) take theirs from the view (`picture: view`), on its black background, and the rain of
-       `washing_day_in_a_gale` is not in its picture. `rig_arm` and `two_deformers_fine_and_rough` are small and far
-       off through `persp`, having no camera of their own, and `a_texture_from_words` shows a white wall until its
-       model has run. `nurbs_curves` is rendered with Render Curve set just for the picture.
+       `washing_day_in_a_gale` is not in its picture. `rig_arm` is small and far off through `persp`, having
+       no camera of its own. `nurbs_curves` is rendered with Render Curve set just for the picture.
      - d3. The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context.
 
 ## 2. Compute
@@ -193,8 +193,17 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. One modelling node that holds a whole run of edits (extrude, bevel, cut, move, delete), beside the per-edit
-   nodes. The per-edit history the reference writes stays the default so files round-trip.
+1. (in progress, 16/12/2026 01:45 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+   move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
+   round-trip.
+   Slices:
+   - a. The node (working type name `azPolyEdits`) holding a list of edits that runs them in order, a command that
+     folds a run of per-edit nodes feeding a mesh into one such node and one that unfolds it back into per-edit
+     nodes, with undo, saved to and read from `.ma`.
+   - b. New edits on a mesh whose history ends in the node join it instead of making a node of their own, when
+     asked (a flag on the command, an option in the interface).
+   - c. The Geometry context: the node shown with its edits as a list inside it, each edit's settings editable, an
+     edit taken out, moved, or turned off.
 
 ## 4. The scene format
 
@@ -266,8 +275,11 @@ How an item is worked:
   is searched as a referenced one's was. Take it to `main`? And `--viewport-screenshot` now never asks to save on its
   way out (`app/src/main.cpp`), where a script that selected anything held it on the Save Changes box for ever.
 - 9d1: the gallery takes Aztek's own examples (`main`'s) as well as Mantis's, and their pictures and words are now in
-  `examples/` on this branch (73 pictures, 6 MB, built into the program as the examples are). Keep them all in one
+  `examples/` on this branch (72 pictures, 6 MB, built into the program as the examples are). Keep them all in one
   gallery, or Mantis's alone?
+- Machine Learning (9c3): an example whose picture a node has not made yet (`the_smith_and_the_apprentice`'s sign,
+  `a_texture_from_words`'s wall) opens with `Cannot find texture images/...png` in the Script Editor's line. Keep the
+  warning, or say nothing of a file that an `azInfer` in the scene names as its `outputFile`?
 - MaterialX (8c2): `openusd-mtlx`, which reads `.mtlx` layers and came in with Moho before this branch used it, embeds
   MaterialX's node definition libraries, which are Apache-2.0. THIRD_PARTY.md now says so. Apache-2.0 asks that a copy
   of its text go with the program: should the packages carry `libraries/LICENSE` from the crate (they do not today),
@@ -449,7 +461,7 @@ How an item is worked:
 ## Done
 
 - 16/12/2026: Contexts, 9d1: File > Examples has one entry, Browse, which opens the Examples window
-  (`app/src/examplegallery.cpp`, `AztekExamples`): every example in `examples/`, Mantis's and `main`'s, 73 in all, as a
+  (`app/src/examplegallery.cpp`, `AztekExamples`): every example in `examples/`, Mantis's and `main`'s, 72 in all, as a
   card with a picture, a title, a line or two of text, and Open, Import and Reference; those the README shows first,
   then Mantis's contexts, then the rest; a box finds them by their words. Beside each scene, `name.thumb.png` (Harold's
   render at 480 by 270 by `examples/tools/make_example_thumbnails.sh`) and `name.txt`; `mantis_examples.rs` fails on
@@ -458,6 +470,27 @@ How an item is worked:
   a 300 kB words file, and the box. Found and fixed on the way: an imported or referenced example did not find its
   images (`sourceimages` one folder up), and `--viewport-screenshot` hung on the Save Changes box after a script that
   changed the scene. Left: d2 and d3.
+- 16/12/2026: Stability pass, Machine Learning, the new example alone (`AZTEK_STABILITY_SCENES=the_smith_and_the_apprentice
+  context_stability.py machine_learning ml` under Xvfb): 8 presses, 8 menus and their entries, Tab, drags; Aztek was
+  still there at the end. The error lines were all right ones: downloads refused with no network, runs and Read on
+  models with no file, and Train Learned Deformer from Tab with nothing selected. The 24 unit scenes were not passed
+  over in this run.
+- 16/12/2026: Contexts, 9c3: `the_smith_and_the_apprentice`, Machine Learning's larger example. Two smiths strike two
+  anvils, four blows in 96 frames; the master's hammer arm swells and tightens through two clusters in front of its
+  skin, and the apprentice's is plain skin with `learnedSwing`, a learned deformer trained from the master's arm by
+  `make_mantis_examples.mel` (96 poses, 10 shapes, off by 0.0008). A chat model with a question and a picture model
+  that paints the sign over the yard (its file node reads `images/smithy_sign.png`) stand ready, not downloaded. Brick,
+  cobbles, rust, bark, planks and wood images, noise, fractal and checker textures, plain colours, the orchard sky.
+  `a_texture_from_words` and `two_deformers_fine_and_rough` went back to the unit scenes (their blocks to
+  `make_mantis_unit_scenes.mel`; `picture_project.py` and `file_browse.py` open the first from there).
+  `the_smith_and_the_apprentice_strikes` in `mantis_examples.rs` checks the learned arm against the master's and the
+  plain skin, the hammers on the anvils at each blow and never into them, a jump to the end first, played twice, a run
+  of the picture with no model (fails, scene kept) and a save half way opened again. `context_pictures.py` takes it at
+  frame 12 (`docs/mantis-example-smith.png`, in the README). Left: the sign shows the colour of a missing texture and
+  the Script Editor warns that `images/smithy_sign.png` is not found until the picture is made, as
+  `a_texture_from_words` does; whether opening an example should say nothing of a picture a node will write is a
+  question for srlegrand. Seen on the way: `context_graph`'s `every_tool_of_every_context_runs` fails in a fresh
+  debug build unless `AZTEK_ML_WORKER` names the worker, which it looks for in the test's own build folder.
 - 15/12/2026: Stability pass, Scene, all 5 scenes (1 example, 4 unit scenes; the second pass over this context).
   `context_stability.py scene scene` under Xvfb: Aztek was still there at the end and the Script Editor got no error
   line; 8, 5, 1, 4 and 4 menus opened, Tab, drags and drops made in each. It took about 50 minutes in software

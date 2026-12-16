@@ -254,10 +254,10 @@ other. Two scripts write them, sharing their procedures in `examples/tools/manti
 warning, shows something in the context its folder is named for, has no node on another, and plays the Real-Time
 ones, and reports every failing scene by name. A folder is named for a context by its label (`Rig & Animation` is
 `rig_and_animation`), so a new folder or scene needs no change to the test; every context has at least one example.
-Machine Learning has no larger scene of its own yet, so two of its small ones stay in the menu until item 9c of the
-plan gives it one. Simulation and Compute have had their own since 15/12/2026, and their small ones
-(`cloth_on_a_ball`, `rigid_bodies_on_cloth`, `a_night_of_renders`, `five_outputs_one_job`) went back to the unit
-scenes.
+Every context has a larger scene of its own now: Simulation and Compute since 15/12/2026, Machine Learning since
+16/12/2026 (`the_smith_and_the_apprentice`). Their small ones (`cloth_on_a_ball`, `rigid_bodies_on_cloth`,
+`a_night_of_renders`, `five_outputs_one_job`, `a_texture_from_words`, `two_deformers_fine_and_rough`) went back to
+the unit scenes.
 
 ### The gallery
 
@@ -331,7 +331,9 @@ USD, playblasts the shot once the cache is written, writes notes on what was wri
 the notes to `publish/dailies`; `finals` sends the shot and a close look at the sails to four machines over ssh, waits
 for `data/approved.txt`, then delivers the renders. `the_mill_overnight_plans_and_runs` in `mantis_examples.rs` checks
 both plans, runs the cache, the set and the notes here twice in a project of its own, and runs a render whose camera
-was deleted, which fails and says so.) `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
+was deleted, which fails and says so.) `the_smith_and_the_apprentice` (Machine Learning: two smiths strike two anvils, the
+apprentice's hammer arm moved by a learned deformer trained from the master's muscles; see The smith and the
+apprentice). `a_tail_that_swings` (Rig & Animation) is a striped tail skinned to five
 joints, each keyed a little after the one before so a wave runs down it, out of a crate beside a mossy rock.
 
 An instance draws what its source draws: `mantisDress` leaves instances to their source, and Harold renders an
@@ -1044,7 +1046,7 @@ The other outputs follow the same rule: a cache (`azCacheOut`) given a name goes
 a Real-Time build (`rtBuild -output`) given a name is a folder of the project, and a render given no folder goes to
 the project's `images`, from `aztek -render` too. A script output (`azScriptOut`) writes where its own code says.
 
-The example `a_texture_from_words` uses it: `bricks` writes `bricks.png`, and the wall's standard surface takes its
+The unit scene `a_texture_from_words` uses it, and so does the sign of the example `the_smith_and_the_apprentice`: `bricks` writes `bricks.png`, and the wall's standard surface takes its
 base colour from a file node that reads `images/bricks.png` in the project, so Run on `bricks` puts the texture on
 the wall with nothing set by hand. When a picture's run is done, file nodes look at the disk again at once.
 
@@ -1296,6 +1298,36 @@ between the two meshes, reduces the differences to `-shapes` shapes, and trains 
 scene file: no file beside the scene, nothing to install (`-file` also writes it out as safetensors). It returns the
 node, the error left on the poses it learned, and how many poses and shapes it used.
 Everything in it is Aztek's own code; nothing is downloaded.
+
+### The smith and the apprentice
+
+`examples/mantis/machine_learning/the_smith_and_the_apprentice.ma` (since 16/12/2026) puts the context's parts in one
+yard. Two smiths strike two anvils together, four blows in 96 frames. The master's hammer arm is the slow one: a capped
+cylinder of 2,306 points skinned to shoulder, elbow, wrist and hand, with two clusters in front of the skin, a biceps
+that swells as the elbow folds and a forearm that tightens on the blow. The apprentice's arm is the same mesh on plain
+skin with `learnedSwing`, an `azMLDeformer` that `make_mantis_examples.mel` trains from the master's arm while the two
+stand in one place (96 poses, 10 shapes, off by 0.0008 on the poses it learned; about a second on two cores). His
+joints take the master's rotations and his chest joint then stands him at his own anvil, so the deformer plays the
+swelling back from the joints alone. Set `learnedSwing.envelope` to 0 to see the plain skin. Each anvil is placed
+where its smith's hammer comes down at the first blow.
+
+Two questions stand ready on models that are not downloaded, as none comes with Aztek: `advice` asks SmolLM2 135M
+what a master tells an apprentice about the swing (Download on `smol`, then Run on `advice`), and `signPainting` asks
+a Stable Diffusion 1.5 repository (its licence is the publisher's) for the sign over the yard, writing
+`images/smithy_sign.png` in the project, which the sign's file node reads: Run on it puts the picture on the sign.
+Until then the sign is the colour of a missing texture and the Script Editor says the texture is not found. The yard
+is brick, cobbles, rusty iron, bark, planks and wood from `sourceimages/`, a noise on the glowing coals (emission), a
+fractal on the aprons and a checker on the caps, plain colours on the rest, under the orchard sky, a sun and the
+coals' light.
+
+`the_smith_and_the_apprentice_strikes` in `mantis_examples.rs` checks it: over twelve frames the apprentice's arm is on
+average within a tenth of the distance from the master's that the plain skin is (0.0005 against 0.021 on
+16/12/2026; the test asks for more than 0.01 from the plain skin), both hammers are over their anvils' faces and meet them at frames 12, 36, 60 and 84 and never go into them; the
+wrong ways: a jump to the last frame and back first, played twice, `mlRun -wait signPainting` with no model (it fails
+with the reason and the scene keeps its nodes), and saved half way after an envelope set and undone, then opened and
+played again.
+
+![Two screens: the smiths at the first blow, and the Machine Learning context with the two models, their questions and the learned deformer on the apprentice's arm](mantis-example-smith.png)
 
 ### A training never takes Aztek down
 

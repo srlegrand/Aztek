@@ -1,2 +1,0 @@
-title: A texture from words
-text: A picture model asked for an old brick wall; Run on bricks writes the picture and the wall's surface takes it as its texture.

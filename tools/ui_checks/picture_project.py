@@ -106,7 +106,7 @@ def run():
     check["images_rule"] = cmds.workspace(fileRuleEntry="images")
     root = Path(check["project_at_start"])
     check["folders_at_start"] = sorted(p.name for p in root.iterdir()) if root.is_dir() else []
-    cmds.file(str(examples / "machine_learning/a_texture_from_words.ma"), o=True, f=True)
+    cmds.file(str(examples.parent.parent / "tests/unit_scenes/machine_learning/a_texture_from_words.ma"), o=True, f=True)
     cmds.contextView(context="ml")
     for panel in cmds.getPanel(type="modelPanel") or []:
         cmds.modelEditor(panel, e=True, displayTextures=True, displayAppearance="smoothShaded")

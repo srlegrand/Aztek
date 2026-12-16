@@ -72,7 +72,7 @@ pub(super) fn walk_ordered(doc: &Doc, shape: usize, stored: &HashMap<usize, MaMe
             "groupParts" | "groupId" | "unitConversion" => {}
             "polyTweak" => o.steps.push(Step::Tweak(next)),
             "skinCluster" => o.steps.push(Step::Skin(next)),
-            "transformGeometry" => o.steps.push(Step::Transform(next)),
+            "transformGeometry" | crate::poly_edits::TYPE => o.steps.push(Step::Transform(next)),
             t if file_deformer(t) => o.steps.push(Step::Deformer(next, index)),
             // A cut through a face isn't read as one.
             "polySplit" if file_split_points(n).is_none() && !n.adds.iter().any(|a| a.long == "points") => return None,
@@ -424,7 +424,7 @@ impl Writer<'_> {
             if steps.contains(&id) {
                 return Err("its history loops".into());
             }
-            if history_type(&t.name).is_some() || t.name == history::TWEAK_TYPE {
+            if history_type(&t.name).is_some() || t.name == history::TWEAK_TYPE || t.name == crate::poly_edits::TYPE {
                 steps.push(id);
                 p = PlugRef::new(id, INPUT_POLYMESH as i32);
             } else if t.name == "transformGeometry" {
@@ -515,6 +515,13 @@ impl Writer<'_> {
                 self.pending_nodes_push(text);
                 self.conn(&prev, &format!("{path}.ig"));
                 prev = format!("{path}.og");
+            } else if t.name == crate::poly_edits::TYPE {
+                // The modelling node is no node of the reference's: written as itself, its edits in `edits`.
+                let mut text = format!("createNode {} -n {};\n", crate::poly_edits::TYPE, quoted(&path));
+                text.push_str(&self.plain_attr_lines(id));
+                self.pending_nodes_push(text);
+                self.conn(&prev, &format!("{path}.ip"));
+                prev = format!("{path}.out");
             } else if t.name == history::TWEAK_TYPE {
                 let mut text = format!("createNode polyTweak -n {};\n", quoted(&path));
                 let saved = history::tweaks_json(&self.s.graph, id);

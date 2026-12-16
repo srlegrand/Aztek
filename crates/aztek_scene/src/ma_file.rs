@@ -1361,7 +1361,7 @@ const DRAW_CHANNELS: &[&str] = &[
 ];
 
 /// Rigging and animation nodes that are all attributes and connections.
-const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "azPlayblastOut", "azJob", "azDispatcher", "azModel", "azInfer", "azRtTime", "azRtKey", "azRtAxis", "azRtMouse", "azRtWave", "azRtMath", "azRtRemap", "azRtSmooth", "azRtIntegrate", "azRtCompare", "azRtSwitch", "azRtCounter", "azRtLatch", "azRtDistance", "azRtClone", "azRtPulse", "azRtEnvelope", "azRtSpring", "azRtRandom", "azRtTimer", "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
+const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "azPlayblastOut", "azJob", "azDispatcher", "azModel", "azInfer", "azPolyEdits", "azRtTime", "azRtKey", "azRtAxis", "azRtMouse", "azRtWave", "azRtMath", "azRtRemap", "azRtSmooth", "azRtIntegrate", "azRtCompare", "azRtSwitch", "azRtCounter", "azRtLatch", "azRtDistance", "azRtClone", "azRtPulse", "azRtEnvelope", "azRtSpring", "azRtRandom", "azRtTimer", "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
 /// The same under a transform.
 const PLAIN_SHAPES: &[&str] = &["hairSystem", "imagePlane", "poseInterpolator", "xgmSplineDescription", "solver", "particles", "field", "emitter", "follicle", "distanceDimShape", "paramDimension", "annotationShape", "dropoffLocator", "lattice", "baseLattice", "softModHandle", "mayaUsdProxyShape", "AL_usdmaya_ProxyShape", "ProxyUsdGeomCamera"];
 
@@ -1873,6 +1873,8 @@ fn walk_chain(doc: &Doc, shape: usize, stored: &HashMap<usize, MaMesh>) -> Chain
             "skinCluster" => c.deformers.insert(0, (next, index)),
             // Freeze Transformations' move on a mesh with history.
             "transformGeometry" => c.deformers.insert(0, (next, 0)),
+            // The modelling node: its edits run in the chain as a per-edit node's would.
+            crate::poly_edits::TYPE => c.deformers.insert(0, (next, 0)),
             t if file_deformer(t) => c.deformers.insert(0, (next, index)),
             "tweak" => c.vertex_tweaks.push(next),
             // A colour set changes no points.
@@ -2653,7 +2655,7 @@ impl Build<'_> {
                 skin::SKIN_TYPE => self.create_skin(d),
                 crate::history::TWEAK_TYPE => self.create_chain_tweak(d),
                 // Made with the plain nodes, matrix and all.
-                "transformGeometry" => {
+                "transformGeometry" | crate::poly_edits::TYPE => {
                     self.used[d] = true;
                     self.ids[d]
                 }
@@ -6068,8 +6070,11 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
     keep.retain(|&id| g.node(id).is_some_and(|n| n.reference_id() == 0));
     // A mesh's history is written as the geometry it makes: Freeze Transformations' move on one goes with the rest.
     keep.retain(|&id| {
-        !g.node(id).is_some_and(|n| n.ty().name == "transformGeometry")
-            || !g.destinations(&PlugRef::new(id, 3)).iter().any(|d| g.node(d.node).is_some_and(|n| n.ty().is_a("mesh") || crate::modifiers::is_modifier(g, d.node) || g.node(d.node).is_some_and(|n| n.ty().is_a(crate::history::BASE_TYPE))))
+        // The modelling node goes with the history it is part of too.
+        let fold_in_chain = g.node(id).is_some_and(|n| n.ty().name == crate::poly_edits::TYPE)
+            && g.destinations(&PlugRef::new(id, crate::poly_edits::OUT as i32)).iter().any(|d| g.node(d.node).is_some_and(|n| n.ty().is_a("mesh") || n.ty().is_a(crate::history::BASE_TYPE) || n.ty().name == crate::history::TWEAK_TYPE || n.ty().name == crate::poly_edits::TYPE) || crate::modifiers::is_modifier(g, d.node));
+        !fold_in_chain && (!g.node(id).is_some_and(|n| n.ty().name == "transformGeometry")
+            || !g.destinations(&PlugRef::new(id, 3)).iter().any(|d| g.node(d.node).is_some_and(|n| n.ty().is_a("mesh") || n.ty().name == crate::poly_edits::TYPE || crate::modifiers::is_modifier(g, d.node) || g.node(d.node).is_some_and(|n| n.ty().is_a(crate::history::BASE_TYPE)))))
     });
     let used: HashSet<String> = g.nodes().iter().filter_map(|&id| g.node(id).map(|n| n.name().to_string())).collect();
     let roots = g.roots().to_vec();

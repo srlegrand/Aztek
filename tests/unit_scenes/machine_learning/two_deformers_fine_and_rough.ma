@@ -1,5 +1,5 @@
 //Maya ASCII 2024 scene
-//Name: .two_deformers_fine_and_rough.ma.tmp
+//Name: two_deformers_fine_and_rough.ma
 //Codeset: UTF-8
 requires maya "2024";
 requires "mtoa" "1.0";
@@ -166,7 +166,7 @@ createNode shadingEngine -n "slowSG";
 	setAttr ".ihi" 0;
 	setAttr ".ro" yes;
 createNode file -n "slowImage";
-	setAttr ".ftn" -type "string" "sourceimages/wood.jpg";
+	setAttr ".ftn" -type "string" "../../../examples/mantis/sourceimages/wood.jpg";
 createNode place2dTexture -n "slowImagePlace";
 createNode polyCylinder -n "polyCylinder1";
 	setAttr ".r" 0.5;
@@ -698,4 +698,4 @@ connectAttr "slowImagePlace.msg" ":defaultRenderUtilityList1.u" -na;
 connectAttr "slowSG.pa" ":renderPartition.st" -na;
 connectAttr "slowShape.iog" "slowSG.dsm" -na;
 connectAttr "slowSurface.msg" ":defaultShaderList1.s" -na;
-// End of .two_deformers_fine_and_rough.ma.tmp
+// End of two_deformers_fine_and_rough.ma
