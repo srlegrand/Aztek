@@ -220,7 +220,11 @@ object to light it or stop lighting it, or use Make and Break Light Links in the
 links. Light filters, the blocker and the decay, stand over the lights they are on: drag one onto a light to put it on,
 or make one on the selected lights from the Tab menu. Collections gather objects by name and type when asked
 (`lamp* -lampBroken`, mesh), and a light linked to one lights what it gathers now, whatever the scene adds later; each
-collection stands in the network wired to what it holds, with its pattern on its line.
+collection stands in the network wired to what it holds, with its pattern on its line. Render layers are there
+underneath, with the reference's commands (`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`,
+`editRenderLayerGlobals`): a layer holds some objects and lights and its own values for some plugs; making it current
+sets them, Harold renders and the view draws only what it holds, and files keep it as the reference's do. The layers
+as nodes in this context come next.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -239,6 +243,12 @@ collection stands in the network wired to what it holds, with its pattern on its
 
 ![The night market in Harold: stalls of bread, fruit and cloth under checked roofs, lanterns over the lane, a cart coming down it](examples/mantis/lighting/the_night_market.thumb.png)
 *`the_night_market` rendered by Harold: each light lights what its collection gathers.*
+
+![The night market rendered by Harold in three render layers: as it is at dusk, at midnight with the sky all but gone and the moon bluer, and the stalls alone](docs/mantis-render-layers.png)
+*`the_night_market` in its three render layers: `defaultRenderLayer`; `midnight`, a global layer whose own values dim the sky and brighten the lantern glow and the moon; `stallsOnly`, the stalls with their lamps and nothing else.*
+
+![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
+*The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle, the moon on the backdrop dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage, and a cloud's shadow crosses the painted moon.*
@@ -687,7 +697,8 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; a USD lighting
+there are any; the gobo and barn doors; render layers as nodes in the Lighting context, the render setup's overrides
+and a render per layer; the rest of a USD lighting
 context; the selection over Harold in the view and its render in a worker process; a Compositing context; a small
 compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and

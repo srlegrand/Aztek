@@ -72,6 +72,7 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   autoKeyframe, held values), `uv_ops.rs` (maps and shells from corner UVs, projections, unfold, layout, cut, sew,
   polyEditUV; each a history node holding a UvEdit), `rig.rs` (joint, orientJoint, skinCluster, skinPercent,
   constraints, ikHandle), `ik.rs` (RP, SC, spline), `constraint.rs`, `skin.rs` (weights, painting, mirror, copy),
+  `render_layers.rs` (render layers, their members and adjustments, the current layer),
   `deform*.rs` (nonLinear, cluster, blendShape, lattice, wrap, wire, delta mush, softMod and the rest), `curves.rs` and
   `surfaces.rs` (NURBS), `sculpt.rs`, `hik*.rs` (HumanIK: nodes, slots, retarget, commands), `ma_file.rs` and `ma_file/deformers.rs` (.ma read and
   write, and Aztek's own `.aza` text and `.azb` binary, the binary in `azb_file.rs`, the modelling node's edits as a list in `aza_edits.rs`, docs/SCENE_FORMAT.md), `references.rs`, `ref_cmds.rs` (polyEvaluate, listConnections, filterExpand, ...), `collections.rs` (Mantis: `azCollection`, a set that gathers by name and type pattern, which light links take). New commands register in

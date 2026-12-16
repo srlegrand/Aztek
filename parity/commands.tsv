@@ -199,7 +199,7 @@ createDisplayLayer	done	auto
 createEditor	missing	
 createLayeredPsdFile	missing	
 createNode	done	auto
-createRenderLayer	missing	
+createRenderLayer	done	auto
 createSubdivRegion	n/a	out of scope (decided 02/12/2026): the old subdivision surfaces
 ctxAbort	done	auto
 ctxCompletion	done	auto
@@ -303,9 +303,9 @@ dynamicLoad	done	auto
 editDisplayLayerGlobals	done	auto
 editDisplayLayerMembers	done	auto
 editMetadata	done	auto
-editRenderLayerAdjustment	missing	
-editRenderLayerGlobals	missing	
-editRenderLayerMembers	missing	
+editRenderLayerAdjustment	done	auto
+editRenderLayerGlobals	done	auto
+editRenderLayerMembers	done	auto
 editor	done	auto
 editorTemplate	done	auto
 effector	done	auto

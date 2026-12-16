@@ -957,6 +957,53 @@ and the footlights fade out towards the back of the stage. The unit scenes `a_bl
 `a_light_that_fades_by_distance`, `every_kind_of_blocker` and `a_filter_on_two_lights_and_one_on_none` hold one
 case each.
 
+### Render layers
+
+Since 16/12/2026 the reference's render layers are there underneath (`crates/aztek_scene/src/render_layers.rs`), the
+ground the render setup's layers and overrides will stand on (Lighting 6.1d2 to d4). Commands, with the reference's
+flags:
+
+- `createRenderLayer` makes a layer of the objects named, or the selection, and the transforms below them (not with
+  `-noRecurse`), `-empty` for none; `-name` (`layer1` when not given), `-number`, `-global` for a layer that holds
+  every object, `-makeCurrent`. It returns the layer's name.
+- `editRenderLayerMembers layer objects` puts objects in, `-remove` takes them out, `-q` lists the members. The
+  default layer (`defaultRenderLayer`), and a global layer, hold every object and take no edits.
+- `editRenderLayerGlobals -currentRenderLayer layer` makes a layer current; `-q -crl` names it.
+- `editRenderLayerAdjustment plugs` gives the current layer (or `-layer`) a value of its own for each plug, `-remove`
+  takes it off. `-q -layer l` lists the plugs a layer adjusts (`-nodeLog` their nodes), `-q plugs` the layers that
+  adjust them. Booleans, numbers, enums, colours and vectors, and strings can be adjusted. The default layer takes no
+  adjustments, and a plug driven by a connection none ("only values can be adjusted").
+
+How it works:
+
+- An object is in a layer when its `message` is connected to the layer's `dagSetMembers`; what is under it is in the
+  layer with it.
+- The scene's plugs always hold the current layer's values. Switching layers keeps what the leaving layer's plugs hold
+  now as its values, puts back the values they have outside any layer, and sets the new layer's. While a layer other
+  than the default is current, the default layer's adjustments hold the values to go back to, as the reference's files
+  show them. So a plug changed while its layer is current changes the layer's value, and one changed outside changes
+  the value outside. Undo takes a switch back as one step.
+- Harold renders only what the current layer holds, lights included, and the viewport draws only that. An object made
+  while a layer other than the default is current joins it, so it is seen where it was made.
+- A layer deleted while current leaves the default layer current; the values outside it come back at the next switch.
+- In `.ma`, `.aza` and `.azb` a layer is `createNode renderLayer`, its number from `renderLayerManager.rlmi[n]` into
+  its `.rlid`, a member as `object.rlio[k]` into `.dsm`, an adjustment as the plug into `.adjs[k].plg` with the value in
+  `.adjs[k].val`, and the current layer as the manager's `.crl`, as the reference writes a legacy render layer (from
+  what its files are remembered to hold; not checked against the reference itself here). A file saved in a layer opens
+  in it. An imported file's layers join the scene's, renamed and renumbered where theirs are taken, and the scene's
+  current layer stays; the imported plugs take their values outside their layers.
+- Inside Aztek an adjustment's value is kept as text with its type (`f 0.5`, `v 1 0 0`, `b 1`), so `getAttr
+  layer.adjs[0].val` gives that text; files hold it as the reference does.
+
+Not yet: the layers as nodes in the Lighting context (6.1d2), the render setup's layers, collections and overrides
+(6.1d3), a render per layer (6.1d4), the Render Layer Editor, and adjusting a connection or a
+material assignment.
+
+`the_night_market` (Lighting) has two layers: `midnight`, a global layer whose own values dim the sky dome and
+brighten the lantern glow and the moon, and `stallsOnly`, the stalls with their lamps and goods and the sky. The unit
+scenes `a_layer_with_two_of_three_objects`, `a_layer_that_changes_a_light` and `saved_in_a_render_layer` hold one case
+each.
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do

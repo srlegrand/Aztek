@@ -262,7 +262,7 @@ How an item is worked:
      - d1. Render layers underneath: `createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerGlobals
        -currentRenderLayer` and `editRenderLayerAdjustment`, a layer's members and adjusted values, switching layers
        setting and restoring the values, saved to and read from files, Harold rendering the current layer's members
-       only. (in progress, 16/12/2026 17:40 UTC)
+       only: done 16/12/2026 (see Done).
      - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there.
      - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
@@ -325,6 +325,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
+  `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
+  outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
+  current layer are as the reference is remembered to behave. Could one file saved by the reference in a layer with an
+  adjustment be put in the ignored folder, to check against?
 - Lighting 6.1c (16/12/2026): collections are built under the working names `azCollection` (the node type, an
   object set underneath) and `collection` (the command), kept in `crates/aztek_scene/src/collections.rs`. Both names
   are yours to give. A `.ma` holding one does not open in the reference, as with the other Mantis nodes.
@@ -558,6 +563,16 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Lighting 6.1d1, render layers underneath (`aztek_scene/src/render_layers.rs`). `createRenderLayer`,
+  `editRenderLayerMembers`, `editRenderLayerGlobals -currentRenderLayer` and `editRenderLayerAdjustment` with the
+  reference's flags; members by `message` into `dagSetMembers`, adjustments as plugs into `adjustments[k].plug` with
+  the layer's value beside; switching keeps the leaving layer's values, puts back those outside it (held by the default
+  layer meanwhile) and sets the new one's, as one undo step. Harold renders and the viewport draws the current layer's
+  members only. Read from and written to `.ma`, `.aza` and `.azb` as the reference writes a legacy layer (`rlio` into
+  `dsm`, `adjs[k].plg` and `.val`, `rlmi` and `crl`), from memory of its files, not checked against the reference.
+  `the_night_market` has two layers; three unit scenes. Left: d2 to d4, adjusting a
+  connection or a material assignment, the Render Layer Editor.
 
 - 16/12/2026: Lighting 6.1c, collections (`aztek_scene/src/collections.rs`, working names `azCollection` and
   `collection`). An object set that gathers by a name pattern (`*`, `?`, `-` to leave out, `|` for paths) and a type
