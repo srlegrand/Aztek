@@ -28,6 +28,7 @@ SHOTS = [
     ("simulation", "simulation/washing_day_in_a_gale.ma", "gale", "mantis-example-washing-day", 60),
     ("rig", "rig_and_animation/a_robot_that_walks.ma", "lLegIk", "mantis-context-rig"),
     ("lighting", "lighting/a_courtyard_at_noon.ma", "sun", "mantis-context-lighting"),
+    ("lighting", "lighting/the_last_act.ma", "followSpot", "mantis-lighting-links", 60),
     ("compute", "../../tests/unit_scenes/compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("compute", "compute/the_mill_overnight.ma", "tonight", "mantis-example-mill", 48),
     ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),

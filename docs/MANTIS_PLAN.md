@@ -231,7 +231,7 @@ How an item is worked:
 
 ## 6. Lighting
 
-1. (a in progress, 16/12/2026 09:50 UTC) Past a view of the lights: a USD lighting context. Layers and overrides as
+1. (a done 16/12/2026) Past a view of the lights: a USD lighting context. Layers and overrides as
    nodes, light linking, light filters, collections and pattern-based assignment, render settings and render passes
    as prims, variants, per-shot overrides on a shared sequence setup, a live Harold preview. Take the best of the
    node-based lighting tools that exist; nothing copied.
@@ -239,7 +239,7 @@ How an item is worked:
    - a. Light linking in the Lighting context: the line under each light says what it lights, a light that lights only
      some objects is wired to them, a wire dragged from a light to an object makes or breaks the link, the Tab menu
      makes and breaks links between the selected lights and objects, and Harold renders by it. An example and unit
-     scenes.
+     scenes: done 16/12/2026 (see Done).
    - b. Light filters (the reference renderer's blocker, gobo and decay) as nodes above the lights they act on, with
      Harold honouring them.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take.
@@ -295,6 +295,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1a (16/12/2026): a light that lights more than 12 objects (and not all) is not wired to them, only its
+  line says how many, since a row of dozens of objects runs off the view (`the_last_act`'s footlights light 37). Is
+  12 right, or should such a light show what it is kept from instead?
+- Lighting 6.1a: Harold now renders a light out of the default light set (Illuminates by Default off) dark until it
+  is linked, also in a scene with no links at all; before, it lit everything there. It is `main`'s file
+  (`aztek_scene/src/harold/mod.rs`): take it to `main`?
 - Scene format 4.1a (16/12/2026): the text form is built under the working names `aztekAscii` (the `file -type` and
   translator name), `.aza`, the first line `//Aztek ASCII 1.0 scene` and `requires aztek "<version>"`, kept in
   `crates/aztek_scene/src/ma_file.rs` and `app/src/fileoptions.h`. The plan named the extensions; the type name and the
@@ -502,6 +508,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Lighting 6.1a, light linking in the Lighting context (`aztek_host/src/context_graph.rs`). The line
+  under each light says `lights all N`, `lights n of N` or `lights none`; a light that lights some but not all, and
+  no more than 12 (`LINKS_SHOWN`), is wired to each object it lights, at the edge; an object selected in the scene
+  stands at the edge; a drag between a light and an object offers Light or Stop Lighting; Tab has Make and Break Light
+  Links for the selection. Harold now leaves a light out of the default light set dark until it is linked, also with
+  no links in the scene (it lit everything before; `aztek_scene/src/harold/mod.rs`). Example `the_last_act`, unit
+  scenes `a_light_that_lights_one_object`, `a_light_kept_from_the_floor`, `a_light_that_lights_nothing`. Tests in
+  `context_graph.rs`, `mantis_examples.rs` and `aztek_scene/tests/harold.rs`. Left: the viewport was not checked for
+  a light out of the default set with no links (`aztek_host/src/lighting.rs` handles it by its own code); shadow links
+  are not shown.
 
 - 16/12/2026: Stability pass, Scene, all 6 scenes (1 example, 5 unit scenes, the new `.aza` one among them; the third
   pass over this context): `context_stability.py scene scene` under Xvfb, about 25 minutes. Aztek was there at the
