@@ -237,6 +237,191 @@ pub enum Filter {
     /// `height_edge` across Y, as a part of the half width) and along `axis` by `ramp`. `roundness` turns the box's
     /// and the plane's square section into a circle.
     Blocker { to_local: Mat4, shape: BlockerShape, density: f32, roundness: f32, width_edge: f32, height_edge: f32, ramp: f32, axis: u8, color: Vec3 },
+    /// A slide in front of a spot light: light leaving the spot is coloured by the slide, which spans the spot's cone
+    /// (`tan_half` is the tangent of half its angle). `to_light` takes world directions into the light's space, where it
+    /// points down -Z with +Y up.
+    Gobo(Box<Gobo>),
+    /// Four flaps over a spot light's opening that cut its light off from the top, right, bottom and left.
+    BarnDoor(Box<BarnDoor>),
+}
+
+/// How a gobo's slide meets the light (`filterMode`).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoboMode {
+    /// The light times the slide, towards the plain light by density.
+    Blend,
+    /// The slide alone, whatever the density.
+    Replace,
+    /// The light plus the slide.
+    Add,
+    /// The light less the slide.
+    Sub,
+    /// As blend.
+    Mix,
+}
+
+/// What a gobo's slide does past its edges (`wrapS`, `wrapT`).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoboWrap {
+    Periodic,
+    Black,
+    Clamp,
+    Mirror,
+}
+
+/// A slide: its colours on a grid, row 0 at the bottom (V up), sampled with bilinear filtering.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct Slide {
+    pub w: u32,
+    pub h: u32,
+    pub texels: Vec<[f32; 3]>,
+}
+
+impl Slide {
+    /// One colour everywhere.
+    pub fn plain(c: Vec3) -> Slide {
+        Slide { w: 1, h: 1, texels: vec![c.to_array()] }
+    }
+
+    /// The slide at (s, t) in 0..1, already wrapped.
+    pub fn at(&self, s: f32, t: f32) -> Vec3 {
+        let (w, h) = (self.w.max(1) as usize, self.h.max(1) as usize);
+        if self.texels.len() < w * h {
+            return Vec3::ONE;
+        }
+        if w * h == 1 {
+            return Vec3::from_array(self.texels[0]);
+        }
+        let x = (s * w as f32 - 0.5).clamp(0.0, (w - 1) as f32);
+        let y = (t * h as f32 - 0.5).clamp(0.0, (h - 1) as f32);
+        let (x0, y0) = (x.floor() as usize, y.floor() as usize);
+        let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
+        let (fx, fy) = (x - x0 as f32, y - y0 as f32);
+        let p = |x: usize, y: usize| Vec3::from_array(self.texels[y * w + x]);
+        p(x0, y0).lerp(p(x1, y0), fx).lerp(p(x0, y1).lerp(p(x1, y1), fx), fy)
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct Gobo {
+    pub to_light: Mat4,
+    pub tan_half: f32,
+    pub slide: Slide,
+    /// Turn of the slide about its middle, in radians.
+    pub rotate: f32,
+    pub offset: Vec2,
+    /// How many times the slide fits across the cone in S and T.
+    pub scale: Vec2,
+    pub wrap: [GoboWrap; 2],
+    /// 0: the slide in full; 1: no slide.
+    pub density: f32,
+    pub mode: GoboMode,
+}
+
+/// The flaps of a barn door, in the spot's square where S runs from the left (0) to the right (1) of its cone and T
+/// from the top (0) to the bottom (1). Each flap's inner edge runs between its two ends (top: left and right ends as
+/// heights; right: top and bottom ends as widths, and so on); `edge` softens it over that width.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct BarnDoor {
+    pub to_light: Mat4,
+    pub tan_half: f32,
+    /// Top flap: the edge's T at the left and at the right, and its softness.
+    pub top: [f32; 3],
+    /// Right flap: the edge's S at the top and at the bottom, and its softness.
+    pub right: [f32; 3],
+    /// Bottom flap: the edge's T at the left and at the right, and its softness.
+    pub bottom: [f32; 3],
+    /// Left flap: the edge's S at the top and at the bottom, and its softness.
+    pub left: [f32; 3],
+}
+
+/// Where light leaving a spot towards `-wi` crosses its square: (S, T) with S right and T up, 0.5 in the middle,
+/// 0 and 1 at the cone's edge. None behind the light.
+fn spot_square(to_light: &Mat4, tan_half: f32, wi: Vec3) -> Option<(f32, f32)> {
+    let d = to_light.transform_vector3(-wi);
+    let ahead = -d.z;
+    if !(ahead > 1e-9) || !(tan_half > 1e-6) || !tan_half.is_finite() {
+        return None;
+    }
+    let s = 0.5 + d.x / ahead / (2.0 * tan_half);
+    let t = 0.5 + d.y / ahead / (2.0 * tan_half);
+    (s.is_finite() && t.is_finite()).then_some((s, t))
+}
+
+fn wrap(w: GoboWrap, x: f32) -> Option<f32> {
+    match w {
+        GoboWrap::Periodic => Some(x - x.floor()),
+        GoboWrap::Black => (0.0..=1.0).contains(&x).then_some(x),
+        GoboWrap::Clamp => Some(x.clamp(0.0, 1.0)),
+        GoboWrap::Mirror => {
+            let m = x.rem_euclid(2.0);
+            Some(if m > 1.0 { 2.0 - m } else { m })
+        }
+    }
+}
+
+impl Gobo {
+    /// The slide's colour on light leaving the spot towards `-wi`.
+    pub fn at(&self, wi: Vec3) -> Vec3 {
+        let Some((s, t)) = spot_square(&self.to_light, self.tan_half, wi) else { return Vec3::ONE };
+        // About the middle: turned, scaled, then moved.
+        let (sin, cos) = self.rotate.sin_cos();
+        let (x, y) = (s - 0.5, t - 0.5);
+        let (x, y) = (x * cos + y * sin, -x * sin + y * cos);
+        let sc = |v: f32| if v.is_finite() && v.abs() > 1e-6 { v } else { 1.0 };
+        let u = x * sc(self.scale.x) + 0.5 + if self.offset.x.is_finite() { self.offset.x } else { 0.0 };
+        let v = y * sc(self.scale.y) + 0.5 + if self.offset.y.is_finite() { self.offset.y } else { 0.0 };
+        let slide = match (wrap(self.wrap[0], u), wrap(self.wrap[1], v)) {
+            (Some(u), Some(v)) => self.slide.at(u, v),
+            _ => Vec3::ZERO,
+        }
+        .max(Vec3::ZERO);
+        let a = 1.0 - if self.density.is_finite() { self.density.clamp(0.0, 1.0) } else { 0.0 };
+        let out = match self.mode {
+            GoboMode::Blend | GoboMode::Mix => Vec3::ONE + (slide - Vec3::ONE) * a,
+            GoboMode::Replace => slide,
+            GoboMode::Add => Vec3::ONE + slide * a,
+            GoboMode::Sub => (Vec3::ONE - slide * a).max(Vec3::ZERO),
+        };
+        if out.is_finite() {
+            out
+        } else {
+            Vec3::ONE
+        }
+    }
+}
+
+impl BarnDoor {
+    /// How much of the light leaving the spot towards `-wi` the flaps let by.
+    pub fn at(&self, wi: Vec3) -> f32 {
+        let Some((s, t_up)) = spot_square(&self.to_light, self.tan_half, wi) else { return 1.0 };
+        let t = 1.0 - t_up;
+        let lerp = |a: f32, b: f32, x: f32| a + (b - a) * x.clamp(0.0, 1.0);
+        // Let by past an edge at `at`, softened over `e` centred on it.
+        let past = |at: f32, e: f32, x: f32| {
+            let e = if e.is_finite() { e.max(0.0) } else { 0.0 };
+            if !at.is_finite() {
+                return 1.0;
+            }
+            smooth_between(at - e * 0.5, at + e * 0.5, x)
+        };
+        let mut f = 1.0;
+        // A flap at its open end (top and left at 0 or less, bottom and right at 1 or more) cuts nothing, not even
+        // the penumbra past the cone.
+        if self.top[0] > 0.0 || self.top[1] > 0.0 {
+            f *= past(lerp(self.top[0], self.top[1], s), self.top[2], t);
+        }
+        if self.bottom[0] < 1.0 || self.bottom[1] < 1.0 {
+            f *= 1.0 - past(lerp(self.bottom[0], self.bottom[1], s), self.bottom[2], t);
+        }
+        if self.left[0] > 0.0 || self.left[1] > 0.0 {
+            f *= past(lerp(self.left[0], self.left[1], t), self.left[2], s);
+        }
+        if self.right[0] < 1.0 || self.right[1] < 1.0 {
+            f *= 1.0 - past(lerp(self.right[0], self.right[1], t), self.right[2], s);
+        }
+        f.clamp(0.0, 1.0)
+    }
 }
 
 /// 0 at `a`, 1 at `b`, smooth between; a step at `a` when they meet.
@@ -383,6 +568,8 @@ impl Filter {
                 let a = (density.min(1.0) * cover).clamp(0.0, 1.0);
                 Vec3::ONE + (*color - Vec3::ONE) * a
             }
+            Filter::Gobo(g) => g.at(wi),
+            Filter::BarnDoor(b) => Vec3::splat(b.at(wi)),
         }
     }
 }
@@ -1087,6 +1274,142 @@ mod filter_tests {
         assert!(v.is_finite());
         let decay = Filter::Decay { near: Some((5.0, 1.0)), far: Some((f32::NAN, 2.0)) };
         let _ = decay.at(Vec3::ZERO, Vec3::Y, 3.0);
+    }
+
+    /// A spot at the origin pointing down -Z, its cone 90 degrees across (tan_half 1).
+    fn gobo(slide: Slide) -> Gobo {
+        Gobo { to_light: Mat4::IDENTITY, tan_half: 1.0, slide, rotate: 0.0, offset: Vec2::ZERO, scale: Vec2::ONE, wrap: [GoboWrap::Periodic; 2], density: 0.0, mode: GoboMode::Blend }
+    }
+
+    /// The direction from a point back to the spot, for light leaving it at (s, t) of its square.
+    fn towards_light(s: f32, t: f32) -> Vec3 {
+        -Vec3::new((s - 0.5) * 2.0, (t - 0.5) * 2.0, -1.0).normalize()
+    }
+
+    /// Left half red, right half blue; bottom row dark, top row light.
+    fn halves() -> Slide {
+        Slide { w: 2, h: 2, texels: vec![[0.5, 0.0, 0.0], [0.0, 0.0, 0.5], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]] }
+    }
+
+    #[test]
+    fn a_gobo_colours_the_spot_by_its_slide() {
+        let g = gobo(halves());
+        let left_top = g.at(towards_light(0.1, 0.9));
+        assert!(left_top.x > 0.9 && left_top.z < 0.05, "{left_top}");
+        let right_bottom = g.at(towards_light(0.9, 0.1));
+        assert!(right_bottom.z > 0.45 && right_bottom.z < 0.55 && right_bottom.x < 0.05, "{right_bottom}");
+        // Behind the light: nothing to colour.
+        assert_eq!(g.at(Vec3::NEG_Z), Vec3::ONE);
+        // Density 1: no slide; a half: half way to it.
+        let mut d = gobo(Slide::plain(Vec3::ZERO));
+        d.density = 1.0;
+        assert_eq!(d.at(towards_light(0.5, 0.5)), Vec3::ONE);
+        d.density = 0.5;
+        assert!((d.at(towards_light(0.5, 0.5)) - Vec3::splat(0.5)).length() < 1e-5);
+        // Replace ignores density; add and sub put the slide on and take it off.
+        d.mode = GoboMode::Replace;
+        assert_eq!(d.at(towards_light(0.5, 0.5)), Vec3::ZERO);
+        let mut a = gobo(Slide::plain(Vec3::splat(0.25)));
+        a.mode = GoboMode::Add;
+        assert!((a.at(towards_light(0.5, 0.5)).x - 1.25).abs() < 1e-5);
+        a.mode = GoboMode::Sub;
+        assert!((a.at(towards_light(0.5, 0.5)).x - 0.75).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_gobo_turns_scales_moves_and_wraps() {
+        // Turned half a turn: the left is now the right.
+        let mut g = gobo(halves());
+        g.rotate = std::f32::consts::PI;
+        assert!(g.at(towards_light(0.1, 0.5)).z > 0.45);
+        // Moved by half across: the same.
+        let mut g = gobo(halves());
+        g.offset = Vec2::new(0.5, 0.0);
+        assert!(g.at(towards_light(0.3, 0.5)).z > 0.45);
+        // Scaled 3 times, periodic: the slide three times across, so S 0.45 falls at 0.35 of a copy, its left half.
+        let mut g = gobo(halves());
+        g.scale = Vec2::new(3.0, 1.0);
+        assert!(g.at(towards_light(0.45, 0.5)).x > 0.45);
+        // Black past the edge.
+        g.wrap = [GoboWrap::Black, GoboWrap::Black];
+        assert_eq!(g.at(towards_light(0.05, 0.5)), Vec3::ZERO);
+        // Clamp and mirror stay on the slide.
+        g.wrap = [GoboWrap::Clamp, GoboWrap::Clamp];
+        assert!(g.at(towards_light(0.05, 0.5)).x > 0.45);
+        g.wrap = [GoboWrap::Mirror, GoboWrap::Mirror];
+        assert!(g.at(towards_light(0.05, 0.5)).max_element() > 0.45);
+    }
+
+    fn open_doors() -> BarnDoor {
+        BarnDoor { to_light: Mat4::IDENTITY, tan_half: 1.0, top: [0.0, 0.0, 0.0], right: [1.0, 1.0, 0.0], bottom: [1.0, 1.0, 0.0], left: [0.0, 0.0, 0.0] }
+    }
+
+    #[test]
+    fn barn_doors_cut_from_each_side() {
+        let open = open_doors();
+        for (s, t) in [(0.5, 0.5), (0.01, 0.99), (0.99, 0.01), (1.3, 0.5)] {
+            assert_eq!(open.at(towards_light(s, t)), 1.0, "open at {s} {t}");
+        }
+        // The top flap down a quarter: the top quarter dark (T counts down from the top).
+        let mut d = open_doors();
+        d.top = [0.25, 0.25, 0.0];
+        assert_eq!(d.at(towards_light(0.5, 0.9)), 0.0);
+        assert_eq!(d.at(towards_light(0.5, 0.6)), 1.0);
+        // Slanted: down a half at the left, none at the right.
+        d.top = [0.5, 0.0, 0.0];
+        assert_eq!(d.at(towards_light(0.1, 0.6)), 0.0);
+        assert_eq!(d.at(towards_light(0.9, 0.6)), 1.0);
+        // The right flap in to 0.75, softened over 0.2.
+        let mut r = open_doors();
+        r.right = [0.75, 0.75, 0.2];
+        assert_eq!(r.at(towards_light(0.5, 0.5)), 1.0);
+        assert!((r.at(towards_light(0.75, 0.5)) - 0.5).abs() < 1e-3);
+        assert_eq!(r.at(towards_light(0.9, 0.5)), 0.0);
+        // The bottom and the left.
+        let mut b = open_doors();
+        b.bottom = [0.8, 0.8, 0.0];
+        b.left = [0.3, 0.3, 0.0];
+        assert_eq!(b.at(towards_light(0.5, 0.1)), 0.0);
+        assert_eq!(b.at(towards_light(0.2, 0.5)), 0.0);
+        assert_eq!(b.at(towards_light(0.5, 0.5)), 1.0);
+        // Behind the light, and the doors closed on each other: no panic, a factor in 0..1.
+        assert_eq!(b.at(Vec3::NEG_Z), 1.0);
+        let shut = BarnDoor { to_light: Mat4::IDENTITY, tan_half: 1.0, top: [1.0, 1.0, 0.0], right: [0.0, 0.0, 0.0], bottom: [0.0, 0.0, 0.0], left: [1.0, 1.0, 0.0] };
+        assert_eq!(shut.at(towards_light(0.5, 0.5)), 0.0);
+    }
+
+    #[test]
+    fn gobo_and_doors_with_bad_values() {
+        let mut g = gobo(Slide { w: 4, h: 4, texels: vec![[1.0; 3]; 3] });
+        g.tan_half = 0.0;
+        assert_eq!(g.at(towards_light(0.5, 0.5)), Vec3::ONE);
+        g.tan_half = f32::NAN;
+        g.scale = Vec2::new(0.0, f32::NAN);
+        g.offset = Vec2::splat(f32::INFINITY);
+        g.density = f32::NAN;
+        g.rotate = f32::NAN;
+        assert!(g.at(towards_light(0.5, 0.5)).is_finite());
+        g.tan_half = 1.0;
+        // Fewer texels than the grid says: plain light, no panic.
+        assert_eq!(g.at(towards_light(0.5, 0.5)), Vec3::ONE);
+        let empty = gobo(Slide { w: 0, h: 0, texels: Vec::new() });
+        assert!(empty.at(towards_light(0.5, 0.5)).is_finite());
+        let d = BarnDoor { to_light: Mat4::from_scale(Vec3::ZERO), tan_half: f32::INFINITY, top: [f32::NAN, 2.0, -1.0], right: [f32::NAN; 3], bottom: [-5.0, 9.0, f32::INFINITY], left: [0.5, 0.5, f32::NAN] };
+        let v = d.at(towards_light(0.5, 0.5));
+        assert!((0.0..=1.0).contains(&v));
+    }
+
+    #[test]
+    fn a_spot_through_a_gobo_and_doors() {
+        let mut l = Light::new("spot", Shape::Spot { pos: Vec3::new(0.0, 0.0, 4.0), radius: 0.0, frame: Frame::from_n(Vec3::NEG_Z), cos_outer: 0.5, cos_inner: 0.6, dropoff: 0.0 }, Vec3::ONE);
+        let to_light = Mat4::from_translation(Vec3::new(0.0, 0.0, 4.0)).inverse();
+        l.filters.push(Filter::Gobo(Box::new(Gobo { to_light, ..gobo(Slide::plain(Vec3::new(1.0, 0.5, 0.0))) })));
+        let le = l.sample(Vec3::ZERO, Vec3::Z, Vec2::ZERO).unwrap().le;
+        assert!(le.x > 0.0 && (le.y / le.x - 0.5).abs() < 1e-4 && le.z == 0.0, "{le}");
+        l.filters.push(Filter::BarnDoor(Box::new(BarnDoor { to_light, top: [0.6, 0.6, 0.0], ..open_doors() })));
+        assert_eq!(l.sample(Vec3::ZERO, Vec3::Z, Vec2::ZERO).unwrap().le, Vec3::ZERO);
+        // Lower down, below the flap's edge: lit.
+        assert!(l.sample(Vec3::new(0.0, -2.0, 0.0), Vec3::Z, Vec2::ZERO).unwrap().le.x > 0.0);
     }
 
     #[test]

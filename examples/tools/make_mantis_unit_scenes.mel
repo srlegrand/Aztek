@@ -888,6 +888,81 @@ editRenderLayerAdjustment ballShape.castsShadows sunShape.intensity;
 setAttr ballShape.castsShadows 0; setAttr sunShape.intensity 2.5;
 camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
 mantisSave("lighting", "saved_in_a_render_layer");
+// Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
+{
+file -f -new;
+polyPlane -n "floor" -w 20 -h 20;
+polyPlane -n "wall" -w 20 -h 10; rotate 90 0 0 wall; move 0 5 -6 wall;
+mantisImage("floor", "planks.jpg", 4, 0.6);
+mantisColor("wall", 0.8, 0.75, 0.65, 0.9, 0);
+spotLight -n "moon" -intensity 2 -coneAngle 30 -rgb 0.6 0.75 1; move 0 6 6 moon; rotate -18 0 0 moon;
+directionalLight -n "fill" -intensity 0.12 -rgb 1 0.8 0.6; rotate -40 30 0 fill;
+createNode aiGobo -n "window";
+string $f = `shadingNode -asTexture -isColorManaged file -n "windowSlide"`;
+global string $gMantisImages;
+setAttr -type "string" ($f + ".fileTextureName") ($gMantisImages + "gobo_window.png");
+mantisPlace($f, 1);
+connectAttr ($f + ".outColor") window.slidemap;
+setAttr window.wrapS 1; setAttr window.wrapT 1;
+connectAttr -na window.message moonShape.aiFilters;
+camera -n "shotCam"; move 0 6 16 shotCam; rotate -14 0 0 shotCam;
+mantisSave("lighting", "a_window_gobo_on_the_wall");
+}
+
+// Gobos: a procedural slide (a grid) turned, scaled twice across and mirrored past its edge, at half density, in
+// add mode on a second spot.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+mantisColor("floor", 0.7, 0.7, 0.72, 0.8, 0);
+spotLight -n "turned" -intensity 2.5 -coneAngle 50 -penumbra 3; move -4 9 0 turned; rotate -90 0 0 turned;
+createNode aiGobo -n "lines";
+string $g = `shadingNode -asTexture grid -n "linesSlide"`;
+mantisPlace($g, 2);
+setAttr ($g + ".lineColor") -type double3 0 0 0; setAttr ($g + ".fillerColor") -type double3 1 0.8 0.4;
+connectAttr ($g + ".outColor") lines.slidemap;
+setAttr lines.rotate 30; setAttr lines.scaleS 2; setAttr lines.wrapS 3; setAttr lines.density 0.5;
+connectAttr -na lines.message turnedShape.aiFilters;
+spotLight -n "added" -intensity 1 -coneAngle 50 -penumbra 3 -rgb 0.4 0.6 1; move 5 9 0 added; rotate -90 0 0 added;
+createNode aiGobo -n "plus";
+setAttr plus.slidemap -type double3 0.6 0.2 0; setAttr plus.filterMode 2;
+connectAttr -na plus.message addedShape.aiFilters;
+camera -n "shotCam"; move 0 18 18 shotCam; rotate -45 0 0 shotCam;
+mantisSave("lighting", "a_gobo_of_a_texture_turned");
+}
+
+// Barn doors: all four flaps in, the top one slanted and the right one soft, cutting a spot's circle to a shape.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+mantisImage("floor", "cobbles.jpg", 4, 0.8);
+polyCube -n "crate" -w 1.5 -h 1.5 -d 1.5; move 1 0.75 1 crate;
+mantisImage("crate", "wood.jpg", 1, 0.6);
+spotLight -n "fresnel" -intensity 3 -coneAngle 60 -penumbra 2 -rgb 1 0.9 0.75; move 0 9 0 fresnel; rotate -90 0 0 fresnel;
+createNode aiBarndoor -n "doors";
+setAttr doors.barndoorTopLeft 0.35; setAttr doors.barndoorTopRight 0.1;
+setAttr doors.barndoorRightTop 0.75; setAttr doors.barndoorRightBottom 0.75; setAttr doors.barndoorRightEdge 0.15;
+setAttr doors.barndoorBottomLeft 0.85; setAttr doors.barndoorBottomRight 0.85;
+setAttr doors.barndoorLeftTop 0.2; setAttr doors.barndoorLeftBottom 0.2;
+connectAttr -na doors.message fresnelShape.aiFilters;
+camera -n "shotCam"; move 0 14 14 shotCam; rotate -45 0 0 shotCam;
+mantisSave("lighting", "barn_doors_on_a_spot");
+}
+
+// Gobos and barn doors act only on spot lights: on a point light they are said and passed over, and it lights as if
+// they were not there.
+{
+file -f -new;
+polyPlane -n "floor" -w 20 -h 20;
+mantisColor("floor", 0.6, 0.65, 0.5, 0.8, 0);
+pointLight -n "bulb" -intensity 1.2; move 0 4 0 bulb;
+createNode aiGobo -n "unused"; setAttr unused.slidemap -type double3 0 0 0;
+connectAttr -na unused.message bulbShape.aiFilters;
+createNode aiBarndoor -n "unusedDoors"; setAttr unusedDoors.barndoorTopLeft 1; setAttr unusedDoors.barndoorTopRight 1;
+connectAttr -na unusedDoors.message bulbShape.aiFilters;
+camera -n "shotCam"; move 0 8 12 shotCam; rotate -32 0 0 shotCam;
+mantisSave("lighting", "a_gobo_on_a_point_light");
+}
 
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the

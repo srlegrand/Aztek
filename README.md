@@ -217,14 +217,15 @@ UberShade, a button over the view, shows the same network in the Hypershade's wo
 Lights, USD stages and the renderer's settings, and what each light lights. The line under a light says how many of
 the scene's objects it lights; a light that lights only a few is wired to each of them. Drag from a light to an
 object to light it or stop lighting it, or use Make and Break Light Links in the Tab menu. Harold renders by the same
-links. Light filters, the blocker and the decay, stand over the lights they are on: drag one onto a light to put it on,
-or make one on the selected lights from the Tab menu. Collections gather objects by name and type when asked
-(`lamp* -lampBroken`, mesh), and a light linked to one lights what it gathers now, whatever the scene adds later; each
-collection stands in the network wired to what it holds, with its pattern on its line. Render layers are there
-underneath, with the reference's commands (`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`,
-`editRenderLayerGlobals`): a layer holds some objects and lights and its own values for some plugs; making it current
-sets them, Harold renders and the view draws only what it holds, and files keep it as the reference's do. The layers
-as nodes in this context come next.
+links. Light filters, the blocker, the decay, the gobo and the barn doors, stand over the lights they are on: drag one
+onto a light to put it on, or make one on the selected lights from the Tab menu. A gobo throws any texture, an image
+or a procedural one, through a spot light's cone; barn doors cut the cone from each side, straight or slanted, hard or
+soft. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
+lights what it gathers now, whatever the scene adds later; each collection stands in the network wired to what it
+holds, with its pattern on its line. Render layers are there underneath, with the reference's commands
+(`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`, `editRenderLayerGlobals`): a layer holds
+some objects and lights and its own values for some plugs; making it current sets them, Harold renders and the view
+draws only what it holds, and files keep it as the reference's do. The layers as nodes in this context come next.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -238,6 +239,12 @@ as nodes in this context come next.
 ![Four coloured spot lights on a plank floor, each with a black shadow cut by a blocker: a box, a sphere, a plane and a cylinder](docs/mantis-render-light-filters.png)
 *`every_kind_of_blocker` in Harold: a box, a sphere, a plane and a cylinder blocker, each on a spot light of its own.*
 
+![Three renders: an arched window thrown on a wall by a spot through a gobo, a grid gobo turned on a floor beside a spot tinted by a gobo in add mode, and a spot cut to a slanted shape by barn doors on cobbles](docs/mantis-render-gobos.png)
+*Gobos and barn doors in Harold: `a_window_gobo_on_the_wall` (an image as the slide), `a_gobo_of_a_texture_turned` (a grid texture turned 30 degrees at half density, and a colour added) and `barn_doors_on_a_spot` (four flaps, the top one slanted).*
+
+![Two screens: the last act at frame 60 with the dappled light's barn doors selected, and in the Lighting context the window gobo, the leaf gobo and the barn doors standing over their spot lights with a line on what each does](docs/mantis-lighting-gobo.png)
+*`the_last_act` at frame 60 with `dappledDoors` selected: over `windowLight` its gobo, whose slide is the image `windowSlide`; over `dappledLight` the leaf gobo and the barn doors, whose line says which flaps are in.*
+
 ![Two screens: the night market at frame 60, lanterns over a lane of stalls, and the Lighting context with the lantern glow, the stall lamps, the moon and the street lamps each wired to the collection it lights](docs/mantis-lighting-collections.png)
 *`the_night_market` at frame 60: the lantern glow is wired to `lanterns` (`lantern*`), the stall lamps, a collection of lights, to `stallGoods` (every stall's goods but the closed stall's), the moon to `rooftops` (`*Roof*`) and the street lamps to `laneAndCart`.*
 
@@ -250,8 +257,8 @@ as nodes in this context come next.
 ![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
 *The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*
 
-![The last act in Harold: the king lit by the follow spot alone, the jester by the candle, the moon on the backdrop dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
-*`the_last_act` rendered by Harold: each light lights only its own part of the stage, and a cloud's shadow crosses the painted moon.*
+![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
+*`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
 
 ### Compute
 
@@ -697,12 +704,12 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the gobo and barn doors; render layers as nodes in the Lighting context, the render setup's overrides
-and a render per layer; the rest of a USD lighting
-context; the selection over Harold in the view and its render in a worker process; a Compositing context; a small
-compiled language for writing nodes;
-models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
-joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
+there are any; the light filters in the Attribute Editor and the view; render layers as nodes in the Lighting
+context, the render setup's overrides and a render per layer; the rest of a USD lighting context; the selection over
+Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
+nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
+colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
+commands.
 
 ## Licence
 

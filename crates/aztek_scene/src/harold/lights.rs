@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use aztek_render::geom::vis;
-use aztek_render::lights::{BlockerShape, Filter, Ies, Light, Shape};
+use aztek_render::lights::{BarnDoor, BlockerShape, Filter, Gobo, GoboMode, GoboWrap, Ies, Light, Shape, Slide};
 use aztek_render::math::Frame;
 use aztek_render::scene::Scene;
-use aztek_render::shader::{Input, Material, Standard};
+use aztek_render::shader::{Input, Material, ShadeCtx, Standard};
 use aztek_render::texture::{ColorSpace, TextureKey};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 use super::materials::MatBuilder;
 use super::network::{get_b, get_f, get_s, get_v};
@@ -186,57 +186,145 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
         out.push((l, shape));
     }
     for (l, shape) in out.iter_mut() {
-        l.filters = filters_of(mb.nb.g, *shape, warnings);
+        l.filters = filters_of(mb, *shape, warnings);
     }
     out
 }
 
+/// How many texels across a gobo's slide is baked at when it is a texture rather than one colour.
+pub const SLIDE_SIZE: u32 = 256;
+
+/// A spot light's space (rotation and position alone, so scale does not bend the cone) and the tangent of half its
+/// cone. None for any other light.
+fn spot_space(g: &mut Graph, light: NodeId) -> Option<(Mat4, f32)> {
+    if !g.node(light).is_some_and(|n| n.ty().name == "spotLight") {
+        return None;
+    }
+    let (_, r, t) = world(g, light).to_scale_rotation_translation();
+    let to_light = Mat4::from_rotation_translation(r.normalize(), t).inverse();
+    let cone = (get_f(g, light, "coneAngle", 40_f64.to_radians()) as f32).clamp(1e-4, 3.1);
+    to_light.is_finite().then_some((to_light, (cone * 0.5).tan()))
+}
+
+/// A gobo's slide: its colour, or the texture on `slidemap` baked on a grid through the same network the materials
+/// use.
+fn slide_of(mb: &mut MatBuilder, gobo: NodeId) -> Slide {
+    let input = mb.nb.input(gobo, "slidemap");
+    if let Input::Const(c) = input {
+        return Slide::plain(if c.is_finite() { c.max(Vec3::ZERO) } else { Vec3::ONE });
+    }
+    let n = SLIDE_SIZE;
+    let mut texels = Vec::with_capacity((n * n) as usize);
+    let mut ctx = ShadeCtx { footprint: 1.0 / n as f32, ..Default::default() };
+    for y in 0..n {
+        for x in 0..n {
+            ctx.uv = Vec2::new((x as f32 + 0.5) / n as f32, (y as f32 + 0.5) / n as f32);
+            ctx.p = ctx.uv.extend(0.0);
+            ctx.p_obj = ctx.p;
+            let c = mb.nb.net.eval(input, &ctx, &mb.nb.textures);
+            texels.push(if c.is_finite() { c.max(Vec3::ZERO).to_array() } else { [1.0; 3] });
+        }
+    }
+    Slide { w: n, h: n, texels }
+}
+
 /// The filters whose messages feed a light's aiFilters, in the order of its elements. A node there that is not a
-/// filter Harold knows is said once and passed over.
-pub fn filters_of(g: &mut Graph, light: NodeId, warnings: &mut Vec<String>) -> Vec<Filter> {
+/// filter Harold knows, or a gobo or barn door on a light that is not a spot, is said once and passed over.
+pub fn filters_of(mb: &mut MatBuilder, light: NodeId, warnings: &mut Vec<String>) -> Vec<Filter> {
     let mut out = Vec::new();
+    let g = &mut *mb.nb.g;
     let Some(array) = super::network::attr(g, light, "aiFilters") else { return out };
     let sources: Vec<NodeId> = g.elements(&array).iter().filter_map(|e| g.source(e)).map(|s| s.node).collect();
     let light_name = g.node(light).map(|n| n.name().to_string()).unwrap_or_default();
+    let spot = spot_space(g, light);
     for f in sources {
+        let g = &mut *mb.nb.g;
         let Some(ty) = g.node(f).map(|n| n.ty().name.clone()) else { continue };
+        let fname = g.node(f).map(|n| n.name().to_string()).unwrap_or_default();
         match ty.as_str() {
-            "aiLightDecay" => {
-                let near = get_b(g, f, "useNearAtten", false).then(|| (get_f(g, f, "nearStart", 0.0) as f32, get_f(g, f, "nearEnd", 0.0) as f32));
-                let far = get_b(g, f, "useFarAtten", false).then(|| (get_f(g, f, "farStart", 0.0) as f32, get_f(g, f, "farEnd", 0.0) as f32));
-                if near.is_some() || far.is_some() {
-                    out.push(Filter::Decay { near, far });
-                }
+            "aiGobo" | "aiBarndoor" if spot.is_none() => {
+                let what = if ty == "aiGobo" { "a gobo" } else { "barn doors" };
+                warnings.push(format!("{light_name}: {what} ({fname}) act only on a spot light, and are passed over"));
             }
-            "aiLightBlocker" => {
-                let to_local = world(g, f).inverse();
-                if !to_local.is_finite() {
-                    let name = g.node(f).map(|n| n.name().to_string()).unwrap_or_default();
-                    warnings.push(format!("{name}: a light blocker scaled to nothing blocks nothing"));
-                    continue;
-                }
-                let shape = match get_f(g, f, "geometryType", 0.0) as i64 {
-                    1 => BlockerShape::Sphere,
-                    2 => BlockerShape::Plane,
-                    3 => BlockerShape::Cylinder,
-                    _ => BlockerShape::Box,
+            "aiGobo" => {
+                let (to_light, tan_half) = spot.unwrap();
+                let wrap = |g: &mut Graph, a: &str| match get_f(g, f, a, 0.0) as i64 {
+                    1 => GoboWrap::Black,
+                    2 => GoboWrap::Clamp,
+                    3 => GoboWrap::Mirror,
+                    _ => GoboWrap::Periodic,
                 };
-                out.push(Filter::Blocker {
-                    to_local,
-                    shape,
-                    density: get_f(g, f, "density", 0.0) as f32,
-                    roundness: get_f(g, f, "roundness", 0.0) as f32,
-                    width_edge: get_f(g, f, "widthEdge", 0.0) as f32,
-                    height_edge: get_f(g, f, "heightEdge", 0.0) as f32,
-                    ramp: get_f(g, f, "ramp", 0.0) as f32,
-                    axis: get_f(g, f, "axis", 0.0).clamp(0.0, 2.0) as u8,
-                    color: get_v(g, f, "shader", Vec3::ZERO).max(Vec3::ZERO),
-                });
+                let mode = match get_f(g, f, "filterMode", 0.0) as i64 {
+                    1 => GoboMode::Replace,
+                    2 => GoboMode::Add,
+                    3 => GoboMode::Sub,
+                    4 => GoboMode::Mix,
+                    _ => GoboMode::Blend,
+                };
+                let offset = get_v(g, f, "offset", Vec3::ZERO);
+                let (rotate, density) = ((get_f(g, f, "rotate", 0.0) as f32).to_radians(), get_f(g, f, "density", 0.0) as f32);
+                let scale = Vec2::new(get_f(g, f, "scaleS", 1.0) as f32, get_f(g, f, "scaleT", 1.0) as f32);
+                let wraps = [wrap(g, "wrapS"), wrap(g, "wrapT")];
+                let slide = slide_of(mb, f);
+                out.push(Filter::Gobo(Box::new(Gobo { to_light, tan_half, slide, rotate, offset: Vec2::new(offset.x, offset.y), scale, wrap: wraps, density, mode })));
             }
-            other => warnings.push(format!("{light_name}: light filter {other} is not honoured")),
+            "aiBarndoor" => {
+                let (to_light, tan_half) = spot.unwrap();
+                let mut side = |a: &str, b: &str, e: &str, da: f64, db: f64| [get_f(g, f, a, da) as f32, get_f(g, f, b, db) as f32, get_f(g, f, e, 0.0) as f32];
+                let top = side("barndoorTopLeft", "barndoorTopRight", "barndoorTopEdge", 0.0, 0.0);
+                let right = side("barndoorRightTop", "barndoorRightBottom", "barndoorRightEdge", 1.0, 1.0);
+                let bottom = side("barndoorBottomLeft", "barndoorBottomRight", "barndoorBottomEdge", 1.0, 1.0);
+                let left = side("barndoorLeftTop", "barndoorLeftBottom", "barndoorLeftEdge", 0.0, 0.0);
+                out.push(Filter::BarnDoor(Box::new(BarnDoor { to_light, tan_half, top, right, bottom, left })));
+            }
+            _ => {
+                if let Some(flt) = filter_of(g, f, &ty, &light_name, warnings) {
+                    out.push(flt);
+                }
+            }
         }
     }
     out
+}
+
+/// A blocker or decay filter; other types are said and passed over.
+fn filter_of(g: &mut Graph, f: NodeId, ty: &str, light_name: &str, warnings: &mut Vec<String>) -> Option<Filter> {
+    match ty {
+        "aiLightDecay" => {
+            let near = get_b(g, f, "useNearAtten", false).then(|| (get_f(g, f, "nearStart", 0.0) as f32, get_f(g, f, "nearEnd", 0.0) as f32));
+            let far = get_b(g, f, "useFarAtten", false).then(|| (get_f(g, f, "farStart", 0.0) as f32, get_f(g, f, "farEnd", 0.0) as f32));
+            (near.is_some() || far.is_some()).then_some(Filter::Decay { near, far })
+        }
+        "aiLightBlocker" => {
+            let to_local = world(g, f).inverse();
+            if !to_local.is_finite() {
+                let name = g.node(f).map(|n| n.name().to_string()).unwrap_or_default();
+                warnings.push(format!("{name}: a light blocker scaled to nothing blocks nothing"));
+                return None;
+            }
+            let shape = match get_f(g, f, "geometryType", 0.0) as i64 {
+                1 => BlockerShape::Sphere,
+                2 => BlockerShape::Plane,
+                3 => BlockerShape::Cylinder,
+                _ => BlockerShape::Box,
+            };
+            Some(Filter::Blocker {
+                to_local,
+                shape,
+                density: get_f(g, f, "density", 0.0) as f32,
+                roundness: get_f(g, f, "roundness", 0.0) as f32,
+                width_edge: get_f(g, f, "widthEdge", 0.0) as f32,
+                height_edge: get_f(g, f, "heightEdge", 0.0) as f32,
+                ramp: get_f(g, f, "ramp", 0.0) as f32,
+                axis: get_f(g, f, "axis", 0.0).clamp(0.0, 2.0) as u8,
+                color: get_v(g, f, "shader", Vec3::ZERO).max(Vec3::ZERO),
+            })
+        }
+        other => {
+            warnings.push(format!("{light_name}: light filter {other} is not honoured"));
+            None
+        }
+    }
 }
 
 /// One of the reference's lights as the viewport lights it. The viewport's matte surface takes colour times light times

@@ -35,6 +35,7 @@ SHOTS = [
     ("lighting", "lighting/the_last_act.ma", "followSpot", "mantis-lighting-links", 60),
     ("lighting", "lighting/the_night_market.ma", "lanternGlow", "mantis-lighting-collections", 60),
     ("lighting", "../../tests/unit_scenes/lighting/a_filter_on_two_lights_and_one_on_none.ma", "tint", "mantis-lighting-filters"),
+    ("lighting", "lighting/the_last_act.ma", "dappledDoors", "mantis-lighting-gobo", 60),
     ("compute", "../../tests/unit_scenes/compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("compute", "compute/the_mill_overnight.ma", "tonight", "mantis-example-mill", 48),
     ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),

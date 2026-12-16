@@ -945,6 +945,59 @@ fn light_filters_stand_over_their_lights() {
     assert_eq!(node(&net(&c, "lighting", ""), "flag")["info"], "box, density 1, on no light");
 }
 
+#[test]
+fn gobos_and_barn_doors_stand_over_their_spots() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyPlane -n ground; pointLight -n bulb; spotLight -n spot; \
+         createNode aiGobo -n slide; shadingNode -asTexture checker -n tiles; connectAttr tiles.outColor slide.slidemap; \
+         connectAttr -na slide.message spotShape.aiFilters; \
+         createNode aiBarndoor -n doors; setAttr doors.barndoorTopLeft 0.25; setAttr doors.barndoorTopRight 0.25; \
+         setAttr doors.barndoorRightTop 0.9; connectAttr -na doors.message spotShape.aiFilters; select -cl;",
+    )
+    .unwrap();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, "slide", "spot") && wired(&v, "doors", "spot"), "{}", v["wires"]);
+    let y = |id: &str| node(&v, id)["y"].as_f64().unwrap();
+    assert!(y("slide") < y("spot") && y("doors") < y("spot"));
+    assert_eq!(node(&v, "slide")["info"], "slide tiles");
+    assert_eq!(node(&v, "slide")["type"], "aiGobo");
+    assert_eq!(node(&v, "doors")["info"], "flaps top 0.25, right 0.9 to 1");
+    // A drag from the gobo to the point light offers to filter it; once there, the line says it is on no spot.
+    let o = options(&c, "lighting", "slide", "bulb");
+    assert_eq!(o, vec![("Filter bulb".to_string(), "connectAttr -na slide.message bulbShape.aiFilters".to_string())], "{o:?}");
+    let o = options(&c, "lighting", "spot", "slide");
+    assert_eq!(o[0].0, "Stop Filtering spot", "{o:?}");
+    c.mel_checked(&o[0].1).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "slide")["info"], "slide tiles, on no light");
+    c.mel_checked("connectAttr -na slide.message bulbShape.aiFilters; setAttr slide.density 0.5; disconnectAttr tiles.outColor slide.slidemap").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "slide")["info"], "slide a colour, density 0.5, on no spot light");
+    // The Tab menu: a gobo with a checker on its slide, and barn doors, on the selected spots only.
+    let tools = v["tools"].as_array().unwrap().clone();
+    let mel_of = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap().starts_with(label)).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r bulb spot; {}", mel_of("Gobo"))).unwrap();
+    let made = c.mel_checked("ls -sl").unwrap().as_array().unwrap()[0].as_str().unwrap().to_string();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, &made, "spot") && !wired(&v, &made, "bulb"), "{made} {}", v["wires"]);
+    assert!(node(&v, &made)["info"].as_str().unwrap().starts_with("slide checker"), "{}", node(&v, &made)["info"]);
+    c.mel_checked(&format!("select -r spot; {}", mel_of("Barn Doors"))).unwrap();
+    let made = c.mel_checked("ls -sl").unwrap().as_array().unwrap()[0].as_str().unwrap().to_string();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, &made, "spot"));
+    assert_eq!(node(&v, &made)["info"], "flaps top 0.2, bottom 0.8");
+    // Nothing selected: made on no light, and said. Twice over: two of them, no error.
+    for _ in 0..2 {
+        c.mel_checked(&format!("select -cl; {}", mel_of("Barn Doors"))).unwrap();
+        let made = c.mel_checked("ls -sl").unwrap().as_array().unwrap()[0].as_str().unwrap().to_string();
+        assert_eq!(node(&net(&c, "lighting", ""), &made)["info"], "flaps top 0.2, bottom 0.8, on no light");
+    }
+    // The spot deleted from under them: the filters stay.
+    c.mel_checked("delete spot").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "doors")["info"], "flaps top 0.25, right 0.9 to 1, on no light");
+    c.mel_checked("undo").unwrap();
+    assert!(wired(&net(&c, "lighting", ""), "doors", "spot"));
+}
+
 // ============================================================================================================ Materials
 
 fn options(c: &Core, context: &str, from: &str, to: &str) -> Vec<(String, String)> {

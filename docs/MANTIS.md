@@ -923,9 +923,9 @@ lamps light the lane and the cart that rolls down it. The unit scenes `a_light_t
 
 ### Light filters
 
-Since 16/12/2026 the reference renderer's light blocker and light decay are nodes of their own (`aiLightBlocker`, a
-shape under a transform, and `aiLightDecay`), put on a light by connecting their `message` to the light's
-`aiFilters` (`connectAttr -na flag.message keyShape.aiFilters`), as files from the reference hold them. Every light
+Since 16/12/2026 the reference renderer's light filters are nodes of their own: the light blocker (`aiLightBlocker`,
+a shape under a transform), the light decay (`aiLightDecay`), the gobo (`aiGobo`) and the barn doors (`aiBarndoor`).
+Each is put on a light by connecting its `message` to the light's `aiFilters` (`connectAttr -na flag.message keyShape.aiFilters`), as files from the reference hold them. Every light
 has `aiFilters`. A filter may be on several lights, and a light may have several filters, which multiply.
 
 - The blocker stops light whose way from a point to the light crosses its shape: a box or a sphere one unit across,
@@ -941,21 +941,46 @@ has `aiFilters`. A filter may be on several lights, and a light may have several
   the dome along a ray, and fog. A node on `aiFilters` that is neither is passed over with a line (`light filter
   checker is not honoured`), and a blocker scaled to nothing blocks nothing and says so. The viewport's own lighting
   does not show them yet.
+- The gobo (`aiGobo`, since 16/12/2026) puts a slide in front of a spot light: the light takes the colours of
+  `slidemap` across the spot's cone, the slide's left to right along the light's X and its bottom to top along its Y,
+  so a spot that is not turned about its beam throws the picture upright. `slidemap` is a colour or any texture the
+  materials take (a file, a checker, a noise); Harold bakes it on a grid 256 texels across
+  (`SLIDE_SIZE` in `aztek_scene/src/harold/lights.rs`) through the same network the materials run, each time the
+  scene is translated. `rotate` turns it about its middle in degrees, `scaleS` and `scaleT` fit it that many times
+  across, `offset` moves it, and `wrapS` and `wrapT` say what lies past its edge: the slide again (`periodic`, and
+  `file` and `missing`, which are taken as periodic), black, its edge stretched (`clamp`) or mirrored. `filterMode`
+  is how the slide meets the light: `blend` (and `mix`) multiplies by it, `replace` gives the slide alone, `add` and
+  `sub` add it and take it away. `density` takes the slide away: 0 shows it in full, 1 not at all.
+- Barn doors (`aiBarndoor`, since 16/12/2026) are four flaps over a spot's opening. In the square the cone fits in,
+  S from the left (0) to the right (1) and T from the top (0) to the bottom (1), the top flap's edge runs from T
+  `barndoorTopLeft` at the left to `barndoorTopRight` at the right and cuts the light above it; the bottom flap
+  (`barndoorBottomLeft`, `barndoorBottomRight`) cuts below its edge, the left flap (`barndoorLeftTop`,
+  `barndoorLeftBottom`, as S) left of it and the right flap right of it. Each `...Edge` softens its flap over that
+  width. A flap at its open end (0 for the top and left, 1 for the bottom and right, the values when made) cuts
+  nothing, not even the penumbra past the cone.
+- A gobo or barn doors on a light that is not a spot are passed over with a line (`bulb: a gobo (slide) act only on a
+  spot light, and are passed over`).
 - The viewport draws a blocker as its shape, in orange.
 - In the Lighting context a filter stands over the lights it is on, wired to each, with a line under it:
-  `fades out 4 to 9`, `box, density 1`, and `on no light` when it is on none. A wire dragged between a filter and a
-  light, either way round, offers `Filter <light>` or, when it is on it already, `Stop Filtering <light>`. Tab has
-  Light Filters > Blocker and Decay, made on the selected lights (on none when none is selected) and selected after.
+  `fades out 4 to 9`, `box, density 1`, `slide windowSlide`, `flaps top 0.2, bottom 0.8`, `on no light` when it is
+  on none, and for a gobo or barn doors `on no spot light` when the lights it is on are not spots. A wire dragged
+  between a filter and a light, either way round, offers `Filter <light>` or, when it is on it already,
+  `Stop Filtering <light>`. Tab has Light Filters > Blocker, Gobo, Barn Doors and Decay, made on the selected lights
+  (the gobo and the barn doors on the selected spots alone; on none when none is selected) and selected after. Tab's
+  gobo comes with a checker on its slide and its barn doors with the top and bottom flaps a fifth of the way in.
 
-Not yet: the gobo (a texture through a spot light) and the reference renderer's barn doors, the filters in the
-Attribute Editor's light section, and in the viewport's lighting. The defaults of the blocker's and decay's
-attributes are as the reference renderer's documentation describes them; they were not checked against the
-reference itself here.
+Not yet: the filters in the Attribute Editor's light section, and in the viewport's lighting. The defaults of the
+filters' attributes, which way the gobo's density and the barn doors' flaps run, and what each gobo mode does are as
+the reference renderer's documentation describes them, as remembered; they were not checked against the reference
+itself here (see the plan's Questions).
 
-`the_last_act` has both: a cloud's shadow, a soft sphere blocker on the moonlight, drifts across the painted moon,
-and the footlights fade out towards the back of the stage. The unit scenes `a_blocker_over_the_floor`,
-`a_light_that_fades_by_distance`, `every_kind_of_blocker` and `a_filter_on_two_lights_and_one_on_none` hold one
-case each.
+`the_last_act` has them all: a cloud's shadow, a soft sphere blocker on the moonlight, drifts across the painted
+moon; the footlights fade out towards the back of the stage; a gobo throws a moonlit arched window on the backdrop
+(the image `gobo_window.png`, drawn for the repository by `examples/tools/make_gobo_window.py`); and a warm spot
+dapples the jester's corner through a noise slide that turns as leaves sway, cut to the corner by barn doors. The
+unit scenes `a_blocker_over_the_floor`, `a_light_that_fades_by_distance`, `every_kind_of_blocker`,
+`a_filter_on_two_lights_and_one_on_none`, `a_window_gobo_on_the_wall`, `a_gobo_of_a_texture_turned`,
+`barn_doors_on_a_spot` and `a_gobo_on_a_point_light` hold one case each.
 
 ### Render layers
 

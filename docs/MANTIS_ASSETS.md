@@ -21,3 +21,6 @@ change and hand on, credit not required. It is given here all the same.
 
 The procedural textures (checker, ramp, noise, marble, wood, granite and the rest) are shading nodes
 made by `examples/tools/mantis_scene_procs.mel` and the scripts that source it; they hold no image.
+
+`gobo_window.png`, the arched window the gobo in `the_last_act` throws on the backdrop, was drawn for the repository
+by `examples/tools/make_gobo_window.py` and is under the repository's own licence.
