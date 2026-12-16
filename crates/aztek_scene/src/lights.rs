@@ -290,6 +290,20 @@ pub fn register_types() {
             })
             .expect(name);
         }
+        // The light blocker is a shape drawn where it blocks: a locator with a matrix and a message out.
+        if let (Some(locator), Some((name, doc, attrs))) = (types::find("locator"), crate::harold_nodes::light_filters().into_iter().find(|t| t.0 == "aiLightBlocker")) {
+            types::register_type(NodeType {
+                name: name.into(),
+                base: Some(locator),
+                dag: true,
+                icon: "filter".into(),
+                doc: doc.into(),
+                own_attrs: attrs,
+                create: Some(Arc::new(|| Box::new(crate::transform::Locator) as Box<dyn NodeBehavior>)),
+                ..Default::default()
+            })
+            .expect(name);
+        }
         // A copy of a light is in the default set when the original was.
         crate::duplicate::add_fixup(Arc::new(|g, copies| {
             let pairs: Vec<(NodeId, NodeId)> = copies.iter().map(|(a, b)| (*a, *b)).filter(|(a, _)| g.node(*a).is_some_and(|n| n.ty().is_a("light"))).collect();

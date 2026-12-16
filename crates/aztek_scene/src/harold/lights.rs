@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use aztek_render::geom::vis;
-use aztek_render::lights::{Ies, Light, Shape};
+use aztek_render::lights::{BlockerShape, Filter, Ies, Light, Shape};
 use aztek_render::math::Frame;
 use aztek_render::scene::Scene;
 use aztek_render::shader::{Input, Material, Standard};
@@ -184,6 +184,57 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
             l.camera = get_f(g, shape, "camera", 0.0) as f32;
         }
         out.push((l, shape));
+    }
+    for (l, shape) in out.iter_mut() {
+        l.filters = filters_of(mb.nb.g, *shape, warnings);
+    }
+    out
+}
+
+/// The filters whose messages feed a light's aiFilters, in the order of its elements. A node there that is not a
+/// filter Harold knows is said once and passed over.
+pub fn filters_of(g: &mut Graph, light: NodeId, warnings: &mut Vec<String>) -> Vec<Filter> {
+    let mut out = Vec::new();
+    let Some(array) = super::network::attr(g, light, "aiFilters") else { return out };
+    let sources: Vec<NodeId> = g.elements(&array).iter().filter_map(|e| g.source(e)).map(|s| s.node).collect();
+    let light_name = g.node(light).map(|n| n.name().to_string()).unwrap_or_default();
+    for f in sources {
+        let Some(ty) = g.node(f).map(|n| n.ty().name.clone()) else { continue };
+        match ty.as_str() {
+            "aiLightDecay" => {
+                let near = get_b(g, f, "useNearAtten", false).then(|| (get_f(g, f, "nearStart", 0.0) as f32, get_f(g, f, "nearEnd", 0.0) as f32));
+                let far = get_b(g, f, "useFarAtten", false).then(|| (get_f(g, f, "farStart", 0.0) as f32, get_f(g, f, "farEnd", 0.0) as f32));
+                if near.is_some() || far.is_some() {
+                    out.push(Filter::Decay { near, far });
+                }
+            }
+            "aiLightBlocker" => {
+                let to_local = world(g, f).inverse();
+                if !to_local.is_finite() {
+                    let name = g.node(f).map(|n| n.name().to_string()).unwrap_or_default();
+                    warnings.push(format!("{name}: a light blocker scaled to nothing blocks nothing"));
+                    continue;
+                }
+                let shape = match get_f(g, f, "geometryType", 0.0) as i64 {
+                    1 => BlockerShape::Sphere,
+                    2 => BlockerShape::Plane,
+                    3 => BlockerShape::Cylinder,
+                    _ => BlockerShape::Box,
+                };
+                out.push(Filter::Blocker {
+                    to_local,
+                    shape,
+                    density: get_f(g, f, "density", 0.0) as f32,
+                    roundness: get_f(g, f, "roundness", 0.0) as f32,
+                    width_edge: get_f(g, f, "widthEdge", 0.0) as f32,
+                    height_edge: get_f(g, f, "heightEdge", 0.0) as f32,
+                    ramp: get_f(g, f, "ramp", 0.0) as f32,
+                    axis: get_f(g, f, "axis", 0.0).clamp(0.0, 2.0) as u8,
+                    color: get_v(g, f, "shader", Vec3::ZERO).max(Vec3::ZERO),
+                });
+            }
+            other => warnings.push(format!("{light_name}: light filter {other} is not honoured")),
+        }
     }
     out
 }
