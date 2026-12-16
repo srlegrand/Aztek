@@ -206,7 +206,7 @@ How an item is worked:
 
 ## 4. The scene format
 
-1. (a done 16/12/2026) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+1. (a done 16/12/2026; b in progress, 16/12/2026 08:40 UTC) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
    cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
    `.ma` and `.mb` stay read and written as now.
    Slices:
