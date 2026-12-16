@@ -21,7 +21,7 @@ mel = os.path.join(work, "driver.mel")
 open(driver, "w").write(r'''
 from PySide6 import QtWidgets, QtCore, QtGui
 from PySide6.QtTest import QTest
-import maya.cmds as cmds, os, re, traceback, shiboken6
+import maya.cmds as cmds, os, re, traceback, shiboken6, math
 
 RESULT = os.environ["UV_EDITOR_RESULT"]
 failures = []
@@ -150,6 +150,159 @@ def main():
             return QtCore.QPoint(int(round(w / 2 + (u - 0.5) * sc)), int(round(h / 2 - (v - 0.5) * sc)))
         def uv_at_screen(p):
             return (0.5 + (p.x() - w / 2) / sc, 0.5 - (p.y() - h / 2) / sc)
+
+        # Step Snap: all three selectors share Move's triangle + On/Off field; Rotate and Scale apply their steps in
+        # the toolkit and on canvas drags, and J flips all three contexts with the toolkit following.
+        move_mode = find("uvTkMoveSnapMode")
+        rot_mode = find("uvTkRotateSnapMode"); scale_mode = find("uvTkScaleSnapMode")
+        rot_toggle = find("uvTkRotateSnapToggle"); scale_toggle = find("uvTkScaleSnapToggle")
+        rot_step = find("uvTkRotateStep"); scale_step = find("uvTkScaleStep")
+        def trigger_snap(toggle, label):
+            for a in toggle.menu().actions():
+                if a.text() == label:
+                    a.trigger(); return True
+            return False
+        selectors_ok = all(isinstance(mode, QtWidgets.QLineEdit) and mode.isReadOnly() for mode in (move_mode, rot_mode, scale_mode))
+        geometry_ok = all(toggle.geometry().right() < mode.geometry().left()
+                          for toggle, mode in ((steptoggle, move_mode), (rot_toggle, rot_mode), (scale_toggle, scale_mode)))
+        sizes_ok = all((toggle.width(), toggle.height()) == (16, 20) and (mode.width(), mode.height()) == (58, 18)
+                       for toggle, mode in ((steptoggle, move_mode), (rot_toggle, rot_mode), (scale_toggle, scale_mode)))
+        menus_ok = all([a.text() for a in toggle.menu().actions()] == ["Off", "On"]
+                       for toggle in (steptoggle, rot_toggle, scale_toggle))
+        check("Move/Rotate/Scale Step Snap selectors share triangle + On/Off field",
+              selectors_ok and geometry_ok and sizes_ok and menus_ok,
+              (selectors_ok, geometry_ok, sizes_ok, menus_ok))
+        for toggle in (steptoggle, rot_toggle, scale_toggle):
+            trigger_snap(toggle, "Off")
+        QTest.qWait(100)
+        check("Step Snap controls Off disable fields and contexts",
+              all(mode.text() == "Off" for mode in (move_mode, rot_mode, scale_mode)) and
+              all(not field.isEnabled() for field in (step, rot_step, scale_step)) and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is False and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J turns Move/Rotate/Scale Step Snap on with controls synchronized",
+              all(mode.text() == "On" for mode in (move_mode, rot_mode, scale_mode)) and
+              all(field.isEnabled() for field in (step, rot_step, scale_step)) and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is True and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is True)
+        QTest.keyClick(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J turns Move/Rotate/Scale Step Snap off with controls synchronized",
+              all(mode.text() == "Off" for mode in (move_mode, rot_mode, scale_mode)) and
+              all(not field.isEnabled() for field in (step, rot_step, scale_step)) and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is False and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
+
+        def set_manual_pivot(u, v):
+            canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_D); QTest.qWait(60)
+            QTest.mouseClick(canvas, QtCore.Qt.LeftButton, pos=uv_screen(u, v)); QTest.qWait(80)
+            QTest.keyClick(canvas, QtCore.Qt.Key_D); QTest.qWait(60)
+        def rotated(before, pu, pv, deg):
+            r = math.radians(deg); c, s = math.cos(r), math.sin(r)
+            return [(round(pu + (p[0] - pu) * c - (p[1] - pv) * s, 4),
+                     round(pv + (p[0] - pu) * s + (p[1] - pv) * c, 4)) for p in before]
+
+        # Move Step Snap applies its increment to a canvas manipulator drag.
+        trigger_snap(steptoggle, "On"); step.setValue(0.25); QTest.qWait(80)
+        check("Move Step Snap UI updates context",
+              move_mode.text() == "On" and step.isEnabled() and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is True and
+              abs(cmds.texMoveContext("texMoveContext", q=True, snapValue=True) - 0.25) < 1e-6)
+        cmds.polyCube(name="snapMove"); cmds.select("snapMove.map[0:3]", replace=True); QTest.qWait(250)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_W); QTest.qWait(60)
+        before = uvs("snapMove")
+        p0 = uv_screen((min(p[0] for p in before) + max(p[0] for p in before)) / 2,
+                       (min(p[1] for p in before) + max(p[1] for p in before)) / 2)
+        p1 = p0 + QtCore.QPoint(int(round(0.37 * sc)), int(round(-0.31 * sc)))
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(40)
+        drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p1), QtCore.QPointF(canvas.mapToGlobal(p1)),
+                                    QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_ev); QTest.qWait(50)
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p1); QTest.qWait(150)
+        after = uvs("snapMove")
+        du = (p1.x() - p0.x()) / sc; dv = -(p1.y() - p0.y()) / sc
+        ex = round(round(du / 0.25) * 0.25, 4); ey = round(round(dv / 0.25) * 0.25, 4)
+        check("Move Step Snap snaps a canvas drag in increments",
+              all_near([(round(p[0] + ex, 4), round(p[1] + ey, 4)) for p in before], after, 2e-3),
+              (before, after, ex, ey, du, dv))
+
+        # Rotate Step Snap rounds the toolkit turn and a canvas rotate drag to its increment.
+        trigger_snap(rot_toggle, "On"); rot_step.setValue(30.0); QTest.qWait(80)
+        check("Rotate Step Snap UI updates context",
+              rot_mode.text() == "On" and rot_step.isEnabled() and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
+              abs(cmds.texRotateContext("texRotateContext", q=True, snapValue=True) - 30.0) < 1e-6)
+        cmds.polyCube(name="snapRotTk"); cmds.select("snapRotTk.map[0:3]", replace=True); QTest.qWait(250)
+        set_manual_pivot(0.5, 0.5)
+        find("uvTkRotateValue").setValue(40.0); QTest.qWait(60)
+        before = uvs("snapRotTk")
+        find("uvTkRotateCcw").click(); QTest.qWait(250)
+        after = uvs("snapRotTk")
+        exp = rotated(before, 0.5, 0.5, 30.0)
+        check("Rotate Step Snap snaps the toolkit Rotate action", all_near(after, exp, 2e-3), (before, after, exp))
+        cmds.polyCube(name="snapRotDrag"); cmds.select("snapRotDrag.map[0:3]", replace=True); QTest.qWait(250)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_E); QTest.qWait(60)
+        set_manual_pivot(0.5, 0.5)
+        before = uvs("snapRotDrag")
+        p0 = uv_screen(0.5, 0.5); p1 = p0 + QtCore.QPoint(-86, 0)
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(40)
+        drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p1), QtCore.QPointF(canvas.mapToGlobal(p1)),
+                                    QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_ev); QTest.qWait(50)
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p1); QTest.qWait(150)
+        after = uvs("snapRotDrag")
+        exp = rotated(before, 0.5, 0.5, 30.0)
+        check("Rotate Step Snap snaps a canvas rotate drag", all_near(after, exp, 2e-3), (before, after, exp))
+
+        # Scale Step Snap rounds the toolkit Scale action and a canvas scale drag to its increment.
+        trigger_snap(scale_toggle, "On"); scale_step.setValue(0.5); QTest.qWait(80)
+        check("Scale Step Snap UI updates context",
+              scale_mode.text() == "On" and scale_step.isEnabled() and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is True and
+              abs(cmds.texScaleContext("texScaleContext", q=True, snapValue=True) - 0.5) < 1e-6)
+        cmds.polyCube(name="snapScaleTk"); cmds.select("snapScaleTk.map[0:3]", replace=True); QTest.qWait(250)
+        set_manual_pivot(0.5, 0.5)
+        find("uvTkScaleFactor").setValue(1.8); QTest.qWait(60)
+        before = uvs("snapScaleTk")
+        find("uvTkScaleBtn").click(); QTest.qWait(250)
+        after = uvs("snapScaleTk")
+        exp = [(round(0.5 + 2.0 * (p[0] - 0.5), 4), round(0.5 + 2.0 * (p[1] - 0.5), 4)) for p in before]
+        check("Scale Step Snap snaps the toolkit Scale action", all_near(after, exp, 2e-3), (before, after, exp))
+        cmds.polyCube(name="snapScaleDrag"); cmds.select("snapScaleDrag.map[0:3]", replace=True); QTest.qWait(250)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_R); QTest.qWait(60)
+        set_manual_pivot(0.5, 0.5)
+        before = uvs("snapScaleDrag")
+        p0 = uv_screen(0.5, 0.5); p1 = p0 + QtCore.QPoint(30, 0)
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(40)
+        drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p1), QtCore.QPointF(canvas.mapToGlobal(p1)),
+                                    QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_ev); QTest.qWait(50)
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p1); QTest.qWait(150)
+        after = uvs("snapScaleDrag")
+        raw_s = math.exp(30 * 0.01)
+        factor = round(round(raw_s / 0.5) * 0.5, 4)
+        exp = [(round(0.5 + factor * (p[0] - 0.5), 4), round(0.5 + factor * (p[1] - 0.5), 4)) for p in before]
+        check("Scale Step Snap snaps a canvas scale drag", all_near(after, exp, 2e-3), (before, after, exp, factor, raw_s))
+
+        # J flips each context independently, as the reference's MoveRotateScaleToolToggleSnapMode does.
+        trigger_snap(rot_toggle, "Off"); QTest.qWait(80)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J flips each Step Snap context independently with controls synchronized",
+              move_mode.text() == "Off" and rot_mode.text() == "On" and scale_mode.text() == "Off" and
+              not step.isEnabled() and rot_step.isEnabled() and not scale_step.isEnabled() and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
+
+        # Leave the toolkit at its defaults for the checks that follow.
+        for toggle in (steptoggle, rot_toggle, scale_toggle):
+            trigger_snap(toggle, "Off")
+        step.setValue(0.10); rot_step.setValue(15.0); scale_step.setValue(1.0)
+        find("uvTkRotateValue").setValue(90.0); find("uvTkScaleFactor").setValue(2.0)
+        find("uvTkResetPivot").click(); QTest.qWait(100)
 
         # External selection replacement drops the manual pivot (multi-UV selection so rotation is not trivial).
         cmds.polyCube(name="pivProbe"); cmds.select("pivProbe.map[0:3]", replace=True); QTest.qWait(250)
@@ -637,8 +790,9 @@ def main():
         find("uvTkMoveFactor").setValue(0.25)
         find("uvTkRotateValue").setValue(30.0)
         find("uvTkScaleFactor").setValue(4.0)
-        find("uvTkRotateSnapMode").setCurrentIndex(1)
-        find("uvTkScaleSnapMode").setCurrentIndex(1)
+        for toggle in (find("uvTkRotateSnapToggle"), find("uvTkScaleSnapToggle")):
+            for a in toggle.menu().actions():
+                if a.text() == "On": a.trigger()
         find("uvTkRetainSpacing").setChecked(False)
         find("uvTkSnapMinU").setValue(2); find("uvTkSnapMaxU").setValue(5)
         heads["Transform"].setChecked(True)

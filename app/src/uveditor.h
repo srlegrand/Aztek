@@ -114,6 +114,7 @@ signals:
     void picked();
     void nudgeRequested(int dx, int dy);
     void symmetrizeRequested();
+    void stepSnapToggleRequested();
     void editingPivotChanged(bool on);
     void pivotChanged();
 protected:
@@ -153,6 +154,10 @@ private:
     bool drag_anchor_valid_ = false;
     bool move_snap_on_ = false;
     double move_snap_value_ = 0.0;
+    bool rotate_snap_on_ = false;
+    double rotate_snap_value_ = 0.0;
+    bool scale_snap_on_ = false;
+    double scale_snap_value_ = 0.0;
     QPointF pivot_at_press_;
     // Selected maps per mesh, from the local UV selection or the scene's components.
     QHash<int, QSet<int>> active_maps() const;
@@ -237,6 +242,7 @@ private:
     void show_tool(const QString& t);
     void sync_ui();
     void sync_toolkit_controls();
+    void toggle_step_snap();
     void reset_ui();
     void refresh_uv_sets_list();
     // Toolbar, menu and toolkit controls kept in sync with the canvas.

@@ -1286,15 +1286,23 @@ void UvCanvas::mousePressEvent(QMouseEvent* e) {
             pivot_at_press_ = pivot_;
             applied_ = false;
             drag_targets_ = targets();
-            // Step Snap from the Move tool context: the drag moves in increments of its snap value.
+            // Step Snap from each tool's context: the drag moves, turns or scales in increments of its snap value.
             move_snap_on_ = false;
             move_snap_value_ = 0.0;
-            if (tool_ == "move" || tool_ == "tweak") {
-                const QJsonValue on = ask("texMoveContext", QJsonObject{{"args", QJsonArray{"texMoveContext"}}, {"query", true}, {"queried", QJsonArray{"snap"}}});
-                const QJsonValue val = ask("texMoveContext", QJsonObject{{"args", QJsonArray{"texMoveContext"}}, {"query", true}, {"queried", QJsonArray{"snapValue"}}});
-                move_snap_on_ = on.isBool() ? on.toBool() : (on.isDouble() && on.toDouble() != 0.0);
-                move_snap_value_ = val.isDouble() ? val.toDouble() : 0.0;
-            }
+            rotate_snap_on_ = false;
+            rotate_snap_value_ = 0.0;
+            scale_snap_on_ = false;
+            scale_snap_value_ = 0.0;
+            auto read_snap = [](const char* ctx, const double fallback, bool& on, double& value) {
+                const QString name = QString::fromLatin1(ctx);
+                const QJsonValue onv = ask(name, QJsonObject{{"args", QJsonArray{name}}, {"query", true}, {"queried", QJsonArray{"snap"}}});
+                const QJsonValue val = ask(name, QJsonObject{{"args", QJsonArray{name}}, {"query", true}, {"queried", QJsonArray{"snapValue"}}});
+                on = onv.isBool() ? onv.toBool() : (onv.isDouble() && onv.toDouble() != 0.0);
+                value = val.isDouble() ? val.toDouble() : fallback;
+            };
+            if (tool_ == "move" || tool_ == "tweak") read_snap("texMoveContext", 0.10, move_snap_on_, move_snap_value_);
+            else if (tool_ == "rotate") read_snap("texRotateContext", 15.0, rotate_snap_on_, rotate_snap_value_);
+            else if (tool_ == "scale") read_snap("texScaleContext", 1.0, scale_snap_on_, scale_snap_value_);
             // The selected UV nearest the press is the point grid and vertex snapping move to the target.
             drag_anchor_valid_ = false;
             double best = 1e30;
@@ -1357,12 +1365,21 @@ void UvCanvas::drag_to(QPointF pos, bool final) {
         call["v"] = d.y();
     } else if (tool_ == "rotate") {
         double a = -px * 0.5;
+        if (rotate_snap_on_ && rotate_snap_value_ > 0.0) {
+            const double st = rotate_snap_value_;
+            a = std::round(a / st) * st;
+        }
         if (std::abs(a) < 1e-9) return;
         call["angle"] = a;
         call["pivotU"] = pivot_.x();
         call["pivotV"] = pivot_.y();
     } else if (tool_ == "scale") {
         double s = std::exp(px * 0.01);
+        if (scale_snap_on_ && scale_snap_value_ > 0.0) {
+            const double st = scale_snap_value_;
+            s = std::round(s / st) * st;
+            if (std::abs(s) < 1e-9) s = 1.0;
+        }
         call["scaleU"] = handle_ == 2 ? 1.0 : s;
         call["scaleV"] = handle_ == 1 ? 1.0 : s;
         call["pivotU"] = pivot_.x();
@@ -1571,6 +1588,12 @@ void UvCanvas::keyPressEvent(QKeyEvent* e) {
             return;
         }
         set_editing_pivot(!editing_pivot);
+        return;
+    }
+    if (e->key() == Qt::Key_J && !e->isAutoRepeat() &&
+        !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier | Qt::ShiftModifier))) {
+        // J toggles Step Snap for Move, Rotate and Scale, as the reference's MoveRotateScaleToolToggleSnapMode.
+        emit stepSnapToggleRequested();
         return;
     }
     switch (e->key()) {
@@ -2066,6 +2089,7 @@ UvEditor::UvEditor(QWidget* parent) : QWidget(parent) {
     canvas_ = new UvCanvas(this);
     connect(canvas_, &UvCanvas::picked, canvas_, &UvCanvas::share_uv_selection);
     connect(canvas_, &UvCanvas::symmetrizeRequested, this, [this] { symmetrize(); });
+    connect(canvas_, &UvCanvas::stepSnapToggleRequested, this, [this] { toggle_step_snap(); });
 
     QWidget* menu_bar = build_menu_bar();
     canvas_->menus = qobject_cast<QMenuBar*>(menu_bar);

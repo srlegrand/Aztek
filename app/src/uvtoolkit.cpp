@@ -324,11 +324,10 @@ protected:
         p.drawPolyline(QPolygonF({QPointF(121.5, 73.0), QPointF(127.5, 79.0), QPointF(133.5, 73.0)}));
         p.drawPolyline(QPolygonF({QPointF(86.0, 38.5), QPointF(80.5, 43.5), QPointF(86.0, 48.5)}));
         p.drawPolyline(QPolygonF({QPointF(171.0, 38.5), QPointF(176.5, 43.5), QPointF(171.0, 48.5)}));
-        // Preset and step-snap dropdown triangles.
+        // Preset dropdown triangle; the Step Snap selector draws its own.
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(158, 158, 158));
         p.drawPolygon(QPolygonF({QPointF(103.0, 41.0), QPointF(110.0, 41.0), QPointF(106.5, 45.2)}));
-        p.drawPolygon(QPolygonF({QPointF(65.0, 105.0), QPointF(72.0, 105.0), QPointF(68.5, 109.2)}));
     }
 };
 
@@ -351,6 +350,49 @@ protected:
         p.setPen(QColor(208, 208, 208));
         p.drawText(QRect(box.right() + 7, 0, width() - box.right() - 7, height()), Qt::AlignVCenter | Qt::AlignLeft, text());
     }
+};
+
+// The little dropdown triangle of a Step Snap selector, as the reference draws it beside the On/Off field.
+class UvStepSnapButton : public QToolButton {
+public:
+    explicit UvStepSnapButton(QWidget* parent = nullptr) : QToolButton(parent) {}
+protected:
+    void paintEvent(QPaintEvent* e) override {
+        QToolButton::paintEvent(e);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(158, 158, 158));
+        p.drawPolygon(QPolygonF({QPointF(5.0, 8.0), QPointF(12.0, 8.0), QPointF(8.5, 12.2)}));
+    }
+};
+
+// One Step Snap row's selector: the dropdown triangle on the left and the read-only On/Off field beside it.
+class UvStepSnapSelector : public QWidget {
+public:
+    UvStepSnapSelector(QWidget* parent, const QString& toggleName, const QString& modeName, const QString& tip) : QWidget(parent) {
+        setFixedSize(78, 20);
+        toggle_ = new UvStepSnapButton(this);
+        toggle_->setObjectName(toggleName);
+        toggle_->setGeometry(0, 0, 16, 20);
+        toggle_->setAutoRaise(true);
+        toggle_->setFocusPolicy(Qt::NoFocus);
+        toggle_->setStyleSheet("QToolButton { border: none; background: transparent; } QToolButton::menu-indicator { image: none; }");
+        toggle_->setToolTip(tip);
+        mode_ = new QLineEdit(this);
+        mode_->setObjectName(modeName);
+        mode_->setReadOnly(true);
+        mode_->setFocusPolicy(Qt::NoFocus);
+        mode_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        mode_->setGeometry(20, 1, 58, 18);
+        mode_->setStyleSheet("QLineEdit { background: #404040; color: #d0d0d0; border: none; border-radius: 1px; padding-left: 3px; }");
+        mode_->setText("Off");
+    }
+    QToolButton* toggle() const { return toggle_; }
+    QLineEdit* mode() const { return mode_; }
+private:
+    QToolButton* toggle_ = nullptr;
+    QLineEdit* mode_ = nullptr;
 };
 
 class UvAction : public QAction {
@@ -2113,20 +2155,10 @@ QWidget* UvEditor::build_toolkit() {
         stepLabel->setGeometry(3, 0, 62, 20);
         stepLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         stepLabel->setStyleSheet("QLabel { background: transparent; color: #d0d0d0; }");
-        auto* move_snap_toggle = new QToolButton(stepRow);
-        move_snap_toggle->setObjectName("uvTkMoveSnapToggle");
-        move_snap_toggle->setGeometry(60, 0, 16, 20);
-        move_snap_toggle->setAutoRaise(true);
-        move_snap_toggle->setFocusPolicy(Qt::NoFocus);
-        move_snap_toggle->setStyleSheet("QToolButton { border: none; background: transparent; } QToolButton::menu-indicator { image: none; }");
-        move_snap_toggle->setToolTip("Move components in increments (J)");
-        auto* move_snap = new QLineEdit(stepRow);
-        move_snap->setObjectName("uvTkMoveSnapMode");
-        move_snap->setReadOnly(true);
-        move_snap->setFocusPolicy(Qt::NoFocus);
-        move_snap->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-        move_snap->setGeometry(80, 1, 58, 18);
-        move_snap->setStyleSheet("QLineEdit { background: #404040; color: #d0d0d0; border: none; border-radius: 1px; padding-left: 3px; }");
+        auto* move_snap_selector = new UvStepSnapSelector(stepRow, "uvTkMoveSnapToggle", "uvTkMoveSnapMode", "Move components in increments (J)");
+        move_snap_selector->setGeometry(60, 0, 78, 20);
+        auto* move_snap_toggle = move_snap_selector->toggle();
+        auto* move_snap = move_snap_selector->mode();
         auto* move_step = number(0.10, 0.0, 1000.0, stepRow);
         move_step->setObjectName("uvTkMoveStep");
         move_step->setDecimals(2);
@@ -2146,7 +2178,7 @@ QWidget* UvEditor::build_toolkit() {
             body->setProperty("moveSnapOn", on);
             move_snap->setText(on ? "On" : "Off");
             move_step->setEnabled(on);
-            set_move_ctx(QJsonObject{{"snap", on}, {"snapValue", move_step->value()}});
+            set_move_ctx(QJsonObject{{"snap", on}});
         };
         connect(moveSnapMenu->addAction("Off"), &QAction::triggered, this, [set_move_snap] { set_move_snap(false); });
         connect(moveSnapMenu->addAction("On"), &QAction::triggered, this, [set_move_snap] { set_move_snap(true); });
@@ -2154,7 +2186,7 @@ QWidget* UvEditor::build_toolkit() {
         move_snap_toggle->setPopupMode(QToolButton::InstantPopup);
         connect(move_step, &QDoubleSpinBox::valueChanged, this, [body, set_move_ctx](double v) {
             body->setProperty("moveStep", v);
-            if (body->property("moveSnapOn").toBool()) set_move_ctx(QJsonObject{{"snap", true}, {"snapValue", v}});
+            set_move_ctx(QJsonObject{{"snapValue", v}});
         });
 
         auto* distRow = new QWidget(moveBody);
@@ -2257,41 +2289,50 @@ QWidget* UvEditor::build_toolkit() {
         rotateRow->addStretch(1);
         rv->addLayout(rotateRow);
         auto* rotStepRow = new QHBoxLayout();
-        rotStepRow->addWidget(new QLabel("Step Snap:", body));
-        auto* rot_snap = new QComboBox(body);
-        rot_snap->setObjectName("uvTkRotateSnapMode");
-        no_stray_wheel(rot_snap);
-        rot_snap->addItems({"Off", "On"});
-        rot_snap->setToolTip("Rotate components in increments (J)");
+        rotStepRow->setSpacing(0);
+        auto* rotStepLabel = new QLabel("Step Snap:", body);
+        rotStepLabel->setFixedWidth(60);
+        rotStepLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        rotStepLabel->setStyleSheet("QLabel { background: transparent; color: #d0d0d0; }");
+        rotStepRow->addWidget(rotStepLabel);
+        auto* rot_snap_selector = new UvStepSnapSelector(body, "uvTkRotateSnapToggle", "uvTkRotateSnapMode", "Rotate components in increments (J)");
+        auto* rot_snap_toggle = rot_snap_selector->toggle();
+        auto* rot_snap = rot_snap_selector->mode();
+        rotStepRow->addWidget(rot_snap_selector);
         const bool rotSnapOn = uv_ctx_bool("texRotateContext", "snap", false);
         const double rotSnapVal = uv_ctx_float("texRotateContext", "snapValue", 15.0);
-        rot_snap->setCurrentIndex(rotSnapOn ? 1 : 0);
+        rot_snap->setText(rotSnapOn ? "On" : "Off");
         auto* rot_step = number(rotSnapVal > 0 ? rotSnapVal : 15.0, 0.0, 360.0, body);
         rot_step->setObjectName("uvTkRotateStep");
         rot_step->setDecimals(2);
-        rot_step->setFixedWidth(50);
+        rot_step->setFixedSize(42, 19);
+        rot_step->setStyleSheet("QDoubleSpinBox { background: #404040; color: #d0d0d0; border: none; border-radius: 1px; padding: 0px 0px 0px 3px; }"
+                                "QDoubleSpinBox:disabled { color: #7c7c7c; }");
         rot_step->setEnabled(rotSnapOn);
-        rotStepRow->addWidget(rot_snap, 1);
+        rotStepRow->addSpacing(4);
         rotStepRow->addWidget(rot_step);
+        rotStepRow->addStretch(1);
         rv->addLayout(rotStepRow);
-        auto set_tool_snap = [](const QString& ctx, bool on, double value) {
-            uv_set_ctx(ctx, QJsonObject{{"snap", on}, {"snapValue", value}});
-        };
-        connect(rot_snap, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [rot_step, set_tool_snap](int idx) {
-            const bool on = idx == 1;
+        auto* rotSnapMenu = new QMenu(rot_snap_toggle);
+        auto set_rot_snap = [rot_snap, rot_step](bool on) {
+            rot_snap->setText(on ? "On" : "Off");
             rot_step->setEnabled(on);
-            set_tool_snap("texRotateContext", on, rot_step->value());
+            uv_set_ctx("texRotateContext", QJsonObject{{"snap", on}});
+        };
+        connect(rotSnapMenu->addAction("Off"), &QAction::triggered, this, [set_rot_snap] { set_rot_snap(false); });
+        connect(rotSnapMenu->addAction("On"), &QAction::triggered, this, [set_rot_snap] { set_rot_snap(true); });
+        rot_snap_toggle->setMenu(rotSnapMenu);
+        rot_snap_toggle->setPopupMode(QToolButton::InstantPopup);
+        connect(rot_step, &QDoubleSpinBox::valueChanged, this, [](double v) {
+            uv_set_ctx("texRotateContext", QJsonObject{{"snapValue", v}});
         });
-        connect(rot_step, &QDoubleSpinBox::valueChanged, this, [rot_snap, set_tool_snap](double v) {
-            if (rot_snap->currentIndex() == 1) set_tool_snap("texRotateContext", true, v);
-        });
-        auto turn = [this, pivot, angle, rot_snap, rot_step](double sign) {
+        auto turn = [this, pivot, angle, rot_step](double sign) {
             const QPointF c = pivot();
             if (c.x() < -1e8) return;
             double a = sign * angle->value();
-            if (rot_snap->currentIndex() == 1 && rot_step->value() > 0) {
-                const double st = rot_step->value();
-                a = std::round(a / st) * st;
+            if (uv_ctx_bool("texRotateContext", "snap", false)) {
+                const double st = uv_ctx_float("texRotateContext", "snapValue", rot_step->value());
+                if (st > 0) a = std::round(a / st) * st;
             }
             QJsonObject call{{"angle", a}, {"pivotU", c.x()}, {"pivotV", c.y()}};
             const QJsonArray t = canvas_->targets();
@@ -2358,40 +2399,54 @@ QWidget* UvEditor::build_toolkit() {
         scaleRow->addStretch(1);
         sv->addLayout(scaleRow);
         auto* scaleStepRow = new QHBoxLayout();
-        scaleStepRow->addWidget(new QLabel("Step Snap:", body));
-        auto* scale_snap = new QComboBox(body);
-        scale_snap->setObjectName("uvTkScaleSnapMode");
-        no_stray_wheel(scale_snap);
-        scale_snap->addItems({"Off", "On"});
-        scale_snap->setToolTip("Scale components in increments (J)");
+        scaleStepRow->setSpacing(0);
+        auto* scaleStepLabel = new QLabel("Step Snap:", body);
+        scaleStepLabel->setFixedWidth(60);
+        scaleStepLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        scaleStepLabel->setStyleSheet("QLabel { background: transparent; color: #d0d0d0; }");
+        scaleStepRow->addWidget(scaleStepLabel);
+        auto* scale_snap_selector = new UvStepSnapSelector(body, "uvTkScaleSnapToggle", "uvTkScaleSnapMode", "Scale components in increments (J)");
+        auto* scale_snap_toggle = scale_snap_selector->toggle();
+        auto* scale_snap = scale_snap_selector->mode();
+        scaleStepRow->addWidget(scale_snap_selector);
         const bool scaleSnapOn = uv_ctx_bool("texScaleContext", "snap", false);
         const double scaleSnapVal = uv_ctx_float("texScaleContext", "snapValue", 1.0);
-        scale_snap->setCurrentIndex(scaleSnapOn ? 1 : 0);
+        scale_snap->setText(scaleSnapOn ? "On" : "Off");
         auto* scale_step = number(scaleSnapVal > 0 ? scaleSnapVal : 1.0, 0.0, 1000.0, body);
         scale_step->setObjectName("uvTkScaleStep");
         scale_step->setDecimals(2);
-        scale_step->setFixedWidth(50);
+        scale_step->setFixedSize(42, 19);
+        scale_step->setStyleSheet("QDoubleSpinBox { background: #404040; color: #d0d0d0; border: none; border-radius: 1px; padding: 0px 0px 0px 3px; }"
+                                  "QDoubleSpinBox:disabled { color: #7c7c7c; }");
         scale_step->setEnabled(scaleSnapOn);
-        scaleStepRow->addWidget(scale_snap, 1);
+        scaleStepRow->addSpacing(4);
         scaleStepRow->addWidget(scale_step);
+        scaleStepRow->addStretch(1);
         sv->addLayout(scaleStepRow);
-        connect(scale_snap, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [scale_step, set_tool_snap](int idx) {
-            const bool on = idx == 1;
+        auto* scaleSnapMenu = new QMenu(scale_snap_toggle);
+        auto set_scale_snap = [scale_snap, scale_step](bool on) {
+            scale_snap->setText(on ? "On" : "Off");
             scale_step->setEnabled(on);
-            set_tool_snap("texScaleContext", on, scale_step->value());
-        });
-        connect(scale_step, &QDoubleSpinBox::valueChanged, this, [scale_snap, set_tool_snap](double v) {
-            if (scale_snap->currentIndex() == 1) set_tool_snap("texScaleContext", true, v);
+            uv_set_ctx("texScaleContext", QJsonObject{{"snap", on}});
+        };
+        connect(scaleSnapMenu->addAction("Off"), &QAction::triggered, this, [set_scale_snap] { set_scale_snap(false); });
+        connect(scaleSnapMenu->addAction("On"), &QAction::triggered, this, [set_scale_snap] { set_scale_snap(true); });
+        scale_snap_toggle->setMenu(scaleSnapMenu);
+        scale_snap_toggle->setPopupMode(QToolButton::InstantPopup);
+        connect(scale_step, &QDoubleSpinBox::valueChanged, this, [](double v) {
+            uv_set_ctx("texScaleContext", QJsonObject{{"snapValue", v}});
         });
         sv->addWidget(no_negative);
-        connect(scaleBtn, &QToolButton::clicked, this, [this, pivot, factorField, scaleU, scaleV, no_negative, scale_snap, scale_step] {
+        connect(scaleBtn, &QToolButton::clicked, this, [this, pivot, factorField, scaleU, scaleV, no_negative, scale_step] {
             const QPointF c = pivot();
             if (c.x() < -1e8) return;
             double f = factorField->value();
-            if (scale_snap->currentIndex() == 1 && scale_step->value() > 0) {
-                const double st = scale_step->value();
-                f = std::round(f / st) * st;
-                if (std::abs(f) < 1e-9) f = 1.0;
+            if (uv_ctx_bool("texScaleContext", "snap", false)) {
+                const double st = uv_ctx_float("texScaleContext", "snapValue", scale_step->value());
+                if (st > 0) {
+                    f = std::round(f / st) * st;
+                    if (std::abs(f) < 1e-9) f = 1.0;
+                }
             }
             if (no_negative->isChecked()) f = std::max(f, 1e-4);
             QJsonObject call{{"scaleU", scaleU->isChecked() ? f : 1.0}, {"scaleV", scaleV->isChecked() ? f : 1.0}, {"pivotU", c.x()}, {"pivotV", c.y()}};
@@ -3346,24 +3401,20 @@ void UvEditor::sync_toolkit_controls() {
         }
     }
     // Rotate and Scale Step Snap state from their contexts.
-    const bool rotOn = uv_ctx_bool("texRotateContext", "snap", false);
-    if (auto* combo = findChild<QComboBox*>("uvTkRotateSnapMode")) {
-        const int idx = rotOn ? 1 : 0;
-        if (combo->currentIndex() != idx) { QSignalBlocker hold(combo); combo->setCurrentIndex(idx); }
-    }
-    if (auto* step = findChild<QDoubleSpinBox*>("uvTkRotateStep")) {
-        step->setEnabled(rotOn);
-        spin_value(step, uv_ctx_float("texRotateContext", "snapValue", 15.0) > 0 ? uv_ctx_float("texRotateContext", "snapValue", 15.0) : 15.0);
-    }
-    const bool scaleOn = uv_ctx_bool("texScaleContext", "snap", false);
-    if (auto* combo = findChild<QComboBox*>("uvTkScaleSnapMode")) {
-        const int idx = scaleOn ? 1 : 0;
-        if (combo->currentIndex() != idx) { QSignalBlocker hold(combo); combo->setCurrentIndex(idx); }
-    }
-    if (auto* step = findChild<QDoubleSpinBox*>("uvTkScaleStep")) {
-        step->setEnabled(scaleOn);
-        spin_value(step, uv_ctx_float("texScaleContext", "snapValue", 1.0) > 0 ? uv_ctx_float("texScaleContext", "snapValue", 1.0) : 1.0);
-    }
+    auto sync_snap = [this, &spin_value](const char* ctx, const char* modeName, const char* stepName, double fallback) {
+        const bool on = uv_ctx_bool(ctx, "snap", false);
+        const double val = uv_ctx_float(ctx, "snapValue", fallback);
+        if (auto* mode = findChild<QLineEdit*>(modeName)) {
+            const QString text = on ? "On" : "Off";
+            if (mode->text() != text) { QSignalBlocker hold(mode); mode->setText(text); }
+        }
+        if (auto* step = findChild<QDoubleSpinBox*>(stepName)) {
+            step->setEnabled(on);
+            spin_value(step, val > 0 ? val : fallback);
+        }
+    };
+    sync_snap("texRotateContext", "uvTkRotateSnapMode", "uvTkRotateStep", 15.0);
+    sync_snap("texScaleContext", "uvTkScaleSnapMode", "uvTkScaleStep", 1.0);
     if (auto* chk = findChild<QCheckBox*>("uvTkPreventNegativeScale")) {
         const bool on = uv_ctx_bool("texScaleContext", "preventNegativeScale", true);
         if (chk->isChecked() != on) { QSignalBlocker hold(chk); chk->setChecked(on); }
@@ -3384,6 +3435,25 @@ void UvEditor::sync_toolkit_controls() {
             if (b->isChecked() != on) { QSignalBlocker hold(b); b->setChecked(on); }
         }
     }
+}
+
+void UvEditor::toggle_step_snap() {
+    // The reference's MoveRotateScaleToolToggleSnapMode flips each Move/Rotate/Scale context independently, the UV
+    // contexts and the viewport manipulators alike, then the toolkit controls follow the contexts.
+    auto flip = [](const QString& command, const QString& name) {
+        const QJsonValue v = ask(command, QJsonObject{{"args", QJsonArray{name}}, {"query", true}, {"queried", QJsonArray{"snap"}}});
+        const bool on = v.isBool() ? v.toBool() : (v.isDouble() && v.toDouble() != 0.0);
+        if (command == name) {
+            uv_set_ctx(name, QJsonObject{{"snap", !on}});
+        } else {
+            exec(command, QJsonObject{{"args", QJsonArray{name}}, {"edit", true}, {"snap", !on}});
+        }
+    };
+    for (const char* ctx : {"texMoveContext", "texRotateContext", "texScaleContext"}) flip(QString::fromLatin1(ctx), QString::fromLatin1(ctx));
+    for (auto [name, command] : {std::pair{"Move", "manipMoveContext"}, {"Rotate", "manipRotateContext"}, {"Scale", "manipScaleContext"}})
+        flip(QString::fromLatin1(command), QString::fromLatin1(name));
+    sync_toolkit_controls();
+    Host::get()->poke();
 }
 
 void UvEditor::reset_ui() {
