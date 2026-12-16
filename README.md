@@ -198,6 +198,17 @@ own as they come on screen and again only when their network changes, so the vie
 ![A closer look: the checker and grid flat over the UV square, and the materials they feed on balls](docs/mantis-materials-swatches-close.png)
 *Harold's swatches up close: a texture flat over its UV square, the material it feeds on a ball under a key light.*
 
+A double click (or I) on a material goes into it: the view shows that material's own network alone, everything that
+feeds it and the groups and objects it is on, and the path above reads `Materials / shopFloorSurface`. Graph in
+UberShade, a button over the view, shows the same network in the Hypershade's work area through the reference's
+`HypershadeGraphUpstream`.
+
+![Inside the shop floor's material: the planks' image and the stone's noise into a checker and a bump, the material, its group and the floor](docs/mantis-materials-into-a-material.png)
+*Inside `shopFloorSurface` of `the_apothecarys_shop`: its textures and placements, the material, its group and the floor, and nothing of the other materials.*
+
+![The same network in the UberShade's work area, beside the shop in the view](docs/mantis-materials-in-ubershade.png)
+*Graph in UberShade: the floor's network in the Hypershade's work area, the material and its group selected.*
+
 ![A shop counter with a copper pot, a brass scale, a crystal ball and a candle before shelves of glass bottles and jars, in Harold](docs/mantis-render-the-apothecarys-shop.png)
 *`the_apothecarys_shop` at frame 40, in Harold.*
 
@@ -650,7 +661,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (what `.ma` cannot
-hold, in `.aza` and `.azb` only); a material's own network in the Materials context; a USD lighting
+hold, in `.aza` and `.azb` only); a USD lighting
 context; the selection over Harold in the view and its render in a worker process; a Compositing context; a small
 compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and

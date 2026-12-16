@@ -765,7 +765,25 @@ picture`; a file texture whose image is missing or not set yet is drawn as Harol
 Shading groups, placements and utilities have none.
 
 A material's button is Assign: it puts the material on what is selected, as the Hypershade's Assign does
-(`hyperShade -assign`), and says so when nothing is. Its right-click menu also has Select Objects.
+(`hyperShade -assign`), and says so when nothing is. Its right-click menu also has Select Objects and Graph in
+UberShade.
+
+### Going into a material
+
+A double click on a material (or Enter, or I) goes into it (since 16/12/2026): the view shows its own network alone,
+laid out as the whole one is. That is everything that feeds the material, however far up (textures, their
+placements, the utilities between), and everything it feeds, however far down (its shading groups and the objects
+they are on). A texture it shares with another material stays; the other material, its group and its objects do not.
+The path above the view reads `Materials / paint`, and U, the arrow or `Materials` there goes back out. A name that is not a material, or a
+material deleted while the view is inside it, shows the whole context again.
+
+Inside a material a button at the top left, Graph in UberShade (also in the Tab menu and on the material's
+right-click menu), shows the same network in the Hypershade's work area: it selects the material's shading groups
+and the material and runs the reference's `HypershadeGraphUpstream` (Graph > Input Connections), which graphs them
+and everything that feeds them, the shapes the groups are on included and their history left out. The reference's
+other Graph runtime commands are there too and open the window when it is shut: `HypershadeGraphUpDownstream`,
+`HypershadeGraphMaterialsOnSelectedObjects`, `HypershadeGraphAddSelected` and `HypershadeGraphClearGraph`.
+The Hypershade's own Input Connections button is as it was (both ways, four steps out).
 
 | Do | How |
 | --- | --- |
@@ -788,6 +806,7 @@ correction, a crystal ball in Harold's glass turning on its stand, a sign in Har
 flame flickers. The unit scenes in `tests/unit_scenes/materials/` each show one network;
 `swatches_of_every_kind` has one of each material and texture the Tab menu makes, and `swatches_of_missing_images`
 file textures whose images are missing or not set.
+`two_materials_share_a_texture` has two materials that share a checker beside a third apart, for going into one.
 
 ![Materials: the apothecary's shop, its green glass selected](mantis-context-materials.png)
 

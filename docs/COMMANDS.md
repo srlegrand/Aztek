@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1600 commands.
+1605 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -1393,6 +1393,26 @@ The Humanoid IK window.
 ## HumanIK
 
 The Humanoid IK window: characters, sources, definitions and controls.
+
+## HypershadeGraphAddSelected
+
+Add the selected nodes to the Hypershade's graph.
+
+## HypershadeGraphClearGraph
+
+Clear the Hypershade's graph.
+
+## HypershadeGraphMaterialsOnSelectedObjects
+
+Graph the materials on the selected objects in the Hypershade's work area.
+
+## HypershadeGraphUpDownstream
+
+Graph what the selected nodes are wired to, both ways, in the Hypershade's work area.
+
+## HypershadeGraphUpstream
+
+Graph the selected nodes and everything that feeds them in the Hypershade's work area.
 
 ## IKHandleTool
 
@@ -6716,12 +6736,12 @@ Arguments: context
 
 ## contextView
 
-Shows a context in the Context View: scene, geometry, simulation, rig, materials, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
+Shows a context in the Context View: scene, geometry, simulation, rig, materials, lighting, compute, ml or realtime, with -root the group (scene), object (geometry) or material (materials) it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
 
 | Flag | Short | Description |
 | --- | --- | --- |
 | `context` | `c` | The context's key. |
-| `root` | `r` | The group (scene) or object (geometry) the network is of. |
+| `root` | `r` | The group (scene), object (geometry) or material (materials) the network is of. |
 | `nodes` | `n` | List the network's nodes. |
 | `wires` | `w` | List the network's wires. |
 

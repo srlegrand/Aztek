@@ -226,7 +226,7 @@ How an item is worked:
 
 ## 5. Materials
 
-1. (a and b done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
+1. (a, b and c done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
    Hypershade, which stays. Built with Real-Time in mind: the same network drives Harold and the viewport.
    Slices:
    - a. The context (`materials`): textures and their placements, materials and shading groups read off the scene,
@@ -236,8 +236,8 @@ How an item is worked:
      Done).
    - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use: done
      16/12/2026 (see Done).
-   - c. (in progress, 16/12/2026 13:40 UTC) Going into a material: its own network alone, and the same network in
-     the Hypershade's work area.
+   - c. Going into a material: its own network alone, and the same network in the Hypershade's work area: done
+     16/12/2026 (see Done).
 
 ## 6. Lighting
 
@@ -313,6 +313,10 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Materials 1c (16/12/2026): the UberShade's own Input Connections button and Graph menu item still graph both ways
+  four steps out (`main`'s), where the reference's graph only what feeds the selection. The new
+  `HypershadeGraphUpstream` graphs upstream only, stopping at shapes. Make the button and menu item do the same, on
+  `main`?
 - Lighting 6.1a (16/12/2026): a light that lights more than 12 objects (and not all) is not wired to them, only its
   line says how many, since a row of dozens of objects runs off the view (`the_last_act`'s footlights light 37). Is
   12 right, or should such a light show what it is kept from instead?
@@ -530,6 +534,21 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Materials 1c, going into a material. A double click, Enter or I on a material in the Materials context
+  shows its own network alone: what feeds it however far up, what it feeds however far down (its groups, their
+  objects); a texture shared with another material stays, the other material does not. The path reads
+  `Materials / <material>`; a root that is not a material, or one deleted while inside, shows the whole context.
+  Graph in UberShade (a button over the view inside a material, the Tab menu, the material's menu) selects the
+  material's groups and the material and runs the reference's `HypershadeGraphUpstream`, which graphs them and all
+  that feeds them, stopping at the shapes. The reference's `HypershadeGraphUpDownstream`,
+  `HypershadeGraphMaterialsOnSelectedObjects`, `HypershadeGraphAddSelected` and `HypershadeGraphClearGraph` came in
+  with it (`app/src/runtime.cpp`, `hypershade.cpp`, `nodeeditor.cpp`, which are `main`'s files; see Questions).
+  Tests in `context_graph.rs`; the unit scene `two_materials_share_a_texture`; `tools/ui_checks/context_material_dive.py`
+  under Xvfb goes in with I, presses the button twice, closes the UberShade and presses it again, deletes the
+  material while inside and undoes, opens a new scene while inside, goes into a texture by name and back out with U.
+  Found on the way and fixed: the roots were laid out alone before what feeds them, so the material and its group
+  stood over the placements in the UberShade's graph.
 
 - 16/12/2026: Harold in the view, 7a: the Renderer menu has Harold beside Default and Legacy. The view shows Harold's
   progressive render through the view's own camera at the view's own size (not the render settings'), started again
