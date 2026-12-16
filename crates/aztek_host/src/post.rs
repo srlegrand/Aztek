@@ -852,6 +852,8 @@ pub struct PostSettings {
     /// The scene's sky dome as the view's background: its colour in rgb, and w 0 with none, 1 for a colour, 2 for an
     /// image.
     pub bg_env: [f32; 4],
+    /// The scene's view transform over the picture; off for a picture already through it (Harold's, in the view).
+    pub view_transform: bool,
 }
 
 impl Default for PostSettings {
@@ -875,6 +877,7 @@ impl Default for PostSettings {
             env: [0.0; 4],
             env_rot: [0.0, 0.0, 0.0, 1.0],
             bg_env: [0.0; 4],
+            view_transform: true,
         }
     }
 }
@@ -1233,7 +1236,7 @@ impl Post {
             extra: [if s.planar_reflection { 1.0 } else { 0.0 }, s.up[0], s.up[1], s.up[2]],
             bg_env: s.bg_env,
             color: match &self.table {
-                Some(t) if t.on => [1.0, t.size as f32, aztek_render::color::SHAPER_LO, aztek_render::color::SHAPER_HI],
+                Some(t) if t.on && s.view_transform => [1.0, t.size as f32, aztek_render::color::SHAPER_LO, aztek_render::color::SHAPER_HI],
                 _ => [0.0; 4],
             },
         };

@@ -341,9 +341,9 @@ void ModelPanel::build_menus() {
         if (a) a->setChecked(true);
     });
 
-    // Renderer: which of the two renderers draws this view. Default (realtime) is OpenPBR shading with a shadow map,
+    // Renderer: which of the renderers draws this view. Default (realtime) is OpenPBR shading with a shadow map,
     // contact shadows, the sky dome's image and ambient occlusion; Legacy (viewport2) is the reference's Viewport 2.0
-    // material shader. Kept for new views.
+    // material shader; Harold is Harold's progressive render. Kept for new views.
     QMenu* renderer = menus_->addMenu("Renderer");
     auto* renderer_group = new QActionGroup(this);
     auto renderer_item = [v, renderer, renderer_group](const QString& label, const QString& mode) {
@@ -374,10 +374,12 @@ void ModelPanel::build_menus() {
     };
     renderer_item("Default", "realtime");
     renderer_item("Legacy", "viewport2");
-    // A view always starts in Default, whatever the last session chose. AZTEK_VIEW_RENDERER=legacy (or viewport2)
-    // starts the test builds in Legacy; nothing a user sets reads it.
+    // Harold: the scene as Harold renders it, refining while it is looked at, with the guides over it (Mantis).
+    renderer_item("Harold", "harold");
+    // A view always starts in Default, whatever the last session chose. AZTEK_VIEW_RENDERER=legacy (or viewport2) starts
+    // the test builds in Legacy, and =harold in Harold; nothing a user sets reads it.
     const QString asked = qEnvironmentVariable("AZTEK_VIEW_RENDERER").toLower();
-    const QString start_renderer = asked == "legacy" || asked == "viewport2" ? "viewport2" : "realtime";
+    const QString start_renderer = asked == "legacy" || asked == "viewport2" ? "viewport2" : asked == "harold" ? "harold" : "realtime";
     for (QAction* a : renderer->actions())
         if (a->data().toString() == start_renderer) a->setChecked(true);
     v->set("renderer", QString("\"%1\"").arg(start_renderer));
@@ -396,7 +398,7 @@ void ModelPanel::build_menus() {
         const bool gl = v->get("backend").remove('"') == "opengl";
         for (QAction* a : renderer->actions()) {
             if (a->data().toString() == now) a->setChecked(true);
-            if (a->data().toString() == "realtime") a->setEnabled(!gl);
+            if (a->data().toString() == "realtime" || a->data().toString() == "harold") a->setEnabled(!gl);
         }
     });
 
