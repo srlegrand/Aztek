@@ -709,6 +709,15 @@ lists every shading node is put on and the colour management every image reads a
 | Material | Where its main colour comes from: `colour from tiles`, or the colour itself |
 | File texture | The image it reads, or `no image yet` |
 
+Every material and texture shows its swatch under its name (since 16/12/2026): Harold's own picture of it, drawn
+from the same network Harold renders and the viewport shows, as the Hypershade's swatches are (`haroldSwatch`). A
+material is seen on a ball under a key light, a texture flat over the UV square. A swatch is drawn again only when
+the node or something that feeds it changes, one at a time while the view stays free to use, and only once it is on
+screen, so a network of hundreds of materials costs nothing until it is looked at. The old picture stands until the
+new one is ready. A node with nothing to show (a texture Harold does not shade) has a dark square that says `no
+picture`; a file texture whose image is missing or not set yet is drawn as Harold renders it, and nothing fails.
+Shading groups, placements and utilities have none.
+
 A material's button is Assign: it puts the material on what is selected, as the Hypershade's Assign does
 (`hyperShade -assign`), and says so when nothing is. Its right-click menu also has Select Objects.
 
@@ -730,7 +739,9 @@ What means nothing (a material onto a material, a group onto a texture, a node o
 noise with a bump, a brick wall bumped by its own image, three shelves of one wood, bottles of three glasses, a crate
 with a paper label on one face, copper whose roughness is a noise's alpha, marble from a fractal through a gamma
 correction, a crystal ball in Harold's glass turning on its stand, a sign in Harold's flat shader and a candle whose
-flame flickers. The unit scenes in `tests/unit_scenes/materials/` each show one network.
+flame flickers. The unit scenes in `tests/unit_scenes/materials/` each show one network;
+`swatches_of_every_kind` has one of each material and texture the Tab menu makes, and `swatches_of_missing_images`
+file textures whose images are missing or not set.
 
 ![Materials: the apothecary's shop, its green glass selected](mantis-context-materials.png)
 

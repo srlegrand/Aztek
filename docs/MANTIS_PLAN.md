@@ -228,7 +228,8 @@ How an item is worked:
      Hypershade makes (each with its shading group, as the Hypershade makes it); a wire dragged from a texture to a
      material asks which input; Assign to Selected on a material. An example and unit scenes: done 16/12/2026 (see
      Done).
-   - b. (in progress, 16/12/2026 10:50 UTC) A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
+   - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use: done
+     16/12/2026 (see Done).
    - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
 
 ## 6. Lighting
@@ -508,6 +509,15 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Materials 1b, swatches. Every material and texture node in the Materials context shows Harold's
+  picture of it under its name (`haroldSwatch`, as the Hypershade's swatches): a material on a ball, a texture flat.
+  They are drawn on a thread of their own (`haroldSwatch -background`, at most two at once, a panic in one a failure
+  and nothing more), only once on screen and again only when the node's signature changes. Unit scenes
+  `swatches_of_every_kind` and `swatches_of_missing_images`; tests in `context_graph.rs`; `context_swatches.py` under
+  Xvfb changes, deletes, undoes, leaves the context, opens new scenes and closes the view while swatches draw. The
+  longest the interface was held was about 0.3 s, the same with the Scene context shown, so the software viewport's
+  redraw and not the swatches (no GPU here, speed not otherwise measured). Left: a material's own network (1c).
 
 - 16/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the third pass over this
   context): `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes. Aztek was there at the end and

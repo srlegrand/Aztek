@@ -182,13 +182,21 @@ Shading networks, in step with the Hypershade: placements and textures into mate
 group, and under the group the objects it is on (a group on three or more shows them as one node). Tab makes
 materials, Harold's shaders, textures and utilities as the Hypershade makes them, each with its group or placement. A
 texture dragged onto a material asks which colour or number it goes into; a material dragged onto an object assigns
-it; a material's Assign button puts it on what is selected.
+it; a material's Assign button puts it on what is selected. Every material and texture shows its swatch, drawn by
+Harold from the same network it renders: a material on a ball, a texture flat. Swatches are drawn on a thread of their
+own as they come on screen and again only when their network changes, so the view stays free to use.
 
 ![The Materials context: the apothecary's shop's networks, every shading group in one row and its objects under it, beside the shop in the view](docs/mantis-context-materials.png)
 *`the_apothecarys_shop`: the floor's checker of planks and stone with its bump, the bumped brick wall, one wood on nine shelves and brackets, three glasses, the marble's fractal through a gamma correction, Harold's glass and flat shader.*
 
 ![A closer look at the left of the network: the floor's planks and stone into a checker and a bump, the brick wall's image and its bump, the marble's fractal through a gamma correction, one wood on nine objects, ten objects of green glass](docs/mantis-materials-networks.png)
 *Each network a column: placements at the top, then textures, the material, its group, and what the group is on.*
+
+![Every material the Tab menu makes on a ball and every texture flat, each a swatch under its name, beside the balls and tiles in the view](docs/mantis-materials-swatches.png)
+*`swatches_of_every_kind` (a unit scene): standard surface, OpenPBR, lambert, blinn, phong, surface shader and Harold's two materials, then checker, grid, noise, fractal, ramp, bulge, brownian, rock and an image, each into a material of its own.*
+
+![A closer look: the checker and grid flat over the UV square, and the materials they feed on balls](docs/mantis-materials-swatches-close.png)
+*Harold's swatches up close: a texture flat over its UV square, the material it feeds on a ball under a key light.*
 
 ![A shop counter with a copper pot, a brass scale, a crystal ball and a candle before shelves of glass bottles and jars, in Harold](docs/mantis-render-the-apothecarys-shop.png)
 *`the_apothecarys_shop` at frame 40, in Harold.*
@@ -607,7 +615,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (what `.ma` cannot
-hold, in `.aza` and `.azb` only); the Materials context's swatches and a material's own network; a USD lighting
+hold, in `.aza` and `.azb` only); a material's own network in the Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
