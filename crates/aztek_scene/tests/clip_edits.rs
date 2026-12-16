@@ -592,3 +592,15 @@ fn clip_keys_paste_modes_keep_the_displaced_key_and_pasted_value() {
         assert_eq!(pairs, expected, "paste mode {option}");
     }
 }
+
+#[test]
+fn clip_keys_snap_keeps_colliding_unselected_neighbour_without_merge() {
+    let mut s = Session::new();
+    walk(&mut s);
+    let id = clip_curve_channel(&s, &[("hero", "walk")], "translateX")["curve"].as_str().unwrap().to_string();
+    run(&mut s, "clipKeys", json!({"curves": [id], "insert": true, "time": 10.8, "value": 77.0}));
+    // Select only the inserted key at 10.8; snapping it to frame 11 would land on the unselected key at 11.
+    run(&mut s, "clipKeys", json!({"keys": [[id, 1]], "timeMultiple": 1.0}));
+    let pairs = clip_key_pairs(&clip_curve_channel(&s, &[("hero", "walk")], "translateX"));
+    assert_eq!(pairs, vec![(1.0, 0.0), (10.8, 77.0), (11.0, 10.0)]);
+}

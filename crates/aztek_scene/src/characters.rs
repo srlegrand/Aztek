@@ -1140,6 +1140,7 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
     let value_pivot = a.float("valuePivot", 0.0);
     let time_multiple = a.get("timeMultiple").and_then(Value::as_f64).unwrap_or(0.0);
     let value_multiple = a.get("valueMultiple").and_then(Value::as_f64).unwrap_or(0.0);
+    let merge_duplicates = a.bool("mergeDuplicate");
     let curves: Vec<String> = a
         .get("curves")
         .and_then(Value::as_array)
@@ -1366,18 +1367,54 @@ fn clip_keys(s: &mut Session, a: &Args) -> CmdResult {
         } else if snapping {
             let vu = aztek_ops::units::factor(unit);
             let vm = if user { value_multiple * vu } else { value_multiple };
-            for &i in &target.idx {
-                let Some(key) = k.keys.get_mut(i) else { continue };
-                if time_multiple > 0.0 {
-                    key.t = (key.t / time_multiple).round() * time_multiple;
+            let mut picked: Vec<usize> = target.idx.iter().copied().filter(|&i| i < k.keys.len()).collect();
+            picked.sort_unstable();
+            picked.dedup();
+            let mut drop: Vec<usize> = Vec::new();
+            // As keyframe snapKey: a snapped key may not pass or overwrite a neighbour unless merging duplicates is
+            // asked for. Earlier snapped keys are the neighbours the later ones see.
+            for i in 0..k.keys.len() {
+                if !picked.contains(&i) {
+                    continue;
                 }
                 if vm.abs() > 1e-12 {
-                    key.v = (key.v / vm).round() * vm;
+                    k.keys[i].v = (k.keys[i].v / vm).round() * vm;
                 }
                 n += 1;
+                if time_multiple <= 0.0 {
+                    continue;
+                }
+                let t = (k.keys[i].t / time_multiple).round() * time_multiple;
+                let prev = (0..i).rev().find(|j| !drop.contains(j)).map(|j| k.keys[j].t);
+                let next = k.keys.get(i + 1).map(|x| x.t);
+                let past_prev = prev.is_some_and(|p| t < p - 1e-6);
+                let past_next = next.is_some_and(|q| t > q + 1e-6);
+                let on_prev = prev.is_some_and(|p| (t - p).abs() < 1e-6);
+                let on_next = next.is_some_and(|q| (t - q).abs() < 1e-6 && (q / time_multiple - (q / time_multiple).round()).abs() < 1e-9);
+                if past_prev || past_next {
+                    continue;
+                }
+                if on_prev || on_next {
+                    if merge_duplicates {
+                        k.keys[i].t = t;
+                        if on_prev {
+                            // The later key wins, as with keys moved onto others.
+                            if let Some(j) = (0..i).rev().find(|j| !drop.contains(j)) {
+                                drop.push(j);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                k.keys[i].t = t;
             }
-            k.keys.sort_by(|x, y| x.t.total_cmp(&y.t));
-            k.keys.dedup_by(|b, a| (a.t - b.t).abs() < 1e-6);
+            let mut i = 0;
+            k.keys.retain(|_| {
+                let keep = !drop.contains(&i);
+                i += 1;
+                keep
+            });
+            k.sort();
         }
         set_clip_curve_keys(&mut s.graph, &r, &k)?;
     }
@@ -2544,6 +2581,7 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("valuePivot", "vp", ArgType::Float, "Pivot for -valueScale."))
         .flag(f("timeMultiple", "tm", ArgType::Float, "Snap their times to this multiple."))
         .flag(f("valueMultiple", "vm", ArgType::Float, "Snap their values to this multiple."))
+        .flag(f("mergeDuplicate", "md", ArgType::Bool, "Let a snapped key merge onto a neighbour at the same time."))
         .flag(f("copy", "cp", ArgType::Bool, "Copy the selected keys to the key clipboard."))
         .flag(f("cut", "ct", ArgType::Bool, "Copy the selected keys to the key clipboard and delete them."))
         .flag(f("paste", "pst", ArgType::Bool, "Paste the key clipboard onto -curves."))
