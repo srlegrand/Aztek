@@ -518,6 +518,87 @@ shadingNode -asLight -n "softKey" aiAreaLight; move -3 5 3 softKey; rotate -50 -
 camera -n "shotCam"; move 0 3.6 6.5 shotCam; rotate -12 0 0 shotCam;
 mantisSave("lighting", "a_still_life");
 
+// The last act: a theatre stage where every light has its own part to light. A follow spot lights the king alone and
+// follows him to his throne; a blue moon lights only the painted backdrop and the moon; the footlights light the
+// stage and the players but not the backdrop or the house; a candle lights only the table it stands on and the
+// jester beside it; the house lights light only the seats. Wood, brick, velvet, gold and painted cloth.
+file -f -new;
+polyCube -n "stageFloor" -w 16 -h 1 -d 8; move 0 0.5 -2 stageFloor;
+polyCube -n "stageApron" -w 16 -h 1 -d 0.3; move 0 0.5 2.1 stageApron;
+polyPlane -n "backdropCloth" -w 16 -h 9 -sx 4 -sy 4; rotate 90 0 0 backdropCloth; move 0 5.5 -6 backdropCloth;
+polySphere -n "paintedMoon" -r 0.9 -sx 20 -sy 14; scale 1 1 0.2 paintedMoon; move 4.5 7.5 -5.85 paintedMoon;
+polyCube -n "prosceniumWallLeft" -w 2 -h 11 -d 1; move -9 5.5 2.2 prosceniumWallLeft;
+polyCube -n "prosceniumWallRight" -w 2 -h 11 -d 1; move 9 5.5 2.2 prosceniumWallRight;
+polyCube -n "prosceniumWallTop" -w 20 -h 2 -d 1; move 0 10 2.2 prosceniumWallTop;
+polyPlane -n "curtainLeft" -w 3 -h 9 -sx 8 -sy 4; rotate 90 0 0 curtainLeft; move -6.6 5 1.7 curtainLeft;
+polyPlane -n "curtainRight" -w 3 -h 9 -sx 8 -sy 4; rotate 90 0 0 curtainRight; move 6.6 5 1.7 curtainRight;
+for ($i = 0; $i < 7; $i++) { polyCylinder -n ("footlamp" + $i) -r 0.15 -h 0.25 -sx 12; move (-6 + $i * 2) 1.12 1.9 ("footlamp" + $i); }
+polyCube -n "throneSeat" -w 1.6 -h 0.8 -d 1.4; move 3 1.4 -3.5 throneSeat;
+polyCube -n "throneBack" -w 1.6 -h 2.6 -d 0.25; move 3 2.6 -4.1 throneBack;
+polyCube -n "tableTop" -w 2 -h 0.12 -d 1.1; move -3.5 1.95 -2.5 tableTop;
+polyCube -n "tableLeg" -w 0.15 -h 0.9 -d 0.15; move -3.5 1.45 -2.5 tableLeg;
+polyCylinder -n "candleStick" -r 0.06 -h 0.4; move -3.2 2.21 -2.4 candleStick;
+// The king: robe, head and crown, grouped so the follow spot's link and its aim take him whole.
+polyCone -n "kingRobe" -r 0.7 -h 2.2 -sx 20; move 0 2.1 0 kingRobe;
+polySphere -n "kingHead" -r 0.35 -sx 16 -sy 12; move 0 3.5 0 kingHead;
+polyCylinder -n "kingCrown" -r 0.3 -h 0.25 -sx 10; move 0 3.9 0 kingCrown;
+group -n "king" kingRobe kingHead kingCrown;
+xform -ws -piv 0 1 0 king;
+// The jester by the table.
+polyCone -n "jesterRobe" -r 0.5 -h 1.8 -sx 16; move -2.2 1.9 -2 jesterRobe;
+polySphere -n "jesterHead" -r 0.3 -sx 16 -sy 12; move -2.2 3.1 -2 jesterHead;
+polyCone -n "jesterHat" -r 0.32 -h 0.7 -sx 12; rotate 0 0 25 jesterHat; move -2.3 3.6 -2 jesterHat;
+group -n "jester" jesterRobe jesterHead jesterHat;
+// The house: three rows of seats.
+for ($r = 0; $r < 3; $r++) for ($c = 0; $c < 6; $c++) {
+    string $seat = "seat" + $r + "_" + $c;
+    polyCube -n $seat -w 1.2 -h 0.9 -d 0.9; move (-5.5 + $c * 2.2) 0.45 (5 + $r * 1.8) $seat;
+}
+mantisImage("stageFloor", "wood.jpg", 4, 0.45);
+mantisImage("stageApron", "wood.jpg", 4, 0.5);
+mantisPattern("backdropCloth", "noise", {0.25, 0.4, 0.75}, {0.04, 0.06, 0.18}, 2, 0.9);
+mantisColor("paintedMoon", 0.95, 0.93, 0.8, 0.8, 0);
+mantisImage("prosceniumWallLeft", "brick.jpg", 2, 0.85);
+mantisImage("prosceniumWallRight", "brick.jpg", 2, 0.85);
+mantisImage("prosceniumWallTop", "brick.jpg", 4, 0.85);
+mantisColor("curtainLeft", 0.55, 0.04, 0.06, 0.9, 0);
+mantisColor("curtainRight", 0.55, 0.04, 0.06, 0.9, 0);
+for ($i = 0; $i < 7; $i++) mantisColor(("footlamp" + $i), 0.8, 0.6, 0.3, 0.3, 1);
+mantisImage("throneSeat", "wood.jpg", 1, 0.5);
+mantisColor("throneBack", 0.45, 0.05, 0.1, 0.6, 0);
+mantisImage("tableTop", "wood.jpg", 1, 0.55);
+mantisImage("tableLeg", "wood.jpg", 1, 0.6);
+mantisColor("candleStick", 0.95, 0.92, 0.82, 0.5, 0);
+mantisColor("kingRobe", 0.35, 0.08, 0.5, 0.7, 0);
+mantisColor("kingHead", 0.85, 0.62, 0.48, 0.5, 0);
+mantisColor("kingCrown", 1.0, 0.75, 0.25, 0.25, 1);
+mantisPattern("jesterRobe", "checker", {0.9, 0.75, 0.1}, {0.1, 0.45, 0.2}, 4, 0.6);
+mantisColor("jesterHead", 0.85, 0.62, 0.48, 0.5, 0);
+mantisPattern("jesterHat", "checker", {0.75, 0.1, 0.1}, {0.9, 0.75, 0.1}, 3, 0.6);
+for ($r = 0; $r < 3; $r++) for ($c = 0; $c < 6; $c++) mantisImage(("seat" + $r + "_" + $c), "fabric.jpg", 1, 0.9);
+// The lights and what each lights.
+spotLight -n "followSpot" -intensity 2.2 -coneAngle 16 -penumbra 4 -rgb 1 0.95 0.85 -exclusive true; move 0 12 14 followSpot;
+aimConstraint -aimVector 0 0 -1 -upVector 0 1 0 king followSpot;
+lightlink -make -light followSpot -object king;
+directionalLight -n "moonLight" -intensity 1.4 -rgb 0.45 0.6 1 -exclusive true; rotate -20 -15 0 moonLight;
+// The moon lights the cloth it is painted on, and nothing on the stage throws a shadow on it.
+setAttr moonLightShape.aiCastShadows 0;
+lightlink -make -light moonLight -object backdropCloth -object paintedMoon;
+pointLight -n "footlights" -intensity 1.5 -rgb 1 0.7 0.4; move 0 1.6 3.2 footlights;
+lightlink -b -light footlights -object backdropCloth -object paintedMoon;
+for ($r = 0; $r < 3; $r++) for ($c = 0; $c < 6; $c++) lightlink -b -light footlights -object ("seat" + $r + "_" + $c);
+pointLight -n "candleFlame" -intensity 0.9 -rgb 1 0.6 0.25 -exclusive true; move -3.2 2.55 -2.4 candleFlame;
+lightlink -make -light candleFlame -object tableTop -object tableLeg -object candleStick -object jester;
+directionalLight -n "houseLights" -intensity 0.5 -rgb 1 0.85 0.7 -exclusive true; rotate -70 0 0 houseLights;
+for ($r = 0; $r < 3; $r++) for ($c = 0; $c < 6; $c++) lightlink -make -light houseLights -object ("seat" + $r + "_" + $c);
+// The king walks from the wings to his throne, the follow spot after him.
+setKeyframe -t 1 -v -6 king.translateX; setKeyframe -t 1 -v 0 king.translateZ;
+setKeyframe -t 60 -v 1.5 king.translateX; setKeyframe -t 60 -v -2 king.translateZ;
+setKeyframe -t 96 -v 3 king.translateX; setKeyframe -t 96 -v -2.6 king.translateZ;
+playbackOptions -min 1 -max 96;
+camera -n "shotCam" -focalLength 32; move 0 5 19 shotCam; rotate -8 0 0 shotCam;
+mantisSave("lighting", "the_last_act");
+
 // ============================================================================================================= Compute
 // A windmill on a hill, to be written overnight. The sails turn, a cart rolls down the lane past the fence with the
 // miller walking beside it, gulls circle the cap. tonight runs here, two tasks at a time: the moving parts cached, the
