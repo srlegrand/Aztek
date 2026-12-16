@@ -395,3 +395,219 @@ fn joining_goes_through_ma_and_mb_files() {
         assert_eq!(edits_count(&mut back, "boxEdits"), n + 1, "{ext}: the saved extrude joined");
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Geometry 1c: one edit of the node turned off, its settings changed, moved, taken out.
+
+fn folded(s: &mut Session) -> String {
+    modelled(s);
+    run(s, "polyEdits", json!({"args": ["box"], "fold": true, "name": "boxEdits"}))[0].as_str().unwrap().to_string()
+}
+
+fn types_in(s: &mut Session, node: &str) -> Vec<String> {
+    run(s, "polyEdits", json!({"args": [node], "query": true})).as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect()
+}
+
+fn index_of(s: &mut Session, node: &str, ty: &str) -> i64 {
+    types_in(s, node).iter().position(|t| t == ty).unwrap_or_else(|| panic!("no {ty}")) as i64
+}
+
+fn edits_text(s: &mut Session, node: &str) -> Value {
+    run(s, "getAttr", json!({"args": [format!("{node}.edits")]}))
+}
+
+#[test]
+fn an_edit_turned_off_passes_the_mesh_through_and_undo_turns_it_on() {
+    let mut s = Session::new();
+    let node = folded(&mut s);
+    let (counts, points) = shape(&mut s, "box");
+    let ext = index_of(&mut s, &node, "polyExtrudeFace");
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": [node], "query": true, "index": ext, "on": true})), json!(true));
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": ext, "on": false}));
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": [node], "query": true, "index": ext, "on": true})), json!(false));
+    let (off, _) = shape(&mut s, "box");
+    assert!(off[2].as_i64().unwrap() < counts[2].as_i64().unwrap(), "fewer faces with the extrude off: {off} {counts}");
+    run(&mut s, "undo", json!({}));
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+    run(&mut s, "redo", json!({}));
+    assert_eq!(shape(&mut s, "box").0, off);
+    run(&mut s, "polyEdits", json!({"args": [node], "e": true, "ix": ext, "on": true}));
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+}
+
+#[test]
+fn a_setting_changed_changes_the_mesh_and_undo_puts_it_back() {
+    let mut s = Session::new();
+    let node = folded(&mut s);
+    let (counts, points) = shape(&mut s, "box");
+    let bev = index_of(&mut s, &node, "polyBevel3");
+    let pairs = run(&mut s, "polyEdits", json!({"args": [node], "query": true, "index": bev, "settings": true}));
+    let pairs: Vec<String> = pairs.as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    let at = pairs.iter().position(|p| p == "offset").expect("offset listed");
+    assert_eq!(pairs[at + 1].parse::<f64>().unwrap(), 0.25);
+    // Two settings at once, as text, one step of undo.
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": bev, "setting": ["offset", "0.1", "segments", "2"]}));
+    let (c, p) = shape(&mut s, "box");
+    assert_ne!(c, counts, "fewer segments, fewer faces");
+    assert!(!same_points(&points, &p));
+    run(&mut s, "undo", json!({}));
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+    // Pairs as Python gives them, numbers as numbers.
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": bev, "setting": [["offset", 0.1], ["segments", 2]]}));
+    let (c2, _) = shape(&mut s, "box");
+    assert_ne!(c2, counts);
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": bev, "setting": [["offset", 0.25], ["segments", 3]]}));
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+}
+
+#[test]
+fn an_edit_moved_and_taken_out() {
+    let mut s = Session::new();
+    let node = folded(&mut s);
+    let (counts, points) = shape(&mut s, "box");
+    let before = types_in(&mut s, &node);
+    let last = before.len() as i64 - 1;
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": last, "moveTo": 0}));
+    let moved = types_in(&mut s, &node);
+    assert_eq!(moved[0], before[before.len() - 1]);
+    assert_eq!(&moved[1..], &before[..before.len() - 1]);
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": 0, "moveTo": last}));
+    assert_eq!(types_in(&mut s, &node), before);
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p), "moved there and back: the same mesh");
+
+    let ext = index_of(&mut s, &node, "polyExtrudeFace");
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": ext, "remove": true}));
+    let out = types_in(&mut s, &node);
+    assert_eq!(out.len(), before.len() - 1);
+    assert!(!out.contains(&"polyExtrudeFace".to_string()));
+    assert_ne!(shape(&mut s, "box").0, counts);
+    run(&mut s, "undo", json!({}));
+    assert_eq!(types_in(&mut s, &node), before);
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+
+    // Every edit taken out: the mesh is the cube's, and the node holds none.
+    for _ in 0..before.len() {
+        run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": 0, "remove": true}));
+    }
+    assert_eq!(shape(&mut s, "box").0, json!([8, 12, 6]));
+    let err = s.run("polyEdits", json!({"args": [node], "edit": true, "index": 0, "on": false})).unwrap_err().to_string();
+    assert!(err.contains("holds no edits"), "{err}");
+    // An empty node still unfolds, into nothing.
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": [node], "unfold": true})), json!([]));
+    assert_eq!(shape(&mut s, "box").0, json!([8, 12, 6]));
+}
+
+#[test]
+fn a_wrong_change_is_an_error_and_changes_nothing() {
+    let mut s = Session::new();
+    let node = folded(&mut s);
+    let bev = index_of(&mut s, &node, "polyBevel3");
+    let tweak = index_of(&mut s, &node, "polyTweak");
+    let held = edits_text(&mut s, &node);
+    let (counts, points) = shape(&mut s, "box");
+    let wrong: Vec<(Value, &str)> = vec![
+        (json!({"index": -1, "on": false}), "no edit -1"),
+        (json!({"index": 99, "on": false}), "no edit 99"),
+        (json!({"on": false}), "need -index"),
+        (json!({"index": 0}), "needs -on"),
+        (json!({"index": bev, "setting": ["noSuchThing", 1]}), "no setting noSuchThing"),
+        (json!({"index": bev, "setting": ["offset", "abc"]}), "takes a number"),
+        (json!({"index": bev, "setting": ["offset", "nan"]}), "takes a number"),
+        (json!({"index": bev, "setting": ["offset", "inf"]}), "takes a number"),
+        (json!({"index": bev, "setting": ["segments", 2.5]}), "whole number"),
+        (json!({"index": bev, "setting": ["segments", "1e300"]}), "whole number"),
+        (json!({"index": bev, "setting": ["offset", 0.1, "segments"]}), "a name and a value"),
+        // The first pair is right and the second wrong: neither lands.
+        (json!({"index": bev, "setting": ["offset", 0.1, "segments", "x"]}), "whole number"),
+        (json!({"index": tweak, "setting": ["offset", 0.1]}), "point move"),
+        (json!({"index": 0, "moveTo": 42}), "cannot move"),
+        (json!({"index": 0, "moveTo": -3}), "cannot move"),
+        (json!({"index": 0, "remove": true, "on": false}), "does not go with"),
+    ];
+    for (flags, says) in wrong {
+        let mut call = flags.clone();
+        call["args"] = json!([node]);
+        call["edit"] = json!(true);
+        let err = s.run("polyEdits", call).expect_err(&format!("{flags} should fail")).to_string();
+        assert!(err.contains(says), "{flags}: {err}");
+        assert_eq!(edits_text(&mut s, &node), held, "{flags} changed the list");
+    }
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+    assert!(s.run("polyEdits", json!({"args": [node], "query": true, "index": 42})).is_err());
+    // -index names an edit of one node.
+    run(&mut s, "polyCube", json!({"n": "other"}));
+    run(&mut s, "polyBevel3", json!({"args": ["other.e[0]"]}));
+    run(&mut s, "polyEdits", json!({"args": ["other"], "fold": true}));
+    assert!(s.run("polyEdits", json!({"args": [node, "other"], "edit": true, "index": 0, "on": false})).is_err());
+}
+
+#[test]
+fn a_setting_too_large_is_refused_when_it_runs_and_the_mesh_passes_through() {
+    let mut s = Session::new();
+    let node = folded(&mut s);
+    let bev = index_of(&mut s, &node, "polyBevel3");
+    let (before, _) = shape(&mut s, "box");
+    // Accepted as a number; the run refuses it by the memory check, and the edit passes its input on.
+    run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": bev, "setting": ["segments", 50_000_000]}));
+    let (after, _) = shape(&mut s, "box");
+    assert!(after[2].as_i64().unwrap() > 0 && after[2].as_i64().unwrap() < 100_000, "{after}");
+    assert_ne!(after, before);
+    run(&mut s, "undo", json!({}));
+    assert_eq!(shape(&mut s, "box").0, before);
+}
+
+#[test]
+fn changes_to_the_edits_go_through_ma_and_mb_files() {
+    for ext in ["ma", "mb"] {
+        let mut s = Session::new();
+        let node = folded(&mut s);
+        let bev = index_of(&mut s, &node, "polyBevel3");
+        let ext_i = index_of(&mut s, &node, "polyExtrudeFace");
+        run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": bev, "setting": ["offset", 0.1]}));
+        run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": ext_i, "on": false}));
+        run(&mut s, "polyEdits", json!({"args": [node], "edit": true, "index": 0, "moveTo": 1}));
+        let (counts, points) = shape(&mut s, "box");
+        let held = types_in(&mut s, &node);
+        let path = temp(&format!("changed.{ext}"));
+        run(&mut s, "file", json!({"rename": path}));
+        run(&mut s, "file", json!({"save": true, "type": if ext == "ma" { "mayaAscii" } else { "mayaBinary" }}));
+        let mut back = Session::new();
+        run(&mut back, "file", json!({"args": [path], "open": true, "force": true}));
+        assert_eq!(types_in(&mut back, &node), held, "{ext}");
+        let (c, p) = shape(&mut back, "box");
+        assert_eq!(c, counts, "{ext}");
+        assert!(same_points(&points, &p), "{ext}");
+        let off = held.iter().position(|t| t == "polyExtrudeFace").unwrap();
+        assert_eq!(run(&mut back, "polyEdits", json!({"args": [node], "query": true, "index": off, "on": true})), json!(false), "{ext}");
+    }
+}
+
+#[test]
+fn edits_have_short_names_for_a_list() {
+    use aztek_scene::poly_edits::{edit_label, setting_kind, setting_text};
+    assert_eq!(edit_label(&json!({"type": "polyExtrudeFace", "components": "f[1]"})), "Extrude Face f[1]");
+    assert_eq!(edit_label(&json!({"type": "polyBevel3", "components": "e[0]"})), "Bevel e[0]");
+    assert_eq!(edit_label(&json!({"type": "polyTweak", "points": [[2, 0, 0.4, 0]]})), "Point Move (1 point)");
+    assert_eq!(edit_label(&json!({"type": "polySmooth", "components": ""})), "Smooth");
+    assert_eq!(edit_label(&json!({})), "?");
+    assert_eq!(setting_kind(&json!(true)), "bool");
+    assert_eq!(setting_kind(&json!(3)), "int");
+    assert_eq!(setting_kind(&json!(0.5)), "float");
+    assert_eq!(setting_kind(&json!([1.0, 0.0, 0.0])), "vector");
+    assert_eq!(setting_text(&json!([1.0, 0.0, 0.5])), "1.0 0.0 0.5");
+    assert_eq!(setting_text(&json!(false)), "0");
+}

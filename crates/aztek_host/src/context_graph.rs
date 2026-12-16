@@ -656,18 +656,29 @@ fn layout(net: &Net, near: bool) -> HashMap<Item, (f64, f64)> {
     let mut out = HashMap::new();
     let mut y = 0.0;
     for row in placed_rows {
+        // A row of nodes with lists inside them (the modelling node's edits) is as tall as its tallest.
+        let extra = row.iter().map(|(i, _)| match i {
+            Item::Node(n) => rows_height(net.g, *n),
+            Item::Anim(_) => 0.0,
+        });
+        let extra = extra.fold(0.0, f64::max);
         for (i, x) in row {
             out.insert(i.clone(), (x, y));
         }
-        y += DY;
+        y += DY + extra;
     }
     const PER_ROW: usize = 6;
-    for (r, row) in loose.chunks(PER_ROW).enumerate() {
+    for row in loose.chunks(PER_ROW) {
         let mut x = 0.0;
+        let mut extra: f64 = 0.0;
         for i in row {
-            out.insert((*i).clone(), (x, y + r as f64 * DY));
+            out.insert((*i).clone(), (x, y));
             x += step[*i];
+            if let Item::Node(n) = i {
+                extra = extra.max(rows_height(net.g, *n));
+            }
         }
+        y += DY + extra;
     }
     out
 }
@@ -812,6 +823,68 @@ fn button(g: &Graph, id: NodeId) -> Option<[f64; 4]> {
     let first = actions(g, id).into_iter().next()?;
     let label = first[0].as_str().unwrap_or("").chars().count() as f64;
     Some([NODE_W + 7.0, NODE_H / 2.0 - 9.0, 16.0 + 6.2 * label, 18.0])
+}
+
+/// The height of one row of a node's list (the modelling node's edits), in the network's units.
+pub const ROW_H: f64 = 17.0;
+/// The most rows a node shows; past them a last row says how many more there are, and the command reaches them.
+pub const MAX_ROWS: usize = 40;
+
+/// The rows a node shows inside it, under its name: the modelling node's edits, source first. Each is
+/// `{text, on, index, actions: [[label, MEL]], settings: [[name, kind, text]], set}`: `actions` are the row's menu,
+/// `set` the command a settings editor runs with ` -setting "name" "value"` pairs put where `{settings}` stands. A row
+/// with no index says how many more there are.
+fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
+    if type_name(g, id) != aztek_scene::poly_edits::TYPE {
+        return Vec::new();
+    }
+    let path = g.path(id);
+    let edits = g.node(id).map(|n| aztek_scene::poly_edits::edits_of(n.data())).unwrap_or_default();
+    let last = edits.len().saturating_sub(1);
+    let mut out: Vec<Value> = edits
+        .iter()
+        .take(MAX_ROWS)
+        .enumerate()
+        .map(|(i, e)| {
+            let on = e.get("on").and_then(Value::as_bool).unwrap_or(true);
+            let edit = |rest: &str| format!("polyEdits -e -index {i} {rest} {path}");
+            let mut actions = vec![json!([if on { "Turn Off" } else { "Turn On" }, edit(&format!("-on {}", u8::from(!on)))])];
+            let mut settings: Vec<Value> = e
+                .get("settings")
+                .and_then(Value::as_object)
+                .map(|m| m.iter().map(|(k, v)| json!([k, aztek_scene::poly_edits::setting_kind(v), aztek_scene::poly_edits::setting_text(v)])).collect())
+                .unwrap_or_default();
+            settings.sort_by(|a, b| a[0].as_str().cmp(&b[0].as_str()));
+            if !settings.is_empty() {
+                actions.push(json!(["Settings...", ""]));
+            }
+            if i > 0 {
+                actions.push(json!(["Move Up", edit(&format!("-moveTo {}", i - 1))]));
+            }
+            if i < last {
+                actions.push(json!(["Move Down", edit(&format!("-moveTo {}", i + 1))]));
+            }
+            actions.push(json!(["Take Out", edit("-remove")]));
+            json!({"text": format!("{}. {}", i + 1, aztek_scene::poly_edits::edit_label(e)), "on": on, "index": i, "actions": actions,
+                "settings": settings, "set": format!("polyEdits -e -index {i} {{settings}} {path}")})
+        })
+        .collect();
+    if edits.len() > MAX_ROWS {
+        let more = edits.len() - MAX_ROWS;
+        out.push(json!({"text": format!("{more} more: polyEdits -q {}", g.node(id).map(|n| n.name()).unwrap_or("")), "on": true, "index": Value::Null,
+            "actions": [], "settings": [], "set": ""}));
+    }
+    out
+}
+
+/// How much taller than a plain node a node is for the rows inside it.
+fn rows_height(g: &Graph, id: NodeId) -> f64 {
+    let n = rows(g, id).len();
+    if n == 0 {
+        0.0
+    } else {
+        n as f64 * ROW_H + 6.0
+    }
 }
 
 /// What a node shows as: its shape's type for an object (mesh, camera, a light), `group` for an empty transform.
@@ -1043,7 +1116,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                     let loose = net.loose.contains(item);
                     let info = if loose { "leads nowhere yet".to_string() } else { info(g, *n, if edge { home(g, *n) } else { context }) };
                     json!({"id": id_of(item), "name": g.path(*n), "label": node.map(|x| x.name()).unwrap_or(""), "type": shown_type(g, *n),
-                        "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n), "button": button(g, *n),
+                        "edge": edge, "loose": loose, "home": home(g, *n), "info": info, "actions": actions(g, *n), "button": button(g, *n), "rows": rows(g, *n),
                         "display": display, "bypass": bypass, "selected": selected, "holds": !selected && marks.above.contains(n),
                         "dive": dive(g, *n, context).map(|(c, r)| json!([c, r])).unwrap_or(Value::Null), "select": select, "x": x, "y": y})
                 }

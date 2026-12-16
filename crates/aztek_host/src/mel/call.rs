@@ -142,6 +142,7 @@ fn query_takes_value(cmd: &str, flag: &str) -> bool {
     matches!(
         (cmd, flag),
         ("skinPercent", "transform" | "ignoreBelow")
+            | ("polyEdits", "index")
             | ("keyframe", "attribute" | "time" | "index")
             | ("keyTangent", "attribute" | "time")
             | ("hotkey", "keyShortcut" | "ctxClient" | "commandName")

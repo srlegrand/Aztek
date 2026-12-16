@@ -195,6 +195,22 @@ polyBevel3 -o 0.1 box.e[4];
 delete box.f[3];
 mantisSave("geometry", "new_edits_joining_a_fold");
 
+// One edit at a time inside a fold (polyEdits -e -index): the bevel's settings changed (offset and segments), the
+// second extrude turned off, and the point move moved up to stand before the extrudes. The Geometry context lists the
+// five edits inside boxEdits, the one that is off struck through.
+file -f -new;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+polyBevel3 -o 0.25 -sg 3 box.e[0];
+polyExtrudeFacet -ltz 1.5 box.f[1];
+polyExtrudeFacet -ltz 0.6 -ls 0.6 0.6 0 box.f[1];
+move -r 0 0.4 0 box.vtx[2];
+polySmooth -dv 1 box;
+polyEdits -fold -n "boxEdits" box;
+polyEdits -e -index 0 -setting "offset" 0.1 -setting "segments" 2 boxEdits;
+polyEdits -e -index 2 -on 0 boxEdits;
+polyEdits -e -index 3 -moveTo 1 boxEdits;
+mantisSave("geometry", "edits_of_a_fold_changed_one_by_one");
+
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor (an example until 15/12/2026).
 file -f -new;
