@@ -38,6 +38,7 @@ struct CurveView {
     // The channel row behind the curve, and what the outliner needs to edit and draw it.
     QString plug, attrName, curveType;
     bool locked = false, muted = false, keyable = true, userDefined = false, hidden = false, drivenKey = false;
+    bool clipCurve = false;
     QVector<bool> tanLock, weightLock;
 };
 
@@ -243,6 +244,8 @@ private:
     QStringList loaded_nodes_;
     QSet<QString> auto_expanded_shapes_;
     bool suppress_scene_refresh_ = false;
+    bool in_clip_mode_ = false;
+    QSet<QString> pre_clip_selection_;
     QStringList recent_searches_;
     QStringList bookmarked_objects_;
     QList<QPair<QString, QString>> bookmarked_curves_;

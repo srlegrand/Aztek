@@ -1,5 +1,6 @@
 #include "traxeditor.h"
 #include "host.h"
+#include <QJsonDocument>
 
 #include <QAction>
 #include <QComboBox>
@@ -542,13 +543,19 @@ void TraxCanvas::set_row_height(int h) {
 
 void TraxCanvas::sync_selection() {
     QString name;
-    if (!sel_.isEmpty()) {
-        auto it = sel_.begin();
-        if (it->first >= 0 && it->first < chars_.size() && it->second >= 0 && it->second < chars_[it->first].clips.size())
-            name = chars_[it->first].clips[it->second].name;
+    QJsonArray picked;
+    for (const auto& s : sel_) {
+        if (s.first < 0 || s.first >= chars_.size() || s.second < 0 || s.second >= chars_[s.first].clips.size()) continue;
+        const TraxCharacter& c = chars_[s.first];
+        const TraxClip& k = c.clips[s.second];
+        if (name.isEmpty()) name = k.name;
+        picked.append(QJsonObject{{"character", c.path}, {"clip", k.name}});
     }
     if (name.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorHighlightedClip"}});
     else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorHighlightedClip", name}}});
+    if (picked.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorSelectedClips"}});
+    else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorSelectedClips", QString::fromUtf8(QJsonDocument(picked).toJson(QJsonDocument::Compact))}}});
+    Host::get()->poke();
 }
 
 TraxPick TraxCanvas::pick() const {

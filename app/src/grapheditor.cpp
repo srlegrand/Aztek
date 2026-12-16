@@ -984,7 +984,9 @@ void CurveCanvas::mousePressEvent(QMouseEvent* e) {
         }
         if (best >= 0) {
             const double t = std::round(g.x());
-            QJsonObject call{{"args", plugs_of_curve(curves_[best].curve)}, {"time", t}};
+            QJsonArray plugs = plugs_of_curve(curves_[best].curve);
+            if (plugs.isEmpty() && curves_[best].clipCurve) plugs.append(curves_[best].curve);
+            QJsonObject call{{"args", plugs}, {"time", t}};
             if (g_curve_tool == "insert") call["insert"] = true;
             else call["value"] = g.y();
             exec("setKeyframe", call);
@@ -3721,6 +3723,7 @@ QVector<CurveView> GraphEditor::curves_from_json(const QJsonObject& r, QStringLi
                 view.weightLock.append(ka.size() > 12 ? ka[12].toBool() : false);
             }
             view.plug = c["plug"].toString();
+            view.clipCurve = c.contains("clip") || c.contains("clips");
             if (c.contains("curveType")) view.curveType = c["curveType"].toString();
             else view.curveType = ask("nodeType", QJsonObject{{"args", QJsonArray{view.curve}}}).toString();
             view.drivenKey = view.curveType.startsWith("animCurveU");
@@ -4006,7 +4009,8 @@ void GraphEditor::refresh() {
     QString range = QString("%1:%2:%3").arg(QString::number(lo, 'g', 17), QString::number(hi, 'g', 17), QString::number(step, 'g', 17));
     if (!show_layer_weight_) range += ":hideLayerWeight";
     QJsonObject r;
-    if (!auto_load_) {
+    const bool clipMode = !query("traxSelection").toArray().isEmpty();
+    if (!auto_load_ && !clipMode) {
         if (load_armed_) {
             QJsonObject selR = query("animCurves", range).toObject();
             QStringList qnodes;
@@ -4030,7 +4034,7 @@ void GraphEditor::refresh() {
             QJsonObject tmp = query("animCurves", range).toObject();
             r = QJsonObject{{"time", tmp["time"]}, {"objects", QJsonArray()}};
         }
-    } else if (bookmark_override_ && !override_nodes_.isEmpty()) {
+    } else if (bookmark_override_ && !override_nodes_.isEmpty() && !clipMode) {
         // A bookmark keeps its object in view until the scene selection changes.
         const QStringList nowSelection = scene_selection_names();
         if (nowSelection == last_scene_selection_) {
@@ -4152,6 +4156,20 @@ void GraphEditor::refresh() {
     pinned_.intersect(liveCurves);
     panel_->set_pinned(pinned_);
     panel_->set_objects(objects);
+    const bool responseClipMode = r["clipMode"].toBool();
+    if (responseClipMode) {
+        if (!in_clip_mode_) {
+            pre_clip_selection_ = panel_->selected_curves();
+            in_clip_mode_ = true;
+        }
+        QSet<QString> clipCurves;
+        for (const CurveView& cv : curves) clipCurves.insert(cv.curve);
+        if (!clipCurves.isEmpty() && panel_->selected_curves() != clipCurves) panel_->select_curves(clipCurves);
+    } else if (in_clip_mode_) {
+        in_clip_mode_ = false;
+        panel_->select_curves(pre_clip_selection_);
+        pre_clip_selection_.clear();
+    }
     // Show Animated Shapes controls whether one, all or no animated shapes are listed per object; expand carrying nodes for All/One.
     panel_->set_show_animated_shapes(animated_shapes_);
     if (animated_shapes_ == 2) {
