@@ -114,7 +114,8 @@ signals:
     void picked();
     void nudgeRequested(int dx, int dy);
     void symmetrizeRequested();
-    void stepSnapToggleRequested();
+    void stepSnapPressRequested();
+    void stepSnapReleaseRequested();
     void editingPivotChanged(bool on);
     void pivotChanged();
 protected:
@@ -149,7 +150,7 @@ private:
     int pivot_preset_ = 4;
     bool pivot_use_uv_area_ = false;
     QRectF pivot_area_{0.0, 0.0, 1.0, 1.0};
-    bool x_held_ = false, v_held_ = false;
+    bool x_held_ = false, v_held_ = false, j_held_ = false;
     QPointF drag_anchor_uv_;
     bool drag_anchor_valid_ = false;
     bool move_snap_on_ = false;
@@ -242,8 +243,12 @@ private:
     void show_tool(const QString& t);
     void sync_ui();
     void sync_toolkit_controls();
-    void toggle_step_snap();
+    void begin_step_snap_hold();
+    void end_step_snap_hold();
     void reset_ui();
+    bool step_snap_held_ = false;
+    bool tex_move_snap_before_ = false, tex_rotate_snap_before_ = false, tex_scale_snap_before_ = false;
+    bool move_snap_before_ = false, rotate_snap_before_ = false, scale_snap_before_ = false;
     void refresh_uv_sets_list();
     // Toolbar, menu and toolkit controls kept in sync with the canvas.
     QAction* wireframe_act_ = nullptr;

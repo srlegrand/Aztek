@@ -3437,21 +3437,51 @@ void UvEditor::sync_toolkit_controls() {
     }
 }
 
-void UvEditor::toggle_step_snap() {
-    // The reference's MoveRotateScaleToolToggleSnapMode flips each Move/Rotate/Scale context independently, the UV
-    // contexts and the viewport manipulators alike, then the toolkit controls follow the contexts.
-    auto flip = [](const QString& command, const QString& name) {
+void UvEditor::begin_step_snap_hold() {
+    if (step_snap_held_) return;
+    // J is hold-to-snap: remember the Move/Rotate/Scale states, hold Step Snap on in every context (UV and viewport
+    // manipulators, as the reference's MoveRotateScaleToolToggleSnapMode touches), and update the toolkit live.
+    auto read_snap = [](const QString& command, const QString& name) {
         const QJsonValue v = ask(command, QJsonObject{{"args", QJsonArray{name}}, {"query", true}, {"queried", QJsonArray{"snap"}}});
-        const bool on = v.isBool() ? v.toBool() : (v.isDouble() && v.toDouble() != 0.0);
-        if (command == name) {
-            uv_set_ctx(name, QJsonObject{{"snap", !on}});
-        } else {
-            exec(command, QJsonObject{{"args", QJsonArray{name}}, {"edit", true}, {"snap", !on}});
-        }
+        return v.isBool() ? v.toBool() : (v.isDouble() && v.toDouble() != 0.0);
     };
-    for (const char* ctx : {"texMoveContext", "texRotateContext", "texScaleContext"}) flip(QString::fromLatin1(ctx), QString::fromLatin1(ctx));
-    for (auto [name, command] : {std::pair{"Move", "manipMoveContext"}, {"Rotate", "manipRotateContext"}, {"Scale", "manipScaleContext"}})
-        flip(QString::fromLatin1(command), QString::fromLatin1(name));
+    auto write_snap = [](const QString& command, const QString& name, bool on) {
+        if (command == name) uv_set_ctx(name, QJsonObject{{"snap", on}});
+        else exec(command, QJsonObject{{"args", QJsonArray{name}}, {"edit", true}, {"snap", on}});
+    };
+    step_snap_held_ = true;
+    tex_move_snap_before_ = read_snap("texMoveContext", "texMoveContext");
+    tex_rotate_snap_before_ = read_snap("texRotateContext", "texRotateContext");
+    tex_scale_snap_before_ = read_snap("texScaleContext", "texScaleContext");
+    move_snap_before_ = read_snap("manipMoveContext", "Move");
+    rotate_snap_before_ = read_snap("manipRotateContext", "Rotate");
+    scale_snap_before_ = read_snap("manipScaleContext", "Scale");
+    for (const char* ctx : {"texMoveContext", "texRotateContext", "texScaleContext"}) {
+        const QString name = QString::fromLatin1(ctx);
+        write_snap(name, name, true);
+    }
+    for (auto [name, command] : {std::pair{"Move", "manipMoveContext"}, {"Rotate", "manipRotateContext"}, {"Scale", "manipScaleContext"}}) {
+        const QString n = QString::fromLatin1(name), c = QString::fromLatin1(command);
+        write_snap(c, n, true);
+    }
+    sync_toolkit_controls();
+    Host::get()->poke();
+}
+
+void UvEditor::end_step_snap_hold() {
+    if (!step_snap_held_) return;
+    step_snap_held_ = false;
+    // Releasing J puts each context back the way it was before the hold.
+    auto write_snap = [](const QString& command, const QString& name, bool on) {
+        if (command == name) uv_set_ctx(name, QJsonObject{{"snap", on}});
+        else exec(command, QJsonObject{{"args", QJsonArray{name}}, {"edit", true}, {"snap", on}});
+    };
+    write_snap("texMoveContext", "texMoveContext", tex_move_snap_before_);
+    write_snap("texRotateContext", "texRotateContext", tex_rotate_snap_before_);
+    write_snap("texScaleContext", "texScaleContext", tex_scale_snap_before_);
+    write_snap("manipMoveContext", "Move", move_snap_before_);
+    write_snap("manipRotateContext", "Rotate", rotate_snap_before_);
+    write_snap("manipScaleContext", "Scale", scale_snap_before_);
     sync_toolkit_controls();
     Host::get()->poke();
 }

@@ -1410,10 +1410,19 @@ void UvCanvas::keyReleaseEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_B && !e->isAutoRepeat()) b_held_ = false;
     if (e->key() == Qt::Key_X && !e->isAutoRepeat()) x_held_ = false;
     if (e->key() == Qt::Key_V && !e->isAutoRepeat()) v_held_ = false;
+    if (e->key() == Qt::Key_J && !e->isAutoRepeat() && j_held_) {
+        j_held_ = false;
+        emit stepSnapReleaseRequested();
+        return;
+    }
     QWidget::keyReleaseEvent(e);
 }
 
 void UvCanvas::focusOutEvent(QFocusEvent* e) {
+    if (j_held_) {
+        j_held_ = false;
+        emit stepSnapReleaseRequested();
+    }
     b_held_ = x_held_ = v_held_ = false;
     QWidget::focusOutEvent(e);
 }
@@ -1592,8 +1601,11 @@ void UvCanvas::keyPressEvent(QKeyEvent* e) {
     }
     if (e->key() == Qt::Key_J && !e->isAutoRepeat() &&
         !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier | Qt::ShiftModifier))) {
-        // J toggles Step Snap for Move, Rotate and Scale, as the reference's MoveRotateScaleToolToggleSnapMode.
-        emit stepSnapToggleRequested();
+        // J is hold-to-snap: pressed holds Step Snap on for Move, Rotate and Scale; releasing puts it back.
+        if (!j_held_) {
+            j_held_ = true;
+            emit stepSnapPressRequested();
+        }
         return;
     }
     switch (e->key()) {
@@ -2089,7 +2101,8 @@ UvEditor::UvEditor(QWidget* parent) : QWidget(parent) {
     canvas_ = new UvCanvas(this);
     connect(canvas_, &UvCanvas::picked, canvas_, &UvCanvas::share_uv_selection);
     connect(canvas_, &UvCanvas::symmetrizeRequested, this, [this] { symmetrize(); });
-    connect(canvas_, &UvCanvas::stepSnapToggleRequested, this, [this] { toggle_step_snap(); });
+    connect(canvas_, &UvCanvas::stepSnapPressRequested, this, [this] { begin_step_snap_hold(); });
+    connect(canvas_, &UvCanvas::stepSnapReleaseRequested, this, [this] { end_step_snap_hold(); });
 
     QWidget* menu_bar = build_menu_bar();
     canvas_->menus = qobject_cast<QMenuBar*>(menu_bar);

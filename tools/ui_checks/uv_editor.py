@@ -152,7 +152,7 @@ def main():
             return (0.5 + (p.x() - w / 2) / sc, 0.5 - (p.y() - h / 2) / sc)
 
         # Step Snap: all three selectors share Move's triangle + On/Off field; Rotate and Scale apply their steps in
-        # the toolkit and on canvas drags, and J flips all three contexts with the toolkit following.
+        # the toolkit and on canvas drags, and holding J holds Step Snap on with the toolkit following live.
         move_mode = find("uvTkMoveSnapMode")
         rot_mode = find("uvTkRotateSnapMode"); scale_mode = find("uvTkScaleSnapMode")
         rot_toggle = find("uvTkRotateSnapToggle"); scale_toggle = find("uvTkScaleSnapToggle")
@@ -181,20 +181,37 @@ def main():
               cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
               cmds.texRotateContext("texRotateContext", q=True, snap=True) is False and
               cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
-        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
-        check("J turns Move/Rotate/Scale Step Snap on with controls synchronized",
+        canvas.setFocus(); QTest.keyPress(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J press holds Move/Rotate/Scale Step Snap on with controls synchronized",
               all(mode.text() == "On" for mode in (move_mode, rot_mode, scale_mode)) and
               all(field.isEnabled() for field in (step, rot_step, scale_step)) and
               cmds.texMoveContext("texMoveContext", q=True, snap=True) is True and
               cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
               cmds.texScaleContext("texScaleContext", q=True, snap=True) is True)
-        QTest.keyClick(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
-        check("J turns Move/Rotate/Scale Step Snap off with controls synchronized",
+        QTest.keyRelease(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J release turns Move/Rotate/Scale Step Snap back off with controls synchronized",
               all(mode.text() == "Off" for mode in (move_mode, rot_mode, scale_mode)) and
               all(not field.isEnabled() for field in (step, rot_step, scale_step)) and
               cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
               cmds.texRotateContext("texRotateContext", q=True, snap=True) is False and
               cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
+        # Holding J enables every tool while held, then releasing restores each tool's prior state.
+        trigger_snap(rot_toggle, "On"); QTest.qWait(80)
+        canvas.setFocus(); QTest.keyPress(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J press temporarily holds all Step Snaps on",
+              all(mode.text() == "On" for mode in (move_mode, rot_mode, scale_mode)) and
+              all(field.isEnabled() for field in (step, rot_step, scale_step)) and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is True and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is True)
+        QTest.keyRelease(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J release restores prior Step Snap states",
+              move_mode.text() == "Off" and rot_mode.text() == "On" and scale_mode.text() == "Off" and
+              not step.isEnabled() and rot_step.isEnabled() and not scale_step.isEnabled() and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
+        trigger_snap(rot_toggle, "Off"); QTest.qWait(80)
 
         def set_manual_pivot(u, v):
             canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_D); QTest.qWait(60)
@@ -287,15 +304,21 @@ def main():
         exp = [(round(0.5 + factor * (p[0] - 0.5), 4), round(0.5 + factor * (p[1] - 0.5), 4)) for p in before]
         check("Scale Step Snap snaps a canvas scale drag", all_near(after, exp, 2e-3), (before, after, exp, factor, raw_s))
 
-        # J flips each context independently, as the reference's MoveRotateScaleToolToggleSnapMode does.
-        trigger_snap(rot_toggle, "Off"); QTest.qWait(80)
-        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
-        check("J flips each Step Snap context independently with controls synchronized",
-              move_mode.text() == "Off" and rot_mode.text() == "On" and scale_mode.text() == "Off" and
-              not step.isEnabled() and rot_step.isEnabled() and not scale_step.isEnabled() and
-              cmds.texMoveContext("texMoveContext", q=True, snap=True) is False and
+        # Holding J while all three are already on keeps them on, and releasing leaves them on.
+        canvas.setFocus(); QTest.keyPress(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J press keeps previously enabled Step Snaps on",
+              all(mode.text() == "On" for mode in (move_mode, rot_mode, scale_mode)) and
+              all(field.isEnabled() for field in (step, rot_step, scale_step)) and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is True and
               cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
-              cmds.texScaleContext("texScaleContext", q=True, snap=True) is False)
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is True)
+        QTest.keyRelease(canvas, QtCore.Qt.Key_J); QTest.qWait(140)
+        check("J release leaves previously enabled Step Snaps on",
+              all(mode.text() == "On" for mode in (move_mode, rot_mode, scale_mode)) and
+              all(field.isEnabled() for field in (step, rot_step, scale_step)) and
+              cmds.texMoveContext("texMoveContext", q=True, snap=True) is True and
+              cmds.texRotateContext("texRotateContext", q=True, snap=True) is True and
+              cmds.texScaleContext("texScaleContext", q=True, snap=True) is True)
 
         # Leave the toolkit at its defaults for the checks that follow.
         for toggle in (steptoggle, rot_toggle, scale_toggle):
