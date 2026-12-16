@@ -29,6 +29,7 @@ a time, each as a network that flows top down:
 | Geometry | `geometry` | The inside of one object: what makes its geometry, its history, top down, ending in its shape. Scene is the level above it. Called Object until 13/12/2026. |
 | Simulation | `simulation` | The dynamics: solver, cloth, particles, rigid bodies, fields, and what they act on. |
 | Rig & Animation | `rig` | Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as one node. |
+| Materials | `materials` | Shading networks: placements, textures and utilities into materials, materials into shading groups, and under each group the objects it is on. |
 | Lighting | `lighting` | Lights, USD stages and the renderer's settings. |
 | Compute | `compute` | What the scene writes and what runs it: renders and geometry caches with the objects and cameras that feed them, the jobs they are cut into, and the dispatchers that run the jobs. |
 | Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
@@ -648,6 +649,54 @@ The same pass then selected everything in a node's history and pressed Delete: t
 Orig shape they read. Closing the chain removed the Orig shape before its turn came, and reading the gone node ended
 Aztek. Now what is already gone is passed over (`deleting_deformers_with_their_orig_shape_selected_does_not_end_the_program`
 in `deform_handles.rs`).
+
+## Materials
+
+The Materials context (since 16/12/2026) shows the scene's shading networks, read off the scene as the Hypershade
+reads them, so the two are always in step and the Hypershade stays as it was. Each network flows down: a placement
+into its texture, textures and utilities into a material's colours and numbers, the material into its shading group,
+and under the group the objects it is on, at the edge (a face assignment puts the object under each of its groups).
+A group on three objects or more shows them as one node (`10 objects`): a click on it selects them, and a material
+dropped on it renders the group. The rows count up from the bottom: every shading group stands in one row, the
+objects under it, and each network rises over its group as far as it reaches, so each is a column of its own.
+A light lit through a texture (a sky dome's HDRI) stands at the edge below the texture. The default material and its
+group (`lambert1`, `initialShadingGroup`) are always there; the scene's other default shading nodes (the standard
+surface, the particle cloud and its group) come in once something uses them. A utility of any kind wired into a
+network (a gamma correction between a fractal and a lambert) is part of it; one wired to no shading node is not. The
+lists every shading node is put on and the colour management every image reads are left out.
+
+| Node | The line under it |
+| --- | --- |
+| Shading group | What it is on: `on 3 objects`, `on nothing yet` |
+| Material | Where its main colour comes from: `colour from tiles`, or the colour itself |
+| File texture | The image it reads, or `no image yet` |
+
+A material's button is Assign: it puts the material on what is selected, as the Hypershade's Assign does
+(`hyperShade -assign`), and says so when nothing is. Its right-click menu also has Select Objects.
+
+| Do | How |
+| --- | --- |
+| Make a material, texture or utility | Tab or right click on nothing: Materials (standard surface, OpenPBR, lambert, blinn, phong, surface shader), Harold (its standard surface and flat shader), 2D and 3D textures, utilities. A material comes with its shading group, a 2D texture with its place2dTexture, a 3D one with its place3dTexture, wired as the Hypershade wires them, and one undo takes it back |
+| Wire a texture into a material | Drag from the texture's dot to the material: a menu of the material's colours (its main colour first) and of the numbers an alpha usually drives (`Alpha into Specular Roughness`). Onto another texture, its colours (`Into Color1`) |
+| Bump | Drag a texture onto a bump2d (`Bump from noise`), then the bump onto the material (`Bump paint`) |
+| Place a texture | Drag a place2dTexture or place3dTexture onto it |
+| Assign | Drag a material onto an object, or an object onto a material, or a shading group onto an object |
+| Render a group with a material | Drag the material onto the group |
+| A texture for a material's colour | Drag from the material's dot to nothing: every texture, made with its placement and wired into the main colour |
+| A material from a texture | Drag from the texture's dot to nothing: every material, made with its group and fed by the texture |
+
+Every drag runs the commands the Hypershade or the Attribute Editor runs for it, so the history reads the same.
+What means nothing (a material onto a material, a group onto a texture, a node onto itself) offers nothing.
+
+`examples/mantis/materials/the_apothecarys_shop.ma` is the example: a tiled floor whose tiles are an image and a
+noise with a bump, a brick wall bumped by its own image, three shelves of one wood, bottles of three glasses, a crate
+with a paper label on one face, copper whose roughness is a noise's alpha, marble from a fractal through a gamma
+correction, a crystal ball in Harold's glass turning on its stand, a sign in Harold's flat shader and a candle whose
+flame flickers. The unit scenes in `tests/unit_scenes/materials/` each show one network.
+
+![Materials: the apothecary's shop, its green glass selected](mantis-context-materials.png)
+
+![Each network a column: placements, textures, the material, its group and what it is on](mantis-materials-networks.png)
 
 ## Compute
 
