@@ -7745,7 +7745,7 @@ building the `aztek` app target; the app has no automated C++ interface test for
 
 ## UV Editor interface rework (16/12/2026)
 
-The UV Editor window was rebuilt against the Maya 2026 reference: complete Edit, Create, Select, Cut/Sew, Modify, Tools,
+The UV Editor window was rebuilt against the reference software: complete Edit, Create, Select, Cut/Sew, Modify, Tools,
 View, Image, Textures, UV Sets and Help menus with the reference's submenus, shortcuts, separators, check/radio states,
 option-box squares and `Not implemented yet` tooltips on unavailable entries; a single reference-style icon toolbar
 with drawn-from-scratch icons in `app/src/uv_icons.cpp`; reference canvas palette (light `#A1A1A1` canvas, `#535353`
@@ -7765,4 +7765,4 @@ Together. Two picky review passes fixed Move U/V editing, pivot synchronisation/
 operations, UV Sets list refresh safety, direction/Step Snap/Retain semantics, filters, option-box tooltips, Measure,
 selection HUD/counters, resets and icon collisions. Verified by `aztek_scene`/`aztek_host` UV tests (including
 `crates/aztek_host/tests/uv_sets.rs`) and the offscreen UI suite `tools/ui_checks/uv_editor.py build/aztek`, with the
-reference Maya 2026 scripts and live captures.
+reference software scripts and live captures.

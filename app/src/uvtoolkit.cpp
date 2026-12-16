@@ -1293,7 +1293,7 @@ QWidget* UvEditor::build_menu_bar() {
     UvMenu* help = menu("Help");
     uv_unavailable(help, "Search", false, 0, "Ctrl+F");
     uv_unavailable(help, "Find Menu");
-    uv_action(help, "Maya Help", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); }, "F1", false, "Open the Aztek documentation");
+    uv_action(help, "UV Editor Help", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); }, "F1", false, "Open the Aztek documentation");
     UvMenu* whatsNew = uv_sub_menu(help, "What's New");
     uv_action(whatsNew, "List of What's New", [] { QDesktopServices::openUrl(QUrl("https://github.com/srlegrand/Aztek/releases")); });
     uv_unavailable(whatsNew, "Highlight What's New", false, 1);
@@ -1304,7 +1304,7 @@ QWidget* UvEditor::build_menu_bar() {
     uv_action(help, "Python Command Reference", [] { QDesktopServices::openUrl(QUrl("https://github.com/srlegrand/Aztek/blob/main/docs/COMMANDS.md")); });
     uv_unavailable(help, "Node and Attribute Reference");
     help->addSeparator();
-    uv_action(help, "Maya Home Page", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); });
+    uv_action(help, "Aztek Home Page", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); });
     return bar;
 }
 
