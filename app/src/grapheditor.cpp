@@ -4018,8 +4018,17 @@ void GraphEditor::refresh() {
     QString range = QString("%1:%2:%3").arg(QString::number(lo, 'g', 17), QString::number(hi, 'g', 17), QString::number(step, 'g', 17));
     if (!show_layer_weight_) range += ":hideLayerWeight";
     QJsonObject r;
-    const bool clipMode = !query("traxSelection").toArray().isEmpty();
-    if (!auto_load_ && !clipMode) {
+    const QJsonArray traxSelection = query("traxSelection").toArray();
+    const bool clipMode = !traxSelection.isEmpty();
+    QString clipKey;
+    for (const QJsonValue& v : traxSelection) {
+        const QJsonObject o = v.toObject();
+        clipKey += o["character"].toString() + "|" + o["clip"].toString() + "|" + o["source"].toString() + ";";
+    }
+    if (clipMode) {
+        // Clip curves are a view of their own: leave the manual/auto scene object list alone.
+        r = query("animCurves", range).toObject();
+    } else if (!auto_load_) {
         if (load_armed_) {
             QJsonObject selR = query("animCurves", range).toObject();
             QStringList qnodes;
@@ -4043,7 +4052,7 @@ void GraphEditor::refresh() {
             QJsonObject tmp = query("animCurves", range).toObject();
             r = QJsonObject{{"time", tmp["time"]}, {"objects", QJsonArray()}};
         }
-    } else if (bookmark_override_ && !override_nodes_.isEmpty() && !clipMode) {
+    } else if (bookmark_override_ && !override_nodes_.isEmpty()) {
         // A bookmark keeps its object in view until the scene selection changes.
         const QStringList nowSelection = scene_selection_names();
         if (nowSelection == last_scene_selection_) {
@@ -4165,18 +4174,26 @@ void GraphEditor::refresh() {
     pinned_.intersect(liveCurves);
     panel_->set_pinned(pinned_);
     const bool responseClipMode = r["clipMode"].toBool();
-    if (responseClipMode && !in_clip_mode_) {
-        // Snapshot before set_objects intersects the selection against the clip curves, whose names differ.
-        pre_clip_selection_ = panel_->selected_curves();
-        in_clip_mode_ = true;
+    bool initializeClipSelection = false;
+    if (responseClipMode && (!in_clip_mode_ || clip_selection_key_ != clipKey)) {
+        if (!in_clip_mode_) {
+            // Snapshot before set_objects intersects the selection against the clip curves, whose names differ.
+            pre_clip_selection_ = panel_->selected_curves();
+            in_clip_mode_ = true;
+        }
+        clip_selection_key_ = clipKey;
+        initializeClipSelection = true;
     }
     panel_->set_objects(objects);
     if (responseClipMode) {
-        QSet<QString> clipCurves;
-        for (const CurveView& cv : curves) clipCurves.insert(cv.curve);
-        if (!clipCurves.isEmpty() && panel_->selected_curves() != clipCurves) panel_->select_curves(clipCurves);
+        if (initializeClipSelection) {
+            QSet<QString> clipCurves;
+            for (const CurveView& cv : curves) clipCurves.insert(cv.curve);
+            if (!clipCurves.isEmpty() && panel_->selected_curves() != clipCurves) panel_->select_curves(clipCurves);
+        }
     } else if (in_clip_mode_) {
         in_clip_mode_ = false;
+        clip_selection_key_.clear();
         QSet<QString> restore;
         for (const QString& curve : pre_clip_selection_) {
             if (liveCurves.contains(curve)) restore.insert(curve);

@@ -248,6 +248,7 @@ private:
     QSet<QString> auto_expanded_shapes_;
     bool suppress_scene_refresh_ = false;
     bool in_clip_mode_ = false;
+    QString clip_selection_key_;
     QSet<QString> pre_clip_selection_;
     QStringList recent_searches_;
     QStringList bookmarked_objects_;

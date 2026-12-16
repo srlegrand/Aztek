@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""The Graph Editor restores the pre-clip channel selection after a Trax clip is selected and deselected.
+"""The Graph Editor keeps its channel selection and manual load list across Trax clip mode.
 
 Usage: graph_editor_clip_selection.py build/aztek [shots dir]
 
 An object with two animated channels is selected, and just translateX is picked in the Graph Editor outliner. Selecting
-a Trax clip shows the clip curves; deselecting it must restore the still-live translateX selection, not lose it.
+a Trax clip shows the clip curves; deselecting it must restore the still-live translateX selection, not lose it. The
+same must hold with Auto Load off and box loaded manually, and within clip mode a user's one-channel selection must
+survive a refresh/edit of the same clip instead of expanding back to every clip channel.
 No xdotool: the app script drives the Graph Editor widgets itself and falls back to the offscreen Qt platform.
 """
 import os
@@ -37,11 +39,16 @@ def check(what, ok, detail=""):
 
 try:
     from PySide6.QtCore import QPoint, QTimer, Qt
+    from PySide6.QtGui import QAction
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QWidget
 
     app = QApplication.instance()
-    state = {"step": 0}
+    state = {"step": 0, "ok": True}
+
+    def pass_check(what, ok, detail=""):
+        state["ok"] = check(what, ok, detail) and state["ok"]
+        return ok
 
     def finish(ok):
         log("DONE " + ("PASS" if ok else "FAIL"))
@@ -58,6 +65,23 @@ try:
         if value is None:
             return []
         return sorted(str(x) for x in value)
+
+    def panel(win):
+        return None if win is None else win.findChild(QWidget, "graphChannelList")
+
+    def click_channel_row(win, row):
+        p = panel(win)
+        if p is None:
+            raise RuntimeError("no graphChannelList")
+        # Rows: object, translateX, translateY. x is outside the pin/lock/mute icon zones.
+        x = min(100, max(70, p.width() // 2))
+        QTest.mouseClick(p, Qt.LeftButton, Qt.NoModifier, QPoint(x, row * 18 + 9))
+
+    def auto_load_action(win):
+        for action in win.findChildren(QAction):
+            if action.text() == "Auto load Graph Editor":
+                return action
+        return None
 
     def shot(win, name):
         if not SHOT:
@@ -90,41 +114,94 @@ try:
                 return
             if step == 2:
                 win = graph_window()
-                panel = None if win is None else win.findChild(QWidget, "graphChannelList")
-                if win is None or panel is None or panel.height() < 54:
+                p = panel(win)
+                if win is None or p is None or p.height() < 54:
                     log("waiting for Graph Editor outliner")
                     QTimer.singleShot(300, poll)
                     return
-                # Rows: object, translateX, translateY. Click translateX (x outside the pin/lock/mute icons).
-                x = min(100, max(70, panel.width() // 2))
-                QTest.mouseClick(panel, Qt.LeftButton, Qt.NoModifier, QPoint(x, 27))
+                click_channel_row(win, 1)
                 QTimer.singleShot(300, poll)
                 return
             if step == 3:
                 win = graph_window()
                 before = selected_curves(win)
-                ok = check("just translateX is selected before the clip", before == ["box_translateX"], before)
+                pass_check("just translateX is selected before the clip", before == ["box_translateX"], before)
                 shot(win, "before_clip")
                 cmds.clipEditor(edit=True, selectClip="walk")
                 QTimer.singleShot(800, poll)
-                state["ok"] = ok
                 return
             if step == 4:
                 win = graph_window()
                 during = selected_curves(win)
-                ok = check("selecting the Trax clip selects its clip curves",
+                pass_check("selecting the Trax clip selects its clip curves",
                            during == ["walkSource_clipbox_translateX", "walkSource_clipbox_translateY"], during)
                 shot(win, "clip_selected")
                 cmds.clipEditor(edit=True, deselectAll=True)
                 QTimer.singleShot(800, poll)
-                state["ok"] = state.get("ok", False) and ok
                 return
             if step == 5:
                 win = graph_window()
                 after = selected_curves(win)
-                ok = check("deselecting the clip restores just translateX", after == ["box_translateX"], after)
+                pass_check("deselecting the clip restores just translateX", after == ["box_translateX"], after)
                 shot(win, "clip_deselected")
-                finish(state.get("ok", False) and ok)
+                action = auto_load_action(win)
+                if action is None or not action.isChecked():
+                    pass_check("Auto Load can be turned off", False, "action missing or already off")
+                    finish(False)
+                    return
+                action.trigger()
+                pass_check("Auto Load is now off", not action.isChecked())
+                QTimer.singleShot(300, poll)
+                return
+            if step == 6:
+                win = graph_window()
+                before = selected_curves(win)
+                pass_check("box stays loaded with Auto Load off", before == ["box_translateX"], before)
+                cmds.clipEditor(edit=True, selectClip="walk")
+                QTimer.singleShot(800, poll)
+                return
+            if step == 7:
+                win = graph_window()
+                during = selected_curves(win)
+                pass_check("with Auto Load off the clip still shows its curves",
+                           during == ["walkSource_clipbox_translateX", "walkSource_clipbox_translateY"], during)
+                cmds.clipEditor(edit=True, deselectAll=True)
+                QTimer.singleShot(800, poll)
+                return
+            if step == 8:
+                win = graph_window()
+                after = selected_curves(win)
+                pass_check("with Auto Load off box is still loaded and translateX is restored",
+                           after == ["box_translateX"], after)
+                shot(win, "clip_deselected_manual")
+                cmds.clipEditor(edit=True, selectClip="walk")
+                QTimer.singleShot(800, poll)
+                return
+            if step == 9:
+                win = graph_window()
+                during = selected_curves(win)
+                pass_check("clip selected again for channel subset check",
+                           during == ["walkSource_clipbox_translateX", "walkSource_clipbox_translateY"], during)
+                click_channel_row(win, 1)
+                QTimer.singleShot(300, poll)
+                return
+            if step == 10:
+                win = graph_window()
+                subset = selected_curves(win)
+                pass_check("just one clip channel is selected",
+                           subset == ["walkSource_clipbox_translateX"], subset)
+                # Edit a clip curve's tangent through commands, as a Graph Editor key edit does, forcing a refresh.
+                cmds.keyTangent("walkSource_clipbox_translateX", e=True, itt="flat", ott="flat")
+                cmds.currentTime(2, edit=True)
+                QTimer.singleShot(800, poll)
+                return
+            if step == 11:
+                win = graph_window()
+                after = selected_curves(win)
+                pass_check("a refresh/edit on the same clip keeps the one-channel subset",
+                           after == ["walkSource_clipbox_translateX"], after)
+                shot(win, "clip_subset_after_edit")
+                finish(state["ok"])
                 return
         except Exception:
             log("FAIL exception\n" + traceback.format_exc())
