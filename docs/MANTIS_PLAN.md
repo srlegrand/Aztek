@@ -255,6 +255,11 @@ How an item is worked:
        viewport's outline of a blocker: done 16/12/2026 (see Done).
      - b2. The gobo (a texture through a spot light) and the reference renderer's barn doors: done 16/12/2026 (see Done).
      - b3. The filters in the light's Attribute Editor section, and in the viewport's own lighting.
+       Slices of b3:
+       - b3a. The light's Attribute Editor section lists its filters, makes and connects a new one, opens or
+         takes one off. (in progress, 16/12/2026 18:40 UTC)
+       - b3b. The viewport's own lighting (Use All Lights) honours the blocker, the decay, the gobo and the barn
+         doors.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take: done
      16/12/2026 (see Done). Left: overrides take them once 6.1d has overrides.
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
