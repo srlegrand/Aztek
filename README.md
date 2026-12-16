@@ -580,10 +580,8 @@ stage's.*
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the modelling node's next step (its edits shown and
-changed one by one in the Geometry context); the rest of Aztek's own scene format (the binary `.azb`, and what `.ma`
-cannot hold); a Materials context; a USD lighting
-context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (the binary `.azb`,
+and what `.ma` cannot hold); a Materials context; a USD lighting context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
 
