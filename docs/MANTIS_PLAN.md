@@ -249,7 +249,12 @@ How an item is worked:
      makes and breaks links between the selected lights and objects, and Harold renders by it. An example and unit
      scenes: done 16/12/2026 (see Done).
    - b. Light filters (the reference renderer's blocker, gobo and decay) as nodes above the lights they act on, with
-     Harold honouring them. (in progress, 16/12/2026 14:45 UTC)
+     Harold honouring them.
+     Slices of b:
+     - b1. The blocker and the decay: nodes on a light's `aiFilters`, Harold, files, the Lighting context, the
+       viewport's outline of a blocker: done 16/12/2026 (see Done).
+     - b2. The gobo (a texture through a spot light) and the reference renderer's barn doors.
+     - b3. The filters in the light's Attribute Editor section, and in the viewport's own lighting.
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take.
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
@@ -311,6 +316,9 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1b1 (16/12/2026): the blocker's `density` is 0 when made (as the reference renderer's documentation is
+  remembered here; not checked against the reference). If the reference makes it 1, say so and it changes in one place
+  (`harold_nodes.rs`, `light_filters`).
 - Materials 1c (16/12/2026): the UberShade's own Input Connections button and Graph menu item still graph both ways
   four steps out (`main`'s), where the reference's graph only what feeds the selection. The new
   `HypershadeGraphUpstream` graphs upstream only, stopping at shapes. Make the button and menu item do the same, on
@@ -535,6 +543,20 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Lighting 6.1b1, the light blocker and the light decay. `aiLightBlocker` (a shape under a transform,
+  box, sphere, plane or cylinder, with density, colour, soft edges, roundness and a ramp) and `aiLightDecay` (near and
+  far fades by distance) act on the lights whose `aiFilters` their message feeds; Harold applies them to direct light,
+  to area, mesh and dome light met along a ray, and to fog. `.ma`, `.aza` and `.azb` keep them. In the Lighting
+  context a filter stands over its lights with a line on what it does; a drag between a filter and a light offers
+  Filter or Stop Filtering; Tab makes either on the selected lights. The viewport draws a blocker as its shape.
+  Tried the wrong ways: a node on `aiFilters` that is no filter (said, passed over), a blocker scaled to nothing
+  (said), out-of-range and NaN values (no panic), a filter on no light and a light deleted from under one (its line
+  says on no light), undo. Tests in `aztek_render`'s lights, `aztek_scene/tests/harold_light_filters.rs` and
+  `context_graph.rs`; four unit scenes; `the_last_act` gets a cloud's shadow over the moon and fading footlights;
+  pictures by `context_pictures.py lighting` under Xvfb. Left: gobo and barn doors (b2), the Attribute Editor and
+  viewport lighting (b3). The defaults are from the reference renderer's documentation as remembered, not checked
+  against the reference (see Questions).
 
 - 16/12/2026: Materials 1c, going into a material. A double click, Enter or I on a material in the Materials context
   shows its own network alone: what feeds it however far up, what it feeds however far down (its groups, their
