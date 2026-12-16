@@ -401,6 +401,21 @@ gardener, the keys and the glowing ghost plain colours, under a clear sky.
 ![The maze as a build: a bare window through the camera over the gardener, among the hedges](docs/mantis-maze-game-build.png)
 *The maze as a build, in a window of its own.*
 
+## Aztek's own scene format
+
+Beside the reference's `.ma` and `.mb`, Mantis saves and opens a scene format of its own. Its text form, `.aza`, is
+in (since 16/12/2026): File > Save Scene As offers aztekAscii (*.aza), and Open Scene, Import, Create Reference,
+Export All and Export Selection take it, as do `file -save -type "aztekAscii"`, `file -o`, `file -i` and `file -r`.
+It holds what `.ma` holds, statement for statement, under a header of Aztek's own, so the reference never takes it for
+one of its files; every unit scene and example reads back from it the same as from `.ma`. A binary form, `.azb`, and
+what `.ma` cannot hold come next. [docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) says what is in the file.
+
+![Save Scene As with aztekAscii (*.aza) chosen as the file type, over the lighthouse example](docs/mantis-scene-format-save-as.png)
+*`a_lighthouse_on_the_rocks` saved as `.aza` from Save Scene As.*
+
+![The lighthouse opened again from lighthouse.aza, the file named in the title bar](docs/mantis-scene-format-opened.png)
+*The same scene opened from `lighthouse.aza`: every part, its fold of edits and its shading back.*
+
 ## The Mantis workspace and theme
 
 The Mantis workspace is the one a first start shows: the view, the Outliner on its left, and on the right the
@@ -534,6 +549,8 @@ stage's.*
 ## Checking it
 
 - `crates/aztek_host/tests/mantis_examples.rs` opens every example and checks it shows something in its context.
+- `crates/aztek_host/tests/scene_format.rs` saves every unit scene and example as `.ma` and as `.aza`, reads both back
+  and checks they give the same scene; `tools/ui_checks/scene_format.py` does it through the File menu's dialogs.
 - `tools/ui_checks/` drives the interface under Xvfb with xdotool and takes the pictures above;
   `context_pictures.py` takes the pictures of the contexts, and `context_stability.py` opens every example of a context
   and presses everything that can be pressed.
@@ -546,7 +563,8 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the modelling node's next step (its edits shown and
-changed one by one in the Geometry context); Aztek's own scene format beside `.ma` and `.mb`; a Materials context; a USD lighting
+changed one by one in the Geometry context); the rest of Aztek's own scene format (the binary `.azb`, and what `.ma`
+cannot hold); a Materials context; a USD lighting
 context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.

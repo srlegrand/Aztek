@@ -585,12 +585,44 @@ reference's history is what an edit makes unless asked.
 
 Files: `.ma` and `.mb` hold the node as itself (`createNode azPolyEdits`, its `edits` as a string) in the mesh's
 history, and read it back there. The reference has no such node, so it cannot make that mesh from such a file:
-unfold before saving for a file the reference is to open. Section 4's own format is meant to hold it.
+unfold before saving for a file the reference is to open. `.aza` holds it as `.ma` does for now; holding it as a
+list of edits is the format's slice c.
 
 Code: `crates/aztek_scene/src/poly_edits.rs`. Tests: `crates/aztek_scene/tests/poly_edits.rs`. Unit scenes:
 `tests/unit_scenes/geometry/a_run_of_edits_in_one_node.ma`, `a_fold_with_an_edit_after_it.ma`,
 `new_edits_joining_a_fold.ma`. Example: `examples/mantis/geometry/a_lighthouse_on_the_rocks.ma`, whose tower was
 modelled into a fold that joins new edits.
+
+## Aztek's own scene format
+
+Beside the reference's `.ma` and `.mb`, Aztek saves and opens a text format of its own, `.aza` (since 16/12/2026;
+`aztekAscii` and `.aza` are working names). It holds what `.ma` holds, statement for statement, under a header of
+Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`), so the reference never takes it for its own file. It is the
+start of section 4 of the plan: the binary form `.azb` and what `.ma` cannot hold come next. docs/SCENE_FORMAT.md
+says what is in the file.
+
+| Do | How |
+| --- | --- |
+| Save | File > Save Scene As, type aztekAscii (*.aza); or `file -rename "shot.aza"; file -save;`, or `file -save -type "aztekAscii"` (a bare name gets `.aza`) |
+| Open, import | File > Open Scene, Import, a drop on the window; `file -o`, `file -i` |
+| Reference | File > Create Reference, the Reference Editor; `file -r`. The reference is written with `-typ "aztekAscii"` |
+| Export | File > Export All, Export Selection, with File type aztekAscii; `file -ea`, `file -es` |
+| Query | `file -q -type` gives `aztekAscii` for a scene opened from one; `translator -q -extension aztekAscii` is `aza` |
+
+A scene opened from an `.aza` is saved as `.aza` again; one saved under a `.ma` name is the reference's file again. The
+reader goes by what is in a file, so either text opens under either name. A file that is not there, an empty one, one
+cut off half way and one of junk bytes are tried in the tests: an open that fails leaves the scene as it was, and a
+save into a folder that is not there fails and leaves the file saved before.
+
+Found on the way: a scene file cut off inside a quoted string (a save that stopped half way, or bytes that are not a
+scene) ran the reader past the end of the text, and the panic ended Aztek. The reader now stops at the end, reads
+what is there, and the file opens as far as it goes; `a_scene_file_cut_off_anywhere_never_panics` cuts a scene at
+every quote, semicolon and comment and checks. This was in `.ma` reading as well.
+
+Every unit scene and every Mantis example is saved as `.ma` and as `.aza`, each read back and saved as `.ma` again,
+and the two must match (`crates/aztek_host/tests/scene_format.rs`). Code: `crates/aztek_scene/src/ma_file.rs`
+(`Format::Aza`, `to_aza_text`). Tests: `crates/aztek_scene/tests/aza_file.rs`. Unit scene:
+`tests/unit_scenes/scene/a_scene_in_aztek_text.aza`. Interface check: `tools/ui_checks/scene_format.py`.
 
 ## A mesh edit never takes Aztek down
 

@@ -206,14 +206,14 @@ How an item is worked:
 
 ## 4. The scene format
 
-1. (in progress, 16/12/2026 06:40 UTC) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+1. (a done 16/12/2026) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
    cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
    `.ma` and `.mb` stay read and written as now.
    Slices:
    - a. `.aza`, the text form: a file type of its own (working name `aztekAscii`) that `file -save`, `-open`,
      `-import`, `-reference`, `-exportAll` and `-exportSelected` know, with an Aztek header and no line that makes
      the reference take it for its own, offered in File > Save Scene As and the open and import dialogs. Every unit
-     scene written as `.aza` and read back is the same scene as from its `.ma`.
+     scene written as `.aza` and read back is the same scene as from its `.ma`: done 16/12/2026 (see Done).
    - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way.
    - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
 
@@ -276,6 +276,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Scene format 4.1a (16/12/2026): the text form is built under the working names `aztekAscii` (the `file -type` and
+  translator name), `.aza`, the first line `//Aztek ASCII 1.0 scene` and `requires aztek "<version>"`, kept in
+  `crates/aztek_scene/src/ma_file.rs` and `app/src/fileoptions.h`. The plan named the extensions; the type name and the
+  header are yours to give. `translator -list` now names `aztekAscii` after the reference's two scene types, as a
+  plug-in's translator would be listed; scripts that walk that list see one type more.
 - 9d3, in `main`'s code: the Welcome screen's own close came back from the core as `appHome -visible 0` and closed a
   Welcome screen opened again within that moment (`app/src/welcome.cpp` now lets its own echoes by), and
   `MainWindow::open_file` now says whether the scene opened. `main`'s Welcome screen also lists no Mantis examples
@@ -479,6 +484,16 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Scene format 4.1a, `.aza`: Aztek's own scene text (working names `aztekAscii`, `.aza`), the statements of
+  `.ma` under a header of Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`), taken by `file -save`, `-open`,
+  `-import`, `-reference`, `-exportAll`, `-exportSelected`, `-saveReference` and `-compress`, by `translator`, and by
+  File > Open Scene, Save Scene As, Import, Export, Create Reference, the options windows and a drop. A scene opened
+  from one saves as one; a reference to one is written `-typ "aztekAscii"`. Every unit scene and Mantis example saved
+  as `.aza` reads back the same as from `.ma` (`aztek_host/tests/scene_format.rs`); `aztek_scene/tests/aza_file.rs`
+  (8 tests, the wrong ways among them); `tools/ui_checks/scene_format.py` through the dialogs under Xvfb; unit scene
+  `tests/unit_scenes/scene/a_scene_in_aztek_text.aza`; docs/SCENE_FORMAT.md. Found and fixed on the way: scene text
+  cut off inside a quoted string (a file cut short, or junk bytes) ran the reader past its end and the panic ended
+  Aztek, for `.ma` as well. Left: `.azb` (4.1b) and what `.ma` cannot hold (4.1c); the names under Questions.
 - 16/12/2026: Geometry 1b, new edits joining the modelling node: `azPolyEdits` has `joinNewEdits` (off by default),
   set by `polyEdits -fold -joinNew 1`, `polyEdits -e -joinNew 0|1` (the node, or a mesh with the node anywhere in the
   run of edits feeding it) and read by `-q -joinNew`; Tab > History > Fold Edits and Join New Ones and Join New Edits /

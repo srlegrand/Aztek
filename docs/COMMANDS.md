@@ -9575,7 +9575,7 @@ Arguments: the file
 | `import` | `i` | Add the file's contents to the scene. |
 | `exportAll` | `ea` | Write the whole scene to the file. |
 | `exportSelected` | `es` | Write the selection, what lies below it, its parents and the skeletons of its skins. |
-| `type` | `typ` | mayaAscii or mayaBinary. |
+| `type` | `typ` | mayaAscii, mayaBinary, aztekAscii (Aztek's own text, .aza) or a translator's name. |
 | `options` | `op` | File translator options. Accepted for existing scripts. |
 | `force` | `f` | Don't ask about unsaved changes. Nothing asks here. |
 | `query` | `q` | Query mode. |
