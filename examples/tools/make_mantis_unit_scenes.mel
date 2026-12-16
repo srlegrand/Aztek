@@ -888,6 +888,41 @@ editRenderLayerAdjustment ballShape.castsShadows sunShape.intensity;
 setAttr ballShape.castsShadows 0; setAttr sunShape.intensity 2.5;
 camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
 mantisSave("lighting", "saved_in_a_render_layer");
+
+// Render layers in the Lighting context: three layers beside the default one, the current one holding a statue, its
+// plinth and the key light, with overrides on the key's colour and intensity and on the render settings' samples; a
+// global layer whose own override turns the fill off; and a layer of fourteen fence posts, too many to wire to each.
+{
+file -f -new;
+polyPlane -n "lawn" -w 30 -h 30;
+mantisColor("lawn", 0.3, 0.5, 0.25, 0.8, 0);
+polyCube -n "plinth" -w 2 -h 1 -d 2; move 0 0.5 0 plinth;
+mantisColor("plinth", 0.7, 0.68, 0.62, 0.6, 0);
+polyTorus -n "statue" -r 0.8 -sr 0.3; move 0 2.2 0 statue; rotate 90 0 0 statue;
+mantisColor("statue", 0.8, 0.55, 0.2, 0.3, 1);
+for ($i = 0; $i < 14; $i++) {
+    string $p[] = `polyCube -n ("post" + $i) -w 0.3 -h 1.5 -d 0.3`;
+    move (-9.75 + 1.5 * $i) 0.75 -8 $p[0];
+}
+float $wood[] = {0.45, 0.3, 0.18};
+float $grain[] = {0.3, 0.2, 0.1};
+string $posts[] = `ls -type transform "post*"`;
+string $postWood = `mantisPattern("post0", "noise", $wood, $grain, 4, 0.7)`;
+select -r $posts; hyperShade -assign $postWood; select -cl;
+spotLight -n "key" -intensity 200 -coneAngle 40 -rgb 1 0.9 0.75; move 0 8 6 key; rotate -45 0 0 key;
+directionalLight -n "fill" -intensity 0.3 -rgb 0.6 0.7 1; rotate -40 -60 0 fill;
+camera -n "shotCam"; move 0 6 16 shotCam; rotate -18 0 0 shotCam;
+createRenderLayer -n "fence" -empty;
+editRenderLayerMembers fence $posts;
+createRenderLayer -n "noFill" -g -empty;
+editRenderLayerAdjustment -layer noFill fillShape.intensity;
+editRenderLayerGlobals -crl noFill; setAttr fillShape.intensity 0;
+createRenderLayer -n "statueAlone" -mc plinth statue key;
+string $settings[] = `ls -type aiOptions`;
+editRenderLayerAdjustment keyShape.color keyShape.intensity ($settings[0] + ".AASamples");
+setAttr keyShape.color -type double3 1 0.6 0.3; setAttr keyShape.intensity 320; setAttr ($settings[0] + ".AASamples") 6;
+mantisSave("lighting", "three_layers_and_their_overrides");
+}
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {
 file -f -new;

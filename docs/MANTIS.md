@@ -1027,7 +1027,7 @@ Harold all) hold one case each.
 ### Render layers
 
 Since 16/12/2026 the reference's render layers are there underneath (`crates/aztek_scene/src/render_layers.rs`), the
-ground the render setup's layers and overrides will stand on (Lighting 6.1d2 to d4). Commands, with the reference's
+ground the render setup's layers and overrides will stand on (Lighting 6.1d3 and d4). Commands, with the reference's
 flags:
 
 - `createRenderLayer` makes a layer of the objects named, or the selection, and the transforms below them (not with
@@ -1062,14 +1062,40 @@ How it works:
 - Inside Aztek an adjustment's value is kept as text with its type (`f 0.5`, `v 1 0 0`, `b 1`), so `getAttr
   layer.adjs[0].val` gives that text; files hold it as the reference does.
 
-Not yet: the layers as nodes in the Lighting context (6.1d2), the render setup's layers, collections and overrides
-(6.1d3), a render per layer (6.1d4), the Render Layer Editor, and adjusting a connection or a
-material assignment.
+In the Lighting context (since 16/12/2026):
+
+- Each render layer is a node of its own, once the scene has one besides the default layer; the default layer then
+  stands too, so it can be made current again. Its line says whether it is current, what it holds and how many
+  overrides it has: `current, holds 3, 2 overrides`, `holds all` for the default layer and a global one, `holds nothing
+  yet`.
+- A layer is wired to the objects it holds: a light in the network, anything else standing at the edge. A layer that
+  holds everything has no such wires, nor has one that holds more than 12 (`LINKS_SHOWN`), whose line says how many.
+- Each override (an adjustment of a plug) is a node of its own between its layer and what it overrides, named by the
+  plug (`keyShape.intensity`), its line giving the value in the layer and then the value outside any layer (`320,
+  outside 200`). Clicking it selects the overridden node; its menu has Remove Override (`editRenderLayerAdjustment -remove
+  -layer`) and Select. An override of the render settings is wired to their node.
+- A layer's button is Make Current (`editRenderLayerGlobals -currentRenderLayer`) on every layer but the current one;
+  the current layer's is Add Selected Objects. Its menu also has Remove Selected Objects and Select Members, on a layer
+  that does not hold everything.
+- A wire dragged between an object (a light too) and a layer, either way round, offers `Add <object> to <layer>` or,
+  for a member, `Take <object> out of <layer>` (`editRenderLayerMembers`, with `-remove`). A layer that holds
+  everything, and two layers, offer nothing; an override is no node of the scene, and a wire to it offers nothing.
+- Tab > Render Layers has Layer of the Selected, Empty Layer, Global Layer, Back to the Default Layer, and Override
+  Intensity and Override Colour on the selected lights in the current layer; in the default layer, or with no light
+  selected, an override fails with its error line and nothing changes.
+- Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
+  from the lights.
+
+Not yet: the render setup's layers, collections and overrides (6.1d3), a render per layer (6.1d4), the Render Layer
+Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
+the reference), and adjusting a connection or a material assignment.
 
 `the_night_market` (Lighting) has two layers: `midnight`, a global layer whose own values dim the sky dome and
 brighten the lantern glow and the moon, and `stallsOnly`, the stalls with their lamps and goods and the sky. The unit
 scenes `a_layer_with_two_of_three_objects`, `a_layer_that_changes_a_light` and `saved_in_a_render_layer` hold one case
-each.
+each, and `three_layers_and_their_overrides` (a statue on its plinth alone with its key light warmer and brighter and the
+render settings' samples raised, a global layer with the fill off, and fourteen fence posts) the context's layers and
+overrides.
 
 ## Compute
 

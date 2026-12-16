@@ -4,6 +4,8 @@ use aztek_host::context_graph::{connect_options, network, offers};
 use aztek_host::Core;
 use serde_json::Value;
 
+mod support;
+
 fn net(c: &Core, context: &str, root: &str) -> Value {
     network(c, &serde_json::json!({"context": context, "root": root}).to_string())
 }
@@ -341,6 +343,7 @@ fn every_tool_of_every_context_runs() {
             ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
             ("simulation", _, _) => "select -r cloth1;",
             ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
+            ("lighting", "Render Layers", l) if l.starts_with("Override") => "pointLight -n bulb; createRenderLayer -n night -makeCurrent box bulb; select -r bulb;",
             _ => "select -r box;",
         };
         let src = format!("{select} {};", mel.replace("{root}", "box"));
@@ -1598,4 +1601,136 @@ fn a_lights_attribute_editor_lists_makes_adds_and_removes_its_filters() {
     assert_eq!(labels(&filters(&c, "bulb"), "filters", "kind"), vec!["Blocker"]);
     c.mel_checked("undo").unwrap();
     assert_eq!(filters(&c, "bulb"), before);
+}
+
+/// Render layers in Lighting: a node for each layer once there is one besides the default, wired to what it holds and
+/// to each of its overrides, which are nodes of their own wired on to what they override; a layer is made current from
+/// its button, and a wire dragged between an object and a layer puts it in or takes it out.
+#[test]
+fn render_layers_and_their_overrides_stand_in_the_lighting_context() {
+    let mut c = Core::new();
+    c.mel_checked("polyPlane -n ground; polyCube -n crate; pointLight -n bulb; directionalLight -n sun; select -cl;").unwrap();
+    // Only the default layer: no layer is shown.
+    let v = net(&c, "lighting", "");
+    assert!(!ids(&v).contains(&"defaultRenderLayer".to_string()), "{:?}", ids(&v));
+    c.mel_checked("createRenderLayer -n night crate bulb; createRenderLayer -n everything -global -empty; select -cl;").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "defaultRenderLayer")["info"], "current, holds all");
+    assert_eq!(node(&v, "night")["info"], "holds 2");
+    assert_eq!(node(&v, "everything")["info"], "holds all");
+    assert_eq!(node(&v, "night")["type"], "renderLayer");
+    assert_eq!(node(&v, "night")["home"], "lighting");
+    // Wired to what it holds: a light in the network, an object at the edge. A layer that holds all, to nothing.
+    assert!(wired(&v, "night", "bulb") && wired(&v, "night", "crate") && !wired(&v, "night", "ground"), "{}", v["wires"]);
+    assert_eq!(node(&v, "crate")["edge"], true);
+    assert!(!v["wires"].as_array().unwrap().iter().any(|w| w[0] == "everything" || w[0] == "defaultRenderLayer"), "{}", v["wires"]);
+    // A layer is no light: it feeds no render settings.
+    assert!(!wired(&v, "night", "defaultHaroldRenderOptions"));
+    // The button makes it current.
+    let actions = node(&v, "night")["actions"].as_array().unwrap().clone();
+    assert_eq!(actions[0][0], "Make Current");
+    assert!(node(&v, "night")["button"].is_array());
+    c.mel_checked(actions[0][1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), "night");
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "night")["info"], "current, holds 2");
+    assert_eq!(node(&v, "night")["actions"][0][0], "Add Selected Objects");
+    assert!(node(&v, "night")["button"].is_array());
+    assert_eq!(node(&v, "defaultRenderLayer")["actions"][0][0], "Make Current");
+    // An override: a node of its own between the layer and the light, with its value here and outside.
+    c.mel_checked("editRenderLayerAdjustment bulbShape.intensity; setAttr bulbShape.intensity 0.25;").unwrap();
+    let v = net(&c, "lighting", "");
+    let o = node(&v, "night:override0");
+    assert_eq!(o["label"], "bulbShape.intensity");
+    assert_eq!(o["type"], "override");
+    assert_eq!(o["info"], "0.25, outside 1");
+    assert_eq!(o["select"][0], "bulbShape");
+    assert!(wired(&v, "night", "night:override0") && wired(&v, "night:override0", "bulb"), "{}", v["wires"]);
+    // Only that way: what the layer holds and overrides is not wired back into it.
+    assert!(!wired(&v, "bulb", "night") && !wired(&v, "crate", "night") && !wired(&v, "bulb", "defaultRenderLayer"), "{}", v["wires"]);
+    assert_eq!(node(&v, "night")["info"], "current, holds 2, 1 override");
+    // The default layer keeps the value outside, which is no override of its own.
+    assert_eq!(node(&v, "defaultRenderLayer")["info"], "holds all");
+    assert!(!ids(&v).iter().any(|i| i.starts_with("defaultRenderLayer:override")), "{:?}", ids(&v));
+    let y = |id: &str| node(&v, id)["y"].as_f64().unwrap();
+    assert!(y("night") < y("night:override0") && y("night:override0") < y("bulb"));
+    // Out of the layer, the value outside is the plug's, and the layer keeps its own.
+    c.mel_checked("editRenderLayerGlobals -crl defaultRenderLayer").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "night:override0")["info"], "0.25, outside 1");
+    assert_eq!(c.mel_checked("getAttr bulbShape.intensity").unwrap(), 1.0);
+    // An override of a colour, and of the render settings, which are in the network already.
+    c.mel_checked("editRenderLayerGlobals -crl night; editRenderLayerAdjustment sunShape.color; setAttr sunShape.color 1 0.5 0.25;").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "night:override1")["info"], "1 0.5 0.25, outside 1 1 1");
+    // A drag onto an override offers nothing: it is not a node of the scene.
+    assert!(options(&c, "lighting", "crate", "night:override0").is_empty());
+    // Remove Override takes it off, and undo puts it back.
+    let remove = node(&v, "night:override0")["actions"][0].clone();
+    assert_eq!(remove[0], "Remove Override");
+    c.mel_checked(remove[1].as_str().unwrap()).unwrap();
+    assert_eq!(c.mel_checked("getAttr bulbShape.intensity").unwrap(), 1.0);
+    let v = net(&c, "lighting", "");
+    assert!(!ids(&v).contains(&"night:override0".to_string()), "{:?}", ids(&v));
+    c.mel_checked("undo").unwrap();
+    assert_eq!(c.mel_checked("getAttr bulbShape.intensity").unwrap(), 0.25);
+    // A wire between an object and a layer, either way round.
+    assert_eq!(options(&c, "lighting", "ground", "night"), vec![("Add ground to night".to_string(), "editRenderLayerMembers night ground".to_string())]);
+    let o = options(&c, "lighting", "night", "crate");
+    assert_eq!(o, vec![("Take crate out of night".to_string(), "editRenderLayerMembers -remove night crate".to_string())]);
+    c.mel_checked(&o[0].1).unwrap();
+    assert!(!wired(&net(&c, "lighting", ""), "night", "crate"));
+    c.mel_checked("undo").unwrap();
+    // A light dragged onto a layer it is in.
+    assert_eq!(options(&c, "lighting", "bulb", "night")[0].0, "Take bulb out of night");
+    // A layer that holds all, and two layers, offer nothing.
+    assert!(options(&c, "lighting", "ground", "everything").is_empty());
+    assert!(options(&c, "lighting", "night", "everything").is_empty());
+    // Many members: not wired to each, the line says how many.
+    c.mel_checked("for ($i = 0; $i < 20; $i++) polyCube -n (\"brick\" + $i); createRenderLayer -n wall -empty; editRenderLayerMembers wall `ls \"brick*\"`;").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "wall")["info"], "holds 20");
+    assert!(!wired(&v, "wall", "brick0"));
+    // The Tab menu.
+    let tools = v["tools"].as_array().unwrap().clone();
+    let mel_of = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap().starts_with(label)).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r ground; {}", mel_of("Layer of the Selected"))).unwrap();
+    c.mel_checked(&mel_of("Back to the Default Layer")).unwrap();
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), "defaultRenderLayer");
+    // An override in the default layer fails with its line, and nothing changes.
+    assert!(c.mel_checked(&format!("select -r bulb; {}", mel_of("Override Intensity"))).is_err());
+    c.mel_checked(&format!("editRenderLayerGlobals -crl wall; select -r bulb sun; {}", mel_of("Override Colour"))).unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "wall")["info"], "current, holds 20, 2 overrides");
+    c.mel_checked("select -cl").unwrap();
+    assert!(c.mel_checked(&mel_of("Override Intensity")).is_err());
+    // A layer deleted while current: the default one is current again, and the network still reads.
+    c.mel_checked("delete wall").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "defaultRenderLayer")["info"], "current, holds all");
+    // Every layer gone: none is shown.
+    c.mel_checked("delete night everything; delete `ls \"layer*\"`").unwrap();
+    let v = net(&c, "lighting", "");
+    assert!(!ids(&v).iter().any(|i| i.contains("Layer") || i.contains("layer")), "{:?}", ids(&v));
+}
+
+/// The unit scene the context's layers were built with: saved in `statueAlone`, it opens in it, with its overrides,
+/// the global layer's, and a layer of too many posts to wire.
+#[test]
+fn the_three_layers_scene_opens_with_its_layers_and_overrides() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/unit_scenes/lighting/three_layers_and_their_overrides.ma");
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o {};", support::mel_path(&path))).unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "statueAlone")["info"], "current, holds 3, 3 overrides");
+    assert_eq!(node(&v, "noFill")["info"], "holds all, 1 override");
+    assert_eq!(node(&v, "fence")["info"], "holds 14");
+    assert_eq!(node(&v, "defaultRenderLayer")["info"], "holds all");
+    let settings = c.mel_checked("ls -type aiOptions").unwrap()[0].as_str().unwrap().to_string();
+    let samples = v["nodes"].as_array().unwrap().iter().find(|n| n["label"].as_str().unwrap().ends_with(".AASamples")).unwrap();
+    assert_eq!(samples["info"], "6, outside 3");
+    assert!(wired(&v, samples["id"].as_str().unwrap(), &settings), "{}", v["wires"]);
+    assert!(wired(&v, "statueAlone", "statue") && wired(&v, "statueAlone", "key") && !wired(&v, "fence", "post0"), "{}", v["wires"]);
+    let fill = v["nodes"].as_array().unwrap().iter().find(|n| n["label"] == "fillShape.intensity").unwrap();
+    assert_eq!(fill["info"], "0, outside 0.3");
 }

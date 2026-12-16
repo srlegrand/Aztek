@@ -121,7 +121,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
             let t = type_name(g, id);
             RIG_CONSTRAINTS.contains(&t.as_str()) || (!member(g, id, "simulation") && (is_any(g, id, RIG_TYPES) || is_anim_curve(g, id) || t == "skinCluster" || aztek_scene::deform::is_deformer(&t)))
         }
-        "lighting" => is_any(g, id, LIGHT_TYPES) || aztek_scene::collections::is_collection(g, id),
+        "lighting" => is_any(g, id, LIGHT_TYPES) || aztek_scene::collections::is_collection(g, id) || shown_layer(g, id),
         "materials" => is_shading(g, id),
         // What is written (renders, caches) and what runs it (jobs, dispatchers) are one context.
         "compute" => is_any(g, id, OUTPUT_TYPES) || is_any(g, id, COMPUTE_TYPES),
@@ -131,8 +131,19 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
     }
 }
 
+/// A render layer as the Lighting context shows it: every layer but the default one, and the default one too once
+/// there is another, so it can be made current again.
+fn shown_layer(g: &Graph, id: NodeId) -> bool {
+    use aztek_scene::render_layers as rl;
+    rl::is_layer(g, id) && (rl::default_layer(g) != Some(id) || !rl::all(g).is_empty())
+}
+
 /// The context a node is most at home in, for a node drawn at the edge of another context's network.
 pub fn home(g: &Graph, id: NodeId) -> &'static str {
+    // A render layer is written by Compute's renders, and made and switched in Lighting: at home there.
+    if aztek_scene::render_layers::is_layer(g, id) {
+        return "lighting";
+    }
     // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
     let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next() } else { None };
     for c in ["realtime", "ml", "compute", "simulation", "lighting", "rig", "materials"] {
@@ -154,6 +165,8 @@ enum Item {
     Anim(NodeId),
     /// The objects a shading group is on, when there are `FOLD_OBJECTS` or more: one node in Materials.
     Objects(NodeId),
+    /// A render layer's override of one plug (its `adjustments` element), in Lighting.
+    Override(NodeId, i32),
 }
 
 struct Net<'a> {
@@ -511,6 +524,11 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
         if !ms && !md {
             continue;
         }
+        // What goes into a render layer is what it holds and what it overrides: drawn from the layer by layer_net, and
+        // the default layer's own are the values outside the current layer, not a part of the network.
+        if context == "lighting" && aztek_scene::render_layers::is_layer(g, d.node) {
+            continue;
+        }
         if (!ms && is_any(g, from, QUIET_TYPES)) || (!md && is_any(g, d.node, QUIET_TYPES)) {
             continue;
         }
@@ -657,7 +675,7 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
     // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
     if context == "lighting" {
         let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
-        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !is_filter(g, *id) && !aztek_scene::collections::is_collection(g, *id) && !net.boundary.contains(i))).cloned().collect();
+        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !is_filter(g, *id) && !aztek_scene::collections::is_collection(g, *id) && !aztek_scene::render_layers::is_layer(g, *id) && !net.boundary.contains(i))).cloned().collect();
         for s in &settings {
             for l in &lights {
                 net.wire(l.clone(), s.clone());
@@ -730,8 +748,124 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
                 net.add_boundary(Item::Node(object));
             }
         }
+        layer_net(g, &mut net);
     }
     net
+}
+
+/// Render layers in Lighting: a layer is wired to the objects it holds (lights in the network, the rest at the edge),
+/// up to LINKS_SHOWN, and to each of its overrides, a node of its own wired on to what it overrides. A layer that holds
+/// everything (the default one, a global one) has no wires to members, or it would be wired to everything.
+fn layer_net(g: &Graph, net: &mut Net) {
+    use aztek_scene::render_layers as rl;
+    let layers: Vec<NodeId> = net.items.iter().filter_map(|i| match i {
+        Item::Node(id) if rl::is_layer(g, *id) => Some(*id),
+        _ => None,
+    }).collect();
+    for layer in layers {
+        if !layer_holds_all(g, layer) {
+            let held = layer_objects(g, layer);
+            if held.len() <= LINKS_SHOWN {
+                for m in held {
+                    let item = Item::Node(m);
+                    if !net.seen.contains(&item) {
+                        net.add_boundary(item.clone());
+                    }
+                    net.wire(Item::Node(layer), item);
+                }
+            }
+        }
+        // The default layer's adjustments are no overrides: they keep the values outside the current layer.
+        if rl::default_layer(g) == Some(layer) {
+            continue;
+        }
+        for a in rl::adjustments(g, layer) {
+            let o = Item::Override(layer, a.element);
+            net.add(o.clone());
+            net.wire(Item::Node(layer), o.clone());
+            let target = Item::Node(as_object(g, a.plug.node));
+            if !net.seen.contains(&target) {
+                net.add_boundary(target.clone());
+            }
+            net.wire(o, target);
+        }
+    }
+}
+
+/// The objects a layer holds: a shape put in it counts as its transform, once.
+fn layer_objects(g: &Graph, layer: NodeId) -> Vec<NodeId> {
+    let mut out: Vec<NodeId> = Vec::new();
+    for m in aztek_scene::render_layers::members(g, layer) {
+        let o = as_object(g, m);
+        if !out.contains(&o) {
+            out.push(o);
+        }
+    }
+    out
+}
+
+fn layer_holds_all(g: &Graph, layer: NodeId) -> bool {
+    use aztek_scene::render_layers as rl;
+    rl::default_layer(g) == Some(layer) || g.node(layer).and_then(|n| n.ty().attr_index("global").map(|i| n.bool(i))).unwrap_or(false)
+}
+
+/// A value a layer keeps, as its text (`f 0.5`, `v 1 0 0`, `b 1`), the way the Channel Box shows it.
+fn layer_value(text: &str) -> String {
+    match aztek_scene::render_layers::decode(text) {
+        Some(aztek_scene::plug::PlugValue::Float(f)) => crate::mel::fmt_float(f),
+        Some(aztek_scene::plug::PlugValue::Int(i)) => i.to_string(),
+        Some(aztek_scene::plug::PlugValue::Bool(b)) => if b { "on".into() } else { "off".into() },
+        Some(aztek_scene::plug::PlugValue::Vec3(v)) => format!("{} {} {}", crate::mel::fmt_float(v.x), crate::mel::fmt_float(v.y), crate::mel::fmt_float(v.z)),
+        Some(aztek_scene::plug::PlugValue::String(s)) => format!("\"{s}\""),
+        _ => text.to_string(),
+    }
+}
+
+/// An override's value in its layer and outside any layer, as text. The scene's plugs hold the current layer's values,
+/// and while a layer other than the default is current, the default layer keeps those outside.
+pub fn override_values(g: &Graph, layer: NodeId, element: i32) -> Option<(String, String)> {
+    use aztek_scene::render_layers as rl;
+    let a = rl::adjustments(g, layer).into_iter().find(|a| a.element == element)?;
+    let live = g.peek(&a.plug).as_ref().and_then(rl::encode).unwrap_or_default();
+    let current = rl::current(g);
+    let def = rl::default_layer(g);
+    let here = if current == Some(layer) { live.clone() } else { a.value.clone() };
+    let outside = match def {
+        Some(d) if current != Some(d) => rl::adjustments(g, d).into_iter().find(|x| x.plug == a.plug).map(|x| x.value).unwrap_or(live),
+        _ => live,
+    };
+    Some((layer_value(&here), layer_value(&outside)))
+}
+
+/// A render layer's line: whether it is current, what it holds, how many overrides it has.
+fn layer_line(g: &Graph, layer: NodeId) -> String {
+    use aztek_scene::render_layers as rl;
+    let mut parts = Vec::new();
+    if rl::current(g) == Some(layer) {
+        parts.push("current".to_string());
+    }
+    if layer_holds_all(g, layer) {
+        parts.push("holds all".to_string());
+    } else {
+        let n = layer_objects(g, layer).len();
+        parts.push(if n == 0 { "holds nothing yet".to_string() } else { format!("holds {n}") });
+    }
+    let o = if rl::default_layer(g) == Some(layer) { 0 } else { rl::adjustments(g, layer).len() };
+    if o > 0 {
+        parts.push(format!("{o} override{}", if o == 1 { "" } else { "s" }));
+    }
+    parts.join(", ")
+}
+
+/// What an override's menu offers: take it off, select what it overrides.
+fn override_actions(g: &Graph, layer: NodeId, element: i32) -> Vec<Value> {
+    let Some(a) = aztek_scene::render_layers::adjustments(g, layer).into_iter().find(|a| a.element == element) else { return Vec::new() };
+    let plug = g.plug_name(&a.plug);
+    let node = g.path(a.plug.node);
+    vec![
+        json!(["Remove Override", format!("editRenderLayerAdjustment -remove -layer {} {plug}", g.path(layer))]),
+        json!([format!("Select {node}"), format!("select -r {node}")]),
+    ]
 }
 
 /// Whether a node is a light filter, or the transform over a light blocker.
@@ -1023,7 +1157,7 @@ fn layout(net: &Net, near: bool, bottom: bool) -> HashMap<Item, (f64, f64)> {
         .map(|i| {
             let reach = match i {
                 Item::Node(n) => button(net.g, *n).map_or(0.0, |b| b[0] + b[2] + BUTTON_CLEAR),
-                Item::Anim(_) | Item::Objects(_) => 0.0,
+                Item::Anim(_) | Item::Objects(_) | Item::Override(..) => 0.0,
             };
             (i, DX.max(reach))
         })
@@ -1147,7 +1281,7 @@ fn layout(net: &Net, near: bool, bottom: bool) -> HashMap<Item, (f64, f64)> {
         // A row of nodes with lists inside them (the modelling node's edits) is as tall as its tallest.
         let extra = row.iter().map(|(i, _)| match i {
             Item::Node(n) => rows_height(net.g, *n),
-            Item::Anim(_) | Item::Objects(_) => 0.0,
+            Item::Anim(_) | Item::Objects(_) | Item::Override(..) => 0.0,
         });
         let extra = extra.fold(0.0, f64::max);
         for (i, x) in row {
@@ -1201,6 +1335,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         }
         "azMLDeformer" => return crate::ml_train::line(g, id),
         aztek_scene::collections::TYPE => return collection_line(g, id),
+        aztek_scene::render_layers::TYPE => return layer_line(g, id),
         "azPolyEdits" => {
             let edits = g.node(id).map(|n| aztek_scene::poly_edits::edits_of(n.data())).unwrap_or_default();
             let off = edits.iter().filter(|e| e.get("on").and_then(Value::as_bool) == Some(false)).count();
@@ -1364,6 +1499,20 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
             vec![one("Assign", format!("hyperShade -assign {path}")), one("Select Objects", format!("hyperShade -objects {path}")), one("Graph in UberShade", graph_in_hypershade(&path))]
         }
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
+        // A render layer is made current from its button; one that holds only some objects takes the selected ones in
+        // or out.
+        aztek_scene::render_layers::TYPE => {
+            let mut out = Vec::new();
+            if aztek_scene::render_layers::current(g) != Some(id) {
+                out.push(one("Make Current", format!("editRenderLayerGlobals -currentRenderLayer {path}")));
+            }
+            if !layer_holds_all(g, id) {
+                out.push(one("Add Selected Objects", format!("editRenderLayerMembers {path}")));
+                out.push(one("Remove Selected Objects", format!("editRenderLayerMembers -remove {path}")));
+                out.push(one("Select Members", format!("select -r `editRenderLayerMembers -q {path}`")));
+            }
+            out
+        }
         _ => Vec::new(),
     }
 }
@@ -1610,6 +1759,12 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Collections", "All Meshes", "collection -pattern \"*\" -types mesh"),
     ("lighting", "Collections", "All Lights", "collection -pattern \"*\" -types light"),
     ("lighting", "Collections", "Empty Collection", "collection"),
+    ("lighting", "Render Layers", "Layer of the Selected", "createRenderLayer"),
+    ("lighting", "Render Layers", "Empty Layer", "createRenderLayer -empty"),
+    ("lighting", "Render Layers", "Global Layer", "createRenderLayer -empty -global"),
+    ("lighting", "Render Layers", "Back to the Default Layer", "editRenderLayerGlobals -currentRenderLayer defaultRenderLayer"),
+    ("lighting", "Render Layers", "Override Intensity (selected lights, current layer)", "{string $ls[] = `ls -sl -dag -type light`; if (!size($ls)) error \"Select the lights to override\"; for ($l in $ls) editRenderLayerAdjustment ($l + \".intensity\");}"),
+    ("lighting", "Render Layers", "Override Colour (selected lights, current layer)", "{string $ls[] = `ls -sl -dag -type light`; if (!size($ls)) error \"Select the lights to override\"; for ($l in $ls) editRenderLayerAdjustment ($l + \".color\");}"),
     ("ml", "Models", "Model", "createNode azModel"),
     ("ml", "Run", "Run a Model", "createNode azInfer"),
     ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain -background"),
@@ -1704,6 +1859,7 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
         Item::Node(n) => g.path(*n),
         Item::Anim(n) => format!("{}:animation", g.path(*n)),
         Item::Objects(n) => format!("{}:objects", g.path(*n)),
+        Item::Override(l, k) => format!("{}:override{k}", g.path(*l)),
     };
     let nodes: Vec<Value> = net
         .items
@@ -1720,6 +1876,17 @@ pub fn network_of(g: &Graph, arg: &str) -> Value {
                         "actions": [], "button": Value::Null, "rows": [],
                         "selected": folded.iter().any(|o| marks.is_selected(*o, &[])), "holds": false,
                         "display": Value::Null, "bypass": Value::Null, "dive": Value::Null, "select": objects, "x": x, "y": y})
+                }
+                // Named by its id, which no node has, so a wire dragged to it offers nothing; a click selects what it
+                // overrides.
+                Item::Override(l, k) => {
+                    let adjusted = aztek_scene::render_layers::adjustments(g, *l).into_iter().find(|a| a.element == *k);
+                    let (label, select) = adjusted.map(|a| (g.plug_name(&a.plug), vec![g.path(a.plug.node)])).unwrap_or_default();
+                    let info = override_values(g, *l, *k).map(|(here, outside)| format!("{here}, outside {outside}")).unwrap_or_default();
+                    json!({"id": id_of(item), "name": id_of(item), "label": label, "type": "override",
+                        "edge": false, "loose": false, "home": "lighting", "info": info, "actions": override_actions(g, *l, *k), "button": Value::Null,
+                        "rows": [], "selected": false, "holds": false,
+                        "display": Value::Null, "bypass": Value::Null, "dive": Value::Null, "select": select, "x": x, "y": y})
                 }
                 Item::Anim(n) => {
                     let curves: Vec<String> = folded.iter().map(|&c| g.path(c)).collect();
@@ -2192,6 +2359,7 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     }
     // A light filter onto a light, either way round: filter it, or stop.
     if context == "lighting" {
+        layer_options(g, a, b, &from, &to, &mut out);
         filter_options(g, a, b, &mut out);
         filter_options(g, b, a, &mut out);
         if !out.is_empty() {
@@ -2305,6 +2473,27 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
         _ => {}
     }
     json!(out.into_iter().map(|(l, m)| json!([l, m])).collect::<Vec<_>>())
+}
+
+/// A wire between an object (a light too) and a render layer, either way round, puts it in the layer or takes it out.
+/// A layer that holds everything takes no edits, and two layers offer nothing.
+fn layer_options(g: &Graph, a: NodeId, b: NodeId, from: &str, to: &str, out: &mut Vec<(String, String)>) {
+    use aztek_scene::render_layers as rl;
+    let (layer, other, lname, oname) = if rl::is_layer(g, b) {
+        (b, a, to, from)
+    } else if rl::is_layer(g, a) {
+        (a, b, from, to)
+    } else {
+        return;
+    };
+    if rl::is_layer(g, other) || layer_holds_all(g, layer) || !dag::is_transform(g, other) {
+        return;
+    }
+    if rl::members(g, layer).contains(&other) {
+        out.push((format!("Take {oname} out of {lname}"), format!("editRenderLayerMembers -remove {lname} {oname}")));
+    } else {
+        out.push((format!("Add {oname} to {lname}"), format!("editRenderLayerMembers {lname} {oname}")));
+    }
 }
 
 /// A wire between a light and a collection lights what it gathers or stops; one from an object to a collection adds

@@ -272,8 +272,9 @@ How an item is worked:
        -currentRenderLayer` and `editRenderLayerAdjustment`, a layer's members and adjusted values, switching layers
        setting and restoring the values, saved to and read from files, Harold rendering the current layer's members
        only: done 16/12/2026 (see Done).
-     - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there. (in progress, 16/12/2026 20:45 UTC)
-     - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1.
+     - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there: done
+       16/12/2026 (see Done).
+     - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1. (in progress, 16/12/2026 22:38 UTC)
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
@@ -579,6 +580,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 16/12/2026: Lighting 6.1d2, render layers in the Lighting context. Each layer is a node (the default one too once
+  there is another), wired to what it holds up to 12 and to its overrides, each a node of its own between the layer and
+  what it overrides with its value in the layer and outside; Make Current on a layer's button, Add and Remove Selected
+  Objects and Select Members in its menu, Remove Override on an override; a wire between an object and a layer puts it
+  in or takes it out; Tab makes layers and overrides of the selected lights. The default layer's bookkeeping
+  adjustments are not shown as overrides, and connections into a layer no longer draw wires back into it. Unit scene
+  `three_layers_and_their_overrides`. Checked: `context_graph` (two new tests), `mantis_examples`, `scene_format`,
+  `pipeline`, `rt_graph`, `batch`, `examples_open`, `tools/compat/run.py` (7 of 9, as expected), and under Xvfb
+  `tools/ui_checks/context_layers.py` (each Make Current button clicked, values checked, undo), the two-screen pictures,
+  and `context_stability.py lighting lighting` on the new scene (Aztek still there, no error lines). Left: editing an
+  override's value from its node; the render setup's nodes (6.1d3).
 
 - 16/12/2026: Lighting 6.1b3a, a light's filters in its Attribute Editor. The Harold section of a point, spot,
   directional or area light ends with Light Filters (a section of its own on the ai lights): the filters on it in

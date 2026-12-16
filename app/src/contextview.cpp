@@ -44,6 +44,9 @@ QColor kind_color(const ContextNode& n) {
     if (t == "joint" || t.startsWith("ik") || t.endsWith("Constraint")) return QColor(140, 96, 58);
     if (t == "animation" || t.startsWith("anim")) return QColor(126, 70, 122);
     if (t.startsWith("poly")) return QColor(62, 96, 140);
+    // A render layer and its overrides stand apart from the lights they hold and change.
+    if (t == "renderLayer") return QColor(86, 112, 150);
+    if (t == "override") return QColor(112, 130, 160);
     if (n.home == "lighting") return QColor(150, 128, 56);
     if (n.home == "simulation") return QColor(58, 122, 128);
     // In Compute, what is written stands apart from the jobs and dispatchers that run it.

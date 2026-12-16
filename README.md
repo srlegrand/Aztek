@@ -227,7 +227,10 @@ lights what it gathers now, whatever the scene adds later; each collection stand
 holds, with its pattern on its line. Render layers are there underneath, with the reference's commands
 (`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`, `editRenderLayerGlobals`): a layer holds
 some objects and lights and its own values for some plugs; making it current sets them, Harold renders and the view
-draws only what it holds, and files keep it as the reference's do. The layers as nodes in this context come next.
+draws only what it holds, and files keep it as the reference's do. Each layer stands in this context as a node, wired
+to what it holds and to its overrides, each a node of its own that gives its value in the layer and outside it; a
+layer's button makes it current, a wire dragged between an object and a layer puts it in or takes it out, and Tab makes
+layers and overrides of the selected lights.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -267,6 +270,12 @@ draws only what it holds, and files keep it as the reference's do. The layers as
 
 ![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
 *The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*
+
+![Two screens: a gold ring on a plinth alone in the view, and the Lighting context with four render layers, statueAlone current and wired to the plinth, the statue and the key light and to three overrides, each giving its value in the layer and outside it, and Make Current buttons beside the other layers](docs/mantis-lighting-layers.png)
+*`three_layers_and_their_overrides` in `statueAlone`: the layer holds the plinth, the statue and the key light, and overrides the key's colour and intensity and Harold's samples (`320, outside 200`); `noFill` holds all and turns the fill off; `fence` holds 14 posts, too many to wire. Make Current beside a layer switches to it.*
+
+![Two screens: the night market at frame 60, and the Lighting context with its render layers midnight and stallsOnly beside the collections, midnight wired to its overrides of the sky dome, the lantern glow and the moon](docs/mantis-lighting-layers-market.png)
+*`the_night_market` with `midnight` selected: its overrides of the dome, the lantern glow and the moon stand between it and the lights they change.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
@@ -715,8 +724,8 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; render layers as nodes in the Lighting
-context, the render setup's overrides and a render per layer; the rest of a USD lighting context; the selection over
+there are any; the render setup's layers, collections and overrides and a render
+per layer; the rest of a USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
