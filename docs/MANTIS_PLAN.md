@@ -228,7 +228,7 @@ How an item is worked:
      Hypershade makes (each with its shading group, as the Hypershade makes it); a wire dragged from a texture to a
      material asks which input; Assign to Selected on a material. An example and unit scenes: done 16/12/2026 (see
      Done).
-   - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
+   - b. (in progress, 16/12/2026 10:50 UTC) A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
    - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
 
 ## 6. Lighting
