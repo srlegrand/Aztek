@@ -180,8 +180,17 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. One modelling node that holds a whole run of edits (extrude, bevel, cut, move, delete), beside the per-edit
-   nodes. The per-edit history the reference writes stays the default so files round-trip.
+1. (in progress, 16/12/2026 01:45 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+   move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
+   round-trip.
+   Slices:
+   - a. The node (working type name `azPolyEdits`) holding a list of edits that runs them in order, a command that
+     folds a run of per-edit nodes feeding a mesh into one such node and one that unfolds it back into per-edit
+     nodes, with undo, saved to and read from `.ma`.
+   - b. New edits on a mesh whose history ends in the node join it instead of making a node of their own, when
+     asked (a flag on the command, an option in the interface).
+   - c. The Geometry context: the node shown with its edits as a list inside it, each edit's settings editable, an
+     edit taken out, moved, or turned off.
 
 ## 4. The scene format
 
