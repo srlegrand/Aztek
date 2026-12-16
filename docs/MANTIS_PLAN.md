@@ -144,7 +144,7 @@ How an item is worked:
      script that writes them (`examples/tools/make_mantis_examples.mel`, split in two: unit scenes and examples).
      `mantis_examples.rs` and `examples_open.rs` open every unit scene on each run and know new folders by
      themselves, so adding a scene needs no edit to a test.: done 15/12/2026 (see Done).
-   - b. Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
+   - b. (done 16/12/2026, see Done) Unit scenes are written in the reference's `.ma` format today, and also as `.aza` (text) and `.azb`
      (binary) once section 4's format exists, so the same scene is held in each and compared. The folder takes
      hundreds of scenes: name them by what they test, and have the test report each failing scene by name.
    - c. For each context, build one or two rich examples that fold in what its small scenes showed: many parts,
@@ -206,7 +206,7 @@ How an item is worked:
 
 ## 4. The scene format
 
-1. (a done 16/12/2026; b in progress, 16/12/2026 08:40 UTC) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+1. (a and b done 16/12/2026) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
    cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
    `.ma` and `.mb` stay read and written as now.
    Slices:
@@ -214,19 +214,21 @@ How an item is worked:
      `-import`, `-reference`, `-exportAll` and `-exportSelected` know, with an Aztek header and no line that makes
      the reference take it for its own, offered in File > Save Scene As and the open and import dialogs. Every unit
      scene written as `.aza` and read back is the same scene as from its `.ma`: done 16/12/2026 (see Done).
-   - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way.
+   - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way: done 16/12/2026 (see
+     Done).
    - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
 
 ## 5. Materials
 
-1. (in progress, 16/12/2026 07:45 UTC) A Materials context: shading networks in the Context View, in step with the
+1. (a done 16/12/2026) A Materials context: shading networks in the Context View, in step with the
    Hypershade, which stays. Built with Real-Time in mind: the same network drives Harold and the viewport.
    Slices:
    - a. The context (`materials`): textures and their placements, materials and shading groups read off the scene,
      with the objects each group is on at the edge; a Tab menu of the materials, textures and utilities the
      Hypershade makes (each with its shading group, as the Hypershade makes it); a wire dragged from a texture to a
-     material asks which input; Assign to Selected on a material. An example and unit scenes.
-   - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
+     material asks which input; Assign to Selected on a material. An example and unit scenes: done 16/12/2026 (see
+     Done).
+   - b. (in progress, 16/12/2026 10:50 UTC) A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
    - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
 
 ## 6. Lighting
@@ -310,6 +312,10 @@ How an item is worked:
   Welcome screen opened again within that moment (`app/src/welcome.cpp` now lets its own echoes by), and
   `MainWindow::open_file` now says whether the scene opened. `main`'s Welcome screen also lists no Mantis examples
   there, since it reads one folder deep. Take the echo fix to `main`?
+- Scene format 4.1b (16/12/2026): the binary form is built under the working names `aztekBinary` (the `file -type`
+  and translator name), `.azb` and the first bytes `89 41 5A 42 0D 0A 1A 0A` (`\x89AZB\r\n\x1a\n`), kept in
+  `crates/aztek_scene/src/ma_file.rs`, `crates/aztek_scene/src/azb_file.rs` and `app/src/fileoptions.h`. Yours to
+  give, as the text form's are. `translator -list` now names one type more again.
 - Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
   `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
 - Geometry 1b (16/12/2026): new edits join the fold one behind, not at once: the newest edit stays a node of its own
@@ -519,6 +525,48 @@ How an item is worked:
   `context_graph.rs`, `mantis_examples.rs` and `aztek_scene/tests/harold.rs`. Left: the viewport was not checked for
   a light out of the default set with no links (`aztek_host/src/lighting.rs` handles it by its own code); shadow links
   are not shown.
+
+- 16/12/2026: Contexts, 9b: every unit scene is kept as `.ma`, `.aza` and `.azb` side by side (126 scenes, 252 new
+  files), written by `examples/tools/save_unit_scenes_in_every_form.py` at the end of `make_mantis_unit_scenes.mel`.
+  `scene_format.rs`'s new test opens the three files of each, fails on a warning in opening, compares them saved as
+  `.ma`, and names each failing scene, a missing form and a form whose `.ma` is gone. The tests now see the file
+  reader's warnings (`aztek_host::install_logger`), which they never had: that found `a_skinned_arm_with_ik.ma`
+  warning `polyCylinder1.out -> transformGeometry1.ig` on opening, a connection the reference writes into a
+  transformGeometry in a mesh's history, now left to the history chain that already made it (`ma_file.rs`,
+  `ma_file/history_io.rs`; tests in `aztek_scene/tests/rig_files.rs`). The two `scene_format.rs` tests run one at a
+  time, since the playback range is the process's and two Cores at once mixed it. Seen and not fixed: a file of
+  junk bytes named `.ma` opens as an empty scene with no error (an `.aza` of junk is refused).
+
+- 16/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the third pass over this
+  context): `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes. Aztek was there at the end and
+  no dialog came up; 8, 8, 8, 7, 5, 2 and 2 menus opened. The error lines are the same as on 15/12/2026, once in each
+  scene: the Tab menu's entries with nothing fit selected (`ikHandle`, `skinCluster`, the five constraints) and
+  `delete: BaseAnimation goes when the last layer does`. Nothing new found; nothing fixed.
+
+- 16/12/2026: Stability pass, Materials (`context_stability.py materials materials` under Xvfb, the example and the
+  nine unit scenes): every button, node menu entry, Tab and drag pressed. Aztek was there at the end. The error lines
+  were all refusals of Assign: with nothing selected (`hyperShade: nothing selected to assign ...`), or with the
+  material the Tab menu had just made selected (`standardSurface2 can't take a material`). Both are right.
+
+- 16/12/2026: Materials 1a, the Materials context (`materials`, between Rig & Animation and Lighting): placements,
+  textures and utilities into materials, materials into shading groups, the objects under their groups at the edge
+  (three or more as one node), rows counted from the bottom so each network is a column. Tab makes the materials,
+  Harold's shaders, textures and utilities with their groups and placements in one undo; drags between nodes offer
+  the inputs (main colour first), bumps, placements and assignments; a drag to nothing from a material offers textures
+  for its colour, from a texture new materials fed by it; a material's button is Assign. Example
+  `the_apothecarys_shop`, nine unit scenes. Left: swatches (1b), a material's own network (1c). Seen and not fixed:
+  in Harold the marble counter (a fractal through a gamma of 2.2) reads plain white and the floor's checker of planks
+  and stone reads as stone alone at that distance; `every_tool_of_every_context_runs` fails on the learned deformer's
+  entry when the model worker is not built beside the test, as it did before this slice.
+
+- 16/12/2026: Scene format 4.1b, `.azb`: Aztek's own binary scene file (working names `aztekBinary`, `.azb`), holding
+  the `.aza` text byte for byte (words once and then by number, numbers as numbers, deflated, a CRC-32 and both
+  lengths in the header) and read back through the same reader. `file -save`, `-open`, `-import`, `-reference`,
+  `-exportAll`, `-exportSelected`, `-saveReference`, `-compress` and `translator` know it; File > Save Scene As, Open
+  Scene, Import, Export, Create Reference, the options windows and a drop offer it. A file cut off, damaged, of a
+  later version or asking for more memory than is free fails with a message and leaves the open scene. Every unit
+  scene and Mantis example is saved as `.azb` too and compared on each run; one unit scene is kept as `.azb`. 4.2 to
+  6.3 times smaller than the text on the scenes measured. Left: what `.ma` cannot hold (4.1c).
 
 - 16/12/2026: Stability pass, Scene, all 6 scenes (1 example, 5 unit scenes, the new `.aza` one among them; the third
   pass over this context): `context_stability.py scene scene` under Xvfb, about 25 minutes. Aztek was there at the

@@ -176,6 +176,23 @@ floor, bone lengths and twist kept.
 ![A red car swerving round a crate on a cobbled street between brick houses, in Harold](docs/mantis-render-a-car-that-drives.png)
 *`a_car_that_drives` at frame 40, in Harold: wheels turned by the distance driven, the front ones steering, the body leaning out of the swerve round the crate.*
 
+### Materials
+
+Shading networks, in step with the Hypershade: placements and textures into materials, each material into its shading
+group, and under the group the objects it is on (a group on three or more shows them as one node). Tab makes
+materials, Harold's shaders, textures and utilities as the Hypershade makes them, each with its group or placement. A
+texture dragged onto a material asks which colour or number it goes into; a material dragged onto an object assigns
+it; a material's Assign button puts it on what is selected.
+
+![The Materials context: the apothecary's shop's networks, every shading group in one row and its objects under it, beside the shop in the view](docs/mantis-context-materials.png)
+*`the_apothecarys_shop`: the floor's checker of planks and stone with its bump, the bumped brick wall, one wood on nine shelves and brackets, three glasses, the marble's fractal through a gamma correction, Harold's glass and flat shader.*
+
+![A closer look at the left of the network: the floor's planks and stone into a checker and a bump, the brick wall's image and its bump, the marble's fractal through a gamma correction, one wood on nine objects, ten objects of green glass](docs/mantis-materials-networks.png)
+*Each network a column: placements at the top, then textures, the material, its group, and what the group is on.*
+
+![A shop counter with a copper pot, a brass scale, a crystal ball and a candle before shelves of glass bottles and jars, in Harold](docs/mantis-render-the-apothecarys-shop.png)
+*`the_apothecarys_shop` at frame 40, in Harold.*
+
 ### Lighting
 
 Lights, USD stages and the renderer's settings, and what each light lights. The line under a light says how many of
@@ -430,18 +447,27 @@ gardener, the keys and the glowing ghost plain colours, under a clear sky.
 
 ## Aztek's own scene format
 
-Beside the reference's `.ma` and `.mb`, Mantis saves and opens a scene format of its own. Its text form, `.aza`, is
-in (since 16/12/2026): File > Save Scene As offers aztekAscii (*.aza), and Open Scene, Import, Create Reference,
-Export All and Export Selection take it, as do `file -save -type "aztekAscii"`, `file -o`, `file -i` and `file -r`.
-It holds what `.ma` holds, statement for statement, under a header of Aztek's own, so the reference never takes it for
-one of its files; every unit scene and example reads back from it the same as from `.ma`. A binary form, `.azb`, and
-what `.ma` cannot hold come next. [docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) says what is in the file.
+Beside the reference's `.ma` and `.mb`, Mantis saves and opens a scene format of its own, in two forms (since
+16/12/2026): text, `.aza`, and binary, `.azb`. File > Save Scene As offers aztekAscii (*.aza) and aztekBinary
+(*.azb), and Open Scene, Import, Create Reference, Export All and Export Selection take both, as do `file -save -type
+"aztekBinary"`, `file -o`, `file -i` and `file -r`. The text holds what `.ma` holds, statement for statement, under a
+header of Aztek's own, so the reference never takes it for one of its files. The binary holds that same text byte for
+byte in a quarter to a sixth of the bytes: words written once, numbers held as numbers, the whole compressed. A
+binary file cut off, damaged or asking for more memory than is free is refused with a message and the open scene
+stays. Every unit scene and example reads back from both the same as from `.ma`. What `.ma` cannot hold comes next.
+[docs/SCENE_FORMAT.md](docs/SCENE_FORMAT.md) says what is in each file.
 
 ![Save Scene As with aztekAscii (*.aza) chosen as the file type, over the lighthouse example](docs/mantis-scene-format-save-as.png)
 *`a_lighthouse_on_the_rocks` saved as `.aza` from Save Scene As.*
 
 ![The lighthouse opened again from lighthouse.aza, the file named in the title bar](docs/mantis-scene-format-opened.png)
 *The same scene opened from `lighthouse.aza`: every part, its fold of edits and its shading back.*
+
+![Save Scene As with aztekBinary (*.azb) chosen as the file type and lighthouse_binary typed with no ending](docs/mantis-scene-format-azb-save-as.png)
+*The lighthouse saved as `.azb`: 8 KB, where its `.aza` is 52 KB.*
+
+![The lighthouse opened from lighthouse_binary.azb, the file named in the title bar](docs/mantis-scene-format-azb-opened.png)
+*Opened from `lighthouse_binary.azb`, the same scene as from the text.*
 
 ## The Mantis workspace and theme
 
@@ -478,14 +504,17 @@ context.
 
 *The examples on the Welcome screen.*
 
-Mantis has 14 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), a
-courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
+Mantis has 15 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), the
+apothecary's shop (Materials), a courtyard at noon and a still life (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
 overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 116 of them, are unit scenes in `tests/unit_scenes/<context>/`,
-written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run.
+The small scenes each context was built and tested with, 126 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run. Each is kept three
+times over (since 16/12/2026): `X.ma`, `X.aza` and `X.azb` side by side, written by
+`examples/tools/save_unit_scenes_in_every_form.py` at the end of that script, and the tests open all three and fail by
+name on a scene whose forms do not agree or that lacks one.
 
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_examples.mel
     ./build/Aztek/AppRun --batch --script examples/tools/make_mantis_unit_scenes.mel
@@ -495,6 +524,11 @@ written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every on
 
 *A unit scene, `tests/unit_scenes/scene/groups_and_a_constraint.ma`: its images are the examples', found from three
 folders down.*
+
+![The skinned arm unit scene opened from its .azb: the arm in the viewport, its IK handle selected, and its rig as nodes in the Context View on the second screen](docs/mantis-unit-scene-azb.png)
+*`tests/unit_scenes/rig_and_animation/a_skinned_arm_with_ik.azb`, the binary form kept beside the `.ma`, opened into
+Rig & Animation. Its `.ma` used to warn on opening (`polyCylinder1.out -> transformGeometry1.ig`); keeping the forms
+found it.*
 
 No example is grey. Every mesh has a standard surface: plain colours, procedural textures (checker, grid, noise,
 fractal) and photographs, with a sky dome lit by an HDRI where it helps. The images are CC0 from Poly Haven, in
@@ -589,8 +623,9 @@ stage's.*
 
 ## What comes next
 
-From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (the binary `.azb`,
-and what `.ma` cannot hold); a Materials context; a USD lighting context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
+From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: the rest of Aztek's own scene format (what `.ma` cannot
+hold, in `.aza` and `.azb` only); the Materials context's swatches and a material's own network; a USD lighting
+context; Harold progressive in the viewport; a Compositing context; a small compiled language for writing nodes;
 models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh colliders and
 joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through commands.
 

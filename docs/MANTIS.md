@@ -29,6 +29,7 @@ a time, each as a network that flows top down:
 | Geometry | `geometry` | The inside of one object: what makes its geometry, its history, top down, ending in its shape. Scene is the level above it. Called Object until 13/12/2026. |
 | Simulation | `simulation` | The dynamics: solver, cloth, particles, rigid bodies, fields, and what they act on. |
 | Rig & Animation | `rig` | Skeletons (one node each), skin and other deformers, constraints, IK, Humanoid IK, and each animated node's curves as one node. |
+| Materials | `materials` | Shading networks: placements, textures and utilities into materials, materials into shading groups, and under each group the objects it is on. |
 | Lighting | `lighting` | Lights, USD stages and the renderer's settings, and what each light lights. |
 | Compute | `compute` | What the scene writes and what runs it: renders and geometry caches with the objects and cameras that feed them, the jobs they are cut into, and the dispatchers that run the jobs. |
 | Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
@@ -264,6 +265,16 @@ Every context has a larger scene of its own now: Simulation and Compute since 15
 16/12/2026 (`the_smith_and_the_apprentice`). Their small ones (`cloth_on_a_ball`, `rigid_bodies_on_cloth`,
 `a_night_of_renders`, `five_outputs_one_job`, `a_texture_from_words`, `two_deformers_fine_and_rough`) went back to
 the unit scenes.
+
+Every unit scene is kept in all three scene forms (since 16/12/2026): beside `X.ma` lie `X.aza` and `X.azb`, the
+`.ma` opened and saved in each form by `examples/tools/save_unit_scenes_in_every_form.py`, which the unit scenes'
+script runs at its end (alone: `./build/Aztek/AppRun --batch --script examples/tools/save_unit_scenes_in_every_form.py`
+from the repository root; it saves only scenes newer than their forms, all of them with `AZTEK_ALL_FORMS=1`, and
+names any scene that will not save). `crates/aztek_host/tests/scene_format.rs` opens the three files of every unit
+scene, fails on a warning in opening any of them, saves each as `.ma` and fails by name where they differ, where a
+`.ma` lacks a form, or where a form's `.ma` is gone. The other checks (`mantis_examples.rs`, `context_stability.py`)
+take a kept `.aza` or `.azb` as its `.ma`. The tests now see what the file reader warns of, as the application's
+Script Editor does (`aztek_host::install_logger`); before, a warning on opening went by them unseen.
 
 ### The gallery
 
@@ -620,34 +631,40 @@ rows in the Context View: `rows` in `crates/aztek_host/src/context_graph.rs`, dr
 
 ## Aztek's own scene format
 
-Beside the reference's `.ma` and `.mb`, Aztek saves and opens a text format of its own, `.aza` (since 16/12/2026;
-`aztekAscii` and `.aza` are working names). It holds what `.ma` holds, statement for statement, under a header of
-Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`), so the reference never takes it for its own file. It is the
-start of section 4 of the plan: the binary form `.azb` and what `.ma` cannot hold come next. docs/SCENE_FORMAT.md
-says what is in the file.
+Beside the reference's `.ma` and `.mb`, Aztek saves and opens a format of its own in two forms: text, `.aza`, and
+binary, `.azb` (since 16/12/2026; `aztekAscii`, `aztekBinary`, `.aza` and `.azb` are working names). The text holds
+what `.ma` holds, statement for statement, under a header of Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`),
+so the reference never takes it for its own file. The binary holds that same text byte for byte in far fewer bytes:
+words written once and named by number after, numbers held as numbers, the whole compressed. Reading an `.azb` gives
+back its `.aza` text and the same reader reads it, so the two forms cannot hold different scenes. What `.ma` cannot
+hold comes next (section 4 of the plan). docs/SCENE_FORMAT.md says what is in each file.
 
 | Do | How |
 | --- | --- |
-| Save | File > Save Scene As, type aztekAscii (*.aza); or `file -rename "shot.aza"; file -save;`, or `file -save -type "aztekAscii"` (a bare name gets `.aza`) |
+| Save | File > Save Scene As, type aztekAscii (*.aza) or aztekBinary (*.azb); or `file -rename "shot.azb"; file -save;`, or `file -save -type "aztekBinary"` (a bare name gets `.azb`; `aztekAscii` gives `.aza`) |
 | Open, import | File > Open Scene, Import, a drop on the window; `file -o`, `file -i` |
-| Reference | File > Create Reference, the Reference Editor; `file -r`. The reference is written with `-typ "aztekAscii"` |
-| Export | File > Export All, Export Selection, with File type aztekAscii; `file -ea`, `file -es` |
-| Query | `file -q -type` gives `aztekAscii` for a scene opened from one; `translator -q -extension aztekAscii` is `aza` |
+| Reference | File > Create Reference, the Reference Editor; `file -r`. The reference is written with `-typ "aztekAscii"` or `-typ "aztekBinary"` |
+| Export | File > Export All, Export Selection, with File type aztekAscii or aztekBinary; `file -ea`, `file -es` |
+| Query | `file -q -type` gives the type of the file a scene was opened from; `translator -q -extension aztekBinary` is `azb` |
 
-A scene opened from an `.aza` is saved as `.aza` again; one saved under a `.ma` name is the reference's file again. The
-reader goes by what is in a file, so either text opens under either name. A file that is not there, an empty one, one
-cut off half way and one of junk bytes are tried in the tests: an open that fails leaves the scene as it was, and a
-save into a folder that is not there fails and leaves the file saved before.
+A scene opened from an `.aza` or `.azb` is saved in the same form again; one saved under a `.ma` name is the
+reference's file again. The reader goes by what is in a file, so each form opens under any of the three names. A file
+that is not there, an empty one, one cut off half way and one of junk bytes are tried in the tests: an open that fails
+leaves the scene as it was, and a save into a folder that is not there fails and leaves the file saved before. An
+`.azb` cut off anywhere, with a byte changed anywhere, of a later version, or whose header asks for more memory than
+is free (refused before anything is read, with both figures) fails with a message and the scene open stays.
 
 Found on the way: a scene file cut off inside a quoted string (a save that stopped half way, or bytes that are not a
 scene) ran the reader past the end of the text, and the panic ended Aztek. The reader now stops at the end, reads
 what is there, and the file opens as far as it goes; `a_scene_file_cut_off_anywhere_never_panics` cuts a scene at
 every quote, semicolon and comment and checks. This was in `.ma` reading as well.
 
-Every unit scene and every Mantis example is saved as `.ma` and as `.aza`, each read back and saved as `.ma` again,
-and the two must match (`crates/aztek_host/tests/scene_format.rs`). Code: `crates/aztek_scene/src/ma_file.rs`
-(`Format::Aza`, `to_aza_text`). Tests: `crates/aztek_scene/tests/aza_file.rs`. Unit scene:
-`tests/unit_scenes/scene/a_scene_in_aztek_text.aza`. Interface check: `tools/ui_checks/scene_format.py`.
+Every unit scene and every Mantis example is saved as `.ma`, `.aza` and `.azb`, each read back and saved as `.ma`
+again, and the three must match; the `.azb` must also hold the `.aza`'s text (`crates/aztek_host/tests/scene_format.rs`).
+Code: `crates/aztek_scene/src/ma_file.rs` (`Format::Aza`, `Format::Azb`, `to_aza_text`) and
+`crates/aztek_scene/src/azb_file.rs`. Tests: `crates/aztek_scene/tests/aza_file.rs` and `azb_file.rs`. Unit scenes:
+`tests/unit_scenes/scene/a_scene_in_aztek_text.aza` and `a_scene_in_aztek_binary.azb`. Interface check:
+`tools/ui_checks/scene_format.py`.
 
 ## A mesh edit never takes Aztek down
 
@@ -680,6 +697,54 @@ The same pass then selected everything in a node's history and pressed Delete: t
 Orig shape they read. Closing the chain removed the Orig shape before its turn came, and reading the gone node ended
 Aztek. Now what is already gone is passed over (`deleting_deformers_with_their_orig_shape_selected_does_not_end_the_program`
 in `deform_handles.rs`).
+
+## Materials
+
+The Materials context (since 16/12/2026) shows the scene's shading networks, read off the scene as the Hypershade
+reads them, so the two are always in step and the Hypershade stays as it was. Each network flows down: a placement
+into its texture, textures and utilities into a material's colours and numbers, the material into its shading group,
+and under the group the objects it is on, at the edge (a face assignment puts the object under each of its groups).
+A group on three objects or more shows them as one node (`10 objects`): a click on it selects them, and a material
+dropped on it renders the group. The rows count up from the bottom: every shading group stands in one row, the
+objects under it, and each network rises over its group as far as it reaches, so each is a column of its own.
+A light lit through a texture (a sky dome's HDRI) stands at the edge below the texture. The default material and its
+group (`lambert1`, `initialShadingGroup`) are always there; the scene's other default shading nodes (the standard
+surface, the particle cloud and its group) come in once something uses them. A utility of any kind wired into a
+network (a gamma correction between a fractal and a lambert) is part of it; one wired to no shading node is not. The
+lists every shading node is put on and the colour management every image reads are left out.
+
+| Node | The line under it |
+| --- | --- |
+| Shading group | What it is on: `on 3 objects`, `on nothing yet` |
+| Material | Where its main colour comes from: `colour from tiles`, or the colour itself |
+| File texture | The image it reads, or `no image yet` |
+
+A material's button is Assign: it puts the material on what is selected, as the Hypershade's Assign does
+(`hyperShade -assign`), and says so when nothing is. Its right-click menu also has Select Objects.
+
+| Do | How |
+| --- | --- |
+| Make a material, texture or utility | Tab or right click on nothing: Materials (standard surface, OpenPBR, lambert, blinn, phong, surface shader), Harold (its standard surface and flat shader), 2D and 3D textures, utilities. A material comes with its shading group, a 2D texture with its place2dTexture, a 3D one with its place3dTexture, wired as the Hypershade wires them, and one undo takes it back |
+| Wire a texture into a material | Drag from the texture's dot to the material: a menu of the material's colours (its main colour first) and of the numbers an alpha usually drives (`Alpha into Specular Roughness`). Onto another texture, its colours (`Into Color1`) |
+| Bump | Drag a texture onto a bump2d (`Bump from noise`), then the bump onto the material (`Bump paint`) |
+| Place a texture | Drag a place2dTexture or place3dTexture onto it |
+| Assign | Drag a material onto an object, or an object onto a material, or a shading group onto an object |
+| Render a group with a material | Drag the material onto the group |
+| A texture for a material's colour | Drag from the material's dot to nothing: every texture, made with its placement and wired into the main colour |
+| A material from a texture | Drag from the texture's dot to nothing: every material, made with its group and fed by the texture |
+
+Every drag runs the commands the Hypershade or the Attribute Editor runs for it, so the history reads the same.
+What means nothing (a material onto a material, a group onto a texture, a node onto itself) offers nothing.
+
+`examples/mantis/materials/the_apothecarys_shop.ma` is the example: a tiled floor whose tiles are an image and a
+noise with a bump, a brick wall bumped by its own image, three shelves of one wood, bottles of three glasses, a crate
+with a paper label on one face, copper whose roughness is a noise's alpha, marble from a fractal through a gamma
+correction, a crystal ball in Harold's glass turning on its stand, a sign in Harold's flat shader and a candle whose
+flame flickers. The unit scenes in `tests/unit_scenes/materials/` each show one network.
+
+![Materials: the apothecary's shop, its green glass selected](mantis-context-materials.png)
+
+![Each network a column: placements, textures, the material, its group and what it is on](mantis-materials-networks.png)
 
 ## Lighting
 

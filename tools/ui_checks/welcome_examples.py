@@ -286,7 +286,7 @@ QApplication.instance().quit()
     assert got["reopened_at_once"] == {"up": 1, "query": True}, "closed and opened at once: %r" % got["reopened_at_once"]
     assert got["heading_left_open"] and not got["heading_scene"], "a heading opened something"
     contexts = {o["want"] for o in got["opened"]}
-    assert {"scene", "geometry", "simulation", "rig", "lighting", "compute", "ml", "realtime"} <= contexts, contexts
+    assert {"scene", "geometry", "simulation", "rig", "materials", "lighting", "compute", "ml", "realtime"} <= contexts, contexts
     for o in got["opened"]:
         assert Path(o["scene"]).name == Path(o["path"]).name, "did not open: %r" % o
         assert o["context"] == o["want"], "opened into the wrong context: %r" % o

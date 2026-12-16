@@ -12,10 +12,10 @@ fn lists_types_by_loaded_plug_in() {
     let mut s = Session::new();
     let l = run(&mut s, "translator", json!({"query": true, "queried": ["list"]}));
     // PLY and STL are Aztek's own, read and written with no plug-in (#92), and so is Aztek's scene text.
-    assert_eq!(l, json!(["mayaAscii", "mayaBinary", "aztekAscii", "PLY", "STL"]));
+    assert_eq!(l, json!(["mayaAscii", "mayaBinary", "aztekAscii", "aztekBinary", "PLY", "STL"]));
     aztek_scene::alembic::register(&mut s.commands);
     let l = run(&mut s, "translator", json!({"query": true, "queried": ["list"]}));
-    assert_eq!(l, json!(["mayaAscii", "mayaBinary", "aztekAscii", "Alembic", "PLY", "STL"]));
+    assert_eq!(l, json!(["mayaAscii", "mayaBinary", "aztekAscii", "aztekBinary", "Alembic", "PLY", "STL"]));
     assert_eq!(run(&mut s, "translator", json!({"args": ["Alembic"], "query": true, "queried": ["extension"]})), json!("abc"));
     assert_eq!(run(&mut s, "translator", json!({"args": ["Alembic"], "query": true, "queried": ["writeSupport"]})), json!(false));
     assert_eq!(run(&mut s, "translator", json!({"args": ["mayaAscii"], "query": true, "queried": ["filter"]})), json!("*.ma"));

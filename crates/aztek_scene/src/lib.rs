@@ -106,6 +106,7 @@ pub mod geom_bbox;
 pub mod illustrator;
 pub mod sys_extra;
 pub mod vectorize;
+pub mod azb_file;
 pub mod mb_file;
 pub mod mb_write;
 pub mod ref_cmds;

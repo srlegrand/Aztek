@@ -84,6 +84,22 @@ setKeyframe -t 1 -v 0 hut.ry; setKeyframe -t 48 -v 90 hut.ry;
 playbackOptions -min 1 -max 48;
 mantisSaveAza("scene", "a_scene_in_aztek_text");
 
+// The same kind of scene in Aztek's own binary (.azb), with more numbers in it for the binary to hold as numbers: a
+// dense smoothed mesh, a skinned tube bent by two joints over a walk of keys, and a curve. It reads back the same as
+// from .ma and .aza (tests/scene_format.rs).
+file -f -new;
+polyPlane -n "terrain" -w 30 -h 30 -sx 30 -sy 30;
+polySphere -n "boulder" -r 1.5 -sx 24 -sy 16; move -5 1.2 3 boulder;
+polySmooth -dv 1 boulder;
+polyCylinder -n "stalk" -r 0.3 -h 6 -sx 12 -sy 12; move 3 3 0 stalk;
+select -cl; joint -n "stalkRoot" -p 3 0 0; joint -n "stalkMid" -p 3 3 0; joint -n "stalkTip" -p 3 6 0;
+skinCluster -n "stalkSkin" stalkRoot stalk;
+setKeyframe -t 1 -v 0 stalkMid.rz; setKeyframe -t 24 -v 35 stalkMid.rz; setKeyframe -t 48 -v -20 stalkMid.rz; setKeyframe -t 72 -v 0 stalkMid.rz;
+setKeyframe -t 1 -v -5 boulder.tx; setKeyframe -t 72 -v 5 boulder.tx;
+curve -n "path" -d 3 -p -10 0 -10 -p -4 2 -6 -p 0 0 0 -p 4 3 6 -p 10 0 10;
+playbackOptions -min 1 -max 72;
+mantisSaveAzb("scene", "a_scene_in_aztek_binary");
+
 // ============================================================================================================ Geometry
 // A history stack with a deformer after it: each edit a node, top down, ending in the shape.
 file -f -new;
@@ -455,6 +471,101 @@ mantisDome("sky", "sky_clear.hdr", 1);
 directionalLight -n "sun" -intensity 1.5; rotate -50 30 0 sun;
 camera -n "shotCam"; move 6 5 12 shotCam; rotate -15 25 0 shotCam;
 mantisSave("rig_and_animation", "a_tail_that_swings");
+
+// =========================================================================================================== Materials
+// One material on three objects: one shading group, three wires down from it.
+file -f -new;
+polyCube -n "boxA"; move -3 0.5 0 boxA;
+polySphere -n "ballB" -r 0.6; move 0 0.6 0 ballB;
+polyCone -n "coneC" -r 0.6 -h 1.2; move 3 0.6 0 coneC;
+mantisSurface({"boxA", "ballB", "coneC"}, "shared", 0.4, 0);
+setAttr sharedSurface.baseColor -type double3 0.85 0.35 0.1;
+mantisSave("materials", "one_material_on_three_objects");
+
+// A checker with its placement into a material's base colour.
+file -f -new;
+polyPlane -n "board" -w 4 -h 4;
+mantisPattern("board", "checker", {0.95, 0.9, 0.8}, {0.1, 0.1, 0.12}, 4, 0.5);
+mantisSave("materials", "a_texture_into_a_material");
+
+// An image's alpha made into a bump through a bump2d, and the image on base colour: the same file feeds both.
+file -f -new;
+polyPlane -n "wall" -w 4 -h 3; rotate 90 0 0 wall;
+string $m = mantisImage("wall", "brick.jpg", 2, 0.85);
+string $bump = `shadingNode -asUtility bump2d -n "wallBump"`;
+setAttr ($bump + ".bumpDepth") 0.4;
+connectAttr wallImage.outAlpha ($bump + ".bumpValue");
+connectAttr ($bump + ".outNormal") ($m + ".normalCamera");
+mantisSave("materials", "a_bump_from_an_image");
+
+// A noise into one colour of a checker, the checker into a material: a texture feeding a texture.
+file -f -new;
+polySphere -n "orb" -r 1 -sx 32 -sy 24;
+mantisPattern("orb", "checker", {0.9, 0.2, 0.2}, {0.95, 0.95, 0.9}, 6, 0.4);
+string $n = `shadingNode -asTexture noise -n "orbSpeckle"`;
+mantisPlace($n, 3);
+setAttr ($n + ".colorGain") -type double3 0.2 0.5 0.9;
+connectAttr ($n + ".outColor") orbPattern.color1;
+mantisSave("materials", "a_texture_feeding_a_texture");
+
+// A crate of wood with a label on its top face: two shading groups on one object.
+file -f -new;
+polyCube -n "crate";
+mantisImage("crate", "wood.jpg", 1, 0.6);
+string $label = `shadingNode -asShader standardSurface -n "labelSurface"`;
+setAttr ($label + ".baseColor") -type double3 0.9 0.85 0.6;
+string $labelSG = `sets -renderable true -noSurfaceShader true -empty -name "labelSG"`;
+connectAttr ($label + ".outColor") ($labelSG + ".surfaceShader");
+sets -e -forceElement $labelSG crate.f[1];
+mantisSave("materials", "faces_with_two_materials");
+
+// A fractal through a gamma correction into a lambert: a utility in the middle of a network.
+file -f -new;
+polyTorus -n "ring" -r 1 -sr 0.3;
+string $clay = `shadingNode -asShader lambert -n "clay"`;
+string $clayG = `sets -renderable true -noSurfaceShader true -empty -name "claySG"`;
+connectAttr ($clay + ".outColor") ($clayG + ".surfaceShader");
+sets -e -forceElement $clayG ring;
+string $grain = `shadingNode -asTexture fractal -n "grain"`;
+mantisPlace($grain, 2);
+string $lift = `shadingNode -asUtility gammaCorrect -n "lift"`;
+setAttr ($lift + ".gamma") -type double3 0.6 0.6 0.6;
+connectAttr ($grain + ".outColor") ($lift + ".value");
+connectAttr ($lift + ".outValue") ($clay + ".color");
+mantisSave("materials", "a_utility_in_the_network");
+
+// Materials on nothing yet: one with its shading group, one with none, beside a cube on its own.
+file -f -new;
+polyCube -n "block";
+mantisColor("block", 0.2, 0.5, 0.8, 0.4, 0);
+string $spare = `shadingNode -asShader blinn -n "spare"`;
+string $spareG = `sets -renderable true -noSurfaceShader true -empty -name "spareSG"`;
+connectAttr ($spare + ".outColor") ($spareG + ".surfaceShader");
+shadingNode -asShader standardSurface -n "alone";
+mantisSave("materials", "materials_on_nothing_yet");
+
+// A sky dome lit by an HDRI through a file texture: the texture is shading, the dome stands at its edge.
+file -f -new;
+polySphere -n "chrome" -r 1 -sx 32 -sy 24;
+mantisColor("chrome", 0.95, 0.95, 0.95, 0.05, 1);
+mantisDome("sky", "sky_orchard.hdr", 1);
+mantisSave("materials", "a_sky_lit_by_an_image");
+
+// Harold's own materials beside the reference's: an aiStandardSurface of glass and an aiFlat of a grid.
+file -f -new;
+polySphere -n "glassBall" -r 1 -sx 32 -sy 24; move -1.5 1 0 glassBall;
+polyPlane -n "sign" -w 2 -h 1; rotate 90 0 0 sign; move 1.5 1 0 sign;
+string $glass = `shadingNode -asShader aiStandardSurface -n "glass"`;
+setAttr ($glass + ".transmission") 1;
+setAttr ($glass + ".transmission_color") -type double3 0.6 0.9 0.7;
+setAttr ($glass + ".specular_roughness") 0.02;
+hyperShade -assign $glass glassBall;
+string $flat = `shadingNode -asShader aiFlat -n "signFlat"`;
+hyperShade -assign $flat sign;
+string $grid = `shadingNode -asTexture grid -n "signGrid"`;
+mantisPlace($grid, 4);
+connectAttr ($grid + ".outColor") ($flat + ".color");
+mantisSave("materials", "harold_materials");
 
 // ============================================================================================================ Lighting
 // Key, fill and rim lights on a subject.
@@ -1677,3 +1788,7 @@ camera -n "barsCam"; move 0 6 18 barsCam; rotate -14 0 0 barsCam;
 // Played and stopped once, so the file holds the graph where it starts and opens looking as it does after Stop.
 rtPlay; rtStop;
 mantisSave("real_time", "eight_bars_on_one_clock");
+
+// ============================================================================================================ Forms
+// Every unit scene held as .aza and .azb beside its .ma, the same scene in each (tests/scene_format.rs compares them).
+python("exec(open('examples/tools/save_unit_scenes_in_every_form.py').read())");

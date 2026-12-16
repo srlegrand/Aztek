@@ -93,7 +93,7 @@ pub fn file_callback() -> Vec<String> {
 // ---------------------------------------------------------------------------------------------------------------------
 // gzip, for -compress
 
-fn crc32(data: &[u8]) -> u32 {
+pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut table = [0u32; 256];
     for (i, t) in table.iter_mut().enumerate() {
         let mut c = i as u32;
@@ -172,12 +172,12 @@ fn extension(path: &str) -> String {
 }
 
 fn is_scene_type(t: Option<&str>) -> bool {
-    matches!(t, None | Some("mayaAscii") | Some("mayaBinary") | Some(crate::ma_file::AZA_TYPE))
+    matches!(t, None | Some("mayaAscii") | Some("mayaBinary") | Some(crate::ma_file::AZA_TYPE) | Some(crate::ma_file::AZB_TYPE))
 }
 
 fn is_scene_path(p: &str) -> bool {
     let e = extension(p);
-    matches!(e.as_str(), "" | "ma" | "mb" | "gz" | crate::ma_file::AZA_EXTENSION)
+    matches!(e.as_str(), "" | "ma" | "mb" | "gz" | crate::ma_file::AZA_EXTENSION | crate::ma_file::AZB_EXTENSION)
 }
 
 fn names(s: &Session, ids: &[NodeId]) -> Value {
@@ -596,6 +596,8 @@ fn save_reference(s: &mut Session, name: &str) -> CmdResult {
         fail!("file: -saveReference writes scene text; {path} is a binary file");
     } else if Format::of_path(&path) == Format::Aza {
         crate::ma_file::to_aza_text(&text).into_bytes()
+    } else if Format::of_path(&path) == Format::Azb {
+        crate::azb_file::encode(&crate::ma_file::to_aza_text(&text))
     } else {
         text.into_bytes()
     };

@@ -6716,7 +6716,7 @@ Arguments: context
 
 ## contextView
 
-Shows a context in the Context View: scene, geometry, simulation, rig, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
+Shows a context in the Context View: scene, geometry, simulation, rig, materials, lighting, compute, ml or realtime, with -root the group or object it is of. With -nodes or -wires it lists that network instead (wires as "from>to") and shows nothing. Aztek's own.
 
 | Flag | Short | Description |
 | --- | --- | --- |
@@ -9575,7 +9575,7 @@ Arguments: the file
 | `import` | `i` | Add the file's contents to the scene. |
 | `exportAll` | `ea` | Write the whole scene to the file. |
 | `exportSelected` | `es` | Write the selection, what lies below it, its parents and the skeletons of its skins. |
-| `type` | `typ` | mayaAscii, mayaBinary, aztekAscii (Aztek's own text, .aza) or a translator's name. |
+| `type` | `typ` | mayaAscii, mayaBinary, aztekAscii (Aztek's own text, .aza), aztekBinary (Aztek's own binary, .azb) or a translator's name. |
 | `options` | `op` | File translator options. Accepted for existing scripts. |
 | `force` | `f` | Don't ask about unsaved changes. Nothing asks here. |
 | `query` | `q` | Query mode. |

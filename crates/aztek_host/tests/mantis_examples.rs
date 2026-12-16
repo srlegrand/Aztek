@@ -1,7 +1,7 @@
 //! Every scene in `examples/mantis/` and in `tests/unit_scenes/` opens without a warning and shows something in the
 //! context its folder is named for. The Real-Time ones also play. The examples are few and not grey; the unit scenes
 //! are many and small. A folder is named for a context by the context's label (`Rig & Animation` is
-//! `rig_and_animation`), so a new folder or scene needs no change here. A scene is `.ma` or Aztek's own `.aza`.
+//! `rig_and_animation`), so a new folder or scene needs no change here. A scene is `.ma` or Aztek's own `.aza` or `.azb`.
 
 use aztek_host::context_graph::{network, CONTEXTS};
 use aztek_host::Core;
@@ -27,7 +27,7 @@ fn repo(sub: &str) -> PathBuf {
 }
 
 fn scenes(dir: &Path) -> Vec<PathBuf> {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ma" || e == "aza")).collect();
+    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ma" || e == "aza" || e == "azb")).collect();
     all.sort();
     all
 }
@@ -74,6 +74,8 @@ fn sitting_on_another(net: &serde_json::Value) -> Option<String> {
 /// Opens a scene and says what is wrong with it: a warning or error on opening, an empty context, a node on another,
 /// and for Real-Time the buttons and a play.
 fn check_scene(p: &Path, name: &str, context: Option<&str>, problems: &mut Vec<String>) {
+    // What the file reader warns of comes through the log, as in the application.
+    aztek_host::install_logger();
     let mut c = Core::new();
     let before = c.log.len();
     if let Err(e) = c.mel_checked(&format!("file -f -o \"{}\";", p.to_string_lossy().replace('\\', "/"))) {
@@ -141,7 +143,7 @@ fn every_mantis_example_opens_into_its_context() {
 }
 
 /// Every unit scene opens without a warning, and those in a folder named for a context open into it. Each failing
-/// scene is reported by name.
+/// scene is reported by name. A unit scene kept in three forms is opened here as its `.ma`.
 #[test]
 fn every_unit_scene_opens() {
     let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
@@ -150,7 +152,8 @@ fn every_unit_scene_opens() {
     for (folder, dir) in folders(&repo("tests/unit_scenes")) {
         // A scene in a folder below a context's (a scene and the files it reads) opens into that context too.
         let context = context_of(folder.split('/').next().unwrap_or(""));
-        for p in scenes(&dir) {
+        // A unit scene's .aza and .azb kept beside its .ma are the same scene: scene_format.rs opens and compares them.
+        for p in scenes(&dir).into_iter().filter(|p| !(p.extension().is_some_and(|e| e != "ma") && p.with_extension("ma").exists())) {
             count += 1;
             check_scene(&p, &format!("tests/unit_scenes/{folder}/{}", p.file_name().unwrap().to_string_lossy()), context, &mut problems);
         }

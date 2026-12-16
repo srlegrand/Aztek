@@ -1,0 +1,4 @@
+title: The apothecary's shop
+text: Glass bottles on shelves of one wood, a floor of planks and stone, marble, copper, a turning crystal ball and a candle: every material a network to open.
+camera: shotCam
+frame: 40

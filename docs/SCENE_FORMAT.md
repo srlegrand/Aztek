@@ -1,8 +1,8 @@
 # Aztek's scene format
 
 Aztek reads and writes the reference's two scene formats, `.ma` (text) and `.mb` (binary), and has a format of its own
-for what they cannot hold. Its text form is `.aza`; a binary form, `.azb`, comes next (docs/MANTIS_PLAN.md, section 4).
-This page says what is in as of 16/12/2026.
+for what they cannot hold. Its text form is `.aza` and its binary form `.azb` (docs/MANTIS_PLAN.md, section 4). This
+page says what is in as of 16/12/2026.
 
 ## `.aza`, the text form
 
@@ -30,26 +30,62 @@ Only its header is Aztek's:
 Reading goes by content, not by name: an `.aza` named `.ma`, and a `.ma` named `.aza`, both open. A file opened as
 `.aza` (by its name or its first line) is saved as `.aza` again when `file -save` is given a name with no extension.
 
+## `.azb`, the binary form
+
+An `.azb` file holds the text of the same scene's `.aza` byte for byte, in fewer bytes: the text is cut into words,
+numbers, statement ends and the space between them; each word is written once and named by its number after that,
+whole numbers and decimals are held as numbers wherever that gives back exactly the text they came from, and the
+whole is compressed (deflate). Reading gives back the `.aza` text, which the same reader then reads, so the two forms
+cannot hold different scenes. Measured on 16/12/2026: twelve dense meshes with no history, 4.3 MB as `.ma`, are
+1.0 MB as `.azb`; the binary unit scene, 22 KB as `.ma`, is 4.4 KB; the lighthouse example, 52 KB as `.aza`, is 8 KB.
+
+The layout, little-endian (`crates/aztek_scene/src/azb_file.rs`):
+
+| Bytes | What |
+|---|---|
+| 0 to 8 | `89 41 5A 42 0D 0A 1A 0A`: a byte that is not text, `AZB`, and the line ends a text transfer would change |
+| 8 to 10 | major version, 1; a later major version is refused with both numbers |
+| 10 to 12 | minor version, 0 |
+| 12 to 16 | flags; bit 0: the body is deflated |
+| 16 to 24 | the length of the text it holds |
+| 24 to 32 | the length of the token stream |
+| 32 to 36 | the token stream's CRC-32 |
+| 36 on | the token stream, deflated when bit 0 is set |
+
+The token stream is a run of one-byte operations: 0 the end; 1 a word not met before (its length as a varint, then
+its bytes; a word longer than one byte joins the table); 2 a word of the table (its number as a varint); 3 a whole
+number (zigzag varint); 4 a decimal as a 32-bit float; 5 a decimal as a 64-bit float; 6 a space; 7 a new line; 8 `;`;
+9 `;` and a new line.
+
+What can go wrong in reading is an error with a message, and the scene open before is untouched: a file cut off
+anywhere, a byte changed anywhere (the check sum or a length catches it), a header that claims more than its body can
+hold, a later version of the format, and a header asking for more memory than is free, which is refused before
+anything is read with both figures. An `.azb` named `.ma` is read by its first bytes; the reference's text named
+`.azb` opens as text.
+
 ## Where it is used
 
 - `file -save`, `-open`, `-import`, `-reference`, `-exportAll`, `-exportSelected`, `-saveReference` and `-compress`
-  take `.aza` as they take `.ma`. The type's name for `-type` is `aztekAscii`; a bare name saved with that type gets
-  `.aza`. `file -q -type` gives `aztekAscii` for a scene opened from one.
-- `translator -list` names it; `translator -q -extension aztekAscii` is `aza`, and it reads and writes.
-- A reference to an `.aza` file is written with `-typ "aztekAscii"`.
+  take `.aza` and `.azb` as they take `.ma`. The types' names for `-type` are `aztekAscii` and `aztekBinary`; a bare
+  name saved with one gets `.aza` or `.azb`. `file -q -type` gives the type of the file a scene was opened from, and
+  a scene opened from one is saved in it again.
+- `translator -list` names both; `translator -q -extension` gives `aza` and `azb`, and both read and write.
+- A reference to an `.aza` file is written with `-typ "aztekAscii"`, to an `.azb` with `-typ "aztekBinary"`.
 - File > Open Scene, Save Scene As, Import, Export All, Export Selection, Create Reference and the Import and Export
-  options windows offer it, and a dropped `.aza` file is imported.
+  options windows offer both, and a dropped `.aza` or `.azb` file is imported.
 - Autosave, the render view's snapshots and the Compute and Real-Time copies of the scene stay `.ma`.
 
 ## Working names
 
-`aztekAscii`, `.aza` and the header line are working names, kept in `crates/aztek_scene/src/ma_file.rs` (`AZA_TYPE`,
-`AZA_EXTENSION`, `AZA_HEADER`, `AZA_FILTER`) and `app/src/fileoptions.h` (`kAzaType`, `kAzaExtension`,
-`kAzaFilter`). The plan's Questions for srlegrand asks for the names.
+`aztekAscii`, `.aza`, the header line, `aztekBinary`, `.azb` and the binary's first bytes are working names, kept in
+`crates/aztek_scene/src/ma_file.rs` (`AZA_TYPE`, `AZA_EXTENSION`, `AZA_HEADER`, `AZA_FILTER`, `AZB_TYPE`,
+`AZB_EXTENSION`, `AZB_FILTER`), `crates/aztek_scene/src/azb_file.rs` (`MAGIC`) and `app/src/fileoptions.h` (`kAza*`,
+`kAzb*`). The plan's Questions for srlegrand asks for the names.
 
 ## Next
 
-- `.azb`, the binary form, holding what `.aza` holds.
 - What `.ma` cannot hold, held only in `.aza` and `.azb`: the modelling node's edits as a list rather than a node of
   Aztek's own, materials and compositing networks, Real-Time graphs.
-- Unit scenes kept in all three forms and compared (plan item 9b).
+- Unit scenes kept in all three forms and compared (plan item 9b). Every unit scene and Mantis example is already
+  saved as `.ma`, `.aza` and `.azb` and compared on each test run (`aztek_host/tests/scene_format.rs`); the folder
+  itself holds one `.aza` and one `.azb` scene so far.
