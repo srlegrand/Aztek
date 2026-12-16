@@ -234,7 +234,8 @@ How an item is worked:
      Done).
    - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use: done
      16/12/2026 (see Done).
-   - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
+   - c. (in progress, 16/12/2026 13:40 UTC) Going into a material: its own network alone, and the same network in
+     the Hypershade's work area.
 
 ## 6. Lighting
 
