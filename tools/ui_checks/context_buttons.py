@@ -109,7 +109,7 @@ def run():
     cmds.workspaceLayoutManager(setCurrent="Mantis - Two Screens")
     settle(1.0)
     # Five outputs in a row and the job under them: six Run buttons, each whole.
-    cmds.file(str(examples / "compute/five_outputs_one_job.ma"), o=True, f=True)
+    cmds.file(str(examples / "../../tests/unit_scenes/compute/five_outputs_one_job.ma"), o=True, f=True)
     cmds.contextView(context="compute")
     settle(1.0)
     found = buttons(picture("compute_five_outputs"))

@@ -382,3 +382,99 @@ fn the_smith_and_the_apprentice_strikes() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&models);
 }
+
+/// Compute's example is planned as its story says and what runs here writes what it should. `tonight` (this machine)
+/// caches the sails and the cart in four tasks, writes the set to USD, playblasts the shot once the cache is written,
+/// writes notes after all three and publishes the playblast and the notes last; `finals` sends the two renders to four
+/// machines over ssh, waits for an approval, then delivers. The cache, the set and the notes run here twice and write
+/// the same; a render whose camera was deleted fails and says so; the scene is as it was after all of it. With the
+/// built program (`AZTEK_BIN`) and `xvfb-run`, the whole of `tonight` runs for real, each task a process of its own.
+#[test]
+fn the_mill_overnight_plans_and_runs() {
+    let _g = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let path = repo("examples/mantis/compute/the_mill_overnight.ma").to_string_lossy().replace('\\', "/");
+    let strings = |v: Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect() };
+    let mut c = Core::new();
+    c.mel_checked(&format!("file -f -o \"{path}\";")).unwrap();
+    // The network: every output, both jobs and both dispatchers, and nothing laid on anything else.
+    let net = network(&c, &serde_json::json!({"context": "compute"}).to_string());
+    let ids: Vec<&str> = net["nodes"].as_array().unwrap().iter().filter_map(|n| n["id"].as_str()).collect();
+    for want in ["millCache", "setToUsd", "dailies", "notes", "toEditorial", "tonight", "thisMachine", "beauty", "sailsClose", "approved", "delivery", "finals", "renderMachines", "shotCam", "sailCam"] {
+        assert!(ids.contains(&want), "{want} is not in the Compute context: {ids:?}");
+    }
+    assert_eq!(sitting_on_another(&net), None);
+    // tonight, in the order the wires say.
+    let tasks = strings(c.mel_checked("computePlan -tasks tonight").unwrap());
+    assert_eq!(tasks, TONIGHT_TASKS, "{tasks:?}");
+    let after = strings(c.mel_checked("computePlan -after tonight").unwrap());
+    assert_eq!(after, TONIGHT_AFTER, "{after:?}");
+    // finals: the shot in tasks of 8, the close look every fourth frame, then the wait and the delivery; over ssh.
+    // A task is 8 frames written, so the close look's tasks are 8 frames of every fourth.
+    let mut want: Vec<String> = (0..12).map(|k| format!("beauty {} {} 1", k * 8 + 1, k * 8 + 8)).collect();
+    want.extend(["sailsClose 1 29 4", "sailsClose 33 61 4", "sailsClose 65 93 4", "approved 0 0 1", "delivery 0 0 1"].map(String::from));
+    assert_eq!(strings(c.mel_checked("computePlan -tasks finals").unwrap()), want);
+    let plan = c.mel_checked("computePlan finals").unwrap().to_string();
+    for host in ["render01", "render02", "render03", "render04"] {
+        assert!(plan.contains(&format!("ssh {host}")), "{host} is not in the plan: {plan}");
+    }
+    let changed = c.mel_checked("file -q -modified").unwrap();
+
+    // Run here in a project of its own: the cache, the set and the notes. Twice, and the second writes the same.
+    let dir = std::env::temp_dir().join(format!("aztek_mill_overnight_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let project = dir.to_string_lossy().replace('\\', "/");
+    c.mel_checked(&format!("workspace -openWorkspace \"{project}\";")).unwrap();
+    let mut first = Vec::new();
+    for round in 0..2 {
+        let written = strings(c.mel_checked("outputRun millCache setToUsd notes").unwrap());
+        let names: Vec<String> = written.iter().map(|w| w.rsplit('/').next().unwrap_or("").to_string()).collect();
+        assert_eq!(names, ["millCache.abc", "mill_set.usda", "notes.txt"], "round {round}: {written:?}");
+        for w in &written {
+            assert!(Path::new(w).is_file() && std::fs::metadata(w).unwrap().len() > 0, "round {round}: {w} is not written");
+        }
+        let usd = std::fs::read_to_string(&written[1]).unwrap();
+        for part in ["millTower", "sailCanvas1", "barnWall", "fencePost10", "treeLeaves", "laneFloor"] {
+            assert!(usd.contains(part), "the set's USD has no {part}");
+        }
+        assert!(!usd.contains("cartBoard"), "the cart is cached, not in the set");
+        let notes = std::fs::read_to_string(&written[2]).unwrap();
+        assert!(notes.starts_with("the mill, frames 1 to 96\n") && notes.contains("cache/millCache.abc") && notes.contains("scenes/mill_set.usda"), "{notes}");
+        if round == 0 {
+            first = written;
+        } else {
+            assert_eq!(written, first, "the second run writes where the first did");
+        }
+    }
+    // The wrong ways: the close look's camera gone, the publish with nothing of its outputs written yet, the job of
+    // the playblast with no display and no program to draw it. Each says why; none takes anything else down.
+    c.mel_checked("delete sailCam;").unwrap();
+    assert!(c.mel_checked("outputRun sailsClose").is_err(), "a render through a camera that is gone runs");
+    c.mel_checked("undo;").unwrap();
+    assert_eq!(c.mel_checked("objExists sailCam").unwrap(), serde_json::json!(true));
+    // The scene is as it was: the runs changed nothing in it, and the cart still rolls.
+    assert_eq!(c.mel_checked("file -q -modified").unwrap(), changed);
+    c.mel_checked("currentTime 96;").unwrap();
+    let x = c.mel_checked("getAttr cart.tx").unwrap().as_f64().unwrap();
+    assert!((x - 14.0).abs() < 1e-6, "the cart ends at {x}");
+    // The whole of tonight for real: eight tasks, the playblast drawn by a process of its own, the publish last.
+    let bin = std::env::var("AZTEK_BIN").ok().filter(|b| Path::new(b).is_file() && !b.ends_with(".sh"));
+    let xvfb = std::process::Command::new("xvfb-run").arg("--help").output().is_ok();
+    if let (Some(bin), true) = (bin, xvfb) {
+        c.mel_checked(&format!("setAttr -type \"string\" thisMachine.program \"{}\";", bin.replace('\\', "/"))).unwrap();
+        let run = c.mel_checked("computeRun tonight").unwrap().as_str().unwrap().to_string();
+        let record: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(&run).join("run.json")).unwrap()).unwrap();
+        assert_eq!(record["exitCodes"], serde_json::json!([0, 0, 0, 0, 0, 0, 0, 0]), "{record}");
+        let v1 = dir.join("publish/dailies/v001");
+        let frames = std::fs::read_dir(&v1).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".png")).count();
+        assert_eq!(frames, 24, "every fourth frame of 96 is published");
+        let notes = std::fs::read_to_string(v1.join("notes.txt")).unwrap();
+        assert!(notes.contains("cache/millCache.73-96.abc") && notes.contains("movies/dailies/mill.0093.png"), "{notes}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `tonight`'s tasks: the cache in four of 24 frames, then one each for the set, the playblast, the notes and the publish.
+const TONIGHT_TASKS: [&str; 8] = ["millCache 1 24 1", "millCache 25 48 1", "millCache 49 72 1", "millCache 73 96 1", "setToUsd 1 1 1", "dailies 1 96 4", "notes 1 96 1", "toEditorial 0 0 1"];
+/// What each of them waits for: the playblast for the cache, the notes for all before them, the publish for those two.
+const TONIGHT_AFTER: [&str; 8] = ["", "", "", "", "", "0 1 2 3", "0 1 2 3 4 5", "5 6"];

@@ -405,6 +405,55 @@ camera -n "shotCam"; move 0 4 11 shotCam; rotate -10 0 0 shotCam;
 mantisSave("lighting", "a_look_that_changes");
 
 // ============================================================================================================= Compute
+// Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
+// renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the
+// jobs, where they run.
+file -f -new;
+polyPlane -n "ground" -w 30 -h 30;
+polyCylinder -n "column" -r 0.8 -h 6; move 0 3 0 column;
+polySphere -n "orb" -r 1.2; move 0 7.2 0 orb;
+setKeyframe -t 1 -v 0 orb.ry; setKeyframe -t 96 -v 360 orb.ry;
+setKeyframe -t 1 -v 7.2 orb.ty; setKeyframe -t 48 -v 8.5 orb.ty; setKeyframe -t 96 -v 7.2 orb.ty;
+playbackOptions -min 1 -max 96;
+directionalLight -n "moon" -intensity 1.5; rotate -60 20 0 moon;
+camera -n "wideCam"; move 16 9 16 wideCam; rotate -22 45 0 wideCam;
+camera -n "lowCam"; move 0 1.5 12 lowCam; rotate 12 0 0 lowCam;
+camera -n "topCam"; move 0 20 0 topCam; rotate -90 0 0 topCam;
+createNode -n "orbCache" azCacheOut; connectAttr -na orb.message orbCache.objects;
+createNode -n "wideRender" azRenderOut; setAttr -type "string" wideRender.camera "wideCam";
+createNode -n "lowRender" azRenderOut; setAttr -type "string" lowRender.camera "lowCam";
+createNode -n "topRender" azRenderOut; setAttr -type "string" topRender.camera "topCam"; setAttr topRender.useTimeSlider 0; setAttr topRender.startFrame 1; setAttr topRender.endFrame 96; setAttr topRender.byFrame 8;
+createNode -n "cacheJob" azJob; setAttr cacheJob.chunkSize 24; connectAttr -na orbCache.message cacheJob.outputs;
+createNode -n "here" azDispatcher; setAttr here.maxTasks 2; connectAttr here.message cacheJob.dispatcher[0];
+createNode -n "renderJob" azJob; setAttr renderJob.chunkSize 6;
+connectAttr -na wideRender.message renderJob.outputs; connectAttr -na lowRender.message renderJob.outputs; connectAttr -na topRender.message renderJob.outputs;
+createNode -n "renderMachines" azDispatcher; setAttr -type "string" renderMachines.mode "hosts"; setAttr -type "string" renderMachines.hosts "render01,render02,render03,render04";
+connectAttr renderMachines.message renderJob.dispatcher[0];
+mantisSave("compute", "a_night_of_renders");
+
+// Five outputs in one row, all into one job (an example until 15/12/2026): three renders and two caches, each with
+// its Run button to its right and the next node starting past it.
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20;
+polyCube -n "crate" -w 2 -h 2 -d 2; move 0 1 0 crate;
+polySphere -n "ball"; move 3 1 0 ball;
+setKeyframe -t 1 -v 3 ball.tx; setKeyframe -t 24 -v 7 ball.tx;
+playbackOptions -min 1 -max 24;
+camera -n "frontCam"; move 0 3 12 frontCam;
+camera -n "sideCam"; move 12 3 0 sideCam; rotate 0 90 0 sideCam;
+camera -n "topCam"; move 0 14 0 topCam; rotate -90 0 0 topCam;
+directionalLight -n "sun" -intensity 2; rotate -45 30 0 sun;
+createNode -n "frontRender" azRenderOut; setAttr -type "string" frontRender.camera "frontCam";
+createNode -n "sideRender" azRenderOut; setAttr -type "string" sideRender.camera "sideCam";
+createNode -n "topRender" azRenderOut; setAttr -type "string" topRender.camera "topCam";
+createNode -n "crateCache" azCacheOut; connectAttr -na crate.message crateCache.objects;
+createNode -n "ballCache" azCacheOut; setAttr ballCache.format 1; connectAttr -na ball.message ballCache.objects;
+createNode -n "allOfIt" azJob; setAttr allOfIt.chunkSize 8;
+connectAttr -na frontRender.message allOfIt.outputs; connectAttr -na sideRender.message allOfIt.outputs; connectAttr -na topRender.message allOfIt.outputs;
+connectAttr -na crateCache.message allOfIt.outputs; connectAttr -na ballCache.message allOfIt.outputs;
+createNode -n "thisMachine" azDispatcher; setAttr thisMachine.maxTasks 2; connectAttr thisMachine.message allOfIt.dispatcher[0];
+mantisSave("compute", "five_outputs_one_job");
+
 // Outputs first: what a scene writes. Then the jobs that cut them into tasks and the dispatchers that run those.
 // A render through a camera and a geometry cache of two objects, over the time slider's range.
 file -f -new;

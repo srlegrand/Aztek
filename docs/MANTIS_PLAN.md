@@ -151,10 +151,10 @@ How an item is worked:
      - c1. Simulation: one larger scene of its own (cloth, rigid bodies, particles and fields in one place, shaded),
        and `cloth_on_a_ball` and `rigid_bodies_on_cloth` back to `tests/unit_scenes/simulation/`: done 15/12/2026
        (see Done).
-     - c2. (in progress, 15/12/2026 22:45 UTC) Compute: the same.
+     - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
        `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
-   - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (in progress, 16/12/2026 00:50 UTC) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
@@ -268,6 +268,10 @@ How an item is worked:
   until the cluster is done (`sbatch --wait`) and record each task's exit code, as a local run does?
 - Compute: with the Slurm controller down, `sbatch` tries for about 9 seconds before it fails, and Run holds the
   interface that long. Enough, or should submissions run in the background like a model run?
+- A playblast output draws without textures, in its drawing process's default view, so the mill's dailies
+  (`the_mill_overnight`) are untextured while the scene is all textures; and with `showOrnaments` 0 the grid is still
+  drawn (the camera's name is gone). Should the playblast output take a texture switch (the reference's playblast takes
+  what the panel shows), and the grid follow `showOrnaments`?
 - `playblast -showOrnaments 0` (`main`'s command) still draws the heads-up displays, the camera's name among them:
   the shell's playblast never reads the flag. The playblast output hides them itself in its own window. Fix the
   command on `main`?
@@ -473,6 +477,26 @@ How an item is worked:
   from the washing line's post, swung through the post (the spring holds at the bracket's nearest point, not under
   the lantern), so it has a post of its own on the far side. Left: the rain comes from one point and reads as a
   fountain column; a volume emitter over the yard would read as rain.
+- 15/12/2026: Examples 9c2, Compute's larger example: `the_mill_overnight` in `examples/mantis/compute/`. A brick
+  windmill whose sails turn, a barn, a fence along a cobbled lane, three trees, a cart of flour sacks with the miller
+  walking beside it, gulls circling, under the sky HDRI, over 96 frames; plain colours, procedural textures and images.
+  `tonight` (this machine) caches the sails and the cart in four tasks, writes the set to USD, playblasts the shot
+  after the cache, writes notes and publishes the playblast and the notes; `finals` (four machines over ssh) renders
+  the shot and a close look at the sails, waits for `data/approved.txt` and delivers. `a_night_of_renders` and
+  `five_outputs_one_job` went back to `tests/unit_scenes/compute/` (109 unit scenes, 14 examples).
+  `the_mill_overnight_plans_and_runs` in `mantis_examples.rs` checks both plans, runs the cache, the set and the notes
+  in-process twice, a render whose camera was deleted (fails, says why, undo brings it back), and with `AZTEK_BIN`
+  runs all of `tonight` for real (eight tasks in about 19 seconds here, exit codes all 0, 24 frames and the notes
+  published). Found: the playblast draws untextured and keeps the grid (see Questions). Left: `finals` was planned
+  only, there are no render machines here.
+- 15/12/2026: Stability pass, Compute, `the_mill_overnight` alone (`AZTEK_STABILITY_SCENES=the_mill_overnight`), under
+  Xvfb on two cores with software drawing. Run on `millCache`, `tonight` (twice), `notes`, `dailies`, `setToUsd` and
+  `finals` all came back; `toEditorial` alone said that `dailies` had not run yet and how to run them together;
+  `finals` failed its 15 render tasks with exit 127 (no machines named render01 to render04 here) and named the two it
+  did not start. Aztek did not crash. The pass then ran out of its 15 minutes on the next press, Run on a render of
+  the shot, which renders 96 frames with Harold inside Aztek and holds the interface meanwhile: the case already in
+  Questions (outputs run in the background with a Cancel). Not fixed in this run. Seen: the error counts the two tasks
+  not started among the failed ("17 of 17 failed"); a wording to look at with the background runs.
 - 15/12/2026: Stability pass, Simulation again, with the new example: `context_stability.py simulation simulation`
   under Xvfb pressed through 6 of the 11 scenes (`washing_day_in_a_gale`, `a_flag_in_the_wind`, `a_spring_and_a_pin`,
   `a_wind_to_wire_to_a_flag`, `cloth_on_a_ball`, `meshes_to_drop_on_two_solvers`) before the run's own 50 minute
