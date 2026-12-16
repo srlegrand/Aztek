@@ -153,7 +153,7 @@ How an item is worked:
        (see Done).
      - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. (in progress, 15/12/2026 23:45 UTC) Machine Learning: the same.
-   - d. File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (in progress, 16/12/2026 00:50 UTC) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
