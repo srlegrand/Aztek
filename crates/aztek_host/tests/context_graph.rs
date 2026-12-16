@@ -337,7 +337,7 @@ fn every_tool_of_every_context_runs() {
             ("rig", _, _) => "select -r j2;",
             ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
             // A fold wants an edit to fold.
-            ("geometry", "History", "Fold Edits Into One Node") => "polyBevel3 box; select -r box;",
+            ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
             ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
             ("simulation", _, _) => "select -r cloth1;",
             _ => "select -r box;",
@@ -619,4 +619,35 @@ fn a_row_with_no_buttons_is_spaced_as_before() {
     let (b, c2) = (node(&v, "b")["x"].as_f64().unwrap(), node(&v, "c")["x"].as_f64().unwrap());
     assert_eq!((b - c2).abs(), 190.0);
     assert!(overlaps(&v).is_empty(), "{:?}", overlaps(&v));
+}
+
+/// The modelling node in Geometry: its line says it joins new edits, and its menu turns that on and off from MEL.
+#[test]
+fn the_modelling_node_offers_joining_new_edits() {
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; polyExtrudeFacet -ltz 1 box.f[1]; polyBevel3 box.e[0]; polyEdits -fold -n boxEdits box;").unwrap();
+    let labels = |c: &Core| -> Vec<String> { node(&net(c, "geometry", "box"), "boxEdits")["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap().to_string()).collect() };
+    let info = |c: &Core| node(&net(c, "geometry", "box"), "boxEdits")["info"].as_str().unwrap().to_string();
+    assert_eq!(labels(&c), ["Unfold", "Join New Edits"]);
+    assert_eq!(info(&c), "2 edits");
+    let on = node(&net(&c, "geometry", "box"), "boxEdits")["actions"][1][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{on};")).unwrap();
+    assert_eq!(c.mel_checked("polyEdits -q -jn boxEdits;").unwrap(), serde_json::json!(true));
+    assert_eq!(labels(&c), ["Unfold", "Stop Joining New Edits"]);
+    assert_eq!(info(&c), "2 edits, joins new");
+    // An edit, then another: the first joins, the newest stays a node of its own.
+    c.mel_checked("polyExtrudeFacet -ltz 0.5 box.f[1]; move -r 0 0.2 0 box.vtx[2]; move -r 0.1 0 0 box.vtx[3];").unwrap();
+    let v = net(&c, "geometry", "box");
+    assert_eq!(node(&v, "boxEdits")["info"], "3 edits, joins new");
+    assert!(wired(&v, "boxEdits", "polyTweak1"), "{}", v["wires"]);
+    let off = node(&v, "boxEdits")["actions"][1][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{off};")).unwrap();
+    assert_eq!(c.mel_checked("polyEdits -q -joinNew box;").unwrap(), serde_json::json!(false));
+    // The flags the wrong way round are errors, and change nothing.
+    assert!(c.mel_checked("polyEdits -e box;").is_err());
+    assert!(c.mel_checked("polyEdits -unfold -jn 1 boxEdits;").is_err());
+    assert_eq!(info(&c), "3 edits");
+    // Undo takes the last change back.
+    c.mel_checked("undo;").unwrap();
+    assert_eq!(info(&c), "3 edits, joins new");
 }

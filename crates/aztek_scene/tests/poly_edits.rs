@@ -213,3 +213,185 @@ fn the_ma_text_holds_the_node_once() {
     let read = read_text(&mut back, &text, false);
     assert!(!read.iter().any(|w| w.contains("boxEdits") || w.contains("polyCube1")), "{read:?}");
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Geometry 1b: new edits join a fold that asks for them, one behind.
+
+fn edits_count(s: &mut Session, m: &str) -> i64 {
+    run(s, "polyEdits", json!({"args": [m], "query": true, "count": true})).as_i64().unwrap()
+}
+
+/// More edits after the modelled cube: an extrude, a point move, a bevel, another move and a deleted face.
+fn more(s: &mut Session) {
+    run(s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.5}));
+    run(s, "move", json!({"args": ["box.vtx[0]", 0.1, 0.0, 0.0], "r": true}));
+    run(s, "move", json!({"args": ["box.vtx[1]", 0.0, 0.2, 0.0], "r": true}));
+    run(s, "polyBevel3", json!({"args": ["box.e[4]"], "o": 0.1}));
+    run(s, "move", json!({"args": ["box.vtx[3]", 0.0, 0.0, -0.3], "r": true}));
+    run(s, "delete", json!({"args": ["box.f[2]"]}));
+}
+
+#[test]
+fn new_edits_join_a_fold_that_takes_them_one_behind() {
+    // The same edits with the reference's history, to compare with.
+    let mut plain = Session::new();
+    modelled(&mut plain);
+    more(&mut plain);
+    let (counts, points) = shape(&mut plain, "box");
+
+    let mut s = Session::new();
+    modelled(&mut s);
+    let n = run(&mut s, "polyEdits", json!({"args": ["box"], "fold": true, "joinNew": true, "name": "boxEdits"}));
+    assert_eq!(n, json!(["boxEdits"]));
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": ["box"], "query": true, "joinNew": true})), json!(true));
+    assert_eq!(run(&mut s, "getAttr", json!({"args": ["boxEdits.joinNewEdits"]})), json!(true));
+    let folded = edits_count(&mut s, "boxEdits");
+
+    // The newest edit stays its own node, and the command returns it as the reference's does.
+    let made = run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.5}));
+    assert_eq!(run(&mut s, "nodeType", json!({"args": [made[0].clone()]})), json!("polyExtrudeFace"));
+    assert_eq!(history_types(&mut s, "box"), vec!["polyExtrudeFace", "azPolyEdits", "polyCube"]);
+    // Its settings can still be changed while it is the newest.
+    run(&mut s, "setAttr", json!({"args": [format!("{}.localTranslateZ", made[0].as_str().unwrap()), 0.5]}));
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded);
+
+    // A point move: the extrude joins, the move is its own polyTweak, and a second move goes into that same one.
+    run(&mut s, "move", json!({"args": ["box.vtx[0]", 0.1, 0.0, 0.0], "r": true}));
+    assert_eq!(history_types(&mut s, "box"), vec!["polyTweak", "azPolyEdits", "polyCube"]);
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + 1);
+    run(&mut s, "move", json!({"args": ["box.vtx[1]", 0.0, 0.2, 0.0], "r": true}));
+    assert_eq!(history_types(&mut s, "box"), vec!["polyTweak", "azPolyEdits", "polyCube"]);
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + 1);
+
+    // The bevel takes the moves in, and so on.
+    run(&mut s, "polyBevel3", json!({"args": ["box.e[4]"], "o": 0.1}));
+    assert_eq!(history_types(&mut s, "box"), vec!["polyBevel3", "azPolyEdits", "polyCube"]);
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + 2);
+    run(&mut s, "move", json!({"args": ["box.vtx[3]", 0.0, 0.0, -0.3], "r": true}));
+    run(&mut s, "delete", json!({"args": ["box.f[2]"]}));
+    let h = history_types(&mut s, "box");
+    assert_eq!(h[1..], ["azPolyEdits", "polyCube"], "{h:?}");
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + 4);
+
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p), "the same mesh as with per-edit history");
+
+    // Unfolded, every edit is a node of its own again, and the mesh is the same.
+    run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "unfold": true}));
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, counts);
+    assert!(same_points(&points, &p));
+    assert!(!history_types(&mut s, "box").iter().any(|t| t == "azPolyEdits"));
+}
+
+#[test]
+fn new_edits_stay_apart_unless_asked() {
+    let mut s = Session::new();
+    modelled(&mut s);
+    run(&mut s, "polyEdits", json!({"args": ["box"], "fold": true, "name": "boxEdits"}));
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "query": true, "joinNew": true})), json!(false));
+    let folded = edits_count(&mut s, "boxEdits");
+    more(&mut s);
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded, "the default is the reference's: one node per edit");
+    let h = history_types(&mut s, "box");
+    assert_eq!(h.iter().filter(|t| *t == "azPolyEdits").count(), 1);
+    assert!(h.len() > 6, "{h:?}");
+
+    // Turned on later, the next edit takes in only what sits right after the node: the run since is not it.
+    run(&mut s, "polyEdits", json!({"args": ["box"], "edit": true, "joinNew": true}));
+    let (counts, _) = shape(&mut s, "box");
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.2}));
+    let after = history_types(&mut s, "box");
+    assert_eq!(after, vec!["polyExtrudeFace", "azPolyEdits", "polyCube"], "the edits since the fold joined it, from {h:?}");
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + h.len() as i64 - 2);
+    assert_ne!(shape(&mut s, "box").0, counts, "the new extrude is made");
+
+    // Turned off, edits stay apart again.
+    run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "edit": true, "joinNew": false}));
+    let n = edits_count(&mut s, "boxEdits");
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[1]"], "ltz": 0.2}));
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[1]"], "ltz": 0.2}));
+    assert_eq!(edits_count(&mut s, "boxEdits"), n);
+}
+
+#[test]
+fn undo_of_an_edit_that_joined_puts_the_last_one_back_apart() {
+    let mut s = Session::new();
+    modelled(&mut s);
+    run(&mut s, "polyEdits", json!({"args": ["box"], "fold": true, "joinNew": true, "name": "boxEdits"}));
+    let folded = edits_count(&mut s, "boxEdits");
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.5}));
+    let (c1, p1) = shape(&mut s, "box");
+    let h1 = history_types(&mut s, "box");
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[1]"], "ltz": 0.3}));
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + 1);
+    run(&mut s, "undo", json!({}));
+    assert_eq!(history_types(&mut s, "box"), h1);
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded);
+    let (c, p) = shape(&mut s, "box");
+    assert_eq!(c, c1);
+    assert!(same_points(&p1, &p));
+    run(&mut s, "redo", json!({}));
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded + 1);
+    // Undoing the turn on: the next edit stays apart.
+    run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "edit": true, "joinNew": false}));
+    run(&mut s, "undo", json!({}));
+    assert_eq!(run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "query": true, "joinNew": true})), json!(true));
+}
+
+#[test]
+fn what_cannot_join_stays_apart_and_the_edit_still_happens() {
+    let mut s = Session::new();
+    modelled(&mut s);
+    run(&mut s, "polyEdits", json!({"args": ["box"], "fold": true, "joinNew": true, "name": "boxEdits"}));
+    let folded = edits_count(&mut s, "boxEdits");
+    // An edit driven by a connection cannot go in: it and the edits after it stay apart.
+    run(&mut s, "spaceLocator", json!({"n": "loc"}));
+    let ext = run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.5}))[0].as_str().unwrap().to_string();
+    run(&mut s, "connectAttr", json!({"args": ["loc.translateY", format!("{ext}.localTranslateZ")]}));
+    let faces = run(&mut s, "meshInfo", json!({"args": ["box"]}))["faces"].as_i64().unwrap();
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[1]"], "ltz": 0.5}));
+    assert_eq!(edits_count(&mut s, "boxEdits"), folded);
+    assert!(run(&mut s, "meshInfo", json!({"args": ["box"]}))["faces"].as_i64().unwrap() > faces, "the extrude was made");
+
+    // A node turned off takes nothing in (it would turn the new edits off with it).
+    let mut s = Session::new();
+    modelled(&mut s);
+    run(&mut s, "polyEdits", json!({"args": ["box"], "fold": true, "joinNew": true, "name": "boxEdits"}));
+    run(&mut s, "setAttr", json!({"args": ["boxEdits.nodeState", 1]}));
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.5}));
+    run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[1]"], "ltz": 0.5}));
+    assert_eq!(history_types(&mut s, "box"), vec!["polyExtrudeFace", "polyExtrudeFace", "azPolyEdits", "polyCube"]);
+
+    // The flags the wrong way round.
+    assert!(s.run("polyEdits", json!({"args": ["boxEdits"], "edit": true})).is_err(), "-edit wants -joinNew");
+    assert!(s.run("polyEdits", json!({"args": ["boxEdits"], "edit": true, "fold": true, "joinNew": true})).is_err());
+    assert!(s.run("polyEdits", json!({"args": ["boxEdits"], "unfold": true, "joinNew": true})).is_err());
+    assert!(s.run("polyEdits", json!({"args": ["nothingHere"], "edit": true, "joinNew": true})).is_err());
+    run(&mut s, "polyCube", json!({"n": "fresh"}));
+    assert!(s.run("polyEdits", json!({"args": ["fresh"], "edit": true, "joinNew": true})).is_err(), "no fold feeds it");
+    // Twice the same: no change, no error.
+    run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "edit": true, "joinNew": true}));
+    run(&mut s, "polyEdits", json!({"args": ["boxEdits"], "edit": true, "joinNew": true}));
+    assert_eq!(run(&mut s, "getAttr", json!({"args": ["boxEdits.joinNewEdits"]})), json!(true));
+}
+
+#[test]
+fn joining_goes_through_ma_and_mb_files() {
+    for ext in ["ma", "mb"] {
+        let mut s = Session::new();
+        modelled(&mut s);
+        run(&mut s, "polyEdits", json!({"args": ["box"], "fold": true, "joinNew": true, "name": "boxEdits"}));
+        run(&mut s, "polyExtrudeFacet", json!({"args": ["box.f[0]"], "ltz": 0.5}));
+        let path = temp(&format!("joining.{ext}"));
+        run(&mut s, "file", json!({"rename": path}));
+        run(&mut s, "file", json!({"save": true, "type": if ext == "ma" { "mayaAscii" } else { "mayaBinary" }}));
+        let mut back = Session::new();
+        run(&mut back, "file", json!({"args": [path], "open": true, "force": true}));
+        assert_eq!(run(&mut back, "getAttr", json!({"args": ["boxEdits.joinNewEdits"]})), json!(true), "{ext}");
+        let n = edits_count(&mut back, "boxEdits");
+        run(&mut back, "polyExtrudeFacet", json!({"args": ["box.f[1]"], "ltz": 0.5}));
+        assert_eq!(edits_count(&mut back, "boxEdits"), n + 1, "{ext}: the saved extrude joined");
+    }
+}

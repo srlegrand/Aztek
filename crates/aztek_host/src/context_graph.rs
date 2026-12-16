@@ -705,7 +705,14 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             let edits = g.node(id).map(|n| aztek_scene::poly_edits::edits_of(n.data())).unwrap_or_default();
             let off = edits.iter().filter(|e| e.get("on").and_then(Value::as_bool) == Some(false)).count();
             let plural = |n: usize| if n == 1 { "" } else { "s" };
-            return if off > 0 { format!("{} edit{}, {off} off", edits.len(), plural(edits.len())) } else { format!("{} edit{}", edits.len(), plural(edits.len())) };
+            let mut line = format!("{} edit{}", edits.len(), plural(edits.len()));
+            if off > 0 {
+                line += &format!(", {off} off");
+            }
+            if aztek_scene::poly_edits::joins(g, id) {
+                line += ", joins new";
+            }
+            return line;
         }
         "azScriptOut" => return crate::script_out::summary(g, id),
         "azCopyOut" => return crate::copy_out::summary(g, id),
@@ -783,8 +790,11 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
             }
             run
         }
-        // The modelling node gives its edits back as per-edit nodes.
-        "azPolyEdits" => vec![one("Unfold", format!("polyEdits -unfold {path}"))],
+        // The modelling node gives its edits back as per-edit nodes; its menu turns joining new edits on or off.
+        "azPolyEdits" if aztek_scene::poly_edits::joins(g, id) => {
+            vec![one("Unfold", format!("polyEdits -unfold {path}")), one("Stop Joining New Edits", format!("polyEdits -e -joinNew 0 {path}"))]
+        }
+        "azPolyEdits" => vec![one("Unfold", format!("polyEdits -unfold {path}")), one("Join New Edits", format!("polyEdits -e -joinNew 1 {path}"))],
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         _ => Vec::new(),
     }
@@ -874,6 +884,7 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("geometry", "Deform", "Delta Mush", "deltaMush {root}"),
     ("geometry", "History", "Delete History", "delete -ch {root}"),
     ("geometry", "History", "Fold Edits Into One Node", "polyEdits -fold {root}"),
+    ("geometry", "History", "Fold Edits and Join New Ones", "polyEdits -fold -joinNew 1 {root}"),
     ("simulation", "Cloth", "Cloth from Selected", "createNCloth"),
     ("simulation", "Cloth", "Collider from Selected", "makeCollideNCloth"),
     ("simulation", "Particles", "Emitter", "emitter"),
