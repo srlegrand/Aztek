@@ -1514,3 +1514,88 @@ fn graph_in_the_hypershade_selects_the_groups_and_the_material_and_asks_for_the_
     let names: Vec<&str> = g["nodes"].as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect();
     assert!(names.contains(&"clay") && names.contains(&"paint"), "{names:?}");
 }
+
+fn filters(c: &Core, light: &str) -> Value {
+    aztek_host::context_graph::light_filters(c, light)
+}
+
+fn labels(v: &Value, key: &str, field: &str) -> Vec<String> {
+    v[key].as_array().unwrap().iter().map(|x| x[field].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn a_lights_attribute_editor_lists_makes_adds_and_removes_its_filters() {
+    let mut c = Core::new();
+    c.mel_checked("polyPlane -n ground; pointLight -n bulb; spotLight -n spot; createNode aiAreaLight -n panelShape; select -cl;").unwrap();
+    // Not a light that takes filters, or no node at all: nothing.
+    for bad in ["", "nothing", "ground", "groundShape", "spot.aiFilters[0]"] {
+        assert!(filters(&c, bad).is_null(), "{bad}: {}", filters(&c, bad));
+    }
+    // The transform and the shape say the same.
+    assert_eq!(filters(&c, "bulb"), filters(&c, "bulbShape"));
+    let v = filters(&c, "bulb");
+    assert_eq!(v["light"], "bulbShape");
+    assert!(v["filters"].as_array().unwrap().is_empty());
+    // The gobo and the barn doors act on spot lights only.
+    assert_eq!(labels(&v, "add", "label"), vec!["New Blocker", "New Decay"]);
+    assert_eq!(labels(&filters(&c, "spot"), "add", "label"), vec!["New Blocker", "New Decay", "New Gobo", "New Barn Doors"]);
+    assert_eq!(labels(&filters(&c, "panelShape"), "add", "label"), vec!["New Blocker", "New Decay"]);
+
+    // Each new filter of the spot is made on it, and the selection stays on what it was, so the tab stays.
+    c.mel_checked("select -r spot").unwrap();
+    for a in filters(&c, "spot")["add"].as_array().unwrap().clone() {
+        c.mel_checked(a["mel"].as_str().unwrap()).unwrap();
+    }
+    let sel: Vec<String> = serde_json::from_value(c.mel_checked("ls -sl").unwrap()).unwrap();
+    assert_eq!(sel, vec!["spot"]);
+    let v = filters(&c, "spot");
+    assert_eq!(labels(&v, "filters", "kind"), vec!["Blocker", "Decay", "Gobo", "Barn Doors"]);
+    // The blocker is shown and selected by its transform; the gobo's slide is a checker.
+    let blocker = &v["filters"][0];
+    assert_eq!(blocker["type"], "aiLightBlocker");
+    assert!(!blocker["name"].as_str().unwrap().ends_with("Shape1"), "{blocker}");
+    assert_eq!(blocker["line"], "box, density 1");
+    assert!(v["filters"][2]["line"].as_str().unwrap().starts_with("slide checker"), "{}", v["filters"][2]);
+    assert_eq!(v["filters"][3]["line"], "flaps top 0.2, bottom 0.8");
+    c.mel_checked(blocker["select"].as_str().unwrap()).unwrap();
+    let sel: Vec<String> = serde_json::from_value(c.mel_checked("ls -sl").unwrap()).unwrap();
+    assert_eq!(sel, vec![blocker["name"].as_str().unwrap().to_string()]);
+
+    // The point light is offered the spot's blocker and decay, not its gobo or barn doors.
+    let v = filters(&c, "bulb");
+    assert_eq!(labels(&v, "others", "kind"), vec!["Blocker", "Decay"]);
+    c.mel_checked(v["others"][1]["mel"].as_str().unwrap()).unwrap();
+    let v = filters(&c, "bulb");
+    assert_eq!(labels(&v, "filters", "kind"), vec!["Decay"]);
+    assert_eq!(labels(&v, "others", "kind"), vec!["Blocker"]);
+    // The spot is offered nothing more: all four are on it.
+    assert!(filters(&c, "spot")["others"].as_array().unwrap().is_empty());
+
+    // Remove takes the decay off the point light only; it stays on the spot and in the scene.
+    let decay = filters(&c, "bulb")["filters"][0].clone();
+    c.mel_checked(decay["remove"].as_str().unwrap()).unwrap();
+    assert!(filters(&c, "bulb")["filters"].as_array().unwrap().is_empty());
+    assert_eq!(labels(&filters(&c, "spot"), "filters", "kind"), vec!["Blocker", "Decay", "Gobo", "Barn Doors"]);
+    // Running it twice is an error that changes nothing.
+    assert!(c.mel_checked(decay["remove"].as_str().unwrap()).is_err());
+    assert_eq!(labels(&filters(&c, "spot"), "filters", "kind"), vec!["Blocker", "Decay", "Gobo", "Barn Doors"]);
+
+    // A filter on the same light twice is listed once, and Remove takes both of its wires.
+    let gobo = filters(&c, "spot")["filters"][2]["node"].as_str().unwrap().to_string();
+    c.mel_checked(&format!("connectAttr -na {gobo}.message spotShape.aiFilters")).unwrap();
+    let v = filters(&c, "spot");
+    assert_eq!(labels(&v, "filters", "kind"), vec!["Blocker", "Decay", "Gobo", "Barn Doors"]);
+    let remove = v["filters"][2]["remove"].as_str().unwrap().to_string();
+    assert_eq!(remove.matches("disconnectAttr").count(), 2, "{remove}");
+    c.mel_checked(&remove).unwrap();
+    assert_eq!(labels(&filters(&c, "spot"), "filters", "kind"), vec!["Blocker", "Decay", "Barn Doors"]);
+
+    // A new filter is one undo, run in a chunk as the Attribute Editor runs it.
+    let before = filters(&c, "bulb");
+    c.mel_checked("undoInfo -openChunk").unwrap();
+    c.mel_checked(before["add"][0]["mel"].as_str().unwrap()).unwrap();
+    c.mel_checked("undoInfo -closeChunk").unwrap();
+    assert_eq!(labels(&filters(&c, "bulb"), "filters", "kind"), vec!["Blocker"]);
+    c.mel_checked("undo").unwrap();
+    assert_eq!(filters(&c, "bulb"), before);
+}

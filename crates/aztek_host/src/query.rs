@@ -686,7 +686,15 @@ pub fn attribute_editor(core: &Core, path: &str) -> Value {
             }
         }
     }
-    json!({"focus": g.path(id), "tabs": tabs.iter().map(|&t| node_attrs(g, t)).collect::<Vec<_>>()})
+    // A light's filters ride with its tab, so putting one on or taking one off rebuilds the tab as a value does.
+    let tab = |t: NodeId| {
+        let mut v = node_attrs(g, t);
+        if g.node(t).is_some_and(|n| n.ty().attr_index("aiFilters").is_some()) {
+            v["lightFilters"] = crate::context_graph::light_filters_of(g, &g.path(t));
+        }
+        v
+    };
+    json!({"focus": g.path(id), "tabs": tabs.iter().map(|&t| tab(t)).collect::<Vec<_>>()})
 }
 
 /// The file node's image found on disk, for its Attribute Editor: {resolved} or nothing.

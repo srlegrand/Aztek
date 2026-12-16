@@ -25,6 +25,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QFontDatabase>
 #include <QKeyEvent>
 #include <QPlainTextEdit>
@@ -1976,6 +1977,116 @@ QLabel* ae_label(const QString& text, QWidget* parent, int width = 160) {
     return l;
 }
 
+// A light's filters, in its Harold section: the filters on it, each with what it does; Add Filter makes a new one of
+// each kind the light takes or puts one already in the scene on it; Select shows a filter's own tab (as a double
+// click does), Remove takes it off this light and keeps it. What to list and the MEL for each button come from the
+// core ("lightFilters"), so the Lighting context and this tab say the same.
+// What one button runs is often several commands: they undo as one, in a chunk closed by a call of its own so it
+// closes whatever the commands did.
+void run_filter_mel(const QString& label, const QString& src) {
+    const bool many = src.contains(';');
+    if (many) exec_quiet("undoInfo", QJsonObject{{"openChunk", true}, {"chunkName", label}});
+    mel_action(src);
+    if (many) exec_quiet("undoInfo", QJsonObject{{"closeChunk", true}});
+}
+
+QWidget* light_filters_widget(const QJsonObject& info, QWidget* parent) {
+    auto* w = new QWidget(parent);
+    w->setObjectName("aeLightFilters");
+    auto* v = new QVBoxLayout(w);
+    v->setContentsMargins(2, 4, 12, 4);
+    v->setSpacing(3);
+    auto* top = new QWidget(w);
+    auto* th = new QHBoxLayout(top);
+    th->setContentsMargins(0, 0, 0, 0);
+    th->setSpacing(4);
+    th->addWidget(ae_label("Light Filters", top));
+    auto* list = new QListWidget(top);
+    list->setObjectName("aeLightFilterList");
+    list->setSelectionMode(QAbstractItemView::SingleSelection);
+    const QJsonArray filters = info["filters"].toArray();
+    for (const QJsonValue& fv : filters) {
+        const QJsonObject f = fv.toObject();
+        auto* item = new QListWidgetItem(QString("%1   %2: %3").arg(f["name"].toString(), f["kind"].toString(), f["line"].toString()), list);
+        item->setData(Qt::UserRole, f["select"].toString());
+        item->setData(Qt::UserRole + 1, f["remove"].toString());
+        item->setToolTip(f["node"].toString() + " (" + f["type"].toString() + ")");
+    }
+    if (filters.isEmpty()) {
+        auto* none = new QListWidgetItem("No filters on this light", list);
+        none->setFlags(Qt::NoItemFlags);
+    }
+    const int rowH = list->fontMetrics().height() + 6;
+    list->setFixedHeight(qBound(3, int(filters.size()), 8) * rowH + 6);
+    list->setMinimumWidth(295);
+    th->addWidget(list, 1);
+    v->addWidget(top);
+
+    auto* buttons = new QWidget(w);
+    auto* bh = new QHBoxLayout(buttons);
+    bh->setContentsMargins(0, 0, 0, 0);
+    bh->setSpacing(4);
+    auto* pad = new QWidget(buttons);
+    pad->setFixedWidth(160);
+    bh->addWidget(pad);
+    auto* add = new QToolButton(buttons);
+    add->setObjectName("aeLightFilterAdd");
+    add->setText("Add Filter");
+    add->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(add);
+    for (const QJsonValue& av : info["add"].toArray()) {
+        const QJsonObject a = av.toObject();
+        const QString mel_src = a["mel"].toString(), label = a["label"].toString();
+        QObject::connect(menu->addAction(label), &QAction::triggered, add, [mel_src, label] { run_filter_mel(label, mel_src); });
+    }
+    const QJsonArray others = info["others"].toArray();
+    if (!others.isEmpty()) {
+        menu->addSeparator();
+        menu->addAction("In the Scene")->setEnabled(false);
+        for (const QJsonValue& ov : others) {
+            const QJsonObject o = ov.toObject();
+            const QString mel_src = o["mel"].toString();
+            auto* act = menu->addAction(QString("%1 (%2)").arg(o["name"].toString(), o["kind"].toString()));
+            act->setToolTip(o["line"].toString());
+            QObject::connect(act, &QAction::triggered, add, [mel_src] { run_filter_mel("Add Filter", mel_src); });
+        }
+    }
+    add->setMenu(menu);
+    bh->addWidget(add);
+    auto* select = new QPushButton("Select", buttons);
+    select->setObjectName("aeLightFilterSelect");
+    auto* remove = new QPushButton("Remove", buttons);
+    remove->setObjectName("aeLightFilterRemove");
+    select->setEnabled(false);
+    remove->setEnabled(false);
+    bh->addWidget(select);
+    bh->addWidget(remove);
+    bh->addStretch(1);
+    v->addWidget(buttons);
+    auto chosen = [list](int role) {
+        QListWidgetItem* it = list->currentItem();
+        return it && it->isSelected() ? it->data(role).toString() : QString();
+    };
+    QObject::connect(list, &QListWidget::itemSelectionChanged, w, [list, select, remove] {
+        const bool any = !list->selectedItems().isEmpty();
+        select->setEnabled(any);
+        remove->setEnabled(any);
+    });
+    QObject::connect(list, &QListWidget::itemDoubleClicked, w, [](QListWidgetItem* it) {
+        const QString src = it->data(Qt::UserRole).toString();
+        if (!src.isEmpty()) mel_action(src);
+    });
+    QObject::connect(select, &QPushButton::clicked, w, [chosen] {
+        const QString src = chosen(Qt::UserRole);
+        if (!src.isEmpty()) mel_action(src);
+    });
+    QObject::connect(remove, &QPushButton::clicked, w, [chosen] {
+        const QString src = chosen(Qt::UserRole + 1);
+        if (!src.isEmpty()) run_filter_mel("Remove Filter", src);
+    });
+    return w;
+}
+
 QWidget* ae_placeholder(const AeRow& r, const QJsonObject& a, QWidget* parent) {
     const QString kind = r.kind.isEmpty() ? "float" : r.kind;
     if (kind == "check") {
@@ -2782,7 +2893,7 @@ void ae_render_rows(QVBoxLayout* v, QWidget* parent, const QList<AeRow>& rows, c
 }
 
 void ae_render_tree(QVBoxLayout* v, QWidget* parent, const QList<AeBox>& boxes, const QHash<QString, QJsonObject>& by, QSet<QString>& used,
-                    const QString& style, const QString& owner) {
+                    const QString& style, const QString& owner, const QJsonObject& filters = QJsonObject()) {
     for (const AeBox& b : boxes) {
         if (b.title == "Harold") {
             const QString key = b.title;
@@ -2824,6 +2935,8 @@ void ae_render_tree(QVBoxLayout* v, QWidget* parent, const QList<AeBox>& boxes, 
                 h->addStretch(1);
                 cv->addWidget(rw);
             }
+            // A light's filters below its Harold attributes.
+            if (!filters.isEmpty()) cv->addWidget(light_filters_widget(filters, content));
             continue;
         }
         if (b.title == "Extra Attributes") {
@@ -3427,7 +3540,7 @@ void AttributeEditor::refresh() {
                                          "radialPhase", "radialCenter", "radialCenterX", "radialCenterY", "radialCenterZ", "displayMapBorders",
                                          "message", "componentTags", "instObjGroups"})
                     used.insert(n);
-            ae_render_tree(v, body, boxes, by, used, name_style_, state_key);
+            ae_render_tree(v, body, boxes, by, used, name_style_, state_key, t["lightFilters"].toObject());
         } else {
         // A parent constraint's offset from each target, as the reference's Target Offsets: Update takes the object's
         // place now as the offset, Key keys the offsets (#121).
@@ -3552,6 +3665,11 @@ void AttributeEditor::refresh() {
                     const bool standard = node_type == "standardSurface" || node_type == "aiStandardSurface";
                     f->addRow(attr_label(standard ? material_label(sec.title, n, a["nice"].toString()) : override_label(n, a["nice"].toString()), a, body, field), field);
                 }
+        }
+        // The ai lights' filters, in a section of their own after Harold's.
+        if (layout.isEmpty()) {
+            const QJsonObject filters = t["lightFilters"].toObject();
+            if (!filters.isEmpty()) add_section(v, body, "Light Filters", state_key)->addRow(light_filters_widget(filters, body));
         }
         // The rest grouped by their own category, then Extra Attributes.
         QMap<QString, QFormLayout*> forms;

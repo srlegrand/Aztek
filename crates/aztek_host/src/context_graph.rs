@@ -820,6 +820,97 @@ fn filter_options(g: &Graph, filter: NodeId, light: NodeId, out: &mut Vec<(Strin
     }
 }
 
+/// The light shape a name means for its filters: the node itself when it has `aiFilters`, else the first shape under
+/// it that has.
+fn filtered_light(g: &Graph, id: NodeId) -> Option<NodeId> {
+    let has = |n: NodeId| g.node(n).is_some_and(|nd| nd.ty().attr_index("aiFilters").is_some());
+    if has(id) {
+        return Some(id);
+    }
+    if dag::is_transform(g, id) {
+        return dag::shapes(g, id, false).into_iter().find(|&s| has(s));
+    }
+    None
+}
+
+/// A light's filters for its Attribute Editor: the filters on it in the order of its `aiFilters`, each with what it
+/// does and the MEL that selects it or takes it off this light; the MEL that makes a new filter of each kind already
+/// on this light; and the filters elsewhere in the scene that could go on it. The gobo and the barn doors act on spot
+/// lights only, so they are offered to spot lights only. Null when the name is no light that takes filters.
+pub fn light_filters(core: &Core, arg: &str) -> Value {
+    light_filters_of(&core.s.graph, arg)
+}
+
+pub fn light_filters_of(g: &Graph, arg: &str) -> Value {
+    let Some(id) = g.find(arg.trim()).ok().flatten() else { return Value::Null };
+    let Some(light) = filtered_light(g, id) else { return Value::Null };
+    let Some(array) = g.node(light).and_then(|n| n.ty().attr_index("aiFilters")).map(|i| PlugRef::new(light, i as i32)) else { return Value::Null };
+    let lname = g.path(light);
+    let spot = is_any(g, light, &["spotLight"]);
+    let kind = |shape: NodeId| match type_name(g, shape).as_str() {
+        "aiLightBlocker" => "Blocker",
+        "aiLightDecay" => "Decay",
+        "aiGobo" => "Gobo",
+        "aiBarndoor" => "Barn Doors",
+        _ => "Filter",
+    };
+    // What the user sees and selects: the blocker's transform, the other filters themselves.
+    let shown = |shape: NodeId| if is_any(g, shape, &["aiLightBlocker"]) { Some(g.parent(shape)).filter(|&p| p != NO_NODE).unwrap_or(shape) } else { shape };
+    let mut on: Vec<(NodeId, Vec<i32>)> = Vec::new();
+    for e in g.elements(&array) {
+        let Some(src) = g.source(&e) else { continue };
+        if !is_any(g, src.node, FILTER_TYPES) {
+            continue;
+        }
+        match on.iter_mut().find(|(n, _)| *n == src.node) {
+            Some((_, idx)) => idx.push(e.element),
+            None => on.push((src.node, vec![e.element])),
+        }
+    }
+    let filters: Vec<Value> = on
+        .iter()
+        .map(|(shape, idx)| {
+            let (fname, sel) = (g.path(*shape), g.path(shown(*shape)));
+            let remove: Vec<String> = idx.iter().map(|i| format!("disconnectAttr {fname}.message {lname}.aiFilters[{i}]")).collect();
+            json!({
+                "name": g.node(shown(*shape)).map(|n| n.name().to_string()).unwrap_or_default(),
+                "node": fname,
+                "type": type_name(g, *shape),
+                "kind": kind(*shape),
+                "line": filter_line(g, *shape),
+                "select": format!("select -r {sel}"),
+                "remove": remove.join("; "),
+            })
+        })
+        .collect();
+    let connect = format!("connectAttr -na ($f + \".message\") {lname}.aiFilters");
+    let mut add = vec![
+        json!({"label": "New Blocker", "type": "aiLightBlocker", "mel": format!("{{string $f = `createNode -ss aiLightBlocker`; setAttr ($f + \".density\") 1; {connect};}}")}),
+        json!({"label": "New Decay", "type": "aiLightDecay", "mel": format!("{{string $f = `createNode -ss aiLightDecay`; setAttr ($f + \".useFarAtten\") 1; setAttr ($f + \".farStart\") 5; setAttr ($f + \".farEnd\") 10; {connect};}}")}),
+    ];
+    if spot {
+        add.push(json!({"label": "New Gobo", "type": "aiGobo", "mel": format!("{{string $f = `createNode -ss aiGobo`; string $c = `shadingNode -asTexture -ss checker`; string $p = `shadingNode -asUtility -ss place2dTexture`; connectAttr ($p + \".outUV\") ($c + \".uvCoord\"); connectAttr ($c + \".outColor\") ($f + \".slidemap\"); {connect};}}")}));
+        add.push(json!({"label": "New Barn Doors", "type": "aiBarndoor", "mel": format!("{{string $f = `createNode -ss aiBarndoor`; setAttr ($f + \".barndoorTopLeft\") 0.2; setAttr ($f + \".barndoorTopRight\") 0.2; setAttr ($f + \".barndoorBottomLeft\") 0.8; setAttr ($f + \".barndoorBottomRight\") 0.8; {connect};}}")}));
+    }
+    let mut others: Vec<Value> = Vec::new();
+    for n in g.nodes() {
+        if !is_any(g, n, FILTER_TYPES) || on.iter().any(|(s, _)| *s == n) {
+            continue;
+        }
+        if !spot && is_any(g, n, &["aiGobo", "aiBarndoor"]) {
+            continue;
+        }
+        let fname = g.path(n);
+        others.push(json!({
+            "name": g.node(shown(n)).map(|nd| nd.name().to_string()).unwrap_or_default(),
+            "kind": kind(n),
+            "line": filter_line(g, n),
+            "mel": format!("connectAttr -na {fname}.message {lname}.aiFilters"),
+        }));
+    }
+    json!({"light": lname, "spot": spot, "filters": filters, "add": add, "others": others})
+}
+
 /// The most objects a light is wired to in the Lighting network; past it only its line says what it lights.
 pub const LINKS_SHOWN: usize = 12;
 
