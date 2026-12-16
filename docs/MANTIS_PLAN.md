@@ -523,6 +523,12 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Materials with swatches, all 12 scenes (the example and 11 unit scenes, the two swatch
+  scenes among them): `context_stability.py materials materials` under Xvfb, about 37 minutes. Aztek was there at the
+  end and no dialog came up. The error lines are the refusals of Assign seen before (nothing selected, or a material
+  just made selected). In `swatches_of_every_kind` (55 nodes in one wide row) no node button was pressed: framed whole,
+  the buttons are too small to find. Nothing else found.
+
 - 16/12/2026: Materials 1b, swatches. Every material and texture node in the Materials context shows Harold's
   picture of it under its name (`haroldSwatch`, as the Hypershade's swatches): a material on a ball, a texture flat.
   They are drawn on a thread of their own (`haroldSwatch -background`, at most two at once, a panic in one a failure
