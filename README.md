@@ -220,7 +220,9 @@ object to light it or stop lighting it, or use Make and Break Light Links in the
 links. Light filters, the blocker, the decay, the gobo and the barn doors, stand over the lights they are on: drag one
 onto a light to put it on, or make one on the selected lights from the Tab menu. A gobo throws any texture, an image
 or a procedural one, through a spot light's cone; barn doors cut the cone from each side, straight or slanted, hard or
-soft. A light's Attribute Editor lists its filters too, and makes, adds and removes them. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
+soft. A light's Attribute Editor lists its filters too, and makes, adds and removes them. The viewport's own
+lighting (Use All Lights) honours the blocker, the decay and the barn doors as Harold does, so the view shows what a
+render will; the gobo there comes next. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
 lights what it gathers now, whatever the scene adds later; each collection stands in the network wired to what it
 holds, with its pattern on its line. Render layers are there underneath, with the reference's commands
 (`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`, `editRenderLayerGlobals`): a layer holds
@@ -250,6 +252,9 @@ layers and overrides of the selected lights.
 
 ![The follow spot's Attribute Editor: in its Harold section the Light Filters list with a blocker, a decay, a gobo and barn doors, and the Add Filter menu open on New Blocker, New Decay, New Gobo, New Barn Doors and, in the scene, the card blocker; beside it the view through the shot camera with the spot's pool of light on the plank stage](docs/mantis-ae-light-filters.png)
 *`four_filters_on_a_spot_one_shared`: a light's filters in its Attribute Editor, with what each does; Add Filter makes a new one on it or puts on one already in the scene, Select shows a filter's own tab and Remove takes it off this light.*
+
+![Three pictures of a plank floor with three posts: the viewport with the filters left out, where a spot makes a round pool; the viewport now, where a sphere blocker casts a dark disc under a bulb, barn doors cut the spot's pool square and a tinted plane blocker throws a blue patch; and Harold's render, which shows the same three](docs/mantis-view-light-filters.png)
+*`filters_in_the_lit_view` through `shotCam`: the viewport as it was, with the filters left out; the viewport now, with the bulb's sphere blocker, the spot's barn doors and fade and the sun's tinted awning; and Harold.*
 
 ![Two screens: the night market at frame 60, lanterns over a lane of stalls, and the Lighting context with the lantern glow, the stall lamps, the moon and the street lamps each wired to the collection it lights](docs/mantis-lighting-collections.png)
 *`the_night_market` at frame 60: the lantern glow is wired to `lanterns` (`lantern*`), the stall lamps, a collection of lights, to `stallGoods` (every stall's goods but the closed stall's), the moon to `rooftops` (`*Roof*`) and the street lamps to `laneAndCart`.*
@@ -716,7 +721,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the light filters in the view; the render setup's layers, collections and overrides and a render
+there are any; the gobo in the view's lighting; the render setup's layers, collections and overrides and a render
 per layer; the rest of a USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh

@@ -170,3 +170,97 @@ fn volume_lights_every_shape_and_direction() {
         }
     }
 }
+
+fn connect(s: &mut Session, from: &str, to: &str) {
+    run(s, "connectAttr", json!({"args": [from, to], "nextAvailable": true}));
+}
+
+fn filter(s: &mut Session, ty: &str, light: &str) -> String {
+    let node = run(s, "createNode", json!({"args": [ty]})).as_str().unwrap().to_string();
+    connect(s, &format!("{node}.message"), &format!("{light}.aiFilters"));
+    node
+}
+
+/// A blocker as a transform over its shape: moved, turned and scaled.
+fn blocker(s: &mut Session, light: &str, at: [f64; 3], rot: [f64; 3], scale: [f64; 3]) -> String {
+    let shape = filter(s, "aiLightBlocker", light);
+    let tr = run(s, "listRelatives", json!({"args": [shape.clone()], "parent": true}))[0].as_str().unwrap().to_string();
+    run(s, "move", json!({"args": [at[0], at[1], at[2], tr.clone()], "absolute": true}));
+    run(s, "rotate", json!({"args": [rot[0], rot[1], rot[2], tr.clone()], "absolute": true}));
+    run(s, "scale", json!({"args": [scale[0], scale[1], scale[2], tr.clone()], "absolute": true}));
+    set(s, &format!("{shape}.density"), json!(1.0));
+    shape
+}
+
+/// The viewport's lighting reads a light's blockers, decays and barn doors as Harold does, and lights by them.
+#[test]
+fn filtered_lights() {
+    // A point light half cut off by a soft, rounded, tinted box blocker.
+    let mut s = session();
+    run(&mut s, "pointLight", json!({"name": "pt", "intensity": 3.0, "position": [0.0, 4.0, 0.5]}));
+    let b = blocker(&mut s, "ptShape", [0.7, 2.6, 0.3], [10.0, 20.0, 0.0], [2.0, 0.4, 3.0]);
+    set(&mut s, &format!("{b}.widthEdge"), json!(0.4));
+    set(&mut s, &format!("{b}.roundness"), json!(0.5));
+    run(&mut s, "setAttr", json!({"args": [format!("{b}.shader"), 0.3, 0.1, 0.0], "type": "double3"}));
+    s.graph.evaluate();
+    let id = s.graph.find("ptShape").unwrap().unwrap();
+    assert_eq!(scene_light(&mut s.graph, id).unwrap().filters.len(), 1);
+    compare(&mut s, "ptShape", 1, 1e-3, "point, box blocker");
+    // A sphere, a cylinder and a plane blocker, ramped along an axis.
+    for (shape, label) in [(1, "sphere"), (2, "plane"), (3, "cylinder")] {
+        set(&mut s, &format!("{b}.geometryType"), json!(shape));
+        set(&mut s, &format!("{b}.ramp"), json!(0.6));
+        set(&mut s, &format!("{b}.axis"), json!(1));
+        compare(&mut s, "ptShape", 1, 1e-3, &format!("point, {label} blocker"));
+    }
+
+    // A spot faded in near and out far by a decay filter, then cut by barn doors.
+    let mut s = session();
+    run(&mut s, "spotLight", json!({"name": "sp", "intensity": 4.0, "coneAngle": 80.0}));
+    run(&mut s, "move", json!({"args": [0.3, 4.0, 1.0, "sp"], "absolute": true}));
+    run(&mut s, "rotate", json!({"args": [-85.0, 5.0, 0.0, "sp"], "absolute": true}));
+    let d = filter(&mut s, "aiLightDecay", "spShape");
+    for (a, v) in [("useNearAtten", 1.0), ("nearStart", 3.0), ("nearEnd", 4.5), ("useFarAtten", 1.0), ("farStart", 5.0), ("farEnd", 7.0)] {
+        set(&mut s, &format!("{d}.{a}"), json!(v));
+    }
+    compare(&mut s, "spShape", 1, 1e-3, "spot, decay filter");
+    let bd = filter(&mut s, "aiBarndoor", "spShape");
+    for (a, v) in [("barndoorTopLeft", 0.3), ("barndoorTopRight", 0.45), ("barndoorTopEdge", 0.1), ("barndoorLeftTop", 0.2), ("barndoorLeftBottom", 0.35), ("barndoorRightTop", 0.8), ("barndoorBottomRight", 0.7), ("barndoorBottomEdge", 0.2)] {
+        set(&mut s, &format!("{bd}.{a}"), json!(v));
+    }
+    s.graph.evaluate();
+    let id = s.graph.find("spShape").unwrap().unwrap();
+    assert_eq!(scene_light(&mut s.graph, id).unwrap().filters.len(), 2);
+    compare(&mut s, "spShape", 1, 1e-3, "spot, decay and barn doors");
+
+    // A directional light under a plane blocker: no distance, so its way is cut far out, and the decay leaves it be.
+    let mut s = session();
+    run(&mut s, "directionalLight", json!({"name": "sun", "intensity": 0.9}));
+    run(&mut s, "rotate", json!({"args": [-60.0, 20.0, 0.0, "sun"], "absolute": true}));
+    let b = blocker(&mut s, "sunShape", [0.0, 3.0, 0.0], [90.0, 0.0, 0.0], [3.0, 3.0, 1.0]);
+    set(&mut s, &format!("{b}.geometryType"), json!(2));
+    set(&mut s, &format!("{b}.heightEdge"), json!(0.5));
+    let d = filter(&mut s, "aiLightDecay", "sunShape");
+    set(&mut s, &format!("{d}.useFarAtten"), json!(1.0));
+    compare(&mut s, "sunShape", 1, 1e-3, "directional, plane blocker");
+}
+
+/// What the viewport cannot take yet, or a filter that means nothing on that light, is passed over without a word: a
+/// gobo, barn doors on a point light, and a node that is not a filter.
+#[test]
+fn filters_the_view_passes_over() {
+    let mut s = session();
+    run(&mut s, "pointLight", json!({"name": "pt", "position": [0.0, 3.0, 0.0]}));
+    filter(&mut s, "aiBarndoor", "ptShape");
+    filter(&mut s, "aiGobo", "ptShape");
+    filter(&mut s, "lambert", "ptShape");
+    s.graph.evaluate();
+    let id = s.graph.find("ptShape").unwrap().unwrap();
+    assert!(scene_light(&mut s.graph, id).unwrap().filters.is_empty());
+    // Nothing on the light at all.
+    let mut s = session();
+    run(&mut s, "spotLight", json!({"name": "sp"}));
+    s.graph.evaluate();
+    let id = s.graph.find("spShape").unwrap().unwrap();
+    assert!(scene_light(&mut s.graph, id).unwrap().filters.is_empty());
+}

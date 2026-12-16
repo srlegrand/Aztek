@@ -13,7 +13,8 @@ use aztek_scene::lights::{self, Kind, SceneLight};
 use aztek_scene::plug::NodeId;
 use aztek_scene::shading::{DrawMaterial, SpecularModel};
 use bytemuck::{Pod, Zeroable};
-use glam::{DMat4, DVec3};
+use aztek_render::lights::{BlockerShape, Filter};
+use glam::{DMat4, DVec3, Mat4};
 
 use crate::gpu::{Buffer, Gpu};
 use crate::render::Renderer;
@@ -24,6 +25,9 @@ pub const MAX_LIGHTS: usize = 16;
 pub const MAX_SPECULARS: usize = 512;
 /// IES profile layers in the viewport's atlas: one per photometric light it can bake.
 pub const MAX_IES: usize = 16;
+/// Rows (vec4) of light filters a view holds for all its lights together. Past them, a light's later filters are left
+/// out, whole: the block stays inside the 16 KiB a uniform block is sure to have.
+pub const MAX_FILTER_ROWS: usize = 512;
 /// Every light: the bits of the mask a shape draws with.
 pub const ALL_LIGHTS: u32 = 0xFFFF;
 
@@ -87,6 +91,8 @@ pub struct GpuLight {
     pub b: [f32; 4],
     /// Volume: the third row.
     pub c: [f32; 4],
+    /// The light's filters: the first row of them in the block's `filt`, and how many filters there are.
+    pub f: [f32; 4],
 }
 
 #[repr(C)]
@@ -115,6 +121,8 @@ pub struct LightBlock {
     /// side a mirrored surface shows is lit as that side (#336).
     pub eye: [f32; 4],
     pub lights: [GpuLight; MAX_LIGHTS],
+    /// Every light's filters, one after another, in view space (`encode_filter` says the layout).
+    pub filt: [[f32; 4]; MAX_FILTER_ROWS],
 }
 
 fn f4(v: DVec3, w: f32) -> [f32; 4] {
@@ -138,7 +146,7 @@ pub fn gpu_light(l: &SceneLight, view: &DMat4) -> GpuLight {
     let emits = l.diffuse as i32 as f32 + 2.0 * (l.specular as i32 as f32);
     // aiExposure, as Harold applies it too: the same light settings give the same result in both.
     let gain = 2f64.powf(l.exposure) as f32;
-    let mut out = GpuLight { pos: f4(pos, kind), dir: f4(dir, l.decay as f32), color: [l.color[0] * gain, l.color[1] * gain, l.color[2] * gain, emits], params: [0.0; 4], a: [0.0; 4], b: [0.0; 4], c: [0.0; 4] };
+    let mut out = GpuLight { pos: f4(pos, kind), dir: f4(dir, l.decay as f32), color: [l.color[0] * gain, l.color[1] * gain, l.color[2] * gain, emits], params: [0.0; 4], a: [0.0; 4], b: [0.0; 4], c: [0.0; 4], f: [0.0; 4] };
     match l.kind {
         Kind::Ambient => out.params[0] = l.ambient_shade as f32,
         Kind::Spot => {
@@ -187,6 +195,91 @@ pub fn gpu_light(l: &SceneLight, view: &DMat4) -> GpuLight {
         _ => {}
     }
     out
+}
+
+/// Rows one filter takes in the block: a decay 2, a blocker 6, barn doors 8.
+fn filter_rows(f: &Filter) -> usize {
+    match f {
+        Filter::Decay { .. } => 2,
+        Filter::Blocker { .. } => 6,
+        Filter::BarnDoor(_) => 8,
+        Filter::Gobo(_) => 0,
+    }
+}
+
+fn row3(m: &Mat4, r: usize) -> [f32; 4] {
+    let t = m.transpose();
+    t.col(r).to_array()
+}
+
+/// One filter as the shader reads it, in view space (`view` takes the world there), from row `at` of `out`. The first
+/// row says the kind in x (1 decay, 2 blocker, 3 barn doors).
+/// Decay: (1, near on, far on, 0), (near start, near end, far start, far end).
+/// Blocker: (2, shape, density, roundness), (width edge, height edge, ramp, axis), (colour, 0), then view space to the
+/// blocker's own as three rows.
+/// Barn doors: (3, tan of half the cone, 0, 0), the top, right, bottom and left flaps (two ends and the edge), then view
+/// space directions to the spot's as three rows.
+fn encode_filter(f: &Filter, view_inv: &Mat4, out: &mut [[f32; 4]], at: usize) {
+    match f {
+        Filter::Decay { near, far } => {
+            let (n, fa) = (near.unwrap_or((0.0, 0.0)), far.unwrap_or((0.0, 0.0)));
+            out[at] = [1.0, near.is_some() as i32 as f32, far.is_some() as i32 as f32, 0.0];
+            out[at + 1] = [n.0, n.1, fa.0, fa.1];
+        }
+        Filter::Blocker { to_local, shape, density, roundness, width_edge, height_edge, ramp, axis, color } => {
+            let shape = match shape {
+                BlockerShape::Box => 0.0,
+                BlockerShape::Sphere => 1.0,
+                BlockerShape::Plane => 2.0,
+                BlockerShape::Cylinder => 3.0,
+            };
+            out[at] = [2.0, shape, *density, *roundness];
+            out[at + 1] = [*width_edge, *height_edge, *ramp, *axis as f32];
+            out[at + 2] = [color.x, color.y, color.z, 0.0];
+            let m = *to_local * *view_inv;
+            for r in 0..3 {
+                out[at + 3 + r] = row3(&m, r);
+            }
+        }
+        Filter::BarnDoor(b) => {
+            out[at] = [3.0, b.tan_half, 0.0, 0.0];
+            for (k, side) in [b.top, b.right, b.bottom, b.left].iter().enumerate() {
+                out[at + 1 + k] = [side[0], side[1], side[2], 0.0];
+            }
+            // Directions only: the light's rotation after the view's.
+            let m = b.to_light * *view_inv;
+            for r in 0..3 {
+                let mut row = row3(&m, r);
+                row[3] = 0.0;
+                out[at + 5 + r] = row;
+            }
+        }
+        Filter::Gobo(_) => {}
+    }
+}
+
+/// A light's filters into the block from row `*rows`: where they start and how many went in. A filter that does not fit
+/// is left out with those after it; a gobo is left out (the view has no slide yet).
+fn encode_filters(l: &SceneLight, view: &DMat4, out: &mut [[f32; 4]; MAX_FILTER_ROWS], rows: &mut usize) -> (usize, usize) {
+    let first = *rows;
+    let mut count = 0;
+    if l.filters.is_empty() {
+        return (first, 0);
+    }
+    let view_inv = view.inverse().as_mat4();
+    for f in &l.filters {
+        let n = filter_rows(f);
+        if n == 0 {
+            continue;
+        }
+        if *rows + n > MAX_FILTER_ROWS {
+            break;
+        }
+        encode_filter(f, &view_inv, out, *rows);
+        *rows += n;
+        count += 1;
+    }
+    (first, count)
 }
 
 /// One highlight: colour and model, then the shininess and roll off.
@@ -471,6 +564,7 @@ impl ViewLights {
             view_to_world: DMat4::IDENTITY.as_mat4().to_cols_array(),
             eye: [0.0; 4],
             lights: [GpuLight::zeroed(); MAX_LIGHTS],
+            filt: [[0.0; 4]; MAX_FILTER_ROWS],
         };
         let block = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, std::slice::from_ref(&start));
         let planar_block = gpu.buffer_with(vk::BufferUsageFlags::UNIFORM_BUFFER, std::slice::from_ref(&start));
@@ -600,6 +694,7 @@ impl ViewLights {
                     view_to_world: view.inverse().as_mat4().to_cols_array(),
                     eye: f4(eye, 1.0),
                     lights: [GpuLight::zeroed(); MAX_LIGHTS],
+                    filt: [[0.0; 4]; MAX_FILTER_ROWS],
                 }),
             );
             self.written_default = true;
@@ -618,6 +713,7 @@ impl ViewLights {
             view_to_world: view.inverse().as_mat4().to_cols_array(),
             eye: f4(eye, 1.0),
             lights: [GpuLight::zeroed(); MAX_LIGHTS],
+            filt: [[0.0; 4]; MAX_FILTER_ROWS],
         };
         if let Some(s) = shadow {
             block.shadow_matrix = s.matrix;
@@ -625,11 +721,14 @@ impl ViewLights {
             block.shadow_pos = s.pos;
             block.shadow_range = [s.near, s.far, 0.0, 0.0];
         }
+        let mut rows = 0usize;
         for (i, l) in lights.iter().take(MAX_LIGHTS).enumerate() {
             let mut g = gpu_light(l, view);
             if l.ies.is_some() {
                 g.params[3] = 1.0;
             }
+            let (first, count) = encode_filters(l, view, &mut block.filt, &mut rows);
+            g.f = [first as f32, count as f32, 0.0, 0.0];
             block.lights[i] = g;
         }
         write(target, std::slice::from_ref(&block));
@@ -686,6 +785,89 @@ fn low_bits(n: usize) -> u32 {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn lit_by(filters: Vec<Filter>) -> SceneLight {
+        SceneLight {
+            shape: aztek_scene::plug::NO_NODE,
+            transform: aztek_scene::plug::NO_NODE,
+            kind: Kind::Spot,
+            world: DMat4::IDENTITY,
+            color: [1.0; 3],
+            diffuse: true,
+            specular: true,
+            decay: 0,
+            cone_deg: 40.0,
+            penumbra_deg: 0.0,
+            dropoff: 0.0,
+            ambient_shade: 0.45,
+            by_area: false,
+            volume_shape: 1,
+            volume_dir: 0,
+            volume_ambient: false,
+            cast_shadows: false,
+            exposure: 0.0,
+            ies: None,
+            filters,
+        }
+    }
+
+    fn a_blocker(at: glam::Vec3) -> Filter {
+        let to_local = glam::Mat4::from_scale_rotation_translation(glam::Vec3::new(2.0, 1.0, 0.5), glam::Quat::from_rotation_y(0.4), at).inverse();
+        Filter::Blocker { to_local, shape: BlockerShape::Cylinder, density: 0.8, roundness: 0.2, width_edge: 0.1, height_edge: 0.3, ramp: 0.5, axis: 2, color: glam::Vec3::new(0.1, 0.2, 0.3) }
+    }
+
+    /// The filters go into the block as the shader reads them: the blocker's rows take a point in view space where its
+    /// own matrix takes the same point in the world, the barn doors' rows turn a view direction as theirs turn the world's.
+    #[test]
+    fn a_lights_filters_are_laid_out_in_view_space() {
+        let view = DMat4::look_at_rh(DVec3::new(3.0, 5.0, 8.0), DVec3::ZERO, DVec3::Y);
+        let to_light = glam::Mat4::from_rotation_x(-1.2).inverse();
+        let doors = Filter::BarnDoor(Box::new(aztek_render::lights::BarnDoor { to_light, tan_half: 0.6, top: [0.1, 0.2, 0.05], right: [0.9, 0.8, 0.0], bottom: [1.0, 1.0, 0.0], left: [0.0, 0.0, 0.0] }));
+        let decay = Filter::Decay { near: Some((1.0, 2.0)), far: None };
+        let gobo = Filter::Gobo(Box::new(aztek_render::lights::Gobo { to_light, tan_half: 0.6, slide: aztek_render::lights::Slide::plain(glam::Vec3::ONE), rotate: 0.0, offset: glam::Vec2::ZERO, scale: glam::Vec2::ONE, wrap: [aztek_render::lights::GoboWrap::Periodic; 2], density: 0.0, mode: aztek_render::lights::GoboMode::Blend }));
+        let blocker = a_blocker(glam::Vec3::new(0.5, 2.0, -1.0));
+        let l = lit_by(vec![decay, gobo, blocker.clone(), doors.clone()]);
+        let mut out = [[0.0f32; 4]; MAX_FILTER_ROWS];
+        let mut rows = 4;
+        // The gobo is left out: three filters, 2 + 6 + 8 rows, after the four already there.
+        assert_eq!(encode_filters(&l, &view, &mut out, &mut rows), (4, 3));
+        assert_eq!(rows, 4 + 16);
+        assert_eq!(out[4], [1.0, 1.0, 0.0, 0.0]);
+        assert_eq!(out[5], [1.0, 2.0, 0.0, 0.0]);
+        assert_eq!(out[6][0], 2.0);
+        assert_eq!(out[6][1], 3.0);
+        assert_eq!(out[8], [0.1, 0.2, 0.3, 0.0]);
+        let Filter::Blocker { to_local, .. } = blocker else { unreachable!() };
+        let world = glam::Vec3::new(0.7, 1.9, -0.6);
+        let in_view = view.as_mat4().transform_point3(world);
+        let q = glam::Vec4::from((in_view, 1.0));
+        let got = glam::Vec3::new(glam::Vec4::from(out[9]).dot(q), glam::Vec4::from(out[10]).dot(q), glam::Vec4::from(out[11]).dot(q));
+        assert!((got - to_local.transform_point3(world)).length() < 1e-4, "{got} {}", to_local.transform_point3(world));
+        assert_eq!(out[12][0], 3.0);
+        assert_eq!(out[13], [0.1, 0.2, 0.05, 0.0]);
+        let dir = glam::Vec3::new(0.2, -0.9, 0.3).normalize();
+        let dv = view.as_mat4().transform_vector3(dir);
+        let got = glam::Vec3::new(glam::Vec3::from_slice(&out[17][..3]).dot(dv), glam::Vec3::from_slice(&out[18][..3]).dot(dv), glam::Vec3::from_slice(&out[19][..3]).dot(dv));
+        assert!((got - to_light.transform_vector3(dir)).length() < 1e-4);
+    }
+
+    /// More filters than the block holds: the ones that fit go in whole and the rest are left out, never written past it.
+    #[test]
+    fn too_many_filters_stop_at_the_blocks_end() {
+        let view = DMat4::IDENTITY;
+        let l = lit_by((0..100).map(|k| a_blocker(glam::Vec3::splat(k as f32))).collect());
+        let mut out = [[0.0f32; 4]; MAX_FILTER_ROWS];
+        let mut rows = 0;
+        let (first, count) = encode_filters(&l, &view, &mut out, &mut rows);
+        assert_eq!((first, count), (0, MAX_FILTER_ROWS / 6));
+        assert!(rows <= MAX_FILTER_ROWS);
+        // The next light finds the block full.
+        assert_eq!(encode_filters(&l, &view, &mut out, &mut rows), (rows, 0));
+        // None at all: nothing written.
+        let mut rows = 0;
+        assert_eq!(encode_filters(&lit_by(Vec::new()), &view, &mut out, &mut rows), (0, 0));
+        assert_eq!(rows, 0);
+    }
 
     #[test]
     fn a_point_lights_faces_look_out_at_the_scene() {

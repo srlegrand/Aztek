@@ -1030,6 +1030,56 @@ camera -n "shotCam"; move 0 9 15 shotCam; rotate -30 0 0 shotCam;
 mantisSave("lighting", "four_filters_on_a_spot_one_shared");
 }
 
+// Light filters in the view's own lighting (Use All Lights): a sphere blocker under a point light, a spot cut by barn
+// doors and faded out far by a decay, and a sun under a soft plane blocker, over a floor of planks and three posts.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 20;
+mantisImage("floor", "planks.jpg", 5, 0.6);
+for ($i = 0; $i < 3; $i++) { polyCylinder -n ("post" + $i) -r 0.4 -h 2.5; move (-8 + $i * 8) 1.25 -5 ("post" + $i); mantisColor(("post" + $i), 0.75, 0.3 + $i * 0.2, 0.25, 0.5, 0); }
+pointLight -n "bulb" -intensity 18 -rgb 1 0.85 0.6; setAttr bulbShape.decayRate 2; move -8 5 0 bulb;
+string $b = `createNode aiLightBlocker -n "puckShape"`;
+string $bp[] = `listRelatives -p $b`; rename $bp[0] "puck";
+setAttr puckShape.geometryType 1; setAttr puckShape.density 1; setAttr puckShape.widthEdge 0.4;
+move -8 3 0 puck; scale 1.5 1.5 1.5 puck;
+connectAttr -na puckShape.message bulbShape.aiFilters;
+spotLight -n "stage" -intensity 40 -coneAngle 70 -penumbra 5 -rgb 0.7 0.85 1; setAttr stageShape.decayRate 2; move 0 6 1 stage; rotate -80 0 0 stage;
+createNode aiBarndoor -n "doors";
+setAttr doors.barndoorTopLeft 0.25; setAttr doors.barndoorTopRight 0.4; setAttr doors.barndoorTopEdge 0.05;
+setAttr doors.barndoorRightTop 0.7; setAttr doors.barndoorRightBottom 0.8; setAttr doors.barndoorRightEdge 0.1;
+connectAttr -na doors.message stageShape.aiFilters;
+createNode aiLightDecay -n "fade"; setAttr fade.useFarAtten 1; setAttr fade.farStart 5; setAttr fade.farEnd 9;
+connectAttr -na fade.message stageShape.aiFilters;
+directionalLight -n "sun" -intensity 0.35 -rgb 1 0.95 0.8; rotate -55 -30 0 sun;
+string $c = `createNode aiLightBlocker -n "awningShape"`;
+string $cp[] = `listRelatives -p $c`; rename $cp[0] "awning";
+setAttr awningShape.geometryType 2; setAttr awningShape.density 0.85; setAttr awningShape.heightEdge 0.5;
+setAttr awningShape.shader -type double3 0.2 0.35 0.6;
+move 8 4 0 awning; rotate 90 0 0 awning; scale 5 5 1 awning;
+connectAttr -na awningShape.message sunShape.aiFilters;
+camera -n "shotCam"; move 0 16 22 shotCam; rotate -35 0 0 shotCam;
+mantisSave("lighting", "filters_in_the_lit_view");
+}
+
+// More filters on one light than the view's lighting holds: a hundred blockers in a ring under one bulb. The view takes the
+// ones that fit and leaves the rest out; a render takes them all.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+mantisColor("floor", 0.55, 0.6, 0.7, 0.8, 0);
+pointLight -n "bulb" -intensity 30; setAttr bulbShape.decayRate 2; move 0 6 0 bulb;
+for ($i = 0; $i < 100; $i++) {
+    string $s = `createNode aiLightBlocker`;
+    string $p[] = `listRelatives -p $s`;
+    setAttr ($s + ".density") 0.6;
+    float $a = $i * 3.6;
+    move (4 * cos(deg_to_rad($a))) 3 (4 * sin(deg_to_rad($a))) $p[0]; scale 0.25 0.4 0.25 $p[0];
+    connectAttr -na ($s + ".message") bulbShape.aiFilters;
+}
+camera -n "shotCam"; move 0 20 20 shotCam; rotate -45 0 0 shotCam;
+mantisSave("lighting", "more_filters_than_the_view_holds");
+}
+
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
 // renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the

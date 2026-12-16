@@ -412,6 +412,9 @@ pub struct SceneLight {
     pub exposure: f64,
     /// An IES profile for a photometric light.
     pub ies: Option<Arc<Ies>>,
+    /// The light filters on its aiFilters that the viewport honours, in world space as Harold reads them: the decay,
+    /// the blocker and the barn doors.
+    pub filters: Vec<aztek_render::lights::Filter>,
 }
 
 fn read_f(g: &mut Graph, id: NodeId, name: &str, d: f64) -> f64 {
@@ -478,6 +481,7 @@ pub fn scene_light(g: &mut Graph, shape: NodeId) -> Option<SceneLight> {
         } else {
             None
         },
+        filters: crate::harold::lights::view_filters(g, shape),
     })
 }
 
@@ -555,6 +559,24 @@ pub fn volume_reach(u: DVec3, shape: i32) -> f64 {
     }
 }
 
+/// What a light's filters let by of its light reaching `p` along `wi` (towards the light) from `dist` away, infinite for
+/// a light at no distance: Harold's own filters, so the viewport and the render agree. The viewport's shader
+/// (`aztek_host` render.rs, `filtered`) is the same in GLSL.
+pub fn filter_factor(l: &SceneLight, p: DVec3, wi: DVec3, dist: f64) -> DVec3 {
+    if l.filters.is_empty() {
+        return DVec3::ONE;
+    }
+    let (p, wi, d) = (p.as_vec3(), wi.as_vec3(), dist as f32);
+    let mut f = glam::Vec3::ONE;
+    for flt in &l.filters {
+        f *= flt.at(p, wi, d);
+        if f.max_element() <= 0.0 {
+            break;
+        }
+    }
+    f.as_dvec3()
+}
+
 /// What diffuse takes from one light at a point with normal n (facing the viewer's side): the viewport's lighting, and
 /// the renderer's direct lighting on a matte surface with no shadow, are this times the surface's colour and diffuse.
 /// The viewport's shader (`aztek_host` render.rs) is the same formula in GLSL; keep the two in step.
@@ -564,24 +586,32 @@ pub fn viewport_diffuse(l: &SceneLight, p: DVec3, n: DVec3) -> DVec3 {
     let mut c = DVec3::from_array(l.color.map(f64::from)) * 2f64.powf(l.exposure);
     let mut diff = DVec3::ZERO;
     let lv;
+    // Where the light comes from for its filters: the distance to it (infinite for a directional light), or None
+    // where the light has no one way in (the ambient's all-round part, a volume), which the filters leave alone.
+    let mut reach: Option<f64> = None;
     match l.kind {
         Kind::Ambient => {
             lv = (pos - p).normalize_or_zero();
             diff += c * (1.0 - l.ambient_shade);
             c *= l.ambient_shade;
         }
-        Kind::Directional => lv = -axis,
+        Kind::Directional => {
+            lv = -axis;
+            reach = Some(f64::INFINITY);
+        }
         Kind::Point => {
             let to = pos - p;
             let d = to.length();
             lv = to / d.max(1e-4);
             c *= decay_factor(l.decay, d);
+            reach = Some(d);
         }
         Kind::Spot => {
             let to = pos - p;
             let d = to.length();
             lv = to / d.max(1e-4);
             c *= decay_factor(l.decay, d) * spot_factor(l, (-lv).dot(axis));
+            reach = Some(d);
         }
         Kind::Area => {
             // The rectangle's nearest point to the surface stands for all of it, lit from one side.
@@ -595,6 +625,7 @@ pub fn viewport_diffuse(l: &SceneLight, p: DVec3, n: DVec3) -> DVec3 {
             if l.by_area {
                 c *= u.length() * v.length();
             }
+            reach = Some(d);
         }
         Kind::Volume => {
             let unit = l.world.inverse().transform_point3(p);
@@ -613,6 +644,9 @@ pub fn viewport_diffuse(l: &SceneLight, p: DVec3, n: DVec3) -> DVec3 {
                 c = DVec3::ZERO;
             }
         }
+    }
+    if let Some(d) = reach {
+        c *= filter_factor(l, p, lv, d);
     }
     // The all-round parts above are taken whatever emitDiffuse says, as in the shader.
     let nl = n.dot(lv);
