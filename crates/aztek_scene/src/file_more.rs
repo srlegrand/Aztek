@@ -172,12 +172,12 @@ fn extension(path: &str) -> String {
 }
 
 fn is_scene_type(t: Option<&str>) -> bool {
-    matches!(t, None | Some("mayaAscii") | Some("mayaBinary"))
+    matches!(t, None | Some("mayaAscii") | Some("mayaBinary") | Some(crate::ma_file::AZA_TYPE))
 }
 
 fn is_scene_path(p: &str) -> bool {
     let e = extension(p);
-    matches!(e.as_str(), "" | "ma" | "mb" | "gz")
+    matches!(e.as_str(), "" | "ma" | "mb" | "gz" | crate::ma_file::AZA_EXTENSION)
 }
 
 fn names(s: &Session, ids: &[NodeId]) -> Value {
@@ -434,7 +434,7 @@ fn relative_to<R>(s: &mut Session, ns: &str, path: &str, f: impl FnOnce(&mut Ses
     }
     // Scene text: the names are taken out of the namespace as written, so nothing in the scene is renamed (a node
     // of the same name outside it would make a clash).
-    if Format::of_path(path) == Format::Ma {
+    if Format::of_path(path).is_text() {
         let r = f(s);
         if let Ok(text) = std::fs::read_to_string(path) {
             let mut text = text;
@@ -594,6 +594,8 @@ fn save_reference(s: &mut Session, name: &str) -> CmdResult {
     }
     let bytes = if Format::of_path(&path) == Format::Mb {
         fail!("file: -saveReference writes scene text; {path} is a binary file");
+    } else if Format::of_path(&path) == Format::Aza {
+        crate::ma_file::to_aza_text(&text).into_bytes()
     } else {
         text.into_bytes()
     };

@@ -2082,7 +2082,7 @@ void MainWindow::note_repeat(const QString& label, const std::function<void()>& 
 namespace {
 // Files a drop brings in: scenes and the formats the file command imports.
 bool droppable(const QString& f) {
-    static const QStringList ext = {"ma", "mb", "obj", "fbx", "gltf", "glb", "abc", "ply", "stl"};
+    static const QStringList ext = {"ma", "mb", kAzaExtension, "obj", "fbx", "gltf", "glb", "abc", "ply", "stl"};
     return is_usd_file(f) || ext.contains(QFileInfo(f).suffix().toLower());
 }
 } // namespace
@@ -2154,7 +2154,7 @@ void MainWindow::open_scene() {
     if (!confirm_unsaved()) return;
     // The reference's scene types, then the plug-in types that open a file while their plug-ins are loaded.
     auto plugin_loaded = [](const char* name) { return ask("pluginInfo", QJsonObject{{"args", QJsonArray{name}}, {"query", true}, {"loaded", true}}).toBool(); };
-    QString filter = "Scenes (*.ma *.mb);;mayaAscii (*.ma);;mayaBinary (*.mb)";
+    QString filter = QString("Scenes (*.ma *.mb *.aza);;mayaAscii (*.ma);;mayaBinary (*.mb);;%1").arg(kAzaFilter);
     if (plugin_loaded("fbx")) filter += ";;FBX (*.fbx)";
     if (plugin_loaded("objExport")) filter += ";;OBJ (*.obj)";
     if (plugin_loaded("mayaUsdPlugin")) filter += ";;USD Import (*.usd *.usda *.usdc *.usdz)";
@@ -2174,14 +2174,15 @@ bool MainWindow::open_file(const QString& path) {
 bool MainWindow::save_scene(bool as) {
     QString f = state()["file"].toString();
     // A scene that came from another format (OBJ, FBX, USD) is saved as a scene file under a name asked for.
-    if (!f.isEmpty() && !f.endsWith(".ma", Qt::CaseInsensitive) && !f.endsWith(".mb", Qt::CaseInsensitive)) as = true;
+    const QString aza = QString(".") + kAzaExtension;
+    if (!f.isEmpty() && !f.endsWith(".ma", Qt::CaseInsensitive) && !f.endsWith(".mb", Qt::CaseInsensitive) && !f.endsWith(aza, Qt::CaseInsensitive)) as = true;
     if (as || f.isEmpty()) {
-        // The reference's two scene types; mayaAscii is its default.
-        QString filter = f.endsWith(".mb", Qt::CaseInsensitive) ? "mayaBinary (*.mb)" : "mayaAscii (*.ma)";
-        f = QFileDialog::getSaveFileName(this, "Save Scene As", f.isEmpty() ? "untitled.ma" : f, "mayaAscii (*.ma);;mayaBinary (*.mb)", &filter);
+        // The reference's two scene types, mayaAscii its default, and Aztek's own text.
+        QString filter = f.endsWith(".mb", Qt::CaseInsensitive) ? "mayaBinary (*.mb)" : f.endsWith(aza, Qt::CaseInsensitive) ? QString(kAzaFilter) : "mayaAscii (*.ma)";
+        f = QFileDialog::getSaveFileName(this, "Save Scene As", f.isEmpty() ? "untitled.ma" : f, QString("mayaAscii (*.ma);;mayaBinary (*.mb);;%1").arg(kAzaFilter), &filter);
         if (f.isEmpty()) return false;
         if (!f.section('/', -1).contains('.')) {
-            f += filter.contains("*.mb") ? ".mb" : ".ma";
+            f += filter.contains("*.mb") ? ".mb" : filter.contains(aza) ? aza : ".ma";
             // The dialog only asked about the name as typed.
             if (QFile::exists(f) && QMessageBox::warning(this, "Save Scene As", QString("%1 already exists. Do you want to replace it?").arg(f), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return false;
         }

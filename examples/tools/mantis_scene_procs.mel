@@ -148,3 +148,14 @@ global proc mantisSave(string $folder, string $name)
     file -rename ($gMantisFolder + "/" + $folder + "/" + $name + ".ma");
     file -f -s -type "mayaAscii";
 }
+
+// The same, in Aztek's own text (.aza, docs/SCENE_FORMAT.md).
+global proc mantisSaveAza(string $folder, string $name)
+{
+    mantisDress();
+    select -cl;
+    currentTime 1;
+    global string $gMantisFolder;
+    file -rename ($gMantisFolder + "/" + $folder + "/" + $name + ".aza");
+    file -f -s -type "aztekAscii";
+}

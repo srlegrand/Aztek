@@ -68,6 +68,22 @@ group -n "store" shelf;
 polyPlane -n "floor" -w 14 -h 10;
 mantisSave("scene", "two_boxes_of_one_name");
 
+// A scene saved in Aztek's own text (.aza): a group with a constraint, a mesh whose edits are folded into one
+// modelling node, a key, and the examples' shading. It reads back the same as from .ma (tests/scene_format.rs).
+file -f -new;
+polyPlane -n "ground" -w 20 -h 20 -sx 4 -sy 4;
+polyCube -n "hut" -w 3 -h 2 -d 3; move 0 1 0 hut;
+polyExtrudeFacet -ltz 1.5 -ls 0.2 1 1 hut.f[1];
+polyBevel3 -o 0.1 -sg 2 hut.e[0:3];
+polyEdits -fold -n "hutEdits" hut;
+polyCylinder -n "post" -r 0.2 -h 3; move 4 1.5 0 post;
+polySphere -n "lantern" -r 0.4; move 4 3.2 0 lantern;
+group -n "lamp" post lantern;
+pointConstraint -mo hut lamp;
+setKeyframe -t 1 -v 0 hut.ry; setKeyframe -t 48 -v 90 hut.ry;
+playbackOptions -min 1 -max 48;
+mantisSaveAza("scene", "a_scene_in_aztek_text");
+
 // ============================================================================================================ Geometry
 // A history stack with a deformer after it: each edit a node, top down, ending in the shape.
 file -f -new;
