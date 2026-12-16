@@ -1,4 +1,4 @@
 title: The last act
-text: A theatre stage where each light lights its own part: a follow spot on the king alone, a cloud's shadow drifting over the moon, a candle on the jester's table.
+text: A theatre stage where each light lights its own part: a follow spot on the king, a cloud over the moon, a gobo's window on the backdrop, leafy light cut by barn doors.
 frame: 60
 camera: shotCam

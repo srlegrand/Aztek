@@ -721,7 +721,8 @@ mantisSave("lighting", "a_still_life");
 // The last act: a theatre stage where every light has its own part to light. A follow spot lights the king alone and
 // follows him to his throne; a blue moon lights only the painted backdrop and the moon, and a cloud drifts across it;
 // the footlights light the stage and the players but not the backdrop or the house, fading towards the back; a candle lights only the table it stands on and the
-// jester beside it; the house lights light only the seats. Wood, brick, velvet, gold and painted cloth.
+// jester beside it; the house lights light only the seats; a gobo throws a window on the backdrop and another dapples
+// the jester's corner, cut square by barn doors. Wood, brick, velvet, gold and painted cloth.
 file -f -new;
 polyCube -n "stageFloor" -w 16 -h 1 -d 8; move 0 0.5 -2 stageFloor;
 polyCube -n "stageApron" -w 16 -h 1 -d 0.3; move 0 0.5 2.1 stageApron;
@@ -803,6 +804,38 @@ connectAttr -na cloudShadowShape.message moonLightShape.aiFilters;
 createNode aiLightDecay -n "footlightFade";
 setAttr footlightFade.useFarAtten 1; setAttr footlightFade.farStart 4; setAttr footlightFade.farEnd 10;
 connectAttr -na footlightFade.message footlightsShape.aiFilters;
+// A gobo throws a moonlit window on the backdrop: a spot through the picture of an arched window (an image). Another
+// dapples the floor round the jester's table as if through leaves (a noise texture), turning slowly as leaves sway,
+// cut to the corner of the stage by barn doors.
+spotLight -n "windowLight" -intensity 1.6 -coneAngle 26 -rgb 0.55 0.7 1 -exclusive true; move -1 8 4 windowLight;
+spaceLocator -n "windowTarget"; move -4.2 5 -6 windowTarget;
+aimConstraint -aimVector 0 0 -1 -upVector 0 1 0 -worldUpType "vector" -worldUpVector 0 1 0 windowTarget windowLight;
+lightlink -make -light windowLight -object backdropCloth;
+createNode aiGobo -n "windowGobo";
+string $windowSlide = `shadingNode -asTexture -isColorManaged file -n "windowSlide"`;
+global string $gMantisImages;
+setAttr -type "string" ($windowSlide + ".fileTextureName") ($gMantisImages + "gobo_window.png");
+mantisPlace($windowSlide, 1);
+connectAttr ($windowSlide + ".outColor") windowGobo.slidemap;
+setAttr windowGobo.wrapS 1; setAttr windowGobo.wrapT 1;
+connectAttr -na windowGobo.message windowLightShape.aiFilters;
+spotLight -n "dappledLight" -intensity 4 -coneAngle 40 -penumbra 3 -rgb 1 0.85 0.55 -exclusive true; move -3.6 11 0.5 dappledLight;
+rotate -78 0 0 dappledLight;
+lightlink -make -light dappledLight -object stageFloor -object tableTop -object jester;
+createNode aiGobo -n "leafGobo";
+string $leaves = `shadingNode -asTexture noise -n "leafShadows"`;
+mantisPlace($leaves, 3);
+setAttr ($leaves + ".threshold") 0.1; setAttr ($leaves + ".amplitude") 1.6; setAttr ($leaves + ".frequencyRatio") 2.5;
+// Pushed past black and white, so the light falls in patches as through leaves.
+setAttr ($leaves + ".colorGain") -type double3 2.4 2.2 1.6; setAttr ($leaves + ".colorOffset") -type double3 -1 -1 -0.8;
+connectAttr ($leaves + ".outColor") leafGobo.slidemap;
+setKeyframe -t 1 -v 0 leafGobo.rotate; setKeyframe -t 96 -v 40 leafGobo.rotate;
+connectAttr -na leafGobo.message dappledLightShape.aiFilters;
+createNode aiBarndoor -n "dappledDoors";
+setAttr dappledDoors.barndoorTopLeft 0.2; setAttr dappledDoors.barndoorTopRight 0.12; setAttr dappledDoors.barndoorTopEdge 0.06;
+setAttr dappledDoors.barndoorBottomLeft 0.85; setAttr dappledDoors.barndoorBottomRight 0.85; setAttr dappledDoors.barndoorBottomEdge 0.06;
+setAttr dappledDoors.barndoorRightTop 0.8; setAttr dappledDoors.barndoorRightBottom 0.8; setAttr dappledDoors.barndoorRightEdge 0.08;
+connectAttr -na dappledDoors.message dappledLightShape.aiFilters;
 // The king walks from the wings to his throne, the follow spot after him.
 setKeyframe -t 1 -v -6 king.translateX; setKeyframe -t 1 -v 0 king.translateZ;
 setKeyframe -t 60 -v 1.5 king.translateX; setKeyframe -t 60 -v -2 king.translateZ;
