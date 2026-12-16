@@ -895,6 +895,8 @@ void ContextCanvas::edit_settings(int node, int row) {
         } else {
             auto* line = new QLineEdit(text, &dialog);
             line->setObjectName("setting_" + name);
+            line->setMinimumWidth(fontMetrics().horizontalAdvance(QString(28, '0')));
+            line->setCursorPosition(0);
             w = line;
         }
         form->addRow(name, w);
@@ -904,6 +906,12 @@ void ContextCanvas::edit_settings(int node, int row) {
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     auto* layout = new QVBoxLayout(&dialog);
+    // What is edited, inside the window too: a window manager may not show its title.
+    auto* head = new QLabel(QString("%1, edit %2: %3").arg(nodes_[node].label).arg(r.index + 1).arg(r.text.section(". ", 1)), &dialog);
+    QFont bold = head->font();
+    bold.setBold(true);
+    head->setFont(bold);
+    layout->addWidget(head);
     layout->addLayout(form);
     layout->addWidget(buttons);
     if (dialog.exec() != QDialog::Accepted) return;

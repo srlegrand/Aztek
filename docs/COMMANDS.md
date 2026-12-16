@@ -20528,7 +20528,7 @@ Arguments: UVs, faces or meshes (the selection when none)
 
 ## polyEdits
 
-The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds. -joinNew with -fold or -edit sets whether new edits on the mesh join the node (the newest stays its own node until the next is made); -q -joinNew says.
+The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds. -joinNew with -fold or -edit sets whether new edits on the mesh join the node (the newest stays its own node until the next is made); -q -joinNew says. -e -index with -on, -setting, -moveTo or -remove turns one edit on or off, changes its settings, moves it or takes it out, as one step of undo; -q -index says what an edit holds.
 
 Arguments: objects
 
@@ -20540,7 +20540,14 @@ Arguments: objects
 | `editList` | `el` | With -q: each edit's type, source first (the default). |
 | `count` | `c` | With -q: how many edits the node holds. |
 | `joinNew` | `jn` | With -fold or -edit: whether new edits on the mesh join the node. With -q: whether they do. |
-| `edit` | `e` | Edit mode: change -joinNew on the nodes named (or the nodes feeding the meshes named). |
+| `index` | `ix` | Which edit of the node, 0 being the first (nearest the source). With -e: the edit -on, -setting, -moveTo or -remove change. With -q: that edit's type, or with -on, -settings or -components what it holds. |
+| `on` | `on` | With -e -index: turn the edit on or off (off, it passes the mesh through). With -q -index: whether it is on. |
+| `setting` | `st` | With -e -index: a setting's name and its new value, named as its command's flag (offset, divisions); give the flag again for more. The value is read as the kind the setting holds. |
+| `settings` | `sts` | With -q -index: the edit's settings as names and values in pairs, by name. |
+| `components` | `cmp` | With -q -index: the components the edit works on. |
+| `moveTo` | `mt` | With -e -index: move the edit to this place in the list. |
+| `remove` | `rm` | With -e -index: take the edit out of the node. |
+| `edit` | `e` | Edit mode: change -joinNew on the nodes named (or the nodes feeding the meshes named), or with -index one edit of a node. |
 | `query` | `q` | Query mode. |
 
 ## polyEvaluate

@@ -141,6 +141,12 @@ def run():
             if w.isVisible() and "Script Editor" in w.windowTitle():
                 place(w, 330, 700, 1100, 300)
     cmds.select(clear=True)
+    # The box filling the view, and the Script Editor's history clear of this script's own lines.
+    cmds.viewFit("persp", all=True)
+    try:
+        cmds.scriptEditorInfo(clearHistory=True)
+    except Exception:
+        pass
     settle(1.0)
     check["order"] = rows_now()
     check["on"] = [on(i) for i in range(5)]
@@ -196,31 +202,29 @@ def run():
                 check.setdefault("no_dialog", 0)
                 check["no_dialog"] += 1
                 return
-            if wide:
-                xdotool("windowmove", int(dialog.winId()), 2500, 300)
             field = dialog.findChild(QLineEdit, "setting_offset")
             spot = field.mapToGlobal(field.rect().center())
             keys = "ctrl+a" + (" Return" if accept else " Escape")
             shot_cmd = ""
-            subprocess.Popen(["sh", "-c", "xdotool mousemove %d %d; sleep 0.2; xdotool click 1; sleep 0.2; xdotool key ctrl+a; xdotool type --delay 40 '%s'; sleep 0.6; %s xdotool key %s"
+            subprocess.Popen(["sh", "-c", "xdotool mousemove %d %d; sleep 0.2; xdotool click 1; sleep 0.2; xdotool key ctrl+a; xdotool type --delay 40 '%s'; sleep 1.8; %s xdotool key %s"
                               % (spot.x(), spot.y(), value, shot_cmd, "Return" if accept else "Escape")])
             if shot and keep:
-                QTimer.singleShot(2200, lambda: QApplication.primaryScreen().grabWindow(0).save(str(Path(keep) / (shot + ".png"))))
+                QTimer.singleShot(1500, lambda: QApplication.primaryScreen().grabWindow(0).save(str(Path(keep) / (shot + ".png"))))
         return go
 
     QTimer.singleShot(1500, type_in("0.2", True, "fold_rows_3_settings"))
     click(text_x, row_y(0), 1, 2)
-    settle(4.0)
+    settle(5.0)
     check["offset_after_ok"] = float(setting(0, "offset"))
     # Cancel changes nothing.
     QTimer.singleShot(1500, type_in("0.05", False))
     click(text_x, row_y(0), 1, 2)
-    settle(4.0)
+    settle(5.0)
     check["offset_after_cancel"] = float(setting(0, "offset"))
     # A wrong value is an error, and nothing changes.
     QTimer.singleShot(1500, type_in("lots", True))
     click(text_x, row_y(0), 1, 2)
-    settle(4.0)
+    settle(5.0)
     check["offset_after_wrong"] = float(setting(0, "offset"))
     screen("fold_rows_4_after")
     # One step of undo takes the setting back.
@@ -259,8 +263,8 @@ QApplication.instance().quit()
     assert abs(got["offset_after_cancel"] - 0.2) < 1e-9 and abs(got["offset_after_wrong"] - 0.2) < 1e-9, got
     assert abs(got["offset_after_undo"] - 0.1) < 1e-9, "one step of undo: %r" % got
     assert got["alive"] == "stillHere", got
-    said = [l for l in done.stderr.splitlines() if "polyEdits" in l]
-    assert any("offset takes a number, not lots" in l for l in said), said[-6:]
+    said = [l for l in done.stderr.splitlines() if "polyEdits" in l or "Error" in l]
+    assert any("offset takes a number, not lots" in l for l in said), done.stderr[-3000:]
     if pictures:
         (pictures / "fold_rows_script_editor_lines.txt").write_text("\n".join(said) + "\n")
 print("Fold rows passed.")
