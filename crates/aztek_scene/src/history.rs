@@ -592,6 +592,7 @@ pub fn insert(
     spec: Option<&SymmetrySpec>,
 ) -> CmdResult<NodeId> {
     let t = types::find(op.node_type).ok_or_else(|| CommandError::new(format!("no history node type {}", op.node_type)))?;
+    join_trailing(g, mesh);
     let (base, src) = upstream(g, mesh)?;
     // The node type's number isn't part of its name: polyBevel3 makes polyBevel1.
     let h = g.create_node(&t, if op.node_type == "polyBevel3" { "polyBevel1" } else { "" }, NO_NODE, true)?;
@@ -1409,12 +1410,35 @@ pub fn tweak_node(g: &mut Graph, mesh: NodeId) -> CmdResult<Option<NodeId>> {
     if g.node(src.node).is_some_and(|n| n.ty().name == TWEAK_TYPE) && src.attr == OUTPUT as i32 {
         return Ok(Some(src.node));
     }
+    // Moves after a modelling node that takes new edits: the edit before them joins it first.
+    if join_trailing(g, mesh) {
+        let (b, s) = crate::modifiers::chain_base(g, mesh);
+        let Some(s) = s else { return Ok(None) };
+        return tweak_after(g, b, s).map(Some);
+    }
+    tweak_after(g, base, src).map(Some)
+}
+
+/// A new polyTweak between src and base.
+fn tweak_after(g: &mut Graph, base: PlugRef, src: PlugRef) -> CmdResult<NodeId> {
     let t = types::find(TWEAK_TYPE).unwrap();
     let tw = g.create_node(&t, "", NO_NODE, true)?;
     g.disconnect(&base);
     g.connect(&src, &plug(tw, INPUT_POLYMESH), false)?;
     g.connect(&plug(tw, OUTPUT), &base, false)?;
-    Ok(Some(tw))
+    Ok(tw)
+}
+
+/// The edits after a modelling node that takes new edits join it (`crate::poly_edits::join_trailing`). Whether any
+/// did. A join that cannot be made leaves the history as it was and never stops the edit that asked.
+fn join_trailing(g: &mut Graph, mesh: NodeId) -> bool {
+    match crate::poly_edits::join_trailing(g, mesh) {
+        Ok(r) => r.is_some(),
+        Err(e) => {
+            log::warn!("{}: the edits after it could not join it: {e}", crate::poly_edits::TYPE);
+            false
+        }
+    }
 }
 
 /// Stores moved as the tweak's result: each point's offset from the tweak's input. moved has the input's topology.

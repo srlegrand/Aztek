@@ -20528,7 +20528,7 @@ Arguments: UVs, faces or meshes (the selection when none)
 
 ## polyEdits
 
-The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds.
+The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds. -joinNew with -fold or -edit sets whether new edits on the mesh join the node (the newest stays its own node until the next is made); -q -joinNew says.
 
 Arguments: objects
 
@@ -20539,6 +20539,8 @@ Arguments: objects
 | `name` | `n` | With -fold: the new node's name. |
 | `editList` | `el` | With -q: each edit's type, source first (the default). |
 | `count` | `c` | With -q: how many edits the node holds. |
+| `joinNew` | `jn` | With -fold or -edit: whether new edits on the mesh join the node. With -q: whether they do. |
+| `edit` | `e` | Edit mode: change -joinNew on the nodes named (or the nodes feeding the meshes named). |
 | `query` | `q` | Query mode. |
 
 ## polyEvaluate

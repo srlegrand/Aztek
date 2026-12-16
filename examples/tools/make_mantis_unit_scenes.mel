@@ -182,6 +182,19 @@ polyEdits -fold box;
 polySmooth -dv 1 box;
 mantisSave("geometry", "a_fold_with_an_edit_after_it");
 
+// A fold that takes new edits (polyEdits -fold -joinNew 1): the extrude, the point moves and the bevel made after it
+// joined it one behind, so the history is the fold and the newest edit, the delete, still a node of its own.
+file -f -new;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+polyExtrudeFacet -ltz 0.8 box.f[1];
+polyEdits -fold -joinNew 1 -n "boxEdits" box;
+polyExtrudeFacet -ltz 0.5 -ls 0.7 0.7 0 box.f[1];
+move -r 0.2 0 0 box.vtx[2];
+move -r 0 0.3 0 box.vtx[3];
+polyBevel3 -o 0.1 box.e[4];
+delete box.f[3];
+mantisSave("geometry", "new_edits_joining_a_fold");
+
 // ========================================================================================================== Simulation
 // A sheet of cloth dropped on a ball and a floor (an example until 15/12/2026).
 file -f -new;

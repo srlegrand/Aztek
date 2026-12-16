@@ -7,6 +7,10 @@
 //! "components": "f[1]", "symmetryAxis": -1, "symmetryOffset": 0, "settings": {...}}`, its settings named as its
 //! command's flags; point moves are `{"type": "polyTweak", "on": true, "points": [[id, x, y, z], ...]}`. Each runs as
 //! its own node would: an edit that fails passes its input on, with a warning.
+//!
+//! With `joinNewEdits` on (`polyEdits -fold -joinNew 1`, or `-edit -joinNew 1` later), new edits on the mesh join the
+//! node: the newest edit stays its own node while it is worked on (its manipulator and the Channel Box drive it, and
+//! the command returns it, as the reference's do), and it joins the node when the next edit or point move is made.
 
 use std::any::Any;
 use std::sync::Arc;
@@ -29,6 +33,8 @@ pub const IN: usize = 0;
 pub const OUT: usize = 1;
 /// The edits as JSON, source first.
 pub const EDITS: usize = 2;
+/// Whether new edits on the mesh join the node.
+pub const JOIN: usize = 3;
 
 /// Attributes every node has: never an edit's setting.
 const NODE_ATTRS: [&str; 6] = ["caching", "frozen", "isHistoricallyInteresting", "nodeState", "binMembership", "message"];
@@ -147,6 +153,15 @@ pub fn register_type() {
                 default_value: PlugValue::String("[]".into()),
                 flags: flags::INPUT | flags::STORABLE | flags::HIDDEN,
                 doc: "The edits, source first, as JSON: each with its type, whether it is on, its components and its settings.".into(),
+                ..Default::default()
+            },
+            AttrDef {
+                name: "joinNewEdits".into(),
+                short_name: "jne".into(),
+                ty: PlugType::Bool,
+                default_value: PlugValue::Bool(false),
+                flags: flags::INPUT | flags::STORABLE,
+                doc: "New edits on the mesh join this node: the newest stays its own node until the next edit or point move is made.".into(),
                 ..Default::default()
             },
         ],
@@ -295,6 +310,46 @@ pub fn fold(g: &mut Graph, mesh: NodeId, name: &str) -> CmdResult<NodeId> {
     Ok(node)
 }
 
+/// Whether new edits on the mesh this node feeds join it.
+pub fn joins(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| n.ty().name == TYPE && matches!(n.value(JOIN), PlugValue::Bool(true)))
+}
+
+/// When the edits nearest mesh (per-edit nodes and point moves) sit right after an azPolyEdits node whose
+/// `joinNewEdits` is on, puts them into that node, in order, in their place, and returns it. Nothing changes, and
+/// None comes back, when there is no such node, when it is off or blocking, or when one of the edits cannot go into it
+/// (a setting driven by a connection, an output feeding more than one mesh, a blocking edit).
+pub fn join_trailing(g: &mut Graph, mesh: NodeId) -> CmdResult<Option<NodeId>> {
+    let (base, _) = crate::modifiers::chain_base(g, mesh);
+    // Nearest the mesh first.
+    let mut run: Vec<NodeId> = Vec::new();
+    let mut p = base;
+    let target = loop {
+        match foldable_source(g, &p) {
+            Ok(Some(id)) if is_poly_edits(g, id) => break id,
+            Ok(Some(id)) if !run.contains(&id) => {
+                run.push(id);
+                p = plug(id, INPUT_POLYMESH);
+            }
+            _ => return Ok(None),
+        }
+    };
+    if run.is_empty() || !joins(g, target) || crate::history_qe::node_state(g.node(target).unwrap().data()) != 0 {
+        return Ok(None);
+    }
+    g.evaluate();
+    let mut edits = edits_of(g.node(target).unwrap().data());
+    edits.extend(run.iter().rev().flat_map(|&id| entry_of(g, id)));
+    g.set_value(plug(target, EDITS), PlugValue::String(Value::Array(edits).to_string()))?;
+    g.disconnect(&plug(*run.last().unwrap(), INPUT_POLYMESH));
+    g.disconnect(&base);
+    for &id in &run {
+        g.delete_node(id)?;
+    }
+    g.connect(&plug(target, OUT), &base, false)?;
+    Ok(Some(target))
+}
+
 /// Gives a fold's edits back as per-edit nodes, in its place. Returns them, source first.
 pub fn unfold(g: &mut Graph, node: NodeId) -> CmdResult<Vec<NodeId>> {
     let Some(n) = g.node(node) else { return Err(CommandError::new("no such node")) };
@@ -372,16 +427,31 @@ fn poly_edits(s: &mut Session, a: &Args) -> CmdResult {
         if is_poly_edits(g, id) {
             return Ok(id);
         }
-        // A mesh: the fold feeding it.
+        // A mesh: the fold nearest it, past the edits made after it.
         let sh = mesh_of(g, name)?;
-        let (base, _) = crate::modifiers::chain_base(g, sh);
-        match g.source(&base) {
-            Some(src) if is_poly_edits(g, src.node) => Ok(src.node),
-            _ => Err(CommandError::new(format!("{name}: no azPolyEdits node feeds it"))),
+        let (mut p, _) = crate::modifiers::chain_base(g, sh);
+        let mut seen = Vec::new();
+        while let Some(src) = g.source(&p) {
+            let id = src.node;
+            if is_poly_edits(g, id) {
+                return Ok(id);
+            }
+            let edit = g.node(id).is_some_and(|n| n.ty().name == TWEAK_TYPE || (n.ty().is_a(BASE_TYPE) && history::op(&n.ty().name).is_some()));
+            if !edit || src.attr != OUTPUT as i32 || seen.contains(&id) {
+                break;
+            }
+            seen.push(id);
+            p = plug(id, INPUT_POLYMESH);
         }
+        Err(CommandError::new(format!("{name}: no azPolyEdits node feeds it")))
     };
+    let join_new = a.flags.get("joinNew").and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|i| i != 0)));
     if a.bool("query") {
         let id = node_of(g, &targets[0])?;
+        let asked = a.get("queried").and_then(Value::as_array).is_some_and(|q| q.iter().any(|f| f == "joinNew" || f == "jn"));
+        if asked || a.flags.contains_key("joinNew") {
+            return Ok(json!(joins(g, id)));
+        }
         let edits = edits_of(g.node(id).unwrap().data());
         if a.bool("count") {
             return Ok(json!(edits.len()));
@@ -392,8 +462,29 @@ fn poly_edits(s: &mut Session, a: &Args) -> CmdResult {
     }
     let fold_it = a.bool("fold");
     let unfold_it = a.bool("unfold");
+    if a.bool("edit") {
+        if fold_it || unfold_it {
+            return Err(CommandError::new("polyEdits: -edit does not go with -fold or -unfold"));
+        }
+        let Some(on) = join_new else { return Err(CommandError::new("polyEdits: -edit needs -joinNew")) };
+        let nodes: Vec<NodeId> = targets.iter().map(|t| node_of(g, t)).collect::<CmdResult<_>>()?;
+        g.open_chunk("Join New Edits");
+        let mut r = Ok(());
+        for &id in &nodes {
+            if let Err(e) = g.set_value(plug(id, JOIN), PlugValue::Bool(on)) {
+                r = Err(CommandError::new(e.to_string()));
+                break;
+            }
+        }
+        g.close_chunk();
+        r?;
+        return Ok(json!(nodes.iter().map(|&id| g.path(id)).collect::<Vec<_>>()));
+    }
     if fold_it == unfold_it {
         return Err(CommandError::new("polyEdits: give -fold or -unfold"));
+    }
+    if unfold_it && join_new.is_some() {
+        return Err(CommandError::new("polyEdits: -joinNew goes with -fold or -edit"));
     }
     if fold_it {
         let meshes: Vec<NodeId> = targets.iter().map(|t| mesh_of(g, t)).collect::<CmdResult<_>>()?;
@@ -403,7 +494,15 @@ fn poly_edits(s: &mut Session, a: &Args) -> CmdResult {
         let mut r = Ok(());
         for m in meshes {
             match fold(g, m, if out.is_empty() { &name } else { "" }) {
-                Ok(id) => out.push(g.path(id)),
+                Ok(id) => {
+                    if let Some(on) = join_new {
+                        if let Err(e) = g.set_value(plug(id, JOIN), PlugValue::Bool(on)) {
+                            r = Err(CommandError::new(e.to_string()));
+                            break;
+                        }
+                    }
+                    out.push(g.path(id))
+                }
                 Err(e) => {
                     r = Err(e);
                     break;
@@ -438,7 +537,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::<Session>::new(
             "polyEdits",
-            "The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds.",
+            "The modelling node: -fold puts the run of edits feeding a mesh (its per-edit history nodes and point moves) into one azPolyEdits node and returns it; -unfold gives a node's edits back as per-edit nodes and returns them. -q lists the edits a node (or the node feeding a mesh) holds. -joinNew with -fold or -edit sets whether new edits on the mesh join the node (the newest stays its own node until the next is made); -q -joinNew says.",
             poly_edits,
         )
         .positional("objects")
@@ -447,6 +546,8 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(FlagDef::new("name", "n", ArgType::String, Value::Null, "With -fold: the new node's name."))
         .flag(FlagDef::new("editList", "el", ArgType::Bool, Value::Null, "With -q: each edit's type, source first (the default)."))
         .flag(FlagDef::new("count", "c", ArgType::Bool, Value::Null, "With -q: how many edits the node holds."))
+        .flag(FlagDef::new("joinNew", "jn", ArgType::Bool, Value::Null, "With -fold or -edit: whether new edits on the mesh join the node. With -q: whether they do."))
+        .flag(FlagDef::new("edit", "e", ArgType::Bool, Value::Null, "Edit mode: change -joinNew on the nodes named (or the nodes feeding the meshes named)."))
         .flag(FlagDef::new("query", "q", ArgType::Bool, Value::Null, "Query mode."))
         .flag(FlagDef::new("queried", "", ArgType::List, Value::Null, "Flags asked about in query mode.")),
     );
