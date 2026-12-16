@@ -522,6 +522,12 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Lighting, all 9 scenes (3 examples, 6 unit scenes, `the_last_act` and the three light
+  linking scenes among them): `context_stability.py lighting lighting` under Xvfb. Aztek was there at the end and no
+  dialog came up; 3 to 6 menus opened in each. The one error line, once a scene, was Make Light Links from the Tab
+  menu with no light selected; its message now says what to select (`lightlink: select at least one light and one
+  object`). Nothing else found.
+
 - 16/12/2026: Lighting 6.1a, light linking in the Lighting context (`aztek_host/src/context_graph.rs`). The line
   under each light says `lights all N`, `lights n of N` or `lights none`; a light that lights some but not all, and
   no more than 12 (`LINKS_SHOWN`), is wired to each object it lights, at the edge; an object selected in the scene
