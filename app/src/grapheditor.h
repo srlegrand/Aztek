@@ -10,6 +10,7 @@
 #include <QPointF>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <QWidget>
 
@@ -197,9 +198,11 @@ class ChannelPanel;
 class GraphSplitContainer;
 class GraphEditor : public QWidget {
     Q_OBJECT
+    Q_PROPERTY(QStringList selectedCurves READ selectedCurves)
 public:
     explicit GraphEditor(QWidget* parent = nullptr);
     void refresh();
+    QStringList selectedCurves() const;
 protected:
     void showEvent(QShowEvent*) override;
 private:

@@ -3691,6 +3691,15 @@ void GraphEditor::build_menus(QVBoxLayout* v) {
     plain_action(help, "Maya Home Page", [] { QDesktopServices::openUrl(QUrl("https://srlegrand.github.io/Aztek/")); });
 }
 
+QStringList GraphEditor::selectedCurves() const {
+    QStringList out;
+    if (panel_) {
+        out = panel_->selected_curves().values();
+        out.sort();
+    }
+    return out;
+}
+
 QVector<CurveView> GraphEditor::curves_from_json(const QJsonObject& r, QStringList* key_list) const {
     QVector<CurveView> curves;
     for (const QJsonValue& ov : r["objects"].toArray()) {
@@ -4155,19 +4164,24 @@ void GraphEditor::refresh() {
     for (const CurveView& c : curves) liveCurves.insert(c.curve);
     pinned_.intersect(liveCurves);
     panel_->set_pinned(pinned_);
-    panel_->set_objects(objects);
     const bool responseClipMode = r["clipMode"].toBool();
+    if (responseClipMode && !in_clip_mode_) {
+        // Snapshot before set_objects intersects the selection against the clip curves, whose names differ.
+        pre_clip_selection_ = panel_->selected_curves();
+        in_clip_mode_ = true;
+    }
+    panel_->set_objects(objects);
     if (responseClipMode) {
-        if (!in_clip_mode_) {
-            pre_clip_selection_ = panel_->selected_curves();
-            in_clip_mode_ = true;
-        }
         QSet<QString> clipCurves;
         for (const CurveView& cv : curves) clipCurves.insert(cv.curve);
         if (!clipCurves.isEmpty() && panel_->selected_curves() != clipCurves) panel_->select_curves(clipCurves);
     } else if (in_clip_mode_) {
         in_clip_mode_ = false;
-        panel_->select_curves(pre_clip_selection_);
+        QSet<QString> restore;
+        for (const QString& curve : pre_clip_selection_) {
+            if (liveCurves.contains(curve)) restore.insert(curve);
+        }
+        if (panel_->selected_curves() != restore) panel_->select_curves(restore);
         pre_clip_selection_.clear();
     }
     // Show Animated Shapes controls whether one, all or no animated shapes are listed per object; expand carrying nodes for All/One.
