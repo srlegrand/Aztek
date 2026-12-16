@@ -161,6 +161,7 @@ private:
     void sync_pivot_to_selection();
     QString pivot_sel_key_;
     void pick(QPointF pos, QPointF to, bool rect, Qt::KeyboardModifiers mods);
+    void cancel_canvas_manipulator();
     void tool_press(QMouseEvent* e);
     void pick_lasso(Qt::KeyboardModifiers mods);
     void pick_path(QPointF pos);

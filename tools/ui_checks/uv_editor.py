@@ -308,6 +308,87 @@ def main():
         clear_btn.click(); QTest.qWait(250)
         check("Clear Selection clears scene selection in object mode", cmds.ls(sl=True, flatten=True) == [], cmds.ls(sl=True, flatten=True))
 
+        # Object Mode hides/deactivates only the on-canvas manipulator; toolkit and menu transforms still act on the
+        # whole UV set, and returning to a UV/component mode brings the manipulator back.
+        def yellow_manip_pixels():
+            im = canvas.grab().toImage(); n = 0
+            for y in range(0, im.height(), 2):
+                for x in range(0, im.width(), 2):
+                    c = im.pixelColor(x, y)
+                    if c.red() > 185 and c.green() > 165 and c.blue() < 130 and abs(c.red() - c.green()) < 80:
+                        n += 1
+            return n
+        def uv_of(mesh, map_id):
+            return tuple(cmds.polyEditUV("%s.map[%d]" % (mesh, map_id), query=True))
+        cmds.polyCube(name="objManip")
+        cmds.select("objManip.map[0:3]", replace=True); QTest.qWait(250)
+        canvas.setFocus()
+        check("UV mode draws the canvas manipulator", yellow_manip_pixels() > 0, yellow_manip_pixels())
+        cmds.selectMode(object=True); cmds.select("objManip", replace=True); QTest.qWait(250)
+        check("Object Mode hides the on-canvas manipulator", yellow_manip_pixels() == 0, yellow_manip_pixels())
+        old0 = uv_of("objManip", 0); old10 = uv_of("objManip", 10)
+        old_pt = uv_screen(0.5, 0.125)
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=old_pt); QTest.qWait(40)
+        drag_old = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(old_pt + QtCore.QPoint(60, 0)),
+                                     QtCore.QPointF(canvas.mapToGlobal(old_pt + QtCore.QPoint(60, 0))),
+                                     QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_old); QTest.qWait(40)
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=old_pt + QtCore.QPoint(60, 0)); QTest.qWait(150)
+        check("Object Mode blocks dragging through the hidden manipulator",
+              uv_of("objManip", 0) == old0 and uv_of("objManip", 10) == old10,
+              (old0, uv_of("objManip", 0), old10, uv_of("objManip", 10)))
+        check("Object Mode leaves object selection intact", "objManip" in (cmds.ls(sl=True) or []), cmds.ls(sl=True))
+        cmds.select("objManip.map[0:3]", replace=True); QTest.qWait(250)
+        check("UV/component mode re-enables the canvas manipulator", yellow_manip_pixels() > 0, yellow_manip_pixels())
+        cmds.selectMode(object=True); cmds.select("objManip", replace=True); QTest.qWait(250)
+        check("Object Mode hides the manipulator again for toolkit transforms", yellow_manip_pixels() == 0, yellow_manip_pixels())
+
+        b0 = uv_of("objManip", 0); b10 = uv_of("objManip", 10)
+        cur_u = find("uvTkMoveU").value()
+        find("uvTkMoveU").setValue(cur_u + 0.25); find("uvTkMoveU").editingFinished.emit(); QTest.qWait(250)
+        a0 = uv_of("objManip", 0); a10 = uv_of("objManip", 10)
+        check("Object Mode Move field moves the whole UV set",
+              abs((a0[0] - b0[0]) - 0.25) < 1e-4 and abs(a0[1] - b0[1]) < 1e-4 and
+              abs((a10[0] - b10[0]) - 0.25) < 1e-4 and abs(a10[1] - b10[1]) < 1e-4,
+              (b0, a0, b10, a10))
+        b0 = uv_of("objManip", 0); b10 = uv_of("objManip", 10)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_Right); QTest.qWait(250)
+        a0 = uv_of("objManip", 0); a10 = uv_of("objManip", 10)
+        check("Object Mode arrow keys nudge the whole UV set",
+              abs((a0[0] - b0[0]) - 0.1) < 1e-4 and abs(a0[1] - b0[1]) < 1e-4 and
+              abs((a10[0] - b10[0]) - 0.1) < 1e-4 and abs(a10[1] - b10[1]) < 1e-4,
+              (b0, a0, b10, a10))
+        move_body = find("uvTkMoveBody")
+        pad_right = next(b for b in move_body.findChildren(QtWidgets.QToolButton)
+                         if b.toolTip().startswith("Move right along U"))
+        b0 = uv_of("objManip", 0); b10 = uv_of("objManip", 10)
+        pad_right.click(); QTest.qWait(250)
+        a0 = uv_of("objManip", 0); a10 = uv_of("objManip", 10)
+        check("Object Mode nudge pad moves the whole UV set",
+              abs((a0[0] - b0[0]) - 0.1) < 1e-4 and abs(a0[1] - b0[1]) < 1e-4 and
+              abs((a10[0] - b10[0]) - 0.1) < 1e-4 and abs(a10[1] - b10[1]) < 1e-4,
+              (b0, a0, b10, a10))
+        b0 = uv_of("objManip", 0); b10 = uv_of("objManip", 10)
+        find("uvTkRotateCcw").click(); QTest.qWait(250)
+        a0 = uv_of("objManip", 0); a10 = uv_of("objManip", 10)
+        check("Object Mode Rotate button turns the whole UV set",
+              any(abs(a0[k] - b0[k]) > 1e-4 for k in range(2)) and any(abs(a10[k] - b10[k]) > 1e-4 for k in range(2)),
+              (b0, a0, b10, a10))
+        b0 = uv_of("objManip", 0); b10 = uv_of("objManip", 10)
+        find("uvTkScaleBtn").click(); QTest.qWait(250)
+        a0 = uv_of("objManip", 0); a10 = uv_of("objManip", 10)
+        check("Object Mode Scale button scales the whole UV set",
+              any(abs(a0[k] - b0[k]) > 1e-4 for k in range(2)) and any(abs(a10[k] - b10[k]) > 1e-4 for k in range(2)),
+              (b0, a0, b10, a10))
+        b0 = uv_of("objManip", 0); b10 = uv_of("objManip", 10)
+        find_action("Modify", "Flip").trigger(); QTest.qWait(250)
+        a0 = uv_of("objManip", 0); a10 = uv_of("objManip", 10)
+        check("Object Mode menu Flip mirrors the whole UV set",
+              any(abs(a0[k] - b0[k]) > 1e-4 for k in range(2)) and any(abs(a10[k] - b10[k]) > 1e-4 for k in range(2)),
+              (b0, a0, b10, a10))
+        check("Object Mode transforms leave the object selection intact",
+              cmds.ls(sl=True, flatten=True) == ["objManip"], cmds.ls(sl=True, flatten=True))
+
         # Measure: U/V distance from selection bbox, angle from exactly two UVs.
         cmds.polyCube(name="measProbe")
         cmds.polyEditUV("measProbe.map[0]", relative=False, u=0.2, v=0.3)

@@ -333,6 +333,18 @@ fn propagate_skips_different_topology_and_maps_reordered_meshes() {
     assert_eq!(c.mel("polyUVSet -q -auv dstTri;"), json!(["map1"]));
     assert_eq!(c.mel("polyEvaluate -uv dstTri;"), dst_tri_uv);
 
+    // Two pentagons with the same vertex set but different boundary order (edge AB is absent from dst): the
+    // mapped face loop does not match even up to rotation and reversal, so propagation must skip.
+    c.mel("polyCreateFacet -n srcP -p 0 0 0 -p 2 0 0 -p 2 0 2 -p 1 0 1 -p 0 0 2;");
+    c.mel("polyCreateFacet -n dstP -p 0 0 0 -p 1 0 1 -p 2 0 0 -p 2 0 2 -p 0 0 2;");
+    c.mel("polyUVSet -create -uvSet \"lm\" srcP;");
+    c.mel("polyUVSet -currentUVSet -uvSet \"lm\" srcP;");
+    c.mel("polyEditUV -r 0 -u 0.15 -v 0.45 srcP.map[0];");
+    let dst_p_uv = c.mel("polyEvaluate -uv dstP;");
+    assert_eq!(c.mel("texPropagateUVSet -uvSet \"lm\" -source srcP dstP;"), json!([]));
+    assert_eq!(c.mel("polyUVSet -q -auv dstP;"), json!(["map1"]));
+    assert_eq!(c.mel("polyEvaluate -uv dstP;"), dst_p_uv);
+
     // The indexed fallback still accepts identical face/vertex correspondence when positions differ.
     c.mel("polyCube -n srcF; polyCube -n dstF;");
     c.mel("polyUVSet -create -uvSet \"lm\" srcF;");

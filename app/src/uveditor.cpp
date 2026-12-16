@@ -155,10 +155,24 @@ void UvCanvas::set_data(const QJsonObject& d) {
 
 void UvCanvas::set_mode(const QString& m) {
     mode_ = m;
+    if (m == "object") cancel_canvas_manipulator();
     // The selection type is the scene's, shared with the views. Object mode shows the shells alone, no UV points (#99).
     if (m == "face" || m == "edge" || m == "uv" || m == "object" || m == "vertex") exec("selectMode", QJsonObject{{"args", QJsonArray{m}}});
     else if (m == "shell") exec("selectType", QJsonObject{{"meshUVShell", true}});
     update();
+}
+
+// Object Mode has no on-canvas UV manipulator: drop an active pivot drag or edit-pivot and take back any preview.
+void UvCanvas::cancel_canvas_manipulator() {
+    pivot_drag_ = false;
+    if (drag_ == Mode::Drag) {
+        if (applied_) {
+            aztek_retract();
+            applied_ = false;
+        }
+        drag_ = Mode::None;
+    }
+    if (editing_pivot) set_editing_pivot(false);
 }
 
 QStringList UvCanvas::mesh_paths() const {
@@ -229,6 +243,10 @@ void UvCanvas::set_pivot(QPointF uv) {
 }
 
 void UvCanvas::set_editing_pivot(bool on) {
+    if (on && mode_ == "object") {
+        if (!editing_pivot) emit editingPivotChanged(false);
+        return;
+    }
     if (editing_pivot == on) return;
     editing_pivot = on;
     pivot_drag_ = false;
@@ -329,6 +347,7 @@ QPointF UvCanvas::snap_pivot(QPointF pos) const {
 
 void UvCanvas::follow_mode(const QString& m) {
     mode_ = m;
+    if (m == "object") cancel_canvas_manipulator();
     update();
 }
 
@@ -580,6 +599,9 @@ QHash<int, QSet<int>> UvCanvas::active_maps() const {
                         s.insert(f.maps[k]);
                         s.insert(f.maps[(k + 1) % f.maps.size()]);
                     }
+        } else if (mode_ == "object") {
+            // Toolkit/menu transforms work on the whole UV set of each shown object in Object Mode.
+            for (int i = 0; i < m.maps.size(); ++i) s.insert(i);
         }
         if (!s.isEmpty()) out[mi] = s;
     }
@@ -920,9 +942,10 @@ void UvCanvas::paintEvent(QPaintEvent*) {
             }
         }
     }
-    // The manipulator at the active pivot: the manual one, or the selection / UV-area preset.
+    // The manipulator at the active pivot: the manual one, or the selection / UV-area preset. Object Mode hides the
+    // on-canvas UV manipulator (and pivot marker) while toolkit and menu transforms still work on the whole UV set.
     QPointF c = pivot();
-    if (c.x() > -1e8 && tool_ != "select") {
+    if (mode_ != "object" && c.x() > -1e8 && tool_ != "select") {
         QPointF o = to_screen(c);
         p.setRenderHint(QPainter::Antialiasing);
         if (tool_ == "move") {
@@ -963,7 +986,7 @@ void UvCanvas::paintEvent(QPaintEvent*) {
         p.setBrush(QColor(160, 90, 230));
         for (const QPointF& q : lat_pts_) p.drawRect(QRectF(to_screen(q) - QPointF(3, 3), QSizeF(6, 6)));
     }
-    if (has_pivot) {
+    if (has_pivot && mode_ != "object") {
         // The Transform section's own pivot, highlighted while Edit Pivot is active.
         const QPointF o = to_screen(pivot_uv);
         p.setRenderHint(QPainter::Antialiasing);
@@ -1015,6 +1038,8 @@ void UvCanvas::paintEvent(QPaintEvent*) {
 }
 
 int UvCanvas::handle_at(QPointF pos) const {
+    // Object Mode has no on-canvas manipulator handles to hit.
+    if (mode_ == "object") return -1;
     QPointF c = pivot();
     if (c.x() < -1e8 || tool_ == "select") return -1;
     QPointF o = to_screen(c);
@@ -1207,7 +1232,7 @@ void UvCanvas::mousePressEvent(QMouseEvent* e) {
         mode_menu(e->globalPosition().toPoint(), e->modifiers());
         return;
     }
-    if (e->button() == Qt::LeftButton && editing_pivot) {
+    if (e->button() == Qt::LeftButton && editing_pivot && mode_ != "object") {
         pivot_uv = snap_pivot(e->position());
         has_pivot = true;
         pivot_sel_key_ = selection_key();
@@ -1254,7 +1279,7 @@ void UvCanvas::mousePressEvent(QMouseEvent* e) {
     if (e->button() == Qt::LeftButton || e->button() == Qt::MiddleButton) {
         int h = handle_at(e->position());
         bool mid = e->button() == Qt::MiddleButton;
-        if ((h >= 0 || mid) && tool_ != "select" && !active_maps().isEmpty()) {
+        if (mode_ != "object" && (h >= 0 || mid) && tool_ != "select" && !active_maps().isEmpty()) {
             drag_ = Mode::Drag;
             handle_ = mid ? (h > 0 ? h : 3) : h;
             pivot_ = pivot();
@@ -1541,6 +1566,10 @@ void UvCanvas::keyPressEvent(QKeyEvent* e) {
     }
     if ((e->key() == Qt::Key_D || e->key() == Qt::Key_Insert) && !e->isAutoRepeat()) {
         // Edit Pivot on and off, as the reference's D and Insert keys. Leaving it leaves the pivot where it was put.
+        if (mode_ == "object") {
+            set_editing_pivot(false);
+            return;
+        }
         set_editing_pivot(!editing_pivot);
         return;
     }

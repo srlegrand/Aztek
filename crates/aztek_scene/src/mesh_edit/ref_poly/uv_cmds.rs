@@ -23,6 +23,29 @@ fn corners_of(m: &Mesh, t: &Target, tp: &UvTopo) -> Vec<Index> {
     out.into_iter().collect()
 }
 
+/// Canonical form of a polygon's vertex loop, up to cyclic rotation and reversal. Two faces with the same vertex set
+/// but different boundary edges (for example A B C D E and A D B C E) get different keys.
+fn canonical_face_loop(pts: &[Index]) -> Vec<Index> {
+    if pts.is_empty() {
+        return Vec::new();
+    }
+    let n = pts.len();
+    let mut best: Option<Vec<Index>> = None;
+    for reversed in [false, true] {
+        for start in 0..n {
+            let mut candidate = Vec::with_capacity(n);
+            for k in 0..n {
+                let index = if reversed { (start + n - k) % n } else { (start + k) % n };
+                candidate.push(pts[index]);
+            }
+            if best.as_ref().is_none_or(|b| candidate < *b) {
+                best = Some(candidate);
+            }
+        }
+    }
+    best.unwrap_or_default()
+}
+
 /// Maps a source UV set onto a target mesh of the same topology, returning the target corners with their UVs.
 /// Reordered faces or vertices and reversed corner order are matched by point position; identical indexing falls back
 /// to the corner ids only after verifying each face's corners and vertices still correspond. None when the target's
@@ -85,21 +108,20 @@ fn propagated_uv_corners(src: &Mesh, src_uv: &[[f32; 2]], dst: &Mesh) -> Option<
         // back to raw corner indices.
         let mut src_face_of: std::collections::BTreeMap<Vec<Index>, Index> = Default::default();
         for &f in &sf {
-            let mut pts: Vec<Index> = src.face_corners(f).into_iter().map(|c| src.corner_point(c)).collect();
-            pts.sort_unstable();
-            if src_face_of.insert(pts, f).is_some() {
+            let pts: Vec<Index> = src.face_corners(f).into_iter().map(|c| src.corner_point(c)).collect();
+            if src_face_of.insert(canonical_face_loop(&pts), f).is_some() {
                 return None;
             }
         }
         let mut out = Vec::new();
         let mut matched_src_faces = BTreeSet::new();
         for &f in &df {
-            let mut pts: Vec<Index> = dst.face_corners(f).into_iter().map(|c| dst.corner_point(c)).collect();
-            for p in &mut pts {
-                *p = point_map.get(*p as usize).copied().flatten()?;
-            }
-            pts.sort_unstable();
-            let &sf_id = src_face_of.get(&pts)?;
+            let pts: Vec<Index> = dst
+                .face_corners(f)
+                .into_iter()
+                .map(|c| point_map.get(dst.corner_point(c) as usize).copied().flatten())
+                .collect::<Option<Vec<Index>>>()?;
+            let &sf_id = src_face_of.get(&canonical_face_loop(&pts))?;
             if !matched_src_faces.insert(sf_id) {
                 return None;
             }
