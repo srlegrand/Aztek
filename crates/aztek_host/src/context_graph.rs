@@ -121,7 +121,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
             let t = type_name(g, id);
             RIG_CONSTRAINTS.contains(&t.as_str()) || (!member(g, id, "simulation") && (is_any(g, id, RIG_TYPES) || is_anim_curve(g, id) || t == "skinCluster" || aztek_scene::deform::is_deformer(&t)))
         }
-        "lighting" => is_any(g, id, LIGHT_TYPES),
+        "lighting" => is_any(g, id, LIGHT_TYPES) || aztek_scene::collections::is_collection(g, id),
         "materials" => is_shading(g, id),
         // What is written (renders, caches) and what runs it (jobs, dispatchers) are one context.
         "compute" => is_any(g, id, OUTPUT_TYPES) || is_any(g, id, COMPUTE_TYPES),
@@ -657,7 +657,7 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
     // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
     if context == "lighting" {
         let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
-        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !net.boundary.contains(i))).cloned().collect();
+        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !aztek_scene::collections::is_collection(g, *id) && !net.boundary.contains(i))).cloned().collect();
         for s in &settings {
             for l in &lights {
                 net.wire(l.clone(), s.clone());
@@ -666,20 +666,61 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
         // Light linking: a light that lights only some of the objects is wired to each of them, which stand at the
         // edge. A light that lights them all has no such wires, or every light would be wired to everything; nor
         // has one that lights more than LINKS_SHOWN, whose line says how many, or the row would run off the view.
+        // A collection is wired to what it holds (objects at the edge, lights in the network), up to LINKS_SHOWN,
+        // and a light linked to a collection is wired to it instead of to each object it holds.
+        let collections = aztek_scene::collections::all(g);
+        for &c in &collections {
+            let held: Vec<NodeId> = aztek_scene::collections::members(g, c).into_iter().filter(|&m| dag::is_transform(g, m)).collect();
+            if held.len() > LINKS_SHOWN {
+                continue;
+            }
+            for m in held {
+                let item = Item::Node(m);
+                if !net.items.contains(&item) {
+                    net.add_boundary(item.clone());
+                }
+                net.wire(Item::Node(c), item);
+            }
+        }
         let objects = lit_objects(g);
-        if !objects.is_empty() {
-            let table = aztek_scene::light_cmds::LinkTable::read(g);
-            for l in &lights {
-                let Item::Node(tr) = l else { continue };
-                let Some(shape) = aztek_scene::lights::shape_of(g, *tr) else { continue };
-                let lit = lights_what(g, &table, shape, &objects);
-                if lit.len() == objects.len() || lit.len() > LINKS_SHOWN {
-                    continue;
-                }
-                for o in lit {
-                    net.add_boundary(Item::Node(o));
+        let links = aztek_scene::light_cmds::pairs(g, aztek_scene::light_cmds::LinkKind::Link);
+        // A collection of lights linked to something is wired to it: a collection, or an object at the edge.
+        for &(end, o) in &links {
+            if !collections.contains(&end) {
+                continue;
+            }
+            if collections.contains(&o) {
+                net.wire(Item::Node(end), Item::Node(o));
+            } else if dag::is_transform(g, o) {
+                net.add_boundary(Item::Node(o));
+                net.wire(Item::Node(end), Item::Node(o));
+            }
+        }
+        let table = aztek_scene::light_cmds::LinkTable::read(g);
+        for l in &lights {
+            let Item::Node(tr) = l else { continue };
+            let Some(shape) = aztek_scene::lights::shape_of(g, *tr) else { continue };
+            let mut covered: Vec<NodeId> = Vec::new();
+            for &(end, o) in &links {
+                if (end == *tr || end == shape) && collections.contains(&o) {
                     net.wire(l.clone(), Item::Node(o));
+                    covered.extend(aztek_scene::collections::members(g, o));
                 }
+            }
+            if objects.is_empty() {
+                continue;
+            }
+            let lit = lights_what(g, &table, shape, &objects);
+            if lit.len() == objects.len() {
+                continue;
+            }
+            let direct: Vec<NodeId> = lit.into_iter().filter(|o| !covered.contains(o)).collect();
+            if direct.len() > LINKS_SHOWN {
+                continue;
+            }
+            for o in direct {
+                net.add_boundary(Item::Node(o));
+                net.wire(l.clone(), Item::Node(o));
             }
         }
         // An object selected in the scene stands at the edge too, so a light can be dragged to it to light it.
@@ -727,6 +768,23 @@ fn lights_what(g: &Graph, table: &aztek_scene::light_cmds::LinkTable, light: Nod
         .copied()
         .filter(|&o| dag::shapes(g, o, false).into_iter().filter(|&s| g.node(s).is_some_and(|n| n.ty().is_a("mesh") || n.ty().is_a("nurbsSurface"))).any(|s| table.lights(g, light, s)))
         .collect()
+}
+
+/// What a collection gathers, said in a few words: "gathers 3: lamp* -lampBroken, mesh", "gathers nothing yet".
+fn collection_line(g: &Graph, id: NodeId) -> String {
+    let n = aztek_scene::collections::members(g, id).len();
+    let (pattern, types) = (aztek_scene::collections::pattern(g, id), aztek_scene::collections::type_filter(g, id));
+    if n == 0 && pattern.trim().is_empty() {
+        return "gathers nothing yet".into();
+    }
+    let mut line = format!("gathers {n}");
+    if !pattern.trim().is_empty() {
+        line += &format!(": {}", pattern.trim());
+    }
+    if !types.trim().is_empty() {
+        line += &format!(", {}", types.trim());
+    }
+    line
 }
 
 /// What a light lights, said in a few words: "lights all 5", "lights 2 of 5", "lights none". Empty with no objects.
@@ -965,6 +1023,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             return if !status.is_empty() { status } else if prompt.is_empty() { "no prompt yet".into() } else { "not run yet".into() };
         }
         "azMLDeformer" => return crate::ml_train::line(g, id),
+        aztek_scene::collections::TYPE => return collection_line(g, id),
         "azPolyEdits" => {
             let edits = g.node(id).map(|n| aztek_scene::poly_edits::edits_of(n.data())).unwrap_or_default();
             let off = edits.iter().filter(|e| e.get("on").and_then(Value::as_bool) == Some(false)).count();
@@ -1365,6 +1424,10 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
     ("lighting", "Light Linking", "Make Light Links (selected lights and objects)", "lightlink -make -useActiveLights -useActiveObjects"),
     ("lighting", "Light Linking", "Break Light Links (selected lights and objects)", "lightlink -b -useActiveLights -useActiveObjects"),
+    ("lighting", "Collections", "Collection of the Selected", "collection -fromSelection"),
+    ("lighting", "Collections", "All Meshes", "collection -pattern \"*\" -types mesh"),
+    ("lighting", "Collections", "All Lights", "collection -pattern \"*\" -types light"),
+    ("lighting", "Collections", "Empty Collection", "collection"),
     ("ml", "Models", "Model", "createNode azModel"),
     ("ml", "Run", "Run a Model", "createNode azInfer"),
     ("ml", "Deform", "Train Learned Deformer (fast mesh, slow mesh, root joint selected)", "mlDeformerTrain -background"),
@@ -1939,6 +2002,9 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
     let ty = |id: NodeId| type_name(g, id);
     let mut out: Vec<(String, String)> = Vec::new();
     let both_objects = dag::is_transform(g, a) && dag::is_transform(g, b);
+    if context == "lighting" {
+        collection_options(g, a, b, &from, &to, &mut out);
+    }
     if context == "simulation" {
         simulation_options(g, a, b, &from, &to, &mut out);
     }
@@ -2049,6 +2115,46 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
         _ => {}
     }
     json!(out.into_iter().map(|(l, m)| json!([l, m])).collect::<Vec<_>>())
+}
+
+/// A wire between a light and a collection lights what it gathers or stops; one from an object to a collection adds
+/// it, takes it out, or leaves it out of the pattern.
+fn collection_options(g: &Graph, a: NodeId, b: NodeId, from: &str, to: &str, out: &mut Vec<(String, String)>) {
+    use aztek_scene::collections as col;
+    let (coll, other, cname, oname) = if col::is_collection(g, b) {
+        (b, a, to, from)
+    } else if col::is_collection(g, a) {
+        (a, b, from, to)
+    } else {
+        return;
+    };
+    if col::is_collection(g, other) {
+        return;
+    }
+    if let Some(shape) = aztek_scene::lights::shape_of(g, other) {
+        let tr = dag::transform_of(g, shape);
+        let linked = aztek_scene::light_cmds::pairs(g, aztek_scene::light_cmds::LinkKind::Link).iter().any(|&(l, o)| (l == tr || l == shape) && o == coll);
+        if linked {
+            out.push((format!("Stop Lighting {cname}"), format!("lightlink -b -light {oname} -object {cname}")));
+        } else {
+            out.push((format!("Light {cname}"), format!("lightlink -make -light {oname} -object {cname}")));
+        }
+    }
+    // Only an object dragged onto the collection is put in or taken out; from the collection it is a light's wire.
+    if coll != b || !dag::is_transform(g, other) {
+        return;
+    }
+    let held = aztek_scene::object_sets::stored_members(g, coll).iter().any(|m| m.node == other);
+    let gathered = col::gathered(g, coll).contains(&other);
+    let short = g.node(other).map(|n| n.name().to_string()).unwrap_or_default();
+    if held {
+        out.push((format!("Take {oname} out of {cname}"), format!("sets -rm {cname} {oname}")));
+    } else if gathered {
+        let pattern = format!("{} -{short}", col::pattern(g, coll).trim());
+        out.push((format!("Leave {oname} out of {cname}"), format!("collection -e -pattern \"{pattern}\" {cname}")));
+    } else {
+        out.push((format!("Add {oname} to {cname}"), format!("sets -add {cname} {oname}")));
+    }
 }
 
 /// `baseColor` as a menu says it: Base Color.

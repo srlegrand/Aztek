@@ -1031,7 +1031,8 @@ fn sets_cmd(s: &mut Session, a: &Args) -> CmdResult {
     }
     if let Some(name) = a.get("clear").and_then(Value::as_str) {
         let id = set_named(g, name)?;
-        let list = os::members(g, id);
+        // A collection keeps what its pattern gathers: only the members it holds are cleared.
+        let list = os::stored_members(g, id);
         os::remove(g, id, &list)?;
         return Ok(Value::Null);
     }

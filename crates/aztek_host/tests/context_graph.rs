@@ -806,6 +806,81 @@ fn a_light_that_lights_many_is_not_wired_to_each() {
     assert!(wired(&v, "few", "box11") && !wired(&v, "few", "box12"));
 }
 
+/// Collections in the Lighting context: a collection is wired to what it gathers, a light linked to it is wired to it
+/// and not to each object, its line says what it gathers, and wires dragged to it link lights and put objects in or out.
+#[test]
+fn collections_show_and_take_links_in_the_lighting_context() {
+    let mut c = Core::new();
+    c.mel_checked(
+        "polyPlane -n ground; polySphere -n lampA; polySphere -n lampB; polySphere -n lampBroken; polyCube -n crate; \
+         pointLight -n glow -exclusive true; directionalLight -n sun; \
+         collection -n lamps -pattern \"lamp* -lampBroken\" -types mesh; lightlink -make -light glow -object lamps; select -cl;",
+    )
+    .unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "lamps")["info"], "gathers 2: lamp* -lampBroken, mesh");
+    assert!(wired(&v, "lamps", "lampA") && wired(&v, "lamps", "lampB") && !wired(&v, "lamps", "lampBroken"), "{}", v["wires"]);
+    assert_eq!(node(&v, "lampA")["edge"], true);
+    // The light is wired to the collection, not to each lamp, and its line counts what it lights.
+    assert!(wired(&v, "glow", "lamps") && !wired(&v, "glow", "lampA"), "{}", v["wires"]);
+    assert_eq!(node(&v, "glow")["info"], "intensity 1, lights 2 of 5");
+    // A collection of lights linked to a collection is wired to it.
+    c.mel_checked("collection -n bulbs -pattern \"glow\" -types light; lightlink -make -light bulbs -object lamps; lightlink -make -light bulbs -object crate").unwrap();
+    let v = net(&c, "lighting", "");
+    assert!(wired(&v, "bulbs", "lamps") && wired(&v, "bulbs", "glow") && wired(&v, "bulbs", "crate"), "{}", v["wires"]);
+    c.mel_checked("undo; undo; undo").unwrap();
+    let v = net(&c, "lighting", "");
+    // A collection is no light: it feeds no render settings.
+    assert!(!wired(&v, "lamps", "defaultHaroldRenderOptions"), "{}", v["wires"]);
+    // A lamp made later joins it.
+    c.mel_checked("polySphere -n lampC").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "lamps")["info"], "gathers 3: lamp* -lampBroken, mesh");
+    assert_eq!(node(&v, "glow")["info"], "intensity 1, lights 3 of 6");
+    let opts = |c: &Core, from: &str, to: &str| -> Vec<(String, String)> {
+        let v = connect_options(c, &serde_json::json!({"context": "lighting", "root": "", "from": from, "to": to}).to_string());
+        v.as_array().unwrap().iter().map(|o| (o[0].as_str().unwrap().to_string(), o[1].as_str().unwrap().to_string())).collect()
+    };
+    // Light to collection, either way round.
+    assert_eq!(opts(&c, "sun", "lamps")[0], ("Light lamps".to_string(), "lightlink -make -light sun -object lamps".to_string()));
+    assert_eq!(opts(&c, "lamps", "glow")[0], ("Stop Lighting lamps".to_string(), "lightlink -b -light glow -object lamps".to_string()));
+    // Object to collection: add it, leave a gathered one out of the pattern, take one added by hand out.
+    let o = opts(&c, "crate", "lamps");
+    assert_eq!(o[0], ("Add crate to lamps".to_string(), "sets -add lamps crate".to_string()), "{o:?}");
+    c.mel_checked(&o[0].1).unwrap();
+    assert_eq!(opts(&c, "crate", "lamps")[0], ("Take crate out of lamps".to_string(), "sets -rm lamps crate".to_string()));
+    let o = opts(&c, "lampA", "lamps");
+    assert_eq!(o[0].0, "Leave lampA out of lamps", "{o:?}");
+    c.mel_checked(&o[0].1).unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "lamps")["info"], "gathers 3: lamp* -lampBroken -lampA, mesh");
+    c.mel_checked("undo").unwrap();
+    assert_eq!(node(&net(&c, "lighting", ""), "lamps")["info"], "gathers 4: lamp* -lampBroken, mesh");
+    // Two collections dragged together, or an object from the collection: nothing.
+    c.mel_checked("collection -n other -pattern ground").unwrap();
+    assert!(opts(&c, "other", "lamps").is_empty());
+    assert!(!opts(&c, "lamps", "crate").iter().any(|(l, _)| l.contains("lamps")));
+    // The Tab menu makes them.
+    let tools = net(&c, "lighting", "")["tools"].as_array().unwrap().clone();
+    let mel_of = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap() == label).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r ground crate; {}", mel_of("Collection of the Selected"))).unwrap();
+    let made = c.mel_checked("ls -sl").unwrap();
+    let v = net(&c, "lighting", "");
+    let name = match &made {
+        Value::Array(a) => a[0].as_str().unwrap().to_string(),
+        v => v.as_str().unwrap().to_string(),
+    };
+    assert_eq!(node(&v, &name)["info"], "gathers 2: ground crate");
+    c.mel_checked(&mel_of("All Lights")).unwrap();
+    c.mel_checked("select -cl").unwrap();
+    assert!(c.mel_checked(&mel_of("Collection of the Selected")).is_err());
+    // An empty one says so, and a collection of more than LINKS_SHOWN is not wired to each.
+    c.mel_checked("collection -n nothing; for ($i = 0; $i < 20; $i++) polyCube -n (\"brick\" + $i); collection -n bricks -pattern \"brick*\";").unwrap();
+    let v = net(&c, "lighting", "");
+    assert_eq!(node(&v, "nothing")["info"], "gathers nothing yet");
+    assert_eq!(node(&v, "bricks")["info"], "gathers 20: brick*");
+    assert!(!wired(&v, "bricks", "brick0"));
+}
+
 /// The lighting network of a scene with no objects says nothing of what its lights light.
 #[test]
 fn light_links_say_nothing_with_no_objects() {

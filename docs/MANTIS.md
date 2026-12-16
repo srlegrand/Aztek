@@ -874,6 +874,53 @@ light all but the backdrop, the moon and the house, a candle lights the jester's
 lights light the seats. The unit scenes `a_light_that_lights_one_object`, `a_light_kept_from_the_floor` and
 `a_light_that_lights_nothing` hold one case each.
 
+### Collections
+
+Since 16/12/2026 a collection gathers objects by name and type when asked, and lights and links take it as they take a
+set (`crates/aztek_scene/src/collections.rs`). The node type `azCollection` and the command `collection` are working
+names.
+
+- A collection is an object set (an `objectSet` underneath) with a `pattern` and a `types` filter. `pattern` is names
+  split by spaces or commas, with `*` and `?`; a name starting with `-` leaves out what it matches (`lamp* -lampBroken`).
+  A name is matched against an object or any shape under it, without its namespace unless it gives one (`ns:*`), or
+  against the full path when it holds `|`. `types` is type names (`mesh`, `nurbsSurface`, `light`, `camera`, `joint`)
+  split the same way, with `-` to leave one out; empty allows any. An empty pattern gathers nothing; the default
+  cameras are never gathered.
+- What it gathers is worked out each time it is asked, so an object made, renamed or deleted later is in or out at
+  once, and undo is undo of what changed the scene. Members added by hand (`sets -add`) stay beside what it gathers;
+  `sets -remove` of a gathered one fails and says to change the pattern, and `sets -clear` takes out only those added
+  by hand.
+- `collection -n lamps -pattern "lamp* -lampBroken" -types mesh` makes one; `-fromSelection` makes its pattern from the
+  selected objects' names; `-e` with `-pattern`, `-types` or `-fromSelection` changes one; `-q` lists its members, and
+  `-q -pattern`, `-types`, `-gathered` (only what the pattern gathers) or `-count` the rest. `sets -q`, `select` and
+  everything that takes a set see the same members.
+- Links: `lightlink -make -light key -object lamps` links a light to what the collection gathers, and a collection of
+  lights is a light end (`lightlink -make -light stallLamps -object stallGoods`, or `lightlink keys table` with no
+  flags, since a set that holds only lights is taken for lights). Harold, the viewport's lights and `lightlink -q` all
+  read the links through `LinkTable`, which works out each linked set's members once per question, not once per object.
+- In `.ma`, `.aza` and `.azb` a collection is `createNode azCollection` with its `.pat` and `.typ`, and its members by
+  hand as a set's (`dagSetMembers`); what it gathers is not written, it is gathered again when read. A link to it is the
+  `lightLinker1` relationship line a link to a set is. The reference does not know the node type.
+
+In the Lighting context:
+
+- A collection is a node of its own, its line saying what it gathers: `gathers 3: lamp* -lampBroken, mesh`, or
+  `gathers nothing yet`. It is wired to the objects it holds, which stand at the edge, and to the lights it holds,
+  up to 12 (`LINKS_SHOWN`); past that only its line says how many.
+- A light linked to a collection is wired to it, and not to each object the collection holds; its line still counts
+  what it lights.
+- A wire between a light and a collection offers `Light <collection>` or `Stop Lighting <collection>`. One from an
+  object to a collection offers `Add <object> to <collection>` (`sets -add`), `Take <object> out of <collection>` for
+  one added by hand (`sets -rm`), or `Leave <object> out of <collection>` for one its pattern gathers, which adds
+  `-<object>` to the pattern. Two collections, or an object from a collection, offer nothing.
+- Tab > Collections has Collection of the Selected, All Meshes, All Lights and Empty Collection.
+
+`the_night_market` (Lighting) is the example: a lane of stalls under strings of lanterns at dusk, where the lantern glow
+lights the `lanterns` collection (`lantern*`), the stall lamps (a collection of lights, `stall*Lamp`) light every stall's
+goods but the closed stall's (`stall*Goods* -stallClosed*`), the moon lights the rooftops (`*Roof*`), and the street
+lamps light the lane and the cart that rolls down it. The unit scenes `a_light_that_lights_a_collection`,
+`a_collection_of_lights` and `a_collection_with_a_member_by_hand` hold one case each.
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do

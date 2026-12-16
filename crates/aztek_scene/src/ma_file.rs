@@ -1920,7 +1920,7 @@ struct FileDeformer {
 /// not the scene's default sets.
 fn plain_object_set(doc: &Doc, i: usize) -> bool {
     let n = &doc.nodes[i];
-    n.ty == crate::object_sets::TYPE_NAME
+    (n.ty == crate::object_sets::TYPE_NAME || n.ty == crate::collections::TYPE)
         && !matches!(n.name.trim_start_matches(':'), "defaultLightSet" | "defaultObjectSet")
         && !doc.conns_in(i).any(|c| c.dst == i && matches!(plain_attr(&c.dst_attr).as_str(), "ub" | "usedBy"))
 }
@@ -2001,7 +2001,12 @@ impl Build<'_> {
             }
             let text = doc.nodes[i].text(&["an", "annotation"]).unwrap_or("");
             let quick = text == "gCharacterSet";
-            match crate::object_sets::create(&mut self.s.graph, doc.nodes[i].name.trim_start_matches(':'), &[], quick) {
+            let made = if doc.nodes[i].ty == crate::collections::TYPE {
+                crate::collections::create(&mut self.s.graph, doc.nodes[i].name.trim_start_matches(':'), doc.nodes[i].text(&["pat", "pattern"]).unwrap_or(""), doc.nodes[i].text(&["typ", "types"]).unwrap_or(""))
+            } else {
+                crate::object_sets::create(&mut self.s.graph, doc.nodes[i].name.trim_start_matches(':'), &[], quick)
+            };
+            match made {
                 Ok(id) => {
                     self.ids[i] = Some(id);
                     self.used[i] = true;
@@ -5538,9 +5543,18 @@ impl Writer<'_> {
         let name = n.name().to_string();
         let quick = n.bool(os::QUICK_SELECT);
         let ann = n.ty().attr_index("annotation").map(|i| n.data().string(i).to_string()).unwrap_or_default();
+        let collection = crate::collections::is_collection(g, id);
         let mut body = String::new();
-        let _ = writeln!(body, "createNode objectSet -n {};", quoted(&name));
+        let _ = writeln!(body, "createNode {} -n {};", n.ty().name, quoted(&name));
         let _ = writeln!(body, "\tsetAttr \".ihi\" 0;");
+        // A collection's pattern and types; what they gather is not written, it is gathered again when read.
+        if collection {
+            for (short, v) in [("pat", crate::collections::pattern(g, id)), ("typ", crate::collections::type_filter(g, id))] {
+                if !v.is_empty() {
+                    let _ = writeln!(body, "\tsetAttr \".{short}\" -type \"string\" {};", quoted(&v));
+                }
+            }
+        }
         if quick {
             let _ = writeln!(body, "\tsetAttr \".an\" -type \"string\" \"gCharacterSet\";");
         } else if !ann.is_empty() {
@@ -5555,7 +5569,7 @@ impl Writer<'_> {
             let _ = writeln!(body, "\tsetAttr \".csc\" -type \"double3\" {};", vec_text(c));
         }
         let (mut dag, mut dnsm, mut parts) = (Vec::new(), Vec::new(), 0usize);
-        for m in os::members(g, id) {
+        for m in if collection { os::stored_members(g, id) } else { os::members(g, id) } {
             if !self.keep.contains(&m.node) || g.node(m.node).is_none() {
                 continue;
             }
@@ -6272,7 +6286,7 @@ pub fn write_text(s: &mut Session, file_name: &str, only: Option<&[NodeId]>) -> 
             }
         } else if crate::deform_sets::deformer_of_set(&w.s.graph, id).is_some() {
             // Goes with its deformer.
-        } else if ty == crate::object_sets::TYPE_NAME && !matches!(n.name(), "defaultLightSet" | "defaultObjectSet") {
+        } else if (ty == crate::object_sets::TYPE_NAME || ty == crate::collections::TYPE) && !matches!(n.name(), "defaultLightSet" | "defaultObjectSet") {
             w.write_object_set(id);
         } else if t.is_a("mesh") {
             // Intermediate shapes: geometry is baked.
