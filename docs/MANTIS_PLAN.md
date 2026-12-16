@@ -219,8 +219,15 @@ How an item is worked:
 
 ## 5. Materials
 
-1. A Materials context: shading networks in the Context View, in step with the Hypershade, which stays.
-   Built with Real-Time in mind: the same network drives Harold and the viewport.
+1. (in progress, 16/12/2026 07:45 UTC) A Materials context: shading networks in the Context View, in step with the
+   Hypershade, which stays. Built with Real-Time in mind: the same network drives Harold and the viewport.
+   Slices:
+   - a. The context (`materials`): textures and their placements, materials and shading groups read off the scene,
+     with the objects each group is on at the edge; a Tab menu of the materials, textures and utilities the
+     Hypershade makes (each with its shading group, as the Hypershade makes it); a wire dragged from a texture to a
+     material asks which input; Assign to Selected on a material. An example and unit scenes.
+   - b. A swatch on each material and texture node, drawn from the same network Harold and the viewport use.
+   - c. Going into a material: its own network alone, and the same network in the Hypershade's work area.
 
 ## 6. Lighting
 
