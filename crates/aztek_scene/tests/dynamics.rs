@@ -156,6 +156,24 @@ fn rigid_body_lands_on_the_ground_plane() {
     assert!(rx.abs() < 5.0, "it stays upright: {rx}");
 }
 
+/// Several particle shapes made with positions in one solver each keep theirs, at the start and back at it after
+/// playing (only the last one made kept its particles).
+#[test]
+fn every_particle_shape_made_with_positions_keeps_them() {
+    let mut s = Session::new();
+    let a = run(&mut s, "nParticle", json!({"position": [[0, 0, 0], [1, 0, 0]]}))[1].clone();
+    let b = run(&mut s, "nParticle", json!({"position": [[0, 1, 0], [1, 1, 0], [2, 1, 0]]}))[1].clone();
+    let c = run(&mut s, "nParticle", json!({"position": [[0, 2, 0]]}))[1].clone();
+    for _ in 0..2 {
+        for (shape, n) in [(&a, 2), (&b, 3), (&c, 1)] {
+            let count = run(&mut s, "particle", json!({"args": [shape.clone()], "query": true, "count": true}));
+            assert_eq!(count, json!(n), "{shape}");
+        }
+        run(&mut s, "currentTime", json!({"args": [5]}));
+        run(&mut s, "currentTime", json!({"args": [1]}));
+    }
+}
+
 #[test]
 fn presets_and_old_command_names() {
     let mut s = drape_scene();

@@ -764,13 +764,18 @@ fn run(g: &mut Graph, s: NodeId) {
         feed(g, &mut st, mpu);
         let solver = st.solver.as_mut().unwrap();
         solver.reset();
-        // Particles made with the particle command are there from the start.
+        // Particles made with the particle command are there from the start. Every body's are added before the one
+        // layout: a layout from the start lays out only what is waiting, so one after each body kept the last body's.
+        let mut started = false;
         for b in st.bodies.iter().filter(|b| b.kind == Kind::Particles) {
             if let Some(p) = floats(g, b.node, "startPositions") {
                 let pts: Vec<(DVec3, DVec3)> = p.chunks_exact(3).map(|c| (DVec3::new(c[0], c[1], c[2]) * mpu, DVec3::ZERO)).collect();
                 solver.add_particles_now(b.index, &pts);
-                solver.layout_now();
+                started = true;
             }
+        }
+        if started {
+            solver.layout_now();
         }
         // Particles emit added here are added again, after those, in the same order and so with the same ids.
         for b in st.bodies.iter().filter(|b| b.kind == Kind::Particles) {
