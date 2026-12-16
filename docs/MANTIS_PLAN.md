@@ -157,7 +157,7 @@ How an item is worked:
      - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
        `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
-   - d. (d1 and d2 done 16/12/2026; d3 free) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (d1 and d2 done 16/12/2026; d3 in progress) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
@@ -170,7 +170,7 @@ How an item is worked:
      - d2. Better pictures where Harold draws too little: done 16/12/2026 (see Done). Left: `nurbs_curves` is still
        rendered with Render Curve set just for the picture, and `ik_leg_reverse_foot` (joints only) takes its picture
        from the view.
-     - d3. The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context.
+     - d3. (in progress, 16/12/2026 03:40 UTC) The Welcome screen's list of examples shows the same titles, and opens Mantis's into their context.
 
 ## 2. Compute
 
