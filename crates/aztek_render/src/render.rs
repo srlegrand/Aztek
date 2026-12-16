@@ -32,6 +32,8 @@ pub struct Status {
     /// A coarse preview is all there is yet.
     pub preview: bool,
     pub warnings: Vec<String>,
+    /// Why the render stopped before its end, when something in it failed.
+    pub failed: Option<String>,
 }
 
 struct Shared {
@@ -44,6 +46,21 @@ struct Shared {
     samples: AtomicU64,
     status: Mutex<Status>,
     started: Instant,
+}
+
+static FAIL_NEXT: AtomicBool = AtomicBool::new(false);
+
+/// The next render started panics in its own thread, as a fault in the renderer would. For the tests that make sure
+/// such a render ends as a failed render and nothing more.
+#[doc(hidden)]
+pub fn fail_next_render_for_test() {
+    FAIL_NEXT.store(true, Ordering::Relaxed);
+}
+
+/// A lock that a panic in a render thread cannot poison for the caller: what the thread left is still read, so the
+/// interface asking for status or an image never stops on it.
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub struct Render {
@@ -187,7 +204,7 @@ impl Shared {
                 if indices.start == 0 {
                     tile.clear();
                 } else {
-                    tile.copy_rect(&self.film.lock().unwrap(), [0, 0], [x0, y0], size);
+                    tile.copy_rect(&lock(&self.film), [0, 0], [x0, y0], size);
                 }
                 let mut samples = 0;
                 for y in y0..y1 {
@@ -207,7 +224,7 @@ impl Shared {
                     }
                 }
                 if samples > 0 {
-                    self.film.lock().unwrap().copy_rect(tile, [x0, y0], [0, 0], size);
+                    lock(&self.film).copy_rect(tile, [x0, y0], [0, 0], size);
                     self.samples.fetch_add(samples, Ordering::Relaxed);
                 }
                 self.rays.fetch_add(tr.rays.replace(0), Ordering::Relaxed);
@@ -245,11 +262,11 @@ impl Shared {
                     self.rays.fetch_add(tr.rays.get(), Ordering::Relaxed);
                 });
         }
-        *self.preview.lock().unwrap() = Some(img);
+        *lock(&self.preview) = Some(img);
     }
 
     fn update_status(&self, pass: u32, passes: u32, done: bool, preview: bool) {
-        let mut st = self.status.lock().unwrap();
+        let mut st = lock(&self.status);
         st.pass = pass;
         st.passes = passes;
         st.done = done;
@@ -260,7 +277,7 @@ impl Shared {
         st.elapsed = self.started.elapsed();
         st.rays_per_second = st.rays as f64 / st.elapsed.as_secs_f64().max(1e-6);
         st.memory_bytes = self.scene.memory_bytes() + {
-            let f = self.film.lock().unwrap();
+            let f = lock(&self.film);
             f.memory_bytes()
         };
         let mut w = self.scene.textures.take_warnings();
@@ -268,6 +285,9 @@ impl Shared {
     }
 
     fn run(&self, job: JobOptions, progressive: bool) {
+        if FAIL_NEXT.swap(false, Ordering::Relaxed) {
+            panic!("a test asked this render to fail");
+        }
         let o = &self.scene.options;
         let filter = FilterTable::new(o.filter, o.filter_width);
         let list = tiles(o);
@@ -305,11 +325,11 @@ impl Shared {
             }
             pass += 1;
             if pass == 1 {
-                *self.preview.lock().unwrap() = None;
+                *lock(&self.preview) = None;
             }
             if o.adaptive && pass >= base {
                 // Pixels whose neighbourhood is under the threshold stop.
-                let mut film = self.film.lock().unwrap();
+                let mut film = lock(&self.film);
                 let remaining = adaptive_done(&mut film, o.adaptive_threshold, &mut err, &mut horiz);
                 drop(film);
                 if remaining == 0 {
@@ -319,7 +339,7 @@ impl Shared {
             }
             self.update_status(pass, if o.adaptive && pass >= base { max } else { base }, false, false);
         }
-        let p = self.status.lock().unwrap().pass;
+        let p = lock(&self.status).pass;
         self.update_status(p, p.max(base), true, false);
     }
 }
@@ -344,9 +364,18 @@ impl Render {
             .name("harold".into())
             .spawn(move || {
                 let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("harold-{i}")).build();
-                match pool {
+                // A panic anywhere in the render ends the render, not the program: it becomes a finished render
+                // with the reason among its warnings, and the picture as far as it got.
+                let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match pool {
                     Ok(p) => p.install(|| sh.run(job, progressive)),
                     Err(_) => sh.run(job, progressive),
+                }));
+                if let Err(e) = ran {
+                    let why = e.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| e.downcast_ref::<String>().cloned()).unwrap_or_else(|| "unknown error".into());
+                    let mut st = lock(&sh.status);
+                    st.done = true;
+                    st.failed = Some(why.clone());
+                    st.warnings.push(format!("the render stopped: {why}"));
                 }
             })
             .expect("render thread");
@@ -366,7 +395,7 @@ impl Render {
     }
 
     pub fn status(&self) -> Status {
-        self.shared.status.lock().unwrap().clone()
+        lock(&self.shared.status).clone()
     }
 
     pub fn is_done(&self) -> bool {
@@ -380,22 +409,22 @@ impl Render {
     /// An AOV as it stands, normalised; the coarse preview stands in for the beauty before the first pass.
     pub fn image(&self, aov: &str) -> Option<(u32, u32, Vec<Vec4>)> {
         if aov == "RGBA" || aov == "beauty" {
-            if let Some(p) = self.shared.preview.lock().unwrap().as_ref() {
+            if let Some(p) = lock(&self.shared.preview).as_ref() {
                 let o = &self.shared.scene.options;
                 return Some((o.width, o.height, p.clone()));
             }
         }
-        let film = self.shared.film.lock().unwrap();
+        let film = lock(&self.shared.film);
         let i = film.index_of(aov)?;
         Some((film.width, film.height, film.pixels(i)))
     }
 
     pub fn aov_names(&self) -> Vec<String> {
-        self.shared.film.lock().unwrap().aovs.iter().map(|a| a.0.clone()).collect()
+        lock(&self.shared.film).aovs.iter().map(|a| a.0.clone()).collect()
     }
 
     pub fn film(&self) -> Film {
-        self.shared.film.lock().unwrap().clone()
+        lock(&self.shared.film).clone()
     }
 }
 
