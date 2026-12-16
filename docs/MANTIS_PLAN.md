@@ -157,7 +157,7 @@ How an item is worked:
      - c2. Compute: the same: done 15/12/2026 (see Done).
      - c3. Machine Learning: one larger scene of its own, and `a_texture_from_words` and
        `two_deformers_fine_and_rough` back to `tests/unit_scenes/machine_learning/`: done 16/12/2026 (see Done).
-   - d. (d1 done 16/12/2026; d2 and d3 free) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
+   - d. (d1 done 16/12/2026; d2 in progress; d3 free) File > Examples has one entry, Browse (srlegrand, 15/12/2026). It opens a gallery window: every example has a
      thumbnail that shows clearly what to expect from it, a title and a line or two of text. Each example offers
      three actions: import it into the current scene, reference it into the current scene, or open it outright. The
      thumbnail is a picture of the example itself, made by a script from the scene (under Xvfb, as the README's
@@ -167,7 +167,7 @@ How an item is worked:
      - d1. The gallery window (File > Examples > Browse, `AztekExamples`), a picture and words beside every example in
        `examples/` (Mantis's and `main`'s), the script that renders the pictures, and the test that fails on an
        example without them: done 16/12/2026 (see Done).
-     - d2. Better pictures where Harold draws too little. Harold does not render particles (docs/HAROLD.md), so
+     - d2. (in progress, 16/12/2026 02:50 UTC) Better pictures where Harold draws too little. Harold does not render particles (docs/HAROLD.md), so
        `dynamics/particles_bouncing`, `dynamics/particles_vortex`, `particles_fields` and `rigging/ik_leg_reverse_foot`
        (joints only) take theirs from the view (`picture: view`), on its black background, and the rain of
        `washing_day_in_a_gale` is not in its picture. `rig_arm` is small and far off through `persp`, having
