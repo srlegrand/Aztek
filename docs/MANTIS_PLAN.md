@@ -508,6 +508,12 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the third pass over this
+  context): `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes. Aztek was there at the end and
+  no dialog came up; 8, 8, 8, 7, 5, 2 and 2 menus opened. The error lines are the same as on 15/12/2026, once in each
+  scene: the Tab menu's entries with nothing fit selected (`ikHandle`, `skinCluster`, the five constraints) and
+  `delete: BaseAnimation goes when the last layer does`. Nothing new found; nothing fixed.
+
 - 16/12/2026: Scene format 4.1b, `.azb`: Aztek's own binary scene file (working names `aztekBinary`, `.azb`), holding
   the `.aza` text byte for byte (words once and then by number, numbers as numbers, deflated, a CRC-32 and both
   lengths in the header) and read back through the same reader. `file -save`, `-open`, `-import`, `-reference`,
