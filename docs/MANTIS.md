@@ -620,34 +620,40 @@ rows in the Context View: `rows` in `crates/aztek_host/src/context_graph.rs`, dr
 
 ## Aztek's own scene format
 
-Beside the reference's `.ma` and `.mb`, Aztek saves and opens a text format of its own, `.aza` (since 16/12/2026;
-`aztekAscii` and `.aza` are working names). It holds what `.ma` holds, statement for statement, under a header of
-Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`), so the reference never takes it for its own file. It is the
-start of section 4 of the plan: the binary form `.azb` and what `.ma` cannot hold come next. docs/SCENE_FORMAT.md
-says what is in the file.
+Beside the reference's `.ma` and `.mb`, Aztek saves and opens a format of its own in two forms: text, `.aza`, and
+binary, `.azb` (since 16/12/2026; `aztekAscii`, `aztekBinary`, `.aza` and `.azb` are working names). The text holds
+what `.ma` holds, statement for statement, under a header of Aztek's (`//Aztek ASCII 1.0 scene`, `requires aztek`),
+so the reference never takes it for its own file. The binary holds that same text byte for byte in far fewer bytes:
+words written once and named by number after, numbers held as numbers, the whole compressed. Reading an `.azb` gives
+back its `.aza` text and the same reader reads it, so the two forms cannot hold different scenes. What `.ma` cannot
+hold comes next (section 4 of the plan). docs/SCENE_FORMAT.md says what is in each file.
 
 | Do | How |
 | --- | --- |
-| Save | File > Save Scene As, type aztekAscii (*.aza); or `file -rename "shot.aza"; file -save;`, or `file -save -type "aztekAscii"` (a bare name gets `.aza`) |
+| Save | File > Save Scene As, type aztekAscii (*.aza) or aztekBinary (*.azb); or `file -rename "shot.azb"; file -save;`, or `file -save -type "aztekBinary"` (a bare name gets `.azb`; `aztekAscii` gives `.aza`) |
 | Open, import | File > Open Scene, Import, a drop on the window; `file -o`, `file -i` |
-| Reference | File > Create Reference, the Reference Editor; `file -r`. The reference is written with `-typ "aztekAscii"` |
-| Export | File > Export All, Export Selection, with File type aztekAscii; `file -ea`, `file -es` |
-| Query | `file -q -type` gives `aztekAscii` for a scene opened from one; `translator -q -extension aztekAscii` is `aza` |
+| Reference | File > Create Reference, the Reference Editor; `file -r`. The reference is written with `-typ "aztekAscii"` or `-typ "aztekBinary"` |
+| Export | File > Export All, Export Selection, with File type aztekAscii or aztekBinary; `file -ea`, `file -es` |
+| Query | `file -q -type` gives the type of the file a scene was opened from; `translator -q -extension aztekBinary` is `azb` |
 
-A scene opened from an `.aza` is saved as `.aza` again; one saved under a `.ma` name is the reference's file again. The
-reader goes by what is in a file, so either text opens under either name. A file that is not there, an empty one, one
-cut off half way and one of junk bytes are tried in the tests: an open that fails leaves the scene as it was, and a
-save into a folder that is not there fails and leaves the file saved before.
+A scene opened from an `.aza` or `.azb` is saved in the same form again; one saved under a `.ma` name is the
+reference's file again. The reader goes by what is in a file, so each form opens under any of the three names. A file
+that is not there, an empty one, one cut off half way and one of junk bytes are tried in the tests: an open that fails
+leaves the scene as it was, and a save into a folder that is not there fails and leaves the file saved before. An
+`.azb` cut off anywhere, with a byte changed anywhere, of a later version, or whose header asks for more memory than
+is free (refused before anything is read, with both figures) fails with a message and the scene open stays.
 
 Found on the way: a scene file cut off inside a quoted string (a save that stopped half way, or bytes that are not a
 scene) ran the reader past the end of the text, and the panic ended Aztek. The reader now stops at the end, reads
 what is there, and the file opens as far as it goes; `a_scene_file_cut_off_anywhere_never_panics` cuts a scene at
 every quote, semicolon and comment and checks. This was in `.ma` reading as well.
 
-Every unit scene and every Mantis example is saved as `.ma` and as `.aza`, each read back and saved as `.ma` again,
-and the two must match (`crates/aztek_host/tests/scene_format.rs`). Code: `crates/aztek_scene/src/ma_file.rs`
-(`Format::Aza`, `to_aza_text`). Tests: `crates/aztek_scene/tests/aza_file.rs`. Unit scene:
-`tests/unit_scenes/scene/a_scene_in_aztek_text.aza`. Interface check: `tools/ui_checks/scene_format.py`.
+Every unit scene and every Mantis example is saved as `.ma`, `.aza` and `.azb`, each read back and saved as `.ma`
+again, and the three must match; the `.azb` must also hold the `.aza`'s text (`crates/aztek_host/tests/scene_format.rs`).
+Code: `crates/aztek_scene/src/ma_file.rs` (`Format::Aza`, `Format::Azb`, `to_aza_text`) and
+`crates/aztek_scene/src/azb_file.rs`. Tests: `crates/aztek_scene/tests/aza_file.rs` and `azb_file.rs`. Unit scenes:
+`tests/unit_scenes/scene/a_scene_in_aztek_text.aza` and `a_scene_in_aztek_binary.azb`. Interface check:
+`tools/ui_checks/scene_format.py`.
 
 ## A mesh edit never takes Aztek down
 

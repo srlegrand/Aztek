@@ -206,7 +206,7 @@ How an item is worked:
 
 ## 4. The scene format
 
-1. (a done 16/12/2026; b in progress, 16/12/2026 08:40 UTC) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
+1. (a and b done 16/12/2026) Aztek's own format: `.aza` (text) and `.azb` (binary). The structure of `.ma` and `.mb`, able to hold what they
    cannot (the Mantis nodes, the modelling node, materials and compositing networks, Real-Time graphs).
    `.ma` and `.mb` stay read and written as now.
    Slices:
@@ -214,7 +214,8 @@ How an item is worked:
      `-import`, `-reference`, `-exportAll` and `-exportSelected` know, with an Aztek header and no line that makes
      the reference take it for its own, offered in File > Save Scene As and the open and import dialogs. Every unit
      scene written as `.aza` and read back is the same scene as from its `.ma`: done 16/12/2026 (see Done).
-   - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way.
+   - b. `.azb`, the binary form, holding the same as `.aza`, read and written the same way: done 16/12/2026 (see
+     Done).
    - c. What `.ma` cannot hold, held only in `.aza` and `.azb`.
 
 ## 5. Materials
@@ -292,6 +293,10 @@ How an item is worked:
   Welcome screen opened again within that moment (`app/src/welcome.cpp` now lets its own echoes by), and
   `MainWindow::open_file` now says whether the scene opened. `main`'s Welcome screen also lists no Mantis examples
   there, since it reads one folder deep. Take the echo fix to `main`?
+- Scene format 4.1b (16/12/2026): the binary form is built under the working names `aztekBinary` (the `file -type`
+  and translator name), `.azb` and the first bytes `89 41 5A 42 0D 0A 1A 0A` (`\x89AZB\r\n\x1a\n`), kept in
+  `crates/aztek_scene/src/ma_file.rs`, `crates/aztek_scene/src/azb_file.rs` and `app/src/fileoptions.h`. Yours to
+  give, as the text form's are. `translator -list` now names one type more again.
 - Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
   `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
 - Geometry 1b (16/12/2026): new edits join the fold one behind, not at once: the newest edit stays a node of its own
@@ -490,6 +495,15 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+
+- 16/12/2026: Scene format 4.1b, `.azb`: Aztek's own binary scene file (working names `aztekBinary`, `.azb`), holding
+  the `.aza` text byte for byte (words once and then by number, numbers as numbers, deflated, a CRC-32 and both
+  lengths in the header) and read back through the same reader. `file -save`, `-open`, `-import`, `-reference`,
+  `-exportAll`, `-exportSelected`, `-saveReference`, `-compress` and `translator` know it; File > Save Scene As, Open
+  Scene, Import, Export, Create Reference, the options windows and a drop offer it. A file cut off, damaged, of a
+  later version or asking for more memory than is free fails with a message and leaves the open scene. Every unit
+  scene and Mantis example is saved as `.azb` too and compared on each run; one unit scene is kept as `.azb`. 4.2 to
+  6.3 times smaller than the text on the scenes measured. Left: what `.ma` cannot hold (4.1c).
 
 - 16/12/2026: Stability pass, Scene, all 6 scenes (1 example, 5 unit scenes, the new `.aza` one among them; the third
   pass over this context): `context_stability.py scene scene` under Xvfb, about 25 minutes. Aztek was there at the
