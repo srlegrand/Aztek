@@ -193,13 +193,13 @@ How an item is worked:
 
 ## 3. Geometry
 
-1. (in progress, 16/12/2026 01:45 UTC) One modelling node that holds a whole run of edits (extrude, bevel, cut,
+1. (1a done 16/12/2026; b and c free) One modelling node that holds a whole run of edits (extrude, bevel, cut,
    move, delete), beside the per-edit nodes. The per-edit history the reference writes stays the default so files
    round-trip.
    Slices:
    - a. The node (working type name `azPolyEdits`) holding a list of edits that runs them in order, a command that
      folds a run of per-edit nodes feeding a mesh into one such node and one that unfolds it back into per-edit
-     nodes, with undo, saved to and read from `.ma`.
+     nodes, with undo, saved to and read from `.ma`: done 16/12/2026 (see Done).
    - b. New edits on a mesh whose history ends in the node join it instead of making a node of their own, when
      asked (a flag on the command, an option in the interface).
    - c. The Geometry context: the node shown with its edits as a list inside it, each edit's settings editable, an
@@ -270,6 +270,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Geometry 1a (16/12/2026): the modelling node is built under the working names `azPolyEdits` (node type) and
+  `polyEdits -fold` / `-unfold` (command), kept in `crates/aztek_scene/src/poly_edits.rs`. Its names are yours to give.
+- Geometry 1a: `.ma` and `.mb` hold the node as itself, so the reference cannot make a folded mesh from such a file.
+  Should saving to `.ma` write the edits unfolded instead (the reference's nodes, with a `fileInfo` line naming the
+  fold so Aztek folds them again on reading), or keep it as it is until the format of section 4 exists?
 - 9d1, in `main`'s code: an imported or referenced scene now looks for its images in the `sourceimages` folder one
   level above it, as an opened scene does (`aztek_scene/src/shading.rs`, `ma_file.rs`), and an imported scene's folder
   is searched as a referenced one's was. Take it to `main`? And `--viewport-screenshot` now never asks to save on its
@@ -460,6 +465,15 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Geometry (`context_stability.py geometry geometry` under Xvfb, stopped by its 40 minute
+  limit): `a_market_stall` and 10 unit scenes, the two folds among them (Unfold pressed, every node's menu and entry,
+  Tab, drags); Aztek was there at every scene. All 331 error lines were the memory check refusing an edit pressed
+  again and again (`polySmooth: the result would have about 2.0 million faces ...`), which is right. Not reached:
+  `the_same_edits_in_the_other_order` and `two_branches_into_one`.
+- 16/12/2026: Geometry 1a, the modelling node: `azPolyEdits` holds a run of edits (per-edit nodes, point moves, other
+  folds) and runs them in order; `polyEdits -fold` / `-unfold` / `-q`, one undo step each; `.ma` and `.mb` keep it;
+  Tab > History > Fold Edits Into One Node and an Unfold button in the Geometry context. Left: slices b (new edits
+  joining it) and c (its edits shown and changed one by one); UV edits and deformers stop a fold, they are not folded.
 - 16/12/2026: Contexts, 9d1: File > Examples has one entry, Browse, which opens the Examples window
   (`app/src/examplegallery.cpp`, `AztekExamples`): every example in `examples/`, Mantis's and `main`'s, 72 in all, as a
   card with a picture, a title, a line or two of text, and Open, Import and Reference; those the README shows first,
