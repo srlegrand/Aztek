@@ -1,4 +1,4 @@
 title: The night market
-text: A lane of stalls under strings of lanterns at dusk, each light taking a collection: the glow lights every lantern, the stall lamps every stall but the closed one.
+text: A lane of stalls under lanterns at dusk, each light taking a collection, and two render layers: midnight, and the stalls alone.
 frame: 60
 camera: shotCam

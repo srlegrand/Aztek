@@ -852,6 +852,43 @@ camera -n "shotCam"; move 0 8 16 shotCam; rotate -25 0 0 shotCam;
 mantisSave("lighting", "a_filter_on_two_lights_and_one_on_none");
 }
 
+// Render layers: a layer that holds two objects of three and the key light, made current, so the third is not drawn
+// or rendered.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polySphere -n "ball" -r 1.5; move -4 1.5 0 ball;
+polyCube -n "box" -w 2 -h 2 -d 2; move 0 1 0 box;
+polyCone -n "cone" -r 1.2 -h 3; move 4 1.5 0 cone;
+spotLight -n "key" -intensity 300 -coneAngle 70; move 0 9 6 key; rotate -55 0 0 key;
+createRenderLayer -n "ballAndBox" -mc floor ball box key;
+camera -n "shotCam"; move 0 6 14 shotCam; rotate -20 0 0 shotCam;
+mantisSave("lighting", "a_layer_with_two_of_three_objects");
+
+// Render layers: one light, warm and bright outside the layer and dim and blue in the night layer; saved outside it.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polyTorus -n "ring" -r 1.5 -sr 0.4; move 0 1.5 0 ring; rotate 90 0 0 ring;
+pointLight -n "lamp" -intensity 80 -rgb 1 0.7 0.4; move 0 4 3 lamp;
+createRenderLayer -n "night" -g;
+editRenderLayerAdjustment -layer night lampShape.intensity lampShape.color;
+editRenderLayerGlobals -crl night;
+setAttr lampShape.intensity 20; setAttr lampShape.color -type double3 0.3 0.4 1;
+editRenderLayerGlobals -crl defaultRenderLayer;
+camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
+mantisSave("lighting", "a_layer_that_changes_a_light");
+
+// Render layers: saved while a layer is current, where the ball casts no shadow and the light is stronger; outside the
+// layer the default layer's adjustments hold the values to go back to.
+file -f -new;
+polyPlane -n "floor" -w 30 -h 30;
+polySphere -n "ball" -r 1.5; move 0 1.5 0 ball;
+directionalLight -n "sun" -intensity 1; rotate -50 30 0 sun;
+createRenderLayer -n "noShadow" -mc floor ball sun;
+editRenderLayerAdjustment ballShape.castsShadows sunShape.intensity;
+setAttr ballShape.castsShadows 0; setAttr sunShape.intensity 2.5;
+camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
+mantisSave("lighting", "saved_in_a_render_layer");
+
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
 // renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the
