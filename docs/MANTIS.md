@@ -209,7 +209,7 @@ of components and the Constraints menu. Curves are not offered as emitters.
 The scenes to try it on are unit scenes in `tests/unit_scenes/simulation/`: `a_wind_to_wire_to_a_flag`,
 `particles_an_emitter_and_a_floor_to_wire`, `two_rigid_bodies_to_pin` and `meshes_to_drop_on_two_solvers`, with
 `a_flag_in_the_wind`, `particles_wired_by_dragging` and `a_spring_and_a_pin` as the same scenes after the drags.
-File > Examples > Mantis > Simulation has `washing_day_in_a_gale`, where all of it acts at once.
+The Simulation example, `washing_day_in_a_gale` (File > Examples > Browse), is where all of it acts at once.
 `crates/aztek_host/tests/context_simulation.rs` runs every offer and every entry.
 
 ## The Mantis workspace
@@ -241,7 +241,7 @@ alone, and Classic picked after that stays. `tools/ui_checks/mantis_theme.py bui
 
 ## Examples
 
-File > Examples > Mantis holds a few larger scenes for every context, a submenu each, in which many things happen.
+Mantis holds a few larger scenes for every context, in which many things happen, in `examples/mantis/<context>/`.
 Opening one shows its context in the Context View. The small scenes the contexts were built and tested with, each
 showing one thing, are unit scenes (since 15/12/2026): they are in `tests/unit_scenes/<context>/`, not in the menu,
 and the tests open every one of them on each run. Every scene a context is built or tested with lands in one or the
@@ -258,6 +258,36 @@ Machine Learning has no larger scene of its own yet, so two of its small ones st
 plan gives it one. Simulation and Compute have had their own since 15/12/2026, and their small ones
 (`cloth_on_a_ball`, `rigid_bodies_on_cloth`, `a_night_of_renders`, `five_outputs_one_job`) went back to the unit
 scenes.
+
+### The gallery
+
+File > Examples has one entry, Browse (since 16/12/2026). It opens the Examples window: every example scene in
+`examples/`, Mantis's and the rest, as a card with its picture, its title and a line or two on what it shows, and three
+buttons. Open opens it in place of the scene (asking to save a changed scene first) and, for one of Mantis's, turns
+the Context View to its context, as the menu did. Import brings its nodes into the scene. Reference references it
+under a namespace of its name. The examples the README shows come first, under Start here; then Mantis's contexts in
+the Context View's order; then the other folders; then the scenes at the top of the folder; then the example scripts,
+whose buttons load them into the Script Editor. The box at the top keeps the cards whose title or text hold every word
+typed. `AztekExamples;` opens the window from a script.
+
+The window reads the folder each time it is shown, so a new example needs no code. Beside `name.ma` lie:
+
+- `name.thumb.png`, its picture: Harold's render of the scene at 480 by 270, made with no display by
+  `examples/tools/make_example_thumbnails.sh` (all of them; `--missing` for those not made yet, or a part of a path to
+  make only those). A scene is played from its start up to the frame its words name, so a simulation has run, and
+  rendered through its own renderable camera, else `persp`.
+- `name.txt`, its words: `title:`, `text:`, and optionally `order:` (a place under Start here), `frame:` and `camera:`
+  for the picture.
+
+`every_example_has_a_picture_and_words` in `mantis_examples.rs` fails, naming the example, when a picture or the words
+are missing, when a picture is not 16 by 9 at 320 by 180 or more or is one flat tone, when one of Mantis's is grey,
+when a text runs past 170 characters, when two examples share an order, and when a picture is left with no scene.
+A picture that cannot be read shows "No picture yet" in its card rather than failing the window, and an examples
+folder that cannot be written says so at the top.
+
+Import and Reference take an example's images with it: a scene imported or referenced from a folder of scenes finds
+its images in the `sourceimages` folder one level up, as it does when opened (`examples/mantis/sourceimages/`), and
+an imported scene's folder is searched as a referenced one's is.
 
 ### No example is grey
 

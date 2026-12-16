@@ -99,7 +99,7 @@ released by srlegrand at https://github.com/srlegrand/Aztek. PARITY.md holds the
   `panels.*` (outliner, channel box with picked channels and virtual slider, layer and attribute editors, script
   editor), `viewport.*`, `widgets.*` (option boxes, time and range sliders, splash, About), `grapheditor.*`,
   `uveditor.*`, `dopesheet.*`, `nodeeditor.*`, `toolsettings.*`, `shapeeditor.cpp`, `runtime.cpp` (script-built windows),
-  `animlayers.cpp` (Anim tab), `hikwindow.cpp` (Human IK), `markingmenu.*`, `icons.cpp` (icons drawn with QPainter), `style.qss`.
+  `animlayers.cpp` (Anim tab), `hikwindow.cpp` (Human IK), `examplegallery.cpp` (File > Examples > Browse), `markingmenu.*`, `icons.cpp` (icons drawn with QPainter), `style.qss`.
 - Mantis (this branch, docs/MANTIS.md; docs/MANTIS_PLAN.md is what to work on next, in order): what goes past the reference, and never breaks it. `aztek_host/src/context_graph.rs`
   reads the Context View's networks off the scene (eight contexts), says which nodes the scene's selection lights and what a wire dragged from a port offers (`contextConnect` on a node, `contextOffer` on nothing: in Geometry an edit put anywhere in the history, in Simulation fields, emitters, colliders and constraints for the dynamics), `app/src/contextview.cpp` draws them
   (`tools/ui_checks/context_selection.py` checks its selection against the Outliner's under Xvfb) and keeps a context's own buttons at the top left of the view (`bar` of `contextNetwork`: Real-Time's Play and Build, `tools/ui_checks/context_play_buttons.py`), the Mantis
