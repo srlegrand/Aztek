@@ -468,6 +468,12 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Simulation, after 9d2's particle changes (`context_stability.py simulation simulation`
+  under Xvfb, stopped by the run's 45 minute limit in `particles_and_a_field`, the 8th of 13 scenes; then
+  `particles_rendered_as_disks_and_spheres` alone). Aztek was there at every scene, with no panic. Every error line
+  (169 in all) was a menu's Cloth, Collider or Rigid Body entry pressed with no mesh selected (`createCloth: select a
+  mesh`, `collider: ...`, `rigidBody: ...`), which is right. Not reached: `particles_wired_by_dragging`,
+  `rigid_bodies_on_cloth`, `two_rigid_bodies_to_pin`.
 - 16/12/2026: Contexts, 9d3: the Welcome screen lists the examples by the gallery's titles, order and headings (Start
   here opened first), shares `list_examples` and `example_context` with the gallery, and opens Mantis's into their
   context; Browse with pictures opens the gallery. An example that fails to open leaves the scene and the Context
