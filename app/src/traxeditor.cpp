@@ -541,14 +541,21 @@ void TraxCanvas::set_row_height(int h) {
 }
 
 void TraxCanvas::sync_selection() {
+    QVector<QPair<int, int>> picked;
+    for (const auto& s : sel_)
+        if (s.first >= 0 && s.first < chars_.size() && s.second >= 0 && s.second < chars_[s.first].clips.size()) picked.append(s);
+    std::sort(picked.begin(), picked.end());
     QString name;
-    if (!sel_.isEmpty()) {
-        auto it = sel_.begin();
-        if (it->first >= 0 && it->first < chars_.size() && it->second >= 0 && it->second < chars_[it->first].clips.size())
-            name = chars_[it->first].clips[it->second].name;
-    }
+    if (!picked.isEmpty()) name = chars_[picked.first().first].clips[picked.first().second].name;
     if (name.isEmpty()) exec_quiet("optionVar", QJsonObject{{"remove", "clipEditorHighlightedClip"}});
     else exec_quiet("optionVar", QJsonObject{{"stringValue", QJsonArray{"clipEditorHighlightedClip", name}}});
+    QJsonArray selection;
+    for (const auto& s : picked) {
+        const TraxCharacter& c = chars_[s.first];
+        const TraxClip& k = c.clips[s.second];
+        selection.append(QJsonObject{{"character", c.path}, {"clip", k.name}, {"source", k.source}});
+    }
+    Host::get()->set_trax_selection(selection);
 }
 
 TraxPick TraxCanvas::pick() const {
@@ -821,6 +828,7 @@ void TraxCanvas::set_data(const QVector<TraxCharacter>& chars, const QVector<Tra
     for (const auto& s : sel_)
         if (s.first < chars_.size() && s.second < chars_[s.first].clips.size()) keep.insert(s);
     sel_ = keep;
+    sync_selection();
     if (!framed_) frame_all();
     updateGeometry();
     update();
