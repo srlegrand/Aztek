@@ -1375,14 +1375,19 @@ void UvCanvas::drag_to(QPointF pos, bool final) {
         call["pivotV"] = pivot_.y();
     } else if (tool_ == "scale") {
         double s = std::exp(px * 0.01);
-        // Zero displacement is the identity: never snap exp(0) = 1 to a step that does not divide 1.
-        if (scale_snap_on_ && scale_snap_value_ > 0.0 && std::abs(px) > 1e-9) {
+        if (scale_snap_on_ && scale_snap_value_ > 0.0) {
+            // The reference scale manip snaps the additive scale delta (factor - 1), so the identity stays 1.0
+            // even when the step does not divide 1 (e.g. step 2 at 0 or 1 px).
             const double st = scale_snap_value_;
-            s = std::round(s / st) * st;
+            const double delta = std::floor((s - 1.0) / st + 0.5) * st;
+            s = 1.0 + delta;
             if (std::abs(s) < 1e-9) s = 1.0;
         }
-        call["scaleU"] = handle_ == 2 ? 1.0 : s;
-        call["scaleV"] = handle_ == 1 ? 1.0 : s;
+        const double su = handle_ == 2 ? 1.0 : s;
+        const double sv = handle_ == 1 ? 1.0 : s;
+        if (std::abs(su - 1.0) < 1e-12 && std::abs(sv - 1.0) < 1e-12) return;
+        call["scaleU"] = su;
+        call["scaleV"] = sv;
         call["pivotU"] = pivot_.x();
         call["pivotV"] = pivot_.y();
     }

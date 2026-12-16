@@ -300,7 +300,7 @@ def main():
         QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p1); QTest.qWait(150)
         after = uvs("snapScaleDrag")
         raw_s = math.exp(30 * 0.01)
-        factor = round(round(raw_s / 0.5) * 0.5, 4)
+        factor = round(1.0 + math.floor((raw_s - 1.0) / 0.5 + 0.5) * 0.5, 4)
         exp = [(round(0.5 + factor * (p[0] - 0.5), 4), round(0.5 + factor * (p[1] - 0.5), 4)) for p in before]
         check("Scale Step Snap snaps a canvas scale drag", all_near(after, exp, 2e-3), (before, after, exp, factor, raw_s))
 
@@ -321,6 +321,22 @@ def main():
         QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(150)
         after = uvs("snapScaleReturn")
         check("Scale Step Snap keeps identity on a return-to-origin drag",
+              abs(cmds.texScaleContext("texScaleContext", q=True, snapValue=True) - 2.0) < 1e-6 and
+              all_near(after, before, 1e-4), (before, after))
+
+        # A 1 px drag with Step Snap 2 snaps its additive delta (exp(0.01) - 1) to 0, staying at identity.
+        cmds.polyCube(name="snapScaleOnePx"); cmds.select("snapScaleOnePx.map[0:3]", replace=True); QTest.qWait(250)
+        canvas.setFocus(); QTest.keyClick(canvas, QtCore.Qt.Key_R); QTest.qWait(60)
+        set_manual_pivot(0.5, 0.5)
+        before = uvs("snapScaleOnePx")
+        p0 = uv_screen(0.5, 0.5); p1 = p0 + QtCore.QPoint(1, 0)
+        QTest.mousePress(canvas, QtCore.Qt.LeftButton, pos=p0); QTest.qWait(40)
+        drag_ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(p1), QtCore.QPointF(canvas.mapToGlobal(p1)),
+                                    QtCore.Qt.NoButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(canvas, drag_ev); QTest.qWait(50)
+        QTest.mouseRelease(canvas, QtCore.Qt.LeftButton, pos=p1); QTest.qWait(150)
+        after = uvs("snapScaleOnePx")
+        check("Scale Step Snap keeps identity on a 1 px drag with step 2",
               abs(cmds.texScaleContext("texScaleContext", q=True, snapValue=True) - 2.0) < 1e-6 and
               all_near(after, before, 1e-4), (before, after))
 

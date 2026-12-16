@@ -2444,7 +2444,7 @@ QWidget* UvEditor::build_toolkit() {
             if (uv_ctx_bool("texScaleContext", "snap", false)) {
                 const double st = uv_ctx_float("texScaleContext", "snapValue", scale_step->value());
                 if (st > 0) {
-                    f = std::round(f / st) * st;
+                    f = 1.0 + std::floor((f - 1.0) / st + 0.5) * st;
                     if (std::abs(f) < 1e-9) f = 1.0;
                 }
             }
