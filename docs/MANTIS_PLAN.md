@@ -479,6 +479,13 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Geometry, the three folds (`AZTEK_STABILITY_SCENES='*fold*' context_stability.py geometry
+  geometry` under Xvfb): `a_fold_with_an_edit_after_it`, `edits_of_a_fold_changed_one_by_one`, `new_edits_joining_a_fold`,
+  every button, node menu entry, Tab and drag pressed, and the squares of the rows clicked (two bevel and point move rows
+  were left off). Aztek was there at the end; all 56 error lines were the memory check refusing an edit pressed again
+  and again, which is right. The rows' own menus were not reached by the pass (its right click lands on the node's
+  name); `tools/ui_checks/fold_rows.py` presses them.
+
 - 16/12/2026: Geometry 1c, the modelling node's edits one by one: `polyEdits -e -index i` with `-on`, `-setting name
   value` (multi-use, read as the kind the setting holds), `-moveTo` or `-remove`, each one step of undo, and `-q -index
   i` with `-on`, `-settings` or `-components`. In the Geometry context the node lists its edits inside it (a square
