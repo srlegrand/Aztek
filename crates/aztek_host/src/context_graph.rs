@@ -32,7 +32,7 @@ pub const CONTEXTS: &[(&str, &str)] = &[
 const SIM_TYPES: &[&str] = &["nBase", "dynBase", "nucleus", "rigidBody", "rigidSolver", "dynamicConstraint", "hairSystem", "particle", "pointEmitter", "field", "nComponent", "fluidShape", "spring"];
 const RIG_TYPES: &[&str] = &["joint", "ikHandle", "ikEffector", "ikSolver", "geometryFilter", "animLayer", "pairBlend", "character", "motionPath", "expression", "blendWeighted", "dagPose", "HIKCharacterNode", "HIKSolverNode", "HIKRetargeterNode", "HIKState2SK", "HIKSK2State", "HIKEffector2State", "HIKState2Effector", "HIKControlSetNode", "HIKSkeletonGeneratorNode", "timeEditorClip", "timeEditorTracks"];
 const RIG_CONSTRAINTS: &[&str] = &["pointConstraint", "orientConstraint", "parentConstraint", "aimConstraint", "scaleConstraint", "poleVectorConstraint", "geometryConstraint", "normalConstraint", "tangentConstraint", "pointOnPolyConstraint"];
-const LIGHT_TYPES: &[&str] = &["light", "aiLightBlocker", "aiLightDecay", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
+const LIGHT_TYPES: &[&str] = &["light", "aiLightBlocker", "aiLightDecay", "aiGobo", "aiBarndoor", "aiAreaLight", "aiSkyDomeLight", "aiPhotometricLight", "aiMeshLight", "aiLightPortal", "mayaUsdProxyShape", "aiOptions"];
 /// Bookkeeping nodes that hang off what a network shows and say nothing in it.
 const QUIET_TYPES: &[&str] = &[
     "objectSet", "shadingEngine", "groupId", "groupParts", "displayLayer", "lightLinker", "time", "unitConversion", "materialInfo", "partition",
@@ -699,7 +699,7 @@ fn is_filter(g: &Graph, id: NodeId) -> bool {
     is_any(g, shape, FILTER_TYPES)
 }
 
-const FILTER_TYPES: &[&str] = &["aiLightBlocker", "aiLightDecay"];
+const FILTER_TYPES: &[&str] = &["aiLightBlocker", "aiLightDecay", "aiGobo", "aiBarndoor"];
 
 /// What a light filter does, in a few words: "box, density 1", "fades in 1 to 2, out 8 to 10".
 fn filter_line(g: &Graph, shape: NodeId) -> String {
@@ -715,10 +715,47 @@ fn filter_line(g: &Graph, shape: NodeId) -> String {
         }
         return if parts.is_empty() { "fades nothing".into() } else { format!("fades {}", parts.join(", ")) };
     }
+    let lights: Vec<NodeId> = g.destinations(&aztek_scene::plug::PlugRef::new(shape, g.node(shape).and_then(|n| n.ty().attr_index("message")).unwrap_or(0) as i32)).iter().map(|p| p.node).collect();
+    let on_spot_only = |mut line: String| {
+        if lights.is_empty() {
+            line.push_str(", on no light");
+        } else if !lights.iter().any(|&l| is_any(g, l, &["spotLight"])) {
+            line.push_str(", on no spot light");
+        }
+        line
+    };
+    if is_any(g, shape, &["aiGobo"]) {
+        // The slide: what feeds it, or its colour.
+        let slide = g
+            .node(shape)
+            .and_then(|nd| nd.ty().attr_index("slidemap"))
+            .and_then(|i| g.source(&aztek_scene::plug::PlugRef::new(shape, i as i32)))
+            .and_then(|src| g.node(src.node).map(|nd| nd.name().to_string()))
+            .unwrap_or_else(|| "a colour".into());
+        let mut line = format!("slide {slide}");
+        if f("density") != 0.0 {
+            line.push_str(&format!(", density {}", n(f("density"))));
+        }
+        if f("rotate") != 0.0 {
+            line.push_str(&format!(", turned {}", n(f("rotate"))));
+        }
+        return on_spot_only(line);
+    }
+    if is_any(g, shape, &["aiBarndoor"]) {
+        // The flaps that are in: top and left from 0, right and bottom from 1.
+        let mut flaps = Vec::new();
+        for (side, a, b, open) in [("top", "barndoorTopLeft", "barndoorTopRight", 0.0), ("right", "barndoorRightTop", "barndoorRightBottom", 1.0), ("bottom", "barndoorBottomLeft", "barndoorBottomRight", 1.0), ("left", "barndoorLeftTop", "barndoorLeftBottom", 0.0)] {
+            let (x, y) = (f(a), f(b));
+            if x != open || y != open {
+                flaps.push(if x == y { format!("{side} {}", n(x)) } else { format!("{side} {} to {}", n(x), n(y)) });
+            }
+        }
+        let line = if flaps.is_empty() { "flaps open".to_string() } else { format!("flaps {}", flaps.join(", ")) };
+        return on_spot_only(line);
+    }
     let kind = ["box", "sphere", "plane", "cylinder"].get(f("geometryType") as usize).copied().unwrap_or("box");
-    let fed = g.destinations(&aztek_scene::plug::PlugRef::new(shape, g.node(shape).and_then(|n| n.ty().attr_index("message")).unwrap_or(0) as i32)).len();
     let mut line = format!("{kind}, density {}", n(f("density")));
-    if fed == 0 {
+    if lights.is_empty() {
         line.push_str(", on no light");
     }
     line
@@ -1414,6 +1451,8 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Harold", "Sky Dome", "shadingNode -asLight aiSkyDomeLight"),
     ("lighting", "Harold", "Photometric", "shadingNode -asLight aiPhotometricLight"),
     ("lighting", "Light Filters", "Blocker (on selected lights)", "{string $ls[] = `ls -sl -dag -type light`; string $b = `createNode aiLightBlocker`; setAttr ($b + \".density\") 1; for ($l in $ls) connectAttr -na ($b + \".message\") ($l + \".aiFilters\"); string $p[] = `listRelatives -p $b`; select -r $p[0];}"),
+    ("lighting", "Light Filters", "Gobo (on selected spot lights)", "{string $ls[] = `ls -sl -dag -type spotLight`; string $g = `createNode aiGobo`; string $c = `shadingNode -asTexture checker`; string $p = `shadingNode -asUtility place2dTexture`; connectAttr ($p + \".outUV\") ($c + \".uvCoord\"); connectAttr ($c + \".outColor\") ($g + \".slidemap\"); for ($l in $ls) connectAttr -na ($g + \".message\") ($l + \".aiFilters\"); select -r $g;}"),
+    ("lighting", "Light Filters", "Barn Doors (on selected spot lights)", "{string $ls[] = `ls -sl -dag -type spotLight`; string $d = `createNode aiBarndoor`; setAttr ($d + \".barndoorTopLeft\") 0.2; setAttr ($d + \".barndoorTopRight\") 0.2; setAttr ($d + \".barndoorBottomLeft\") 0.8; setAttr ($d + \".barndoorBottomRight\") 0.8; for ($l in $ls) connectAttr -na ($d + \".message\") ($l + \".aiFilters\"); select -r $d;}"),
     ("lighting", "Light Filters", "Decay (on selected lights)", "{string $ls[] = `ls -sl -dag -type light`; string $d = `createNode aiLightDecay`; setAttr ($d + \".useFarAtten\") 1; setAttr ($d + \".farStart\") 5; setAttr ($d + \".farEnd\") 10; for ($l in $ls) connectAttr -na ($d + \".message\") ($l + \".aiFilters\"); select -r $d;}"),
     ("lighting", "Light Linking", "Make Light Links (selected lights and objects)", "lightlink -make -useActiveLights -useActiveObjects"),
     ("lighting", "Light Linking", "Break Light Links (selected lights and objects)", "lightlink -b -useActiveLights -useActiveObjects"),
