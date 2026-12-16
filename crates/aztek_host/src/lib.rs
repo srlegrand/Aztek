@@ -102,6 +102,8 @@ use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 use serde_json::{json, Value};
 
 pub use crate::core::Core;
+/// Turns what the scene code logs into Script Editor lines, as the application does: tests that look for warnings call it.
+pub use crate::core::install_logger;
 pub use crate::query::outliner;
 
 /// The requests waiting for the shell, for tests.
