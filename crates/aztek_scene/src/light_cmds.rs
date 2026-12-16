@@ -479,6 +479,9 @@ fn lightlink(s: &mut Session, a: &Args) -> CmdResult {
         return Ok(json!(out));
     }
     if lights.is_empty() || objects.is_empty() {
+        if a.bool("useActiveLights") || a.bool("useActiveObjects") {
+            fail!("lightlink: select at least one light and one object to make or break a link");
+        }
         fail!("lightlink: give both -light and -object to make or break a link");
     }
     let (link, ignore) = if shadow { (LinkKind::ShadowLink, LinkKind::ShadowIgnore) } else { (LinkKind::Link, LinkKind::Ignore) };
