@@ -156,6 +156,9 @@ impl GridStyle {
 }
 
 pub(crate) fn visible(g: &Graph, id: NodeId) -> bool {
+    if !aztek_scene::render_layers::in_current(g, id) {
+        return false;
+    }
     let mut n = id;
     while n != NO_NODE {
         let Some(node) = g.node(n) else { return false };

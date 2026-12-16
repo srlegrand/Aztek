@@ -555,7 +555,10 @@ pub fn register_types() {
             if types::find(name).is_some() {
                 continue;
             }
-            let own: Vec<AttrDef> = table.lines().map(str::trim).filter(|l| !l.is_empty()).map(attr).collect();
+            let mut own: Vec<AttrDef> = table.lines().map(str::trim).filter(|l| !l.is_empty()).map(attr).collect();
+            if name == crate::render_layers::TYPE {
+                own.extend(crate::render_layers::extra_attrs());
+            }
             let time = name == "time";
             types::register_type(NodeType {
                 name: name.into(),

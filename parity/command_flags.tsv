@@ -8562,17 +8562,17 @@ createNode	s	done	auto
 createNode	shared	done	auto
 createNode	skipSelect	done	auto
 createNode	ss	done	auto
-createRenderLayer	e	missing	
-createRenderLayer	empty	missing	
-createRenderLayer	g	missing	
-createRenderLayer	makeCurrent	missing	
-createRenderLayer	mc	missing	
-createRenderLayer	n	missing	
-createRenderLayer	name	missing	
-createRenderLayer	noRecurse	missing	
-createRenderLayer	nr	missing	
-createRenderLayer	num	missing	
-createRenderLayer	number	missing	
+createRenderLayer	e	done	auto
+createRenderLayer	empty	done	auto
+createRenderLayer	g	done	auto
+createRenderLayer	makeCurrent	done	auto
+createRenderLayer	mc	done	auto
+createRenderLayer	n	done	auto
+createRenderLayer	name	done	auto
+createRenderLayer	noRecurse	done	auto
+createRenderLayer	nr	done	auto
+createRenderLayer	num	done	auto
+createRenderLayer	number	done	auto
 ctxEditMode	btd	done	auto
 ctxEditMode	btu	done	auto
 ctxEditMode	buttonDown	done	auto
@@ -10637,36 +10637,36 @@ editMetadata	stringValue	done	auto
 editMetadata	sv	done	auto
 editMetadata	v	done	auto
 editMetadata	value	done	auto
-editRenderLayerAdjustment	alg	missing	
-editRenderLayerAdjustment	attributeLog	missing	
-editRenderLayerAdjustment	layer	missing	
-editRenderLayerAdjustment	lyr	missing	
-editRenderLayerAdjustment	nlg	missing	
-editRenderLayerAdjustment	nodeLog	missing	
-editRenderLayerAdjustment	q	missing	
-editRenderLayerAdjustment	query	missing	
-editRenderLayerAdjustment	r	missing	
-editRenderLayerAdjustment	remove	missing	
+editRenderLayerAdjustment	alg	done	auto
+editRenderLayerAdjustment	attributeLog	done	auto
+editRenderLayerAdjustment	layer	done	auto
+editRenderLayerAdjustment	lyr	done	auto
+editRenderLayerAdjustment	nlg	done	auto
+editRenderLayerAdjustment	nodeLog	done	auto
+editRenderLayerAdjustment	q	done	auto
+editRenderLayerAdjustment	query	done	auto
+editRenderLayerAdjustment	r	done	auto
+editRenderLayerAdjustment	remove	done	auto
 editRenderLayerGlobals	baseId	missing	
 editRenderLayerGlobals	bi	missing	
-editRenderLayerGlobals	crl	missing	
-editRenderLayerGlobals	currentRenderLayer	missing	
+editRenderLayerGlobals	crl	done	auto
+editRenderLayerGlobals	currentRenderLayer	done	auto
 editRenderLayerGlobals	eaa	missing	
 editRenderLayerGlobals	enableAutoAdjustments	missing	
 editRenderLayerGlobals	mergeType	missing	
 editRenderLayerGlobals	mt	missing	
-editRenderLayerGlobals	q	missing	
-editRenderLayerGlobals	query	missing	
+editRenderLayerGlobals	q	done	auto
+editRenderLayerGlobals	query	done	auto
 editRenderLayerGlobals	uc	missing	
 editRenderLayerGlobals	useCurrent	missing	
-editRenderLayerMembers	fn	missing	
-editRenderLayerMembers	fullNames	missing	
-editRenderLayerMembers	noRecurse	missing	
-editRenderLayerMembers	nr	missing	
-editRenderLayerMembers	q	missing	
-editRenderLayerMembers	query	missing	
-editRenderLayerMembers	r	missing	
-editRenderLayerMembers	remove	missing	
+editRenderLayerMembers	fn	done	auto
+editRenderLayerMembers	fullNames	done	auto
+editRenderLayerMembers	noRecurse	done	auto
+editRenderLayerMembers	nr	done	auto
+editRenderLayerMembers	q	done	auto
+editRenderLayerMembers	query	done	auto
+editRenderLayerMembers	r	done	auto
+editRenderLayerMembers	remove	done	auto
 editor	control	done	auto
 editor	ctl	done	auto
 editor	defineTemplate	done	auto

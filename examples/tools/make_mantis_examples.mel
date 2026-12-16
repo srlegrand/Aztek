@@ -938,6 +938,17 @@ collection -n "streetLamps" -pattern "streetLamp*" -types light;
 lightlink -make -light streetLamps -object laneAndCart;
 mantisDome("dusk", "sky_orchard.hdr", 0.15);
 camera -n "shotCam" -focalLength 28; move 0 2.6 12 shotCam; rotate -4 0 0 shotCam;
+// Two render layers. Midnight holds the whole market later on: the sky all but gone, the lantern glow twice as bright,
+// the moon stronger and bluer. The stalls alone, with their lamps and goods and nothing else, are a pass of their own.
+createRenderLayer -n "midnight" -g;
+editRenderLayerAdjustment -layer midnight duskShape.intensity lanternGlowShape.intensity moonLightShape.intensity moonLightShape.color;
+editRenderLayerGlobals -crl midnight;
+setAttr duskShape.intensity 0.02; setAttr lanternGlowShape.intensity 6; setAttr moonLightShape.intensity 1.4;
+setAttr moonLightShape.color -type double3 0.35 0.45 1;
+editRenderLayerGlobals -crl defaultRenderLayer;
+createRenderLayer -n "stallsOnly" -e;
+{ string $st[] = `ls -type transform "stall*"`; editRenderLayerMembers stallsOnly $st; }
+editRenderLayerMembers stallsOnly dusk;
 mantisSave("lighting", "the_night_market");
 
 // ============================================================================================================= Compute

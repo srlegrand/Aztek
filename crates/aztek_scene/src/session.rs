@@ -228,6 +228,7 @@ impl Session {
         crate::history::register(&mut s.commands);
         crate::poly_edits::register(&mut s.commands);
         crate::collections::register(&mut s.commands);
+        crate::render_layers::register(&mut s.commands);
         crate::unit_tables::tag_commands(&mut s.commands);
         crate::instancing::install(&mut s.graph);
         crate::duplicate::install(&mut s.graph);
@@ -333,6 +334,7 @@ impl CommandHost for Session {
         // Still inside the command's undo step: undoing it takes the membership with the mesh.
         if self.commands.depth() == 1 {
             crate::display_layers::adopt_new_nodes(self);
+            crate::render_layers::adopt_new_nodes(self);
             crate::shading::adopt_new_meshes(self);
         }
         self.graph.close_chunk();

@@ -267,7 +267,7 @@ How an item is worked:
      - d1. Render layers underneath: `createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerGlobals
        -currentRenderLayer` and `editRenderLayerAdjustment`, a layer's members and adjusted values, switching layers
        setting and restoring the values, saved to and read from files, Harold rendering the current layer's members
-       only. (in progress, 16/12/2026 17:40 UTC)
+       only: done 16/12/2026 (see Done).
      - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there.
      - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
@@ -330,6 +330,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
+  `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
+  outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
+  current layer are as the reference is remembered to behave. Could one file saved by the reference in a layer with an
+  adjustment be put in the ignored folder, to check against?
 - Lighting 6.1b2 (16/12/2026): the gobo and the barn doors are built from the reference renderer's documentation as
   remembered, not checked against the reference: the attribute names (`slidemap`, `rotate`, `offset` with `offsetX`
   and `offsetY`, `density`, `filterMode`, `scaleS`, `scaleT`, `wrapS`, `wrapT`; `barndoorTopLeft` and the rest), that
@@ -571,6 +576,23 @@ How an item is worked:
 
 ## Done
 
+- 16/12/2026: Stability pass, Lighting, the four scenes with render layers (`the_night_market` and the three render
+  layer unit scenes, `saved_in_a_render_layer` opening in its layer), `context_stability.py lighting lighting` under
+  Xvfb after the merge with the gobos and barn doors: Aztek still there at the end, no error lines. Wrong ways tried in
+  the tests and in batch: names that are no layer, the default layer edited or adjusted, a driven plug, a mesh plug, a
+  plug that is not there, adjusting and switching twice, undo and redo of a switch, a current layer deleted, an import
+  saved in a layer into a scene with a layer of the same name, and 2000 objects with 1000 adjustments (made in 0.6 s,
+  switched in 0.03 s).
+
+- 16/12/2026: Lighting 6.1d1, render layers underneath (`aztek_scene/src/render_layers.rs`). `createRenderLayer`,
+  `editRenderLayerMembers`, `editRenderLayerGlobals -currentRenderLayer` and `editRenderLayerAdjustment` with the
+  reference's flags; members by `message` into `dagSetMembers`, adjustments as plugs into `adjustments[k].plug` with
+  the layer's value beside; switching keeps the leaving layer's values, puts back those outside it (held by the default
+  layer meanwhile) and sets the new one's, as one undo step. Harold renders and the viewport draws the current layer's
+  members only. Read from and written to `.ma`, `.aza` and `.azb` as the reference writes a legacy layer (`rlio` into
+  `dsm`, `adjs[k].plg` and `.val`, `rlmi` and `crl`), from memory of its files, not checked against the reference.
+  `the_night_market` has two layers; three unit scenes. Left: d2 to d4, adjusting a
+  connection or a material assignment, the Render Layer Editor.
 - 16/12/2026: Lighting 6.1b2, the gobo and the barn doors. `aiGobo` puts a slide on a spot light: `slidemap` takes a
   colour or any texture the materials take, baked on a grid 256 across through the same network, turned, scaled,
   moved and wrapped as asked, met with the light by blend, replace, add or sub, faded by density. `aiBarndoor`'s four

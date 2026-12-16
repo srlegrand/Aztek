@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1606 commands.
+1610 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -7178,6 +7178,21 @@ Arguments: material
 | `attributes` | `at` | The material's attributes, a layer set each. |
 | `uvSnapshot` | `uvs` | The UV snapshot layer on top. |
 
+## createRenderLayer
+
+Create a render layer holding the objects (the selection by default) and the transforms below them. Returns its name.
+
+Arguments: objects
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `name` | `n` | Name; layer1 when empty, made unique. |
+| `number` | `num` | The layer's number (its identification); the lowest free one from 1 when not given. |
+| `empty` | `e` | Make it with no members, whatever is selected. |
+| `global` | `g` | The layer holds every object, as the default one does. |
+| `noRecurse` | `nr` | Only the objects themselves go in, not the transforms below them. |
+| `makeCurrent` | `mc` | Make it the current render layer. |
+
 ## createSet
 
 Create an object set holding the members (the selected components in component mode, else the selected objects). Members are object names or components like pCube1.vtx[0:3], pCube1.e[5], pCube1.f[2]. Returns its name.
@@ -9047,6 +9062,42 @@ Arguments: objects or components (the selection when none)
 | `value` | `v` | A number. |
 | `stringValue` | `sv` | A string. |
 | `remove` | `rm` | Remove the indices. |
+
+## editRenderLayerAdjustment
+
+Adjust plugs in a render layer (the current one unless -layer): the layer keeps a value of its own for each, set while it is current. -remove takes adjustments off. -q lists the plugs the layer adjusts; -q with plugs lists the layers that adjust them.
+
+Arguments: plugs
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | List the plugs the layer adjusts. |
+| `layer` | `lyr` | The layer; the current one when not given. |
+| `remove` | `r` | Take the adjustments off. |
+| `attributeLog` | `alg` | Query: the adjusted plugs (as -q alone). |
+| `nodeLog` | `nlg` | Query: the nodes whose plugs are adjusted. |
+
+## editRenderLayerGlobals
+
+The current render layer: -currentRenderLayer makes a layer current, setting the values it adjusts and putting back those of the layer it leaves; -q -currentRenderLayer names it.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | Query the flag named. |
+| `currentRenderLayer` | `crl` | The layer to make current. |
+
+## editRenderLayerMembers
+
+Put objects (the selection by default) and the transforms below them (not with -nr) in a render layer, or take them out with -remove. Returns how many were added or taken out; -q lists the members.
+
+Arguments: layer, objects
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `query` | `q` | List the layer's members. |
+| `fullNames` | `fn` | Query: full DAG paths. |
+| `remove` | `r` | Take the objects out of the layer. |
+| `noRecurse` | `nr` | Only the objects named, not the transforms below them. |
 
 ## editor
 
