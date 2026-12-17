@@ -438,8 +438,14 @@ fn read_c(g: &mut Graph, id: NodeId, name: &str) -> DVec3 {
     }
 }
 
-/// A light shape as it shades. Follows connections and keys.
+/// A light shape as it shades. Follows connections and keys. A gobo's image file named relative to the scene or the
+/// project is found by `scene_light_in`.
 pub fn scene_light(g: &mut Graph, shape: NodeId) -> Option<SceneLight> {
+    scene_light_in(g, shape, None, None)
+}
+
+/// As `scene_light`, with the scene file and project its filters' textures are found from, as a render finds them.
+pub fn scene_light_in(g: &mut Graph, shape: NodeId, scene: Option<&str>, project: Option<&str>) -> Option<SceneLight> {
     let ty = g.node(shape)?.ty().name.clone();
     let kind = Kind::of(&ty)?;
     let color = read_c(g, shape, "color") * read_f(g, shape, "intensity", 1.0);
@@ -481,7 +487,7 @@ pub fn scene_light(g: &mut Graph, shape: NodeId) -> Option<SceneLight> {
         } else {
             None
         },
-        filters: crate::harold::lights::view_filters(g, shape),
+        filters: crate::harold::lights::view_filters(g, shape, scene, project),
     })
 }
 

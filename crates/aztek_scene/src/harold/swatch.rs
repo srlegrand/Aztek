@@ -92,7 +92,7 @@ fn encode(c: f32) -> u8 {
     (s * 255.0 + 0.5) as u8
 }
 
-fn builder<'a>(g: &'a mut Graph, net: &'a mut Network, scene: Option<&str>, project: Option<&str>, textures: Arc<TextureCache>) -> NetBuilder<'a> {
+pub(crate) fn builder<'a>(g: &'a mut Graph, net: &'a mut Network, scene: Option<&str>, project: Option<&str>, textures: Arc<TextureCache>) -> NetBuilder<'a> {
     NetBuilder { g, net, built: HashMap::new(), warnings: Vec::new(), scene_path: scene.map(str::to_string), project: project.map(str::to_string), ignore_textures: false, textures }
 }
 

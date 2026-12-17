@@ -221,8 +221,8 @@ links. Light filters, the blocker, the decay, the gobo and the barn doors, stand
 onto a light to put it on, or make one on the selected lights from the Tab menu. A gobo throws any texture, an image
 or a procedural one, through a spot light's cone; barn doors cut the cone from each side, straight or slanted, hard or
 soft. A light's Attribute Editor lists its filters too, and makes, adds and removes them. The viewport's own
-lighting (Use All Lights) honours the blocker, the decay and the barn doors as Harold does, so the view shows what a
-render will; the gobo there comes next. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
+lighting (Use All Lights) honours the blocker, the decay, the gobo and the barn doors as Harold does, so the view
+shows what a render will, a gobo's image or procedural slide included. Collections gather objects by name and type when asked (`lamp* -lampBroken`, mesh), and a light linked to one
 lights what it gathers now, whatever the scene adds later; each collection stands in the network wired to what it
 holds, with its pattern on its line. Render layers are there underneath, with the reference's commands
 (`createRenderLayer`, `editRenderLayerMembers`, `editRenderLayerAdjustment`, `editRenderLayerGlobals`): a layer holds
@@ -258,6 +258,9 @@ setup says. Making and editing a render setup inside Aztek comes next.
 
 ![Three pictures of a plank floor with three posts: the viewport with the filters left out, where a spot makes a round pool; the viewport now, where a sphere blocker casts a dark disc under a bulb, barn doors cut the spot's pool square and a tinted plane blocker throws a blue patch; and Harold's render, which shows the same three](docs/mantis-view-light-filters.png)
 *`filters_in_the_lit_view` through `shotCam`: the viewport as it was, with the filters left out; the viewport now, with the bulb's sphere blocker, the spot's barn doors and fade and the sun's tinted awning; and Harold.*
+
+![Three pictures of a brick wall over a plank floor: a moonlit arched window thrown on the wall, a warm pool crossed by a turned lattice round a checked trunk, and a pale pool round a crate; in the Realtime view, in Viewport 2.0 and in Harold's render, which agree](docs/mantis-view-gobos.png)
+*`gobos_in_the_lit_view` through `shotCam`: gobos in the viewport's own lighting, an image slide and a procedural one; the Realtime view, Viewport 2.0, and Harold.*
 
 ![Two screens: the night market at frame 60, lanterns over a lane of stalls, and the Lighting context with the lantern glow, the stall lamps, the moon and the street lamps each wired to the collection it lights](docs/mantis-lighting-collections.png)
 *`the_night_market` at frame 60: the lantern glow is wired to `lanterns` (`lantern*`), the stall lamps, a collection of lights, to `stallGoods` (every stall's goods but the closed stall's), the moon to `rooftops` (`*Roof*`) and the street lamps to `laneAndCart`.*
@@ -727,7 +730,8 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the gobo in the view's lighting; making and editing a render setup, and a render per layer; the rest of a USD lighting context; the selection over
+there are any; making and editing a render setup, and a render per layer; the rest of a USD lighting context; the
+selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through

@@ -940,7 +940,7 @@ has `aiFilters`. A filter may be on several lights, and a light may have several
 - Harold applies them to everything the light gives: direct light on surfaces, light seen on area and mesh lights and
   the dome along a ray, and fog. A node on `aiFilters` that is neither is passed over with a line (`light filter
   checker is not honoured`), and a blocker scaled to nothing blocks nothing and says so. The viewport's own lighting
-  takes the blocker, the decay and the barn doors too (below); the gobo not yet.
+  takes them too (below).
 - The gobo (`aiGobo`, since 16/12/2026) puts a slide in front of a spot light: the light takes the colours of
   `slidemap` across the spot's cone, the slide's left to right along the light's X and its bottom to top along its Y,
   so a spot that is not turned about its beam throws the picture upright. `slidemap` is a colour or any texture the
@@ -993,8 +993,20 @@ has `aiFilters`. A filter may be on several lights, and a light may have several
   (`filtered_lights`) checks the view's formula against Harold for every blocker shape, a decay and barn doors, and
   `aztek_host` checks the block's layout and what happens when it is full. `docs/mantis-view-light-filters.png`: the
   unit scene `filters_in_the_lit_view` with the filters taken off, in the view as it is now, and Harold.
+- The gobo too (since 16/12/2026), in both paths: its slide is baked as a render bakes it (256 texels across, through
+  the same network, an image found from the scene file and the project as a render finds it) by
+  `harold::lights::view_slide`, which keeps it while nothing feeding `slidemap` changes, so moving the light or the
+  camera, or turning the gobo, bakes nothing. The slides go to the shader in a storage buffer beside the light block
+  (`lighting::SlideTexels`, three floats a texel, set 2 binding 2), written only when they change; a gobo takes 7
+  rows of the block. The view holds 4 slides of 256 by 256 (`MAX_SLIDE_TEXELS`) for all its lights; a plain colour
+  takes one texel; past them a light's later filters are left out whole. The shader (`filter_gobo`) turns, scales,
+  moves and wraps the slide, samples it bilinearly and meets it with the light by its mode as `Gobo::at` does;
+  `lighting.rs`'s `the_views_gobo_is_harolds` reads the block and the slides as the shader does and checks them
+  against `Gobo::at` for every mode and wrap, and `light_parity.rs` (`gobo_lights`, `the_views_slide_is_baked_once`)
+  checks the view's formula against Harold and the baking. `docs/mantis-view-gobos.png`: the unit scene
+  `gobos_in_the_lit_view` in the Realtime view, in Viewport 2.0, and in Harold.
 
-Not yet: the gobo in the viewport's lighting (6.1b3b2), and the filters in the OpenGL view, which has no light block.
+Not yet: the filters in the OpenGL view, which has no light block.
 The defaults of the
 filters' attributes, which way the gobo's density and the barn doors' flaps run, and what each gobo mode does are as
 the reference renderer's documentation describes them, as remembered; they were not checked against the reference
@@ -1008,7 +1020,9 @@ unit scenes `a_blocker_over_the_floor`, `a_light_that_fades_by_distance`, `every
 `a_filter_on_two_lights_and_one_on_none`, `a_window_gobo_on_the_wall`, `a_gobo_of_a_texture_turned`,
 `barn_doors_on_a_spot`, `a_gobo_on_a_point_light`, `four_filters_on_a_spot_one_shared` (the one the Attribute
 Editor's list was built with), `filters_in_the_lit_view` and `more_filters_than_the_view_holds` (a hundred blockers on
-one bulb: the view takes 85, Harold all) hold one case each.
+one bulb: the view takes 85, Harold all), `gobos_in_the_lit_view` (an image slide black past its edge, a turned grid at
+part density, a plain colour added) and `more_slides_than_the_view_holds` (five textured gobos: the view takes four,
+Harold all) hold one case each.
 
 ### Render layers
 

@@ -1140,6 +1140,76 @@ camera -n "shotCam"; move 0 20 20 shotCam; rotate -45 0 0 shotCam;
 mantisSave("lighting", "more_filters_than_the_view_holds");
 }
 
+// Gobos in the view's own lighting (Use All Lights): a cold moon through the window slide (an image, black past its
+// edge) on a back wall, a warm spot through a turned grid at half density on the floor, and a plain amber slide added
+// to a third spot, over plank boards, a brick wall, a checked trunk and a wooden crate.
+{
+file -f -new;
+polyPlane -n "floor" -w 30 -h 20;
+mantisImage("floor", "planks.jpg", 5, 0.6);
+polyPlane -n "backWall" -w 30 -h 12; rotate 90 0 0 backWall; move 0 6 -8 backWall;
+mantisImage("backWall", "brick.jpg", 4, 0.85);
+polyCube -n "trunk" -w 2.5 -h 1.4 -d 1.4; move -6 0.7 -2 trunk;
+mantisPattern("trunk", "checker", {0.85, 0.2, 0.15}, {0.95, 0.85, 0.6}, 3, 0.5);
+polyCube -n "crate" -w 1.6 -h 1.6 -d 1.6; move 6 0.8 -3 crate; rotate 0 25 0 crate;
+mantisImage("crate", "wood.jpg", 1, 0.6);
+polySphere -n "lampGlobe" -r 0.9; move 1.5 0.9 0 lampGlobe;
+mantisColor("lampGlobe", 0.15, 0.5, 0.55, 0.3, 0);
+spotLight -n "moon" -intensity 3 -coneAngle 34 -penumbra 2 -rgb 0.6 0.75 1; move 0 5 8 moon; rotate -5 0 0 moon;
+createNode aiGobo -n "window";
+string $f = `shadingNode -asTexture -isColorManaged file -n "windowSlide"`;
+global string $gMantisImages;
+setAttr -type "string" ($f + ".fileTextureName") ($gMantisImages + "gobo_window.png");
+mantisPlace($f, 1);
+connectAttr ($f + ".outColor") window.slidemap;
+setAttr window.wrapS 1; setAttr window.wrapT 1;
+connectAttr -na window.message moonShape.aiFilters;
+spotLight -n "warm" -intensity 3 -coneAngle 55 -penumbra 4 -rgb 1 0.8 0.55; move -6 9 1 warm; rotate -80 0 0 warm;
+createNode aiGobo -n "lattice";
+string $g = `shadingNode -asTexture grid -n "latticeSlide"`;
+mantisPlace($g, 3);
+setAttr ($g + ".lineColor") -type double3 0 0 0; setAttr ($g + ".fillerColor") -type double3 1 0.9 0.7;
+setAttr ($g + ".uWidth") 0.2; setAttr ($g + ".vWidth") 0.2;
+connectAttr ($g + ".outColor") lattice.slidemap;
+setAttr lattice.rotate 20; setAttr lattice.density 0.3;
+connectAttr -na lattice.message warmShape.aiFilters;
+spotLight -n "amber" -intensity 1.5 -coneAngle 40 -penumbra 3 -rgb 0.5 0.6 1; move 6 9 1 amber; rotate -80 0 0 amber;
+createNode aiGobo -n "tint"; setAttr tint.slidemap -type double3 0.7 0.35 0; setAttr tint.filterMode 2;
+connectAttr -na tint.message amberShape.aiFilters;
+directionalLight -n "fill" -intensity 0.08 -rgb 1 0.85 0.7; rotate -40 30 0 fill;
+camera -n "shotCam"; move 0 12 22 shotCam; rotate -25 0 0 shotCam;
+mantisSave("lighting", "gobos_in_the_lit_view");
+}
+
+// More slides than the view's lighting holds: five spots in a row, each through a textured gobo (noise, checker, grid,
+// fractal, the window image). The view takes the first four whole and leaves the fifth spot's out; a render takes
+// all five.
+{
+file -f -new;
+polyPlane -n "floor" -w 40 -h 14;
+mantisColor("floor", 0.8, 0.78, 0.72, 0.8, 0);
+global string $gMantisImages;
+string $types[] = {"noise", "checker", "grid", "fractal", "file"};
+for ($i = 0; $i < 5; $i++) {
+    string $l = "spot" + ($i + 1);
+    spotLight -n $l -intensity 2.5 -coneAngle 40 -penumbra 2; move (-14 + $i * 7) 8 0 $l; rotate -90 0 0 $l;
+    string $gobo = `createNode aiGobo -n ("slide" + ($i + 1))`;
+    string $t;
+    if ($types[$i] == "file") {
+        $t = `shadingNode -asTexture -isColorManaged file -n "slide5Image"`;
+        setAttr -type "string" ($t + ".fileTextureName") ($gMantisImages + "gobo_window.png");
+    } else {
+        $t = `shadingNode -asTexture $types[$i] -n ("slide" + ($i + 1) + "Texture")`;
+    }
+    mantisPlace($t, 2);
+    connectAttr ($t + ".outColor") ($gobo + ".slidemap");
+    string $ls[] = `listRelatives -s $l`;
+    connectAttr -na ($gobo + ".message") ($ls[0] + ".aiFilters");
+}
+camera -n "shotCam"; move 0 26 26 shotCam; rotate -45 0 0 shotCam;
+mantisSave("lighting", "more_slides_than_the_view_holds");
+}
+
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
 // renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the

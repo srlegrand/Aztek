@@ -258,12 +258,12 @@ How an item is worked:
        Slices of b3:
        - b3a. The light's Attribute Editor section lists its filters, makes and connects a new one, opens or
          takes one off: done 16/12/2026 (see Done).
-       - b3b. The viewport's own lighting (Use All Lights) honours the blocker, the decay, the gobo and the barn
-         doors.
+       - b3b. (done 16/12/2026) The viewport's own lighting (Use All Lights) honours the blocker, the decay, the gobo
+         and the barn doors.
          Slices of b3b:
          - b3b1. The blocker, the decay and the barn doors, in the Vulkan view's Realtime and Viewport 2.0 lighting,
            as the shared formula Harold's filters use: done 16/12/2026 (see Done).
-         - b3b2. The gobo's slide as a texture the view's lighting samples. (in progress, 16/12/2026 21:40 UTC)
+         - b3b2. The gobo's slide as a texture the view's lighting samples: done 16/12/2026 (see Done).
    - c. Collections: a node that gathers objects by name or type pattern, which lights, links and overrides take: done
      16/12/2026 (see Done). Left: overrides take them once 6.1d has overrides.
    - d. Layers and overrides as nodes, read from and written as the reference's render setup, a render per layer.
@@ -284,7 +284,7 @@ How an item is worked:
          its window, the setup's nodes in the Lighting context.
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
-     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
+     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
@@ -625,6 +625,18 @@ How an item is worked:
   and the pinned light deleted under an open tab, undo of a new gobo with its checker. Tests in
   `aztek_host/tests/context_graph.rs`; the unit scene `four_filters_on_a_spot_one_shared`; the picture
   `docs/mantis-ae-light-filters.png`. Left: b3b, the viewport's own lighting.
+- 16/12/2026: Lighting 6.1b3b2, the gobo in the viewport's own lighting, Realtime and Viewport 2.0. The slide is
+  baked as a render bakes it (`harold::lights::view_slide`, kept until something feeding `slidemap` changes; images
+  found from the scene and project), sent in a storage buffer beside the light block (`lighting::SlideTexels`, 4
+  slides of 256 a side for a view, a plain colour one texel), and sampled by `filter_gobo` in GLSL as `Gobo::at`.
+  Tried the wrong ways: the slide's image missing, its texture deleted, a ramp put on it, scale 0, rotate 1e30,
+  density -4 and NaN, a grid shorter than it says, five textured gobos (the fifth left out whole, the next light's
+  plain gobo too once full), a gobo on a point light, a light deleted and undone under the lit view: no crash, no
+  error line. Tests: `aztek_host` `lighting` (`the_views_gobo_is_harolds`, `too_many_slides_stop_at_the_views_end`)
+  and `render`, `aztek_scene/tests/light_parity.rs` (`gobo_lights`, `the_views_slide_is_baked_once`). Unit scenes
+  `gobos_in_the_lit_view` and `more_slides_than_the_view_holds`; the picture `docs/mantis-view-gobos.png`. Found and
+  fixed on the way: the view read the filters' textures with no scene or project, so an image named relative to the
+  scene was not found; `lights::scene_light_in` and `lighting::chosen` now take both. Left: the OpenGL view.
 - 16/12/2026: Lighting 6.1b3b1, the blocker, the decay and the barn doors in the viewport's own lighting (Use All
   Lights, Use Selected Lights), in the Vulkan view's Realtime renderer and its Viewport 2.0 path, as Harold applies
   them: `lights::filter_factor` (Harold's `Filter::at`, the filters read by `harold::lights::view_filters`) in
