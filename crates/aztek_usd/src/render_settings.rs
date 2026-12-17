@@ -417,6 +417,24 @@ pub fn memory_needed(w: u32, h: u32, layers: usize) -> u64 {
 /// Renders the stage by its settings at each frame, every raster product to its file. Returns the files written. The
 /// scene's time is put back however it ends.
 pub fn render(s: &mut Session, shape: NodeId, settings: &Settings, frames: &[f64]) -> Result<Vec<String>, String> {
+    render_with(s, shape, settings, frames, &Where::default())
+}
+
+/// Where a render by a stage's settings writes, past what the settings say.
+#[derive(Clone, Debug, Default)]
+pub struct Where {
+    /// Number the files even for one frame: a share of a longer range, as a task of a job renders, so that no two
+    /// tasks write the same file. None: numbered when there are several frames.
+    pub numbered: Option<bool>,
+    /// The folder a relative product name goes in. None: the images folder (the project's, else the scene's).
+    pub images: Option<PathBuf>,
+}
+
+/// `render`, with where the files go given.
+pub fn render_with(s: &mut Session, shape: NodeId, settings: &Settings, frames: &[f64], at: &Where) -> Result<Vec<String>, String> {
+    if frames.is_empty() {
+        return Err(format!("{}: no frame to render", settings.path));
+    }
     let products: Vec<Product> = settings.products_to_render().into_iter().filter(|p| p.product_type == "raster").collect();
     if products.is_empty() {
         return Err(format!("{}: no raster product to write", settings.path));
@@ -441,8 +459,8 @@ pub fn render(s: &mut Session, shape: NodeId, settings: &Settings, frames: &[f64
     }
     let fps = aztek_scene::anim::fps();
     let original = s.graph.time();
-    let images = harold::commands::images_dir(s);
-    let numbered = frames.len() > 1;
+    let images = at.images.clone().unwrap_or_else(|| harold::commands::images_dir(s));
+    let numbered = at.numbered.unwrap_or(frames.len() > 1);
     let mut written = Vec::new();
     let result = (|| -> Result<(), String> {
         for &fr in frames {
@@ -582,7 +600,11 @@ fn run(s: &mut Session, a: &Args) -> CmdResult {
     let (shape, settings) = find(&mut s.graph, &name).map_err(|e| err(format!("usdRenderSettings: {e}")))?;
     if a.bool("render") {
         let frames = frames_of(s, a);
-        let files = render(s, shape, &settings, &frames).map_err(|e| {
+        let at = Where {
+            numbered: a.bool("numbered").then_some(true),
+            images: a.get("imagesFolder").and_then(J::as_str).filter(|d| !d.is_empty()).map(PathBuf::from),
+        };
+        let files = render_with(s, shape, &settings, &frames, &at).map_err(|e| {
             log::error!("usdRenderSettings: {e}");
             err(format!("usdRenderSettings: {e}"))
         })?;
@@ -606,6 +628,8 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("startFrame", "sf", ArgType::Float, "The first frame to render."))
         .flag(f("endFrame", "ef", ArgType::Float, "The last frame to render."))
         .flag(f("byFrame", "bf", ArgType::Float, "The step between frames."))
+        .flag(f("numbered", "nb", ArgType::Bool, "Number the files with the frame even when one frame is rendered, as a share of a longer range is."))
+        .flag(f("imagesFolder", "if", ArgType::String, "The folder relative product names are written in, in place of the images folder."))
         .undoable(false),
     );
 }
