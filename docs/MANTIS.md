@@ -1027,7 +1027,38 @@ them (Lighting 6.1e3a; `crates/aztek_usd/src/render_settings.rs`):
 In the Lighting context the stage's line counts its render settings (`8 lights, 1 off, 1 render settings`) and its node
 lists each settings prim under its lights (`statueShot (default)  960 x 540  closeUp  2 products`) with a row for each
 product (`gallery_statue.$F4.exr  color, albedo, normal, depth`); right click on either has Render, which renders by
-those settings, and Select. Making and editing settings from the context is Lighting 6.1e3b.
+those settings, and Select.
+
+Since 17/12/2026 settings are made and edited from the context as well (Lighting 6.1e3b;
+`crates/aztek_usd/src/render_settings_edit.rs`), each change on the stage's edit target and one step of undo:
+
+- `usdRenderSettings -create` (the Tab menu's USD Render Settings > Render Settings from the Scene, with the stage
+  selected, or the scene's only stage) makes a `RenderSettings` prim from the scene's own: `defaultResolution`'s size
+  and pixel aspect, motion blur off unless Harold's is on, depth of field off unless the camera's is on, and the
+  scene's render camera written into the stage as a Camera prim under `Cameras` (where it stands in the scene, under
+  the stage's own transform; lens and apertures in millimetres; its film fit as the conform policy). `-sceneCamera`
+  writes another scene camera (Render Settings through the Selected Camera), `-camera` takes a Camera prim of the stage
+  instead, `-name` and `-parent` (`/Render`) say where it goes; a name taken gets a number. It has one product of the
+  scene's AOVs (`Products/<name>`, the beauty and every AOV Harold has on, in the scene's image format), whose vars
+  are the stage's own where one already gives that AOV, under whatever name or light path expression, and new ones in
+  `Vars` otherwise. The stage's first settings become its default.
+- `-addProduct` gives settings one more product of the scene's AOVs; `-removeProduct` takes one out of their list
+  (the prim stays, for other settings that list it).
+- `-edit -setting name value` changes a settings prim's `resolution` (`"1920 1080"`), `pixelAspectRatio`,
+  `aspectRatioConformPolicy`, `camera` (a Camera prim; empty clears it), `disableMotionBlur`, `disableDepthOfField`
+  and `default` (the stage's `renderSettingsPrimPath`), or a product's `productName`, its own `camera` and
+  `resolution` (empty: the settings' again) and `orderedVars` (AOV names, `color` for the beauty). Every value is
+  checked before any is written: a side of 0 or past 16384, a policy UsdRender does not have, a prim that is not a
+  camera, a name that is no setting, an AOV Harold does not make are refused with the reason and nothing changes. A
+  locked or muted edit target refuses, as every stage edit does.
+- In the context, a double click on a settings or product row (or Settings... in its menu) opens those values to edit
+  in place; the settings row's menu adds Add Product of the Scene's AOVs and, on settings that are not the default,
+  Make Default; a product row's menu has Take Out.
+
+Tests: `crates/aztek_usd/tests/stage_render_settings_edit.rs`; the unit scene `render_settings_made_from_the_scene`
+(settings made from the scene's shot camera, then given a wider frame and the product a file and three vars); and
+`tools/ui_checks/context_stage_render_settings_edit.py`, which makes, edits, renders by and undoes settings in
+`a_gallery_after_hours` with the pointer and keys under Xvfb, the wrong ways included.
 
 `a_gallery_after_hours` (Lighting) holds settings: `statueShot` renders the marble statue close up through the stage's
 `closeUp` camera (shallow depth of field), an EXR with its colour, albedo, normals and depth and a smaller PNG preview

@@ -316,7 +316,7 @@ How an item is worked:
          its vars name), and the settings and products as rows under the stage in the Lighting context: done
          17/12/2026 (see Done).
        - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
-         settings and camera, a product of the scene's AOVs; a row's settings edited in place. (in progress, 17/12/2026 14:40 UTC)
+         settings and camera, a product of the scene's AOVs; a row's settings edited in place: done 17/12/2026 (see Done).
        - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process.
      - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
@@ -660,6 +660,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1e3b, making and editing a stage's render settings from the Lighting context
+  (`crates/aztek_usd/src/render_settings_edit.rs`; `usdRenderSettings -create`, `-addProduct`, `-removeProduct`, `-edit
+  -setting`). Settings from the scene's own size, motion blur and render camera (written into the stage under
+  `Cameras`), a product of the scene's AOVs sharing the vars the stage has, the settings' and products' values edited
+  in place from their rows (double click), Make Default and Take Out in the rows' menus, two Tab entries; every change
+  one step of undo, every value checked before any is written. Tests: `stage_render_settings_edit.rs` (6, right and
+  wrong ways), `context_graph.rs`'s Tab entries, the unit scene `render_settings_made_from_the_scene`, and
+  `tools/ui_checks/context_stage_render_settings_edit.py` under Xvfb (passed). Found on the way: the built-in
+  plug-ins load once a thread, so a second `Core` in one thread (tests only) had no USD commands; the Tab entries'
+  test now runs each entry on its own thread. Seen, not changed: `undoInfo -q -undoName` gives an empty name for
+  every USD stage edit (`stages.rs` records no label). Left: e3c (Compute, `aztek -render`, a worker process).
 - 17/12/2026: Lighting 6.1e3a, a stage's render settings: `RenderSettings`, `RenderProduct` and `RenderVar` prims read
   (`crates/aztek_usd/src/render_settings.rs`, `usdRenderSettings -list`, `-query`, `-render`), Harold rendering by them
   through the stage's camera at their resolution, each raster product to its file with the AOVs its vars name, and the

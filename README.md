@@ -262,7 +262,10 @@ recoloured or linked is seen in the context at once; its menu pauses it for a he
 full and open the settings. A stage's
 own render settings, products and render vars are read as a renderer reads them: `usdRenderSettings -render` (or Render
 on their row under the stage) renders through the stage's camera at its resolution and writes each product to its file
-with the layers its vars name (beauty, albedo, normals, depth, the diffuse part).
+with the layers its vars name (beauty, albedo, normals, depth, the diffuse part). They are made and edited here too:
+the Tab menu makes settings from the scene's own (its size, its render camera written into the stage, a product of its
+AOVs), a double click on a settings or product row opens its values to edit in place, and its menu adds a product,
+takes one out or makes the settings the stage's default, each one step of undo.
 
 ![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
 *`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
@@ -278,6 +281,12 @@ with the layers its vars name (beauty, albedo, normals, depth, the diffuse part)
 
 ![Two screens: the gallery in the view with a render product's attributes in the Attribute Editor, and in the Lighting context the stage's node listing its lights, then its render settings and two products](docs/mantis-lighting-render-settings.png)
 *A stage's render settings and products as rows under its lights; right click renders by them or selects the prim.*
+
+![Two screens: the gallery in the view, and in the Lighting context the stage's node with new settings made from the scene, the default at 160 x 90 with two products, above statueShot and its own](docs/mantis-lighting-render-settings-edit.png)
+*Settings made from the scene with Tab, set to 160 x 90 in place, made the default and given a second product of the scene's AOVs: the vars the stage already had are shared.*
+
+![The settings window over the Lighting context: resolution, pixel aspect ratio, conform policy, camera, motion blur, depth of field and default for the settings made from the scene](docs/mantis-lighting-render-settings-edit-window.png)
+*A double click on the settings' row: their values as USD names them, changed in place and undone in one step.*
 
 ![Two screens: the gallery in the view with the vase's spot selected and its UsdLux attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off](docs/mantis-lighting-stage-lights.png)
 *The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off.*
