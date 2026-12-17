@@ -1535,6 +1535,24 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
     }
     match context {
         "lighting" if is_any(g, shape, FILTER_TYPES) => filter_line(g, shape),
+        "lighting" if stage_shape(g, id).is_some() => {
+            let sh = stage_shape(g, id).unwrap_or(shape);
+            match aztek_usd::lights::last_read(sh) {
+                Some(l) if !l.is_empty() => {
+                    let on = l.iter().filter(|x| x.visible).count();
+                    let mut t = format!("{} light{}", l.len(), if l.len() == 1 { "" } else { "s" });
+                    if on < l.len() {
+                        t.push_str(&format!(", {} off", l.len() - on));
+                    }
+                    let unread: Vec<String> = l.iter().flat_map(|x| x.unread.iter().map(move |u| format!("{} {u}", x.path.rsplit('/').next().unwrap_or("")))).collect();
+                    if !unread.is_empty() {
+                        t.push_str(&format!(", not honoured: {}", unread.join(", ")));
+                    }
+                    t
+                }
+                _ => "no lights".to_string(),
+            }
+        }
         "lighting" => {
             let mut parts = Vec::new();
             if let Some(i) = float_attr(g, shape, "intensity") {
@@ -1716,7 +1734,60 @@ pub const MAX_ROWS: usize = 40;
 /// `{text, on, index, actions: [[label, MEL]], settings: [[name, kind, text]], set}`: `actions` are the row's menu,
 /// `set` the command a settings editor runs with ` -setting "name" "value"` pairs put where `{settings}` stands. A row
 /// with no index says how many more there are.
+/// A USD stage's proxy shape: the node itself, or the shape under an object.
+fn stage_shape(g: &Graph, id: NodeId) -> Option<NodeId> {
+    if aztek_usd::stages::is_proxy(g, id) {
+        return Some(id);
+    }
+    if !dag::is_transform(g, id) {
+        return None;
+    }
+    dag::shapes(g, id, false).into_iter().find(|&s| aztek_usd::stages::is_proxy(g, s))
+}
+
+/// Reads each stage's lights again where its stage, time or filter changed, so the network shows them as they are.
+pub fn refresh_stage_lights(g: &mut Graph) {
+    for shape in aztek_usd::stages::all_proxies(g) {
+        let _ = aztek_usd::lights::of_proxy(g, shape);
+    }
+}
+
+/// A stage's lights as rows: each light, its kind and intensity and what it lights; the square turns it off and on
+/// (its visibility), and Select selects the prim.
+fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
+    let Some(lights) = aztek_usd::lights::last_read(shape) else { return Vec::new() };
+    let proxy = g.path(shape);
+    let mut out: Vec<Value> = lights
+        .iter()
+        .take(MAX_ROWS)
+        .enumerate()
+        .map(|(i, l)| {
+            let prim = format!("{proxy},{}", l.path);
+            let leaf = l.path.rsplit('/').next().unwrap_or(&l.path);
+            let mut text = format!("{leaf}  {}  {}", aztek_usd::lights::kind_text(l), crate::mel::fmt_float(l.light.intensity as f64));
+            if l.light.exposure != 0.0 {
+                text.push_str(&format!(" exp {}", crate::mel::fmt_float(l.light.exposure as f64)));
+            }
+            text.push_str(&format!("  {}", aztek_usd::lights::links_text(&l.light.links)));
+            let toggle = if l.visible {
+                json!(["Turn Off", format!("setAttr \"{prim}.visibility\" 0")])
+            } else {
+                json!(["Turn On", format!("setAttr \"{prim}.visibility\" 1")])
+            };
+            json!({"text": text, "on": l.visible, "index": i, "actions": [toggle, ["Select", format!("select -r \"{prim}\"")]],
+                "settings": [], "set": ""})
+        })
+        .collect();
+    if lights.len() > MAX_ROWS {
+        out.push(json!({"text": format!("{} more lights", lights.len() - MAX_ROWS), "on": true, "index": Value::Null, "actions": [], "settings": [], "set": ""}));
+    }
+    out
+}
+
 fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
+    if let Some(sh) = stage_shape(g, id) {
+        return stage_light_rows(g, sh);
+    }
     if type_name(g, id) != aztek_scene::poly_edits::TYPE {
         return Vec::new();
     }
@@ -2870,6 +2941,7 @@ pub fn register(s: &mut aztek_scene::session::Session) {
                 }
                 let root = a.get("root").and_then(Value::as_str).unwrap_or("").to_string();
                 if a.bool("nodes") || a.bool("wires") {
+                    refresh_stage_lights(&mut s.graph);
                     let net = network_of(&s.graph, &json!({"context": context, "root": root}).to_string());
                     if a.bool("wires") {
                         return Ok(json!(net["wires"].as_array().into_iter().flatten().map(|w| format!("{}>{}", w[0].as_str().unwrap_or(""), w[1].as_str().unwrap_or(""))).collect::<Vec<_>>()));

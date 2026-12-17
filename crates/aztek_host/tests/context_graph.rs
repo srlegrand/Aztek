@@ -1891,3 +1891,78 @@ fn a_render_setup_built_wrong_still_reads_in_the_lighting_context() {
     c.mel_checked("file -f -new").unwrap();
     assert!(!ids(&net(&c, "lighting", "")).contains(&"kept".to_string()));
 }
+
+#[test]
+fn a_stages_lights_are_rows_under_it_in_the_lighting_context_and_turn_off_and_on() {
+    let dir = std::env::temp_dir().join(format!("aztek_ctx_stage_lights_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("lit.usda");
+    std::fs::write(
+        &f,
+        r#"#usda 1.0
+def Xform "Set"
+{
+    def Cube "box" { double size = 2 }
+    def Sphere "ball" { double radius = 1 }
+    def RectLight "key" (
+        prepend apiSchemas = ["CollectionAPI:lightLink"]
+    )
+    {
+        float inputs:width = 4
+        float inputs:height = 2
+        float inputs:intensity = 3
+        rel collection:lightLink:excludes = </Set/ball>
+    }
+    def DomeLight "sky" { float inputs:intensity = 0.5 float inputs:exposure = -1 }
+    def SphereLight "spare" { token visibility = "invisible" }
+}
+"#,
+    )
+    .unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    let stage = v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).unwrap_or_else(|| panic!("no node with rows: {:?}", ids(&v)));
+    let rows: Vec<String> = stage["rows"].as_array().unwrap().iter().map(|r| r["text"].as_str().unwrap().to_string()).collect();
+    assert_eq!(rows.len(), 3, "{rows:?}");
+    assert_eq!(rows[0], "key  rect 4 x 2  3  all but ball");
+    assert_eq!(rows[1], "sky  dome  0.5 exp -1  all");
+    assert_eq!(stage["rows"][2]["on"], false);
+    assert_eq!(stage["info"], "3 lights, 1 off");
+    // The square runs the first action: off, then on again.
+    let off = stage["rows"][0]["actions"][0][1].as_str().unwrap().to_string();
+    assert_eq!(stage["rows"][0]["actions"][0][0], "Turn Off");
+    c.mel_checked(&format!("{off};")).unwrap();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    let stage = v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).unwrap();
+    assert_eq!(stage["rows"][0]["on"], false);
+    assert_eq!(stage["info"], "3 lights, 2 off");
+    let on = stage["rows"][2]["actions"][0][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{on};")).unwrap();
+    c.mel_checked("undo;").unwrap();
+    c.mel_checked("undo;").unwrap();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    let stage = v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).unwrap();
+    assert_eq!(stage["info"], "3 lights, 1 off", "undone");
+    // Select selects the prim.
+    let select = stage["rows"][1]["actions"][1][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{select};")).unwrap();
+    assert!(aztek_usd::prims::selected().iter().any(|p| p.ends_with(",/Set/sky")), "{:?}", aztek_usd::prims::selected());
+}
+
+#[test]
+fn a_stage_with_no_lights_or_no_file_says_so_and_has_no_rows() {
+    let mut c = Core::new();
+    c.mel_checked("mayaUsd_createStageWithNewLayer;").unwrap();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    assert!(v["nodes"].as_array().unwrap().iter().all(|n| n["rows"].as_array().is_none_or(|r| r.is_empty())));
+    assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["info"] == "no lights"), "{v}");
+    c.mel_checked("setAttr -type \"string\" stageShape1.filePath \"/no/such/file.usda\";").ok();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["info"] == "no lights"), "{v}");
+}
