@@ -1113,7 +1113,7 @@ In the Lighting context (since 16/12/2026):
 - Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
   from the lights.
 
-Not yet: the Render Setup window (6.1d3b3), a layer chosen in the Render View (6.1d4b), the Render Layer
+Not yet: a layer chosen in the Render View (6.1d4b), the Render Layer
 Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
 the reference), and adjusting a connection or a material assignment.
 
@@ -1226,7 +1226,7 @@ override with no attribute or value, one naming a node not in the scene (no wire
 a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
 `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
 
-Not yet: its window (6.1d3b3), a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
+Not yet: a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
 kept but not applied (6.1d3c), and a setup layer that follows changes to the scene while it is current (it is worked
 out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 
@@ -1244,11 +1244,12 @@ Since 17/12/2026 the commands the reference's scripts call on a render setup are
   node above them (a shape is in what picks its transform), in the layers named (every layer when none is), each
   layer before its collections with `-includeLayers`. A collection turned off still picks. As the reference's
   Outliner menu builds the call, further layers after the flag's first are layers, and a last layer with
-  `-includeLayers` glued on (`shadow-includeLayers`) is that layer and the flag.
+  `-includeLayers` glued on (`shadow-includeLayers`) is that layer and the flag, also when it is the flag's only
+  layer (`-inRenderLayers beauty-includeLayers`, as the menu builds it for one layer).
 - `renderSetupSelect beauty props` makes the setup's layers, collections and overrides the selection (`-additive`
   adds, `-deselect` takes out, nothing named clears it), one undo step; the Lighting context shows them selected.
-  `-query -renderLayers`, `-collections` or `-overrides` lists the selected ones. Until the Render Setup window
-  exists, its selection is the scene's.
+  `-query -renderLayers`, `-collections` or `-overrides` lists the selected ones. The Render Setup window's
+  selection is the scene's, so it shows them selected too.
 - `renderLayerMembers ball floor -renderLayers beauty` gives back, as named, the objects in any of the layers (with
   `-notIn`, in none): a setup layer holds what its collections that are on pick now and what is under that, without
   being made current; a render layer (the default one, a driven one, one made by `createRenderLayer`) holds its
@@ -1260,10 +1261,64 @@ Tests in `crates/aztek_scene/tests/render_setup_cmds.rs` (the setup of `a_render
 objects in twenty layers); checked under Xvfb by `tools/ui_checks/render_setup_commands.py`; picture
 `docs/mantis-lighting-render-setup-commands.png`.
 
-Not yet: `renderSetupHighlight` and `RenderSetupWindow` (the Outliner's Find in Render Layers calls both, so it still
-stops there) come with the window (6.1d3b3); `renderSetupLocalOverride`, which Render Sequence calls when told to
+`renderSetupHighlight` and `RenderSetupWindow` came with the window (6.1d3b3, below), so the Outliner's Find in Render
+Layers runs to the end. Not yet: `renderSetupLocalOverride`, which Render Sequence calls when told to
 ignore overrides, and `mayaHasRenderSetup` answering yes, wait on a question (see the plan). The commands and their
 flags are from the reference's documentation and its scripts as remembered, not checked against the reference.
+
+### The Render Setup window
+
+Since 17/12/2026 the render setup has a window of its own (Lighting 6.1d3b3, `app/src/rendersetupwindow.cpp`): Windows >
+Rendering Editors > Render Setup, or `RenderSetupWindow` from a script, a hotkey or the Outliner's Find in Render Layers.
+Opened again, it is the same window.
+
+- On the left, a tree: `Scene` first (the scene outside the setup's layers: every object, no overrides), then each setup
+  layer in the order of the setup's list, with its collections and overrides under it in theirs. A layer has a Visible
+  tick (one layer at a time; the visible one is in bold, and unticking it goes back to the scene) and an On tick that
+  is its render layer's Renderable; a collection or override has an On tick (`selfEnabled`). An item off, or under one
+  off, is grey and says which in its tip. The last column says what a collection picks (`picks 2`, `no selector`) and
+  what an override sets to what (`intensity = 3.5`, `defaultResolution.width = 320`). A node the file holds but Aztek
+  does not apply (a relative override, a light collection) is listed as kept.
+- On the right, what the selected item holds, to change in place. A layer: its name, render layer, Renderable,
+  Enabled, how many collections, Make Visible and Create Collection. A collection: its name, Enabled, Collection
+  Filters (All, Transforms, Shapes, Shaders, Lights), Include (the selector's pattern), the objects named in it with Add
+  (the objects selected in the scene) and Remove, what it picks now, Select Members, Create Collection and Create
+  Absolute Override. An override: its name, Enabled, the node (for one of a single node), the attribute and its value
+  as a tick, a number, text or three numbers with a swatch. The render settings collection: its overrides only.
+- Right-click: Create Render Layer on the scene or the empty space; Create Collection, Create Render Settings
+  Collection and Set Visible Layer on a layer; Create Collection, Create Absolute Override and Select Members on a
+  collection; Select Node on an override of one node; Rename and Delete on all of them. The toolbar has Create Render
+  Layer, Render Settings and Render View. F2 or a double click renames, Delete deletes what is selected.
+- Create Absolute Override asks for an attribute and takes its value from the first object the collection picks that
+  has it; on the render settings collection it asks for the node and the attribute (`defaultResolution.width`). An
+  attribute none of them has is a warning and nothing is made.
+- New layers and collections are named `layer1`, `collection1` and on, by the first name the scene does not hold.
+
+Every change goes through the reference's render setup model in Python (`maya.app.renderSetup.model`), so it is the
+same undo step a script's call is, and the visible layer takes it at once. A delete of several items is one undo step.
+The window's selection is the scene's, through `renderSetupSelect`, so a click in the window selects in the Lighting
+context and `renderSetupSelect` from a script selects in the window. It reads the core's `renderSetup` snapshot
+(`render_setup_cmds::window_state`) and is rebuilt only when that changes, after the signal that changed it has
+returned, so a tick or a button that changes the tree is never deleted while it runs.
+
+`renderSetupHighlight ball` marks the collections that pick the objects named or a node above them (gold, and their
+layers opened); with no objects it marks none, and a name not in the scene fails and leaves the marks. The Outliner's
+Find in Render Layers calls it after selecting those collections. The marks are window state: not undone and not saved.
+`maya.app.renderSetup.model.utils.nameToUserNode(name)` gives the model's object for a setup node by name (None for
+another node or a name not there); the window works through it.
+
+Wrong setups show without a hang: no setup (`Scene` alone, and a line saying Create Render Layer makes one), a
+collection with no selector, lists that loop (each node shown once), a collection picking hundreds (the snapshot names
+the first 200, the count is all of them). Tests in `crates/aztek_scene/tests/render_setup_cmds.rs` and
+`crates/aztek_host/tests/render_setup_api.py`; checked under Xvfb with xdotool by `tools/ui_checks/render_setup_window.py`
+(clicks, typing, the context menu, the toolbar, Delete, F2, undo, Find in Render Layers, and the wrong ways: the window
+opened twice, an override of an attribute nothing has, Delete with nothing selected, a new scene with the window open,
+closed and opened again); picture `docs/mantis-lighting-render-setup-window.png`.
+
+Not yet: dragging items to reorder them or an attribute from the Attribute Editor onto a collection, the isolate
+(solo) tick, relative overrides and the light and AOV collections (6.1d3c), the selection kept in the window apart from
+the scene's, and import and export of a setup as JSON. The layout, labels and menus are from the reference's window as
+remembered, not checked against it.
 
 ## Compute
 

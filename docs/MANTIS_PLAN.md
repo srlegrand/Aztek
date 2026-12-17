@@ -287,7 +287,7 @@ How an item is worked:
            collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo: done 17/12/2026
            (see Done).
          - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup: done 17/12/2026 (see Done).
-         - d3b3. The basics of the Render Setup window. (in progress, 17/12/2026 03:38 UTC)
+         - d3b3. The basics of the Render Setup window: done 17/12/2026 (see Done).
          - d3b4. The setup's nodes in the Lighting context: done 17/12/2026 (see Done).
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
@@ -362,6 +362,11 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d3b3 (17/12/2026): the Render Setup window is built from the reference's window as remembered, not checked
+  against it: a `Scene` row first for the scene outside the layers, a Visible and an On tick on each row (On is a
+  layer's Renderable), the property editor's Collection Filters and Include, Create Absolute Override asking for the
+  attribute in a dialog (the reference takes an attribute dragged from the Attribute Editor), and its selection being
+  the scene's. `renderSetupHighlight` marks the collections that pick the objects named. Right?
 - Lighting 6.1d3b2 (17/12/2026): `renderSetup -query -renderLayers`, `renderSetupFind`, `renderSetupSelect`,
   `renderSetupLegacyLayer` and `renderLayerMembers` are built from the reference's documentation and its scripts as
   remembered, not checked against the reference: the layers are named by the setup layer (`beauty`, not `rs_beauty`);
@@ -629,6 +634,18 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d3b3, the basics of the Render Setup window (`app/src/rendersetupwindow.cpp`, Windows >
+  Rendering Editors > Render Setup, `RenderSetupWindow`): the scene and the setup's layers, collections and overrides
+  as a tree with Visible and On ticks, a property editor (a collection's filter, pattern and named objects, an
+  override's value), the context menu and toolbar (create, rename, delete, set visible, select members, create
+  absolute override), all through the Python model, so each change is one undo step; its selection is the scene's.
+  `renderSetupHighlight` and `maya.app.renderSetup.model.utils.nameToUserNode` came with it, so the Outliner's Find
+  in Render Layers runs to the end. Found and fixed on the way: quitting Aztek with any window opened by name (Skin
+  Tools, the Spread Sheet, Render Setup) crashed it, as the main window's list of them was gone before they were;
+  `batch.rs` now opens eleven of them and quits. And `renderSetupFind` failed for Find in Render Layers on one
+  layer, which glues `-includeLayers` to the flag's own value (`-inRenderLayers beauty-includeLayers`). Left:
+  dragging (to reorder, an attribute onto a collection), the isolate tick, the window's own selection, JSON import
+  and export, and 6.1d3c.
 - 17/12/2026: Stability pass, Materials, all 13 scenes (the example `the_apothecarys_shop` and 12 unit scenes;
   the third pass over this context): `context_stability.py materials materials` under Xvfb, about 55 minutes. Aztek
   was there at the end and no dialog came up. The error lines are Assign's refusals seen before (nothing selected, or

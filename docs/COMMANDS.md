@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1616 commands.
+1618 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -1499,6 +1499,10 @@ Stop the real-time graph. Aztek's own.
 Remove the selected targets from the constraints on the object selected last.
 
 Arguments: targets, then the constrained object
+
+## RenderSetupWindow
+
+The Render Setup window: the render setup's layers, collections and overrides.
 
 ## RotateTool
 
@@ -24814,6 +24818,12 @@ Arguments: objects
 | --- | --- | --- |
 | `inRenderLayers` | `irl` | A render setup layer to look in. Repeat it. |
 | `includeLayers` | `il` | List each layer before its collections. |
+
+## renderSetupHighlight
+
+Has the Render Setup window mark the collections that pick the objects or a node above them. With no objects, it marks none.
+
+Arguments: objects
 
 ## renderSetupLegacyLayer
 
