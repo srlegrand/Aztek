@@ -2230,6 +2230,24 @@ createNode -n "noImage" azDispatcher; setAttr -type "string" noImage.mode "kuber
 setAttr -type "string" noImage.mounts "<program>, <project>"; connectAttr noImage.message onNoImage.dispatcher[0];
 mantisSave("compute", "kubernetes_turns_a_job_away");
 
+// A render by a USD stage's render settings, in a job. frontShots renders the stage's default settings (front: the
+// post and the ball through frontCam, an EXR of colour, albedo and depth and a PNG plan from above through topCam)
+// over frames 1 to 4, and draftShots its draft settings (one beauty) over the same frames. The job cuts each into tasks
+// of two frames, each file numbered by frame. Run on a render node renders it in a process of its own; aztek -render
+// -usdRenderSettings "|shots|shotsShape" renders the same from the command line.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
+mantisStage("shots", "examples/tools/stages/two_shots_by_render_settings.usda");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+playbackOptions -min 1 -max 4;
+createNode -n "frontShots" azRenderOut; setAttr -type "string" frontShots.usdRenderSettings "shots";
+createNode -n "draftShots" azRenderOut; setAttr -type "string" draftShots.usdRenderSettings "shots,/Render/draft";
+createNode -n "shotsJob" azJob; setAttr shotsJob.chunkSize 2;
+connectAttr -na frontShots.message shotsJob.outputs; connectAttr -na draftShots.message shotsJob.outputs;
+createNode -n "thisMachine" azDispatcher; connectAttr thisMachine.message shotsJob.dispatcher[0];
+mantisSave("compute", "a_render_by_a_stages_settings_in_a_job");
+
 // ==================================================================================================== Machine Learning
 
 // Two of these were examples until 15/12/2026, when the_smith_and_the_apprentice took their place.

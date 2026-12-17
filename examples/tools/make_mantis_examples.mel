@@ -1016,6 +1016,10 @@ mantisColor("skirting", 0.15, 0.12, 0.1, 0.5, 0);
 mantisStage("gallery", "examples/tools/stages/gallery.usda");
 playbackOptions -min 1 -max 120;
 camera -n "shotCam" -focalLength 26; move 0 3.4 13.5 shotCam; rotate -9 0 0 shotCam;
+// The statue's shot as a render of the Compute context, by the stage's own settings: Run renders the torch's sweep
+// over the statue in a process of its own, frames 1 to 120 every 10, each product numbered by frame.
+createNode -n "statueSweep" azRenderOut; setAttr -type "string" statueSweep.usdRenderSettings "gallery";
+setAttr statueSweep.useTimeSlider 0; setAttr statueSweep.startFrame 1; setAttr statueSweep.endFrame 120; setAttr statueSweep.byFrame 10;
 mantisSave("lighting", "a_gallery_after_hours");
 
 // ============================================================================================================= Compute
@@ -1820,8 +1824,9 @@ for ($k = 1; $k <= 3; $k++) {
     polySphere -n ("rivalLap" + $k) -r 0.2 -sx 12 -sy 8; move (14.4 + 0.55 * $k) 1.75 -8.35 ("rivalLap" + $k);
     $mine[$k - 1] = ("myLap" + $k); $theirs[$k - 1] = ("rivalLap" + $k);
 }
-string $blue = mantisSurface($mine, "myLamp", 0.2, 0);
-setAttr ($blue + ".baseColor") -type double3 0.2 0.55 1; setAttr ($blue + ".emission") 2.5; setAttr ($blue + ".emissionColor") -type double3 0.2 0.55 1;
+// Named apart from the apothecary's glass list ($blue[]): a script's top-level names are one scope.
+string $myLampSurface = mantisSurface($mine, "myLamp", 0.2, 0);
+setAttr ($myLampSurface + ".baseColor") -type double3 0.2 0.55 1; setAttr ($myLampSurface + ".emission") 2.5; setAttr ($myLampSurface + ".emissionColor") -type double3 0.2 0.55 1;
 string $orange = mantisSurface($theirs, "rivalLamp", 0.2, 0);
 setAttr ($orange + ".baseColor") -type double3 1 0.45 0.05; setAttr ($orange + ".emission") 2.5; setAttr ($orange + ".emissionColor") -type double3 1 0.45 0.05;
 polyCylinder -n "clockFace" -r 0.75 -h 0.06 -sx 32; rotate 90 0 0 clockFace; move 17.25 2.2 -8.37 clockFace;
