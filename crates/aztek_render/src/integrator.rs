@@ -48,6 +48,9 @@ pub struct Prev {
     pub n: Vec3,
     /// The lights along the next segment were counted already.
     pub silent: bool,
+    /// The lights the surface left behind takes (its instance's light links): an area light or the dome met along
+    /// the next segment lights it only when its bit is set.
+    pub mask: u64,
 }
 
 /// A homogeneous medium a ray is inside: glass with depth, or fog.
@@ -282,7 +285,10 @@ impl<'a, const GROUPS: bool> Tracer<'a, GROUPS> {
         if prev.silent {
             return sum;
         }
-        for light in &self.s.lights {
+        for (li, light) in self.s.lights.iter().enumerate() {
+            if li < 64 && prev.mask & (1u64 << li) == 0 {
+                continue;
+            }
             if depth_total > light.max_bounces {
                 continue;
             }
