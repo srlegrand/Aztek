@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1619 commands.
+1620 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -31882,6 +31882,8 @@ Arguments: proxy or proxy,/path
 | `startFrame` | `sf` | The first frame to render. |
 | `endFrame` | `ef` | The last frame to render. |
 | `byFrame` | `bf` | The step between frames. |
+| `numbered` | `nb` | Number the files with the frame even when one frame is rendered, as a share of a longer range is. |
+| `imagesFolder` | `if` | The folder relative product names are written in, in place of the images folder. |
 
 ## usdResolver
 

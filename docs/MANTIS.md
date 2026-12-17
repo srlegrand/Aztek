@@ -1045,8 +1045,10 @@ them (Lighting 6.1e3a; `crates/aztek_usd/src/render_settings.rs`):
   the command's error, and the scene's time is put back however it ends.
 - Not honoured, and said on the stage's line and in `-query`'s `notHonoured`: `dataWindowNDC`, `includedPurposes`
   taking proxy or guide (the render purpose is drawn), `materialBindingPurposes` taking preview, and
-  `adjustPixelAspectRatio` (read as `cropAperture`). The render runs in Aztek's process, as `hrender -batch` does,
-  until renders move to a worker (7.1c).
+  `adjustPixelAspectRatio` (read as `cropAperture`). `usdRenderSettings -render` runs in the process that calls it,
+  as `hrender -batch` does; a Compute render node by the settings is done by a process of its own (below).
+- `-numbered` numbers the files even for one frame, as a share of a longer range is, and `-imagesFolder` puts relative
+  product names in another folder than the images folder.
 
 In the Lighting context the stage's line counts its render settings (`8 lights, 1 off, 1 render settings`) and its node
 lists each settings prim under its lights (`statueShot (default)  960 x 540  closeUp  2 products`) with a row for each
@@ -1058,6 +1060,42 @@ those settings, and Select. Making and editing settings from the context is Ligh
 with its diffuse part beside it. The unit scene `a_stage_with_render_settings` has two settings prims, the default one
 writing a beauty, albedo and depth through a front camera and a plan from above through an orthographic camera of its
 own, at a size of its own. Tests: `crates/aztek_usd/tests/stage_render_settings.rs`.
+
+### Rendering by a stage's settings from Compute and the command line
+
+Since 17/12/2026 a render can be a stage's (Lighting 6.1e3c; `crates/aztek_host/src/stage_render_out.rs`):
+
+- A Compute render node (`azRenderOut`) has `usdRenderSettings`: `proxy,/Render/settings`, or the proxy alone for the
+  ones its `renderSettingsPrimPath` names. Set, Run renders by those settings over the node's frames (the stage's
+  camera, resolution and products, each to its file), and the node's `camera` and `renderLayers` are not used (a
+  warning says so when they are set). The line under the node says `by gallery's statueShot`, or `by gallery's default
+  render settings`; the stage is drawn wired into it, and a stage dropped on a render node offers Render by this stage's
+  settings.
+- In the application the render is done by a process of its own: the scene as it is (unsaved changes and the stage's
+  unsaved layers too) is written to a hidden folder in the images folder, and `aztek --batch --script` opens that copy,
+  renders by the settings (named by their path, so the ones found here) and lists the files it wrote. A render that
+  fails, panics, runs out of memory or is ended from outside ends that process: Run fails with what it said (`the
+  render failed: ...`, `the scene's copy did not open`, `it was ended from outside (or ran out of memory)`), a line in
+  the Script Editor, and the scene and its time are as they were. The hidden folder is removed whatever happened; one
+  left by a run that was ended is removed by the next. Run waits for the process, as a playblast's does.
+- A batch process (a task of a job, `aztek --batch`) is already apart from the application and renders by the settings
+  itself. In a job the node is cut into tasks as any render is, and a task's share of a longer range is numbered by
+  frame even when it is one frame, so no two tasks write the same file. `sceneInMetadata` names the run's copy in each
+  EXR, as for other renders.
+- What is wrong is said before anything is started: no proxy of that name, no settings of that path, several settings
+  and none named the default.
+- `aztek -render -usdRenderSettings name file.ma` renders a saved scene by a stage's settings: `-s`, `-e` and `-b` give
+  the frames (the current frame without them) and `-rd` the folder relative product names go in; `-cam`, `-x`, `-y`,
+  `-im`, `-of`, `-as` and `-rl` are not used and a line says so. It prints the files written and returns 1 when the
+  settings are not there, the range is the wrong way round or the render fails.
+
+`a_gallery_after_hours` (Lighting) has `statueSweep`, the statue's shot over frames 1 to 120 every 10 by the stage's
+settings, as the torch sweeps over it. The unit scene `a_render_by_a_stages_settings_in_a_job` (Compute) renders a
+stage's default settings and its draft settings in a job of two-frame tasks. Tests:
+`crates/aztek_host/tests/stage_render_out.rs`.
+
+Left: Run cannot be cancelled from the interface while the process renders, and there is no stall limit (a
+playblast's `stallTimeout`); a hung render process is ended only from outside.
 
 ### Light filters
 

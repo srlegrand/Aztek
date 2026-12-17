@@ -317,7 +317,8 @@ How an item is worked:
          17/12/2026 (see Done).
        - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
          settings and camera, a product of the scene's AOVs; a row's settings edited in place. (in progress, 17/12/2026 14:40 UTC)
-       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process. (in progress, 17/12/2026 15:40 UTC)
+       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process: done
+         17/12/2026 (see Done). Left: Cancel and a stall limit while the process renders.
      - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
@@ -660,6 +661,22 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1e3c, rendering by a stage's settings from Compute and `aztek -render`. `azRenderOut` has
+  `usdRenderSettings` (`proxy,/path` or the proxy alone); Run in the application writes a copy of the scene and renders
+  it by `aztek --batch --script` in a process of its own, a failure, panic, kill or out of memory there a failed run and
+  nothing more; a batch process (a job's task) renders in place, a share numbered by frame. `aztek -render
+  -usdRenderSettings name` with `-s`, `-e`, `-b`, `-rd`; `aztek -render` now loads the built-in plug-ins as the
+  application does, so a saved scene's stages are read as proxies, not unknown nodes. `usdRenderSettings` takes
+  `-numbered` and `-imagesFolder`. The Compute context draws the stage wired into the node, says `by gallery's
+  statueShot` under it, and a stage dropped on a render node offers Render by this stage's settings
+  (`crates/aztek_host/src/stage_render_out.rs`). Checked: `aztek_host` `stage_render_out` (seven tests: wrong names
+  before anything starts, stand-ins that fail, die, say nothing or name a missing file, the real program against an
+  in-process render, `aztek -render` right and wrong), `context_graph`, `pipeline`, `playblast_out`,
+  `default_project`, `mantis_examples`, `scene_format`, and `tools/ui_checks/stage_render_out.py` under Xvfb on two
+  screens (three Run buttons pressed with xdotool, twelve files, no hidden folder left, the scene and its time as they
+  were). Unit scene `a_render_by_a_stages_settings_in_a_job`; `a_gallery_after_hours` has `statueSweep`. Fixed on the
+  way: `make_mantis_examples.mel` stopped at the race game (`$blue` declared twice at the top level), so the examples
+  after it were not written. Left: Cancel and a stall limit while the process renders.
 - 17/12/2026: Lighting 6.1e2, a stage light's links made and broken from the Lighting context. `usdPrim -lightLink`,
   `-breakLightLink` (repeatable, a bare path or `proxy,/path`, `/` for everything), `-linkSelection`,
   `-breakSelection` (the selected stage lights and prims, or one light named) and `-q -lightLinks`; `Links::light`,
