@@ -394,11 +394,11 @@ void ModelPanel::build_menus() {
     }
     connect(renderer, &QMenu::aboutToShow, this, [v, renderer] {
         const QString now = v->get("renderer").remove('"');
-        // Without Vulkan the view draws with OpenGL, which has Legacy alone (#315).
+        // Without Vulkan the view draws with OpenGL, which has Legacy (#315) and Harold's picture, not Default.
         const bool gl = v->get("backend").remove('"') == "opengl";
         for (QAction* a : renderer->actions()) {
             if (a->data().toString() == now) a->setChecked(true);
-            if (a->data().toString() == "realtime" || a->data().toString() == "harold") a->setEnabled(!gl);
+            if (a->data().toString() == "realtime") a->setEnabled(!gl);
         }
     });
 

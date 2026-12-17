@@ -205,6 +205,8 @@ pub struct View {
     harold: Option<aztek_scene::harold::view_render::ViewRender>,
     /// Tells this view's Harold pictures from another view's.
     harold_id: u64,
+    /// The last reason the OpenGL view gave for not showing Harold's picture, so it is said once.
+    gl_picture_warned: Option<String>,
     /// A swapchain remake that failed: retry at the next frame rather than every time the window moves.
     resize_retry: bool,
     resize_reported: bool,
@@ -287,6 +289,7 @@ impl View {
             want_capture: false,
             rt_warned: false,
             harold: None,
+            gl_picture_warned: None,
             harold_id: {
                 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
                 NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -419,12 +422,13 @@ impl View {
             core.push("// Warning: the Default renderer needs a graphics device with 256 bytes of push constants: drawing with Legacy //".to_string(), crate::core::LineKind::Warning);
         }
         self.vp.prepare_lights(&self.gpu, &self.r, &mut core.s, &items, realtime);
-        let harold = self.renderer == RendererKind::Harold && !self.gpu.is_gl();
+        let harold = self.renderer == RendererKind::Harold;
         if harold {
             self.update_harold(core);
         } else {
             self.harold = None;
             self.vp.picture = None;
+            self.vp.gl_picture = None;
         }
         if self.gpu.is_gl() {
             self.render_gl(core, &items, bg, index);
@@ -1063,6 +1067,7 @@ impl View {
             Err(why) => {
                 core.push(format!("// Warning: Harold in the view: {why} //"), crate::core::LineKind::Warning);
                 self.vp.picture = None;
+                self.vp.gl_picture = None;
             }
         }
         if let Some(why) = hr.take_render_failure() {
@@ -1070,6 +1075,21 @@ impl View {
         }
         if hr.failure().is_some() {
             self.vp.picture = None;
+            self.vp.gl_picture = None;
+            return;
+        }
+        // The OpenGL view keeps the picture's pixels and sends them to the driver as it draws; a picture it could not
+        // draw is said once, and the next one is tried.
+        if let Some(why) = self.vp.gl_picture_failure.take() {
+            if self.gl_picture_warned.as_deref() != Some(why.as_str()) {
+                core.push(format!("// Warning: Harold in the view: the OpenGL view cannot show {why} //"), crate::core::LineKind::Warning);
+                self.gl_picture_warned = Some(why);
+            }
+        }
+        if self.gpu.is_gl() {
+            if let Some(pic) = hr.picture(self.harold_id) {
+                self.vp.gl_picture = Some(std::sync::Arc::new(pic));
+            }
             return;
         }
         if let Some(pic) = hr.picture(self.harold_id) {
@@ -2677,8 +2697,9 @@ impl View {
             "wireOnShaded" => self.vp.wire_on_shaded = v.as_bool().unwrap_or(false),
             "renderer" => {
                 if let Some(k) = v.as_str().and_then(RendererKind::parse) {
-                    // The OpenGL viewport has the Legacy renderer alone (#315).
-                    self.renderer = if self.gpu.is_gl() { RendererKind::Viewport2 } else { k };
+                    // The OpenGL viewport has the Legacy renderer (#315) and Harold, whose picture it draws (Mantis);
+                    // Default asked for there draws with Legacy.
+                    self.renderer = if self.gpu.is_gl() && k == RendererKind::Realtime { RendererKind::Viewport2 } else { k };
                 }
             }
             "grid" => self.show_grid = v.as_bool().unwrap_or(true),

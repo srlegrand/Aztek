@@ -734,7 +734,26 @@ stops on a lock the failed thread held (`crates/aztek_render/src/render.rs`).
 ![The Move tool's manipulator over Harold's picture, on the teapot](mantis-harold-in-the-view-move.png)
 
 While the render refines, the view draws itself again ten times a second (`aztek_view_busy`); once it is done, only a
-change does. The OpenGL viewport has no Harold: the entry is greyed there, as Default is.
+change does.
+
+### Harold in the OpenGL view
+
+A view that draws with OpenGL (a machine with no Vulkan, or `AZTEK_VIEWPORT=opengl`) has Harold in its Renderer menu too
+(since 17/12/2026, plan item 7.1d); only Default stays greyed there. The picture is the same render as the Vulkan view's,
+through the view's camera at its size, refining pass after pass, and it is drawn the same way: a quad over the whole
+view, depth tested and writing no depth, with the surfaces drawn underneath for their depth, then the selection's wires,
+the components, the selected faces' tint and the grid over it, hidden behind what stands in front, then the
+manipulators and guides. A click still selects what it is over. The picture's pixels are sent to the driver only when a
+new pass is in. A picture the driver cannot take (larger than its largest texture, or one whose pixels do not fill its
+size) is said once in the Script Editor (`// Warning: Harold in the view: the OpenGL view cannot show ... //`) and the
+view goes on drawing the rest. What the OpenGL view still lacks beside Harold's picture: a USD stage's prims are not
+drawn under it for their depth, so the grid and guides are not hidden behind a stage's prims there.
+
+![Harold in an OpenGL view: the still life through its camera, the teapot selected with the Move tool](mantis-harold-opengl-in-the-view.png)
+
+![The red ball selected over Harold's picture in an OpenGL view: its wire, and the grid round the floor](mantis-harold-opengl-selection-over-picture.png)
+
+![The green box's front and top faces selected in face mode, tinted over Harold's picture in an OpenGL view](mantis-harold-opengl-faces-over-picture.png)
 
 `crates/aztek_scene/src/harold/view_render.rs` keeps each view's render; `crates/aztek_host/src/view.rs`
 (`update_harold`) asks for it each frame and `viewport.rs` (`draw_picture`) draws the picture. Tests in
@@ -743,8 +762,13 @@ pictures below under Xvfb and checks a click still selects; `tools/ui_checks/har
 build/Aztek/AppRun docs` opens the unit scene `tests/unit_scenes/viewport/selection_over_harold.ma` and checks that the
 selected ball's wire, the box's selected faces and the grid show over the picture and that the grid does not show
 through the ball (run by `crates/aztek_host/tests/harold_view_over_picture.rs` when `AZTEK_BIN` is set).
-`AZTEK_VIEW_RENDERER=harold` starts the views in Harold, for tests. Not done yet: the render in a worker process (7c),
-the OpenGL viewport (7d). The render runs in Aztek's own process on Harold's threads, as the Render View's does.
+`AZTEK_VIEW_RENDERER=harold` starts the views in Harold, for tests. `crates/aztek_host/src/gl.rs` (`draw_picture`, the
+`picture` program) draws the picture in the OpenGL view; `harold_selection_over_picture.py --opengl` runs the same check
+with the views drawing with OpenGL, puts the views in Legacy at the end to check the picture was Harold's, checks that
+Harold can be chosen and Default cannot in every view's Renderer menu, and tries it the wrong way (Harold and Legacy in
+turn ten times, the camera moved and the window resized while it renders, four views rendering at once); it is run by
+`harold_view_over_picture.rs` too. Not done yet: the render in a worker process (7c). The render runs in Aztek's own
+process on Harold's threads, as the Render View's does.
 
 ## A mesh edit never takes Aztek down
 

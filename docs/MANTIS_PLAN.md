@@ -347,7 +347,7 @@ How an item is worked:
        stopped: done 17/12/2026 (see Done).
      - c2. The viewport's Harold picture made by a worker process.
    - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
-     it. (in progress, 17/12/2026 18:50 UTC)
+     it: done 17/12/2026 (see Done). Left: a USD stage's prims drawn under the picture for their depth there.
 
 ## 8. Compositing
 
@@ -698,6 +698,19 @@ How an item is worked:
   same edit with nothing rendering: the software view's redraw of a textured scene, not the render (two frames took
   23 s). Unit scene `a_render_in_the_background`. Left: `outputRun` without `-background` still renders a node by the
   scene in Aztek's own process and waits; the viewport's picture is 7.1c2.
+- 17/12/2026: Harold in the view, 7.1d: Harold in a view that draws with OpenGL (no Vulkan, or `AZTEK_VIEWPORT=opengl`).
+  The Renderer menu offers Harold there (Default stays greyed); the OpenGL renderer has a `picture` program and texture
+  (`crates/aztek_host/src/gl.rs`, `draw_picture`) that draws the progressive picture as the Vulkan view does, a quad
+  depth tested and writing no depth, with the selection, components, faces' tint and grid over it, then the guides; the
+  pixels go to the driver only when a new pass is in; a picture the driver cannot take is said once and the view goes
+  on. The views ask to be drawn again while it refines with OpenGL too (`app/src/viewport.cpp`). Checked:
+  `harold_selection_over_picture.py --opengl` (new flag; run by `harold_view_over_picture.rs` beside the Vulkan run)
+  passes under Xvfb, its pictures the same as Vulkan's; both runs now also check the picture is Harold's by putting the
+  views in Legacy, that every view's Renderer menu offers Harold and greys Default only with OpenGL, and the wrong way
+  (Harold and Legacy in turn ten times, the camera moved and the window resized while rendering, four views rendering
+  at once). `harold_in_view.py` with `AZTEK_VIEWPORT=opengl` passes (a click on an apple selects it over the picture).
+  `gl.rs` unit tests: the picture program parses, a picture that does not fit says why. Not done: a USD stage's prims
+  under the picture for their depth in the OpenGL view; speed was not measured (software drawing only here).
 - 17/12/2026: Lighting 6.1e4b, per-shot overrides on a shared sequence as layers (`crates/aztek_usd/src/shots.rs`, rows
   in `aztek_host/src/context_graph.rs`). A sublayer whose `customLayerData` has `sequence` is the sequence's and one with
   `shot` a shot's (working names, see Questions); their time codes are their frames. `usdShot -choose` mutes every other
