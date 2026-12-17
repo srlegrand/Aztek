@@ -1,0 +1,128 @@
+//! A render setup written by hand the way the reference writes one, shared by the render setup tests.
+
+/// A ball, a box and a floor under a key and a rim light, with a render setup of two layers, written by hand the way
+/// the reference writes one (the layout of a file it saved; the scene is our own).
+/// - beauty: `props` picks ball and box by name and sets nothing itself; under it `propShapes` takes the shapes among
+///   them and turns their shadows off. `keys` takes the lights named like key and brightens them.
+/// - shadow: `catcher` holds the floor by path; `off` is turned off and adds nothing; the render settings collection
+///   sets the picture's width.
+pub const SETUP: &str = r#"//Maya ASCII 2024 scene
+requires maya "2024";
+requires -nodeType "simpleSelector" -nodeType "renderSetupLayer" -nodeType "renderSetup"
+		 -nodeType "collection" -nodeType "renderSettingsCollection" -nodeType "absOverride"
+		 -nodeType "absUniqueOverride" "renderSetup.py" "1.0";
+createNode transform -n "ball";
+createNode mesh -n "ballShape" -p "ball";
+createNode transform -n "box";
+	setAttr ".t" -type "double3" 3 0 0 ;
+createNode mesh -n "boxShape" -p "box";
+createNode transform -n "floor";
+createNode mesh -n "floorShape" -p "floor";
+createNode transform -n "key";
+createNode pointLight -n "keyShape" -p "key";
+createNode transform -n "rim";
+createNode pointLight -n "rimShape" -p "rim";
+createNode polySphere -n "polySphere1";
+createNode polyCube -n "polyCube1";
+createNode polyPlane -n "polyPlane1";
+createNode renderLayerManager -n "renderLayerManager";
+	setAttr -s 3 ".rlmi[1:2]"  1 2;
+	setAttr -s 3 ".rlmi";
+createNode renderLayer -n "defaultRenderLayer";
+	setAttr ".g" yes;
+createNode renderSetup -n "renderSetup";
+createNode renderSetupLayer -n "beauty";
+	addAttr -ci true -sn "expandedState" -ln "expandedState" -min 0 -max 1 -at "bool";
+	setAttr ".expandedState" yes;
+createNode renderLayer -n "rs_beauty";
+	setAttr ".do" 1;
+createNode renderSetupLayer -n "shadow";
+createNode renderLayer -n "rs_shadow";
+	setAttr ".do" 2;
+createNode collection -n "props";
+createNode simpleSelector -n "propsSelector";
+	setAttr ".pat" -type "string" "ball, box";
+	setAttr ".tf" 0;
+createNode collection -n "propShapes";
+createNode simpleSelector -n "propShapesSelector";
+	setAttr ".pat" -type "string" "*";
+	setAttr ".tf" 2;
+createNode absOverride -n "castsShadows";
+	addAttr -ci true -sn "atv" -ln "attrValue" -min 0 -max 1 -at "bool";
+	setAttr ".atr" -type "string" "castsShadows";
+	setAttr ".atv" no;
+createNode collection -n "keys";
+createNode simpleSelector -n "keysSelector";
+	setAttr ".pat" -type "string" "::*key*";
+	setAttr ".tf" 4;
+createNode absOverride -n "intensity";
+	addAttr -ci true -k true -sn "atv" -ln "attrValue" -smn 0 -smx 10 -at "float";
+	setAttr ".atr" -type "string" "intensity";
+	setAttr -k on ".atv" 3.5;
+createNode collection -n "catcher";
+createNode simpleSelector -n "catcherSelector";
+	setAttr ".ssl" -type "string" "|floor";
+createNode collection -n "off";
+	setAttr ".selfEnabled" no;
+createNode simpleSelector -n "offSelector";
+	setAttr ".pat" -type "string" "box";
+createNode renderSettingsCollection -n "RenderSettingsCollection";
+createNode simpleSelector -n "RenderSettingsCollectionSelector";
+	setAttr ".ssl" -type "string" "defaultRenderGlobals\ndefaultResolution";
+createNode absUniqueOverride -n "width";
+	addAttr -ci true -sn "atv" -ln "attrValue" -at "long";
+	setAttr ".atr" -type "string" "width";
+	setAttr ".tgName" -type "string" "defaultResolution";
+	setAttr ".atv" 320;
+connectAttr "polySphere1.out" "ballShape.i";
+connectAttr "polyCube1.out" "boxShape.i";
+connectAttr "polyPlane1.out" "floorShape.i";
+connectAttr "renderLayerManager.rlmi[0]" "defaultRenderLayer.rlid";
+connectAttr "renderLayerManager.rlmi[1]" "rs_beauty.rlid";
+connectAttr "renderLayerManager.rlmi[2]" "rs_shadow.rlid";
+connectAttr "beauty.msg" "renderSetup.frl";
+connectAttr "shadow.msg" "renderSetup.lrl";
+connectAttr "rs_beauty.msg" "beauty.lrl";
+connectAttr "renderSetup.lit" "beauty.pls";
+connectAttr "props.msg" "beauty.cl";
+connectAttr "keys.msg" "beauty.ch";
+connectAttr "rs_shadow.msg" "shadow.lrl";
+connectAttr "beauty.nxt" "shadow.prv";
+connectAttr "renderSetup.lit" "shadow.pls";
+connectAttr "RenderSettingsCollection.msg" "shadow.cl";
+connectAttr "off.msg" "shadow.ch";
+connectAttr "propsSelector.c" "props.sel";
+connectAttr "beauty.lit" "props.pls";
+connectAttr "beauty.nic" "props.pic";
+connectAttr "propShapes.msg" "props.cl";
+connectAttr "propShapes.msg" "props.ch";
+connectAttr "propShapesSelector.c" "propShapes.sel";
+connectAttr "propsSelector.out" "propShapesSelector.in";
+connectAttr "props.lit" "propShapes.pls";
+connectAttr "props.en" "propShapes.pen";
+connectAttr "castsShadows.msg" "propShapes.cl";
+connectAttr "castsShadows.msg" "propShapes.ch";
+connectAttr "propShapes.lit" "castsShadows.pls";
+connectAttr "propShapes.en" "castsShadows.pen";
+connectAttr "keysSelector.c" "keys.sel";
+connectAttr "props.nxt" "keys.prv";
+connectAttr "beauty.lit" "keys.pls";
+connectAttr "beauty.nic" "keys.pic";
+connectAttr "intensity.msg" "keys.cl";
+connectAttr "intensity.msg" "keys.ch";
+connectAttr "keys.lit" "intensity.pls";
+connectAttr "keys.en" "intensity.pen";
+connectAttr "RenderSettingsCollectionSelector.c" "RenderSettingsCollection.sel";
+connectAttr "shadow.lit" "RenderSettingsCollection.pls";
+connectAttr "width.msg" "RenderSettingsCollection.cl";
+connectAttr "width.msg" "RenderSettingsCollection.ch";
+connectAttr "RenderSettingsCollection.lit" "width.pls";
+connectAttr "RenderSettingsCollection.en" "width.pen";
+connectAttr "catcherSelector.c" "catcher.sel";
+connectAttr "RenderSettingsCollection.nxt" "catcher.prv";
+connectAttr "shadow.lit" "catcher.pls";
+connectAttr "offSelector.c" "off.sel";
+connectAttr "catcher.nxt" "off.prv";
+connectAttr "shadow.lit" "off.pls";
+connectAttr "rs_shadow.ri" "floor.rlio[0]";
+"#;
