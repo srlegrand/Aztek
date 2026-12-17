@@ -341,6 +341,11 @@ How an item is worked:
    - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek. With it, Run on a
      Compute render node by the scene (not a stage's settings, which 6.1e3c did): today it renders in Aztek's process
      and the window does not answer until every frame is done (seen 17/12/2026, `a_night_of_renders`).
+     Slices:
+     - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
+       its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
+       stopped. (in progress, 17/12/2026 17:45 UTC)
+     - c2. The viewport's Harold picture made by a worker process.
    - d. The OpenGL viewport.
 
 ## 8. Compositing
