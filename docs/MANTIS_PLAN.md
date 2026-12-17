@@ -302,7 +302,7 @@ How an item is worked:
          Render layers, Compute's `azRenderOut.renderLayers`, a folder per layer, `renderSettings -layer`: done
          17/12/2026 (see Done).
        - d4b. The Render View: a layer chosen in its toolbar rendered without making it current in the scene, and its
-         images kept by layer.
+         images kept by layer. (in progress, 17/12/2026 07:45 UTC)
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
