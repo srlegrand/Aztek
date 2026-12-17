@@ -5,6 +5,9 @@
 //! collections. A collection's `simpleSelector` picks objects; under a collection are overrides (`absOverride`: a
 //! value for an attribute on what the collection picked) and collections of its own, which pick among what their
 //! parent picked. A `renderSettingsCollection` holds `absUniqueOverride`s, each naming the node it sets.
+//! Relative overrides (`relOverride`, `relUniqueOverride`, Lighting 6.1d3c1) set a number or a colour to the value it
+//! had before them times their `multiply` plus their `offset`, each part alone for a colour. The value before them is
+//! what an override earlier in the layer set, else the value outside any layer. They take numbers and colours only.
 //!
 //! Aztek keeps these nodes as the reference's files hold them, so a file round-trips, and works out from them what
 //! the driven render layer (render_layers.rs) holds: its members are what the collections pick, its adjustments the
@@ -21,12 +24,12 @@
 //!
 //! Lists are linked as the reference writes them: a parent's `listItems` into each child's `parentList`, a child's
 //! `next` into the following one's `previous`. A list item turned off (`selfEnabled` 0), or under one that is off,
-//! adds nothing. Relative overrides and the other kinds of collection are kept in the file but not applied yet.
+//! adds nothing. The other kinds of override and collection are kept in the file but not applied yet.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::graph::Graph;
-use crate::plug::{NodeId, PlugRef, PlugValue};
+use crate::plug::{NodeId, PlugRef, PlugType, PlugValue};
 use crate::render_layers as rl;
 
 pub const SETUP: &str = "renderSetup";
@@ -36,12 +39,17 @@ pub const SETTINGS_COLLECTION: &str = "renderSettingsCollection";
 pub const SELECTOR: &str = "simpleSelector";
 pub const ABS_OVERRIDE: &str = "absOverride";
 pub const ABS_UNIQUE_OVERRIDE: &str = "absUniqueOverride";
+pub const REL_OVERRIDE: &str = "relOverride";
+pub const REL_UNIQUE_OVERRIDE: &str = "relUniqueOverride";
 
 /// The node types of the render setup, kept and saved as the reference writes them.
-pub const TYPES: &[&str] = &[SETUP, LAYER, COLLECTION, SETTINGS_COLLECTION, SELECTOR, ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE];
+pub const TYPES: &[&str] = &[SETUP, LAYER, COLLECTION, SETTINGS_COLLECTION, SELECTOR, ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE, REL_OVERRIDE, REL_UNIQUE_OVERRIDE];
+
+/// The kinds of override this module applies.
+pub const OVERRIDES: &[&str] = &[ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE, REL_OVERRIDE, REL_UNIQUE_OVERRIDE];
 
 /// The reference's other render setup types: kept from a file as unknown nodes, not applied.
-const NOT_APPLIED: &[&str] = &["relOverride", "relUniqueOverride", "lightsCollection", "lightsChildCollection", "aovCollection", "aovChildCollection", "connectionOverride", "shaderOverride", "materialOverride"];
+const NOT_APPLIED: &[&str] = &["lightsCollection", "lightsChildCollection", "aovCollection", "aovChildCollection", "connectionOverride", "shaderOverride", "materialOverride"];
 
 fn type_name(g: &Graph, id: NodeId) -> String {
     g.node(id).map(|n| n.ty().name.clone()).unwrap_or_default()
@@ -234,6 +242,50 @@ fn override_value(g: &mut Graph, o: NodeId) -> Option<PlugValue> {
     g.value(&p).ok()
 }
 
+/// A relative override's `multiply` or `offset`: a number, or a colour's three parts.
+fn factor(g: &mut Graph, o: NodeId, attr: &str) -> Option<PlugValue> {
+    let path = g.path(o);
+    let p = g.plug(&format!("{path}.{attr}")).ok()?;
+    match g.value(&p).ok()? {
+        v @ (PlugValue::Float(_) | PlugValue::Vec3(_)) => Some(v),
+        PlugValue::Int(i) => Some(PlugValue::Float(i as f64)),
+        PlugValue::Bool(b) => Some(PlugValue::Float(b as i64 as f64)),
+        _ => None,
+    }
+}
+
+/// `base * multiply + offset`, part by part for a colour; a single number scales every part of a colour. None when
+/// the base is no number or colour, or a colour's factor is given to a single number.
+pub fn relative(base: &PlugValue, multiply: &PlugValue, offset: &PlugValue) -> Option<PlugValue> {
+    let as3 = |v: &PlugValue| match v {
+        PlugValue::Float(f) => Some(glam::DVec3::splat(*f)),
+        PlugValue::Vec3(v) => Some(*v),
+        _ => None,
+    };
+    let one = |v: &PlugValue| match v {
+        PlugValue::Float(f) => Some(*f),
+        _ => None,
+    };
+    Some(match base {
+        PlugValue::Float(f) => PlugValue::Float(f * one(multiply)? + one(offset)?),
+        PlugValue::Int(i) => PlugValue::Float(*i as f64 * one(multiply)? + one(offset)?),
+        PlugValue::Vec3(v) => PlugValue::Vec3(*v * as3(multiply)? + as3(offset)?),
+        _ => return None,
+    })
+}
+
+/// The value a plug has outside any render layer: the default layer's copy while another layer is current.
+fn outside(g: &mut Graph, p: &PlugRef) -> Option<PlugValue> {
+    if let (Some(def), Some(cur)) = (rl::default_layer(g), rl::current(g)) {
+        if cur != def {
+            if let Some(a) = rl::adjustment_of(g, def, p) {
+                return rl::decode(&a.value);
+            }
+        }
+    }
+    g.value(p).ok()
+}
+
 fn target_plug(g: &Graph, node: NodeId, attr: &str) -> Option<PlugRef> {
     let p = g.plug(&format!("{}.{attr}", g.path(node))).ok()?;
     // A plug driven by a connection takes no value.
@@ -248,7 +300,37 @@ struct Walk<'a> {
     skipped: HashSet<String>,
 }
 
+/// What an override does to a plug: sets a value, or scales and shifts the value before it.
+enum How {
+    Absolute(PlugValue),
+    Relative(PlugValue, PlugValue),
+}
+
 impl Walk<'_> {
+    fn apply(&mut self, g: &mut Graph, o: NodeId, p: PlugRef, how: &How) {
+        match how {
+            How::Absolute(v) => self.put(g, p, v),
+            How::Relative(m, off) => {
+                let numeric = p.component >= 0 || matches!(g.attr(&p).ty, PlugType::Float | PlugType::Int | PlugType::Vec3);
+                // The value before it: an earlier override's in this layer, else the value outside the layers.
+                let before = match self.order.get(&p) {
+                    Some(&i) => rl::decode(&self.out.overrides[i].1),
+                    None => outside(g, &p),
+                };
+                match before.filter(|_| numeric).and_then(|b| relative(&b, m, off)) {
+                    Some(v) => self.put(g, p, &v),
+                    None => {
+                        let what = g.plug_name(&p);
+                        let line = format!("{}: {what} is no number or colour to scale, or its multiply and offset do not fit it", g.path(o));
+                        if !self.warnings.contains(&line) {
+                            self.warnings.push(line);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn put(&mut self, g: &Graph, p: PlugRef, v: &PlugValue) {
         let v = rl::fit(g, &p, v.clone());
         let Some(t) = rl::encode(&v) else { return };
@@ -282,7 +364,7 @@ impl Walk<'_> {
             let ty = type_name(g, child);
             match ty.as_str() {
                 COLLECTION | SETTINGS_COLLECTION => self.collection(g, child, Some(&within), depth + 1),
-                ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE => {
+                ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE | REL_OVERRIDE | REL_UNIQUE_OVERRIDE => {
                     if !enabled(g, child) {
                         continue;
                     }
@@ -290,20 +372,34 @@ impl Walk<'_> {
                     if attr.is_empty() {
                         continue;
                     }
-                    let Some(v) = override_value(g, child) else {
-                        self.warnings.push(format!("{}: no value to set", g.path(child)));
-                        continue;
+                    let relative = matches!(ty.as_str(), REL_OVERRIDE | REL_UNIQUE_OVERRIDE);
+                    let how = if relative {
+                        match (factor(g, child, "multiply"), factor(g, child, "offset")) {
+                            (Some(m), Some(o)) => How::Relative(m, o),
+                            _ => {
+                                self.warnings.push(format!("{}: no multiply and offset to apply", g.path(child)));
+                                continue;
+                            }
+                        }
+                    } else {
+                        match override_value(g, child) {
+                            Some(v) => How::Absolute(v),
+                            None => {
+                                self.warnings.push(format!("{}: no value to set", g.path(child)));
+                                continue;
+                            }
+                        }
                     };
-                    if ty == ABS_UNIQUE_OVERRIDE {
+                    if matches!(ty.as_str(), ABS_UNIQUE_OVERRIDE | REL_UNIQUE_OVERRIDE) {
                         let target = text(g, child, "targetNodeName");
                         match g.find(&target).ok().flatten().and_then(|t| target_plug(g, t, &attr)) {
-                            Some(p) => self.put(g, p, &v),
+                            Some(p) => self.apply(g, child, p, &how),
                             None => self.warnings.push(format!("{}: no plug {target}.{attr} to set", g.path(child))),
                         }
                     } else {
                         for &n in &picked {
                             if let Some(p) = target_plug(g, n, &attr) {
-                                self.put(g, p, &v);
+                                self.apply(g, child, p, &how);
                             }
                         }
                     }
@@ -402,7 +498,7 @@ pub fn drives(g: &Graph, legacy: NodeId) -> bool {
 /// Whether a node is one the Lighting context shows of a render setup: its layers, collections and overrides. The
 /// setup's root and the selectors are not: a selector is a part of its collection.
 pub fn is_shown(g: &Graph, id: NodeId) -> bool {
-    g.node(id).is_some_and(|n| matches!(n.ty().name.as_str(), LAYER | COLLECTION | SETTINGS_COLLECTION | ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE))
+    g.node(id).is_some_and(|n| matches!(n.ty().name.as_str(), LAYER | COLLECTION | SETTINGS_COLLECTION | ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE | REL_OVERRIDE | REL_UNIQUE_OVERRIDE))
 }
 
 /// Whether the list item itself is on, whatever the lists above it are.
@@ -475,11 +571,21 @@ pub fn selector_words(g: &Graph, selector: NodeId) -> Vec<String> {
     out
 }
 
-/// What an override sets: the attribute's name, the node an `absUniqueOverride` names, and the value as render layers
-/// keep values (`f 0.5`, `b 1`), when it has one.
+/// What an override sets: the attribute's name, the node a unique override names, and the value as render layers
+/// keep values (`f 0.5`, `b 1`), when it has one. A relative override has no value: see `relative_parts`.
 pub fn override_parts(g: &Graph, o: NodeId) -> (String, Option<String>, Option<String>) {
     let attr = text(g, o, "attribute");
-    let target = is(g, o, ABS_UNIQUE_OVERRIDE).then(|| text(g, o, "targetNodeName")).filter(|t| !t.is_empty());
+    let target = (is(g, o, ABS_UNIQUE_OVERRIDE) || is(g, o, REL_UNIQUE_OVERRIDE)).then(|| text(g, o, "targetNodeName")).filter(|t| !t.is_empty());
     let value = g.plug(&format!("{}.attrValue", g.path(o))).ok().and_then(|p| g.peek(&p)).as_ref().and_then(rl::encode);
     (attr, target, value)
+}
+
+/// A relative override's multiply and offset as render layers keep values (`f 2`, `v 1 0.5 0.5`); None for another
+/// node, and None for a part it does not have.
+pub fn relative_parts(g: &Graph, o: NodeId) -> Option<(Option<String>, Option<String>)> {
+    if !(is(g, o, REL_OVERRIDE) || is(g, o, REL_UNIQUE_OVERRIDE)) {
+        return None;
+    }
+    let part = |a: &str| g.plug(&format!("{}.{a}", g.path(o))).ok().and_then(|p| g.peek(&p)).as_ref().and_then(rl::encode);
+    Some((part("multiply"), part("offset")))
 }

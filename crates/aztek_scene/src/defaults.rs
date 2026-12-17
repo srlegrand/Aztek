@@ -595,6 +595,23 @@ const TYPES: &[(&str, &str, &str, &str)] = &[
         msg next nxt
         bool selfEnabled selfEnabled 1
         bool enabled en 1 out"),
+    ("relOverride", "", "A render setup override that scales and shifts the attribute on every object of its collection: its value outside the layer times multiply, plus offset.", "
+        str attribute atr -
+        msg parentList pls
+        bool parentEnabled pen 1
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool enabled en 1 out"),
+    ("relUniqueOverride", "", "A render setup override that scales and shifts one node's attribute, the node named: its value outside the layer times multiply, plus offset.", "
+        str attribute atr -
+        str targetNodeName tgName -
+        msg parentList pls
+        bool parentEnabled pen 1
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool enabled en 1 out"),
 ];
 
 /// The classification of a type here, for shadingNode and the Hypershade.
