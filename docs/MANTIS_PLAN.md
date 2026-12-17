@@ -345,7 +345,7 @@ How an item is worked:
      - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
        its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
        stopped: done 17/12/2026 (see Done).
-     - c2. The viewport's Harold picture made by a worker process.
+     - c2. The viewport's Harold picture made by a worker process (in progress, 17/12/2026 19:58 UTC).
    - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
      it: done 17/12/2026 (see Done). Left: a USD stage's prims drawn under the picture for their depth there.
 
@@ -688,6 +688,11 @@ How an item is worked:
   of its own and the next press, on the same button, cancelled it (lines say which frames were kept); a node deleted
   by the pass ended its process. No dialog; the only error lines were `renderJob`'s 34 tasks failing with exit 127,
   as its hosts (render01 to render04) do not exist here. No render process was left when the pass ended.
+- 17/12/2026: Stability pass, Lighting, the five scenes of a stage's shots (`a_terrace_in_three_shots` and the unit
+  scenes `a_live_preview_through_the_shot_camera`, `a_stage_sequence_alone`, `a_stage_shot_chosen_over_the_sequence`,
+  `a_stage_shot_whose_layer_is_missing`), run with the views drawing with OpenGL and in Harold (`AZTEK_VIEWPORT=opengl
+  AZTEK_VIEW_RENDERER=harold`, `AZTEK_STABILITY_SCENES='*shot*'` then `'*sequence*'`). Every button, menu entry, Tab
+  entry and drag pressed; Aztek was there at the end of both runs and the Script Editor got no error line. Nothing found.
 - 17/12/2026: Harold 7.1c1, a render node's Run in the background (`crates/aztek_host/src/render_bg.rs`). Run on an
   `azRenderOut` is `outputRun -background`: a copy of the scene as it is, named as the scene, rendered a frame at a
   time by `aztek --batch --script` at a lower priority; the command returns at once, the idle step reads how far it is,
