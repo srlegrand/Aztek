@@ -1,0 +1,47 @@
+#usda 1.0
+(
+    doc = "Shot 30: night. No sun; the street lamp, the café's window and a candle on the table, a deep blue fill."
+    customLayerData = {
+        string shot = "sh030"
+    }
+    startTimeCode = 1049
+    endTimeCode = 1072
+)
+
+over "Terrace"
+{
+    over "Lights"
+    {
+        over "sun"
+        {
+            token visibility = "invisible"
+        }
+        over "sky"
+        {
+            float inputs:intensity = 0.03
+        }
+        over "skyFill"
+        {
+            float inputs:intensity = 0.6
+            color3f inputs:color = (0.2, 0.3, 0.9)
+        }
+        over "streetLamp"
+        {
+            float inputs:intensity = 110
+        }
+        over "window"
+        {
+            float inputs:intensity = 30
+        }
+    }
+    over "Props"
+    {
+        over "tableA"
+        {
+            over "candleFlame"
+            {
+                token visibility = "inherited"
+            }
+        }
+    }
+}

@@ -1,0 +1,4 @@
+title: A terrace in three shots
+text: A café terrace lit across a sequence: a layer the shots share and a layer of light per shot over it, afternoon, dusk and night, chosen from the Lighting context.
+frame: 1030
+camera: shotCam

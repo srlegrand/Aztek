@@ -1,0 +1,35 @@
+#usda 1.0
+(
+    doc = "Shot 20: dusk. The sun is down to an orange glow, the street lamp has come on, a cold fill from the sky."
+    customLayerData = {
+        string shot = "sh020"
+    }
+    startTimeCode = 1025
+    endTimeCode = 1048
+)
+
+over "Terrace"
+{
+    over "Lights"
+    {
+        over "sun"
+        {
+            float inputs:intensity = 0.9
+            float inputs:colorTemperature = 2200
+            float xformOp:rotateX = -6
+        }
+        over "sky"
+        {
+            float inputs:intensity = 0.12
+        }
+        over "skyFill"
+        {
+            float inputs:intensity = 1.5
+            color3f inputs:color = (0.45, 0.55, 1)
+        }
+        over "candle"
+        {
+            token visibility = "invisible"
+        }
+    }
+}

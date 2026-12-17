@@ -1,0 +1,9 @@
+#usda 1.0
+(
+    doc = "Two shots over one sequence, the second's file not there."
+    subLayers = [
+        @./sh010.usda@,
+        @./sh030.usda@,
+        @./sequence.usda@
+    ]
+)

@@ -820,6 +820,39 @@ usdRenderSettings -edit -setting "resolution" "400 180" -setting "aspectRatioCon
 usdRenderSettings -edit -setting "productName" "post.$F4.exr" -setting "orderedVars" "color albedo depth" ($madeStage + ",/Render/Products/fromTheScene");
 mantisSave("lighting", "render_settings_made_from_the_scene");
 
+// A stage's shots (usdShot): a sequence layer (a cube and its key) and two shots over it, each colouring the key,
+// in tests/unit_scenes/usd/two_shots/. The stage's path is kept relative to the scene's folder, so the scene is saved
+// once before the stage is opened. Shot 20 chosen: shot 10's layer muted, edits going to shot 20's.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
+camera -n "shotCam"; move 0 3 11 shotCam; rotate -10 0 0 shotCam;
+file -rename "tests/unit_scenes/lighting/a_stage_shot_chosen_over_the_sequence.ma"; file -f -s -type "mayaAscii";
+string $shotStage = `mayaUsd_createStageFromFile "../usd/two_shots/two_shots.usda"`;
+usdShot -choose "sh020" $shotStage;
+mantisSave("lighting", "a_stage_shot_chosen_over_the_sequence");
+
+// The sequence alone (usdShot -choose ""): both shots' layers muted, edits going to the sequence's layer; the key is
+// white.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
+camera -n "shotCam"; move 0 3 11 shotCam; rotate -10 0 0 shotCam;
+file -rename "tests/unit_scenes/lighting/a_stage_sequence_alone.ma"; file -f -s -type "mayaAscii";
+string $aloneStage = `mayaUsd_createStageFromFile "../usd/two_shots/two_shots.usda"`;
+usdShot -choose "" $aloneStage;
+mantisSave("lighting", "a_stage_sequence_alone");
+
+// The wrong way: a shot's layer that is not there (sh030.usda). The stage opens without it, its row in the Lighting
+// context says the layer is missing, and shot 10, the one that composes, counts as chosen.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
+camera -n "shotCam"; move 0 3 11 shotCam; rotate -10 0 0 shotCam;
+file -rename "tests/unit_scenes/lighting/a_stage_shot_whose_layer_is_missing.ma"; file -f -s -type "mayaAscii";
+mayaUsd_createStageFromFile "../usd/two_shots/a_shot_gone.usda";
+mantisSave("lighting", "a_stage_shot_whose_layer_is_missing");
+
 // Collections: a light linked to a collection that gathers by name, so a lamp made later is lit too.
 file -f -new;
 polyPlane -n "floor" -w 30 -h 30;

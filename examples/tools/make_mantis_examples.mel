@@ -1018,6 +1018,60 @@ playbackOptions -min 1 -max 120;
 camera -n "shotCam" -focalLength 26; move 0 3.4 13.5 shotCam; rotate -9 0 0 shotCam;
 mantisSave("lighting", "a_gallery_after_hours");
 
+// A café terrace across a sequence of three shots. The street, the café's front, the door, the window and the waiter
+// are the scene's own; the tables, chairs, umbrella, street lamp and every light are a USD stage
+// (examples/mantis/usd/a_terrace_in_three_shots/): a sequence layer (props and lights in daylight) and a layer per shot
+// over it, each changing only the lights. sh010 is late afternoon (a low warm sun, the lamps off), sh020 dusk (an orange
+// glow, the street lamp on, a cold fill), sh030 night (no sun, the lamp, the window and a candle on the table). The
+// scene is saved with sh020 chosen (usdShot): the other shots' layers are muted and edits go to sh020's. The stage's
+// path is kept relative to the scene's folder, so the scene is saved once before the stage is opened. The waiter
+// carries his tray from the door to the first table and back across the sequence's frames.
+file -f -new;
+polyPlane -n "street" -w 22 -h 14 -sx 4 -sy 2; move 0 0 2 street;
+polyCube -n "cafeFront" -w 16 -h 5 -d 0.3; move 0 2.5 -2.8 cafeFront;
+polyCube -n "kerb" -w 22 -h 0.15 -d 0.4; move 0 0.07 7.5 kerb;
+polyCube -n "windowFrame" -w 3.3 -h 1.9 -d 0.12; move -0.5 1.9 -2.62 windowFrame;
+polyPlane -n "windowGlass" -w 3 -h 1.6; rotate 90 0 0 windowGlass; move -0.5 1.9 -2.55 windowGlass;
+polyCube -n "door" -w 1.2 -h 2.3 -d 0.1; move 3.2 1.15 -2.6 door;
+polyCube -n "signBoard" -w 4 -h 0.7 -d 0.08; move 0.4 4.2 -2.6 signBoard;
+polyCube -n "menuBoard" -w 0.7 -h 1 -d 0.05; rotate -12 0 0 menuBoard; move 5.6 0.55 -1.6 menuBoard;
+group -n "cafe" cafeFront windowFrame windowGlass door signBoard menuBoard;
+// The waiter: legs, a long apron, a waistcoat, his head, a tray on his raised hand.
+polyCylinder -n "waiterLegs" -r 0.2 -h 0.9 -sx 12; move 0 0.45 0 waiterLegs;
+polyCylinder -n "waiterApron" -r 0.24 -h 0.55 -sx 12; move 0 0.75 0 waiterApron;
+polyCylinder -n "waiterBody" -r 0.27 -h 0.7 -sx 12; move 0 1.3 0 waiterBody;
+polySphere -n "waiterHead" -r 0.19 -sx 12 -sy 8; move 0 1.85 0 waiterHead;
+polyCylinder -n "waiterArm" -r 0.06 -h 0.6 -sx 8; rotate 0 0 -60 waiterArm; move 0.38 1.55 0 waiterArm;
+polyCylinder -n "waiterTray" -r 0.28 -h 0.03 -sx 16; move 0.62 1.75 0 waiterTray;
+group -n "waiter" waiterLegs waiterApron waiterBody waiterHead waiterArm waiterTray;
+move 3.2 0 -1.8 waiter;
+setKeyframe -t 1001 -v 3.2 waiter.translateX; setKeyframe -t 1001 -v -1.8 waiter.translateZ;
+setKeyframe -t 1030 -v -1.2 waiter.translateX; setKeyframe -t 1030 -v 0.4 waiter.translateZ;
+setKeyframe -t 1040 -v -1.2 waiter.translateX; setKeyframe -t 1040 -v 0.4 waiter.translateZ;
+setKeyframe -t 1072 -v 3.2 waiter.translateX; setKeyframe -t 1072 -v -1.8 waiter.translateZ;
+setKeyframe -t 1001 -v -120 waiter.rotateY; setKeyframe -t 1030 -v -120 waiter.rotateY;
+setKeyframe -t 1040 -v 60 waiter.rotateY; setKeyframe -t 1072 -v 60 waiter.rotateY;
+mantisImage("street", "cobbles.jpg", 6, 0.8);
+mantisImage("cafeFront", "brick.jpg", 6, 0.85);
+mantisColor("kerb", 0.5, 0.5, 0.48, 0.8, 0);
+mantisColor("windowFrame", 0.1, 0.2, 0.15, 0.4, 0);
+mantisColor("windowGlass", 1, 0.8, 0.5, 0.15, 0);
+mantisImage("door", "wood.jpg", 1, 0.6);
+mantisPattern("signBoard", "checker", {0.1, 0.25, 0.18}, {0.85, 0.75, 0.45}, 8, 0.6);
+mantisPattern("menuBoard", "noise", {0.08, 0.08, 0.08}, {0.25, 0.25, 0.25}, 3, 0.9);
+mantisColor("waiterLegs", 0.05, 0.05, 0.06, 0.6, 0);
+mantisColor("waiterApron", 0.95, 0.95, 0.92, 0.8, 0);
+mantisPattern("waiterBody", "grid", {0.15, 0.12, 0.1}, {0.6, 0.5, 0.3}, 4, 0.7);
+mantisColor("waiterHead", 0.8, 0.6, 0.48, 0.5, 0);
+mantisColor("waiterArm", 0.95, 0.95, 0.92, 0.8, 0);
+mantisColor("waiterTray", 0.8, 0.8, 0.82, 0.2, 1);
+playbackOptions -min 1001 -max 1072 -ast 1001 -aet 1072;
+camera -n "shotCam" -focalLength 28; move 1 3.2 11.5 shotCam; rotate -11 0 0 shotCam;
+file -rename "examples/mantis/lighting/a_terrace_in_three_shots.ma"; file -f -s -type "mayaAscii";
+string $terrace = `mayaUsd_createStageFromFile "../usd/a_terrace_in_three_shots/terrace.usda"`;
+usdShot -choose "sh020" $terrace;
+mantisSave("lighting", "a_terrace_in_three_shots");
+
 // ============================================================================================================= Compute
 // A windmill on a hill, to be written overnight. The sails turn, a cart rolls down the lane past the fence with the
 // miller walking beside it, gulls circle the cap. tonight runs here, two tasks at a time: the moving parts cached, the

@@ -1,0 +1,49 @@
+#usda 1.0
+(
+    doc = "A sequence layer: a cube on a plinth lit by one white key. The shots' layers are over it."
+    customLayerData = {
+        string sequence = "sq900"
+    }
+    startTimeCode = 1
+    endTimeCode = 48
+)
+
+def Xform "Set"
+{
+    def Cube "box" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        double size = 2
+        double3 xformOp:translate = (0, 1, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        rel material:binding = </Set/Looks/clay>
+    }
+    def Scope "Looks"
+    {
+        def Material "clay"
+        {
+            token outputs:surface.connect = </Set/Looks/clay/s.outputs:surface>
+            def Shader "s"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8, 0.78, 0.74)
+                float inputs:roughness = 0.9
+                token outputs:surface
+            }
+        }
+    }
+    def Scope "Lights"
+    {
+        def RectLight "key"
+        {
+            float inputs:width = 6
+            float inputs:height = 6
+            float inputs:intensity = 4
+            color3f inputs:color = (1, 1, 1)
+            double3 xformOp:translate = (0, 4, 8)
+            float xformOp:rotateX = -20
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
+        }
+    }
+}
