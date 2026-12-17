@@ -369,6 +369,8 @@ How an item is worked:
    (points, pixels, particles, copies), no general scripting. New Context View nodes are written in it where they can
    be. It runs in the Real-Time graph every step. Study what the existing languages of this kind do well before
    designing; write up the design in docs/ before building.
+   Slices:
+   - a. The study and the design written up in docs/, no code (in progress, 17/12/2026 21:40 UTC).
 
 ## 10. Machine Learning
 
