@@ -138,6 +138,7 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin { name: "aztekPoseInterpolator", doc: "The poseInterpolator node and its commands. Part of Aztek's core; the reference's poseInterpolator finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },
     Builtin { name: "aztekCurveWarp", doc: "The curveWarp deformer. Part of Aztek's core; the reference's curveWarp finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },
     Builtin { name: "aztekSweep", doc: "Sweep Mesh: the sweepMeshCreator node. Part of Aztek's core; the reference's sweep finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },
+    Builtin { name: "aztekRenderSetup", doc: "The render setup's nodes (render setup layers, collections, selectors and overrides), read from files and applied through the render layers they drive. Part of Aztek's core; the reference's renderSetup.py finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },
     Builtin { name: "aztekBookmarks", doc: "Time slider bookmarks. Part of Aztek's core; the reference's timeSliderBookmark finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },
     Builtin { name: "aztekNearestPoint", doc: "The nearestPointOnMesh node and command. Part of Aztek's core; the reference's nearestPointOnMesh finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },
     Builtin { name: "aztekMeshReorder", doc: "The meshReorder command. Part of Aztek's core; the reference's meshReorder finds it.", commands: &[], register: |_| {}, more: none, nodes: &[] },

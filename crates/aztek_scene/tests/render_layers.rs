@@ -251,7 +251,7 @@ fn layers_round_trip_through_ma_aza_and_azb_saved_in_a_layer() {
         "setAttr \".rndr\" no;",
         "setAttr \".crl\" 1;",
         "connectAttr \"renderLayerManager.rlmi[1]\" \"night.rlid\";",
-        "connectAttr \"ball.rlio[0]\" \"night.dsm\" -na;",
+        "connectAttr \"night.ri\" \"ball.rlio[0]\";",
         "connectAttr \"keyShape.intensity\" \"night.adjs[0].plg\";",
         "setAttr \".adjs[1].val\" -type \"float3\" 0.2 0.3 0.9;",
         "setAttr \".adjs[2].val\" no;",
@@ -297,6 +297,20 @@ fn layers_round_trip_through_ma_aza_and_azb_saved_in_a_layer() {
 }
 
 #[test]
+fn members_written_the_older_way_still_read() {
+    // Before 16/12/2026 Aztek wrote a member as the object's rlio into the layer's dsm.
+    let mut s = stage();
+    run(&mut s, "createRenderLayer", json!({"args": ["ball"], "name": "night"}));
+    let (text, _) = write_text(&mut s, "x.ma", None);
+    let older = text.replace("connectAttr \"night.ri\" \"ball.rlio[0]\";", "connectAttr \"ball.rlio[0]\" \"night.dsm\" -na;");
+    assert_ne!(older, text);
+    let mut back = session();
+    let warnings = read_text(&mut back, &older, false);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(run(&mut back, "editRenderLayerMembers", json!({"args": ["night"], "query": true})), json!(["ball"]));
+}
+
+#[test]
 fn a_file_imported_in_a_layer_keeps_the_scenes_current_layer() {
     let mut s = stage();
     run(&mut s, "createRenderLayer", json!({"args": ["ball"], "name": "night", "makeCurrent": true}));
@@ -321,7 +335,8 @@ fn a_file_imported_in_a_layer_keeps_the_scenes_current_layer() {
 
 #[test]
 fn a_hand_written_file_from_the_reference_reads() {
-    // As the reference writes a legacy render layer, by hand: its number from the manager, a member, an adjustment.
+    // As the reference writes a legacy render layer, by hand: its number from the manager, a member (the layer's ri
+    // into the object's rlio, as a file the reference wrote shows), an adjustment.
     let text = r#"//Maya ASCII 2024 scene
 requires maya "2024";
 createNode transform -n "ball";
@@ -336,7 +351,7 @@ createNode renderLayer -n "shadowPass";
 connectAttr "polySphere1.out" "ballShape.i";
 connectAttr "renderLayerManager.rlmi[0]" "defaultRenderLayer.rlid";
 connectAttr "renderLayerManager.rlmi[1]" "shadowPass.rlid";
-connectAttr "ball.rlio[0]" "shadowPass.dsm" -na;
+connectAttr "shadowPass.ri" "ball.rlio[0]";
 connectAttr "ballShape.vis" "shadowPass.adjs[0].plg";
 "#;
     let mut s = session();

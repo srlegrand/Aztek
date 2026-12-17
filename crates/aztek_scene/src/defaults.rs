@@ -525,6 +525,76 @@ const TYPES: &[(&str, &str, &str, &str)] = &[
         bool renderable rndr 1
         int drawColor c 0
         msg shadingGroupOverride sgo"),
+    // The reference's render setup (render_setup.rs). The short names are those its files hold; where a file gave
+    // only a short name, the long name is Aztek's, and attributes no file showed use their long name as the short.
+    ("renderSetup", "", "The render setup: its render layers, as a list.", "
+        msg firstRenderLayer frl
+        msg lastRenderLayer lrl
+        msg listItems lit
+        int numIsolatedChildren nic 0 out"),
+    ("renderSetupLayer", "", "A render setup layer: its collections pick objects and its overrides set values, through the render layer it drives.", "
+        msg legacyRenderLayer lrl
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool enabled en 1 out"),
+    ("collection", "", "A render setup collection: the objects its selector picks, and the overrides set on them.", "
+        msg selector sel
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool parentEnabled pen 1
+        bool isolateSelected isolateSelected 0
+        bool enabled en 1 out"),
+    ("renderSettingsCollection", "", "A render setup collection of the render settings nodes, whose overrides name their node.", "
+        msg selector sel
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool parentEnabled pen 1
+        bool enabled en 1 out"),
+    ("simpleSelector", "", "What a render setup collection picks: names and patterns, filtered by kind.", "
+        msg collection c
+        msg input in
+        msg output out
+        str pattern pat -
+        str staticSelection ssl -
+        int typeFilter tf 0"),
+    ("absOverride", "", "A render setup override: its value for the attribute on every object of its collection.", "
+        str attribute atr -
+        msg parentList pls
+        bool parentEnabled pen 1
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool enabled en 1 out"),
+    ("absUniqueOverride", "", "A render setup override of one node's attribute, the node named.", "
+        str attribute atr -
+        str targetNodeName tgName -
+        msg parentList pls
+        bool parentEnabled pen 1
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool enabled en 1 out"),
 ];
 
 /// The classification of a type here, for shadingNode and the Hypershade.

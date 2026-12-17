@@ -1372,7 +1372,7 @@ const DRAW_CHANNELS: &[&str] = &[
 ];
 
 /// Rigging and animation nodes that are all attributes and connections.
-const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "aiLightDecay", "aiGobo", "aiBarndoor", "azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "azPlayblastOut", "azJob", "azDispatcher", "azModel", "azInfer", "azPolyEdits", "azRtTime", "azRtKey", "azRtAxis", "azRtMouse", "azRtWave", "azRtMath", "azRtRemap", "azRtSmooth", "azRtIntegrate", "azRtCompare", "azRtSwitch", "azRtCounter", "azRtLatch", "azRtDistance", "azRtClone", "azRtPulse", "azRtEnvelope", "azRtSpring", "azRtRandom", "azRtTimer", "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset"];
+const PLAIN_NODES: &[&str] = &[crate::skin_layers::DATA_TYPE, "aiLightDecay", "aiGobo", "aiBarndoor", "azRenderOut", "azCacheOut", "azScriptOut", "azWaitOut", "azCopyOut", "azUsdOut", "azPlayblastOut", "azJob", "azDispatcher", "azModel", "azInfer", "azPolyEdits", "azRtTime", "azRtKey", "azRtAxis", "azRtMouse", "azRtWave", "azRtMath", "azRtRemap", "azRtSmooth", "azRtIntegrate", "azRtCompare", "azRtSwitch", "azRtCounter", "azRtLatch", "azRtDistance", "azRtClone", "azRtPulse", "azRtEnvelope", "azRtSpring", "azRtRandom", "azRtTimer", "geomBind", "timeSliderBookmark", "audio", "xgmSplineBase", "xgmModifierScale", "xgmModifierSculpt", "xgmModifierClump", "xgmModifierNoise", "xgmModifierCut", "xgmModifierCollide", "xgmModifierDisplace", "xgmModifierGuide", "xgmModifierLinearWire", "xgmCurveToSpline", "xgmModifierSplineCache", "AlembicNode", "collider", "rigidBody", "dynamicConstraint", "heldNode", "unknown", "network", "blendWeighted", "makeNurbCircle", "makeNurbPlane", "makeNurbsSquare", "motionPath", "ramp", "extrude", "reverseSurface", "transformGeometry", "pointOnCurveInfo", "curveInfo", "nearestPointOnCurve", "container", "controller", "timeWarp", "hierarchyTreeNode", "curveFromMeshEdge", "characterMap", "keyingGroup", "filter", "filterEuler", "filterResample", "filterSimplify", "filterClosestSample", "characterOffset", "renderSetup", "renderSetupLayer", "collection", "renderSettingsCollection", "simpleSelector", "absOverride", "absUniqueOverride"];
 /// The same under a transform.
 const PLAIN_SHAPES: &[&str] = &["hairSystem", "aiLightBlocker", "imagePlane", "poseInterpolator", "xgmSplineDescription", "solver", "particles", "field", "emitter", "follicle", "distanceDimShape", "paramDimension", "annotationShape", "dropoffLocator", "lattice", "baseLattice", "softModHandle", "mayaUsdProxyShape", "AL_usdmaya_ProxyShape", "ProxyUsdGeomCamera"];
 
@@ -2156,11 +2156,35 @@ impl Build<'_> {
                 l
             };
             self.ids[i] = Some(layer);
-            // Members.
+            // The render setup layer it drives: its message into the setup layer's `lrl`, made here since the layer
+            // was not there when the plain nodes were connected.
+            for c in doc.conns_out(i) {
+                if !matches!(plain_attr(&c.src_attr).as_str(), "msg" | "message") || !crate::render_setup::TYPES.contains(&doc.nodes[c.dst].ty.as_str()) {
+                    continue;
+                }
+                let Some(to) = self.id(c.dst) else { continue };
+                let g = &mut self.s.graph;
+                let (Some(m), Ok(d)) = (g.node(layer).and_then(|n| n.ty().attr_index("message")), g.plug(&format!("{}.{}", g.path(to), c.dst_attr))) else {
+                    self.warnings.push(format!("{name}: not connected to {}.{}", doc.nodes[c.dst].name, c.dst_attr));
+                    continue;
+                };
+                if let Err(e) = g.connect(&PlugRef::new(layer, m as i32), &d, true) {
+                    self.warnings.push(format!("{name}: {e}"));
+                }
+            }
+            // Members: as the reference writes them, the layer's `ri` into each object's `rlio[k]`; also the object's
+            // `rlio[k]` into the layer's `dsm`, as Aztek wrote them before 16/12/2026.
             let mut objects = Vec::new();
             for c in doc.conns_in(i) {
                 if matches!(plain_attr(&c.dst_attr).as_str(), "dsm" | "dagSetMembers") {
                     if let Some(o) = self.id_or_named(c.src) {
+                        objects.push(o);
+                    }
+                }
+            }
+            for c in doc.conns_out(i) {
+                if matches!(plain_attr(&c.src_attr).as_str(), "ri" | "renderInfo") && matches!(plain_attr(&c.dst_attr).as_str(), "rlio" | "renderLayerInfo") {
+                    if let Some(o) = self.id_or_named(c.dst) {
                         objects.push(o);
                     }
                 }
@@ -4355,6 +4379,8 @@ pub fn read_text(s: &mut Session, text: &str, import: bool) -> Vec<String> {
         }
     }
     let mut warnings = build(s, &doc, import);
+    // The render setup's layers hold what their collections and overrides say.
+    warnings.extend(crate::render_setup::after_read(&mut s.graph));
     if switch_up {
         home_camera(s, "persp");
     }
@@ -5587,7 +5613,7 @@ impl Writer<'_> {
     }
 
     /// The render layers after the default one, the manager's numbers and current layer, each layer's members
-    /// (`object.rlio[k]` into `layer.dsm`) and adjustments (`plug` into `layer.adjs[k].plg`, the value in `.adjs[k].val`),
+    /// (`layer.ri` into `object.rlio[k]`, as the reference writes them) and adjustments (`plug` into `layer.adjs[k].plg`, the value in `.adjs[k].val`),
     /// and the default layer's, which hold the values outside the current layer. Members and plugs of nodes not written
     /// are left out.
     fn write_render_layers(&mut self) {
@@ -5623,14 +5649,16 @@ impl Writer<'_> {
                         continue;
                     }
                     let k = info_index.entry(m).or_insert(0);
-                    lines.push((format!("{}.rlio[{k}]", g.path(m)), format!("{name}.dsm"), true));
+                    lines.push((format!("{name}.ri"), format!("{}.rlio[{k}]", g.path(m)), false));
                     *k += 1;
                 }
             }
             let mut adjs = String::new();
             let is_current = Some(l) == rl::current(g) && Some(l) != def;
             let mut k = 0;
-            for a in rl::adjustments(g, l).into_iter().filter(|a| self.keep.contains(&a.plug.node)) {
+            // A layer the render setup drives has its adjustments worked out again when the file is read.
+            let driven = crate::render_setup::drives(g, l);
+            for a in rl::adjustments(g, l).into_iter().filter(|a| !driven && self.keep.contains(&a.plug.node)) {
                 // The current layer's values are in its plugs.
                 let text = if is_current { g.peek(&a.plug).as_ref().and_then(rl::encode).unwrap_or(a.value) } else { a.value };
                 let Some(v) = rl::decode(&text) else { continue };
@@ -6134,10 +6162,12 @@ impl Writer<'_> {
             }
             let plain = |t: &NodeType| is_plain_node(&t.name) || t.name == "unitConversion";
             if plain(dt) || plain(st) {
+                // The render setup's connections by short names at both ends, as the reference writes them.
+                let setup = [&src, &dst].iter().any(|p| g.node(p.node).is_some_and(|n| crate::render_setup::TYPES.contains(&n.ty().name.as_str())));
                 // By full attribute name. The reference's matrix outputs are arrays: worldMatrix[0].
                 let name = |p: &PlugRef| {
                     // A plug-in's node by its short names, as the reference writes them.
-                    if g.node(p.node).is_some_and(|n| !n.ty().owner.is_empty()) {
+                    if setup || g.node(p.node).is_some_and(|n| !n.ty().owner.is_empty()) {
                         return shading::short_plug(g, p);
                     }
                     let text = g.plug_name(p);
