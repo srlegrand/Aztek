@@ -250,7 +250,9 @@ for the visible layer, renderable and on; beside it the selected item's selector
 menus and toolbar make, rename and delete layers, collections and overrides, each one undo step, and the Outliner's
 Find in Render Layers selects and marks there the collections that pick an object. A batch render (`aztek -render`,
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
-named after it, or the layers `-rl` names.
+named after it, or the layers `-rl` names. The Render View renders the layer chosen in its toolbar without making it
+current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
+layer's name.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -293,6 +295,9 @@ named after it, or the layers `-rl` names.
 
 ![The Render Sequence window with Render layers set to Every renderable layer, and its log naming the three images it wrote, one in each layer's folder](docs/mantis-render-sequence-layers.png)
 *Render Sequence offers every renderable layer, the current layer, or one layer by name.*
+
+![The Render View with its Layer field set to Every renderable layer, the crate scene rendered, and beside it three kept images named masterLayer, ballAlone and crateAlone](docs/mantis-render-view-layers.png)
+*The Render View's Layer field: each renderable layer rendered in turn and kept under its name, while `crateAlone` stays the scene's current layer.*
 
 ![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
 *The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*

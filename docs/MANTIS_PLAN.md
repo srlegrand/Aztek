@@ -302,7 +302,7 @@ How an item is worked:
          Render layers, Compute's `azRenderOut.renderLayers`, a folder per layer, `renderSettings -layer`: done
          17/12/2026 (see Done).
        - d4b. The Render View: a layer chosen in its toolbar rendered without making it current in the scene, and its
-         images kept by layer. (in progress, 17/12/2026 07:45 UTC)
+         images kept by layer: done 17/12/2026 (see Done).
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
@@ -645,6 +645,20 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d4b, the Render View by layer (`crates/aztek_scene/src/harold/commands.rs`,
+  `app/src/renderview.cpp`). The view's toolbar has a Layer field once the scene has layers (Current layer, each layer
+  by the name its images go by, Every renderable layer), and Render > Render All Layers. A layer chosen renders without
+  being left current: it is made current while the scene is read for Harold and the layer before is current again
+  before the render starts, off the undo stack, so nothing is left to undo, the scene is not modified and IPR does not
+  restart on the switch. A run of layers renders one after the other from the view's poll, each image kept as a
+  snapshot under its layer's name; Stop or a new render ends the run, a stopped render is not kept, a layer deleted
+  while waiting ends the run with a line. `hrender -async -renderLayer`, `-ipr start -renderLayer` (one layer only)
+  and a waited `hrender -renderLayer a,b` (a file each, in each layer's folder). Found and fixed: a batch render's layer
+  switches went on the undo stack, leaving the scene modified. Checked: `aztek_scene` `render_view_layers` (six new
+  tests, the wrong ways among them), `render_layers`, `harold`, `harold_view`, `render_setup*`, `aztek_host`
+  `pipeline`, `mantis_examples`, `batch`, `tools/compat/run.py`, and under Xvfb `tools/ui_checks/render_view_layers.py`
+  on `layers_rendered_one_by_one` (one layer, every layer, Stop half way, twice in a row). Left: the Render Layer
+  Editor.
 - 17/12/2026: Stability pass, Lighting, the four render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
   context_stability.py lighting lighting` under Xvfb, about 16 minutes, the new
   `a_render_setup_with_light_and_aov_collections` among them): every button, menu entry, Tab entry and drag pressed;

@@ -1074,7 +1074,22 @@ A render per layer (since 16/12/2026, Lighting 6.1d4a):
   layer, several `-rl` add up, `-rl on` is every renderable layer and `-rl off` the current one alone. A name that is no
   render layer stops the render before anything is written, with exit code 1.
 - `hrender -batch` (Render > Batch Render) and `render -batch` go through the layers the same way; `hrender
-  -renderLayer names` renders those. A sequence alone (`hrender -seq`) and the Render View render the current layer.
+  -renderLayer names` renders those. A sequence alone (`hrender -seq`) renders the current layer.
+- The Render View (since 17/12/2026) has a Layer field in its toolbar once the scene has a layer besides the default:
+  Current layer, each layer by the name its images go by (`masterLayer`, a render setup's layer by its own name), and
+  Every renderable layer. A layer chosen there renders without being left current: the layer is made current for the
+  moment the scene is read for Harold, and the one current before is current again, with its values, before the render
+  starts, so the scene is not changed, nothing is left to undo and the viewport does not move to it. IPR follows the
+  layer chosen and restarts on an edit as before, not on the switch there and back.
+- Every renderable layer (also Render > Render All Layers) renders the layers one after the other, each image kept in
+  the view's list of snapshots under its layer's name, with the layer in its tooltip; the status line says which
+  layer renders and how many are to go. Stop, or another render started, ends the run, and a render stopped part way is
+  not kept. A layer deleted while it waits for its turn ends the run with a line in the Script Editor; what was
+  rendered stays kept.
+- From a script: `hrender -async -renderLayer ballPass` (the view polls; several names are a run of layers as above),
+  `hrender -renderLayer "ballPass,masterLayer"` waits and gives back the file written for each, `hrender -ipr start
+  -renderLayer ballPass`; IPR takes one layer and refuses `on` or several. A kept image's layer is in
+  `renderWindowEditor -query` (`snapshots[k].layer`), and the running render's in `layer` and `layersLeft`.
 - Render Sequence (Rendering > Render Sequence) has Render layers once the scene has one besides the default: Every
   renderable layer, Current layer, or one layer by name. Its output folder is the images folder itself; before, it
   was the folder of the first image, so a prefix with folders in it (a layer's folder too) was taken twice.
@@ -1086,8 +1101,9 @@ A render per layer (since 16/12/2026, Lighting 6.1d4a):
   the setup layer's name (`beauty/`, not `rs_beauty/`), and `-rl` takes either name. `renderSettings -firstImageName`
   gives the same names, for the current layer or `-layer`.
 - No layer renderable is an error (`no render layer is renderable`) and nothing is written.
-- Checked by `crates/aztek_scene/tests/render_layers.rs`, `crates/aztek_host/tests/pipeline.rs` and, under Xvfb,
-  `tools/ui_checks/render_sequence_layers.py` on the unit scene `layers_rendered_one_by_one`.
+- Checked by `crates/aztek_scene/tests/render_layers.rs`, `crates/aztek_scene/tests/render_view_layers.rs`,
+  `crates/aztek_host/tests/pipeline.rs` and, under Xvfb, `tools/ui_checks/render_sequence_layers.py` and
+  `tools/ui_checks/render_view_layers.py` on the unit scene `layers_rendered_one_by_one`.
 
 In the Lighting context (since 16/12/2026):
 
@@ -1113,8 +1129,7 @@ In the Lighting context (since 16/12/2026):
 - Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
   from the lights.
 
-Not yet: a layer chosen in the Render View (6.1d4b), the Render Layer
-Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
+Not yet: the Render Layer Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
 the reference), and adjusting a connection or a material assignment.
 
 `the_night_market` (Lighting) has two layers: `midnight`, a global layer whose own values dim the sky dome and
