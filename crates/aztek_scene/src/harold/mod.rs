@@ -52,6 +52,10 @@ pub struct Request {
     /// Frames written to files carry their number even when one frame is asked for and the render settings' animation
     /// is off: the frame is one of a sequence that several renders write between them.
     pub numbered: bool,
+    /// A render layer to render as, by the name `-renderLayer` takes (`masterLayer` for the default layer, a render
+    /// setup's layer by its own name), without leaving it current: the render view's layer field. None renders the
+    /// current layer.
+    pub render_layer: Option<String>,
 }
 
 /// One mesh as translated: the evaluated mesh it came from, and its subdivision, so the next translation can tell
