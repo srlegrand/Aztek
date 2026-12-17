@@ -307,7 +307,7 @@ How an item is worked:
      variants, and per-shot overrides on a shared sequence as layers.
      Slices of e:
      - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
-       the Lighting context as rows under their stage, each turned off and on from there. (in progress, 17/12/2026 08:58 UTC)
+       the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu).
      - e3. Render settings and products as prims.
      - e4. Variants and per-shot overrides on a shared sequence as layers.
@@ -651,6 +651,16 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1e1, a stage's own lights (`crates/aztek_usd/src/lights.rs`, `harold/external.rs`'s light
+  sources). Harold renders a proxy's UsdLux lights (sphere and spot, distant, rect, disk, cylinder, dome with its image)
+  at the stage's time, with colour temperature, normalize, diffuse, specular and shadows, by `collection:lightLink`;
+  `visibility` turns one off. The Lighting context lists them as rows under the stage, a square turning each off and
+  on. Found and fixed on the way: Harold ignored light links for an area light or the dome met by a ray a surface's
+  BSDF sent out, so a surface linked away from one was still lit (scene light links too); and Harold rendered the
+  small glyphs the view draws for a stage's lights and cameras. Left: a rect light's texture, shadow links, the dome's
+  other formats, filters on stage lights, the viewport's own lighting taking stage lights, editing links from the
+  context (e2). Example `a_gallery_after_hours`, unit scenes `a_stage_light_kept_from_one_prim` and
+  `a_stage_light_turned_off`, UI check `tools/ui_checks/context_stage_lights.py`.
 - 17/12/2026: Stability pass, Lighting, the four render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
   context_stability.py lighting lighting` under Xvfb, about 16 minutes, the new
   `a_render_setup_with_light_and_aov_collections` among them): every button, menu entry, Tab entry and drag pressed;

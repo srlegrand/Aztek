@@ -921,6 +921,52 @@ goods but the closed stall's (`stall*Goods* -stallClosed*`), the moon lights the
 lamps light the lane and the cart that rolls down it. The unit scenes `a_light_that_lights_a_collection`,
 `a_collection_of_lights` and `a_collection_with_a_member_by_hand` hold one case each.
 
+### A stage's own lights
+
+Since 17/12/2026 the UsdLux lights a USD stage holds light Harold's render as the stage shows them, without importing
+them (Lighting 6.1e1; `crates/aztek_usd/src/lights.rs`, read through `harold/external.rs`'s light sources):
+
+- `SphereLight` (a spot when its `shaping:cone:angle` is under 90, softened by `shaping:cone:softness`),
+  `DistantLight`, `RectLight`, `DiskLight`, `CylinderLight` and `DomeLight` with its `texture:file`, each placed by its
+  transform under the proxy shape's, at the stage's time (`time`, else the scene's frame), so a keyed light moves.
+- Their values as UsdLux means them: `intensity` times 2 to the `exposure` times `color` is what a surface light gives
+  off, whatever its size unless `normalize` is on, which keeps its total whatever its size; a distant light's is
+  what it gives a surface facing it. `enableColorTemperature` and `colorTemperature` tint it by the colour of a black
+  body at that temperature (`aztek_render::lights::blackbody`, luminance kept). `diffuse`, `specular`,
+  `shadow:enable` and `shadow:color` are honoured. A dome's image is linear when it is HDR or EXR and sRGB otherwise;
+  an image USD does not find (an anonymous layer has no folder) is looked for as a file texture's image is, beside the
+  scene and in the project's images, and one not found at all is a warning line and the dome lights in its colour.
+- Light links: `collection:lightLink` (`includeRoot`, `includes`, `excludes`) decides which of its own stage's prims a
+  light lights, the nearest include or exclude at or above a prim deciding, as USD's collections do. The scene's own
+  objects, and other stages' prims, are lit by it when its links take in the root. The scene's lights light a stage's
+  prims by the scene's links to the proxy shape, as before. Links are honoured for the first 64 lights of a render;
+  past that a warning says so.
+- A light is off when it or a prim above it is `invisible`, or when the proxy shape is hidden. A stage whose lights are
+  all off, or that has none, leaves the default light to come on when the globals ask for it, as before.
+- A stage's lights are read again only when the stage is edited, its time moves or its `primPath` or
+  `excludePrimPaths` change. A stage whose file is missing has no lights and no failure.
+- Not honoured, and said on the stage's line in the Lighting context: a rect light's `texture:file`, shadow links
+  (`collection:shadowLink`), and a dome's `mirroredBall` and `angular` formats (read as lat-long). Light filters on a
+  stage's lights, `PortalLight`, `GeometryLight` and the renderer's own light prims are not read. The viewport's own
+  lighting does not take a stage's lights yet; it draws each as a small glyph of its colour, as before.
+
+In the Lighting context the stage's node lists its lights as rows: the light's name, its kind and size, its intensity
+(and exposure), and what of its stage it lights, by the last name of each path (`key  rect 4 x 2  3  all but ball`,
+`statueSpot  spot 28  2200  only statue`). Its line counts them (`6 lights,
+1 off`) and names what is set but not honoured. A row's square turns the light off and on (its `visibility`, one undo
+step); right click has Turn Off or Turn On and Select, which selects the prim. Making and breaking a stage light's
+links from the context is Lighting 6.1e2.
+
+`a_gallery_after_hours` (Lighting) is the example: a gallery at night whose room (planked floor, brick wall, four
+paintings, a bench, brass posts, a night guard) is the scene's own and whose sculptures, plinths, rope and lights are a
+stage held in the scene (`examples/tools/stages/gallery.usda`, put in by `mantisStage` in
+`examples/tools/mantis_scene_procs.mel`). A warm spot lights the marble statue alone and a cool one the glazed vase
+alone, by their links; a wall wash lights the wall and paintings but not the sculptures; a cool moon and a dim sky dome
+(an HDRI) light everything; the exit sign glows green; the cleaners' lights are off; and the guard's torch, keyed in
+the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_kept_from_one_prim` and
+`a_stage_light_turned_off` hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
+`crates/aztek_host/tests/context_graph.rs`.
+
 ### Light filters
 
 Since 16/12/2026 the reference renderer's light filters are nodes of their own: the light blocker (`aiLightBlocker`,
