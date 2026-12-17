@@ -286,7 +286,7 @@ How an item is worked:
          - d3b1. The Python API scripts use (`maya.app.renderSetup.model.renderSetup`: the instance, layers,
            collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo: done 17/12/2026
            (see Done).
-         - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
+         - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup (in progress, 17/12/2026 02:45 UTC).
          - d3b3. The basics of the Render Setup window.
          - d3b4. The setup's nodes in the Lighting context: done 17/12/2026 (see Done).
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
