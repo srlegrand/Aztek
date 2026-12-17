@@ -35,6 +35,7 @@ pub mod usd_out;
 pub mod playblast_out;
 pub mod stage_render_out;
 pub mod render_bg;
+pub mod view_worker;
 #[cfg(feature = "python")]
 mod python;
 mod native_plugin;
