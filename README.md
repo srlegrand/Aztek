@@ -257,6 +257,8 @@ current in the scene, and Every renderable layer renders them one after the othe
 layer's name. A USD stage's own lights light Harold's render without being imported:
 sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones moving, each lighting only the prims its
 light links take in, and they stand as rows under the stage in this context, each turned off and on with one click.
+With prims of the stage selected, a light's row menu lights them or stops lighting them, or lights everything or
+nothing, and the Tab menu does the same for the stage lights and prims selected (`usdPrim -lightLink`), one undo each.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -264,8 +266,8 @@ light links take in, and they stand as rows under the stage in this context, eac
 ![Harold's render of a gallery at night: a marble statue in a warm spot, a blue vase in a cool one, a bronze head, paintings on a brick wall under a wall wash, a bench, a rope barrier and a night guard whose torch lights the floor](docs/mantis-lighting-stage-lights-harold.png)
 *`a_gallery_after_hours` at frame 60: every light is a USD stage's, and each spot lights its own sculpture alone by its light links.*
 
-![Two screens: the gallery in the view with the vase's spot selected and its UsdLux attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off](docs/mantis-lighting-stage-lights.png)
-*The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off.*
+![Two screens: the gallery in the view with the bronze head selected and its attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off, the vase spot's row showing it lights the vase and the head](docs/mantis-lighting-stage-lights.png)
+*The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off. Here the head has just been lit by the vase's spot from its row menu (Light head), so the spot lights `only vase, head`, the row's whole text showing under the pointer.*
 
 ![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
 *`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many. Over the moon and the footlights stand their filters: the cloud drawn in orange over the painted moon, and the footlights' fade.*
