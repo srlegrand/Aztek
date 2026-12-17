@@ -329,6 +329,16 @@ fn real_time_keeps_play_and_build_at_the_top_and_play_reads_stop_while_it_plays(
 fn every_tool_of_every_context_runs() {
     let mut failed = Vec::new();
     for (context, group, label, mel) in aztek_host::context_graph::TOOLS {
+        // A stage's entries in a thread of their own: a plug-in loaded counts as loaded for the thread, so a Core made
+        // after another on the same thread would not have USD's commands.
+        if label.contains("Stage Light Links") {
+            let src = format!("mayaUsd_createStageWithNewLayer; usdPrim -define \"SphereLight\" \"stageShape1,/key\"; usdPrim -define \"Cube\" \"stageShape1,/box\"; select -r \"stageShape1,/key\" \"stageShape1,/box\"; {mel};");
+            let run = src.clone();
+            if let Err(e) = std::thread::spawn(move || Core::new().mel_checked(&run).map(|_| ()).map_err(|e| e.to_string())).join().unwrap() {
+                failed.push(format!("{context} / {group} / {label}: `{src}`: {e}"));
+            }
+            continue;
+        }
         let mut c = Core::new();
         c.mel_checked("polyPlane -n cloth1 -sx 6 -sy 6; polyCube -n box; select -cl; joint -n j1 -p 0 0 0; joint -n j2 -p 0 2 0; joint -n j3 -p 0 4 0; setKeyframe -t 1 -v 0 j2.rx; setKeyframe -t 5 -v 30 j2.rx; setKeyframe -t 9 -v 0 j2.rx;").unwrap();
         let select = match (*context, *group, *label) {
@@ -2078,3 +2088,4 @@ def Xform "Set"
     aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
     assert!(net(&c, "lighting", "")["nodes"].as_array().unwrap().iter().all(|n| n["rows"].as_array().is_none_or(|r| r.is_empty())));
 }
+
