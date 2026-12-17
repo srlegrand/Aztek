@@ -295,7 +295,7 @@ How an item is worked:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
            written, applied and made from the Python API: done 17/12/2026 (see Done).
          - d3c2. The light and AOV collections: done 17/12/2026 (see Done).
-         - d3c3. A setup layer that follows the scene while current.
+         - d3c3. A setup layer that follows the scene while current. (in progress, 17/12/2026 06:40 UTC)
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
        - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
