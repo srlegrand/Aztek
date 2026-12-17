@@ -338,7 +338,9 @@ How an item is worked:
      done 16/12/2026 (see Done).
    - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are:
      done 17/12/2026 (see Done).
-   - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
+   - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek. With it, Run on a
+     Compute render node by the scene (not a stage's settings, which 6.1e3c did): today it renders in Aztek's process
+     and the window does not answer until every frame is done (seen 17/12/2026, `a_night_of_renders`).
    - d. The OpenGL viewport.
 
 ## 8. Compositing
@@ -666,6 +668,12 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Compute, the render scenes (`AZTEK_STABILITY_SCENES='*render*' context_stability.py
+  compute compute` under Xvfb). `a_cache_a_render_and_a_script` passed (8 menus, 4 buttons, no dialog). The pass did not
+  finish in 25 minutes: in `a_night_of_renders` Run on a plain render node (no stage settings) renders its 96 frames in
+  Aztek's own process, and the window answers nothing until it is done (two cores, no GPU). Not a crash, but a render
+  node by the scene, as by a stage's settings since 6.1e3c, should be done by a process of its own; listed as the next
+  slice of 7.1c.
 - 17/12/2026: Lighting 6.1e3c, rendering by a stage's settings from Compute and `aztek -render`. `azRenderOut` has
   `usdRenderSettings` (`proxy,/path` or the proxy alone); Run in the application writes a copy of the scene and renders
   it by `aztek --batch --script` in a process of its own, a failure, panic, kill or out of memory there a failed run and
