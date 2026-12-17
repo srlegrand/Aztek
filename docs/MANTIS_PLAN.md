@@ -274,7 +274,16 @@ How an item is worked:
        only: done 16/12/2026 (see Done).
      - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there: done
        16/12/2026 (see Done).
-     - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1. (in progress, 16/12/2026 22:38 UTC)
+     - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1.
+       Slices of d3:
+       - d3a. The render setup's nodes (`renderSetup`, `renderSetupLayer`, `collection`, `renderSettingsCollection`,
+         `simpleSelector`, `absOverride`, `absUniqueOverride`) read and written back, applied through the render
+         layers they drive when read and when made current; render layer members written as the reference writes them
+         (`layer.ri` into `object.rlio[k]`): done 16/12/2026 (see Done).
+       - d3b. Making and editing a render setup: the reference's `renderSetup` commands and Python API, the basics of
+         its window, the setup's nodes in the Lighting context.
+       - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
+         current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
@@ -580,6 +589,20 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 16/12/2026: Lighting 6.1d3a, the reference's render setup in files (`crates/aztek_scene/src/render_setup.rs`).
+  `renderSetup`, `renderSetupLayer`, `collection`, `renderSettingsCollection`, `simpleSelector`, `absOverride` and
+  `absUniqueOverride` are node types of the built-in plug-in `aztekRenderSetup` (found as `renderSetup.py`), read and
+  written by the reference's short names; each setup layer's collections (static selection, pattern, type filter,
+  collections under collections, items turned off) and overrides become the members and adjustments of the render
+  layer it drives, when the file is read and when the layer is made current. Render layer members are now written as
+  the reference writes them (`layer.ri` into `object.rlio[k]`, seen in a file the reference saved); the older form is
+  still read, and the five lighting unit scenes with layers were written again. Tests `aztek_scene/tests/render_setup.rs`
+  (round trip through `.ma`, `.aza`, `.azb`, saved in a setup layer, overrides changed, broken setups that warn and do
+  not hang, an import over a scene with one); unit scene `a_render_setup_of_two_layers`; checked under Xvfb by
+  `tools/ui_checks/context_render_setup.py` (each layer's Make Current clicked, undo and redo, opened twice, a new scene),
+  picture `docs/mantis-lighting-render-setup.png`. A real lighting file with a render setup (from GitHub, not kept)
+  loaded with `load_ma` with no warning about its setup. Left: d3b and d3c; the long names where files give only the
+  short are Aztek's; nothing checked against the reference itself.
 - 16/12/2026: Lighting 6.1d2, render layers in the Lighting context. Each layer is a node (the default one too once
   there is another), wired to what it holds up to 12 and to its overrides, each a node of its own between the layer and
   what it overrides with its value in the layer and outside; Make Current on a layer's button, Add and Remove Selected

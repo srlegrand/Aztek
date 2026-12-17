@@ -230,7 +230,10 @@ some objects and lights and its own values for some plugs; making it current set
 draws only what it holds, and files keep it as the reference's do. Each layer stands in this context as a node, wired
 to what it holds and to its overrides, each a node of its own that gives its value in the layer and outside it; a
 layer's button makes it current, a wire dragged between an object and a layer puts it in or takes it out, and Tab makes
-layers and overrides of the selected lights.
+layers and overrides of the selected lights. A file holding the reference's render setup opens with it working: its
+layers, collections (picking by name, pattern, path and kind) and overrides are kept and saved back as the reference
+writes them, and each setup layer drives its render layer, so making `rs_beauty` current shows and renders what the
+setup says. Making and editing a render setup inside Aztek comes next.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -273,6 +276,9 @@ layers and overrides of the selected lights.
 
 ![Two screens: the night market at frame 60, and the Lighting context with its render layers midnight and stallsOnly beside the collections, midnight wired to its overrides of the sky dome, the lantern glow and the moon](docs/mantis-lighting-layers-market.png)
 *`the_night_market` with `midnight` selected: its overrides of the dome, the lantern glow and the moon stand between it and the lights they change.*
+
+![Two screens: a ball and a box in the view, the beauty layer of a render setup current, and in the Lighting context rs_beauty wired to the ball, the box and the key light and to three overrides worked out from the setup's collections, rs_shadow with the floor and the picture's width](docs/mantis-lighting-render-setup.png)
+*`a_render_setup_of_two_layers` (a unit scene) opened with its render setup working: `rs_beauty`, current, holds what its collections pick (the ball and box by name, the key light by pattern and kind) and gives the shapes no shadow and the key 400 instead of 120; `rs_shadow` holds the floor by path and sets the picture's width to 320.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
@@ -721,8 +727,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the gobo in the view's lighting; the render setup's layers, collections and overrides and a render
-per layer; the rest of a USD lighting context; the selection over
+there are any; the gobo in the view's lighting; making and editing a render setup, and a render per layer; the rest of a USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
