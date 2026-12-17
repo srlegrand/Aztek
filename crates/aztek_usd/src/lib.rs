@@ -14,6 +14,7 @@ mod import_shade;
 mod import_skel;
 pub mod mesh_read;
 pub mod layers;
+pub mod lights;
 pub mod out;
 pub mod panels;
 pub mod prim_cmds;
@@ -51,4 +52,5 @@ pub fn install_commands(s: &mut Session) {
     py_api::register(&mut s.commands);
     extras::register(&mut s.commands);
     aztek_scene::harold::external::register("usd", render::surfaces);
+    aztek_scene::harold::external::register_lights("usd", lights::external);
 }

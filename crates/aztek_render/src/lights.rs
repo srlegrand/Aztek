@@ -1078,6 +1078,31 @@ impl Light {
 }
 
 /// A spot's falloff: full inside the inner cone, linear to nothing at the outer, and cos^dropoff.
+/// The colour of a black body at the temperature in kelvin, in linear Rec.709 with a luminance of one: the CIE 1931
+/// chromaticity of the Planckian locus (Kim and others' cubic fit, 1667 K to 25000 K; outside it the nearest end).
+pub fn blackbody(kelvin: f32) -> Vec3 {
+    let t = (kelvin as f64).clamp(1667.0, 25000.0);
+    let (t2, t3) = (t * t, t * t * t);
+    let x = if t <= 4000.0 { -0.2661239e9 / t3 - 0.2343589e6 / t2 + 0.8776956e3 / t + 0.179910 } else { -3.0258469e9 / t3 + 2.1070379e6 / t2 + 0.2226347e3 / t + 0.240390 };
+    let (x2, x3) = (x * x, x * x * x);
+    let y = if t <= 2222.0 {
+        -1.1063814 * x3 - 1.34811020 * x2 + 2.18555832 * x - 0.20219683
+    } else if t <= 4000.0 {
+        -0.9549476 * x3 - 1.37418593 * x2 + 2.09137015 * x - 0.16748867
+    } else {
+        3.0817580 * x3 - 5.87338670 * x2 + 3.75112997 * x - 0.37001483
+    };
+    let (cx, cy, cz) = (x / y, 1.0, (1.0 - x - y) / y);
+    let r = (3.2404542 * cx - 1.5371385 * cy - 0.4985314 * cz).max(0.0);
+    let g = (-0.9692660 * cx + 1.8760108 * cy + 0.0415560 * cz).max(0.0);
+    let b = (0.0556434 * cx - 0.2040259 * cy + 1.0572252 * cz).max(0.0);
+    let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if lum <= 0.0 {
+        return Vec3::ONE;
+    }
+    Vec3::new((r / lum) as f32, (g / lum) as f32, (b / lum) as f32)
+}
+
 pub fn spot_falloff(c: f32, cos_outer: f32, cos_inner: f32, dropoff: f32) -> f32 {
     if c <= cos_outer {
         return 0.0;
@@ -1191,6 +1216,20 @@ mod tests {
 
 #[cfg(test)]
 mod filter_tests {
+    #[test]
+    fn a_black_body_is_warm_when_cool_and_near_white_at_6500() {
+        let w = super::blackbody(6500.0);
+        assert!((w.x - 1.0).abs() < 0.08 && (w.y - 1.0).abs() < 0.08 && (w.z - 1.0).abs() < 0.12, "{w:?}");
+        let warm = super::blackbody(2700.0);
+        assert!(warm.x > warm.y && warm.y > warm.z, "{warm:?}");
+        let cool = super::blackbody(12000.0);
+        assert!(cool.z > cool.x, "{cool:?}");
+        for k in [500.0, 1000.0, 40000.0] {
+            let c = super::blackbody(k);
+            assert!(c.is_finite() && c.min_element() >= 0.0, "{k}: {c:?}");
+        }
+    }
+
     use super::*;
 
     fn blocker(shape: BlockerShape, at: Vec3) -> Filter {

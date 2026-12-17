@@ -740,6 +740,21 @@ directionalLight -n "sun" -intensity 1.2; rotate -45 -30 0 sun;
 camera -n "shotCam"; move 0 5 12 shotCam; rotate -18 0 0 shotCam;
 mantisSave("lighting", "a_light_that_lights_nothing");
 
+// A stage's own light, linked: its rect light lights the cube and not the sphere it excludes (collection:lightLink),
+// and lights the scene's floor, which is outside the stage.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisStage("set", "examples/tools/stages/one_prim_kept_dark.usda");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_light_kept_from_one_prim");
+
+// A stage's light turned off (invisible) beside its sky, which is on.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisStage("set", "examples/tools/stages/a_light_turned_off.usda");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_light_turned_off");
+
 // Collections: a light linked to a collection that gathers by name, so a lamp made later is lit too.
 file -f -new;
 polyPlane -n "floor" -w 30 -h 30;

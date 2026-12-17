@@ -342,6 +342,15 @@ fn default_grey() -> DrawMaterial {
     DrawMaterial { color: [0.5, 0.5, 0.5], ..no_material() }
 }
 
+/// A draw kept back until Harold's picture is down (`Viewport::draw_over_picture`): a mesh's wire, points or face tint
+/// by its shape's buffers, or a wire made for this frame alone.
+enum Over {
+    Lines { shape: NodeId, kind: Kind, width: f32, push: Push },
+    Points { shape: NodeId, kind: Kind, push: Push },
+    Tint { shape: NodeId, mirror: bool, push: Push },
+    Wire { buffer: Buffer, count: u32, push: Push },
+}
+
 /// A draw's highlight and lights: two floats of the push constants the material shader has free.
 fn stamp_lights(lit: &Option<crate::lighting::ViewLights>, mp: &mut MatPush, shape: NodeId, group: NodeId) {
     if let Some(l) = lit {
@@ -1398,6 +1407,11 @@ impl Viewport {
         let lead = sel.last().copied();
         let mut transparent: Vec<Clear> = Vec::new();
         let smooth_cage = self.smooth_cage || (self.force_cage && self.tool == Tool::MultiCut);
+        // Harold's picture stands in for the surfaces, which are still drawn underneath for their depth. What the view
+        // lays over a surface (wires, points, face tints, the grid) waits until the picture is down, so the selection
+        // and the components show over the render and are still hidden behind what is in front of them.
+        let over_picture = !planar && !self.back && !gpu.is_gl() && r.materials() && self.picture.is_some();
+        let mut after: Vec<Over> = Vec::new();
         for it in items {
             // The ground plane's own mesh is the reflector, not part of what it reflects (#302).
             if planar && it.shape == self.planar_skip {
@@ -2010,15 +2024,25 @@ impl Viewport {
                         }
                     }
                     if !planar && !self.back {
-                    if let Some((ti, tn)) = &entry.mirror_tint {
-                        r.bind(gpu, Kind::Tint);
-                        r.push(gpu, &push(mvp, world, view, [0.2, 0.6, 1.0, 0.45], 2e-4, 1.0));
-                        r.draw(gpu, vb, Some((ti, *tn)), 0);
+                    if entry.mirror_tint.is_some() {
+                        let p = push(mvp, world, view, [0.2, 0.6, 1.0, 0.45], 2e-4, 1.0);
+                        if over_picture {
+                            after.push(Over::Tint { shape: it.shape, mirror: true, push: p });
+                        } else if let Some((ti, tn)) = &entry.mirror_tint {
+                            r.bind(gpu, Kind::Tint);
+                            r.push(gpu, &p);
+                            r.draw(gpu, vb, Some((ti, *tn)), 0);
+                        }
                     }
-                    if let Some((ti, tn)) = &entry.tint {
-                        r.bind(gpu, Kind::Tint);
-                        r.push(gpu, &push(mvp, world, view, [1.0, 0.45, 0.05, 0.45], 2e-4, 1.0));
-                        r.draw(gpu, vb, Some((ti, *tn)), 0);
+                    if entry.tint.is_some() {
+                        let p = push(mvp, world, view, [1.0, 0.45, 0.05, 0.45], 2e-4, 1.0);
+                        if over_picture {
+                            after.push(Over::Tint { shape: it.shape, mirror: false, push: p });
+                        } else if let Some((ti, tn)) = &entry.tint {
+                            r.bind(gpu, Kind::Tint);
+                            r.push(gpu, &p);
+                            r.draw(gpu, vb, Some((ti, *tn)), 0);
+                        }
                     }
                     }
                 }
@@ -2040,42 +2064,49 @@ impl Viewport {
                 }
                 if !lv.is_empty() {
                     let b = gpu.buffer_with(vk::BufferUsageFlags::VERTEX_BUFFER, &lv);
-                    r.bind(gpu, Kind::Lines);
-                    r.set_line_width(gpu, 1.0);
-                    r.push(gpu, &push(mvp, world, view, [1.0; 4], 1.5e-3 + retopo, 1.0));
-                    r.draw(gpu, &b, None, lv.len() as u32);
-                    gpu.drop_buffer(b);
+                    let p = push(mvp, world, view, [1.0; 4], 1.5e-3 + retopo, 1.0);
+                    if over_picture {
+                        after.push(Over::Wire { buffer: b, count: lv.len() as u32, push: p });
+                    } else {
+                        r.bind(gpu, Kind::Lines);
+                        r.set_line_width(gpu, 1.0);
+                        r.push(gpu, &p);
+                        r.draw(gpu, &b, None, lv.len() as u32);
+                        gpu.drop_buffer(b);
+                    }
                 }
             }
             if let Some((lb, ln)) = entry.lines.as_ref().filter(|_| overlay.is_none() && !planar && !self.back) {
-                r.bind(gpu, if self.disp.xray_active && hilited { Kind::LinesOnTop } else { Kind::Lines });
-                r.set_line_width(gpu, if selected && mode == ComponentMode::Object { 1.5 } else { 1.0 });
-                r.push(gpu, &push(mvp, world, view, [1.0; 4], 1.5e-3 + retopo, 1.0));
-                r.draw(gpu, lb, None, *ln);
+                let kind = if self.disp.xray_active && hilited { Kind::LinesOnTop } else { Kind::Lines };
+                let width = if selected && mode == ComponentMode::Object { 1.5 } else { 1.0 };
+                let p = push(mvp, world, view, [1.0; 4], 1.5e-3 + retopo, 1.0);
+                if over_picture {
+                    after.push(Over::Lines { shape: it.shape, kind, width, push: p });
+                } else {
+                    r.bind(gpu, kind);
+                    r.set_line_width(gpu, width);
+                    r.push(gpu, &p);
+                    r.draw(gpu, lb, None, *ln);
+                }
             }
             if !planar && !self.back {
                 if let Some((pb, pn)) = &entry.points {
-                    r.bind(gpu, if self.disp.xray_active && hilited { Kind::PointsOnTop } else { Kind::Points });
-                    r.push(gpu, &push(mvp, world, view, [1.0; 4], 2e-3, (5.0 * scale) as f32));
-                    r.draw(gpu, pb, None, *pn);
+                    let kind = if self.disp.xray_active && hilited { Kind::PointsOnTop } else { Kind::Points };
+                    let p = push(mvp, world, view, [1.0; 4], 2e-3, (5.0 * scale) as f32);
+                    if over_picture {
+                        after.push(Over::Points { shape: it.shape, kind, push: p });
+                    } else {
+                        r.bind(gpu, kind);
+                        r.push(gpu, &p);
+                        r.draw(gpu, pb, None, *pn);
+                    }
                 }
             }
         }
-        // The grid reads the depth of solid geometry so it can cross through a surface.
-        if self.show_grid && !planar && !self.back {
-            r.bind(gpu, Kind::SmoothLines);
-            let mut p = push(vp, DMat4::IDENTITY, view, [1.0; 4], 0.0, 1.0);
-            p.n2 = [w as f32, h as f32, 0.5, 0.0];
-            r.push(gpu, &p);
-            let (gb, gn) = self.grid.as_ref().unwrap();
-            if *gn > 0 {
-                r.draw(gpu, gb, None, *gn);
-            }
-            if let Some((bb, bn)) = &self.grid_bold {
-                p.n2[2] = 1.0;
-                r.push(gpu, &p);
-                r.draw(gpu, bb, None, *bn);
-            }
+        // The grid reads the depth of solid geometry so it can cross through a surface. Under Harold's picture it is
+        // drawn after the picture, where no surface is in front of it.
+        if self.show_grid && !planar && !self.back && !over_picture {
+            self.draw_grid(gpu, r, vp, view, w, h);
         }
         // See-through materials last, the furthest first, reading the depth the solid ones wrote.
         transparent.sort_by(|a, b| a.depth.total_cmp(&b.depth));
@@ -2108,10 +2139,22 @@ impl Viewport {
         if planar || self.back {
             return;
         }
-        if let Some(t) = self.picture.filter(|_| !gpu.is_gl() && r.materials()) {
-            self.draw_picture(gpu, r, t, view);
-        } else if !gpu.is_gl() {
+        // A stage's prims are drawn under Harold's picture too, for their depth, as the scene's surfaces are.
+        if !gpu.is_gl() {
             crate::usd_view::draw(gpu, r, s, vp, view);
+        }
+        if let Some(t) = self.picture.filter(|_| over_picture) {
+            self.draw_picture(gpu, r, t, view);
+            self.draw_over_picture(gpu, r, after);
+            if self.show_grid {
+                self.draw_grid(gpu, r, vp, view, w, h);
+            }
+        } else {
+            for o in after {
+                if let Over::Wire { buffer, .. } = o {
+                    gpu.drop_buffer(buffer);
+                }
+            }
         }
         self.draw_image_planes(gpu, r, s);
         self.draw_ghosts(gpu, r, s);
@@ -2480,6 +2523,64 @@ impl Viewport {
             r.push(gpu, &push(self.view_proj(), DMat4::IDENTITY, self.cam.view(), [1.0; 4], 1e-3, 1.0));
             r.draw(gpu, &b, None, pv.len() as u32);
             gpu.drop_buffer(b);
+        }
+    }
+
+    /// The grid: its lines and its bold lines, faded at their edges, crossing through solid surfaces by their depth.
+    fn draw_grid(&mut self, gpu: &mut Gpu, r: &Renderer, vp: DMat4, view: DMat4, w: f64, h: f64) {
+        r.bind(gpu, Kind::SmoothLines);
+        let mut p = push(vp, DMat4::IDENTITY, view, [1.0; 4], 0.0, 1.0);
+        p.n2 = [w as f32, h as f32, 0.5, 0.0];
+        r.push(gpu, &p);
+        if let Some((gb, gn)) = self.grid.as_ref() {
+            if *gn > 0 {
+                r.draw(gpu, gb, None, *gn);
+            }
+        }
+        if let Some((bb, bn)) = &self.grid_bold {
+            p.n2[2] = 1.0;
+            r.push(gpu, &p);
+            r.draw(gpu, bb, None, *bn);
+        }
+    }
+
+    /// What the view lays over the surfaces, kept back while Harold's picture is drawn and drawn over it now: each
+    /// mesh's wire, points and face tints from its own buffers, depth tested against the surfaces underneath.
+    fn draw_over_picture(&mut self, gpu: &mut Gpu, r: &Renderer, after: Vec<Over>) {
+        for o in after {
+            match o {
+                Over::Lines { shape, kind, width, push: p } => {
+                    if let Some((lb, ln)) = self.meshes.get(&shape).and_then(|e| e.lines.as_ref()) {
+                        r.bind(gpu, kind);
+                        r.set_line_width(gpu, width);
+                        r.push(gpu, &p);
+                        r.draw(gpu, lb, None, *ln);
+                    }
+                }
+                Over::Points { shape, kind, push: p } => {
+                    if let Some((pb, pn)) = self.meshes.get(&shape).and_then(|e| e.points.as_ref()) {
+                        r.bind(gpu, kind);
+                        r.push(gpu, &p);
+                        r.draw(gpu, pb, None, *pn);
+                    }
+                }
+                Over::Tint { shape, mirror, push: p } => {
+                    let Some(e) = self.meshes.get(&shape) else { continue };
+                    let tint = if mirror { e.mirror_tint.as_ref() } else { e.tint.as_ref() };
+                    if let (Some((vb, _, _)), Some((ti, tn))) = (e.tris.as_ref(), tint) {
+                        r.bind(gpu, Kind::Tint);
+                        r.push(gpu, &p);
+                        r.draw(gpu, vb, Some((ti, *tn)), 0);
+                    }
+                }
+                Over::Wire { buffer, count, push: p } => {
+                    r.bind(gpu, Kind::Lines);
+                    r.set_line_width(gpu, 1.0);
+                    r.push(gpu, &p);
+                    r.draw(gpu, &buffer, None, count);
+                    gpu.drop_buffer(buffer);
+                }
+            }
         }
     }
 

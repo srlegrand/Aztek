@@ -193,6 +193,83 @@ pub fn translate(mb: &mut MatBuilder, scene: &mut Scene, warnings: &mut Vec<Stri
     out
 }
 
+/// A light from outside the graph (a UsdLux light of a stage) as Harold's, by UsdLux's meaning: the colour times
+/// intensity times two to the exposure is what a surface light gives off (its radiance), unless `normalize` asks for
+/// the same total whatever its size; a distant light's is what it gives a surface facing it.
+/// A dome's image is looked for where USD found it, else as a file texture's image is (beside the scene, in the
+/// project's images).
+pub fn from_external(e: &super::external::ExtLight, scene: &mut Scene, warnings: &mut Vec<String>, scene_path: Option<&str>, project: Option<&str>) -> Light {
+    use super::external::LightKind;
+    let w = e.world.as_mat4();
+    let pos = w.transform_point3(Vec3::ZERO);
+    let fwd = w.transform_vector3(-Vec3::Z).normalize_or_zero();
+    let c = e.color * e.intensity * 2f32.powf(e.exposure);
+    let pi = std::f32::consts::PI;
+    let area = |a: f32| if e.normalize { 1.0 } else { a.max(1e-8) };
+    let (shape, color, camera) = match &e.kind {
+        LightKind::Sphere { radius, cone } => {
+            let r = radius.max(0.0);
+            match cone {
+                Some((angle, softness)) if *angle < 90.0 => {
+                    let outer = angle.to_radians().min(3.1);
+                    let inner = outer * (1.0 - softness.clamp(0.0, 1.0));
+                    // A spot's radius is a disc facing down the beam.
+                    let k = if r > 0.0 { area(pi * r * r) } else { 1.0 };
+                    (Shape::Spot { pos, radius: r, frame: Frame::from_n(fwd), cos_outer: outer.cos(), cos_inner: inner.cos(), dropoff: 0.0 }, c * k, 0.0)
+                }
+                _ => {
+                    let k = if r > 0.0 { area(pi * r * r) } else { 1.0 };
+                    (Shape::Point { pos, radius: r }, c * k, 0.0)
+                }
+            }
+        }
+        LightKind::Distant { angle } => (Shape::Distant { dir: -fwd, cos_half: (angle.to_radians() * 0.5).cos() }, c, 0.0),
+        LightKind::Rect { width, height } => {
+            let corner = w.transform_point3(Vec3::new(-width * 0.5, -height * 0.5, 0.0));
+            let u = w.transform_point3(Vec3::new(width * 0.5, -height * 0.5, 0.0)) - corner;
+            let v = w.transform_point3(Vec3::new(-width * 0.5, height * 0.5, 0.0)) - corner;
+            let a = u.cross(v).length();
+            (Shape::Quad { corner, u, v, n: fwd, two_sided: false, spread: 1.0 }, if e.normalize { c / a.max(1e-8) } else { c }, 0.0)
+        }
+        LightKind::Disk { radius } => {
+            let s = w.to_scale_rotation_translation().0;
+            let r = radius * s.x.abs().max(s.y.abs());
+            let a = pi * r * r;
+            (Shape::Disk { center: pos, frame: Frame::from_nt(fwd, w.transform_vector3(Vec3::X).normalize_or_zero()), radius: r, two_sided: false }, if e.normalize { c / a.max(1e-8) } else { c }, 0.0)
+        }
+        LightKind::Cylinder { radius, length } => {
+            let a = w.transform_point3(Vec3::new(-length * 0.5, 0.0, 0.0));
+            let b = w.transform_point3(Vec3::new(length * 0.5, 0.0, 0.0));
+            let s = w.to_scale_rotation_translation().0;
+            let r = radius * s.y.abs().max(s.z.abs());
+            let area_of = std::f32::consts::TAU * r * (b - a).length();
+            (Shape::Cylinder { a, b, radius: r }, if e.normalize { c / area_of.max(1e-8) } else { c }, 0.0)
+        }
+        LightKind::Dome { texture } => {
+            // As UsdLux reads a dome's image: a float image (HDR, EXR) holds linear values, any other sRGB.
+            let space_of = |t: &str| {
+                let ext = std::path::Path::new(t).extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+                if matches!(ext.as_str(), "hdr" | "exr") { ColorSpace::Linear } else { ColorSpace::Srgb }
+            };
+            let found = |t: &String| if std::path::Path::new(t).is_file() { Some(t.clone()) } else { crate::shading::resolve_texture(t, scene_path, project).map(|p| p.display().to_string()) };
+            let key = texture.as_ref().filter(|t| !t.is_empty()).map(|t| TextureKey { path: found(t).unwrap_or_else(|| t.clone()), space: space_of(t) });
+            let image = key.as_ref().and_then(|k| scene.textures.image(&k.path, k.space));
+            if key.is_some() && image.is_none() {
+                warnings.push(format!("{}: dome texture {} not read", e.name, key.as_ref().map_or("", |k| k.path.as_str())));
+            }
+            let (_, r, _) = w.to_scale_rotation_translation();
+            (Shape::Dome { to_local: Mat4::from_quat(r.inverse()), image, dist: None, source: key }, c, 1.0)
+        }
+    };
+    let mut l = Light::new(&e.name, shape, color);
+    l.cast_shadows = e.shadows;
+    l.shadow_color = e.shadow_color;
+    l.diffuse = e.diffuse;
+    l.specular = e.specular;
+    l.camera = camera;
+    l
+}
+
 /// How many texels across a gobo's slide is baked at when it is a texture rather than one colour.
 pub const SLIDE_SIZE: u32 = 256;
 

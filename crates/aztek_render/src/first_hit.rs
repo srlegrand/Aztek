@@ -77,7 +77,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
             let t = hit.map_or(f32::INFINITY, |h| h.t);
             // Fog on the way to the first surface.
             if s.atmosphere.is_some() && !o.ignore_atmosphere {
-                let prev = Prev { pdf: 1.0, delta: true, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: ray.d, silent: false };
+                let prev = Prev { pdf: 1.0, delta: true, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: ray.d, silent: false, mask: u64::MAX };
                 let mut g = [Vec3::ZERO; MAX_GROUPS];
                 let a = s.atmosphere.unwrap();
                 let len = self.fog_length(&ray, t);
@@ -98,7 +98,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
             let Some(h) = hit else {
                 // The background: domes seen by the camera, alpha stays clear.
                 let mut g = [Vec3::ZERO; MAX_GROUPS];
-                let prev = Prev { pdf: 1.0, delta: true, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: ray.d, silent: false };
+                let prev = Prev { pdf: 1.0, delta: true, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: ray.d, silent: false, mask: u64::MAX };
                 let mut bg = self.lights_along(&ray, f32::INFINITY, &prev, 0, true, &mut g, throughput);
                 if !s.lights.iter().any(|l| l.is_dome() && l.camera > 0.0) {
                     bg += throughput * o.background;
@@ -207,7 +207,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
                 out.color += throughput * *shadow_color * shadow;
                 if *background {
                     let mut g = [Vec3::ZERO; MAX_GROUPS];
-                    let prev = Prev { pdf: 1.0, delta: true, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: -wo, silent: false };
+                    let prev = Prev { pdf: 1.0, delta: true, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: -wo, silent: false, mask: u64::MAX };
                     out.color += self.lights_along(&Ray::new(ray_origin, -wo, time), f32::INFINITY, &prev, 0, true, &mut g, throughput) * (1.0 - shadow);
                 }
                 out.alpha = shadow;
@@ -335,7 +335,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
                         let mut g2 = [Vec3::ZERO; MAX_GROUPS];
                         let ray = Ray::new(offset(sp.p, sp.ng, !smp.transmit), smp.wi, time);
                         let hit_t = self.intersect(&ray, f32::INFINITY, vis::ALL).map_or(f32::INFINITY, |h| h.t);
-                        let prev = Prev { pdf: smp.pdf, delta: smp.delta, bsdf_count: counts[ci], first: true, cat: c, n: sp.n, silent: false };
+                        let prev = Prev { pdf: smp.pdf, delta: smp.delta, bsdf_count: counts[ci], first: true, cat: c, n: sp.n, silent: false, mask: s.geo.instances[sp.inst as usize].light_mask };
                         let v = self.lights_along(&ray, hit_t, &prev, 1, false, &mut g2, throughput * smp.weight * inv);
                         out.slots[DIRECT + ci] += v;
                         out.color += v;
@@ -374,10 +374,10 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
                     }
                     g2 = [Vec3::ZERO; MAX_GROUPS];
                     w *= s2.weight;
-                    (Ray::new(offset(exit.p, exit.ng, true), s2.wi, time), Prev { pdf: s2.pdf, delta: false, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: exit.ng, silent: false }, None)
+                    (Ray::new(offset(exit.p, exit.ng, true), s2.wi, time), Prev { pdf: s2.pdf, delta: false, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: exit.ng, silent: false, mask: s.geo.instances[sp.inst as usize].light_mask }, None)
                 } else {
                     let medium = if smp.transmit && c == Category::Transmission && !params.thin_walled && sp.front && params.transmission_depth > 0.0 { Some(crate::path::transmission_medium(params)) } else { None };
-                    (Ray::new(offset(sp.p, sp.ng, !smp.transmit), smp.wi, time), Prev { pdf: smp.pdf, delta: smp.delta, bsdf_count: counts[ci], first: true, cat: c, n: sp.n, silent: false }, medium)
+                    (Ray::new(offset(sp.p, sp.ng, !smp.transmit), smp.wi, time), Prev { pdf: smp.pdf, delta: smp.delta, bsdf_count: counts[ci], first: true, cat: c, n: sp.n, silent: false, mask: s.geo.instances[sp.inst as usize].light_mask }, medium)
                 };
                 // The first segment's light (lights met directly) is direct; the rest indirect.
                 let hit = self.intersect(&ray, f32::INFINITY, mask_vis);

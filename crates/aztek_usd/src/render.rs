@@ -63,11 +63,12 @@ pub fn surfaces(s: &mut Session) -> Vec<Surface> {
                 d.geometries.clear();
             }
             d.geometries.resize(d.scene.geoms.len(), None);
-            for it in &d.scene.items {
+            // A light's or a camera's glyph is the view's, not something in the shot.
+            for it in d.scene.items.iter().filter(|it| !it.glyph) {
                 let geom = d.geometries[it.geom].get_or_insert_with(|| Arc::new(geometry(&d.scene.geoms[it.geom]))).clone();
                 let l = &d.scene.looks[it.look];
                 let look = Look { color: Vec3::from_array(l.color), opacity: l.opacity, roughness: l.roughness, metallic: l.metallic, texture: l.texture.clone().map(|t| (t, l.texture_space.clone())) };
-                out.push(Surface { shape, name: format!("{name},{}", it.prim), geometry: geom, world: world * it.world, look });
+                out.push(Surface { shape, name: format!("{name},{}", it.prim), prim: it.prim.to_string(), geometry: geom, world: world * it.world, look });
             }
         }
     });

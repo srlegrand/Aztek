@@ -1,0 +1,4 @@
+title: A gallery after hours
+text: A gallery at night lit by a USD stage's own lights: each spot lights its sculpture alone by its links, and a torch sweeps the room.
+frame: 60
+camera: shotCam

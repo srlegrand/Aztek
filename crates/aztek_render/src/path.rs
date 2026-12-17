@@ -92,7 +92,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
                 depth.volume += 1;
                 depth.total += 1;
                 let d2 = hg_sample(-ray.d, fm.g, sampler.next_2d());
-                prev = Prev { pdf: hg_pdf(ray.d.dot(d2), fm.g), delta: false, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: d2, silent: false };
+                prev = Prev { pdf: hg_pdf(ray.d.dot(d2), fm.g), delta: false, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: d2, silent: false, mask: u64::MAX };
                 ray = Ray::new(p, d2, ray.time);
                 mask_vis = vis::VOLUME;
                 continue;
@@ -203,7 +203,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
                 sum += clamp_max(throughput * d[0], o.indirect_clamp);
                 let Some(s2) = bsdf.sample(out_n, Category::Diffuse.bit(), 0.0, sampler.next_2d()) else { break };
                 throughput *= s2.weight;
-                prev = Prev { pdf: s2.pdf, delta: false, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: out_n, silent: false };
+                prev = Prev { pdf: s2.pdf, delta: false, bsdf_count: 1.0, first: false, cat: Category::Diffuse, n: out_n, silent: false, mask: s.geo.instances[sp.inst as usize].light_mask };
                 ray = Ray::new(offset(exit.p, exit.ng, true), s2.wi, ray.time);
                 medium = None;
                 continue;
@@ -211,7 +211,7 @@ impl<const GROUPS: bool> Tracer<'_, GROUPS> {
             if smp.transmit && smp.cat == Category::Transmission && !params.thin_walled {
                 medium = if sp.front && params.transmission_depth > 0.0 { Some(transmission_medium(&params)) } else { None };
             }
-            prev = Prev { pdf: smp.pdf, delta: smp.delta, bsdf_count: 1.0, first: false, cat: smp.cat, n: sp.n, silent: false };
+            prev = Prev { pdf: smp.pdf, delta: smp.delta, bsdf_count: 1.0, first: false, cat: smp.cat, n: sp.n, silent: false, mask: s.geo.instances[sp.inst as usize].light_mask };
             ray = Ray::new(offset(sp.p, sp.ng, !smp.transmit), smp.wi, ray.time);
             // Russian roulette past a few bounces.
             if depth.total >= 3 {

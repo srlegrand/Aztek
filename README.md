@@ -254,15 +254,24 @@ Find in Render Layers selects and marks there the collections that pick an objec
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
 named after it, or the layers `-rl` names. The Render View renders the layer chosen in its toolbar without making it
 current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
-layer's name. The renderer's settings node shows Harold's live picture of the scene through the render camera under
-its name, refined pass by pass and started again at every change, so a light moved, recoloured or linked is seen in
-the context at once; its menu pauses it for a heavy scene, and its buttons render in full and open the settings.
+layer's name. A USD stage's own lights light Harold's render without being imported:
+sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones moving, each lighting only the prims its
+light links take in, and they stand as rows under the stage in this context, each turned off and on with one click. The renderer's settings node shows Harold's live picture of the scene
+through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
+recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
+full and open the settings.
 
 ![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
 *`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
+
+![Harold's render of a gallery at night: a marble statue in a warm spot, a blue vase in a cool one, a bronze head, paintings on a brick wall under a wall wash, a bench, a rope barrier and a night guard whose torch lights the floor](docs/mantis-lighting-stage-lights-harold.png)
+*`a_gallery_after_hours` at frame 60: every light is a USD stage's, and each spot lights its own sculpture alone by its light links.*
+
+![Two screens: the gallery in the view with the vase's spot selected and its UsdLux attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off](docs/mantis-lighting-stage-lights.png)
+*The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off.*
 
 ![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
 *`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many. Over the moon and the footlights stand their filters: the cloud drawn in orange over the painted moon, and the footlights' fade.*
@@ -629,14 +638,22 @@ renders it, through the view's own camera at the view's own size: a coarse pictu
 the samples are in. Tumble, pan, change the scene, the frame or the window, and it starts again from the coarse
 picture. The manipulators, guides, gates and heads up display stay over the picture, and a click selects what it is
 over. A picture too large for the memory free, a scene that cannot be translated or a render that fails is a line in
-the Script Editor, and the view goes on. Next: the selection drawn over the picture, and the render in a worker
-process.
+the Script Editor, and the view goes on. Since 17/12/2026 the selection is drawn over the picture as well: a selected
+object's wire, Wireframe on Shaded, a mesh's points, edges and selected faces in component mode, and the grid round
+the objects, each hidden behind what stands in front of it. Next: the render in a worker process.
 
 ![Harold in the view: the still life through its camera, the sky HDRI behind it, refined in the view](docs/mantis-harold-in-the-view.png)
 *`a_still_life` with Harold chosen in the view's Renderer menu.*
 
 ![The teapot selected with the Move tool: the manipulator drawn over Harold's picture](docs/mantis-harold-in-the-view-move.png)
 *The Move tool's manipulator over the picture, on the teapot.*
+
+![The red ball selected: its wire over Harold's picture, and the grid running on round the floor](docs/mantis-harold-selection-over-picture.png)
+*The unit scene `selection_over_harold` with the ball selected: its wire over the render, the grid round the floor and
+hidden behind the objects.*
+
+![The green box's front and top faces selected in face mode, their tint over Harold's picture](docs/mantis-harold-faces-over-picture.png)
+*The box's front and top faces selected in face mode: their tint and the box's edges over the render.*
 
 ## The Mantis workspace and theme
 
@@ -788,16 +805,17 @@ stage's.*
 - `crates/aztek_usd/tests/production_scenes.rs` and `tools/mantis_usd_check.py` read, draw, import, export and import
   again the open production USD scenes, and skip those not fetched.
 - `crates/aztek_scene/tests/harold_view.rs` renders through a view's camera and tries each way Harold in the view can
-  fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes.
+  fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes;
+  `tools/ui_checks/harold_selection_over_picture.py` (run by `crates/aztek_host/tests/harold_view_over_picture.rs`)
+  looks for the selection, the selected faces and the grid over the picture.
 - `crates/aztek_host/tests/viewport_culling.rs` draws the unit scenes of single-sided and mirrored meshes in the real
   program, with Vulkan and with OpenGL, and checks which faces each view leaves out.
 
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the rest of a USD lighting context; the selection over
-Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
-nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
+there are any; the rest of a USD lighting context; Harold in the view's render in a worker process; a Compositing
+context; a small compiled language for writing nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
 commands.
 

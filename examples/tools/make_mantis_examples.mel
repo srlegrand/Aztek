@@ -951,6 +951,71 @@ createRenderLayer -n "stallsOnly" -e;
 editRenderLayerMembers stallsOnly dusk;
 mantisSave("lighting", "the_night_market");
 
+// A gallery after hours. The room is the scene's own (planked floor, brick wall, paintings, a bench, a night guard);
+// the sculptures, their plinths, the rope and every light are a USD stage held in the scene
+// (examples/tools/stages/gallery.usda). Each spot lights its own sculpture alone by its light links, the wall wash
+// lights the wall and the paintings but not the sculptures, the moon and a dim sky light everything, the exit sign
+// glows green, the cleaners' lights are off, and the guard's torch sweeps the room and back.
+file -f -new;
+polyPlane -n "galleryFloor" -w 18 -h 14 -sx 6 -sy 4; move 0 0 -0.5 galleryFloor;
+polyCube -n "backWall" -w 18 -h 5.5 -d 0.3; move 0 2.75 -6.6 backWall;
+polyCube -n "leftWall" -w 0.3 -h 5.5 -d 14; move -8.9 2.75 -0.5 leftWall;
+polyCube -n "rightWall" -w 0.3 -h 5.5 -d 14; move 8.9 2.75 -0.5 rightWall;
+polyCube -n "skirting" -w 18 -h 0.25 -d 0.1; move 0 0.12 -6.4 skirting;
+// Paintings: a frame and a canvas each, the canvases procedural and one an image.
+string $canvases[] = {"canvasSea", "canvasField", "canvasCity", "canvasWood"};
+float $px[] = {-5.4, -1.8, 1.8, 5.4};
+for ($i = 0; $i < 4; $i++) {
+    string $fr = "frame" + $i;
+    polyCube -n $fr -w 2.6 -h 1.9 -d 0.12; move $px[$i] 2.6 -6.38 $fr;
+    polyPlane -n $canvases[$i] -w 2.2 -h 1.5; rotate 90 0 0 $canvases[$i]; move $px[$i] 2.6 -6.3 $canvases[$i];
+    mantisColor($fr, 0.35, 0.22, 0.08, 0.4, 1);
+}
+mantisPattern("canvasSea", "fractal", {0.6, 0.8, 0.9}, {0.05, 0.2, 0.45}, 1, 0.9);
+mantisPattern("canvasField", "noise", {0.85, 0.7, 0.2}, {0.2, 0.45, 0.1}, 2, 0.9);
+mantisPattern("canvasCity", "grid", {0.9, 0.85, 0.7}, {0.15, 0.15, 0.2}, 5, 0.9);
+mantisImage("canvasWood", "bark.jpg", 1, 0.9);
+// A bench in the middle of the room.
+polyCube -n "benchSeat" -w 3 -h 0.15 -d 0.8; move 0 0.5 3 benchSeat;
+polyCube -n "benchCushion" -w 2.8 -h 0.1 -d 0.7; move 0 0.62 3 benchCushion;
+polyCube -n "benchLegL" -w 0.15 -h 0.45 -d 0.7; move -1.3 0.22 3 benchLegL;
+polyCube -n "benchLegR" -w 0.15 -h 0.45 -d 0.7; move 1.3 0.22 3 benchLegR;
+group -n "bench" benchSeat benchCushion benchLegL benchLegR;
+mantisImage("benchSeat", "wood.jpg", 1, 0.5);
+mantisImage("benchLegL", "wood.jpg", 1, 0.5);
+mantisImage("benchLegR", "wood.jpg", 1, 0.5);
+mantisImage("benchCushion", "fabric.jpg", 2, 0.9);
+// Brass posts for the rope the stage holds.
+for ($i = 0; $i < 3; $i++) {
+    string $post = "ropePost" + $i;
+    polyCylinder -n $post -r 0.06 -h 1 -sx 12; move (-4.5 + $i * 4.5) 0.5 0.9 $post;
+    mantisColor($post, 0.8, 0.6, 0.25, 0.25, 1);
+}
+// The night guard, his torch in his hand: he turns as the torch sweeps.
+polyCylinder -n "guardLegs" -r 0.22 -h 0.9 -sx 12; move 0 0.45 0 guardLegs;
+polyCylinder -n "guardCoat" -r 0.3 -h 0.8 -sx 12; move 0 1.3 0 guardCoat;
+polySphere -n "guardHead" -r 0.2 -sx 12 -sy 8; move 0 1.9 0 guardHead;
+polyCylinder -n "guardCap" -r 0.21 -h 0.12 -sx 12; move 0 2.08 0 guardCap;
+polyCylinder -n "guardTorch" -r 0.04 -h 0.3 -sx 8; rotate 90 0 0 guardTorch; move 0.25 1.5 -0.3 guardTorch;
+group -n "guard" guardLegs guardCoat guardHead guardCap guardTorch;
+move 5.6 0 3.6 guard;
+mantisColor("guardLegs", 0.08, 0.09, 0.15, 0.7, 0);
+mantisPattern("guardCoat", "checker", {0.1, 0.12, 0.25}, {0.06, 0.07, 0.15}, 6, 0.8);
+mantisColor("guardHead", 0.8, 0.6, 0.48, 0.5, 0);
+mantisColor("guardCap", 0.05, 0.05, 0.1, 0.5, 0);
+mantisColor("guardTorch", 0.7, 0.7, 0.72, 0.3, 1);
+setKeyframe -t 1 -v 30 guard.rotateY; setKeyframe -t 60 -v 75 guard.rotateY; setKeyframe -t 120 -v 30 guard.rotateY;
+mantisImage("galleryFloor", "planks.jpg", 4, 0.6);
+mantisImage("backWall", "brick.jpg", 5, 0.85);
+mantisColor("leftWall", 0.55, 0.5, 0.45, 0.9, 0);
+mantisColor("rightWall", 0.55, 0.5, 0.45, 0.9, 0);
+mantisColor("skirting", 0.15, 0.12, 0.1, 0.5, 0);
+// The stage: the sculptures and the lights.
+mantisStage("gallery", "examples/tools/stages/gallery.usda");
+playbackOptions -min 1 -max 120;
+camera -n "shotCam" -focalLength 26; move 0 3.4 13.5 shotCam; rotate -9 0 0 shotCam;
+mantisSave("lighting", "a_gallery_after_hours");
+
 // ============================================================================================================= Compute
 // A windmill on a hill, to be written overnight. The sails turn, a cart rolls down the lane past the fence with the
 // miller walking beside it, gulls circle the cap. tonight runs here, two tasks at a time: the moving parts cached, the

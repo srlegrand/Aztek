@@ -41,8 +41,11 @@ fn open_and_save(from: &Path, to: &Path, ty: &str) -> Result<(), String> {
 }
 
 /// The file's text without the lines that name the file it was saved as.
+/// A saved scene's text without what says only what this session has open: the file's name, and a USD proxy shape's
+/// stage id and the names of the layers this session made for it (`/tmp/.../session1.usda`, `anon:13:anon_root_4.usda`).
 fn body(p: &Path) -> String {
-    std::fs::read_to_string(p).unwrap_or_default().lines().filter(|l| !l.starts_with("//Name:") && !l.starts_with("// End of")).collect::<Vec<_>>().join("\n")
+    let session_only = |l: &str| [".stageCacheId\"", ".sessionLayerName\"", ".rootLayerName\" -type \"string\" \"anon:"].iter().any(|k| l.contains(k));
+    std::fs::read_to_string(p).unwrap_or_default().lines().filter(|l| !l.starts_with("//Name:") && !l.starts_with("// End of") && !session_only(l)).collect::<Vec<_>>().join("\n")
 }
 
 /// A unit scene's `.aza` or `.azb` kept beside its `.ma`: the same scene in another form, which
