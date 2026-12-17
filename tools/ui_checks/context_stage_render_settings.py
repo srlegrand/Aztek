@@ -240,10 +240,10 @@ QApplication.instance().quit()
     assert "failed" not in got, got["failed"]
     print(json.dumps(got, indent=1))
     assert got["list"] == ["/Render/statueShot"], got
-    assert got["menu"] == ["Render", "Select"], "the settings row's menu: %r" % got
+    assert got["menu"] == ["Render", "Select", "Settings...", "Add Product of the Scene's AOVs"], "the settings row's menu: %r" % got
     assert got["written"] == ["gallery_statue.0060.exr", "gallery_statue_preview.png", "gallery_statue_preview_diffuse.png"], got
     assert got["preview_size"] == [480, 270], "the preview product's own size: %r" % got
-    assert got["product_menu"] == ["Render", "Select"], got
+    assert got["product_menu"] == ["Render", "Select", "Settings...", "Take Out"], got
     assert any(s.endswith(",/Render/Products/statue") for s in got["selected"]), "Select selects the product: %r" % got
     assert got["again"] == got["written"] and got["newer"], got
     assert "usdRenderSettings" in got["missing"] and got["missing"] != "rendered", got

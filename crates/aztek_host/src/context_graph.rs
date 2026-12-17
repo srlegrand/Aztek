@@ -1761,7 +1761,8 @@ pub fn refresh_stage_lights(g: &mut Graph) {
 
 /// A stage's render settings and their products as rows under its lights: each settings prim's size, camera and
 /// products, then each product's file and vars. Right click renders by the settings (Harold, through their camera, each
-/// product to its file) or selects the prim.
+/// product to its file), selects the prim, opens its settings to edit in place (double click too), adds a product of the
+/// scene's AOVs, makes the settings the stage's default, or takes a product out of the settings.
 fn stage_render_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
     let Some(all) = aztek_usd::render_settings::last_read(shape) else { return Vec::new() };
     let proxy = g.path(shape);
@@ -1771,12 +1772,21 @@ fn stage_render_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
         let render = format!("usdRenderSettings -render \"{prim}\"");
         let leaf = st.path.rsplit('/').next().unwrap_or(&st.path);
         let mark = if st.default { " (default)" } else { "" };
+        let mut actions = vec![json!(["Render", render.clone()]), json!(["Select", format!("select -r \"{prim}\"")]), json!(["Settings...", ""]),
+            json!(["Add Product of the Scene's AOVs", format!("usdRenderSettings -addProduct \"{prim}\"")])];
+        if !st.default {
+            actions.push(json!(["Make Default", format!("usdRenderSettings -edit -setting \"default\" \"1\" \"{prim}\"")]));
+        }
         out.push(json!({"text": format!("{leaf}{mark}  {}", aztek_usd::render_settings::settings_text(st)), "on": true, "index": Value::Null,
-            "actions": [["Render", render.clone()], ["Select", format!("select -r \"{prim}\"")]], "settings": [], "set": ""}));
+            "actions": actions, "settings": aztek_usd::render_settings_edit::settings_fields(st),
+            "set": format!("usdRenderSettings -edit {{settings}} \"{prim}\"")}));
         for p in &st.products {
             let product = format!("{proxy},{}", p.path);
             out.push(json!({"text": format!("    {}", aztek_usd::render_settings::product_text(st, p)), "on": true, "index": Value::Null,
-                "actions": [["Render", render.clone()], ["Select", format!("select -r \"{product}\"")]], "settings": [], "set": ""}));
+                "actions": [["Render", render.clone()], ["Select", format!("select -r \"{product}\"")], ["Settings...", ""],
+                    ["Take Out", format!("usdRenderSettings -removeProduct \"{}\" \"{prim}\"", p.path)]],
+                "settings": aztek_usd::render_settings_edit::product_fields(p),
+                "set": format!("usdRenderSettings -edit -product \"{}\" {{settings}} \"{product}\"", st.path)}));
         }
     }
     out
@@ -2041,6 +2051,8 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Collections", "All Meshes", "collection -pattern \"*\" -types mesh"),
     ("lighting", "Collections", "All Lights", "collection -pattern \"*\" -types light"),
     ("lighting", "Collections", "Empty Collection", "collection"),
+    ("lighting", "USD Render Settings", "Render Settings from the Scene (selected stage)", "loadPlugin -quiet mayaUsdPlugin; usdRenderSettings -create"),
+    ("lighting", "USD Render Settings", "Render Settings through the Selected Camera (selected stage)", "{loadPlugin -quiet mayaUsdPlugin; string $c[] = `ls -sl -dag -type camera`; if (!size($c)) error \"Select a camera and the stage\"; usdRenderSettings -create -sceneCamera $c[0];}"),
     ("lighting", "Render Layers", "Layer of the Selected", "createRenderLayer"),
     ("lighting", "Render Layers", "Empty Layer", "createRenderLayer -empty"),
     ("lighting", "Render Layers", "Global Layer", "createRenderLayer -empty -global"),

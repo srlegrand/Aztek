@@ -329,26 +329,32 @@ fn real_time_keeps_play_and_build_at_the_top_and_play_reads_stop_while_it_plays(
 fn every_tool_of_every_context_runs() {
     let mut failed = Vec::new();
     for (context, group, label, mel) in aztek_host::context_graph::TOOLS {
-        let mut c = Core::new();
-        c.mel_checked("polyPlane -n cloth1 -sx 6 -sy 6; polyCube -n box; select -cl; joint -n j1 -p 0 0 0; joint -n j2 -p 0 2 0; joint -n j3 -p 0 4 0; setKeyframe -t 1 -v 0 j2.rx; setKeyframe -t 5 -v 30 j2.rx; setKeyframe -t 9 -v 0 j2.rx;").unwrap();
-        let select = match (*context, *group, *label) {
-            ("rig", "Skeleton", "IK Handle on Selected Joints") => "select -r j1 j3;",
-            ("rig", "Skin", _) => "select -r j1 j2 j3 box;",
-            ("rig", "Constrain", _) => "select -r cloth1 box;",
-            ("rig", "Motion Capture", "T-Pose Selected Skeleton") | ("rig", "Motion Capture", "Ragdoll Collision Pass") => "select -r j1;",
-            ("rig", _, _) => "select -r j2;",
-            ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
-            // A fold wants an edit to fold.
-            ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
-            ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
-            ("simulation", _, _) => "select -r cloth1;",
-            ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
-            ("lighting", "Render Layers", l) if l.starts_with("Override") => "pointLight -n bulb; createRenderLayer -n night -makeCurrent box bulb; select -r bulb;",
-            _ => "select -r box;",
-        };
-        let src = format!("{select} {};", mel.replace("{root}", "box"));
-        if let Err(e) = c.mel_checked(&src) {
-            failed.push(format!("{context} / {group} / {label}: `{src}`: {e}"));
+        // A thread of its own for each: the built-in plug-ins (USD among them) load once a thread, with its first Core.
+        let one = std::thread::spawn(move || -> Option<String> {
+            let mut c = Core::new();
+            c.mel_checked("polyPlane -n cloth1 -sx 6 -sy 6; polyCube -n box; select -cl; joint -n j1 -p 0 0 0; joint -n j2 -p 0 2 0; joint -n j3 -p 0 4 0; setKeyframe -t 1 -v 0 j2.rx; setKeyframe -t 5 -v 30 j2.rx; setKeyframe -t 9 -v 0 j2.rx;").unwrap();
+            let select = match (*context, *group, *label) {
+                ("rig", "Skeleton", "IK Handle on Selected Joints") => "select -r j1 j3;",
+                ("rig", "Skin", _) => "select -r j1 j2 j3 box;",
+                ("rig", "Constrain", _) => "select -r cloth1 box;",
+                ("rig", "Motion Capture", "T-Pose Selected Skeleton") | ("rig", "Motion Capture", "Ragdoll Collision Pass") => "select -r j1;",
+                ("rig", _, _) => "select -r j2;",
+                ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
+                // A fold wants an edit to fold.
+                ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
+                ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
+                ("simulation", _, _) => "select -r cloth1;",
+                ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
+                // A stage's render settings want a stage selected, and a camera for the one through the selected camera.
+                ("lighting", "USD Render Settings", _) => "loadPlugin -quiet mayaUsdPlugin; camera -n shotCam; select -r `mayaUsd_createStageWithNewLayer`; select -add shotCam;",
+                ("lighting", "Render Layers", l) if l.starts_with("Override") => "pointLight -n bulb; createRenderLayer -n night -makeCurrent box bulb; select -r bulb;",
+                _ => "select -r box;",
+            };
+            let src = format!("{select} {};", mel.replace("{root}", "box"));
+            c.mel_checked(&src).err().map(|e| format!("{context} / {group} / {label}: `{src}`: {e}"))
+        });
+        if let Some(e) = one.join().unwrap_or_else(|_| Some(format!("{context} / {group} / {label}: panicked"))) {
+            failed.push(e);
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));

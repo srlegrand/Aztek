@@ -1091,7 +1091,10 @@ void ContextCanvas::edit_settings(int node, int row) {
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     auto* layout = new QVBoxLayout(&dialog);
     // What is edited, inside the window too: a window manager may not show its title.
-    auto* head = new QLabel(QString("%1, edit %2: %3").arg(nodes_[node].label).arg(r.index + 1).arg(r.text.section(". ", 1)), &dialog);
+    // An edit of the modelling node by its number; any other row (a stage's render settings, a product) by its text.
+    const QString what = r.index >= 0 ? QString("%1, edit %2: %3").arg(nodes_[node].label).arg(r.index + 1).arg(r.text.section(". ", 1))
+                                      : QString("%1: %2").arg(nodes_[node].label, r.text.trimmed());
+    auto* head = new QLabel(what, &dialog);
     QFont bold = head->font();
     bold.setBold(true);
     head->setFont(bold);
