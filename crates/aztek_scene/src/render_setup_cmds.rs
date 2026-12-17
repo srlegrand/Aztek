@@ -421,6 +421,8 @@ fn window_item(g: &Graph, id: NodeId, current: Option<NodeId>, lit: &HashSet<Nod
         rs::SETTINGS_COLLECTION => "renderSettingsCollection",
         rs::ABS_OVERRIDE => "absOverride",
         rs::ABS_UNIQUE_OVERRIDE => "absUniqueOverride",
+        rs::REL_OVERRIDE => "relOverride",
+        rs::REL_UNIQUE_OVERRIDE => "relUniqueOverride",
         _ => "notApplied",
     };
     let mut o = json!({"name": g.path(id), "type": t, "kind": kind, "on": rs::on(g, id), "enabled": rs::enabled(g, id)});
@@ -444,21 +446,26 @@ fn window_item(g: &Graph, id: NodeId, current: Option<NodeId>, lit: &HashSet<Nod
             o["highlighted"] = json!(!lit.is_empty() && picked.iter().any(|&p| lit.contains(&p) || g.descendants(p).iter().any(|d| lit.contains(d))));
             o["picked"] = names(g, &picked.into_iter().take(PICKED_SHOWN).collect::<Vec<_>>());
         }
-        "absOverride" | "absUniqueOverride" => {
+        "absOverride" | "absUniqueOverride" | "relOverride" | "relUniqueOverride" => {
             let (attr, target, _) = rs::override_parts(g, id);
             o["attribute"] = json!(attr);
             o["target"] = target.map_or(Value::Null, Value::String);
-            o["value"] = plug_json(g, id, "attrValue");
-            // The value's kind, as a whole number and a number with nothing after the point read the same in JSON.
-            o["valueType"] = json!(match g.plug(&format!("{}.attrValue", g.path(id))).ok().and_then(|p| g.peek(&p)) {
-                Some(crate::plug::PlugValue::Bool(_)) => "bool",
-                Some(crate::plug::PlugValue::Int(_)) => "int",
-                Some(crate::plug::PlugValue::Float(_)) => "float",
-                Some(crate::plug::PlugValue::Vec3(_)) => "float3",
-                Some(crate::plug::PlugValue::String(_)) => "string",
-                Some(_) => "other",
-                None => "none",
-            });
+            // A value and its kind (a whole number and a number with nothing after the point read the same in JSON):
+            // an absolute override's `attrValue`, a relative one's `multiply` and `offset`.
+            let parts: &[&str] = if kind.starts_with("rel") { &["multiply", "offset"] } else { &["attrValue"] };
+            for &part in parts {
+                let key = if part == "attrValue" { "value" } else { part };
+                o[key] = plug_json(g, id, part);
+                o[format!("{key}Type")] = json!(match g.plug(&format!("{}.{part}", g.path(id))).ok().and_then(|p| g.peek(&p)) {
+                    Some(crate::plug::PlugValue::Bool(_)) => "bool",
+                    Some(crate::plug::PlugValue::Int(_)) => "int",
+                    Some(crate::plug::PlugValue::Float(_)) => "float",
+                    Some(crate::plug::PlugValue::Vec3(_)) => "float3",
+                    Some(crate::plug::PlugValue::String(_)) => "string",
+                    Some(_) => "other",
+                    None => "none",
+                });
+            }
         }
         _ => {}
     }

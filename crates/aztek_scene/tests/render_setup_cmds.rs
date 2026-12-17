@@ -332,3 +332,25 @@ fn a_collection_names_at_most_two_hundred_of_what_it_picks() {
     assert_eq!(props["picks"], json!(250));
     assert_eq!(props["picked"].as_array().unwrap().len(), 200);
 }
+
+#[test]
+fn the_window_shows_relative_overrides_with_their_multiply_and_offset() {
+    let mut s = session();
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/unit_scenes/lighting/a_render_setup_that_dims_and_tints.ma")).unwrap();
+    read_text(&mut s, &text, false);
+    let w = window(&s);
+    let layer = &w["layers"][0];
+    assert_eq!(layer["name"], json!("lateNight"));
+    let fill = child(child(layer, "fillLight"), "intensity1");
+    assert_eq!(fill["kind"], json!("relOverride"));
+    assert_eq!(fill["attribute"], json!("intensity"));
+    assert_eq!(fill["multiply"].as_f64(), Some(0.5));
+    assert_eq!(fill["offset"].as_f64(), Some(0.05));
+    assert_eq!(fill["multiplyType"], json!("float"));
+    let color = child(child(layer, "candleFlames"), "color");
+    assert_eq!(color["multiply"], json!([1.0, 0.75, 0.5]));
+    assert_eq!(color["multiplyType"], json!("float3"));
+    let unique = w.to_string();
+    assert!(unique.contains("\"kind\":\"relUniqueOverride\""), "{unique}");
+    assert!(!unique.contains("notApplied"), "{unique}");
+}

@@ -5,7 +5,7 @@ the scene and the setup's layers, collections and overrides in their order. Clic
 collection (the scene's selection follows) and fill the property editor; typing changes its selector's pattern and an
 override's value; the context menu makes a collection and an absolute override; the toolbar makes a layer; Delete takes
 it away; a rename by F2; undo takes each back. The Outliner's Find in Render Layers selects and marks the collections.
-The wrong way: the window opened twice, an override of an attribute nothing picked has, Delete with nothing selected,
+A relative override's multiply is typed in and undone. The wrong way: the window opened twice, an override of an attribute nothing picked has, Delete with nothing selected,
 a new empty scene with the window open, the window closed and opened again; Aztek is still there after each.
 Usage: xvfb-run -a -s "-screen 0 1920x1080x24" render_setup_window.py build/Aztek/AppRun [folder for pictures].
 With a folder, the screen with the main window and the Render Setup window is saved there as
@@ -291,6 +291,25 @@ def run():
     mel.eval("RenderSetupWindow")
     settle(1.0)
     check["wrong"]["reopened"] = rows()
+    # A relative override: its multiply typed in, and undone.
+    cmds.file(str(units / "lighting/a_render_setup_that_dims_and_tints.ma"), o=True, f=True)
+    settle(1.0)
+    click_row("intensity1")
+    check["relative_holds"] = cell("intensity1", 3).data()
+    spins = [s for s in props().findChildren(QDoubleSpinBox) if s.isVisible()]
+    check["relative_fields"] = len(spins)
+    type_into(spins[0].lineEdit(), "0.25")
+    del spins
+    check["relative_multiply"] = cmds.getAttr("intensity1.multiply")
+    cmds.undo()
+    settle(0.8)
+    check["relative_undone"] = cmds.getAttr("intensity1.multiply")
+    # One made from the menu: multiplying by 1 and adding 0 until set.
+    answer_dialog("intensity", 2500)
+    menu_on("fillLight", "Create Relative Override...")
+    settle(1.0)
+    made = [n for n in cmds.ls(type="relOverride") if n not in ("intensity", "intensity1", "color")]
+    check["relative_made"] = [made, [cmds.getAttr(n + ".multiply") for n in made]]
     check["alive"] = alive()
 
 
@@ -337,6 +356,9 @@ QApplication.instance().quit()
     assert got["wrong"]["twice"] == 1, "one window: %r" % got
     assert got["wrong"]["empty_scene"] == ["Scene"], "empty scene: %r" % got
     assert got["wrong"]["reopened"][:2] == ["Scene", "beauty"] and got["alive"], "reopened: %r" % got
+    assert got["relative_holds"] == "intensity × 0.5 + 0.05" and got["relative_fields"] == 2, "relative override: %r" % got
+    assert len(got["relative_made"][0]) == 1 and got["relative_made"][1] == [1.0], "relative override made: %r" % got
+    assert abs(got["relative_multiply"] - 0.25) < 1e-6 and abs(got["relative_undone"] - 0.5) < 1e-6, "multiply: %r" % got
     errors = [l for l in done.stderr.splitlines() if (l.startswith("// Error") or l.startswith("# Error")) and "noSuchAttribute" not in l]
     assert not errors, "error lines: %s" % errors
 print("The Render Setup window in the application passed.")

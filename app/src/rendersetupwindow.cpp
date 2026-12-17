@@ -67,12 +67,16 @@ QString kind_label(const QString& kind) {
     if (kind == "renderSettingsCollection") return "Render settings collection";
     if (kind == "absOverride") return "Absolute override";
     if (kind == "absUniqueOverride") return "Absolute override of one node";
+    if (kind == "relOverride") return "Relative override";
+    if (kind == "relUniqueOverride") return "Relative override of one node";
     if (kind == "scene") return "Scene";
     return "Kept from the file";
 }
 
 bool is_collection(const QString& kind) { return kind == "collection" || kind == "renderSettingsCollection"; }
-bool is_override(const QString& kind) { return kind == "absOverride" || kind == "absUniqueOverride"; }
+bool is_override(const QString& kind) {
+    return kind == "absOverride" || kind == "absUniqueOverride" || kind == "relOverride" || kind == "relUniqueOverride";
+}
 
 // A name not yet taken in the scene: base1, base2, ...
 QString fresh_name(const QString& base) {
@@ -178,17 +182,21 @@ struct Window {
         } else if (is_override(kind)) {
             QString what = o["attribute"].toString();
             if (!o["target"].isNull()) what = o["target"].toString() + "." + what;
-            const QJsonValue v = o["value"];
-            QString value;
-            if (v.isBool()) value = v.toBool() ? "on" : "off";
-            else if (v.isDouble()) value = QString::number(v.toDouble(), 'g', 6);
-            else if (v.isString()) value = "\"" + v.toString() + "\"";
-            else if (v.isArray()) {
-                QStringList p;
-                for (const QJsonValue& x : v.toArray()) p << QString::number(x.toDouble(), 'g', 4);
-                value = p.join(" ");
-            } else value = "no value";
-            it->setText(3, what.isEmpty() ? QString("no attribute") : what + " = " + value);
+            auto text_of = [](const QJsonValue& v) {
+                if (v.isBool()) return QString(v.toBool() ? "on" : "off");
+                if (v.isDouble()) return QString::number(v.toDouble(), 'g', 6);
+                if (v.isString()) return "\"" + v.toString() + "\"";
+                if (v.isArray()) {
+                    QStringList p;
+                    for (const QJsonValue& x : v.toArray()) p << QString::number(x.toDouble(), 'g', 4);
+                    return p.join(" ");
+                }
+                return QString("no value");
+            };
+            // As the Lighting context says it: intensity = 3.5, intensity × 0.5 + 0.05.
+            const QString value = kind.startsWith("rel") ? QString("× %1 + %2").arg(text_of(o["multiply"]), text_of(o["offset"]))
+                                                         : "= " + text_of(o["value"]);
+            it->setText(3, what.isEmpty() ? QString("no attribute") : what + " " + value);
         } else if (kind == "notApplied") {
             it->setText(3, o["type"].toString() + ", not applied");
         }
@@ -308,13 +316,14 @@ struct Window {
         exec("select", QJsonObject{{"args", names}, {"replace", true}});
     }
 
-    // An absolute override of an attribute on a collection, from the first object it picks that has the attribute;
-    // on the render settings collection the attribute is node.attr.
-    void create_override(const QString& coll) {
+    // An absolute or relative override of an attribute on a collection, from the first object it picks that has the
+    // attribute; on the render settings collection the attribute is node.attr.
+    void create_override(const QString& coll, bool relative = false) {
+        const QString method = relative ? "createRelativeOverride" : "createAbsoluteOverride";
         const QJsonObject c = items.value(coll);
         const bool settings = c["kind"].toString() == "renderSettingsCollection";
         bool ok = false;
-        const QString attr = QInputDialog::getText(win, "Create Absolute Override",
+        const QString attr = QInputDialog::getText(win, relative ? "Create Relative Override" : "Create Absolute Override",
                                                    settings ? "Node and attribute (defaultResolution.width):" : "Attribute (castsShadows, intensity):",
                                                    QLineEdit::Normal, QString(), &ok).trimmed();
         if (!ok || attr.isEmpty()) return;
@@ -324,13 +333,13 @@ struct Window {
                 mel(QString("warning \"Render Setup: give the node and the attribute, as defaultResolution.width\";"));
                 return;
             }
-            model(QString("node(%1).createAbsoluteOverride(%2, %3)").arg(pyq(coll), pyq(node), pyq(a)));
+            model(QString("node(%1).%2(%3, %4)").arg(pyq(coll), method, pyq(node), pyq(a)));
             return;
         }
         for (const QJsonValue& v : c["picked"].toArray()) {
             const QString n = v.toString();
             if (ask("attributeQuery", QJsonObject{{"args", QJsonArray{attr}}, {"node", n}, {"exists", true}}).toBool()) {
-                model(QString("node(%1).createAbsoluteOverride(%2, %3)").arg(pyq(coll), pyq(n), pyq(attr)));
+                model(QString("node(%1).%2(%3, %4)").arg(pyq(coll), method, pyq(n), pyq(attr)));
                 return;
             }
         }
@@ -502,39 +511,34 @@ struct Window {
         v->addWidget(row(page, {select, sub, ov}));
     }
 
-    void build_override(QWidget* page, QFormLayout* form, QVBoxLayout* v, const QJsonObject& o) {
-        const QString name = o["name"].toString();
-        auto* on = new QCheckBox("Enabled", page);
-        on->setChecked(o["on"].toBool());
-        QObject::connect(on, &QCheckBox::toggled, page, [this, name](bool b) { set_on(name, "override", b); });
-        form->addRow("", on);
-        if (!o["target"].isNull()) form->addRow("Node", new QLabel(o["target"].toString(), page));
-        form->addRow("Attribute", new QLabel(o["attribute"].toString().isEmpty() ? QString("none") : o["attribute"].toString(), page));
-        const QJsonValue val = o["value"];
-        auto set = [this, name](const QString& py) { model(QString("node(%1).setAttrValue(%2)").arg(pyq(name), py)); };
+    // A row editing one of an override's values (a tick, a number, text or three numbers with a swatch), set by the
+    // model's method on commit.
+    void value_row(QWidget* page, QFormLayout* form, const QString& label, const QJsonValue& val, const QString& type,
+                   const QString& name, const QString& method) {
+        auto set = [name, method](const QString& py) { model(QString("node(%1).%2(%3)").arg(pyq(name), method, py)); };
         if (val.isBool()) {
             auto* b = new QCheckBox(page);
             b->setChecked(val.toBool());
             QObject::connect(b, &QCheckBox::toggled, page, [set](bool x) { set(x ? "True" : "False"); });
-            form->addRow("Value", b);
+            form->addRow(label, b);
         } else if (val.isDouble()) {
             const double d = val.toDouble();
             auto* spin = new QDoubleSpinBox(page);
             spin->setRange(-1e9, 1e9);
             // A whole-number attribute takes no decimals; a float holding 400 still does.
-            spin->setDecimals(o["valueType"].toString() == "int" ? 0 : 4);
+            spin->setDecimals(type == "int" ? 0 : 4);
             spin->setValue(d);
             spin->setKeyboardTracking(false);
             QObject::connect(spin, &QDoubleSpinBox::editingFinished, page, [set, spin, d] {
                 if (spin->value() != d) set(spin->decimals() == 0 ? QString::number(qint64(spin->value())) : QString::number(spin->value(), 'g', 12));
             });
-            form->addRow("Value", spin);
+            form->addRow(label, spin);
         } else if (val.isString()) {
             auto* e = new QLineEdit(val.toString(), page);
             QObject::connect(e, &QLineEdit::editingFinished, page, [set, e, val] {
                 if (e->text() != val.toString()) set(pyq(e->text()));
             });
-            form->addRow("Value", e);
+            form->addRow(label, e);
         } else if (val.isArray() && val.toArray().size() == 3) {
             const QJsonArray a = val.toArray();
             auto* w = new QWidget(page);
@@ -567,9 +571,26 @@ struct Window {
                     }
                     if (changed) set("(" + p.join(", ") + ")");
                 });
-            form->addRow("Value", w);
+            form->addRow(label, w);
         } else {
-            form->addRow("Value", new QLabel("none: the override sets nothing", page));
+            form->addRow(label, new QLabel("none", page));
+        }
+    }
+
+    void build_override(QWidget* page, QFormLayout* form, QVBoxLayout* v, const QJsonObject& o) {
+        const QString name = o["name"].toString();
+        auto* on = new QCheckBox("Enabled", page);
+        on->setChecked(o["on"].toBool());
+        QObject::connect(on, &QCheckBox::toggled, page, [this, name](bool b) { set_on(name, "override", b); });
+        form->addRow("", on);
+        if (!o["target"].isNull()) form->addRow("Node", new QLabel(o["target"].toString(), page));
+        form->addRow("Attribute", new QLabel(o["attribute"].toString().isEmpty() ? QString("none") : o["attribute"].toString(), page));
+        if (o["kind"].toString().startsWith("rel")) {
+            // value before the layer x multiply + offset
+            value_row(page, form, "Multiply", o["multiply"], o["multiplyType"].toString(), name, "setMultiplyVal");
+            value_row(page, form, "Offset", o["offset"], o["offsetType"].toString(), name, "setOffsetVal");
+        } else {
+            value_row(page, form, "Value", o["value"], o["valueType"].toString(), name, "setAttrValue");
         }
         if (!o["target"].isNull()) {
             auto* sel = new QPushButton("Select Node", page);
@@ -598,12 +619,14 @@ struct Window {
         } else if (kind == "collection") {
             m.addAction("Create Collection", win, [this, name] { create_collection(name); });
             m.addAction("Create Absolute Override...", win, [this, name] { create_override(name); });
+            m.addAction("Create Relative Override...", win, [this, name] { create_override(name, true); });
             m.addSeparator();
             const QJsonArray picked = items.value(name)["picked"].toArray();
             m.addAction("Select Members", win, [this, picked] { select_in_scene(picked); })->setEnabled(!picked.isEmpty());
         } else if (kind == "renderSettingsCollection") {
             m.addAction("Create Absolute Override...", win, [this, name] { create_override(name); });
-        } else if (kind == "absUniqueOverride") {
+            m.addAction("Create Relative Override...", win, [this, name] { create_override(name, true); });
+        } else if (kind == "absUniqueOverride" || kind == "relUniqueOverride") {
             const QString t = items.value(name)["target"].toString();
             m.addAction("Select Node", win, [this, t] { select_in_scene(QJsonArray{t}); })->setEnabled(!t.isEmpty());
         }
