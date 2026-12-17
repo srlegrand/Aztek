@@ -575,6 +575,8 @@ fn request_from(a: &Args) -> Request {
         uv_sets: HashMap::new(),
         numbered: false,
         render_layer: None,
+        camera_shot: None,
+        no_motion: false,
     }
 }
 

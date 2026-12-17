@@ -177,6 +177,12 @@ pub fn write_film(film: &Film, path: &Path, fmt: Format, half: bool, extra: &[(S
 pub fn write_film_with(film: &Film, path: &Path, fmt: Format, half: bool, extra: &[(String, Vec<Vec4>)], attributes: &[(String, String)]) -> Result<Vec<String>, String> {
     let mut layers: Vec<(String, Vec<Vec4>)> = film.aovs.iter().enumerate().map(|(i, (n, _))| (n.clone(), film.pixels(i))).collect();
     layers.extend(extra.iter().cloned());
+    write_layers_with(film.width, film.height, layers, path, fmt, half, attributes)
+}
+
+/// Writes layers of pixels as `write_film_with` writes a film's: `RGBA` is the beauty (the main channels of an EXR, the
+/// file itself in an 8 bit format), `Z` is depth (one channel), and any other name is a layer of its own.
+pub fn write_layers_with(width: u32, height: u32, mut layers: Vec<(String, Vec<Vec4>)>, path: &Path, fmt: Format, half: bool, attributes: &[(String, String)]) -> Result<Vec<String>, String> {
     // The output transform, when on, takes the beauty and its denoised copy to display values.
     let cm = crate::color::current();
     let mut transformed = Vec::new();
@@ -186,7 +192,7 @@ pub fn write_film_with(film: &Film, path: &Path, fmt: Format, half: bool, extra:
         }
     }
     if fmt == Format::Exr {
-        write_exr_with(path, film.width, film.height, &layers, half, attributes)?;
+        write_exr_with(path, width, height, &layers, half, attributes)?;
         return Ok(vec![path.display().to_string()]);
     }
     let mut written = Vec::new();
@@ -205,9 +211,9 @@ pub fn write_film_with(film: &Film, path: &Path, fmt: Format, half: bool, extra:
             px.clone()
         };
         if transformed.contains(name) {
-            write_ldr_bytes(&p, film.width, film.height, display_rgba8(&px, 1.0), fmt, &px)?;
+            write_ldr_bytes(&p, width, height, display_rgba8(&px, 1.0), fmt, &px)?;
         } else {
-            write_ldr(&p, film.width, film.height, &px, fmt)?;
+            write_ldr(&p, width, height, &px, fmt)?;
         }
         written.push(p.display().to_string());
     }
