@@ -351,6 +351,7 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
 
     // Surfaces from outside the graph, the USD stages proxies hold among them, at the current time.
     let outside = external::gather(s);
+    let outside_lights = external::gather_lights(s);
     let g = &mut s.graph;
     let cam_shape = find_camera(g, req.camera.as_deref()).ok_or("no camera to render through")?;
     let fps = crate::anim::fps();
@@ -388,6 +389,8 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
         let mut mb = materials::MatBuilder { nb: &mut nb, materials: &mut mats, names: &mut names, attributes: &mut attrs, built: HashMap::new() };
         let mid = times.len() / 2;
         let mut instance_shapes: Vec<NodeId> = Vec::new();
+        // The prim path of each instance from outside the graph, by instance: what a stage light's links name.
+        let mut instance_prims: HashMap<usize, String> = HashMap::new();
         let ignore_subdiv = mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreSubdivision", false));
         let ignore_disp = mb.nb.g.find(settings::OPTIONS).ok().flatten().is_some_and(|o| get_b(mb.nb.g, o, "ignoreDisplacement", false));
         for (k, &shape) in shapes.iter().enumerate() {
@@ -523,6 +526,7 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
             inst.receive_shadows = get_b(g, sf.shape, "receiveShadows", true);
             inst.id = crate::harold::object_id(&sf.name);
             inst.opaque = sf.look.opacity >= 1.0;
+            instance_prims.insert(scene.geo.instances.len(), sf.prim.clone());
             scene.geo.instances.push(inst);
             instance_shapes.push(sf.shape);
         }
@@ -540,19 +544,50 @@ pub fn translate(s: &mut Session, tr: &mut Translator, req: &Request) -> Result<
         }
         // Lights after materials: mesh lights need their instances.
         let mut lw = Vec::new();
-        let light_list = lights::translate(&mut mb, &mut scene, &mut lw);
+        let mut light_list = lights::translate(&mut mb, &mut scene, &mut lw);
+        let scene_lights = light_list.len();
+        // Lights from outside the graph after the scene's own: a stage's UsdLux lights.
+        let mut outside_links = Vec::new();
+        for e in &outside_lights {
+            if !visible(mb.nb.g, e.shape) {
+                continue;
+            }
+            let l = lights::from_external(e, &mut scene, &mut lw, scene_path.as_deref(), project.as_deref());
+            light_list.push((l, e.shape));
+            outside_links.push(e);
+        }
         // Light linking: a light breaks off from the shapes the link table says it doesn't light.
         // With no links at all, a light that is not in the default light set (Illuminates by Default off) still
         // lights nothing, as the reference renders it.
         let table = crate::light_cmds::LinkTable::read(mb.nb.g);
         if !table.is_empty() || light_list.iter().any(|(_, l)| !crate::lights::illuminates_by_default(mb.nb.g, *l)) {
-            for (k, (_, light_shape)) in light_list.iter().enumerate().take(64) {
+            for (k, (_, light_shape)) in light_list.iter().enumerate().take(scene_lights.min(64)) {
                 for (inst, &shape) in scene.geo.instances.iter_mut().zip(&instance_shapes) {
                     if !table.lights(mb.nb.g, *light_shape, shape) {
                         inst.light_mask &= !(1u64 << k);
                     }
                 }
             }
+        }
+        // A stage light lights its own stage's prims by its links, and what is outside its stage when its links hold
+        // the root.
+        for (j, e) in outside_links.iter().enumerate() {
+            let k = scene_lights + j;
+            if k >= 64 || e.links.all() {
+                continue;
+            }
+            for (i, (inst, &shape)) in scene.geo.instances.iter_mut().zip(&instance_shapes).enumerate() {
+                let lit = match instance_prims.get(&i) {
+                    Some(prim) if shape == e.shape => e.links.lights(prim),
+                    _ => e.links.include_root,
+                };
+                if !lit {
+                    inst.light_mask &= !(1u64 << k);
+                }
+            }
+        }
+        if light_list.len() > 64 && (!outside_links.iter().all(|e| e.links.all()) || !table.is_empty()) {
+            lw.push(format!("{} lights: light links are honoured for the first 64 only", light_list.len()));
         }
         scene.lights = light_list.into_iter().map(|(l, _)| l).collect();
         warnings.extend(lw);
