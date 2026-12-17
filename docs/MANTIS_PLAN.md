@@ -309,7 +309,7 @@ How an item is worked:
      - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
        the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu). (in progress, 17/12/2026 11:45 UTC)
-     - e3. Render settings and products as prims.
+     - e3. Render settings and products as prims. (in progress, 17/12/2026 12:45 UTC)
      - e4. Variants and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
