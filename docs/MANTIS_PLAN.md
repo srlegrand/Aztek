@@ -308,7 +308,7 @@ How an item is worked:
      Slices of e:
      - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
        the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
-     - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu). (in progress, 17/12/2026 11:45 UTC)
+     - e2. Making and breaking a stage light's links from the Lighting context: done 17/12/2026 (see Done).
      - e3. Render settings and products as prims.
        Slices of e3:
        - e3a. A stage's `RenderSettings`, `RenderProduct` and `RenderVar` prims read (`usdRenderSettings`), Harold
@@ -317,8 +317,13 @@ How an item is worked:
          17/12/2026 (see Done).
        - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
          settings and camera, a product of the scene's AOVs; a row's settings edited in place: done 17/12/2026 (see Done).
-       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process.
-     - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
+       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process. (in progress, 17/12/2026 15:40 UTC)
+     - e4. Variants and per-shot overrides on a shared sequence as layers.
+       Slices of e4:
+       - e4a. A stage's variant sets as rows under it in the Lighting context: the square steps to the next variant,
+         the menu chooses any, with undo; Harold renders what the choice composes: done 17/12/2026 (see Done).
+       - e4b. Per-shot overrides on a shared sequence as layers: a sequence layer the shots share, each shot's
+         overrides a layer over it, the shot chosen from the Lighting context.
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
@@ -671,6 +676,37 @@ How an item is worked:
   plug-ins load once a thread, so a second `Core` in one thread (tests only) had no USD commands; the Tab entries'
   test now runs each entry on its own thread. Seen, not changed: `undoInfo -q -undoName` gives an empty name for
   every USD stage edit (`stages.rs` records no label). Left: e3c (Compute, `aztek -render`, a worker process).
+- 17/12/2026: Lighting 6.1e4a, a stage's variant sets in the Lighting context (`crates/aztek_usd/src/variants.rs`,
+  rows in `aztek_host/src/context_graph.rs`). Each variant set of a stage's prims is a row under its lights: the prim,
+  the set, the chosen variant and the others; the square steps to the next variant, the menu has Next, Choose for each
+  other variant and Select; each choice is `usdPrim -setVariant`, one undo step; a set with nothing or an unknown
+  variant chosen is struck out; the stage's line counts the sets; past 40 rows a last row says how many more. Harold
+  renders what the choice composes. `a_gallery_after_hours` gained an `evening` set (`afterHours`, chosen, and
+  `openingNight`: a warm fill and two track spots); unit scenes `a_stage_lighting_rig_by_variant` and
+  `a_stage_variant_not_in_its_set`. Tests in `aztek_usd/tests/stage_lights.rs` and `aztek_host/tests/context_graph.rs`;
+  Xvfb check `tools/ui_checks/context_stage_variants.py` (the square, the menu by pointer, undo and redo, ten fast
+  clicks and ten undos, an unknown variant, the scene opened again, the stage file taken away and back, a new scene).
+  Found and fixed on the way: `aztek -render` (Render Sequence and Compute's render node with it) loaded no built-in
+  plug-ins, so a scene's USD stages were left out of a batch render (no prims, no stage lights); test
+  `aztek_host/tests/render_batch.rs` through the program, failing on the program before. Seen, not fixed: a batch
+  render of a Mantis example looks for its `sourceimages/` under the default project, so the gallery's bench legs
+  render untextured there. Left: 6.1e4b, per-shot overrides on a shared sequence as layers.
+- 17/12/2026: Lighting 6.1e2, a stage light's links made and broken from the Lighting context. `usdPrim -lightLink`,
+  `-breakLightLink` (repeatable, a bare path or `proxy,/path`, `/` for everything), `-linkSelection`,
+  `-breakSelection` (the selected stage lights and prims, or one light named) and `-q -lightLinks`; `Links::light`,
+  `unlight` and `apply` in `harold/external.rs` write the fewest entries (`crates/aztek_usd/src/prim_cmds.rs`,
+  `lights.rs`). A light's row menu has Light or Stop Lighting for each selected prim of its stage, both for several,
+  Light Everything and Light Nothing; the Tab menu has Make and Break Stage Light Links. One undo step each; the
+  stage's file is not written until saved. A row's whole text now shows over it, since the node's width cuts it short
+  (`app/src/contextview.cpp`). Not done: wires. A stage's prims are not nodes of the context, so there is nothing to
+  wire to; the links are on the row and its menu. Checked: `aztek_usd` `stage_lights` (four new tests: the fewest
+  entries, undo and redo with Harold following, the selection and the wrong ways (no light, no prim, a prim not
+  there, a light that is not one, another stage's prim, a bare name, the stage's file gone, twice), a hundred prims
+  at once), `aztek_host` `context_graph` (the row menu and Tab entries, undo, the wrong ways), and
+  `tools/ui_checks/context_stage_lights.py` under Xvfb on two screens (Light head picked from the vase spot's menu
+  with xdotool, undone, the tooltip). Unit scenes `a_stage_light_turned_to_the_other_prim` and
+  `a_stage_light_kept_from_two_picked_prims`. Tests ran as release builds in the app's cargo folder, since a second,
+  debug build would not fit in the run on two cores.
 - 17/12/2026: Lighting 6.1e3a, a stage's render settings: `RenderSettings`, `RenderProduct` and `RenderVar` prims read
   (`crates/aztek_usd/src/render_settings.rs`, `usdRenderSettings -list`, `-query`, `-render`), Harold rendering by them
   through the stage's camera at their resolution, each raster product to its file with the AOVs its vars name, and the

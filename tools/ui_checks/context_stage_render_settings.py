@@ -248,7 +248,7 @@ QApplication.instance().quit()
     assert got["again"] == got["written"] and got["newer"], got
     assert "usdRenderSettings" in got["missing"] and got["missing"] != "rendered", got
     assert got["file_back"] == ["/Render/statueShot"], got
-    assert got["reopened"] == [7, 7], "opened again, the lights' squares: %r" % got
+    assert got["reopened"] == [8, 8], "opened again, the squares of the seven lights on and the evening variant set: %r" % got
     assert got["empty"] == [] and got["alive"] == "stillHere", got
     # The one error line is the one asked for, the stage without its file.
     errors = [l for l in done.stderr.splitlines() if (l.startswith("// Error") or l.startswith("# Error")) and "no/such/stage" not in l and "usdRenderSettings" not in l]

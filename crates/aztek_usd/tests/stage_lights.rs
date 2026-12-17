@@ -302,3 +302,254 @@ fn a_scene_area_light_linked_away_lights_nothing_by_any_path() {
     assert!(l.x > 0.02, "{l:?} {warnings:?}");
     assert!(r.x < 0.01 * l.x, "the right cube is not lit: {r:?}");
 }
+
+#[test]
+fn links_made_and_broken_keep_to_the_fewest_entries() {
+    let mut l = Links::default();
+    l.unlight("/World/right");
+    assert_eq!(l, Links { include_root: true, includes: vec![], excludes: vec!["/World/right".into()] });
+    l.unlight("/World/right");
+    assert_eq!(l.excludes.len(), 1, "twice is once");
+    l.light("/World/right");
+    assert_eq!(l, Links::default(), "lit again, the exclude goes");
+    // Only one thing lit: the root off, one include.
+    l.unlight("/");
+    assert!(!l.lights("/World/left") && !l.lights("/World/right"));
+    l.light("/World/right/bolt");
+    assert_eq!(l.includes, vec!["/World/right/bolt".to_string()]);
+    l.light("/World/right");
+    assert_eq!(l.includes, vec!["/World/right".to_string()], "the include under it goes");
+    assert!(l.lights("/World/right/bolt") && !l.lights("/World/left"));
+    // One part of what is lit left out, then put back.
+    l.unlight("/World/right/bolt");
+    assert!(!l.lights("/World/right/bolt") && l.lights("/World/right/nut"));
+    l.light("/World/right/bolt");
+    assert_eq!(l, Links { include_root: false, includes: vec!["/World/right".into()], excludes: vec![] });
+    // Breaking the include leaves nothing, with no stray exclude.
+    l.unlight("/World/right");
+    assert_eq!(l, Links { include_root: false, includes: vec![], excludes: vec![] });
+    // An exclude under an exclude is one too many; a name that only starts the same is not under it.
+    let mut l = Links::default();
+    l.unlight("/World/set/wall");
+    l.unlight("/World/set");
+    assert_eq!(l.excludes, vec!["/World/set".to_string()]);
+    l.unlight("/World/settle");
+    assert_eq!(l.excludes.len(), 2);
+    l.light("/");
+    assert_eq!(l, Links::default());
+    // A file that has the same path both ways round: lighting it clears the tie.
+    let mut l = Links { include_root: true, includes: vec!["/World/a".into()], excludes: vec!["/World/a".into()] };
+    assert!(!l.lights("/World/a"));
+    l.light("/World/a");
+    assert!(l.lights("/World/a") && l.excludes.is_empty());
+}
+
+fn light_name(s: &Session) -> String {
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    format!("{},/World/Lights/key", s.graph.path(shape))
+}
+
+#[test]
+fn usd_prim_makes_and_breaks_a_stage_lights_links_with_undo_and_harold_follows() {
+    let (mut s, f) = session_with("edit_links", &stage(FRONT_LIGHT));
+    let key = light_name(&s);
+    let (l0, r0, _, _) = render(&mut s);
+    assert!(l0.x > 0.05 && r0.x > 0.05);
+    s.run("usdPrim", json!({"args": [key.clone()], "breakLightLink": "/World/right"})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["excludes"], json!(["/World/right"]), "{q}");
+    assert_eq!(q["text"], json!("all but right"));
+    let (l, r, _, _) = render(&mut s);
+    assert!(l.x > 0.05 && r.x < 0.01 * l.x, "{l:?} {r:?}");
+    // The proxy's name works for the prim as well as a bare path; lighting the left only.
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let left = format!("{},/World/left", s.graph.path(shape));
+    s.run("usdPrim", json!({"args": [key.clone()], "breakLightLink": "/"})).unwrap();
+    s.run("usdPrim", json!({"args": [key.clone()], "lightLink": left})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["text"], json!("only left"), "{q}");
+    // Undo, step by step, back to all.
+    s.run("undo", json!({})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["text"], json!("none"), "{q}");
+    s.run("undo", json!({})).unwrap();
+    s.run("undo", json!({})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["text"], json!("all"), "{q}");
+    let (l, r, _, _) = render(&mut s);
+    assert!(r.x > 0.05 && l.x > 0.05, "{l:?} {r:?}");
+    s.run("redo", json!({})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["text"], json!("all but right"), "{q}");
+    // The file on disk is not touched until the stage is saved.
+    assert!(!std::fs::read_to_string(&f).unwrap().contains("lightLink"));
+}
+
+#[test]
+fn light_links_from_the_selection_and_the_wrong_ways() {
+    let (mut s, _) = session_with("sel_links", &stage(FRONT_LIGHT));
+    let key = light_name(&s);
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let proxy = s.graph.path(shape);
+    let right = format!("{proxy},/World/right");
+    s.run("select", json!({"args": [key.clone(), right.clone()], "replace": true})).unwrap();
+    let n = s.run("usdPrim", json!({"breakSelection": true})).unwrap();
+    assert_eq!(n, json!(1));
+    let (l, r, _, _) = render(&mut s);
+    assert!(l.x > 0.05 && r.x < 0.01 * l.x, "{l:?} {r:?}");
+    // Twice changes nothing and leaves nothing to undo.
+    assert_eq!(s.run("usdPrim", json!({"breakSelection": true})).unwrap(), json!(0));
+    s.run("usdPrim", json!({"linkSelection": true})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["text"], json!("all"), "{q}");
+    // Wrong ways: no light selected, only a light, a prim that is not there, a name that is not a light, another
+    // stage's prim, a bare name.
+    s.run("select", json!({"args": [right.clone()], "replace": true})).unwrap();
+    assert!(s.run("usdPrim", json!({"linkSelection": true})).is_err());
+    s.run("select", json!({"args": [key.clone()], "replace": true})).unwrap();
+    assert!(s.run("usdPrim", json!({"breakSelection": true})).is_err());
+    assert!(s.run("usdPrim", json!({"args": [key.clone()], "lightLink": "/World/nothing"})).is_err());
+    assert!(s.run("usdPrim", json!({"args": [right.clone()], "lightLink": "/World/left"})).is_err());
+    assert!(s.run("usdPrim", json!({"args": [key.clone()], "lightLink": "left"})).is_err());
+    let other = dir("sel_links_other").join("other.usda");
+    std::fs::write(&other, stage("")).unwrap();
+    s.run("mayaUsd_createStageFromFile", json!({"args": [other.to_string_lossy()]})).unwrap();
+    let shape2 = *aztek_usd::stages::all_proxies(&s.graph).iter().find(|&&x| x != shape).unwrap();
+    let elsewhere = format!("{},/World/left", s.graph.path(shape2));
+    let e = s.run("usdPrim", json!({"args": [key.clone()], "lightLink": elsewhere})).unwrap_err();
+    assert!(e.to_string().contains("not on the stage"), "{e}");
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["text"], json!("all"), "nothing changed by the failures: {q}");
+    // The stage's file gone: a failure, not a crash.
+    s.run("setAttr", json!({"args": [format!("{proxy}.filePath"), "/no/such/stage.usda"], "type": "string"})).unwrap();
+    assert!(s.run("usdPrim", json!({"args": [key.clone()], "lightLink": "/World/left"})).is_err());
+}
+
+#[test]
+fn a_hundred_prims_linked_from_the_selection_at_once() {
+    let mut cubes = String::new();
+    for i in 0..100 {
+        cubes.push_str(&format!("        def Cube \"c{i}\" {{ double size = 0.1 }}\n"));
+    }
+    let text = stage(FRONT_LIGHT).replace("    def Scope \"Lights\"", &format!("    def Xform \"Many\"\n    {{\n{cubes}    }}\n    def Scope \"Lights\""));
+    let (mut s, _) = session_with("many_links", &text);
+    let key = light_name(&s);
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let proxy = s.graph.path(shape);
+    let mut names = vec![key.clone()];
+    names.extend((0..100).map(|i| format!("{proxy},/World/Many/c{i}")));
+    s.run("select", json!({"args": names, "replace": true})).unwrap();
+    s.run("usdPrim", json!({"breakSelection": true})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["excludes"].as_array().unwrap().len(), 100);
+    // Breaking the parent folds the hundred into one.
+    s.run("usdPrim", json!({"args": [key.clone()], "breakLightLink": "/World/Many"})).unwrap();
+    let q = s.run("usdPrim", json!({"args": [key.clone()], "query": true, "lightLinks": true})).unwrap();
+    assert_eq!(q["excludes"], json!(["/World/Many"]), "{q}");
+}
+
+/// A lighting rig in a variant set: `left` lights only the left cube, `right` only the right one, `dark` has no lights.
+const RIG_VARIANTS: &str = r#"        def Xform "Rig" (
+            variants = {
+                string rig = "left"
+            }
+            prepend variantSets = "rig"
+        )
+        {
+            variantSet "rig" = {
+                "left" {
+                    def RectLight "key" (
+                        prepend apiSchemas = ["CollectionAPI:lightLink"]
+                    )
+                    {
+                        float inputs:width = 20
+                        float inputs:height = 20
+                        float inputs:intensity = 1
+                        uniform bool collection:lightLink:includeRoot = 0
+                        rel collection:lightLink:includes = </World/left>
+                        double3 xformOp:translate = (0, 0, 10)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                    }
+                }
+                "right" {
+                    def RectLight "key" (
+                        prepend apiSchemas = ["CollectionAPI:lightLink"]
+                    )
+                    {
+                        float inputs:width = 20
+                        float inputs:height = 20
+                        float inputs:intensity = 1
+                        uniform bool collection:lightLink:includeRoot = 0
+                        rel collection:lightLink:includes = </World/right>
+                        double3 xformOp:translate = (0, 0, 10)
+                        uniform token[] xformOpOrder = ["xformOp:translate"]
+                    }
+                }
+                "dark" {
+                }
+            }
+        }"#;
+
+#[test]
+fn a_lighting_variant_chosen_is_what_harold_renders_and_undo_takes_it_back() {
+    let (mut s, _) = session_with("variants", &stage(RIG_VARIANTS));
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let rig = format!("{},/World/Lights/Rig", s.graph.path(shape));
+    let sets = aztek_usd::variants::of_proxy(&mut s.graph, shape);
+    assert_eq!(sets.len(), 1, "{sets:?}");
+    assert_eq!((sets[0].path.as_str(), sets[0].set.as_str(), sets[0].selection.as_str()), ("/World/Lights/Rig", "rig", "left"));
+    assert_eq!(sets[0].options, ["left", "right", "dark"]);
+    assert_eq!(sets[0].next(), Some("right"));
+    let (l, r, _, n) = render(&mut s);
+    assert_eq!(n, 1);
+    assert!(l.x > 0.05 && r.x < 0.01 * l.x, "left lit only: {l:?} {r:?}");
+
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "right"]})).unwrap();
+    assert_eq!(aztek_usd::variants::of_proxy(&mut s.graph, shape)[0].selection, "right", "read again after the edit");
+    let (l, r, _, n) = render(&mut s);
+    assert_eq!(n, 1);
+    assert!(r.x > 0.05 && l.x < 0.01 * r.x, "right lit only: {l:?} {r:?}");
+
+    // The same choice again changes nothing and is no error.
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "right"]})).unwrap();
+    let (_, r2, _, _) = render(&mut s);
+    assert!((r2.x - r.x).abs() < 0.02, "{r:?} {r2:?}");
+
+    // A rig with no lights leaves the default light to come on, and says so.
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "dark"]})).unwrap();
+    let (_, _, warnings, n) = render(&mut s);
+    assert!(warnings.iter().any(|w| w.contains("no lights")), "{warnings:?}");
+    assert_eq!(n, 5, "the default lights");
+
+    // Undo goes back through each choice.
+    s.run("undo", json!({})).unwrap();
+    s.run("undo", json!({})).unwrap();
+    s.run("undo", json!({})).unwrap();
+    assert_eq!(aztek_usd::variants::of_proxy(&mut s.graph, shape)[0].selection, "left");
+    let (l, r, _, _) = render(&mut s);
+    assert!(l.x > 0.05 && r.x < 0.01 * l.x, "left lit again: {l:?} {r:?}");
+}
+
+#[test]
+fn a_variant_not_in_the_set_composes_none_and_a_stage_without_a_file_has_no_sets() {
+    let (mut s, f) = session_with("variants_wrong", &stage(RIG_VARIANTS));
+    let shape = aztek_usd::stages::all_proxies(&s.graph)[0];
+    let rig = format!("{},/World/Lights/Rig", s.graph.path(shape));
+    s.run("usdPrim", json!({"args": [rig.clone()], "setVariant": ["rig", "nope"]})).unwrap();
+    let v = aztek_usd::variants::of_proxy(&mut s.graph, shape);
+    assert_eq!(v[0].selection, "nope");
+    assert!(!v[0].chosen_is_known());
+    assert_eq!(v[0].next(), Some("left"), "the first when the choice is unknown");
+    let (_, _, _, n) = render(&mut s);
+    assert_eq!(n, 5, "no stage light: the default lights");
+    // A set filtered out by the proxy's prim path is not listed.
+    s.run("setAttr", json!({"args": [format!("{}.primPath", s.graph.path(shape)), "/World/left"], "type": "string"})).unwrap();
+    assert!(aztek_usd::variants::of_proxy(&mut s.graph, shape).is_empty());
+    s.run("setAttr", json!({"args": [format!("{}.primPath", s.graph.path(shape)), ""], "type": "string"})).unwrap();
+    assert_eq!(aztek_usd::variants::of_proxy(&mut s.graph, shape).len(), 1);
+    // The file gone: no sets, no failure.
+    drop(f);
+    s.run("setAttr", json!({"args": [format!("{}.filePath", s.graph.path(shape)), "/no/such/stage.usda"], "type": "string"})).unwrap();
+    assert!(aztek_usd::variants::of_proxy(&mut s.graph, shape).is_empty());
+    assert!(aztek_usd::variants::last_read(shape).is_none_or(|v| v.is_empty()));
+}

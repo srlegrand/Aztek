@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Check a USD stage's own lights in the Lighting context under Xvfb, in the example `a_gallery_after_hours`: the
-stage's node lists its eight lights as rows, seven on (their squares lit) and the cleaners' light off; a click on the
+stage's node lists its eight lights as rows, seven on (their squares lit) and the cleaners' light off, and its
+`evening` variant set as a row of its own (its square lit, a variant chosen); a click on the
 moon's square turns it off (its visibility) and another turns it on; a row's right-click menu has Turn Off and
-Select, and Select selects the prim; undo takes back the last turn. Then the wrong way: the scene opened twice more,
+Select, Light Everything and Light Nothing, and Select selects the prim; undo takes back the last turn. With the
+head selected, the vase spot's menu offers Light head, which lights it, and undo takes that back; the row's whole
+text shows over it. Then the wrong way: the scene opened twice more,
 the stage pointed at a file that is not there and back while the context is up, and a new scene.
 Usage: xvfb-run -a -s "-screen 0 3840x1080x24" context_stage_lights.py build/Aztek/AppRun [folder for pictures].
 With a folder, the app at 1920x1080 on the left and the Context View filling 1920x1080 on the right are saved there
@@ -167,6 +170,27 @@ def run():
     settle(3.0)
     check["menu"] = list(entries)
     check["selected"] = cmds.ls(sl=True) or []
+    # The head selected (as the outliner or the view would), the vase spot's menu offers to light it: picked, the spot
+    # lights the vase and the head, and undo takes it back.
+    vase = proxy() + ",/Gallery/Lights/vaseSpot"
+    cmds.select(proxy() + ",/Gallery/Sculptures/head", r=True)
+    settle(1.0)
+    xdotool("mousemove", gx, gy)
+    settle(0.2)
+    QTimer.singleShot(1200, pick("Light head"))
+    subprocess.Popen(["xdotool", "click", "3"])
+    settle(3.0)
+    check["link_menu"] = list(entries)
+    check["linked"] = cmds.usdPrim(vase, q=True, lightLinks=True)["text"]
+    cmds.undo()
+    check["unlinked"] = cmds.usdPrim(vase, q=True, lightLinks=True)["text"]
+    cmds.redo()
+    settle(1.0)
+    # The row's whole text shows over it, as the node's width cuts it short.
+    from PySide6.QtWidgets import QToolTip
+    xdotool("mousemove", gx + 3, gy)
+    settle(1.5)
+    check["tooltip"] = QToolTip.text() if QToolTip.isVisible() else ""
     if keep:
         for w in QApplication.topLevelWidgets():
             if w.isVisible() and "Script Editor" in w.windowTitle():
@@ -212,11 +236,14 @@ QApplication.instance().quit()
     assert "failed" not in got, got["failed"]
     print(json.dumps(got, indent=1))
     assert got["on"] == [True, True, True, True, True, True, True, False], "seven lights on and the cleaners' off: %r" % got
-    assert got["lit"] == 7, "a lit square for each light on: %r" % got
+    assert got["lit"] == 8, "a lit square for each light on, and one for the evening variant set: %r" % got
     assert got["moon_off"] is False and got["lit_after_off"] == got["lit"] - 1, "the moon's square turns it off: %r" % got
     assert got["moon_on"] is True and got["lit_after_on"] == got["lit"], "and on again: %r" % got
     assert got["undone"] is False and got["redone"] is True, "undo and redo: %r" % got
-    assert got["menu"] == ["Turn Off", "Select"], "a row's menu: %r" % got
+    assert got["menu"] == ["Turn Off", "Select", "Light Everything", "Light Nothing"], "a row's menu: %r" % got
+    assert got["link_menu"] == ["Turn Off", "Select", "Light head", "Light Everything", "Light Nothing"], "with a prim selected: %r" % got
+    assert got["tooltip"].endswith("only vase, head"), "a row's whole text over it: %r" % got
+    assert got["linked"] == "only vase, head" and got["unlinked"] == "only vase", "the head lit from the menu, undone: %r" % got
     assert any(s.endswith(",/Gallery/Lights/vaseSpot") for s in got["selected"]), "Select selects the prim: %r" % got
     assert got["reopened"] == [got["lit"]] * 2, "opened again: %r" % got
     assert got["no_file"] == 0 and got["file_back"] == got["lit"], "a missing file, then the file back: %r" % got

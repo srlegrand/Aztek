@@ -108,6 +108,9 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
     let Some(file) = file else { return usage() };
     crate::core::install_logger();
     let mut s = Session::new();
+    // The built-in plug-ins, as the application loads them: without USD's, a scene's stages (their prims and lights)
+    // were left out of the render.
+    crate::builtin_plugins::load_all(&mut s);
     // As the application: with no project named the project is the default one, so textures written by a name under
     // it are found and images given no folder go to its images, not to the folder the render was started in.
     if let Err(e) = crate::default_project::start(&mut s) {

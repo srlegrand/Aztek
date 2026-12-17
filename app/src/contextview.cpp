@@ -1,6 +1,7 @@
 #include "contextview.h"
 #include "host.h"
 
+#include <QToolTip>
 #include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -922,6 +923,12 @@ void ContextCanvas::mouseMoveEvent(QMouseEvent* e) {
     case Mode::Wire:
         break;
     case Mode::None: {
+        // A row's whole text, which the node's width may cut short (a stage light's links, say), over it.
+        int row_node = -1;
+        if (const int row = row_at(e->position(), &row_node); row >= 0)
+            QToolTip::showText(e->globalPosition().toPoint(), nodes_[row_node].rows[row].text, this);
+        else
+            QToolTip::hideText();
         bool out = true;
         const int at = port_at(e->position(), &out);
         if (at == hover_ && (at < 0 || out == hover_out_)) return;

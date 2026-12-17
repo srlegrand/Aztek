@@ -28,6 +28,7 @@ pub mod py_api;
 pub mod stages;
 pub mod translate;
 pub mod util;
+pub mod variants;
 
 use aztek_scene::session::Session;
 

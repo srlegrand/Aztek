@@ -1537,7 +1537,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "lighting" if is_any(g, shape, FILTER_TYPES) => filter_line(g, shape),
         "lighting" if stage_shape(g, id).is_some() => {
             let sh = stage_shape(g, id).unwrap_or(shape);
-            let line = match aztek_usd::lights::last_read(sh) {
+            let mut t = match aztek_usd::lights::last_read(sh) {
                 Some(l) if !l.is_empty() => {
                     let on = l.iter().filter(|x| x.visible).count();
                     let mut t = format!("{} light{}", l.len(), if l.len() == 1 { "" } else { "s" });
@@ -1553,9 +1553,13 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
                 _ => "no lights".to_string(),
             };
             match aztek_usd::render_settings::last_read(sh).map(|r| r.len()).unwrap_or(0) {
-                0 => line,
-                n => format!("{line}, {n} render settings"),
+                0 => {}
+                n => t.push_str(&format!(", {n} render settings")),
             }
+            if let Some(v) = aztek_usd::variants::last_read(sh).filter(|v| !v.is_empty()) {
+                t.push_str(&format!(", {} variant set{}", v.len(), if v.len() == 1 { "" } else { "s" }));
+            }
+            t
         }
         "lighting" => {
             let mut parts = Vec::new();
@@ -1751,12 +1755,64 @@ fn stage_shape(g: &Graph, id: NodeId) -> Option<NodeId> {
     dag::shapes(g, id, false).into_iter().find(|&s| aztek_usd::stages::is_proxy(g, s))
 }
 
-/// Reads each stage's lights again where its stage, time or filter changed, so the network shows them as they are.
+/// Reads each stage's lights, render settings and variant sets again where its stage, time or filter changed, so the network shows
+/// them as they are.
 pub fn refresh_stage_lights(g: &mut Graph) {
-    for shape in aztek_usd::stages::all_proxies(g) {
+    let shapes = aztek_usd::stages::all_proxies(g);
+    for &shape in &shapes {
         let _ = aztek_usd::lights::of_proxy(g, shape);
         let _ = aztek_usd::render_settings::of_proxy(g, shape);
+        let _ = aztek_usd::variants::of_proxy(g, shape);
     }
+    aztek_usd::variants::retain(&shapes);
+}
+
+/// A stage's variant sets as rows, after its lights: the prim, the set, the variant chosen and the others. The square
+/// steps to the next variant; the menu chooses any of them (`usdPrim -setVariant`, one undo step) or selects the prim.
+fn stage_variant_rows(g: &Graph, shape: NodeId, room: usize) -> Vec<Value> {
+    let Some(sets) = aztek_usd::variants::last_read(shape) else { return Vec::new() };
+    let proxy = g.path(shape);
+    let q = |t: &str| t.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut out: Vec<Value> = sets
+        .iter()
+        .take(room)
+        .enumerate()
+        .map(|(i, v)| {
+            let prim = format!("{proxy},{}", v.path);
+            let leaf = v.path.rsplit('/').next().unwrap_or(&v.path);
+            let set_to = |o: &str| format!("usdPrim -setVariant \"{}\" \"{}\" \"{}\"", q(&v.set), q(o), q(&prim));
+            let chosen = if v.selection.is_empty() {
+                "none chosen".to_string()
+            } else if v.chosen_is_known() {
+                v.selection.clone()
+            } else {
+                format!("{} (not one of its variants)", v.selection)
+            };
+            let others: Vec<&str> = v.options.iter().map(String::as_str).filter(|o| *o != v.selection).collect();
+            let mut text = format!("{leaf}  {}: {chosen}", v.set);
+            if v.options.is_empty() {
+                text.push_str("  no variants");
+            } else if !others.is_empty() {
+                text.push_str(&format!("  or {}", others.join(", ")));
+            }
+            let mut actions: Vec<Value> = Vec::new();
+            if let Some(n) = v.next().filter(|n| *n != v.selection) {
+                actions.push(json!([format!("Next: {n}"), set_to(n)]));
+            }
+            for o in &v.options {
+                if *o == v.selection {
+                    continue;
+                }
+                actions.push(json!([format!("Choose {o}"), set_to(o)]));
+            }
+            actions.push(json!(["Select", format!("select -r \"{}\"", q(&prim))]));
+            json!({"text": text, "on": v.chosen_is_known(), "index": 100_000 + i, "actions": actions, "settings": [], "set": "", "kind": "variant"})
+        })
+        .collect();
+    if sets.len() > room {
+        out.push(json!({"text": format!("{} more variant sets", sets.len() - room), "on": true, "index": Value::Null, "actions": [], "settings": [], "set": ""}));
+    }
+    out
 }
 
 /// A stage's render settings and their products as rows under its lights: each settings prim's size, camera and
@@ -1797,6 +1853,7 @@ fn stage_render_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
 fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
     let Some(lights) = aztek_usd::lights::last_read(shape) else { return Vec::new() };
     let proxy = g.path(shape);
+    let picked = picked_prims(g, shape, &lights);
     let mut out: Vec<Value> = lights
         .iter()
         .take(MAX_ROWS)
@@ -1814,8 +1871,9 @@ fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
             } else {
                 json!(["Turn On", format!("setAttr \"{prim}.visibility\" 1")])
             };
-            json!({"text": text, "on": l.visible, "index": i, "actions": [toggle, ["Select", format!("select -r \"{prim}\"")]],
-                "settings": [], "set": ""})
+            let mut actions = vec![toggle, json!(["Select", format!("select -r \"{prim}\"")])];
+            actions.extend(stage_link_actions(&prim, &l.light.links, &picked));
+            json!({"text": text, "on": l.visible, "index": i, "actions": actions, "settings": [], "set": ""})
         })
         .collect();
     if lights.len() > MAX_ROWS {
@@ -1824,10 +1882,54 @@ fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
     out
 }
 
+/// The most prims a light's menu offers to light or stop lighting one by one.
+const MAX_LINK_ENTRIES: usize = 12;
+
+/// The prims selected on this proxy's stage that are not its lights, by path.
+fn picked_prims(g: &Graph, shape: NodeId, lights: &[aztek_usd::lights::StageLight]) -> Vec<String> {
+    let names = [g.path(shape), g.full_path(shape)];
+    aztek_usd::prims::selected()
+        .into_iter()
+        .filter_map(|n| aztek_usd::prims::split_name(&n).filter(|(sh, _)| names.iter().any(|x| x == sh)).map(|(_, p)| p.to_string()))
+        .filter(|p| !lights.iter().any(|l| &l.path == p))
+        .collect()
+}
+
+/// A stage light's menu entries for its links: each selected prim lit or no longer lit, all of them at once when there
+/// are several, and everything or nothing.
+fn stage_link_actions(light: &str, links: &aztek_scene::harold::external::Links, picked: &[String]) -> Vec<Value> {
+    let leaf = |p: &str| p.rsplit('/').find(|x| !x.is_empty()).unwrap_or("/").to_string();
+    let mut out = Vec::new();
+    for p in picked.iter().take(MAX_LINK_ENTRIES) {
+        if links.lights(p) {
+            out.push(json!([format!("Stop Lighting {}", leaf(p)), format!("usdPrim -breakLightLink \"{p}\" \"{light}\"")]));
+        } else {
+            out.push(json!([format!("Light {}", leaf(p)), format!("usdPrim -lightLink \"{p}\" \"{light}\"")]));
+        }
+    }
+    if picked.len() > 1 {
+        if picked.iter().any(|p| !links.lights(p)) {
+            out.push(json!([format!("Light the {} Selected", picked.len()), format!("usdPrim -linkSelection \"{light}\"")]));
+        }
+        if picked.iter().any(|p| links.lights(p)) {
+            out.push(json!([format!("Stop Lighting the {} Selected", picked.len()), format!("usdPrim -breakSelection \"{light}\"")]));
+        }
+    }
+    if !links.all() {
+        out.push(json!(["Light Everything", format!("usdPrim -lightLink \"/\" \"{light}\"")]));
+    }
+    if links.include_root || !links.includes.is_empty() {
+        out.push(json!(["Light Nothing", format!("usdPrim -breakLightLink \"/\" \"{light}\"")]));
+    }
+    out
+}
+
 fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
     if let Some(sh) = stage_shape(g, id) {
         let mut out = stage_light_rows(g, sh);
         out.extend(stage_render_rows(g, sh));
+        let room = MAX_ROWS.saturating_sub(out.len()).max(1);
+        out.extend(stage_variant_rows(g, sh, room));
         return out;
     }
     if type_name(g, id) != aztek_scene::poly_edits::TYPE {
@@ -2047,6 +2149,8 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Light Filters", "Decay (on selected lights)", "{string $ls[] = `ls -sl -dag -type light`; string $d = `createNode aiLightDecay`; setAttr ($d + \".useFarAtten\") 1; setAttr ($d + \".farStart\") 5; setAttr ($d + \".farEnd\") 10; for ($l in $ls) connectAttr -na ($d + \".message\") ($l + \".aiFilters\"); select -r $d;}"),
     ("lighting", "Light Linking", "Make Light Links (selected lights and objects)", "lightlink -make -useActiveLights -useActiveObjects"),
     ("lighting", "Light Linking", "Break Light Links (selected lights and objects)", "lightlink -b -useActiveLights -useActiveObjects"),
+    ("lighting", "Light Linking", "Make Stage Light Links (selected stage lights and prims)", "{if (!`pluginInfo -q -loaded aztekUsd`) error \"Select a stage's lights and the prims they are to light\"; usdPrim -linkSelection;}"),
+    ("lighting", "Light Linking", "Break Stage Light Links (selected stage lights and prims)", "{if (!`pluginInfo -q -loaded aztekUsd`) error \"Select a stage's lights and the prims they are to light\"; usdPrim -breakSelection;}"),
     ("lighting", "Collections", "Collection of the Selected", "collection -fromSelection"),
     ("lighting", "Collections", "All Meshes", "collection -pattern \"*\" -types mesh"),
     ("lighting", "Collections", "All Lights", "collection -pattern \"*\" -types light"),

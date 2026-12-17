@@ -971,8 +971,31 @@ In the Lighting context the stage's node lists its lights as rows: the light's n
 (and exposure), and what of its stage it lights, by the last name of each path (`key  rect 4 x 2  3  all but ball`,
 `statueSpot  spot 28  2200  only statue`). Its line counts them (`6 lights,
 1 off`) and names what is set but not honoured. A row's square turns the light off and on (its `visibility`, one undo
-step); right click has Turn Off or Turn On and Select, which selects the prim. Making and breaking a stage light's
-links from the context is Lighting 6.1e2.
+step); right click has Turn Off or Turn On and Select, which selects the prim.
+
+Since 17/12/2026 (Lighting 6.1e2) a stage light's links are made and broken from there. With prims of the same stage
+selected (in the outliner or the view), a light's row menu has `Light <prim>` or `Stop Lighting <prim>` for each (up
+to 12), `Light the N Selected` and `Stop Lighting the N Selected` for several, and `Light Everything` and `Light
+Nothing`. The Tab menu's Light Linking has Make and Break Stage Light Links, between the stage lights and the other
+prims selected, on each light's own stage. Each is one undo step, and the stage's file is not written until it is
+saved. They run `usdPrim`:
+
+- `usdPrim -lightLink /path light` lights the prim and what is under it, `-breakLightLink /path light` stops; the prim
+  is a bare path or `proxy,/path` on the light's own stage, `/` meaning everything. Both may be given several times.
+- `usdPrim -linkSelection` and `-breakSelection` do it for the selected lights and prims; with a light named, for that
+  light and every other selected prim.
+- `usdPrim -q -lightLinks light` gives `includeRoot`, `includes`, `excludes` and the row's words.
+
+An edit writes the fewest entries that give the result (`Links::light`, `unlight` and `apply` in
+`harold/external.rs`): lighting a prim takes away excludes at and under it and includes under it, and includes it only
+when nothing above lights it; breaking is the same the other way round; entries that change nothing go (an exclude
+under an exclude, a prim included and excluded at once). `includeRoot` and both lists are written on the stage's edit
+target, an empty list written as one so a weaker layer's targets do not come back. A name that is not a light, a prim
+not there, another stage's prim, a selection with no light or no prim, and a stage whose file has gone are errors that
+change nothing; an edit that changes nothing leaves nothing to undo.
+
+Wires are not drawn or dragged for a stage light's links: a stage's prims are not nodes of the context, so its links
+are on the light's row and in its menu.
 
 `a_gallery_after_hours` (Lighting) is the example: a gallery at night whose room (planked floor, brick wall, four
 paintings, a bench, brass posts, a night guard) is the scene's own and whose sculptures, plinths, rope and lights are a
@@ -980,9 +1003,43 @@ stage held in the scene (`examples/tools/stages/gallery.usda`, put in by `mantis
 `examples/tools/mantis_scene_procs.mel`). A warm spot lights the marble statue alone and a cool one the glazed vase
 alone, by their links; a wall wash lights the wall and paintings but not the sculptures; a cool moon and a dim sky dome
 (an HDRI) light everything; the exit sign glows green; the cleaners' lights are off; and the guard's torch, keyed in
-the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_kept_from_one_prim` and
-`a_stage_light_turned_off` hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
+the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_kept_from_one_prim`,
+`a_stage_light_turned_off`, `a_stage_light_turned_to_the_other_prim` (links made by `usdPrim -lightLink`) and
+`a_stage_light_kept_from_two_picked_prims` (by `-breakSelection`) hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
 `crates/aztek_host/tests/context_graph.rs`.
+
+### A stage's variant sets
+
+Since 17/12/2026 the Lighting context shows a USD stage's variant sets, so a lighting rig held as variants (day and
+night, after hours and opening night) is chosen where the lights are seen (Lighting 6.1e4a;
+`crates/aztek_usd/src/variants.rs`, rows in `aztek_host/src/context_graph.rs`):
+
+- Under the stage's lights, a row for each variant set of each prim under its `primPath` and not under its
+  `excludePrimPaths`, in the stage's order: the prim's last name, the set, the variant chosen and the others
+  (`Lights  time: dusk  or day, night`). A set with nothing chosen says `none chosen`, and one whose choice is not among
+  its variants says `(not one of its variants)`; both are drawn struck out, since neither composes any of them.
+- The row's square steps to the next variant, round to the first. Right click has `Next: <variant>`, `Choose <variant>`
+  for each of the others and Select, which selects the prim. Each choice is `usdPrim -setVariant`, one undo step, on the
+  stage's edit target.
+- The stage's line counts them after its lights (`6 lights, 1 off, 1 variant set`). Past 40 rows, lights first, a last
+  row says how many more sets there are.
+- What a variant holds is what the stage composes: lights a variant adds light Harold's render and show as rows, those
+  it takes away go, and a rig with no lights leaves the default light to come on as before. Sets are read again only
+  when the stage or its filter changes; a stage whose file is missing has none and no failure.
+
+`a_gallery_after_hours` has an `evening` set on `/Gallery/Lights/Evening`: `afterHours` (chosen) adds nothing, and
+`openingNight` adds a warm fill over the room and two warm track spots. The unit scenes
+`a_stage_lighting_rig_by_variant` (a day and a night rig, night chosen) and `a_stage_variant_not_in_its_set` (the wrong
+way: a choice the set does not hold) hold one case each. Tests: `stage_lights.rs` and `context_graph.rs` as above.
+Per-shot overrides on a shared sequence as layers are 6.1e4b.
+
+Found on the way and fixed: `aztek -render` (and so Render Sequence and Compute's render node, which start it) began
+with none of the built-in plug-ins loaded, so a scene's USD stages were left out of a batch render: no prims, no stage
+lights, the default light on. It now loads them all, as the application does, whatever the Plug-in Manager's autoload
+says (`aztek_host/src/harold_view.rs`, `builtin_plugins::load_all`). Test: `crates/aztek_host/tests/render_batch.rs`,
+through the program (`AZTEK_BIN`). Seen, not fixed: a batch render of a Mantis example opened from its own folder looks
+for `sourceimages/wood.jpg` under the default project, not under `examples/mantis/`, so the gallery's bench legs render
+untextured there; the application and the gallery's pictures find it.
 
 ### A stage's render settings
 
