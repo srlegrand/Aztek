@@ -869,6 +869,13 @@ QMenu* MainWindow::display_menu() {
 // ---------------------------------------------------------------------------------------------------------------------
 // Windows and workspaces
 
+// The named windows are this window's children and are deleted after this body has run and the members are gone: their
+// destroyed signal must not reach named_windows_ then, or quitting with one open crashes.
+MainWindow::~MainWindow() {
+    for (QWidget* w : std::as_const(named_windows_))
+        if (w) disconnect(w, &QObject::destroyed, this, nullptr);
+}
+
 void MainWindow::show_named_window(const QString& name) {
     if (name == "modelingToolkit") {
         show_modeling_toolkit();
@@ -1257,6 +1264,7 @@ QMenu* MainWindow::windows_menu() {
     QMenu* render_ed = m->addMenu("Rendering Editors");
     render_ed->addAction(icon("renderView", 16), "Render View", [this] { show_render_view(this); });
     render_ed->addAction(icon("renderSettings", 16), "Render Settings...", [this] { show_render_settings(this); });
+    render_ed->addAction("Render Setup", [this] { show_named_window("renderSetup"); });
     render_ed->addAction("Render to Texture...", [this] { show_render_to_texture(this); });
     render_ed->addAction("UberShade", this, &MainWindow::show_hypershade);
     QMenu* rig_ed = m->addMenu("Rigging Editors");

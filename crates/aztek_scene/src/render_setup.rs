@@ -649,6 +649,17 @@ pub fn override_parts(g: &Graph, o: NodeId) -> (String, Option<String>, Option<S
     (attr, target, value)
 }
 
+/// What a selector holds: its pattern, its named objects (one a line in the file) and its type filter.
+pub fn selector_parts(g: &Graph, selector: NodeId) -> (String, Vec<String>, i64) {
+    let named = text(g, selector, "staticSelection").lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect();
+    (text(g, selector, "pattern"), named, number(g, selector, "typeFilter"))
+}
+
+/// Whether a node is one of the reference's render setup types Aztek keeps from a file without applying.
+pub fn is_not_applied(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| NOT_APPLIED.contains(&n.ty().name.as_str()))
+}
+
 /// A relative override's multiply and offset as render layers keep values (`f 2`, `v 1 0.5 0.5`); None for another
 /// node, and None for a part it does not have.
 pub fn relative_parts(g: &Graph, o: NodeId) -> Option<(Option<String>, Option<String>)> {

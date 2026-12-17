@@ -1065,3 +1065,9 @@ def deleteOverride(ov):
     layer = _layer_of(ov.name())
     _delete_item(ov.name())
     _refresh(layer)
+
+
+def nameToUserNode(name):
+    """The render setup object for a node of the setup by name (a layer, collection, selector or override), or None
+    for a name not in the scene or a node of another type. maya.app.renderSetup.model.utils shows it."""
+    return _wrap(name) if name else None

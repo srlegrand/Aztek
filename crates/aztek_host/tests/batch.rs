@@ -246,3 +246,56 @@ fn a_run_s_render_names_the_copy_of_the_scene_it_came_from() {
     std::fs::remove_file(&copy).unwrap();
     assert_eq!(status(&["--script", &script("metadata_missing.mel", &state("missing"))]), 0);
 }
+
+/// Quitting with editor windows open ends cleanly (found 17/12/2026: a window opened by name, such as Skin Tools or
+/// Render Setup, crashed Aztek on the way out, as the main window's list of them was gone before they were). Needs
+/// the real program (AZTEK_BIN) and xvfb-run; without them it says so and passes.
+#[test]
+fn quitting_with_editor_windows_open_ends_cleanly() {
+    let Some(bin) = std::env::var_os("AZTEK_BIN") else {
+        eprintln!("quitting_with_editor_windows_open_ends_cleanly: no AZTEK_BIN, not run");
+        return;
+    };
+    if Command::new("xvfb-run").arg("--help").output().is_err() {
+        eprintln!("quitting_with_editor_windows_open_ends_cleanly: no xvfb-run, not run");
+        return;
+    }
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let d = dir().join("quit_with_windows");
+    std::fs::create_dir_all(&d).unwrap();
+    let marker = d.join("opened.txt");
+    let body = format!(
+        r#"import time
+from PySide6.QtWidgets import QApplication
+from maya import mel
+names = ["RenderSetupWindow", "SkinToolsWindow", "SpreadSheetEditor", "ComponentEditorWindow", "ConnectionEditor",
+         "NamespaceEditor", "ChannelControlEditor", "ShapeEditor", "GridOptions", "UVSetEditor", "ExpressionEditor"]
+opened = []
+for n in names:
+    mel.eval(n)
+    end = time.time() + 0.3
+    while time.time() < end:
+        QApplication.processEvents()
+        time.sleep(0.02)
+    opened.append(n)
+open({marker:?}, "w").write("\n".join(opened))
+QApplication.instance().quit()
+"#,
+        marker = marker.to_string_lossy()
+    );
+    let script = d.join("open_and_quit.py");
+    std::fs::write(&script, body).unwrap();
+    let out = Command::new("xvfb-run")
+        .args(["-a", "-s", "-screen 0 1600x1000x24"])
+        .arg(&bin)
+        .arg("--script")
+        .arg(&script)
+        .env("XDG_CONFIG_HOME", d.join("config"))
+        .env("AZTEK_PREFS", d.join("prefs"))
+        .env("AZTEK_APP_DIR", d.join("app"))
+        .output()
+        .unwrap();
+    let opened = std::fs::read_to_string(&marker).unwrap_or_default();
+    assert_eq!(opened.lines().count(), 11, "not every window opened: {opened}\n{}", String::from_utf8_lossy(&out.stderr));
+    assert!(out.status.success(), "Aztek ended with {:?} after opening the windows: {}", out.status, String::from_utf8_lossy(&out.stderr));
+}

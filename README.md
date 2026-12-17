@@ -244,7 +244,11 @@ time the layer is made current, so they never apply twice. A layer's lights coll
 collection under it for each light the layer puts out, dims or tints, and its AOV collection turns the renderer's AOVs
 on or off for that layer alone, so a layer's render writes only the AOVs it wants; both come from files and from the
 model's `lightsCollectionInstance` and `aovCollectionInstance`. The commands the reference's scripts call on a setup answer here (`renderSetup -query -renderLayers`,
-`renderSetupFind`, `renderSetupSelect`, `renderSetupLegacyLayer`, `renderLayerMembers`). Its window comes next. A batch render (`aztek -render`,
+`renderSetupFind`, `renderSetupSelect`, `renderSetupLegacyLayer`, `renderLayerMembers`). The Render Setup window (Windows >
+Rendering Editors > Render Setup) shows the scene and each setup layer over its collections and overrides, with ticks
+for the visible layer, renderable and on; beside it the selected item's selector or value, to change in place; its
+menus and toolbar make, rename and delete layers, collections and overrides, each one undo step, and the Outliner's
+Find in Render Layers selects and marks there the collections that pick an object. A batch render (`aztek -render`,
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
 named after it, or the layers `-rl` names.
 
@@ -322,6 +326,9 @@ named after it, or the layers `-rl` names.
 
 ![Two screens: a ball and a box in the view, the Script Editor answering renderSetup -query -renderLayers, renderSetupLegacyLayer, renderSetupFind and renderLayerMembers, and in the Lighting context the setup layer beauty and its collection props drawn selected by renderSetupSelect](docs/mantis-lighting-render-setup-commands.png)
 *`a_render_setup_of_two_layers` asked about from MEL: the setup's layers, the render layer `beauty` drives, the collections that pick the ball's shape and the floor, which objects `beauty` holds, and `renderSetupSelect beauty props` selecting a layer and a collection in the Lighting context.*
+
+![The Render Setup window over Aztek: on the left the scene in bold as the visible one, the layer beauty over its collections props, propShapes, keys and extras and their overrides, and the layer shadow over the render settings collection, catcher and a collection turned off in grey; on the right the collection propShapes with its filter Shapes, its pattern and what it picks, and props marked in gold](docs/mantis-lighting-render-setup-window.png)
+*The Render Setup window on `a_render_setup_of_two_layers` after the check's clicks (a collection `extras`, an override of `visibility` and a layer `layer1` made from the window): `propShapes` selected with its selector (shapes, among what `props` picks) beside the tree, and `props` marked by Find in Render Layers for the ball.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
@@ -770,7 +777,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the render setup's window, and a layer chosen in the Render View; the rest of a
+there are any; a layer chosen in the Render View; the rest of a
 USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
