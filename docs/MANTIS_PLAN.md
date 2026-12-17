@@ -294,7 +294,7 @@ How an item is worked:
          Slices of d3c:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
            written, applied and made from the Python API: done 17/12/2026 (see Done).
-         - d3c2. The light and AOV collections.
+         - d3c2. The light and AOV collections. (in progress, 17/12/2026 05:45 UTC)
          - d3c3. A setup layer that follows the scene while current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
