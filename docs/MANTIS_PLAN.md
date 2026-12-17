@@ -345,7 +345,7 @@ How an item is worked:
      - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
        its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
        stopped: done 17/12/2026 (see Done).
-     - c2. The viewport's Harold picture made by a worker process.
+     - c2. The viewport's Harold picture made by a worker process (in progress, 17/12/2026 19:58 UTC).
    - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
      it: done 17/12/2026 (see Done). Left: a USD stage's prims drawn under the picture for their depth there.
 
