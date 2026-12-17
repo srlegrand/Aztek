@@ -39,14 +39,17 @@ struct Key {
     height: u32,
 }
 
-fn key(s: &Session, camera_node: &str, cam: &ViewCamera, width: u32, height: u32) -> Key {
+fn key(s: &Session, camera_node: &str, cam: Option<&ViewCamera>, width: u32, height: u32) -> Key {
+    // Through a camera node as it is, its place and lens are in the scene's version.
     let mut c = [0u64; 19];
-    for (i, v) in cam.to_world.to_cols_array().iter().enumerate() {
-        c[i] = v.to_bits();
+    if let Some(cam) = cam {
+        for (i, v) in cam.to_world.to_cols_array().iter().enumerate() {
+            c[i] = v.to_bits();
+        }
+        c[16] = cam.hfov.to_bits();
+        c[17] = cam.orthographic as u64;
+        c[18] = cam.ortho_width.to_bits();
     }
-    c[16] = cam.hfov.to_bits();
-    c[17] = cam.orthographic as u64;
-    c[18] = cam.ortho_width.to_bits();
     Key { version: s.graph.version(), time: s.graph.time().to_bits(), camera_node: camera_node.to_string(), camera: c, width, height }
 }
 
@@ -80,6 +83,16 @@ impl ViewRender {
     /// the running one goes on (or the same request failed before and was said then), `Err` with the reason when a
     /// start failed, once per request.
     pub fn update(&mut self, s: &mut Session, camera_node: &str, cam: &ViewCamera, width: u32, height: u32) -> Result<bool, String> {
+        self.update_with(s, camera_node, Some(cam), width, height)
+    }
+
+    /// As `update`, through a camera node as it stands in the scene (its own place, lens and film fit), as a render
+    /// through it is: the Lighting context's preview.
+    pub fn update_through_camera(&mut self, s: &mut Session, camera_node: &str, width: u32, height: u32) -> Result<bool, String> {
+        self.update_with(s, camera_node, None, width, height)
+    }
+
+    fn update_with(&mut self, s: &mut Session, camera_node: &str, cam: Option<&ViewCamera>, width: u32, height: u32) -> Result<bool, String> {
         let (width, height) = (width.max(1), height.max(1));
         let k = key(s, camera_node, cam, width, height);
         if self.key.as_ref() == Some(&k) {
@@ -101,10 +114,13 @@ impl ViewRender {
         }
     }
 
-    fn start(&mut self, s: &mut Session, camera_node: &str, cam: &ViewCamera, width: u32, height: u32) -> Result<(), String> {
+    fn start(&mut self, s: &mut Session, camera_node: &str, cam: Option<&ViewCamera>, width: u32, height: u32) -> Result<(), String> {
         // Through the view's camera when it is one, for its depth of field and the rest of its lens; a view through a
         // light renders through the scene's camera, moved to where the view is.
         let through = super::find_camera(&s.graph, Some(camera_node)).map(|_| camera_node.to_string());
+        if cam.is_none() && through.is_none() {
+            return Err(format!("{camera_node} is not a camera"));
+        }
         let req = Request { camera: through, width: Some(width), height: Some(height), interactive: true, ..Default::default() };
         let mut tr = std::mem::take(&mut self.translator);
         let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::translate(s, &mut tr, &req)));
@@ -120,21 +136,23 @@ impl ViewRender {
         let wanted = width as u64 * height as u64 * bytes_per_pixel(scene.options.aovs.len());
         if let Some(free) = crate::mesh_budget::free_memory() {
             if wanted > free {
-                return Err(format!("Harold in the view needs {} MB for a {width} by {height} picture and {} MB is free", wanted / 1_048_576, free / 1_048_576));
+                return Err(format!("Harold needs {} MB for a {width} by {height} picture and {} MB is free", wanted / 1_048_576, free / 1_048_576));
             }
         }
-        let c = &mut scene.camera;
-        // The view's own eye, without scale, as the camera node's is read.
-        let (_, r, t) = cam.to_world.to_scale_rotation_translation();
-        c.xforms = vec![glam::Mat4::from_rotation_translation(r.as_quat(), t.as_vec3())];
-        c.orthographic = cam.orthographic;
-        c.ortho_width = cam.ortho_width.max(1e-6) as f32;
-        // The view's field of view across its width, through the camera's film back.
-        c.film_fit = aztek_render::camera::FilmFit::Horizontal;
-        c.film_offset = glam::Vec2::ZERO;
-        c.lens_squeeze = 1.0;
-        let half = (cam.hfov.clamp(1e-3, 179.0).to_radians() * 0.5).tan();
-        c.focal_mm = (c.h_aperture as f64 * 25.4 * 0.5 / half) as f32;
+        if let Some(cam) = cam {
+            let c = &mut scene.camera;
+            // The view's own eye, without scale, as the camera node's is read.
+            let (_, r, t) = cam.to_world.to_scale_rotation_translation();
+            c.xforms = vec![glam::Mat4::from_rotation_translation(r.as_quat(), t.as_vec3())];
+            c.orthographic = cam.orthographic;
+            c.ortho_width = cam.ortho_width.max(1e-6) as f32;
+            // The view's field of view across its width, through the camera's film back.
+            c.film_fit = aztek_render::camera::FilmFit::Horizontal;
+            c.film_offset = glam::Vec2::ZERO;
+            c.lens_squeeze = 1.0;
+            let half = (cam.hfov.clamp(1e-3, 179.0).to_radians() * 0.5).tan();
+            c.focal_mm = (c.h_aperture as f64 * 25.4 * 0.5 / half) as f32;
+        }
         let threads = scene.options.threads;
         self.started += 1;
         self.shown = None;

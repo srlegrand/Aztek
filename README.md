@@ -256,10 +256,16 @@ named after it, or the layers `-rl` names. The Render View renders the layer cho
 current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
 layer's name. A USD stage's own lights light Harold's render without being imported:
 sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones moving, each lighting only the prims its
-light links take in, and they stand as rows under the stage in this context, each turned off and on with one click. A stage's
+light links take in, and they stand as rows under the stage in this context, each turned off and on with one click. The renderer's settings node shows Harold's live picture of the scene
+through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
+recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
+full and open the settings. A stage's
 own render settings, products and render vars are read as a renderer reads them: `usdRenderSettings -render` (or Render
 on their row under the stage) renders through the stage's camera at its resolution and writes each product to its file
 with the layers its vars name (beauty, albedo, normals, depth, the diffuse part).
+
+![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
+*`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*

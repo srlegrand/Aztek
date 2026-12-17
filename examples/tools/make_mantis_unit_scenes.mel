@@ -1448,6 +1448,44 @@ camera -n "shotCam"; move 0 26 26 shotCam; rotate -45 0 0 shotCam;
 mantisSave("lighting", "more_slides_than_the_view_holds");
 }
 
+// The live preview (Lighting 6.1f): a fruit bowl on a table seen through shotCam, the render camera, at a wide
+// picture (320 by 160), under a warm key and a cool fill. The renderer's settings in the Lighting context show
+// Harold's picture of it through shotCam.
+{
+file -f -new;
+polyCube -n "table" -w 8 -h 0.3 -d 5; move 0 1.5 0 table;
+mantisImage("table", "wood.jpg", 2, 0.5);
+polyCylinder -n "bowl" -r 1.3 -h 0.5 -sx 32; move 0 1.9 0 bowl;
+mantisColor("bowl", 0.85, 0.82, 0.75, 0.25, 0);
+polySphere -n "orange" -r 0.4; move -0.4 2.4 0.1 orange;
+mantisColor("orange", 0.95, 0.45, 0.08, 0.5, 0);
+polySphere -n "apple" -r 0.38; move 0.45 2.4 -0.1 apple;
+mantisColor("apple", 0.7, 0.08, 0.08, 0.35, 0);
+polySphere -n "plum" -r 0.3; move 0.05 2.45 0.55 plum;
+float $plumA[] = {0.3, 0.08, 0.35};
+float $plumB[] = {0.45, 0.15, 0.5};
+mantisPattern("plum", "noise", $plumA, $plumB, 2, 0.3);
+polyPlane -n "floor" -w 20 -h 20;
+mantisImage("floor", "planks.jpg", 4, 0.7);
+spotLight -n "key" -intensity 3 -coneAngle 50 -penumbra 10 -rgb 1 0.85 0.65; move 3 7 4 key; rotate -55 35 0 key;
+directionalLight -n "fill" -intensity 0.35 -rgb 0.6 0.7 1; rotate -30 -60 0 fill;
+camera -n "shotCam"; move 0 4.2 6.5 shotCam; rotate -20 0 0 shotCam;
+setAttr defaultResolution.width 320;
+setAttr defaultResolution.height 160;
+mantisSave("lighting", "a_live_preview_through_the_shot_camera");
+}
+// The live preview of a file that holds no camera: one light and a ball, the startup cameras deleted before saving.
+// Opened, the startup cameras are made again and the preview looks through persp.
+{
+file -f -new;
+polySphere -n "ball" -r 1;
+mantisColor("ball", 0.2, 0.5, 0.8, 0.4, 0);
+pointLight -n "bulb" -intensity 30; move 0 3 3 bulb;
+string $c;
+for ($c in {"persp", "top", "front", "side"}) { camera -e -startupCamera false $c; delete $c; }
+mantisSave("lighting", "a_live_preview_with_no_camera");
+}
+
 // ============================================================================================================= Compute
 // Three renders and a cache for one night (an example until 15/12/2026): the cache runs here, two at a time, and the
 // renders go to four machines over ssh. The whole of it reads top down: objects and cameras, what is written, the

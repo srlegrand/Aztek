@@ -76,7 +76,8 @@ struct ContextNode {
     // node in the row clear of it.
     QRectF button;
     QVector<ContextRow> rows;
-    // The picture under its name, as Harold draws it: "ball" for a material, "flat" for a texture, empty for none.
+    // The picture under its name, as Harold draws it: "ball" for a material, "flat" for a texture, "render" for the
+    // renderer's settings (the live preview of the scene), empty for none.
     QString swatch;
     QPointF pos;
 };
@@ -142,6 +143,11 @@ private:
     // Has the next swatch that is out of date and on screen drawn, one at a time and on a thread of Harold's, so the
     // view stays free to use.
     void render_next_swatch();
+    // The renderer's settings show Harold's live picture of the scene (`haroldPreview`): asked for while it refines,
+    // and again after each change to the scene, while the view is shown and the node is on screen.
+    QRectF preview_rect(const ContextNode& n) const;
+    void tick_preview();
+    void stop_preview();
 
     ContextView* owner_;
     QVector<ContextNode> nodes_;
@@ -177,6 +183,17 @@ private:
     QHash<QString, Swatch> swatches_;
     QHash<QString, QString> swatch_wanted_;
     QTimer* swatch_timer_ = nullptr;
+    // The live preview: the node that shows it, its picture and how it stands, and whether the user paused it.
+    QString preview_node_;
+    QImage preview_image_;
+    QString preview_status_;
+    bool preview_failed_ = false;
+    bool preview_running_ = false;
+    bool preview_paused_ = false;
+    QTimer* preview_timer_ = nullptr;
+protected:
+    void hideEvent(QHideEvent*) override;
+    void showEvent(QShowEvent*) override;
 };
 
 // The Context View as an editor window's content, for the panel menus and the workspace.

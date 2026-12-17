@@ -96,6 +96,126 @@ pub struct State {
     pub layer_queue: Vec<String>,
     /// The running render is one of several layers: when it ends its image is kept, named after its layer.
     pub keep_by_layer: bool,
+    /// The live previews (`haroldPreview`), by the id of what shows each: the Lighting context's.
+    pub previews: HashMap<String, super::view_render::ViewRender>,
+    /// Why each preview has nothing to look through: a reason is said once while any preview holds it.
+    pub preview_told: HashMap<String, String>,
+}
+
+/// The render camera a preview looks through: its shape, as `find_camera` reads a name, and the name to show.
+fn preview_camera(s: &Session, asked: Option<&str>) -> Result<(String, String), String> {
+    let g = &s.graph;
+    let shape = match asked {
+        Some(n) => super::find_camera(g, Some(n)).ok_or_else(|| format!("{n} is not a camera"))?,
+        None => super::find_camera(g, None).ok_or_else(|| "the scene has no camera to render through".to_string())?,
+    };
+    let path = g.path(shape);
+    let shown = g.node(g.parent(shape)).or_else(|| g.node(shape)).map(|n| n.name().to_string()).unwrap_or_default();
+    Ok((path, shown))
+}
+
+/// `haroldPreview`: Harold's live picture of the scene through the render camera, progressive, started again when the
+/// scene, the frame, the camera or the size changes, kept apart for each id. Every call says how it stands and hands
+/// over the picture when it has refined since the last call. Nothing it meets ends it: a scene with no camera, one
+/// that cannot be translated, a picture too large for the memory that is free, a render whose thread failed are its
+/// status and one warning each.
+fn preview_cmd(s: &mut Session, a: &Args) -> CmdResult {
+    let id = a.string("id", "lighting");
+    if a.bool("stop") {
+        s.extras.harold.preview_told.remove(&id);
+        let had = s.extras.harold.previews.remove(&id).map(|mut v| v.stop()).is_some();
+        return Ok(json!({"status": "stopped", "id": id, "was": had}));
+    }
+    if a.bool("stopAll") {
+        let n = s.extras.harold.previews.len();
+        s.extras.harold.preview_told.clear();
+        for (_, mut v) in s.extras.harold.previews.drain() {
+            v.stop();
+        }
+        return Ok(json!({"status": "stopped", "stopped": n}));
+    }
+    let (camera, shown) = match preview_camera(s, a.get("camera").and_then(Value::as_str)) {
+        Ok(c) => c,
+        Err(why) => {
+            // Nothing to look through: what ran stops, and the reason is the status, said once while it holds.
+            let mut v = s.extras.harold.previews.remove(&id).unwrap_or_default();
+            v.stop();
+            // Said once while it holds, however many previews ask: the Context View's and a script's.
+            let told = s.extras.harold.preview_told.values().any(|w| *w == why);
+            if !told {
+                log::warn!("Harold preview: {why}");
+            }
+            s.extras.harold.preview_told.insert(id.clone(), why.clone());
+            return Ok(json!({"status": "failed", "id": id, "message": why}));
+        }
+    };
+    // The size: the width asked (240 without it) and the height from the render settings' picture, as a render
+    // through the camera frames it, or the height asked.
+    let width = a.int("width", 240).clamp(8, 4096) as u32;
+    let height = match a.get("height").and_then(Value::as_i64) {
+        Some(h) => h.clamp(8, 4096) as u32,
+        None => {
+            let mut w = Vec::new();
+            let (o, _, _) = settings::read(&mut s.graph, &mut w);
+            let aspect = (o.width as f64 * o.pixel_aspect.max(1e-3) as f64) / o.height.max(1) as f64;
+            ((width as f64 / aspect.clamp(0.1, 10.0)).round() as u32).clamp(8, 4096)
+        }
+    };
+    let mut v = s.extras.harold.previews.remove(&id).unwrap_or_default();
+    let started = v.update_through_camera(s, &camera, width, height);
+    let mut out = json!({"id": id, "camera": shown, "width": width, "height": height});
+    match started {
+        Err(why) => {
+            log::warn!("Harold preview: {why}");
+            s.extras.harold.preview_told.insert(id.clone(), why.clone());
+            out["status"] = json!("failed");
+            out["message"] = json!(why);
+        }
+        Ok(_) if v.failure().is_some() => {
+            out["status"] = json!("failed");
+            out["message"] = json!(v.failure().unwrap_or_default());
+        }
+        Ok(_) => {
+            s.extras.harold.preview_told.remove(&id);
+            if let Some(why) = v.take_render_failure() {
+                log::warn!("Harold preview stopped: {why}");
+            }
+            let st = v.status().unwrap_or_default();
+            out["status"] = json!(if st.failed.is_some() {
+                "failed"
+            } else if st.done {
+                "done"
+            } else {
+                "rendering"
+            });
+            if let Some(why) = &st.failed {
+                out["message"] = json!(why);
+            }
+            out["pass"] = json!(st.pass);
+            out["passes"] = json!(st.passes);
+            out["seconds"] = json!(st.elapsed.as_secs_f64());
+            if let Some(pic) = v.picture(0) {
+                let file = match a.get("file").and_then(Value::as_str) {
+                    Some(f) => PathBuf::from(f),
+                    None => std::env::temp_dir().join(format!("aztek_preview_{}_{}.ppm", std::process::id(), id.replace(|c: char| !c.is_ascii_alphanumeric(), "_"))),
+                };
+                let mut bytes = format!("P6\n{} {}\n255\n", pic.width, pic.height).into_bytes();
+                bytes.extend(pic.rgba.chunks(4).flat_map(|c| [c[0], c[1], c[2]]));
+                match std::fs::write(&file, bytes) {
+                    Ok(()) => {
+                        out["file"] = json!(file.to_string_lossy());
+                        out["mean"] = json!(pic.mean);
+                    }
+                    Err(e) => {
+                        out["status"] = json!("failed");
+                        out["message"] = json!(format!("{}: {e}", file.display()));
+                    }
+                }
+            }
+        }
+    }
+    s.extras.harold.previews.insert(id, v);
+    Ok(out)
 }
 
 fn f(name: &str, short: &str, ty: ArgType, doc: &str) -> FlagDef {
@@ -1253,6 +1373,17 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("height", "h", ArgType::Int, "Image height."))
             .flag(f("region", "reg", ArgType::List, "x0 y0 x1 y1, pixels from the top left."))
     };
+    c.register(
+        Cmd::new("haroldPreview", "Harold's live picture of the scene through the render camera, progressive and started again when the scene, the frame, the camera or the size changes, as the Lighting context shows it. Each call says how it stands ({status: rendering, done or failed, pass, passes, camera, width, height, message}) and, when the picture has refined since the last call, writes it as a .ppm file and gives its path.", preview_cmd)
+            .flag(f("id", "id", ArgType::String, "Which preview: each id keeps a render of its own; lighting without it."))
+            .flag(f("camera", "cam", ArgType::String, "Camera to look through; the render camera without it."))
+            .flag(f("width", "w", ArgType::Int, "Picture width in pixels; 240 without it."))
+            .flag(f("height", "h", ArgType::Int, "Picture height; from the render settings' picture without it."))
+            .flag(f("file", "f", ArgType::String, "Where to write the picture; a temporary file without it."))
+            .flag(f("stop", "st", ArgType::Bool, "Stop this id's render and forget it."))
+            .flag(f("stopAll", "sa", ArgType::Bool, "Stop every preview."))
+            .undoable(false),
+    );
     c.register(
         Cmd::new("haroldSwatch", "A shading node as a small picture rendered by Harold: a material on a ball, a texture or utility flat over the UV square. Writes a .ppm file and returns its path, size and the node's signature; -signature alone gives the signature, which changes when the node or anything connected into it does; -background draws it without holding the scene.", swatch_cmd)
             .positional("node")
