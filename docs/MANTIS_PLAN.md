@@ -682,6 +682,11 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Lighting, the five scenes of a stage's shots (`a_terrace_in_three_shots` and the unit
+  scenes `a_live_preview_through_the_shot_camera`, `a_stage_sequence_alone`, `a_stage_shot_chosen_over_the_sequence`,
+  `a_stage_shot_whose_layer_is_missing`), run with the views drawing with OpenGL and in Harold (`AZTEK_VIEWPORT=opengl
+  AZTEK_VIEW_RENDERER=harold`, `AZTEK_STABILITY_SCENES='*shot*'` then `'*sequence*'`). Every button, menu entry, Tab
+  entry and drag pressed; Aztek was there at the end of both runs and the Script Editor got no error line. Nothing found.
 - 17/12/2026: Harold in the view, 7.1d: Harold in a view that draws with OpenGL (no Vulkan, or `AZTEK_VIEWPORT=opengl`).
   The Renderer menu offers Harold there (Default stays greyed); the OpenGL renderer has a `picture` program and texture
   (`crates/aztek_host/src/gl.rs`, `draw_picture`) that draws the progressive picture as the Vulkan view does, a quad
