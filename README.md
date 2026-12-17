@@ -686,7 +686,9 @@ picture. The manipulators, guides, gates and heads up display stay over the pict
 over. A picture too large for the memory free, a scene that cannot be translated or a render that fails is a line in
 the Script Editor, and the view goes on. Since 17/12/2026 the selection is drawn over the picture as well: a selected
 object's wire, Wireframe on Shaded, a mesh's points, edges and selected faces in component mode, and the grid round
-the objects, each hidden behind what stands in front of it. Next: the render in a worker process.
+the objects, each hidden behind what stands in front of it. Since 17/12/2026 a view that draws with OpenGL, on a
+machine with no Vulkan, has Harold too, with the selection and guides over the picture as in a Vulkan view. Next: the
+render in a worker process.
 
 ![Harold in the view: the still life through its camera, the sky HDRI behind it, refined in the view](docs/mantis-harold-in-the-view.png)
 *`a_still_life` with Harold chosen in the view's Renderer menu.*
@@ -700,6 +702,16 @@ hidden behind the objects.*
 
 ![The green box's front and top faces selected in face mode, their tint over Harold's picture](docs/mantis-harold-faces-over-picture.png)
 *The box's front and top faces selected in face mode: their tint and the box's edges over the render.*
+
+![Harold in a view drawn with OpenGL: the still life, the teapot selected with the Move tool](docs/mantis-harold-opengl-in-the-view.png)
+*`a_still_life` with Harold in a view that draws with OpenGL (`AZTEK_VIEWPORT=opengl`): the same picture, the
+manipulator and the teapot's wire over it.*
+
+![The red ball selected over Harold's picture in a view drawn with OpenGL](docs/mantis-harold-opengl-selection-over-picture.png)
+*`selection_over_harold` in an OpenGL view: the ball's wire and the grid over the render, as with Vulkan.*
+
+![The green box's faces selected in face mode over Harold's picture in a view drawn with OpenGL](docs/mantis-harold-opengl-faces-over-picture.png)
+*The box's selected faces tinted over the render in an OpenGL view.*
 
 ## The Mantis workspace and theme
 
@@ -853,7 +865,7 @@ stage's.*
 - `crates/aztek_scene/tests/harold_view.rs` renders through a view's camera and tries each way Harold in the view can
   fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes;
   `tools/ui_checks/harold_selection_over_picture.py` (run by `crates/aztek_host/tests/harold_view_over_picture.rs`)
-  looks for the selection, the selected faces and the grid over the picture.
+  looks for the selection, the selected faces and the grid over the picture, with Vulkan and (`--opengl`) with OpenGL.
 - `crates/aztek_host/tests/viewport_culling.rs` draws the unit scenes of single-sided and mirrored meshes in the real
   program, with Vulkan and with OpenGL, and checks which faces each view leaves out.
 
