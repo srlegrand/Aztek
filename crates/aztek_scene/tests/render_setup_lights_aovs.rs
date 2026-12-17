@@ -279,3 +279,26 @@ fn the_aov_node_deleted_while_the_layer_is_current() {
     assert!(close(num(&mut s, "rimShape.intensity"), 0.0));
     assert!(!harold_aovs(&mut s).contains(&"diffuse".to_string()));
 }
+
+#[test]
+fn the_render_setup_window_shows_them_as_collections() {
+    let (s, _) = read(&lights_and_aovs());
+    let w = aztek_scene::render_setup_cmds::window_state(&s.graph);
+    let shadow = w["layers"].as_array().unwrap().iter().find(|l| l["name"] == "shadow").unwrap().clone();
+    let child = |v: &Value, name: &str| v["children"].as_array().unwrap().iter().find(|c| c["name"] == name).cloned().unwrap_or_else(|| panic!("no {name} under {}", v["name"]));
+    let lights = child(&shadow, "shadowLights");
+    assert_eq!(lights["kind"], json!("lightsCollection"));
+    assert_eq!(lights["selector"]["pattern"], json!("*"));
+    assert_eq!(lights["picks"], json!(2));
+    let rim = child(&lights, "rimLight");
+    assert_eq!(rim["kind"], json!("lightsChildCollection"));
+    assert_eq!(rim["picked"], json!(["rimShape"]));
+    assert_eq!(child(&rim, "rimOut")["kind"], json!("absOverride"));
+    let aovs = child(&shadow, "shadowAovs");
+    assert_eq!(aovs["kind"], json!("aovCollection"));
+    let diffuse = child(&aovs, "diffuseAov");
+    assert_eq!(diffuse["kind"], json!("aovChildCollection"));
+    assert_eq!(diffuse["selector"]["aov"], json!("aiAOV_diffuse"));
+    assert_eq!(diffuse["picks"], json!(1));
+    assert_eq!(child(&diffuse, "diffuseOff")["value"], json!(false));
+}

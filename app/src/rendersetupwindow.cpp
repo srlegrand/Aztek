@@ -65,6 +65,10 @@ QString kind_label(const QString& kind) {
     if (kind == "layer") return "Render layer";
     if (kind == "collection") return "Collection";
     if (kind == "renderSettingsCollection") return "Render settings collection";
+    if (kind == "lightsCollection") return "Lights collection";
+    if (kind == "lightsChildCollection") return "Collection of one light";
+    if (kind == "aovCollection") return "AOV collection";
+    if (kind == "aovChildCollection") return "Collection of one AOV";
     if (kind == "absOverride") return "Absolute override";
     if (kind == "absUniqueOverride") return "Absolute override of one node";
     if (kind == "relOverride") return "Relative override";
@@ -73,7 +77,10 @@ QString kind_label(const QString& kind) {
     return "Kept from the file";
 }
 
-bool is_collection(const QString& kind) { return kind == "collection" || kind == "renderSettingsCollection"; }
+bool is_collection(const QString& kind) {
+    return kind == "collection" || kind == "renderSettingsCollection" || kind == "lightsCollection" || kind == "lightsChildCollection" ||
+           kind == "aovCollection" || kind == "aovChildCollection";
+}
 bool is_override(const QString& kind) {
     return kind == "absOverride" || kind == "absUniqueOverride" || kind == "relOverride" || kind == "relUniqueOverride";
 }
@@ -440,6 +447,15 @@ struct Window {
         const bool settings = o["kind"].toString() == "renderSettingsCollection";
         if (sel.isNull()) {
             form->addRow("Selector", new QLabel("none: the collection picks nothing", page));
+        } else if (sel.toObject().contains("aov")) {
+            // A collection of one AOV: the AOV node its selector names.
+            const QString was = sel.toObject()["aov"].toString();
+            auto* aov = new QLineEdit(was, page);
+            aov->setPlaceholderText("the AOV node, aiAOV_diffuse");
+            QObject::connect(aov, &QLineEdit::editingFinished, page, [this, name, aov, was] {
+                if (aov->text() != was) model(QString("node(%1).getSelector().setAOVNodeName(%2)").arg(pyq(name), pyq(aov->text())));
+            });
+            form->addRow("AOV", aov);
         } else if (!settings) {
             const QJsonObject s = sel.toObject();
             auto* filter = new QComboBox(page);
