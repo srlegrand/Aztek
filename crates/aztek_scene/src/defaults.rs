@@ -612,6 +612,68 @@ const TYPES: &[(&str, &str, &str, &str)] = &[
         msg next nxt
         bool selfEnabled selfEnabled 1
         bool enabled en 1 out"),
+    // The light and AOV collections (Lighting 6.1d3c2): laid out as a collection.
+    ("lightsCollection", "", "A render setup layer's collection of the scene's lights, and the collections of one light each under it.", "
+        msg selector sel
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool parentEnabled pen 1
+        bool isolateSelected isolateSelected 0
+        bool enabled en 1 out"),
+    ("lightsChildCollection", "", "A render setup collection of one light, and the overrides set on it.", "
+        msg selector sel
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool parentEnabled pen 1
+        bool isolateSelected isolateSelected 0
+        bool enabled en 1 out"),
+    ("aovCollection", "", "A render setup layer's collection of the renderer's AOVs, and the collections of one AOV each under it.", "
+        msg selector sel
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool parentEnabled pen 1
+        bool isolateSelected isolateSelected 0
+        bool enabled en 1 out"),
+    ("aovChildCollection", "", "A render setup collection of one AOV node, and the overrides set on it (enabled above all).", "
+        msg selector sel
+        msg firstChild cl
+        msg lastChild ch
+        msg listItems lit
+        int numIsolatedChildren nic 0 out
+        msg parentList pls
+        int parentNumIsolatedChildren pic 0
+        msg previous prv
+        msg next nxt
+        bool selfEnabled selfEnabled 1
+        bool parentEnabled pen 1
+        bool isolateSelected isolateSelected 0
+        bool enabled en 1 out"),
+    ("arnoldAOVChildSelector", "", "What an AOV child collection picks: the AOV node it names.", "
+        msg collection c
+        msg input in
+        msg output out
+        str arnoldAOVNodeName ann -"),
 ];
 
 /// The classification of a type here, for shadingNode and the Hypershade.

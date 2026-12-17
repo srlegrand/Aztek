@@ -240,6 +240,75 @@ assert cmds.getAttr("defaultResolution.width") == 320
 rs.switchToLayer(None)
 os.remove(rel_path)
 
+# The light and AOV collections (Lighting 6.1d3c2): a layer's lights collection picks every light; a collection of one
+# light under it holds the overrides on that light. The AOV collection holds a collection for each AOV the layer
+# changes, its selector naming the AOV node.
+scene()
+cmds.pointLight(name="rim")
+cmds.setAttr("rimShape.intensity", 2.0)
+for aov in ("diffuse", "specular"):
+    node = cmds.createNode("aiAOV", name="aiAOV_" + aov, skipSelect=True)
+    cmds.setAttr(node + ".name", aov, type="string")
+rs = renderSetup.instance()
+dusk = rs.createRenderLayer("dusk")
+assert not dusk.hasLightsCollectionInstance() and not dusk.hasAOVCollectionInstance()
+lights = dusk.lightsCollectionInstance()
+assert isinstance(lights, collection.LightsCollection) and dusk.hasLightsCollectionInstance()
+assert dusk.lightsCollectionInstance() == lights
+assert lights.getSelector().getFilterType() == selector.Filters.kLights and lights.getSelector().getPattern() == "*"
+rim = lights.createCollection("rim")
+assert isinstance(rim, collection.LightsChildCollection) and rim.parent() == lights
+assert rim.getSelector().getStaticSelection() == "rim"
+rim_out = rim.createAbsoluteOverride("rimShape", "intensity")
+rim_out.setAttrValue(0.0)
+aovs = dusk.aovCollectionInstance()
+assert isinstance(aovs, collection.AOVCollection) and dusk.aovCollectionInstance() == aovs
+diffuse = aovs.createCollection("diffuse")
+assert isinstance(diffuse, collection.AOVChildCollection)
+assert isinstance(diffuse.getSelector(), selector.AOVChildSelector)
+assert diffuse.getSelector().getAOVNodeName() == "aiAOV_diffuse"
+off = diffuse.createAbsoluteOverride("aiAOV_diffuse", "enabled")
+off.setAttrValue(False)
+nameless = aovs.createCollection("noSuchAov")
+assert nameless.getSelector().getAOVNodeName() == ""
+assert [c.name() for c in aovs.getCollections()] == ["diffuse", "noSuchAov"]
+rs.switchToLayer(dusk)
+assert cmds.getAttr("rimShape.intensity") == 0.0, cmds.getAttr("rimShape.intensity")
+assert cmds.getAttr("keyShape.intensity") == 1.0
+assert not cmds.getAttr("aiAOV_diffuse.enabled") and cmds.getAttr("aiAOV_specular.enabled")
+members = cmds.editRenderLayerMembers("rs_dusk", query=True, fullNames=True) or []
+assert any(m.endswith("rimShape") or m.endswith("|rim") for m in members) and any("key" in m for m in members), members
+# Edited while visible: in line at once, one undo step.
+nameless.getSelector().setAOVNodeName("aiAOV_specular")
+assert cmds.getAttr("aiAOV_specular.enabled")
+specular_off = nameless.createAbsoluteOverride("aiAOV_specular", "enabled")
+specular_off.setAttrValue(False)
+assert not cmds.getAttr("aiAOV_specular.enabled")
+cmds.undo()
+assert cmds.getAttr("aiAOV_specular.enabled")
+rim.setSelfEnabled(False)
+assert cmds.getAttr("rimShape.intensity") == 2.0, cmds.getAttr("rimShape.intensity")
+rim.setSelfEnabled(True)
+rs.switchToLayer(None)
+assert cmds.getAttr("rimShape.intensity") == 2.0 and cmds.getAttr("aiAOV_diffuse.enabled")
+# Saved and opened: the same collections, applied when switched to.
+la_path = os.path.join(tempfile.gettempdir(), "aztek_render_setup_lights_api.ma")
+cmds.file(rename=la_path)
+cmds.file(save=True, type="mayaAscii", force=True)
+cmds.file(la_path, open=True, force=True)
+rs = renderSetup.instance()
+dusk = rs.getRenderLayer("dusk")
+assert dusk.hasLightsCollectionInstance() and dusk.hasAOVCollectionInstance()
+assert dusk.aovCollectionInstance().getCollections()[0].getSelector().getAOVNodeName() == "aiAOV_diffuse"
+rs.switchToLayer(dusk)
+assert cmds.getAttr("rimShape.intensity") == 0.0 and not cmds.getAttr("aiAOV_diffuse.enabled")
+# Deleted: the layer's lights and AOVs as they were.
+collection.delete(dusk.aovCollectionInstance())
+assert cmds.getAttr("aiAOV_diffuse.enabled") and not dusk.hasAOVCollectionInstance()
+renderLayer.delete(dusk)
+assert cmds.getAttr("rimShape.intensity") == 2.0
+os.remove(la_path)
+
 # A new scene: no setup until asked for.
 cmds.file(new=True, force=True)
 assert not renderSetup.hasInstance()

@@ -70,9 +70,9 @@ elif _name.startswith("maya.app.renderSetup.model."):
     else:
         _names = {
             "renderLayer": {"RenderLayer": "RenderLayer", "DefaultRenderLayer": "DefaultRenderLayer", "create": "create", "delete": "delete"},
-            "collection": {"Collection": "Collection", "RenderSettingsCollection": "RenderSettingsCollection", "delete": "deleteCollection"},
+            "collection": {"Collection": "Collection", "RenderSettingsCollection": "RenderSettingsCollection", "LightsCollection": "LightsCollection", "LightsChildCollection": "LightsChildCollection", "AOVCollection": "AOVCollection", "AOVChildCollection": "AOVChildCollection", "delete": "deleteCollection"},
             "renderSettingsCollection": {"RenderSettingsCollection": "RenderSettingsCollection"},
-            "selector": {"SimpleSelector": "SimpleSelector", "Filters": "Filters"},
+            "selector": {"SimpleSelector": "SimpleSelector", "Filters": "Filters", "AOVChildSelector": "AOVChildSelector"},
             "override": {"AbsOverride": "AbsOverride", "AbsUniqueOverride": "AbsUniqueOverride", "RelOverride": "RelOverride", "RelUniqueOverride": "RelUniqueOverride", "delete": "deleteOverride"},
             "utils": {"nameToUserNode": "nameToUserNode"},
         }.get(_part, {})

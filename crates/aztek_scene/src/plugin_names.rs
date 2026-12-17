@@ -17,7 +17,7 @@ pub struct PluginName {
 }
 
 pub const PLUGINS: &[PluginName] = &[
-    PluginName { aztek: "harold", reference: &["mtoa"], node_types: &[], prefixes: &["ai"] },
+    PluginName { aztek: "harold", reference: &["mtoa"], node_types: &["arnoldAOVChildSelector"], prefixes: &["ai"] },
     PluginName { aztek: "humanoidIK", reference: &["mayaHIK"], node_types: &["CustomRigDefaultMappingNode", "CustomRigRetargeterNode"], prefixes: &["HIK"] },
     PluginName { aztek: "xjenToolkit", reference: &["xgenToolkit"], node_types: &[], prefixes: &["xgm"] },
     PluginName { aztek: "azSkinTools2", reference: &["ngSkinTools2"], node_types: &[], prefixes: &["ngst2"] },
@@ -42,7 +42,7 @@ pub const PLUGINS: &[PluginName] = &[
     PluginName {
         aztek: "aztekRenderSetup",
         reference: &["renderSetup.py"],
-        node_types: &["renderSetup", "renderSetupLayer", "collection", "renderSettingsCollection", "simpleSelector", "absOverride", "absUniqueOverride", "relOverride", "relUniqueOverride"],
+        node_types: &["renderSetup", "renderSetupLayer", "collection", "renderSettingsCollection", "simpleSelector", "absOverride", "absUniqueOverride", "relOverride", "relUniqueOverride", "lightsCollection", "lightsChildCollection", "aovCollection", "aovChildCollection"],
         prefixes: &[],
     },
     PluginName { aztek: "aztekBookmarks", reference: &["timeSliderBookmark"], node_types: &["timeSliderBookmark"], prefixes: &[] },

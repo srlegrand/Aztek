@@ -1158,6 +1158,44 @@ pointLight -n "lanternC" -intensity 0.6 -rgb 1 0.95 0.8; move -0.6 2.5 1.3 lante
 pointLight -n "lanternD" -intensity 0.6 -rgb 1 0.95 0.8; move 0.6 2.5 1.3 lanternD;
 mantisSave("lighting", "a_render_setup_layer_that_follows_the_scene");
 }
+// Light and AOV collections made by a script (Lighting 6.1d3c2): a writing desk at night under a desk lamp and the
+// moon through a window. "lampOnly" puts the moon out through its own collection under the layer's lights
+// collection; "moonOnly" puts the lamp out, tints the moon bluer, and turns the diffuse AOV off through the layer's
+// AOV collection, so it renders the beauty and specular only. Outside the layers both lights and both AOVs are on.
+{
+file -f -new;
+polyCube -n "desk" -w 6 -h 0.2 -d 3; move 0 1.5 0 desk;
+mantisImage("desk", "planks.jpg", 2, 0.5);
+polyCube -n "book" -w 1.4 -h 0.25 -d 1; move -1.4 1.725 0.3 book; rotate 0 18 0 book;
+mantisColor("book", 0.55, 0.12, 0.1, 0.6, 0);
+polyCylinder -n "mug" -r 0.3 -h 0.6 -sx 24; move 1.5 1.9 0.2 mug;
+float $mugA[] = {0.15, 0.3, 0.55};
+float $mugB[] = {0.85, 0.85, 0.8};
+mantisPattern("mug", "checker", $mugA, $mugB, 4, 0.3);
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.35, 0.3, 0.27, 0.8, 0);
+spotLight -n "lamp" -intensity 2.2 -coneAngle 55 -penumbra 8 -rgb 1 0.8 0.55; move -0.5 4 0.5 lamp; rotate -80 0 0 lamp;
+directionalLight -n "moon" -intensity 0.6 -rgb 0.75 0.8 1; rotate -35 60 0 moon;
+string $aov;
+for ($aov in {"diffuse", "specular"}) {
+    string $n = `createNode aiAOV -n ("aiAOV_" + $aov)`;
+    setAttr -type "string" ($n + ".name") $aov;
+}
+camera -n "shotCam"; move 0 4.5 6.5 shotCam; rotate -22 0 0 shotCam;
+python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
+    + "rs = renderSetup.instance()\n"
+    + "for name, out in (('lampOnly', 'moon'), ('moonOnly', 'lamp')):\n"
+    + "    layer = rs.createRenderLayer(name)\n"
+    + "    layer.createCollection(name + 'Props').getSelector().setPattern('desk, book, mug, floor')\n"
+    + "    lights = layer.lightsCollectionInstance()\n"
+    + "    lights.createCollection(out).createAbsoluteOverride(out + 'Shape', 'intensity').setAttrValue(0.0)\n"
+    + "    if name == 'moonOnly':\n"
+    + "        lights.createCollection('moon').createAbsoluteOverride('moonShape', 'color').setAttrValue((0.55, 0.65, 1.0))\n"
+    + "        aovs = layer.aovCollectionInstance()\n"
+    + "        aovs.createCollection('diffuse').createAbsoluteOverride('aiAOV_diffuse', 'enabled').setAttrValue(False)\n"
+    + "rs.switchToLayer(None)\n");
+mantisSave("lighting", "a_render_setup_with_light_and_aov_collections");
+}
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {
 file -f -new;

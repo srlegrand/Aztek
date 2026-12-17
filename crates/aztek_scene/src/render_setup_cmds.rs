@@ -53,7 +53,7 @@ fn ty(g: &Graph, id: NodeId) -> String {
 }
 
 fn is_collection(g: &Graph, id: NodeId) -> bool {
-    matches!(ty(g, id).as_str(), rs::COLLECTION | rs::SETTINGS_COLLECTION)
+    rs::is_collection(g, id)
 }
 
 fn is_override(g: &Graph, id: NodeId) -> bool {
@@ -419,6 +419,10 @@ fn window_item(g: &Graph, id: NodeId, current: Option<NodeId>, lit: &HashSet<Nod
         rs::LAYER => "layer",
         rs::COLLECTION => "collection",
         rs::SETTINGS_COLLECTION => "renderSettingsCollection",
+        rs::LIGHTS_COLLECTION => "lightsCollection",
+        rs::LIGHTS_CHILD => "lightsChildCollection",
+        rs::AOV_COLLECTION => "aovCollection",
+        rs::AOV_CHILD => "aovChildCollection",
         rs::ABS_OVERRIDE => "absOverride",
         rs::ABS_UNIQUE_OVERRIDE => "absUniqueOverride",
         rs::REL_OVERRIDE => "relOverride",
@@ -433,8 +437,12 @@ fn window_item(g: &Graph, id: NodeId, current: Option<NodeId>, lit: &HashSet<Nod
             o["visible"] = json!(legacy.is_some() && legacy == current);
             o["renderable"] = legacy.map_or(json!(false), |l| json!(plug_json(g, l, "renderable").as_bool().unwrap_or(true)));
         }
-        "collection" | "renderSettingsCollection" => {
+        k if rs::COLLECTIONS.contains(&k) => {
             match rs::selector(g, id) {
+                // An AOV child collection's selector names one AOV node.
+                Some(sel) if g.node(sel).is_some_and(|n| n.ty().name == rs::AOV_SELECTOR) => {
+                    o["selector"] = json!({"name": g.path(sel), "aov": plug_json(g, sel, "arnoldAOVNodeName").as_str().unwrap_or("")});
+                }
                 Some(sel) => {
                     let (pattern, named, filter) = rs::selector_parts(g, sel);
                     o["selector"] = json!({"name": g.path(sel), "pattern": pattern, "staticSelection": named, "typeFilter": filter});
@@ -469,7 +477,7 @@ fn window_item(g: &Graph, id: NodeId, current: Option<NodeId>, lit: &HashSet<Nod
         }
         _ => {}
     }
-    if matches!(kind, "layer" | "collection" | "renderSettingsCollection") {
+    if kind == "layer" || rs::COLLECTIONS.contains(&kind) {
         let mut children = Vec::new();
         for c in rs::children(g, id) {
             let shown = rs::is_shown(g, c) && !is_layer(g, c) || rs::is_not_applied(g, c);

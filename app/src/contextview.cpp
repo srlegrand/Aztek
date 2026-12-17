@@ -46,7 +46,7 @@ QColor kind_color(const ContextNode& n) {
     if (t.startsWith("poly")) return QColor(62, 96, 140);
     // A render layer and its overrides stand apart from the lights they hold and change.
     if (t == "renderLayer" || t == "renderSetupLayer") return QColor(86, 112, 150);
-    if (t == "collection" || t == "renderSettingsCollection") return QColor(98, 122, 150);
+    if (t == "collection" || t == "renderSettingsCollection" || t == "lightsCollection" || t == "lightsChildCollection" || t == "aovCollection" || t == "aovChildCollection") return QColor(98, 122, 150);
     if (t == "override" || t == "absOverride" || t == "absUniqueOverride" || t == "relOverride" || t == "relUniqueOverride") return QColor(112, 130, 160);
     if (n.home == "lighting") return QColor(150, 128, 56);
     if (n.home == "simulation") return QColor(58, 122, 128);

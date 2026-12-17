@@ -777,7 +777,7 @@ fn setup_net(g: &Graph, net: &mut Net) {
                 folded.push(s);
             }
         }
-        if is_any(g, parent, &[rs::COLLECTION, rs::SETTINGS_COLLECTION]) {
+        if rs::is_collection(g, parent) {
             let mut held: Vec<NodeId> = Vec::new();
             for p in rs::picks(g, parent) {
                 let o = as_object(g, p);
@@ -838,7 +838,7 @@ fn setup_line(g: &Graph, id: NodeId) -> String {
             if aztek_scene::render_layers::current(g) == Some(legacy) {
                 parts.insert(0, "current".into());
             }
-            let collections = rs::children(g, id).into_iter().filter(|&c| is_any(g, c, &[rs::COLLECTION, rs::SETTINGS_COLLECTION])).count();
+            let collections = rs::children(g, id).into_iter().filter(|&c| rs::is_collection(g, c)).count();
             parts.push(plural(collections, "collection"));
             let n = layer_objects(g, legacy).len();
             parts.push(if n == 0 { "holds nothing".into() } else { format!("holds {n}") });
@@ -847,7 +847,7 @@ fn setup_line(g: &Graph, id: NodeId) -> String {
                 parts.push(plural(o, "override"));
             }
         }
-        rs::COLLECTION | rs::SETTINGS_COLLECTION => {
+        t if rs::COLLECTIONS.contains(&t) => {
             match rs::selector(g, id) {
                 Some(s) => parts.extend(rs::selector_words(g, s)),
                 None => parts.push("no selector".into()),
@@ -901,7 +901,7 @@ fn setup_actions(g: &Graph, id: NodeId) -> Vec<Value> {
                 out.push(one("Select Members", format!("select -r `editRenderLayerMembers -q -fn {path}`")));
             }
         }
-        rs::COLLECTION | rs::SETTINGS_COLLECTION => {
+        t if rs::COLLECTIONS.contains(&t) => {
             let picked = rs::picks(g, id);
             if !picked.is_empty() {
                 out.push(one("Select What It Picks", format!("select -r -ne {}", quoted(picked))));

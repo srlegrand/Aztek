@@ -9,6 +9,16 @@
 //! had before them times their `multiply` plus their `offset`, each part alone for a colour. The value before them is
 //! what an override earlier in the layer set, else the value outside any layer. They take numbers and colours only.
 //!
+//! The light and AOV collections (Lighting 6.1d3c2). A layer's `lightsCollection` picks the scene's lights (a pattern
+//! of `*` filtered to lights, as the Python model makes it) and so makes them members of the layer; under it, each
+//! `lightsChildCollection` picks one light by name and holds the overrides on it. A named light transform stands for
+//! the light shapes under it, as with any selector filtered to shapes or lights. A layer's `aovCollection` holds an
+//! `aovChildCollection` for each AOV the layer changes: its selector (`arnoldAOVChildSelector`, the reference
+//! renderer's) names the `aiAOV` node in `arnoldAOVNodeName`, and its overrides set that node's attributes, `enabled`
+//! above all, so a layer renders its own AOVs. The lights and AOV collections do not narrow what the collections under
+//! them pick, and an AOV collection makes nothing a member. Read from the reference's documented interface as
+//! remembered; not checked against the reference itself here.
+//!
 //! Aztek keeps these nodes as the reference's files hold them, so a file round-trips, and works out from them what
 //! the driven render layer (render_layers.rs) holds: its members are what the collections pick, its adjustments the
 //! overrides' values. That is done when a file has been read and when the layer is made current, so switching to it
@@ -41,15 +51,35 @@ pub const ABS_OVERRIDE: &str = "absOverride";
 pub const ABS_UNIQUE_OVERRIDE: &str = "absUniqueOverride";
 pub const REL_OVERRIDE: &str = "relOverride";
 pub const REL_UNIQUE_OVERRIDE: &str = "relUniqueOverride";
+pub const LIGHTS_COLLECTION: &str = "lightsCollection";
+pub const LIGHTS_CHILD: &str = "lightsChildCollection";
+pub const AOV_COLLECTION: &str = "aovCollection";
+pub const AOV_CHILD: &str = "aovChildCollection";
+/// The reference renderer's selector of one AOV node, under an AOV child collection.
+pub const AOV_SELECTOR: &str = "arnoldAOVChildSelector";
 
 /// The node types of the render setup, kept and saved as the reference writes them.
-pub const TYPES: &[&str] = &[SETUP, LAYER, COLLECTION, SETTINGS_COLLECTION, SELECTOR, ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE, REL_OVERRIDE, REL_UNIQUE_OVERRIDE];
+pub const TYPES: &[&str] = &[SETUP, LAYER, COLLECTION, SETTINGS_COLLECTION, SELECTOR, ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE, REL_OVERRIDE, REL_UNIQUE_OVERRIDE, LIGHTS_COLLECTION, LIGHTS_CHILD, AOV_COLLECTION, AOV_CHILD, AOV_SELECTOR];
+
+/// Every kind of collection.
+pub const COLLECTIONS: &[&str] = &[COLLECTION, SETTINGS_COLLECTION, LIGHTS_COLLECTION, LIGHTS_CHILD, AOV_COLLECTION, AOV_CHILD];
+
+/// Collections whose picks are no members of the layer: render settings and AOVs.
+const NOT_MEMBERS: &[&str] = &[SETTINGS_COLLECTION, AOV_COLLECTION, AOV_CHILD];
+
+/// Collections that do not narrow what the collections under them pick.
+const PASS_THROUGH: &[&str] = &[LIGHTS_COLLECTION, AOV_COLLECTION];
+
+/// Whether a node is a collection of any kind.
+pub fn is_collection(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| COLLECTIONS.contains(&n.ty().name.as_str()))
+}
 
 /// The kinds of override this module applies.
 pub const OVERRIDES: &[&str] = &[ABS_OVERRIDE, ABS_UNIQUE_OVERRIDE, REL_OVERRIDE, REL_UNIQUE_OVERRIDE];
 
 /// The reference's other render setup types: kept from a file as unknown nodes, not applied.
-const NOT_APPLIED: &[&str] = &["lightsCollection", "lightsChildCollection", "aovCollection", "aovChildCollection", "connectionOverride", "shaderOverride", "materialOverride"];
+const NOT_APPLIED: &[&str] = &["connectionOverride", "shaderOverride", "materialOverride"];
 
 fn type_name(g: &Graph, id: NodeId) -> String {
     g.node(id).map(|n| n.ty().name.clone()).unwrap_or_default()
@@ -189,6 +219,25 @@ fn candidates(g: &Graph) -> Vec<NodeId> {
 
 /// What a selector picks, among `pool` when given.
 pub fn select(g: &Graph, selector: NodeId, pool: Option<&HashSet<NodeId>>, warnings: &mut Vec<String>) -> Vec<NodeId> {
+    if is(g, selector, AOV_SELECTOR) {
+        // One AOV node, by name.
+        let name = text(g, selector, "arnoldAOVNodeName");
+        let name = name.trim();
+        if name.is_empty() {
+            return Vec::new();
+        }
+        return match g.find(name) {
+            Ok(Some(id)) if is(g, id, "aiAOV") => vec![id].into_iter().filter(|id| pool.is_none_or(|p| p.contains(id))).collect(),
+            Ok(Some(_)) => {
+                warnings.push(format!("{}: {name} is no AOV", g.path(selector)));
+                Vec::new()
+            }
+            _ => {
+                warnings.push(format!("{}: {name} is not in the scene", g.path(selector)));
+                Vec::new()
+            }
+        };
+    }
     let filter = number(g, selector, "typeFilter");
     if !(0..=4).contains(&filter) {
         warnings.push(format!("{}: type filter {filter} is not known here; any node is taken", g.path(selector)));
@@ -199,6 +248,10 @@ pub fn select(g: &Graph, selector: NodeId, pool: Option<&HashSet<NodeId>>, warni
         match g.find(line) {
             Ok(Some(id)) => {
                 picked.insert(id);
+                // A named transform stands for the shapes or lights under it when the filter takes only those.
+                if matches!(filter, 2 | 4) {
+                    picked.extend(g.descendants(id));
+                }
             }
             _ => warnings.push(format!("{}: {line} is not in the scene", g.path(selector))),
         }
@@ -354,23 +407,28 @@ impl Walk<'_> {
         if depth > 64 || !enabled(g, c) {
             return;
         }
-        let settings = is(g, c, SETTINGS_COLLECTION);
-        let picked = match source(g, c, "selector").filter(|&s| is(g, s, SELECTOR)) {
+        let kind = type_name(g, c);
+        let picked = match selector(g, c) {
             Some(s) => select(g, s, pool, self.warnings),
             None => Vec::new(),
         };
-        if !settings {
+        if !NOT_MEMBERS.contains(&kind.as_str()) {
             self.out.members.extend(picked.iter().copied().filter(|&n| g.node(n).is_some_and(|x| x.ty().dag)));
         }
-        let mut within: HashSet<NodeId> = HashSet::new();
-        for &n in &picked {
-            within.insert(n);
-            within.extend(g.descendants(n));
-        }
+        let within: Option<HashSet<NodeId>> = if PASS_THROUGH.contains(&kind.as_str()) {
+            pool.cloned()
+        } else {
+            let mut w = HashSet::new();
+            for &n in &picked {
+                w.insert(n);
+                w.extend(g.descendants(n));
+            }
+            Some(w)
+        };
         for child in children(g, c) {
             let ty = type_name(g, child);
             match ty.as_str() {
-                COLLECTION | SETTINGS_COLLECTION => self.collection(g, child, Some(&within), depth + 1),
+                t if COLLECTIONS.contains(&t) => self.collection(g, child, within.as_ref(), depth + 1),
                 ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE | REL_OVERRIDE | REL_UNIQUE_OVERRIDE => {
                     if !enabled(g, child) {
                         continue;
@@ -565,7 +623,10 @@ pub fn drives(g: &Graph, legacy: NodeId) -> bool {
 /// Whether a node is one the Lighting context shows of a render setup: its layers, collections and overrides. The
 /// setup's root and the selectors are not: a selector is a part of its collection.
 pub fn is_shown(g: &Graph, id: NodeId) -> bool {
-    g.node(id).is_some_and(|n| matches!(n.ty().name.as_str(), LAYER | COLLECTION | SETTINGS_COLLECTION | ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE | REL_OVERRIDE | REL_UNIQUE_OVERRIDE))
+    g.node(id).is_some_and(|n| {
+        let t = n.ty().name.as_str();
+        t == LAYER || COLLECTIONS.contains(&t) || OVERRIDES.contains(&t)
+    })
 }
 
 /// Whether the list item itself is on, whatever the lists above it are.
@@ -580,7 +641,7 @@ pub fn parent(g: &Graph, item: NodeId) -> Option<NodeId> {
 
 /// A collection's selector.
 pub fn selector(g: &Graph, collection: NodeId) -> Option<NodeId> {
-    source(g, collection, "selector").filter(|&s| is(g, s, SELECTOR))
+    source(g, collection, "selector").filter(|&s| is(g, s, SELECTOR) || is(g, s, AOV_SELECTOR))
 }
 
 /// What a collection picks, among what the collections above it pick, whether or not it is on. Nothing for a node
@@ -590,7 +651,7 @@ pub fn picks(g: &Graph, collection: NodeId) -> Vec<NodeId> {
     let mut seen = HashSet::new();
     let mut at = Some(collection);
     while let Some(c) = at {
-        if !(is(g, c, COLLECTION) || is(g, c, SETTINGS_COLLECTION)) || !seen.insert(c) || chain.len() > 64 {
+        if !is_collection(g, c) || !seen.insert(c) || chain.len() > 64 {
             break;
         }
         chain.push(c);
@@ -607,6 +668,9 @@ pub fn picks(g: &Graph, collection: NodeId) -> Vec<NodeId> {
             Some(s) => select(g, s, pool.as_ref(), &mut warnings),
             None => Vec::new(),
         };
+        if PASS_THROUGH.contains(&type_name(g, c).as_str()) {
+            continue;
+        }
         let mut within = HashSet::new();
         for &n in &picked {
             within.insert(n);
@@ -620,6 +684,11 @@ pub fn picks(g: &Graph, collection: NodeId) -> Vec<NodeId> {
 /// What a selector is set to pick by, in a few words: `"ball, box"`, `2 named`, `lights`.
 pub fn selector_words(g: &Graph, selector: NodeId) -> Vec<String> {
     let mut out = Vec::new();
+    if is(g, selector, AOV_SELECTOR) {
+        let name = text(g, selector, "arnoldAOVNodeName");
+        out.push(if name.trim().is_empty() { "names no AOV".into() } else { format!("AOV {}", name.trim()) });
+        return out;
+    }
     let named = text(g, selector, "staticSelection").lines().filter(|l| !l.trim().is_empty()).count();
     if named > 0 {
         out.push(format!("{named} named"));
