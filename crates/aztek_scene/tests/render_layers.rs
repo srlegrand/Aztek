@@ -348,3 +348,134 @@ connectAttr "ballShape.vis" "shadowPass.adjs[0].plg";
     switch(&mut s, "shadowPass");
     assert_eq!(get(&mut s, "ballShape.primaryVisibility"), json!(false));
 }
+
+// A render per layer (Lighting 6.1d4).
+
+/// The stage at 16 by 16, one sample, PNGs under a folder of the test's own.
+fn small_stage(tag: &str) -> (Session, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("aztek_layers_{tag}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut s = stage();
+    set(&mut s, "defaultResolution.width", json!(16));
+    set(&mut s, "defaultResolution.height", json!(16));
+    set(&mut s, "defaultHaroldRenderOptions.AASamples", json!(1));
+    set(&mut s, "defaultHaroldDriver.ai_translator", json!("png"));
+    set(&mut s, "defaultRenderGlobals.imageFilePrefix", json!(format!("{}/<Scene>", dir.display())));
+    (s, dir)
+}
+
+fn files(v: Value) -> Vec<String> {
+    v.as_array().unwrap().iter().map(|f| f.as_str().unwrap().replace('\\', "/")).collect()
+}
+
+#[test]
+fn a_batch_render_renders_every_renderable_layer_into_a_folder_of_its_own() {
+    let (mut s, dir) = small_stage("every");
+    run(&mut s, "createRenderLayer", json!({"args": ["ball", "key"], "name": "ballPass"}));
+    run(&mut s, "createRenderLayer", json!({"args": ["box", "key"], "name": "boxPass"}));
+    run(&mut s, "createRenderLayer", json!({"args": ["floor"], "name": "offPass"}));
+    set(&mut s, "offPass.renderable", json!(0));
+    // The ball's layer turns the light up; outside it the light keeps its value.
+    switch(&mut s, "ballPass");
+    run(&mut s, "editRenderLayerAdjustment", json!({"args": ["keyShape.intensity"]}));
+    set(&mut s, "keyShape.intensity", json!(7.0));
+    switch(&mut s, "boxPass");
+    let got = files(run(&mut s, "hrender", json!({"batch": true, "camera": "persp"})));
+    let d = dir.display().to_string().replace('\\', "/");
+    assert_eq!(got, vec![format!("{d}/masterLayer/untitled.png"), format!("{d}/ballPass/untitled.png"), format!("{d}/boxPass/untitled.png")]);
+    for f in &got {
+        assert!(std::path::Path::new(f).exists(), "{f}");
+    }
+    assert!(!dir.join("offPass").exists(), "a layer that is not renderable is not rendered");
+    // The layer current before is current again, with its values.
+    assert_eq!(current(&mut s), json!("boxPass"));
+    assert_eq!(get(&mut s, "keyShape.intensity"), json!(1.0));
+    switch(&mut s, "ballPass");
+    assert_eq!(get(&mut s, "keyShape.intensity"), json!(7.0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn render_layers_named_render_alone_and_a_wrong_name_renders_nothing() {
+    let (mut s, dir) = small_stage("named");
+    run(&mut s, "createRenderLayer", json!({"args": ["ball"], "name": "ballPass"}));
+    run(&mut s, "createRenderLayer", json!({"args": ["box"], "name": "boxPass"}));
+    let d = dir.display().to_string().replace('\\', "/");
+    let got = files(run(&mut s, "hrender", json!({"batch": true, "camera": "persp", "renderLayer": "boxPass, masterLayer"})));
+    assert_eq!(got, vec![format!("{d}/boxPass/untitled.png"), format!("{d}/masterLayer/untitled.png")]);
+    assert!(!dir.join("ballPass").exists());
+    let e = s.run("hrender", json!({"batch": true, "camera": "persp", "renderLayer": "boxPass,nothingHere"})).unwrap_err();
+    assert!(e.to_string().contains("nothingHere is not a render layer"), "{e}");
+    let e = s.run("hrender", json!({"batch": true, "camera": "persp", "renderLayer": "ball"})).unwrap_err();
+    assert!(e.to_string().contains("ball is not a render layer"), "{e}");
+    assert_eq!(current(&mut s), json!("defaultRenderLayer"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn no_renderable_layer_is_an_error_and_a_failing_layer_puts_the_current_one_back() {
+    let (mut s, dir) = small_stage("none");
+    run(&mut s, "createRenderLayer", json!({"args": ["ball"], "name": "ballPass", "makeCurrent": true}));
+    set(&mut s, "ballPass.renderable", json!(0));
+    set(&mut s, "defaultRenderLayer.renderable", json!(0));
+    let e = s.run("hrender", json!({"batch": true, "camera": "persp"})).unwrap_err();
+    assert!(e.to_string().contains("no render layer is renderable"), "{e}");
+    set(&mut s, "ballPass.renderable", json!(1));
+    set(&mut s, "defaultRenderLayer.renderable", json!(1));
+    // A camera that is not there fails the first layer; the layer current before stays current.
+    assert!(s.run("hrender", json!({"batch": true, "camera": "noSuchCamera"})).is_err());
+    assert_eq!(current(&mut s), json!("ballPass"));
+    // Rendering the same twice writes the same files again.
+    let a = files(run(&mut s, "hrender", json!({"batch": true, "camera": "persp"})));
+    let b = files(run(&mut s, "hrender", json!({"batch": true, "camera": "persp"})));
+    assert_eq!(a, b);
+    assert_eq!(a.len(), 2);
+    assert_eq!(current(&mut s), json!("ballPass"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_prefix_that_names_the_layer_keeps_its_own_folders() {
+    let (mut s, dir) = small_stage("token");
+    run(&mut s, "createRenderLayer", json!({"args": ["ball"], "name": "ballPass"}));
+    set(&mut s, "defaultRenderGlobals.imageFilePrefix", json!(format!("{}/shot_<RenderLayer>", dir.display())));
+    let d = dir.display().to_string().replace('\\', "/");
+    let got = files(run(&mut s, "hrender", json!({"batch": true, "camera": "persp"})));
+    assert_eq!(got, vec![format!("{d}/shot_masterLayer.png"), format!("{d}/shot_ballPass.png")]);
+    // A sequence on its own renders the current layer, by its name; one frame is not numbered.
+    switch(&mut s, "ballPass");
+    let got = files(run(&mut s, "hrender", json!({"seq": "3", "camera": "persp"})));
+    assert_eq!(got, vec![format!("{d}/shot_ballPass.png")]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn render_settings_names_each_layers_images() {
+    let (mut s, _dir) = small_stage("names");
+    set(&mut s, "defaultRenderGlobals.imageFilePrefix", json!("<Scene>"));
+    let q = |s: &mut Session, extra: Value| {
+        let mut call = json!({"firstImageName": true});
+        if let (Some(c), Value::Object(e)) = (call.as_object_mut(), extra) {
+            c.extend(e);
+        }
+        run(s, "renderSettings", call)
+    };
+    assert_eq!(q(&mut s, json!({})), json!(["untitled.png"]));
+    run(&mut s, "createRenderLayer", json!({"args": ["ball"], "name": "ballPass"}));
+    assert_eq!(q(&mut s, json!({})), json!(["masterLayer/untitled.png"]));
+    assert_eq!(q(&mut s, json!({"layer": "ballPass"})), json!(["ballPass/untitled.png"]));
+    switch(&mut s, "ballPass");
+    assert_eq!(q(&mut s, json!({})), json!(["ballPass/untitled.png"]));
+    assert!(s.run("renderSettings", json!({"firstImageName": true, "layer": "box"})).is_err());
+}
+
+#[test]
+fn the_layer_folder_goes_before_the_file_name() {
+    use aztek_scene::harold::commands::with_layer_folder;
+    assert_eq!(with_layer_folder(""), "<RenderLayer>/<Scene>");
+    assert_eq!(with_layer_folder("<Scene>"), "<RenderLayer>/<Scene>");
+    assert_eq!(with_layer_folder("/out/shots/<Scene>_<Camera>"), "/out/shots/<RenderLayer>/<Scene>_<Camera>");
+    assert_eq!(with_layer_folder("a/<renderlayer>/b"), "a/<renderlayer>/b");
+    assert_eq!(with_layer_folder("x_<Layer>"), "x_<Layer>");
+}

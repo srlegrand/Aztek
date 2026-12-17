@@ -128,6 +128,7 @@ pub fn register_types() {
         };
         let mut render = vec![
             text("camera", "cam", "", "The camera rendered through; empty, the render settings' camera."),
+            text("renderLayers", "rls", "", "The render layers rendered, comma between names (masterLayer is the default layer); empty, every renderable one, each into a folder of its own when the scene has layers, as a batch render does."),
             short(bool_attr("sceneInMetadata", false, "In a job's run, write the path of the run's copy of the scene and the copy's SHA-256 into each EXR's header (aztek:scene, aztek:sceneSha256). imageScene reads them back."), "sim"),
         ];
         render.extend(frames());
@@ -430,7 +431,8 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
             }
         }
         let before = std::mem::replace(&mut s.extras.harold.exr_attributes, named);
-        let result = aztek_scene::harold::commands::render_frames(s, &request, &share);
+        let layers = string(&s.graph, id, "renderLayers");
+        let result = aztek_scene::harold::commands::batch_layers(&s.graph, Some(&layers)).and_then(|l| aztek_scene::harold::commands::render_layers(s, &request, &share, &l));
         let named = std::mem::replace(&mut s.extras.harold.exr_attributes, before);
         let files: Vec<Value> = result.map_err(|e| CommandError::new(format!("{name}: {e}")))?.into_iter().map(Value::from).collect();
         if !named.is_empty() {

@@ -12,6 +12,8 @@ use aztek_render::film::{aov_kind, AOV_NAMES};
 use aztek_render::render::{JobOptions, Render};
 use aztek_render::scene::Scene;
 use glam::Vec4;
+
+use crate::NodeId;
 use serde_json::{json, Value};
 
 use super::{settings, Request, Translator};
@@ -224,9 +226,130 @@ pub fn write_current(s: &mut Session, path: &str) -> Result<Vec<String>, String>
     aztek_render::output::write_film_with(&film, p, fmt, false, &extra, &s.extras.harold.exr_attributes)
 }
 
-/// Renders frames to completion and writes them, as batch rendering does. Returns the files written.
+/// The name a render layer goes by in file names (`<RenderLayer>`): the default layer is `masterLayer`, as the
+/// reference names it there; any other layer its own name.
+pub fn layer_file_name(g: &crate::Graph, layer: NodeId) -> String {
+    if Some(layer) == crate::render_layers::default_layer(g) {
+        return "masterLayer".into();
+    }
+    g.node(layer).map_or_else(|| "masterLayer".into(), |n| n.name().to_string())
+}
+
+/// The current render layer's name in file names.
+fn current_layer_file_name(g: &crate::Graph) -> String {
+    crate::render_layers::current(g).map_or_else(|| "masterLayer".into(), |l| layer_file_name(g, l))
+}
+
+/// Whether the scene has layers besides the default one, so each layer's images go into a folder of its own when
+/// the prefix does not name the layer itself.
+fn layered(g: &crate::Graph) -> bool {
+    !crate::render_layers::all(g).is_empty()
+}
+
+/// A prefix that puts each layer's images in a folder named after the layer, as the reference does when a scene has
+/// render layers and the prefix has no `<RenderLayer>`: `<Scene>` becomes `<RenderLayer>/<Scene>`, and
+/// `/out/<Scene>` becomes `/out/<RenderLayer>/<Scene>`.
+pub fn with_layer_folder(prefix: &str) -> String {
+    let lower = prefix.to_lowercase();
+    if lower.contains("<renderlayer>") || lower.contains("<layer>") {
+        return prefix.to_string();
+    }
+    let p = if prefix.is_empty() { "<Scene>" } else { prefix };
+    match p.rfind('/') {
+        Some(i) => format!("{}<RenderLayer>/{}", &p[..=i], &p[i + 1..]),
+        None => format!("<RenderLayer>/{p}"),
+    }
+}
+
+/// The layers a batch render renders. Named (comma or space between names, `masterLayer` for the default layer):
+/// those, in the order given; a name that is no render layer is an error. Else every layer whose `renderable` is on,
+/// the default layer first; with no layer but the default one, the current layer alone, as before layers existed.
+pub fn batch_layers(g: &crate::Graph, names: Option<&str>) -> Result<Vec<NodeId>, String> {
+    use crate::render_layers as rl;
+    let def = rl::default_layer(g);
+    let text = names.map(str::trim).unwrap_or("");
+    // The reference's -rl also takes a truth: on renders every renderable layer, off the current one alone.
+    match text.to_ascii_lowercase().as_str() {
+        "false" | "off" | "no" | "0" => return Ok(rl::current(g).into_iter().collect()),
+        "true" | "on" | "yes" | "1" => return batch_layers(g, None),
+        _ => {}
+    }
+    if !text.is_empty() {
+        let mut out = Vec::new();
+        for n in text.split([',', ' ', ';']).map(str::trim).filter(|n| !n.is_empty()) {
+            let id = if n == "masterLayer" { def } else { g.find(n).ok().flatten().filter(|&id| rl::is_layer(g, id)) };
+            let Some(id) = id else { return Err(format!("{n} is not a render layer")) };
+            if !out.contains(&id) {
+                out.push(id);
+            }
+        }
+        return Ok(out);
+    }
+    let renderable = |id: NodeId| g.node(id).and_then(|n| n.ty().attr_index("renderable").map(|a| n.value(a).scalar().unwrap_or(1.0) != 0.0)).unwrap_or(true);
+    let others = rl::all(g);
+    if others.is_empty() {
+        return Ok(rl::current(g).into_iter().collect());
+    }
+    let out: Vec<NodeId> = def.into_iter().chain(others).filter(|&id| renderable(id)).collect();
+    if out.is_empty() {
+        return Err("no render layer is renderable".into());
+    }
+    Ok(out)
+}
+
+/// Renders the frames once for each layer, making each current in turn (its members alone render, its adjusted
+/// values hold) and the layer current before current again at the end, also when a layer fails. A scene with layers
+/// writes each layer's images into a folder of its own unless the prefix names the layer. Returns the files written.
+pub fn render_layers(s: &mut Session, req: &Request, frames: &[f64], layers: &[NodeId]) -> Result<Vec<String>, String> {
+    use crate::render_layers as rl;
+    let before = rl::current(&s.graph);
+    let folder = layered(&s.graph);
+    let mut written = Vec::new();
+    let mut failed = None;
+    for &layer in layers {
+        let name = layer_file_name(&s.graph, layer);
+        match rl::set_current(&mut s.graph, layer) {
+            Ok(warnings) => {
+                for w in warnings {
+                    log::warn!("Harold: {name}: {w}");
+                }
+            }
+            Err(e) => {
+                failed = Some(format!("{name}: {e}"));
+                break;
+            }
+        }
+        match render_frames_in(s, req, frames, folder) {
+            Ok(files) => written.extend(files),
+            Err(e) => {
+                failed = Some(if layers.len() > 1 || folder { format!("{name}: {e}") } else { e });
+                break;
+            }
+        }
+    }
+    if let Some(b) = before {
+        if let Err(e) = rl::set_current(&mut s.graph, b) {
+            log::warn!("Harold: the layer current before the render could not be made current again: {e}");
+        }
+        s.graph.evaluate();
+    }
+    if let Some(e) = failed {
+        return Err(e);
+    }
+    s.extras.harold.last_paths = written.clone();
+    Ok(written)
+}
+
+/// Renders frames to completion and writes them, as batch rendering does, in the current render layer. Returns the
+/// files written.
 pub fn render_frames(s: &mut Session, req: &Request, frames: &[f64]) -> Result<Vec<String>, String> {
+    let folder = layered(&s.graph);
+    render_frames_in(s, req, frames, folder)
+}
+
+fn render_frames_in(s: &mut Session, req: &Request, frames: &[f64], layer_folder: bool) -> Result<Vec<String>, String> {
     let fps = crate::anim::fps();
+    let layer = current_layer_file_name(&s.graph);
     let dir = images_dir(s);
     let scene = scene_name(s);
     let mut written = Vec::new();
@@ -237,7 +360,10 @@ pub fn render_frames(s: &mut Session, req: &Request, frames: &[f64]) -> Result<V
         let mut tr = std::mem::take(&mut s.extras.harold.translator);
         let r = super::translate(s, &mut tr, req);
         s.extras.harold.translator = tr;
-        let (sc, common) = r?;
+        let (sc, mut common) = r?;
+        if layer_folder {
+            common.prefix = with_layer_folder(&common.prefix);
+        }
         let warnings = sc.warnings.clone();
         let cam = sc.camera.name.clone();
         let denoise = sc.options.denoise;
@@ -247,7 +373,10 @@ pub fn render_frames(s: &mut Session, req: &Request, frames: &[f64]) -> Result<V
             log::warn!("Harold: {w}");
         }
         let frame = if frames.len() > 1 || common.animation || req.numbered { Some(fr) } else { None };
-        let path = settings::output_path(&common, &scene, &cam, "masterLayer", None, frame, &dir.display().to_string());
+        let path = settings::output_path(&common, &scene, &cam, &layer, None, frame, &dir.display().to_string());
+        if let Some(parent) = Path::new(&path).parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
         let fmt = aztek_render::output::Format::from_name(&common.format).unwrap_or(aztek_render::output::Format::Exr);
         let mut extra = Vec::new();
         if denoise {
@@ -403,13 +532,20 @@ fn hrender(s: &mut Session, a: &Args) -> CmdResult {
         let (_, common, _) = settings::read(&mut s.graph, &mut Vec::new());
         let cam = s.extras.harold.job.as_ref().map(|j| j.scene().camera.name.clone()).unwrap_or_default();
         let name = scene_name(s);
-        let path = settings::output_path(&common, &name, &cam, "masterLayer", None, None, &dir.join("tmp").display().to_string());
+        let path = settings::output_path(&common, &name, &cam, &current_layer_file_name(&s.graph), None, None, &dir.join("tmp").display().to_string());
         let files = write_current(s, &path).map_err(aztek_ops::CommandError::new)?;
         s.extras.harold.last_paths = files.clone();
         return Ok(json!(files.first().cloned().unwrap_or_default()));
     }
-    let files = render_frames(s, &req, &frames).map_err(aztek_ops::CommandError::new)?;
-    Ok(json!(files))
+    // A batch render goes through every renderable layer, or the ones -renderLayer names, as the reference's batch
+    // render does; a sequence alone (-seq without -batch) renders the current layer.
+    let files = if batch || a.get("renderLayer").is_some() {
+        let layers = batch_layers(&s.graph, a.get("renderLayer").and_then(Value::as_str)).map_err(|e| aztek_ops::CommandError::new(format!("hrender: {e}")))?;
+        render_layers(s, &req, &frames, &layers)
+    } else {
+        render_frames(s, &req, &frames)
+    };
+    Ok(json!(files.map_err(aztek_ops::CommandError::new)?))
 }
 
 /// The reference's `render`: the current frame through the given camera, waiting, returning the image's path.
@@ -426,8 +562,19 @@ fn render_settings(s: &mut Session, a: &Args) -> CmdResult {
     let name = scene_name(s);
     let cam = a.get("camera").and_then(Value::as_str).map(str::to_string).or_else(|| super::find_camera(&s.graph, None).and_then(|c| s.graph.node(c).map(|n| n.name().to_string()))).unwrap_or_default();
     let dir = if a.bool("fullPath") { images_dir(s).display().to_string() } else { String::new() };
+    let layer = match a.get("layer").and_then(Value::as_str).filter(|l| !l.is_empty()) {
+        Some(l) => {
+            let found = batch_layers(&s.graph, Some(l)).map_err(|e| aztek_ops::CommandError::new(format!("renderSettings: {e}")))?;
+            found.first().map_or_else(|| "masterLayer".into(), |&id| layer_file_name(&s.graph, id))
+        }
+        None => current_layer_file_name(&s.graph),
+    };
+    let mut common = common;
+    if layered(&s.graph) {
+        common.prefix = with_layer_folder(&common.prefix);
+    }
     let frame = |f: f64| if common.animation { Some(f) } else { None };
-    let one = |f: Option<f64>| settings::output_path(&common, &name, &cam, "masterLayer", None, f, &dir);
+    let one = |f: Option<f64>| settings::output_path(&common, &name, &cam, &layer, None, f, &dir);
     if a.bool("firstImageName") {
         return Ok(json!([one(frame(common.start))]));
     }
@@ -437,7 +584,7 @@ fn render_settings(s: &mut Session, a: &Args) -> CmdResult {
     if a.bool("imageGenericName") {
         let mut c = common.clone();
         c.padding = 1;
-        let p = settings::output_path(&c, &name, &cam, "masterLayer", None, frame(0.0), &dir);
+        let p = settings::output_path(&c, &name, &cam, &layer, None, frame(0.0), &dir);
         return Ok(json!([p.replace(".0.", ".#.")]));
     }
     if a.bool("fullPathTemp") {
@@ -955,7 +1102,8 @@ pub fn register(c: &mut Commands<Session>) {
         c.register(
             common(Cmd::new(name, doc, hrender).positional("camera"))
                 .flag(f("seq", "seq", ArgType::Any, "Frames: \"1 10\", \"1 10 2\" or one frame."))
-                .flag(f("batch", "b", ArgType::Bool, "Render the frames the render settings name and write them."))
+                .flag(f("batch", "b", ArgType::Bool, "Render the frames the render settings name and write them, once for each renderable render layer."))
+                .flag(f("renderLayer", "rl", ArgType::String, "The render layers to render, comma between names (masterLayer is the default layer); every renderable one without it."))
                 .flag(f("ipr", "ipr", ArgType::String, "start, stop, refresh or pause interactive rendering."))
                 .flag(f("async", "as", ArgType::Bool, "Start the current frame and return at once; the render view shows it as it refines."))
                 .undoable(false),
