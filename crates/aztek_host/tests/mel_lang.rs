@@ -780,3 +780,17 @@ fn parenthesised_argument_then_capture() {
     assert_eq!(val(src), json!(4.0));
     assert_eq!(val("spaceLocator -n a; setAttr a.ty 2; float $f = `getAttr (\"a\" + \".ty\")`; $f;"), json!(2.0));
 }
+
+#[test]
+fn a_path_right_after_a_command_name_is_a_word() {
+    // `|` alone is no operator, so a long name can follow the command's name, in a statement and in a capture, as the
+    // reference's Outliner builds `renderSetupFind |ball|ballShape ...` from `ls -long -selection`.
+    let mut c = Core::new();
+    c.mel_checked("polyCube -n box; group -n holder box;").unwrap();
+    assert_eq!(c.mel_checked("select |holder|box; ls -sl;").unwrap(), json!(["box"]));
+    assert_eq!(c.mel_checked("string $s[] = `ls -long |holder|box`; $s;").unwrap(), json!(["|holder|box"]));
+    assert_eq!(c.mel_checked("select -cl; select |holder |holder|box; size(`ls -sl`);").unwrap(), json!(2));
+    // A `|` that is not part of a word is still an error, and `||` an operator.
+    assert!(c.mel_checked("int $x = 1 | 2;").is_err());
+    assert_eq!(c.mel_checked("int $y = 0 || 1; $y;").unwrap(), json!(1));
+}

@@ -16,6 +16,9 @@ pub enum Token {
 const PUNCT: &[&str] = &[
     "<<", ">>", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "^=", "+", "-", "*", "/", "%", "^", "<", ">", "=", "!", "?", ":", ";", ",", ".", "(",
     ")", "[", "]", "{", "}", "`",
+    // No operator: a path's `|` read as a token so that what scans ahead (a call's parentheses, a capture) passes
+    // over `|top|box`; command arguments read it as part of a word, an expression stops at it.
+    "|",
 ];
 
 pub struct Lexer {
