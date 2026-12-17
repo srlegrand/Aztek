@@ -238,7 +238,9 @@ setup says. Scripts make and edit a render setup through the reference's Python 
 each call one undo step, the visible layer changing at once. In this context the setup shows as its own nodes: each
 setup layer, with its Make Current button, over its collections, each collection over the collections and overrides
 under it and wired to what it picks, with a line that says what it picks by and how many, and each override with what
-it sets to what. The commands the reference's scripts call on a setup answer here (`renderSetup -query -renderLayers`,
+it sets to what. Relative overrides scale and shift a number or a colour from its value outside the layer
+(`intensity × 0.5 + 0.05`), from files and from the model's `createRelativeOverride`, and are worked out again each
+time the layer is made current, so they never apply twice. The commands the reference's scripts call on a setup answer here (`renderSetup -query -renderLayers`,
 `renderSetupFind`, `renderSetupSelect`, `renderSetupLegacyLayer`, `renderLayerMembers`). Its window comes next. A batch render (`aztek -render`,
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
 named after it, or the layers `-rl` names.
@@ -302,6 +304,12 @@ named after it, or the layers `-rl` names.
 
 ![Aztek with the Script Editor over the view: a Python script that takes the render setup's instance, switches to its warm layer and prints the layers, the visible one, the key light's orange colour and the apples casting no shadow](docs/mantis-lighting-render-setup-script-editor.png)
 *The same scene in the interface: a script switches to `warm` through the model, and the Script Editor shows what the layer set.*
+
+![Two screens: a café table with a cup, a carafe and two candles in the view, and in the Lighting context the setup layer lateNight over its collections, each relative override's line saying what it multiplies by and adds](docs/mantis-lighting-render-setup-relative.png)
+*`a_render_setup_that_dims_and_tints` (a unit scene) in `lateNight`: the key at a third, the fill at a half plus 0.05, the candle flames redder by a colour multiply, the picture half as high, all relative overrides made by a script.*
+
+![Two Harold renders of the café table: outside the render setup, and in lateNight, dimmer and warmer](docs/mantis-lighting-render-setup-relative-harold.png)
+*The same scene rendered by Harold with `aztek -render -rl masterLayer,rs_lateNight`.*
 
 ![Two screens: a ball and a box in the view, the Script Editor answering renderSetup -query -renderLayers, renderSetupLegacyLayer, renderSetupFind and renderLayerMembers, and in the Lighting context the setup layer beauty and its collection props drawn selected by renderSetupSelect](docs/mantis-lighting-render-setup-commands.png)
 *`a_render_setup_of_two_layers` asked about from MEL: the setup's layers, the render layer `beauty` drives, the collections that pick the ball's shape and the floor, which objects `beauty` holds, and `renderSetupSelect beauty props` selecting a layer and a collection in the Lighting context.*
