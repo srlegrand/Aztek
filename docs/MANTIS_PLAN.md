@@ -275,7 +275,13 @@ How an item is worked:
      - d2. The layers and their overrides as nodes in the Lighting context, a layer made current from there: done
        16/12/2026 (see Done).
      - d3. The reference's render setup (layers, collections, overrides) read from and written to files on top of d1. (in progress, 16/12/2026 22:38 UTC)
-     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
+     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
+       Slices of d4:
+       - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
+         Render layers, Compute's `azRenderOut.renderLayers`, a folder per layer, `renderSettings -layer`: done
+         17/12/2026 (see Done).
+       - d4b. The Render View: a layer chosen in its toolbar rendered without making it current in the scene, and its
+         images kept by layer.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
@@ -580,6 +586,20 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d4a, batch renders by layer. `aztek -render`, `hrender -batch` and `render -batch` render
+  once for each renderable layer (each made current in turn, the one current before current again at the end, also
+  after a failure), each into a folder named after it unless the prefix has `<RenderLayer>`; `-rl` (and `hrender
+  -renderLayer`) names the layers, `masterLayer` the default one, `on` and `off` as the reference takes them; a wrong
+  name renders nothing. Render Sequence has Render layers; Compute's `azRenderOut` has `renderLayers`;
+  `renderSettings -layer` names a layer's images. Found and fixed: Render Sequence's output folder was the first
+  image's folder, so a prefix with folders in it was taken twice. Unit scene `layers_rendered_one_by_one`. Checked:
+  `aztek_scene` `render_layers` (six new tests) and `harold`, `aztek_host` `pipeline` (one new test), `mantis_examples`,
+  `scene_format`, `batch`, `tools/compat/run.py`, the command line the wrong ways (an unknown layer, `-rl` with no
+  name, a missing file, a layer not renderable named), and under Xvfb `tools/ui_checks/render_sequence_layers.py`.
+  Left: the Render View (6.1d4b).
+- 17/12/2026: Stability pass, Lighting, the five render layer scenes (`AZTEK_STABILITY_SCENES='*layer*'
+  context_stability.py lighting lighting` under Xvfb, `layers_rendered_one_by_one` among them): every button, menu
+  entry, Tab entry and drag pressed; Aztek still there at the end, no error lines.
 - 16/12/2026: Lighting 6.1d2, render layers in the Lighting context. Each layer is a node (the default one too once
   there is another), wired to what it holds up to 12 and to its overrides, each a node of its own between the layer and
   what it overrides with its value in the layer and outside; Make Current on a layer's button, Add and Remove Selected

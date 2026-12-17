@@ -1062,6 +1062,30 @@ How it works:
 - Inside Aztek an adjustment's value is kept as text with its type (`f 0.5`, `v 1 0 0`, `b 1`), so `getAttr
   layer.adjs[0].val` gives that text; files hold it as the reference does.
 
+A render per layer (since 16/12/2026, Lighting 6.1d4a):
+
+- A batch render renders once for each layer whose `renderable` is on, the default layer first and the others by
+  number, making each current in turn so that only its members render and its values hold. The layer current before
+  is current again at the end, with its values, also when a layer fails half way. A scene with no layer but the
+  default one renders as before.
+- `aztek -render -rl ballPass,boxPass file.ma` renders the layers named, in that order; `masterLayer` is the default
+  layer, several `-rl` add up, `-rl on` is every renderable layer and `-rl off` the current one alone. A name that is no
+  render layer stops the render before anything is written, with exit code 1.
+- `hrender -batch` (Render > Batch Render) and `render -batch` go through the layers the same way; `hrender
+  -renderLayer names` renders those. A sequence alone (`hrender -seq`) and the Render View render the current layer.
+- Render Sequence (Rendering > Render Sequence) has Render layers once the scene has one besides the default: Every
+  renderable layer, Current layer, or one layer by name. Its output folder is the images folder itself; before, it
+  was the folder of the first image, so a prefix with folders in it (a layer's folder too) was taken twice.
+- Compute's `azRenderOut` has `renderLayers`: empty renders every renderable layer, or the names given; a job's tasks
+  each render their frames in every layer.
+- In a scene with layers, each layer's images go into a folder named after the layer (`images/ballPass/shot.0001.exr`,
+  `masterLayer` for the default layer), unless the prefix names the layer itself with `<RenderLayer>` or `<Layer>`,
+  as the reference does (from memory; not checked against the reference here). `renderSettings -firstImageName`
+  gives the same names, for the current layer or `-layer`.
+- No layer renderable is an error (`no render layer is renderable`) and nothing is written.
+- Checked by `crates/aztek_scene/tests/render_layers.rs`, `crates/aztek_host/tests/pipeline.rs` and, under Xvfb,
+  `tools/ui_checks/render_sequence_layers.py` on the unit scene `layers_rendered_one_by_one`.
+
 In the Lighting context (since 16/12/2026):
 
 - Each render layer is a node of its own, once the scene has one besides the default layer; the default layer then
@@ -1086,8 +1110,8 @@ In the Lighting context (since 16/12/2026):
 - Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
   from the lights.
 
-Not yet: the render setup's layers, collections and overrides (6.1d3), a render per layer (6.1d4), the Render Layer
-Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
+Not yet: the render setup's layers, collections and overrides (6.1d3), a layer chosen in the Render View (6.1d4b),
+the Render Layer Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
 the reference), and adjusting a connection or a material assignment.
 
 `the_night_market` (Lighting) has two layers: `midnight`, a global layer whose own values dim the sky dome and

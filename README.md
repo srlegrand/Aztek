@@ -230,7 +230,9 @@ some objects and lights and its own values for some plugs; making it current set
 draws only what it holds, and files keep it as the reference's do. Each layer stands in this context as a node, wired
 to what it holds and to its overrides, each a node of its own that gives its value in the layer and outside it; a
 layer's button makes it current, a wire dragged between an object and a layer puts it in or takes it out, and Tab makes
-layers and overrides of the selected lights.
+layers and overrides of the selected lights. A batch render (`aztek -render`, `hrender -batch`, Render Sequence,
+Compute's render node) renders once for each renderable layer, each into a folder named after it, or the layers `-rl`
+names.
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -267,6 +269,12 @@ layers and overrides of the selected lights.
 
 ![The night market rendered by Harold in three render layers: as it is at dusk, at midnight with the sky all but gone and the moon bluer, and the stalls alone](docs/mantis-render-layers.png)
 *`the_night_market` in its three render layers: `defaultRenderLayer`; `midnight`, a global layer whose own values dim the sky and brighten the lantern glow and the moon; `stallsOnly`, the stalls with their lamps and nothing else.*
+
+![Three renders of one scene written by one batch render, one per render layer, each in a folder named after it: masterLayer with the ball, the crate and the cone on a checked floor; ballAlone with the ball alone under a warmer, stronger key; crateAlone with the crate alone](docs/mantis-render-per-layer.png)
+*`aztek -render` on `layers_rendered_one_by_one`: one image per renderable layer, each in its own folder. `ballAlone` turns the key up and warmer, `crateAlone` renders with more samples, and `markerOnly`, which is not renderable, is passed over.*
+
+![The Render Sequence window with Render layers set to Every renderable layer, and its log naming the three images it wrote, one in each layer's folder](docs/mantis-render-sequence-layers.png)
+*Render Sequence offers every renderable layer, the current layer, or one layer by name.*
 
 ![Aztek with the night market open at frame 60 in the stallsOnly render layer: the view draws the stalls and their lamps, and the lane, the walls, the lanterns and the cart are gone from it](docs/mantis-render-layers-view.png)
 *The same scene in the view with `stallsOnly` current: only what the layer holds is drawn.*
@@ -724,8 +732,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the render setup's layers, collections and overrides and a render
-per layer; the rest of a USD lighting context; the selection over
+there are any; the render setup's layers, collections and overrides and a layer chosen in the Render View; the rest of a USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
