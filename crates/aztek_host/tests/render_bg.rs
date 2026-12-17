@@ -65,9 +65,10 @@ fn stand_in(dir: &Path) -> PathBuf {
 script="$3"
 progress=$(sed -n 's/^# progress: //p' "$script")
 list=$(sed -n 's/^# list: //p' "$script")
-echo "$@" > "$AZTEK_STANDIN_NOTES/args"
 cp "$script" "$AZTEK_STANDIN_NOTES/render.py"
 cp "$(dirname "$script")"/*.ma "$AZTEK_STANDIN_NOTES/"
+# Last, so a test that sees it finds the rest there.
+echo "$@" > "$AZTEK_STANDIN_NOTES/args"
 frame() {
   touch "$AZTEK_STANDIN_NOTES/frame.$1.png"
   printf '{"done": %s, "total": 3, "files": []}' "$1" > "$progress"
