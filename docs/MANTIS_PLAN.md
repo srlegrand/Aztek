@@ -322,7 +322,7 @@ How an item is worked:
      size, started again when the scene, the frame, the camera or the size changes; the manipulators and guides drawn
      over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on:
      done 16/12/2026 (see Done).
-   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are.
+   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are. (in progress, 17/12/2026 09:39 UTC)
    - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
    - d. The OpenGL viewport.
 
