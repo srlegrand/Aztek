@@ -353,6 +353,15 @@ How an item is worked:
 
 1. A Compositing context: read, merge, grade, transform, blur, keyer, shuffle of AOVs, write. Reads Harold's AOVs
    straight from a render node. GPU first.
+   Slices:
+   - a. The nodes (working type names `azCompRead`, `azCompMerge`, `azCompGrade`, `azCompTransform`, `azCompBlur`,
+     `azCompKeyer`, `azCompShuffle`, `azCompWrite`) with their image operations on the processor in a crate with no
+     scene dependency, a command that writes a Write node's image for a frame, saved in `.ma` as plain nodes and
+     connections, and the Compositing context showing the network with a Tab menu (in progress, 17/12/2026 20:45 UTC).
+   - b. A Write node's Run done by a worker process over a frame range, with progress and Cancel.
+   - c. A Read wired to a Compute render node takes Harold's images and their AOV layers from it.
+   - d. The picture at any node, shown in the Context View.
+   - e. The same operations by Vulkan compute, the processor kept where there is no GPU.
 
 ## 9. The node language
 
