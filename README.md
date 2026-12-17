@@ -505,6 +505,28 @@ error line that says which.
 `kubernetes` are tested with real runs; Deadline, AWS Batch, Azure Batch and Google Cloud Batch write what their tools
 document and have only been run against stand-ins, since none of them can be stood up here.
 
+### Compositing
+
+Images read, worked on and written, top down: Read (`azCompRead`, every channel of an EXR, so a render's AOVs come in
+as layers), Merge (over, plus, multiply, screen and eight more), Grade, Transform, Blur, Keyer (a green or blue backing
+taken away), Shuffle (an AOV into the picture) and Write (`azCompWrite`, EXR, PNG, JPEG or TIFF a frame). An image
+goes down a wire from one node's `message` into the next one's input, so the network is plain nodes and connections
+saved with the scene. Tab makes a node and wires it after the one selected; a wire dropped on a Merge asks whether
+it is the background or the foreground. The Write's Run writes its frames (`compRun`), each at its own time so keyed
+moves and grades take the frame's values; `compInfo` says what the image at any node holds. A missing file, an
+unknown layer, a loop of wires or a frame too large for the memory free stops the run with a line that names the node
+and says why, and Aztek goes on.
+
+![Two screens: the boat for the bay in the view on its green stage at frame 24, and in the Compositing context its network from the two plates down to the postcard, the keyer selected](docs/mantis-context-compositing.png)
+*A boat for the bay: the steamboat shot on green in the view, and its network on the second screen, the keyer's settings in the Attribute Editor.*
+
+![Frames 1, 24 and 48 of the postcard: the toy steamboat keyed off the green, warmed and sailing across the lighthouse bay with its shadow on the water](docs/mantis-compositing-postcard.png)
+*Frames 1, 24 and 48 the network writes.*
+
+![Two screens: a network that cannot be written, after each Write's Run: under each Write the frame that failed, the node and why (a plate that is not there, two nodes wired round into each other, nothing wired in)](docs/mantis-compositing-fail.png)
+*What cannot be made says which node and why, under the Write and in the Script Editor, and Aztek goes on.*
+
+
 ### Machine Learning
 
 Models, what is asked of them, and learned deformers with the geometry they move. `azModel` stands for any model: a
@@ -751,13 +773,13 @@ context.
 
 *The examples on the Welcome screen.*
 
-Mantis has 17 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), the
-apothecary's shop (Materials), a courtyard at noon, a still life, the last act and the night market (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
-overnight (Compute), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
+Mantis has 20 examples: a village street (Scene), a market stall and a lighthouse on the rocks (Geometry), washing day in a gale (Simulation), the
+apothecary's shop (Materials), a courtyard at noon, a still life, the last act, the night market, a gallery after hours and a terrace in three shots (Lighting), a robot that walks and a car that drives (Rig & Animation), the mill
+overnight (Compute), a boat for the bay (Compositing), the smith and the apprentice (Machine Learning), and four games (Real-Time). They live in `examples/mantis/<context>/` and are written by `examples/tools/make_mantis_examples.mel`.
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 139 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 180 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run. Each is kept three
 times over (since 16/12/2026): `X.ma`, `X.aza` and `X.azb` side by side, written by
 `examples/tools/save_unit_scenes_in_every_form.py` at the end of that script, and the tests open all three and fail by
@@ -875,8 +897,9 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the rest of a USD lighting context; Harold in the view's render in a worker process; a Compositing
-context; a small compiled language for writing nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
+there are any; the rest of a USD lighting context; Harold in the view's render in a worker process; the rest of
+the Compositing context (a Write's Run in a worker process, Harold's AOVs straight from a render node, the picture at
+any node, the operations on the graphics card); a small compiled language for writing nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
 commands.
 

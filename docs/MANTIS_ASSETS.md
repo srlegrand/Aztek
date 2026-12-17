@@ -24,3 +24,8 @@ made by `examples/tools/mantis_scene_procs.mel` and the scripts that source it; 
 
 `gobo_window.png`, the arched window the gobo in `the_last_act` throws on the backdrop, was drawn for the repository
 by `examples/tools/make_gobo_window.py` and is under the repository's own licence.
+
+`lighthouse_bay.png` and `boat_on_green.png`, the plates the Compositing example `a_boat_for_the_bay` reads, are
+Harold's renders of the repository's own scenes (the lighthouse example through its camera at frame 40, and the
+compositing example's green stage through its shotCam), made by `examples/tools/make_compositing_plates.mel`, and are
+under the repository's own licence.

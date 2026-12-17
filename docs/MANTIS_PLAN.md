@@ -357,7 +357,7 @@ How an item is worked:
    - a. The nodes (working type names `azCompRead`, `azCompMerge`, `azCompGrade`, `azCompTransform`, `azCompBlur`,
      `azCompKeyer`, `azCompShuffle`, `azCompWrite`) with their image operations on the processor in a crate with no
      scene dependency, a command that writes a Write node's image for a frame, saved in `.ma` as plain nodes and
-     connections, and the Compositing context showing the network with a Tab menu (in progress, 17/12/2026 20:45 UTC).
+     connections, and the Compositing context showing the network with a Tab menu: done 17/12/2026 (see Done).
    - b. A Write node's Run done by a worker process over a frame range, with progress and Cancel.
    - c. A Read wired to a Compute render node takes Harold's images and their AOV layers from it.
    - d. The picture at any node, shown in the Context View.
@@ -691,6 +691,15 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Compositing 8.1a, the nodes and their operations on the processor. `crates/aztek_comp` (layered float
+  images; EXR with every channel, PNG, JPEG, TIFF, HDR; merge by twelve operations, grade, transform, blur, keyer,
+  shuffle), the nodes `azCompRead` ... `azCompWrite` (working type names, in `aztek_host/src/comp.rs`) as plain nodes
+  in `.ma`, `.aza` and `.azb`, `compRun` and `compInfo`, and the Compositing context (lines, Run, Tab menu that wires
+  a new node after the selected one, wires onto a Merge asking which input, no loops). Example `a_boat_for_the_bay`
+  with two plates rendered by Harold from the repository's scenes; six unit scenes, one of what goes wrong. Wrong ways
+  tried and tested: missing and broken files, no file, nothing wired, a loop, a bad file type, a folder in the way, too
+  little memory, a run twice. Left: frames are worked out in Aztek's process (8.1b moves them to a worker), and the
+  Attribute Editor shows a message input as a number.
 - 17/12/2026: Stability pass, Compute, the render scenes again after 7.1c1 (`AZTEK_STABILITY_SCENES='*render*'
   context_stability.py compute compute` under Xvfb). All 8 scenes passed and Aztek was there at the end, in 36 minutes
   where the pass of the morning did not get past `a_night_of_renders` in 25: each render node's Run started a process

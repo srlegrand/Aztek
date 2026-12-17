@@ -66,6 +66,8 @@ The helper supplies the quotes. Keep the original `Path` for filesystem calls. C
 - `crates/aztek_core` prefs, paths. `aztek_undo` undo stack. `aztek_ops` command layer (CommandDef, flags, execute).
 - `crates/aztek_geo` mesh (half-edge style corners, attributes; UVs are per-corner `uv0`, seams edge `seam`), ops.
 - `crates/aztek_uv` charts, unwrap (LSCM, SLIM, BFF), layout helpers, projections.
+- `crates/aztek_comp` compositing's images and operations (read, write, merge, grade, transform, blur, keyer, shuffle), no
+  scene dependency; `aztek_host/src/comp.rs` the Compositing context's nodes and `compRun`.
 - `crates/aztek_render` Harold, the renderer, with no scene dependency: BVH, geometry and instances, camera, textures,
   shading networks, the standard surface's BSDF, lights, path tracer (`integrator.rs`, `path.rs`, `first_hit.rs`), AOV
   film, progressive job (`render.rs`), image output, denoiser. `aztek_scene/src/harold/` translates the scene into it and

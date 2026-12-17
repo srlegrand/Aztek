@@ -32,6 +32,7 @@ a time, each as a network that flows top down:
 | Materials | `materials` | Shading networks: placements, textures and utilities into materials, materials into shading groups, and under each group the objects it is on. |
 | Lighting | `lighting` | Lights, USD stages and the renderer's settings, and what each light lights. |
 | Compute | `compute` | What the scene writes and what runs it: renders and geometry caches with the objects and cameras that feed them, the jobs they are cut into, and the dispatchers that run the jobs. |
+| Compositing | `compositing` | Images read from files, worked on (merged, graded, moved, blurred, keyed, shuffled) and written, top down from the reads to the writes. |
 | Machine Learning | `ml` | Models, what is asked of them, and learned deformers with the geometry they move. |
 | Real-Time | `realtime` | The graph that runs every step while it plays, and what in the scene it drives. |
 
@@ -2222,6 +2223,62 @@ and `tools/ui_checks/kubernetes.py` runs the first and the third from the interf
 ![Two screens: a_job_for_a_local_kubernetes after Run on job; the cluster ran the cache's three tasks, then the script](mantis-compute-kubernetes.png)
 
 ![Two screens: kubernetes_turns_a_job_away after Run on onNoImage; the error line says the container cannot start](mantis-compute-kubernetes-refused.png)
+
+## Compositing
+
+The Compositing context (since 17/12/2026) is a network of images: read from files at the top, worked on down the
+wires, written at the bottom. An image goes from node to node down a message wire, from the `message` of the node that
+gives it into the `input` of the next (a Merge has a `background` and a `foreground`), so the network is plain nodes and
+connections that `.ma`, `.aza` and `.azb` hold as they hold any other; the reference, which does not know these types,
+keeps them as unknown nodes. Working type names, kept in `crates/aztek_host/src/comp.rs`:
+
+| Node | What it does | The line under it |
+| --- | --- | --- |
+| Read (`azCompRead`) | An image from a file, or a frame of a sequence (`plate.####.exr`, `%04d`, `<f>`; `frameOffset` added). Every channel of an EXR, so a render's AOVs come in as layers (`diffuse.R`); the colour of a PNG, JPEG, TIFF or HDR, made linear from sRGB where it is 8 or 16 bits. A name that is not a full path is looked for beside the scene, in the project, in its images, then where a file texture's image would be found. | The file's name, or `no image yet` |
+| Merge (`azCompMerge`) | The foreground (A) put on the background (B) by `operation`: over, under, plus, minus, multiply, screen, difference, max, min, in, out, atop, faded in by `mix`. The result is B's size; B's other channels go through. No foreground: B as it is. | The operation, and the mix when it is not 1 |
+| Grade (`azCompGrade`) | The colour's blackpoint and whitepoint taken to lift and gain, then multiply, offset and gamma, each a colour; `clampBlack`, `mix`. Alpha and the other channels go through. | What is not neutral: `gain 2`, `gamma 1 2 3` |
+| Transform (`azCompTransform`) | Moved (pixels, y up), turned (degrees) and scaled about the middle or a centre given, every channel, filtered. The image keeps its size; what comes in from past the edges is clear. | `move 10 0, turn 5, scale 0.5` |
+| Blur (`azCompBlur`) | A soft blur `sizeX` by `sizeY` pixels across, every channel; past the edges the edge pixels go on. | `4 pixels` |
+| Keyer (`azCompKeyer`) | A new alpha from the colour: a green or blue backing taken away (with despill), or the dark parts by brightness, smooth between `low` and `high`; the colour premultiplied. | `green taken away` |
+| Shuffle (`azCompShuffle`) | One layer's channels copied into another: `diffuse` into `rgba` so the rest of the network works on an AOV, a channel alone (`Z`, `A`) as grey, or the picture kept aside as a layer of its own. An unknown layer is an error that lists the ones there are. | `diffuse into rgba` |
+| Write (`azCompWrite`) | The image wired in written for each frame of its range (the time slider's, or `startFrame` to `endFrame` by `byFrame`): `.exr` (every channel or the main picture, half or full floats), `.png`, `.jpg` or `.tif` in sRGB. A name that is not a full path goes under the project's images; empty is `<node>.####.exr` there. | `writes out.####.exr`, then what its last run did |
+
+Tab makes any of them; a new node takes the image of the compositing node selected (a Merge the first two selected,
+as background and foreground). A wire dragged from one node onto another feeds it; onto a Merge, a menu asks whether
+the image goes in as the background or the foreground. A wire that would bring an image round into a node it comes
+from, or out of a Write, is not offered. The Write's button is Run; its menu also has Write This Frame.
+
+`compRun` writes Write nodes: each frame of the node's range, or of `-frame` or `-frames`, and returns the files.
+Each frame is worked out at its own time, so a keyed move, mix or grade takes the frame's values; the time is put
+back after. `compInfo` says what the image at any node holds at a frame: its size, its layers (`-layers`), its
+channels (`-channels`), or one pixel's RGBA (`-pixel "x y"` from the bottom left). Both are Aztek's own. The image
+operations are in `crates/aztek_comp`, which knows nothing of the scene; they run on the processor, spread over its
+cores.
+
+Nothing a network asks for ends Aztek. A file that is not there or is not an image, a layer the image does not have,
+a node with nothing wired in, a Read with no file, two nodes wired round into each other, a file type Aztek does not
+write, a folder where the file should go, a frame that would need more memory than is free (refused before it is
+made, with both numbers): each stops the run at that frame with a line in the Script Editor that names the node and
+says why, and the Write's line in the Context View says it too (`frame 1 failed: card: .../card.exr is not there`). A
+fault inside an operation is caught and said the same way. What was written before stays, and a frame is written
+beside its name and moved into place only once it is whole, so a failed write leaves the file that was there as it
+was. Running the same frame twice writes the same file.
+
+For now the frames are worked out in Aztek's own process, one after the other, so a long range keeps the window
+busy until it is done; a Write's Run in a worker process, with progress and Cancel, is the next slice (plan item 8.1b),
+then a Read that takes Harold's images straight from a Compute render node, the picture at any node shown in the
+Context View, and the operations on the graphics card.
+
+The example, `a_boat_for_the_bay`, shoots a toy steamboat (a gridded hull, a deck of planks, a cabin of wood, a
+rusty funnel, a canvas sail, a chequered flag and a life ring) on a green stage under a sky dome and a warm sun.
+Its network keys the green away, warms the boat to an evening bay (the lighthouse example's own picture), sails it
+across in 48 frames with a little rock, lays a soft shadow of it on the water (its alpha squashed onto the waterline,
+blurred, shuffled into the colour, graded into a darkening and multiplied in) and writes a postcard a frame. The two
+plates it reads, `boat_on_green.png` and `lighthouse_bay.png` in `examples/mantis/sourceimages/`, are rendered by
+Harold from the repository's own scenes by `examples/tools/make_compositing_plates.mel`. Its gallery picture is the
+network's own output at frame 24 (`picture: comp` in its `.txt`, made by `make_example_thumbnails.sh`). The unit scenes
+in `tests/unit_scenes/compositing/` each test one node, and one, `a_network_that_cannot_be_written`, holds what
+goes wrong.
 
 ## Machine Learning
 

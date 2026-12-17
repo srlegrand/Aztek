@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1621 commands.
+1625 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -6420,6 +6420,30 @@ Arguments: the port's name (mayaCommand when none is given)
 | `securityWarning` | `sw` | Warn when a client sends commands. |
 | `sourceType` | `stp` | The language of what is written: "mel" (the default) or "python". |
 | `query` | `q` | Query mode. |
+
+## compInfo
+
+The image at a compositing node, at the current frame or -frame: its width and height, or its layers, its channels, or one pixel's RGBA. Fails, saying why, where the network gives no image. Aztek's own.
+
+Arguments: compositing node
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `frame` | `fr` | The frame worked out. |
+| `layers` | `l` | The layers: rgba, then each AOV layer and channel of its own. |
+| `channels` | `ch` | Every channel's name. |
+| `pixel` | `px` | "x y" from the bottom left: that pixel's R G B A. |
+
+## compRun
+
+Writes compositing Write nodes (azCompWrite), the ones named or selected: each frame of the node's own range, or of -frame or -frames, worked out at that frame's time and written to its file. Returns the files written. A frame that cannot be made stops the run with a line saying which node and why; what was written before stays. Aztek's own.
+
+Arguments: Write nodes
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `frame` | `fr` | One frame, in place of the node's range. |
+| `frames` | `f` | "first last", "first last step" or one frame, in place of the node's range. |
 
 ## componentBox
 
@@ -29537,6 +29561,14 @@ Arguments: [name]
 | `history` | `ch` |  |
 | `dragSlider` | `ds` |  |
 
+## texMultiStitchCmd
+
+Stitch selected open UV edges together by moving, rotating and scaling one shell onto its neighbour: -order 0 moves the smaller shell to the larger, 1 the larger to the smaller.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `order` | `o` | 0 smaller to larger (the default), 1 larger to smaller. |
+
 ## texOrientEdge
 
 Turn each shell so the first edge named in it lies along U or V, whichever is nearer. Returns the nodes.
@@ -29562,6 +29594,17 @@ Arguments: UVs, faces or meshes (the selection when none)
 | `name` | `n` | Accepted for existing scripts. |
 | `caching` | `cch` | Accepted for existing scripts. |
 | `nodeState` | `nds` | Accepted for existing scripts. |
+
+## texPropagateUVSet
+
+Copy a UV set's UVs to target meshes that do not have a set of that name yet, creating it there and making it current. -uvSet names the set; -source names the mesh to copy from (the first target with the set by default). Returns the target meshes changed.
+
+Arguments: target meshes (the selection when none)
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `uvSet` | `uvs` | The UV set to propagate. |
+| `source` | `src` | The mesh whose UV set values are copied. |
 
 ## texRandomizeShells
 
@@ -29621,6 +29664,7 @@ Arguments: [name]
 | `editPivotMode` | `epm` |  |
 | `editPivotPosition` | `epp` |  |
 | `tweakMode` | `twk` |  |
+| `preventNegativeScale` | `pns` |  |
 | `image1` | `i1` |  |
 | `image2` | `i2` |  |
 | `image3` | `i3` |  |
