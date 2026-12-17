@@ -22,6 +22,7 @@ pub mod prims;
 pub mod proxy;
 pub mod render;
 pub mod render_settings;
+pub mod render_settings_edit;
 pub mod scene_cache;
 pub mod py_api;
 pub mod stages;
