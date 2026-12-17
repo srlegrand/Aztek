@@ -701,6 +701,12 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Geometry, all 16 scenes, with every view in Harold so each edit went to the view's
+  render process (`AZTEK_VIEW_RENDERER=harold context_stability.py geometry geometry` under Xvfb, about 95 minutes on
+  two cores). Aztek was there at the end, no dialog came up, no render process was left. All 234 error lines were the
+  memory check refusing an edit pressed again and again; no line came from Harold in the view. Aztek held up to 3.8 GB
+  while meshes of hundreds of thousands of faces were drawn in software, and the view's process 1.3 GB; not looked
+  into further.
 - 17/12/2026: Compositing 8.1a, the nodes and their operations on the processor. `crates/aztek_comp` (layered float
   images; EXR with every channel, PNG, JPEG, TIFF, HDR; merge by twelve operations, grade, transform, blur, keyer,
   shuffle), the nodes `azCompRead` ... `azCompWrite` (working type names, in `aztek_host/src/comp.rs`) as plain nodes

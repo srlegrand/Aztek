@@ -724,6 +724,10 @@ takes the next change.
 *The unit scene `harold_view_in_its_own_process`, its picture made by the view's own worker process. The check that took
 it kills the worker from outside, and the picture comes back with the next change.*
 
+![Two screens: the lighthouse on the rocks refining in Harold in the view, and the tower's folded edits in the Geometry context](docs/mantis-harold-view-worker-two-screens.png)
+*`a_lighthouse_on_the_rocks` during the Geometry stability pass with every view in Harold: the picture is the worker's,
+still refining, while the pass presses the tower's edits in the Context View.*
+
 ![The teapot selected with the Move tool: the manipulator drawn over Harold's picture](docs/mantis-harold-in-the-view-move.png)
 *The Move tool's manipulator over the picture, on the teapot.*
 
