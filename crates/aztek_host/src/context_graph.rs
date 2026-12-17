@@ -25,6 +25,7 @@ pub const CONTEXTS: &[(&str, &str)] = &[
     ("materials", "Materials"),
     ("lighting", "Lighting"),
     ("compute", "Compute"),
+    ("compositing", "Compositing"),
     ("ml", "Machine Learning"),
     ("realtime", "Real-Time"),
 ];
@@ -125,6 +126,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
         "materials" => is_shading(g, id),
         // What is written (renders, caches) and what runs it (jobs, dispatchers) are one context.
         "compute" => is_any(g, id, OUTPUT_TYPES) || is_any(g, id, COMPUTE_TYPES),
+        "compositing" => crate::comp::is_comp(&type_name(g, id)),
         "ml" => is_any(g, id, ML_TYPES),
         "realtime" => crate::rt_graph::is_rt(&type_name(g, id)),
         _ => false,
@@ -147,7 +149,7 @@ pub fn home(g: &Graph, id: NodeId) -> &'static str {
     }
     // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
     let shape = if dag::is_transform(g, id) { dag::shapes(g, id, false).into_iter().next() } else { None };
-    for c in ["realtime", "ml", "compute", "simulation", "lighting", "rig", "materials"] {
+    for c in ["realtime", "ml", "compositing", "compute", "simulation", "lighting", "rig", "materials"] {
         if member(g, id, c) || shape.is_some_and(|s| member(g, s, c)) {
             return CONTEXTS.iter().find(|(k, _)| *k == c).map(|(k, _)| *k).unwrap_or("scene");
         }
@@ -1523,6 +1525,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             }
             return line;
         }
+        t if crate::comp::is_comp(t) => return crate::comp::line(g, id),
         "azScriptOut" => return crate::script_out::summary(g, id),
         "azCopyOut" => return crate::copy_out::summary(g, id),
         "azUsdOut" => return crate::usd_out::summary(g, id),
@@ -1720,6 +1723,8 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         _ if g.node(id).is_some_and(|n| aztek_scene::shading::is_material_type(n.ty())) => {
             vec![one("Assign", format!("hyperShade -assign {path}")), one("Select Objects", format!("hyperShade -objects {path}")), one("Graph in UberShade", graph_in_hypershade(&path))]
         }
+        // A Write node writes its frames; the frame on the time slider alone from its menu.
+        crate::comp::WRITE => vec![one("Run", format!("compRun {path}")), one("Write This Frame", format!("compRun -frame `currentTime -q` {path}"))],
         "azJob" => vec![one("Run", format!("computeRun {path}")), one("Show Plan", format!("print(stringArrayToString(`computePlan {path}`, \"\\n\") + \"\\n\")"))],
         // A render layer is made current from its button; one that holds only some objects takes the selected ones in
         // or out.
@@ -2287,6 +2292,15 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("compute", "Outputs", "Playblast", "createNode azPlayblastOut"),
     ("compute", "Jobs", "Job", "createNode azJob"),
     ("compute", "Jobs", "Dispatcher", "createNode azDispatcher"),
+    // A new compositing node takes the image of the one selected, when one is, as the next step after it.
+    ("compositing", "Images", "Read", "{ string $n = `createNode azCompRead`; select -r $n; }"),
+    ("compositing", "Images", "Write", "{ string $s[] = `ls -sl`; string $n = `createNode azCompWrite`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".input[0]\"); select -r $n; }"),
+    ("compositing", "Combine", "Merge", "{ string $s[] = `ls -sl`; string $n = `createNode azCompMerge`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".background[0]\"); if (size($s) > 1 && gmatch(`nodeType $s[1]`, \"azComp*\") && `nodeType $s[1]` != \"azCompWrite\") connectAttr -f ($s[1] + \".message\") ($n + \".foreground[0]\"); select -r $n; }"),
+    ("compositing", "Colour", "Grade", "{ string $s[] = `ls -sl`; string $n = `createNode azCompGrade`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".input[0]\"); select -r $n; }"),
+    ("compositing", "Colour", "Keyer", "{ string $s[] = `ls -sl`; string $n = `createNode azCompKeyer`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".input[0]\"); select -r $n; }"),
+    ("compositing", "Channels", "Shuffle", "{ string $s[] = `ls -sl`; string $n = `createNode azCompShuffle`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".input[0]\"); select -r $n; }"),
+    ("compositing", "Filter", "Blur", "{ string $s[] = `ls -sl`; string $n = `createNode azCompBlur`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".input[0]\"); select -r $n; }"),
+    ("compositing", "Transform", "Transform", "{ string $s[] = `ls -sl`; string $n = `createNode azCompTransform`; if (size($s) && gmatch(`nodeType $s[0]`, \"azComp*\") && `nodeType $s[0]` != \"azCompWrite\") connectAttr -f ($s[0] + \".message\") ($n + \".input[0]\"); select -r $n; }"),
 ];
 
 /// The scene's selection as a network shows it. Worked out on the nodes themselves, never on names: two objects of one
@@ -2919,6 +2933,24 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::PLAYBLAST_OUT && dag::shape_of_type(g, a, "camera").is_some() {
                 out.push(("Playblast through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));
+            }
+        }
+        "compositing" => {
+            // An image goes down a wire into the next node's input; a Merge asks which of its two. Never round into
+            // itself, and never out of a Write, which ends a network.
+            let (ta, tb) = (ty(a), ty(b));
+            if crate::comp::is_comp(&ta) && crate::comp::is_comp(&tb) && ta != crate::comp::WRITE && !crate::comp::upstream(g, a).contains(&b) {
+                for attr in crate::comp::inputs_of(&tb) {
+                    if crate::pipeline::wired(g, b, attr).first() == Some(&a) {
+                        continue;
+                    }
+                    let label = match *attr {
+                        "background" => format!("Into {to}'s background"),
+                        "foreground" => format!("Onto {to}'s background, as its foreground"),
+                        _ => format!("Feed {to} from {from}"),
+                    };
+                    out.push((label, format!("connectAttr -f {from}.message {to}.{attr}[0]")));
+                }
             }
         }
         "realtime" => {

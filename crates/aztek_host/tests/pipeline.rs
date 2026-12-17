@@ -354,7 +354,7 @@ fn cache_and_render_is_no_longer_a_context_of_its_own() {
     let compute = network(&c, &json!({"context": "compute"}).to_string());
     let contexts: Vec<(String, String, u64)> = compute["contexts"].as_array().unwrap().iter().map(|k| (k[0].as_str().unwrap().to_string(), k[1].as_str().unwrap().to_string(), k[2].as_u64().unwrap())).collect();
     let keys: Vec<&str> = contexts.iter().map(|k| k.0.as_str()).collect();
-    assert_eq!(keys, vec!["scene", "geometry", "simulation", "rig", "materials", "lighting", "compute", "ml", "realtime"]);
+    assert_eq!(keys, vec!["scene", "geometry", "simulation", "rig", "materials", "lighting", "compute", "compositing", "ml", "realtime"]);
     assert!(contexts.iter().all(|k| k.1 != "Cache & Render"), "{contexts:?}");
     // The tab counts outputs, jobs and dispatchers together.
     let before = contexts.iter().find(|k| k.0 == "compute").unwrap().2;

@@ -1069,7 +1069,7 @@ fn materials_flow_from_textures_to_materials_to_groups_to_objects() {
     }
     // The tab is fourth from the end of the row, before Lighting, and counts the shading nodes.
     let tabs: Vec<&str> = v["contexts"].as_array().unwrap().iter().map(|t| t[0].as_str().unwrap()).collect();
-    assert_eq!(tabs, ["scene", "geometry", "simulation", "rig", "materials", "lighting", "compute", "ml", "realtime"]);
+    assert_eq!(tabs, ["scene", "geometry", "simulation", "rig", "materials", "lighting", "compute", "compositing", "ml", "realtime"]);
     // Listed by the command too.
     let listed = c.mel_checked("contextView -nodes -context materials;").unwrap().to_string();
     assert!(listed.contains("paintSG"), "{listed}");

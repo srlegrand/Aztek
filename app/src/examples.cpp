@@ -80,7 +80,7 @@ namespace {
 // Mantis's contexts in the order the Context View lists them, then the other folders by name, then the top.
 int section_rank(const QString& section) {
     static const QStringList mantis = {"mantis/scene", "mantis/geometry", "mantis/simulation", "mantis/rig_and_animation",
-                                       "mantis/materials", "mantis/lighting", "mantis/compute", "mantis/machine_learning", "mantis/real_time"};
+                                       "mantis/materials", "mantis/lighting", "mantis/compute", "mantis/compositing", "mantis/machine_learning", "mantis/real_time"};
     const int at = mantis.indexOf(section);
     if (at >= 0) return at;
     if (section.startsWith("mantis/")) return mantis.size();
@@ -121,7 +121,7 @@ QString example_section_title(const QString& section) {
 
 QString example_context(const QString& section) {
     static const QHash<QString, QString> keys = {{"mantis/scene", "scene"}, {"mantis/geometry", "geometry"}, {"mantis/simulation", "simulation"},
-                                                 {"mantis/rig_and_animation", "rig"}, {"mantis/materials", "materials"}, {"mantis/lighting", "lighting"}, {"mantis/compute", "compute"},
+                                                 {"mantis/rig_and_animation", "rig"}, {"mantis/materials", "materials"}, {"mantis/lighting", "lighting"}, {"mantis/compute", "compute"}, {"mantis/compositing", "compositing"},
                                                  {"mantis/machine_learning", "ml"}, {"mantis/real_time", "realtime"}};
     return keys.value(section);
 }

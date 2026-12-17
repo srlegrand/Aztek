@@ -104,6 +104,7 @@ impl Core {
         crate::autosave::register(&mut c.s);
         crate::archive::register(&mut c.s);
         crate::pipeline::register(&mut c.s);
+        crate::comp::register(&mut c.s);
         crate::ml::register(&mut c.s);
         crate::rt_graph::register(&mut c.s);
         crate::context_graph::register(&mut c.s);

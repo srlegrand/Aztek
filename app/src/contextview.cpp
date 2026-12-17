@@ -57,6 +57,8 @@ QColor kind_color(const ContextNode& n) {
     if (n.home == "simulation") return QColor(58, 122, 128);
     // In Compute, what is written stands apart from the jobs and dispatchers that run it.
     if (n.home == "compute") return (t == "azJob" || t == "azDispatcher") ? QColor(96, 86, 150) : QColor(150, 78, 66);
+    // In Compositing, the files read and written stand apart from what is done to the images between them.
+    if (n.home == "compositing") return (t == "azCompRead" || t == "azCompWrite") ? QColor(56, 116, 110) : QColor(78, 108, 64);
     // In Materials, a shading group stands apart from the materials, textures and utilities that feed it.
     if (n.home == "materials") return t == "shadingEngine" ? QColor(104, 94, 132) : QColor(146, 90, 128);
     if (n.home == "rig") return QColor(134, 84, 62);

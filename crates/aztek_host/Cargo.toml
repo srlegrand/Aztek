@@ -19,6 +19,7 @@ aztek_mldeform = { path = "../aztek_mldeform" }
 aztek_undo = { path = "../aztek_undo" }
 aztek_usd = { path = "../aztek_usd" }
 aztek_render = { path = "../aztek_render" }
+aztek_comp = { path = "../aztek_comp" }
 glam.workspace = true
 serde_json.workspace = true
 log.workspace = true
