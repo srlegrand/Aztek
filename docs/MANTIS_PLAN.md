@@ -309,8 +309,16 @@ How an item is worked:
      - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
        the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
      - e2. Making and breaking a stage light's links from the Lighting context: done 17/12/2026 (see Done).
-     - e3. Render settings and products as prims. (in progress, 17/12/2026 12:45 UTC)
-     - e4. Variants and per-shot overrides on a shared sequence as layers.
+     - e3. Render settings and products as prims.
+       Slices of e3:
+       - e3a. A stage's `RenderSettings`, `RenderProduct` and `RenderVar` prims read (`usdRenderSettings`), Harold
+         rendering a stage by them (camera, resolution, conform policy, each raster product to its file with the AOVs
+         its vars name), and the settings and products as rows under the stage in the Lighting context: done
+         17/12/2026 (see Done).
+       - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
+         settings and camera, a product of the scene's AOVs; a row's settings edited in place.
+       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process.
+     - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
@@ -668,6 +676,14 @@ How an item is worked:
   with xdotool, undone, the tooltip). Unit scenes `a_stage_light_turned_to_the_other_prim` and
   `a_stage_light_kept_from_two_picked_prims`. Tests ran as release builds in the app's cargo folder, since a second,
   debug build would not fit in the run on two cores.
+- 17/12/2026: Lighting 6.1e3a, a stage's render settings: `RenderSettings`, `RenderProduct` and `RenderVar` prims read
+  (`crates/aztek_usd/src/render_settings.rs`, `usdRenderSettings -list`, `-query`, `-render`), Harold rendering by them
+  through the stage's camera at their resolution, each raster product to its file with the AOVs its vars name, and the
+  settings and products as rows under the stage in the Lighting context with Render and Select. Tests:
+  `stage_render_settings.rs` (7, right and wrong ways), `tools/ui_checks/context_stage_render_settings.py` under Xvfb.
+  Left: e3b (making and editing them from the context) and e3c (Compute, `aztek -render`, a worker process); the
+  render runs in Aztek's process and holds the interface while it runs (about 50 s for the gallery's two products on
+  two cores).
 - 17/12/2026: Lighting 6.1f, a live Harold preview in the context (`crates/aztek_scene/src/harold/commands.rs`
   `haroldPreview`, `view_render.rs` `update_through_camera`, `app/src/contextview.cpp`). The renderer's settings node
   shows Harold's progressive picture through the render camera at the settings' shape, started again at every change,

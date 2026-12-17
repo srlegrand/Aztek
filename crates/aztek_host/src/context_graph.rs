@@ -1537,7 +1537,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "lighting" if is_any(g, shape, FILTER_TYPES) => filter_line(g, shape),
         "lighting" if stage_shape(g, id).is_some() => {
             let sh = stage_shape(g, id).unwrap_or(shape);
-            match aztek_usd::lights::last_read(sh) {
+            let line = match aztek_usd::lights::last_read(sh) {
                 Some(l) if !l.is_empty() => {
                     let on = l.iter().filter(|x| x.visible).count();
                     let mut t = format!("{} light{}", l.len(), if l.len() == 1 { "" } else { "s" });
@@ -1551,6 +1551,10 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
                     t
                 }
                 _ => "no lights".to_string(),
+            };
+            match aztek_usd::render_settings::last_read(sh).map(|r| r.len()).unwrap_or(0) {
+                0 => line,
+                n => format!("{line}, {n} render settings"),
             }
         }
         "lighting" => {
@@ -1751,7 +1755,31 @@ fn stage_shape(g: &Graph, id: NodeId) -> Option<NodeId> {
 pub fn refresh_stage_lights(g: &mut Graph) {
     for shape in aztek_usd::stages::all_proxies(g) {
         let _ = aztek_usd::lights::of_proxy(g, shape);
+        let _ = aztek_usd::render_settings::of_proxy(g, shape);
     }
+}
+
+/// A stage's render settings and their products as rows under its lights: each settings prim's size, camera and
+/// products, then each product's file and vars. Right click renders by the settings (Harold, through their camera, each
+/// product to its file) or selects the prim.
+fn stage_render_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
+    let Some(all) = aztek_usd::render_settings::last_read(shape) else { return Vec::new() };
+    let proxy = g.path(shape);
+    let mut out = Vec::new();
+    for st in all.iter() {
+        let prim = format!("{proxy},{}", st.path);
+        let render = format!("usdRenderSettings -render \"{prim}\"");
+        let leaf = st.path.rsplit('/').next().unwrap_or(&st.path);
+        let mark = if st.default { " (default)" } else { "" };
+        out.push(json!({"text": format!("{leaf}{mark}  {}", aztek_usd::render_settings::settings_text(st)), "on": true, "index": Value::Null,
+            "actions": [["Render", render.clone()], ["Select", format!("select -r \"{prim}\"")]], "settings": [], "set": ""}));
+        for p in &st.products {
+            let product = format!("{proxy},{}", p.path);
+            out.push(json!({"text": format!("    {}", aztek_usd::render_settings::product_text(st, p)), "on": true, "index": Value::Null,
+                "actions": [["Render", render.clone()], ["Select", format!("select -r \"{product}\"")]], "settings": [], "set": ""}));
+        }
+    }
+    out
 }
 
 /// A stage's lights as rows: each light, its kind and intensity and what it lights; the square turns it off and on
@@ -1832,7 +1860,9 @@ fn stage_link_actions(light: &str, links: &aztek_scene::harold::external::Links,
 
 fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
     if let Some(sh) = stage_shape(g, id) {
-        return stage_light_rows(g, sh);
+        let mut out = stage_light_rows(g, sh);
+        out.extend(stage_render_rows(g, sh));
+        return out;
     }
     if type_name(g, id) != aztek_scene::poly_edits::TYPE {
         return Vec::new();

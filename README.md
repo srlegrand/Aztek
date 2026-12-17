@@ -261,7 +261,10 @@ With prims of the stage selected, a light's row menu lights them or stops lighti
 nothing, and the Tab menu does the same for the stage lights and prims selected (`usdPrim -lightLink`), one undo each.
 The renderer's settings node shows Harold's live picture of the scene through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
 recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
-full and open the settings.
+full and open the settings. A stage's
+own render settings, products and render vars are read as a renderer reads them: `usdRenderSettings -render` (or Render
+on their row under the stage) renders through the stage's camera at its resolution and writes each product to its file
+with the layers its vars name (beauty, albedo, normals, depth, the diffuse part).
 
 ![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
 *`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
@@ -274,6 +277,11 @@ full and open the settings.
 
 ![Two screens: the gallery in the view with the bronze head selected and its attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off, the vase spot's row showing it lights the vase and the head](docs/mantis-lighting-stage-lights.png)
 *The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off. Here the head has just been lit by the vase's spot from its row menu (Light head), so the spot lights `only vase, head`, the row's whole text showing under the pointer.*
+![Harold's render of the marble statue close up through the stage's own camera, the paintings behind it out of focus](docs/mantis-lighting-render-settings-preview.png)
+*The gallery stage's render settings `statueShot`, rendered by them: the statue through the stage's `closeUp` camera with its depth of field, the preview product at its own 480 x 270.*
+
+![Two screens: the gallery in the view with a render product's attributes in the Attribute Editor, and in the Lighting context the stage's node listing its lights, then its render settings and two products](docs/mantis-lighting-render-settings.png)
+*A stage's render settings and products as rows under its lights; right click renders by them or selects the prim.*
 
 ![Two screens: the last act at frame 60, the king walking to his throne under the follow spot, and the Lighting context with each light wired to the objects it alone lights](docs/mantis-lighting-links.png)
 *`the_last_act` at frame 60: the follow spot is wired to the king's three parts, the moon to the backdrop and the painted moon, the candle to the jester and his table; the footlights and the house lights light too many to wire, and their lines say how many. Over the moon and the footlights stand their filters: the cloud drawn in orange over the painted moon, and the footlights' fade.*

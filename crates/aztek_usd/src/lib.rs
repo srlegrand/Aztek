@@ -21,6 +21,7 @@ pub mod prim_cmds;
 pub mod prims;
 pub mod proxy;
 pub mod render;
+pub mod render_settings;
 pub mod scene_cache;
 pub mod py_api;
 pub mod stages;
@@ -51,6 +52,7 @@ pub fn install_commands(s: &mut Session) {
     translate::register(&mut s.commands);
     py_api::register(&mut s.commands);
     extras::register(&mut s.commands);
+    render_settings::register(&mut s.commands);
     aztek_scene::harold::external::register("usd", render::surfaces);
     aztek_scene::harold::external::register_lights("usd", lights::external);
 }

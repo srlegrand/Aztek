@@ -1008,6 +1008,57 @@ the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_
 `a_stage_light_kept_from_two_picked_prims` (by `-breakSelection`) hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
 `crates/aztek_host/tests/context_graph.rs`.
 
+### A stage's render settings
+
+Since 17/12/2026 the render settings a USD stage holds are read as a renderer reads them, and Harold renders a stage by
+them (Lighting 6.1e3a; `crates/aztek_usd/src/render_settings.rs`):
+
+- A `RenderSettings` prim gives the resolution (`resolution`, 2048 x 1080 when unset, as UsdRender has it), `pixelAspectRatio`,
+  `aspectRatioConformPolicy`, the camera (`camera`, a Camera prim of the stage) and the products (`products`).
+  `disableMotionBlur` (or the older `instantaneousShutter`) turns motion blur off and `disableDepthOfField` the camera's
+  depth of field. The stage's `renderSettingsPrimPath` names the default one.
+- A `RenderProduct` is a file: `productName` (the prim's name when unset), its own `resolution` and `camera` where it
+  sets them, and its layers, `orderedVars`. Only `raster` products are written.
+- A `RenderVar` is a layer of the product: its `sourceName` and `sourceType` say what it holds. Hydra's names (`color`,
+  `depth`, `normal`, `primId`), the reference renderer's AOV names (`diffuse`, `specular_indirect`, `albedo`, `N`, `Z`)
+  and the light path expressions for the beauty (`C.*`) and its diffuse (`C<RD>.*`), specular (`C<RS>.*`),
+  transmission and subsurface parts are Harold's AOVs; a var Harold has nothing for (a primvar, another expression) is
+  left out of the file and said so.
+- The camera is the Camera prim where it stands at the stage's time, its lens in millimetres as UsdGeom has it (an
+  orthographic one's aperture in tenths of a unit), its depth of field when it has an `fStop`.
+  `aspectRatioConformPolicy` fits its aperture to the image: `expandAperture` as overscan, `cropAperture` as fill,
+  `adjustApertureWidth` and `adjustApertureHeight` keeping the height or the width.
+- `usdRenderSettings -list proxy` gives a stage's settings prims, the default first; `usdRenderSettings proxy,/path`
+  (or the proxy alone, for the default or the only one) gives one as JSON, with its products, their vars, the AOV each
+  is and what is not honoured; `-render` renders by it at the current frame, or `-startFrame`, `-endFrame`,
+  `-byFrame`. Each product is written to its file: `$F4`, `$F` and `####` give the frame, a relative name goes in the
+  images folder (the project's, else the scene's), a name without an extension is an EXR, and with several frames a
+  name without a frame token is numbered. In an EXR the beauty is the main channels, depth is `Z` and every other var
+  a layer named after its prim; in a PNG or JPEG each var is a file of its own beside the beauty. The command returns
+  the files written.
+- Settings without products render one beauty named after the settings prim, and a product that names no vars holds
+  the beauty.
+- The wrong ways are refused before anything renders, with the reason: no settings prim, several and none named the
+  default, no camera, a camera that is not a Camera prim or not there, a side of 0 or past 16384 pixels, a product
+  none of whose vars Harold makes, a stage whose file has gone. A render larger than the memory free is refused with
+  both numbers (`needs about 732 MB and 512 MB is free`). A failure inside Harold is a line in the Script Editor and
+  the command's error, and the scene's time is put back however it ends.
+- Not honoured, and said on the stage's line and in `-query`'s `notHonoured`: `dataWindowNDC`, `includedPurposes`
+  taking proxy or guide (the render purpose is drawn), `materialBindingPurposes` taking preview, and
+  `adjustPixelAspectRatio` (read as `cropAperture`). The render runs in Aztek's process, as `hrender -batch` does,
+  until renders move to a worker (7.1c).
+
+In the Lighting context the stage's line counts its render settings (`8 lights, 1 off, 1 render settings`) and its node
+lists each settings prim under its lights (`statueShot (default)  960 x 540  closeUp  2 products`) with a row for each
+product (`gallery_statue.$F4.exr  color, albedo, normal, depth`); right click on either has Render, which renders by
+those settings, and Select. Making and editing settings from the context is Lighting 6.1e3b.
+
+`a_gallery_after_hours` (Lighting) holds settings: `statueShot` renders the marble statue close up through the stage's
+`closeUp` camera (shallow depth of field), an EXR with its colour, albedo, normals and depth and a smaller PNG preview
+with its diffuse part beside it. The unit scene `a_stage_with_render_settings` has two settings prims, the default one
+writing a beauty, albedo and depth through a front camera and a plan from above through an orthographic camera of its
+own, at a size of its own. Tests: `crates/aztek_usd/tests/stage_render_settings.rs`.
+
 ### Light filters
 
 Since 16/12/2026 the reference renderer's light filters are nodes of their own: the light blocker (`aiLightBlocker`,
