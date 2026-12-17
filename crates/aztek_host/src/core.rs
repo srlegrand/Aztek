@@ -431,6 +431,7 @@ impl Core {
         crate::ramp_controls::idle(self);
         crate::ui_small::idle(&mut self.s);
         crate::ml::idle(self);
+        crate::render_bg::idle(self);
         crate::host_general::watch(&mut self.s);
         aztek_scene::messages::flush(&mut self.s);
         self.run_conditions();
