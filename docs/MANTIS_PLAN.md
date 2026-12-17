@@ -629,6 +629,9 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Lighting, the three render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, the new `a_render_setup_that_dims_and_tints` among them): every
+  button, menu entry, Tab entry and drag pressed; Aztek still there at the end, no error lines, no dialogs.
 - 17/12/2026: Lighting 6.1d3c1, relative overrides (`crates/aztek_scene/src/render_setup.rs`). `relOverride` and
   `relUniqueOverride` are node types of `aztekRenderSetup`, read and written as the reference writes them, and applied:
   the value before them (an earlier override's in the layer, else the plug's outside any layer) times `multiply` plus
