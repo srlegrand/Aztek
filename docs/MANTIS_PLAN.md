@@ -652,6 +652,11 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the fourth pass over this
+  context), after 7.1b: `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes on two cores. Aztek
+  was there at the end and no dialog came up; 8, 8, 8, 7, 5, 2 and 2 menus opened. The error lines are the same as on
+  16/12/2026, once in each scene: the Tab menu's entries with nothing fit selected (`ikHandle`, `skinCluster`, the five
+  constraints) and `delete: BaseAnimation goes when the last layer does`. Nothing new found; nothing fixed.
 - 17/12/2026: Lighting 6.1e1, a stage's own lights (`crates/aztek_usd/src/lights.rs`, `harold/external.rs`'s light
   sources). Harold renders a proxy's UsdLux lights (sphere and spot, distant, rect, disk, cylinder, dome with its image)
   at the stage's time, with colour temperature, normalize, diffuse, specular and shadows, by `collection:lightLink`;
