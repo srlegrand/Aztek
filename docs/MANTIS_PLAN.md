@@ -287,7 +287,7 @@ How an item is worked:
            collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo. (in progress, 17/12/2026 00:45 UTC)
          - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
          - d3b3. The basics of the Render Setup window.
-         - d3b4. The setup's nodes in the Lighting context.
+         - d3b4. The setup's nodes in the Lighting context. (in progress, 17/12/2026 01:45 UTC)
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
