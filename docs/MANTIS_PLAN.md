@@ -311,7 +311,7 @@ How an item is worked:
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu).
      - e3. Render settings and products as prims.
      - e4. Variants and per-shot overrides on a shared sequence as layers.
-   - f. A live Harold preview in the context.
+   - f. A live Harold preview in the context. (in progress, 17/12/2026 10:45 UTC)
 
 ## 7. Harold in the viewport
 
@@ -665,6 +665,13 @@ How an item is worked:
   components selected); `tools/ui_checks/harold_in_view.py` again; `mantis_examples`, `scene_format`,
   `viewport_culling`. Left: the grid on a floor at the grid's own height shows through it as it does without Harold;
   where Harold's surfaces differ from the view's (displacement, subdivision) the depth is the view's.
+- 17/12/2026: Stability pass, Geometry, the scenes the pass of 16/12/2026 did not reach (`the_same_edits_in_the_other_order`,
+  `two_branches_into_one`) and the example `a_lighthouse_on_the_rocks` (`AZTEK_STABILITY_SCENES='t[hw]*'` and
+  `'a_lighthouse*'` with `context_stability.py geometry geometry` under Xvfb, about 8 and 19 minutes on two cores):
+  every button, node menu entry, Tab entry and drag pressed; Aztek still there at the end, no dialogs. All 83 error
+  lines were the memory check refusing an edit pressed again and again (`polySmooth: the result would have about 1.6
+  million faces ...`), which is right. Seen, not fixed: after many edits pressed on one mesh, the new nodes stack on top
+  of each other at the head of the chain in the Context View until it is laid out again.
 - 17/12/2026: Lighting 6.1d4b, the Render View by layer (`crates/aztek_scene/src/harold/commands.rs`,
   `app/src/renderview.cpp`). The view's toolbar has a Layer field once the scene has layers (Current layer, each layer
   by the name its images go by, Every renderable layer), and Render > Render All Layers. A layer chosen renders without
