@@ -665,6 +665,14 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Lighting, the two render settings scenes (`AZTEK_STABILITY_SCENES='*render_settings*'
+  context_stability.py lighting lighting` under Xvfb, after 6.1e3b and the merge of 6.1e2 and 6.1e4a). Aztek was there
+  at the end, no dialog came up and no error line was written; 0 and 1 row menus opened, the Tab menu and the node
+  buttons pressed in both. Not reached: the pass finds a node's rows by their squares, and a stage's render settings
+  and product rows have none, so their menus were pressed only by `context_stage_render_settings_edit.py` and
+  `context_stage_render_settings.py`, which passed. Seen: in `a_stage_with_render_settings` the settings node's live
+  preview was a dark square with no line under it at the pass's end, while the Render View beside it showed the
+  finished render; not looked into.
 - 17/12/2026: Lighting 6.1e3b, making and editing a stage's render settings from the Lighting context
   (`crates/aztek_usd/src/render_settings_edit.rs`; `usdRenderSettings -create`, `-addProduct`, `-removeProduct`, `-edit
   -setting`). Settings from the scene's own size, motion blur and render camera (written into the stage under
