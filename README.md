@@ -712,11 +712,17 @@ over. A picture too large for the memory free, a scene that cannot be translated
 the Script Editor, and the view goes on. Since 17/12/2026 the selection is drawn over the picture as well: a selected
 object's wire, Wireframe on Shaded, a mesh's points, edges and selected faces in component mode, and the grid round
 the objects, each hidden behind what stands in front of it. Since 17/12/2026 a view that draws with OpenGL, on a
-machine with no Vulkan, has Harold too, with the selection and guides over the picture as in a Vulkan view. Next: the
-render in a worker process.
+machine with no Vulkan, has Harold too, with the selection and guides over the picture as in a Vulkan view. Since
+17/12/2026 the render is done by a process of its own for each view, fed a copy of the scene as it changes: a render
+that fails, runs out of memory or is killed is one line in the Script Editor, the view goes on, and a new process
+takes the next change.
 
 ![Harold in the view: the still life through its camera, the sky HDRI behind it, refined in the view](docs/mantis-harold-in-the-view.png)
 *`a_still_life` with Harold chosen in the view's Renderer menu.*
+
+![A fruit stall in the view: a wooden crate on cobbles, a checkered cloth, a blue vase and apples in a brass bowl, rendered by Harold in a process of its own](docs/mantis-harold-view-worker.png)
+*The unit scene `harold_view_in_its_own_process`, its picture made by the view's own worker process. The check that took
+it kills the worker from outside, and the picture comes back with the next change.*
 
 ![The teapot selected with the Move tool: the manipulator drawn over Harold's picture](docs/mantis-harold-in-the-view-move.png)
 *The Move tool's manipulator over the picture, on the teapot.*
@@ -779,7 +785,7 @@ overnight (Compute), a boat for the bay (Compositing), the smith and the apprent
 Beside each scene lie its picture (`name.thumb.png`, rendered by `examples/tools/make_example_thumbnails.sh`) and its
 words (`name.txt`); the tests fail for an example that lacks either.
 
-The small scenes each context was built and tested with, 180 of them, are unit scenes in `tests/unit_scenes/<context>/`,
+The small scenes each context was built and tested with, 181 of them, are unit scenes in `tests/unit_scenes/<context>/`,
 written by `examples/tools/make_mantis_unit_scenes.mel`; the tests open every one on each run. Each is kept three
 times over (since 16/12/2026): `X.ma`, `X.aza` and `X.azb` side by side, written by
 `examples/tools/save_unit_scenes_in_every_form.py` at the end of that script, and the tests open all three and fail by
@@ -891,15 +897,19 @@ stage's.*
   fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes;
   `tools/ui_checks/harold_selection_over_picture.py` (run by `crates/aztek_host/tests/harold_view_over_picture.rs`)
   looks for the selection, the selected faces and the grid over the picture, with Vulkan and (`--opengl`) with OpenGL.
+- `crates/aztek_host/tests/view_worker.rs` tries the view's render process with stand-ins that end, stall, fail or
+  hand over a broken picture, and with the real program; `tools/ui_checks/harold_view_worker.py` kills it under Xvfb
+  and checks the picture comes back and no process is left behind.
 - `crates/aztek_host/tests/viewport_culling.rs` draws the unit scenes of single-sided and mirrored meshes in the real
   program, with Vulkan and with OpenGL, and checks which faces each view leaves out.
 
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the rest of a USD lighting context; Harold in the view's render in a worker process; the rest of
-the Compositing context (a Write's Run in a worker process, Harold's AOVs straight from a render node, the picture at
-any node, the operations on the graphics card); a small compiled language for writing nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
+there are any; the rest of a USD lighting context; the Lighting context's preview in a process of its own; the rest
+of the Compositing context (a Write's Run in a worker process, Harold's AOVs straight from a render node, the picture
+at any node, the operations on the graphics card); a small compiled language for writing nodes, whose study and design are in
+[docs/NODE_LANGUAGE.md](docs/NODE_LANGUAGE.md) waiting to be read before it is built; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
 commands.
 

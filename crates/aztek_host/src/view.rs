@@ -202,7 +202,7 @@ pub struct View {
     /// Whether this view already said the device cannot draw the Realtime renderer.
     rt_warned: bool,
     /// Harold's render for this view, while the Renderer menu has Harold.
-    harold: Option<aztek_scene::harold::view_render::ViewRender>,
+    harold: Option<crate::view_worker::ViewWorker>,
     /// Tells this view's Harold pictures from another view's.
     harold_id: u64,
     /// The last reason the OpenGL view gave for not showing Harold's picture, so it is said once.
@@ -1062,6 +1062,7 @@ impl View {
         let e = self.gpu.extent();
         let cam = aztek_scene::harold::view_render::ViewCamera { to_world: self.vp.cam.view().inverse(), hfov: self.vp.cam.hfov, orthographic: self.vp.cam.ortho(), ortho_width: self.vp.cam.ortho_width };
         let hr = self.harold.get_or_insert_with(Default::default);
+        // Done by a process of its own: what goes wrong there is a line here, and the view goes on.
         match hr.update(&mut core.s, &self.cam_node, &cam, e.width, e.height) {
             Ok(_) => {}
             Err(why) => {
@@ -1069,9 +1070,6 @@ impl View {
                 self.vp.picture = None;
                 self.vp.gl_picture = None;
             }
-        }
-        if let Some(why) = hr.take_render_failure() {
-            core.push(format!("// Warning: Harold in the view stopped: {why} //"), crate::core::LineKind::Warning);
         }
         if hr.failure().is_some() {
             self.vp.picture = None;
@@ -1102,7 +1100,7 @@ impl View {
 
     /// Whether the view is still refining a picture and wants to be drawn again soon: Harold's render, running.
     pub fn busy(&self) -> bool {
-        self.renderer == RendererKind::Harold && self.harold.as_ref().and_then(|h| h.status()).is_some_and(|st| !st.done)
+        self.renderer == RendererKind::Harold && self.harold.as_ref().is_some_and(|h| h.busy())
     }
 
     fn overlay(&mut self, core: &mut Core, items: &[crate::viewport::DrawItem]) {

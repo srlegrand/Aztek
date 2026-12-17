@@ -117,6 +117,32 @@ fn preview_camera(s: &Session, asked: Option<&str>) -> Result<(String, String), 
     Ok((path, shown))
 }
 
+/// The place a preview looks from when it is asked for one (`-viewMatrix`, a view's eye): its camera to world, column
+/// by column, its horizontal field of view (54.43 degrees, a 35 mm lens, without it), and whether it is orthographic.
+fn view_camera(a: &Args) -> Result<Option<super::view_render::ViewCamera>, String> {
+    let Some(m) = a.get("viewMatrix") else { return Ok(None) };
+    let numbers: Vec<f64> = match m {
+        Value::Array(v) => v.iter().filter_map(Value::as_f64).collect(),
+        Value::String(t) => t.split_whitespace().filter_map(|w| w.parse().ok()).collect(),
+        _ => Vec::new(),
+    };
+    if numbers.len() != 16 || numbers.iter().any(|x| !x.is_finite()) {
+        return Err("-viewMatrix takes 16 numbers".into());
+    }
+    let mut cols = [0.0; 16];
+    cols.copy_from_slice(&numbers);
+    let to_world = glam::DMat4::from_cols_array(&cols);
+    if to_world.determinant().abs() < 1e-12 {
+        return Err("-viewMatrix cannot be inverted".into());
+    }
+    let hfov = a.float("horizontalFieldOfView", 54.432_224);
+    if !hfov.is_finite() || hfov <= 0.0 || hfov >= 180.0 {
+        return Err("-horizontalFieldOfView is between 0 and 180 degrees".into());
+    }
+    let ortho_width = a.float("orthographicWidth", 30.0);
+    Ok(Some(super::view_render::ViewCamera { to_world, hfov, orthographic: a.bool("orthographic"), ortho_width: if ortho_width.is_finite() && ortho_width > 0.0 { ortho_width } else { 30.0 } }))
+}
+
 /// `haroldPreview`: Harold's live picture of the scene through the render camera, progressive, started again when the
 /// scene, the frame, the camera or the size changes, kept apart for each id. Every call says how it stands and hands
 /// over the picture when it has refined since the last call. Nothing it meets ends it: a scene with no camera, one
@@ -137,7 +163,19 @@ fn preview_cmd(s: &mut Session, a: &Args) -> CmdResult {
         }
         return Ok(json!({"status": "stopped", "stopped": n}));
     }
-    let (camera, shown) = match preview_camera(s, a.get("camera").and_then(Value::as_str)) {
+    // Through a place of its own (a view's eye): the camera named, or the scene's render camera, moved there.
+    let view = match view_camera(a) {
+        Ok(v) => v,
+        Err(why) => return Ok(json!({"status": "failed", "id": id, "message": why})),
+    };
+    let asked = a.get("camera").and_then(Value::as_str);
+    let looked = match (&view, asked) {
+        // A view's own camera that is no camera node (a view through a light) renders through the render camera,
+        // moved to where the view is.
+        (Some(_), Some(n)) if super::find_camera(&s.graph, Some(n)).is_none() => preview_camera(s, None).map(|(_, shown)| (n.to_string(), shown)),
+        _ => preview_camera(s, asked),
+    };
+    let (camera, shown) = match looked {
         Ok(c) => c,
         Err(why) => {
             // Nothing to look through: what ran stops, and the reason is the status, said once while it holds.
@@ -157,6 +195,7 @@ fn preview_cmd(s: &mut Session, a: &Args) -> CmdResult {
     let width = a.int("width", 240).clamp(8, 4096) as u32;
     let height = match a.get("height").and_then(Value::as_i64) {
         Some(h) => h.clamp(8, 4096) as u32,
+        None if view.is_some() => (width * 3 / 4).max(8),
         None => {
             let mut w = Vec::new();
             let (o, _, _) = settings::read(&mut s.graph, &mut w);
@@ -165,7 +204,10 @@ fn preview_cmd(s: &mut Session, a: &Args) -> CmdResult {
         }
     };
     let mut v = s.extras.harold.previews.remove(&id).unwrap_or_default();
-    let started = v.update_through_camera(s, &camera, width, height);
+    let started = match &view {
+        Some(cam) => v.update(s, &camera, cam, width, height),
+        None => v.update_through_camera(s, &camera, width, height),
+    };
     let mut out = json!({"id": id, "camera": shown, "width": width, "height": height});
     match started {
         Err(why) => {
@@ -202,8 +244,17 @@ fn preview_cmd(s: &mut Session, a: &Args) -> CmdResult {
                     Some(f) => PathBuf::from(f),
                     None => std::env::temp_dir().join(format!("aztek_preview_{}_{}.ppm", std::process::id(), id.replace(|c: char| !c.is_ascii_alphanumeric(), "_"))),
                 };
-                let mut bytes = format!("P6\n{} {}\n255\n", pic.width, pic.height).into_bytes();
-                bytes.extend(pic.rgba.chunks(4).flat_map(|c| [c[0], c[1], c[2]]));
+                // A .pam keeps the picture's alpha, which a view needs to tell the surfaces from what is behind them.
+                let pam = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("pam"));
+                let bytes = if pam {
+                    let mut b = format!("P7\nWIDTH {}\nHEIGHT {}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", pic.width, pic.height).into_bytes();
+                    b.extend_from_slice(&pic.rgba);
+                    b
+                } else {
+                    let mut b = format!("P6\n{} {}\n255\n", pic.width, pic.height).into_bytes();
+                    b.extend(pic.rgba.chunks(4).flat_map(|c| [c[0], c[1], c[2]]));
+                    b
+                };
                 match std::fs::write(&file, bytes) {
                     Ok(()) => {
                         out["file"] = json!(file.to_string_lossy());
@@ -1386,7 +1437,11 @@ pub fn register(c: &mut Commands<Session>) {
             .flag(f("camera", "cam", ArgType::String, "Camera to look through; the render camera without it."))
             .flag(f("width", "w", ArgType::Int, "Picture width in pixels; 240 without it."))
             .flag(f("height", "h", ArgType::Int, "Picture height; from the render settings' picture without it."))
-            .flag(f("file", "f", ArgType::String, "Where to write the picture; a temporary file without it."))
+            .flag(f("file", "f", ArgType::String, "Where to write the picture; a temporary file without it. A name ending in .pam is written with the picture's alpha."))
+            .flag(f("viewMatrix", "vm", ArgType::Any, "Look from this place instead of the camera's own: 16 numbers, camera to world, column by column, looking down -z. The camera's lens stays; a name that is no camera renders through the render camera moved here."))
+            .flag(f("horizontalFieldOfView", "hfv", ArgType::Float, "With -viewMatrix, the field of view across the width in degrees."))
+            .flag(f("orthographic", "o", ArgType::Bool, "With -viewMatrix, an orthographic view."))
+            .flag(f("orthographicWidth", "ow", ArgType::Float, "With -viewMatrix and -orthographic, how wide the view is."))
             .flag(f("stop", "st", ArgType::Bool, "Stop this id's render and forget it."))
             .flag(f("stopAll", "sa", ArgType::Bool, "Stop every preview."))
             .undoable(false),

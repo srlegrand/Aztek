@@ -329,7 +329,7 @@ How an item is worked:
 
 ## 7. Harold in the viewport
 
-1. (a done 16/12/2026, b done 17/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's
+1. (a done 16/12/2026; b, c and d done 17/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's
    Renderer menu, progressive, with the manipulators and selection still working over it.
    Slices:
    - a. Harold in the Renderer menu: the view shows Harold's progressive picture through its own camera at its own
@@ -345,7 +345,7 @@ How an item is worked:
      - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
        its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
        stopped: done 17/12/2026 (see Done).
-     - c2. The viewport's Harold picture made by a worker process (in progress, 17/12/2026 19:58 UTC).
+     - c2. The viewport's Harold picture made by a worker process: done 17/12/2026 (see Done).
    - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
      it: done 17/12/2026 (see Done). Left: a USD stage's prims drawn under the picture for their depth there.
 
@@ -369,6 +369,10 @@ How an item is worked:
    (points, pixels, particles, copies), no general scripting. New Context View nodes are written in it where they can
    be. It runs in the Real-Time graph every step. Study what the existing languages of this kind do well before
    designing; write up the design in docs/ before building.
+   Slices:
+   - a. The study and the design written up in docs/, no code: done 17/12/2026 (see Done).
+   - b to h are the build, in the order docs/NODE_LANGUAGE.md section 6 gives. Not to be taken until srlegrand has
+     read the design and answered its questions (see Questions for srlegrand).
 
 ## 10. Machine Learning
 
@@ -400,6 +404,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- The node language 9.1a (17/12/2026): docs/NODE_LANGUAGE.md is the study and the design; nothing is built until you
+  have read it. Its section 7 asks: the name of the language, its file extension, the node and the commands (working
+  names `azk`, `azKernel`, `kernelCheck`); whether a kernel should transform elements and nothing else, with MEL and
+  Python for scripts; 32-bit `float` on every back end so the processor and the GPU agree (Real-Time's nodes are 64-bit);
+  whether a native back end may later add Cranelift (Apache-2.0 with the LLVM exception); and anything in the syntax
+  to change before code is written.
 - Lighting 6.1e4b (17/12/2026): a stage's shots are built under working names kept in
   `crates/aztek_usd/src/shots.rs`: the command `usdShot`, and the `customLayerData` keys `sequence` (on the sequence's
   layer) and `shot` (on each shot's layer) that say which layer is which. Pipelines mark such layers in many ways; are
@@ -700,6 +710,33 @@ How an item is worked:
   tried and tested: missing and broken files, no file, nothing wired, a loop, a bad file type, a folder in the way, too
   little memory, a run twice. Left: frames are worked out in Aztek's process (8.1b moves them to a worker), and the
   Attribute Editor shows a message input as a number.
+- 17/12/2026: The node language 9.1a, the study and the design (docs/NODE_LANGUAGE.md), no code. What VEX, Blender's
+  fields, Niagara, OSL, the shading languages, Slang, ISPC, Halide, Taichi and Futhark each do well and what is taken
+  from each; the language (the run-over domain first, `param`, `attr`, `state`, `out` with reductions, images and a
+  second mesh as inputs, shader types and maths, no recursion, no unbounded loop, nothing outside its inputs); how it
+  runs (a compiler with no scene dependency, unconnected params folded per node, a safe batch interpreter on every
+  core, the GPU through `naga` and Vulkan, a native back end later only if measured to be needed); how it never
+  crashes, hangs or runs out of memory; the `azKernel` node in each context; the build cut into slices b to h. Left:
+  all of the build, waiting on srlegrand's answers.
+- 17/12/2026: Harold 7.1c2, the viewport's Harold picture made by a process of its own (`crates/aztek_host/src/view_worker.rs`).
+  Each view with Harold chosen has a worker, `aztek --batch --script view.py` at a lower priority, fed lines on its
+  input: a copy of the scene when it changed (written quietly, at most every 0.3 s), the frame, the view's eye and size.
+  It renders with `haroldPreview`, which takes `-viewMatrix`, `-horizontalFieldOfView`, `-orthographic`,
+  `-orthographicWidth` and writes a `.pam` with alpha, and says each picture on its output. A worker that ends, is
+  killed, or says nothing for 120 s with work (`AZTEK_VIEW_RENDER_STALL`) is one line in the Script Editor; a new one
+  starts at the next change, 3 s at least after; three in a row with no picture stop the view trying until Harold is
+  chosen again. It ends with its view, with Aztek's input closing, and on Linux with Aztek. Found on the way and fixed: a
+  worker found gone as the view changed lost that change, so no worker started again (the test now kills one while it
+  waits). Checked: `view_worker` (6 tests: stand-ins that end, stall, fail, hand over a broken picture and noise, a
+  missing program; the real program for a picture, an edit, a camera move, kills while waiting and half way, a new scene,
+  a view wider than 4096, two views at once), `harold_preview` (2 new), `harold_view_over_picture` (Vulkan and OpenGL
+  under Xvfb), `tools/ui_checks/harold_in_view.py`, `tools/ui_checks/harold_view_worker.py` under Xvfb (the picture, an
+  edit reaching it, the worker killed from outside, the camera moved and the picture back, ten edits, frames, F, a new
+  scene and the scene again, no worker left after Aztek closed; the window's longest wait was 0.27 s), `mantis_examples`,
+  `scene_format`, `examples_open`, `context_graph`, `tools/compat/run.py` (7 of 9, as expected). Unit scene
+  `tests/unit_scenes/viewport/harold_view_in_its_own_process`. Left: a worker killed while the view is idle is found at
+  the next change, not at once; the Lighting context's preview (`haroldPreview` from the Context View) still renders in
+  Aztek's process.
 - 17/12/2026: Stability pass, Compute, the render scenes again after 7.1c1 (`AZTEK_STABILITY_SCENES='*render*'
   context_stability.py compute compute` under Xvfb). All 8 scenes passed and Aztek was there at the end, in 36 minutes
   where the pass of the morning did not get past `a_night_of_renders` in 25: each render node's Run started a process
