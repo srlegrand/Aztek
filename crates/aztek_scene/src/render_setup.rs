@@ -180,13 +180,11 @@ fn of_kind(g: &Graph, id: NodeId, filter: i64) -> bool {
 
 /// Nodes a selector may pick: everything but the render setup's own nodes and the render layers.
 fn candidates(g: &Graph) -> Vec<NodeId> {
-    g.nodes()
-        .into_iter()
-        .filter(|&n| {
-            let t = type_name(g, n);
-            !TYPES.contains(&t.as_str()) && !NOT_APPLIED.contains(&t.as_str()) && t != rl::TYPE && t != rl::MANAGER
-        })
-        .collect()
+    // Kept by the graph until a node is made or deleted, so the selectors of one walk share it.
+    g.nodes_where("renderSetup.candidates", |n| {
+        let t = n.ty().name.as_str();
+        !TYPES.contains(&t) && !NOT_APPLIED.contains(&t) && t != rl::TYPE && t != rl::MANAGER
+    })
 }
 
 /// What a selector picks, among `pool` when given.
@@ -274,20 +272,21 @@ pub fn relative(base: &PlugValue, multiply: &PlugValue, offset: &PlugValue) -> O
     })
 }
 
-/// The value a plug has outside any render layer: the default layer's copy while another layer is current.
-fn outside(g: &mut Graph, p: &PlugRef) -> Option<PlugValue> {
-    if let (Some(def), Some(cur)) = (rl::default_layer(g), rl::current(g)) {
-        if cur != def {
-            if let Some(a) = rl::adjustment_of(g, def, p) {
-                return rl::decode(&a.value);
-            }
-        }
+/// The default layer's copies of the values outside any layer while another layer is current; empty otherwise.
+fn outside_values(g: &Graph) -> HashMap<PlugRef, String> {
+    match (rl::default_layer(g), rl::current(g)) {
+        (Some(def), Some(cur)) if cur != def => rl::adjustments(g, def).into_iter().map(|a| (a.plug, a.value)).collect(),
+        _ => HashMap::new(),
     }
-    g.value(p).ok()
 }
 
 fn target_plug(g: &Graph, node: NodeId, attr: &str) -> Option<PlugRef> {
-    let p = g.plug(&format!("{}.{attr}", g.path(node))).ok()?;
+    // A plain attribute of the node's type by its index; a child, an element or an attribute of its own by name.
+    let plain = if attr.contains(['.', '[']) { None } else { plug(g, node, attr) };
+    let p = match plain {
+        Some(p) => p,
+        None => g.plug(&format!("{}.{attr}", g.path(node))).ok()?,
+    };
     // A plug driven by a connection takes no value.
     let whole = PlugRef { component: -1, ..p };
     (g.source(&p).is_none() && g.source(&whole).is_none()).then_some(p)
@@ -298,6 +297,8 @@ struct Walk<'a> {
     warnings: &'a mut Vec<String>,
     order: HashMap<PlugRef, usize>,
     skipped: HashSet<String>,
+    /// `outside_values`, read once a walk when a relative override first wants it.
+    outside: Option<HashMap<PlugRef, String>>,
 }
 
 /// What an override does to a plug: sets a value, or scales and shifts the value before it.
@@ -315,7 +316,13 @@ impl Walk<'_> {
                 // The value before it: an earlier override's in this layer, else the value outside the layers.
                 let before = match self.order.get(&p) {
                     Some(&i) => rl::decode(&self.out.overrides[i].1),
-                    None => outside(g, &p),
+                    None => {
+                        let copies = self.outside.get_or_insert_with(|| outside_values(g));
+                        match copies.get(&p) {
+                            Some(v) => rl::decode(v),
+                            None => g.value(&p).ok(),
+                        }
+                    }
                 };
                 match before.filter(|_| numeric).and_then(|b| relative(&b, m, off)) {
                     Some(v) => self.put(g, p, &v),
@@ -416,7 +423,7 @@ impl Walk<'_> {
 
 /// What a render setup layer holds and sets, worked out from its collections.
 pub fn resolve(g: &mut Graph, layer: NodeId, warnings: &mut Vec<String>) -> Resolved {
-    let mut w = Walk { out: Resolved::default(), warnings, order: HashMap::new(), skipped: HashSet::new() };
+    let mut w = Walk { out: Resolved::default(), warnings, order: HashMap::new(), skipped: HashSet::new(), outside: None };
     for c in children(g, layer) {
         w.collection(g, c, None, 0);
     }
@@ -430,6 +437,12 @@ pub fn resolve(g: &mut Graph, layer: NodeId, warnings: &mut Vec<String>) -> Reso
 /// When the layer is current, the plugs take the values at once and the default layer keeps the values outside it.
 /// Returns what could not be done; a layer no setup drives is left as it is.
 pub fn sync(g: &mut Graph, legacy: NodeId) -> Vec<String> {
+    sync_as(g, legacy, false)
+}
+
+/// `sync`, and with `keep_edits` a plug whose override has not changed keeps the value it has now, so a value set by
+/// hand in the current layer is not put back while the layer follows the scene.
+fn sync_as(g: &mut Graph, legacy: NodeId, keep_edits: bool) -> Vec<String> {
     let mut warnings = Vec::new();
     let Some(layer) = setup_layer_of(g, legacy) else { return warnings };
     let Some(def) = rl::default_layer(g) else { return warnings };
@@ -438,9 +451,13 @@ pub fn sync(g: &mut Graph, legacy: NodeId) -> Vec<String> {
     }
     let r = resolve(g, layer, &mut warnings);
     // Members.
-    let have = rl::members(g, legacy);
-    let gone: Vec<NodeId> = have.iter().copied().filter(|m| !r.members.contains(m)).collect();
-    rl::remove_members(g, legacy, &gone);
+    let have: HashSet<NodeId> = rl::members(g, legacy).into_iter().collect();
+    let want: HashSet<NodeId> = r.members.iter().copied().collect();
+    let mut gone: Vec<NodeId> = have.iter().copied().filter(|m| !want.contains(m)).collect();
+    gone.sort();
+    if !gone.is_empty() {
+        rl::remove_members(g, legacy, &gone);
+    }
     let new: Vec<NodeId> = r.members.iter().copied().filter(|m| !have.contains(m)).collect();
     if let Err(e) = rl::add_members(g, legacy, &new) {
         warnings.push(format!("{}: {e}", g.path(legacy)));
@@ -448,18 +465,24 @@ pub fn sync(g: &mut Graph, legacy: NodeId) -> Vec<String> {
     // Adjustments.
     let current = rl::current(g) == Some(legacy);
     let wanted: HashMap<PlugRef, &String> = r.overrides.iter().map(|(p, v)| (*p, v)).collect();
+    let mut held: HashMap<PlugRef, rl::Adjustment> = HashMap::new();
     for a in rl::adjustments(g, legacy) {
-        if !wanted.contains_key(&a.plug) {
+        if wanted.contains_key(&a.plug) {
+            held.insert(a.plug, a);
+        } else {
             let _ = rl::unadjust(g, legacy, &a.plug);
         }
     }
+    // Read once: looked up for every override, a scan each would grow with the square of the layer's size.
+    let outside: HashSet<PlugRef> = if current { rl::adjustments(g, def).into_iter().map(|a| a.plug).collect() } else { HashSet::new() };
     for (p, v) in &r.overrides {
-        let had = rl::adjustment_of(g, legacy, p);
+        let had = held.remove(p);
+        let same = had.as_ref().is_some_and(|a| &a.value == v);
         let result = match had {
-            Some(a) if &a.value == v => Ok(()),
+            Some(_) if same => Ok(()),
             Some(a) => rl::set_element_value(g, legacy, a.element, v),
             None => {
-                let base = if current && rl::adjustment_of(g, def, p).is_none() { rl::now(g, p) } else { None };
+                let base = if current && !outside.contains(p) { rl::now(g, p) } else { None };
                 match base {
                     Some(b) => rl::add_raw(g, def, p, b),
                     None => Ok(()),
@@ -471,11 +494,55 @@ pub fn sync(g: &mut Graph, legacy: NodeId) -> Vec<String> {
             warnings.push(format!("{}: {e}", g.plug_name(p)));
             continue;
         }
-        if current {
+        if current && !(keep_edits && same) {
             rl::set_text(g, p, v, &mut warnings);
         }
     }
     warnings
+}
+
+/// The render setup's nodes and what they hold, and the scene's names and connections, as one number: when it is the
+/// same as last time, the current setup layer has nothing new to follow.
+fn fingerprint(g: &Graph, legacy: NodeId) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (legacy, g.names_epoch(), g.wiring()).hash(&mut h);
+    const VALUES: &[&str] = &["selfEnabled", "attribute", "attrValue", "multiply", "offset", "targetNodeName", "pattern", "staticSelection", "typeFilter"];
+    for id in g.nodes_where("renderSetup.nodes", |n| TYPES.contains(&n.ty().name.as_str())) {
+        id.hash(&mut h);
+        for a in VALUES {
+            if let Some(v) = plug(g, id, a).and_then(|p| g.peek(&p)) {
+                format!("{v:?}").hash(&mut h);
+            }
+        }
+    }
+    h.finish()
+}
+
+/// While a layer the render setup drives is current, it follows the scene: after each command, an object made,
+/// renamed, moved under another parent or deleted joins or leaves it as its collections now pick, and an override,
+/// selector or collection changed by any command (`setAttr` on it, a script, the Render Setup window) takes effect at
+/// once, without making the layer current again. Runs inside the command's undo step, so undoing the command undoes
+/// what followed from it. A plug whose override did not change keeps a value set on it by hand.
+pub(crate) fn follow(s: &mut crate::session::Session) {
+    let g = &mut s.graph;
+    let Some(legacy) = rl::current(g) else { return };
+    if rl::default_layer(g) == Some(legacy) || !drives(g, legacy) {
+        return;
+    }
+    let before = fingerprint(g, legacy);
+    if before == s.setup_seen {
+        return;
+    }
+    let warnings = sync_as(g, legacy, true);
+    // Each warning once while it lasts, not after every command.
+    for w in &warnings {
+        if !s.setup_warned.contains(w) {
+            log::warn!("{w}");
+        }
+    }
+    s.setup_warned = warnings;
+    s.setup_seen = fingerprint(&s.graph, legacy);
 }
 
 /// After a file is read: every layer the render setup drives holds what it says.

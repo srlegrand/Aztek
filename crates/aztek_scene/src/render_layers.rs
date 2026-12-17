@@ -93,7 +93,8 @@ pub fn default_layer(g: &Graph) -> Option<NodeId> {
 /// The layers other than the default one, by number then name.
 pub fn all(g: &Graph) -> Vec<NodeId> {
     let def = default_layer(g);
-    let mut out: Vec<NodeId> = g.nodes().into_iter().filter(|&id| is_layer(g, id) && Some(id) != def).collect();
+    // The graph keeps the list of layers until a node is made or deleted: `current` asks for it after every command.
+    let mut out: Vec<NodeId> = g.nodes_where("renderLayers.all", |n| n.ty().is_a(TYPE)).into_iter().filter(|&id| Some(id) != def).collect();
     out.sort_by(|&a, &b| identification(g, a).cmp(&identification(g, b)).then_with(|| g.path(a).cmp(&g.path(b))));
     out
 }
@@ -456,6 +457,10 @@ pub(crate) fn adopt_new_nodes(s: &mut Session) {
     }
     let g = &mut s.graph;
     let Some(layer) = current(g).filter(|&l| !holds_everything(g, l)) else { return };
+    // A layer the render setup drives holds what its collections pick: render_setup::follow takes the new nodes in.
+    if crate::render_setup::drives(g, layer) {
+        return;
+    }
     let to = g.next_node_id();
     let fresh: Vec<NodeId> = (from..to).filter(|&id| g.node(id).is_some_and(|n| n.ty().dag && n.ty().is_a("transform")) && !(from..to).contains(&g.parent(id)) && !is_layer(g, id)).collect();
     if let Err(e) = add_members(g, layer, &fresh) {
