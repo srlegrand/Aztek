@@ -1559,6 +1559,15 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
             if let Some(v) = aztek_usd::variants::last_read(sh).filter(|v| !v.is_empty()) {
                 t.push_str(&format!(", {} variant set{}", v.len(), if v.len() == 1 { "" } else { "s" }));
             }
+            if let Some(sh) = aztek_usd::shots::last_read(sh).filter(|x| !x.shots.is_empty()) {
+                let n = sh.shots.len();
+                t.push_str(&format!(", {n} shot{}", if n == 1 { "" } else { "s" }));
+                match sh.chosen() {
+                    Some(c) => t.push_str(&format!(" ({} chosen)", c.name)),
+                    None if sh.mixed() => t.push_str(" (several compose)"),
+                    None => t.push_str(" (sequence alone)"),
+                }
+            }
             t
         }
         "lighting" => {
@@ -1763,8 +1772,10 @@ pub fn refresh_stage_lights(g: &mut Graph) {
         let _ = aztek_usd::lights::of_proxy(g, shape);
         let _ = aztek_usd::render_settings::of_proxy(g, shape);
         let _ = aztek_usd::variants::of_proxy(g, shape);
+        let _ = aztek_usd::shots::of_proxy(g, shape);
     }
     aztek_usd::variants::retain(&shapes);
+    aztek_usd::shots::retain(&shapes);
 }
 
 /// A stage's variant sets as rows, after its lights: the prim, the set, the variant chosen and the others. The square
@@ -1811,6 +1822,83 @@ fn stage_variant_rows(g: &Graph, shape: NodeId, room: usize) -> Vec<Value> {
         .collect();
     if sets.len() > room {
         out.push(json!({"text": format!("{} more variant sets", sets.len() - room), "on": true, "index": Value::Null, "actions": [], "settings": [], "set": ""}));
+    }
+    out
+}
+
+/// The frames a shot or sequence layer gives, as text.
+fn frames_text(x: &aztek_usd::shots::ShotLayer) -> String {
+    match (x.start, x.end) {
+        (Some(a), Some(b)) => format!("frames {}-{}", crate::mel::fmt_float(a), crate::mel::fmt_float(b)),
+        (Some(a), None) => format!("from frame {}", crate::mel::fmt_float(a)),
+        (None, Some(b)) => format!("to frame {}", crate::mel::fmt_float(b)),
+        (None, None) => String::new(),
+    }
+}
+
+/// A stage's shots as rows, after its variant sets: the sequence layer the shots share, then each shot's layer over
+/// it with its frames and how many values it overrides. The square chooses a shot (the chosen one's square goes back
+/// to the sequence alone); the menu chooses any, steps to the next, sets the frame range to the shot's, or makes a new
+/// shot over the sequence. Each choice is `usdShot`, one undo step.
+fn stage_shot_rows(g: &Graph, shape: NodeId, room: usize) -> Vec<Value> {
+    let Some(sh) = aztek_usd::shots::last_read(shape) else { return Vec::new() };
+    if sh.is_empty() {
+        return Vec::new();
+    }
+    let proxy = g.path(shape);
+    let q = |t: &str| t.replace('\\', "\\\\").replace('"', "\\\"");
+    let shot_cmd = |rest: &str| format!("usdShot {rest} \"{}\"", q(&proxy));
+    let chosen = sh.chosen().map(|c| c.layer.clone());
+    let mut out = Vec::new();
+    if let Some(seq) = &sh.sequence {
+        let mut text = format!("sequence {}", seq.name);
+        let frames = frames_text(seq);
+        if !frames.is_empty() {
+            text.push_str(&format!("  {frames}"));
+        }
+        text.push_str(&format!("  shared by {} shot{}", sh.shots.len(), if sh.shots.len() == 1 { "" } else { "s" }));
+        if seq.layer == sh.edit_target {
+            text.push_str("  edits go here");
+        }
+        let mut actions = vec![json!(["Sequence Alone", shot_cmd("-choose \"\"")])];
+        if let (Some(a), Some(b)) = (seq.start, seq.end) {
+            actions.push(json!(["Set Frame Range", format!("playbackOptions -min {} -max {}", crate::mel::fmt_float(a), crate::mel::fmt_float(b))]));
+        }
+        actions.push(json!(["New Shot over the Sequence", shot_cmd("-add \"\"")]));
+        out.push(json!({"text": text, "on": !seq.missing, "index": Value::Null, "actions": actions, "settings": [], "set": "", "kind": "shot"}));
+    }
+    for (i, x) in sh.shots.iter().take(room).enumerate() {
+        let is_chosen = chosen.as_deref() == Some(x.layer.as_str());
+        let mut text = format!("    shot {}", x.name);
+        if x.missing {
+            text.push_str(&format!("  layer missing: {}", if x.file.is_empty() { &x.layer } else { &x.file }));
+            out.push(json!({"text": text, "on": false, "index": Value::Null, "actions": [], "settings": [], "set": "", "kind": "shot"}));
+            continue;
+        }
+        let frames = frames_text(x);
+        if !frames.is_empty() {
+            text.push_str(&format!("  {frames}"));
+        }
+        text.push_str(&format!("  {} override{}", x.overrides, if x.overrides == 1 { "" } else { "s" }));
+        if x.layer == sh.edit_target {
+            text.push_str("  edits go here");
+        }
+        let choose = shot_cmd(&format!("-choose \"{}\"", q(&x.name)));
+        let mut actions = if is_chosen {
+            vec![json!(["Sequence Alone", shot_cmd("-choose \"\"")])]
+        } else {
+            vec![json!([format!("Choose {}", x.name), choose])]
+        };
+        if let Some(n) = sh.next().filter(|n| n.layer != x.layer && is_chosen) {
+            actions.push(json!([format!("Next: {}", n.name), shot_cmd("-next")]));
+        }
+        if let (Some(a), Some(b)) = (x.start, x.end) {
+            actions.push(json!(["Set Frame Range", format!("playbackOptions -min {} -max {}", crate::mel::fmt_float(a), crate::mel::fmt_float(b))]));
+        }
+        out.push(json!({"text": text, "on": !x.muted, "index": 200_000 + i, "actions": actions, "settings": [], "set": "", "kind": "shot"}));
+    }
+    if sh.shots.len() > room {
+        out.push(json!({"text": format!("{} more shots", sh.shots.len() - room), "on": true, "index": Value::Null, "actions": [], "settings": [], "set": ""}));
     }
     out
 }
@@ -1930,6 +2018,8 @@ fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
         out.extend(stage_render_rows(g, sh));
         let room = MAX_ROWS.saturating_sub(out.len()).max(1);
         out.extend(stage_variant_rows(g, sh, room));
+        let room = MAX_ROWS.saturating_sub(out.len()).max(1);
+        out.extend(stage_shot_rows(g, sh, room));
         return out;
     }
     if type_name(g, id) != aztek_scene::poly_edits::TYPE {
@@ -2156,6 +2246,9 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Collections", "All Lights", "collection -pattern \"*\" -types light"),
     ("lighting", "Collections", "Empty Collection", "collection"),
     ("lighting", "USD Render Settings", "Render Settings from the Scene (selected stage)", "loadPlugin -quiet mayaUsdPlugin; usdRenderSettings -create"),
+    ("lighting", "USD Shots", "New Shot over the Sequence (selected stage)", "loadPlugin -quiet mayaUsdPlugin; usdShot -add \"\""),
+    ("lighting", "USD Shots", "Next Shot (selected stage)", "loadPlugin -quiet mayaUsdPlugin; usdShot -next"),
+    ("lighting", "USD Shots", "Sequence Alone (selected stage)", "loadPlugin -quiet mayaUsdPlugin; usdShot -choose \"\""),
     ("lighting", "USD Render Settings", "Render Settings through the Selected Camera (selected stage)", "{loadPlugin -quiet mayaUsdPlugin; string $c[] = `ls -sl -dag -type camera`; if (!size($c)) error \"Select a camera and the stage\"; usdRenderSettings -create -sceneCamera $c[0];}"),
     ("lighting", "Render Layers", "Layer of the Selected", "createRenderLayer"),
     ("lighting", "Render Layers", "Empty Layer", "createRenderLayer -empty"),
