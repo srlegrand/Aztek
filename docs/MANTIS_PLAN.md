@@ -645,6 +645,12 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Lighting, the four render setup scenes made before 6.1d3c2 landed here, the new
+  `a_render_setup_layer_that_follows_the_scene` among them (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, about 19 minutes on two cores, with the setup layers following
+  the scene after every press): every button, menu entry, Tab entry and drag pressed; Aztek still there at the end, no
+  error lines, no dialogs. Found while testing, fixed: two sessions made at once on two threads could panic
+  registering `azCollection` (and `azPolyEdits` the same way).
 - 17/12/2026: Lighting 6.1d3c3, a setup layer that follows the scene while current (`render_setup::follow`, run after
   each command inside its undo step): objects made, renamed, reparented or deleted join and leave it as its collections
   pick, overrides, selectors and collections changed by any command take effect at once, a value set by hand on a plug
