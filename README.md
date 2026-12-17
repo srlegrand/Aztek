@@ -254,7 +254,12 @@ Find in Render Layers selects and marks there the collections that pick an objec
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
 named after it, or the layers `-rl` names. The Render View renders the layer chosen in its toolbar without making it
 current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
-layer's name.
+layer's name. The renderer's settings node shows Harold's live picture of the scene through the render camera under
+its name, refined pass by pass and started again at every change, so a light moved, recoloured or linked is seen in
+the context at once; its menu pauses it for a heavy scene, and its buttons render in full and open the settings.
+
+![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
+*`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
@@ -790,8 +795,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; a layer chosen in the Render View; the rest of a
-USD lighting context; the selection over
+there are any; the rest of a USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through

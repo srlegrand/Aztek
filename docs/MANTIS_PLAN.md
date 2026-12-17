@@ -311,7 +311,7 @@ How an item is worked:
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu).
      - e3. Render settings and products as prims.
      - e4. Variants and per-shot overrides on a shared sequence as layers.
-   - f. A live Harold preview in the context. (in progress, 17/12/2026 10:45 UTC)
+   - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
 
@@ -651,6 +651,16 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1f, a live Harold preview in the context (`crates/aztek_scene/src/harold/commands.rs`
+  `haroldPreview`, `view_render.rs` `update_through_camera`, `app/src/contextview.cpp`). The renderer's settings node
+  shows Harold's progressive picture through the render camera at the settings' shape, started again at every change,
+  with a line on the camera and the pass; Render and Render Settings buttons; Pause and Resume Live Preview in its menu
+  (optionVar `azContextPreviewPaused`); no camera, a picture too large and a failed render are its line and one
+  warning. Tests in `aztek_scene/tests/harold_preview.rs` and `context_graph.rs`, two unit scenes, Xvfb check
+  `tools/ui_checks/context_live_preview.py`. Left: a larger preview, choosing its camera on the node, the preview by
+  render layer. Seen: on two cores with no GPU a change holds the interface up to 2.2 s with the preview running
+  against 0.7 s paused (the render and the software view share the cores); the render threads could run at a lower
+  priority, which needs a field on `aztek_render`'s `JobOptions`.
 - 17/12/2026: Stability pass, Geometry, the scenes the pass of 16/12/2026 did not reach (`the_same_edits_in_the_other_order`,
   `two_branches_into_one`) and the example `a_lighthouse_on_the_rocks` (`AZTEK_STABILITY_SCENES='t[hw]*'` and
   `'a_lighthouse*'` with `context_stability.py geometry geometry` under Xvfb, about 8 and 19 minutes on two cores):

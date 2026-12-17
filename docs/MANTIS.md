@@ -1426,6 +1426,55 @@ Not yet: dragging items to reorder them or an attribute from the Attribute Edito
 the scene's, and import and export of a setup as JSON. The layout, labels and menus are from the reference's window as
 remembered, not checked against it.
 
+### The live preview
+
+Since 17/12/2026 the renderer's settings node in the Lighting context (`defaultHaroldRenderOptions`, which every light is
+wired into) shows Harold's live picture of the scene under its name (Lighting 6.1f): through the render camera (the
+first renderable camera that is not a startup one, else `persp`), at the render settings' shape, a coarse picture at
+once and then one pass after another until the settings' samples are in. Under the picture a line says which camera and
+how far it has got (`shotCam, pass 3 of 9`, `shotCam, done in 3.0 s`), or why there is no picture. Any change to the
+scene, the frame or the render camera starts it again from the coarse picture, so a light turned, recoloured or linked
+is seen at once; the old picture stands until the new one's first coarse picture is in. The node's buttons are Render (the full
+render in the Render View) and Render Settings.
+
+It renders only while the Context View is shown, the node is on screen and the preview is not paused: the node's
+right-click menu has Pause Live Preview and Resume Live Preview, kept between sessions in the optionVar
+`azContextPreviewPaused`, so a heavy scene need not render on every change. Each Context View keeps a render of its
+own, stopped when it is hidden or closed, or when the context shows no settings node.
+
+Nothing it meets ends Aztek or holds it: a scene with no camera to look through (every camera deleted) says so on the
+line and once in the Script Editor (`// Warning: Harold preview: the scene has no camera to render through //`), and a
+camera made afterwards is looked through; a picture larger than the memory that is free is refused with both figures; a
+scene that cannot be translated, or a render whose thread fails, is the line and one warning, and the next change
+renders again. The render runs on Harold's threads (all cores but one), as the view's and the Render View's do; the
+interface asks for the picture every eighth of a second while it refines and only after a change once it is done.
+
+`haroldPreview` is the command under it, for scripts too: `haroldPreview -w 240` renders (or goes on rendering) through
+the render camera and returns `{status, pass, passes, seconds, camera, width, height}` with `file`, a `.ppm` of the
+picture, when it has refined since the last call; `-camera` looks through another camera, `-height` sets the height
+(from the render settings' shape without it), `-id` keeps renders apart, `-stop` and `-stopAll` end them. Sizes are held
+between 8 and 4096 pixels. `crates/aztek_scene/src/harold/view_render.rs` (`update_through_camera`) is shared with
+Harold in the view; `crates/aztek_scene/src/harold/commands.rs` (`preview_cmd`) holds the previews;
+`app/src/contextview.cpp` (`tick_preview`) draws it.
+
+Tests in `crates/aztek_scene/tests/harold_preview.rs` (through the render camera at the settings' shape, a change starts
+it again, no camera, a wrong camera, a picture too large, sizes past the limits, ids apart, stop twice, a new scene) and
+`crates/aztek_host/tests/context_graph.rs`. Unit scenes `a_live_preview_through_the_shot_camera` (a fruit bowl on a
+table through `shotCam` at 320 by 160) and `a_live_preview_with_no_camera` (a file that holds no camera: the startup
+cameras are made again as it opens, and the preview looks through `persp`). Checked under Xvfb by
+`tools/ui_checks/context_live_preview.py`: the picture comes, the key light turned up and down eight times while it
+renders, the render camera moved, deleted and the delete undone, every camera deleted and one made, the same scene
+opened twice at once, another context and back, a new scene, the view closed while it renders; Aztek stays up with no
+error line. On the two-core machine with no GPU it was checked on, a change held the interface up to 2.2 s with the
+preview running against 0.7 s paused, the view's software drawing and the render sharing two cores; speed on a real
+machine was not measured.
+
+![The Lighting context's live preview: a fruit bowl through shotCam, beside the app](mantis-lighting-live-preview-two-screens.png)
+
+![The renderer's settings node with Harold's picture of the scene under it](mantis-lighting-live-preview.png)
+
+Not yet: a larger preview (the node's width today), picking the camera from the node, and the preview by render layer.
+
 ## Compute
 
 One context for everything a scene writes and everything that runs it, on this machine or on many. It is there to do
