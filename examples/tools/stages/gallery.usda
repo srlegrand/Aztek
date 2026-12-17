@@ -3,6 +3,7 @@
     defaultPrim = "Gallery"
     startTimeCode = 1
     endTimeCode = 120
+    renderSettingsPrimPath = "/Render/statueShot"
     upAxis = "Y"
 )
 
@@ -243,6 +244,17 @@ def Xform "Gallery" (
         }
     }
 
+    def Camera "closeUp"
+    {
+        float focalLength = 35
+        float horizontalAperture = 36
+        float verticalAperture = 24
+        float fStop = 2.8
+        float focusDistance = 5.1
+        double3 xformOp:translate = (-2.1, 2.4, 3.5)
+        float3 xformOp:rotateXYZ = (-2, 12, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+    }
     def Scope "Lights"
     {
         def DistantLight "moon"
@@ -345,6 +357,59 @@ def Xform "Gallery" (
             double3 xformOp:translate = (0, 5.5, 0)
             float xformOp:rotateX = -90
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX"]
+        }
+    }
+}
+
+def Scope "Render"
+{
+    def RenderSettings "statueShot"
+    {
+        uniform int2 resolution = (960, 540)
+        uniform token aspectRatioConformPolicy = "expandAperture"
+        rel camera = </Gallery/closeUp>
+        rel products = [</Render/Products/statue>, </Render/Products/statuePreview>]
+    }
+    def Scope "Products"
+    {
+        def RenderProduct "statue"
+        {
+            token productName = "gallery_statue.$F4.exr"
+            rel orderedVars = [</Render/Vars/color>, </Render/Vars/albedo>, </Render/Vars/normal>, </Render/Vars/depth>]
+        }
+        def RenderProduct "statuePreview"
+        {
+            token productName = "gallery_statue_preview.png"
+            uniform int2 resolution = (480, 270)
+            rel orderedVars = [</Render/Vars/color>, </Render/Vars/diffuse>]
+        }
+    }
+    def Scope "Vars"
+    {
+        def RenderVar "color"
+        {
+            uniform string sourceName = "C.*"
+            uniform token sourceType = "lpe"
+            uniform token dataType = "color4f"
+        }
+        def RenderVar "diffuse"
+        {
+            uniform string sourceName = "C<RD>.*"
+            uniform token sourceType = "lpe"
+        }
+        def RenderVar "albedo"
+        {
+            uniform string sourceName = "albedo"
+        }
+        def RenderVar "normal"
+        {
+            uniform string sourceName = "normal"
+            uniform token dataType = "normal3f"
+        }
+        def RenderVar "depth"
+        {
+            uniform string sourceName = "depth"
+            uniform token dataType = "float"
         }
     }
 }

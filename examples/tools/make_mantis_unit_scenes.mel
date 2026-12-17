@@ -755,6 +755,16 @@ mantisStage("set", "examples/tools/stages/a_light_turned_off.usda");
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
 mantisSave("lighting", "a_stage_light_turned_off");
 
+// A stage's render settings: two settings prims (the default named by renderSettingsPrimPath), a product through the
+// front camera with its beauty, albedo and depth, and a product with its own camera (an orthographic plan from above)
+// and size. usdRenderSettings -render renders by them.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
+mantisStage("set", "examples/tools/stages/two_shots_by_render_settings.usda");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_with_render_settings");
+
 // Collections: a light linked to a collection that gathers by name, so a lamp made later is lit too.
 file -f -new;
 polyPlane -n "floor" -w 30 -h 30;

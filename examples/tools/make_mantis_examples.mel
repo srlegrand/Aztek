@@ -955,7 +955,9 @@ mantisSave("lighting", "the_night_market");
 // the sculptures, their plinths, the rope and every light are a USD stage held in the scene
 // (examples/tools/stages/gallery.usda). Each spot lights its own sculpture alone by its light links, the wall wash
 // lights the wall and the paintings but not the sculptures, the moon and a dim sky light everything, the exit sign
-// glows green, the cleaners' lights are off, and the guard's torch sweeps the room and back.
+// glows green, the cleaners' lights are off, and the guard's torch sweeps the room and back. The stage also holds
+// render settings (`statueShot`, the default): the statue close up through its own camera, an EXR of its colour, albedo,
+// normals and depth and a small PNG preview with its diffuse part (usdRenderSettings -render "|gallery|galleryShape").
 file -f -new;
 polyPlane -n "galleryFloor" -w 18 -h 14 -sx 6 -sy 4; move 0 0 -0.5 galleryFloor;
 polyCube -n "backWall" -w 18 -h 5.5 -d 0.3; move 0 2.75 -6.6 backWall;
