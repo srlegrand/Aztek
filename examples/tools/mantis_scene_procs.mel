@@ -92,6 +92,25 @@ global proc string mantisDome(string $name, string $image, float $intensity)
 // Every mesh still on the default grey gets a look: by its name where it says what it is (a floor, a wall, a crate,
 // a flag, a wheel), otherwise the next of a row that mixes plain colours, procedural textures and images, so a
 // scene of several objects has all three.
+// A USD stage held in the scene, made from the text of a .usda file: a transform named $name over a proxy shape on
+// an anonymous layer holding the file's text, saved with the scene. Returns the shape.
+global proc string mantisStage(string $name, string $usda)
+{
+    string $shape = `mayaUsd_createStageWithNewLayer`;
+    string $p[] = `listRelatives -parent -fullPath $shape`;
+    string $tr = `rename $p[0] $name`;
+    string $sh[] = `listRelatives -shapes -fullPath $tr`;
+    int $id = `getAttr ($sh[0] + ".stageCacheId")`;
+    string $root = `getAttr ($sh[0] + ".rootLayerName")`;
+    int $f = `fopen $usda "r"`;
+    string $text = "";
+    $text = `fread $f $text`;
+    fclose $f;
+    if (size($text) == 0) error ("mantisStage: " + $usda + " is empty or missing");
+    usdPy "layerImportText" $id $root $text;
+    return $sh[0];
+}
+
 global proc mantisDress()
 {
     string $grey[];
