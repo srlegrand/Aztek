@@ -238,7 +238,8 @@ setup says. Scripts make and edit a render setup through the reference's Python 
 each call one undo step, the visible layer changing at once. In this context the setup shows as its own nodes: each
 setup layer, with its Make Current button, over its collections, each collection over the collections and overrides
 under it and wired to what it picks, with a line that says what it picks by and how many, and each override with what
-it sets to what. Its commands and its window come next. A batch render (`aztek -render`,
+it sets to what. The commands the reference's scripts call on a setup answer here (`renderSetup -query -renderLayers`,
+`renderSetupFind`, `renderSetupSelect`, `renderSetupLegacyLayer`, `renderLayerMembers`). Its window comes next. A batch render (`aztek -render`,
 `hrender -batch`, Render Sequence, Compute's render node) renders once for each renderable layer, each into a folder
 named after it, or the layers `-rl` names.
 
@@ -301,6 +302,9 @@ named after it, or the layers `-rl` names.
 
 ![Aztek with the Script Editor over the view: a Python script that takes the render setup's instance, switches to its warm layer and prints the layers, the visible one, the key light's orange colour and the apples casting no shadow](docs/mantis-lighting-render-setup-script-editor.png)
 *The same scene in the interface: a script switches to `warm` through the model, and the Script Editor shows what the layer set.*
+
+![Two screens: a ball and a box in the view, the Script Editor answering renderSetup -query -renderLayers, renderSetupLegacyLayer, renderSetupFind and renderLayerMembers, and in the Lighting context the setup layer beauty and its collection props drawn selected by renderSetupSelect](docs/mantis-lighting-render-setup-commands.png)
+*`a_render_setup_of_two_layers` asked about from MEL: the setup's layers, the render layer `beauty` drives, the collections that pick the ball's shape and the floor, which objects `beauty` holds, and `renderSetupSelect beauty props` selecting a layer and a collection in the Lighting context.*
 
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
@@ -749,7 +753,7 @@ stage's.*
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; the render setup's commands, window and nodes, and a layer chosen in the Render View; the rest of a
+there are any; the render setup's window, and a layer chosen in the Render View; the rest of a
 USD lighting context; the selection over
 Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
 nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh

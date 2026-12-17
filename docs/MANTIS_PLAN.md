@@ -286,7 +286,7 @@ How an item is worked:
          - d3b1. The Python API scripts use (`maya.app.renderSetup.model.renderSetup`: the instance, layers,
            collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo: done 17/12/2026
            (see Done).
-         - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup (in progress, 17/12/2026 02:45 UTC).
+         - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup: done 17/12/2026 (see Done).
          - d3b3. The basics of the Render Setup window.
          - d3b4. The setup's nodes in the Lighting context: done 17/12/2026 (see Done).
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
@@ -357,6 +357,15 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d3b2 (17/12/2026): `renderSetup -query -renderLayers`, `renderSetupFind`, `renderSetupSelect`,
+  `renderSetupLegacyLayer` and `renderLayerMembers` are built from the reference's documentation and its scripts as
+  remembered, not checked against the reference: the layers are named by the setup layer (`beauty`, not `rs_beauty`);
+  `renderSetupFind` lists a collection turned off that picks the object; `renderSetupSelect` selects in the scene
+  until the Render Setup window exists; `renderLayerMembers` also takes plain render layers. Right?
+- Lighting 6.1d3b2: `mayaHasRenderSetup` still answers no (`main`'s `aztek_host/src/sys_small.rs`). The reference
+  answers yes since render setup became its default, and then Render Sequence calls `renderSetupLocalOverride -st off`
+  when told to ignore overrides, whose meaning was not found here. Should it answer yes on `mantis` once that command
+  is known, and what should `renderSetupLocalOverride` do?
 - Lighting 6.1d3b4 (17/12/2026): a render layer made with `createNode renderLayer` has no id from the manager
   (`rlid` 0, the default layer's), and `editRenderLayerGlobals -crl` on it does nothing and says nothing. Should it
   give the layer an id then, fail with an error, or stay as it is? What the reference does here was not checked.
@@ -615,6 +624,12 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d3b2, the commands scripts call on a render setup
+  (`crates/aztek_scene/src/render_setup_cmds.rs`, registered by `aztekRenderSetup`): `renderSetup -query
+  -renderLayers`, `renderSetupLegacyLayer`, `renderSetupFind` (with the reference's Outliner menu's call as it builds
+  it), `renderSetupSelect` (one undo step, `-query` of layers, collections and overrides) and `renderLayerMembers`.
+  Left: `renderSetupHighlight` and `RenderSetupWindow` with the window (6.1d3b3), `renderSetupLocalOverride` (a
+  question above).
 - 17/12/2026: Lighting 6.1d3b4, the render setup's nodes in the Lighting context. Each `renderSetupLayer` stands for
   the render layer it drives (no longer shown itself), with Make Current and Select Members, over its collections in
   order; a collection over the collections and overrides under it and wired to what it picks (objects at the edge, up

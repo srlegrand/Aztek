@@ -1113,7 +1113,7 @@ In the Lighting context (since 16/12/2026):
 - Each is one command, echoed in the Script Editor and one undo. A layer and its overrides are drawn in blue, apart
   from the lights.
 
-Not yet: making and editing a render setup beyond scripts (6.1d3b2 to b4), a layer chosen in the Render View (6.1d4b), the Render Layer
+Not yet: the Render Setup window (6.1d3b3), a layer chosen in the Render View (6.1d4b), the Render Layer
 Editor, editing an override's value from its node (it is set by making its layer current and setting the plug, as in
 the reference), and adjusting a connection or a material assignment.
 
@@ -1226,10 +1226,44 @@ override with no attribute or value, one naming a node not in the scene (no wire
 a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
 `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
 
-Not yet: the reference's `renderSetup` command and the other commands scripts call on a setup (6.1d3b2), its window
-(6.1d3b3), a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
+Not yet: its window (6.1d3b3), a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
 kept but not applied (6.1d3c), and a setup layer that follows changes to the scene while it is current (it is worked
 out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
+
+### The commands scripts call on a render setup
+
+Since 17/12/2026 the commands the reference's scripts call on a render setup are there (Lighting 6.1d3b2,
+`crates/aztek_scene/src/render_setup_cmds.rs`), registered by the built-in plug-in `aztekRenderSetup` (the reference's
+`renderSetup.py` finds it), which loads at start:
+
+- `renderSetup -query -renderLayers` names the setup's layers in the order of its list (`{"beauty", "shadow"}`); a
+  layer taken out of the list is not one of them, and a scene with no setup gives none. Asked anything else, it says
+  to use `-query -renderLayers`.
+- `renderSetupLegacyLayer beauty` names the render layer the setup layer drives (`rs_beauty`).
+- `renderSetupFind ballShape -inRenderLayers beauty -includeLayers` names the collections that pick the objects or a
+  node above them (a shape is in what picks its transform), in the layers named (every layer when none is), each
+  layer before its collections with `-includeLayers`. A collection turned off still picks. As the reference's
+  Outliner menu builds the call, further layers after the flag's first are layers, and a last layer with
+  `-includeLayers` glued on (`shadow-includeLayers`) is that layer and the flag.
+- `renderSetupSelect beauty props` makes the setup's layers, collections and overrides the selection (`-additive`
+  adds, `-deselect` takes out, nothing named clears it), one undo step; the Lighting context shows them selected.
+  `-query -renderLayers`, `-collections` or `-overrides` lists the selected ones. Until the Render Setup window
+  exists, its selection is the scene's.
+- `renderLayerMembers ball floor -renderLayers beauty` gives back, as named, the objects in any of the layers (with
+  `-notIn`, in none): a setup layer holds what its collections that are on pick now and what is under that, without
+  being made current; a render layer (the default one, a driven one, one made by `createRenderLayer`) holds its
+  members. The Outliner's render layer filters call it.
+
+Wrong calls fail with a line that says why and change nothing: no objects, a name not in the scene, a node that is
+not a setup layer (or not a layer, collection or override for `renderSetupSelect`), `-additive` with `-deselect`.
+Tests in `crates/aztek_scene/tests/render_setup_cmds.rs` (the setup of `a_render_setup_of_two_layers`, and two hundred
+objects in twenty layers); checked under Xvfb by `tools/ui_checks/render_setup_commands.py`; picture
+`docs/mantis-lighting-render-setup-commands.png`.
+
+Not yet: `renderSetupHighlight` and `RenderSetupWindow` (the Outliner's Find in Render Layers calls both, so it still
+stops there) come with the window (6.1d3b3); `renderSetupLocalOverride`, which Render Sequence calls when told to
+ignore overrides, and `mayaHasRenderSetup` answering yes, wait on a question (see the plan). The commands and their
+flags are from the reference's documentation and its scripts as remembered, not checked against the reference.
 
 ## Compute
 
