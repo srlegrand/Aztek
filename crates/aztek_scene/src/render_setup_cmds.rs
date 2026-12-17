@@ -13,12 +13,16 @@
 //!   when none is named), that pick an object or a node above it; with `-includeLayers`, each layer that has one is
 //!   listed before its collections.
 //! - `renderSetupSelect items -additive -deselect`: makes the setup's layers, collections and overrides the selection
-//!   (adds them, takes them out). Until the Render Setup window exists the selection is the scene's, which the Lighting
-//!   context shows. `-query -renderLayers` (and `-collections`, `-overrides`) lists the selected ones.
+//!   (adds them, takes them out). The selection is the scene's, which the Lighting context and the Render Setup window
+//!   show. `-query -renderLayers` (and `-collections`, `-overrides`) lists the selected ones.
 //! - `renderLayerMembers objects -renderLayers layer ... -notIn`: the objects that are in any of the layers (with
 //!   `-notIn`, in none of them), as given. A setup layer holds what its collections that are on pick, and what is
 //!   under that; a render layer (the default one, one made with `createRenderLayer`) holds its members as
 //!   render_layers.rs says. The Outliner's render layer filters call it.
+//!
+//! `window_state` is the Render Setup window's snapshot (Lighting 6.1d3b3): the setup as a tree, read the same way.
+//! `renderSetupHighlight objects` has the window mark the collections that pick those objects (or a node above them),
+//! as the Outliner's Find in Render Layers asks; with no objects it marks none.
 
 use std::collections::HashSet;
 
@@ -27,11 +31,18 @@ use serde_json::{json, Value};
 
 use crate::graph::{Graph, SelectMode};
 use crate::plug::NodeId;
+use crate::render_layers as rl;
 use crate::render_setup as rs;
 use crate::session::Session;
 
 /// The command names, for the built-in plug-in that registers them.
-pub const COMMANDS: &[&str] = &["renderSetup", "renderSetupLegacyLayer", "renderSetupFind", "renderSetupSelect", "renderLayerMembers"];
+pub const COMMANDS: &[&str] = &["renderSetup", "renderSetupLegacyLayer", "renderSetupFind", "renderSetupSelect", "renderLayerMembers", "renderSetupHighlight"];
+
+thread_local! {
+    /// The objects `renderSetupHighlight` named last, by path: the Render Setup window marks the collections that pick
+    /// them. Window state only: not undone, not saved.
+    static HIGHLIGHT: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 
 /// The suffix the reference's Outliner menu leaves on the last layer it names (`"... " + layers + "-includeLayers"`,
 /// with no space before the flag), read here as that flag.
@@ -109,7 +120,19 @@ fn strings(a: &Args, flag: &str) -> Vec<String> {
 fn find(s: &mut Session, a: &Args) -> CmdResult {
     let g = &s.graph;
     let mut include = a.bool("includeLayers");
-    let mut layer_names = strings(a, "inRenderLayers");
+    let mut layer_names = Vec::new();
+    // With one layer, the reference's Outliner menu glues -includeLayers to the flag's own value.
+    for name in strings(a, "inRenderLayers") {
+        match name.strip_suffix(GLUED_INCLUDE) {
+            Some(stem) => {
+                include = true;
+                if !stem.is_empty() {
+                    layer_names.push(stem.to_string());
+                }
+            }
+            None => layer_names.push(name),
+        }
+    }
     let mut objects = Vec::new();
     for word in a.named() {
         if let Some(stem) = word.strip_suffix(GLUED_INCLUDE) {
@@ -349,6 +372,28 @@ pub fn register(c: &mut Commands<Session>) {
 
     c.register(
         CommandDef::<Session>::new(
+            "renderSetupHighlight",
+            "Has the Render Setup window mark the collections that pick the objects or a node above them. With no objects, \
+             it marks none.",
+            |s, a| {
+                let mut paths = Vec::new();
+                for word in a.named() {
+                    let id = node_arg(&s.graph, &word, "renderSetupHighlight")?;
+                    let p = s.graph.full_path(id);
+                    if !paths.contains(&p) {
+                        paths.push(p);
+                    }
+                }
+                HIGHLIGHT.with(|h| *h.borrow_mut() = paths);
+                Ok(Value::Null)
+            },
+        )
+        .undoable(false)
+        .positional("objects"),
+    );
+
+    c.register(
+        CommandDef::<Session>::new(
             "renderLayerMembers",
             "The objects that are in any of the render layers named with -renderLayers (with -notIn, in none of them), as \
              given. A render setup layer holds what its collections pick and what is under that.",
@@ -359,4 +404,98 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(flag("renderLayers", "rl", T::List, Value::Null, "A render setup layer or render layer. Repeat it.").multi(1))
         .flag(flag("notIn", "n", T::Bool, json!(false), "The objects in none of the layers instead.")),
     );
+}
+
+/// Most objects a collection's entry in the window's snapshot names; the count says how many it picks in all.
+const PICKED_SHOWN: usize = 200;
+
+fn plug_json(g: &Graph, id: NodeId, attr: &str) -> Value {
+    g.plug(&format!("{}.{attr}", g.path(id))).ok().and_then(|p| g.peek(&p)).map(|v| crate::plug::to_json(&v)).unwrap_or(Value::Null)
+}
+
+fn window_item(g: &Graph, id: NodeId, current: Option<NodeId>, lit: &HashSet<NodeId>, seen: &mut HashSet<NodeId>) -> Value {
+    let t = ty(g, id);
+    let kind = match t.as_str() {
+        rs::LAYER => "layer",
+        rs::COLLECTION => "collection",
+        rs::SETTINGS_COLLECTION => "renderSettingsCollection",
+        rs::ABS_OVERRIDE => "absOverride",
+        rs::ABS_UNIQUE_OVERRIDE => "absUniqueOverride",
+        _ => "notApplied",
+    };
+    let mut o = json!({"name": g.path(id), "type": t, "kind": kind, "on": rs::on(g, id), "enabled": rs::enabled(g, id)});
+    match kind {
+        "layer" => {
+            let legacy = rs::legacy_layer(g, id);
+            o["legacy"] = legacy.map_or(Value::Null, |l| json!(g.path(l)));
+            o["visible"] = json!(legacy.is_some() && legacy == current);
+            o["renderable"] = legacy.map_or(json!(false), |l| json!(plug_json(g, l, "renderable").as_bool().unwrap_or(true)));
+        }
+        "collection" | "renderSettingsCollection" => {
+            match rs::selector(g, id) {
+                Some(sel) => {
+                    let (pattern, named, filter) = rs::selector_parts(g, sel);
+                    o["selector"] = json!({"name": g.path(sel), "pattern": pattern, "staticSelection": named, "typeFilter": filter});
+                }
+                None => o["selector"] = Value::Null,
+            }
+            let picked = rs::picks(g, id);
+            o["picks"] = json!(picked.len());
+            o["highlighted"] = json!(!lit.is_empty() && picked.iter().any(|&p| lit.contains(&p) || g.descendants(p).iter().any(|d| lit.contains(d))));
+            o["picked"] = names(g, &picked.into_iter().take(PICKED_SHOWN).collect::<Vec<_>>());
+        }
+        "absOverride" | "absUniqueOverride" => {
+            let (attr, target, _) = rs::override_parts(g, id);
+            o["attribute"] = json!(attr);
+            o["target"] = target.map_or(Value::Null, Value::String);
+            o["value"] = plug_json(g, id, "attrValue");
+            // The value's kind, as a whole number and a number with nothing after the point read the same in JSON.
+            o["valueType"] = json!(match g.plug(&format!("{}.attrValue", g.path(id))).ok().and_then(|p| g.peek(&p)) {
+                Some(crate::plug::PlugValue::Bool(_)) => "bool",
+                Some(crate::plug::PlugValue::Int(_)) => "int",
+                Some(crate::plug::PlugValue::Float(_)) => "float",
+                Some(crate::plug::PlugValue::Vec3(_)) => "float3",
+                Some(crate::plug::PlugValue::String(_)) => "string",
+                Some(_) => "other",
+                None => "none",
+            });
+        }
+        _ => {}
+    }
+    if matches!(kind, "layer" | "collection" | "renderSettingsCollection") {
+        let mut children = Vec::new();
+        for c in rs::children(g, id) {
+            let shown = rs::is_shown(g, c) && !is_layer(g, c) || rs::is_not_applied(g, c);
+            if shown && seen.insert(c) {
+                children.push(window_item(g, c, current, lit, seen));
+            }
+        }
+        o["children"] = Value::Array(children);
+    }
+    o
+}
+
+/// The Render Setup window's snapshot: the setup's layers in the order of its list, each with its collections and
+/// overrides in theirs (a node met twice, as in lists that loop, is shown once), which layer is visible, and which of
+/// the setup's nodes are selected. A collection names what it picks now, the first 200 of them.
+pub fn window_state(g: &Graph) -> Value {
+    let current = rl::current(g);
+    let lit: HashSet<NodeId> = HIGHLIGHT.with(|h| h.borrow().iter().filter_map(|p| g.find(p).ok().flatten()).collect());
+    let mut seen = HashSet::new();
+    let mut layers = Vec::new();
+    for l in listed_layers(g) {
+        if seen.insert(l) {
+            layers.push(window_item(g, l, current, &lit, &mut seen));
+        }
+    }
+    let visible_setup = current.and_then(|c| rs::setup_layer_of(g, c));
+    let selected: Vec<NodeId> = g.selection().iter().copied().filter(|&i| is_layer(g, i) || is_collection(g, i) || is_override(g, i)).collect();
+    json!({
+        "hasSetup": g.nodes().into_iter().any(|n| ty(g, n) == rs::SETUP),
+        "layers": layers,
+        "sceneVisible": visible_setup.is_none(),
+        "currentRenderLayer": current.map_or(Value::Null, |c| json!(g.path(c))),
+        "selected": names(g, &selected),
+        "highlighted": names(g, &lit.into_iter().collect::<Vec<_>>()),
+    })
 }

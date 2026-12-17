@@ -188,5 +188,19 @@ assert raises(renderLayer.delete, rs.getDefaultRenderLayer())
 cmds.file(new=True, force=True)
 assert not renderSetup.hasInstance()
 assert renderSetup.instance().getRenderLayers() == []
+
+# utils.nameToUserNode, which the Render Setup window works through: each kind of node by name, and None otherwise.
+from maya.app.renderSetup.model import utils
+lay = renderSetup.instance().createRenderLayer("byName")
+col = lay.createCollection("byNameCol")
+ov = col.createOverride("byNameOv", typeIDs.absOverride)
+assert isinstance(utils.nameToUserNode("byName"), renderLayer.RenderLayer)
+assert isinstance(utils.nameToUserNode("byNameCol"), collection.Collection)
+assert isinstance(utils.nameToUserNode("byNameOv"), override.AbsOverride)
+assert isinstance(utils.nameToUserNode(col.getSelector().name()), selector.SimpleSelector)
+assert utils.nameToUserNode("persp") is None
+assert utils.nameToUserNode("noSuchNode") is None
+assert utils.nameToUserNode("") is None
+renderSetup.instance().clearAll()
 os.remove(path)
 print("render setup api ok")

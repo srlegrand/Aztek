@@ -96,6 +96,11 @@ fn find_names_the_collections_that_pick_an_object() {
         json!(["beauty", "props", "propShapes", "shadow", "catcher"])
     );
     assert_eq!(find(&mut s, json!({"args": ["floor", "beauty", "shadow"], "inRenderLayers": ["beauty"]})), json!(["catcher"]));
+    // With one layer the flag is glued to the flag's own value (`-inRenderLayers beauty-includeLayers`).
+    assert_eq!(
+        find(&mut s, json!({"args": ["ballShape"], "inRenderLayers": ["beauty-includeLayers"]})),
+        json!(["beauty", "props", "propShapes"])
+    );
     assert!(fails(&mut s, "renderSetupFind", json!({"args": ["noSuch"]})).contains("noSuch"));
 }
 
@@ -187,4 +192,143 @@ fn many_objects_and_layers_stay_quick() {
     let inside = run(&mut s, "renderLayerMembers", json!({"args": all, "renderLayers": ["layer0"]}));
     assert_eq!(inside, json!(["thing0"]));
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
+// ---- the Render Setup window's snapshot and renderSetupHighlight (Lighting 6.1d3b3) ------------------------------
+
+fn window(s: &Session) -> Value {
+    aztek_scene::render_setup_cmds::window_state(&s.graph)
+}
+
+fn child<'a>(v: &'a Value, name: &str) -> &'a Value {
+    v["children"].as_array().unwrap().iter().find(|c| c["name"] == name).unwrap_or_else(|| panic!("no {name} under {}", v["name"]))
+}
+
+#[test]
+fn the_window_shows_the_setup_as_a_tree_in_list_order() {
+    let s = read();
+    let w = window(&s);
+    assert_eq!(w["hasSetup"], json!(true));
+    assert_eq!(w["sceneVisible"], json!(true));
+    let layers = w["layers"].as_array().unwrap();
+    assert_eq!(layers.iter().map(|l| l["name"].clone()).collect::<Vec<_>>(), vec![json!("beauty"), json!("shadow")]);
+    let beauty = &layers[0];
+    assert_eq!(beauty["kind"], json!("layer"));
+    assert_eq!(beauty["legacy"], json!("rs_beauty"));
+    assert_eq!(beauty["visible"], json!(false));
+    assert_eq!(beauty["renderable"], json!(true));
+    assert_eq!(beauty["children"].as_array().unwrap().iter().map(|c| c["name"].clone()).collect::<Vec<_>>(), vec![json!("props"), json!("keys")]);
+    let props = child(beauty, "props");
+    assert_eq!(props["selector"]["pattern"], json!("ball, box"));
+    assert_eq!(props["selector"]["typeFilter"], json!(0));
+    assert_eq!(props["picks"], json!(2));
+    let shapes = child(props, "propShapes");
+    assert_eq!(shapes["selector"]["typeFilter"], json!(2));
+    let cast = child(shapes, "castsShadows");
+    assert_eq!(cast["kind"], json!("absOverride"));
+    assert_eq!(cast["attribute"], json!("castsShadows"));
+    assert_eq!(cast["value"], json!(false));
+    let intensity = child(child(beauty, "keys"), "intensity");
+    assert_eq!(intensity["value"].as_f64(), Some(3.5));
+    assert_eq!(intensity["valueType"], json!("float"));
+    assert_eq!(cast["valueType"], json!("bool"));
+    let shadow = &layers[1];
+    let rsc = child(shadow, "RenderSettingsCollection");
+    assert_eq!(rsc["kind"], json!("renderSettingsCollection"));
+    assert_eq!(rsc["selector"]["staticSelection"], json!(["defaultRenderGlobals", "defaultResolution"]));
+    let width = child(rsc, "width");
+    assert_eq!(width["kind"], json!("absUniqueOverride"));
+    assert_eq!(width["target"], json!("defaultResolution"));
+    assert_eq!(width["value"], json!(320));
+    assert_eq!(width["valueType"], json!("int"));
+    let off = child(shadow, "off");
+    assert_eq!(off["on"], json!(false));
+    assert_eq!(off["enabled"], json!(false));
+}
+
+#[test]
+fn a_number_override_holding_a_whole_number_is_still_a_number() {
+    let mut s = read();
+    run(&mut s, "setAttr", json!({"args": ["intensity.attrValue", 400.0]}));
+    let w = window(&s);
+    let intensity = child(child(&w["layers"][0], "keys"), "intensity");
+    assert_eq!(intensity["value"].as_f64(), Some(400.0));
+    assert_eq!(intensity["valueType"], json!("float"));
+}
+
+#[test]
+fn the_window_follows_the_visible_layer_and_the_selection() {
+    let mut s = read();
+    run(&mut s, "editRenderLayerGlobals", json!({"currentRenderLayer": "rs_shadow"}));
+    run(&mut s, "renderSetupSelect", json!({"args": ["props", "width"]}));
+    let w = window(&s);
+    assert_eq!(w["sceneVisible"], json!(false));
+    assert_eq!(w["currentRenderLayer"], json!("rs_shadow"));
+    assert_eq!(w["layers"][1]["visible"], json!(true));
+    assert_eq!(w["layers"][0]["visible"], json!(false));
+    assert_eq!(w["selected"], json!(["props", "width"]));
+    run(&mut s, "setAttr", json!({"args": ["rs_beauty.renderable", false]}));
+    assert_eq!(window(&s)["layers"][0]["renderable"], json!(false));
+}
+
+#[test]
+fn the_window_reads_wrong_setups_without_hanging() {
+    // No setup at all.
+    let s = session();
+    let w = window(&s);
+    assert_eq!(w["hasSetup"], json!(false));
+    assert_eq!(w["layers"], json!([]));
+    // A collection with no selector, and a list whose items point at each other.
+    let mut s = read();
+    run(&mut s, "disconnectAttr", json!({"args": ["keysSelector.c", "keys.sel"]}));
+    run(&mut s, "connectAttr", json!({"args": ["keys.nxt", "props.prv"], "force": true}));
+    let w = window(&s);
+    let keys = child(&w["layers"][0], "keys");
+    assert_eq!(keys["selector"], Value::Null);
+    assert_eq!(keys["picks"], json!(0));
+    // Each node is shown once however the list loops.
+    let text = w.to_string();
+    assert_eq!(text.matches("\"name\":\"props\"").count(), 1, "{text}");
+    assert_eq!(text.matches("\"name\":\"keys\"").count(), 1, "{text}");
+    // A collection made its own parent's parent (props under propShapes, under props) drops out of its layer; the
+    // window still answers.
+    run(&mut s, "connectAttr", json!({"args": ["propShapes.lit", "props.pls"], "force": true}));
+    let w = window(&s);
+    assert!(w["layers"][0]["children"].as_array().unwrap().iter().all(|c| c["name"] != "props"), "{w}");
+}
+
+#[test]
+fn highlight_marks_the_collections_that_pick_the_objects() {
+    let mut s = read();
+    run(&mut s, "renderSetupHighlight", json!({"args": ["ballShape"]}));
+    let w = window(&s);
+    let beauty = &w["layers"][0];
+    // props picks ball, which holds ballShape; propShapes picks ballShape itself; keys picks only lights.
+    assert_eq!(child(beauty, "props")["highlighted"], json!(true));
+    assert_eq!(child(child(beauty, "props"), "propShapes")["highlighted"], json!(true));
+    assert_eq!(child(beauty, "keys")["highlighted"], json!(false));
+    assert_eq!(w["highlighted"], json!(["ballShape"]));
+    // A name not in the scene fails and leaves the marks as they were.
+    let e = fails(&mut s, "renderSetupHighlight", json!({"args": ["nothing"]}));
+    assert!(e.contains("nothing"), "{e}");
+    assert_eq!(child(&window(&s)["layers"][0], "props")["highlighted"], json!(true));
+    // Nothing named marks nothing; a deleted object marks nothing.
+    run(&mut s, "renderSetupHighlight", json!({}));
+    assert_eq!(child(&window(&s)["layers"][0], "props")["highlighted"], json!(false));
+    run(&mut s, "renderSetupHighlight", json!({"args": ["box"]}));
+    run(&mut s, "delete", json!({"args": ["box"]}));
+    assert_eq!(window(&s)["highlighted"], json!([]));
+}
+
+#[test]
+fn a_collection_names_at_most_two_hundred_of_what_it_picks() {
+    let mut s = read();
+    for i in 0..250 {
+        run(&mut s, "createNode", json!({"args": ["transform"], "name": format!("many{i}")}));
+    }
+    run(&mut s, "setAttr", json!({"args": ["propsSelector.pattern", "many*"], "type": "string"}));
+    let w = window(&s);
+    let props = child(&w["layers"][0], "props");
+    assert_eq!(props["picks"], json!(250));
+    assert_eq!(props["picked"].as_array().unwrap().len(), 200);
 }

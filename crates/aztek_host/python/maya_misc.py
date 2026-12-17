@@ -74,6 +74,7 @@ elif _name.startswith("maya.app.renderSetup.model."):
             "renderSettingsCollection": {"RenderSettingsCollection": "RenderSettingsCollection"},
             "selector": {"SimpleSelector": "SimpleSelector", "Filters": "Filters"},
             "override": {"AbsOverride": "AbsOverride", "AbsUniqueOverride": "AbsUniqueOverride", "delete": "deleteOverride"},
+            "utils": {"nameToUserNode": "nameToUserNode"},
         }.get(_part, {})
         for _k, _v in _names.items():
             globals()[_k] = getattr(_core, _v)
