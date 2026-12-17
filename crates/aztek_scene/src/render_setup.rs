@@ -565,7 +565,7 @@ fn fingerprint(g: &Graph, legacy: NodeId) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (legacy, g.names_epoch(), g.wiring()).hash(&mut h);
-    const VALUES: &[&str] = &["selfEnabled", "attribute", "attrValue", "multiply", "offset", "targetNodeName", "pattern", "staticSelection", "typeFilter"];
+    const VALUES: &[&str] = &["selfEnabled", "attribute", "attrValue", "multiply", "offset", "targetNodeName", "pattern", "staticSelection", "typeFilter", "arnoldAOVNodeName"];
     for id in g.nodes_where("renderSetup.nodes", |n| TYPES.contains(&n.ty().name.as_str())) {
         id.hash(&mut h);
         for a in VALUES {
