@@ -315,14 +315,15 @@ How an item is worked:
 
 ## 7. Harold in the viewport
 
-1. (a done 16/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's Renderer menu,
-   progressive, with the manipulators and selection still working over it.
+1. (a done 16/12/2026, b done 17/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's
+   Renderer menu, progressive, with the manipulators and selection still working over it.
    Slices:
    - a. Harold in the Renderer menu: the view shows Harold's progressive picture through its own camera at its own
      size, started again when the scene, the frame, the camera or the size changes; the manipulators and guides drawn
      over it and clicking still selects. A translation that fails is a line in the Script Editor and the view goes on:
      done 16/12/2026 (see Done).
-   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are. (in progress, 17/12/2026 09:39 UTC)
+   - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are:
+     done 17/12/2026 (see Done).
    - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
    - d. The OpenGL viewport.
 
@@ -651,6 +652,19 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Harold in the view, 7.1b: what the view lays over a surface is drawn over Harold's picture
+  (`crates/aztek_host/src/viewport.rs`, `Over` and `draw_over_picture`). A selected object's wire, Wireframe on Shaded,
+  a mesh's points, edges and selected faces' tint in component mode, the symmetry tint and a live surface's wire are
+  kept back while the surfaces are drawn and drawn after the picture against the surfaces' depth; the grid too, so it
+  shows round the objects over Harold's background and not through them. A USD stage's prims are now drawn under the
+  picture for their depth. Not taken: Lighting 6.1e2 to e4 follow e1, which another run had in progress. Checked: the
+  unit scene `tests/unit_scenes/viewport/selection_over_harold.ma` (with its `.aza`, `.azb` and `.mel`) under Xvfb with
+  `tools/ui_checks/harold_selection_over_picture.py`, run by `aztek_host`'s `harold_view_over_picture` (it fails on the
+  code before: the ball's wire is not seen), with the wrong ways (every face of every mesh selected, the selection
+  changed ten times while it renders, the grid off and on in component mode, Wireframe on Shaded, a new scene with
+  components selected); `tools/ui_checks/harold_in_view.py` again; `mantis_examples`, `scene_format`,
+  `viewport_culling`. Left: the grid on a floor at the grid's own height shows through it as it does without Harold;
+  where Harold's surfaces differ from the view's (displacement, subdivision) the depth is the view's.
 - 17/12/2026: Lighting 6.1d4b, the Render View by layer (`crates/aztek_scene/src/harold/commands.rs`,
   `app/src/renderview.cpp`). The view's toolbar has a Layer field once the scene has layers (Current layer, each layer
   by the name its images go by, Every renderable layer), and Render > Render All Layers. A layer chosen renders without

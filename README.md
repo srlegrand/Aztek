@@ -624,14 +624,22 @@ renders it, through the view's own camera at the view's own size: a coarse pictu
 the samples are in. Tumble, pan, change the scene, the frame or the window, and it starts again from the coarse
 picture. The manipulators, guides, gates and heads up display stay over the picture, and a click selects what it is
 over. A picture too large for the memory free, a scene that cannot be translated or a render that fails is a line in
-the Script Editor, and the view goes on. Next: the selection drawn over the picture, and the render in a worker
-process.
+the Script Editor, and the view goes on. Since 17/12/2026 the selection is drawn over the picture as well: a selected
+object's wire, Wireframe on Shaded, a mesh's points, edges and selected faces in component mode, and the grid round
+the objects, each hidden behind what stands in front of it. Next: the render in a worker process.
 
 ![Harold in the view: the still life through its camera, the sky HDRI behind it, refined in the view](docs/mantis-harold-in-the-view.png)
 *`a_still_life` with Harold chosen in the view's Renderer menu.*
 
 ![The teapot selected with the Move tool: the manipulator drawn over Harold's picture](docs/mantis-harold-in-the-view-move.png)
 *The Move tool's manipulator over the picture, on the teapot.*
+
+![The red ball selected: its wire over Harold's picture, and the grid running on round the floor](docs/mantis-harold-selection-over-picture.png)
+*The unit scene `selection_over_harold` with the ball selected: its wire over the render, the grid round the floor and
+hidden behind the objects.*
+
+![The green box's front and top faces selected in face mode, their tint over Harold's picture](docs/mantis-harold-faces-over-picture.png)
+*The box's front and top faces selected in face mode: their tint and the box's edges over the render.*
 
 ## The Mantis workspace and theme
 
@@ -783,17 +791,17 @@ stage's.*
 - `crates/aztek_usd/tests/production_scenes.rs` and `tools/mantis_usd_check.py` read, draw, import, export and import
   again the open production USD scenes, and skip those not fetched.
 - `crates/aztek_scene/tests/harold_view.rs` renders through a view's camera and tries each way Harold in the view can
-  fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes.
+  fail; `tools/ui_checks/harold_in_view.py` opens the still life with Harold in the view, selects, clicks and resizes;
+  `tools/ui_checks/harold_selection_over_picture.py` (run by `crates/aztek_host/tests/harold_view_over_picture.rs`)
+  looks for the selection, the selected faces and the grid over the picture.
 - `crates/aztek_host/tests/viewport_culling.rs` draws the unit scenes of single-sided and mirrored meshes in the real
   program, with Vulkan and with OpenGL, and checks which faces each view leaves out.
 
 ## What comes next
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
-there are any; a layer chosen in the Render View; the rest of a
-USD lighting context; the selection over
-Harold in the view and its render in a worker process; a Compositing context; a small compiled language for writing
-nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
+there are any; the rest of a USD lighting context; Harold in the view's render in a worker process; a Compositing
+context; a small compiled language for writing nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
 commands.
 

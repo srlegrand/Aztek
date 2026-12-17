@@ -705,7 +705,21 @@ picture is through the scene's view transform, as the Render View shows it, and 
 
 Over the picture stay the manipulators, the joints, curves and other guides, the heads up display, the gates and the
 ViewCube. The surfaces are still drawn underneath, unseen, so a click selects what it is over, and the guides drawn
-after the picture still meet the surfaces' depth. The grid is under the picture, so it is not seen.
+after the picture still meet the surfaces' depth.
+
+What the view lays over a surface is drawn over the picture too (since 17/12/2026, plan item 7.1b): a selected
+object's wire in the selection's colours, Wireframe on Shaded, the components of a mesh in component mode (its points,
+its edges, the tint of its selected faces), the mirror tint of symmetry and a live surface's wire. They are kept back
+while the surfaces are drawn and drawn once the picture is down, against the surfaces' depth, so they show where the
+render shows the object and are hidden behind what stands in front of it, as without Harold. The grid is drawn after
+the picture the same way: it runs on round the objects over Harold's background and is hidden where a surface is in
+front of it. A USD stage's prims are drawn under the picture for their depth as the scene's own surfaces are, so the
+grid and the guides are hidden behind them too. Where Harold's surfaces differ from the view's (a displacement, a
+subdivision the view does not draw) the depth is the view's.
+
+![The red ball selected over Harold's picture: its wire, and the grid round the floor](mantis-harold-selection-over-picture.png)
+
+![The green box's front and top faces selected in face mode, tinted over Harold's picture](mantis-harold-faces-over-picture.png)
 
 A view through a light renders through the scene's camera moved to where the view is. A picture larger than the memory
 that is free is refused before it starts, with both figures; a scene that cannot be translated is said once, with the
@@ -725,9 +739,12 @@ change does. The OpenGL viewport has no Harold: the entry is greyed there, as De
 `crates/aztek_scene/src/harold/view_render.rs` keeps each view's render; `crates/aztek_host/src/view.rs`
 (`update_harold`) asks for it each frame and `viewport.rs` (`draw_picture`) draws the picture. Tests in
 `crates/aztek_scene/tests/harold_view.rs`; `tools/ui_checks/harold_in_view.py build/Aztek/AppRun docs` takes the
-pictures below under Xvfb and checks a click still selects. `AZTEK_VIEW_RENDERER=harold` starts the views in Harold,
-for tests. Not done yet: the selection drawn over the picture (7b), the render in a worker process (7c), the OpenGL
-viewport (7d). The render runs in Aztek's own process on Harold's threads, as the Render View's does.
+pictures below under Xvfb and checks a click still selects; `tools/ui_checks/harold_selection_over_picture.py
+build/Aztek/AppRun docs` opens the unit scene `tests/unit_scenes/viewport/selection_over_harold.ma` and checks that the
+selected ball's wire, the box's selected faces and the grid show over the picture and that the grid does not show
+through the ball (run by `crates/aztek_host/tests/harold_view_over_picture.rs` when `AZTEK_BIN` is set).
+`AZTEK_VIEW_RENDERER=harold` starts the views in Harold, for tests. Not done yet: the render in a worker process (7c),
+the OpenGL viewport (7d). The render runs in Aztek's own process on Harold's threads, as the Render View's does.
 
 ## A mesh edit never takes Aztek down
 
