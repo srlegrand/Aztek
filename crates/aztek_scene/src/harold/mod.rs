@@ -234,7 +234,8 @@ pub fn camera_lens(g: &mut Graph, shape: NodeId) -> Option<(f32, f32)> {
     camera_at(g, shape).lens()
 }
 
-fn camera_at(g: &mut Graph, shape: NodeId) -> aztek_render::camera::Camera {
+/// A camera shape as Harold renders through it, where it stands now.
+pub fn camera_at(g: &mut Graph, shape: NodeId) -> aztek_render::camera::Camera {
     use aztek_render::camera::{Camera, FilmFit};
     let world = g.node(shape).map(|n| n.data().matrix(DagNode::WORLD_MATRIX)).unwrap_or_default();
     let f = |g: &mut Graph, a: &str, d: f64| get_f(g, shape, a, d) as f32;

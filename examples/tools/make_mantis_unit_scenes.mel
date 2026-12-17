@@ -755,6 +755,24 @@ mantisStage("set", "examples/tools/stages/a_light_turned_off.usda");
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
 mantisSave("lighting", "a_stage_light_turned_off");
 
+// A stage's lighting rig chosen by a variant set (Lighting 6.1e4): `time` holds a day rig (sun and sky) and a night one
+// (a dim sky and a lamp); the scene keeps night chosen.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+string $rigStage = mantisStage("set", "examples/tools/stages/a_lighting_rig_by_variant.usda");
+usdPrim -setVariant "time" "night" ($rigStage + ",/Set/Lights");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_lighting_rig_by_variant");
+
+// The wrong way: a variant chosen that its set does not hold composes none of them, so the stage has no lights of
+// its own and the default light comes on; the Lighting context says so on the row.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+$rigStage = mantisStage("set", "examples/tools/stages/a_lighting_rig_by_variant.usda");
+usdPrim -setVariant "time" "noSuchTime" ($rigStage + ",/Set/Lights");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_variant_not_in_its_set");
+
 // A stage's light linked by command, as its row's menu in the Lighting context does it (usdPrim -breakLightLink and
 // -lightLink): the key is made to light nothing of its stage and then the sphere only, the other way round from the
 // file, where it lit the cube and left the sphere dark.
@@ -786,6 +804,21 @@ mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
 mantisStage("set", "examples/tools/stages/two_shots_by_render_settings.usda");
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
 mantisSave("lighting", "a_stage_with_render_settings");
+
+// Render settings made from the scene (usdRenderSettings -create): the scene's size and its shot camera written into
+// the stage under /Render/Cameras, a product of the scene's AOVs (the beauty and the albedo), then edited in place as
+// the Lighting context's rows edit them: a wider frame, the product's file and vars.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+mantisColor("floor", 0.45, 0.42, 0.38, 0.8, 0);
+string $madeStage = mantisStage("set", "examples/tools/stages/a_light_turned_off.usda");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+setAttr defaultResolution.width 320; setAttr defaultResolution.height 180;
+createNode aiAOV -n "aiAOV_albedo"; setAttr -type "string" aiAOV_albedo.name "albedo";
+string $made = `usdRenderSettings -create -sceneCamera shotCam -name "fromTheScene" $madeStage`;
+usdRenderSettings -edit -setting "resolution" "400 180" -setting "aspectRatioConformPolicy" "cropAperture" $made;
+usdRenderSettings -edit -setting "productName" "post.$F4.exr" -setting "orderedVars" "color albedo depth" ($madeStage + ",/Render/Products/fromTheScene");
+mantisSave("lighting", "render_settings_made_from_the_scene");
 
 // Collections: a light linked to a collection that gathers by name, so a lamp made later is lit too.
 file -f -new;

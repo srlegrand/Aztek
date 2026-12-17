@@ -329,36 +329,37 @@ fn real_time_keeps_play_and_build_at_the_top_and_play_reads_stop_while_it_plays(
 fn every_tool_of_every_context_runs() {
     let mut failed = Vec::new();
     for (context, group, label, mel) in aztek_host::context_graph::TOOLS {
-        // A stage's entries in a thread of their own: a plug-in loaded counts as loaded for the thread, so a Core made
-        // after another on the same thread would not have USD's commands.
-        if label.contains("Stage Light Links") {
-            let src = format!("mayaUsd_createStageWithNewLayer; usdPrim -define \"SphereLight\" \"stageShape1,/key\"; usdPrim -define \"Cube\" \"stageShape1,/box\"; select -r \"stageShape1,/key\" \"stageShape1,/box\"; {mel};");
-            let run = src.clone();
-            if let Err(e) = std::thread::spawn(move || Core::new().mel_checked(&run).map(|_| ()).map_err(|e| e.to_string())).join().unwrap() {
-                failed.push(format!("{context} / {group} / {label}: `{src}`: {e}"));
+        // A thread of its own for each: the built-in plug-ins (USD among them) load once a thread, with its first Core.
+        let one = std::thread::spawn(move || -> Option<String> {
+            // A stage light's links want a stage with a light and a prim selected.
+            if label.contains("Stage Light Links") {
+                let src = format!("mayaUsd_createStageWithNewLayer; usdPrim -define \"SphereLight\" \"stageShape1,/key\"; usdPrim -define \"Cube\" \"stageShape1,/box\"; select -r \"stageShape1,/key\" \"stageShape1,/box\"; {mel};");
+                return Core::new().mel_checked(&src).err().map(|e| format!("{context} / {group} / {label}: `{src}`: {e}"));
             }
-            continue;
-        }
-        let mut c = Core::new();
-        c.mel_checked("polyPlane -n cloth1 -sx 6 -sy 6; polyCube -n box; select -cl; joint -n j1 -p 0 0 0; joint -n j2 -p 0 2 0; joint -n j3 -p 0 4 0; setKeyframe -t 1 -v 0 j2.rx; setKeyframe -t 5 -v 30 j2.rx; setKeyframe -t 9 -v 0 j2.rx;").unwrap();
-        let select = match (*context, *group, *label) {
-            ("rig", "Skeleton", "IK Handle on Selected Joints") => "select -r j1 j3;",
-            ("rig", "Skin", _) => "select -r j1 j2 j3 box;",
-            ("rig", "Constrain", _) => "select -r cloth1 box;",
-            ("rig", "Motion Capture", "T-Pose Selected Skeleton") | ("rig", "Motion Capture", "Ragdoll Collision Pass") => "select -r j1;",
-            ("rig", _, _) => "select -r j2;",
-            ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
-            // A fold wants an edit to fold.
-            ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
-            ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
-            ("simulation", _, _) => "select -r cloth1;",
-            ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
-            ("lighting", "Render Layers", l) if l.starts_with("Override") => "pointLight -n bulb; createRenderLayer -n night -makeCurrent box bulb; select -r bulb;",
-            _ => "select -r box;",
-        };
-        let src = format!("{select} {};", mel.replace("{root}", "box"));
-        if let Err(e) = c.mel_checked(&src) {
-            failed.push(format!("{context} / {group} / {label}: `{src}`: {e}"));
+            let mut c = Core::new();
+            c.mel_checked("polyPlane -n cloth1 -sx 6 -sy 6; polyCube -n box; select -cl; joint -n j1 -p 0 0 0; joint -n j2 -p 0 2 0; joint -n j3 -p 0 4 0; setKeyframe -t 1 -v 0 j2.rx; setKeyframe -t 5 -v 30 j2.rx; setKeyframe -t 9 -v 0 j2.rx;").unwrap();
+            let select = match (*context, *group, *label) {
+                ("rig", "Skeleton", "IK Handle on Selected Joints") => "select -r j1 j3;",
+                ("rig", "Skin", _) => "select -r j1 j2 j3 box;",
+                ("rig", "Constrain", _) => "select -r cloth1 box;",
+                ("rig", "Motion Capture", "T-Pose Selected Skeleton") | ("rig", "Motion Capture", "Ragdoll Collision Pass") => "select -r j1;",
+                ("rig", _, _) => "select -r j2;",
+                ("ml", "Deform", _) => "polyCube -n box2; select -r box box2 j1;",
+                // A fold wants an edit to fold.
+                ("geometry", "History", "Fold Edits Into One Node") | ("geometry", "History", "Fold Edits and Join New Ones") => "polyBevel3 box; select -r box;",
+                ("simulation", "Cloth", "Collider from Selected") => "select -r box;",
+                ("simulation", _, _) => "select -r cloth1;",
+                ("lighting", "Light Linking", _) => "pointLight -n bulb; select -r bulb box;",
+                // A stage's render settings want a stage selected, and a camera for the one through the selected camera.
+                ("lighting", "USD Render Settings", _) => "loadPlugin -quiet mayaUsdPlugin; camera -n shotCam; select -r `mayaUsd_createStageWithNewLayer`; select -add shotCam;",
+                ("lighting", "Render Layers", l) if l.starts_with("Override") => "pointLight -n bulb; createRenderLayer -n night -makeCurrent box bulb; select -r bulb;",
+                _ => "select -r box;",
+            };
+            let src = format!("{select} {};", mel.replace("{root}", "box"));
+            c.mel_checked(&src).err().map(|e| format!("{context} / {group} / {label}: `{src}`: {e}"))
+        });
+        if let Some(e) = one.join().unwrap_or_else(|_| Some(format!("{context} / {group} / {label}: panicked"))) {
+            failed.push(e);
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
@@ -2089,3 +2090,113 @@ def Xform "Set"
     assert!(net(&c, "lighting", "")["nodes"].as_array().unwrap().iter().all(|n| n["rows"].as_array().is_none_or(|r| r.is_empty())));
 }
 
+#[test]
+fn a_stages_variant_sets_are_rows_whose_square_steps_and_menu_chooses_with_undo() {
+    let dir = std::env::temp_dir().join(format!("aztek_ctx_stage_variants_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("rigs.usda");
+    std::fs::write(
+        &f,
+        r#"#usda 1.0
+def Xform "Set"
+{
+    def Sphere "ball" { double radius = 1 }
+    def Xform "Lights" (
+        variants = { string time = "dusk" }
+        prepend variantSets = "time"
+    )
+    {
+        variantSet "time" = {
+            "day" { def DistantLight "sun" { float inputs:intensity = 3 } }
+            "dusk" { def DomeLight "sky" { float inputs:intensity = 0.5 } }
+            "night" { }
+        }
+    }
+    def Xform "Prop" (
+        prepend variantSets = ["look", "size"]
+    )
+    {
+        variantSet "look" = { "red" { } "blue" { } }
+        variantSet "size" = { "only" { } }
+    }
+}
+"#,
+    )
+    .unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    let stage_node = |c: &mut Core| {
+        aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+        let v = net(c, "lighting", "");
+        v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).cloned().unwrap_or_else(|| panic!("no node with rows: {:?}", ids(&v)))
+    };
+    let texts = |n: &Value| n["rows"].as_array().unwrap().iter().map(|r| r["text"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n), ["sky  dome  0.5  all", "Lights  time: dusk  or day, night", "Prop  look: none chosen  or red, blue", "Prop  size: none chosen  or only"]);
+    assert_eq!(n["info"], "1 light, 3 variant sets");
+    assert_eq!(n["rows"][1]["on"], true);
+    assert_eq!(n["rows"][2]["on"], false, "nothing chosen is drawn off");
+    let menu: Vec<&str> = n["rows"][1]["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap()).collect();
+    assert_eq!(menu, ["Next: night", "Choose day", "Choose night", "Select"]);
+    // The square runs the first action: the next variant, and the lights change with it.
+    let next = n["rows"][1]["actions"][0][1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{next};")).unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n)[0], "Lights  time: night  or day, dusk");
+    assert_eq!(n["info"], "no lights, 3 variant sets");
+    // Round to the first.
+    let next = n["rows"][0]["actions"][0][1].as_str().unwrap().to_string();
+    assert_eq!(n["rows"][0]["actions"][0][0], "Next: day");
+    c.mel_checked(&format!("{next};")).unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n)[0], "sun  distant  3  all");
+    assert_eq!(texts(&n)[1], "Lights  time: day  or dusk, night");
+    // A set with nothing chosen steps to its first; choosing from the menu.
+    let first = n["rows"][2]["actions"][0][1].as_str().unwrap().to_string();
+    assert_eq!(n["rows"][2]["actions"][0][0], "Next: red");
+    c.mel_checked(&format!("{first};")).unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n)[2], "Prop  look: red  or blue");
+    let only: Vec<&str> = n["rows"][3]["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap()).collect();
+    assert_eq!(only, ["Next: only", "Choose only", "Select"]);
+    // Undo takes each choice back in turn.
+    c.mel_checked("undo;").unwrap();
+    c.mel_checked("undo;").unwrap();
+    c.mel_checked("undo;").unwrap();
+    let n = stage_node(&mut c);
+    assert_eq!(texts(&n), ["sky  dome  0.5  all", "Lights  time: dusk  or day, night", "Prop  look: none chosen  or red, blue", "Prop  size: none chosen  or only"]);
+    // Select selects the prim.
+    let select = n["rows"][1]["actions"].as_array().unwrap().last().unwrap()[1].as_str().unwrap().to_string();
+    c.mel_checked(&format!("{select};")).unwrap();
+    assert!(aztek_usd::prims::selected().iter().any(|p| p.ends_with(",/Set/Lights")), "{:?}", aztek_usd::prims::selected());
+    // The stage file gone: no rows, no failure.
+    c.mel_checked("file -f -new;").unwrap();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    c.mel_checked("setAttr -type \"string\" rigsShape1.filePath \"/no/such/file.usda\";").unwrap();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    assert!(v["nodes"].as_array().unwrap().iter().all(|n| n["rows"].as_array().is_none_or(|r| r.is_empty())), "{v}");
+    assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["info"] == "no lights"), "{v}");
+}
+
+#[test]
+fn a_stage_with_more_variant_sets_than_rows_says_how_many_more() {
+    let dir = std::env::temp_dir().join(format!("aztek_ctx_many_variants_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("many.usda");
+    let mut text = String::from("#usda 1.0\ndef Xform \"Set\"\n{\n");
+    for i in 0..300 {
+        text.push_str(&format!("    def Xform \"p{i}\" (\n        variants = {{ string v = \"a\" }}\n        prepend variantSets = \"v\"\n    )\n    {{\n        variantSet \"v\" = {{ \"a\" {{ }} \"b\" {{ }} }}\n    }}\n"));
+    }
+    text.push_str("}\n");
+    std::fs::write(&f, text).unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(&c, "lighting", "");
+    let n = v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).unwrap();
+    let rows = n["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), aztek_host::context_graph::MAX_ROWS + 1);
+    assert_eq!(rows.last().unwrap()["text"], format!("{} more variant sets", 300 - aztek_host::context_graph::MAX_ROWS));
+    assert_eq!(n["info"], "no lights, 300 variant sets");
+}

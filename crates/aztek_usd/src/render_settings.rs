@@ -589,6 +589,18 @@ fn frames_of(s: &Session, a: &Args) -> Vec<f64> {
 /// usdRenderSettings: a stage's render settings. With a proxy, `-list` gives its settings prims (the default first);
 /// with `proxy,/path` or the proxy alone for its default, `-query` gives them as JSON and `-render` renders by them.
 fn run(s: &mut Session, a: &Args) -> CmdResult {
+    if a.bool("create") {
+        return crate::render_settings_edit::create(s, a);
+    }
+    if a.bool("addProduct") {
+        return crate::render_settings_edit::add_product_cmd(s, a);
+    }
+    if a.get("removeProduct").is_some_and(|v| !v.is_null()) {
+        return crate::render_settings_edit::remove_product_cmd(s, a);
+    }
+    if a.bool("edit") {
+        return crate::render_settings_edit::edit(s, a);
+    }
     let name = a.pos_str(0).map(str::to_string).ok_or_else(|| err("usdRenderSettings: name a proxy shape or proxy,/path"))?;
     if a.bool("list") {
         let proxy = prims::split_name(&name).map_or(name.as_str(), |(p, _)| p).to_string();
@@ -618,7 +630,7 @@ pub fn register(c: &mut Commands<Session>) {
     c.register(
         CommandDef::new(
             "usdRenderSettings",
-            "A stage's render settings (RenderSettings, RenderProduct and RenderVar prims). Name proxy,/path, or the proxy alone for the one renderSettingsPrimPath names. -list gives the proxy's settings prims, -query (the default) gives one as JSON, -render renders by it: through its camera at its resolution, each product to its file (relative names in the images folder) with the AOVs its vars name. Returns the files written.",
+            "A stage's render settings (RenderSettings, RenderProduct and RenderVar prims). Name proxy,/path, or the proxy alone for the one renderSettingsPrimPath names. -list gives the proxy's settings prims, -query (the default) gives one as JSON, -render renders by it: through its camera at its resolution, each product to its file (relative names in the images folder) with the AOVs its vars name, and returns the files written. -create makes settings from the scene's render settings and camera with a product of the scene's AOVs; -addProduct and -removeProduct add and take out products; -edit with -setting changes a settings or product prim's values. Edits are on the stage's edit target and undo as one step.",
             run,
         )
         .positional("proxy or proxy,/path")
@@ -628,6 +640,16 @@ pub fn register(c: &mut Commands<Session>) {
         .flag(f("startFrame", "sf", ArgType::Float, "The first frame to render."))
         .flag(f("endFrame", "ef", ArgType::Float, "The last frame to render."))
         .flag(f("byFrame", "bf", ArgType::Float, "The step between frames."))
+        .flag(f("create", "c", ArgType::Bool, "Make settings from the scene's own: its resolution, pixel aspect, motion blur, its render camera written into the stage under the settings (Cameras), and one product of the scene's AOVs. Name the proxy, or select the stage. The stage's first settings become its default. Returns proxy,/path."))
+        .flag(f("name", "n", ArgType::String, "With -create: the settings prim's name (settings)."))
+        .flag(f("parent", "p", ArgType::String, "With -create: the prim the settings, products, vars and cameras go under (/Render)."))
+        .flag(f("camera", "cam", ArgType::String, "With -create: a Camera prim of the stage to render through, instead of the scene's camera."))
+        .flag(f("sceneCamera", "sc", ArgType::String, "With -create: the scene camera to write into the stage, instead of the scene's render camera."))
+        .flag(f("addProduct", "ap", ArgType::Bool, "Add a product of the scene's AOVs to the settings named. Returns proxy,/path."))
+        .flag(f("removeProduct", "rp", ArgType::String, "Take this product out of the settings named; the prim stays."))
+        .flag(f("edit", "e", ArgType::Bool, "Change a settings or product prim's values, given with -setting."))
+        .flag(FlagDef::new("setting", "st", ArgType::Any, J::Null, "With -edit: a setting's name and its new value; give the flag again for more. Settings: resolution (\"1920 1080\"), pixelAspectRatio, aspectRatioConformPolicy, camera (a Camera prim, empty to clear), disableMotionBlur, disableDepthOfField, default. Products: productName, camera and resolution (empty: the settings'), orderedVars (AOV names).").multi(2))
+        .flag(f("product", "pr", ArgType::String, "With -edit on a product: the settings it is reached through, where several list it."))
         .flag(f("numbered", "nb", ArgType::Bool, "Number the files with the frame even when one frame is rendered, as a share of a longer range is."))
         .flag(f("imagesFolder", "if", ArgType::String, "The folder relative product names are written in, in place of the images folder."))
         .undoable(false),

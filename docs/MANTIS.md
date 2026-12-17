@@ -1008,6 +1008,39 @@ the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_
 `a_stage_light_kept_from_two_picked_prims` (by `-breakSelection`) hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
 `crates/aztek_host/tests/context_graph.rs`.
 
+### A stage's variant sets
+
+Since 17/12/2026 the Lighting context shows a USD stage's variant sets, so a lighting rig held as variants (day and
+night, after hours and opening night) is chosen where the lights are seen (Lighting 6.1e4a;
+`crates/aztek_usd/src/variants.rs`, rows in `aztek_host/src/context_graph.rs`):
+
+- Under the stage's lights, a row for each variant set of each prim under its `primPath` and not under its
+  `excludePrimPaths`, in the stage's order: the prim's last name, the set, the variant chosen and the others
+  (`Lights  time: dusk  or day, night`). A set with nothing chosen says `none chosen`, and one whose choice is not among
+  its variants says `(not one of its variants)`; both are drawn struck out, since neither composes any of them.
+- The row's square steps to the next variant, round to the first. Right click has `Next: <variant>`, `Choose <variant>`
+  for each of the others and Select, which selects the prim. Each choice is `usdPrim -setVariant`, one undo step, on the
+  stage's edit target.
+- The stage's line counts them after its lights (`6 lights, 1 off, 1 variant set`). Past 40 rows, lights first, a last
+  row says how many more sets there are.
+- What a variant holds is what the stage composes: lights a variant adds light Harold's render and show as rows, those
+  it takes away go, and a rig with no lights leaves the default light to come on as before. Sets are read again only
+  when the stage or its filter changes; a stage whose file is missing has none and no failure.
+
+`a_gallery_after_hours` has an `evening` set on `/Gallery/Lights/Evening`: `afterHours` (chosen) adds nothing, and
+`openingNight` adds a warm fill over the room and two warm track spots. The unit scenes
+`a_stage_lighting_rig_by_variant` (a day and a night rig, night chosen) and `a_stage_variant_not_in_its_set` (the wrong
+way: a choice the set does not hold) hold one case each. Tests: `stage_lights.rs` and `context_graph.rs` as above.
+Per-shot overrides on a shared sequence as layers are 6.1e4b.
+
+Found on the way and fixed: `aztek -render` (and so Render Sequence and Compute's render node, which start it) began
+with none of the built-in plug-ins loaded, so a scene's USD stages were left out of a batch render: no prims, no stage
+lights, the default light on. It now loads them all, as the application does, whatever the Plug-in Manager's autoload
+says (`aztek_host/src/harold_view.rs`, `builtin_plugins::load_all`). Test: `crates/aztek_host/tests/render_batch.rs`,
+through the program (`AZTEK_BIN`). Seen, not fixed: a batch render of a Mantis example opened from its own folder looks
+for `sourceimages/wood.jpg` under the default project, not under `examples/mantis/`, so the gallery's bench legs render
+untextured there; the application and the gallery's pictures find it.
+
 ### A stage's render settings
 
 Since 17/12/2026 the render settings a USD stage holds are read as a renderer reads them, and Harold renders a stage by
@@ -1053,7 +1086,38 @@ them (Lighting 6.1e3a; `crates/aztek_usd/src/render_settings.rs`):
 In the Lighting context the stage's line counts its render settings (`8 lights, 1 off, 1 render settings`) and its node
 lists each settings prim under its lights (`statueShot (default)  960 x 540  closeUp  2 products`) with a row for each
 product (`gallery_statue.$F4.exr  color, albedo, normal, depth`); right click on either has Render, which renders by
-those settings, and Select. Making and editing settings from the context is Lighting 6.1e3b.
+those settings, and Select.
+
+Since 17/12/2026 settings are made and edited from the context as well (Lighting 6.1e3b;
+`crates/aztek_usd/src/render_settings_edit.rs`), each change on the stage's edit target and one step of undo:
+
+- `usdRenderSettings -create` (the Tab menu's USD Render Settings > Render Settings from the Scene, with the stage
+  selected, or the scene's only stage) makes a `RenderSettings` prim from the scene's own: `defaultResolution`'s size
+  and pixel aspect, motion blur off unless Harold's is on, depth of field off unless the camera's is on, and the
+  scene's render camera written into the stage as a Camera prim under `Cameras` (where it stands in the scene, under
+  the stage's own transform; lens and apertures in millimetres; its film fit as the conform policy). `-sceneCamera`
+  writes another scene camera (Render Settings through the Selected Camera), `-camera` takes a Camera prim of the stage
+  instead, `-name` and `-parent` (`/Render`) say where it goes; a name taken gets a number. It has one product of the
+  scene's AOVs (`Products/<name>`, the beauty and every AOV Harold has on, in the scene's image format), whose vars
+  are the stage's own where one already gives that AOV, under whatever name or light path expression, and new ones in
+  `Vars` otherwise. The stage's first settings become its default.
+- `-addProduct` gives settings one more product of the scene's AOVs; `-removeProduct` takes one out of their list
+  (the prim stays, for other settings that list it).
+- `-edit -setting name value` changes a settings prim's `resolution` (`"1920 1080"`), `pixelAspectRatio`,
+  `aspectRatioConformPolicy`, `camera` (a Camera prim; empty clears it), `disableMotionBlur`, `disableDepthOfField`
+  and `default` (the stage's `renderSettingsPrimPath`), or a product's `productName`, its own `camera` and
+  `resolution` (empty: the settings' again) and `orderedVars` (AOV names, `color` for the beauty). Every value is
+  checked before any is written: a side of 0 or past 16384, a policy UsdRender does not have, a prim that is not a
+  camera, a name that is no setting, an AOV Harold does not make are refused with the reason and nothing changes. A
+  locked or muted edit target refuses, as every stage edit does.
+- In the context, a double click on a settings or product row (or Settings... in its menu) opens those values to edit
+  in place; the settings row's menu adds Add Product of the Scene's AOVs and, on settings that are not the default,
+  Make Default; a product row's menu has Take Out.
+
+Tests: `crates/aztek_usd/tests/stage_render_settings_edit.rs`; the unit scene `render_settings_made_from_the_scene`
+(settings made from the scene's shot camera, then given a wider frame and the product a file and three vars); and
+`tools/ui_checks/context_stage_render_settings_edit.py`, which makes, edits, renders by and undoes settings in
+`a_gallery_after_hours` with the pointer and keys under Xvfb, the wrong ways included.
 
 `a_gallery_after_hours` (Lighting) holds settings: `statueShot` renders the marble statue close up through the stage's
 `closeUp` camera (shallow depth of field), an EXR with its colour, albedo, normals and depth and a smaller PNG preview

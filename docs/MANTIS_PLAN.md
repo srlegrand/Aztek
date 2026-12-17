@@ -316,10 +316,15 @@ How an item is worked:
          its vars name), and the settings and products as rows under the stage in the Lighting context: done
          17/12/2026 (see Done).
        - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
-         settings and camera, a product of the scene's AOVs; a row's settings edited in place. (in progress, 17/12/2026 14:40 UTC)
+         settings and camera, a product of the scene's AOVs; a row's settings edited in place: done 17/12/2026 (see Done).
        - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process: done
          17/12/2026 (see Done). Left: Cancel and a stall limit while the process renders.
-     - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
+     - e4. Variants and per-shot overrides on a shared sequence as layers.
+       Slices of e4:
+       - e4a. A stage's variant sets as rows under it in the Lighting context: the square steps to the next variant,
+         the menu chooses any, with undo; Harold renders what the choice composes: done 17/12/2026 (see Done).
+       - e4b. Per-shot overrides on a shared sequence as layers: a sequence layer the shots share, each shot's
+         overrides a layer over it, the shot chosen from the Lighting context.
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
@@ -665,8 +670,7 @@ How an item is worked:
   `usdRenderSettings` (`proxy,/path` or the proxy alone); Run in the application writes a copy of the scene and renders
   it by `aztek --batch --script` in a process of its own, a failure, panic, kill or out of memory there a failed run and
   nothing more; a batch process (a job's task) renders in place, a share numbered by frame. `aztek -render
-  -usdRenderSettings name` with `-s`, `-e`, `-b`, `-rd`; `aztek -render` now loads the built-in plug-ins as the
-  application does, so a saved scene's stages are read as proxies, not unknown nodes. `usdRenderSettings` takes
+  -usdRenderSettings name` with `-s`, `-e`, `-b`, `-rd`. `usdRenderSettings` takes
   `-numbered` and `-imagesFolder`. The Compute context draws the stage wired into the node, says `by gallery's
   statueShot` under it, and a stage dropped on a render node offers Render by this stage's settings
   (`crates/aztek_host/src/stage_render_out.rs`). Checked: `aztek_host` `stage_render_out` (seven tests: wrong names
@@ -677,6 +681,40 @@ How an item is worked:
   were). Unit scene `a_render_by_a_stages_settings_in_a_job`; `a_gallery_after_hours` has `statueSweep`. Fixed on the
   way: `make_mantis_examples.mel` stopped at the race game (`$blue` declared twice at the top level), so the examples
   after it were not written. Left: Cancel and a stall limit while the process renders.
+- 17/12/2026: Stability pass, Lighting, the two render settings scenes (`AZTEK_STABILITY_SCENES='*render_settings*'
+  context_stability.py lighting lighting` under Xvfb, after 6.1e3b and the merge of 6.1e2 and 6.1e4a). Aztek was there
+  at the end, no dialog came up and no error line was written; 0 and 1 row menus opened, the Tab menu and the node
+  buttons pressed in both. Not reached: the pass finds a node's rows by their squares, and a stage's render settings
+  and product rows have none, so their menus were pressed only by `context_stage_render_settings_edit.py` and
+  `context_stage_render_settings.py`, which passed. Seen: in `a_stage_with_render_settings` the settings node's live
+  preview was a dark square with no line under it at the pass's end, while the Render View beside it showed the
+  finished render; not looked into.
+- 17/12/2026: Lighting 6.1e3b, making and editing a stage's render settings from the Lighting context
+  (`crates/aztek_usd/src/render_settings_edit.rs`; `usdRenderSettings -create`, `-addProduct`, `-removeProduct`, `-edit
+  -setting`). Settings from the scene's own size, motion blur and render camera (written into the stage under
+  `Cameras`), a product of the scene's AOVs sharing the vars the stage has, the settings' and products' values edited
+  in place from their rows (double click), Make Default and Take Out in the rows' menus, two Tab entries; every change
+  one step of undo, every value checked before any is written. Tests: `stage_render_settings_edit.rs` (6, right and
+  wrong ways), `context_graph.rs`'s Tab entries, the unit scene `render_settings_made_from_the_scene`, and
+  `tools/ui_checks/context_stage_render_settings_edit.py` under Xvfb (passed). Found on the way: the built-in
+  plug-ins load once a thread, so a second `Core` in one thread (tests only) had no USD commands; the Tab entries'
+  test now runs each entry on its own thread. Seen, not changed: `undoInfo -q -undoName` gives an empty name for
+  every USD stage edit (`stages.rs` records no label). Left: e3c (Compute, `aztek -render`, a worker process).
+- 17/12/2026: Lighting 6.1e4a, a stage's variant sets in the Lighting context (`crates/aztek_usd/src/variants.rs`,
+  rows in `aztek_host/src/context_graph.rs`). Each variant set of a stage's prims is a row under its lights: the prim,
+  the set, the chosen variant and the others; the square steps to the next variant, the menu has Next, Choose for each
+  other variant and Select; each choice is `usdPrim -setVariant`, one undo step; a set with nothing or an unknown
+  variant chosen is struck out; the stage's line counts the sets; past 40 rows a last row says how many more. Harold
+  renders what the choice composes. `a_gallery_after_hours` gained an `evening` set (`afterHours`, chosen, and
+  `openingNight`: a warm fill and two track spots); unit scenes `a_stage_lighting_rig_by_variant` and
+  `a_stage_variant_not_in_its_set`. Tests in `aztek_usd/tests/stage_lights.rs` and `aztek_host/tests/context_graph.rs`;
+  Xvfb check `tools/ui_checks/context_stage_variants.py` (the square, the menu by pointer, undo and redo, ten fast
+  clicks and ten undos, an unknown variant, the scene opened again, the stage file taken away and back, a new scene).
+  Found and fixed on the way: `aztek -render` (Render Sequence and Compute's render node with it) loaded no built-in
+  plug-ins, so a scene's USD stages were left out of a batch render (no prims, no stage lights); test
+  `aztek_host/tests/render_batch.rs` through the program, failing on the program before. Seen, not fixed: a batch
+  render of a Mantis example looks for its `sourceimages/` under the default project, so the gallery's bench legs
+  render untextured there. Left: 6.1e4b, per-shot overrides on a shared sequence as layers.
 - 17/12/2026: Lighting 6.1e2, a stage light's links made and broken from the Lighting context. `usdPrim -lightLink`,
   `-breakLightLink` (repeatable, a bare path or `proxy,/path`, `/` for everything), `-linkSelection`,
   `-breakSelection` (the selected stage lights and prims, or one light named) and `-q -lightLinks`; `Links::light`,

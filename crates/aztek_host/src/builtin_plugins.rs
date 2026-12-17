@@ -262,6 +262,14 @@ pub fn load_defaults(s: &mut Session) {
     }
 }
 
+/// Every one, whatever the preferences say: a batch render has no Plug-in Manager, and a scene's stages, strands and
+/// the rest must render as the application shows them.
+pub fn load_all(s: &mut Session) {
+    for b in BUILTINS {
+        load(s, b);
+    }
+}
+
 /// The Plug-in Manager's rows for them.
 pub fn rows() -> Vec<Value> {
     BUILTINS

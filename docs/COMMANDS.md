@@ -31870,7 +31870,7 @@ A script reads prims of a type into nodes on import and pull. The command is Pyt
 
 ## usdRenderSettings
 
-A stage's render settings (RenderSettings, RenderProduct and RenderVar prims). Name proxy,/path, or the proxy alone for the one renderSettingsPrimPath names. -list gives the proxy's settings prims, -query (the default) gives one as JSON, -render renders by it: through its camera at its resolution, each product to its file (relative names in the images folder) with the AOVs its vars name. Returns the files written.
+A stage's render settings (RenderSettings, RenderProduct and RenderVar prims). Name proxy,/path, or the proxy alone for the one renderSettingsPrimPath names. -list gives the proxy's settings prims, -query (the default) gives one as JSON, -render renders by it: through its camera at its resolution, each product to its file (relative names in the images folder) with the AOVs its vars name, and returns the files written. -create makes settings from the scene's render settings and camera with a product of the scene's AOVs; -addProduct and -removeProduct add and take out products; -edit with -setting changes a settings or product prim's values. Edits are on the stage's edit target and undo as one step.
 
 Arguments: proxy or proxy,/path
 
@@ -31882,6 +31882,16 @@ Arguments: proxy or proxy,/path
 | `startFrame` | `sf` | The first frame to render. |
 | `endFrame` | `ef` | The last frame to render. |
 | `byFrame` | `bf` | The step between frames. |
+| `create` | `c` | Make settings from the scene's own: its resolution, pixel aspect, motion blur, its render camera written into the stage under the settings (Cameras), and one product of the scene's AOVs. Name the proxy, or select the stage. The stage's first settings become its default. Returns proxy,/path. |
+| `name` | `n` | With -create: the settings prim's name (settings). |
+| `parent` | `p` | With -create: the prim the settings, products, vars and cameras go under (/Render). |
+| `camera` | `cam` | With -create: a Camera prim of the stage to render through, instead of the scene's camera. |
+| `sceneCamera` | `sc` | With -create: the scene camera to write into the stage, instead of the scene's render camera. |
+| `addProduct` | `ap` | Add a product of the scene's AOVs to the settings named. Returns proxy,/path. |
+| `removeProduct` | `rp` | Take this product out of the settings named; the prim stays. |
+| `edit` | `e` | Change a settings or product prim's values, given with -setting. |
+| `setting` | `st` | With -edit: a setting's name and its new value; give the flag again for more. Settings: resolution ("1920 1080"), pixelAspectRatio, aspectRatioConformPolicy, camera (a Camera prim, empty to clear), disableMotionBlur, disableDepthOfField, default. Products: productName, camera and resolution (empty: the settings'), orderedVars (AOV names). |
+| `product` | `pr` | With -edit on a product: the settings it is reached through, where several list it. |
 | `numbered` | `nb` | Number the files with the frame even when one frame is rendered, as a share of a longer range is. |
 | `imagesFolder` | `if` | The folder relative product names are written in, in place of the images folder. |
 
