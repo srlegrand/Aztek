@@ -624,6 +624,11 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Materials, all 13 scenes (the example `the_apothecarys_shop` and 12 unit scenes;
+  the third pass over this context): `context_stability.py materials materials` under Xvfb, about 55 minutes. Aztek
+  was there at the end and no dialog came up. The error lines are Assign's refusals seen before (nothing selected, or
+  a material just made from Tab selected). In `the_apothecarys_shop` and `swatches_of_every_kind` no node button was
+  pressed: framed whole, the buttons are too small to find. Nothing else found.
 - 17/12/2026: Lighting 6.1d3b2, the commands scripts call on a render setup
   (`crates/aztek_scene/src/render_setup_cmds.rs`, registered by `aztekRenderSetup`): `renderSetup -query
   -renderLayers`, `renderSetupLegacyLayer`, `renderSetupFind` (with the reference's Outliner menu's call as it builds
