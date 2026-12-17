@@ -2357,10 +2357,24 @@ impl Build<'_> {
             if (crate::defaults::is_scene_node(&n.name) || n.ty == "nonLinear" || own_settings) && self.s.graph.node(id).is_some_and(|x| x.ty().attr_index(&a.long).is_some()) {
                 continue;
             }
-            let Some(def) = user_attr_def(a) else {
+            let Some(mut def) = user_attr_def(a) else {
                 self.warnings.push(format!("{}.{}: attribute type {}{} skipped", n.name, a.long, a.at, a.dt));
                 continue;
             };
+            // A colour or vector the file gives children of its own (attrValueR, multiplyG): their names and defaults,
+            // in the order written, instead of the made up X, Y and Z.
+            if def.ty == PlugType::Vec3 {
+                let kids: Vec<&AddAttr> = n.adds.iter().filter(|c| !c.parent.is_empty() && (c.parent == a.long || c.parent == a.short)).take(3).collect();
+                let mut dv = DVec3::ZERO;
+                for (c, kid) in kids.iter().enumerate() {
+                    def.child_names[c] = kid.long.clone();
+                    def.child_short[c] = if kid.short.is_empty() { kid.long.clone() } else { kid.short.clone() };
+                    dv[c] = kid.dv.unwrap_or(0.0);
+                }
+                if !kids.is_empty() {
+                    def.default_value = PlugValue::Vec3(dv);
+                }
+            }
             if let Err(e) = self.g().add_attr(id, def) {
                 self.warnings.push(format!("{}.{}: {e}", n.name, a.long));
             }
@@ -6261,9 +6275,15 @@ fn attr_add_lines(a: &AttrDef) -> String {
         }
         PlugType::Vec3 => {
             let _ = writeln!(o, "\taddAttr -ci true{k} -sn {} -ln {} -at \"double3\" -nc 3;", quoted(short), quoted(&a.name));
+            let dv = match a.default_value {
+                PlugValue::Vec3(v) => v,
+                _ => DVec3::ZERO,
+            };
             for c in 0..3 {
                 let child_short = if a.child_short[c].is_empty() { &a.child_names[c] } else { &a.child_short[c] };
-                let _ = writeln!(o, "\taddAttr -ci true -sn {} -ln {} -at \"double\" -p {};", quoted(child_short), quoted(&a.child_names[c]), quoted(&a.name));
+                // A default other than 0 (a multiply's 1) is written, as the value is not when it is the default.
+                let default = if dv[c] != 0.0 { format!(" -dv {}", dv[c]) } else { String::new() };
+                let _ = writeln!(o, "\taddAttr -ci true -sn {} -ln {}{default} -at \"double\" -p {};", quoted(child_short), quoted(&a.child_names[c]), quoted(&a.name));
             }
         }
         _ => {}
