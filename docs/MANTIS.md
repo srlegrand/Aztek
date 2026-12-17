@@ -1082,7 +1082,8 @@ A render per layer (since 16/12/2026, Lighting 6.1d4a):
   each render their frames in every layer.
 - In a scene with layers, each layer's images go into a folder named after the layer (`images/ballPass/shot.0001.exr`,
   `masterLayer` for the default layer), unless the prefix names the layer itself with `<RenderLayer>` or `<Layer>`,
-  as the reference does (from memory; not checked against the reference here). `renderSettings -firstImageName`
+  as the reference does (from memory; not checked against the reference here). A layer a render setup drives goes by
+  the setup layer's name (`beauty/`, not `rs_beauty/`), and `-rl` takes either name. `renderSettings -firstImageName`
   gives the same names, for the current layer or `-layer`.
 - No layer renderable is an error (`no render layer is renderable`) and nothing is written.
 - Checked by `crates/aztek_scene/tests/render_layers.rs`, `crates/aztek_host/tests/pipeline.rs` and, under Xvfb,

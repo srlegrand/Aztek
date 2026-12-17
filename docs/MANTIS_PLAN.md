@@ -356,6 +356,10 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d4a (17/12/2026): a batch render of a scene with layers writes each layer's images into a folder named
+  after the layer (`masterLayer` for the default one, a render setup's layer by its own name), unless the prefix has
+  `<RenderLayer>`; a non-renderable layer named with `-rl` is rendered all the same. Both from memory of the
+  reference, not checked against it. Right?
 - Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
   `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
   outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
@@ -606,7 +610,8 @@ How an item is worked:
   after a failure), each into a folder named after it unless the prefix has `<RenderLayer>`; `-rl` (and `hrender
   -renderLayer`) names the layers, `masterLayer` the default one, `on` and `off` as the reference takes them; a wrong
   name renders nothing. Render Sequence has Render layers; Compute's `azRenderOut` has `renderLayers`;
-  `renderSettings -layer` names a layer's images. Found and fixed: Render Sequence's output folder was the first
+  `renderSettings -layer` names a layer's images; a render setup's layer goes by its own name (`beauty`, not
+  `rs_beauty`) in folders and in `-rl`. Found and fixed: Render Sequence's output folder was the first
   image's folder, so a prefix with folders in it was taken twice. Unit scene `layers_rendered_one_by_one`. Checked:
   `aztek_scene` `render_layers` (six new tests) and `harold`, `aztek_host` `pipeline` (one new test), `mantis_examples`,
   `scene_format`, `batch`, `tools/compat/run.py`, the command line the wrong ways (an unknown layer, `-rl` with no
