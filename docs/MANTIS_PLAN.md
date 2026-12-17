@@ -324,7 +324,7 @@ How an item is worked:
        - e4a. A stage's variant sets as rows under it in the Lighting context: the square steps to the next variant,
          the menu chooses any, with undo; Harold renders what the choice composes: done 17/12/2026 (see Done).
        - e4b. Per-shot overrides on a shared sequence as layers: a sequence layer the shots share, each shot's
-         overrides a layer over it, the shot chosen from the Lighting context.
+         overrides a layer over it, the shot chosen from the Lighting context. (in progress, 17/12/2026 16:45 UTC)
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
 ## 7. Harold in the viewport
