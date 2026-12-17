@@ -287,7 +287,7 @@ How an item is worked:
            collections, selectors, absolute overrides, switching layers), over the nodes of d3a, with undo. (in progress, 17/12/2026 00:45 UTC)
          - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
          - d3b3. The basics of the Render Setup window.
-         - d3b4. The setup's nodes in the Lighting context. (in progress, 17/12/2026 01:45 UTC)
+         - d3b4. The setup's nodes in the Lighting context: done 17/12/2026 (see Done).
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
@@ -350,6 +350,9 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d3b4 (17/12/2026): a render layer made with `createNode renderLayer` has no id from the manager
+  (`rlid` 0, the default layer's), and `editRenderLayerGlobals -crl` on it does nothing and says nothing. Should it
+  give the layer an id then, fail with an error, or stay as it is? What the reference does here was not checked.
 - Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
   `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
   outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
@@ -595,6 +598,19 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d3b4, the render setup's nodes in the Lighting context. Each `renderSetupLayer` stands for
+  the render layer it drives (no longer shown itself), with Make Current and Select Members, over its collections in
+  order; a collection over the collections and overrides under it and wired to what it picks (objects at the edge, up
+  to 12), its selector a part of it, its button Select What It Picks; an override's line says what it sets to what,
+  and one of a named node is wired to it and selects it. Lines say `off` and `off above`. Tried the wrong ways: a
+  setup layer driving none, no selector, collections in a loop, an override with no attribute or value, one naming a
+  missing node, an unknown type filter, twenty picks, made current twice, picks deleted, the setup layer deleted while
+  current, a new scene. Tests in `aztek_host/tests/context_graph.rs`; checked under Xvfb by
+  `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`. Left: a wire dragged to a
+  collection to add to it, and editing from the nodes, which wait for d3b1 and d3b2.
+  Found: a `renderLayer` made with `createNode` (no `renderLayerManager.rlmi` id, so `rlid` 0 as the default layer's)
+  cannot be made current: `editRenderLayerGlobals -crl` says nothing and the default layer stays current. Listed
+  under Questions for srlegrand.
 - 16/12/2026: Lighting 6.1d3a, the reference's render setup in files (`crates/aztek_scene/src/render_setup.rs`).
   `renderSetup`, `renderSetupLayer`, `collection`, `renderSettingsCollection`, `simpleSelector`, `absOverride` and
   `absUniqueOverride` are node types of the built-in plug-in `aztekRenderSetup` (found as `renderSetup.py`), read and

@@ -1131,8 +1131,34 @@ lighting setup published on GitHub, not kept here). Where a file gives only a sh
 their short one; typeFilter 1 and 3 are by their order in the reference's menu. None of it was checked against the
 reference itself here.
 
-Not yet: making and editing a render setup (the reference's `renderSetup` commands and Python API, its window, the
-setup's own nodes in the Lighting context: 6.1d3b), relative overrides and the light and AOV collections, which are
+### The render setup in the Lighting context
+
+Since 17/12/2026 the Lighting context shows a render setup as its own nodes (Lighting 6.1d3b4):
+
+- Each `renderSetupLayer` is a node that stands for the render layer it drives, which is no longer shown itself. Its
+  line says whether it is current, how many collections it lists, what its layer holds and how many values it
+  overrides: `current, 2 collections, holds 3, 3 overrides`. Its button is Make Current
+  (`editRenderLayerGlobals -currentRenderLayer rs_beauty`), and once current, Select Members. A setup layer that
+  drives none says `drives no render layer` and offers nothing.
+- The layer is wired to its collections in their order, a collection to the collections and overrides under it and to
+  what it picks: objects at the edge, up to 12 (as a render layer's members), a picked shape standing as its object.
+  A collection's line says what its selector picks by and how many objects that comes to (`"ball, box", picks 2`,
+  `"*", shapes, picks 2`, `1 named, picks 1`), and its button selects them. Its selector is a part of it: a click
+  selects both.
+- An override's line says what it sets to what (`intensity = 400`, `defaultResolution.width = 320`); an override of one
+  named node is wired to it and selects it from its button.
+- An item turned off says `off` first, one under a list turned off `off above`.
+- The setup's lists (`listItems`, `next`) and selectors are not drawn as wires, and nothing of the setup is wired to the
+  render settings as a light is. A setup layer and its collections and overrides are drawn in blue, as render layers
+  and their overrides are.
+
+Wrong setups read with a line that says what is wrong and no hang: no selector (`no selector, picks nothing`), an
+override with no attribute or value, one naming a node not in the scene (no wire, no button), collections in a loop,
+a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
+`tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
+
+Not yet: making and editing a render setup (the reference's `renderSetup` commands and Python API, its window:
+6.1d3b1 to 6.1d3b3), a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
 kept but not applied (6.1d3c), and a setup layer that follows changes to the scene while it is current (it is worked
 out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 
