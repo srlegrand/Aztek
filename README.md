@@ -256,10 +256,12 @@ named after it, or the layers `-rl` names. The Render View renders the layer cho
 current in the scene, and Every renderable layer renders them one after the other, keeping each image under its
 layer's name. A USD stage's own lights light Harold's render without being imported:
 sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones moving, each lighting only the prims its
-light links take in, and they stand as rows under the stage in this context, each turned off and on with one click. The
-stage's variant sets stand there too, so a lighting rig held as variants (day or night, after hours or opening night) is
-chosen with a click on its row and Harold renders the rig chosen. The renderer's settings node shows Harold's live picture of the scene
-through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
+light links take in, and they stand as rows under the stage in this context, each turned off and on with one click.
+With prims of the stage selected, a light's row menu lights them or stops lighting them, or lights everything or
+nothing, and the Tab menu does the same for the stage lights and prims selected (`usdPrim -lightLink`), one undo each.
+The stage's variant sets stand there too, so a lighting rig held as variants (day or night, after hours or opening
+night) is chosen with a click on its row and Harold renders the rig chosen.
+The renderer's settings node shows Harold's live picture of the scene through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
 recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
 full and open the settings. A stage's
 own render settings, products and render vars are read as a renderer reads them: `usdRenderSettings -render` (or Render
@@ -275,14 +277,13 @@ with the layers its vars name (beauty, albedo, normals, depth, the diffuse part)
 ![Harold's render of a gallery at night: a marble statue in a warm spot, a blue vase in a cool one, a bronze head, paintings on a brick wall under a wall wash, a bench, a rope barrier and a night guard whose torch lights the floor](docs/mantis-lighting-stage-lights-harold.png)
 *`a_gallery_after_hours` at frame 60: every light is a USD stage's, and each spot lights its own sculpture alone by its light links.*
 
+![Two screens: the gallery in the view with the bronze head selected and its attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off, the vase spot's row showing it lights the vase and the head](docs/mantis-lighting-stage-lights.png)
+*The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off. Here the head has just been lit by the vase's spot from its row menu (Light head), so the spot lights `only vase, head`, the row's whole text showing under the pointer.*
 ![Harold's render of the marble statue close up through the stage's own camera, the paintings behind it out of focus](docs/mantis-lighting-render-settings-preview.png)
 *The gallery stage's render settings `statueShot`, rendered by them: the statue through the stage's `closeUp` camera with its depth of field, the preview product at its own 480 x 270.*
 
 ![Two screens: the gallery in the view with a render product's attributes in the Attribute Editor, and in the Lighting context the stage's node listing its lights, then its render settings and two products](docs/mantis-lighting-render-settings.png)
 *A stage's render settings and products as rows under its lights; right click renders by them or selects the prim.*
-
-![Two screens: the gallery in the view with the vase's spot selected and its UsdLux attributes in the Attribute Editor, and in the Lighting context the stage's node listing its eight lights, the cleaners' light off](docs/mantis-lighting-stage-lights.png)
-*The stage's lights as rows in the Lighting context: kind, intensity and what each lights; a square turns one off.*
 
 ![Two screens: the gallery in the view, and in the Lighting context the stage's node listing its lights with the opening night's fill and two track spots added, its evening variant set on openingNight as the last row, and Harold's live preview of the warm room under the settings node](docs/mantis-lighting-stage-variants.png)
 *The stage's `evening` variant set as the last row: one click on its square chose `openingNight`, which adds a warm fill and two track spots, three more rows.*

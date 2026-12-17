@@ -308,7 +308,7 @@ How an item is worked:
      Slices of e:
      - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
        the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
-     - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu). (in progress, 17/12/2026 11:45 UTC)
+     - e2. Making and breaking a stage light's links from the Lighting context: done 17/12/2026 (see Done).
      - e3. Render settings and products as prims.
        Slices of e3:
        - e3a. A stage's `RenderSettings`, `RenderProduct` and `RenderVar` prims read (`usdRenderSettings`), Harold
@@ -680,6 +680,22 @@ How an item is worked:
   `aztek_host/tests/render_batch.rs` through the program, failing on the program before. Seen, not fixed: a batch
   render of a Mantis example looks for its `sourceimages/` under the default project, so the gallery's bench legs
   render untextured there. Left: 6.1e4b, per-shot overrides on a shared sequence as layers.
+- 17/12/2026: Lighting 6.1e2, a stage light's links made and broken from the Lighting context. `usdPrim -lightLink`,
+  `-breakLightLink` (repeatable, a bare path or `proxy,/path`, `/` for everything), `-linkSelection`,
+  `-breakSelection` (the selected stage lights and prims, or one light named) and `-q -lightLinks`; `Links::light`,
+  `unlight` and `apply` in `harold/external.rs` write the fewest entries (`crates/aztek_usd/src/prim_cmds.rs`,
+  `lights.rs`). A light's row menu has Light or Stop Lighting for each selected prim of its stage, both for several,
+  Light Everything and Light Nothing; the Tab menu has Make and Break Stage Light Links. One undo step each; the
+  stage's file is not written until saved. A row's whole text now shows over it, since the node's width cuts it short
+  (`app/src/contextview.cpp`). Not done: wires. A stage's prims are not nodes of the context, so there is nothing to
+  wire to; the links are on the row and its menu. Checked: `aztek_usd` `stage_lights` (four new tests: the fewest
+  entries, undo and redo with Harold following, the selection and the wrong ways (no light, no prim, a prim not
+  there, a light that is not one, another stage's prim, a bare name, the stage's file gone, twice), a hundred prims
+  at once), `aztek_host` `context_graph` (the row menu and Tab entries, undo, the wrong ways), and
+  `tools/ui_checks/context_stage_lights.py` under Xvfb on two screens (Light head picked from the vase spot's menu
+  with xdotool, undone, the tooltip). Unit scenes `a_stage_light_turned_to_the_other_prim` and
+  `a_stage_light_kept_from_two_picked_prims`. Tests ran as release builds in the app's cargo folder, since a second,
+  debug build would not fit in the run on two cores.
 - 17/12/2026: Lighting 6.1e3a, a stage's render settings: `RenderSettings`, `RenderProduct` and `RenderVar` prims read
   (`crates/aztek_usd/src/render_settings.rs`, `usdRenderSettings -list`, `-query`, `-render`), Harold rendering by them
   through the stage's camera at their resolution, each raster product to its file with the AOVs its vars name, and the

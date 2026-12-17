@@ -971,8 +971,31 @@ In the Lighting context the stage's node lists its lights as rows: the light's n
 (and exposure), and what of its stage it lights, by the last name of each path (`key  rect 4 x 2  3  all but ball`,
 `statueSpot  spot 28  2200  only statue`). Its line counts them (`6 lights,
 1 off`) and names what is set but not honoured. A row's square turns the light off and on (its `visibility`, one undo
-step); right click has Turn Off or Turn On and Select, which selects the prim. Making and breaking a stage light's
-links from the context is Lighting 6.1e2.
+step); right click has Turn Off or Turn On and Select, which selects the prim.
+
+Since 17/12/2026 (Lighting 6.1e2) a stage light's links are made and broken from there. With prims of the same stage
+selected (in the outliner or the view), a light's row menu has `Light <prim>` or `Stop Lighting <prim>` for each (up
+to 12), `Light the N Selected` and `Stop Lighting the N Selected` for several, and `Light Everything` and `Light
+Nothing`. The Tab menu's Light Linking has Make and Break Stage Light Links, between the stage lights and the other
+prims selected, on each light's own stage. Each is one undo step, and the stage's file is not written until it is
+saved. They run `usdPrim`:
+
+- `usdPrim -lightLink /path light` lights the prim and what is under it, `-breakLightLink /path light` stops; the prim
+  is a bare path or `proxy,/path` on the light's own stage, `/` meaning everything. Both may be given several times.
+- `usdPrim -linkSelection` and `-breakSelection` do it for the selected lights and prims; with a light named, for that
+  light and every other selected prim.
+- `usdPrim -q -lightLinks light` gives `includeRoot`, `includes`, `excludes` and the row's words.
+
+An edit writes the fewest entries that give the result (`Links::light`, `unlight` and `apply` in
+`harold/external.rs`): lighting a prim takes away excludes at and under it and includes under it, and includes it only
+when nothing above lights it; breaking is the same the other way round; entries that change nothing go (an exclude
+under an exclude, a prim included and excluded at once). `includeRoot` and both lists are written on the stage's edit
+target, an empty list written as one so a weaker layer's targets do not come back. A name that is not a light, a prim
+not there, another stage's prim, a selection with no light or no prim, and a stage whose file has gone are errors that
+change nothing; an edit that changes nothing leaves nothing to undo.
+
+Wires are not drawn or dragged for a stage light's links: a stage's prims are not nodes of the context, so its links
+are on the light's row and in its menu.
 
 `a_gallery_after_hours` (Lighting) is the example: a gallery at night whose room (planked floor, brick wall, four
 paintings, a bench, brass posts, a night guard) is the scene's own and whose sculptures, plinths, rope and lights are a
@@ -980,8 +1003,9 @@ stage held in the scene (`examples/tools/stages/gallery.usda`, put in by `mantis
 `examples/tools/mantis_scene_procs.mel`). A warm spot lights the marble statue alone and a cool one the glazed vase
 alone, by their links; a wall wash lights the wall and paintings but not the sculptures; a cool moon and a dim sky dome
 (an HDRI) light everything; the exit sign glows green; the cleaners' lights are off; and the guard's torch, keyed in
-the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_kept_from_one_prim` and
-`a_stage_light_turned_off` hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
+the stage, sweeps the room and back as he turns. The unit scenes `a_stage_light_kept_from_one_prim`,
+`a_stage_light_turned_off`, `a_stage_light_turned_to_the_other_prim` (links made by `usdPrim -lightLink`) and
+`a_stage_light_kept_from_two_picked_prims` (by `-breakSelection`) hold one case each. Tests: `crates/aztek_usd/tests/stage_lights.rs` and
 `crates/aztek_host/tests/context_graph.rs`.
 
 ### A stage's variant sets

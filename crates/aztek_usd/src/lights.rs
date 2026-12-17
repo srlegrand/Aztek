@@ -289,3 +289,26 @@ pub fn links_text(l: &Links) -> String {
         format!("only {}{but}", names(&l.includes))
     }
 }
+
+/// Whether the prim is one of UsdLux's lights.
+pub fn is_light(prim: &Prim) -> bool {
+    prim.type_name().ok().flatten().is_some_and(|t| TYPES.contains(&t.as_str()))
+}
+
+/// Writes a light's `collection:lightLink` on the stage's edit target: the root, the includes and the excludes, an
+/// empty list written as one so a weaker layer's targets do not come back.
+pub fn author_links(st: &Stage, light: &sdf::Path, links: &Links) -> Result<(), String> {
+    let prim = st.prim(light.clone()).map_err(|e| e.to_string())?;
+    if !prim.is_valid().unwrap_or(false) || !is_light(&prim) {
+        return Err(format!("{light} is not a light"));
+    }
+    let root = prim.attribute("collection:lightLink:includeRoot").path().clone();
+    let at = st.create_attribute(root, "bool").map_err(|e| e.to_string())?;
+    at.set(openusd::vt::Value::Bool(links.include_root)).map_err(|e| e.to_string())?;
+    for (name, list) in [("collection:lightLink:includes", &links.includes), ("collection:lightLink:excludes", &links.excludes)] {
+        let paths: Vec<sdf::Path> = list.iter().filter_map(|p| sdf::Path::new(p.as_str()).ok()).collect();
+        let rel = prim.relationship(name).path().clone();
+        st.relationship_builder(rel).set_targets(paths).build().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}

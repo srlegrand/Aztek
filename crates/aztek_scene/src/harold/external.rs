@@ -90,14 +90,95 @@ impl Links {
 
     /// Whether the prim at the path is lit.
     pub fn lights(&self, path: &str) -> bool {
-        let inc = self.includes.iter().filter(|r| at_or_under(path, r)).map(String::len).max();
-        let exc = self.excludes.iter().filter(|r| at_or_under(path, r)).map(String::len).max();
+        self.lights_skipping(path, usize::MAX, usize::MAX)
+    }
+
+    /// `lights` with one include and one exclude, by index, left out.
+    fn lights_skipping(&self, path: &str, inc_skip: usize, exc_skip: usize) -> bool {
+        let inc = self.includes.iter().enumerate().filter(|&(k, r)| k != inc_skip && at_or_under(path, r)).map(|(_, r)| r.len()).max();
+        let exc = self.excludes.iter().enumerate().filter(|&(k, r)| k != exc_skip && at_or_under(path, r)).map(|(_, r)| r.len()).max();
         match (inc, exc) {
             (Some(i), Some(e)) => i > e,
             (Some(_), None) => true,
             (None, Some(_)) => false,
             (None, None) => self.include_root,
         }
+    }
+
+    /// Lights the prim at the path and what is under it, with as few entries as that takes: excludes at or under it
+    /// go, includes under it go too, and it is included unless something above it already lights it. The root
+    /// (`/`) lights everything.
+    pub fn light(&mut self, path: &str) {
+        self.light_raw(path);
+        self.tidy();
+    }
+
+    /// Stops lighting the prim at the path and what is under it: includes at or under it go, excludes under it go
+    /// too, and it is excluded if something above it still lights it. The root (`/`) lights nothing.
+    pub fn unlight(&mut self, path: &str) {
+        self.unlight_raw(path);
+        self.tidy();
+    }
+
+    /// Many prims lit (true) or not, in order, tidied once at the end.
+    pub fn apply(&mut self, edits: &[(String, bool)]) {
+        for (p, on) in edits {
+            if *on {
+                self.light_raw(p);
+            } else {
+                self.unlight_raw(p);
+            }
+        }
+        self.tidy();
+    }
+
+    fn light_raw(&mut self, path: &str) {
+        if path == "/" || path.is_empty() {
+            *self = Links::default();
+            return;
+        }
+        self.excludes.retain(|e| !at_or_under(e, path));
+        self.includes.retain(|i| i == path || !at_or_under(i, path));
+        if !self.lights(path) && !self.includes.iter().any(|i| i == path) {
+            self.includes.push(path.to_string());
+        }
+    }
+
+    fn unlight_raw(&mut self, path: &str) {
+        if path == "/" || path.is_empty() {
+            *self = Links { include_root: false, includes: Vec::new(), excludes: Vec::new() };
+            return;
+        }
+        self.includes.retain(|i| !at_or_under(i, path));
+        self.excludes.retain(|e| e == path || !at_or_under(e, path));
+        if self.lights(path) && !self.excludes.iter().any(|e| e == path) {
+            self.excludes.push(path.to_string());
+        }
+    }
+
+    /// Drops entries that change nothing: repeats, an exclude with nothing lit above it, an include with nothing
+    /// unlit above it. Taking out one such entry leaves the others as they were, so all go in one pass.
+    fn tidy(&mut self) {
+        let mut seen = std::collections::HashSet::new();
+        self.includes.retain(|p| seen.insert(p.clone()));
+        let mut seen = std::collections::HashSet::new();
+        self.excludes.retain(|p| seen.insert(p.clone()));
+        let drop_exc: Vec<bool> = (0..self.excludes.len())
+            .map(|k| !self.lights_skipping(&self.excludes[k], usize::MAX, k))
+            .collect();
+        let drop_inc: Vec<bool> = (0..self.includes.len())
+            .map(|k| self.lights_skipping(&self.includes[k], k, usize::MAX))
+            .collect();
+        let mut k = 0;
+        self.excludes.retain(|_| {
+            k += 1;
+            !drop_exc[k - 1]
+        });
+        let mut k = 0;
+        self.includes.retain(|_| {
+            k += 1;
+            !drop_inc[k - 1]
+        });
     }
 }
 

@@ -773,6 +773,28 @@ usdPrim -setVariant "time" "noSuchTime" ($rigStage + ",/Set/Lights");
 camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
 mantisSave("lighting", "a_stage_variant_not_in_its_set");
 
+// A stage's light linked by command, as its row's menu in the Lighting context does it (usdPrim -breakLightLink and
+// -lightLink): the key is made to light nothing of its stage and then the sphere only, the other way round from the
+// file, where it lit the cube and left the sphere dark.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+string $turnedStage = mantisStage("set", "examples/tools/stages/one_prim_kept_dark.usda");
+usdPrim -breakLightLink "/" ($turnedStage + ",/Set/key");
+usdPrim -lightLink "/Set/dark" ($turnedStage + ",/Set/key");
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_light_turned_to_the_other_prim");
+
+// A stage's light kept from two prims picked together, as the Tab menu's Break Stage Light Links does it with the
+// light and the prims selected (usdPrim -breakSelection): the key lights neither, and the scene's floor still.
+file -f -new;
+polyPlane -n "floor" -w 16 -h 16;
+string $pickedStage = mantisStage("set", "examples/tools/stages/one_prim_kept_dark.usda");
+select -r ($pickedStage + ",/Set/key") ($pickedStage + ",/Set/lit") ($pickedStage + ",/Set/dark");
+usdPrim -breakSelection;
+select -cl;
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -16 0 0 shotCam;
+mantisSave("lighting", "a_stage_light_kept_from_two_picked_prims");
+
 // A stage's render settings: two settings prims (the default named by renderSettingsPrimPath), a product through the
 // front camera with its beauty, albedo and depth, and a product with its own camera (an orthographic plan from above)
 // and size. usdRenderSettings -render renders by them.

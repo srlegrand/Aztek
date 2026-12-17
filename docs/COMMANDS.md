@@ -31841,6 +31841,11 @@ Arguments: proxy,/path
 | `targetPrim` | `tp` | The prim in that file; empty for its default prim. |
 | `setVariant` | `sv` | A variant set and its selection. |
 | `assignMaterial` | `am` | The path of a Material prim to bind. |
+| `lightLink` | `llk` | On a light: light this prim (/path or proxy,/path) and what is under it; / lights everything. |
+| `breakLightLink` | `blk` | On a light: stop lighting this prim and what is under it; / lights nothing. |
+| `linkSelection` | `lks` | The selected lights, or the light named, light the other selected prims of their stage. |
+| `breakSelection` | `bks` | The selected lights, or the light named, stop lighting the other selected prims of their stage. |
+| `lightLinks` | `lls` | With -q, on a light: what it lights, as includeRoot, includes and excludes. |
 
 ## usdPy
 
