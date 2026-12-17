@@ -1297,6 +1297,31 @@ fn materials_and_textures_carry_a_swatch_and_their_rows_make_room_for_it() {
     assert!(s["nodes"].as_array().unwrap().iter().all(|n| n["swatch"].is_null()));
 }
 
+#[test]
+fn the_renderers_settings_in_lighting_carry_the_live_preview_and_render_from_there() {
+    let mut c = Core::new();
+    c.mel_checked("polySphere -n ball; pointLight -n bulb; camera -n shot; move 0 0 6 shot;").unwrap();
+    let v = net(&c, "lighting", "");
+    let settings = node(&v, "defaultHaroldRenderOptions");
+    assert_eq!(settings["swatch"], "render", "{settings}");
+    let labels: Vec<&str> = settings["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap()).collect();
+    assert_eq!(labels, ["Render", "Render Settings"]);
+    assert_eq!(settings["actions"][0][1], "RenderIntoNewWindow");
+    assert!(settings["button"].is_array(), "the Render button: {settings}");
+    // The lights stand above it, clear of its picture; they have no picture of their own.
+    assert!(node(&v, "bulb")["swatch"].is_null());
+    let gap = settings["y"].as_f64().unwrap() - node(&v, "bulb")["y"].as_f64().unwrap();
+    assert!(gap >= aztek_host::context_graph::NODE_H + 20.0, "{gap}");
+    // The preview the node shows, asked for as the Context View asks: through the render camera, and from MEL too.
+    let got = c.mel_checked("haroldPreview -id contextGraphTest -w 8;").unwrap();
+    assert!(got.to_string().contains("shot"), "{got}");
+    c.mel_checked("haroldPreview -id contextGraphTest -stop;").unwrap();
+    // Other contexts show no preview.
+    for context in ["scene", "materials", "compute"] {
+        assert!(net(&c, context, "")["nodes"].as_array().unwrap().iter().all(|n| n["swatch"] != "render"), "{context}");
+    }
+}
+
 /// What a swatch is drawn again for: its signature, as the Context View asks for it.
 fn signature(c: &mut Core, name: &str) -> String {
     c.mel_checked(&format!("haroldSwatch -signature {name};")).unwrap().as_str().unwrap().to_string()

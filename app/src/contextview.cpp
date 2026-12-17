@@ -35,6 +35,10 @@ const double kRowH = 17, kRowPad = 6;
 // A swatch's room under the name (`SWATCH_H` in context_graph.rs), the picture's side in it, and its size in pixels.
 const double kSwatchH = 72, kSwatch = 64;
 const int kSwatchPixels = 128;
+// The live preview's room under the renderer's settings (`PREVIEW_H` in context_graph.rs), the line under the picture,
+// and the picture's width in pixels.
+const double kPreviewH = 96, kPreviewLine = 15;
+const int kPreviewPixels = 288;
 
 // A node's colour says what kind of thing it is, the same in every context.
 QColor kind_color(const ContextNode& n) {
@@ -256,6 +260,65 @@ ContextCanvas::ContextCanvas(ContextView* owner) : QWidget(owner), owner_(owner)
     swatch_timer_ = new QTimer(this);
     swatch_timer_->setSingleShot(true);
     connect(swatch_timer_, &QTimer::timeout, this, [this] { render_next_swatch(); });
+    preview_timer_ = new QTimer(this);
+    preview_timer_->setSingleShot(true);
+    connect(preview_timer_, &QTimer::timeout, this, [this] { tick_preview(); });
+}
+
+// Each canvas keeps a render of its own, by an id of its own.
+static QString preview_id(const void* canvas) { return QString("contextView%1").arg(quintptr(canvas)); }
+
+QRectF ContextCanvas::preview_rect(const ContextNode& n) const {
+    const QRectF r = box(n);
+    const double top = r.bottom() - kPreviewH * zoom_;
+    return QRectF(r.left() + 4 * zoom_, top + 2 * zoom_, r.width() - 8 * zoom_, (kPreviewH - kPreviewLine - 6) * zoom_);
+}
+
+void ContextCanvas::stop_preview() {
+    preview_timer_->stop();
+    if (preview_running_) ask("haroldPreview", QJsonObject{{"id", preview_id(this)}, {"stop", true}});
+    preview_running_ = false;
+}
+
+void ContextCanvas::tick_preview() {
+    const ContextNode* shown = nullptr;
+    for (const ContextNode& n : nodes_)
+        if (n.swatch == "render" && n.name == preview_node_) shown = &n;
+    // Paused from the node's menu (or by the optionVar azContextPreviewPaused, which keeps it between sessions).
+    preview_paused_ = ask("optionVar", QJsonObject{{"args", QJsonArray{"azContextPreviewPaused"}}, {"query", true}}).toInt() != 0;
+    // Not shown, scrolled off or paused: nothing renders. The picture stands until it is looked at again.
+    if (!isVisible() || !shown || preview_paused_ || !preview_rect(*shown).intersects(rect())) {
+        stop_preview();
+        update();
+        return;
+    }
+    const QJsonObject got = ask("haroldPreview", QJsonObject{{"id", preview_id(this)}, {"width", kPreviewPixels}}).toObject();
+    preview_running_ = true;
+    if (const QString file = got["file"].toString(); !file.isEmpty()) {
+        const QImage img = QImage(file).convertToFormat(QImage::Format_RGB32);
+        if (!img.isNull()) preview_image_ = img;
+        QFile::remove(file);
+    }
+    const QString status = got["status"].toString();
+    const QString camera = got["camera"].toString();
+    preview_failed_ = status == "failed";
+    if (preview_failed_) preview_status_ = got["message"].toString();
+    else if (status == "done") preview_status_ = QString("%1, done in %2 s").arg(camera).arg(got["seconds"].toDouble(), 0, 'f', 1);
+    else if (got["passes"].toInt() > 0) preview_status_ = QString("%1, pass %2 of %3").arg(camera).arg(got["pass"].toInt()).arg(got["passes"].toInt());
+    else preview_status_ = camera + ", starting";
+    update();
+    // Refining: asked again soon. Done or failed: asked again at the next change to the scene.
+    if (status == "rendering") preview_timer_->start(120);
+}
+
+void ContextCanvas::hideEvent(QHideEvent* e) {
+    stop_preview();
+    QWidget::hideEvent(e);
+}
+
+void ContextCanvas::showEvent(QShowEvent* e) {
+    QWidget::showEvent(e);
+    if (!preview_node_.isEmpty()) preview_timer_->start(0);
 }
 
 void ContextCanvas::load(const QJsonObject& data, bool new_network) {
@@ -330,8 +393,20 @@ void ContextCanvas::load(const QJsonObject& data, bool new_network) {
     // is left to the timer, one swatch at a time.
     swatch_wanted_.clear();
     for (const ContextNode& n : nodes_) {
-        if (n.swatch.isEmpty()) continue;
+        if (n.swatch.isEmpty() || n.swatch == "render") continue;
         swatch_wanted_.insert(n.name, ask("haroldSwatch", QJsonObject{{"args", QJsonArray{n.name}}, {"signature", true}}).toString());
+    }
+    // The live preview: asked again after every change to the scene (the render starts again only when what it
+    // shows changed), and stopped when no node shows it.
+    preview_node_.clear();
+    for (const ContextNode& n : nodes_)
+        if (n.swatch == "render") preview_node_ = n.name;
+    if (preview_node_.isEmpty()) {
+        stop_preview();
+        preview_image_ = QImage();
+        preview_status_.clear();
+    } else if (!preview_timer_->isActive()) {
+        preview_timer_->start(60);
     }
     // Pictures of nodes gone from the network are let go.
     for (auto it = swatches_.begin(); it != swatches_.end();) it = swatch_wanted_.contains(it.key()) ? std::next(it) : swatches_.erase(it);
@@ -394,7 +469,7 @@ void ContextCanvas::resizeEvent(QResizeEvent*) {
 }
 
 double ContextCanvas::node_height(const ContextNode& n) const {
-    return (n.rows.isEmpty() ? kH : kH + n.rows.size() * kRowH + kRowPad) + (n.swatch.isEmpty() ? 0 : kSwatchH);
+    return (n.rows.isEmpty() ? kH : kH + n.rows.size() * kRowH + kRowPad) + (n.swatch.isEmpty() ? 0 : n.swatch == "render" ? kPreviewH : kSwatchH);
 }
 
 QRectF ContextCanvas::swatch_rect(const ContextNode& n) const {
@@ -407,7 +482,7 @@ void ContextCanvas::render_next_swatch() {
     if (!isVisible()) return;
     // Only what is on screen, in the network's order: a network of hundreds of materials draws as it is looked at.
     for (const ContextNode& n : nodes_) {
-        if (n.swatch.isEmpty() || !swatch_rect(n).intersects(rect())) continue;
+        if (n.swatch.isEmpty() || n.swatch == "render" || !swatch_rect(n).intersects(rect())) continue;
         const QString want = swatch_wanted_.value(n.name);
         auto it = swatches_.constFind(n.name);
         if (it != swatches_.constEnd() && it->signature == want) continue;
@@ -601,8 +676,28 @@ void ContextCanvas::paintEvent(QPaintEvent*) {
                 p.drawText(t, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(row_font).elidedText(row.text, Qt::ElideRight, int(t.width())));
             }
         }
+        // The live preview: Harold's picture of the scene fitted in its room, and under it how it stands.
+        if (n.swatch == "render") {
+            const QRectF pr = preview_rect(n);
+            p.fillRect(pr, QColor(20, 20, 20));
+            if (!preview_image_.isNull()) {
+                QSizeF fit = QSizeF(preview_image_.size()).scaled(pr.size(), Qt::KeepAspectRatio);
+                const QRectF ir(pr.center().x() - fit.width() / 2, pr.center().y() - fit.height() / 2, fit.width(), fit.height());
+                p.setRenderHint(QPainter::SmoothPixmapTransform);
+                p.drawImage(ir, preview_image_);
+            }
+            p.setPen(QPen(QColor(22, 22, 24), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawRect(pr);
+            if (text) {
+                const QRectF line(pr.left(), pr.bottom() + 1 * zoom_, pr.width(), kPreviewLine * zoom_);
+                const QString said = preview_paused_ ? QString("paused") : preview_status_;
+                p.setFont(small);
+                p.setPen(preview_failed_ && !preview_paused_ ? QColor(236, 150, 120) : QColor(200, 200, 204));
+                p.drawText(line, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(small).elidedText(said, Qt::ElideRight, int(line.width())));
+            }
+        } else if (!n.swatch.isEmpty()) {
         // The swatch: Harold's picture of the node, or a dark square while it is being drawn.
-        if (!n.swatch.isEmpty()) {
             const QRectF sr = swatch_rect(n);
             auto it = swatches_.constFind(n.name);
             const bool current = it != swatches_.constEnd() && it->signature == swatch_wanted_.value(n.name);
@@ -736,13 +831,22 @@ void ContextCanvas::mousePressEvent(QMouseEvent* e) {
     }
     if (e->button() == Qt::RightButton) {
         // On a node that offers things, those; anywhere else, what the context can make.
-        if (hit >= 0 && !nodes_[hit].actions.isEmpty()) {
+        if (hit >= 0 && (!nodes_[hit].actions.isEmpty() || nodes_[hit].swatch == "render")) {
             QMenu menu(this);
             for (const auto& a : nodes_[hit].actions) {
                 const QString src = a.second;
                 menu.addAction(a.first, [src] {
                     mel(src + ";");
                     Host::get()->poke();
+                });
+            }
+            // The live preview is paused and resumed here: a heavy scene need not render on every change.
+            if (nodes_[hit].swatch == "render") {
+                if (!nodes_[hit].actions.isEmpty()) menu.addSeparator();
+                menu.addAction(preview_paused_ ? "Resume Live Preview" : "Pause Live Preview", [this] {
+                    mel(QString("optionVar -iv azContextPreviewPaused %1;").arg(preview_paused_ ? 0 : 1));
+                    preview_timer_->start(0);
+                    update();
                 });
             }
             menu.exec(e->globalPosition().toPoint());

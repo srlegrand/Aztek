@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1618 commands.
+1619 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -11619,6 +11619,20 @@ Writes the scene as Harold renders it to a Harold scene file (.hss) for the haro
 | `startFrame` | `sf` | First frame; the current frame without it. |
 | `endFrame` | `ef` | Last frame. |
 | `frameStep` | `fs` | Frames between files. |
+
+## haroldPreview
+
+Harold's live picture of the scene through the render camera, progressive and started again when the scene, the frame, the camera or the size changes, as the Lighting context shows it. Each call says how it stands ({status: rendering, done or failed, pass, passes, camera, width, height, message}) and, when the picture has refined since the last call, writes it as a .ppm file and gives its path.
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `id` | `id` | Which preview: each id keeps a render of its own; lighting without it. |
+| `camera` | `cam` | Camera to look through; the render camera without it. |
+| `width` | `w` | Picture width in pixels; 240 without it. |
+| `height` | `h` | Picture height; from the render settings' picture without it. |
+| `file` | `f` | Where to write the picture; a temporary file without it. |
+| `stop` | `st` | Stop this id's render and forget it. |
+| `stopAll` | `sa` | Stop every preview. |
 
 ## haroldSwatch
 

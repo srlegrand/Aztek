@@ -259,6 +259,12 @@ sphere and spot, distant, rect, disk, cylinder and dome lights, keyed ones movin
 light links take in, and they stand as rows under the stage in this context, each turned off and on with one click.
 With prims of the stage selected, a light's row menu lights them or stops lighting them, or lights everything or
 nothing, and the Tab menu does the same for the stage lights and prims selected (`usdPrim -lightLink`), one undo each.
+The renderer's settings node shows Harold's live picture of the scene through the render camera under its name, refined pass by pass and started again at every change, so a light moved,
+recoloured or linked is seen in the context at once; its menu pauses it for a heavy scene, and its buttons render in
+full and open the settings.
+
+![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
+*`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
 
 ![The Lighting context: a sun, a sky dome lit by an HDRI through a file node, and Harold's settings, beside the courtyard in the view](docs/mantis-context-lighting.png)
 *`a_courtyard_at_noon`: the sun, the sky dome with the HDRI that lights it, and the settings Harold renders with.*
