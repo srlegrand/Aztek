@@ -1111,6 +1111,11 @@ impl Graph {
         self.names_epoch
     }
 
+    /// Moves whenever a connection is made or broken or a node is moved under another parent.
+    pub fn wiring(&self) -> u64 {
+        self.wiring
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Undo
 

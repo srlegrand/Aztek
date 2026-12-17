@@ -295,7 +295,7 @@ How an item is worked:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
            written, applied and made from the Python API: done 17/12/2026 (see Done).
          - d3c2. The light and AOV collections: done 17/12/2026 (see Done).
-         - d3c3. A setup layer that follows the scene while current. (in progress, 17/12/2026 06:40 UTC)
+         - d3c3. A setup layer that follows the scene while current: done 17/12/2026 (see Done).
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
        - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
@@ -305,6 +305,12 @@ How an item is worked:
          images kept by layer: done 17/12/2026 (see Done).
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
+     Slices of e:
+     - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
+       the Lighting context as rows under their stage, each turned off and on from there. (in progress, 17/12/2026 08:58 UTC)
+     - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu).
+     - e3. Render settings and products as prims.
+     - e4. Variants and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
 
 ## 7. Harold in the viewport
@@ -659,6 +665,23 @@ How an item is worked:
   `pipeline`, `mantis_examples`, `batch`, `tools/compat/run.py`, and under Xvfb `tools/ui_checks/render_view_layers.py`
   on `layers_rendered_one_by_one` (one layer, every layer, Stop half way, twice in a row). Left: the Render Layer
   Editor.
+- 17/12/2026: Stability pass, Lighting, the four render setup scenes made before 6.1d3c2 landed here, the new
+  `a_render_setup_layer_that_follows_the_scene` among them (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, about 19 minutes on two cores, with the setup layers following
+  the scene after every press): every button, menu entry, Tab entry and drag pressed; Aztek still there at the end, no
+  error lines, no dialogs. Found while testing, fixed: two sessions made at once on two threads could panic
+  registering `azCollection` (and `azPolyEdits` the same way).
+- 17/12/2026: Lighting 6.1d3c3, a setup layer that follows the scene while current (`render_setup::follow`, run after
+  each command inside its undo step): objects made, renamed, reparented or deleted join and leave it as its collections
+  pick, overrides, selectors and collections changed by any command take effect at once, a value set by hand on a plug
+  whose override did not change is kept, each warning said once. Worked out again only when the setup's nodes, the
+  scene's names or its connections changed. On the way: a colour attribute a file adds with children of its own names
+  (`attrValueR`, `multiplyG -dv 1`) keeps them and their defaults when read and written, and the Python model names an
+  override's colour children after the plug's. Tests `render_setup_follow.rs`, `ma_file.rs`; unit scene
+  `a_render_setup_layer_that_follows_the_scene`; Xvfb check `tools/ui_checks/render_setup_follow.py`. Left: an
+  animated value driving an override's `attrValue` is taken only when the layer is made current again; a script that
+  makes thousands of objects in a setup layer is about four times slower than outside one (1000 lights: 2.04 s against
+  0.52 s, release, two cores).
 - 17/12/2026: Stability pass, Lighting, the four render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
   context_stability.py lighting lighting` under Xvfb, about 16 minutes, the new
   `a_render_setup_with_light_and_aov_collections` among them): every button, menu entry, Tab entry and drag pressed;

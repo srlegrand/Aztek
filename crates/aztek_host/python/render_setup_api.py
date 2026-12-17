@@ -190,6 +190,18 @@ def _refresh(layer_node):
         cmds.editRenderLayerGlobals(currentRenderLayer=legacy[0])
 
 
+def _child_ends(plug):
+    """How the children of a plug of three end, for an override's value of the same kind: R, G and B for a colour,
+    X, Y and Z for a vector, as the plug's own children end."""
+    owner, _, name = plug.partition(".")
+    try:
+        kids = cmds.attributeQuery(name, node=owner, listChildren=True) or []
+    except Exception:
+        kids = []
+    ends = [k[len(name):] if k.startswith(name) and len(k) > len(name) else axis for k, axis in zip(kids, "XYZ")]
+    return ends if len(ends) == 3 and len(set(ends)) == 3 else list("XYZ")
+
+
 def _unique_child_name(name, default):
     name = (name or "").strip() or default
     return name
@@ -452,8 +464,8 @@ class _Override(_ListItem):
         elif at in ("float3", "double3"):
             child = "float" if at == "float3" else "double"
             cmds.addAttr(node, longName="attrValue", shortName="atv", attributeType=at, usedAsColor=kind == "float3")
-            for axis in "XYZ":
-                cmds.addAttr(node, longName="attrValue" + axis, shortName="atv" + axis.lower(), attributeType=child, parent="attrValue")
+            for end in _child_ends(plug):
+                cmds.addAttr(node, longName="attrValue" + end, shortName="atv" + end.lower(), attributeType=child, parent="attrValue")
         else:
             cmds.addAttr(node, longName="attrValue", shortName="atv", attributeType=at)
         value = cmds.getAttr(plug)
@@ -584,8 +596,8 @@ class RelOverride(_Override):
             if at in ("float3", "double3"):
                 child = "float" if at == "float3" else "double"
                 cmds.addAttr(node, longName=attr, shortName=attr, attributeType=at, usedAsColor=kind == "float3")
-                for axis in "XYZ":
-                    cmds.addAttr(node, longName=attr + axis, shortName=attr + axis, attributeType=child, parent=attr, defaultValue=default)
+                for end in _child_ends(plug):
+                    cmds.addAttr(node, longName=attr + end, shortName=attr + end, attributeType=child, parent=attr, defaultValue=default)
                 cmds.setAttr(node + "." + attr, default, default, default, type=at)
             else:
                 cmds.addAttr(node, longName=attr, shortName=attr, attributeType=at, defaultValue=default)

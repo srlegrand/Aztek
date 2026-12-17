@@ -302,3 +302,30 @@ fn the_render_setup_window_shows_them_as_collections() {
     assert_eq!(diffuse["picks"], json!(1));
     assert_eq!(child(&diffuse, "diffuseOff")["value"], json!(false));
 }
+
+/// While `shadow` is current it follows the scene (6.1d3c3): a light made joins through the lights collection, the
+/// AOV child's selector pointed at another AOV moves the override to it, and the rim's own override changed takes
+/// effect, each undone.
+#[test]
+fn the_light_and_aov_collections_follow_the_scene_while_current() {
+    let (mut s, w) = read(&lights_and_aovs());
+    assert!(w.is_empty(), "{w:?}");
+    switch(&mut s, "rs_shadow");
+    run(&mut s, "createNode", json!({"args": ["transform"], "name": "lamp"}));
+    run(&mut s, "createNode", json!({"args": ["pointLight"], "name": "lampShape", "parent": "lamp"}));
+    assert!(members(&s, "rs_shadow").contains(&"lampShape".to_string()));
+    run(&mut s, "setAttr", json!({"args": ["diffuseAovSelector.arnoldAOVNodeName", "aiAOV_specular"], "type": "string"}));
+    assert!(close(num(&mut s, "aiAOV_diffuse.enabled"), 1.0));
+    assert!(close(num(&mut s, "aiAOV_specular.enabled"), 0.0));
+    run(&mut s, "undo", json!({}));
+    assert!(close(num(&mut s, "aiAOV_diffuse.enabled"), 0.0));
+    assert!(close(num(&mut s, "aiAOV_specular.enabled"), 1.0));
+    run(&mut s, "setAttr", json!({"args": ["rimOut.attrValue", 0.5]}));
+    assert!(close(num(&mut s, "rimShape.intensity"), 0.5));
+    run(&mut s, "undo", json!({}));
+    assert!(close(num(&mut s, "rimShape.intensity"), 0.0));
+    switch(&mut s, "defaultRenderLayer");
+    assert!(close(num(&mut s, "rimShape.intensity"), 1.0));
+    assert!(close(num(&mut s, "aiAOV_specular.enabled"), 1.0));
+    assert!(close(num(&mut s, "aiAOV_diffuse.enabled"), 1.0));
+}

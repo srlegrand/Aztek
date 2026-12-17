@@ -1113,7 +1113,51 @@ python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
     + "rs.switchToLayer(None)\n");
 mantisSave("lighting", "a_render_setup_that_dims_and_tints");
 }
-
+// A setup layer that follows the scene (Lighting 6.1d3c3): a market stall at night. "festival" picks every light named
+// like lantern, turns them red-orange and doubles them; lanterns hung while the layer is current take both at once,
+// without making the layer current again, and the bulb outside the pattern does not. Saved in the layer.
+{
+file -f -new;
+polyPlane -n "street" -w 14 -h 10;
+mantisImage("street", "cobbles.jpg", 4, 0.8);
+polyCube -n "counter" -w 5 -h 1.2 -d 1.6; move 0 0.6 0 counter;
+mantisImage("counter", "planks.jpg", 1, 0.6);
+polyCube -n "awning" -w 5.6 -h 0.12 -d 2.2; move 0 2.9 0.2 awning; rotate 12 0 0 awning;
+float $stripeA[] = {0.85, 0.15, 0.12};
+float $stripeB[] = {0.95, 0.92, 0.85};
+mantisPattern("awning", "grid", $stripeA, $stripeB, 6, 0.7);
+polyCylinder -n "postL" -r 0.08 -h 3 -sx 12; move -2.6 1.5 0.9 postL;
+polyCylinder -n "postR" -r 0.08 -h 3 -sx 12; move 2.6 1.5 0.9 postR;
+mantisImage("postL", "wood.jpg", 1, 0.6);
+mantisImage("postR", "wood.jpg", 1, 0.6);
+polySphere -n "melon" -r 0.35; move -1.2 1.5 0 melon;
+mantisColor("melon", 0.35, 0.6, 0.2, 0.5, 0);
+polySphere -n "orange" -r 0.22; move 0.3 1.42 0.1 orange;
+mantisColor("orange", 1, 0.55, 0.1, 0.5, 0);
+polyCube -n "crate" -w 0.9 -h 0.6 -d 0.7; move 1.5 1.5 0 crate;
+mantisImage("crate", "wood.jpg", 1, 0.7);
+pointLight -n "lanternA" -intensity 0.6 -rgb 1 0.95 0.8; move -1.8 2.4 1.2 lanternA;
+pointLight -n "lanternB" -intensity 0.6 -rgb 1 0.95 0.8; move 1.8 2.4 1.2 lanternB;
+pointLight -n "bulb" -intensity 0.4 -rgb 0.8 0.9 1; move 0 2.6 -0.6 bulb;
+directionalLight -n "moon" -intensity 0.15 -rgb 0.55 0.65 1; rotate -40 -30 0 moon;
+camera -n "shotCam"; move 0 3.2 8.5 shotCam; rotate -14 0 0 shotCam;
+python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
+    + "import maya.app.renderSetup.model.selector as selector\n"
+    + "rs = renderSetup.instance()\n"
+    + "fest = rs.createRenderLayer('festival')\n"
+    + "stall = fest.createCollection('stall')\n"
+    + "stall.getSelector().setPattern('*')\n"
+    + "lanterns = fest.createCollection('lanterns')\n"
+    + "lanterns.getSelector().setPattern('lantern*')\n"
+    + "lanterns.getSelector().setFilterType(selector.Filters.kLights)\n"
+    + "lanterns.createAbsoluteOverride('lanternAShape', 'color').setAttrValue((1.0, 0.35, 0.12))\n"
+    + "lanterns.createRelativeOverride('lanternAShape', 'intensity').setMultiplyVal(2.0)\n"
+    + "rs.switchToLayer(fest)\n");
+// Hung while festival is current: red-orange and doubled at once.
+pointLight -n "lanternC" -intensity 0.6 -rgb 1 0.95 0.8; move -0.6 2.5 1.3 lanternC;
+pointLight -n "lanternD" -intensity 0.6 -rgb 1 0.95 0.8; move 0.6 2.5 1.3 lanternD;
+mantisSave("lighting", "a_render_setup_layer_that_follows_the_scene");
+}
 // Light and AOV collections made by a script (Lighting 6.1d3c2): a writing desk at night under a desk lamp and the
 // moon through a window. "lampOnly" puts the moon out through its own collection under the layer's lights
 // collection; "moonOnly" puts the lamp out, tints the moon bluer, and turns the diffuse AOV off through the layer's

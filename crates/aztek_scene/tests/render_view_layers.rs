@@ -256,3 +256,25 @@ fn a_batch_render_of_every_layer_leaves_nothing_to_undo() {
     assert_eq!(current(&mut s), json!("boxPass"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_render_setups_layer_renders_in_the_view_by_its_own_name() {
+    let mut s = Session::new();
+    aztek_scene::cameras::make_defaults(&mut s.graph);
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/unit_scenes/lighting/a_render_setup_of_two_layers.ma");
+    aztek_scene::ma_file::open_scene(&mut s, file.to_str().unwrap()).unwrap();
+    set(&mut s, "defaultResolution.width", json!(16));
+    set(&mut s, "defaultResolution.height", json!(16));
+    set(&mut s, "defaultHaroldRenderOptions.AASamples", json!(1));
+    let before = current(&mut s);
+    s.mark_saved();
+    let steps = s.graph.undo_stack().undo_count();
+    run(&mut s, "hrender", json!({"async": true, "camera": "shotCam", "renderLayer": "on"}));
+    settle(&mut s);
+    assert_eq!(snapshot_names(&s), ["masterLayer", "beauty", "shadow"]);
+    render_in_view(&mut s, Some("rs_shadow"));
+    assert_eq!(status(&s)["layer"], json!("shadow"));
+    assert_eq!(current(&mut s), before);
+    assert!(!s.is_modified(), "rendering a setup's layers in the view left the scene modified");
+    assert_eq!(s.graph.undo_stack().undo_count(), steps);
+}

@@ -1408,3 +1408,51 @@ fn an_anim_curve_exported_on_its_own_keeps_its_keys() {
     read_text(&mut back, &text, false);
     assert_eq!(run(&mut back, "keyframe", json!({"args": ["ctl_translateX"], "query": true, "keyframeCount": true})), json!(2));
 }
+
+fn flat(s: &mut Session, plug: &str) -> Vec<f64> {
+    let v = run(s, "getAttr", json!({"args": [plug]}));
+    let inner = v.as_array().and_then(|a| a.first()).and_then(Value::as_array).cloned().unwrap_or_else(|| v.as_array().cloned().unwrap_or_default());
+    inner.iter().map(|x| x.as_f64().unwrap()).collect()
+}
+
+/// A colour attribute a file adds with children of its own names (a render setup override's `attrValueR`, a relative
+/// override's `multiplyG` with a default of 1) keeps those names and defaults, rather than made up X, Y and Z; saved and
+/// read again they stay.
+#[test]
+fn an_added_colour_keeps_its_childrens_names_and_defaults() {
+    let text = r#"//Maya ASCII 2024 scene
+requires maya "2024";
+createNode transform -n "holder";
+	addAttr -ci true -sn "atv" -ln "attrValue" -at "float3" -uac -nc 3;
+	addAttr -ci true -sn "atvr" -ln "attrValueR" -at "float" -p "attrValue";
+	addAttr -ci true -sn "atvg" -ln "attrValueG" -at "float" -p "attrValue";
+	addAttr -ci true -sn "atvb" -ln "attrValueB" -at "float" -p "attrValue";
+	addAttr -ci true -sn "multiply" -ln "multiply" -at "float3" -nc 3;
+	addAttr -ci true -sn "multiplyR" -ln "multiplyR" -dv 1 -at "float" -p "multiply";
+	addAttr -ci true -sn "multiplyG" -ln "multiplyG" -dv 1 -at "float" -p "multiply";
+	addAttr -ci true -sn "multiplyB" -ln "multiplyB" -dv 1 -at "float" -p "multiply";
+	setAttr ".atv" -type "float3" 1 0.5 0.25 ;
+"#;
+    for round in 0..2 {
+        let mut s = Session::new();
+        let source = if round == 0 { text.to_string() } else {
+            let mut first = Session::new();
+            let w = read_text(&mut first, text, false);
+            assert!(w.is_empty(), "{w:?}");
+            write_text(&mut first, "holder.ma", None).0
+        };
+        let w = read_text(&mut s, &source, false);
+        assert!(w.is_empty(), "round {round}: {w:?}");
+        assert_eq!(get(&mut s, "holder.attrValueG"), vec![0.5], "round {round}");
+        assert_eq!(get(&mut s, "holder.atvb"), vec![0.25], "round {round}");
+        assert_eq!(flat(&mut s, "holder.multiply"), vec![1.0, 1.0, 1.0], "round {round}");
+        run(&mut s, "setAttr", json!({"args": ["holder.multiplyG", 0.5]}));
+        assert_eq!(flat(&mut s, "holder.multiply"), vec![1.0, 0.5, 1.0], "round {round}");
+        let listed = run(&mut s, "listAttr", json!({"args": ["holder"], "userDefined": true}));
+        let names: Vec<&str> = listed.as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        for want in ["attrValueR", "attrValueG", "attrValueB", "multiplyR", "multiplyG", "multiplyB"] {
+            assert!(names.contains(&want), "round {round}: {names:?}");
+        }
+        assert!(!names.iter().any(|n| n.ends_with('X')), "round {round}: {names:?}");
+    }
+}

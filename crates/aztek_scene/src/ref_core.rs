@@ -41,13 +41,21 @@ pub(crate) fn extend(
 
 /// Glob match: `*` any run, `?` any one character.
 pub fn glob(pat: &str, text: &str) -> bool {
+    // Names are nearly always ASCII, where a byte is a character: matched without making lists of characters.
+    if pat.is_ascii() && text.is_ascii() {
+        return glob_in(pat.as_bytes(), text.as_bytes(), b'?', b'*');
+    }
     let (p, t): (Vec<char>, Vec<char>) = (pat.chars().collect(), text.chars().collect());
+    glob_in(&p, &t, '?', '*')
+}
+
+fn glob_in<T: Copy + PartialEq>(p: &[T], t: &[T], any: T, many: T) -> bool {
     let (mut i, mut j, mut star, mut mark) = (0usize, 0usize, None, 0usize);
     while j < t.len() {
-        if i < p.len() && (p[i] == '?' || p[i] == t[j]) {
+        if i < p.len() && (p[i] == any || p[i] == t[j]) {
             i += 1;
             j += 1;
-        } else if i < p.len() && p[i] == '*' {
+        } else if i < p.len() && p[i] == many {
             star = Some(i);
             mark = j;
             i += 1;
@@ -59,7 +67,7 @@ pub fn glob(pat: &str, text: &str) -> bool {
             return false;
         }
     }
-    while i < p.len() && p[i] == '*' {
+    while i < p.len() && p[i] == many {
         i += 1;
     }
     i == p.len()
