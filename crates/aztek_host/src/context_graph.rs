@@ -121,7 +121,7 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
             let t = type_name(g, id);
             RIG_CONSTRAINTS.contains(&t.as_str()) || (!member(g, id, "simulation") && (is_any(g, id, RIG_TYPES) || is_anim_curve(g, id) || t == "skinCluster" || aztek_scene::deform::is_deformer(&t)))
         }
-        "lighting" => is_any(g, id, LIGHT_TYPES) || aztek_scene::collections::is_collection(g, id) || shown_layer(g, id),
+        "lighting" => is_any(g, id, LIGHT_TYPES) || aztek_scene::collections::is_collection(g, id) || shown_layer(g, id) || aztek_scene::render_setup::is_shown(g, id),
         "materials" => is_shading(g, id),
         // What is written (renders, caches) and what runs it (jobs, dispatchers) are one context.
         "compute" => is_any(g, id, OUTPUT_TYPES) || is_any(g, id, COMPUTE_TYPES),
@@ -132,16 +132,17 @@ pub fn member(g: &Graph, id: NodeId, context: &str) -> bool {
 }
 
 /// A render layer as the Lighting context shows it: every layer but the default one, and the default one too once
-/// there is another, so it can be made current again.
+/// there is another, so it can be made current again. A layer a render setup layer drives is not: the setup layer
+/// stands for it, with its collections and overrides.
 fn shown_layer(g: &Graph, id: NodeId) -> bool {
     use aztek_scene::render_layers as rl;
-    rl::is_layer(g, id) && (rl::default_layer(g) != Some(id) || !rl::all(g).is_empty())
+    rl::is_layer(g, id) && (rl::default_layer(g) != Some(id) || !rl::all(g).is_empty()) && !aztek_scene::render_setup::drives(g, id)
 }
 
 /// The context a node is most at home in, for a node drawn at the edge of another context's network.
 pub fn home(g: &Graph, id: NodeId) -> &'static str {
     // A render layer is written by Compute's renders, and made and switched in Lighting: at home there.
-    if aztek_scene::render_layers::is_layer(g, id) {
+    if aztek_scene::render_layers::is_layer(g, id) || aztek_scene::render_setup::is_shown(g, id) {
         return "lighting";
     }
     // An object is at home where its shape is: a light's transform in lighting, a cloth's in simulation.
@@ -529,6 +530,11 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
         if context == "lighting" && aztek_scene::render_layers::is_layer(g, d.node) {
             continue;
         }
+        // The render setup's own links (lists, selectors, the layers they drive) are drawn by setup_net, as the setup
+        // reads: a layer over its collections, a collection over what it holds.
+        if context == "lighting" && (is_any(g, from, aztek_scene::render_setup::TYPES) || is_any(g, d.node, aztek_scene::render_setup::TYPES)) {
+            continue;
+        }
         if (!ms && is_any(g, from, QUIET_TYPES)) || (!md && is_any(g, d.node, QUIET_TYPES)) {
             continue;
         }
@@ -675,7 +681,7 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
     // Every light feeds the renderer's settings, and every output reads them: drawn so the flow shows.
     if context == "lighting" {
         let settings: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if is_any(g, *id, &["aiOptions"]))).cloned().collect();
-        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !is_filter(g, *id) && !aztek_scene::collections::is_collection(g, *id) && !aztek_scene::render_layers::is_layer(g, *id) && !net.boundary.contains(i))).cloned().collect();
+        let lights: Vec<Item> = net.items.iter().filter(|i| matches!(i, Item::Node(id) if !is_any(g, *id, &["aiOptions"]) && !is_filter(g, *id) && !aztek_scene::collections::is_collection(g, *id) && !aztek_scene::render_layers::is_layer(g, *id) && !aztek_scene::render_setup::is_shown(g, *id) && !net.boundary.contains(i))).cloned().collect();
         for s in &settings {
             for l in &lights {
                 net.wire(l.clone(), s.clone());
@@ -749,8 +755,157 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
             }
         }
         layer_net(g, &mut net);
+        setup_net(g, &mut net);
     }
     net
+}
+
+/// The render setup in Lighting: each setup layer wired to its collections in their order, a collection to the
+/// collections and overrides under it and to what it picks (objects at the edge, up to LINKS_SHOWN), an override of
+/// one named node to that node. A collection's selector is a part of it: a click selects both.
+fn setup_net(g: &Graph, net: &mut Net) {
+    use aztek_scene::render_setup as rs;
+    let mut done: HashSet<NodeId> = HashSet::new();
+    let mut stack: Vec<(NodeId, usize)> = rs::layers(g).into_iter().filter(|l| net.seen.contains(&Item::Node(*l))).map(|l| (l, 0)).collect();
+    while let Some((parent, depth)) = stack.pop() {
+        if !done.insert(parent) || depth > 64 {
+            continue;
+        }
+        if let Some(s) = rs::selector(g, parent) {
+            let folded = net.folded.entry(Item::Node(parent)).or_default();
+            if !folded.contains(&s) {
+                folded.push(s);
+            }
+        }
+        if is_any(g, parent, &[rs::COLLECTION, rs::SETTINGS_COLLECTION]) {
+            let mut held: Vec<NodeId> = Vec::new();
+            for p in rs::picks(g, parent) {
+                let o = as_object(g, p);
+                if !held.contains(&o) {
+                    held.push(o);
+                }
+            }
+            if held.len() <= LINKS_SHOWN {
+                for o in held {
+                    let item = Item::Node(o);
+                    if !net.seen.contains(&item) {
+                        net.add_boundary(item.clone());
+                    }
+                    net.wire(Item::Node(parent), item);
+                }
+            }
+        }
+        if is_any(g, parent, &[rs::ABS_UNIQUE_OVERRIDE]) {
+            if let (_, Some(target), _) = rs::override_parts(g, parent) {
+                if let Ok(Some(t)) = g.find(&target) {
+                    let item = Item::Node(as_object(g, t));
+                    if !net.seen.contains(&item) {
+                        net.add_boundary(item.clone());
+                    }
+                    net.wire(Item::Node(parent), item);
+                }
+            }
+        }
+        for child in rs::children(g, parent).into_iter().rev() {
+            if !rs::is_shown(g, child) {
+                continue;
+            }
+            net.add(Item::Node(child));
+            net.wire(Item::Node(parent), Item::Node(child));
+            stack.push((child, depth + 1));
+        }
+    }
+}
+
+/// A render setup node's line. A layer: whether it is current, how many collections, what its render layer holds and
+/// how many values it overrides. A collection: what it picks by and how many it picks. An override: what it sets to
+/// what. Each says `off` first when it or a list above it is off.
+fn setup_line(g: &Graph, id: NodeId) -> String {
+    use aztek_scene::render_setup as rs;
+    let mut parts: Vec<String> = Vec::new();
+    if !rs::on(g, id) {
+        parts.push("off".into());
+    } else if !rs::enabled(g, id) {
+        parts.push("off above".into());
+    }
+    let plural = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+    match type_name(g, id).as_str() {
+        rs::LAYER => {
+            let Some(legacy) = rs::legacy_layer(g, id) else {
+                parts.push("drives no render layer".into());
+                return parts.join(", ");
+            };
+            if aztek_scene::render_layers::current(g) == Some(legacy) {
+                parts.insert(0, "current".into());
+            }
+            let collections = rs::children(g, id).into_iter().filter(|&c| is_any(g, c, &[rs::COLLECTION, rs::SETTINGS_COLLECTION])).count();
+            parts.push(plural(collections, "collection"));
+            let n = layer_objects(g, legacy).len();
+            parts.push(if n == 0 { "holds nothing".into() } else { format!("holds {n}") });
+            let o = aztek_scene::render_layers::adjustments(g, legacy).len();
+            if o > 0 {
+                parts.push(plural(o, "override"));
+            }
+        }
+        rs::COLLECTION | rs::SETTINGS_COLLECTION => {
+            match rs::selector(g, id) {
+                Some(s) => parts.extend(rs::selector_words(g, s)),
+                None => parts.push("no selector".into()),
+            }
+            // Counted as objects, as they are wired: a shape picked with its transform is one.
+            let mut objects: Vec<NodeId> = rs::picks(g, id).into_iter().map(|p| as_object(g, p)).collect();
+            objects.sort();
+            objects.dedup();
+            let n = objects.len();
+            parts.push(if n == 0 { "picks nothing".into() } else { format!("picks {n}") });
+        }
+        _ => {
+            let (attr, target, value) = rs::override_parts(g, id);
+            let what = match (&target, attr.is_empty()) {
+                (_, true) => "no attribute".to_string(),
+                (Some(t), false) => format!("{t}.{attr}"),
+                (None, false) => attr,
+            };
+            let value = value.map(|v| layer_value(&v)).unwrap_or_else(|| "no value".into());
+            parts.push(format!("{what} = {value}"));
+        }
+    }
+    parts.join(", ")
+}
+
+/// What a render setup node offers: a layer is made current from its button and selects what it holds; a collection
+/// selects what it picks; an override of one node selects it.
+fn setup_actions(g: &Graph, id: NodeId) -> Vec<Value> {
+    use aztek_scene::render_setup as rs;
+    let one = |label: &str, mel: String| json!([label, mel]);
+    let quoted = |ids: Vec<NodeId>| ids.into_iter().map(|n| format!("\"{}\"", g.path(n))).collect::<Vec<_>>().join(" ");
+    let mut out = Vec::new();
+    match type_name(g, id).as_str() {
+        rs::LAYER => {
+            let Some(legacy) = rs::legacy_layer(g, id) else { return out };
+            let path = g.path(legacy);
+            if aztek_scene::render_layers::current(g) != Some(legacy) {
+                out.push(one("Make Current", format!("editRenderLayerGlobals -currentRenderLayer {path}")));
+            }
+            if !aztek_scene::render_layers::members(g, legacy).is_empty() {
+                out.push(one("Select Members", format!("select -r `editRenderLayerMembers -q -fn {path}`")));
+            }
+        }
+        rs::COLLECTION | rs::SETTINGS_COLLECTION => {
+            let picked = rs::picks(g, id);
+            if !picked.is_empty() {
+                out.push(one("Select What It Picks", format!("select -r -ne {}", quoted(picked))));
+            }
+        }
+        _ => {
+            if let (_, Some(target), _) = rs::override_parts(g, id) {
+                if let Ok(Some(t)) = g.find(&target) {
+                    out.push(one(&format!("Select {}", g.node(t).map(|n| n.name()).unwrap_or("")), format!("select -r -ne {}", quoted(vec![t]))));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Render layers in Lighting: a layer is wired to the objects it holds (lights in the network, the rest at the edge),
@@ -1336,6 +1491,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "azMLDeformer" => return crate::ml_train::line(g, id),
         aztek_scene::collections::TYPE => return collection_line(g, id),
         aztek_scene::render_layers::TYPE => return layer_line(g, id),
+        _ if aztek_scene::render_setup::is_shown(g, id) => return setup_line(g, id),
         "azPolyEdits" => {
             let edits = g.node(id).map(|n| aztek_scene::poly_edits::edits_of(n.data())).unwrap_or_default();
             let off = edits.iter().filter(|e| e.get("on").and_then(Value::as_bool) == Some(false)).count();
@@ -1513,6 +1669,7 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
             }
             out
         }
+        _ if aztek_scene::render_setup::is_shown(g, id) => setup_actions(g, id),
         _ => Vec::new(),
     }
 }

@@ -398,3 +398,88 @@ pub fn after_read(g: &mut Graph) -> Vec<String> {
 pub fn drives(g: &Graph, legacy: NodeId) -> bool {
     setup_layer_of(g, legacy).is_some()
 }
+
+/// Whether a node is one the Lighting context shows of a render setup: its layers, collections and overrides. The
+/// setup's root and the selectors are not: a selector is a part of its collection.
+pub fn is_shown(g: &Graph, id: NodeId) -> bool {
+    g.node(id).is_some_and(|n| matches!(n.ty().name.as_str(), LAYER | COLLECTION | SETTINGS_COLLECTION | ABS_OVERRIDE | ABS_UNIQUE_OVERRIDE))
+}
+
+/// Whether the list item itself is on, whatever the lists above it are.
+pub fn on(g: &Graph, item: NodeId) -> bool {
+    self_enabled(g, item)
+}
+
+/// The list a render setup item is in: its layer or collection.
+pub fn parent(g: &Graph, item: NodeId) -> Option<NodeId> {
+    source(g, item, "parentList")
+}
+
+/// A collection's selector.
+pub fn selector(g: &Graph, collection: NodeId) -> Option<NodeId> {
+    source(g, collection, "selector").filter(|&s| is(g, s, SELECTOR))
+}
+
+/// What a collection picks, among what the collections above it pick, whether or not it is on. Nothing for a node
+/// that is no collection.
+pub fn picks(g: &Graph, collection: NodeId) -> Vec<NodeId> {
+    let mut chain = Vec::new();
+    let mut seen = HashSet::new();
+    let mut at = Some(collection);
+    while let Some(c) = at {
+        if !(is(g, c, COLLECTION) || is(g, c, SETTINGS_COLLECTION)) || !seen.insert(c) || chain.len() > 64 {
+            break;
+        }
+        chain.push(c);
+        at = parent(g, c);
+    }
+    if chain.first() != Some(&collection) {
+        return Vec::new();
+    }
+    let mut warnings = Vec::new();
+    let mut pool: Option<HashSet<NodeId>> = None;
+    let mut picked = Vec::new();
+    for &c in chain.iter().rev() {
+        picked = match selector(g, c) {
+            Some(s) => select(g, s, pool.as_ref(), &mut warnings),
+            None => Vec::new(),
+        };
+        let mut within = HashSet::new();
+        for &n in &picked {
+            within.insert(n);
+            within.extend(g.descendants(n));
+        }
+        pool = Some(within);
+    }
+    picked
+}
+
+/// What a selector is set to pick by, in a few words: `"ball, box"`, `2 named`, `lights`.
+pub fn selector_words(g: &Graph, selector: NodeId) -> Vec<String> {
+    let mut out = Vec::new();
+    let named = text(g, selector, "staticSelection").lines().filter(|l| !l.trim().is_empty()).count();
+    if named > 0 {
+        out.push(format!("{named} named"));
+    }
+    let pattern = text(g, selector, "pattern");
+    if !pattern.trim().is_empty() {
+        out.push(format!("\"{}\"", pattern.trim()));
+    }
+    match number(g, selector, "typeFilter") {
+        1 => out.push("transforms".into()),
+        2 => out.push("shapes".into()),
+        3 => out.push("shaders".into()),
+        4 => out.push("lights".into()),
+        _ => {}
+    }
+    out
+}
+
+/// What an override sets: the attribute's name, the node an `absUniqueOverride` names, and the value as render layers
+/// keep values (`f 0.5`, `b 1`), when it has one.
+pub fn override_parts(g: &Graph, o: NodeId) -> (String, Option<String>, Option<String>) {
+    let attr = text(g, o, "attribute");
+    let target = is(g, o, ABS_UNIQUE_OVERRIDE).then(|| text(g, o, "targetNodeName")).filter(|t| !t.is_empty());
+    let value = g.plug(&format!("{}.attrValue", g.path(o))).ok().and_then(|p| g.peek(&p)).as_ref().and_then(rl::encode);
+    (attr, target, value)
+}
