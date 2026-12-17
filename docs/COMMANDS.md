@@ -18062,6 +18062,10 @@ Arguments: output nodes
 | Flag | Short | Description |
 | --- | --- | --- |
 | `frames` | `f` | "first last", "first last step" or one frame, in place of each node's own. |
+| `background` | `bg` | In the application, one render output rendered by a process of its own from a copy of the scene as it is: returns its name at once, and the Script Editor says when it ends. The Compute context's Run. In a batch process it runs here as without the flag. |
+| `cancel` | `c` | Ends the render the outputs named (or every one) do in the background. |
+| `running` | `rn` | The render outputs rendering in the background. |
+| `imagesFolder` | `if` | The folder render outputs write their images into, in place of the project's images. |
 
 ## outputWindow
 

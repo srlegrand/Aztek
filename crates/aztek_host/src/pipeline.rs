@@ -130,6 +130,7 @@ pub fn register_types() {
             text("camera", "cam", "", "The camera rendered through; empty, the render settings' camera."),
             text("renderLayers", "rls", "", "The render layers rendered, comma between names (masterLayer is the default layer); empty, every renderable one, each into a folder of its own when the scene has layers, as a batch render does."),
             text(crate::stage_render_out::ATTR, "urs", "", "A USD stage's render settings to render by: proxy,/Render/settings, or the proxy alone for the ones its renderSettingsPrimPath names. Set, the render is the stage's (its camera, resolution and products, each to its file) and camera and renderLayers are not used; in the application it is done by a process of its own."),
+            number(crate::render_bg::STALL, "stl", 1800.0, "Run in the background (the Compute context's Run, outputRun -background): seconds with no frame finished after which the render process is taken as stopped and ended; 0, never."),
             short(bool_attr("sceneInMetadata", false, "In a job's run, write the path of the run's copy of the scene and the copy's SHA-256 into each EXR's header (aztek:scene, aztek:sceneSha256). imageScene reads them back."), "sim"),
         ];
         render.extend(frames());
@@ -534,9 +535,55 @@ pub(crate) fn output_work(s: &mut Session, a: &aztek_ops::Args) -> CmdResult<Vec
 }
 
 fn output_run(s: &mut Session, a: &aztek_ops::Args) -> CmdResult {
+    if a.bool("running") {
+        return Ok(json!(crate::render_bg::names(&s.graph)));
+    }
+    if a.bool("cancel") {
+        let names: Vec<String> = a.positional.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        let names = if names.is_empty() { crate::render_bg::names(&s.graph) } else { names };
+        if names.is_empty() {
+            fail!("outputRun -cancel: nothing renders in the background");
+        }
+        for n in &names {
+            let id = find(&s.graph, n, &[RENDER_OUT], "a render output")?;
+            crate::render_bg::cancel(&s.graph, id)?;
+        }
+        return Ok(json!(names));
+    }
+    let images = match a.get("imagesFolder").and_then(Value::as_str).map(str::trim) {
+        Some("") => fail!("outputRun: -imagesFolder names no folder"),
+        Some(f) => Some(PathBuf::from(f)),
+        None => None,
+    };
+    let work = output_work(s, a)?;
+    for (id, _) in &work {
+        if crate::render_bg::running(&s.graph, *id) {
+            let again = if a.bool("background") { " already" } else { "" };
+            fail!("{}: it is rendering in the background{again}; outputRun -cancel {} ends it", s.graph.path(*id), s.graph.path(*id));
+        }
+    }
+    if a.bool("background") && !aztek_core::batch_mode() {
+        let [(id, frames)] = work.as_slice() else {
+            fail!("outputRun -background: one render output at a time ({} named)", work.len());
+        };
+        if s.graph.node(*id).is_none_or(|n| n.ty().name != RENDER_OUT) {
+            fail!("outputRun -background: {} is not a render output (azRenderOut); run it without -background", s.graph.path(*id));
+        }
+        let range = frames.unwrap_or_else(|| frame_range(s, *id));
+        return crate::render_bg::start(s, *id, range, images);
+    }
+    // A batch process is apart from the application already: in the background or not, it runs here.
+    let folder = images.or_else(|| s.extras.harold.images_folder.clone());
+    let before = std::mem::replace(&mut s.extras.harold.images_folder, folder);
+    let result = output_run_work(s, work);
+    s.extras.harold.images_folder = before;
+    result
+}
+
+fn output_run_work(s: &mut Session, work: Vec<(NodeId, Option<Frames>)>) -> CmdResult {
     let mut files = Vec::new();
     let mut ran = Vec::new();
-    for (id, frames) in output_work(s, a)? {
+    for (id, frames) in work {
         let found = run_output(s, id, frames)?;
         crate::copy_out::note(s, id, frames, &found, !ran.contains(&id));
         ran.push(id);
@@ -1432,7 +1479,11 @@ pub fn register(s: &mut Session) {
         )
         .positional("output nodes")
         .undoable(false)
-        .flag(FlagDef::new("frames", "f", ArgType::String, Value::Null, "\"first last\", \"first last step\" or one frame, in place of each node's own.")),
+        .flag(FlagDef::new("frames", "f", ArgType::String, Value::Null, "\"first last\", \"first last step\" or one frame, in place of each node's own."))
+        .flag(FlagDef::new("background", "bg", ArgType::Bool, Value::Null, "In the application, one render output rendered by a process of its own from a copy of the scene as it is: returns its name at once, and the Script Editor says when it ends. The Compute context's Run. In a batch process it runs here as without the flag."))
+        .flag(FlagDef::new("cancel", "c", ArgType::Bool, Value::Null, "Ends the render the outputs named (or every one) do in the background."))
+        .flag(FlagDef::new("running", "rn", ArgType::Bool, Value::Null, "The render outputs rendering in the background."))
+        .flag(FlagDef::new("imagesFolder", "if", ArgType::String, Value::Null, "The folder render outputs write their images into, in place of the project's images.")),
     );
     s.register(
         CommandDef::<Session>::new(

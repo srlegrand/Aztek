@@ -1527,7 +1527,14 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "azCopyOut" => return crate::copy_out::summary(g, id),
         "azUsdOut" => return crate::usd_out::summary(g, id),
         "azPlayblastOut" => return crate::playblast_out::summary(g, id),
-        "azRenderOut" => return crate::stage_render_out::summary(g, id),
+        "azRenderOut" => {
+            let by = crate::stage_render_out::summary(g, id);
+            return match crate::render_bg::progress(g, id) {
+                Some(going) if by.is_empty() => going,
+                Some(going) => format!("{by}, {going}"),
+                None => by,
+            };
+        }
         "azWaitOut" => {
             // What it waits for: the outputs wired in, and the files it names.
             let outputs = crate::pipeline::after_of(g, id).len();
@@ -1682,7 +1689,10 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         "aiOptions" => vec![one("Render", "RenderIntoNewWindow".to_string()), one("Render Settings", "RenderGlobalsWindow".to_string())],
         // While it trains, the button ends the training.
         "azMLDeformer" if crate::ml_train::running(g, id) => vec![one("Cancel", format!("mlDeformerTrain -cancel {path}"))],
-        "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" | "azUsdOut" | "azPlayblastOut" => vec![one("Run", format!("outputRun {path}"))],
+        // A render is done in the background, so the window goes on; while it goes, the button ends it.
+        "azRenderOut" if crate::render_bg::running(g, id) => vec![one("Cancel", format!("outputRun -cancel {path}"))],
+        "azRenderOut" => vec![one("Run", format!("outputRun -background {path}"))],
+        "azCacheOut" | "azScriptOut" | "azWaitOut" | "azUsdOut" | "azPlayblastOut" => vec![one("Run", format!("outputRun {path}"))],
         // Run copies what was written; the second runs what it copies first, all of it, then copies.
         "azCopyOut" => {
             let mut run = vec![one("Run", format!("outputRun {path}"))];

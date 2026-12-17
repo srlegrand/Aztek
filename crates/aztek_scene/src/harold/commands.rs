@@ -85,6 +85,9 @@ pub struct State {
     /// Text attributes for the header of every EXR written from here, name and value: empty unless whoever asks for
     /// the render has something to say about it (a compute run names the scene it rendered).
     pub exr_attributes: Vec<(String, String)>,
+    /// The folder images are written into in place of the project's images, while whoever asks for the render says
+    /// so (`outputRun -imagesFolder`: a copy of a scene rendered by a process of its own writes where the scene would).
+    pub images_folder: Option<PathBuf>,
     /// Display settings of the render view.
     pub exposure: f32,
     pub gamma: f32,
@@ -226,8 +229,12 @@ fn scene_name(s: &Session) -> String {
     s.scene_path.as_deref().and_then(|p| Path::new(p).file_stem()).map_or("untitled".into(), |x| x.to_string_lossy().to_string())
 }
 
-/// Where images go: the project's images folder, the scene's folder's images, or a temporary folder.
+/// Where images go: the folder the render was given, the project's images folder, the scene's folder's images, or a
+/// temporary folder.
 pub fn images_dir(s: &mut Session) -> PathBuf {
+    if let Some(p) = &s.extras.harold.images_folder {
+        return p.clone();
+    }
     if let Some(p) = crate::shading::project_dir(s).filter(|p| !p.is_empty()) {
         return Path::new(&p).join("images");
     }

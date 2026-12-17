@@ -142,6 +142,10 @@ pub(crate) fn intercept(core: &mut Core, name: &str, call: &Value) -> Option<Res
             a.flags.insert(f.name.clone(), v.clone());
         }
     }
+    // What renders in the background, and the questions about it, are the session's.
+    if a.bool("cancel") || a.bool("running") || (a.bool("background") && !aztek_core::batch_mode()) {
+        return None;
+    }
     let work = if name == "outputRun" { pipeline::output_work(&mut core.s, &a) } else { pipeline::task_work(&mut core.s, &a) }.ok()?;
     let is_script = |core: &Core, id: NodeId| core.s.graph.node(id).is_some_and(|n| n.ty().name == SCRIPT_OUT);
     if !work.iter().any(|(id, _)| is_script(core, *id)) {

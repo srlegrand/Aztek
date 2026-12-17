@@ -34,6 +34,7 @@ pub mod copy_out;
 pub mod usd_out;
 pub mod playblast_out;
 pub mod stage_render_out;
+pub mod render_bg;
 #[cfg(feature = "python")]
 mod python;
 mod native_plugin;
@@ -361,6 +362,8 @@ pub extern "C" fn aztek_startup_scripts() {
 /// The application is about to quit: compiled plug-ins hear it.
 #[no_mangle]
 pub extern "C" fn aztek_exiting() {
+    // A render going on in the background ends with Aztek.
+    crate::render_bg::end_all();
     with(|h| crate::native_plugin::messages::scene(&mut h.core.s, crate::native_plugin::messages::MAYA_EXITING, json!({})));
 }
 
