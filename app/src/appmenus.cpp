@@ -869,6 +869,13 @@ QMenu* MainWindow::display_menu() {
 // ---------------------------------------------------------------------------------------------------------------------
 // Windows and workspaces
 
+// The named windows are this window's children and are deleted after this body has run and the members are gone: their
+// destroyed signal must not reach named_windows_ then, or quitting with one open crashes.
+MainWindow::~MainWindow() {
+    for (QWidget* w : std::as_const(named_windows_))
+        if (w) disconnect(w, &QObject::destroyed, this, nullptr);
+}
+
 void MainWindow::show_named_window(const QString& name) {
     if (name == "modelingToolkit") {
         show_modeling_toolkit();

@@ -68,6 +68,7 @@ public:
     /// Windows > Settings/Preferences > Plug-in Manager.
     void show_plugin_manager();
     MainWindow();
+    ~MainWindow() override;
     PanelLayout* panels() const { return panels_; }
     void run_startup(const QString& script, const QString& screenshot);
     // A run that saves a picture and quits (--viewport-screenshot) never asks to save on the way out.
