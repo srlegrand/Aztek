@@ -3,7 +3,7 @@
 Generated from the command registry by `cargo run -p aztek_host --example gen_commands`; do not edit by hand.
 Commands take the reference's flags, long or short, in MEL and in Python (`aztek.cmds` or `maya.cmds`).
 
-1618 commands.
+1619 commands.
 
 ## AL_usdmaya_LayerCreateLayer
 
@@ -31848,6 +31848,21 @@ A script reads prims of a type into nodes on import and pull. The command is Pyt
 | `command` | `c` | The Python to run. |
 | `remove` | `rm` | Unregister it. |
 | `query` | `q` | The types registered. |
+
+## usdRenderSettings
+
+A stage's render settings (RenderSettings, RenderProduct and RenderVar prims). Name proxy,/path, or the proxy alone for the one renderSettingsPrimPath names. -list gives the proxy's settings prims, -query (the default) gives one as JSON, -render renders by it: through its camera at its resolution, each product to its file (relative names in the images folder) with the AOVs its vars name. Returns the files written.
+
+Arguments: proxy or proxy,/path
+
+| Flag | Short | Description |
+| --- | --- | --- |
+| `list` | `ls` | The proxy's RenderSettings prims, the default first. |
+| `query` | `q` | The settings, their products and vars, as JSON. |
+| `render` | `r` | Render by them. |
+| `startFrame` | `sf` | The first frame to render. |
+| `endFrame` | `ef` | The last frame to render. |
+| `byFrame` | `bf` | The step between frames. |
 
 ## usdResolver
 

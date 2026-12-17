@@ -309,7 +309,15 @@ How an item is worked:
      - e1. A stage's UsdLux lights light Harold's render by their light links (`collection:lightLink`), and stand in
        the Lighting context as rows under their stage, each turned off and on from there: done 17/12/2026 (see Done).
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu). (in progress, 17/12/2026 11:45 UTC)
-     - e3. Render settings and products as prims. (in progress, 17/12/2026 12:45 UTC)
+     - e3. Render settings and products as prims.
+       Slices of e3:
+       - e3a. A stage's `RenderSettings`, `RenderProduct` and `RenderVar` prims read (`usdRenderSettings`), Harold
+         rendering a stage by them (camera, resolution, conform policy, each raster product to its file with the AOVs
+         its vars name), and the settings and products as rows under the stage in the Lighting context: done
+         17/12/2026 (see Done).
+       - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
+         settings and camera, a product of the scene's AOVs; a row's settings edited in place.
+       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process.
      - e4. Variants and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context. (in progress, 17/12/2026 10:45 UTC)
 
@@ -652,6 +660,14 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1e3a, a stage's render settings: `RenderSettings`, `RenderProduct` and `RenderVar` prims read
+  (`crates/aztek_usd/src/render_settings.rs`, `usdRenderSettings -list`, `-query`, `-render`), Harold rendering by them
+  through the stage's camera at their resolution, each raster product to its file with the AOVs its vars name, and the
+  settings and products as rows under the stage in the Lighting context with Render and Select. Tests:
+  `stage_render_settings.rs` (7, right and wrong ways), `tools/ui_checks/context_stage_render_settings.py` under Xvfb.
+  Left: e3b (making and editing them from the context) and e3c (Compute, `aztek -render`, a worker process); the
+  render runs in Aztek's process and holds the interface while it runs (about 50 s for the gallery's two products on
+  two cores).
 - 17/12/2026: Stability pass, Rig & Animation, all 7 scenes (2 examples, 5 unit scenes; the fourth pass over this
   context), after 7.1b: `context_stability.py rig_and_animation rig` under Xvfb, about 28 minutes on two cores. Aztek
   was there at the end and no dialog came up; 8, 8, 8, 7, 5, 2 and 2 menus opened. The error lines are the same as on
