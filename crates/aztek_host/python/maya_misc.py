@@ -73,7 +73,7 @@ elif _name.startswith("maya.app.renderSetup.model."):
             "collection": {"Collection": "Collection", "RenderSettingsCollection": "RenderSettingsCollection", "delete": "deleteCollection"},
             "renderSettingsCollection": {"RenderSettingsCollection": "RenderSettingsCollection"},
             "selector": {"SimpleSelector": "SimpleSelector", "Filters": "Filters"},
-            "override": {"AbsOverride": "AbsOverride", "AbsUniqueOverride": "AbsUniqueOverride", "delete": "deleteOverride"},
+            "override": {"AbsOverride": "AbsOverride", "AbsUniqueOverride": "AbsUniqueOverride", "RelOverride": "RelOverride", "RelUniqueOverride": "RelUniqueOverride", "delete": "deleteOverride"},
             "utils": {"nameToUserNode": "nameToUserNode"},
         }.get(_part, {})
         for _k, _v in _names.items():

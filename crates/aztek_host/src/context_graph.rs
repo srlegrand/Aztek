@@ -795,7 +795,7 @@ fn setup_net(g: &Graph, net: &mut Net) {
                 }
             }
         }
-        if is_any(g, parent, &[rs::ABS_UNIQUE_OVERRIDE]) {
+        if is_any(g, parent, &[rs::ABS_UNIQUE_OVERRIDE, rs::REL_UNIQUE_OVERRIDE]) {
             if let (_, Some(target), _) = rs::override_parts(g, parent) {
                 if let Ok(Some(t)) = g.find(&target) {
                     let item = Item::Node(as_object(g, t));
@@ -866,8 +866,18 @@ fn setup_line(g: &Graph, id: NodeId) -> String {
                 (Some(t), false) => format!("{t}.{attr}"),
                 (None, false) => attr,
             };
-            let value = value.map(|v| layer_value(&v)).unwrap_or_else(|| "no value".into());
-            parts.push(format!("{what} = {value}"));
+            match rs::relative_parts(g, id) {
+                // A relative override: what it scales by and adds, as `× 2 + 0.5`.
+                Some((m, o)) => {
+                    let m = m.map(|v| layer_value(&v)).unwrap_or_else(|| "no multiply".into());
+                    let o = o.map(|v| layer_value(&v)).unwrap_or_else(|| "no offset".into());
+                    parts.push(format!("{what} \u{d7} {m} + {o}"));
+                }
+                None => {
+                    let value = value.map(|v| layer_value(&v)).unwrap_or_else(|| "no value".into());
+                    parts.push(format!("{what} = {value}"));
+                }
+            }
         }
     }
     parts.join(", ")

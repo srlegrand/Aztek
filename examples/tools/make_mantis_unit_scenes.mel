@@ -1067,6 +1067,52 @@ python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
     + "rs.switchToLayer(None)\n");
 mantisSave("lighting", "a_render_setup_made_by_a_script");
 }
+// Relative overrides made by a script (Lighting 6.1d3c1): a café table at dusk under a warm key, a fill and two
+// candles. "lateNight" scales the key down to a third and the fill to a half plus a little, tints the candles redder
+// by a colour multiply, and halves the picture's height; outside the layer the values are as set.
+{
+file -f -new;
+polyPlane -n "table" -w 10 -h 7;
+mantisImage("table", "planks.jpg", 3, 0.6);
+polyCylinder -n "cup" -r 0.45 -h 0.7 -sx 24; move -1.2 0.35 0.4 cup;
+mantisColor("cup", 0.92, 0.9, 0.86, 0.3, 0);
+polyCylinder -n "carafe" -r 0.5 -h 1.6 -sx 24; move 1.1 0.8 -0.6 carafe;
+float $glassA[] = {0.2, 0.45, 0.3};
+float $glassB[] = {0.6, 0.8, 0.55};
+mantisPattern("carafe", "noise", $glassA, $glassB, 2, 0.2);
+polyCylinder -n "candleA" -r 0.12 -h 0.9 -sx 16; move -0.2 0.45 -1.4 candleA;
+polyCylinder -n "candleB" -r 0.12 -h 0.7 -sx 16; move 0.4 0.35 -1.6 candleB;
+mantisColor("candleA", 0.95, 0.9, 0.75, 0.5, 0);
+mantisColor("candleB", 0.95, 0.9, 0.75, 0.5, 0);
+spotLight -n "key" -intensity 1.6 -coneAngle 60 -rgb 1 0.9 0.75; move 3 6 4 key; rotate -50 35 0 key;
+directionalLight -n "fill" -intensity 0.5 -rgb 0.6 0.7 1; rotate -30 -120 0 fill;
+pointLight -n "flameA" -intensity 0.8 -rgb 1 0.7 0.35; move -0.2 1.05 -1.4 flameA;
+pointLight -n "flameB" -intensity 0.8 -rgb 1 0.7 0.35; move 0.4 0.85 -1.6 flameB;
+camera -n "shotCam"; move 0 3.5 7 shotCam; rotate -24 0 0 shotCam;
+python("import maya.app.renderSetup.model.renderSetup as renderSetup\n"
+    + "import maya.app.renderSetup.model.selector as selector\n"
+    + "rs = renderSetup.instance()\n"
+    + "late = rs.createRenderLayer('lateNight')\n"
+    + "table = late.createCollection('tableTop')\n"
+    + "table.getSelector().setPattern('*')\n"
+    + "keyColl = late.createCollection('keyLight')\n"
+    + "keyColl.getSelector().staticSelection.set(['keyShape'])\n"
+    + "keyColl.getSelector().setFilterType(selector.Filters.kLights)\n"
+    + "keyColl.createRelativeOverride('keyShape', 'intensity').setMultiplyVal(0.33)\n"
+    + "fillColl = late.createCollection('fillLight')\n"
+    + "fillColl.getSelector().setPattern('fill*')\n"
+    + "fillColl.getSelector().setFilterType(selector.Filters.kLights)\n"
+    + "fillDim = fillColl.createRelativeOverride('fillShape', 'intensity')\n"
+    + "fillDim.setMultiplyVal(0.5)\n"
+    + "fillDim.setOffsetVal(0.05)\n"
+    + "flames = late.createCollection('candleFlames')\n"
+    + "flames.getSelector().setPattern('flame*')\n"
+    + "flames.getSelector().setFilterType(selector.Filters.kLights)\n"
+    + "flames.createRelativeOverride('flameAShape', 'color').setMultiplyVal((1.0, 0.75, 0.5))\n"
+    + "late.renderSettingsCollectionInstance().createRelativeOverride('defaultResolution', 'height').setMultiplyVal(0.5)\n"
+    + "rs.switchToLayer(None)\n");
+mantisSave("lighting", "a_render_setup_that_dims_and_tints");
+}
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {
 file -f -new;

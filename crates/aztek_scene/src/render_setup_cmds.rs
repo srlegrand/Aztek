@@ -57,7 +57,7 @@ fn is_collection(g: &Graph, id: NodeId) -> bool {
 }
 
 fn is_override(g: &Graph, id: NodeId) -> bool {
-    matches!(ty(g, id).as_str(), rs::ABS_OVERRIDE | rs::ABS_UNIQUE_OVERRIDE | "relOverride" | "relUniqueOverride")
+    rs::OVERRIDES.contains(&ty(g, id).as_str())
 }
 
 fn is_layer(g: &Graph, id: NodeId) -> bool {

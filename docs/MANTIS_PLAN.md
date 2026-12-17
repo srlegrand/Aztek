@@ -293,8 +293,8 @@ How an item is worked:
          current.
          Slices of d3c:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
-           written, applied and made from the Python API. (in progress, 17/12/2026 04:45 UTC)
-         - d3c2. The light and AOV collections.
+           written, applied and made from the Python API: done 17/12/2026 (see Done).
+         - d3c2. The light and AOV collections. (in progress, 17/12/2026 05:45 UTC)
          - d3c3. A setup layer that follows the scene while current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
@@ -645,7 +645,25 @@ How an item is worked:
   `batch.rs` now opens eleven of them and quits. And `renderSetupFind` failed for Find in Render Layers on one
   layer, which glues `-includeLayers` to the flag's own value (`-inRenderLayers beauty-includeLayers`). Left:
   dragging (to reorder, an attribute onto a collection), the isolate tick, the window's own selection, JSON import
-  and export, and 6.1d3c.
+  and export, and the rest of 6.1d3c. Relative overrides (6.1d3c1, landed beside it) show and edit in the window.
+- 17/12/2026: Stability pass, Lighting, the three render setup scenes (`AZTEK_STABILITY_SCENES='*render_setup*'
+  context_stability.py lighting lighting` under Xvfb, the new `a_render_setup_that_dims_and_tints` among them): every
+  button, menu entry, Tab entry and drag pressed; Aztek still there at the end, no error lines, no dialogs.
+- 17/12/2026: Lighting 6.1d3c1, relative overrides (`crates/aztek_scene/src/render_setup.rs`). `relOverride` and
+  `relUniqueOverride` are node types of `aztekRenderSetup`, read and written as the reference writes them, and applied:
+  the value before them (an earlier override's in the layer, else the plug's outside any layer) times `multiply` plus
+  `offset`, part by part for a colour, rounded for a whole number. Made current again, or saved and opened in the layer,
+  they do not scale twice. Python: `createRelativeOverride` on a collection and on the render settings collection,
+  `RelOverride` and `RelUniqueOverride` with `finalize`, `setMultiplyVal`, `setOffsetVal`, `getMultiply`, `getOffset`,
+  `multiplyPlugName`, `offsetPlugName`, undoable. Lighting context: `intensity × 0.5 + 0.05`. Wrong ways checked: no
+  multiply or offset, a bool, an enum or a text, a colour factor on a number, a node not there, made current twice,
+  saved and read twice in the layer, huge and NaN factors, a bare override never finalized, a new scene with the
+  context up. Tests `crates/aztek_scene/tests/render_setup_relative.rs`, the end of
+  `crates/aztek_host/tests/render_setup_api.py`; unit scene `a_render_setup_that_dims_and_tints`; Xvfb check
+  `tools/ui_checks/context_render_setup_relative.py` (clicks Make Current, edits and undoes while current, reopens);
+  pictures `docs/mantis-lighting-render-setup-relative.png` and `-relative-harold.png` (`aztek -render -rl`). The
+  Python names `setMultiplyVal`, `setOffsetVal` and the attribute names `multiply` and `offset` are from the reference's
+  documented interface as remembered, not checked against it. Left: d3c2 and d3c3.
 - 17/12/2026: Stability pass, Materials, all 13 scenes (the example `the_apothecarys_shop` and 12 unit scenes;
   the third pass over this context): `context_stability.py materials materials` under Xvfb, about 55 minutes. Aztek
   was there at the end and no dialog came up. The error lines are Assign's refusals seen before (nothing selected, or

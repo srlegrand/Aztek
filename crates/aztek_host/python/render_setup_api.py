@@ -3,7 +3,8 @@
 #
 # The objects are thin handles on the scene's nodes (render_setup.rs holds what they mean): `renderSetup`, its
 # `renderSetupLayer`s, their `collection`s and `renderSettingsCollection`, each collection's `simpleSelector`, and the
-# `absOverride`s and `absUniqueOverride`s under them. Lists are linked as the reference's files link them: a parent's
+# overrides under them: `absOverride`s and `absUniqueOverride`s set a value, `relOverride`s and `relUniqueOverride`s
+# scale and shift the value outside the layer by their `multiply` and `offset` (Lighting 6.1d3c1). Lists are linked as the reference's files link them: a parent's
 # `listItems` into each child's `parentList`, a child's `next` into the following one's `previous`. Each setup layer
 # drives a render layer named `rs_` and its name. Every call that changes the setup is one undo step, and when the
 # layer it changes is the visible one, the render layer is brought in line at once.
@@ -147,6 +148,8 @@ def _wrap(node):
         "simpleSelector": SimpleSelector,
         "absOverride": AbsOverride,
         "absUniqueOverride": AbsUniqueOverride,
+        "relOverride": RelOverride,
+        "relUniqueOverride": RelUniqueOverride,
     }.get(t)
     return cls(node) if cls else None
 
@@ -465,6 +468,124 @@ class AbsUniqueOverride(AbsOverride):
         _refresh(_layer_of(self.name()))
 
 
+# The kinds of plug a relative override takes, and the type its multiply and offset are made with.
+_RELATIVE_TYPES = {
+    "long": "double",
+    "short": "double",
+    "byte": "double",
+    "char": "double",
+    "float": "double",
+    "double": "double",
+    "doubleLinear": "double",
+    "doubleAngle": "double",
+    "floatLinear": "double",
+    "floatAngle": "double",
+    "time": "double",
+    "float3": "float3",
+    "double3": "double3",
+}
+
+
+class RelOverride(_Override):
+    """Scales and shifts a number or a colour on every object of its collection that has it: the value outside the
+    layer (or the one an override before it in the layer set) times `multiply`, plus `offset`."""
+
+    def multiplyPlugName(self):
+        return self.name() + ".multiply"
+
+    def offsetPlugName(self):
+        return self.name() + ".offset"
+
+    def _get(self, attr):
+        node = self.name()
+        if not cmds.attributeQuery(attr, node=node, exists=True):
+            return None
+        v = cmds.getAttr(node + "." + attr)
+        if isinstance(v, list) and len(v) == 1 and isinstance(v[0], tuple):
+            return v[0]
+        return v
+
+    def _set(self, attr, value):
+        node = self.name()
+        if not cmds.attributeQuery(attr, node=node, exists=True):
+            raise RuntimeError("%s: finalize the override on a plug before setting its %s" % (node, attr))
+        plug = node + "." + attr
+        kind = cmds.getAttr(plug, type=True)
+        if kind in ("float3", "double3"):
+            if isinstance(value, (int, float)):
+                value = (value, value, value)
+            x, y, z = value
+            cmds.setAttr(plug, x, y, z, type=kind)
+        else:
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                raise RuntimeError("%s: %s takes a number, not %r" % (node, attr, value))
+            cmds.setAttr(plug, value)
+        _refresh(_layer_of(node))
+
+    def getMultiply(self):
+        return self._get("multiply")
+
+    def getOffset(self):
+        return self._get("offset")
+
+    @_undoable
+    def setMultiplyVal(self, value):
+        self._set("multiply", value)
+
+    @_undoable
+    def setOffsetVal(self, value):
+        self._set("offset", value)
+
+    def _make_factors(self, plug):
+        """Gives the override a `multiply` of 1 and an `offset` of 0, of the plug's kind."""
+        kind = cmds.getAttr(plug, type=True)
+        if kind not in _RELATIVE_TYPES:
+            raise RuntimeError("%s: a relative override takes a number or a colour, not a %s attribute" % (plug, kind))
+        at = _RELATIVE_TYPES[kind]
+        node = self.name()
+        for attr, default in (("multiply", 1.0), ("offset", 0.0)):
+            if cmds.attributeQuery(attr, node=node, exists=True):
+                cmds.deleteAttr(node + "." + attr)
+            if at in ("float3", "double3"):
+                child = "float" if at == "float3" else "double"
+                cmds.addAttr(node, longName=attr, shortName=attr, attributeType=at, usedAsColor=kind == "float3")
+                for axis in "XYZ":
+                    cmds.addAttr(node, longName=attr + axis, shortName=attr + axis, attributeType=child, parent=attr, defaultValue=default)
+                cmds.setAttr(node + "." + attr, default, default, default, type=at)
+            else:
+                cmds.addAttr(node, longName=attr, shortName=attr, attributeType=at, defaultValue=default)
+                cmds.setAttr(node + "." + attr, default)
+
+    def _plug_parts(self, plugName):
+        if "." not in plugName or not cmds.objExists(plugName):
+            raise RuntimeError("finalize: %s is not a plug in the scene" % plugName)
+        node, attr = plugName.split(".", 1)
+        return node, cmds.attributeQuery(attr, node=node, longName=True)
+
+    @_undoable
+    def finalize(self, plugName):
+        """Takes the attribute from the plug (`node.attr`), with a multiply of 1 and an offset of 0."""
+        node, long_name = self._plug_parts(plugName)
+        self._make_factors(plugName)
+        cmds.setAttr(self.name() + ".attribute", long_name, type="string")
+        _refresh(_layer_of(self.name()))
+
+
+class RelUniqueOverride(RelOverride):
+    """Scales and shifts one node's number or colour, the node named."""
+
+    def targetNodeName(self):
+        return cmds.getAttr(self.name() + ".targetNodeName") or ""
+
+    @_undoable
+    def finalize(self, plugName):
+        node, long_name = self._plug_parts(plugName)
+        self._make_factors(plugName)
+        cmds.setAttr(self.name() + ".attribute", long_name, type="string")
+        cmds.setAttr(self.name() + ".targetNodeName", node, type="string")
+        _refresh(_layer_of(self.name()))
+
+
 class Collection(_ListItem):
     """Objects picked by its selector, the overrides set on them, and collections that pick among them."""
 
@@ -509,9 +630,10 @@ class Collection(_ListItem):
 
     @_undoable
     def createOverride(self, overrideName, overrideType):
-        """An override of the type (typeIDs.absOverride, typeIDs.absUniqueOverride); finalize gives it its plug."""
+        """An override of the type (typeIDs.absOverride, .absUniqueOverride, .relOverride, .relUniqueOverride); finalize
+        gives it its plug."""
         type_name = overrideType.typeName() if isinstance(overrideType, _TypeId) else str(overrideType)
-        if type_name not in ("absOverride", "absUniqueOverride"):
+        if type_name not in ("absOverride", "absUniqueOverride", "relOverride", "relUniqueOverride"):
             raise RuntimeError("createOverride: a %s is kept from files but cannot be made yet" % type_name)
         node = cmds.createNode(type_name, name=_unique_child_name(overrideName, type_name), skipSelect=True)
         _append(self.name(), node, enabled_from=self.name())
@@ -521,6 +643,13 @@ class Collection(_ListItem):
     def createAbsoluteOverride(self, nodeName, attrName):
         """An absolute override of the attribute, its value taken from that node's."""
         o = self.createOverride(attrName, typeIDs.absOverride)
+        o.finalize(nodeName + "." + attrName)
+        return o
+
+    @_undoable
+    def createRelativeOverride(self, nodeName, attrName):
+        """A relative override of the attribute, multiplying by 1 and adding 0 until set."""
+        o = self.createOverride(attrName, typeIDs.relOverride)
         o.finalize(nodeName + "." + attrName)
         return o
 
@@ -535,6 +664,12 @@ class RenderSettingsCollection(Collection):
     @_undoable
     def createAbsoluteOverride(self, nodeName, attrName):
         o = self.createOverride(attrName, typeIDs.absUniqueOverride)
+        o.finalize(nodeName + "." + attrName)
+        return o
+
+    @_undoable
+    def createRelativeOverride(self, nodeName, attrName):
+        o = self.createOverride(attrName, typeIDs.relUniqueOverride)
         o.finalize(nodeName + "." + attrName)
         return o
 

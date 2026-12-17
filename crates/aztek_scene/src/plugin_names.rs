@@ -42,7 +42,7 @@ pub const PLUGINS: &[PluginName] = &[
     PluginName {
         aztek: "aztekRenderSetup",
         reference: &["renderSetup.py"],
-        node_types: &["renderSetup", "renderSetupLayer", "collection", "renderSettingsCollection", "simpleSelector", "absOverride", "absUniqueOverride"],
+        node_types: &["renderSetup", "renderSetupLayer", "collection", "renderSettingsCollection", "simpleSelector", "absOverride", "absUniqueOverride", "relOverride", "relUniqueOverride"],
         prefixes: &[],
     },
     PluginName { aztek: "aztekBookmarks", reference: &["timeSliderBookmark"], node_types: &["timeSliderBookmark"], prefixes: &[] },

@@ -1138,6 +1138,12 @@ way, under `requires "renderSetup.py"` (Aztek's built-in plug-in `aztekRenderSet
   4 lights). Under a collection, an `absOverride` sets its attribute to its `attrValue` on every node picked that has
   it, and a collection of its own picks among what its parent picked and what is under it.
 - A `renderSettingsCollection` holds `absUniqueOverride`s, each naming the node it sets (`targetNodeName`).
+- A relative override (`relOverride`, or `relUniqueOverride` naming its node; since 17/12/2026, Lighting 6.1d3c1) sets
+  a number or a colour to the value before it times its `multiply` plus its `offset`, part by part for a colour (a
+  single number scales every part). The value before it is what an override earlier in the layer set to that plug,
+  else the plug's value outside any layer, so making the layer current again, or saving and opening in it, does not
+  scale twice. A whole number is rounded. A bool, an enum or a text, or a colour's multiply on a single number, is left
+  as it is with a warning that names the override and the plug.
 - Lists are linked as the reference writes them (`listItems` into `parentList`, `next` into `previous`); a later
   override of the same plug wins. An item turned off (`selfEnabled` 0), or under one turned off, adds nothing.
 
@@ -1148,7 +1154,9 @@ in a setup layer opens in it. The driven layer's members are written as the refe
 not written, since they are worked out again from the overrides.
 
 Wrong files read with a warning and no hang: a name the selector does not find, a type filter not known (any node is
-taken), an override with no value, a setup layer that drives no render layer, a list whose items point at each other.
+taken), an override with no value, a relative override with no `multiply` or `offset`, a setup layer that drives no
+render layer, a list whose items point at each other. Tests in `crates/aztek_scene/tests/render_setup.rs` and
+`render_setup_relative.rs`.
 
 Where this comes from: the layout and short names are those of a file the reference saved, read for its format (a
 lighting setup published on GitHub, not kept here). Where a file gives only a short name (`frl`, `cl`, `ch`, `nic`,
@@ -1186,6 +1194,13 @@ files link them, so what a script makes is saved, opened and applied as a file's
   plug's type (bool, whole number, number, text, or three numbers such as a colour) holding the plug's value; then
   `setAttrValue`, `getAttrValue`, `attributeName`, `targetNodeName` (unique overrides), `setSelfEnabled`, `isEnabled`.
   `override.delete(o)`.
+- Relative overrides (since 17/12/2026, Lighting 6.1d3c1): `createRelativeOverride(node, attr)` on a collection (a
+  `relOverride`; on the render settings collection a `relUniqueOverride` naming the node), or
+  `createOverride(name, typeIDs.relOverride)` and `finalize`, which gives it a `multiply` of 1 and an `offset` of 0 of
+  the plug's kind (a number, or three for a colour) and refuses a bool, an enum or a text. Then `setMultiplyVal`,
+  `setOffsetVal` (a number, or three for a colour; one number given to a colour is used for all three), `getMultiply`,
+  `getOffset`, `multiplyPlugName`, `offsetPlugName`. The classes are `override.RelOverride` and
+  `override.RelUniqueOverride`.
 - The handles hold a node by its UUID, so a rename keeps them; a handle on a deleted node says so.
 
 Each call that changes the setup is one undo step. When it changes the visible layer, its render layer takes what the
@@ -1193,12 +1208,15 @@ setup now says at once: values on, values back when an override is turned off, d
 otherwise. Underneath, `editRenderLayerGlobals -currentRenderLayer` naming the layer already current brings a layer the
 setup drives in line with the setup (any other layer is left as it is, as before).
 
-Not done: a relative override (`typeIDs.relOverride`) is refused with an error saying it cannot be made yet (6.1d3c);
-an attribute of another type (a matrix, a mesh) cannot be finalized and says so; the model's JSON export and import
+Not done: the other kinds of override (connection, shader, material) are refused with an error saying they cannot be
+made yet; an attribute of another type (a matrix, a mesh) cannot be finalized and says so; the model's JSON export and import
 (`encode`, `decode`), the selector's `names()`, observers and the other kinds of collection are not there. The names and
 behaviour are from the reference's documented interface as remembered here, not checked against the reference itself.
 The unit scene `a_render_setup_made_by_a_script` is a still life whose setup a script made: `warm` (everything, the key
-orange and brighter, the apples casting no shadow) and `rimOnly` (all but the key, the picture 480 wide).
+orange and brighter, the apples casting no shadow) and `rimOnly` (all but the key, the picture 480 wide). The unit
+scene `a_render_setup_that_dims_and_tints` is a café table whose `lateNight` layer a script made with relative overrides
+only: the key at a third, the fill at a half plus 0.05, the candle flames redder by a colour multiply of
+(1, 0.75, 0.5), the picture half as high.
 
 ### The render setup in the Lighting context
 
@@ -1214,8 +1232,9 @@ Since 17/12/2026 the Lighting context shows a render setup as its own nodes (Lig
   A collection's line says what its selector picks by and how many objects that comes to (`"ball, box", picks 2`,
   `"*", shapes, picks 2`, `1 named, picks 1`), and its button selects them. Its selector is a part of it: a click
   selects both.
-- An override's line says what it sets to what (`intensity = 400`, `defaultResolution.width = 320`); an override of one
-  named node is wired to it and selects it from its button.
+- An override's line says what it sets to what (`intensity = 400`, `defaultResolution.width = 320`), a relative one what
+  it multiplies by and adds (`intensity × 0.5 + 0.05`, `color × 1 0.75 0.5 + 0 0 0`); an override of one named node is
+  wired to it and selects it from its button.
 - An item turned off says `off` first, one under a list turned off `off above`.
 - The setup's lists (`listItems`, `next`) and selectors are not drawn as wires, and nothing of the setup is wired to the
   render settings as a light is. A setup layer and its collections and overrides are drawn in blue, as render layers
@@ -1226,8 +1245,8 @@ override with no attribute or value, one naming a node not in the scene (no wire
 a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
 `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
 
-Not yet: a wire dragged to a collection to add an object to it, relative overrides and the light and AOV collections, which are
-kept but not applied (6.1d3c), and a setup layer that follows changes to the scene while it is current (it is worked
+Not yet: a wire dragged to a collection to add an object to it, the light and AOV collections,
+which are kept but not applied (6.1d3c2), and a setup layer that follows changes to the scene while it is current (it is worked
 out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 
 ### The commands scripts call on a render setup
@@ -1278,20 +1297,22 @@ Opened again, it is the same window.
   is its render layer's Renderable; a collection or override has an On tick (`selfEnabled`). An item off, or under one
   off, is grey and says which in its tip. The last column says what a collection picks (`picks 2`, `no selector`) and
   what an override sets to what (`intensity = 3.5`, `defaultResolution.width = 320`). A node the file holds but Aztek
-  does not apply (a relative override, a light collection) is listed as kept.
+  does not apply (a light collection) is listed as kept.
 - On the right, what the selected item holds, to change in place. A layer: its name, render layer, Renderable,
   Enabled, how many collections, Make Visible and Create Collection. A collection: its name, Enabled, Collection
   Filters (All, Transforms, Shapes, Shaders, Lights), Include (the selector's pattern), the objects named in it with Add
   (the objects selected in the scene) and Remove, what it picks now, Select Members, Create Collection and Create
   Absolute Override. An override: its name, Enabled, the node (for one of a single node), the attribute and its value
-  as a tick, a number, text or three numbers with a swatch. The render settings collection: its overrides only.
+  as a tick, a number, text or three numbers with a swatch; a relative override (6.1d3c1) its Multiply and Offset the
+  same way, and the tree says `intensity × 0.5 + 0.05`. The render settings collection: its overrides only.
 - Right-click: Create Render Layer on the scene or the empty space; Create Collection, Create Render Settings
   Collection and Set Visible Layer on a layer; Create Collection, Create Absolute Override and Select Members on a
-  collection; Select Node on an override of one node; Rename and Delete on all of them. The toolbar has Create Render
+  collection (and Create Relative Override, on it and on the render settings collection); Select Node on an override
+  of one node; Rename and Delete on all of them. The toolbar has Create Render
   Layer, Render Settings and Render View. F2 or a double click renames, Delete deletes what is selected.
-- Create Absolute Override asks for an attribute and takes its value from the first object the collection picks that
-  has it; on the render settings collection it asks for the node and the attribute (`defaultResolution.width`). An
-  attribute none of them has is a warning and nothing is made.
+- Create Absolute Override (and Relative) asks for an attribute and takes it from the first object the collection
+  picks that has it; on the render settings collection it asks for the node and the attribute
+  (`defaultResolution.width`). An attribute none of them has is a warning and nothing is made.
 - New layers and collections are named `layer1`, `collection1` and on, by the first name the scene does not hold.
 
 Every change goes through the reference's render setup model in Python (`maya.app.renderSetup.model`), so it is the
@@ -1316,7 +1337,7 @@ opened twice, an override of an attribute nothing has, Delete with nothing selec
 closed and opened again); picture `docs/mantis-lighting-render-setup-window.png`.
 
 Not yet: dragging items to reorder them or an attribute from the Attribute Editor onto a collection, the isolate
-(solo) tick, relative overrides and the light and AOV collections (6.1d3c), the selection kept in the window apart from
+(solo) tick, the light and AOV collections (6.1d3c2), the selection kept in the window apart from
 the scene's, and import and export of a setup as JSON. The layout, labels and menus are from the reference's window as
 remembered, not checked against it.
 
