@@ -1,0 +1,16 @@
+// Renders the two plates the Compositing example a_boat_for_the_bay reads, into examples/mantis/sourceimages/:
+// lighthouse_bay.png, the lighthouse example through its own camera at frame 40, and boat_on_green.png, the
+// example's own green stage through its shotCam. Run from the repository root after make_mantis_examples.mel:
+//   ./build/Aztek/AppRun --batch --script examples/tools/make_compositing_plates.mel
+// Both are made from the repository's own scenes and are under its licence (docs/MANTIS_ASSETS.md).
+
+file -f -o "examples/mantis/geometry/a_lighthouse_on_the_rocks.ma";
+{ float $f; for ($f = `playbackOptions -q -min`; $f <= 40; $f++) currentTime $f; }
+setAttr defaultHaroldRenderOptions.AASamples 8;
+hrender -width 960 -height 540 -camera shotCam;
+renderWindowEditor -e -writeImage "examples/mantis/sourceimages/lighthouse_bay.png" renderView;
+
+file -f -o "examples/mantis/compositing/a_boat_for_the_bay.ma";
+setAttr defaultHaroldRenderOptions.AASamples 8;
+hrender -width 960 -height 540 -camera shotCam;
+renderWindowEditor -e -writeImage "examples/mantis/sourceimages/boat_on_green.png" renderView;

@@ -1,0 +1,4 @@
+title: A boat for the bay
+picture: comp
+frame: 24
+text: A toy steamboat shot on green, keyed, warmed to the evening and sailed across the lighthouse bay with its shadow on the water, in a network of reads and merges.

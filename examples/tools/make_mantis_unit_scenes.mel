@@ -2343,6 +2343,78 @@ createNode -n "closeUp" azRenderOut; setAttr -type "string" closeUp.camera "clos
 setAttr closeUp.useTimeSlider 0; setAttr closeUp.startFrame 24; setAttr closeUp.endFrame 24;
 mantisSave("compute", "a_render_in_the_background");
 
+// ========================================================================================================= Compositing
+// Each scene's images are the examples' (read from three folders down); compRun writes into the project's images.
+
+// A brick wall graded warmer and darker, written as a PNG a frame.
+file -f -new;
+createNode -n "wall" azCompRead; setAttr -type "string" wall.file ($gMantisImages + "brick.jpg");
+createNode -n "dusk" azCompGrade; connectAttr -f wall.message dusk.input[0];
+setAttr dusk.gain 1.1 0.85 0.7; setAttr dusk.gamma 0.9 0.9 0.9;
+createNode -n "out" azCompWrite; connectAttr -f dusk.message out.input[0]; setAttr -type "string" out.file "a_grade_on_an_image/wall.####.png";
+setAttr out.useTimeSlider 0; setAttr out.startFrame 1; setAttr out.endFrame 1;
+mantisSave("compositing", "a_grade_on_an_image");
+
+// Two images merged by each kind of operation: grass with a window's light screened over it, half mixed.
+file -f -new;
+createNode -n "grass" azCompRead; setAttr -type "string" grass.file ($gMantisImages + "grass.jpg");
+createNode -n "window" azCompRead; setAttr -type "string" window.file ($gMantisImages + "gobo_window.png");
+createNode -n "light" azCompMerge; setAttr light.operation 5; setAttr light.mix 0.5;
+connectAttr -f grass.message light.background[0]; connectAttr -f window.message light.foreground[0];
+createNode -n "out" azCompWrite; connectAttr -f light.message out.input[0]; setAttr -type "string" out.file "a_merge_of_two_images/lit.####.exr";
+setAttr out.useTimeSlider 0; setAttr out.startFrame 1; setAttr out.endFrame 1;
+mantisSave("compositing", "a_merge_of_two_images");
+
+// The boat shot on green, keyed and put over the bay.
+file -f -new;
+createNode -n "bay" azCompRead; setAttr -type "string" bay.file ($gMantisImages + "lighthouse_bay.png");
+createNode -n "boat" azCompRead; setAttr -type "string" boat.file ($gMantisImages + "boat_on_green.png");
+createNode -n "key" azCompKeyer; connectAttr -f boat.message key.input[0];
+createNode -n "boatOverBay" azCompMerge; connectAttr -f bay.message boatOverBay.background[0]; connectAttr -f key.message boatOverBay.foreground[0];
+createNode -n "out" azCompWrite; connectAttr -f boatOverBay.message out.input[0]; setAttr -type "string" out.file "a_green_screen_keyed/boat.####.png";
+setAttr out.useTimeSlider 0; setAttr out.startFrame 1; setAttr out.endFrame 1;
+mantisSave("compositing", "a_green_screen_keyed");
+
+// A card of wood slid and turned across 24 frames by keys, blurred more as it goes.
+file -f -new;
+playbackOptions -min 1 -max 24;
+createNode -n "card" azCompRead; setAttr -type "string" card.file ($gMantisImages + "wood.jpg");
+createNode -n "slide" azCompTransform; connectAttr -f card.message slide.input[0];
+setAttr slide.scaleX 0.5; setAttr slide.scaleY 0.5;
+setKeyframe -t 1 -v -300 slide.translateX; setKeyframe -t 24 -v 300 slide.translateX;
+setKeyframe -t 1 -v 0 slide.rotate; setKeyframe -t 24 -v 90 slide.rotate;
+createNode -n "smear" azCompBlur; connectAttr -f slide.message smear.input[0];
+setKeyframe -t 1 -v 0 smear.sizeX; setKeyframe -t 24 -v 30 smear.sizeX; setAttr smear.sizeY 0;
+createNode -n "out" azCompWrite; connectAttr -f smear.message out.input[0]; setAttr -type "string" out.file "a_card_slid_and_blurred/card.####.exr";
+mantisSave("compositing", "a_card_slid_and_blurred");
+
+// A picture kept as a layer: the sky copied into a layer of its own and written with every channel in an EXR, then
+// read back and that layer brought into the picture again.
+file -f -new;
+createNode -n "sky" azCompRead; setAttr -type "string" sky.file ($gMantisImages + "sky_clear.hdr");
+createNode -n "keep" azCompShuffle; connectAttr -f sky.message keep.input[0]; setAttr -type "string" keep.outLayer "plate";
+createNode -n "darken" azCompGrade; connectAttr -f keep.message darken.input[0]; setAttr darken.gain 0.2 0.2 0.2;
+createNode -n "layered" azCompWrite; connectAttr -f darken.message layered.input[0]; setAttr -type "string" layered.file "a_picture_kept_as_a_layer/layered.####.exr";
+setAttr layered.useTimeSlider 0; setAttr layered.startFrame 1; setAttr layered.endFrame 1;
+createNode -n "again" azCompRead; setAttr -type "string" again.file "images/a_picture_kept_as_a_layer/layered.####.exr";
+createNode -n "back" azCompShuffle; connectAttr -f again.message back.input[0]; setAttr -type "string" back.inLayer "plate";
+createNode -n "restored" azCompWrite; connectAttr -f back.message restored.input[0]; setAttr -type "string" restored.file "a_picture_kept_as_a_layer/restored.####.png";
+setAttr restored.useTimeSlider 0; setAttr restored.startFrame 1; setAttr restored.endFrame 1;
+mantisSave("compositing", "a_picture_kept_as_a_layer");
+
+// What goes wrong: a Read naming no file, a Read of a file that is not there, a Write with nothing wired in, and two
+// nodes wired round into each other. Opening it says nothing; running its Writes says which node and why.
+file -f -new;
+createNode -n "nothingNamed" azCompRead;
+createNode -n "gone" azCompRead; setAttr -type "string" gone.file "no_such_folder/no_such_plate.####.exr";
+createNode -n "goneGraded" azCompGrade; connectAttr -f gone.message goneGraded.input[0];
+createNode -n "toGone" azCompWrite; connectAttr -f goneGraded.message toGone.input[0];
+createNode -n "lonely" azCompWrite;
+createNode -n "roundA" azCompGrade; createNode -n "roundB" azCompBlur;
+connectAttr -f roundA.message roundB.input[0]; connectAttr -f roundB.message roundA.input[0];
+createNode -n "toRound" azCompWrite; connectAttr -f roundB.message toRound.input[0];
+mantisSave("compositing", "a_network_that_cannot_be_written");
+
 // ==================================================================================================== Machine Learning
 
 // Two of these were examples until 15/12/2026, when the_smith_and_the_apprentice took their place.

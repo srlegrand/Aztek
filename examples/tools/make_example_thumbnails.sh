@@ -3,7 +3,9 @@
 # `name.thumb.png` beside it. `name.txt` may give the frame (`frame: 60`; the scene is played up to it from its start,
 # so a simulation has run) and the camera (`camera: shotCam`); else the frame the scene was saved at, through the
 # scene's own renderable camera, or persp when it has none. `picture: view` takes it from the view instead, under
-# Xvfb, for what Harold does not draw (particles, curves, joints); that needs xvfb-run and ImageMagick. `before:` is
+# Xvfb, for what Harold does not draw (particles, curves, joints); that needs xvfb-run and ImageMagick. `picture: comp`
+# takes it from what the scene's first compositing Write node (azCompWrite) writes at the frame (1 when none is
+# given), for a Compositing example whose point is its network's picture; it needs ImageMagick. `before:` is
 # a line of MEL run just before the picture is taken.
 #
 #   examples/tools/make_example_thumbnails.sh [--app build/Aztek/AppRun] [--samples 6] [--missing] [filter ...]
@@ -43,7 +45,19 @@ while IFS= read -r scene; do
   rm -rf "$TMP"/*
   start=$(date +%s)
   made=
-  if [ "$picture" = view ]; then
+  if [ "$picture" = comp ]; then
+    {
+      echo "file -f -o \"$PWD/$scene\";"
+      echo "$before"
+      echo "string \$w[] = \`ls -type azCompWrite\`;"
+      echo "setAttr -type \"string\" (\$w[0] + \".file\") \"$TMP/comp.png\";"
+      echo "compRun -frame ${frame:-1} \$w[0];"
+    } > "$TMP/comp.mel"
+    if timeout 600 "$APP" --batch --script "$TMP/comp.mel" < /dev/null > "$TMP/log" 2>&1 && [ -s "$TMP/comp.png" ] \
+        && convert "$TMP/comp.png" -resize 480x270! "$TMP/thumb.png" >> "$TMP/log" 2>&1; then
+      made=$TMP/thumb.png
+    fi
+  elif [ "$picture" = view ]; then
     [ -n "$frame" ] && echo "{ float \$f; for (\$f = \`playbackOptions -q -min\`; \$f <= $frame; \$f++) currentTime \$f; }" > "$TMP/view.mel"
     [ -n "$frame" ] || echo "" > "$TMP/view.mel"
     echo "$before" >> "$TMP/view.mel"

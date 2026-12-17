@@ -40,6 +40,7 @@ SHOTS = [
     ("lighting", "lighting/the_night_market.ma", "midnight", "mantis-lighting-layers-market", 60),
     ("compute", "../../tests/unit_scenes/compute/five_outputs_one_job.ma", "allOfIt", "mantis-context-compute"),
     ("compute", "compute/the_mill_overnight.ma", "tonight", "mantis-example-mill", 48),
+    ("compositing", "compositing/a_boat_for_the_bay.ma", "greenKey", "mantis-context-compositing", 24),
     ("ml", "../../tests/unit_scenes/machine_learning/one_model_three_questions.ma", "ask1", "mantis-context-ml"),
     ("ml", "machine_learning/the_smith_and_the_apprentice.ma", "learnedSwing", "mantis-example-smith", 12),
     ("realtime", "../../tests/unit_scenes/real_time/a_coin_game.ma", "ring", "mantis-context-realtime"),
