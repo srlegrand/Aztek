@@ -682,6 +682,12 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Compute, the render scenes again after 7.1c1 (`AZTEK_STABILITY_SCENES='*render*'
+  context_stability.py compute compute` under Xvfb). All 8 scenes passed and Aztek was there at the end, in 36 minutes
+  where the pass of the morning did not get past `a_night_of_renders` in 25: each render node's Run started a process
+  of its own and the next press, on the same button, cancelled it (lines say which frames were kept); a node deleted
+  by the pass ended its process. No dialog; the only error lines were `renderJob`'s 34 tasks failing with exit 127,
+  as its hosts (render01 to render04) do not exist here. No render process was left when the pass ended.
 - 17/12/2026: Harold 7.1c1, a render node's Run in the background (`crates/aztek_host/src/render_bg.rs`). Run on an
   `azRenderOut` is `outputRun -background`: a copy of the scene as it is, named as the scene, rendered a frame at a
   time by `aztek --batch --script` at a lower priority; the command returns at once, the idle step reads how far it is,
