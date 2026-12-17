@@ -317,7 +317,7 @@ How an item is worked:
          17/12/2026 (see Done).
        - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
          settings and camera, a product of the scene's AOVs; a row's settings edited in place. (in progress, 17/12/2026 14:40 UTC)
-       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process.
+       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process. (in progress, 17/12/2026 15:40 UTC)
      - e4. Variants and per-shot overrides on a shared sequence as layers. (in progress, 17/12/2026 13:40 UTC)
    - f. A live Harold preview in the context: done 17/12/2026 (see Done).
 
