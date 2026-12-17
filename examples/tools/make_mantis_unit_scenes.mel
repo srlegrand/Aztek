@@ -923,6 +923,66 @@ editRenderLayerAdjustment keyShape.color keyShape.intensity ($settings[0] + ".AA
 setAttr keyShape.color -type double3 1 0.6 0.3; setAttr keyShape.intensity 320; setAttr ($settings[0] + ".AASamples") 6;
 mantisSave("lighting", "three_layers_and_their_overrides");
 }
+// The reference's render setup, as its files hold one, made node by node: a beauty layer whose collections pick the
+// ball and box (their shapes cast no shadow) and the key light (brighter), and a shadow layer that holds the floor by
+// path, a collection turned off, and the render settings' width overridden. Opened, its layers drive rs_beauty and
+// rs_shadow (Lighting 6.1d3a).
+{
+file -f -new;
+polyPlane -n "floor" -w 20 -h 20;
+mantisColor("floor", 0.55, 0.5, 0.45, 0.8, 0);
+polySphere -n "ball" -r 1; move -1.5 1 0 ball;
+mantisColor("ball", 0.85, 0.2, 0.15, 0.3, 0);
+polyCube -n "box" -w 1.6 -h 1.6 -d 1.6; move 1.5 0.8 0 box;
+float $checkA[] = {0.9, 0.85, 0.7};
+float $checkB[] = {0.2, 0.3, 0.6};
+mantisPattern("box", "checker", $checkA, $checkB, 4, 0.5);
+spotLight -n "key" -intensity 120 -coneAngle 60; move 0 7 5 key; rotate -50 0 0 key;
+pointLight -n "rim" -intensity 30 -rgb 0.6 0.7 1; move -4 3 -4 rim;
+camera -n "shotCam"; move 0 4 11 shotCam; rotate -15 0 0 shotCam;
+createNode renderSetup -n "renderSetup";
+createNode renderSetupLayer -n "beauty";
+createRenderLayer -empty -n "rs_beauty";
+createNode renderSetupLayer -n "shadow";
+createRenderLayer -empty -n "rs_shadow";
+connectAttr beauty.msg renderSetup.frl; connectAttr shadow.msg renderSetup.lrl;
+connectAttr rs_beauty.msg beauty.lrl; connectAttr rs_shadow.msg shadow.lrl;
+connectAttr renderSetup.lit beauty.pls; connectAttr renderSetup.lit shadow.pls; connectAttr beauty.nxt shadow.prv;
+// beauty: props (ball, box) and under it their shapes with shadows off; then the key lights, brighter.
+createNode collection -n "props"; createNode simpleSelector -n "propsSelector";
+setAttr -type "string" propsSelector.pattern "ball, box";
+connectAttr propsSelector.c props.sel; connectAttr beauty.lit props.pls;
+createNode collection -n "propShapes"; createNode simpleSelector -n "propShapesSelector";
+setAttr -type "string" propShapesSelector.pattern "*"; setAttr propShapesSelector.typeFilter 2;
+connectAttr propShapesSelector.c propShapes.sel; connectAttr propsSelector.out propShapesSelector.in;
+connectAttr props.lit propShapes.pls; connectAttr props.en propShapes.pen;
+createNode absOverride -n "castsShadows";
+addAttr -sn "atv" -ln "attrValue" -at bool castsShadows; setAttr castsShadows.attrValue 0;
+setAttr -type "string" castsShadows.attribute "castsShadows";
+connectAttr propShapes.lit castsShadows.pls; connectAttr propShapes.en castsShadows.pen;
+createNode collection -n "keys"; createNode simpleSelector -n "keysSelector";
+setAttr -type "string" keysSelector.pattern "::*key*"; setAttr keysSelector.typeFilter 4;
+connectAttr keysSelector.c keys.sel; connectAttr beauty.lit keys.pls; connectAttr props.nxt keys.prv;
+createNode absOverride -n "intensity";
+addAttr -sn "atv" -ln "attrValue" -at "float" intensity; setAttr intensity.attrValue 400;
+setAttr -type "string" intensity.attribute "intensity";
+connectAttr keys.lit intensity.pls; connectAttr keys.en intensity.pen;
+// shadow: the render settings' width, the floor by path, and a collection turned off.
+createNode renderSettingsCollection -n "RenderSettingsCollection"; createNode simpleSelector -n "RenderSettingsCollectionSelector";
+setAttr -type "string" RenderSettingsCollectionSelector.staticSelection "defaultRenderGlobals\ndefaultResolution";
+connectAttr RenderSettingsCollectionSelector.c RenderSettingsCollection.sel; connectAttr shadow.lit RenderSettingsCollection.pls;
+createNode absUniqueOverride -n "width";
+addAttr -sn "atv" -ln "attrValue" -at long width; setAttr width.attrValue 320;
+setAttr -type "string" width.attribute "width"; setAttr -type "string" width.targetNodeName "defaultResolution";
+connectAttr RenderSettingsCollection.lit width.pls; connectAttr RenderSettingsCollection.en width.pen;
+createNode collection -n "catcher"; createNode simpleSelector -n "catcherSelector";
+setAttr -type "string" catcherSelector.staticSelection "|floor";
+connectAttr catcherSelector.c catcher.sel; connectAttr shadow.lit catcher.pls; connectAttr RenderSettingsCollection.nxt catcher.prv;
+createNode collection -n "off"; createNode simpleSelector -n "offSelector";
+setAttr -type "string" offSelector.pattern "box"; setAttr off.selfEnabled 0;
+connectAttr offSelector.c off.sel; connectAttr shadow.lit off.pls; connectAttr catcher.nxt off.prv;
+mantisSave("lighting", "a_render_setup_of_two_layers");
+}
 // Gobos: a spot throws the picture of an arched window (an image) on a wall, a faint fill on the rest.
 {
 file -f -new;
