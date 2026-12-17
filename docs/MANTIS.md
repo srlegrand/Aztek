@@ -2831,6 +2831,13 @@ and a frame takes seconds, so a game plays in slow motion there: a step is at mo
 What is here is the base: inputs, signals, logic, copies and a way to ship. Not in yet: its own renderer settings and
 post effects, sound and MIDI in, video in and out, particles and physics driven from the graph, and a scripting node.
 
+## The node language
+
+Designed, not built (17/12/2026). docs/NODE_LANGUAGE.md is the study of the languages of this kind and the design of
+a small one for writing nodes that run over points, faces, particles, pixels or copies, or once per Real-Time step:
+typed, compiled when first run, on every core or the GPU, and unable to crash, hang or reach outside its inputs. Its
+name and the questions in its section 7 are srlegrand's; no code is written until he has read it.
+
 ## Motion capture
 
 In the Rig & Animation context's menu, and as commands:

@@ -885,7 +885,8 @@ stage's.*
 
 From [docs/MANTIS_PLAN.md](docs/MANTIS_PLAN.md), in order: compositing networks in Aztek's own scene format once
 there are any; the rest of a USD lighting context; the Lighting context's preview in a process of its own; a Compositing
-context; a small compiled language for writing nodes; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
+context; a small compiled language for writing nodes, whose study and design are in
+[docs/NODE_LANGUAGE.md](docs/NODE_LANGUAGE.md) waiting to be read before it is built; models on the GPU and more kinds of them; sound, video, physics and a scripting node in Real-Time; mesh
 colliders and joint limits in the ragdoll pass; and a design for an assistant inside Aztek that works through
 commands.
 

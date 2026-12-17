@@ -370,7 +370,9 @@ How an item is worked:
    be. It runs in the Real-Time graph every step. Study what the existing languages of this kind do well before
    designing; write up the design in docs/ before building.
    Slices:
-   - a. The study and the design written up in docs/, no code (in progress, 17/12/2026 21:40 UTC).
+   - a. The study and the design written up in docs/, no code: done 17/12/2026 (see Done).
+   - b to h are the build, in the order docs/NODE_LANGUAGE.md section 6 gives. Not to be taken until srlegrand has
+     read the design and answered its questions (see Questions for srlegrand).
 
 ## 10. Machine Learning
 
@@ -402,6 +404,12 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- The node language 9.1a (17/12/2026): docs/NODE_LANGUAGE.md is the study and the design; nothing is built until you
+  have read it. Its section 7 asks: the name of the language, its file extension, the node and the commands (working
+  names `azk`, `azKernel`, `kernelCheck`); whether a kernel should transform elements and nothing else, with MEL and
+  Python for scripts; 32-bit `float` on every back end so the processor and the GPU agree (Real-Time's nodes are 64-bit);
+  whether a native back end may later add Cranelift (Apache-2.0 with the LLVM exception); and anything in the syntax
+  to change before code is written.
 - Lighting 6.1e4b (17/12/2026): a stage's shots are built under working names kept in
   `crates/aztek_usd/src/shots.rs`: the command `usdShot`, and the `customLayerData` keys `sequence` (on the sequence's
   layer) and `shot` (on each shot's layer) that say which layer is which. Pipelines mark such layers in many ways; are
@@ -693,6 +701,14 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: The node language 9.1a, the study and the design (docs/NODE_LANGUAGE.md), no code. What VEX, Blender's
+  fields, Niagara, OSL, the shading languages, Slang, ISPC, Halide, Taichi and Futhark each do well and what is taken
+  from each; the language (the run-over domain first, `param`, `attr`, `state`, `out` with reductions, images and a
+  second mesh as inputs, shader types and maths, no recursion, no unbounded loop, nothing outside its inputs); how it
+  runs (a compiler with no scene dependency, unconnected params folded per node, a safe batch interpreter on every
+  core, the GPU through `naga` and Vulkan, a native back end later only if measured to be needed); how it never
+  crashes, hangs or runs out of memory; the `azKernel` node in each context; the build cut into slices b to h. Left:
+  all of the build, waiting on srlegrand's answers.
 - 17/12/2026: Harold 7.1c2, the viewport's Harold picture made by a process of its own (`crates/aztek_host/src/view_worker.rs`).
   Each view with Harold chosen has a worker, `aztek --batch --script view.py` at a lower priority, fed lines on its
   input: a copy of the scene when it changed (written quietly, at most every 0.3 s), the frame, the view's eye and size.
