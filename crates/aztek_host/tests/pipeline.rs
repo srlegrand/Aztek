@@ -516,3 +516,30 @@ fn a_kubernetes_job_name_is_one_kubernetes_takes() {
     assert_ne!(name, write(&mut c, "20261215-080001").lines().find_map(|l| l.strip_prefix("  name: ")).unwrap());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A render node renders every renderable layer, each into its folder, or the layers it names; a name that is no
+/// layer fails the run and the scene's current layer stays.
+#[test]
+fn a_render_node_renders_by_layer() {
+    let mut c = Core::new();
+    let dir = render_scene(&mut c, "by-layer");
+    c.mel_checked("polySphere -n ball; createRenderLayer -n ballPass ball; createRenderLayer -n boxPass -mc box; createRenderLayer -n offPass -empty; setAttr offPass.renderable 0;").unwrap();
+    assert_eq!(c.mel_checked("getAttr beauty.renderLayers").unwrap(), json!(""));
+    let files = strings(&c.mel_checked("outputRun beauty").unwrap());
+    let tail: Vec<String> = files.iter().map(|f| f.replace('\\', "/").rsplit('/').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("/")).collect();
+    assert_eq!(tail.len(), 3, "{files:?}");
+    assert!(tail[0].starts_with("masterLayer/") && tail[1].starts_with("ballPass/") && tail[2].starts_with("boxPass/"), "{tail:?}");
+    for f in &files {
+        assert!(std::path::Path::new(f).is_file(), "{f}");
+    }
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), json!("boxPass"));
+    c.mel_checked("setAttr -type \"string\" beauty.renderLayers \"ballPass\";").unwrap();
+    let files = strings(&c.mel_checked("outputRun beauty").unwrap());
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(files[0].replace('\\', "/").contains("/ballPass/"), "{files:?}");
+    c.mel_checked("setAttr -type \"string\" beauty.renderLayers \"ballPass,nothing\";").unwrap();
+    let e = c.mel_checked("outputRun beauty").unwrap_err();
+    assert!(e.to_string().contains("nothing is not a render layer"), "{e}");
+    assert_eq!(c.mel_checked("editRenderLayerGlobals -q -crl").unwrap(), json!("boxPass"));
+    let _ = std::fs::remove_dir_all(dir);
+}

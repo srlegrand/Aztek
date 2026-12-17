@@ -54,7 +54,7 @@ pub extern "C" fn aztek_render_image(aov: *const c_char, snapshot: i32, exposure
 
 fn usage() -> i32 {
     eprintln!(
-        "aztek -render [options] file.ma\n  -s start  -e end  -b by      frames (default: the render settings', or the current frame)\n  -cam name                    camera\n  -x width  -y height          resolution\n  -rd dir                      output folder\n  -im prefix                   file name prefix, tokens <Scene> <Camera> <RenderLayer> <AOV>\n  -of format                   exr, png, tif, jpg or tga\n  -as n                        camera (AA) samples"
+        "aztek -render [options] file.ma\n  -s start  -e end  -b by      frames (default: the render settings', or the current frame)\n  -cam name                    camera\n  -x width  -y height          resolution\n  -rd dir                      output folder\n  -im prefix                   file name prefix, tokens <Scene> <Camera> <RenderLayer> <AOV>\n  -of format                   exr, png, tif, jpg or tga\n  -as n                        camera (AA) samples\n  -rl names                    render layers, comma between names (masterLayer is the default layer);\n                               every renderable layer without it, each into a folder of its own"
     );
     2
 }
@@ -66,7 +66,7 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
     let mut file = None;
     let (mut start, mut end, mut by) = (None, None, 1.0);
     let mut req = Request::default();
-    let (mut dir, mut prefix, mut format, mut aa) = (None, None, None, None);
+    let (mut dir, mut prefix, mut format, mut aa, mut layers) = (None, None, None, None, None::<String>);
     let mut i = 1;
     while i < args.len() {
         let a = args[i].as_str();
@@ -87,6 +87,14 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
             "-im" => prefix = take(&mut i),
             "-of" => format = take(&mut i),
             "-as" => aa = take(&mut i).and_then(|x| x.parse::<i64>().ok()),
+            "-rl" | "-renderLayer" => match take(&mut i) {
+                // Several -rl add up, as the names in one do.
+                Some(l) => layers = Some(layers.map_or(l.clone(), |was| format!("{was},{l}"))),
+                None => {
+                    eprintln!("aztek -render: -rl wants the names of render layers");
+                    return usage();
+                }
+            },
             "-h" | "-help" | "--help" => return usage(),
             other if other.starts_with('-') => {
                 eprintln!("aztek -render: unknown option {other}");
@@ -159,7 +167,18 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
             }
         }
     };
-    match commands::render_frames(&mut s, &req, &frames) {
+    let layers = match commands::batch_layers(&s.graph, layers.as_deref()) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("Harold: -rl: {e}");
+            return 1;
+        }
+    };
+    if layers.len() > 1 {
+        let names: Vec<String> = layers.iter().map(|&l| commands::layer_file_name(&s.graph, l)).collect();
+        eprintln!("Harold: rendering {} render layers: {}", layers.len(), names.join(", "));
+    }
+    match commands::render_layers(&mut s, &req, &frames, &layers) {
         Ok(files) => {
             for l in &s.extras.harold.log {
                 eprintln!("Harold: {l}");

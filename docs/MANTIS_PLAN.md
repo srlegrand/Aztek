@@ -288,10 +288,16 @@ How an item is worked:
            (see Done).
          - d3b2. The `renderSetup` MEL command and the other commands scripts call on a setup.
          - d3b3. The basics of the Render Setup window.
-         - d3b4. The setup's nodes in the Lighting context.
+         - d3b4. The setup's nodes in the Lighting context. (in progress, 17/12/2026 01:45 UTC)
        - d3c. Relative overrides, the light and AOV collections, and a setup layer that follows the scene while
          current.
-     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node. (in progress, 16/12/2026 23:45 UTC)
+     - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
+       Slices of d4:
+       - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
+         Render layers, Compute's `azRenderOut.renderLayers`, a folder per layer, `renderSettings -layer`: done
+         17/12/2026 (see Done).
+       - d4b. The Render View: a layer chosen in its toolbar rendered without making it current in the scene, and its
+         images kept by layer.
    - e. A stage's lighting: its lights, their links (USD's collections), render settings and products as prims,
      variants, and per-shot overrides on a shared sequence as layers.
    - f. A live Harold preview in the context.
@@ -357,6 +363,10 @@ How an item is worked:
   filter is one of five numbers, and `createAbsoluteOverride` on an ordinary collection makes an `absOverride` (on the
   render settings collection an `absUniqueOverride`). Could a script for the reference that builds a setup, with the file
   it saves, be put in the ignored folder to check against?
+- Lighting 6.1d4a (17/12/2026): a batch render of a scene with layers writes each layer's images into a folder named
+  after the layer (`masterLayer` for the default one, a render setup's layer by its own name), unless the prefix has
+  `<RenderLayer>`; a non-renderable layer named with `-rl` is rendered all the same. Both from memory of the
+  reference, not checked against it. Right?
 - Lighting 6.1d1 (16/12/2026): the reference's legacy render layers are written from memory of its files (`rlio` into
   `dsm`, `adjs[k].plg` and `.val`, the manager's `rlmi` and `crl`, the default layer's adjustments holding the values
   outside the current layer), and the viewport drawing only the current layer's members and new objects joining the
@@ -613,6 +623,21 @@ How an item is worked:
   layers rendered by Harold (`docs/mantis-lighting-render-setup-script.png`). Checked: `render_layers`, `render_setup`,
   `examples_open`, `ma_file`, `mantis_examples`, `scene_format`, `context_graph`, `python`, `batch`,
   `tools/compat/run.py` (7 of 9, as before). Left: d3b2 to d3b4; `encode` and `decode`, `names()`, relative overrides.
+- 17/12/2026: Lighting 6.1d4a, batch renders by layer. `aztek -render`, `hrender -batch` and `render -batch` render
+  once for each renderable layer (each made current in turn, the one current before current again at the end, also
+  after a failure), each into a folder named after it unless the prefix has `<RenderLayer>`; `-rl` (and `hrender
+  -renderLayer`) names the layers, `masterLayer` the default one, `on` and `off` as the reference takes them; a wrong
+  name renders nothing. Render Sequence has Render layers; Compute's `azRenderOut` has `renderLayers`;
+  `renderSettings -layer` names a layer's images; a render setup's layer goes by its own name (`beauty`, not
+  `rs_beauty`) in folders and in `-rl`. Found and fixed: Render Sequence's output folder was the first
+  image's folder, so a prefix with folders in it was taken twice. Unit scene `layers_rendered_one_by_one`. Checked:
+  `aztek_scene` `render_layers` (six new tests) and `harold`, `aztek_host` `pipeline` (one new test), `mantis_examples`,
+  `scene_format`, `batch`, `tools/compat/run.py`, the command line the wrong ways (an unknown layer, `-rl` with no
+  name, a missing file, a layer not renderable named), and under Xvfb `tools/ui_checks/render_sequence_layers.py`.
+  Left: the Render View (6.1d4b).
+- 17/12/2026: Stability pass, Lighting, the five render layer scenes (`AZTEK_STABILITY_SCENES='*layer*'
+  context_stability.py lighting lighting` under Xvfb, `layers_rendered_one_by_one` among them): every button, menu
+  entry, Tab entry and drag pressed; Aztek still there at the end, no error lines.
 - 16/12/2026: Lighting 6.1d3a, the reference's render setup in files (`crates/aztek_scene/src/render_setup.rs`).
   `renderSetup`, `renderSetupLayer`, `collection`, `renderSettingsCollection`, `simpleSelector`, `absOverride` and
   `absUniqueOverride` are node types of the built-in plug-in `aztekRenderSetup` (found as `renderSetup.py`), read and
