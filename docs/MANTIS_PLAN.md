@@ -311,7 +311,7 @@ How an item is worked:
      - e2. Making and breaking a stage light's links from the Lighting context (wires to prims, the Tab menu).
      - e3. Render settings and products as prims.
      - e4. Variants and per-shot overrides on a shared sequence as layers.
-   - f. A live Harold preview in the context.
+   - f. A live Harold preview in the context. (in progress, 17/12/2026 10:45 UTC)
 
 ## 7. Harold in the viewport
 
