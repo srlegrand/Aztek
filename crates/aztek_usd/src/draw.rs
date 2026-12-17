@@ -80,6 +80,8 @@ pub struct Item {
     /// The prim, for picking and selection: the instance root for anything inside an instance.
     pub prim: Rc<str>,
     pub depends_on_time: bool,
+    /// A small shape standing for a light or a camera: drawn in the view, never rendered.
+    pub glyph: bool,
 }
 
 
@@ -858,11 +860,12 @@ impl Scene {
         if found.is_empty() {
             return;
         }
+        let glyph = ty == "camera" || is_light(&ty);
         let mut list = Vec::with_capacity(found.len() * places.len());
         for (w, name) in &places {
             let world = posed_at.unwrap_or(*w);
             for &(g, l) in &found {
-                list.push(Item { geom: g, look: l, world, prim: name.clone(), depends_on_time: varying });
+                list.push(Item { geom: g, look: l, world, prim: name.clone(), depends_on_time: varying, glyph });
             }
         }
         self.by_prim.insert(key, list);
