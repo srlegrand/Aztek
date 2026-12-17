@@ -297,6 +297,9 @@ named after it, or the layers `-rl` names.
 ![Three Harold renders of a still life of a vase, a bowl and two apples: outside the render setup, in its warm layer with the key light orange and the apples casting no shadow, and in its rimOnly layer lit by the cool rim light alone](docs/mantis-lighting-render-setup-script.png)
 *`a_render_setup_made_by_a_script` (a unit scene) whose setup a Python script made with the reference's model, rendered by Harold outside the setup, in `warm` and in `rimOnly`.*
 
+![Aztek with the Script Editor over the view: a Python script that takes the render setup's instance, switches to its warm layer and prints the layers, the visible one, the key light's orange colour and the apples casting no shadow](docs/mantis-lighting-render-setup-script-editor.png)
+*The same scene in the interface: a script switches to `warm` through the model, and the Script Editor shows what the layer set.*
+
 ![The last act in Harold: the king lit by the follow spot alone, the jester by the candle in dappled light cut square by barn doors, a window of moonlight thrown on the backdrop, the moon dimmed by a cloud's shadow, the seats under the house lights](examples/mantis/lighting/the_last_act.thumb.png)
 *`the_last_act` rendered by Harold: each light lights only its own part of the stage; a cloud's shadow crosses the painted moon, a gobo throws an arched window on the backdrop, and the jester's corner is dappled as if through leaves, cut square by barn doors.*
 

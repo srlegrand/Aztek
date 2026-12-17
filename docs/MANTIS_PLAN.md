@@ -620,7 +620,8 @@ How an item is worked:
   `aztek_host/tests/render_setup_api.rs` (made, switched, edited while visible, undo, saved and opened, deleted while
   visible, 40 layers, empty and repeated names, a missing plug, a relative override refused, a deleted handle, a new
   scene); unit scene `a_render_setup_made_by_a_script`, written by the model from `make_mantis_unit_scenes.mel`; its three
-  layers rendered by Harold (`docs/mantis-lighting-render-setup-script.png`). Checked: `render_layers`, `render_setup`,
+  layers rendered by Harold (`docs/mantis-lighting-render-setup-script.png`); in the interface under Xvfb, a script
+  switching to `warm` with the Script Editor open (`docs/mantis-lighting-render-setup-script-editor.png`). Checked: `render_layers`, `render_setup`,
   `examples_open`, `ma_file`, `mantis_examples`, `scene_format`, `context_graph`, `python`, `batch`,
   `tools/compat/run.py` (7 of 9, as before). Left: d3b2 to d3b4; `encode` and `decode`, `names()`, relative overrides.
 - 17/12/2026: Lighting 6.1d4a, batch renders by layer. `aztek -render`, `hrender -batch` and `render -batch` render
