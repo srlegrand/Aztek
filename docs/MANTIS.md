@@ -1148,7 +1148,8 @@ way, under `requires "renderSetup.py"` (Aztek's built-in plug-in `aztekRenderSet
   override of the same plug wins. An item turned off (`selfEnabled` 0), or under one turned off, adds nothing.
 
 What a setup layer picks becomes its render layer's members, and its overrides that layer's adjustments, when the file
-is read and each time the layer is made current. So `editRenderLayerGlobals -currentRenderLayer rs_beauty` shows and
+is read, each time the layer is made current, and while it is current after any command that changes what it would
+come to (see "A setup layer that follows the scene" below). So `editRenderLayerGlobals -currentRenderLayer rs_beauty` shows and
 renders the layer as the setup says, and switching back puts every value back, as for any render layer. A file saved
 in a setup layer opens in it. The driven layer's members are written as the reference writes them; its adjustments are
 not written, since they are worked out again from the overrides.
@@ -1163,6 +1164,47 @@ lighting setup published on GitHub, not kept here). Where a file gives only a sh
 `pic`) the long name is Aztek's; attributes no file showed (`selfEnabled`, `isolateSelected`) use their long name as
 their short one; typeFilter 1 and 3 are by their order in the reference's menu. None of it was checked against the
 reference itself here.
+
+### A setup layer that follows the scene
+
+Since 17/12/2026 a setup layer follows the scene while it is current (Lighting 6.1d3c3,
+`render_setup::follow`), without being made current again:
+
+- An object made, renamed, moved under another parent or deleted joins or leaves the layer as its collections now pick
+  it, and takes or gives back the overrides: a light named like `lantern*` hung while `festival` is current is
+  red-orange and doubled at once; one named otherwise does not join, as it would join a render layer no setup drives.
+- An override, selector or collection changed by any command (`setAttr` on its value or on a part of a colour,
+  its pattern or named objects, its type filter, `selfEnabled`, a connection, a script through the Python model, the
+  Render Setup window) takes effect at once; one deleted gives the values back.
+- It is done after each command, inside the command's undo step, so undo and redo take back and bring again what
+  followed from it. It is worked out again only when the setup's nodes, the scene's names or its connections changed
+  since last time, so a drag or a `setAttr` on an object costs only that check.
+- A plug whose override did not change keeps a value set on it by hand while the layer is current (until the layer is
+  made current again, which puts the setup's values back); one whose override changed takes the new value.
+- A warning (a name not in the scene, a kind of collection not applied yet) is said once while it lasts, not after
+  every command.
+
+Measured on 17/12/2026 on a machine of two cores, in batch with the release build: 1000 point lights made one by one
+from Python in `a_render_setup_of_two_layers` took 0.52 s outside the layers and 2.04 s with `beauty` current and its
+`keys` collection picking every light (`*`). Each command that makes, renames or connects something works the setup out
+again over the whole scene, so a script that makes thousands of objects in a setup layer is that much slower than
+outside one. The debug build of the tests: 300 lights, 0.11 s outside and 2.1 s in the layer.
+
+Also fixed on the way: a colour or vector attribute a file adds with children of its own names (an override's
+`attrValueR`, a relative override's `multiplyG` with a default of 1) was read with made up children `attrValueX` to `Z`
+and their defaults lost; they are now read and written with the file's names and defaults
+(`ma_file::an_added_colour_keeps_its_childrens_names_and_defaults`). The Python model's overrides of a colour now
+name their value's and factors' children after the plug's own (`attrValueR`, `multiplyG`), so the unit scenes
+`a_render_setup_made_by_a_script` and `a_render_setup_that_dims_and_tints` were written again with those names.
+
+Not followed: a value driving an override's `attrValue` through a connection, when that value changes without the
+connection changing (an animated override value); the layer takes it when made current again.
+
+Tests in `crates/aztek_scene/tests/render_setup_follow.rs` (made, renamed, deleted and undone; overrides, selectors and
+collections changed; a value set by hand kept; a render layer no setup drives still taking new objects; the setup's
+own nodes deleted while current; a new scene; 300 lights). The unit scene `a_render_setup_layer_that_follows_the_scene`
+is a market stall at night saved in `festival`, its last two lanterns hung while the layer was current. Checked under
+Xvfb by `tools/ui_checks/render_setup_follow.py`; picture `docs/mantis-lighting-render-setup-follow.png`.
 
 ### A render setup made by scripts
 
@@ -1245,9 +1287,9 @@ override with no attribute or value, one naming a node not in the scene (no wire
 a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
 `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
 
-Not yet: a wire dragged to a collection to add an object to it, the light and AOV collections,
-which are kept but not applied (6.1d3c2), and a setup layer that follows changes to the scene while it is current (it is worked
-out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
+Not yet: a wire dragged to a collection to add an object to it, and the light and AOV collections,
+which are kept but not applied (6.1d3c2). Since 17/12/2026 a setup layer follows the scene while it is current (6.1d3c3),
+so the nodes and lines here change with it. The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 
 ### The commands scripts call on a render setup
 

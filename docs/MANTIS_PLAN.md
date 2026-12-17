@@ -295,7 +295,7 @@ How an item is worked:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
            written, applied and made from the Python API: done 17/12/2026 (see Done).
          - d3c2. The light and AOV collections. (in progress, 17/12/2026 05:45 UTC)
-         - d3c3. A setup layer that follows the scene while current. (in progress, 17/12/2026 06:40 UTC)
+         - d3c3. A setup layer that follows the scene while current: done 17/12/2026 (see Done).
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
        - d4a. Batch renders by layer: `aztek -render -rl`, `hrender -batch` and `-renderLayer`, Render Sequence's
@@ -634,6 +634,17 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d3c3, a setup layer that follows the scene while current (`render_setup::follow`, run after
+  each command inside its undo step): objects made, renamed, reparented or deleted join and leave it as its collections
+  pick, overrides, selectors and collections changed by any command take effect at once, a value set by hand on a plug
+  whose override did not change is kept, each warning said once. Worked out again only when the setup's nodes, the
+  scene's names or its connections changed. On the way: a colour attribute a file adds with children of its own names
+  (`attrValueR`, `multiplyG -dv 1`) keeps them and their defaults when read and written, and the Python model names an
+  override's colour children after the plug's. Tests `render_setup_follow.rs`, `ma_file.rs`; unit scene
+  `a_render_setup_layer_that_follows_the_scene`; Xvfb check `tools/ui_checks/render_setup_follow.py`. Left: an
+  animated value driving an override's `attrValue` is taken only when the layer is made current again; a script that
+  makes thousands of objects in a setup layer is about four times slower than outside one (1000 lights: 2.04 s against
+  0.52 s, release, two cores).
 - 17/12/2026: Stability pass, Compute, the example `the_mill_overnight` only (`AZTEK_STABILITY_SCENES='the_mill*'
   context_stability.py compute compute` under Xvfb on a machine of two cores): stopped by its own 15 minute limit
   while still pressing (the last was Run on `setToUsd`), since each Run renders, draws or exports in turn. Aztek had not
