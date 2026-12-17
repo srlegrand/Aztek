@@ -1643,6 +1643,8 @@ fn actions(g: &Graph, id: NodeId) -> Vec<Value> {
         // While its run goes, the button ends it.
         "azInfer" if crate::ml::running(g, id) => vec![one("Cancel", format!("mlRun -cancel {path}"))],
         "azInfer" => vec![one("Run", format!("mlRun {path}"))],
+        // The renderer's settings: its live preview is Harold's picture; these render it in full, or change it.
+        "aiOptions" => vec![one("Render", "RenderIntoNewWindow".to_string()), one("Render Settings", "RenderGlobalsWindow".to_string())],
         // While it trains, the button ends the training.
         "azMLDeformer" if crate::ml_train::running(g, id) => vec![one("Cancel", format!("mlDeformerTrain -cancel {path}"))],
         "azRenderOut" | "azCacheOut" | "azScriptOut" | "azWaitOut" | "azUsdOut" | "azPlayblastOut" => vec![one("Run", format!("outputRun {path}"))],
@@ -1762,10 +1764,18 @@ fn rows(g: &Graph, id: NodeId) -> Vec<Value> {
 /// The height a swatch adds to its node: the picture's side and the room under it, in the network's units.
 pub const SWATCH_H: f64 = 72.0;
 
+/// The height the live preview adds to the render settings' node: the picture and the room under it.
+pub const PREVIEW_H: f64 = 96.0;
+
 /// The picture a node shows under its name, as Harold draws it (`haroldSwatch`): `ball` for a material, seen on a
-/// ball, `flat` for a texture, seen over the UV square. None for anything else (shading groups, utilities, objects).
+/// ball, `flat` for a texture, seen over the UV square; `render` for the renderer's settings, Harold's live picture
+/// of the scene through the render camera (`haroldPreview`). None for anything else (shading groups, utilities,
+/// objects).
 fn swatch(g: &Graph, id: NodeId) -> Option<&'static str> {
     let n = g.node(id)?;
+    if is_any(g, id, &["aiOptions"]) {
+        return Some("render");
+    }
     if aztek_scene::shading::is_material_type(n.ty()) {
         return Some("ball");
     }
@@ -1776,7 +1786,11 @@ fn swatch(g: &Graph, id: NodeId) -> Option<&'static str> {
 fn rows_height(g: &Graph, id: NodeId) -> f64 {
     let n = rows(g, id).len();
     let rows = if n == 0 { 0.0 } else { n as f64 * ROW_H + 6.0 };
-    rows + if swatch(g, id).is_some() { SWATCH_H } else { 0.0 }
+    rows + match swatch(g, id) {
+        Some("render") => PREVIEW_H,
+        Some(_) => SWATCH_H,
+        None => 0.0,
+    }
 }
 
 /// What a node shows as: its shape's type for an object (mesh, camera, a light), `group` for an empty transform.
