@@ -4,7 +4,9 @@
 # The objects are thin handles on the scene's nodes (render_setup.rs holds what they mean): `renderSetup`, its
 # `renderSetupLayer`s, their `collection`s and `renderSettingsCollection`, each collection's `simpleSelector`, and the
 # overrides under them: `absOverride`s and `absUniqueOverride`s set a value, `relOverride`s and `relUniqueOverride`s
-# scale and shift the value outside the layer by their `multiply` and `offset` (Lighting 6.1d3c1). Lists are linked as the reference's files link them: a parent's
+# scale and shift the value outside the layer by their `multiply` and `offset` (Lighting 6.1d3c1). A layer's lights
+# collection picks every light and holds a collection for each light it changes; its AOV collection holds a collection
+# for each AOV it changes, whose selector names the `aiAOV` node (Lighting 6.1d3c2). Lists are linked as the reference's files link them: a parent's
 # `listItems` into each child's `parentList`, a child's `next` into the following one's `previous`. Each setup layer
 # drives a render layer named `rs_` and its name. Every call that changes the setup is one undo step, and when the
 # layer it changes is the visible one, the render layer is brought in line at once.
@@ -53,6 +55,14 @@ class typeIDs(object):
     absUniqueOverride = _TypeId("absUniqueOverride")
     relOverride = _TypeId("relOverride")
     relUniqueOverride = _TypeId("relUniqueOverride")
+    lightsCollection = _TypeId("lightsCollection")
+    lightsChildCollection = _TypeId("lightsChildCollection")
+    aovCollection = _TypeId("aovCollection")
+    aovChildCollection = _TypeId("aovChildCollection")
+    aovChildSelector = _TypeId("arnoldAOVChildSelector")
+
+
+_COLLECTION_TYPES = ("collection", "renderSettingsCollection", "lightsCollection", "lightsChildCollection", "aovCollection", "aovChildCollection")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -150,6 +160,11 @@ def _wrap(node):
         "absUniqueOverride": AbsUniqueOverride,
         "relOverride": RelOverride,
         "relUniqueOverride": RelUniqueOverride,
+        "lightsCollection": LightsCollection,
+        "lightsChildCollection": LightsChildCollection,
+        "aovCollection": AOVCollection,
+        "aovChildCollection": AOVChildCollection,
+        "arnoldAOVChildSelector": AOVChildSelector,
     }.get(t)
     return cls(node) if cls else None
 
@@ -318,6 +333,26 @@ class SimpleSelector(_Node):
     @_undoable
     def setFilterType(self, value):
         cmds.setAttr(self.name() + ".typeFilter", int(value))
+        _refresh(self._layer())
+
+    def collection(self):
+        users = _destinations(self.name() + ".collection")
+        return _wrap(users[0]) if users else None
+
+    def _layer(self):
+        users = _destinations(self.name() + ".collection")
+        return _layer_of(users[0]) if users else None
+
+
+class AOVChildSelector(_Node):
+    """What an AOV child collection picks: the one AOV node (`aiAOV`) it names."""
+
+    def getAOVNodeName(self):
+        return cmds.getAttr(self.name() + ".arnoldAOVNodeName") or ""
+
+    @_undoable
+    def setAOVNodeName(self, name):
+        cmds.setAttr(self.name() + ".arnoldAOVNodeName", name or "", type="string")
         _refresh(self._layer())
 
     def collection(self):
@@ -591,7 +626,7 @@ class Collection(_ListItem):
 
     def getSelector(self):
         sel = _sources(self.name() + ".selector")
-        return SimpleSelector(sel[0]) if sel else None
+        return _wrap(sel[0]) if sel else None
 
     def getChildren(self):
         return [w for w in (_wrap(c) for c in _children(self.name())) if w is not None]
@@ -674,11 +709,53 @@ class RenderSettingsCollection(Collection):
         return o
 
 
-def _make_collection(type_name, name, parent, parent_obj):
+class LightsCollection(Collection):
+    """A layer's lights: it picks every light in the scene, so each is in the layer, and holds a collection for each
+    light the layer changes."""
+
+    @_undoable
+    def createCollection(self, name):
+        """A collection of one light under it: its selector takes lights. When `name` is a node in the scene (a light or
+        its transform), the selector names it; else it names none until given one."""
+        node = _make_collection("lightsChildCollection", name, self.name(), self)
+        sel = _sources(node + ".selector")[0]
+        cmds.setAttr(sel + ".typeFilter", Filters.kLights)
+        if name and cmds.objExists(name):
+            cmds.setAttr(sel + ".staticSelection", name, type="string")
+        _refresh(_layer_of(self.name()))
+        return LightsChildCollection(node)
+
+
+class LightsChildCollection(Collection):
+    """One light of a layer, and the overrides on it."""
+
+
+class AOVCollection(Collection):
+    """A layer's AOVs: a collection for each AOV the layer changes."""
+
+    @_undoable
+    def createCollection(self, name):
+        """A collection of one AOV under it. When an AOV node is named `name` or `aiAOV_` and `name`, its selector
+        names that node; else it names none until setAOVNodeName."""
+        node = _make_collection("aovChildCollection", name, self.name(), self, selector_type="arnoldAOVChildSelector")
+        sel = _sources(node + ".selector")[0]
+        for candidate in (name, "aiAOV_" + (name or "")):
+            if candidate and cmds.objExists(candidate) and cmds.nodeType(candidate) == "aiAOV":
+                cmds.setAttr(sel + ".arnoldAOVNodeName", candidate, type="string")
+                break
+        _refresh(_layer_of(self.name()))
+        return AOVChildCollection(node)
+
+
+class AOVChildCollection(Collection):
+    """One AOV of a layer, and the overrides on its node (`enabled` above all)."""
+
+
+def _make_collection(type_name, name, parent, parent_obj, selector_type="simpleSelector"):
     node = cmds.createNode(type_name, name=_unique_child_name(name, type_name), skipSelect=True)
-    sel = cmds.createNode("simpleSelector", name=node + "Selector", skipSelect=True)
+    sel = cmds.createNode(selector_type, name=node + "Selector", skipSelect=True)
     cmds.connectAttr(sel + ".collection", node + ".selector", force=True)
-    enabled_from = parent if parent_obj is not None and _type(parent) in ("collection", "renderSettingsCollection") else None
+    enabled_from = parent if parent_obj is not None and _type(parent) in _COLLECTION_TYPES else None
     _append(parent, node, enabled_from=enabled_from)
     return node
 
@@ -729,15 +806,49 @@ class RenderLayer(_ListItem):
         _refresh(self.name())
         return Collection(node)
 
+    def _special(self, cls):
+        for c in self.getCollections():
+            if type(c) is cls:
+                return c
+        return None
+
+    def hasLightsCollectionInstance(self):
+        return self._special(LightsCollection) is not None
+
+    @_undoable
+    def lightsCollectionInstance(self):
+        """The layer's lights collection, made the first time it is asked for: it picks every light."""
+        found = self._special(LightsCollection)
+        if found:
+            return found
+        node = _make_collection("lightsCollection", "LightsCollection", self.name(), None)
+        sel = _sources(node + ".selector")[0]
+        cmds.setAttr(sel + ".pattern", "*", type="string")
+        cmds.setAttr(sel + ".typeFilter", Filters.kLights)
+        _refresh(self.name())
+        return LightsCollection(node)
+
+    def hasAOVCollectionInstance(self):
+        return self._special(AOVCollection) is not None
+
+    @_undoable
+    def aovCollectionInstance(self):
+        """The layer's AOV collection, made the first time it is asked for."""
+        found = self._special(AOVCollection)
+        if found:
+            return found
+        node = _make_collection("aovCollection", "AOVCollection", self.name(), None)
+        return AOVCollection(node)
+
     def hasRenderSettingsCollectionInstance(self):
         return any(isinstance(c, RenderSettingsCollection) for c in self.getCollections())
 
     @_undoable
     def renderSettingsCollectionInstance(self):
         """The layer's render settings collection, made the first time it is asked for."""
-        for c in self.getCollections():
-            if isinstance(c, RenderSettingsCollection):
-                return c
+        found = self._special(RenderSettingsCollection)
+        if found:
+            return found
         node = _make_collection("renderSettingsCollection", "RenderSettingsCollection", self.name(), None)
         sel = _sources(node + ".selector")[0]
         cmds.setAttr(sel + ".staticSelection", "defaultRenderGlobals\ndefaultResolution", type="string")

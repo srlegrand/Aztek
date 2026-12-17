@@ -42,7 +42,7 @@ fn ty(g: &Graph, id: NodeId) -> String {
 }
 
 fn is_collection(g: &Graph, id: NodeId) -> bool {
-    matches!(ty(g, id).as_str(), rs::COLLECTION | rs::SETTINGS_COLLECTION)
+    rs::is_collection(g, id)
 }
 
 fn is_override(g: &Graph, id: NodeId) -> bool {
