@@ -1144,6 +1144,16 @@ way, under `requires "renderSetup.py"` (Aztek's built-in plug-in `aztekRenderSet
   else the plug's value outside any layer, so making the layer current again, or saving and opening in it, does not
   scale twice. A whole number is rounded. A bool, an enum or a text, or a colour's multiply on a single number, is left
   as it is with a warning that names the override and the plug.
+- The light and AOV collections (since 17/12/2026, Lighting 6.1d3c2). A layer's `lightsCollection` picks the
+  scene's lights (as made from Python: pattern `*`, filtered to lights), so every light is in the layer; under it, a
+  `lightsChildCollection` picks one light and holds the overrides on it. A light named by its transform stands for the
+  light under it, as does any transform named in a selector filtered to shapes or lights. A layer's `aovCollection`
+  holds an `aovChildCollection` for each AOV the layer changes: its selector, the reference renderer's
+  `arnoldAOVChildSelector`, names the `aiAOV` node (`arnoldAOVNodeName`, `.ann`), and an override under it sets that
+  node's attribute, `enabled` above all, so the layer renders without that AOV (Harold takes only the AOVs enabled).
+  The lights and AOV collections do not narrow what the collections under them pick, and AOV nodes are no members of a
+  layer. A selector naming a node not there, or a node that is no AOV, says so and picks nothing. A file with the AOV
+  selector requires the reference renderer's plug-in for it (Harold, which `mtoa` finds).
 - Lists are linked as the reference writes them (`listItems` into `parentList`, `next` into `previous`); a later
   override of the same plug wins. An item turned off (`selfEnabled` 0), or under one turned off, adds nothing.
 
@@ -1155,8 +1165,8 @@ not written, since they are worked out again from the overrides.
 
 Wrong files read with a warning and no hang: a name the selector does not find, a type filter not known (any node is
 taken), an override with no value, a relative override with no `multiply` or `offset`, a setup layer that drives no
-render layer, a list whose items point at each other. Tests in `crates/aztek_scene/tests/render_setup.rs` and
-`render_setup_relative.rs`.
+render layer, a list whose items point at each other. Tests in `crates/aztek_scene/tests/render_setup.rs`,
+`render_setup_relative.rs` and `render_setup_lights_aovs.rs`.
 
 Where this comes from: the layout and short names are those of a file the reference saved, read for its format (a
 lighting setup published on GitHub, not kept here). Where a file gives only a short name (`frl`, `cl`, `ch`, `nic`,
@@ -1201,6 +1211,14 @@ files link them, so what a script makes is saved, opened and applied as a file's
   `setOffsetVal` (a number, or three for a colour; one number given to a colour is used for all three), `getMultiply`,
   `getOffset`, `multiplyPlugName`, `offsetPlugName`. The classes are `override.RelOverride` and
   `override.RelUniqueOverride`.
+- The light and AOV collections (since 17/12/2026, Lighting 6.1d3c2): a layer's `lightsCollectionInstance()` and
+  `aovCollectionInstance()` (made the first time; `hasLightsCollectionInstance()` and `hasAOVCollectionInstance()`).
+  On the lights collection, `createCollection(name)` makes a `LightsChildCollection` filtered to lights, naming `name`
+  when it is a node in the scene (a light or its transform). On the AOV collection, `createCollection(name)` makes an
+  `AOVChildCollection` whose selector (`selector.AOVChildSelector`, `getAOVNodeName` and `setAOVNodeName`) names the
+  AOV node `name` or `aiAOV_` and `name`, when there is one. Overrides on either are made as on any collection
+  (`createAbsoluteOverride("aiAOV_diffuse", "enabled")`). The classes are in `collection`: `LightsCollection`,
+  `LightsChildCollection`, `AOVCollection`, `AOVChildCollection`.
 - The handles hold a node by its UUID, so a rename keeps them; a handle on a deleted node says so.
 
 Each call that changes the setup is one undo step. When it changes the visible layer, its render layer takes what the
@@ -1210,13 +1228,15 @@ setup drives in line with the setup (any other layer is left as it is, as before
 
 Not done: the other kinds of override (connection, shader, material) are refused with an error saying they cannot be
 made yet; an attribute of another type (a matrix, a mesh) cannot be finalized and says so; the model's JSON export and import
-(`encode`, `decode`), the selector's `names()`, observers and the other kinds of collection are not there. The names and
+(`encode`, `decode`), the selector's `names()` and observers are not there. The names and
 behaviour are from the reference's documented interface as remembered here, not checked against the reference itself.
 The unit scene `a_render_setup_made_by_a_script` is a still life whose setup a script made: `warm` (everything, the key
 orange and brighter, the apples casting no shadow) and `rimOnly` (all but the key, the picture 480 wide). The unit
 scene `a_render_setup_that_dims_and_tints` is a café table whose `lateNight` layer a script made with relative overrides
 only: the key at a third, the fill at a half plus 0.05, the candle flames redder by a colour multiply of
-(1, 0.75, 0.5), the picture half as high.
+(1, 0.75, 0.5), the picture half as high. The unit scene `a_render_setup_with_light_and_aov_collections` is a writing
+desk at night under a desk lamp and the moon: `lampOnly` puts the moon out through its light's collection, `moonOnly`
+puts the lamp out, tints the moon bluer and turns the diffuse AOV off through the layer's AOV collection.
 
 ### The render setup in the Lighting context
 
@@ -1245,8 +1265,13 @@ override with no attribute or value, one naming a node not in the scene (no wire
 a type filter not known. Tests in `crates/aztek_host/tests/context_graph.rs`; checked under Xvfb by
 `tools/ui_checks/context_render_setup.py`; picture `docs/mantis-lighting-render-setup.png`.
 
-Not yet: its window (6.1d3b3), a wire dragged to a collection to add an object to it, the light and AOV collections,
-which are kept but not applied (6.1d3c2), and a setup layer that follows changes to the scene while it is current (it is worked
+The light and AOV collections (since 17/12/2026) are collections like the others: a lights collection's line says
+`"*", lights, picks 2`, a light's `1 named, lights, picks 1`; an AOV child collection's says `AOV aiAOV_diffuse, picks
+1` and is wired to the AOV node; the AOV collection itself says `no selector` or `picks nothing` and is not wired to
+anything. Checked under Xvfb by `tools/ui_checks/context_render_setup_lights_aovs.py`; picture
+`docs/mantis-lighting-render-setup-lights-aovs.png`.
+
+Not yet: its window (6.1d3b3), a wire dragged to a collection to add an object to it, and a setup layer that follows changes to the scene while it is current (it is worked
 out when made current). The unit scene `a_render_setup_of_two_layers` holds the case the tests are built on.
 
 ### The commands scripts call on a render setup

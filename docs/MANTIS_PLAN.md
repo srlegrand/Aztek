@@ -294,7 +294,7 @@ How an item is worked:
          Slices of d3c:
          - d3c1. Relative overrides (`relOverride`, `relUniqueOverride`: a value times `multiply` plus `offset`) read,
            written, applied and made from the Python API: done 17/12/2026 (see Done).
-         - d3c2. The light and AOV collections. (in progress, 17/12/2026 05:45 UTC)
+         - d3c2. The light and AOV collections: done 17/12/2026 (see Done).
          - d3c3. A setup layer that follows the scene while current.
      - d4. A render per layer: `aztek -render -rl`, the Render View and Compute's render node.
        Slices of d4:
@@ -362,6 +362,17 @@ How an item is worked:
    class in the frozen Python API 2.0. Leave both unless that changes; add more open source scripts to the checks.
 
 ## Questions for srlegrand
+- Lighting 6.1d3c2 (17/12/2026): the light and AOV collections are built from the reference's documented interface as
+  remembered, not checked against it: the lights collection's selector picks every light (`*`, lights) so lights are
+  in every layer that has one; a light's child collection names it in its static selection; the AOV child
+  collection's selector is the reference renderer's `arnoldAOVChildSelector` with `arnoldAOVNodeName` (`.ann`); the
+  Python names `lightsCollectionInstance`, `aovCollectionInstance`, their `has...` forms, `AOVChildSelector`'s
+  `getAOVNodeName` and `setAOVNodeName`; and the collections made named `LightsCollection` and `AOVCollection`. A file
+  the reference saved with a layer that turns a light off and an AOV off, put in the ignored folder, would settle it.
+- Lighting 6.1d3c2: `aiAOV` nodes were not read from files at all (they were dropped, so a file's AOVs were lost); they
+  are now read and written as plain nodes (`aztek_scene/src/ma_file.rs`, `main`'s file). Their attribute short names
+  in `harold_nodes.rs` are the long names (`.name`, `.type`, `.enabled`); the reference's files are remembered to write
+  `.aovn` and `.aovt`, not checked. Take the reading to `main`, and should the short names change there?
 - Lighting 6.1d3b2 (17/12/2026): `renderSetup -query -renderLayers`, `renderSetupFind`, `renderSetupSelect`,
   `renderSetupLegacyLayer` and `renderLayerMembers` are built from the reference's documentation and its scripts as
   remembered, not checked against the reference: the layers are named by the setup layer (`beauty`, not `rs_beauty`);
@@ -629,6 +640,25 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Lighting 6.1d3c2, the light and AOV collections (`crates/aztek_scene/src/render_setup.rs`). A layer's
+  `lightsCollection` picks every light, so each is in the layer; a `lightsChildCollection` under it picks one light (its
+  transform named stands for its light) and holds the overrides on it. A layer's `aovCollection` holds an
+  `aovChildCollection` for each AOV it changes, whose `arnoldAOVChildSelector` names the `aiAOV` node; an override on
+  `enabled` turns that AOV off for the layer, and `aztek -render -rl` then writes no image of it there. Read, written
+  (`.ma`, `.aza`, `.azb`), applied when made current and when saved in the layer; AOV nodes are no members; the lights
+  and AOV collections do not narrow what is under them. Python: `lightsCollectionInstance`, `aovCollectionInstance`,
+  `hasLightsCollectionInstance`, `hasAOVCollectionInstance`, `LightsCollection.createCollection`,
+  `AOVCollection.createCollection`, `AOVChildSelector`; Lighting context lines `AOV aiAOV_diffuse, picks 1`. Found and
+  fixed: `aiAOV` nodes were dropped when a file was read; a selector filtered to shapes or lights that named a transform
+  picked nothing. Wrong ways checked: an AOV selector naming a missing node, a mesh, or nothing; a light child naming a
+  mesh; an AOV child with no selector; a light child and its parent in a loop; collections turned off; the AOV node
+  deleted while the layer is current, and that undone (under Xvfb); opened twice in the layer; a new scene. Tests
+  `crates/aztek_scene/tests/render_setup_lights_aovs.rs`, the end of `crates/aztek_host/tests/render_setup_api.py`;
+  unit scene `a_render_setup_with_light_and_aov_collections`; Xvfb check
+  `tools/ui_checks/context_render_setup_lights_aovs.py`; pictures `docs/mantis-lighting-render-setup-lights-aovs.png`
+  and `-lights-aovs-harold.png`. Checked: `aztek_scene` `render_setup*`, `render_layers`, `ma_file`, `examples_open`,
+  `harold`; `aztek_host` `render_setup_api`, `context_graph`, `mantis_examples`, `scene_format`, `batch`, `pipeline`;
+  `tools/compat/run.py`. Left: d3c3; the Render Setup window's light and AOV editors with d3b3.
 - 17/12/2026: Lighting 6.1d3c1, relative overrides (`crates/aztek_scene/src/render_setup.rs`). `relOverride` and
   `relUniqueOverride` are node types of `aztekRenderSetup`, read and written as the reference writes them, and applied:
   the value before them (an earlier override's in the layer, else the plug's outside any layer) times `multiply` plus
