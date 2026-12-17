@@ -329,7 +329,7 @@ How an item is worked:
 
 ## 7. Harold in the viewport
 
-1. (a done 16/12/2026, b done 17/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's
+1. (a done 16/12/2026; b, c and d done 17/12/2026) Harold renders in the viewport itself as a renderer choice in the panel's
    Renderer menu, progressive, with the manipulators and selection still working over it.
    Slices:
    - a. Harold in the Renderer menu: the view shows Harold's progressive picture through its own camera at its own
@@ -345,7 +345,7 @@ How an item is worked:
      - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
        its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
        stopped: done 17/12/2026 (see Done).
-     - c2. The viewport's Harold picture made by a worker process (in progress, 17/12/2026 19:58 UTC).
+     - c2. The viewport's Harold picture made by a worker process: done 17/12/2026 (see Done).
    - d. The OpenGL viewport: Harold's picture in a view that draws with OpenGL, with the selection and guides over
      it: done 17/12/2026 (see Done). Left: a USD stage's prims drawn under the picture for their depth there.
 
@@ -682,6 +682,25 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Harold 7.1c2, the viewport's Harold picture made by a process of its own (`crates/aztek_host/src/view_worker.rs`).
+  Each view with Harold chosen has a worker, `aztek --batch --script view.py` at a lower priority, fed lines on its
+  input: a copy of the scene when it changed (written quietly, at most every 0.3 s), the frame, the view's eye and size.
+  It renders with `haroldPreview`, which takes `-viewMatrix`, `-horizontalFieldOfView`, `-orthographic`,
+  `-orthographicWidth` and writes a `.pam` with alpha, and says each picture on its output. A worker that ends, is
+  killed, or says nothing for 120 s with work (`AZTEK_VIEW_RENDER_STALL`) is one line in the Script Editor; a new one
+  starts at the next change, 3 s at least after; three in a row with no picture stop the view trying until Harold is
+  chosen again. It ends with its view, with Aztek's input closing, and on Linux with Aztek. Found on the way and fixed: a
+  worker found gone as the view changed lost that change, so no worker started again (the test now kills one while it
+  waits). Checked: `view_worker` (6 tests: stand-ins that end, stall, fail, hand over a broken picture and noise, a
+  missing program; the real program for a picture, an edit, a camera move, kills while waiting and half way, a new scene,
+  a view wider than 4096, two views at once), `harold_preview` (2 new), `harold_view_over_picture` (Vulkan and OpenGL
+  under Xvfb), `tools/ui_checks/harold_in_view.py`, `tools/ui_checks/harold_view_worker.py` under Xvfb (the picture, an
+  edit reaching it, the worker killed from outside, the camera moved and the picture back, ten edits, frames, F, a new
+  scene and the scene again, no worker left after Aztek closed; the window's longest wait was 0.27 s), `mantis_examples`,
+  `scene_format`, `examples_open`, `context_graph`, `tools/compat/run.py` (7 of 9, as expected). Unit scene
+  `tests/unit_scenes/viewport/harold_view_in_its_own_process`. Left: a worker killed while the view is idle is found at
+  the next change, not at once; the Lighting context's preview (`haroldPreview` from the Context View) still renders in
+  Aztek's process.
 - 17/12/2026: Harold 7.1c1, a render node's Run in the background (`crates/aztek_host/src/render_bg.rs`). Run on an
   `azRenderOut` is `outputRun -background`: a copy of the scene as it is, named as the scene, rendered a frame at a
   time by `aztek --batch --script` at a lower priority; the command returns at once, the idle step reads how far it is,

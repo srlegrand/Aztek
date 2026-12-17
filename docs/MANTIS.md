@@ -736,6 +736,38 @@ stops on a lock the failed thread held (`crates/aztek_render/src/render.rs`).
 While the render refines, the view draws itself again ten times a second (`aztek_view_busy`); once it is done, only a
 change does.
 
+### Harold's picture made by a process of its own
+
+The render is not done in Aztek's process (since 17/12/2026, plan item 7.1c2). Each view that shows Harold has a worker
+of its own: Aztek started again with no window (`aztek --batch --script view.py`), below the application's priority, fed
+what the view looks at as lines on its input and saying how far it is on its output. The worker holds a copy of the
+scene as it is here, unsaved changes and all, written into a temporary folder when the scene changes (at most every
+0.3 s while something is dragged) and opened there under the scene's own name, so textures are found as here. It
+renders the copy with `haroldPreview` through the view's eye at the view's size, and writes each refined pass as a
+picture the view reads. A change of camera, frame or size needs no new copy, only a new line. Until the first picture
+of a worker is in, the view draws as Legacy does; after that a change leaves the last picture up until the next is in.
+
+Whatever happens to the worker is a line in the Script Editor and a view without Harold's picture, and nothing more:
+it ends on an error, runs out of memory and is ended by the system, is killed from outside, or says nothing for two
+minutes while it has work (`AZTEK_VIEW_RENDER_STALL` sets the seconds). The scene here is never touched by it. A new
+worker starts when the scene, the frame, the camera or the size next changes, three seconds at least after the last
+ended; after three that ended in a row with no picture between, the view stops trying and says so, until Harold is
+chosen again in its Renderer menu. A picture larger than the memory that is free, a scene that cannot be translated
+and a render whose thread fails are said by the worker and become the same line here, once each. The worker ends with
+its view (another renderer chosen, the view closed), when its input closes as Aztek closes, and on Linux with Aztek
+however Aztek ends. Its folder (the copies, the pictures, its log) is removed with it.
+
+`haroldPreview` takes the view's place for this: `-viewMatrix` (16 numbers, camera to world, column by column),
+`-horizontalFieldOfView`, `-orthographic`, `-orthographicWidth`, and a `-file` ending in `.pam` keeps the picture's
+alpha, which the view needs to tell the surfaces from what is behind them. A place that is wrong (not 16 numbers, a
+matrix that cannot be inverted, a field of view outside 0 to 180 degrees) is the preview's failed status.
+
+What it costs: the copy is written in Aztek's process, as a save writes it, at most every 0.3 s while the scene
+changes; tumbling writes none. A worker takes a few seconds to start (an Aztek with Python and no window), so the
+first picture comes that much later than it did in Aztek's process.
+
+![Harold's picture of the fruit stall in a view, made by a process of its own](mantis-harold-view-worker.png)
+
 ### Harold in the OpenGL view
 
 A view that draws with OpenGL (a machine with no Vulkan, or `AZTEK_VIEWPORT=opengl`) has Harold in its Renderer menu too
@@ -755,7 +787,8 @@ drawn under it for their depth, so the grid and guides are not hidden behind a s
 
 ![The green box's front and top faces selected in face mode, tinted over Harold's picture in an OpenGL view](mantis-harold-opengl-faces-over-picture.png)
 
-`crates/aztek_scene/src/harold/view_render.rs` keeps each view's render; `crates/aztek_host/src/view.rs`
+`crates/aztek_host/src/view_worker.rs` starts, feeds and watches each view's worker, which runs
+`crates/aztek_scene/src/harold/view_render.rs` through `haroldPreview`; `crates/aztek_host/src/view.rs`
 (`update_harold`) asks for it each frame and `viewport.rs` (`draw_picture`) draws the picture. Tests in
 `crates/aztek_scene/tests/harold_view.rs`; `tools/ui_checks/harold_in_view.py build/Aztek/AppRun docs` takes the
 pictures below under Xvfb and checks a click still selects; `tools/ui_checks/harold_selection_over_picture.py
@@ -767,8 +800,13 @@ through the ball (run by `crates/aztek_host/tests/harold_view_over_picture.rs` w
 with the views drawing with OpenGL, puts the views in Legacy at the end to check the picture was Harold's, checks that
 Harold can be chosen and Default cannot in every view's Renderer menu, and tries it the wrong way (Harold and Legacy in
 turn ten times, the camera moved and the window resized while it renders, four views rendering at once); it is run by
-`harold_view_over_picture.rs` too. Not done yet: the render in a worker process (7c). The render runs in Aztek's own
-process on Harold's threads, as the Render View's does.
+`harold_view_over_picture.rs` too. `crates/aztek_host/tests/view_worker.rs` tries the worker with stand-ins that end
+at once, say nothing, hand over a broken picture, fail, or are not there, and with the real program when `AZTEK_BIN`
+names it (a picture, an edit reaching it, the camera moved, killed half way and started again, a new scene, a view
+wider than a picture may be, two views at once); `crates/aztek_scene/tests/harold_preview.rs` tries `-viewMatrix` and
+the `.pam`. `tools/ui_checks/harold_view_worker.py build/Aztek/AppRun docs` opens the unit scene
+`tests/unit_scenes/viewport/harold_view_in_its_own_process.ma` under Xvfb, kills the worker from outside, and checks
+the picture comes back, the window goes on answering and no worker is left when Aztek closes.
 
 ## A mesh edit never takes Aztek down
 

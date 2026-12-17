@@ -70,7 +70,7 @@ The helper supplies the quotes. Keep the original `Path` for filesystem calls. C
   shading networks, the standard surface's BSDF, lights, path tracer (`integrator.rs`, `path.rs`, `first_hit.rs`), AOV
   film, progressive job (`render.rs`), image output, denoiser. `aztek_scene/src/harold/` translates the scene into it and
   holds the render commands (`view_render.rs`: Harold in a viewport, the Renderer menu's Harold); `harold_nodes.rs` the settings, shader, light and light filter node types; `aztek_host/src/harold_view.rs`
-  the render view's C functions and `aztek -render`; `app/src/renderview.cpp`, `rendersettings.cpp` the windows.
+  the render view's C functions and `aztek -render`; `aztek_host/src/view_worker.rs` the process that renders a view's picture; `app/src/renderview.cpp`, `rendersettings.cpp` the windows.
   docs/HAROLD.md.
 - `crates/aztek_scene` the scene: graph, nodes, plugs, DAG (transform over shape: pCube1 / pCubeShape1),
   construction history (`history.rs`: one node per edit, polyTweak for point moves; `poly_edits.rs`: Mantis's
