@@ -117,7 +117,7 @@ fn camera(s: &Session, id: NodeId, name: &str) -> CmdResult<String> {
 }
 
 /// The program the drawing is done by: `AZTEK_BIN`, else this one.
-fn program() -> String {
+pub(crate) fn program() -> String {
     std::env::var("AZTEK_BIN").ok().filter(|p| !p.is_empty()).or_else(|| std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned())).unwrap_or_else(|| "aztek".into())
 }
 

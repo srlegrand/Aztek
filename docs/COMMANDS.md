@@ -31892,6 +31892,8 @@ Arguments: proxy or proxy,/path
 | `edit` | `e` | Change a settings or product prim's values, given with -setting. |
 | `setting` | `st` | With -edit: a setting's name and its new value; give the flag again for more. Settings: resolution ("1920 1080"), pixelAspectRatio, aspectRatioConformPolicy, camera (a Camera prim, empty to clear), disableMotionBlur, disableDepthOfField, default. Products: productName, camera and resolution (empty: the settings'), orderedVars (AOV names). |
 | `product` | `pr` | With -edit on a product: the settings it is reached through, where several list it. |
+| `numbered` | `nb` | Number the files with the frame even when one frame is rendered, as a share of a longer range is. |
+| `imagesFolder` | `if` | The folder relative product names are written in, in place of the images folder. |
 
 ## usdResolver
 

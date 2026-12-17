@@ -55,7 +55,7 @@ pub extern "C" fn aztek_render_image(aov: *const c_char, snapshot: i32, exposure
 
 fn usage() -> i32 {
     eprintln!(
-        "aztek -render [options] file.ma\n  -s start  -e end  -b by      frames (default: the render settings', or the current frame)\n  -cam name                    camera\n  -x width  -y height          resolution\n  -rd dir                      output folder\n  -im prefix                   file name prefix, tokens <Scene> <Camera> <RenderLayer> <AOV>\n  -of format                   exr, png, tif, jpg or tga\n  -as n                        camera (AA) samples\n  -rl names                    render layers, comma between names (masterLayer is the default layer);\n                               every renderable layer without it, each into a folder of its own"
+        "aztek -render [options] file.ma\n  -s start  -e end  -b by      frames (default: the render settings', or the current frame)\n  -cam name                    camera\n  -x width  -y height          resolution\n  -rd dir                      output folder\n  -im prefix                   file name prefix, tokens <Scene> <Camera> <RenderLayer> <AOV>\n  -of format                   exr, png, tif, jpg or tga\n  -as n                        camera (AA) samples\n  -rl names                    render layers, comma between names (masterLayer is the default layer);\n                               every renderable layer without it, each into a folder of its own\n  -usdRenderSettings name      a USD stage's render settings to render by (proxy,/Render/settings, or the\n                               proxy alone for its default ones): their camera, size and products; -s -e -b\n                               give the frames (default: the current frame) and -rd the folder of relative\n                               product names"
     );
     2
 }
@@ -68,6 +68,7 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
     let (mut start, mut end, mut by) = (None, None, 1.0);
     let mut req = Request::default();
     let (mut dir, mut prefix, mut format, mut aa, mut layers) = (None, None, None, None, None::<String>);
+    let mut stage_settings = None::<String>;
     let mut i = 1;
     while i < args.len() {
         let a = args[i].as_str();
@@ -93,6 +94,13 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
                 Some(l) => layers = Some(layers.map_or(l.clone(), |was| format!("{was},{l}"))),
                 None => {
                     eprintln!("aztek -render: -rl wants the names of render layers");
+                    return usage();
+                }
+            },
+            "-usdRenderSettings" | "-urs" => match take(&mut i) {
+                Some(n) => stage_settings = Some(n),
+                None => {
+                    eprintln!("aztek -render: -usdRenderSettings wants a proxy shape, or proxy,/path of its RenderSettings prim");
                     return usage();
                 }
             },
@@ -123,6 +131,9 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
             eprintln!("Harold: {file}: {e}");
             return 1;
         }
+    }
+    if let Some(name) = stage_settings {
+        return render_by_stage(&mut s, &name, (start, end, by), dir.as_deref(), &req, layers.is_some() || prefix.is_some() || format.is_some() || aa.is_some());
     }
     let set = |s: &mut Session, plug: &str, v: serde_json::Value| {
         if let Err(e) = s.run("setAttr", json!({"args": [plug, v]})) {
@@ -183,6 +194,59 @@ pub extern "C" fn aztek_render_batch(argc: i32, argv: *const *const c_char) -> i
         eprintln!("Harold: rendering {} render layers: {}", layers.len(), names.join(", "));
     }
     match commands::render_layers(&mut s, &req, &frames, &layers) {
+        Ok(files) => {
+            for l in &s.extras.harold.log {
+                eprintln!("Harold: {l}");
+            }
+            for f in files {
+                println!("{f}");
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("Harold: {e}");
+            1
+        }
+    }
+}
+
+/// `aztek -render -usdRenderSettings name`: the scene rendered by a stage's render settings, each product to its file.
+/// Prints the files written; returns the exit code.
+fn render_by_stage(s: &mut Session, name: &str, (start, end, by): (Option<f64>, Option<f64>, f64), dir: Option<&str>, req: &Request, other: bool) -> i32 {
+    if req.camera.is_some() || req.width.is_some() || req.height.is_some() || other {
+        eprintln!("Harold: the stage's render settings name the camera, size, products and AOVs: -cam, -x, -y, -im, -of, -as and -rl are not used with -usdRenderSettings");
+    }
+    let (shape, settings) = match aztek_usd::render_settings::find(&mut s.graph, name) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("Harold: -usdRenderSettings: {e}");
+            return 1;
+        }
+    };
+    if by <= 0.0 || !by.is_finite() {
+        eprintln!("Harold: -b must be more than 0");
+        return 1;
+    }
+    let frames: Vec<f64> = match (start, end) {
+        (Some(a), Some(b)) if b < a => {
+            eprintln!("Harold: the last frame ({b}) is before the first ({a})");
+            return 1;
+        }
+        (Some(a), Some(b)) => {
+            let mut v = Vec::new();
+            let mut x = a;
+            while x <= b + 1e-9 && v.len() < 100_000 {
+                v.push(x);
+                x += by;
+            }
+            v
+        }
+        (Some(a), None) => vec![a],
+        _ => vec![s.graph.time() * aztek_scene::anim::fps()],
+    };
+    let at = aztek_usd::render_settings::Where { numbered: None, images: dir.map(std::path::PathBuf::from) };
+    eprintln!("Harold: rendering {} frame{} by {name}'s {}", frames.len(), if frames.len() == 1 { "" } else { "s" }, settings.path);
+    match aztek_usd::render_settings::render_with(s, shape, &settings, &frames, &at) {
         Ok(files) => {
             for l in &s.extras.harold.log {
                 eprintln!("Harold: {l}");

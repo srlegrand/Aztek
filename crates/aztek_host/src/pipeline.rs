@@ -129,6 +129,7 @@ pub fn register_types() {
         let mut render = vec![
             text("camera", "cam", "", "The camera rendered through; empty, the render settings' camera."),
             text("renderLayers", "rls", "", "The render layers rendered, comma between names (masterLayer is the default layer); empty, every renderable one, each into a folder of its own when the scene has layers, as a batch render does."),
+            text(crate::stage_render_out::ATTR, "urs", "", "A USD stage's render settings to render by: proxy,/Render/settings, or the proxy alone for the ones its renderSettingsPrimPath names. Set, the render is the stage's (its camera, resolution and products, each to its file) and camera and renderLayers are not used; in the application it is done by a process of its own."),
             short(bool_attr("sceneInMetadata", false, "In a job's run, write the path of the run's copy of the scene and the copy's SHA-256 into each EXR's header (aztek:scene, aztek:sceneSha256). imageScene reads them back."), "sim"),
         ];
         render.extend(frames());
@@ -420,6 +421,18 @@ pub(crate) fn run_output(s: &mut Session, id: NodeId, frames: Option<(f64, f64, 
         // never write the same file.
         let whole = frames_of(frame_range(s, id)).len();
         let request = aztek_scene::harold::Request { camera: (!camera.is_empty()).then_some(camera), numbered: whole > 1, ..Default::default() };
+        if let Some(settings) = crate::stage_render_out::named(&s.graph, id) {
+            let named = int(&s.graph, id, "sceneInMetadata") != 0;
+            let copy = if named { run_copy_of(s) } else { None };
+            if named && copy.is_none() {
+                log::warn!("{name}: sceneInMetadata is on, but this is not a job's run: there is no copy of the scene to name, and none is named in the images");
+            }
+            let attrs = copy.map(|(path, sha256)| vec![(SCENE_ATTRIBUTE.to_string(), path), (HASH_ATTRIBUTE.to_string(), sha256)]).unwrap_or_default();
+            let before = std::mem::replace(&mut s.extras.harold.exr_attributes, attrs);
+            let result = crate::stage_render_out::run(s, id, &settings, (a, b, by), whole > 1);
+            s.extras.harold.exr_attributes = before;
+            return result;
+        }
         let share = frames_of((a, b, by));
         // A task of a run names the run's copy of the scene in each EXR, when the node asks for it. Run here, from
         // the session, there is no copy to name.

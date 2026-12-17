@@ -273,7 +273,9 @@ on their row under the stage) renders through the stage's camera at its resoluti
 with the layers its vars name (beauty, albedo, normals, depth, the diffuse part). They are made and edited here too:
 the Tab menu makes settings from the scene's own (its size, its render camera written into the stage, a product of its
 AOVs), a double click on a settings or product row opens its values to edit in place, and its menu adds a product,
-takes one out or makes the settings the stage's default, each one step of undo.
+takes one out or makes the settings the stage's default, each one step of undo. A Compute render node renders by them
+too (`usdRenderSettings` on the node), in a process of its own so a render that fails or runs out of memory cannot take
+Aztek down, and so does `aztek -render -usdRenderSettings proxy,/Render/settings file.ma`.
 
 ![Two screens: a fruit bowl on a wooden table in the view, and in the Lighting context the key and fill lights wired into Harold's settings, which show Harold's picture of the bowl through shotCam](docs/mantis-lighting-live-preview-two-screens.png)
 *`a_live_preview_through_the_shot_camera` (a unit scene): the settings node's live preview through `shotCam`, done in 3 s on two cores with no GPU.*
@@ -421,6 +423,12 @@ per task, and a render can name that copy in its images.
 
 ![A render and two caches wired into a wait-for, and two scripts wired after it](docs/mantis-compute-wait.png)
 *A render and two caches wired into a wait-for, and two scripts that start once all three are done.*
+
+![Two screens: the floor and the stage's post and ball in the view, and in the Compute context the stage wired into two render nodes, by shots's default render settings and by shots's draft, both wired into a job with its dispatcher](docs/mantis-compute-stage-render.png)
+*`a_render_by_a_stages_settings_in_a_job` (a unit scene): two renders by a USD stage's own render settings, each Run in a process of its own, and a job that cuts them into tasks of two frames.*
+
+![The plan from above that the stage's topPlan product wrote: the post and the ball seen from over them, lit by the stage's sky](docs/mantis-compute-stage-render-plan.png)
+*Frame 3 of the stage's `topPlan` product, rendered through its own orthographic camera at its own 128 x 128 by the render process, shown larger.*
 
 ![The Compute context: cameras and an object, three renders and a cache, two jobs and their dispatchers](docs/mantis-compute.png)
 *Two jobs, each with its dispatcher in the row above it, beside the outputs wired into it.*

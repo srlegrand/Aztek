@@ -618,6 +618,14 @@ fn member_net<'a>(g: &'a Graph, context: &str) -> Net<'a> {
             _ => None,
         }).collect();
         for r in renders {
+            // A render by a stage's settings shows the stage it renders, as a camera is shown.
+            if let Some(settings) = crate::stage_render_out::named(g, r) {
+                if let Some(proxy) = aztek_usd::stages::proxy_named(g, crate::stage_render_out::proxy_of(&settings)) {
+                    let stage = as_object(g, proxy);
+                    net.add_boundary(Item::Node(stage));
+                    net.wire(Item::Node(stage), Item::Node(r));
+                }
+            }
             let name = crate::pipeline::string(g, r, "camera");
             if name.is_empty() {
                 continue;
@@ -1519,6 +1527,7 @@ fn info(g: &Graph, id: NodeId, context: &str) -> String {
         "azCopyOut" => return crate::copy_out::summary(g, id),
         "azUsdOut" => return crate::usd_out::summary(g, id),
         "azPlayblastOut" => return crate::playblast_out::summary(g, id),
+        "azRenderOut" => return crate::stage_render_out::summary(g, id),
         "azWaitOut" => {
             // What it waits for: the outputs wired in, and the files it names.
             let outputs = crate::pipeline::after_of(g, id).len();
@@ -2894,6 +2903,9 @@ pub fn connect_options(core: &Core, arg: &str) -> Value {
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::RENDER_OUT && dag::shape_of_type(g, a, "camera").is_some() {
                 out.push(("Render through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));
+            }
+            if dag::is_transform(g, a) && ty(b) == crate::pipeline::RENDER_OUT && aztek_usd::stages::proxy_named(g, &g.path(a)).is_some() {
+                out.push(("Render by this stage's settings".into(), format!("setAttr -type \"string\" {to}.{} \"{from}\"", crate::stage_render_out::ATTR)));
             }
             if dag::is_transform(g, a) && ty(b) == crate::pipeline::PLAYBLAST_OUT && dag::shape_of_type(g, a, "camera").is_some() {
                 out.push(("Playblast through this camera".into(), format!("setAttr -type \"string\" {to}.camera \"{from}\"")));

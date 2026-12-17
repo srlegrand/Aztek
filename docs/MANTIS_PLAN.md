@@ -317,7 +317,8 @@ How an item is worked:
          17/12/2026 (see Done).
        - e3b. Making and editing them from the Lighting context: the Tab menu makes settings from the scene's render
          settings and camera, a product of the scene's AOVs; a row's settings edited in place: done 17/12/2026 (see Done).
-       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process. (in progress, 17/12/2026 15:40 UTC)
+       - e3c. Rendering by a stage's settings from Compute's render node and `aztek -render`, in a worker process: done
+         17/12/2026 (see Done). Left: Cancel and a stall limit while the process renders.
      - e4. Variants and per-shot overrides on a shared sequence as layers.
        Slices of e4:
        - e4a. A stage's variant sets as rows under it in the Lighting context: the square steps to the next variant,
@@ -337,7 +338,14 @@ How an item is worked:
      done 16/12/2026 (see Done).
    - b. The selection drawn over the picture (outlines, components), and the grid hidden where Harold's surfaces are:
      done 17/12/2026 (see Done).
-   - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek.
+   - c. The render done by a worker process, as other heavy work is, so its failure cannot end Aztek. With it, Run on a
+     Compute render node by the scene (not a stage's settings, which 6.1e3c did): today it renders in Aztek's process
+     and the window does not answer until every frame is done (seen 17/12/2026, `a_night_of_renders`).
+     Slices:
+     - c1. Run on a Compute render node, by the scene or by a stage's settings, done in the background by a process of
+       its own: the window stays free, the node says how far it is, Cancel ends it, a stall limit ends one that has
+       stopped. (in progress, 17/12/2026 17:45 UTC)
+     - c2. The viewport's Harold picture made by a worker process.
    - d. The OpenGL viewport.
 
 ## 8. Compositing
@@ -695,6 +703,27 @@ How an item is worked:
   the add now authors the parent's `subLayers`, which takes it. Left: choosing a shot does not set the frame range by
   itself (Set Frame Range does); shots inside a layer's own sublayers are found, but a shot's own sublayers are not
   walked.
+- 17/12/2026: Stability pass, Compute, the render scenes (`AZTEK_STABILITY_SCENES='*render*' context_stability.py
+  compute compute` under Xvfb). `a_cache_a_render_and_a_script` passed (8 menus, 4 buttons, no dialog). The pass did not
+  finish in 25 minutes: in `a_night_of_renders` Run on a plain render node (no stage settings) renders its 96 frames in
+  Aztek's own process, and the window answers nothing until it is done (two cores, no GPU). Not a crash, but a render
+  node by the scene, as by a stage's settings since 6.1e3c, should be done by a process of its own; listed as the next
+  slice of 7.1c.
+- 17/12/2026: Lighting 6.1e3c, rendering by a stage's settings from Compute and `aztek -render`. `azRenderOut` has
+  `usdRenderSettings` (`proxy,/path` or the proxy alone); Run in the application writes a copy of the scene and renders
+  it by `aztek --batch --script` in a process of its own, a failure, panic, kill or out of memory there a failed run and
+  nothing more; a batch process (a job's task) renders in place, a share numbered by frame. `aztek -render
+  -usdRenderSettings name` with `-s`, `-e`, `-b`, `-rd`. `usdRenderSettings` takes
+  `-numbered` and `-imagesFolder`. The Compute context draws the stage wired into the node, says `by gallery's
+  statueShot` under it, and a stage dropped on a render node offers Render by this stage's settings
+  (`crates/aztek_host/src/stage_render_out.rs`). Checked: `aztek_host` `stage_render_out` (seven tests: wrong names
+  before anything starts, stand-ins that fail, die, say nothing or name a missing file, the real program against an
+  in-process render, `aztek -render` right and wrong), `context_graph`, `pipeline`, `playblast_out`,
+  `default_project`, `mantis_examples`, `scene_format`, and `tools/ui_checks/stage_render_out.py` under Xvfb on two
+  screens (three Run buttons pressed with xdotool, twelve files, no hidden folder left, the scene and its time as they
+  were). Unit scene `a_render_by_a_stages_settings_in_a_job`; `a_gallery_after_hours` has `statueSweep`. Fixed on the
+  way: `make_mantis_examples.mel` stopped at the race game (`$blue` declared twice at the top level), so the examples
+  after it were not written. Left: Cancel and a stall limit while the process renders.
 - 17/12/2026: Stability pass, Lighting, the two render settings scenes (`AZTEK_STABILITY_SCENES='*render_settings*'
   context_stability.py lighting lighting` under Xvfb, after 6.1e3b and the merge of 6.1e2 and 6.1e4a). Aztek was there
   at the end, no dialog came up and no error line was written; 0 and 1 row menus opened, the Tab menu and the node
