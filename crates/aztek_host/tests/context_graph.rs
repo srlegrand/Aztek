@@ -1966,3 +1966,90 @@ fn a_stage_with_no_lights_or_no_file_says_so_and_has_no_rows() {
     let v = net(&c, "lighting", "");
     assert!(v["nodes"].as_array().unwrap().iter().any(|n| n["info"] == "no lights"), "{v}");
 }
+
+/// The node of the Lighting context with rows: the stage.
+fn stage_node(c: &mut Core) -> serde_json::Value {
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    let v = net(c, "lighting", "");
+    v["nodes"].as_array().unwrap().iter().find(|n| !n["rows"].as_array().unwrap().is_empty()).cloned().unwrap_or_else(|| panic!("no node with rows: {:?}", ids(&v)))
+}
+
+fn row_action(row: &serde_json::Value, label: &str) -> Option<String> {
+    row["actions"].as_array().unwrap().iter().find(|a| a[0] == label).map(|a| a[1].as_str().unwrap().to_string())
+}
+
+#[test]
+fn a_stage_lights_links_are_made_and_broken_from_its_row_and_the_tab_menu() {
+    let dir = std::env::temp_dir().join(format!("aztek_ctx_stage_links_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("links.usda");
+    std::fs::write(
+        &f,
+        r#"#usda 1.0
+def Xform "Set"
+{
+    def Cube "box" { double size = 2 }
+    def Sphere "ball" { double radius = 1 }
+    def Cone "cone" { }
+    def RectLight "key" { float inputs:width = 4 float inputs:height = 2 }
+    def DomeLight "sky" { float inputs:intensity = 0.5 }
+}
+"#,
+    )
+    .unwrap();
+    let mut c = Core::new();
+    c.mel_checked(&format!("mayaUsd_createStageFromFile {};", support::mel_path(&f))).unwrap();
+    let proxy = c.mel_checked("ls -type mayaUsdProxyShape").unwrap()[0].as_str().unwrap().to_string();
+    // Nothing selected: the row offers only Light Nothing beyond Turn Off and Select.
+    let st = stage_node(&mut c);
+    let labels = |r: &serde_json::Value| r["actions"].as_array().unwrap().iter().map(|a| a[0].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(labels(&st["rows"][0]), ["Turn Off", "Select", "Light Nothing"]);
+    // The ball selected: the key's row offers to stop lighting it; done, the row says so and offers it back.
+    c.mel_checked(&format!("select -r \"{proxy},/Set/ball\";")).unwrap();
+    let st = stage_node(&mut c);
+    let stop = row_action(&st["rows"][0], "Stop Lighting ball").unwrap_or_else(|| panic!("{:?}", labels(&st["rows"][0])));
+    c.mel_checked(&format!("{stop};")).unwrap();
+    let st = stage_node(&mut c);
+    assert!(st["rows"][0]["text"].as_str().unwrap().ends_with("all but ball"), "{}", st["rows"][0]["text"]);
+    assert!(st["rows"][1]["text"].as_str().unwrap().ends_with("all"), "the sky is as it was");
+    let light = row_action(&st["rows"][0], "Light ball").unwrap();
+    assert!(row_action(&st["rows"][0], "Light Everything").is_some());
+    c.mel_checked(&format!("{light};")).unwrap();
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("all"));
+    c.mel_checked("undo;").unwrap();
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("all but ball"));
+    // Two prims selected: both at once, one undo.
+    c.mel_checked(&format!("select -r \"{proxy},/Set/box\" \"{proxy},/Set/cone\";")).unwrap();
+    let st = stage_node(&mut c);
+    let both = row_action(&st["rows"][0], "Stop Lighting the 2 Selected").unwrap_or_else(|| panic!("{:?}", labels(&st["rows"][0])));
+    c.mel_checked(&format!("{both};")).unwrap();
+    let text = stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().to_string();
+    assert!(text.ends_with("all but ball, box, cone"), "{text}");
+    c.mel_checked("undo;").unwrap();
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("all but ball"));
+    // Light Nothing, then the Tab menu's entry lights the box from the selection of light and prim.
+    let nothing = row_action(&stage_node(&mut c)["rows"][0], "Light Nothing").unwrap();
+    c.mel_checked(&format!("{nothing};")).unwrap();
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("none"));
+    let tools = net(&c, "lighting", "")["tools"].as_array().unwrap().clone();
+    let tab = |label: &str| tools.iter().find(|t| t[1].as_str().unwrap().starts_with(label)).map(|t| t[2].as_str().unwrap().to_string()).unwrap();
+    c.mel_checked(&format!("select -r \"{proxy},/Set/key\" \"{proxy},/Set/box\"; {};", tab("Make Stage Light Links"))).unwrap();
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("only box"));
+    c.mel_checked(&format!("{};", tab("Break Stage Light Links"))).unwrap();
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("none"));
+    // The wrong ways: the Tab entry with nothing fit selected fails as a command does and changes nothing; a light
+    // selected is not offered to itself.
+    c.mel_checked("select -cl;").unwrap();
+    assert!(c.mel_checked(&format!("{};", tab("Make Stage Light Links"))).is_err());
+    c.mel_checked(&format!("select -r \"{proxy},/Set/key\" \"{proxy},/Set/sky\";")).unwrap();
+    let st = stage_node(&mut c);
+    assert!(!labels(&st["rows"][0]).iter().any(|l| l.contains("sky") || l.contains("key")), "{:?}", labels(&st["rows"][0]));
+    assert!(c.mel_checked(&format!("{};", tab("Make Stage Light Links"))).is_err());
+    assert!(stage_node(&mut c)["rows"][0]["text"].as_str().unwrap().ends_with("none"));
+    // The stage's file gone: the entry fails, nothing crashes, and the stage has no rows.
+    let last = row_action(&st["rows"][0], "Light Everything").unwrap();
+    c.mel_checked(&format!("setAttr -type \"string\" {proxy}.filePath \"/no/such/file.usda\";")).unwrap();
+    assert!(c.mel_checked(&format!("{last};")).is_err());
+    aztek_host::context_graph::refresh_stage_lights(&mut c.s.graph);
+    assert!(net(&c, "lighting", "")["nodes"].as_array().unwrap().iter().all(|n| n["rows"].as_array().is_none_or(|r| r.is_empty())));
+}

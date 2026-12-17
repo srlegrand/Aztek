@@ -1757,6 +1757,7 @@ pub fn refresh_stage_lights(g: &mut Graph) {
 fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
     let Some(lights) = aztek_usd::lights::last_read(shape) else { return Vec::new() };
     let proxy = g.path(shape);
+    let picked = picked_prims(g, shape, &lights);
     let mut out: Vec<Value> = lights
         .iter()
         .take(MAX_ROWS)
@@ -1774,12 +1775,55 @@ fn stage_light_rows(g: &Graph, shape: NodeId) -> Vec<Value> {
             } else {
                 json!(["Turn On", format!("setAttr \"{prim}.visibility\" 1")])
             };
-            json!({"text": text, "on": l.visible, "index": i, "actions": [toggle, ["Select", format!("select -r \"{prim}\"")]],
-                "settings": [], "set": ""})
+            let mut actions = vec![toggle, json!(["Select", format!("select -r \"{prim}\"")])];
+            actions.extend(stage_link_actions(&prim, &l.light.links, &picked));
+            json!({"text": text, "on": l.visible, "index": i, "actions": actions, "settings": [], "set": ""})
         })
         .collect();
     if lights.len() > MAX_ROWS {
         out.push(json!({"text": format!("{} more lights", lights.len() - MAX_ROWS), "on": true, "index": Value::Null, "actions": [], "settings": [], "set": ""}));
+    }
+    out
+}
+
+/// The most prims a light's menu offers to light or stop lighting one by one.
+const MAX_LINK_ENTRIES: usize = 12;
+
+/// The prims selected on this proxy's stage that are not its lights, by path.
+fn picked_prims(g: &Graph, shape: NodeId, lights: &[aztek_usd::lights::StageLight]) -> Vec<String> {
+    let names = [g.path(shape), g.full_path(shape)];
+    aztek_usd::prims::selected()
+        .into_iter()
+        .filter_map(|n| aztek_usd::prims::split_name(&n).filter(|(sh, _)| names.iter().any(|x| x == sh)).map(|(_, p)| p.to_string()))
+        .filter(|p| !lights.iter().any(|l| &l.path == p))
+        .collect()
+}
+
+/// A stage light's menu entries for its links: each selected prim lit or no longer lit, all of them at once when there
+/// are several, and everything or nothing.
+fn stage_link_actions(light: &str, links: &aztek_scene::harold::external::Links, picked: &[String]) -> Vec<Value> {
+    let leaf = |p: &str| p.rsplit('/').find(|x| !x.is_empty()).unwrap_or("/").to_string();
+    let mut out = Vec::new();
+    for p in picked.iter().take(MAX_LINK_ENTRIES) {
+        if links.lights(p) {
+            out.push(json!([format!("Stop Lighting {}", leaf(p)), format!("usdPrim -breakLightLink \"{p}\" \"{light}\"")]));
+        } else {
+            out.push(json!([format!("Light {}", leaf(p)), format!("usdPrim -lightLink \"{p}\" \"{light}\"")]));
+        }
+    }
+    if picked.len() > 1 {
+        if picked.iter().any(|p| !links.lights(p)) {
+            out.push(json!([format!("Light the {} Selected", picked.len()), format!("usdPrim -linkSelection \"{light}\"")]));
+        }
+        if picked.iter().any(|p| links.lights(p)) {
+            out.push(json!([format!("Stop Lighting the {} Selected", picked.len()), format!("usdPrim -breakSelection \"{light}\"")]));
+        }
+    }
+    if !links.all() {
+        out.push(json!(["Light Everything", format!("usdPrim -lightLink \"/\" \"{light}\"")]));
+    }
+    if links.include_root || !links.includes.is_empty() {
+        out.push(json!(["Light Nothing", format!("usdPrim -breakLightLink \"/\" \"{light}\"")]));
     }
     out
 }
@@ -1993,6 +2037,8 @@ pub const TOOLS: &[(&str, &str, &str, &str)] = &[
     ("lighting", "Light Filters", "Decay (on selected lights)", "{string $ls[] = `ls -sl -dag -type light`; string $d = `createNode aiLightDecay`; setAttr ($d + \".useFarAtten\") 1; setAttr ($d + \".farStart\") 5; setAttr ($d + \".farEnd\") 10; for ($l in $ls) connectAttr -na ($d + \".message\") ($l + \".aiFilters\"); select -r $d;}"),
     ("lighting", "Light Linking", "Make Light Links (selected lights and objects)", "lightlink -make -useActiveLights -useActiveObjects"),
     ("lighting", "Light Linking", "Break Light Links (selected lights and objects)", "lightlink -b -useActiveLights -useActiveObjects"),
+    ("lighting", "Light Linking", "Make Stage Light Links (selected stage lights and prims)", "usdPrim -linkSelection"),
+    ("lighting", "Light Linking", "Break Stage Light Links (selected stage lights and prims)", "usdPrim -breakSelection"),
     ("lighting", "Collections", "Collection of the Selected", "collection -fromSelection"),
     ("lighting", "Collections", "All Meshes", "collection -pattern \"*\" -types mesh"),
     ("lighting", "Collections", "All Lights", "collection -pattern \"*\" -types light"),
