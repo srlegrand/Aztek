@@ -634,6 +634,12 @@ How an item is worked:
   once to read, or is it left to the graph's maker?
 
 ## Done
+- 17/12/2026: Stability pass, Compute, the example `the_mill_overnight` only (`AZTEK_STABILITY_SCENES='the_mill*'
+  context_stability.py compute compute` under Xvfb on a machine of two cores): stopped by its own 15 minute limit
+  while still pressing (the last was Run on `setToUsd`), since each Run renders, draws or exports in turn. Aztek had not
+  crashed. The error lines are those seen before: `finals` fails its tasks with exit 127 (no machines named render01
+  to render04 here), and `toEditorial` run alone says `dailies` has not run yet. The 46 unit scenes were not passed
+  over.
 - 17/12/2026: Lighting 6.1d3b3, the basics of the Render Setup window (`app/src/rendersetupwindow.cpp`, Windows >
   Rendering Editors > Render Setup, `RenderSetupWindow`): the scene and the setup's layers, collections and overrides
   as a tree with Visible and On ticks, a property editor (a collection's filter, pattern and named objects, an
